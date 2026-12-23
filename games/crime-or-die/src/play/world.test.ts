@@ -283,6 +283,43 @@ describe("playing", () => {
     }
   });
 
+  test("who jumps in front of a car is thrown away, and gets up again", () => {
+    const { world, flow, run } = start(40, 0);
+    const { hero } = world;
+    let thrown = 0;
+    for (let k = 0; k < 12; k++) {
+      run(1, {});
+      const b = flow.bodies.find((o) => o.v > 7 && Math.hypot(o.x - hero.x, o.y - hero.y) < 90);
+      if (!b) continue;
+      // Running, three metres before the bumper.
+      const far = b.long / 2 + 3;
+      const across = { toward: Math.atan2(b.dx, -b.dy), push: 1, run: true };
+      Object.assign(hero, { x: b.x + b.dx * far, y: b.y + b.dy * far, v: 6, down: 0, z: 0, vz: 0 });
+      let highest = 0;
+      run(0.5, across, () => {
+        highest = Math.max(highest, hero.z);
+      });
+      if (highest === 0) continue;
+      thrown++;
+      expect(highest).toBeGreaterThan(0.3);
+      run(6, {});
+      expect(hero.down).toBeLessThanOrEqual(0);
+      expect(hero.z).toBe(0);
+    }
+    expect(thrown).toBeGreaterThan(2);
+  });
+
+  test("beside a car that drives nothing happens to you", () => {
+    const { world, flow, run } = start(40, 0);
+    const { hero } = world;
+    const b = flow.bodies.find((o) => o.v > 7);
+    if (!b) throw new Error("Nobody drives");
+    const off = b.wide / 2 + 0.5;
+    Object.assign(hero, { x: b.x - b.dy * off, y: b.y + b.dx * off });
+    run(0.05, {});
+    expect(hero.down).toBe(0);
+  });
+
   test("water: you swim, a car sinks", () => {
     const { world, run } = start(0, 0);
     const [x, y] = [(hub.shore[0] as number) + 400, hub.shore[1] as number];

@@ -24,6 +24,7 @@ import {
   turnTo,
 } from "../drive/car";
 import { colourOf, HITCH, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { type Choice, type Departure, Travels, type Vehicles } from "./travel";
 import {
   BUILDING_STRIDE,
   type City,
@@ -34,6 +35,7 @@ import {
   type Poly,
   SPOT,
   SPOT_STRIDE,
+  type System,
   Stream,
   THINGS,
   type Totals,
@@ -125,6 +127,8 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
 };
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
+/** From this speed on, in metres per second, something that drives throws you away. */
+const HIT = 2.5;
 const BODY = 0.35;
 /** Metres round the hero where walls and parked cars are looked at. */
 const CLOSE = 34;
@@ -162,6 +166,12 @@ export class World {
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
   now = 0;
+  /** For how many seconds drivers have had them in sight. */
+  private seen = 0;
+  /** The time on the clock of the trams and trains. Who shows the world sets it. */
+  time = 0;
+  /** Going by public transport. `travels.now` says where, when they do. */
+  readonly travels: Travels | null;
   score = POCKET;
   /** The shop they are in, and those close by that are ready. */
   inside: Inside | null = null;
@@ -197,8 +207,11 @@ export class World {
     private readonly look: ParkedLook,
     /** The dice of a thing with a place of its own, by its number. */
     private readonly diceOf: (spot: number) => number = () => 0.5,
+    /** Whoever runs the trams, trains and buses. Without them nobody can travel. */
+    vehicles: Vehicles | null = null,
   ) {
     this.city = flow.city;
+    this.travels = vehicles && new Travels(flow.city, vehicles);
     this.totals = measure(this.city.islands);
     const boxOf = (xy: ArrayLike<number>, stride: number) => {
       const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -446,6 +459,7 @@ export class World {
       .filter((u) => u.kind.id === kind && u !== here && doorTo(u, hero.x, hero.y) > 6)
       .sort((a, b) => doorTo(a, hero.x, hero.y) - doorTo(b, hero.x, hero.y));
     if (!unit) return null;
+    if (this.travels) this.travels.now = null;
     const { door } = doorOf(unit.kind, unit.wide, unit.seed);
     hero.car = null;
     this.inside = null;
@@ -616,7 +630,7 @@ export class World {
   /** What they could get into from here. */
   within(): { label: string; get: () => Loose | null } | null {
     const { x, y, car, down, z } = this.hero;
-    if (car || down > 0 || z > 0 || this.inside) return null;
+    if (car || down > 0 || z > 0 || this.inside || this.travels?.now) return null;
     let [best, least] = [null as { label: string; get: () => Loose | null } | null, 1.9];
     const try_ = (b: Box, label: string, get: () => Loose | null) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
@@ -653,6 +667,12 @@ export class World {
   use(): boolean {
     const { hero } = this;
     if (hero.car) return this.getOut();
+    // At a stop the same key gets you on or off.
+    const [first] = this.choices();
+    if (first && (this.travels?.now || !this.within())) {
+      first.act();
+      return true;
+    }
     const near = this.within();
     const car = near?.get();
     if (!car) return false;
@@ -725,12 +745,13 @@ export class World {
     this.shake *= Math.exp(-STEP * 12);
     this.lookRound(hero.car?.x ?? hero.x, hero.car?.y ?? hero.y);
     this.openShops();
-    if (hero.car) this.inside = null;
+    if (hero.car || this.travels?.now) this.inside = null;
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y));
     if (hero.car) {
       this.steer(hero.car, wish);
     } else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
-    else this.walk(wish);
+    // On a platform or on board nothing on the street can touch them.
+    else if (!this.travel(wish)) this.walk(wish);
     for (const c of this.loose) if (c !== hero.car) this.roll(c);
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) this.burn(c);
@@ -763,7 +784,10 @@ export class World {
       if (c.trailer) put(c.trailer, who);
     }
     for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
-    if (!hero.car && hero.down <= 0 && !this.inside) {
+    // Nobody can brake for somebody who runs into the road. For who walks, they do their best.
+    this.seen = hero.v > WALK + 1 ? 0 : this.seen + STEP;
+    const there = !hero.car && hero.down <= 0 && !this.inside && !this.travels?.now;
+    if (there && this.seen > 0.6) {
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
       list.push({ x: hero.x, y: hero.y, r: 0.4, who });
@@ -771,17 +795,53 @@ export class World {
     flow.others = list;
   }
 
+  /** Where somebody on foot wants to go, and how eagerly from 0 to 1. */
+  private towards(wish: Wish): [ax: number, ay: number, push: number] {
+    if (wish.push > 0) return [Math.cos(wish.toward), Math.sin(wish.toward), wish.push];
+    // On foot the keys go up, down, left and right on the screen.
+    const [ax, ay] = [wish.turn, wish.brake - wish.gas];
+    const len = Math.hypot(ax, ay);
+    return len > 0 ? [ax / len, ay / len, Math.min(1, len)] : [0, 0, 0];
+  }
+
+  // --- Public transport ---
+
+  private travel(wish: Wish): boolean {
+    const { travels, hero } = this;
+    if (!travels?.now) return false;
+    const [ax, ay, push] = this.towards(wish);
+    const v = push * (wish.run || push > 0.97 ? RUN : WALK);
+    hero.steps += v * STEP;
+    const goes = travels.step(hero, { ax, ay, v }, STEP, this.time);
+    const { hit } = travels;
+    if (hit) this.fling(hit.ux, hit.uy, hit.v, hit.side);
+    return goes;
+  }
+  /** What the sign says at the stop, the stairs or the platform they stand at. */
+  board(): { name: string; list: Departure[] } | null {
+    const { hero, travels } = this;
+    return hero.car || this.inside ? null : (travels?.board(hero, this.time) ?? null);
+  }
+  /** Get on, get off, go down to the platform and up again. */
+  choices(): Choice[] {
+    const { hero, travels } = this;
+    if (!travels || hero.car || this.inside || hero.down > 0 || hero.swims) return [];
+    return travels.choices(hero, this.time);
+  }
+  /** Puts them at the closest stop of a tram, a bus, the metro or the elevated train. */
+  visitStop(system: System): boolean {
+    const { hero, travels } = this;
+    const to = travels?.closest(system, hero.x, hero.y);
+    if (!travels || !to) return false;
+    travels.now = null;
+    this.inside = null;
+    Object.assign(hero, { ...to, car: null, v: 0 });
+    return true;
+  }
+
   private walk(wish: Wish) {
     const { hero } = this;
-    let [ax, ay, push] = [0, 0, 0];
-    if (wish.push > 0) {
-      [ax, ay, push] = [Math.cos(wish.toward), Math.sin(wish.toward), wish.push];
-    } else {
-      // On foot the keys go up, down, left and right on the screen.
-      [ax, ay] = [wish.turn, wish.brake - wish.gas];
-      const len = Math.hypot(ax, ay);
-      if (len > 0) [ax, ay, push] = [ax / len, ay / len, Math.min(1, len)];
-    }
+    const [ax, ay, push] = this.towards(wish);
     const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y, hero.swims);
     hero.swims = water;
     const quick = this.style.shoes * (this.now < this.style.awake ? 1.12 : 1);
@@ -834,10 +894,36 @@ export class World {
     }
     [hero.x, hero.y] = [x, y];
     // Somebody drives into them.
-    for (const c of this.loose) {
-      const v = speedOf(c);
-      if (v > 5 && inBox(c, x, y, 0.4)) this.knock(c.vx, c.vy);
+    for (const c of this.loose) if (inBox(c, x, y, 0.4)) this.runOver(c, c.vx, c.vy);
+    for (const b of this.flow.bodies) {
+      if (b.v < HIT || Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 3) continue;
+      const box = boxesOf(b).find((o) => inBox(o, x, y, 0.45));
+      if (box) this.runOver(box, b.dx * b.v, b.dy * b.v);
     }
+  }
+
+  /** Something that drives touches them. Along its side nothing happens, in front of it they fly. */
+  private runOver(b: Box, vx: number, vy: number) {
+    const { hero } = this;
+    const v = Math.hypot(vx, vy);
+    if (v < HIT || hero.down > 0) return;
+    const [dx, dy] = [hero.x - b.x, hero.y - b.y];
+    const [ux, uy] = [vx / v, vy / v];
+    const [ahead, side] = [dx * ux + dy * uy, dy * ux - dx * uy];
+    if (ahead < b.long / 2 - 0.6) return;
+    this.fling(ux, uy, v, side);
+  }
+
+  /** Over the ground and out of the way, further when it came faster. */
+  private fling(ux: number, uy: number, v: number, side: number) {
+    const { hero } = this;
+    const push = Math.min(15, 5 + v * 0.75);
+    const off = (Math.sign(side) || 1) * push * 0.35;
+    this.knock(ux * push - uy * off, uy * push + ux * off);
+    hero.vz = Math.min(6.5, 2.5 + v * 0.3);
+    this.shake = Math.max(this.shake, Math.min(1, v / 14));
+    const { x, y } = hero;
+    this.effects.push({ kind: "shout", x, y, since: this.now, size: 1 });
   }
 
   private knock(vx: number, vy: number) {
@@ -856,9 +942,11 @@ export class World {
   private tumble() {
     const { hero } = this;
     const [x, y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
-    const blocked = this.near.walls.some((w) => inBox(w, x, y, BODY));
+    const below = this.travels?.now;
+    const blocked = !below && this.near.walls.some((w) => inBox(w, x, y, BODY));
     if (blocked) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
     else [hero.x, hero.y] = [x, y];
+    if (below) this.travels?.keepIn(hero);
     if (hero.z > 0 || hero.vz > 0) {
       hero.z = Math.max(0, hero.z + hero.vz * STEP);
       hero.vz -= 9.8 * STEP;
@@ -1082,7 +1170,7 @@ export class World {
       return [dx / far, dy / far, far];
     };
     if (hero.car === car) Object.assign(hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
-    if (!hero.car) {
+    if (!hero.car && !this.travels?.now) {
       const [nx, ny, far] = away(hero.x, hero.y);
       if (far < pushes)
         this.knock(nx * (18 - (far / pushes) * 10), ny * (18 - (far / pushes) * 10));

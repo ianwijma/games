@@ -16,6 +16,7 @@ import {
   type TransitLine,
   titleOf,
 } from "../map/index";
+import type { Departure, Standing, Vehicles } from "../play/travel";
 import type { Flow, Service as StreetLine } from "../traffic/flow";
 import type { Bounds } from "./gl";
 import { DARK, PAPER } from "./palette";
@@ -98,10 +99,12 @@ export interface RideSpot {
 const rest = (a: number, b: number): number => ((a % b) + b) % b;
 
 /** Examples of what drives on the lines. Only to look at: the game runs its own. */
-export class Rides implements Timetable {
+export class Rides implements Timetable, Vehicles {
   private readonly services: Service[] = [];
   private readonly out = new Solids();
   private islands = 0;
+  /** Per island: what every stop is called. */
+  private names: string[][] = [];
 
   /** Everything that drives in a whole city. */
   static of(city: City): Rides {
@@ -113,6 +116,7 @@ export class Rides implements Timetable {
   /** Adds the lines of the next island. */
   add(t: Transit, terrain: Terrain) {
     const island = this.islands++;
+    this.names[island] = t.stops.map((s) => s.name);
     t.lines.forEach((line, index) => {
       const legs = legsOf(t, line);
       if (legs.some((l) => l.halts.length === 0)) return;
@@ -187,6 +191,7 @@ export class Rides implements Timetable {
 
   clear() {
     this.services.length = 0;
+    this.names = [];
     this.islands = 0;
   }
 
@@ -340,6 +345,172 @@ export class Rides implements Timetable {
       }
     });
     return best;
+  }
+
+  // --- For who travels: see `play/travel.ts` ---
+
+  /** Where a service goes from one of its calls. */
+  private endOf(s: Service, way: 1 | -1): string {
+    const { line } = s;
+    if (way > 0 && line.to !== undefined) return line.to;
+    const last = line.stops[way > 0 ? line.stops.length - 1 : 0] as number;
+    return this.names[s.island]?.[last] ?? "";
+  }
+
+  departures(island: number, stops: readonly number[], now: number): Departure[] {
+    const out: Departure[] = [];
+    for (const s of this.services) {
+      if (s.island !== island) continue;
+      const own = s.calls.filter((c) => stops.includes(s.line.stops[c.stop] as number));
+      if (own.length === 0) continue;
+      const { wait } = DRIVE[s.line.system];
+      const times: number[] = [];
+      for (let k = 0; k < s.count; k++) times.push(this.really(s, k, now));
+      for (const way of [1, -1] as const) {
+        let [first, second] = [Infinity, Infinity];
+        for (const c of own) {
+          if (c.way !== way) continue;
+          for (const time of times) {
+            const comes = rest(c.time - time, s.round);
+            // It came in a moment ago and still stands here.
+            const seconds = comes > s.round - wait ? 0 : comes;
+            if (seconds < first) [first, second] = [seconds, first];
+            else if (seconds < second) second = seconds;
+          }
+        }
+        const towards = this.endOf(s, way);
+        const here = stops.some((n) => this.names[island]?.[n] === towards);
+        if (first === Infinity || here) continue;
+        out.push({
+          title: titleOf(s.line),
+          towards,
+          system: s.line.system,
+          colour: s.colour as [number, number, number],
+          in: first,
+          then: second === Infinity ? first + s.round : second,
+        });
+      }
+    }
+    return out.sort((a, b) => a.in - b.in);
+  }
+
+  /**
+   * How far one is in its round, in seconds. On the road it can be late, so there its time follows from
+   * where it is. NaN when somebody drove off with it.
+   */
+  private really(s: Service, number: number, now: number): number {
+    const id = this.services.indexOf(s);
+    if (this.live?.missing(id, number)) return Number.NaN;
+    const real = this.live?.riding(id, number, now);
+    const planned = this.timeOf(s, number, now);
+    if (!real) return planned;
+    const k = s.phases.findIndex(
+      (p) => p.leg === real.leg && real.at >= p.from - 0.5 && real.at <= p.to + 0.5,
+    );
+    const p = s.phases[k];
+    if (!p) return planned;
+    const end = s.phases[k + 1]?.time ?? s.own;
+    // While it stands at a stop it may have been there for a while.
+    if (p.to === p.from) return Math.min(end - 0.1, Math.max(p.time, planned));
+    return p.time + (end - p.time) * Math.min(1, Math.max(0, (real.at - p.from) / (p.to - p.from)));
+  }
+
+  private asStanding(s: Service, number: number, now: number): Standing {
+    const { system } = s.line;
+    const id = { service: this.services.indexOf(s), number };
+    // The last call it made says which way it goes.
+    const time = this.really(s, number, now) + 0.01;
+    let last = s.calls[s.calls.length - 1];
+    for (const c of s.calls) if (c.time <= time) last = c;
+    let towards = last ? this.endOf(s, last.way) : "";
+    // At the end of its line it goes back.
+    const here = last && this.names[s.island]?.[s.line.stops[last.stop] as number];
+    if (last && towards === here) towards = this.endOf(s, last.way > 0 ? -1 : 1);
+    return { id, title: titleOf(s.line), towards, system, island: s.island, line: s.index };
+  }
+
+  stands(id: RideId, now: number): Standing | null {
+    const here = this.services[id.service];
+    if (!here) return null;
+    const on = this.state(here, id.number, now);
+    const s = on ? here : here.other;
+    const [leg, at] = on ?? (s ? this.state(s, id.number, now) : null) ?? [];
+    if (!s || !leg || at === undefined) return null;
+    const before = this.state(s, id.number, now - 0.3);
+    if (!before || before[0] !== leg || Math.abs(before[1] - at) > 0.04) return null;
+    return this.asStanding(s, id.number, now);
+  }
+
+  standing(
+    x: number,
+    y: number,
+    reach: number,
+    now: number,
+    systems: readonly System[],
+  ): Standing | null {
+    let [best, least] = [null as Standing | null, reach];
+    for (const [service, s] of this.services.entries()) {
+      const { system } = s.line;
+      if (!systems.includes(system)) continue;
+      const { cars, long, wide } = CARS[system];
+      for (let number = 0; number < s.count; number++) {
+        const [leg, at] = this.state(s, number, now) ?? [];
+        if (!leg || at === undefined) continue;
+        const middle = this.spot(s, leg, at);
+        if (!middle || Math.hypot(middle[0] - x, middle[1] - y) > (cars * long) / 2 + reach)
+          continue;
+        for (let k = 0; k < cars * 3; k++) {
+          // Three spots per car are close enough to say how far its side is.
+          const spot = this.spot(s, leg, at + (k + 0.5) * (long / 3) - (cars * long) / 2);
+          if (!spot) continue;
+          const off = Math.hypot(spot[0] - x, spot[1] - y) - wide / 2 - long / 6;
+          if (off >= least) continue;
+          const own = this.stands({ service, number }, now);
+          if (own) [best, least] = [own, off];
+        }
+      }
+    }
+    return best;
+  }
+
+  over(x: number, y: number, now: number, system: System): { vx: number; vy: number } | null {
+    const { cars, long, wide } = CARS[system];
+    const half = (cars * long) / 2;
+    for (const s of this.services) {
+      if (s.line.system !== system) continue;
+      for (let number = 0; number < s.count; number++) {
+        const [leg, at] = this.state(s, number, now) ?? [];
+        const middle = leg && at !== undefined ? this.spot(s, leg, at) : null;
+        if (!leg || at === undefined || !middle) continue;
+        if (Math.hypot(middle[0] - x, middle[1] - y) > half + 1) continue;
+        for (let k = -half; k <= half; k += 1) {
+          const p = this.spot(s, leg, at + k);
+          if (!p || Math.hypot(p[0] - x, p[1] - y) > wide / 2 + 0.3) continue;
+          const q = this.spot(s, leg, at + k + 0.5) ?? p;
+          const [bleg, bat] = this.state(s, number, now - 0.1) ?? [];
+          const v = bleg === leg && bat !== undefined ? (at - bat) / 0.1 : 0;
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+          return { vx: ((q[0] - p[0]) / len) * v, vy: ((q[1] - p[1]) / len) * v };
+        }
+      }
+    }
+    return null;
+  }
+
+  next(id: RideId, now: number): { name: string; seconds: number } | null {
+    const here = this.services[id.service];
+    if (!here) return null;
+    let [best, least] = [null as string | null, Infinity];
+    for (const s of here.other ? [here, here.other] : [here]) {
+      const time = this.really(s, id.number, now);
+      for (const c of s.calls) {
+        const seconds = rest(c.time - time, s.round);
+        if (seconds < 0.5 || seconds >= least) continue;
+        least = seconds;
+        best = this.names[s.island]?.[s.line.stops[c.stop] as number] ?? "";
+      }
+    }
+    return best === null ? null : { name: best, seconds: least };
   }
 
   /** What to call it: "M1", and from where to where it runs. */

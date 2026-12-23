@@ -1,5 +1,6 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
 import { forwards, speedOf } from "../drive/car";
+import { heightAt } from "../map/index";
 import type { Effect, Loose, World } from "../play/world";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
@@ -196,22 +197,20 @@ export function drawPlay(life: Life, world: World, clock: number) {
       o.beam([-0.6, b * 0.62, z], [0.5, 0, z], 0.24, YELLOW, PATTERN.light, 0.12);
     return;
   }
-  const state =
-    hero.z > 0 || hero.vz > 0
-      ? "fly"
-      : hero.down > 0
-        ? "lie"
-        : hero.v > 5.5
-          ? "run"
-          : hero.v > 0.2
-            ? "walk"
-            : "stand";
+  const state = stateOf(hero);
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   // In the water only the head and shoulders stick out.
   // What they bought shows.
   const { top, hair } = world.style;
   const look: Look = { ...HERO, top: top ?? HERO.top, hair: hair ?? HERO.hair };
   if (hair) look.head = "hair";
+  if (world.travels?.now) {
+    // An elevated platform or a tram. The metro is drawn on its own.
+    const { level } = world.travels;
+    const up = level ? level.high - heightAt(world.flow.city.terrain, hero.x, hero.y) : 0;
+    traveller(life.solids, world, look, clock, up);
+    return;
+  }
   if (world.inside) {
     drawPerson(life.inner, look, { ...pose, z: 0.05, clock, state });
     return;
@@ -229,9 +228,43 @@ export function drawPlay(life: Life, world: World, clock: number) {
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark]);
 }
 
+/** Somebody on a platform, or an arrow over the train they are in, `up` metres above the ground. */
+function traveller(s: Solids, world: World, look: Look, clock: number, up: number) {
+  const { hero, travels } = world;
+  const now = travels?.now;
+  if (!now) return;
+  if (now.kind === "ride") {
+    const z = up + 4.8 + Math.sin(clock * 4) * 0.15;
+    const o = s.at(hero.x, hero.y, hero.dx, hero.dy);
+    for (const b of [-1, 1]) {
+      o.beam([-0.9, b * 0.9, z], [0.8, 0, z], 0.36, YELLOW, PATTERN.light, 0.12);
+    }
+    return;
+  }
+  const { x, y, dx, dy, steps, v } = hero;
+  const pose = { x, y, dx, dy, steps, pace: v, z: up + hero.z, clock };
+  drawPerson(s, look, { ...pose, state: stateOf(hero) });
+}
+
+function stateOf({ z, vz, down, v }: World["hero"]) {
+  if (z > 0 || vz > 0) return "fly";
+  if (down > 0) return "lie";
+  return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
+}
+
+/** The same in the metro. That has a height of its own, counted from its station. */
+export function drawTraveller(life: Life, world: World, clock: number) {
+  const { top, hair } = world.style;
+  life.level = world.travels?.level?.high ?? 0;
+  const look: Look = { ...HERO, top: top ?? HERO.top, hair: hair ?? HERO.hair };
+  traveller(life.inner, world, look, clock, 0);
+}
+
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
 export function reachOf(world: World): number {
   const { car } = world.hero;
+  const going = world.travels?.now;
+  if (going) return going.kind === "ride" ? 46 : 26;
   if (world.inside) {
     // Close, but a big shop still shows a few of its aisles.
     const { wide, deep } = world.inside.unit;

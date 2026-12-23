@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
-import type { Wish } from "../play/world";
+import type { System } from "../map/index";
+import type { Choice, Departure } from "../play/travel";
+import type { Wish, World } from "../play/world";
 import { type Goods, SHOP_KINDS } from "../shops/kinds";
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run"> = {
@@ -33,6 +35,35 @@ interface Seen {
   shop: { name: string; slogan: string } | null;
   goods: readonly Goods[];
   bag: number;
+  /** The sign of the stop they stand at, and what they can do there. */
+  board: { name: string; list: Departure[] } | null;
+  choices: Choice[];
+  /** The tram or train they are in, and where it stops next. */
+  ride: { title: string; next: string } | null;
+  platform: boolean;
+}
+
+/** The stops you can go to at once, to try them. */
+const STOPS: [System, string][] = [
+  ["bus", "Bus"],
+  ["tram", "Tram"],
+  ["metro", "Metro"],
+  ["express", "Elevated train"],
+];
+
+/** "now", "40 s", "3 min". */
+const waitText = (seconds: number) =>
+  seconds < 1
+    ? "now"
+    : seconds < 60
+      ? `${Math.ceil(seconds)} s`
+      : `${Math.round(seconds / 60)} min`;
+
+function rideOf(world: World, view: CityView): Seen["ride"] {
+  const now = world.travels?.now;
+  if (now?.kind !== "ride") return null;
+  const next = view.nextStop(now.id);
+  return { title: now.title, next: next ? `Next: ${next.name}, ${waitText(next.seconds)}` : "" };
 }
 
 export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
@@ -78,6 +109,10 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         shop: world.inside?.unit.kind ?? null,
         goods: world.offer()?.goods ?? [],
         bag: world.bag.length,
+        board: world.board(),
+        choices: world.choices(),
+        ride: rideOf(world, view),
+        platform: world.travels?.now?.kind === "platform",
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
@@ -174,9 +209,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
           <strong>
             {inCar
               ? `${seen.speed} km/h`
-              : (seen?.shop?.name ?? (seen?.swims ? "Swimming" : "On foot"))}
+              : (seen?.ride?.title ??
+                seen?.shop?.name ??
+                (seen?.platform ? "Platform" : seen?.swims ? "Swimming" : "On foot"))}
           </strong>
-          <span>{seen?.car ?? seen?.shop?.slogan ?? "Drag to walk, further to run"}</span>
+          <span>
+            {seen?.car ?? seen?.ride?.next ?? seen?.shop?.slogan ?? "Drag to walk, further to run"}
+          </span>
         </p>
         {inCar && seen.damage > 5 && (
           <meter min={0} max={100} value={100 - seen.damage} aria-label="How whole the car is" />
@@ -184,19 +223,30 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         <output>${(seen?.score ?? 0).toLocaleString("en")}</output>
         {!inCar && (
           <select
-            aria-label="Go to a shop"
+            aria-label="Go to a shop or a stop"
             value=""
             onChange={(e) => {
-              world?.visit(e.target.value);
+              const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
+              if (stop) world?.visitStop(stop[0]);
+              else world?.visit(e.target.value);
               e.target.blur();
             }}
           >
-            <option value="">Shops</option>
-            {SHOP_KINDS.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.name}
-              </option>
-            ))}
+            <option value="">Go to</option>
+            <optgroup label="Closest stop">
+              {STOPS.map(([system, label]) => (
+                <option key={system} value={`stop-${system}`}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Shops">
+              {SHOP_KINDS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name}
+                </option>
+              ))}
+            </optgroup>
           </select>
         )}
         <button type="button" onClick={onStop}>
@@ -214,7 +264,27 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
           ))}
         </ul>
       )}
+      {seen?.board && (
+        <section className="cod-play-board" aria-label="Departures">
+          <strong>{seen.board.name}</strong>
+          <ul>
+            {seen.board.list.slice(0, 5).map((d) => (
+              <li key={`${d.title} ${d.towards}`}>
+                <b style={{ background: `rgb(${d.colour.join(" ")})` }}>{d.title}</b>
+                <span>{d.towards}</span>
+                <time>{waitText(d.in)}</time>
+              </li>
+            ))}
+          </ul>
+          {seen.board.list.length === 0 && <span>Nothing comes here now</span>}
+        </section>
+      )}
       <footer>
+        {seen?.choices.map((c) => (
+          <button key={c.label} type="button" onClick={c.act}>
+            {c.label}
+          </button>
+        ))}
         {seen?.trailer && (
           <button type="button" onClick={() => world?.drop()}>
             Drop trailer

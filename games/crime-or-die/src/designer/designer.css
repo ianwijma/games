@@ -637,6 +637,49 @@ body:has(.cod-play) * {
 .cod-play meter {
   width: 76px;
 }
+/* The sign at a stop: what comes, where it goes, and when. */
+.cod-play-board {
+  position: relative;
+  align-self: start;
+  width: min(300px, calc(100% - 24px));
+  margin: 0 12px auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(18 20 26 / 0.86);
+}
+.cod-play-board strong {
+  font-size: 16px;
+}
+.cod-play-board ul {
+  display: grid;
+  gap: 5px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-play-board li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.cod-play-board b {
+  padding: 1px 7px;
+  border-radius: 5px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+.cod-play-board li span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cod-play-board time {
+  color: #f2b04c;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 /* What a shop sells, once you stand at the till. */
 .cod-play-goods {
   position: relative;

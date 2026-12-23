@@ -67,7 +67,7 @@ import {
   type PatchIndex,
   thingPatch,
 } from "./meshes";
-import { drawPlay, reachOf } from "./play";
+import { drawPlay, drawTraveller, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
 import { drawInside, roomSolids } from "./room";
@@ -638,6 +638,11 @@ export class CityView {
     return this.moment;
   }
 
+  /** Where one stops next, and in how many seconds. */
+  nextStop(id: RideId) {
+    return this.rides.next(id, this.moment);
+  }
+
   /** What the one you follow is called. */
   rideTitle(id: RideId) {
     return this.rides.title(id);
@@ -669,9 +674,13 @@ export class CityView {
   }
 
   draw(now: number) {
-    const { gl, camera, look } = this;
+    const { gl, camera } = this;
     if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
     this.moment = now / 1000;
+    // Who takes the metro sees the floor they are on.
+    const level = this.play?.travels?.level;
+    if (level) this.look = { ...this.look, "show-level": level.value };
+    const { look } = this;
     const with_ = this.follow && this.rides.where(this.follow, this.moment);
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
     const { clientWidth, clientHeight } = this.canvas;
@@ -977,6 +986,12 @@ export class CityView {
           if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, this.box.count);
         }
         if (riding) copies(ride(wanted), this.box.count);
+        if (lit && this.play && this.alive) {
+          this.alive.inner.out.clear();
+          drawTraveller(this.alive, this.play, this.moment);
+          this.refill(this.inner, this.alive.inner.out.done(), SOLID_BYTES);
+          copies(this.inner, this.box.count);
+        }
         if (!people) continue;
         const p = begin(this.programs.sprite);
         gl.activeTexture(gl.TEXTURE0);
@@ -1001,7 +1016,7 @@ export class CityView {
   startPlay(): World | null {
     if (!this.flow) return null;
     this.follow = null;
-    this.play = new World(this.flow, this.camera.x, this.camera.y, parkedIn, diceOf);
+    this.play = new World(this.flow, this.camera.x, this.camera.y, parkedIn, diceOf, this.rides);
     this.camera.height = Math.min(this.camera.height, 45);
     this.played = this.moment;
     return this.play;
@@ -1030,6 +1045,7 @@ export class CityView {
   /** Lets them move up to this moment, and keeps the camera on them. */
   private runPlay(play: World, wide: number) {
     play.grip = gripOf(this.sky.weather);
+    play.time = this.moment;
     const passed = Math.min(0.1, this.moment - this.played);
     this.played = Math.max(this.played, this.moment - 0.1);
     while (this.played + STEP <= this.moment) {
@@ -1050,7 +1066,9 @@ export class CityView {
     // In a fast car you see mostly what comes.
     const ahead = Math.min(short * (hero.car ? 0.38 : 0.12), speed * (hero.car ? 0.75 : 0.3));
     const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
-    const pull = 1 - Math.exp(-passed * 6);
+    // To another shop or stop the camera jumps along, instead of flying over the whole city.
+    const jumped = Math.hypot(hero.x - camera.x, hero.y - camera.y) > 120;
+    const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
     camera.x += (hero.x + vx * look - camera.x) * pull;
     camera.y += (hero.y + vy * look - camera.y) * pull;
   }
