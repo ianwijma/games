@@ -1,5 +1,6 @@
 "use client";
 import { GameError, type Session } from "@games/game";
+import type { Json } from "@games/protocol";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chat } from "./Chat";
 import { inviteLink } from "./code";
@@ -164,7 +165,10 @@ export function Room({
   onLeave,
   onReload,
   chat = true,
+  lobbySaved = null,
 }: {
+  /** The owner's save of a room reloaded in the lobby, which has no world on the page yet (2B). */
+  lobbySaved?: Json | null;
   game: AnyGame;
   session: AnySession;
   onExit(left?: boolean): void;
@@ -189,7 +193,7 @@ export function Room({
   if (roomMeta?.moved === true) movedRoom.current = true;
   const world = useWorldSave();
   // A Continue room's lobby shows what the game makes of the loaded save (owner's page only).
-  const savedData = world?.savedData ?? null;
+  const savedData = world?.savedData ?? lobbySaved;
   const saved = useMemo(
     () =>
       savedData !== null && isRealtimeModule(game) && game.savedLobby
@@ -465,6 +469,7 @@ export function Room({
                             id: p.id,
                             name: p.name,
                             ...(p.device !== undefined && { device: p.device }),
+                            ...(p.isOwner && { isOwner: true }),
                           })),
                           ...(saved !== undefined && { saved }),
                         })}

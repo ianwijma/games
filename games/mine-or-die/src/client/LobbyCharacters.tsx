@@ -14,6 +14,24 @@ export interface LobbySeat {
   id: string;
   name: string;
   device?: string | undefined;
+  isOwner?: boolean;
+}
+
+/**
+ * What the owner's own seat starts on (d331): the character this device played last, or the only
+ * one there is. Null once the seat has a pick ("New character" included), or when there is no
+ * good guess. Guests are only hinted.
+ */
+export function ownerDefault(
+  seats: readonly LobbySeat[],
+  saved: readonly Character[],
+  picks: NonNullable<Config["picks"]>,
+): { seat: string; pick: Pick } | null {
+  const seat = seats.find((s) => s.isOwner);
+  if (!seat || picks[seat.id]) return null;
+  const c = suggestFor(saved, seat.device) ?? (saved.length === 1 ? (saved[0]?.id ?? null) : null);
+  if (c === null || Object.values(picks).some((p) => p.c === c)) return null;
+  return { seat: seat.id, pick: { c, device: seat.device ?? "" } };
 }
 
 export function LobbyCharacters({
@@ -42,7 +60,10 @@ export function LobbyCharacters({
   const set = (seat: LobbySeat, character: string | null): void => {
     const next: Record<string, Pick> = {};
     for (const [key, p] of Object.entries(picks)) if (key !== seat.id) next[key] = p;
-    if (character !== null) next[seat.id] = { c: character, device: seat.device ?? "" };
+    // The owner's "New character" is kept as a pick, so the default does not come back over it.
+    if (character !== null || seat.isOwner) {
+      next[seat.id] = { c: character, device: seat.device ?? "" };
+    }
     onChange(next);
   };
 

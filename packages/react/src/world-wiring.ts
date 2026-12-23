@@ -88,6 +88,12 @@ export interface WorldWiring {
   readonly sessionOptions: WorldSessionOptions;
   /** The session exists: a room made from a world adopts it. */
   start(): void;
+  /**
+   * A Continue room reloaded in the lobby: the data of the save it will start from, for the
+   * owner's lobby (the page was not made from the world, so nothing handed it over). Read only (no
+   * lock, no claim). Null on a guest's page and when there is nothing usable.
+   */
+  lobbySave(): Promise<Json | null>;
   /** The page goes. A teardown capture that comes later is still written (it lingers). */
   dispose(options?: { immediate?: boolean }): void;
 }
@@ -335,6 +341,19 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
     sessionOptions,
     start() {
       if (worldOp && !controller) adopt(worldOp.writer, worldOp.info);
+    },
+    async lobbySave() {
+      const snap = options.session()?.getSnapshot();
+      if (cancelled || !snap || snap.code === null || !isOwner(snap)) return null;
+      const worldId = readWorldId(options.marks, saveGame.id, snap.code, true);
+      if (worldId === null) return null;
+      try {
+        // An ended world is not started from again: nothing to pick from.
+        const loaded = await store.load(saveGame, worldId, { refuseEnded: true });
+        return loaded.ok ? loaded.data : null;
+      } catch {
+        return null;
+      }
     },
     dispose(opts = {}) {
       cancelled = true;

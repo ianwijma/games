@@ -1,6 +1,7 @@
 "use client";
 import { createSession, type Session } from "@games/game";
 import { browserStorage, localTransport, type TokenStorage, webSocketTransport } from "@games/net";
+import type { Json } from "@games/protocol";
 import { createRealtimeSession, type Visibility, workerPort } from "@games/realtime";
 import { Hub } from "@games/relay-core";
 import {
@@ -386,6 +387,8 @@ function Active({
     () => undefined,
   );
   const worldRef = useRef<WorldController | null>(null);
+  /** The save a reloaded lobby starts from (2B): this page was not made from the world. */
+  const [lobbySaved, setLobbySaved] = useState<Json | null>(null);
   /** The leave or the move finished: the world's lock goes back at once. */
   const finished = useRef(false);
   /** The move closed the old room: its mark and seat are gone, the page waits for the new one. */
@@ -479,6 +482,22 @@ function Active({
       leaver.current = createLeaver({ session: s, storage, transport, gameId: game.definition.id });
     }
     wiring?.start();
+    // Read once per stay in the lobby, as soon as this page is known to be the owner's.
+    let asked = false;
+    const readLobbySave = () => {
+      const snap = s.getSnapshot() as { phase: string | null; isOwner?: boolean };
+      if (snap.phase !== "lobby" || !snap.isOwner) {
+        if (asked) setLobbySaved(null);
+        asked = false;
+        return;
+      }
+      if (asked) return;
+      asked = true;
+      void wiring?.lobbySave().then((data) => {
+        if (!cancelled && asked) setLobbySaved(data);
+      });
+    };
+    const unwatchLobby = wiring && s.subscribe(readLobbySave);
     // Every page of a game with saves tells the room which device it is (2B d123).
     const meta = realtime && online && game.definition.saves !== undefined ? deviceMeta() : null;
 
@@ -546,6 +565,7 @@ function Active({
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      unwatchLobby?.();
       leaver.current = null;
       s.destroy();
       // The teardown capture of `destroy` answers within a second; the world's lock waits for it.
@@ -693,6 +713,7 @@ function Active({
         session={session}
         onExit={(left) => onExit(undefined, undefined, left)}
         onReload={onReload}
+        lobbySaved={lobbySaved}
         chat={run.op.kind !== "local"}
         {...(leaver.current && { onLeave: leave })}
       />
