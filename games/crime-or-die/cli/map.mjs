@@ -18,6 +18,8 @@ Commands
   places [kind]        What there is to see, or the places of one kind with their links.
   info                 The map in numbers.
   presets              Every preset as a whole map, glued into sheets.
+  score                How good the map is to play on, rule by rule. With --seeds 20: the mean of
+                       many maps.
   crowd                How full every preset is, compared with the first one. 1.00 is just as full.
   link                 The same map as a link for the page, and as a command. Works both ways.
   check                Looks for mistakes on many maps: overlaps, things inside walls, empty land.
@@ -266,6 +268,40 @@ const commands = {
       if (n > 0) console.log(`  ${name.padEnd(14)} ${n}`);
     }
     console.log(linkTo({ x: 0, y: 0, height: 0 }));
+  },
+
+  score() {
+    const count = Number(flags.seeds ?? 1);
+    const from = Number(flags.from ?? 0);
+    const all = [];
+    let slowest = 0;
+    for (let i = from; i < from + count; i++) {
+      const s = count > 1 ? { ...settings, seed: `score-${i}` } : settings;
+      const city = cod.makeCity(s);
+      const start = performance.now();
+      all.push(cod.scoreMap(city, s));
+      slowest = Math.max(slowest, performance.now() - start);
+    }
+    const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+    const totals = all.map((a) => a.total);
+    console.log(
+      count > 1
+        ? `${count} maps: ${Math.round(mean(totals))} of 100, from ${Math.min(...totals)} to ${Math.max(...totals)}. Slowest ${Math.round(slowest)} ms`
+        : `${totals[0]} of 100, worked out in ${Math.round(slowest)} ms`,
+    );
+    const names = [...new Set(all.flatMap((a) => a.checks.map((c) => c.name)))];
+    for (const name of names) {
+      const own = all.flatMap((a) => a.checks.filter((c) => c.name === name));
+      const [first] = own;
+      const part = `${Math.round(mean(own.map((c) => c.score)) * 100)}%`;
+      const kind = first.must ? "must" : `×${first.weight}`;
+      const found = own.slice(0, 6).map((c) => c.found);
+      const worst = own.find((c) => c.spots.length > 0)?.spots[0];
+      const where = count === 1 && worst ? `  ${Math.round(worst.x)},${Math.round(worst.y)},400` : "";
+      console.log(
+        `${part.padStart(5)} ${kind.padEnd(5)} ${name.padEnd(36)} ${found.join(" | ")}  (${first.wanted})${where}`,
+      );
+    }
   },
 
   crowd() {

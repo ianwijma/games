@@ -417,6 +417,8 @@ export interface Place {
   /** The building that has the job, and the block a jump lies along. Or -1. */
   building: number;
   block: number;
+  /** Metres below the street, for a ramp on the floor of a storm channel. */
+  deep?: number;
 }
 
 export interface Built {

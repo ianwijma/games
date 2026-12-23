@@ -6,6 +6,7 @@ import { CELL, COLUMNS, cellOf, drawSprites, type Picture } from "../draw/sprite
 import { drawTransit } from "../draw/transit-map";
 import type { CityView } from "../draw/view";
 import type { PlaceKind } from "../map/index";
+import type { Tour } from "./scores";
 
 interface Icon {
   picture: Picture;
@@ -28,16 +29,23 @@ const ICONS: [PlaceKind, Icon][] = [
   ["safehouse", { picture: "marksafe", from: 420, to: 16_000, size: 23 }],
 ];
 
+/** What lies over the map: icons of places, the lines of the trams and so on, spots of the score. */
+export interface Shown {
+  places: boolean;
+  lines: boolean;
+  tour: Tour | null;
+}
+
 export class Icons {
   private readonly sheet = drawSprites();
   /** What was drawn last, so nothing is drawn twice. */
   private last = "";
 
-  draw(canvas: HTMLCanvasElement, view: CityView, on: boolean, lines: boolean) {
+  draw(canvas: HTMLCanvasElement, view: CityView, { places: on, lines, tour }: Shown) {
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const { x, y, height } = view.camera;
-    const parts = [view.places.length, view.transit.length];
+    const parts = [view.places.length, view.transit.length, tour?.check.name, tour?.at];
     const now = [on, lines, wide, high, sharp, x, y, height, ...parts].join();
     if (now === this.last) return;
     this.last = now;
@@ -48,7 +56,30 @@ export class Icons {
     c.setTransform(sharp, 0, 0, sharp, 0, 0);
     c.clearRect(0, 0, wide, high);
     if (lines) drawTransit(c, view.transit, (px, py) => view.toScreen(px, py), height);
-    if (!on) return;
+    if (on) this.places(c, view, height, wide, high);
+    // The spots of a rule of the score: rings, and a bigger one round where you are.
+    tour?.check.spots.forEach((s, i) => {
+      const now = i === tour.at;
+      for (const [colour, thick] of [
+        ["#170f24", 6],
+        [now ? "#ffd166" : "#ff5d73", 3],
+      ] as const) {
+        c.beginPath();
+        c.arc(...view.toScreen(s.x, s.y), now ? 22 : 11, 0, 7);
+        c.strokeStyle = colour;
+        c.lineWidth = thick;
+        c.stroke();
+      }
+    });
+  }
+
+  private places(
+    c: CanvasRenderingContext2D,
+    view: CityView,
+    height: number,
+    wide: number,
+    high: number,
+  ) {
     c.imageSmoothingEnabled = false;
     for (const [kind, icon] of ICONS) {
       if (height < icon.from || height > icon.to) continue;

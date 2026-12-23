@@ -547,9 +547,9 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "At 100% about five in a district downtown and two or three elsewhere",
   }),
-  num("Places", "jumps", "Jumps", 2.5, [0, 8], [0, 200], 0.1, {
+  num("Places", "jumps", "Jumps", 4.5, [0, 8], [0, 200], 0.1, {
     unit: "per km²",
-    hint: "Trucks with a ramp on main roads, and ramps of earth on farm tracks",
+    hint: "Trucks with a ramp on main roads, and ramps of earth on farm tracks and in storm channels",
   }),
 
   {

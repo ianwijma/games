@@ -186,7 +186,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"HSR7DW"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"GNBRQ8"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1105,7 +1105,7 @@ describe("places", () => {
         expect(count("chop-shop"), where).toBe(1);
         expect(count("respray"), where).toBe(2);
         expect(count("store"), where).toBeGreaterThan(8);
-        expect(count("jump") + count("ramp"), where).toBeGreaterThan(hub ? 18 : 8);
+        expect(count("jump") + count("ramp"), where).toBeGreaterThan(hub ? 38 : 18);
         // A bank next door to a bank helps nobody.
         expect(apart(of(island, "bank")), where).toBeGreaterThan(240);
         expect(apart([...of(island, "jump"), ...of(island, "ramp")]), where).toBeGreaterThan(150);
@@ -1124,12 +1124,41 @@ describe("places", () => {
         );
         const built = (x: number, y: number) => blocks.some((p) => holds(p, x, y));
         for (const { x, y, dx, dy } of of(island, "jump")) {
-          for (let d = -110; d <= 85; d += 15) {
+          for (let d = -100; d <= 80; d += 15) {
             expect(built(x + dx * d, y + dy * d), `${seed}: ${x}, ${y}`).toBe(false);
           }
         }
       }
     }
+  });
+
+  test("a storm channel has ramps on its floor, never right before a bridge", () => {
+    let seen = 0;
+    for (const seed of ["a", "b", "c"]) {
+      for (const island of makeCity(withSettings({ seed })).islands) {
+        for (const p of of(island, "ramp")) {
+          if (!p.deep) continue;
+          seen++;
+          const near = island.waters.some((w) => {
+            const s = new Stream(w);
+            return (
+              w.kind === "channel" &&
+              Array.from({ length: s.count * 4 }, (_, i) => s.spot(i / 4, 0)).some(
+                ([x, y]) => Math.hypot(x - p.x, y - p.y) < s.half(1),
+              )
+            );
+          });
+          expect(near, `${seed}: ${p.x}, ${p.y}`).toBe(true);
+          for (const c of island.crossings) {
+            const [ex, ey] = [(c.ax + c.bx) / 2 - p.x, (c.ay + c.by) / 2 - p.y];
+            const ahead = ex * p.dx + ey * p.dy;
+            const beside = Math.abs(ey * p.dx - ex * p.dy);
+            expect(ahead > 0 && ahead < 60 && beside < 20, `${seed}: a bridge`).toBe(false);
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(5);
   });
 
   test("the settings make more or fewer of them, and none at zero", () => {

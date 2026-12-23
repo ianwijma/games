@@ -374,6 +374,94 @@
   margin-bottom: 14px;
 }
 
+.cod-after {
+  padding-bottom: 14px;
+}
+.cod-total {
+  margin: 0 0 6px;
+  color: var(--soft);
+}
+.cod-total strong {
+  color: var(--ink);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-checks {
+  margin: 0 -16px;
+  padding: 0 0 8px;
+  list-style: none;
+}
+.cod-designer .cod-checks > li > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-grade {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2f6b4f;
+  color: #eafff4;
+  font-size: 12px;
+  font-weight: 800;
+}
+.cod-grade[data-grade="fair"] {
+  background: var(--amber);
+  color: #23170a;
+}
+.cod-grade[data-grade="bad"] {
+  background: #b83a4b;
+  color: #fff;
+}
+.cod-why {
+  padding: 0 16px 2px 48px;
+}
+.cod-why p {
+  margin: 0 0 8px;
+  color: var(--soft);
+}
+.cod-tour {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  translate: -50% 0;
+}
+.cod-tour p {
+  display: grid;
+  margin: 0 8px 0 0;
+  line-height: 1.25;
+}
+.cod-tour span {
+  color: var(--soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-tour button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+
 .cod-map {
   grid-area: map;
   position: relative;
@@ -654,6 +742,16 @@
   .cod-status {
     bottom: calc(66px + env(safe-area-inset-bottom));
     font-size: 12px;
+  }
+  /* Below All and Street, over the full width. */
+  .cod-tour {
+    top: 66px;
+    right: 12px;
+    left: 12px;
+    translate: none;
+  }
+  .cod-tour p {
+    flex: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

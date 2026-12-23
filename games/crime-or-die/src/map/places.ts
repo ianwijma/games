@@ -215,9 +215,9 @@ export function choosePlaces(
     const trucks = straights(ground)
       .filter(calmLanding(ground, settings))
       .filter(offPlatform(ground));
-    const ramps = tracks.flatMap(([a, b]) => track(a, b));
-    const inTown = spread(trucks, Math.ceil(wanted * 0.78), 190, rng);
-    out.push(...inTown, ...spread(ramps, wanted - inTown.length, 170, rng));
+    const ramps = [...tracks.flatMap(([a, b]) => track(a, b)), ...channelRamps(ground, rng)];
+    const outside = spread(ramps, Math.ceil(wanted * 0.35), 170, rng);
+    out.push(...outside, ...spread(trucks, wanted - outside.length, 160, rng, outside));
   }
   return out;
 }
@@ -249,7 +249,7 @@ function shores(coast: Coast, ground: Ground): Door[] {
   return out;
 }
 
-const RUN = { up: 125, down: 95 } as const;
+const RUN = { up: 105, down: 85 } as const;
 
 /**
  * Straight pieces of main road with room for a run-up, a jump and a landing. A truck with its ramp
@@ -334,7 +334,7 @@ function calmLanding({ blocks }: Ground, settings: Settings): (p: Place) => bool
       if (built(p.x + p.dx * d, p.y + p.dy * d)) return false;
     }
     let [seen, gaps] = [0, 0];
-    for (let d = -40; d <= 84; d += 6) {
+    for (let d = -24; d <= 72; d += 6) {
       // Across the road: past the widest one, so a bit into the block on a narrower one.
       const off = wide + 1;
       if (built(p.x + p.dx * d + p.dy * off, p.y + p.dy * d - p.dx * off)) seen++;
@@ -365,13 +365,49 @@ function track([ax, ay]: Spot, [bx, by]: Spot): Place[] {
   return [{ kind: "ramp", x: ax + dx * t, y: ay + dy * t, dx, dy, building: -1, block: -1 }];
 }
 
-/** A choice from a list, never two closer than `gap` metres. */
-function spread(list: Place[], count: number, gap: number, rng: Rng): Place[] {
+/**
+ * Ramps on the floor of a storm channel, where it runs straight on. Never right before a bridge, or
+ * you would fly into it, and not next to a way out.
+ */
+function channelRamps({ waters, crossings }: Ground, rng: Rng): Place[] {
+  const out: Place[] = [];
+  waters.forEach((water, w) => {
+    if (water.kind !== "channel") return;
+    const s = new Stream(water);
+    for (let at = water.town[0] + 3; at < water.town[1] - 3; at++) {
+      const [[ax, ay], [bx, by]] = [s.way(at - 2), s.way(at + 2)];
+      if (ax * bx + ay * by < 0.97) continue;
+      if (water.ramps.some((r) => Math.abs((r.top + r.foot) / 2 - at) < 2.4)) continue;
+      const way = rng.next() < 0.5 ? -1 : 1;
+      const [dx, dy] = [s.way(at)[0] * way, s.way(at)[1] * way];
+      const [x, y] = s.spot(at, (rng.next() < 0.5 ? -1 : 1) * s.half(at) * 0.35);
+      const free = crossings.every((c) => {
+        if (c.water !== w) return true;
+        const [ex, ey] = [(c.ax + c.bx) / 2 - x, (c.ay + c.by) / 2 - y];
+        const ahead = ex * dx + ey * dy;
+        return ahead < -25 || ahead > 85 || Math.abs(ey * dx - ex * dy) > 90;
+      });
+      if (!free) continue;
+      out.push({ kind: "ramp", x, y, dx, dy, building: -1, block: -1, deep: water.deep });
+    }
+  });
+  return out;
+}
+
+/** A choice from a list, never two closer than `gap` metres, or that close to one of `others`. */
+function spread(
+  list: Place[],
+  count: number,
+  gap: number,
+  rng: Rng,
+  others: Place[] = [],
+): Place[] {
   const left = list.map((p) => ({ p, dice: rng.next() })).sort((a, b) => a.dice - b.dice);
   const out: Place[] = [];
   for (const { p } of left) {
     if (out.length >= count) break;
-    if (out.every((q) => off(q, p.x, p.y) >= gap)) out.push(p);
+    const clear = (q: Place) => off(q, p.x, p.y) >= gap;
+    if (out.every(clear) && others.every(clear)) out.push(p);
   }
   return out;
 }

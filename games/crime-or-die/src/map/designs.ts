@@ -203,7 +203,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "villa",
-    zones: { "rich-side": 26, countryside: 12 },
+    zones: { "rich-side": 20, countryside: 12 },
     most: 2,
     parts: [
       box(0, 0.6, 0.12, 1, { ridge: 3.4 }),
@@ -328,7 +328,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "distribution-hall",
-    zones: { industry: 26 },
+    zones: { industry: 15 },
     room: [40, 30],
     most: 1,
     parts: [

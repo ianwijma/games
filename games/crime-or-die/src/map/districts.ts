@@ -136,7 +136,13 @@ export function layDistricts(
       for (const i of own) {
         const [cx, cy] = spots[i] as [number, number];
         const d = Math.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y));
-        const score = d - Math.sqrt(sizes[i] as number) * 0.7;
+        let score = d - Math.sqrt(sizes[i] as number) * 0.7;
+        // Two landmarks next to each other do not tell you where you are.
+        for (const other of quarters) {
+          const [ox, oy] = spots[other.heart] as [number, number];
+          const gap = Math.sqrt((cx - ox) * (cx - ox) + (cy - oy) * (cy - oy));
+          score += Math.max(0, 640 - gap) * 1.5;
+        }
         if (score < least) [least, heart] = [score, i];
       }
       for (const i of own) of[i] = quarters.length;

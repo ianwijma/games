@@ -95,7 +95,7 @@ const withTheme = (r: ZoneRules, t: Theme): ZoneRules => ({
 const COUNTRY = ZONES.indexOf("countryside");
 const RICH = ZONES.indexOf("rich-side");
 /** What stands on a hillside, the first one most. */
-const HILLSIDE = ["villa", "corner-house", "bungalow"].map((name) =>
+const HILLSIDE = ["villa", "corner-house", "bungalow", "house-garage"].map((name) =>
   DESIGNS.findIndex((d) => d.name === name),
 );
 
@@ -295,7 +295,7 @@ export function buildLots(
     const dice = rng.next();
     const top = Math.max(r.floorsMin, r.floorsMax * tall);
     if (kind < 0 && hilly && variety > 0) {
-      const pick = rng.next() < 0.6 ? 0 : 1 + rng.int(HILLSIDE.length - 1);
+      const pick = rng.next() < 0.36 ? 0 : 1 + rng.int(HILLSIDE.length - 1);
       kind = HILLSIDE[pick] as number;
       // Never three the same in a row.
       if (last[0] === kind && last[1] === kind)
@@ -615,7 +615,8 @@ export function buildLots(
   const jobs = new Set<number>();
   for (const p of places) {
     if (p.kind === "jump" || p.kind === "ramp") {
-      extras.spot(p.kind === "jump" ? SPOT.ramptruck : SPOT.dirtramp, p.x, p.y, p.dx, p.dy);
+      const kind = p.kind === "jump" ? SPOT.ramptruck : SPOT.dirtramp;
+      extras.spot(kind, p.x, p.y, p.dx, p.dy, -(p.deep ?? 0));
     } else if (p.kind === "jetty") extras.spot(SPOT.waterdoor, p.x, p.y, p.dx, p.dy);
     else hire(p);
   }

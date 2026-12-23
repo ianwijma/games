@@ -416,12 +416,12 @@ export function layStreets(
 }
 
 /** The best block for a landmark: not too small, not too thin, and on a main road. */
-function plotOf(kerbs: Poly[]): number {
+function plotOf(kerbs: Poly[], least = 5000): number {
   let best = -1;
   let most = 0;
   kerbs.forEach((p, k) => {
     const size = area(p);
-    if (size < 5000) return;
+    if (size < least) return;
     const box = tightBox(p);
     const thin = (box.v1 - box.v0) / (box.u1 - box.u0);
     const full = size / ((box.v1 - box.v0) * (box.u1 - box.u0));
@@ -429,5 +429,5 @@ function plotOf(kerbs: Poly[]): number {
     const score = Math.min(1, size / 12_000) * Math.min(1, thin * 2) * full * full * seen;
     if (score > most) [best, most] = [k, score];
   });
-  return best;
+  return best < 0 && least > 2600 ? plotOf(kerbs, 2600) : best;
 }

@@ -22,10 +22,12 @@ import {
   toQuery,
   type Value,
 } from "../map/index";
+import { type Check, type Score, scoreMap } from "../score/score";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
 import { Icons } from "./icons";
 import { Menu, NamePopup, SurePopup } from "./popups";
+import { Scores, type Tour, TourBar } from "./scores";
 import {
   freeName,
   fromFile,
@@ -44,6 +46,9 @@ import { newSeed, surprise } from "./surprise";
 import { warningFor } from "./weight";
 import type { FromWorker } from "./worker";
 import "./designer.css";
+
+/** With more buildings than this the page would stand still for the score. */
+const BIG_MAP = 40_000;
 
 const isPhone = () => matchMedia("(pointer: coarse)").matches;
 
@@ -167,6 +172,10 @@ function Studio({ link }: { link: FromLink }) {
     warning: string;
   } | null>(null);
 
+  const [mapScore, setMapScore] = useState<Score | null>(null);
+  /** The weak spots of one rule of the score, while someone looks at them. */
+  const [tour, setTour] = useState<Tour | null>(null);
+
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLDivElement>(null);
   const signs = useRef<HTMLCanvasElement>(null);
@@ -186,6 +195,8 @@ function Studio({ link }: { link: FromLink }) {
   latest.current = values;
   const madeNow = useRef(made);
   madeNow.current = made;
+  const tourNow = useRef(tour);
+  tourNow.current = tour;
   const chosenNow = useRef(chosen);
   chosenNow.current = chosen;
   const codeNow = useRef<string | undefined>(undefined);
@@ -253,6 +264,8 @@ function Studio({ link }: { link: FromLink }) {
           if (fit) v.showAll();
           city.current = null;
           setLabels([]);
+          setMapScore(null);
+          setTour(null);
           setBusy({ text: "Laying the roads", part: done / total });
         } else if (step.type === "ground") {
           setLabels(v.labels);
@@ -350,7 +363,8 @@ function Studio({ link }: { link: FromLink }) {
         const now = latest.current;
         // Those icons stand for places on the street.
         const places = now["show-places"] !== false && now["show-level"] === "street";
-        icons.draw(signs.current, v, places, now["show-transit"] === true);
+        const lines = now["show-transit"] === true;
+        icons.draw(signs.current, v, { places, lines, tour: tourNow.current });
       }
       const list = names.current?.children;
       if (list) {
@@ -415,6 +429,16 @@ function Studio({ link }: { link: FromLink }) {
     return () => clearTimeout(timer);
   }, [live, dirty, values, run]);
 
+  // The score of a normal map takes a blink. That of a very big one waits until someone asks for it.
+  const scored = info !== null && (info.buildings < BIG_MAP || open.has("Score"));
+  useEffect(() => {
+    if (!scored || !info) return;
+    const timer = setTimeout(() => {
+      if (city.current && madeNow.current) setMapScore(scoreMap(city.current, madeNow.current));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [scored, info]);
+
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => setMessage(null), 7000);
@@ -477,6 +501,14 @@ function Studio({ link }: { link: FromLink }) {
   const lookAt = (camera: Camera | null) => {
     if (camera && view.current) view.current.camera = camera;
     saveSoon();
+  };
+  const goOnTour = (check: Check, at: number) => {
+    const v = view.current;
+    const s = check.spots[at];
+    if (!v || !s) return;
+    lookAt({ x: s.x, y: s.y, height: limitZoom(v, s.height ?? 450) });
+    setTour({ check, at });
+    setPanel(null);
   };
   const goToSpot = () => {
     const v = view.current;
@@ -897,11 +929,18 @@ function Studio({ link }: { link: FromLink }) {
               <span>
                 {fps} fps · {info.buildings.toLocaleString("en")} buildings · made in{" "}
                 {(info.ms / 1000).toFixed(info.ms < 950 ? 2 : 1)} s · {info.code}
+                {mapScore && ` · score ${mapScore.total}`}
               </span>
             )
           )}
         </div>
         <div className="cod-narrow-only cod-bottom">{regenerate}</div>
+        {tour && (
+          <TourBar
+            tour={tour}
+            onGo={(at) => (at === null ? setTour(null) : goOnTour(tour.check, at))}
+          />
+        )}
         {(drift || message) && (
           <div className="cod-message" role="status">
             {drift ? (
@@ -958,6 +997,20 @@ function Studio({ link }: { link: FromLink }) {
               Copy
             </button>
           </form>
+          <section className="cod-group">
+            <h3>
+              <button
+                type="button"
+                aria-expanded={open.has("Score")}
+                onClick={() => toggleGroup("Score")}
+              >
+                <span>Score</span>
+                {mapScore && <span className="cod-count">{mapScore.total}</span>}
+                <span aria-hidden="true">{open.has("Score") ? "−" : "+"}</span>
+              </button>
+            </h3>
+            {open.has("Score") && <Scores score={mapScore} onShow={(c) => goOnTour(c, 0)} />}
+          </section>
           <Groups
             settings={LOOK_SETTINGS}
             values={values}
