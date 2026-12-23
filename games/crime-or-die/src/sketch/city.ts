@@ -20,8 +20,9 @@ import {
   type PolySet,
   tightBox,
 } from "../map/poly";
-import { defaults, isOpen, numberOf, type Settings, SUBURBS, ZONES } from "../map/settings";
+import { defaults, isOpen, isWild, numberOf, type Settings, SUBURBS, ZONES } from "../map/settings";
 import { streets } from "../map/streets";
+import { wildAt } from "../map/terrain";
 import { CAR_WIDTH, measure, THINGS } from "../map/things";
 import {
   type Built,
@@ -54,8 +55,9 @@ import {
   withoutSlivers,
 } from "./clip";
 import { type Guess, guessAt } from "./guess";
+import { terrainOf } from "./land";
 import { insideFrame } from "./osm";
-import type { Ring, Sketch } from "./sketch";
+import { inShape, type Ring, type Sketch } from "./sketch";
 
 /** What differs from the generator's own defaults. Real streets are narrower than generated ones. */
 export const SKETCH_DEFAULTS: Settings = {
@@ -75,8 +77,10 @@ export interface SketchOptions {
   fillStreets: boolean;
   /** Roadblocks where a road runs over the edge of the map. */
   roadblocks: boolean;
+  /** How high the land is, compared with the real world. 1 is as it is, 0 is flat. */
+  mountains: number;
 }
-export const SKETCH_OPTIONS: SketchOptions = { fillStreets: true, roadblocks: true };
+export const SKETCH_OPTIONS: SketchOptions = { fillStreets: true, roadblocks: true, mountains: 1 };
 
 /** What the page tells about a map, besides the city itself. */
 export interface SketchReport {
@@ -248,14 +252,23 @@ function toTheEdge({ roads, width, height }: Sketch): Sketch["roads"] {
   });
 }
 
+/** All kinds of nature together. The terrain knows which one lies where. */
+const WILD = 1000;
+/** A town smaller than this part of its block still counts from this many square metres on. */
+const HAMLET = 6000;
+
 /** Zone shapes without overlap: a later one takes the ground from an earlier one. */
-function zonesOf(sketch: Sketch): Map<number, Paths> {
+function zonesOf(sketch: Sketch, frame: Paths): Map<number, Paths> {
   const out = new Map<number, Paths>();
+  const kindOf = (i: number): number => {
+    const zone = sketch.areas[i]?.zone ?? -1;
+    return isWild(zone) ? WILD : zone;
+  };
   for (let i = 0; i < sketch.areas.length; ) {
-    const { zone } = sketch.areas[i] as (typeof sketch.areas)[number];
+    const zone = kindOf(i);
     let j = i;
-    while (sketch.areas[j]?.zone === zone) j++;
-    const run = areaOf(sketch.areas.slice(i, j).map((a) => a.shape));
+    while (kindOf(j) === zone) j++;
+    const run = both(areaOf(sketch.areas.slice(i, j).map((a) => a.shape)), frame);
     for (const [other, paths] of out) if (other !== zone) out.set(other, minus(paths, run));
     out.set(zone, union([...(out.get(zone) ?? []), ...run]));
     i = j;
@@ -267,7 +280,21 @@ function zonesOf(sketch: Sketch): Map<number, Paths> {
 class Pieces {
   private readonly all: { paths: Paths; box: [number, number, number, number] }[];
   constructor(paths: Paths) {
-    this.all = parts(paths).map((p) => ({ paths: p, box: extentOf(p) }));
+    this.all = parts(paths).flatMap((p) => {
+      const [x0, y0, x1, y1] = extentOf(p);
+      const whole = { paths: p, box: [x0, y0, x1, y1] as [number, number, number, number] };
+      if (p.reduce((n, path) => n + path.length, 0) < 300) return [whole];
+      // The edge of a forest has thousands of corners, and a block only touches a few of them.
+      const out: (typeof whole)[] = [];
+      for (let x = x0; x < x1; x += 300) {
+        const column = both(p, box(x, y0, Math.min(x + 300, x1), y1));
+        for (let y = y0; column.length > 0 && y < y1; y += 300) {
+          const tile = both(column, box(x, y, Math.min(x + 300, x1), Math.min(y + 300, y1)));
+          if (tile.length > 0) out.push({ paths: tile, box: extentOf(tile) });
+        }
+      }
+      return out;
+    });
   }
   near(block: Paths): Paths {
     const [x0, y0, x1, y1] = extentOf(block);
@@ -306,8 +333,28 @@ function buildable(p: Poly, pavement: (tag: number) => number, tries = 6): Poly[
 
 /** The four zones of a town without zones drawn on it, busiest first. */
 const TOWN = [0, 1, 3, 2];
-const GRASS = ZONES.indexOf("grassland");
 const SQUARE = ZONES.indexOf("square");
+
+/** The squares of the grid of guesses where people live, as one area per zone. */
+function livedIn(sketch: Sketch): { zone: number; ground: Pieces }[] {
+  const { guess } = sketch;
+  if (!guess) return [];
+  const squares = new Map<number, Paths>();
+  for (let k = 0; k < guess.zones.length; ) {
+    const zone = guess.zones[k] as number;
+    let end = k + 1;
+    // As long as it goes in this row.
+    while (end % guess.across !== 0 && guess.zones[end] === zone) end++;
+    if (zone >= 0 && !isWild(zone)) {
+      const x = (k % guess.across) * guess.cell - sketch.width / 2;
+      const y = Math.floor(k / guess.across) * guess.cell - sketch.height / 2;
+      const strip = box(x, y, x + (end - k) * guess.cell, y + guess.cell);
+      squares.set(zone, [...(squares.get(zone) ?? []), ...strip]);
+    }
+    k = end;
+  }
+  return [...squares].map(([zone, paths]) => ({ zone, ground: new Pieces(union(paths)) }));
+}
 
 /** What most of a block is, by the grid of guesses. -1: nobody knows. */
 function guessFor(p: Poly, guess: Guess, width: number, height: number): number {
@@ -358,7 +405,8 @@ export function* generateSketch(
   const pavement = numberOf(settings, "pavement-width");
   const [hw, hh] = [sketch.width / 2, sketch.height / 2];
   const coast = frameOf(sketch);
-  yield { type: "coast", coasts: [coast], bridges: [], widths, pavement };
+  const terrain = terrainOf(sketch, options.mountains, seedOf(settings, "islands"));
+  yield { type: "coast", coasts: [coast], bridges: [], widths, pavement, terrain };
 
   const frame = box(-hw, -hh, hw, hh);
   const cuts = both(areaOf(sketch.cuts), frame);
@@ -381,7 +429,10 @@ export function* generateSketch(
 
   const roads = new RoadMap(sketch, widths);
   const free = minus(minus(minus(frame, asphalt), water), beach);
-  const zoned = [...zonesOf(sketch)].map(([zone, paths]) => ({ zone, ground: new Pieces(paths) }));
+  const zoned = [...zonesOf(sketch, frame)].map(([zone, paths]) => ({
+    zone,
+    ground: new Pieces(paths),
+  }));
   const bustle = new Bustle(sketch);
   const rng = new Rng(seedOf(settings, "streets"), 60);
   const order = numberOf(settings, "street-order");
@@ -396,28 +447,48 @@ export function* generateSketch(
     });
     return p;
   };
+  /** Nature in tiles, so only what is on the screen has to grow its trees. */
+  const addWild = (paths: Paths) => {
+    const pieces = sizeOf(paths) > 70_000 ? tiles(paths, 250) : solid(paths);
+    for (const p of pieces) {
+      if (area(p) >= 12) blocks.push({ p: tagged(p), zone: wildAt(terrain, ...centroid(p)) });
+    }
+  };
   const addBlock = (paths: Paths, zone: number) => {
+    if (zone === WILD) return addWild(paths);
     for (const p of solid(withoutSlivers(paths, NARROW / 2))) {
       if (area(p) >= 120) blocks.push({ p: tagged(p), zone });
     }
   };
-  for (const block of parts(free)) {
+  /** Gives every zone its part of a block. Returns what nobody claimed. */
+  const share = (block: Paths, among: typeof zoned): Paths => {
     let rest = block;
-    for (const { zone, ground: all } of zoned) {
+    for (const { zone, ground: all } of among) {
       const ground = all.near(rest);
       if (ground.length === 0) continue;
       const inside = both(rest, ground);
-      const share = sizeOf(inside) / Math.max(1, sizeOf(rest));
-      if (share < 0.12) continue;
-      if (share > 0.75) {
+      const [mine, whole] = [sizeOf(inside), Math.max(1, sizeOf(rest))];
+      if (mine < whole * 0.12 && mine < HAMLET) continue;
+      // Nearly all of it: then the edges are not worth a border.
+      if (mine > whole * 0.75 && whole - mine < HAMLET) {
         addBlock(rest, zone);
-        rest = [];
-        break;
+        return [];
       }
       addBlock(inside, zone);
       rest = minus(rest, ground);
     }
-    if (rest.length > 0) addBlock(rest, -1);
+    return rest;
+  };
+  const lived = livedIn(sketch);
+  for (const block of parts(free)) {
+    let rest = share(block, zoned);
+    if (rest.length === 0) continue;
+    if (sketch.guess && sizeOf(rest) > 40_000) {
+      // Too big for one answer: houses where the houses are, and nature in between.
+      rest = share(rest, lived);
+      if (rest.length > 0) addWild(rest);
+    } else if (sketch.wild !== undefined) addWild(rest);
+    else addBlock(rest, -1);
   }
 
   const busy = blocks.map(({ p }) => bustle.at(...centroid(p)));
@@ -425,8 +496,8 @@ export function* generateSketch(
     blocks.forEach((b, i) => {
       if (b.zone >= 0) return;
       const zone = guessFor(b.p, sketch.guess as Guess, sketch.width, sketch.height);
-      // Nothing stands on it in the real world. In a town that is a square, outside it a field.
-      const bare = zone === GRASS && area(b.p) < 9000 && (busy[i] as number) > 1500;
+      // Nothing stands on it in the real world. In a town that is a square, outside it nature.
+      const bare = isWild(zone) && area(b.p) < 9000 && (busy[i] as number) > 1500;
       b.zone = bare ? SQUARE : zone;
     });
   }
@@ -451,6 +522,7 @@ export function* generateSketch(
   const packed = new PolyList();
   const list = {
     push(p: Poly, zone: number) {
+      if (isWild(zone)) return packed.push(p, zone);
       for (const piece of buildable(p, (tag) => pavementOf(tag, pavement, zone))) {
         packed.push(piece, zone);
       }
@@ -550,7 +622,8 @@ export function* generateSketch(
         (numberOf(settings, t.setting) * (lines[i]?.all ?? 0)) / (STANDARD[i] ?? Infinity),
       ),
     ),
-    code: codeOf([island], []),
+    terrain,
+    code: codeOf([island], [], terrain),
   };
   yield { type: "done", city };
   return {
@@ -585,8 +658,26 @@ export function makeSketchCity(
   }
 }
 
+/** An island in a frame of nothing but water. Then the sea can go on for ever. */
+function inTheSea({ width, height, cuts }: Sketch): boolean {
+  const [hw, hh] = [width / 2 - 2, height / 2 - 2];
+  for (let i = -20; i <= 20; i++) {
+    for (const [x, y] of [
+      [(i / 20) * hw, -hh],
+      [(i / 20) * hw, hh],
+      [-hw, (i / 20) * hh],
+      [hw, (i / 20) * hh],
+    ] as [number, number][]) {
+      if (!cuts.some((shape) => inShape(shape, x, y))) return false;
+    }
+  }
+  return true;
+}
+
 /** The whole map as one flat "island", so everything that works on islands works on it. */
-function frameOf({ name, width, height, base }: Sketch): Coast {
+function frameOf(sketch: Sketch): Coast {
+  const { name, width, height } = sketch;
+  const sea = sketch.base === "water" || inTheSea(sketch);
   const [hw, hh] = [width / 2, height / 2];
   const corners: Ring = [-hw, -hh, hw, -hh, hw, hh, -hw, hh];
   const shore: number[] = [];
@@ -614,7 +705,7 @@ function frameOf({ name, width, height, base }: Sketch): Coast {
     drop: none(),
     quays: [],
     groynes: [],
-    edge: base === "land" ? "void" : "sea",
+    edge: sea ? "sea" : "void",
   };
 }
 

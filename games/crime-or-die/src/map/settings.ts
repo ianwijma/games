@@ -66,23 +66,59 @@ export const ZONES = [
   "wetland",
   "cemetery",
   "square",
+  // From all over the world.
+  "jungle",
+  "savanna",
+  "desert",
+  "red-desert",
+  "salt-flat",
+  "bushland",
+  "pine-forest",
+  "tundra",
+  "snow",
+  "rock",
+  "lava",
+  "mangrove",
+  "rice-fields",
+  "plantation",
+  "medina",
+  "shanty-town",
+  "village",
 ] as const;
 export type ZoneName = (typeof ZONES)[number];
 export const PARKS = 8;
 export const SUBURBS = 4;
 /** The generator hands out the zones before this one. The panel and the link know only those. */
 export const SKETCH_ZONES = PARKS + 1;
-/** Zones without lots: one piece of ground, laid out as a whole. */
-const OPEN: ZoneName[] = [
-  "parks",
-  "railway",
+/**
+ * Nature: no kerbs, no pavement and no straight borders. Which one lies where comes from the terrain
+ * of the city (`Terrain.zones`), so one runs over into the other.
+ */
+export const WILD_ZONES = [
   "grassland",
   "woodland",
   "wetland",
-  "cemetery",
-  "square",
-];
-export const isOpen = (zone: number): boolean => OPEN.includes(ZONES[zone] as ZoneName);
+  "jungle",
+  "savanna",
+  "desert",
+  "red-desert",
+  "salt-flat",
+  "bushland",
+  "pine-forest",
+  "tundra",
+  "snow",
+  "rock",
+  "lava",
+  "mangrove",
+  "rice-fields",
+  "plantation",
+] as const satisfies ZoneName[];
+const WILD = new Set<number>(WILD_ZONES.map((name) => ZONES.indexOf(name)));
+export const isWild = (zone: number): boolean => WILD.has(zone);
+/** Zones without lots: one piece of ground, laid out as a whole. */
+const OPEN: ZoneName[] = ["parks", "railway", "cemetery", "square"];
+export const isOpen = (zone: number): boolean =>
+  isWild(zone) || OPEN.includes(ZONES[zone] as ZoneName);
 
 export const ZONE_LABELS: Record<ZoneName, string> = {
   downtown: "Downtown",
@@ -106,6 +142,23 @@ export const ZONE_LABELS: Record<ZoneName, string> = {
   wetland: "Wetland",
   cemetery: "Cemetery",
   square: "Square",
+  jungle: "Jungle",
+  savanna: "Savanna",
+  desert: "Sand desert",
+  "red-desert": "Red desert",
+  "salt-flat": "Salt flat",
+  bushland: "Bushland",
+  "pine-forest": "Pine forest",
+  tundra: "Tundra",
+  snow: "Snow and ice",
+  rock: "Rock",
+  lava: "Lava field",
+  mangrove: "Mangrove",
+  "rice-fields": "Rice fields",
+  plantation: "Plantation",
+  medina: "Desert town",
+  "shanty-town": "Shanty town",
+  village: "Village huts",
 };
 
 type Extra = Partial<Pick<NumberSetting, "unit" | "hint" | "curve">>;
@@ -122,6 +175,8 @@ function num(
 ): NumberSetting {
   return { kind: "number", group, name, label, value, low, high, min, max, step, ...extra };
 }
+
+const NO_LOTS = [0, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0];
 
 /** Starting values per zone, from docs/crime-or-die/map.md section 1. */
 const ZONE_START: Record<ZoneName, number[]> = {
@@ -148,6 +203,23 @@ const ZONE_START: Record<ZoneName, number[]> = {
   wetland: [0, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0],
   cemetery: [0, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0],
   square: [0, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0],
+  jungle: NO_LOTS,
+  savanna: NO_LOTS,
+  desert: NO_LOTS,
+  "red-desert": NO_LOTS,
+  "salt-flat": NO_LOTS,
+  bushland: NO_LOTS,
+  "pine-forest": NO_LOTS,
+  tundra: NO_LOTS,
+  snow: NO_LOTS,
+  rock: NO_LOTS,
+  lava: NO_LOTS,
+  mangrove: NO_LOTS,
+  "rice-fields": NO_LOTS,
+  plantation: NO_LOTS,
+  medina: [0, 2, 3, 56, 90, 26, 26, 84, 0, 34, 2, 30, 14],
+  "shanty-town": [0, 1, 3, 52, 80, 20, 20, 80, 0, 50, 3, 45, 8],
+  village: [0, 1, 1, 110, 170, 34, 34, 22, 6, 0, 14, 0, 0],
 };
 
 /** What kinds of park there are, and what is in them. The numbers are compared with each other. */

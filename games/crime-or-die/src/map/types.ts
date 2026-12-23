@@ -1,5 +1,6 @@
 /** What the map maker makes. Metres; x runs east and y runs south; (0, 0) is the main island. */
 import type { PolySet } from "./poly";
+import type { Terrain } from "./terrain";
 
 /** Road classes, also the tags on the edges of blocks. */
 export const ROAD = { none: 0, highway: 1, boulevard: 2, avenue: 3, street: 4 } as const;
@@ -240,13 +241,22 @@ export interface City {
   /** For street things: the seed of that step and how many of each kind. */
   thingSeed: number;
   thingCounts: number[];
+  /** Only on a map made from a sketch: hills and nature. Without it the map is flat. */
+  terrain?: Terrain;
   /** Same code on two devices = exactly the same map. */
   code: string;
 }
 
 /** What the generator hands out while it works, in this order. */
 export type Step =
-  | { type: "coast"; coasts: Coast[]; bridges: Bridge[]; widths: Widths; pavement: number }
+  | {
+      type: "coast";
+      coasts: Coast[];
+      bridges: Bridge[];
+      widths: Widths;
+      pavement: number;
+      terrain?: Terrain;
+    }
   | { type: "ground"; ground: Ground }
   | { type: "built"; built: Built }
   | { type: "done"; city: City };

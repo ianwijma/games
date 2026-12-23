@@ -212,7 +212,7 @@ function walking(
   fence(out, land, gates, 5);
 }
 
-export function forest(out: Extras, land: Poly, urban: boolean, rules: ParkRules, rng: Rng) {
+function forest(out: Extras, land: Poly, urban: boolean, rules: ParkRules, rng: Rng) {
   const [cx, cy] = centroid(land);
   const half = rules.half * 0.75;
   const start = rng.range(0, TAU);

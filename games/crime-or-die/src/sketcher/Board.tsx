@@ -3,8 +3,8 @@
  * wheel or the right mouse button move the paper, whatever the tool is.
  */
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import { type Ring, type Shape, type Sketch, simpler } from "../sketch/index";
-import { erase, ROAD_COLOURS, ROAD_WIDE, snap, type Tool, ZONE_COLOURS } from "./edit";
+import { type Hill, type Ring, type Shape, type Sketch, simpler } from "../sketch/index";
+import { erase, HILL_NAMES, ROAD_COLOURS, ROAD_WIDE, snap, type Tool, ZONE_COLOURS } from "./edit";
 
 /** A picture under the drawing, to trace. It never leaves this browser. */
 export interface Picture {
@@ -23,6 +23,7 @@ interface Props {
   tool: Tool;
   road: number;
   zone: number;
+  hill: Pick<Hill, "kind" | "high">;
   picture: Picture | null;
   onChange: (sketch: Sketch) => void;
   ref?: React.Ref<BoardHandle>;
@@ -75,6 +76,12 @@ export function Board(props: Props) {
       onChange({ ...sketch, areas: [...sketch.areas, { zone, shape: [line] }] });
     } else if (tool === "water") onChange({ ...sketch, cuts: [...sketch.cuts, [line]] });
     else if (tool === "beach") onChange({ ...sketch, beaches: [...sketch.beaches, [line]] });
+    else if (tool === "hill") {
+      onChange({
+        ...sketch,
+        hills: [...(sketch.hills ?? []), { ...now.current.hill, ring: line }],
+      });
+    }
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: another tool starts afresh
@@ -311,6 +318,12 @@ function paint(
   const sea = sketch.base === "water";
   c.fillStyle = sea ? WATER : LAND;
   c.fillRect(-width / 2, -height / 2, width, height);
+  if (sketch.wild !== undefined && !sea) {
+    c.globalAlpha = 0.4;
+    c.fillStyle = ZONE_COLOURS[sketch.wild] as string;
+    c.fillRect(-width / 2, -height / 2, width, height);
+    c.globalAlpha = 1;
+  }
   if (sketch.guess) {
     // What the real buildings say. Faint, because a drawn zone wins from it.
     const { cell, across, zones } = sketch.guess;
@@ -340,6 +353,24 @@ function paint(
     c.fill("evenodd");
   }
   c.globalAlpha = 1;
+  for (const { ring, kind, high } of sketch.hills ?? []) {
+    // Like on a paper map: the foot, two lines further up, and how high the top is.
+    let [x, y] = [0, 0];
+    for (let i = 0; i < ring.length; i += 2) {
+      x += ((ring[i] as number) * 2) / ring.length;
+      y += ((ring[i + 1] as number) * 2) / ring.length;
+    }
+    c.strokeStyle = kind === "volcano" ? "#ff8a5c" : "#d9c7a0";
+    c.lineWidth = 1.5 / scale;
+    for (const part of [1, 0.66, 0.33]) {
+      trace([ring.map((v, i) => (i % 2 ? y + (v - y) * part : x + (v - x) * part))], true);
+      c.stroke();
+    }
+    c.fillStyle = "#fff";
+    c.textAlign = "center";
+    c.font = `600 ${13 / scale}px system-ui, sans-serif`;
+    c.fillText(`${HILL_NAMES[kind]} ${high} m`, x, y);
+  }
   if (picture) {
     // Over the ground and under the roads, so you see what you trace.
     const high = (picture.width * picture.image.height) / picture.image.width;
@@ -375,7 +406,7 @@ function paint(
       ? sea
         ? "#8a7a9c"
         : "#5b9be0"
-      : tool === "beach"
+      : tool === "beach" || tool === "hill"
         ? "#e2bd86"
         : (ZONE_COLOURS[zone] as string)
     : (ROAD_COLOURS[road] as string);

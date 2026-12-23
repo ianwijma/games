@@ -1,6 +1,6 @@
 /** Pick a piece of the world: search, move the map under the frame, choose how big. */
 import { useEffect, useRef, useState } from "react";
-import { CREDIT, type Place, type Sketch } from "../sketch/index";
+import { CREDIT, isRegion, type Place, type Sketch } from "../sketch/index";
 import { type Found, fetchSketch, search, tileUrl } from "./sources";
 
 const TILE = 256;
@@ -26,12 +26,36 @@ interface Look {
   zoom: number;
 }
 
-export function Pick({ onPick }: { onPick: (sketch: Sketch) => void }) {
+/** Places that show what it can do: name, latitude, longitude, kilometres. */
+const EXAMPLES: [string, number, number, number][] = [
+  ["Amsterdam", 52.3702, 4.8952, 2.4],
+  ["Hawaii, Big Island", 19.6, -155.5, 150],
+  ["Uluru", -25.345, 131.036, 9],
+  ["Rio de Janeiro", -22.9885, -43.248, 2.4],
+  ["Marrakech", 31.6295, -7.9811, 2.2],
+  ["Mount Everest", 27.9881, 86.925, 30],
+  ["Manhattan", 40.7075, -74.01, 2.4],
+  ["Bali", -8.45, 115.15, 130],
+  ["Iceland, south", 63.75, -19.3, 120],
+  ["Nairobi", -1.2864, 36.8172, 3],
+];
+
+/** The slider runs from a neighbourhood to a big island, so every step makes it a bit bigger. */
+const LEAST = 0.8;
+const MOST = 250;
+const toSlide = (km: number) => (Math.log(km / LEAST) / Math.log(MOST / LEAST)) * 100;
+const fromSlide = (v: number) => LEAST * (MOST / LEAST) ** (v / 100);
+const round = (km: number) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(km));
+/** A neighbourhood gets a bit bigger than life, so cars fit in its streets. An island shrinks. */
+const mapSize = (km: number) => round(Math.min(km * 1.3, 7 + km / 60));
+
+export function Pick({ onPick }: { onPick: (sketch: Sketch, region: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [look, setLook] = useState<Look>({ lat: 52.3702, lon: 4.8952, zoom: 14 });
   const [km, setKm] = useState(2.4);
-  const [stretch, setStretch] = useState(1.3);
+  /** How wide the map becomes, in kilometres. */
+  const [mapKm, setMapKm] = useState(mapSize(2.4));
   const [text, setText] = useState("");
   const [name, setName] = useState("Amsterdam");
   const [found, setFound] = useState<Found[] | null>(null);
@@ -124,10 +148,18 @@ export function Pick({ onPick }: { onPick: (sketch: Sketch) => void }) {
     };
   }, []);
 
-  const go = (f: Found) => {
-    setLook({ lat: f.lat, lon: f.lon, zoom: zoomFor(f.lat, km) });
-    setName(f.name);
+  const show = (called: string, lat: number, lon: number, wide: number) => {
+    setKm(wide);
+    setMapKm(mapSize(wide));
+    setLook({ lat, lon, zoom: zoomFor(lat, wide) });
+    setName(called);
     setFound(null);
+  };
+  const go = (f: Found) => {
+    // An island or a park fits whole. Of a city or a country you get the middle.
+    const whole = f.km > 0.8 && f.km < MOST && !/city|town/i.test(f.kind);
+    if (whole) show(f.name, ...f.middle, round(Math.min(MOST, Math.max(LEAST, f.km * 1.1))));
+    else show(f.name, f.lat, f.lon, 2.4);
   };
   const find = async () => {
     if (text.trim() === "") return;
@@ -149,11 +181,10 @@ export function Pick({ onPick }: { onPick: (sketch: Sketch) => void }) {
     setProblem(null);
     const wide = km * 1000;
     const { lat, lon } = now.current;
-    const place: Place = { name, lat, lon, width: wide, height: wide, stretch };
+    const place: Place = { name, lat, lon, width: wide, height: wide, stretch: mapKm / km };
     try {
       const sketch = await fetchSketch(place, control.signal);
-      if (sketch.roads.length === 0) setProblem("There are no streets in this frame.");
-      else onPick(sketch);
+      onPick(sketch, isRegion(place));
     } catch (e) {
       if (!control.signal.aborted) setProblem((e as Error).message);
     }
@@ -202,31 +233,41 @@ export function Pick({ onPick }: { onPick: (sketch: Sketch) => void }) {
           </button>
         </form>
         <label className="cos-slide">
-          <span>Area: {km.toFixed(1)} km</span>
+          <span>Area: {km} km</span>
           <input
             type="range"
-            min={0.8}
-            max={6}
-            step={0.2}
-            value={km}
+            min={0}
+            max={100}
+            step={1}
+            value={toSlide(km)}
             onChange={(e) => {
-              const wide = Number(e.target.value);
+              const wide = round(fromSlide(Number(e.target.value)));
               setKm(wide);
+              setMapKm(mapSize(wide));
               setLook((l) => ({ ...l, zoom: zoomFor(l.lat, wide) }));
             }}
           />
         </label>
-        <label className="cos-slide" title="Bigger than life, so narrow old streets fit cars">
-          <span>Enlarge: {stretch.toFixed(1)}×</span>
+        <label className="cos-slide">
+          <span>
+            Map: {mapKm} km ({km > mapKm ? `1 : ${round(km / mapKm)}` : `${round(mapKm / km)}×`})
+          </span>
           <input
             type="range"
             min={1}
-            max={2}
+            max={12}
             step={0.1}
-            value={stretch}
-            onChange={(e) => setStretch(Number(e.target.value))}
+            value={mapKm}
+            onChange={(e) => setMapKm(Number(e.target.value))}
           />
         </label>
+        <div className="cos-row cos-examples" role="toolbar" aria-label="Places to try">
+          {EXAMPLES.map(([called, lat, lon, wide]) => (
+            <button key={called} type="button" onClick={() => show(called, lat, lon, wide)}>
+              {called}
+            </button>
+          ))}
+        </div>
       </div>
       <div className="cos-world" ref={box}>
         {tiles.map((t) => (

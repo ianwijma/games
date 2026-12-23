@@ -281,6 +281,100 @@ const PICTURES = {
     }
     disc(pen, 16, 16, 3, "#6b4a2e");
   },
+  /** A star of branches, dark in the gaps, lighter to the top in the middle. */
+  pine: (pen: Pen) => {
+    for (const [r, colour] of [
+      [15, "#15302a"],
+      [11, "#21473a"],
+      [7, "#33604a"],
+    ] as const) {
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + r;
+        line(pen, colour, 15, 15, 15 + Math.cos(a) * r, 15 + Math.sin(a) * r, 3);
+      }
+    }
+    disc(pen, 15, 15, 2, "#5b8a66");
+  },
+  /** A cactus with arms, lying in its own shadow. */
+  cactus: (pen: Pen) => {
+    pen("#1f3a26", 12, 3, 8, 27);
+    pen("#3f6e42", 13, 4, 6, 25);
+    pen("#6a9a5c", 14, 5, 2, 23);
+    pen("#1f3a26", 3, 10, 10, 6);
+    pen("#3f6e42", 4, 11, 9, 4);
+    pen("#1f3a26", 3, 5, 6, 8);
+    pen("#3f6e42", 4, 6, 4, 7);
+    pen("#1f3a26", 19, 16, 10, 6);
+    pen("#3f6e42", 19, 17, 9, 4);
+    pen("#1f3a26", 23, 10, 6, 9);
+    pen("#3f6e42", 24, 11, 4, 8);
+  },
+  /** Flat and wide, with sky between the leaves. */
+  acacia: (pen: Pen) => {
+    for (const [x, y, r] of [
+      [9, 12, 8],
+      [21, 9, 8],
+      [22, 21, 8],
+      [10, 22, 7],
+    ] as const) {
+      blob(pen, x, y, r, ["#4a5226", "#6a7434", "#8f9648"], x);
+    }
+    line(pen, "#4a3524", 15, 16, 21, 10);
+    line(pen, "#4a3524", 15, 16, 10, 21);
+  },
+  /** Loose tufts of grey-green leaves on pale branches. */
+  gum: (pen: Pen) => {
+    for (const [x, y] of [
+      [7, 9],
+      [22, 7],
+      [25, 21],
+      [10, 24],
+    ] as const) {
+      line(pen, "#cfc4b4", 16, 16, x, y, 2);
+    }
+    for (const [x, y, r] of [
+      [8, 9, 7],
+      [22, 8, 7],
+      [24, 21, 7],
+      [10, 23, 7],
+      [16, 15, 5],
+    ] as const) {
+      blob(pen, x, y, r, ["#44523c", "#62745a", "#8a9a78"], y);
+    }
+  },
+  /** A big jungle crown: many small ones together. */
+  canopy: (pen: Pen) => {
+    blob(pen, 15, 15, 15, ["#0f2c1a", "#184425", "#235c30"], 2);
+    for (const [x, y, r] of [
+      [9, 9, 6],
+      [21, 8, 6],
+      [23, 20, 6],
+      [11, 21, 7],
+      [16, 14, 5],
+    ] as const) {
+      blob(pen, x, y, r, ["#174424", "#2a6a34", "#4d9444"], x + y);
+    }
+  },
+  /** Broad leaves in a star. */
+  banana: (pen: Pen) => {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      line(pen, "#2c5a24", 15, 15, 14 + c * 12, 14 + s * 12, 5);
+      line(pen, "#6aa03c", 15, 15, 15 + c * 12, 15 + s * 12, 3);
+      line(pen, "#a9c868", 16, 16, 16 + c * 11, 16 + s * 11, 1);
+    }
+  },
+  /** A round tuft of sharp dry grass. */
+  tuft: (pen: Pen) => {
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const r = 10 + (i % 3) * 2.5;
+      const colour = i % 3 === 0 ? "#8a7c40" : i % 3 === 1 ? "#b5a45a" : "#d6c67c";
+      line(pen, colour, 15, 15, 15 + Math.cos(a) * r, 15 + Math.sin(a) * r, 2);
+    }
+    disc(pen, 15, 15, 4, "#7a6c38");
+  },
   rock: (pen: Pen) => {
     blob(pen, 13, 17, 12, ["#3b3845", "#5a5665", "#847e8e"], 2);
     blob(pen, 22, 11, 7, ["#3b3845", "#625e6d", "#8d8797"], 4);
@@ -493,6 +587,11 @@ const FLAGS: Partial<Record<Picture, number>> = {
   bush: 1,
   palm: 1,
   rock: 1,
+  pine: 1,
+  acacia: 1,
+  gum: 1,
+  canopy: 1,
+  tuft: 1,
   // The bright part gives light.
   lamp: 2,
   fire: 2,

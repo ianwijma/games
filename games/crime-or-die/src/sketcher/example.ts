@@ -4,7 +4,7 @@ import { emptySketch, type Sketch } from "../sketch/sketch";
 
 /** Every zone once, with its name: to see what each one looks like. */
 export const ZONE_SAMPLES: Sketch = (() => {
-  const [across, down, size] = [7, 3, 300];
+  const [across, down, size] = [8, 5, 300];
   const [width, height] = [across * size, down * size];
   const left = (i: number) => i * size - width / 2;
   const top = (j: number) => j * size - height / 2;

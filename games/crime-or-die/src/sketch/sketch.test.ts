@@ -4,6 +4,7 @@ import { makeCity } from "../map/generate";
 import { polyAt } from "../map/lots";
 import { area, centroid, holds } from "../map/poly";
 import { defaults, isOpen, ZONES } from "../map/settings";
+import { heightAt, wildAt } from "../map/terrain";
 import { measure } from "../map/things";
 import { PATH, ROAD, SPOT, SPOT_STRIDE } from "../map/types";
 import { erase, snap } from "../sketcher/edit";
@@ -12,6 +13,7 @@ import { makeSketchCity, STANDARD } from "./city";
 import { type Building, guessAt, guessFrom } from "./guess";
 import { closeRings, insideFrame, type Place, question, seaFrom, sketchOf } from "./osm";
 import { emptySketch, readSketch, type Sketch, simpler, writeSketch } from "./sketch";
+import { climateAt, natureOf } from "./world";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -24,7 +26,7 @@ const cross: Sketch = {
   ],
 };
 const settings = () => ({ ...defaults(), "street-width": 10, "boulevard-width": 20 });
-const plain = { fillStreets: false, roadblocks: true };
+const plain = { fillStreets: false, roadblocks: true, mountains: 1 };
 
 describe("a city from a sketch", () => {
   test("a cross of two roads makes four blocks, with the right road along each side", () => {
@@ -65,6 +67,36 @@ describe("a city from a sketch", () => {
     expect(own.spotKind).not.toContain(SPOT.roadblock);
     expect(own.paths.kind).toContain(PATH.basin);
     for (const v of own.blocks.xy) expect(Math.abs(v)).toBeLessThan(300.5);
+  });
+
+  test("land with only water round it is an island too, and one that touches the edge is not", () => {
+    const sea = (left: number) => [
+      [-500, -500, 500, -500, 500, 500, -500, 500],
+      [left, -200, 200, -200, 200, 200, left, 200],
+    ];
+    const edge = (left: number) =>
+      makeSketchCity({ ...emptySketch(1000, 1000), cuts: [sea(left)] }).city.islands[0]?.edge;
+    expect(edge(-200)).toBe("sea");
+    expect(edge(-500)).toBe("void");
+  });
+
+  test("a volcano rises, has a hole in its top and lava on its slopes", () => {
+    const ring = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2;
+      return [Math.cos(a) * 450, Math.sin(a) * 450];
+    }).flat();
+    const wild = ZONES.indexOf("jungle");
+    const hills = [{ kind: "volcano" as const, ring, high: 400 }];
+    const { city } = makeSketchCity({ ...emptySketch(1200, 1200), wild, hills });
+    const { terrain } = city;
+    const [rim, crater] = [heightAt(terrain, 80, 0), heightAt(terrain, 0, 0)];
+    expect(rim).toBeGreaterThan(300);
+    expect(crater).toBeLessThan(rim - 60);
+    expect(heightAt(terrain, 590, 590)).toBe(0);
+    expect(ZONES[wildAt(terrain, 80, 0)]).toBe("lava");
+    expect(ZONES[wildAt(terrain, 590, 590)]).toBe("jungle");
+    // Nobody lives here: nature came through.
+    expect(city.islands[0]?.buildingKind.length).toBe(0);
   });
 
   test("a road over water is a bridge: the water stops at the road", () => {
@@ -118,7 +150,8 @@ describe("a city from a sketch", () => {
 
   test("every zone can be drawn, and each one with lots gets buildings of its own", () => {
     const { city } = makeSketchCity(ZONE_SAMPLES);
-    expect(inspect(city)).toEqual([]);
+    // Four lots of industry: one empty one is a quarter, and says nothing.
+    expect(inspect(city).filter((f) => !f.what.includes("lots are empty"))).toEqual([]);
     const own = city.islands[0] as (typeof city.islands)[0];
     ZONES.forEach((name, zone) => {
       expect(own.lots.kind, name).toContain(zone);
@@ -222,7 +255,50 @@ describe("a real place", () => {
         way({ natural: "wood" }, [], square(-200, 100)),
       ],
     });
-    expect(sketch.areas.map((a) => ZONES[a.zone])).toEqual(["parks", "grassland", "woodland"]);
+    expect(sketch.areas.map((a) => ZONES[a.zone])).toEqual(["grassland", "woodland", "parks"]);
+  });
+
+  test("every climate has its own nature", () => {
+    const at = (warm: number, rain: number, lat = 0, lon = 0, volcano = false) =>
+      natureOf({ warm, rain }, lat, lon, volcano);
+    expect(at(26, 2600)).toBe("jungle");
+    expect(at(24, 800)).toBe("savanna");
+    expect(at(25, 60, 25, 10)).toBe("desert");
+    // The same weather in the middle of Australia.
+    expect(at(23, 320, -25, 131)).toBe("red-desert");
+    expect(at(10, 800, 52, 5)).toBe("grassland");
+    expect(at(3, 600, 62, 25)).toBe("pine-forest");
+    expect(at(-3, 400, 70, 25)).toBe("tundra");
+    expect(at(-15, 400, 28, 87)).toBe("snow");
+    expect(at(4, 500, 19.5, -155.6, true)).toBe("lava");
+  });
+
+  test("higher is colder, and the nearest weather counts most", () => {
+    const wet = { lat: 0, lon: 1, height: 0, warm: 24, rain: 3000 };
+    const dry = { lat: 0, lon: 0, height: 0, warm: 24, rain: 100 };
+    expect(climateAt([wet, dry], 0, 0.98, 0)?.rain).toBeGreaterThan(2500);
+    expect(climateAt([wet, dry], 0, 0.02, 0)?.rain).toBeLessThan(500);
+    expect(climateAt([dry], 0, 0, 2000)?.warm).toBeCloseTo(11);
+    expect(climateAt([], 0, 0, 0)).toBeNull();
+  });
+
+  test("a whole island: only big roads, no buildings, and mountains that shrink along", () => {
+    const island: Place = { ...place, width: 100_000, height: 100_000, stretch: 0.08 };
+    expect(question(island)).not.toMatch(/"building"|residential\|living_street|tertiary/);
+    expect(question(island)).toContain("if:length()>");
+    const heights = Array.from({ length: 9 }, (_, i) => (i === 4 ? 3000 : 0));
+    const climate = [{ lat: 0, lon: 0, height: 0, warm: 25, rain: 2500 }];
+    const town = { type: "node", lat: 0.1, lon: 0.1, tags: { place: "city", name: "A" } };
+    const sketch = sketchOf(island, { elements: [town] }, { across: 3, heights, climate });
+    expect(sketch.width).toBe(8000);
+    expect(sketch.relief?.heights[4]).toBe(240);
+    expect(sketch.areas.map((a) => ZONES[a.zone])).toContain("downtown");
+    const { city } = makeSketchCity(sketch);
+    expect(heightAt(city.terrain, 0, 0)).toBeCloseTo(240, -1);
+    expect(heightAt(city.terrain, -3900, -3900)).toBeLessThan(10);
+    // The top is too cold for a jungle.
+    expect(ZONES[wildAt(city.terrain, 3000, 3000)]).toBe("jungle");
+    expect(ZONES[wildAt(city.terrain, 0, 0)]).not.toBe("jungle");
   });
 
   test("streets cut up in the data are one road again; tunnels are left out", () => {

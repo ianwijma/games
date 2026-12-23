@@ -6,16 +6,18 @@
 import {
   type City,
   defaults,
+  heightAt,
   type Label,
   type Life,
   measure,
   numberOf,
   type Settings,
   type Step,
+  type Terrain,
   type Totals,
   type Widths,
 } from "../map/index";
-import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
+import { LOOK_COLUMNS, lightAt, looksTexture, SURFACE } from "./art";
 import { bridgesMesh } from "./bridges";
 import {
   dropMesh,
@@ -199,6 +201,10 @@ export class CityView {
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
   private widths: Widths = [];
+  private terrain: Terrain | undefined;
+  private readonly land: WebGLTexture;
+  /** The longest side of a triangle on the ground, in metres. */
+  private finest = Number.POSITIVE_INFINITY;
   /** Nothing at all round the map, instead of the sea. */
   private endless = false;
   private frame = 0;
@@ -243,6 +249,8 @@ export class CityView {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LOOK_COLUMNS, lines, 0, gl.RGBA, gl.FLOAT, rows);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.land = gl.createTexture();
+    this.setTerrain(undefined);
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
   }
@@ -281,6 +289,29 @@ export class CityView {
     this.things.clear();
   }
 
+  /** Hills and nature as a texture, so every shader can look them up. */
+  private setTerrain(terrain: Terrain | undefined) {
+    const { gl } = this;
+    this.terrain = terrain;
+    // Somewhat coarser than the grid itself: enough to follow it, and light enough for a phone.
+    this.finest = terrain ? Math.max(30, terrain.cell * 1.6) : Number.POSITIVE_INFINITY;
+    const { across, down, heights, zones } = terrain ?? {
+      across: 1,
+      down: 1,
+      heights: new Float32Array(1),
+      zones: new Uint8Array(1),
+    };
+    const data = new Float32Array(across * down * 2);
+    for (let i = 0; i < across * down; i++) {
+      data[i * 2] = heights[i] as number;
+      data[i * 2 + 1] = zones[i] as number;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.land);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, across, down, 0, gl.RG, gl.FLOAT, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
   /** Adds a part of the city as the map maker hands it out. */
   add(step: Step) {
     const { gl } = this;
@@ -288,6 +319,7 @@ export class CityView {
       case "coast": {
         this.clear();
         this.endless = step.coasts.some((c) => c.edge === "void");
+        this.setTerrain(step.terrain);
         this.widths = step.widths;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const coast of step.coasts) {
@@ -298,7 +330,7 @@ export class CityView {
           all.y1 = Math.max(all.y1, own.y1);
           const margin = (own.x1 - own.x0) * 0.1 + 200;
           this.coasts.push({
-            mesh: makeMesh(gl, coastMesh(coast), GROUND_FIELDS),
+            mesh: makeMesh(gl, coastMesh(coast, this.finest), GROUND_FIELDS),
             bounds: boundsOf(coast.shore, margin),
           });
         }
@@ -314,9 +346,13 @@ export class CityView {
       }
       case "ground": {
         const bounds = boundsOf(step.ground.blocks.xy, 40);
-        this.blocks.push({ mesh: makeMesh(gl, blocksMesh(step.ground), GROUND_FIELDS), bounds });
+        const { finest } = this;
+        this.blocks.push({
+          mesh: makeMesh(gl, blocksMesh(step.ground, finest), GROUND_FIELDS),
+          bounds,
+        });
         this.roads.push({
-          mesh: makeMesh(gl, roadsMesh(step.ground, this.widths), ROAD_FIELDS),
+          mesh: makeMesh(gl, roadsMesh(step.ground, this.widths, finest), ROAD_FIELDS),
           bounds,
         });
         this.labels = [...this.labels, ...step.ground.labels];
@@ -325,10 +361,12 @@ export class CityView {
       case "built": {
         const { built } = step;
         const bounds = boundsOf(built.lots.xy, 10);
-        this.lots.push({ mesh: makeMesh(gl, lotsMesh(built), GROUND_FIELDS), bounds });
+        const lots = lotsMesh(built, this.finest);
+        this.lots.push({ mesh: makeMesh(gl, lots, GROUND_FIELDS), bounds });
         // Piers and ships lie outside every lot.
         const wide = boundsOf(built.paths.xy, 150);
-        this.paths.push({ mesh: makeMesh(gl, pathsMesh(built), GROUND_FIELDS), bounds: wide });
+        const paths = pathsMesh(built, this.finest);
+        this.paths.push({ mesh: makeMesh(gl, paths, GROUND_FIELDS), bounds: wide });
         this.fields.push({
           mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
           bounds: wide,
@@ -365,7 +403,8 @@ export class CityView {
   /** A finished city in one go. */
   addCity(city: City) {
     const { islands, bridges, widths, pavement } = city;
-    this.add({ type: "coast", coasts: islands, bridges, widths, pavement });
+    const { terrain } = city;
+    this.add({ type: "coast", coasts: islands, bridges, widths, pavement, terrain });
     for (const island of islands) {
       this.add({ type: "ground", ground: island });
       this.add({ type: "built", built: island });
@@ -428,12 +467,18 @@ export class CityView {
     const wide = this.width / this.height;
     const halfH = camera.height / 2;
     const halfW = halfH * wide;
+    // Land that lies lower than the middle is further away, so more of it fits on the screen.
+    const more = this.terrain ? 1.6 : 1;
     const view: Bounds = {
-      x0: camera.x - halfW,
-      y0: camera.y - halfH,
-      x1: camera.x + halfW,
-      y1: camera.y + halfH,
+      x0: camera.x - halfW * more,
+      y0: camera.y - halfH * more,
+      x1: camera.x + halfW * more,
+      y1: camera.y + halfH * more,
     };
+    const base = heightAt(this.terrain, camera.x, camera.y);
+    const { x, y, cell } = this.terrain ?? { x: 0, y: 0, cell: 1 };
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.land);
     // A camera far away with a narrow lens sees no lean; close by with a wide lens a lot.
     const lens = 0.06 + share("building-lean") * 1.3;
     const eye = halfH / lens;
@@ -454,6 +499,9 @@ export class CityView {
       gl.uniform1f(p.at("uDark"), dark);
       gl.uniform1f(p.at("uMpp"), mpp);
       gl.uniform1f(p.at("uZones"), zones);
+      gl.uniform1i(p.at("uLand"), 2);
+      gl.uniform4f(p.at("uLandAt"), x, y, cell, this.terrain ? (this.terrain.red ? 2 : 1) : 0);
+      gl.uniform1f(p.at("uBase"), base);
       return p;
     };
     const visible = (b: Bounds) =>
@@ -603,7 +651,8 @@ export class CityView {
     points.forEach(([x, y], i) => {
       f[i * 3] = x as number;
       f[i * 3 + 1] = y as number;
-      b.set([0, 255, 255, 0], i * 12 + 8);
+      // The water inside a map made from a sketch looks like this too, so you see no border.
+      b.set([this.terrain ? SURFACE.basin : SURFACE.sea, 255, 255, 0], i * 12 + 8);
     });
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.sea.buffer);
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, data);

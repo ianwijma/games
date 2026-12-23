@@ -6,7 +6,16 @@
 import { ZONES, type ZoneName } from "../map/settings";
 import { ROAD } from "../map/types";
 import { type Building, guessFrom } from "./guess";
-import { LIMIT, type Ring, type Shape, type Sketch, type SketchRoad, simpler } from "./sketch";
+import {
+  inShape,
+  LIMIT,
+  type Ring,
+  type Shape,
+  type Sketch,
+  type SketchRoad,
+  simpler,
+} from "./sketch";
+import { type Climate, climateAt, hasFlatRoofs, isRed, localKind, natureOf } from "./world";
 
 export const CREDIT = "© OpenStreetMap contributors";
 
@@ -30,12 +39,23 @@ export function boxOf({ lat, lon, width, height }: Place): [number, number, numb
   return [lat - up, lon - side, lat + up, lon + side];
 }
 
+/** From important to small. A bigger piece of the world gets fewer of them. */
 const ROADS =
-  "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian";
+  "motorway trunk primary secondary tertiary unclassified residential living_street pedestrian".split(
+    " ",
+  );
 const LAND =
   "forest|grass|meadow|recreation_ground|village_green|cemetery|allotments|farmland|farmyard|" +
-  "orchard|vineyard|greenhouse_horticulture|industrial|port|railway|quarry|depot|landfill";
-const LEISURE = "park|garden|golf_course|nature_reserve|pitch|sports_centre|common|stadium";
+  "orchard|vineyard|greenhouse_horticulture|industrial|port|railway|quarry|depot|landfill|" +
+  "salt_pond|paddy";
+const HOMES = "residential|commercial|retail";
+const LEISURE = "park|garden|golf_course|pitch|sports_centre|common|stadium";
+const NATURAL =
+  "water|beach|wood|scrub|heath|grassland|wetland|sand|dune|bare_rock|scree|glacier|shingle";
+
+/** From this many real metres on it is a region: towns come from their outline, not from houses. */
+const REGION = 6500;
+export const isRegion = ({ width, height }: Place): boolean => Math.max(width, height) > REGION;
 
 /**
  * The question for an Overpass server: only what the sketch uses. Of buildings, most of the data by
@@ -43,22 +63,44 @@ const LEISURE = "park|garden|golf_course|nature_reserve|pitch|sports_centre|comm
  */
 export function question(place: Place): string {
   const [s, w, n, e] = boxOf(place).map((v) => v.toFixed(5));
-  const area = [
-    `["natural"~"^(water|beach|wood|scrub|heath|grassland|wetland)$"]`,
-    `["waterway"~"^(riverbank|dock)$"]`,
-    `["landuse"~"^(${LAND}|basin|reservoir)$"]`,
-    `["leisure"~"^(${LEISURE})$"]`,
-    `["amenity"="grave_yard"]`,
-    `["highway"="pedestrian"]["area"="yes"]`,
-    `["place"="square"]`,
-  ];
+  const wide = Math.max(place.width, place.height);
+  const region = isRegion(place);
+  const upTo =
+    wide > 90_000 ? 4 : wide > 45_000 ? 5 : wide > 20_000 ? 6 : region ? 7 : ROADS.length;
+  const area = region
+    ? [
+        `["natural"~"^(${NATURAL})$"]`,
+        `["landuse"~"^(${LAND}|${HOMES}|basin|reservoir)$"]`,
+        `["leisure"~"^(park|golf_course)$"]`,
+      ]
+    : [
+        `["natural"~"^(${NATURAL})$"]`,
+        `["waterway"~"^(riverbank|dock)$"]`,
+        `["landuse"~"^(${LAND}|basin|reservoir)$"]`,
+        `["leisure"~"^(${LEISURE})$"]`,
+        `["amenity"="grave_yard"]`,
+        `["highway"="pedestrian"]["area"="yes"]`,
+        `["place"="square"]`,
+      ];
+  // Too small to see: anything with an outline shorter than this.
+  const least = region ? `(if:length()>${Math.round(wide / 32)})` : "";
+  const places = region ? "city|town|village|suburb" : "suburb|quarter|neighbourhood";
   return `[out:json][timeout:60][maxsize:268435456][bbox:${s},${w},${n},${e}];(
-way["highway"~"^(${ROADS})(_link)?$"]["area"!="yes"];
+way["highway"~"^(${ROADS.slice(0, upTo).join("|")})(_link)?$"]["area"!="yes"];
 way["natural"="coastline"];
-${area.map((a) => `way${a};relation["type"="multipolygon"]${a};`).join("\n")}
-node["place"~"^(suburb|quarter|neighbourhood)$"];
+${area.map((a) => `way${a}${least};relation["type"="multipolygon"]${a}${least};`).join("\n")}
+node["place"~"^(${places})$"];
+node["natural"="volcano"];
 );out geom qt;
-(way["building"];relation["building"];);out tags bb qt;`;
+${region ? "" : '(way["building"];relation["building"];);out tags bb qt;'}`;
+}
+
+/** What other sources know about a place. Without it the land is flat and green. */
+export interface Land {
+  /** Real metres above the sea, on a grid over the whole place, row by row from the northwest. */
+  across: number;
+  heights: number[];
+  climate: Climate[];
 }
 
 interface Spot {
@@ -96,12 +138,21 @@ const GROUND: [ZoneName, (t: Record<string, string>) => boolean][] = [
     "countryside",
     (t) => has("farmland|farmyard|orchard|vineyard|greenhouse_horticulture|allotments", t.landuse),
   ],
+  ["rice-fields", (t) => t.landuse === "paddy" || (t.landuse === "farmland" && t.crop === "rice")],
+  ["grassland", (t) => has("grass|meadow", t.landuse) || t.natural === "grassland"],
+  ["desert", (t) => has("sand|dune", t.natural)],
+  ["rock", (t) => has("bare_rock|scree|shingle", t.natural)],
+  ["bushland", (t) => has("scrub|heath", t.natural)],
+  ["woodland", (t) => t.landuse === "forest" || t.natural === "wood"],
+  ["snow", (t) => t.natural === "glacier"],
+  ["wetland", (t) => t.natural === "wetland"],
+  ["mangrove", (t) => t.natural === "wetland" && t.wetland === "mangrove"],
+  ["salt-flat", (t) => t.landuse === "salt_pond"],
+  ["suburbs", (t) => t.landuse === "residential"],
+  ["shopping", (t) => has("commercial|retail", t.landuse)],
   ["industry", (t) => has("industrial|port|quarry|depot|landfill", t.landuse)],
   ["railway", (t) => t.landuse === "railway"],
   ["parks", (t) => has(LEISURE, t.leisure) || has("recreation_ground|village_green", t.landuse)],
-  ["grassland", (t) => has("grass|meadow", t.landuse) || has("grassland|heath", t.natural)],
-  ["woodland", (t) => t.landuse === "forest" || has("wood|scrub", t.natural)],
-  ["wetland", (t) => t.natural === "wetland"],
   ["cemetery", (t) => t.landuse === "cemetery" || t.amenity === "grave_yard"],
   ["square", (t) => t.place === "square" || t.highway === "pedestrian"],
 ];
@@ -320,8 +371,54 @@ function joined(roads: { road: number; line: Ring; from: number; to: number }[])
   return roads.filter((_, i) => !gone.has(i)).map(({ road, line }) => ({ road, line }));
 }
 
+const middleOf = (ring: Ring): [number, number] => {
+  let [x, y] = [0, 0];
+  for (let i = 0; i < ring.length; i += 2) {
+    x += ring[i] as number;
+    y += ring[i + 1] as number;
+  }
+  return [(x * 2) / ring.length, (y * 2) / ring.length];
+};
+
+/**
+ * On a map of a whole island a town is a dot, and a game needs a town you can drive round in. So every
+ * city gets a middle with towers, and a town that nobody outlined gets a circle of houses.
+ */
+function townsOf(
+  towns: { x: number; y: number; kind: string }[],
+  areas: Sketch["areas"],
+  homes: ZoneName,
+  tropics: boolean,
+): Sketch["areas"] {
+  const round = (x: number, y: number, r: number): Shape => [
+    Array.from({ length: 14 }, (_, i) => {
+      const a = (i / 14) * Math.PI * 2;
+      const far = r * (0.86 + 0.14 * Math.sin(i * 2.3 + x));
+      return [Math.round(x + Math.cos(a) * far), Math.round(y + Math.sin(a) * far)];
+    }).flat(),
+  ];
+  const lived = new Set([ZONES.indexOf(homes), ZONES.indexOf("shopping")]);
+  const known = (x: number, y: number) =>
+    areas.some((a) => lived.has(a.zone) && inShape(a.shape, x, y));
+  const zone = (name: ZoneName) => ZONES.indexOf(name);
+  const out: Sketch["areas"] = [];
+  for (const { x, y, kind } of towns) {
+    if (kind === "city") {
+      out.push({ zone: zone(homes), shape: round(x, y, 620) });
+      out.push({ zone: zone("city-blocks"), shape: round(x, y, 400) });
+      out.push({ zone: zone("downtown"), shape: round(x, y, 230) });
+    } else if (kind === "town") {
+      if (!known(x, y)) out.push({ zone: zone(homes), shape: round(x, y, 330) });
+      out.push({ zone: zone("shopping"), shape: round(x, y, 110) });
+    } else if (!known(x, y)) {
+      out.push({ zone: zone(tropics ? "village" : homes), shape: round(x, y, 170) });
+    }
+  }
+  return out;
+}
+
 /** Reads an answer to `question`. */
-export function sketchOf(place: Place, answer: unknown): Sketch {
+export function sketchOf(place: Place, answer: unknown, land?: Land): Sketch {
   const elements = (answer as { elements?: Element[] }).elements ?? [];
   const width = Math.min(LIMIT.most, place.width * place.stretch);
   const height = Math.min(LIMIT.most, place.height * place.stretch);
@@ -346,7 +443,7 @@ export function sketchOf(place: Place, answer: unknown): Sketch {
   const roads: { road: number; line: Ring; from: number; to: number }[] = [];
   const coast: Ring[] = [];
   const buildings: Building[] = [];
-  const grounds: { line: number; shape: Shape }[] = [];
+  const grounds: { line: number; shape: Shape; big: boolean }[] = [];
   const sketch: Sketch = {
     name: place.name,
     width: Math.round(width),
@@ -359,11 +456,36 @@ export function sketchOf(place: Place, answer: unknown): Sketch {
     names: [],
     credit: CREDIT,
   };
+  const region = isRegion(place);
+  const volcano = elements.some((e) => e.tags?.natural === "volcano");
+  /** Real metres above the sea at a spot of the map. */
+  const heightOf = (x: number, y: number): number => {
+    if (!land) return 0;
+    const rows = land.heights.length / land.across;
+    const i = Math.round(((x + hw) / width) * (land.across - 1));
+    const j = Math.round(((y + hh) / height) * (rows - 1));
+    return land.heights[Math.min(rows - 1, Math.max(0, j)) * land.across + i] ?? 0;
+  };
+  const natureAt = (x: number, y: number): ZoneName | null => {
+    const [lat, lon] = [place.lat - y / sy, place.lon + x / sx];
+    const weather = climateAt(land?.climate ?? [], lat, lon, heightOf(x, y));
+    return weather && natureOf(weather, lat, lon, volcano);
+  };
+  const flat = hasFlatRoofs(place.lat, place.lon);
+  const tropics = Math.abs(place.lat) < 30;
+  const setting = (x: number, y: number) => ({
+    nature: ZONES.indexOf(natureAt(x, y) ?? "grassland"),
+    hot: tropics,
+    flat,
+  });
+  const towns: { x: number; y: number; kind: string }[] = [];
   for (const e of elements) {
     const t = e.tags ?? {};
     if (e.type === "node") {
       const [x, y] = ringOf([{ lat: e.lat ?? 0, lon: e.lon ?? 0 }]) as [number, number];
-      if (t.name && Math.abs(x) < hw && Math.abs(y) < hh) sketch.names.push({ text: t.name, x, y });
+      if (Math.abs(x) >= hw || Math.abs(y) >= hh) continue;
+      if (t.name) sketch.names.push({ text: t.name, x, y });
+      if (t.place) towns.push({ x, y, kind: t.place });
       continue;
     }
     if (t.building && !e.geometry && !e.members) {
@@ -400,7 +522,7 @@ export function sketchOf(place: Place, answer: unknown): Sketch {
       continue;
     }
     if (t.natural === "coastline") {
-      coast.push(ringOf(e.geometry));
+      coast.push(simpler(ringOf(e.geometry), region ? 4 : 0.5));
       continue;
     }
     const rings =
@@ -409,7 +531,7 @@ export function sketchOf(place: Place, answer: unknown): Sketch {
         : closeRings(
             (e.members ?? []).filter((m) => m.type === "way").map((m) => ringOf(m.geometry)),
           );
-    const shape = rings.map((r) => simpler(r, 1)).filter((r) => r.length >= 6);
+    const shape = rings.map((r) => simpler(r, region ? 6 : 1)).filter((r) => r.length >= 6);
     if (!shape.some(touches)) continue;
     if (isWater(t)) sketch.cuts.push(shape);
     else if (t.natural === "beach") sketch.beaches.push(shape);
@@ -417,20 +539,42 @@ export function sketchOf(place: Place, answer: unknown): Sketch {
       const line = groundOf(t);
       const size = shape.reduce((most, r) => Math.max(most, Math.abs(signedArea(r)) / 2), 0);
       const least = t.leisure === "garden" ? LEAST * 5 : LEAST;
-      if (line >= 0 && size > least * place.stretch ** 2) grounds.push({ line, shape });
+      const scale = region ? 1.5 : place.stretch ** 2;
+      const big = size > 400_000 * place.stretch ** 2;
+      if (line >= 0 && size > least * scale) grounds.push({ line, shape, big });
     }
   }
   sketch.cuts.push(...seaFrom(coast, hw, hh));
+  const homes: ZoneName = flat ? "medina" : "suburbs";
   sketch.areas = grounds
     .sort((a, b) => a.line - b.line)
-    .map(({ line, shape }) => ({
-      zone: ZONES.indexOf((GROUND[line] as (typeof GROUND)[number])[0]),
-      shape,
-    }));
-  if (buildings.length > 0) sketch.guess = guessFrom(buildings, width, height, place.stretch);
+    .map(({ line, shape, big }) => {
+      const [zone] = GROUND[line] as (typeof GROUND)[number];
+      const [x, y] = middleOf(shape[0] as Ring);
+      const nature = natureAt(x, y);
+      let kind = localKind(zone, nature);
+      // A "park" of this size outside a temperate town is a reserve, not lawns and football.
+      if (kind === "parks" && big && nature && nature !== "grassland") kind = nature;
+      if (kind === "desert" && isRed(place.lat, place.lon)) kind = "red-desert";
+      if (kind === "rock" && volcano) kind = "lava";
+      if (kind === "suburbs") kind = homes;
+      return { zone: ZONES.indexOf(kind), shape };
+    });
+  if (isRed(place.lat, place.lon)) sketch.red = true;
+  if (region) sketch.areas.push(...townsOf(towns, sketch.areas, homes, tropics));
+  if (buildings.length > 0 || land) {
+    sketch.guess = guessFrom(buildings, width, height, place.stretch, setting);
+  }
+  if (land) {
+    sketch.relief = {
+      cell: width / (land.across - 1),
+      across: land.across,
+      heights: land.heights.map((h) => Math.round(Math.max(0, h) * place.stretch * 10) / 10),
+    };
+  }
   sketch.roads = joined(roads).flatMap(({ road, line }) =>
     // A bit past the edge, so the road runs right up to it.
-    insideFrame(simpler(line, 0.8), hw + 30, hh + 30).map((part) => ({
+    insideFrame(simpler(line, region ? 3 : 0.8), hw + 30, hh + 30).map((part) => ({
       road,
       line: part.map(tidy),
     })),

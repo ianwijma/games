@@ -3,26 +3,59 @@
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */
 import { RAIL_GAP, STACK } from "../map/index";
-import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
+import { NATURE_SURFACE, SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { BOXES } from "./palette";
 import { PATTERN } from "./solids";
 
-const COMMON = `
-uniform vec3 uEye;      // x, y of the middle of the screen, and how high the camera hangs
-uniform vec2 uZoom;     // from metres to screen, at ground level
-uniform float uTall;    // stretches buildings
-vec4 place(vec2 p, float z) {
-  vec2 r = p - uEye.xy;
-  // Tops never rise above the camera: the higher, the more they are squeezed.
-  float cap = uEye.z * 0.82;
-  float h = cap * z / (cap + z);
-  float w = uEye.z - h;
-  float n = uEye.z * 0.08, f = uEye.z * 1.05;
-  return vec4(r.x * uZoom.x, -r.y * uZoom.y, (f + n) / (f - n) * w - 2.0 * f * n / (f - n), w);
+/** The terrain: a texture with the height and the kind of nature for every point of its grid. */
+const LAND = `
+uniform highp sampler2D uLand;
+uniform vec4 uLandAt;   // top left corner, metres between two points, 1 for terrain and 2 for red rock
+float landHeight(vec2 p) {
+  if (uLandAt.w < 0.5) return 0.0;
+  ivec2 last = textureSize(uLand, 0) - 1;
+  vec2 g = clamp((p - uLandAt.xy) / uLandAt.z, vec2(0.0), vec2(last) - 0.001);
+  ivec2 i = ivec2(g);
+  vec2 f = fract(g);
+  float top = mix(texelFetch(uLand, i, 0).r, texelFetch(uLand, i + ivec2(1, 0), 0).r, f.x);
+  float low = mix(texelFetch(uLand, i + ivec2(0, 1), 0).r, texelFetch(uLand, i + ivec2(1, 1), 0).r, f.x);
+  return mix(top, low, f.y);
 }
 `;
 
-const LIGHT = `
+const COMMON = `${LAND}
+uniform vec3 uEye;      // x, y of the middle of the screen, and how high the camera hangs above it
+uniform vec2 uZoom;     // from metres to screen, at the height of the middle
+uniform float uTall;    // stretches buildings
+uniform float uBase;    // how high the land lies in the middle of the screen
+/** A spot at z metres above land that is this high. */
+vec4 placeOn(vec2 p, float ground, float z) {
+  vec2 r = p - uEye.xy;
+  // A mountain beside you never reaches the camera, however close by you look.
+  float g = ground - uBase, room = uEye.z * 0.55;
+  g = room * g / (room + abs(g));
+  float high = uEye.z - g;
+  // Tops never rise above the camera: the higher, the more they are squeezed.
+  float cap = high * 0.82;
+  float h = cap * z / (cap + z);
+  float w = high - h;
+  float n = uEye.z * 0.06, f = uEye.z * 1.65;
+  return vec4(r.x * uZoom.x, -r.y * uZoom.y, (f + n) / (f - n) * w - 2.0 * f * n / (f - n), w);
+}
+vec4 place(vec2 p, float z) { return placeOn(p, landHeight(p), z); }
+`;
+
+const LIGHT = `${LAND}
+/** Light and shade on a slope. The light comes from the top left, like the shadows say. */
+float slopeLight(vec2 p, out float steep) {
+  steep = 0.0;
+  if (uLandAt.w < 0.5) return 1.0;
+  float d = uLandAt.z * 0.75;
+  vec2 s = vec2(landHeight(p + vec2(d, 0.0)) - landHeight(p - vec2(d, 0.0)), landHeight(p + vec2(0.0, d)) - landHeight(p - vec2(0.0, d))) / (2.0 * d);
+  steep = length(s);
+  float l = dot(s, vec2(0.65, 0.76));
+  return clamp(1.0 + (l > 0.0 ? 0.9 : 1.5) * l / (1.0 + abs(l) * 1.3), 0.4, 1.4);
+}
 uniform vec3 uTint;
 uniform float uDark;
 uniform float uMpp;     // metres per pixel at ground level
@@ -31,6 +64,13 @@ float hash(ivec2 c, int k) {
   uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u ^ uint(k) * 0xcb1ab31fu;
   h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; h *= 0x27d4eb2du; h ^= h >> 14;
   return float(h >> 8) / 16777216.0;
+}
+// Smooth hills and dips between -1 and 1, one about every whole number.
+float drift(vec2 p, int k) {
+  ivec2 i = ivec2(floor(p));
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i, k), hash(i + ivec2(1, 0), k), f.x), mix(hash(i + ivec2(0, 1), k), hash(i + ivec2(1, 1), k), f.x), f.y) * 2.0 - 1.0;
 }
 // How visible a detail of this many metres is: gone before it would flicker.
 float seen(float metres) { return clamp((metres / uMpp - 0.6) / 1.4, 0.0, 1.0); }
@@ -62,6 +102,7 @@ void main() {
 }`;
 
 export const GROUND_FRAGMENT = `${LIGHT}
+const vec3 RED_ROCK = vec3(0.46, 0.21, 0.13);
 in vec2 vPos;
 flat in ivec2 vInfo;
 in float vAlpha;
@@ -71,14 +112,88 @@ void main() {
   float alpha = vAlpha;
   vec3 base[${SURFACE_COLOURS.length}] = vec3[](${SURFACE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
   int s = vInfo.x;
+  int kind = vInfo.y;
+  float steep;
+  float shine = slopeLight(vPos, steep);
+  float high = landHeight(vPos);
+  vec3 glow = vec3(0.0);
+  if (s == ${S.nature}) {
+    // One kind of nature runs over into the next in loose patches, not along the squares of the grid.
+    vec2 off = vec2(drift(vPos / 90.0, 41), drift(vPos / 90.0, 42)) * 1.5 + vec2(drift(vPos / 17.0, 43), drift(vPos / 17.0, 44)) * 0.5;
+    ivec2 last = textureSize(uLand, 0) - 1;
+    kind = int(texelFetch(uLand, clamp(ivec2(floor((vPos - uLandAt.xy) / uLandAt.z + 0.5 + off)), ivec2(0), last), 0).g + 0.5);
+    int grows[${NATURE_SURFACE.length}] = int[](${NATURE_SURFACE.join(",")});
+    s = grows[clamp(kind, 0, ${NATURE_SURFACE.length - 1})];
+  }
   vec3 c = base[s];
+  bool steepRock = false;
+  if (vInfo.x == ${S.nature} && s != ${S.paddy}) {
+    // Nothing holds on to a steep slope: there the bare rock shows, in the colour of the place.
+    float bare = steep + drift(vPos / 23.0, 45) * 0.3;
+    if (bare > (s == ${S.jungle} ? 1.5 : 0.95) && s != ${S.lava}) {
+      steepRock = true;
+      c = s == ${S.redsand} ? RED_ROCK : s == ${S.dunes} ? vec3(0.42, 0.31, 0.22) : base[${S.rock}];
+    }
+  }
+  if (uLandAt.w > 1.5 && (s == ${S.rock} || steepRock)) c = RED_ROCK;
   ivec2 fine = ivec2(floor(vPos * 4.0));
   ivec2 mid = ivec2(floor(vPos / 1.5));
   ivec2 wide = ivec2(floor(vPos / 11.0));
   float n = (hash(fine, 1) - 0.5) * seen(0.25) * 0.10
           + (hash(mid, 2) - 0.5) * seen(1.5) * 0.12
           + (hash(wide, 3) - 0.5) * seen(11.0) * 0.12;
-  if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin}) {
+  if (steepRock) {
+    // Layers that follow the height, with loose stones.
+    n = n * 2.0 + (mod(floor(high / 5.0 + drift(vPos / 31.0, 46) * 2.0), 2.0) - 0.5) * 0.16 * seen(4.0)
+      + (hash(ivec2(floor(vPos / 2.4)), 13) - 0.5) * 0.4 * seen(1.6);
+  } else if (s == ${S.jungle} || s == ${S.needles}) {
+    // Crowns against each other, also from far away.
+    float big = hash(ivec2(floor(vPos / 11.0)), 51), small = hash(ivec2(floor(vPos / 5.0)), 52);
+    n = n * 2.0 + (big - 0.5) * 0.5 * max(seen(8.0), 0.3) + (small - 0.5) * 0.4 * seen(4.0) + drift(vPos / 130.0, 53) * 0.3;
+  } else if (s == ${S.savanna} || s == ${S.scrub} || s == ${S.tundra}) {
+    float patch_ = drift(vPos / 34.0, 54);
+    vec3 other = s == ${S.savanna} ? vec3(0.38, 0.37, 0.18) : s == ${S.scrub} ? vec3(0.46, 0.33, 0.21) : vec3(0.40, 0.38, 0.36);
+    c = mix(c, other, smoothstep(0.05, 0.45, patch_));
+    n = n * 2.0 + (hash(ivec2(floor(vPos / 7.0)), 55) > 0.8 ? -0.22 : 0.0) * seen(5.0);
+  } else if (s == ${S.dunes} || s == ${S.redsand}) {
+    // Dunes: long bent ridges with a light and a dark side, and ripples up close.
+    bool sand_ = s == ${S.dunes};
+    float bend_ = drift(vPos / 420.0, 56) * 1.1 + drift(vPos / 110.0, 57) * 0.22;
+    float ridge = fract((vPos.x * 0.35 + vPos.y) / (sand_ ? 120.0 : 210.0) + bend_);
+    n += (ridge < 0.62 ? ridge * 0.34 : -0.24) * (sand_ ? 0.9 : 0.4) * (0.25 + 0.75 * seen(9.0));
+    n += (mod(floor((vPos.y + 2.0 * sin(vPos.x * 0.15)) / 1.0), 3.0) < 1.0 ? -0.06 : 0.02) * seen(1.0);
+    if (s == ${S.redsand}) c = mix(c, vec3(0.46, 0.26, 0.15), smoothstep(0.1, 0.5, drift(vPos / 120.0, 58)));
+  } else if (s == ${S.salt}) {
+    // Cracked plates with raised edges.
+    vec2 q = vPos / 9.0 + vec2(drift(vPos / 12.0, 59), drift(vPos / 12.0, 60)) * 0.7;
+    vec2 f = abs(fract(q) - 0.5);
+    n = n * 0.6 + (max(f.x, f.y) > 0.46 ? 0.16 : (hash(ivec2(floor(q)), 61) - 0.5) * 0.08) * seen(1.2);
+  } else if (s == ${S.snow}) {
+    n = n * 0.7 + drift(vPos / 60.0, 62) * 0.1;
+    if (steep > 0.7) c = mix(c, vec3(0.42, 0.48, 0.60), 0.5);
+  } else if (s == ${S.lava}) {
+    // Ropes of cold lava. High up, some of it still glows in the cracks.
+    float flow = drift(vPos / vec2(46.0, 30.0), 63) + drift(vPos / 13.0, 64) * 0.45;
+    n = n * 2.0 + (mod(floor(flow * 9.0), 2.0) - 0.5) * 0.3 * seen(3.0);
+    c = mix(c, vec3(0.24, 0.17, 0.15), smoothstep(0.1, 0.6, drift(vPos / 210.0, 65)));
+    float hot = smoothstep(0.42, 0.6, drift(vPos / 170.0, 66));
+    if (abs(flow) < 0.035 + 0.02 * hot && hot > 0.02) { c = vec3(0.95, 0.36, 0.10); glow = c * hot * (0.35 + 0.65 * uDark); n = 0.0; }
+  } else if (s == ${S.paddy}) {
+    // Terraces: every field lies level, with a dike round it and the sky in its water.
+    float level = uLandAt.w > 0.5 ? high / 3.0 : 0.0;
+    vec2 q = vPos / vec2(38.0, 26.0) + vec2(drift(vPos / 90.0, 67), drift(vPos / 90.0, 68)) * 0.8;
+    vec2 f = abs(fract(q) - 0.5);
+    ivec2 field_ = ivec2(floor(q)) + ivec2(int(floor(level)) * 7, 0);
+    float edge = max(fract(level) < 0.12 && steep > 0.03 ? 1.0 : 0.0, max(f.x, f.y) > 0.47 ? 1.0 : 0.0);
+    float wet = hash(field_, 69);
+    c = wet > 0.62 ? vec3(0.24, 0.37, 0.44) : wet > 0.3 ? c : vec3(0.44, 0.48, 0.19);
+    c = mix(c, vec3(0.25, 0.20, 0.13), edge * seen(1.6));
+    n = n * 1.3 + (wet > 0.62 ? 0.0 : (fract(vPos.x / 1.4) < 0.4 ? -0.12 : 0.03) * seen(0.7));
+  } else if (s == ${S.rows}) {
+    // Rows of the same plant, with red earth between them.
+    if (fract((vPos.x * 0.9 + vPos.y * 0.42) / 8.0) < 0.3) c = mix(c, vec3(0.34, 0.20, 0.13), 0.8 * seen(4.0));
+    n = n * 1.8 + (hash(ivec2(floor(vPos / 4.0)), 70) - 0.5) * 0.3 * seen(3.0);
+  } else if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin}) {
     ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
     n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
   } else if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass}) {
@@ -141,8 +256,10 @@ void main() {
     else if (pool < 0.22) c = mix(c, vec3(0.20, 0.29, 0.17), 0.7);
   }
   c *= 1.0 + n;
-  if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
-  colour = vec4(c * uTint, alpha);
+  if (kind < 200) c = mix(c, zone(kind), uZones);
+  // Water lies level, whatever the land under it does.
+  bool water = s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.shade};
+  colour = vec4(c * uTint * (water ? 1.0 : shine) + glow, alpha);
 }`;
 
 /** A sports field, lying flat, with its own lines. */
@@ -370,7 +487,9 @@ void main() {
   vec2 look = vec2(aFace.x * iPos.z - aFace.y * iPos.w, aFace.x * iPos.w + aFace.y * iPos.z);
   float light = 0.80 - 0.22 * look.x - 0.14 * look.y;
   vSize = vec4(aFace.z < 0.5 ? across : iSize.x, iSize.y, iSize.w, light);
-  gl_Position = place(spot(), z);
+  // A roof is level, but the walls go down to the slope it stands on.
+  bool foot = aCorner.z < 0.5 && iSize.z < 0.1;
+  gl_Position = placeOn(spot(), landHeight(foot ? spot() : iPos.xy), z);
 }`;
 
 export const BUILDING_FRAGMENT = `${LIGHT}

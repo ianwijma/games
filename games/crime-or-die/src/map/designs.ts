@@ -625,6 +625,63 @@ export const DESIGNS: Design[] = [
       box(0.22, 0.4, 0, 0.1, { cap: 10, up: 2.6, skin: 2 }),
     ],
   },
+  // Desert town: flat roofs at different heights round small courts. There are at most 64 designs.
+  {
+    name: "courtyard-house",
+    zones: { medina: 46 },
+    parts: [
+      box(0, 1, 0, 0.3, { shop: true }),
+      box(0, 0.34, 0.3, 1, { z1: 0.8 }),
+      box(0.72, 1, 0.3, 1),
+      box(0.34, 0.72, 0.76, 1, { z1: 0.66 }),
+      roof(0.76, 0.92, 0.36, 0.52, 2.2, 0),
+    ],
+  },
+  {
+    name: "mud-houses",
+    zones: { medina: 40, village: 6 },
+    parts: [
+      box(0, 0.46, 0, 0.56, { z1: 0.72 }),
+      box(0.46, 1, 0, 0.5),
+      box(0, 0.6, 0.56, 1),
+      box(0.6, 1, 0.5, 1, { z1: 0.6 }),
+      roof(0.1, 0.3, 0.68, 0.86, 2, 0),
+    ],
+  },
+  // Shanty town: small boxes of all sizes, on and against each other
+  {
+    name: "shacks",
+    zones: { "shanty-town": 50 },
+    parts: [
+      box(0, 0.38, 0, 0.46, { cap: 3, ridge: 0.5 }),
+      box(0.38, 0.72, 0.04, 0.5, { z1: 0.8 }),
+      box(0.72, 1, 0, 0.42, { cap: 3.2 }),
+      box(0.04, 0.5, 0.46, 1, { cap: 3.6, ridge: 0.6, turned: true }),
+      box(0.5, 0.96, 0.5, 0.96),
+    ],
+  },
+  {
+    name: "stacked-shacks",
+    zones: { "shanty-town": 42 },
+    parts: [
+      box(0, 0.56, 0, 0.6),
+      box(0.56, 1, 0.05, 0.52, { z1: 0.62 }),
+      box(0.08, 0.44, 0.6, 1, { z1: 0.7 }),
+      box(0.44, 0.94, 0.54, 0.96, { z1: 0.86 }),
+      roof(0.12, 0.4, 0.14, 0.44, 2.4, 2),
+    ],
+  },
+  // Village: huts under steep thatched roofs
+  {
+    name: "huts",
+    zones: { village: 56 },
+    most: 1,
+    parts: [
+      box(0, 0.44, 0.06, 0.6, { cap: 2.4, ridge: 3 }),
+      box(0.58, 1, 0, 0.44, { cap: 2.4, ridge: 2.8, turned: true }),
+      box(0.36, 0.72, 0.66, 1, { cap: 2, ridge: 2.2 }),
+    ],
+  },
 ];
 
 export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");

@@ -38,6 +38,7 @@ const STREET: Partial<Record<ZoneName, Partial<Record<Front, number>>>> = {
   industry: { bar: 14, cafe: 10, plain: 76 },
   "old-town": { cafe: 40, fruit: 10, clothes: 12, ice: 6, bar: 14, plain: 18 },
   "city-blocks": { cafe: 24, fruit: 16, clothes: 10, bar: 10, plain: 40 },
+  medina: { cafe: 20, fruit: 40, clothes: 30, plain: 10 },
 };
 
 function pick<K extends string>(weights: Partial<Record<K, number>>, rng: Rng): K {

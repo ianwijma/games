@@ -43,10 +43,21 @@ const SMALL = words("shed garage garages roof carport hut houseboat static_carav
 /** The part of a building in one square, and the size of the whole building. */
 type Part = Building & { whole: number };
 
+/** What the building data can't tell: which part of the world this is. */
+export interface Setting {
+  /** What grows here by itself: a place in `ZONES`. */
+  nature: number;
+  /** Between the tropics, more or less: people build light and small. */
+  hot: boolean;
+  /** Old towns here are of mud and stone, with flat roofs. */
+  flat: boolean;
+}
+const PLAIN: Setting = { nature: z("grassland"), hot: false, flat: false };
+
 /** One square with the squares around it. `ground` is their size in real square metres. */
-function zoneOf(near: Part[], ground: number): number {
-  // Nothing stands here. How big the block is decides whether that is a square or a field.
-  if (near.length === 0) return z("grassland");
+function zoneOf(near: Part[], ground: number, { nature, hot, flat }: Setting): number {
+  // Nothing stands here, so nature comes through.
+  if (near.length === 0) return nature;
   let all = 0;
   let flats = 0;
   let tall = 0;
@@ -67,11 +78,16 @@ function zoneOf(near: Part[], ground: number): number {
   const cover = all / ground;
   const each = near.reduce((sum, b) => sum + b.whole, 0) / near.length;
   const floors = known > all * 0.15 ? tall / known : 0;
-  if (cover < 0.025) return z("grassland");
+  if (cover < 0.025) return nature;
   if (share.learn > all * 0.5) return z("campus");
   if (share.make > all * 0.45) return z("industry");
   if (floors >= 11 || (share.desk > all * 0.5 && floors >= 6)) return z("downtown");
   if (share.sell > all * 0.5 && each > 900) return z("shopping");
+  if (hot && each < 85 && cover > 0.36 && floors < 4) return z(flat ? "medina" : "shanty-town");
+  if (flat && cover > 0.12 && each < 600 && floors < 5) return z("medina");
+  // A few small houses with a lot of room. More of them is a town.
+  const perHectare = (near.length * 10_000) / ground;
+  if (hot && each < 100 && cover < 0.12 && perHectare < 10) return z("village");
   // Small footprints wall to wall: people walked here, before there were cars.
   if ((each < 260 && cover > 0.36) || (each < 480 && cover > 0.5))
     return floors > 0 && floors < 2.6 ? z("row-houses") : z("old-town");
@@ -88,8 +104,12 @@ export function guessFrom(
   width: number,
   height: number,
   stretch: number,
+  /** For a spot on the map. */
+  setting: (x: number, y: number) => Setting = () => PLAIN,
 ): Guess {
-  const cell = 50 * stretch;
+  // On a map of a whole island a square is hundreds of metres, or there would be millions.
+  const cell = Math.max(50 * stretch, Math.max(width, height) / 220);
+  const real = cell / stretch;
   const across = Math.ceil(width / cell);
   const down = Math.ceil(height / cell);
   const cells: Part[][] = Array.from({ length: across * down }, () => []);
@@ -116,7 +136,8 @@ export function guessFrom(
         squares++;
       }
     }
-    return zoneOf(near, squares * 50 * 50);
+    const here = setting((i + 0.5) * cell - width / 2, (j + 0.5) * cell - height / 2);
+    return zoneOf(near, squares * real * real, here);
   });
   return { cell, across, zones };
 }

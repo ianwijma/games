@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ZONE_LABELS } from "../map/index";
 import {
   emptySketch,
+  HILLS,
   readSketch,
   SKETCH_OPTIONS,
   type Sketch,
@@ -16,7 +17,17 @@ import {
 } from "../sketch/index";
 import { Board, type BoardHandle, type Picture } from "./Board";
 import { CityPane } from "./CityPane";
-import { ROAD_COLOURS, ROAD_NAMES, type Tool, ZONE_COLOURS, ZONE_GROUPS, zoneNumber } from "./edit";
+import {
+  HILL_HIGH,
+  HILL_NAMES,
+  ROAD_COLOURS,
+  ROAD_NAMES,
+  type Tool,
+  WILD_CHOICES,
+  ZONE_COLOURS,
+  ZONE_GROUPS,
+  zoneNumber,
+} from "./edit";
 import { EXAMPLE, ZONE_SAMPLES } from "./example";
 import { Pick } from "./Pick";
 import "../designer/designer.css";
@@ -54,6 +65,10 @@ function Studio({ first }: { first: Sketch }) {
   const [tool, setTool] = useState<Tool>("move");
   const [road, setRoad] = useState(3);
   const [zone, setZone] = useState(0);
+  const [hill, setHill] = useState<{ kind: (typeof HILLS)[number]; high: number }>({
+    kind: "mountain",
+    high: HILL_HIGH.mountain,
+  });
   const [picture, setPicture] = useState<Picture | null>(null);
   const [options, setOptions] = useState<SketchOptions>(SKETCH_OPTIONS);
   const [seed, setSeed] = useState("dusk-4821");
@@ -157,7 +172,13 @@ function Studio({ first }: { first: Sketch }) {
 
       <main className="cos-main">
         <div className="cos-fill" hidden={step !== "place"}>
-          <Pick onPick={(s) => load(s, "city")} />
+          <Pick
+            onPick={(s, region) => {
+              // Shrunk to a tenth, a mountain needs some help to look like one.
+              setOptions((o) => ({ ...o, mountains: region ? 2 : 1 }));
+              load(s, "city");
+            }}
+          />
         </div>
 
         <section className="cos-pane" aria-label="Draw" hidden={step !== "draw"}>
@@ -168,6 +189,7 @@ function Studio({ first }: { first: Sketch }) {
               {toolButton("zone", "Zone")}
               {toolButton("water", sketch.base === "land" ? "Water" : "Land")}
               {toolButton("beach", "Beach")}
+              {toolButton("hill", "Hill")}
               {toolButton("erase", "Erase")}
               <span className="cos-gap" />
               <button type="button" disabled={past.length === 0} onClick={undo}>
@@ -192,6 +214,31 @@ function Studio({ first }: { first: Sketch }) {
                     <i style={{ background: ROAD_COLOURS[r] }} /> {ROAD_NAMES[r]}
                   </button>
                 ))}
+              </div>
+            )}
+            {tool === "hill" && (
+              <div className="cos-row" role="toolbar" aria-label="Kind of hill">
+                {HILLS.map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={hill.kind === kind}
+                    onClick={() => setHill({ kind, high: HILL_HIGH[kind] })}
+                  >
+                    {HILL_NAMES[kind]}
+                  </button>
+                ))}
+                <label className="cos-slide">
+                  <span>{hill.high} m high</span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={900}
+                    step={10}
+                    value={hill.high}
+                    onChange={(e) => setHill({ ...hill, high: Number(e.target.value) })}
+                  />
+                </label>
               </div>
             )}
             {tool === "zone" && (
@@ -223,6 +270,7 @@ function Studio({ first }: { first: Sketch }) {
             tool={tool}
             road={road}
             zone={zone}
+            hill={hill}
             picture={picture}
             onChange={change}
           />
@@ -265,12 +313,44 @@ function Studio({ first }: { first: Sketch }) {
                   All zones
                 </button>
               </fieldset>
+              <label>
+                <span>Empty land becomes</span>
+                <select
+                  value={sketch.wild ?? ""}
+                  onChange={(e) =>
+                    change({
+                      ...sketch,
+                      wild: e.target.value === "" ? undefined : Number(e.target.value),
+                    })
+                  }
+                >
+                  <option value="">Town</option>
+                  {WILD_CHOICES.map((name) => (
+                    <option key={name} value={zoneNumber(name)}>
+                      {ZONE_LABELS[name]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="cos-slide">
+                <span>
+                  Mountains: {options.mountains === 0 ? "flat" : `${options.mountains}× as high`}
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={4}
+                  step={0.5}
+                  value={options.mountains}
+                  onChange={(e) => setOptions({ ...options, mountains: Number(e.target.value) })}
+                />
+              </label>
               <label className="cos-slide">
                 <span>Size: {(sketch.width / 1000).toFixed(1)} km</span>
                 <input
                   type="range"
                   min={800}
-                  max={8000}
+                  max={12_000}
                   step={200}
                   value={sketch.width}
                   onChange={(e) => {

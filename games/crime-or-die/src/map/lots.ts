@@ -19,7 +19,7 @@ import {
   spanAt,
   tightBox,
 } from "./poly";
-import { isOpen, numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
+import { isOpen, isWild, numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
 import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
@@ -93,13 +93,16 @@ const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1, 1.1, 1.5];
 const MALLS = [3, 5, 6];
 
 /** How much lies about in the alleys of each zone, in the order of `ZONES`. */
-const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0, 0.35, 0.6, 0.4, 0.4, 0.2, 0.6];
+const DIRTY: number[] = ZONES.map((name, zone) => {
+  const old = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0, 0.35, 0.6, 0.4, 0.4, 0.2, 0.6][zone];
+  return old ?? (name === "shanty-town" ? 1.4 : 0.4);
+});
 /** Houses in a row close up along the street, although they have a front garden. */
 const ROWS = ZONES.indexOf("row-houses");
 const MALL_ZONE = ZONES.indexOf("shopping");
 
 /** Zones without a blade of grass next to the highway: downtown, both coasts and the works. */
-const STONY = [0, 1, 3, 5, 6, 9, 10, 14, 15, 20];
+const STONY = [0, 1, 3, 5, 6, 9, 10, 14, 15, 20, 35, 36];
 
 interface Room {
   /** Left and right end, the front line and the depth, in the lot's own directions. */
@@ -307,9 +310,11 @@ export function buildLots(
     blockNow = b;
     const zone = blocks.kind[b] as number;
     const kerb = polyAt(blocks, b);
-    const land = inset(kerb, (tag) => pavementOf(tag, pavement, zone));
+    // Nature runs right up to the road.
+    const wild = isWild(zone);
+    const land = wild ? kerb : inset(kerb, (tag) => pavementOf(tag, pavement, zone));
     if (land.x.length < 3) continue;
-    verge(kerb, zone);
+    if (!wild) verge(kerb, zone);
     const r = rules[zone];
     if (!r) {
       const [cx, cy] = centroid(land);
@@ -319,10 +324,9 @@ export function buildLots(
       const from = extras.pathCount;
       extras.land = land;
       const urban = far < middle * 1.7;
-      const park =
-        zone === PARKS
-          ? layPark(extras, land, urban, parks, green)
-          : layOpen(extras, land, zone, urban, parks, green);
+      let park: number = PARK.none;
+      if (zone === PARKS) park = layPark(extras, land, urban, parks, green);
+      else layOpen(extras, land, zone, green);
       extras.land = null;
       addLot(land, zone, -1, park, from);
       continue;

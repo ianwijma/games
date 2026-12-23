@@ -24,6 +24,7 @@ import {
 } from "./palette";
 import { FUNFAIR } from "./props-fun";
 import { HARBOUR } from "./props-harbour";
+import { plantOf } from "./props-nature";
 import { ROOFS, SHOPS } from "./props-shops";
 import { type Colour, PATTERN } from "./solids";
 
@@ -140,6 +141,10 @@ export function thingProp(kind: number, zone: number, dice: number): Prop {
   const { setting } = THINGS[kind] as ThingKind;
   if (setting === "parked-cars") return carIn(zone, dice);
   if (setting === "street-trees" && zone === LEISURE && dice < 0.8) return PALM;
+  if (setting === "park-trees" || setting === "park-bushes") {
+    const plant = plantOf(zone, setting === "park-trees", dice);
+    if (plant) return plant;
+  }
   return STREET[setting] as Prop;
 }
 

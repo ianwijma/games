@@ -183,6 +183,14 @@
   border-radius: 3px;
   vertical-align: -1px;
 }
+.cos-examples {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.cos-row .cos-slide {
+  flex: none;
+  width: 200px;
+}
 .cos-zones {
   display: grid;
   gap: 6px;

@@ -4,6 +4,7 @@ import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
+import type { Terrain } from "./terrain";
 import { CAR_WIDTH, THINGS } from "./things";
 import {
   BRIDGES,
@@ -28,7 +29,7 @@ export function seedOf(settings: Settings, step: string): number {
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /** A short code over every number of the map. */
-export function codeOf(islands: Island[], bridges: Bridge[]): string {
+export function codeOf(islands: Island[], bridges: Bridge[], terrain?: Terrain): string {
   let h = 0x811c9dc5;
   const eat = (a: Float32Array | Uint32Array | Uint8Array | Int32Array) => {
     const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
@@ -43,6 +44,10 @@ export function codeOf(islands: Island[], bridges: Bridge[]): string {
   for (const b of bridges) {
     eat(b.line);
     h = hash(h, BRIDGES.indexOf(b.kind), b.road, 7);
+  }
+  if (terrain) {
+    eat(terrain.heights);
+    eat(terrain.zones);
   }
   h = hash(h, islands.length, 5, 5);
   let code = "";

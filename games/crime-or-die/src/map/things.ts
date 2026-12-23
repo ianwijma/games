@@ -5,7 +5,8 @@
 import { polyAt } from "./lots";
 import { cos, hash, noise, sin, TAU, unit } from "./num";
 import { area, holds, type Poly } from "./poly";
-import { ZONES, type ZoneName } from "./settings";
+import { isWild, ZONES, type ZoneName } from "./settings";
+import { wildAt } from "./terrain";
 import { BUILDING, BUILDING_STRIDE, type City, type Island, PARK, ROAD, SPOT } from "./types";
 
 /** How many there are per zone, compared with the other zones. Not named = none. */
@@ -40,6 +41,9 @@ export const SPOT_LIFE: Partial<Record<number, Life>> = {
   [SPOT.person]: "people",
 };
 
+const ROCK = ZONES.indexOf("rock");
+const RED = ZONES.indexOf("red-desert");
+
 const TOWN: Spread = {
   downtown: 1,
   waterfront: 1,
@@ -61,6 +65,9 @@ const TOWN: Spread = {
   wetland: 0.2,
   cemetery: 0.6,
   square: 1,
+  medina: 0.8,
+  "shanty-town": 0.5,
+  village: 0.2,
 };
 const LAMPS: Spread = { ...TOWN, suburbs: 0.75, industry: 0.8, countryside: 0.05 };
 const TREES: Spread = {
@@ -94,11 +101,40 @@ const WILD: Spread = {
   parks: 1,
   countryside: 1,
   grassland: 0.08,
-  woodland: 1,
+  woodland: 2.4,
   wetland: 0.15,
   cemetery: 0.6,
   campus: 0.3,
   apartments: 0.4,
+  jungle: 3,
+  savanna: 0.14,
+  desert: 0.02,
+  "red-desert": 0.05,
+  bushland: 0.5,
+  "pine-forest": 2.4,
+  tundra: 0.02,
+  snow: 0.03,
+  mangrove: 2,
+  "rice-fields": 0.02,
+  plantation: 1.8,
+  village: 0.8,
+};
+/** Bushes, tufts and loose rocks. */
+const LOW: Spread = {
+  ...WILD,
+  grassland: 0.2,
+  woodland: 1,
+  jungle: 2,
+  savanna: 0.7,
+  desert: 0.2,
+  "red-desert": 0.9,
+  bushland: 2,
+  tundra: 0.6,
+  snow: 0.05,
+  rock: 0.6,
+  lava: 0.3,
+  mangrove: 1,
+  plantation: 0.2,
 };
 const GARDENS: Spread = { suburbs: 1, "rich-side": 1, "row-houses": 0.4 };
 
@@ -109,7 +145,7 @@ export const THINGS: ThingKind[] = [
   { setting: "street-trees", on: "kerb", spread: TREES, offset: 1.2, jitter: 0.12, size: 5 },
   { setting: "parked-cars", on: "kerb", spread: CARS, jitter: 0.45, size: 4.4, life: "cars" },
   { setting: "bus-stops", on: "kerb", spread: TOWN, offset: 1.3, jitter: 0.4, size: 3.5 },
-  { setting: "park-bushes", on: "green", spread: WILD, jitter: 0.45, size: 2 },
+  { setting: "park-bushes", on: "green", spread: LOW, jitter: 0.45, size: 2 },
   { setting: "garden-bushes", on: "green", spread: GARDENS, jitter: 0.45, size: 2 },
   { setting: "planters", on: "kerb", spread: NEAT, offset: 2.1, jitter: 0.3, size: 1.8 },
   { setting: "street-lamps", on: "kerb", spread: LAMPS, offset: 0.6, jitter: 0.05, size: 1.5 },
@@ -374,7 +410,13 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
         if (inTheWay) continue;
         // Trees stand in groups with open grass between them. A few stand alone.
         if (groves && attempt < 5 && noise(city.thingSeed, 40, x, y, 42) < 0.06) continue;
-        emit(kind, x, y, 1, 0, unit(hash(city.thingSeed, kind, i, 2)), zone);
+        // In nature the plants follow the ground they really stand on, not the lot.
+        const wild = isWild(zone) ? wildAt(city.terrain, x, y) : -1;
+        const here = wild < 0 ? zone : wild;
+        const thin = weightOf(thing.spread, here) / weightOf(thing.spread, zone);
+        if (thin < 1 && unit(hash(city.thingSeed, kind, i, 5)) > thin) return;
+        const shown = here === ROCK && city.terrain?.red ? RED : here;
+        emit(kind, x, y, 1, 0, unit(hash(city.thingSeed, kind, i, 2)), shown);
         return;
       }
     });

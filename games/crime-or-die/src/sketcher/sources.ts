@@ -3,6 +3,7 @@
  * things out by hand. They ask apps to bring their own server: then only the addresses here change.
  */
 import { type Place, question, type Sketch, sketchOf } from "../sketch/index";
+import { LAND_CREDIT, landOf } from "./earth";
 
 const SEARCH = "https://nominatim.openstreetmap.org/search";
 export const tileUrl = (z: number, x: number, y: number): string =>
@@ -16,8 +17,13 @@ const DATA = [
 export interface Found {
   name: string;
   detail: string;
+  /** Such as "city", "island" or "peak". */
+  kind: string;
   lat: number;
   lon: number;
+  /** How big it is, and the middle of all of it. For a city the spot itself is its centre. */
+  km: number;
+  middle: [number, number];
 }
 
 const searched = new Map<string, Found[]>();
@@ -38,15 +44,27 @@ export async function search(text: string): Promise<Found[]> {
   const rows = (await answer.json()) as {
     name?: string;
     display_name: string;
+    addresstype?: string;
     lat: string;
     lon: string;
+    /** South, north, west, east. */
+    boundingbox?: string[];
   }[];
-  const found = rows.map((r) => ({
-    name: r.name || (r.display_name.split(",")[0] as string),
-    detail: r.display_name,
-    lat: Number(r.lat),
-    lon: Number(r.lon),
-  }));
+  const found = rows.map((r) => {
+    const [south = 0, north = 0, west = 0, east = 0] = (r.boundingbox ?? []).map(Number);
+    const [lat, lon] = [Number(r.lat), Number(r.lon)];
+    const high = (north - south) * 111.32;
+    const wide = (east - west) * 111.32 * Math.cos((lat * Math.PI) / 180);
+    return {
+      name: r.name || (r.display_name.split(",")[0] as string),
+      detail: r.display_name,
+      kind: r.addresstype ?? "",
+      lat,
+      lon,
+      km: Math.max(high, wide),
+      middle: [(south + north) / 2, (west + east) / 2] as [number, number],
+    };
+  });
   searched.set(wanted, found);
   return found;
 }
@@ -55,11 +73,21 @@ export async function search(text: string): Promise<Found[]> {
 const answers = new Map<string, unknown>();
 
 export async function fetchSketch(place: Place, stop: AbortSignal): Promise<Sketch> {
+  // All at once: three different servers.
+  const [answer, land] = await Promise.all([fetchMap(place, stop), landOf(place, stop)]);
+  const sketch = sketchOf(place, answer, land);
+  return { ...sketch, credit: `${sketch.credit} · ${LAND_CREDIT}` };
+}
+
+async function fetchMap(place: Place, stop: AbortSignal): Promise<unknown> {
   const ask = question(place);
   let answer = answers.get(ask);
   let why = "";
-  for (const server of answer ? [] : DATA) {
+  // They are often full for a moment, so each gets a second chance after a few seconds.
+  for (const [turn, server] of answer ? [] : [...DATA, ...DATA].entries()) {
     try {
+      if (turn >= DATA.length) await new Promise((done) => setTimeout(done, 3000 * turn));
+      stop.throwIfAborted();
       const got = await fetch(server, {
         method: "POST",
         body: new URLSearchParams({ data: ask }),
@@ -86,5 +114,5 @@ export async function fetchSketch(place: Place, stop: AbortSignal): Promise<Sket
     throw new Error(`The free map server can't help now: ${why}. Try again in a minute.`);
   answers.set(ask, answer);
   if (answers.size > 4) answers.delete(answers.keys().next().value as string);
-  return sketchOf(place, answer);
+  return answer;
 }

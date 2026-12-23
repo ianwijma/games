@@ -3,7 +3,7 @@
  * changing a row changes that building on the whole map. Colours are as seen at dusk; the time of
  * day tints them.
  */
-import { DESIGNS } from "../map/index";
+import { DESIGNS, isWild, type WILD_ZONES, ZONES, type ZoneName } from "../map/index";
 
 type Rgb = readonly [number, number, number];
 
@@ -132,6 +132,36 @@ const farm: Look = {
   bay: 6,
   glass: 0.3,
   lit: 0.6,
+  roof: 2,
+};
+
+const mud: Look = {
+  ...base,
+  wall: [0.6, 0.46, 0.33],
+  roofs: [
+    [0.64, 0.52, 0.39],
+    [0.58, 0.45, 0.33],
+    [0.68, 0.58, 0.46],
+  ],
+  trim: [0.74, 0.62, 0.48],
+  bay: 3.4,
+  glass: 0.26,
+  lit: 0.9,
+  roof: 0,
+};
+/** Rusty sheets, blue and green paint. */
+const shack: Look = {
+  ...base,
+  wall: [0.4, 0.4, 0.42],
+  roofs: [
+    [0.52, 0.32, 0.23],
+    [0.34, 0.46, 0.52],
+    [0.46, 0.45, 0.42],
+  ],
+  trim: [0.5, 0.42, 0.36],
+  bay: 3,
+  glass: 0.34,
+  lit: 1.1,
   roof: 2,
 };
 
@@ -686,6 +716,39 @@ const PAINT: Record<string, Look> = {
     bay: 0,
     roof: 3,
   },
+  "courtyard-house": mud,
+  "mud-houses": {
+    ...mud,
+    wall: [0.52, 0.37, 0.26],
+    roofs: [
+      [0.56, 0.42, 0.3],
+      [0.5, 0.36, 0.26],
+      [0.6, 0.48, 0.36],
+    ],
+  },
+  shacks: shack,
+  "stacked-shacks": {
+    ...shack,
+    wall: [0.5, 0.28, 0.2],
+    roofs: [
+      [0.36, 0.44, 0.5],
+      [0.56, 0.46, 0.24],
+      [0.44, 0.34, 0.3],
+    ],
+    roof: 0,
+  },
+  huts: {
+    ...farm,
+    wall: [0.44, 0.33, 0.23],
+    roofs: [
+      [0.5, 0.4, 0.23],
+      [0.44, 0.35, 0.21],
+      [0.54, 0.44, 0.28],
+    ],
+    trim: [0.6, 0.48, 0.32],
+    glass: 0.2,
+    roof: 1,
+  },
 };
 
 /** Six colours per design, for the texture the building shader reads. */
@@ -745,6 +808,20 @@ const SURFACES = {
   coal: [0.15, 0.13, 0.17],
   ore: [0.38, 0.22, 0.17],
   track: [0.5, 0.24, 0.2],
+  /** Whatever grows here by itself: the shader looks it up in the terrain, see `NATURE`. */
+  nature: [0.24, 0.36, 0.2],
+  jungle: [0.09, 0.22, 0.12],
+  savanna: [0.38, 0.33, 0.17],
+  dunes: [0.51, 0.4, 0.27],
+  redsand: [0.43, 0.18, 0.1],
+  salt: [0.55, 0.54, 0.54],
+  scrub: [0.31, 0.3, 0.18],
+  needles: [0.14, 0.23, 0.18],
+  tundra: [0.3, 0.3, 0.22],
+  snow: [0.5, 0.54, 0.62],
+  lava: [0.13, 0.11, 0.12],
+  paddy: [0.27, 0.42, 0.2],
+  rows: [0.2, 0.32, 0.15],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -756,8 +833,33 @@ export const SURFACE_COLOURS: Rgb[] = Object.values(SURFACES);
 
 const surfaces = (...names: SurfaceName[]): number[] => names.map((n) => SURFACE[n]);
 
+/** The ground of each kind of nature. */
+const NATURE: Record<(typeof WILD_ZONES)[number], SurfaceName> = {
+  grassland: "meadow",
+  woodland: "wood",
+  wetland: "reeds",
+  jungle: "jungle",
+  savanna: "savanna",
+  desert: "dunes",
+  "red-desert": "redsand",
+  "salt-flat": "salt",
+  bushland: "scrub",
+  "pine-forest": "needles",
+  tundra: "tundra",
+  snow: "snow",
+  rock: "rock",
+  lava: "lava",
+  mangrove: "mud",
+  "rice-fields": "paddy",
+  plantation: "rows",
+};
+/** The same for the shader: by zone number. */
+export const NATURE_SURFACE: number[] = ZONES.map(
+  (name) => SURFACE[(NATURE as Partial<Record<ZoneName, SurfaceName>>)[name] ?? "meadow"],
+);
+
 /** What an empty bit of a lot looks like, per zone. */
-export const LOT_SURFACE = surfaces(
+const TOWN_SURFACE = surfaces(
   "plaza",
   "yard",
   "lawn",
@@ -779,6 +881,9 @@ export const LOT_SURFACE = surfaces(
   "reeds",
   "lawn",
   "path",
+);
+export const LOT_SURFACE = ZONES.map((_, zone) =>
+  isWild(zone) ? SURFACE.nature : (TOWN_SURFACE[zone] ?? SURFACE.dirt),
 );
 
 /** The ground of each kind of park, in the order of `PARK`. */
@@ -838,6 +943,23 @@ export const ZONE_COLOURS: Rgb[] = [
   [0.36, 0.66, 0.62],
   [0.6, 0.72, 0.6],
   [0.86, 0.82, 0.76],
+  [0.05, 0.36, 0.16],
+  [0.8, 0.7, 0.3],
+  [0.94, 0.78, 0.5],
+  [0.8, 0.32, 0.16],
+  [0.92, 0.92, 0.9],
+  [0.56, 0.54, 0.26],
+  [0.14, 0.4, 0.36],
+  [0.52, 0.52, 0.4],
+  [0.86, 0.94, 1],
+  [0.5, 0.48, 0.54],
+  [0.3, 0.12, 0.12],
+  [0.24, 0.42, 0.36],
+  [0.6, 0.9, 0.6],
+  [0.5, 0.62, 0.16],
+  [0.9, 0.66, 0.42],
+  [0.7, 0.4, 0.3],
+  [0.74, 0.56, 0.3],
 ];
 
 /** Light over the day: hour, colour of the light, how dark it is (0 to 1). */

@@ -28,6 +28,7 @@ Commands
   real <lat,lon>       A real place as a map, from OpenStreetMap. --km 2.4 is how wide, --stretch 1.3
                        makes it bigger than life, --name is what it is called. After it: x,y,height
                        for more pictures. The data is kept, so a second time asks nobody.
+                       --km 150 is a whole island. --mountains 2 makes them twice as high.
   sketch <file>        A map saved on the drawing page. Also "zones" (every zone once) and "example".
 
 Where
@@ -75,7 +76,7 @@ for (let i = 0; i < args.length; i++) {
 }
 const [command = "help", ...rest] = words;
 const OWN =
-  "as height size columns each only by out seeds site preset preset-file link km stretch name".split(
+  "as height size columns each only by out seeds site preset preset-file link km stretch name mountains".split(
     " ",
   );
 
@@ -519,23 +520,45 @@ const commands = {
     const [lat, lon] = (rest[0] ?? fail("Where? real 52.3702,4.8952")).split(",").map(Number);
     const width = Number(flags.km ?? 2.4) * 1000;
     const name = String(flags.name ?? "Real place");
-    const place = { name, lat, lon, width, height: width, stretch: Number(flags.stretch ?? 1.3) };
-    const kept = join(outDir, "osm", `${lat},${lon},${width}-3.json`);
-    if (!existsSync(kept)) {
+    // A whole island becomes 9 km of map, a neighbourhood is a bit bigger than life.
+    const stretch = Number(flags.stretch ?? Math.min(1.3, 9000 / width));
+    const place = { name, lat, lon, width, height: width, stretch };
+    const kept = (what) => join(outDir, "osm", `${lat},${lon},${width}-${what}.json`);
+    mkdirSync(join(outDir, "osm"), { recursive: true });
+    const getMap = async () => {
       // Node gives up on an address after a quarter of a second, too soon for the other side of
       // the world.
       setDefaultAutoSelectFamilyAttemptTimeout(5000);
-      const answer = await fetch("https://overpass-api.de/api/interpreter", {
-        method: "POST",
-        headers: { "User-Agent": "map-import-prototype/0.1" },
-        body: new URLSearchParams({ data: cod.question(place) }),
-      });
-      const text = await answer.text();
-      if (!answer.ok || !text.startsWith("{")) fail(`${answer.status} ${text.slice(0, 300)}`);
-      mkdirSync(dirname(kept), { recursive: true });
-      writeFileSync(kept, text);
-    }
-    await showSketch(cod.sketchOf(place, JSON.parse(readFileSync(kept, "utf8"))));
+      let why = "";
+      for (const server of ["overpass-api.de", "overpass.private.coffee"]) {
+        const answer = await fetch(`https://${server}/api/interpreter`, {
+          method: "POST",
+          headers: { "User-Agent": "map-import-prototype/0.1" },
+          body: new URLSearchParams({ data: cod.question(place) }),
+          signal: AbortSignal.timeout(75_000),
+        }).catch((e) => ({ ok: false, status: 0, text: () => String(e) }));
+        const text = await answer.text();
+        const remark = text.slice(-600).match(/"remark": "([^"]*)/)?.[1];
+        if (answer.ok && text.startsWith("{") && !remark) return writeFileSync(kept("map4"), text);
+        why += `${server}: ${answer.status} ${remark ?? text.slice(0, 200)}\n`;
+      }
+      fail(why);
+    };
+    const getLand = async () => {
+      const { browser, page } = await openPage();
+      const land = await page.evaluate((p) => window.cod.land(p), place);
+      await browser.close();
+      writeFileSync(kept("land"), JSON.stringify(land));
+    };
+    await Promise.all([
+      existsSync(kept("map4")) || getMap(),
+      existsSync(kept("land")) || getLand(),
+    ]);
+    const [map, land] = ["map4", "land"].map((w) => JSON.parse(readFileSync(kept(w), "utf8")));
+    const high = land.heights.reduce((most, h) => Math.max(most, h), 0);
+    const weather = land.climate.map((c) => `${c.warm}°/${c.rain}mm`);
+    console.log(`  highest ${Math.round(high)} m, weather ${weather.join(" ")}`);
+    await showSketch(cod.sketchOf(place, map, land));
   },
 
   async sketch() {
@@ -566,8 +589,9 @@ const commands = {
 /** Makes the city of a sketch, tells about it and takes pictures of the places after the first word. */
 async function showSketch(sketch) {
   const s = { ...settings, ...cod.SKETCH_DEFAULTS, ...changedSettings() };
+  const options = { ...cod.SKETCH_OPTIONS, mountains: Number(flags.mountains ?? 1) };
   const start = performance.now();
-  const { city, report } = cod.makeSketchCity(sketch, s);
+  const { city, report } = cod.makeSketchCity(sketch, s, options);
   const ms = performance.now() - start;
   const [island] = city.islands;
   console.log(
@@ -590,8 +614,8 @@ async function showSketch(sketch) {
   const { browser, page } = await openPage();
   const [w, h] = flags.size ? [width, height] : [900, 900];
   const code = await page.evaluate(
-    ([k, s, w, h]) => window.cod.loadSketch(k, s, w, h),
-    [sketch, s, w, h],
+    ([k, s, o, w, h]) => window.cod.loadSketch(k, s, o, w, h),
+    [sketch, s, options, w, h],
   );
   if (code !== city.code) console.log(`  the browser made another map: ${code}`);
   for (const where of ["0,0,0", ...rest.slice(1)]) {

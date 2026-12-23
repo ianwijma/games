@@ -1,9 +1,9 @@
 /** Changing a sketch: what lies under the finger, and where a new road should join an old one. */
 import { ZONE_COLOURS as LAYER } from "../draw/art";
 import { ZONES, type ZoneName } from "../map/settings";
-import type { Ring, Shape, Sketch } from "../sketch/index";
+import { type Hill, inShape, type Ring, type Sketch } from "../sketch/index";
 
-export type Tool = "move" | "road" | "zone" | "water" | "beach" | "erase";
+export type Tool = "move" | "road" | "zone" | "water" | "beach" | "hill" | "erase";
 
 export const ROAD_NAMES = ["", "Highway", "Boulevard", "Avenue", "Street"] as const;
 export const ROAD_COLOURS = ["", "#f0ad4a", "#ff8fb8", "#f3ecf7", "#b9aac6"] as const;
@@ -27,6 +27,9 @@ export const ZONE_GROUPS: { label: string; zones: ZoneName[] }[] = [
       "suburbs",
       "rich-side",
       "poor-side",
+      "medina",
+      "shanty-town",
+      "village",
     ],
   },
   {
@@ -35,9 +38,39 @@ export const ZONE_GROUPS: { label: string; zones: ZoneName[] }[] = [
   },
   {
     label: "Open",
-    zones: ["parks", "grassland", "woodland", "wetland", "countryside", "cemetery", "square"],
+    zones: ["parks", "square", "cemetery", "countryside", "rice-fields", "plantation"],
+  },
+  {
+    label: "Nature",
+    zones: [
+      "grassland",
+      "woodland",
+      "wetland",
+      "jungle",
+      "mangrove",
+      "savanna",
+      "bushland",
+      "desert",
+      "red-desert",
+      "salt-flat",
+      "pine-forest",
+      "tundra",
+      "snow",
+      "rock",
+      "lava",
+    ],
   },
 ];
+/** What empty land can be, besides a town. */
+export const WILD_CHOICES = ZONE_GROUPS[ZONE_GROUPS.length - 1]?.zones ?? [];
+
+export const HILL_NAMES: Record<Hill["kind"], string> = {
+  hill: "Hill",
+  mountain: "Mountain",
+  volcano: "Volcano",
+};
+/** Metres from foot to top. */
+export const HILL_HIGH: Record<Hill["kind"], number> = { hill: 60, mountain: 320, volcano: 420 };
 export const zoneNumber = (name: ZoneName): number => ZONES.indexOf(name);
 
 type Spot = [number, number];
@@ -84,19 +117,6 @@ function nearest(line: Ring, x: number, y: number): { at: Spot; far: number } {
   return { at, far };
 }
 
-/** Inside the outline and not in a hole. */
-export function inShape(shape: Shape, x: number, y: number): boolean {
-  let inside = false;
-  for (const ring of shape) {
-    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-      const [ax, ay] = [ring[j] as number, ring[j + 1] as number];
-      const [bx, by] = [ring[i] as number, ring[i + 1] as number];
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
-    }
-  }
-  return inside;
-}
-
 const without = <T>(list: T[], i: number): T[] => list.filter((_, k) => k !== i);
 const lastIndex = <T>(list: T[], test: (item: T) => boolean): number => {
   for (let i = list.length - 1; i >= 0; i--) if (test(list[i] as T)) return i;
@@ -120,5 +140,8 @@ export function erase(sketch: Sketch, x: number, y: number, reach: number): Sket
   if (beach >= 0) return { ...sketch, beaches: without(sketch.beaches, beach) };
   const cut = lastIndex(sketch.cuts, (s) => inShape(s, x, y));
   if (cut >= 0) return { ...sketch, cuts: without(sketch.cuts, cut) };
+  const hills = sketch.hills ?? [];
+  const hill = lastIndex(hills, (h) => inShape([h.ring], x, y));
+  if (hill >= 0) return { ...sketch, hills: without(hills, hill) };
   return null;
 }

@@ -4,7 +4,7 @@
  *
  * Metres; x runs east, y runs south, (0, 0) is the middle of the map.
  */
-import { ZONES } from "../map/settings";
+import { isWild, ZONES } from "../map/settings";
 import type { Guess } from "./guess";
 
 /** x, y, x, y… */
@@ -28,6 +28,21 @@ export interface SketchName {
   y: number;
 }
 
+export interface Relief {
+  /** Metres on the map from one point to the next, and how many points lie next to each other. */
+  cell: number;
+  across: number;
+  heights: number[];
+}
+export const HILLS = ["hill", "mountain", "volcano"] as const;
+export interface Hill {
+  kind: (typeof HILLS)[number];
+  /** The foot of the hill. */
+  ring: Ring;
+  /** Metres from the foot to the top. */
+  high: number;
+}
+
 export interface Sketch {
   name: string;
   width: number;
@@ -46,12 +61,19 @@ export interface Sketch {
   names: SketchName[];
   /** What a block without a drawn zone probably is, from the real buildings there. */
   guess?: Guess;
+  /** What empty land is: a kind of nature, by its place in `ZONES`. Left out: a town grows there. */
+  wild?: number;
+  /** Metres above the sea on a grid from the top left corner, row by row. */
+  relief?: Relief;
+  hills?: Hill[];
+  /** Iron in the ground, so the rocks are red. */
+  red?: boolean;
   /** Who has to be thanked for the data. Shown on the map. */
   credit?: string;
 }
 
 /** What a map may be at most, in metres. Bigger ones take too long for a phone. */
-export const LIMIT = { least: 400, most: 10_000 } as const;
+export const LIMIT = { least: 400, most: 12_000 } as const;
 
 export const emptySketch = (
   width = 2400,
@@ -68,6 +90,19 @@ export const emptySketch = (
   beaches: [],
   names: [],
 });
+
+/** Inside the outline and not in a hole. */
+export function inShape(shape: Shape, x: number, y: number): boolean {
+  let inside = false;
+  for (const ring of shape) {
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      const [ax, ay] = [ring[j] as number, ring[j + 1] as number];
+      const [bx, by] = [ring[i] as number, ring[i + 1] as number];
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+  }
+  return inside;
+}
 
 /** Leaves out the points that hardly change a line: none moves by more than `off` metres. */
 export function simpler(line: Ring, off: number): Ring {
@@ -132,6 +167,16 @@ export function readSketch(text: string): Sketch | null {
     isNumber(cell) && cell >= 10 && isNumber(across) && across >= 1
       ? { cell, across, zones: list(zones).map((zone) => (zoneOk(zone) ? zone : -1)) }
       : undefined;
+  const land = record(v.relief);
+  const relief =
+    isNumber(land.cell) && land.cell >= 1 && isNumber(land.across) && land.across >= 2
+      ? { cell: land.cell, across: land.across, heights: list(land.heights).filter(isNumber) }
+      : undefined;
+  const hills = list(v.hills).flatMap((h) => {
+    const { kind, ring, high } = record(h);
+    const known = HILLS.find((name) => name === kind);
+    return known && isRing(ring, 3) && isNumber(high) ? [{ kind: known, ring, high }] : [];
+  });
   return {
     name: typeof v.name === "string" ? v.name.slice(0, 60) : "Map",
     width: clampSize(v.width),
@@ -156,6 +201,10 @@ export function readSketch(text: string): Sketch | null {
         : [];
     }),
     ...(guess ? { guess } : {}),
+    ...(zoneOk(v.wild) && isWild(v.wild) ? { wild: v.wild } : {}),
+    ...(relief && relief.heights.length >= relief.across * 2 ? { relief } : {}),
+    ...(hills.length > 0 ? { hills } : {}),
+    ...(v.red === true ? { red: true } : {}),
     ...(typeof v.credit === "string" ? { credit: v.credit.slice(0, 200) } : {}),
   };
 }

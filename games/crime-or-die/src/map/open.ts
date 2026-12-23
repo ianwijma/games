@@ -4,44 +4,25 @@
  */
 import { blob, circle, type Extras, type Point, pointsOf } from "./extras";
 import { clamp, type Rng } from "./num";
-import { forest, type ParkRules } from "./parks";
 import { area, type Box, centroid, holds, inset, type Poly, spanAt, tightBox } from "./poly";
 import { ZONES } from "./settings";
-import { PARK, PATH, RAIL_GAP, SPORT, SPOT } from "./types";
+import { PATH, RAIL_GAP, SPORT, SPOT } from "./types";
 
-/** Lays out one piece. Returns its `PARK` kind, for its ground and its trees. */
-export function layOpen(
-  out: Extras,
-  land: Poly,
-  zone: number,
-  urban: boolean,
-  rules: ParkRules,
-  rng: Rng,
-): number {
+/** Lays out one piece. Nature needs little: its ground and its trees come from the terrain. */
+export function layOpen(out: Extras, land: Poly, zone: number, rng: Rng) {
   const size = area(land);
   switch (ZONES[zone]) {
     case "railway":
-      rails(out, land, rng);
-      return PARK.none;
-    case "grassland":
-      scatter(land, size, 5200, 12, rng, (x, y) => {
-        out.path(blob(x, y, rng.range(5, 11), rng), rng.next() < 0.3 ? PATH.flowers : PATH.grass);
-      });
-      return PARK.none;
-    case "woodland":
-      if (size > 14_000) forest(out, land, urban, rules, rng);
-      return PARK.forest;
+      return rails(out, land, rng);
     case "wetland":
-      scatter(land, size, 3400, 17, rng, (x, y) => {
+    case "mangrove":
+      return scatter(land, size, 3400, 17, rng, (x, y) => {
         out.path(blob(x, y, rng.range(7, 15), rng), PATH.water);
       });
-      return PARK.none;
     case "cemetery":
-      graves(out, land, size, rng);
-      return PARK.none;
-    default:
-      square(out, land, size, rng);
-      return PARK.none;
+      return graves(out, land, size, rng);
+    case "square":
+      return square(out, land, size, rng);
   }
 }
 

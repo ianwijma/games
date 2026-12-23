@@ -180,9 +180,31 @@ export function dressYard(y: Yard, zone: number, design: Design) {
       return commonGreen(y);
     case "campus":
       return grounds(y);
+    case "medina":
+    case "shanty-town":
+    case "village":
+      return hotYard(y, ZONES[zone] === "village");
     default:
       return;
   }
+}
+
+/** Life is outside where it is hot: washing, barrels and stalls, and in a village a field and a fire. */
+function hotYard(y: Yard, village: boolean) {
+  const { rng } = y;
+  const things: [SpotName, number, number][] = [
+    ["clothesline", 2, 0.4],
+    ["barrel", 0.8, 0.6],
+    ["crate", 1, 0.5],
+    ["palm", 2, village ? 0.7 : 0.25],
+    ["stall", 1.8, village ? 0.1 : 0.3],
+  ];
+  if (village) {
+    things.push(["fire", 1.4, 0.4], ["palm", 2, 0.5]);
+    const [u0, u1, v0, v1] = y.back;
+    if (rng.next() < 0.4 && v1 - v0 > 7) y.ground([u0 + 1, u1 - 1, v0 + 1, v1 - 1], PATH.crops);
+  }
+  for (const [name, r, chance] of things) if (rng.next() < chance) y.drop(name, r, y.whole);
 }
 
 /** Behind houses that close off the street: a bit of green, bikes, tables, and a shed. */
@@ -579,7 +601,17 @@ const USES: [Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
     square,
     { downtown: 24, "rich-side": 30, "leisure-coast": 14, "old-town": 60, "city-blocks": 40 },
   ],
-  [market, { waterfront: 30, "poor-side": 12, "leisure-coast": 22 }],
+  [
+    market,
+    {
+      waterfront: 30,
+      "poor-side": 12,
+      "leisure-coast": 22,
+      medina: 80,
+      "shanty-town": 50,
+      village: 40,
+    },
+  ],
   [junkyard, { "poor-side": 14, industry: 30, waterfront: 8 }],
   [
     playground,
@@ -599,7 +631,7 @@ const USES: [Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
   [allotments, { suburbs: 30, "rich-side": 10, "row-houses": 40 }],
   [containerYard, { industry: 40, waterfront: 14 }],
   [filling, { downtown: 5, "poor-side": 8, suburbs: 9, industry: 8, "leisure-coast": 10 }],
-  [cropField, { countryside: 100 }],
+  [cropField, { countryside: 100, village: 60 }],
 ];
 
 /** Finds a use for a lot without a building. `room` is the biggest rectangle that fits on it. */

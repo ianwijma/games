@@ -1,7 +1,8 @@
 /** The page the CLI drives: makes a city, takes pictures of it and glues them together. */
 import { type Camera, CityView } from "../src/draw/index";
 import { makeCity, type Settings } from "../src/map/index";
-import { makeSketchCity, type Sketch } from "../src/sketch/index";
+import { makeSketchCity, type Place, type Sketch, type SketchOptions } from "../src/sketch/index";
+import { landOf } from "../src/sketcher/earth";
 
 export interface Picture {
   label: string;
@@ -23,11 +24,20 @@ const cod = {
     return city.code;
   },
 
+  /** Heights and weather come as pictures and numbers that only a browser reads easily. */
+  land: (place: Place) => landOf(place, new AbortController().signal),
+
   /** The same for a map made from a drawing or a real place. */
-  loadSketch(sketch: Sketch, settings: Settings, width: number, height: number) {
+  loadSketch(
+    sketch: Sketch,
+    settings: Settings,
+    options: SketchOptions,
+    width: number,
+    height: number,
+  ) {
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
-    const { city } = makeSketchCity(sketch, settings);
+    const { city } = makeSketchCity(sketch, settings, options);
     view.look = settings;
     view.addCity(city);
     view.settle();
