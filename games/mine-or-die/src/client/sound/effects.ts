@@ -102,6 +102,22 @@ export const EFFECTS = {
     beep(0.24, C4, 0.24, 0.22),
   ],
 
+  // Trees (3B)
+  plant: [
+    hiss(0, 500, 0.12, 0.6, 900),
+    thud(0.02, 380, 0.09, 0.4),
+    bell(0.1, G4, 0.09, 0.3),
+    bell(0.17, C5, 0.18, 0.3),
+  ],
+  treeGrown: [
+    { ...hiss(0, 900, 0.5, 0.25, 2200), attack: 0.2 },
+    bell(0.1, C5, 0.14, 0.35),
+    bell(0.22, G5, 0.4, 0.35),
+  ],
+
+  // A label that asks for you: "Too much coal"
+  jam: [beep(0, A4, 0.1, 0.25), beep(0.16, A4, 0.1, 0.25), beep(0.32, F4, 0.22, 0.25)],
+
   // Interacting
   craftDone: [bell(0, E5, 0.12, 0.5), bell(0.09, A5, 0.32, 0.5), hiss(0, 3000, 0.03, 0.3)],
   pickUp: [bell(0, G4, 0.08, 0.5), bell(0.05, D5, 0.13, 0.5)],
@@ -240,6 +256,9 @@ export const LEVELS: Readonly<Record<EffectName | LoopName, number>> = {
   chopHit: 0.93,
   treeFall: 0.89,
   oreOut: 1.39,
+  plant: 0.96,
+  treeGrown: 0.74,
+  jam: 0.74,
   craftDone: 1,
   pickUp: 0.71,
   moveItem: 1.29,
