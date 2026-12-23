@@ -53,8 +53,11 @@ export function rounded(points: Point[], radius: number): Point[] {
   return out;
 }
 
-/** An open line with every corner turned into a bend of this radius, or as wide as fits. */
-export function bendy(points: Point[], radius: number): Point[] {
+/**
+ * An open line with every corner turned into a bend of this radius, or as wide as fits. It can differ
+ * per corner.
+ */
+export function bendy(points: Point[], radius: number | ((corner: number) => number)): Point[] {
   const n = points.length;
   if (n < 3) return points;
   const out: Point[] = [points[0] as Point];
@@ -68,8 +71,9 @@ export function bendy(points: Point[], radius: number): Point[] {
     ];
     const [ax, ay, bx, by] = [(x - px) / a, (y - py) / a, (qx - x) / b, (qy - y) / b];
     const c = clamp(ax * bx + ay * by, -0.98, 1);
+    const wide = typeof radius === "number" ? radius : radius(i);
     // From the corner to where the bend begins.
-    const t = Math.min(radius * Math.sqrt((1 - c) / (1 + c)), a * 0.49, b * 0.49);
+    const t = Math.min(wide * Math.sqrt((1 - c) / (1 + c)), a * 0.49, b * 0.49);
     if (t < 1) {
       out.push([x, y]);
       continue;

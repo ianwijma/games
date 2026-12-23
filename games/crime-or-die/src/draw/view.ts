@@ -17,6 +17,7 @@ import {
   type Step,
   type Terrain,
   type Totals,
+  type Transit,
   type Widths,
 } from "../map/index";
 import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
@@ -71,7 +72,9 @@ import {
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
+import { SOLID_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
+import { Rides, trackMesh, transitGlows, transitSolids } from "./transit";
 
 export interface Camera {
   x: number;
@@ -152,6 +155,9 @@ interface Things {
 const RISE = 900;
 /** From higher than this, in metres of map on the screen, cranes and ships are left out. */
 const BIG_THINGS = 9000;
+/** The same for tram stops, poles and stairs, and for trams and buses. */
+const STOPS = 2600;
+const RIDES = 1600;
 const PATCHES_PER_FRAME = 5;
 const KEEP_PATCHES = 260;
 
@@ -173,6 +179,8 @@ export class CityView {
   labels: Label[] = [];
   /** Banks, hospitals, jumps and so on, of the islands that are there. */
   places: Place[] = [];
+  /** Trams, trains and buses, per island that is there. */
+  transit: Transit[] = [];
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
 
   private readonly gl: WebGL2RenderingContext;
@@ -214,6 +222,14 @@ export class CityView {
   private bridges: { decks: Mesh; lines: Mesh; solids: Mesh; coastRoads: Mesh } | null = null;
   /** What stands on the low bridges over rivers, per island. */
   private crossings: Layer[] = [];
+  /** Per island: tram tracks, the elevated railway, stops and stairs, and their light. */
+  private tracks: Layer[] = [];
+  private viaducts: Layer[] = [];
+  private stops: Layer[] = [];
+  private stopGlows: Layer[] = [];
+  private readonly rides = new Rides();
+  /** What drives at this moment. Filled again in every frame. */
+  private readonly riding: Mesh;
   /** Cranes, ships and towers, per island. */
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
@@ -272,6 +288,7 @@ export class CityView {
     this.fillLand();
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
+    this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
   }
 
   /** Forgets the city, for a new one. */
@@ -287,6 +304,10 @@ export class CityView {
       this.fields,
       this.roads,
       this.crossings,
+      this.tracks,
+      this.viaducts,
+      this.stops,
+      this.stopGlows,
       this.bigs,
       this.buildings,
     ]) {
@@ -302,6 +323,8 @@ export class CityView {
     this.index = new Map();
     this.labels = [];
     this.places = [];
+    this.transit = [];
+    this.rides.clear();
   }
 
   private dropPatch(t: Things) {
@@ -364,6 +387,15 @@ export class CityView {
           ),
           bounds,
         });
+        const { transit } = step.ground;
+        const { big, small } = transitSolids(transit, this.terrain);
+        this.tracks.push({ mesh: makeMesh(gl, trackMesh(transit), ROAD_FIELDS), bounds });
+        this.viaducts.push({ mesh: makeMesh(gl, big, SOLID_FIELDS, this.box), bounds });
+        this.stops.push({ mesh: makeMesh(gl, small, SOLID_FIELDS, this.box), bounds });
+        const light = transitGlows(transit);
+        this.stopGlows.push({ mesh: makeMesh(gl, light, GLOW_FIELDS, this.square), bounds });
+        this.transit = [...this.transit, transit];
+        this.rides.add(transit, this.terrain);
         this.labels = [...this.labels, ...step.ground.labels];
         return;
       }
@@ -593,6 +625,7 @@ export class CityView {
       begin(this.programs.road);
       if (this.bridges) triangles(this.bridges.coastRoads);
       layer(this.roads);
+      layer(this.tracks);
     }
     if (this.bridges) {
       begin(this.programs.ground);
@@ -618,8 +651,20 @@ export class CityView {
     if (on("show-buildings")) {
       if (this.bridges) solids.push(this.bridges.solids);
       if (camera.height < BIG_THINGS) {
-        for (const c of this.crossings) if (visible(c.bounds)) solids.push(c.mesh);
+        for (const c of [...this.crossings, ...this.viaducts]) {
+          if (visible(c.bounds)) solids.push(c.mesh);
+        }
       }
+    }
+    if (on("show-things") && camera.height < STOPS) {
+      for (const s of this.stops) if (visible(s.bounds)) solids.push(s.mesh);
+    }
+    if (on("show-cars") && camera.height < RIDES) {
+      const data = this.rides.at(now / 1000, view);
+      this.riding.count = data.byteLength / SOLID_BYTES;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.riding.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      solids.push(this.riding);
     }
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
@@ -678,6 +723,7 @@ export class CityView {
       const p = begin(this.programs.glow);
       gl.uniform1f(p.at("uGlow"), glow);
       for (const t of things) copies(t.glows, this.square.count);
+      for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
       gl.depthMask(true);
     }
     gl.bindVertexArray(null);

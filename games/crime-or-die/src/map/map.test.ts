@@ -5,6 +5,7 @@ import { makeCity } from "./generate";
 import { LANDMARK_SPOT } from "./landmarks";
 import { fromQuery, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
+import { Ways } from "./network";
 import { atan2, cos, sin } from "./num";
 import { area, centroid, holds, inset, type Poly, split } from "./poly";
 import { PRESETS } from "./presets";
@@ -21,6 +22,7 @@ import { Stream } from "./stream";
 import { heightAt } from "./terrain";
 import { THEMES } from "./themes";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
+import { along } from "./transit";
 import {
   BUILDING,
   BUILDING_STRIDE,
@@ -28,12 +30,14 @@ import {
   FIELD_STRIDE,
   type Island,
   PARK,
+  PART_STRIDE,
   PATH,
   type PlaceKind,
   SHORE,
   SPORT,
   SPOT,
   SPOT_STRIDE,
+  type TransitStop,
 } from "./types";
 
 declare global {
@@ -180,7 +184,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"JG86JR"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"HSR7DW"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1099,7 +1103,7 @@ describe("places", () => {
         expect(count("chop-shop"), where).toBe(1);
         expect(count("respray"), where).toBe(2);
         expect(count("store"), where).toBeGreaterThan(8);
-        expect(count("jump") + count("ramp"), where).toBeGreaterThan(hub ? 25 : 10);
+        expect(count("jump") + count("ramp"), where).toBeGreaterThan(hub ? 18 : 8);
         // A bank next door to a bank helps nobody.
         expect(apart(of(island, "bank")), where).toBeGreaterThan(240);
         expect(apart([...of(island, "jump"), ...of(island, "ramp")]), where).toBeGreaterThan(150);
@@ -1140,6 +1144,116 @@ describe("places", () => {
     const banks = (density: number) =>
       makeCity({ ...small, "bank-density": density }).islands.flatMap((i) => of(i, "bank")).length;
     expect(banks(200)).toBeGreaterThan(banks(100) * 1.4);
+  });
+});
+
+describe("roads and transit", () => {
+  const ALL = { "transit-mix": "tram-and-express-and-metro" };
+  const seeds = ["a", "b", "c"];
+  const blocksOf = (island: Island) =>
+    Array.from({ length: island.blocks.kind.length }, (_, b) => polyAt(island.blocks, b));
+  const linesOf = (city: City) => city.islands.flatMap((i) => i.transit.lines);
+
+  test("the main roads of an island all hang together, also over the water", () => {
+    for (const seed of seeds) {
+      for (const island of makeCity(withSettings({ seed })).islands) {
+        const ways = new Ways(island.roads);
+        const { far } = ways.from(0, () => 1);
+        expect(far.length).toBeGreaterThan(20);
+        expect(far.every(Number.isFinite), `${seed}, ${island.name}`).toBe(true);
+      }
+    }
+  });
+
+  test("you choose which systems there are, and the dice give a different mix per map", () => {
+    const systems = (settings: Settings) =>
+      [...new Set(linesOf(makeCity({ ...small, ...settings })).map((l) => l.system))].sort().join();
+    expect(systems(ALL)).toBe("bus,express,metro,tram");
+    expect(systems({ "transit-mix": "tram", "bus-lines": 0 })).toBe("tram");
+    expect(systems({ "transit-mix": "none" })).toBe("bus");
+    expect(systems({ "transit-mix": "none", "bus-lines": 0 })).toBe("");
+    const mixes = new Set("abcdefgh".split("").map((seed) => systems({ seed })));
+    expect(mixes.size).toBeGreaterThan(2);
+    for (const mix of mixes) expect(mix.length, mix).toBeGreaterThan("bus,".length);
+  });
+
+  test("what runs on the street stays on the road, with stops that never lie on a crossing", () => {
+    for (const seed of seeds) {
+      for (const island of bigOnes(makeCity(withSettings({ ...ALL, seed })))) {
+        const { lines, stops } = island.transit;
+        const blocks = blocksOf(island);
+        const where = `${seed}, ${island.name}`;
+        for (const { system, name, path, stops: own, parts } of lines) {
+          expect(own.length, `${where}: stops of ${name}`).toBeGreaterThan(1);
+          if (system === "metro") continue;
+          for (let i = 0; i < path.length; i += 2) {
+            const [x, y] = [path[i] as number, path[i + 1] as number];
+            expect(
+              blocks.some((p) => holds(p, x, y)),
+              `${where}: ${name} at ${x}, ${y}`,
+            ).toBe(false);
+          }
+          for (const n of own) {
+            const s = stops[n] as TransitStop;
+            const at = along(path, s.x, s.y);
+            for (let i = 0; i < parts.length; i += PART_STRIDE) {
+              if (parts[i + 2] !== 0) continue;
+              const inside = at > (parts[i] as number) && at < (parts[i + 1] as number);
+              expect(inside, `${where}: a stop of ${name} on a crossing`).toBe(false);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test("stairs and shelters stand on the pavement, next to the road", () => {
+    for (const seed of seeds) {
+      for (const island of bigOnes(makeCity(withSettings({ ...ALL, seed })))) {
+        const { kerbs, stops } = island.transit;
+        for (const system of ["express", "metro", "bus"]) {
+          const own = kerbs.filter((k) => k.system === system).length;
+          const count = stops.filter((s) => s.system === system).length;
+          // Two per stop, less along the water, where there is only one pavement.
+          expect(own / count, system).toBeGreaterThan(system === "metro" ? 2.5 : 1.25);
+        }
+        for (const { x, y, dx, dy, block } of kerbs) {
+          const p = polyAt(island.blocks, block);
+          expect(holds(p, x - dy * 1.5, y + dx * 1.5)).toBe(true);
+          expect(holds(p, x + dy * 1.5, y - dx * 1.5)).toBe(false);
+        }
+      }
+    }
+  });
+
+  test("nearly everyone lives near a stop, and the metro goes on to the next island", () => {
+    for (const seed of seeds) {
+      const city = makeCity(withSettings({ ...ALL, seed }));
+      for (const island of bigOnes(city)) {
+        let [homes, served] = [0, 0];
+        blocksOf(island).forEach((p, b) => {
+          const zone = ZONES[island.blocks.kind[b] as number] as string;
+          if (["countryside", "airport", "parks"].includes(zone)) return;
+          const [x, y] = centroid(p);
+          homes++;
+          if (island.transit.stops.some((s) => Math.hypot(s.x - x, s.y - y) < 500)) served++;
+        });
+        expect(served / homes, `${seed}, ${island.name}`).toBeGreaterThan(0.9);
+      }
+      // Each island digs its own half, up to the same spot.
+      const ends = linesOf(city)
+        .filter((l) => l.system === "metro" && l.name === "X")
+        .map((l) => [...l.path.slice(-2)].map(Math.round).join());
+      expect(ends.length).toBeGreaterThan(3);
+      for (const end of ends) expect(ends.filter((e) => e === end).length, end).toBe(2);
+    }
+  });
+
+  test("without buses there is no bus station", () => {
+    const stations = (settings: Settings) =>
+      bigOnes(makeCity(withSettings(settings))).map((i) => i.station >= 0);
+    expect(stations({})).toEqual([true, true, true]);
+    expect(stations({ "bus-lines": 0 })).toEqual([false, false, false]);
   });
 });
 
@@ -1314,7 +1428,9 @@ describe("street things", () => {
       for (let l = 0; l < island.lots.kind.length; l++) thingsOnLot(city, totals, n, l, emit);
     });
     const of = (name: string) => count[THINGS.findIndex((t) => t.setting === name)];
-    expect(of("fire-hydrants")).toBe(20_000);
+    // A few fall away in front of a stop.
+    expect(of("fire-hydrants")).toBeGreaterThan(19_000);
+    expect(of("fire-hydrants")).toBeLessThanOrEqual(20_000);
     // A few find no room between the paths, however often they try.
     expect(of("park-trees")).toBeGreaterThan(4_600);
     // One car in each parking place, so a small map runs out of places.

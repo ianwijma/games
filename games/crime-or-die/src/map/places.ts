@@ -212,7 +212,7 @@ export function choosePlaces(
   const land = (Math.PI * plan.mean * plan.mean) / 1e6;
   const wanted = small ? 1 : Math.round(land * numberOf(settings, "jumps"));
   if (numberOf(settings, "jumps") > 0) {
-    const trucks = straights(ground).filter(calmLanding(ground, settings));
+    const trucks = straights(ground).filter(calmLanding(ground, settings)).filter(offPlatform(ground));
     const ramps = tracks.flatMap(([a, b]) => track(a, b));
     const inTown = spread(trucks, Math.ceil(wanted * 0.78), 190, rng);
     out.push(...inTown, ...spread(ramps, wanted - inTown.length, 170, rng));
@@ -341,6 +341,17 @@ function calmLanding({ blocks }: Ground, settings: Settings): (p: Place) => bool
     // Along the coast or a river there is never a block, and no street either.
     return seen === 0 || gaps === 0;
   };
+}
+
+/** Tells whether you would not land on a platform for trams. On a wide road you fly past those. */
+function offPlatform({ transit }: Ground): (p: Place) => boolean {
+  const stops = transit.stops.filter((s) => s.system === "tram" && s.half < 11);
+  return (p) =>
+    stops.every((s) => {
+      const ahead = (s.x - p.x) * p.dx + (s.y - p.y) * p.dy;
+      const beside = Math.abs((s.y - p.y) * p.dx - (s.x - p.x) * p.dy);
+      return ahead < -60 || ahead > 120 || beside > s.half + 1;
+    });
 }
 
 /** A ramp of earth on a dirt track, when that is long enough. Now and then the other way round. */

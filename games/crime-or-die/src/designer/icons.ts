@@ -3,6 +3,7 @@
  * go away: there you see the sign on the roof. The same pictures as on those roofs.
  */
 import { CELL, COLUMNS, cellOf, drawSprites, type Picture } from "../draw/sprites";
+import { drawTransit } from "../draw/transit-map";
 import type { CityView } from "../draw/view";
 import type { PlaceKind } from "../map/index";
 
@@ -32,11 +33,12 @@ export class Icons {
   /** What was drawn last, so nothing is drawn twice. */
   private last = "";
 
-  draw(canvas: HTMLCanvasElement, view: CityView, on: boolean) {
+  draw(canvas: HTMLCanvasElement, view: CityView, on: boolean, lines: boolean) {
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const { x, y, height } = view.camera;
-    const now = [on, wide, high, sharp, x, y, height, view.places.length].join();
+    const parts = [view.places.length, view.transit.length];
+    const now = [on, lines, wide, high, sharp, x, y, height, ...parts].join();
     if (now === this.last) return;
     this.last = now;
     if (canvas.width !== wide * sharp) canvas.width = wide * sharp;
@@ -45,6 +47,7 @@ export class Icons {
     if (!c) return;
     c.setTransform(sharp, 0, 0, sharp, 0, 0);
     c.clearRect(0, 0, wide, high);
+    if (lines) drawTransit(c, view.transit, (px, py) => view.toScreen(px, py), height);
     if (!on) return;
     c.imageSmoothingEnabled = false;
     for (const [kind, icon] of ICONS) {

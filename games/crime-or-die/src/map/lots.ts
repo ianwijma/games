@@ -2,6 +2,7 @@
 import { layAirport } from "./airground";
 import { fenced, type Raise } from "./airport";
 import { dressWaters } from "./banks";
+import { layStation } from "./busstation";
 import { DESIGNS, type Design, LANDMARK, pickDesign, pickThemed } from "./designs";
 import { band, Extras, type Point } from "./extras";
 import { farmRules, layFarm, styleOf } from "./farms";
@@ -21,7 +22,7 @@ import {
   inset,
   type Poly,
   PolyList,
-  type PolySet,
+  polyAt,
   spanAt,
   tightBox,
 } from "./poly";
@@ -48,18 +49,7 @@ import {
 } from "./types";
 import { dressAlley, dressYard, fillLot, Yard } from "./yards";
 
-/** One polygon out of a set. */
-export function polyAt(set: PolySet, i: number): Poly {
-  const from = set.start[i] as number;
-  const to = set.start[i + 1] as number;
-  const p: Poly = { x: [], y: [], tag: [] };
-  for (let k = from; k < to; k++) {
-    p.x.push(set.xy[k * 2] as number);
-    p.y.push(set.xy[k * 2 + 1] as number);
-    p.tag.push(set.tag[k] as number);
-  }
-  return p;
-}
+export { polyAt };
 
 interface ZoneRules {
   floorsMin: number;
@@ -415,6 +405,12 @@ export function buildLots(
         addLot(land, zone, -1, park, from);
         continue;
       }
+    }
+    if (ground.station === b) {
+      const from = extras.pathCount;
+      layStation(extras, kerb, land, new Rng(seed, 55, plan.index));
+      addLot(land, zone, -1, PARK.none, from);
+      continue;
     }
     if (theme && district?.landmark === b) {
       const from = extras.pathCount;

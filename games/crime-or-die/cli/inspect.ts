@@ -286,7 +286,8 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   // Some themes ask for open lots: container yards, building sites, wrecks.
   const meant = new Near<Poly>(200);
   island.blockDistrict.forEach((d, b) => {
-    if (THEMES[island.districts[d]?.theme ?? -1]?.empty === undefined) return;
+    const theme = THEMES[island.districts[d]?.theme ?? -1];
+    if (theme?.empty === undefined && b !== island.station) return;
     const p = polyAt(island.blocks, b);
     meant.add(...boxOf(p), p);
   });

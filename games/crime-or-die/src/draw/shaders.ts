@@ -299,6 +299,10 @@ void main() {
       vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
       if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
     }
+  } else if (vSize.z > 13.5) {
+    // A place for a bus: a line along both sides and across the front.
+    c = vec3(0.86, 0.70, 0.34);
+    if (abs(vAt.y) < h.y - 0.2 && vAt.x < h.x - 0.25) discard;
   } else if (vSize.z > 12.5) {
     // A round field, watered by an arm on wheels: rings, and a part that was cut before the rest.
     float r = length(vAt);
@@ -448,7 +452,26 @@ void main() {
   float fromCorner = min(vInfo.y == 1 ? along : 1e6, vInfo.z == 1 ? len - along : 1e6);
   bool open_ = fromCorner > 6.0;
   float dash = step(mod(vRun, 9.0), 4.0);
-  if (vInfo.x == 1) {
+  if (vInfo.x == 5) {
+    // Tram tracks. Across runs from the middle here. First the strip they lie in, then the rails.
+    float y = abs(across);
+    if (vInfo.w == 1) {
+      a = abs(abs(y - 1.68) - 0.72) < max(0.1, uMpp * 0.5) ? 0.9 * seen(0.25) : 0.0;
+      c = vec3(0.70, 0.66, 0.72);
+    } else {
+      float n = hash(ivec2(floor(vec2(along, across) * 2.0)), 41) - 0.5;
+      c = vInfo.y == 1 ? vec3(0.19, 0.31, 0.18) * (1.0 + n * 0.5 * seen(0.5)) : vec3(0.29, 0.25, 0.31) * (1.0 + n * 0.16 * seen(0.5));
+      if (vInfo.y == 0 && fract(along / 1.5) < 0.14) c *= mix(1.0, 0.84, seen(0.3));
+      a = seen(2.6);
+      if (y > 2.95) { c = vec3(0.46, 0.42, 0.48); a *= 0.9; }
+    }
+  } else if (vInfo.x == 6) {
+    // Where a bus stops: a yellow frame with a zigzag along the kerb.
+    c = vec3(0.92, 0.70, 0.28);
+    float e = min(along, 26.0 - along);
+    if (e < 0.2 || abs(across) > 1.27) a = 0.8 * seen(0.3);
+    else if (abs(abs(mod(along, 4.0) - 2.0) * 1.2 - 1.2 - across) < 0.13) a = 0.6 * seen(0.3);
+  } else if (vInfo.x == 1) {
     // Highway: solid edge, yellow middle, dashed lanes.
     c = vec3(0.95, 0.70, 0.30);
     if (mid < 0.45) a = 1.0 * seen(0.6);
@@ -720,6 +743,8 @@ void main() {
     if (fract(vAt.x / 1.6) < 0.5) c = mix(c, vec3(0.84, 0.80, 0.78) * vLight.x * 0.86, seen(0.8));
   } else if (pattern == ${PATTERN.planks}) {
     if (fract(vAt.y / 0.6) < 0.25) c *= mix(1.0, 0.8, seen(0.4));
+  } else if (pattern == ${PATTERN.ties}) {
+    if (fract(vAt.x / 0.8) > 0.5) { if (uMpp < 0.35) discard; c *= 0.6; }
   } else if (pattern == ${PATTERN.windows}) {
     vec2 g = vec2(vAt.x / 1.8, vAt.y / 2.8);
     vec2 f = fract(g);

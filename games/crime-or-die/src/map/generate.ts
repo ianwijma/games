@@ -53,6 +53,11 @@ class Code {
     this.eat(Float32Array.from(g.crossings.flatMap((c) => [c.ax, c.ay, c.bx, c.by, c.road])));
     this.eat(Float32Array.from(g.districts.flatMap((d) => [d.zone, d.theme, d.landmark])));
     this.h = hash(this.h, hashText(g.districts.map((d) => d.name).join()), 3, 3);
+    this.eat(g.roads.nodes);
+    this.eat(g.roads.edges);
+    for (const l of g.transit.lines) this.eat(l.path);
+    this.eat(Float32Array.from(g.transit.stops.flatMap((s) => [s.x, s.y, s.dx, s.dy])));
+    this.eat(Float32Array.from(g.transit.kerbs.flatMap((s) => [s.x, s.y, s.block])));
   }
   built(b: Built) {
     for (const a of [b.lots.xy, b.lots.kind, b.lotBuilding, b.buildings, b.buildingKind]) {
@@ -93,13 +98,15 @@ export function* generate(settings: Settings): Generator<Step, void> {
     zones: seedOf(settings, "zones"),
     districts: seedOf(settings, "districts"),
     streets: seedOf(settings, "streets"),
+    transit: seedOf(settings, "transit"),
   };
-  const { plans, coasts, bridges, warp, terrain } = layIslands(
+  const layout = layIslands(
     settings,
     { coast: coastSeed, roads: seeds.roads, hills: seedOf(settings, "hills") },
     makeWarp(settings, coastSeed),
     widths,
   );
+  const { plans, coasts, bridges, terrain } = layout;
   const code = new Code();
   for (const c of coasts) code.coast(c);
   for (const b of bridges) code.bridge(b);
@@ -107,7 +114,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
   yield { type: "coast", coasts, bridges, terrain, widths, pavement };
   const buildingSeed = seedOf(settings, "buildings");
   for (const plan of plans) {
-    const ground = layStreets(settings, plan, seeds, warp, widths);
+    const ground = layStreets(settings, plan, seeds, layout, widths);
     code.ground(ground);
     yield { type: "ground", ground };
     const built = buildLots(

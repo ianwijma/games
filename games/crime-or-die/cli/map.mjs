@@ -256,6 +256,11 @@ const commands = {
       console.log(`  ${zone.padEnd(14)} ${n} buildings: ${list}`);
     });
     console.log(`  bridges: ${city.bridges.map((b) => b.kind).join(", ")}`);
+    for (const system of cod.SYSTEMS) {
+      const lines = sum((i) => i.transit.lines.filter((l) => l.system === system).length);
+      const stops = sum((i) => i.transit.stops.filter((s) => s.system === system).length);
+      if (lines > 0) console.log(`  ${system.padEnd(14)} ${lines} lines, ${stops} stops`);
+    }
     for (const [name, kind] of Object.entries(cod.SPOT)) {
       const n = sum((i) => i.spotKind.filter((k) => k === kind).length);
       if (n > 0) console.log(`  ${name.padEnd(14)} ${n}`);

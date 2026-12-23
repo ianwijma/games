@@ -6,7 +6,16 @@ import { polyAt } from "./lots";
 import { cos, hash, noise, sin, TAU, unit } from "./num";
 import { area, areaIn, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
-import { BUILDING, BUILDING_STRIDE, type City, type Island, PARK, ROAD, SPOT } from "./types";
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  type Island,
+  PARK,
+  ROAD,
+  SPOT,
+  type System,
+} from "./types";
 
 /** How many there are per zone, compared with the other zones. Not named = none. */
 type Spread = Partial<Record<ZoneName, number>>;
@@ -37,6 +46,7 @@ export type Life = "cars" | "people";
 export const SPOT_LIFE: Partial<Record<number, Life>> = {
   [SPOT.car]: "cars",
   [SPOT.truck]: "cars",
+  [SPOT.bus]: "cars",
   [SPOT.person]: "people",
 };
 
@@ -80,7 +90,6 @@ export const THINGS: ThingKind[] = [
   { setting: "garden-trees", on: "green", spread: GARDENS, jitter: 0.45, size: 6 },
   { setting: "street-trees", on: "kerb", spread: TREES, offset: 1.2, jitter: 0.12, size: 5 },
   { setting: "parked-cars", on: "kerb", spread: CARS, jitter: 0.45, size: 4.4, life: "cars" },
-  { setting: "bus-stops", on: "kerb", spread: TOWN, offset: 1.3, jitter: 0.4, size: 3.5 },
   { setting: "park-bushes", on: "green", spread: WILD, jitter: 0.45, size: 2 },
   { setting: "garden-bushes", on: "green", spread: GARDENS, jitter: 0.45, size: 2 },
   { setting: "planters", on: "kerb", spread: NEAT, offset: 2.1, jitter: 0.3, size: 1.8 },
@@ -199,15 +208,20 @@ function each(
   }
 }
 
+/** How many metres of kerb stay free to each side of the middle of a stop. */
+const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 12 };
+
 /** The length of a parking place along the kerb, and how wide a car is, in metres. */
 const PLACE = 6;
 export const CAR_WIDTH = 2.2;
 
 /** Everything along the kerb of one block. */
 export function thingsOnBlock(city: City, totals: Totals, n: number, block: number, emit: Emit) {
-  const { blocks, places } = city.islands[n] as Island;
+  const { blocks, places, transit } = city.islands[n] as Island;
   /** Where nobody parks: in front of a jump, and where you land. */
   const jumps = places.filter((p) => p.block === block);
+  /** Stairs and shelters, with nothing else in front of them. */
+  const stops = transit.kerbs.filter((s) => s.block === block);
   const zone = blocks.kind[block] as number;
   const p = polyAt(blocks, block);
   const points = p.x.length;
@@ -256,6 +270,12 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
           });
           if (inTheWay) return;
         }
+        const taken = stops.some((s) => {
+          const [px, py] = [ax + ux * along - s.x, ay + uy * along - s.y];
+          const room = STOP_ROOM[s.system] + (thing.size > 3 ? 3 : 0);
+          return Math.abs(px * s.dx + py * s.dy) < room && Math.abs(py * s.dx - px * s.dy) < 4;
+        });
+        if (taken && thing.setting !== "people") return;
         let dx = ux;
         let dy = uy;
         if (thing.setting === "people") {

@@ -149,6 +149,24 @@ export function allPlaces(city: City): Place[] {
       const height = p.kind === "jump" || p.kind === "ramp" || p.kind === "jetty" ? 70 : 95;
       out.push({ kind: `place:${p.kind}`, x: p.x, y: p.y, height });
     }
+    for (const s of island.transit.stops) {
+      const height = s.system === "express" ? 130 : s.system === "bus" ? 70 : 95;
+      out.push({ kind: `stop:${s.system}`, x: s.x, y: s.y, height });
+    }
+    for (const line of island.transit.lines) {
+      if (line.system === "metro") continue;
+      // Halfway, and on the first crossing after that.
+      const middle = Math.floor(line.path.length / 4) * 2;
+      const [x, y] = [line.path[middle] as number, line.path[middle + 1] as number];
+      out.push({ kind: `line:${line.system}`, x, y, height: 170 });
+    }
+    for (const k of island.transit.kerbs) {
+      if (k.system !== "tram") out.push({ kind: `stairs:${k.system}`, x: k.x, y: k.y, height: 50 });
+    }
+    if (island.station >= 0) {
+      const [x, y] = centroid(blocks[island.station] as (typeof blocks)[number]);
+      out.push({ kind: "stop:bus-station", x, y, height: 170 });
+    }
     // The highest spot, and the blocks on a real slope: 12 metres up over 80 metres, or more.
     let top = { x: 0, y: 0, up: 0 };
     blocks.forEach((p) => {
@@ -245,6 +263,9 @@ export const TOUR = [
       " ",
     ) as PlaceKind[]
   ).map((kind) => `place:${kind}`),
+  ...["tram", "express", "metro", "bus", "bus-station"].map((k) => `stop:${k}`),
+  ...["tram", "express"].map((k) => `line:${k}`),
+  "stairs:metro",
   "hill:all",
   "hill:top",
   "hill:side",

@@ -1,8 +1,10 @@
 /** Step 5: avenues cut an island into big blocks, zones colour them, streets cut them up. */
-import { cutOut, middleOf } from "./airport";
+import { cutOut, middleOf, onMap } from "./airport";
+import { pickStation } from "./busstation";
 import { layDistricts } from "./districts";
-import type { Plan, Warp } from "./islands";
+import type { Layout, Plan, Warp } from "./islands";
 import { edgeOf } from "./mainroads";
+import { makeNetwork } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
 import {
   area,
@@ -16,11 +18,13 @@ import {
   oriented,
   type Poly,
   PolyList,
+  polyAt,
   tightBox,
 } from "./poly";
 import { cutAlong, toWater } from "./rivers";
 import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
 import { THEMES } from "./themes";
+import { layTransit, systemsOf } from "./transit";
 import { type District, type Ground, type Label, ROAD, type Widths } from "./types";
 
 const middle = (b: Box, t: number): [number, number] => {
@@ -281,8 +285,8 @@ function neighbour(
 export function layStreets(
   settings: Settings,
   plan: Plan,
-  seeds: { roads: number; zones: number; districts: number; streets: number },
-  warp: Warp,
+  seeds: { roads: number; zones: number; districts: number; streets: number; transit: number },
+  { warp, bridges, terrain }: Pick<Layout, "warp" | "bridges" | "terrain">,
   widths: Widths,
 ): Ground {
   const edge = edgeOf(plan);
@@ -376,13 +380,37 @@ export function layStreets(
       crossings.filter((c) => c.water === i),
     ),
   );
+  const blocks = list.pack();
+  const roads = makeNetwork(cells, crossings, warp);
+  const middle = warp(plan.x, plan.y);
+  const buses = plan.theme < 0 && numberOf(settings, "bus-lines") > 0;
+  const landmarks = new Set(districts.map((d) => d.landmark));
+  const station = buses ? pickStation(blocks, middle, landmarks) : -1;
+  const transit = layTransit({
+    settings,
+    plan,
+    net: roads,
+    districts,
+    blocks,
+    bridges,
+    widths,
+    terrain,
+    middle,
+    airport: site ? onMap(site, 0, site.deep) : null,
+    station: station < 0 ? null : centroid(polyAt(blocks, station)),
+    systems: systemsOf(settings, seeds.transit),
+    seed: seeds.transit,
+  });
   return {
     index: plan.index,
-    blocks: list.pack(),
+    blocks,
     waters,
     crossings,
     districts,
     blockDistrict: Int16Array.from(blockDistrict),
+    roads,
+    transit,
+    station,
     labels,
   };
 }

@@ -19,6 +19,8 @@ export const PATTERN = {
   /** Rows of lit windows. */
   windows: 5,
   planks: 6,
+  /** Sleepers with the street showing between them. */
+  ties: 7,
 } as const;
 
 export class Solids {

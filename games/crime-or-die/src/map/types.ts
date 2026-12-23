@@ -216,6 +216,8 @@ export const SPORT = {
   stand: 12,
   /** A round field on a farm, watered by an arm that turns round the middle. */
   watered: 13,
+  /** A place for one bus at the bus station. */
+  busbay: 14,
 } as const;
 /** One place in a stack of containers: how long and how wide, in metres. */
 export const STACK = { long: 12.9, wide: 2.7 } as const;
@@ -249,6 +251,7 @@ const SPOT_LIST = {
     "obelisk bigsign customsdome clockhall domedvilla library marketroof archway paintedslab carpole bandstand grandstand filmtank bucketwheel",
   places:
     "markbank marksafe markhospital markpolice markchop markspray markstore ramptruck dirtramp waterdoor",
+  transit: "bus bushall buscanopy",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -315,6 +318,64 @@ export interface Crossing {
   water: number;
 }
 
+/** The main roads of an island as points with pieces of road between them. `Ways` reads it. */
+export interface Network {
+  /** x, y in pairs: where roads meet, and every 45 metres or so in between. */
+  nodes: Float32Array;
+  /** Three numbers per piece: from which point, to which point, and the class of the road. */
+  edges: Uint32Array;
+}
+
+export const SYSTEMS = ["tram", "express", "metro", "bus"] as const;
+export type System = (typeof SYSTEMS)[number];
+export interface TransitStop {
+  system: System;
+  /** The middle of the stop, on the middle line of the road. */
+  x: number;
+  y: number;
+  /** The direction the line runs in here. */
+  dx: number;
+  dy: number;
+  /** Metres from the middle to the kerb. */
+  half: number;
+  /** The first line that stops here, and how many metres along its path. */
+  line: number;
+  at: number;
+}
+export interface TransitLine {
+  system: System;
+  /** "T1", "M2". Lines called "X" go on to the next island, which has the other half. */
+  name: string;
+  /** x, y in pairs, from end to end. */
+  path: Float32Array;
+  /** Numbers in `Transit.stops`, in order. */
+  stops: number[];
+  /**
+   * The road under it, `PART_STRIDE` numbers each: from how many metres along the path until how many,
+   * and half the width of the road. That is 0 on a crossing. Empty for the metro.
+   */
+  parts: Float32Array;
+  /** What carries an elevated line, `LEG_STRIDE` numbers each: x, y, the direction, half the gap. */
+  legs?: Float32Array;
+}
+export const PART_STRIDE = 3;
+export const LEG_STRIDE = 5;
+/** The part of a stop that stands on the pavement: stairs or a shelter. Nothing else comes there. */
+export interface Kerbside {
+  system: System;
+  /** On the kerb. The pavement lies to the left of the direction, the road to the right. */
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  block: number;
+}
+export interface Transit {
+  lines: TransitLine[];
+  stops: TransitStop[];
+  kerbs: Kerbside[];
+}
+
 /** Streets are not stored as shapes: whatever is city and not a block is road. */
 export interface Ground {
   index: number;
@@ -325,6 +386,10 @@ export interface Ground {
   districts: District[];
   /** Per block: which of `districts` it belongs to, or -1. */
   blockDistrict: Int16Array;
+  roads: Network;
+  transit: Transit;
+  /** The block with the bus station, or -1. */
+  station: number;
   labels: Label[];
 }
 

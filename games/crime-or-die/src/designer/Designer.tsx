@@ -347,7 +347,8 @@ function Studio({ link }: { link: FromLink }) {
         count = 0;
       }
       if (signs.current) {
-        icons.draw(signs.current, v, latest.current["show-places"] !== false);
+        const { "show-places": places, "show-transit": lines } = latest.current;
+        icons.draw(signs.current, v, places !== false, lines === true);
       }
       const list = names.current?.children;
       if (list) {

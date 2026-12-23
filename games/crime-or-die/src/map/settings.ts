@@ -552,6 +552,41 @@ export const MAP_SETTINGS: Setting[] = [
     hint: "Trucks with a ramp on main roads, and ramps of earth on farm tracks",
   }),
 
+  {
+    kind: "choice",
+    group: "Transit",
+    name: "transit-mix",
+    label: "Trains and trams",
+    value: "mixed",
+    hint: "The same on every island. Buses have a setting of their own",
+    options: [
+      { value: "mixed", label: "The dice pick one, two or three" },
+      { value: "tram-and-express-and-metro", label: "Trams, elevated trains and metro" },
+      { value: "tram", label: "Only trams" },
+      { value: "express", label: "Only elevated trains" },
+      { value: "metro", label: "Only the metro" },
+      { value: "tram-and-express", label: "Trams and elevated trains" },
+      { value: "tram-and-metro", label: "Trams and metro" },
+      { value: "express-and-metro", label: "Elevated trains and metro" },
+      { value: "none", label: "None" },
+    ],
+  },
+  ...(
+    [
+      ["tram", "Tram", 3, 8, 380, [200, 800], ""],
+      ["express", "Elevated", 1, 5, 950, [500, 2000], "Over the wide roads, on steel legs"],
+      ["metro", "Metro", 3, 8, 720, [450, 1800], "Under the ground, also to the next island"],
+      ["bus", "Bus", 9, 30, 380, [200, 800], "Until nearly every street lies near a stop"],
+    ] as const
+  ).flatMap(([name, label, lines, high, gap, [low, far], hint]) => [
+    num("Transit", `${name}-lines`, `${label} lines`, lines, [0, high], [0, 200], 1, {
+      hint: `On an island of 5.5 km. A bigger one gets more${hint && `. ${hint}`}`,
+    }),
+    num("Transit", `${name}-stop-gap`, `${label}: between two stops`, gap, [low, far], [80, 9000], 10, {
+      unit: "m",
+    }),
+  ]),
+
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),
   num("Streets", "pavement-width", "Pavement width", 3, [1, 12], [0, 100], 0.5, { unit: "m" }),
   num("Streets", "street-order", "Streets line up", 55, [0, 100], [0, 100], 1, {
@@ -681,7 +716,6 @@ export const MAP_SETTINGS: Setting[] = [
     },
   ),
   many("people", "Places for a person", 25_000, 300_000),
-  many("bus-stops", "Bus stops", 1_200, 40_000),
   many("planters", "Planters", 5_000, 100_000),
   many("trash-bags", "Rubbish bags", 9_000, 200_000),
   many("phone-booths", "Phone booths", 1_200, 40_000),
@@ -700,6 +734,7 @@ export const MAP_SETTINGS: Setting[] = [
       ["zones", "Zones"],
       ["districts", "Districts"],
       ["streets", "Streets"],
+      ["transit", "Transit"],
       ["buildings", "Lots and buildings"],
       ["things", "Street things and green"],
     ] as const
@@ -740,6 +775,14 @@ export const LOOK_SETTINGS: Setting[] = [
     label: "Icons of places",
     value: true,
     hint: "Banks, safehouses, hospitals, police, stores and jumps",
+  },
+  {
+    kind: "toggle",
+    group: "Show",
+    name: "show-transit",
+    label: "Transit lines",
+    value: false,
+    hint: "Trams, elevated trains, metro and buses as coloured lines",
   },
   { kind: "toggle", group: "Show", name: "show-zones", label: "Zone colours", value: false },
   num("Light", "time-of-day", "Time of day", 19.5, [0, 24], [0, 24], 0.25, { unit: "h" }),

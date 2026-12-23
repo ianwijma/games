@@ -70,4 +70,40 @@ export const PLACES = {
     },
     glow: [255, 206, 140, 130, 16, 0],
   },
+
+  /** 12 m long, with its nose in its own direction. */
+  bus: {
+    solids: (s, dice) => {
+      const c = one([[214, 164, 72], [96, 142, 176], [186, 84, 74]] as Colour[], dice);
+      s.box([-6, 6], [-1.27, 1.27], [0.3, 2.9], c, PATTERN.windows);
+      s.box([-5.8, 5.8], [-1.15, 1.15], [2.9, 3.15], c);
+      s.box([-3.4, 2], [-0.6, 0.6], [3.15, 3.4], PAPER);
+      s.box([5, 6.05], [-1.15, 1.15], [1.2, 2.6], DARK);
+    },
+  },
+  /** The hall of the bus station: 22 m of glass and a clock. */
+  bushall: {
+    big: true,
+    solids: (s) => {
+      s.box([-8, 8], [-11, 11], [0, 6], [150, 120, 112], PATTERN.windows);
+      s.box([-9.4, 9.4], [-12.4, 12.4], [6, 6.7], [96, 88, 120]);
+      s.box([-6, 6], [-8, 8], [6.7, 7], [128, 118, 146], PATTERN.ribs);
+      s.box([-2, 2], [-2, 2], [6.7, 12], PAPER);
+      s.box([-2.2, 2.2], [-1.4, 1.4], [8.4, 11.2], WARM, PATTERN.light);
+      s.box([-1.4, 1.4], [-2.2, 2.2], [8.4, 11.2], WARM, PATTERN.light);
+      s.box([-2.4, 2.4], [-2.4, 2.4], [12, 12.5], [96, 88, 120]);
+    },
+    glow: [255, 226, 170, 130, 34, 0],
+  },
+  /** A piece of roof over the platform, 14 m long. They stand in a row. */
+  buscanopy: {
+    big: true,
+    solids: (s) => {
+      for (const b of [-2.6, 2.6]) s.box([-0.15, 0.15], [b - 0.15, b + 0.15], [0, 3.6], STEEL);
+      s.box([-6.8, 6.8], [-4.4, 4.4], [3.6, 3.9], [104, 122, 132], PATTERN.ribs);
+      s.box([-6.8, 6.8], [-0.3, 0.3], [3.9, 4.2], GLASS);
+      s.box([-3, 3], [-0.2, 0.2], [3.3, 3.5], WARM, PATTERN.light);
+    },
+    glow: [255, 226, 170, 80, 16, 0],
+  },
 } satisfies Record<string, Prop>;
