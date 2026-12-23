@@ -20,41 +20,41 @@ stop, outlines good to about 20%.
 
 ## Sizes
 
-| Thing                              | Size                                                       | Mark |
-| ---------------------------------- | ---------------------------------------------------------- | ---- |
-| Concrete deck, 2 tracks / 1 track  | 9 to 9.2 m / about 5 m                                     | V, I |
-| Deck outlines, median (OSM)        | Chicago 7.3, Paris 8.4, Vienna 9.6, Berlin 11 m            | V    |
-| Concrete columns                   | every 28 to 37 m, 1.2 to 2 m thick                         | V    |
-| Old steel columns (New York, 1915) | every 15 m (12 to 18), longer over crossroads              | V    |
-| Height                             | 5.5 m clear under, rail about 12.5 m up                    | V    |
-| Monorail                           | beam 0.85 m, two beams 3.7 m apart, columns every 20 to 30 m | V  |
-| Elevated station                   | 140 x 21 to 22 m, concourse 7.5 m up                       | V    |
-| Platform length                    | small 40 to 50, Paris 77, Berlin 118, Bangkok station 150, big 185 m | V |
-| Underground station box            | 225 x 20 m, 15 m high                                      | V    |
-| Depot                              | 5 to 10 ha small, 15 to 30 ha large, 60 ha huge            | V    |
-| Minimum radius, modern metro       | 200 m tunnel, 120 m viaduct (Delhi); 230 m (Washington)    | V    |
-| Minimum radius, old or light lines | Paris 40, New York 45, Chicago 27, London DLR 38 m         | V    |
-| Platforms                          | straight (Delhi: radius 1,000 m or more)                   | V    |
-| Maximum slope                      | 4% (Delhi, Cairo), 3% (Lahore), 12% Lausanne M2            | V    |
-| Ramp at 4%                         | viaduct to ground 350 m, to tunnel 650 m                   | I    |
+| Thing                              | Size                                                                 | Mark |
+| ---------------------------------- | -------------------------------------------------------------------- | ---- |
+| Concrete deck, 2 tracks / 1 track  | 9 to 9.2 m / about 5 m                                               | V, I |
+| Deck outlines, median (OSM)        | Chicago 7.3, Paris 8.4, Vienna 9.6, Berlin 11 m                      | V    |
+| Concrete columns                   | every 28 to 37 m, 1.2 to 2 m thick                                   | V    |
+| Old steel columns (New York, 1915) | every 15 m (12 to 18), longer over crossroads                        | V    |
+| Height                             | 5.5 m clear under, rail about 12.5 m up                              | V    |
+| Monorail                           | beam 0.85 m, two beams 3.7 m apart, columns every 20 to 30 m         | V    |
+| Elevated station                   | 140 x 21 to 22 m, concourse 7.5 m up                                 | V    |
+| Platform length                    | small 40 to 50, Paris 77, Berlin 118, Bangkok station 150, big 185 m | V    |
+| Underground station box            | 225 x 20 m, 15 m high                                                | V    |
+| Depot                              | 5 to 10 ha small, 15 to 30 ha large, 60 ha huge                      | V    |
+| Minimum radius, modern metro       | 200 m tunnel, 120 m viaduct (Delhi); 230 m (Washington)              | V    |
+| Minimum radius, old or light lines | Paris 40, New York 45, Chicago 27, London DLR 38 m                   | V    |
+| Platforms                          | straight (Delhi: radius 1,000 m or more)                             | V    |
+| Maximum slope                      | 4% (Delhi, Cairo), 3% (Lahore), 12% Lausanne M2                      | V    |
+| Ramp at 4%                         | viaduct to ground 350 m, to tunnel 650 m                             | I    |
 
 **A portal from above (I):** the deck comes down onto a solid wall, runs fenced on the ground, drops into a trench 8 to 10 m wide, then a black mouth. In a median, park edge or rail corridor.
 
 ## Network shapes
 
-| Shape                 | Real example                                            | Mark | Fits 4 to 7 km (I)      |
-| --------------------- | ------------------------------------------------------- | ---- | ----------------------- |
-| One line              | Genoa 7.1 km, 8 stations; Brescia 13.7 km, 17           | V    | Small island            |
-| Two lines, cross      | Warsaw: 21 and 18 stops, 1 transfer                     | V, I | Best for 2 lines        |
-| Two lines, meet twice | Rennes: 22 km, 28 stations, 2 transfers                 | V    | Yes                     |
-| Two lines, one hub    | Lausanne: 13.7 km, 28 stations                          | V    | Yes                     |
-| Three, triangle       | Prague: 61 stations, transfers Muzeum, Mustek, Florenc  | V    | Best for 3 lines        |
-| Three at one point    | Budapest, Deak ter (3 of 4 lines)                       | V    | Possible                |
-| Trunk with a Y        | Miami Metrorail: airport branch 3.9 km, 23 stations     | V    | Good for the airport    |
-| Y at the far end      | Vancouver Canada Line: 19 km, 17 stations               | V    | Yes                     |
-| Circle                | Glasgow: 10.5 km, 15 stations                           | V    | Yes, about 3 km across  |
-| Small downtown loops  | Miami Metromover: 3 loops, 21 stations, 7.1 km          | V    | Downtown only           |
-| Grid, ring + radials  | Only very big cities                                    | I    | No                      |
+| Shape                 | Real example                                           | Mark | Fits 4 to 7 km (I)     |
+| --------------------- | ------------------------------------------------------ | ---- | ---------------------- |
+| One line              | Genoa 7.1 km, 8 stations; Brescia 13.7 km, 17          | V    | Small island           |
+| Two lines, cross      | Warsaw: 21 and 18 stops, 1 transfer                    | V, I | Best for 2 lines       |
+| Two lines, meet twice | Rennes: 22 km, 28 stations, 2 transfers                | V    | Yes                    |
+| Two lines, one hub    | Lausanne: 13.7 km, 28 stations                         | V    | Yes                    |
+| Three, triangle       | Prague: 61 stations, transfers Muzeum, Mustek, Florenc | V    | Best for 3 lines       |
+| Three at one point    | Budapest, Deak ter (3 of 4 lines)                      | V    | Possible               |
+| Trunk with a Y        | Miami Metrorail: airport branch 3.9 km, 23 stations    | V    | Good for the airport   |
+| Y at the far end      | Vancouver Canada Line: 19 km, 17 stations              | V    | Yes                    |
+| Circle                | Glasgow: 10.5 km, 15 stations                          | V    | Yes, about 3 km across |
+| Small downtown loops  | Miami Metromover: 3 loops, 21 stations, 7.1 km         | V    | Downtown only          |
+| Grid, ring + radials  | Only very big cities                                   | I    | No                     |
 
 **Stations in a 5 x 5 km central square** (OSM, V): Paris 98, Vienna 34, Lyon 23, Prague 19, Rennes 18, Copenhagen 18, Sofia 17, Lisbon 11, Warsaw 10.
 
@@ -62,62 +62,62 @@ stop, outlines good to about 20%.
 
 ## Station spacing (OSM, V; medians)
 
-| System                    | Spacing          | Middle of line / outer ends    |
-| ------------------------- | ---------------- | ------------------------------ |
-| Miami Metromover          | 310 to 325 m     | same                           |
-| Paris, lines 1 to 13      | 420 to 710 m     | line 1: 520 / 815 m            |
-| Rennes, Glasgow           | 560 to 785 m     | Rennes A: 520 / 610 m          |
-| Chicago Brown, Red        | 720, 865 m       | 670 / 850, 930 / 1,165 m       |
-| Copenhagen, Bangkok BTS   | 780 to 1,030 m   | Bangkok: about 800 / 1,100 m   |
-| Prague, Warsaw            | 830 to 1,125 m   | Prague: about 780 / 1,200 m    |
-| Vancouver, Miami Metrorail | 1,200 to 1,550 m | fast regional style           |
+| System                     | Spacing          | Middle of line / outer ends  |
+| -------------------------- | ---------------- | ---------------------------- |
+| Miami Metromover           | 310 to 325 m     | same                         |
+| Paris, lines 1 to 13       | 420 to 710 m     | line 1: 520 / 815 m          |
+| Rennes, Glasgow            | 560 to 785 m     | Rennes A: 520 / 610 m        |
+| Chicago Brown, Red         | 720, 865 m       | 670 / 850, 930 / 1,165 m     |
+| Copenhagen, Bangkok BTS    | 780 to 1,030 m   | Bangkok: about 800 / 1,100 m |
+| Prague, Warsaw             | 830 to 1,125 m   | Prague: about 780 / 1,200 m  |
+| Vancouver, Miami Metrorail | 1,200 to 1,550 m | fast regional style          |
 
 **What picks the spot:** a junction of main roads (V: within 100 m are Lisbon 73%, Paris 69%, Warsaw 60%, Berlin 53%, random points 21 to 28%; deep Prague does not follow this). Also squares, rail station, stadium, mall, hospital, airport (I).
 
 ## How a line runs
 
-| Topic           | Finding                                                                                         | Mark |
-| --------------- | ----------------------------------------------------------------------------------------------- | ---- |
-| Following roads | Track within 30 m of a main road: 31% (Prague) to 61% (Lisbon), random 20 to 28%                | V    |
-| Elevated        | Over a street: Brooklyn 73%, Miami and Bangkok at least 40%. Miami also uses an old rail corridor | V  |
-| Bridges         | Own: Vancouver SkyBridge 616 m, span 340 m. Shared: Porto (metro over road), Prague Nusle (inside) | V |
-| A 1 km strait   | Tunnel (nothing seen), a deck on the road bridge, or own bridge on 3 to 5 piers                 | I    |
-| Airport         | Branch or line end, station at the terminal. Canada Line runs partly at ground level there      | V, I |
+| Topic           | Finding                                                                                            | Mark |
+| --------------- | -------------------------------------------------------------------------------------------------- | ---- |
+| Following roads | Track within 30 m of a main road: 31% (Prague) to 61% (Lisbon), random 20 to 28%                   | V    |
+| Elevated        | Over a street: Brooklyn 73%, Miami and Bangkok at least 40%. Miami also uses an old rail corridor  | V    |
+| Bridges         | Own: Vancouver SkyBridge 616 m, span 340 m. Shared: Porto (metro over road), Prague Nusle (inside) | V    |
+| A 1 km strait   | Tunnel (nothing seen), a deck on the road bridge, or own bridge on 3 to 5 piers                    | I    |
+| Airport         | Branch or line end, station at the terminal. Canada Line runs partly at ground level there         | V, I |
 
 ## Elevated structures from above
 
-| Part                    | What you see                                                                               | Mark |
-| ----------------------- | ------------------------------------------------------------------------------------------ | ---- |
-| Old steel (NY, Chicago) | Dark open deck, ties visible, striped shadow, house fronts close                           | I    |
-| Steel on a narrow road  | Road 13 m or less: column pairs on the pavements, 0.5 m behind the kerb, 14 m apart        | V    |
-| Steel on an 18 m road   | Column pairs in the roadway, 8 m apart, cars pass between and outside                      | V    |
-| Concrete (Bangkok)      | Pale solid deck, one column row in the median, solid shadow. Boulevard or wide avenue      | V, I |
-| Monorail                | Two thin beams, street seen between them, T-shaped columns                                 | V, I |
-| Hanging (Wuppertal)     | 10 of 13 km over a river on A-frame legs, 12 m over water, 8 m over street, 472 supports   | V, I |
-| Corners and shadow      | A wide arc over the pavement or a lot corner. Shadow offset like a bridge's                | I    |
-| Station                 | Roof over both platforms, track slot between. Side platforms usual, island at transfers    | V, I |
-| Station legs and stairs | One median pier with arms; 2 to 4 stairs to both pavements, footbridge, a lift             | V, I |
-| Yard                    | Flat ground beside the line, a ramp, 6 to 30 parallel tracks, a long shed                  | I    |
+| Part                    | What you see                                                                             | Mark |
+| ----------------------- | ---------------------------------------------------------------------------------------- | ---- |
+| Old steel (NY, Chicago) | Dark open deck, ties visible, striped shadow, house fronts close                         | I    |
+| Steel on a narrow road  | Road 13 m or less: column pairs on the pavements, 0.5 m behind the kerb, 14 m apart      | V    |
+| Steel on an 18 m road   | Column pairs in the roadway, 8 m apart, cars pass between and outside                    | V    |
+| Concrete (Bangkok)      | Pale solid deck, one column row in the median, solid shadow. Boulevard or wide avenue    | V, I |
+| Monorail                | Two thin beams, street seen between them, T-shaped columns                               | V, I |
+| Hanging (Wuppertal)     | 10 of 13 km over a river on A-frame legs, 12 m over water, 8 m over street, 472 supports | V, I |
+| Corners and shadow      | A wide arc over the pavement or a lot corner. Shadow offset like a bridge's              | I    |
+| Station                 | Roof over both platforms, track slot between. Side platforms usual, island at transfers  | V, I |
+| Station legs and stairs | One median pier with arms; 2 to 4 stairs to both pavements, footbridge, a lift           | V, I |
+| Yard                    | Flat ground beside the line, a ramp, 6 to 30 parallel tracks, a long shed                | I    |
 
 ## Metro from above
 
-| Thing          | Finding                                                                       | Mark |
-| -------------- | ----------------------------------------------------------------------------- | ---- |
-| Entrances      | Median per station: Paris 3, Rennes 3, Berlin 4, Prague 6; big ones 7 to 10   | V    |
-| Distance       | Median from station centre: Rennes 23, Paris 58, Berlin 70, Prague 88 m       | V    |
-| Stair          | 2.4 m wide at least (New York, off-street rule)                               | V    |
-| Look           | Opposite corners; 3 x 8 m hole with railing and lit sign, or kiosk, or canopy | I    |
-| Lift, square   | Glass box 3 x 3 m; paved square 30 to 60 m with bikes, kiosk, bus stops       | I    |
-| Vents          | Flat grates in the pavement (about 4 x 5 m); shafts 4 x 4 m at each station end, 10 to 20 m past the platform. One big group in Washington: 6 x 50 m | V |
+| Thing        | Finding                                                                                                                                              | Mark |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| Entrances    | Median per station: Paris 3, Rennes 3, Berlin 4, Prague 6; big ones 7 to 10                                                                          | V    |
+| Distance     | Median from station centre: Rennes 23, Paris 58, Berlin 70, Prague 88 m                                                                              | V    |
+| Stair        | 2.4 m wide at least (New York, off-street rule)                                                                                                      | V    |
+| Look         | Opposite corners; 3 x 8 m hole with railing and lit sign, or kiosk, or canopy                                                                        | I    |
+| Lift, square | Glass box 3 x 3 m; paved square 30 to 60 m with bikes, kiosk, bus stops                                                                              | I    |
+| Vents        | Flat grates in the pavement (about 4 x 5 m); shafts 4 x 4 m at each station end, 10 to 20 m past the platform. One big group in Washington: 6 x 50 m | V    |
 
 ## Walkable tunnels and stations (later layer)
 
-| Space            | Size                                                                 | Mark |
-| ---------------- | -------------------------------------------------------------------- | ---- |
-| Running tunnel   | 2 round tubes of 5.6 m, or 1 box about 9 x 5 m                       | V, I |
-| Walkway, passage | side walk 0.6 m; cross passage every 244 m at most, 1.1 x 2.1 m      | V    |
-| Platform         | 80 to 120 m long, 4 m (side) or 7 to 10 m (island)                   | V    |
-| Hall, corridors  | hall 16 to 20 x 70 to 100 m; corridors 3 to 6 m wide, 10 to 60 m long | I   |
+| Space            | Size                                                                    | Mark |
+| ---------------- | ----------------------------------------------------------------------- | ---- |
+| Running tunnel   | 2 round tubes of 5.6 m, or 1 box about 9 x 5 m                          | V, I |
+| Walkway, passage | side walk 0.6 m; cross passage every 244 m at most, 1.1 x 2.1 m         | V    |
+| Platform         | 80 to 120 m long, 4 m (side) or 7 to 10 m (island)                      | V    |
+| Hall, corridors  | hall 16 to 20 x 70 to 100 m; corridors 3 to 6 m wide, 10 to 60 m long   | I    |
 | Rooms, hideouts  | fan room 14 x 14 m (V), staff rooms at ends, crossovers and sidings (I) | V, I |
 
 ## Rules for a generator (game numbers, I)

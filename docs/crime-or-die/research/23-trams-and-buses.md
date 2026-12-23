@@ -20,24 +20,24 @@ straight lines, regional buses that pass through counted.
 
 ## Sizes
 
-| Thing                                | Size                                              | Mark |
-| ------------------------------------ | ------------------------------------------------- | ---- |
-| Tram                                 | 23 to 43 m long, 2.3 to 2.65 wide                 | V    |
-| Bus: standard, articulated, double   | 12.1, 18.1, 10.1 to 11.4 m long; 2.55 wide        | V    |
-| Bus turning circle                   | 12.5 m outer, 5.3 m inner radius                  | V    |
-| Own trackbed, two tracks             | 6.85 m, track centres 3.35 m with masts between   | V    |
-| Two trams in a mixed street, least   | 6.3 m                                             | V    |
-| Platform: side; island               | 3.3 to 3.8 m wide, 33 to 60 long; 2.5 to 3.6 wide | V    |
-| Tight tram curve, planned            | 25 m radius (22.75 in a tight spot)               | V    |
-| Steep tram lines                     | 7.7 to 11.6%; Lisbon 13.8%                        | V    |
-| Contact wire, mast spacing           | 5.6 m high; masts up to 30 m apart, 55 heavy wire | V    |
-| Bus lane                             | 3.0 to 3.5 m; 4.0 to 4.5 with bikes               | V    |
-| Bus stop box (London)                | 37 x 3 m; 25 if quiet; 49 for articulated         | V    |
-| Bus bay cut into the pavement        | about 53 m with its tapers                        | V    |
-| Bus stand (waiting place), each      | 12 x 3 m, 9 m between buses                       | V    |
-| Bus station; its bays                | 180 x 45 m for 13; straight 3.5 m, sawtooth 7 m   | V    |
-| Shelter                              | 1 to 4 panels of 1.3 m                            | V    |
-| Depot: bus, tram                     | 160 to 250 m² per bus; 870 to 1,030 per tram      | V    |
+| Thing                              | Size                                              | Mark |
+| ---------------------------------- | ------------------------------------------------- | ---- |
+| Tram                               | 23 to 43 m long, 2.3 to 2.65 wide                 | V    |
+| Bus: standard, articulated, double | 12.1, 18.1, 10.1 to 11.4 m long; 2.55 wide        | V    |
+| Bus turning circle                 | 12.5 m outer, 5.3 m inner radius                  | V    |
+| Own trackbed, two tracks           | 6.85 m, track centres 3.35 m with masts between   | V    |
+| Two trams in a mixed street, least | 6.3 m                                             | V    |
+| Platform: side; island             | 3.3 to 3.8 m wide, 33 to 60 long; 2.5 to 3.6 wide | V    |
+| Tight tram curve, planned          | 25 m radius (22.75 in a tight spot)               | V    |
+| Steep tram lines                   | 7.7 to 11.6%; Lisbon 13.8%                        | V    |
+| Contact wire, mast spacing         | 5.6 m high; masts up to 30 m apart, 55 heavy wire | V    |
+| Bus lane                           | 3.0 to 3.5 m; 4.0 to 4.5 with bikes               | V    |
+| Bus stop box (London)              | 37 x 3 m; 25 if quiet; 49 for articulated         | V    |
+| Bus bay cut into the pavement      | about 53 m with its tapers                        | V    |
+| Bus stand (waiting place), each    | 12 x 3 m, 9 m between buses                       | V    |
+| Bus station; its bays              | 180 x 45 m for 13; straight 3.5 m, sawtooth 7 m   | V    |
+| Shelter                            | 1 to 4 panels of 1.3 m                            | V    |
+| Depot: bus, tram                   | 160 to 250 m² per bus; 870 to 1,030 per tram      | V    |
 
 ## Networks
 
@@ -98,29 +98,29 @@ A London stop with over 25 to 30 buses an hour is split in two or more (V).
 
 ## Seen from above
 
-| Item             | What is drawn                                                                                  | Mark |
-| ---------------- | ---------------------------------------------------------------------------------------------- | ---- |
-| Rails and bed    | 2 thin lines per track, about 1.4 m apart; asphalt, setts, grass, or grey gravel outside town  | I    |
-| Masts, wires     | Centre pole with two arms, or side poles with a wire across; a web of wires on corners         | V    |
-| Tram platform    | Pale raised slab, ramp at both ends, shelter, rail on the car side                             | V, I |
-| Turning loop     | Radius 25 m, so about 55 m across; grass, kiosk, a second track or bus bays inside             | V, I |
-| Bus stop         | Flag pole, shelter with a glass roof about 4 x 1.5 m                                           | I    |
-| Bus box, UK      | Broken yellow line 200 mm wide, "BUS STOP" once per 12 m                                       | V    |
-| Bus lane         | 250 to 300 mm solid line, "BUS LANE" at most 300 m apart, letters 1.6 or 2.8 m tall            | V    |
-| Lane colour      | Often red (London), green (Edinburgh), or only lines. Germany: white, zigzag at stops          | V, I |
-| Bus station      | Long islands with shelters, or a sawtooth kerb; a small office                                 | V, I |
-| Bus loop         | About 60 x 25 m for articulated buses. With trams: trams outside, buses inside, shared platform | V    |
-| Depots           | Tram: a fan of tracks into a long shed. Bus: rows in a yard, tall doors, a wash, fuel pumps    | I    |
+| Item          | What is drawn                                                                                   | Mark |
+| ------------- | ----------------------------------------------------------------------------------------------- | ---- |
+| Rails and bed | 2 thin lines per track, about 1.4 m apart; asphalt, setts, grass, or grey gravel outside town   | I    |
+| Masts, wires  | Centre pole with two arms, or side poles with a wire across; a web of wires on corners          | V    |
+| Tram platform | Pale raised slab, ramp at both ends, shelter, rail on the car side                              | V, I |
+| Turning loop  | Radius 25 m, so about 55 m across; grass, kiosk, a second track or bus bays inside              | V, I |
+| Bus stop      | Flag pole, shelter with a glass roof about 4 x 1.5 m                                            | I    |
+| Bus box, UK   | Broken yellow line 200 mm wide, "BUS STOP" once per 12 m                                        | V    |
+| Bus lane      | 250 to 300 mm solid line, "BUS LANE" at most 300 m apart, letters 1.6 or 2.8 m tall             | V    |
+| Lane colour   | Often red (London), green (Edinburgh), or only lines. Germany: white, zigzag at stops           | V, I |
+| Bus station   | Long islands with shelters, or a sawtooth kerb; a small office                                  | V, I |
+| Bus loop      | About 60 x 25 m for articulated buses. With trams: trams outside, buses inside, shared platform | V    |
+| Depots        | Tram: a fan of tracks into a long shed. Bus: rows in a yard, tall doors, a wash, fuel pumps     | I    |
 
 ## How often, how fast, how many
 
-| Service (every: peak or day / quiet)       | Speed              | Mark |
-| ------------------------------------------ | ------------------ | ---- |
-| Ulm tram, 5 / 30 min                       | 20 km/h            | V, I |
-| Besançon tram, 5 to 9 min, trunk 3 to 5    | 19 km/h            | V    |
-| Freiburg tram, 6 to 10 min                 | 16 to 19 km/h      | V, I |
-| Innsbruck tram, 10 / 15 to 30 min          | 16.5 km/h          | V    |
-| Bus: Regensburg 20 min, Göttingen 30, trunks twice as often; London speed | 14.6 km/h | V |
+| Service (every: peak or day / quiet)                                      | Speed         | Mark |
+| ------------------------------------------------------------------------- | ------------- | ---- |
+| Ulm tram, 5 / 30 min                                                      | 20 km/h       | V, I |
+| Besançon tram, 5 to 9 min, trunk 3 to 5                                   | 19 km/h       | V    |
+| Freiburg tram, 6 to 10 min                                                | 16 to 19 km/h | V, I |
+| Innsbruck tram, 10 / 15 to 30 min                                         | 16.5 km/h     | V    |
+| Bus: Regensburg 20 min, Göttingen 30, trunks twice as often; London speed | 14.6 km/h     | V    |
 
 Vehicles on one line = (2 x length / speed + two turns of 5 min) / headway, rounded up. The 5 min is I.
 
@@ -130,15 +130,15 @@ Vehicles on one line = (2 x length / speed + two turns of 5 min) / headway, roun
 
 ## Working together
 
-| Place                   | What is there                                                       | Mark |
-| ----------------------- | ------------------------------------------------------------------- | ---- |
-| Station square          | Tram at the door, bus stops within 100 m, taxi rank, bikes, kiosks  | V, I |
-| Central tram stop       | Most lines meet; wide platforms; few or no cars                     | V, I |
-| Metro, express station  | Bus and tram stops within 100 m, other links within 200 m           | V    |
-| Tram end                | Loop with bus stand or park-and-ride; buses carry on to the edge    | V, I |
-| Suburbs, industry, port | Bus only, every 20 to 30 min; one line to the port gate             | I    |
-| Airport, beach          | Bus bays at the terminal; rail or a tram where it pays              | I    |
-| Metro or express line   | Buses and trams do not run long beside it; they cross and feed it   | I    |
+| Place                   | What is there                                                      | Mark |
+| ----------------------- | ------------------------------------------------------------------ | ---- |
+| Station square          | Tram at the door, bus stops within 100 m, taxi rank, bikes, kiosks | V, I |
+| Central tram stop       | Most lines meet; wide platforms; few or no cars                    | V, I |
+| Metro, express station  | Bus and tram stops within 100 m, other links within 200 m          | V    |
+| Tram end                | Loop with bus stand or park-and-ride; buses carry on to the edge   | V, I |
+| Suburbs, industry, port | Bus only, every 20 to 30 min; one line to the port gate            | I    |
+| Airport, beach          | Bus bays at the terminal; rail or a tram where it pays             | I    |
+| Metro or express line   | Buses and trams do not run long beside it; they cross and feed it  | I    |
 
 ## Rules for a generator
 
@@ -158,13 +158,13 @@ Vehicles on one line = (2 x length / speed + two turns of 5 min) / headway, roun
 
 ## What looks fake
 
-| Shape                                              | Detail                                                          |
-| -------------------------------------------------- | --------------------------------------------------------------- |
-| 1. Rails that end with no loop, buffer or depot    | 6. Stops at even steps that ignore crossings and squares        |
-| 2. Corners sharper than a tram can turn            | 7. Trams without masts or wires, or wires that stop at corners  |
-| 3. A stop on one side only, or inside a junction   | 8. Platforms in a car lane, or shelters that block the pavement |
-| 4. A tram line that never reaches the centre       | 9. A station with no buses, or a bus station far from everything |
-| 5. A line on every main road, or one bus per street | 10. Vehicles bunched while the rest of the line is empty       |
+| Shape                                               | Detail                                                           |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| 1. Rails that end with no loop, buffer or depot     | 6. Stops at even steps that ignore crossings and squares         |
+| 2. Corners sharper than a tram can turn             | 7. Trams without masts or wires, or wires that stop at corners   |
+| 3. A stop on one side only, or inside a junction    | 8. Platforms in a car lane, or shelters that block the pavement  |
+| 4. A tram line that never reaches the centre        | 9. A station with no buses, or a bus station far from everything |
+| 5. A line on every main road, or one bus per street | 10. Vehicles bunched while the rest of the line is empty         |
 
 ## Sources
 
