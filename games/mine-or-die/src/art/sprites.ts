@@ -8,6 +8,7 @@
  * Without a 2D canvas (tests, very old browsers) every getter answers null and nothing is drawn.
  */
 import type { ItemId } from "../items";
+import type { Tool } from "../upgrades";
 import { ARM_FRAMES, drawArm } from "./arm";
 import { type Ctx, lighten } from "./draw";
 import {
@@ -58,6 +59,7 @@ import {
   drawWorkTile,
   type OreKind,
 } from "./things";
+import { drawStarterAxe, drawStarterPickaxe } from "./tools";
 import { drawYoungTree, type YoungKind, type YoungStage } from "./youngtree";
 
 export interface Sprite {
@@ -100,6 +102,8 @@ export interface Sprites {
   outline(colour: string, face: 0 | 1 | 2 | 3, pose: number): Sprite | null;
   /** A data URL of the item's icon, for an `<img>`; null where there is no canvas. */
   iconUrl(item: ItemId): string | null;
+  /** The icon of the poor tool a character starts with (not an item). */
+  starterUrl(tool: Tool): string | null;
   /** The mine for a `rot` 0..3, anchored on its north corner (the building's x, y). */
   mine(rot: number): Sprite | null;
   /** The mine's shadow, anchored like the mine. Draw it on the ground, before the objects. */
@@ -275,7 +279,21 @@ export function createSprites(devicePixelRatio = 1): Sprites {
   const caps = new Lru<number, Sprite | null>(200);
   const figureSprites = new Map<string, (Sprite | null | undefined)[]>();
   const outlineSprites = new Map<string, (Sprite | null | undefined)[]>();
-  const icons = new Map<ItemId, string | null>();
+  const icons = new Map<ItemId | `starter-${Tool}`, string | null>();
+  const icon = (key: ItemId | `starter-${Tool}`, draw: (c: Ctx) => void): string | null => {
+    if (icons.has(key)) return icons.get(key) ?? null;
+    let url: string | null = null;
+    const s = makeSprite(48, 48, 24, 40, iconScale(devicePixelRatio), draw);
+    if (s) {
+      try {
+        url = centred(s.canvas).toDataURL("image/png");
+      } catch {
+        url = null;
+      }
+    }
+    icons.set(key, url);
+    return url;
+  };
 
   // Figures are looked up every frame for every player: a table per colour, indexed by facing and
   // pose, so the lookup builds nothing. A game has a handful of colours, so it is never evicted.
@@ -490,20 +508,9 @@ export function createSprites(devicePixelRatio = 1): Sprites {
       }
       return s;
     },
-    iconUrl(item) {
-      if (icons.has(item)) return icons.get(item) ?? null;
-      let url: string | null = null;
-      const s = makeSprite(48, 48, 24, 40, iconScale(devicePixelRatio), (c) => drawItem(c, item));
-      if (s) {
-        try {
-          url = centred(s.canvas).toDataURL("image/png");
-        } catch {
-          url = null;
-        }
-      }
-      icons.set(item, url);
-      return url;
-    },
+    iconUrl: (item) => icon(item, (c) => drawItem(c, item)),
+    starterUrl: (tool) =>
+      icon(`starter-${tool}`, tool === "axe" ? drawStarterAxe : drawStarterPickaxe),
   };
 }
 

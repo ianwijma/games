@@ -19,14 +19,19 @@ import {
   poly,
   rect,
 } from "./draw";
+import { drawHeldTool } from "./tools";
 
 /** Frames in a walk cycle and in a swing. */
 export const POSE_FRAMES = 4;
 export const POSE_IDLE = 0;
-/** Poses: 0 standing, 1 to 4 walking, 5 to 8 swinging the pick, 9 to 12 swinging the axe. */
-export const POSE_COUNT = 13;
+/**
+ * Poses: 0 standing, 1 to 4 walking, 5 to 8 swinging the pick, 9 to 12 swinging the axe, and 13 to
+ * 20 the same two swings with the iron tools. The tool is part of the pose, so of the sprite's key.
+ */
+export const POSE_COUNT = 21;
 export const walkPose = (frame: number): number => 1 + (frame & 3);
-export const swingPose = (chop: boolean, frame: number): number => (chop ? 9 : 5) + (frame & 3);
+export const swingPose = (chop: boolean, frame: number, iron = false): number =>
+  (chop ? 9 : 5) + (iron ? 8 : 0) + (frame & 3);
 
 export interface FigureSpec {
   face: 0 | 1 | 2 | 3;
@@ -56,7 +61,8 @@ export function drawFigure(c: Ctx, colour: string, spec: FigureSpec): void {
 
   const walking = spec.pose >= 1 && spec.pose <= 4;
   const swinging = spec.pose >= 5;
-  const chop = spec.pose >= 9;
+  const chop = swinging && (spec.pose - 5) % 8 >= 4;
+  const iron = spec.pose >= 13;
   const frame = walking ? spec.pose - 1 : swinging ? (spec.pose - 5) % POSE_FRAMES : 0;
   const phase = walking ? (frame / POSE_FRAMES) * Math.PI * 2 : 0;
   // Legs are together at frames 0 and 2 and apart at 1 and 3; the body is highest when together.
@@ -104,7 +110,7 @@ export function drawFigure(c: Ctx, colour: string, spec: FigureSpec): void {
           // The raised arm swings the hands, and the tool in them, about the shoulder.
           const sx = dir * 9.8;
           placed(c, { x: sx, y: -27, rot: dir * rad(SWING_DEG[frame] as number) }, () => {
-            tool(c, chop, dir);
+            drawHeldTool(c, chop, iron, dir);
             rect(c, -2.75, -16, 5.5, 17, 2.7, { ...ol, fill: b });
             circle(c, 0, -17, 3.1, { ...ol, fill: skin });
           });
@@ -149,31 +155,4 @@ export function drawFigure(c: Ctx, colour: string, spec: FigureSpec): void {
       }
     });
   });
-}
-
-/** The tool in the raised hand, in the arm's own space (the arm points up, the hand at -17). */
-function tool(c: Ctx, chop: boolean, dir: number): void {
-  const ol = { stroke: "#1a1410", width: 1.5, join: "round" as const };
-  rect(c, -1.5, -34, 3, 24, 1.2, { ...ol, fill: "#7a5a3a" });
-  if (chop) {
-    const head: Pt[] = [
-      [dir * 1.5, -34],
-      [dir * 9, -37],
-      [dir * 10.5, -26],
-      [dir * 1.5, -26],
-    ];
-    poly(c, head, { ...ol, fill: "#b9c2cc" });
-    poly(
-      c,
-      [
-        [dir * 1.5, -34],
-        [dir * 9, -37],
-        [dir * 8, -34],
-      ],
-      { fill: "#e6edf4" },
-    );
-  } else {
-    pathD(c, "M-11,-27 Q0,-39 11,-27 L8.5,-25.5 Q0,-33 -8.5,-25.5Z", { ...ol, fill: "#aeb8c4" });
-    pathD(c, "M-8,-29.5 Q0,-35.5 8,-29.5", { stroke: "#e6edf4", width: 1, alpha: 0.9 });
-  }
 }

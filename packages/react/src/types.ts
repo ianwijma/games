@@ -28,13 +28,7 @@ export type SettingsComponent<C> = ComponentType<{
    * 2B, a game with `savedLobby`: the room's seats (with the device each joined with), so the
    * lobby can show who plays which saved character.
    */
-  seats?: readonly {
-    id: PlayerId;
-    name: string;
-    device?: string | undefined;
-    /** Set on the owner's seat. */
-    isOwner?: boolean;
-  }[];
+  seats?: readonly LobbySeat[];
   /**
    * 2B, a Continue room's lobby: what the game's `savedLobby` made of the loaded save's data
    * (the owner's page only). Absent in a new world. Each game types its own.
@@ -54,16 +48,44 @@ export type SettingsComponent<C> = ComponentType<{
   onBlock?(reason: string | null): void;
 }>;
 
+/** A seated player, as the lobby's slots see it. */
+export interface LobbySeat {
+  id: PlayerId;
+  name: string;
+  /** The device the player joined with, when the shell knows it. */
+  device?: string | undefined;
+  /** Set on the owner's seat. */
+  isOwner?: boolean;
+  /** Set on this device's seat. */
+  isYou?: boolean;
+}
+
+/** What a game's lobby slot gets (`LobbyHooks.seatSlot` and `panelExtra`). */
+export interface LobbySlotProps<C> {
+  config: C;
+  /** Writes the room's settings; only for the owner (`disabled` false). */
+  onChange(config: C): void;
+  /** True for everyone but the owner. */
+  disabled: boolean;
+  /** Every seated player, in seat order. */
+  seats: readonly LobbySeat[];
+  /** As `Settings`' `saved`: the loaded save of a Continue room, on the owner's page only. */
+  // biome-ignore lint/suspicious/noExplicitAny: the shape is whatever the game's `savedLobby` returns
+  saved?: any;
+}
+
 /**
  * Optional lobby hooks, driven by the room's settings. A game that fills empty seats itself (with
- * bots, say) can lower the minimum and label what an open seat will become.
+ * bots, say) can lower the minimum and label what an open seat will become. A game can also draw
+ * one thing on each seat card and one in the players panel.
  */
 export interface LobbyHooks<C> {
-  /**
-   * How many seats the lobby draws (a compact grid above eight; never more than `maxPlayers`).
-   * Default: six.
-   */
+  /** How many seats the lobby counts, never more than `maxPlayers`. Default: `maxPlayers`. */
   seats?: number;
+  /** Drawn at the bottom of each seated player's card. Not for open seats. */
+  seatSlot?: ComponentType<LobbySlotProps<C> & { seat: LobbySeat }>;
+  /** Drawn once in the players panel: beside its title, under the cards on a phone. */
+  panelExtra?: ComponentType<LobbySlotProps<C>>;
   /** Players Start needs for this config; defaults to `definition.minPlayers`. */
   minPlayers?(config: C): number;
   /** What an open seat will become (drawn as a filled-in placeholder), or null for "+ Open". */

@@ -148,6 +148,13 @@ The vocabulary every game shares. Names match the classes in `table.css`.
 Before inventing a new component, check whether one of these is the right
 physical object.
 
+**The lobby**, top to bottom: the invite code with its copy buttons in one row;
+the players panel across the full width, a card per seated player and one dashed
+card for all open seats; then the settings and other slips, two abreast on a wide
+screen. A game may add one thing to each card and one to the panel
+(`games/README.md`, "The lobby"). Start and Leave stay in reach: they stick to
+the bottom on a narrow or low screen and with more than eight players.
+
 ## Motion and sound
 
 - **Pieces move, the table does not.** Cards slide and flip. Panels and the

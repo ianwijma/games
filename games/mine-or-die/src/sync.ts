@@ -183,6 +183,15 @@ export function applyEventTo(state: Head, event: Event): void {
       if (event.free) p.free = true;
       return;
     }
+    case "tools": {
+      const p = Object.hasOwn(state.players, event.p) ? state.players[event.p] : undefined;
+      if (!p) return;
+      if (event.axe) p.axe = true;
+      else delete p.axe;
+      if (event.pickaxe) p.pickaxe = true;
+      else delete p.pickaxe;
+      return;
+    }
     case "craft": {
       const p = Object.hasOwn(state.players, event.p) ? state.players[event.p] : undefined;
       if (p) p.craft = cloneQueue(event.q);

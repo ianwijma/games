@@ -37,10 +37,19 @@ export interface CraftGroup {
 }
 
 /**
+ * The iron tools a character has: each replaces the starter tool it began with. It is the
+ * character's, not an item in a slot (d344).
+ */
+export interface Upgrades {
+  axe?: true;
+  pickaxe?: true;
+}
+
+/**
  * A seat's player as the head keeps it (2C): the figure and its running work. The inventory is the
  * world's (`World.inv`), never in the head.
  */
-export interface PlayerHead {
+export interface PlayerHead extends Upgrades {
   /** Tile units, a multiple of 1/256. Tile (x, y) covers [x, x + 1) on both axes. */
   x: number;
   y: number;
@@ -74,7 +83,7 @@ export interface PlayerState extends PlayerHead {
  * `tools/host.ts` decides what it does (`target`, `wander`, `think`). Its inventory is the
  * world's, under its id.
  */
-export interface BotHead {
+export interface BotHead extends Upgrades {
   x: number;
   y: number;
   face: Face;
@@ -276,7 +285,7 @@ export interface DaySamples {
  * character without its items (`CharacterHead`); the items are `World.inv` (played) or
  * `World.charInv` (unassigned).
  */
-export interface CharacterHead {
+export interface CharacterHead extends Upgrades {
   /** "c" and 1 to 6 digits, made by `newCharacterId`. */
   id: string;
   name: string;
@@ -611,6 +620,12 @@ export interface Config {
    * `c` an unassigned character's id, null a new one. Seats without a pick get a new character.
    */
   picks?: Record<PlayerId, Pick>;
+  /**
+   * The picked characters by id, written by the owner's lobby so that guests can read who plays
+   * what (they have no save). Present, even empty, means the lobby continues a saved world. The
+   * rules never read it.
+   */
+  played?: Record<string, { name: string; items: number }>;
 }
 
 /**
@@ -743,6 +758,8 @@ export type Event =
   | { t: "wait"; on: boolean }
   /** The owner's join settings changed (2A, d130). */
   | { t: "joinset"; ownerWait: number }
+  /** A player's iron tools, as they are now (d344). */
+  | ({ t: "tools"; p: PlayerId } & Upgrades)
   | { t: "craft"; p: PlayerId; q: CraftGroup[] }
   /** A work job gave a player these items (ore, or wood and maybe a sapling). Changes no state. */
   | { t: "gain"; p: PlayerId; items: { item: ItemId; n: number }[] }

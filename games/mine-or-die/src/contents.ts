@@ -11,6 +11,7 @@ import { type Slot, type Stack, stackSize } from "./items";
 import { heldUnits, runningStacks, setSlotCount } from "./machine";
 import { TUNING } from "./tuning";
 import type { BuildingKind, ChunkDelta } from "./types";
+import { isTool, type Taker, wantsTool } from "./upgrades";
 
 export interface Holds {
   /** The units the building holds, in order. */
@@ -139,13 +140,15 @@ export function canTakeAll(
 
 /**
  * Moves what fits of a building's contents into `inv`, in order; what does not fit stays in the
- * building. Returns what moved.
+ * building. A tool the taker lacks becomes their upgrade and needs no room; one they have stays
+ * where it is. Returns what moved.
  */
 export function takeContents(
   delta: ChunkDelta,
   kind: BuildingKind,
   index: number,
   inv: Slot[],
+  taker: Taker,
 ): Stack[] {
   const holds = CONTENTS[kind];
   if (!holds) return [];
@@ -153,7 +156,13 @@ export function takeContents(
   const left: number[] = [];
   const moved: Stack[] = [];
   for (const u of units) {
-    const rest = addItem(inv, u.item, u.n);
+    let rest: number;
+    if (wantsTool(taker, u.item)) {
+      taker.take(u.item);
+      rest = u.n - 1;
+    } else {
+      rest = isTool(u.item) ? u.n : addItem(inv, u.item, u.n);
+    }
     left.push(rest);
     if (rest < u.n) moved.push({ item: u.item, n: u.n - rest });
   }

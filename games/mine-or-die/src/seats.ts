@@ -15,6 +15,7 @@ import { M } from "./messages";
 import { boxFree } from "./move";
 import type { Event, Face, Head, World } from "./types";
 import { unstick } from "./unstick";
+import { upgradesOf } from "./upgrades";
 import { closedPocket, type WorldView } from "./world";
 import { charInvOf } from "./worldstate";
 
@@ -117,7 +118,15 @@ export function freeSpawn(
  * let-in (d140): the character comes in with the seat, an unassigned one or a new one.
  */
 export function seatPlayer(head: Head, e: Extract<Event, { t: "join" }>): void {
-  head.players[e.p] = { x: e.x, y: e.y, face: e.face, job: null, craft: [] };
+  const taken = Object.hasOwn(head.characters, e.c) ? head.characters[e.c] : undefined;
+  head.players[e.p] = {
+    x: e.x,
+    y: e.y,
+    face: e.face,
+    job: null,
+    craft: [],
+    ...(taken && upgradesOf(taken)),
+  };
   head.plays[e.p] = { c: e.c, name: e.cn, device: e.dev };
   delete head.characters[e.c];
   delete head.picks[e.p];

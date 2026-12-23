@@ -10,7 +10,7 @@ import { botsOf } from "../bots";
 import { dayTicks, quotaOf, TICKS_PER_MINUTE } from "../day";
 import { plantTree } from "../edit";
 import { countItem } from "../inventory";
-import { LONGEST_MESSAGE } from "../messages";
+import { LONGEST_MESSAGE, M } from "../messages";
 import { NORMAL_MODE } from "../move";
 import { applyEventTo, predictFrom, snapshotOf } from "../sync";
 import { createRig, type Rig, trackedGame } from "../testing";
@@ -536,18 +536,14 @@ describe("cheats: movement and the world", () => {
     expect(tileAt(rig.state, grown.x, grown.y).tree).toBe(true);
   });
 
-  it("give of a tool takes one slot each: three axes fill three slots, and too many are refused", () => {
+  it("give of a tool gives the upgrade, whatever the amount, once", () => {
     const rig = createRig(1);
-    expect(call(rig, 0, "give", { item: "axe", amount: 3 }).note).toBe("p0 gave themselves 3 axe");
-    expect(invOf(rig.world, "p0").filter((s) => s?.item === "axe")).toEqual([
-      { item: "axe", n: 1 },
-      { item: "axe", n: 1 },
-      { item: "axe", n: 1 },
-    ]);
-    expect(refused(rig, 0, "give", { item: "pickaxe", amount: 13 })).toBe(REFUSE.noRoom);
-    expect(call(rig, 0, "give", { item: "pickaxe", amount: 12 }).note).toBe(
-      "p0 gave themselves 12 pickaxe",
+    expect(call(rig, 0, "give", { item: "axe", amount: 3 }).note).toBe(
+      "p0 gave themselves the iron axe",
     );
+    expect(rig.head.players.p0?.axe).toBe(true);
+    expect(invOf(rig.world, "p0").every((s) => s === null)).toBe(true);
+    expect(refused(rig, 0, "give", { item: "axe", amount: 1 })).toBe(M.haveTool);
   });
 
   it("an unknown cheat is refused", () => {

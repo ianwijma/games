@@ -21,6 +21,7 @@ import { recipeOf } from "./recipes";
 import { CHOP_GAIN, jobTicks } from "./step";
 import { TUNING } from "./tuning";
 import type { Action, CraftGroup, Event, Face, Head, Phase, PlayerHead, World } from "./types";
+import { hasTool, isTool } from "./upgrades";
 import { voteEndDay } from "./vote";
 import { tileAt, type WorldView } from "./world";
 import { invOf } from "./worldstate";
@@ -80,13 +81,16 @@ function craft(
 ): void {
   const recipe = recipeOf(a.recipe);
   if (!recipe) throw new GameError(M.unknownRecipe);
+  // A tool is had once: owned or queued, it is not made again, and Shift or a hold queues one.
+  const tool = isTool(recipe.output.item) ? recipe.output.item : null;
+  if (tool && hasTool(p, tool)) throw new GameError(M.haveTool);
   const last = p.craft[p.craft.length - 1];
   const merges = last !== undefined && last.recipe === recipe.id;
   if (!merges && p.craft.length >= TUNING.craftQueueMax) throw new GameError(M.queueFull);
   // A group never holds more than `craftGroupMax` crafts: its width stays bounded.
   const room = merges ? TUNING.craftGroupMax - last.n : TUNING.craftGroupMax;
   if (room < 1) throw new GameError(M.queueFull);
-  const crafts = Math.min(a.n, maxCraftable({ inv, craft: p.craft }, recipe), room);
+  const crafts = Math.min(a.n, maxCraftable({ inv, craft: p.craft }, recipe), room, tool ? 1 : a.n);
   if (!(crafts >= 1)) throw new GameError(M.notEnoughItems);
   // A running job is left alone (d179): crafting and mining go on side by side.
   // What the inventory has goes in now; the rest is due from the groups before.
@@ -321,10 +325,10 @@ export function applyAction(
       openMachine(world, actor, p, action);
       break;
     case "machinePut":
-      machinePut(world, actor, p, action);
+      machinePut(world, actor, p, action, ctx.emit);
       break;
     case "machineTake":
-      machineTake(world, actor, p, action);
+      machineTake(world, actor, p, action, ctx.emit);
       break;
     case "machineRecipe":
       machineRecipe(world, actor, p, action);
@@ -336,10 +340,10 @@ export function applyAction(
       plant(state, world, actor, p, action);
       break;
     case "remove":
-      remove(world, actor, p, action);
+      remove(world, actor, p, action, ctx.emit);
       break;
     case "grab":
-      grab(world, actor, p, action);
+      grab(world, actor, p, action, ctx.emit);
       break;
     case "setMineOre":
       setMineOre(world, actor, p, action);

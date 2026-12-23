@@ -10,25 +10,29 @@
  * every pick (d123), so a guest that sends another device's id gains nothing.
  */
 import { GameError, type PlayerId } from "@games/game";
-import { addItem, cloneInventory, emptyInventory } from "./inventory";
+import { cloneQueue } from "./craft";
+import { addItem, canTake, cloneInventory, emptyInventory } from "./inventory";
 import type { Slot } from "./items";
 import { M } from "./messages";
-import { recipeOf } from "./recipes";
+import { type Recipe, recipeOf } from "./recipes";
 import { freeSpawn } from "./seats";
 import { TUNING } from "./tuning";
 import type {
   Action,
   Character,
   CharacterHead,
+  CraftGroup,
   Event,
   Head,
   Pick as OwnerPick,
   PlayerHead,
   Plays,
   State,
+  Upgrades,
   World,
 } from "./types";
 import { unstick } from "./unstick";
+import { isTool, type Tool, takeFinished, upgradesOf } from "./upgrades";
 import { charInvOf, invOf } from "./worldstate";
 
 /** The id of a character made by the rules: "c" and a number. */
@@ -62,30 +66,71 @@ export const headOf = (c: CharacterHead): CharacterHead => ({
   x: c.x,
   y: c.y,
   lastDevice: c.lastDevice,
+  ...upgradesOf(c),
 });
 
 const own = <T>(record: Record<string, T>, key: string): T | undefined =>
   Object.hasOwn(record, key) ? record[key] : undefined;
 
 /**
+ * The ingredients a queued tool holds go back into the items. When they do not all fit, a craft of
+ * it is kept as what it makes instead: the upgrade, which needs no slot, or for an owned tool a
+ * spare in a free slot. Never both.
+ */
+function refundTool(who: Upgrades, items: Slot[], recipe: Recipe, tool: Tool, group: CraftGroup) {
+  const held = recipe.inputs.map((_, i) => group.held[i] ?? 0);
+  const back = () =>
+    recipe.inputs.flatMap((input, i) => {
+      const n = held[i] ?? 0;
+      return n > 0 ? [{ item: input.item, n }] : [];
+    });
+  for (let n = group.n; n > 0 && !canTake(items, back()); n--) {
+    if (!recipe.inputs.every((input, i) => (held[i] ?? 0) >= input.n)) break;
+    if (!who[tool]) who[tool] = true;
+    else if (addItem(items, tool, 1) > 0) break;
+    recipe.inputs.forEach((input, i) => {
+      held[i] = (held[i] ?? 0) - input.n;
+    });
+  }
+  for (const s of back()) addItem(items, s.item, s.n);
+}
+
+/**
  * The character a seat puts down, from its pose, its items and its record: what the hand crafting
  * queue still holds (items taken out of the inventory for crafts that did not finish) goes back
- * into the items as far as it fits; the rest is lost with the queue. Changes nothing.
+ * into the items as far as it fits; the rest is lost with the queue. A queued tool loses nothing
+ * (`refundTool`), so tools go last, when the items have taken what they can. Changes nothing.
  */
 export function shelveFrom(
-  p: Pick<PlayerHead, "x" | "y" | "craft">,
+  p: Pick<PlayerHead, "x" | "y" | "craft" | "axe" | "pickaxe">,
   inv: Slot[],
   plays: Plays,
 ): Character {
   const items = cloneInventory(inv);
-  for (const group of p.craft) {
+  const who = { ...upgradesOf(p), craft: cloneQueue(p.craft) };
+  takeFinished(who);
+  const tools: { recipe: Recipe; tool: Tool; group: CraftGroup }[] = [];
+  for (const group of who.craft) {
     const recipe = recipeOf(group.recipe);
+    if (recipe && isTool(recipe.output.item)) {
+      tools.push({ recipe, tool: recipe.output.item, group });
+      continue;
+    }
     recipe?.inputs.forEach((input, i) => {
       const held = group.held[i] ?? 0;
       if (held > 0) addItem(items, input.item, held);
     });
   }
-  return { id: plays.c, name: plays.name, inv: items, x: p.x, y: p.y, lastDevice: plays.device };
+  for (const t of tools) refundTool(who, items, t.recipe, t.tool, t.group);
+  return {
+    id: plays.c,
+    name: plays.name,
+    inv: items,
+    x: p.x,
+    y: p.y,
+    lastDevice: plays.device,
+    ...upgradesOf(who),
+  };
 }
 
 /** `shelveFrom` for a seat of the round: its pose and record from the head, its items from the world. */
@@ -315,6 +360,11 @@ export function applyAssign(head: Head, e: Extract<Event, { t: "assign" }>): voi
   const p = own(head.players, e.p);
   if (!p) return;
   if (e.drop) head.characters[e.drop.id] = headOf(e.drop);
+  // The tools are the character's: the seat takes those of the one it plays now.
+  const taken = own(head.characters, e.c);
+  delete p.axe;
+  delete p.pickaxe;
+  if (taken) Object.assign(p, upgradesOf(taken));
   delete head.characters[e.c];
   noteCharacter(head, e.c);
   p.x = e.x;

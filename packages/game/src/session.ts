@@ -331,6 +331,8 @@ export function createSessionCore<A, P, Slice, C>(
       if (action.type === "@lobby") entry.round = currentRound();
       pending.push(entry);
       transmit(entry);
+      // New settings show at once on this page (`sentConfig`).
+      if (action.type === "@config") refresh();
     });
   };
 
@@ -393,9 +395,15 @@ export function createSessionCore<A, P, Slice, C>(
     for (const p of done) {
       const refusal = rej?.find((r) => r.n === p.n);
       if (refusal) p.reject(new GameError(refusal.error));
-      else p.resolve();
+      else {
+        // An answer can arrive before the view that holds its result: keep showing the settings.
+        if (p.action.type === "@config" && view && view.ack < (p.n as number)) accepted = p;
+        p.resolve();
+      }
     }
   };
+  /** The newest accepted settings change whose view has not arrived yet. */
+  let accepted: Pending | null = null;
 
   /**
    * `own`: the host's own view, applied once the relay confirmed its commit. It updates the UI and
@@ -406,6 +414,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (view && message.seq < view.seq && !resync) return;
     resync = false;
     view = message;
+    accepted = null;
     applyAck(message.ack, message.rej);
     if (!own) notePhase(message.v.phase, null, message.v.round ?? null);
     flush(false);
@@ -416,6 +425,7 @@ export function createSessionCore<A, P, Slice, C>(
   const onAck = (message: AckMessage) => {
     applyAck(message.ack, message.rej);
     flush(false);
+    refresh();
   };
 
   const onReject = (n: number, error: string) => {
@@ -423,6 +433,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!entry) return;
     pending = pending.filter((p) => p !== entry);
     entry.reject(new GameError(error));
+    refresh();
   };
 
   // -- host ----------------------------------------------------------------
@@ -1300,6 +1311,26 @@ export function createSessionCore<A, P, Slice, C>(
 
   // -- snapshot ------------------------------------------------------------
 
+  /**
+   * The settings this page sent last and has no answer for yet. The view only shows what the relay
+   * stored, so an owner who changes two things within one round trip would build the second on the
+   * old settings and lose the first. Null when nothing is on its way; a refusal drops it.
+   */
+  const sentConfig = (v: View["v"] | undefined): C | null => {
+    if (v?.phase !== "lobby" || v.ownerId !== client.me) return null;
+    const sent = accepted ? [accepted, ...pending] : pending;
+    for (let i = sent.length - 1; i >= 0; i--) {
+      const action = sent[i]?.action as { type: string; config?: unknown };
+      if (action.type !== "@config") continue;
+      try {
+        return (game.validateConfig ? game.validateConfig(action.config) : action.config) as C;
+      } catch {
+        // The host will refuse it: show what came before.
+      }
+    }
+    return null;
+  };
+
   const build = (): SessionSnapshot<Slice, C> => {
     const room = client.room;
     const me = client.me;
@@ -1325,7 +1356,7 @@ export function createSessionCore<A, P, Slice, C>(
       isPlayer: players.some((p) => p.isYou),
       phase: v?.phase ?? null,
       players,
-      config: v?.config ?? null,
+      config: sentConfig(v) ?? v?.config ?? null,
       view: live ? live.snapshot() : ((v?.game ?? null) as Slice | null),
       closed: closedInfo,
       drainAt: closedInfo === null ? client.drainAt : null,

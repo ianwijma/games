@@ -17,7 +17,9 @@ import {
   type Head,
   type Snapshot,
   type SnapshotRow,
+  type Upgrades,
 } from "../types";
+import { upgradesOf } from "../upgrades";
 import type { ScenePlayer } from "./render";
 
 export type Frame = RealtimeFrame<Head, Snapshot, Event>;
@@ -38,6 +40,8 @@ export interface Mine {
    * reference is a changed inventory or queue. */
   invRef: Slot[];
   craftRef: CraftGroup[];
+  /** The iron tools you have (d344). */
+  tools: Upgrades;
 }
 
 /** Progress in twentieths: the sheet's bar moves in steps of 5%. */
@@ -70,6 +74,7 @@ export function mineOf(
     waiting: groups.length > 0 && progress >= 1,
     invRef: slots,
     craftRef: me.craft,
+    tools: upgradesOf(me),
   };
 }
 
@@ -99,6 +104,7 @@ export function mineChanged(
       : undefined;
   if (!me || seat === null) return shown !== null;
   if (!shown || (inv ?? NO_SLOTS) !== shown.invRef || me.craft !== shown.craftRef) return true;
+  if (me.axe !== shown.tools.axe || me.pickaxe !== shown.tools.pickaxe) return true;
   const row = frame.latest?.snapshot.p[seat];
   const progress = row && row[5] >= 0 && me.craft.length > 0 ? (row[6] as number) / 255 : 0;
   return bucket(progress) !== bucket(shown.progress) || progress >= 1 !== shown.waiting;

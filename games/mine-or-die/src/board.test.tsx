@@ -37,6 +37,7 @@ import { Board, type BoardProps } from "./Board";
 import { BeltRuns } from "./client/beltruns";
 import { placeProblem } from "./client/builder";
 import { chatSeatColours } from "./client/chat-colours";
+import { DESK_QUERY } from "./client/desk";
 import { toScreen } from "./client/geometry";
 import { TAP_MS } from "./client/gestures";
 import { CHAT_LIFT } from "./client/layout";
@@ -3319,6 +3320,87 @@ describe("Board: the machine panel (3A)", () => {
     expect(host.querySelector(".mod-hotbar")).not.toBeNull();
   });
 
+  /** A `matchMedia` whose answer to the desktop query the test turns on and off. */
+  function deskScreen(on: boolean) {
+    const before = window.matchMedia;
+    const listeners = new Set<() => void>();
+    let wide = on;
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return wide && query === DESK_QUERY;
+      },
+      media: query,
+      addEventListener: (_: string, f: () => void) => listeners.add(f),
+      removeEventListener: (_: string, f: () => void) => listeners.delete(f),
+    })) as unknown as typeof window.matchMedia;
+    return {
+      resize(to: boolean) {
+        wide = to;
+        act(() => {
+          for (const f of [...listeners]) f();
+        });
+      },
+      restore() {
+        window.matchMedia = before;
+      },
+    };
+  }
+
+  it("desktop: recipes, the building and 10 items in one panel; a resize keeps what is open", () => {
+    const screen = deskScreen(true);
+    try {
+      const { machine } = open("chest", [["coal", 3]]);
+      const m = lastMounted as Mounted;
+      applyArea(m.cache, {
+        k: "mc",
+        id: machine.id,
+        x: machine.x,
+        y: machine.y,
+        s: { c: [null, null, null] },
+      });
+      m.pump();
+      expect(panel().classList.contains("mod-desk")).toBe(true);
+      expect(panel().querySelector(".mod-recipes")).not.toBeNull();
+      expect(panel().querySelectorAll(".mod-yours .mod-grid .mod-slot")).toHaveLength(10);
+      expect(host.querySelector(".mod-tab")).toBeNull();
+      // The desktop panel leaves the chat its corner (d350); the phone layout hides it (d168).
+      expect(chatHidden()).toBe(false);
+      click($('[data-slot="0"]'));
+      expect($('[data-slot="0"]').getAttribute("aria-pressed")).toBe("true");
+      screen.resize(false);
+      expect(panel().classList.contains("mod-desk")).toBe(false);
+      expect(panel().querySelector(".mod-recipes")).toBeNull();
+      expect(panel().querySelectorAll(".mod-yours .mod-grid .mod-slot")).toHaveLength(10);
+      expect($('[data-slot="0"]').getAttribute("aria-pressed")).toBe("true");
+      screen.resize(true);
+      expect(panel().querySelector(".mod-recipes")).not.toBeNull();
+      esc();
+      expect(host.querySelector(".mod-machine")).toBeNull();
+    } finally {
+      screen.restore();
+    }
+  });
+
+  it("a pick in the bag is let go when a resize takes the bag away", () => {
+    const screen = deskScreen(false);
+    try {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      rig.state.players[rig.ids[0] as string]?.inv.splice(5, 1, { item: "stone", n: 2 });
+      const m = mount(1, { rig });
+      click($('button[aria-label="Open inventory"]'));
+      click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
+      screen.resize(true);
+      click($('[data-slot="5"]'));
+      expect($('[data-slot="5"]').getAttribute("aria-pressed")).toBe("true");
+      screen.resize(false);
+      click($('[data-slot="0"]'));
+      expect(m.act).not.toHaveBeenCalled();
+    } finally {
+      screen.restore();
+    }
+  });
+
   it("a smelter shows its fuel slot with the seconds left, and the status words", () => {
     const { machine } = open("smelter");
     feed(machine, slots({ r: "iron-plate", in: [3], f: 8, b: 930, t: 10, st: "working" }));
@@ -3503,9 +3585,12 @@ describe("Board: the machine panel (3A)", () => {
     it("on a phone a drag holds the panel still: every touch move is cancelled, a second finger too; a finger not dragging still scrolls", () => {
       const { body, a } = phonePanel();
 
-      // No drag: the body scrolls, the move is the browser's.
+      // No drag: the body scrolls, the move is the browser's. The bag under it never scrolls.
+      touch(body, "touchstart", [finger(1, 300)]);
+      expect(touch(body, "touchmove", [finger(1, 240)])).toBe(false);
+      touch(body, "touchend", []);
       touch(a, "touchstart", [finger(1, 300)]);
-      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(false);
+      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(true);
       touch(a, "touchend", []);
 
       // A hold starts the drag; from then on even the first small move is cancelled.
@@ -3525,12 +3610,12 @@ describe("Board: the machine panel (3A)", () => {
       pointer(a, "pointerup", 4, 40, 150);
       expect(host.querySelector(".mod-dragghost")).toBeNull();
       touch(a, "touchend", []);
-      touch(a, "touchstart", [finger(3, 300)]);
-      expect(touch(a, "touchmove", [finger(3, 240)])).toBe(false);
+      touch(body, "touchstart", [finger(3, 300)]);
+      expect(touch(body, "touchmove", [finger(3, 240)])).toBe(false);
     });
 
     it("a drag the browser cancels lets the panel scroll again", () => {
-      const { a } = phonePanel();
+      const { a, body } = phonePanel();
       pointer(a, "pointerdown", 4, 40, 300);
       act(() => vi.advanceTimersByTime(HOLD_MS + 10));
       expect($(".mod-dragghost")).not.toBeNull();
@@ -3540,8 +3625,8 @@ describe("Board: the machine panel (3A)", () => {
         );
       });
       expect(host.querySelector(".mod-dragghost")).toBeNull();
-      touch(a, "touchstart", [finger(1, 300)]);
-      expect(touch(a, "touchmove", [finger(1, 240)])).toBe(false);
+      touch(body, "touchstart", [finger(1, 300)]);
+      expect(touch(body, "touchmove", [finger(1, 240)])).toBe(false);
     });
 
     it("dropped on a slot that refuses, on another machine slot, or outside, nothing is sent", () => {
@@ -4105,6 +4190,34 @@ describe("Board: the tip of a tool and of a sapling (3B)", () => {
     expect($(".mod-tip-name").textContent).toBe("Sapling ×4");
     expect(hint(3)).toBeNull();
     expect($(".mod-tip-name").textContent).toBe("Wood ×3");
+  });
+});
+
+describe("Board: the tools spot and the tool recipes (d344)", () => {
+  it("shows starter and upgraded tools in the Items view, and an owned recipe says so", () => {
+    const rig = createRig(1);
+    const me = rig.head.players[rig.ids[0] as string];
+    if (me) me.pickaxe = true;
+    rig.give(0, "plank", 4);
+    rig.give(0, "iron-plate", 3);
+    mount(1, { rig });
+    click($('button[aria-label="Open inventory"]'));
+    const tool = (name: string) => $(`.mod-tool[data-tool="${name}"]`);
+    expect(tool("axe").getAttribute("aria-label")).toBe(
+      `Axe, starter. Craft the iron one: chops ${TUNING.toolSpeed}x faster`,
+    );
+    expect(tool("pickaxe").getAttribute("aria-label")).toBe(
+      `Pickaxe, upgraded. Mines ${TUNING.toolSpeed}x faster`,
+    );
+    // no hover only: a tap shows the tip too
+    click(tool("axe"));
+    expect(tool("axe").dataset.tip).toBeDefined();
+    click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
+    const row = $('[data-recipe="pickaxe"]');
+    expect(row.getAttribute("aria-label")).toBe("Make Pickaxe. Owned");
+    expect(row.getAttribute("aria-disabled")).toBe("true");
+    expect(row.querySelector(".mod-need")).toBeNull();
+    expect($('[data-recipe="axe"]').dataset.had).toBeUndefined();
   });
 });
 

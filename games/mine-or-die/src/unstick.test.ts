@@ -141,8 +141,8 @@ describe("who stands well does not move", () => {
   const dir = new URL("../test/saves/", import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 
-  it("the five stored saves load byte for byte as without the rule", () => {
-    expect(files).toHaveLength(5);
+  it("the six stored saves load byte for byte as without the rule", () => {
+    expect(files).toHaveLength(6);
     for (const file of files) {
       const text = readFileSync(new URL(file, dir), "utf8");
       const on = loadSave(saveGame, JSON.parse(text));

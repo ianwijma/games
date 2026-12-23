@@ -93,6 +93,9 @@ export const game = defineRealtimeGame<
   //    times faster with its tool, the snapshot row's `FLAG_TOOL`), the `plant` action, young trees
   //    (`delta.trees` 2 and `delta.grow`, the chunk's `tr` 2 and 3) and the messages for them. A
   //    version 17 save needs no change.
+  // 19: the axe and the pickaxe are upgrades (`axe`, `pickaxe` on players, bots and characters, the
+  //    `tools` event, no slot): a job's speed and `FLAG_TOOL` follow them. A version 18 save is
+  //    migrated (`saves.migrate`).
   version: GAME_VERSION,
   minPlayers: 1,
   maxPlayers: TUNING.maxSeats,

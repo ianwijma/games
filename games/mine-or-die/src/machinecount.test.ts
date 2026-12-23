@@ -80,6 +80,9 @@ function worth(rig: Rig): number {
     for (const mine of Object.values(delta.mine ?? {})) if (mine.held) add(mine.held, 1);
   }
   for (const p of Object.values(rig.head.players)) {
+    // An upgrade is what its craft made (d344).
+    if (p.axe) add("axe", 1);
+    if (p.pickaxe) add("pickaxe", 1);
     for (const g of p.craft) {
       for (const [i, input] of (recipeOf(g.recipe)?.inputs ?? []).entries()) {
         add(input.item, g.held[i] ?? 0);

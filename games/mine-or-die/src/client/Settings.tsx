@@ -4,11 +4,12 @@
  * and day length the owner picks. The rules never choose the seed: the owner's copy of this
  * component draws it when it mounts (unless the owner typed one) and writes it into the config.
  */
+import type { LobbySeat } from "@games/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { SEED_MAX, validSide } from "../parse";
 import { TUNING, WORLD } from "../tuning";
 import type { Config, Difficulty, OrePlenty, PriceMode, SavedLobby } from "../types";
-import { LobbyCharacters, type LobbySeat, ownerDefault } from "./LobbyCharacters";
+import { ownerDefault, playedOf, presentPicks } from "./LobbyCharacters";
 
 /** A 32-bit seed from the browser's own random source. */
 export function drawSeed(): number {
@@ -127,6 +128,16 @@ export function Settings({
   const presetKey = preset ? `${preset.seat}:${preset.pick.c}` : null;
   const latestPreset = useRef(preset);
   latestPreset.current = preset;
+  // The guests have no save: the owner publishes the picked characters for them (`Config.played`),
+  // and takes them away when no save is used any more.
+  const picks = preset ? { ...config.picks, [preset.seat]: preset.pick } : (config.picks ?? {});
+  const played =
+    seats && saved && saved.characters.length > 0
+      ? playedOf(presentPicks(picks, seats), saved.characters)
+      : undefined;
+  const playedKey = JSON.stringify(played);
+  const latestPlayed = useRef(played);
+  latestPlayed.current = played;
   useEffect(() => {
     const first = !mounted.current;
     mounted.current = true;
@@ -137,8 +148,9 @@ export function Settings({
     if (savedMode !== undefined && c.priceMode !== savedMode) patch.priceMode = savedMode;
     const own = latestPreset.current;
     if (presetKey !== null && own) patch.picks = { ...c.picks, [own.seat]: own.pick };
+    if (JSON.stringify(c.played) !== playedKey) patch.played = latestPlayed.current;
     if (Object.keys(patch).length > 0) write({ ...c, ...patch });
-  }, [disabled, savedMode, presetKey]);
+  }, [disabled, savedMode, presetKey, playedKey]);
 
   const seed = config.seed;
   const [draft, setDraft] = useState<string | null>(null);
@@ -178,17 +190,6 @@ export function Settings({
 
   return (
     <div className="stack">
-      {/* First, so that it is seen: below the world settings it sat under the fold. */}
-      {seats && saved && saved.characters.length > 0 && (
-        <LobbyCharacters
-          seats={seats}
-          saved={saved.characters}
-          picks={config.picks ?? {}}
-          disabled={disabled}
-          onChange={(picks) => set({ picks })}
-        />
-      )}
-
       <div>
         <label htmlFor={`${id}-size`}>Map size</label>
         <select

@@ -1,6 +1,7 @@
 /**
- * Tools (3B, "Tools"): the axe and the pickaxe work from any slot, take `toolSpeed` off a job a
- * tick, never change crafting, hold one to a slot, and show on the snapshot row while they work.
+ * Tools (3B, "Tools"; upgrades d344 to d349): the iron axe and pickaxe take `toolSpeed` off a job a
+ * tick, never change crafting, and show on the snapshot row while they work. The items still lie in
+ * buildings, one to a slot.
  */
 import { describe, expect, it } from "vitest";
 import { work } from "./act";
@@ -14,7 +15,8 @@ import { jobTicks } from "./step";
 import { modeOfRow } from "./sync";
 import { createRig, type Rig } from "./testing";
 import { TUNING } from "./tuning";
-import { type BotHead, FLAG_TOOL } from "./types";
+import { type BotHead, FLAG_TOOL, type Upgrades } from "./types";
+import type { Tool } from "./upgrades";
 import { invOf } from "./worldstate";
 
 function must<T>(v: T | undefined | null): T {
@@ -23,6 +25,11 @@ function must<T>(v: T | undefined | null): T {
 }
 
 const inv = (rig: Rig, seat = 0): Slot[] => invOf(rig.world, rig.ids[seat] as string);
+
+/** Gives a seat the iron tool. */
+const iron = (rig: Rig, tool: Tool, seat = 0): void => {
+  must(rig.head.players[rig.ids[seat] as string])[tool] = true;
+};
 
 /** Ore of any kind in a pack. */
 const ores = (pack: readonly Slot[]): number =>
@@ -48,8 +55,8 @@ function ticksTaken(rig: Rig, what: "tree" | "ore"): number {
   return n;
 }
 
-/** A bot standing beside the nearest tree, with `items` in its pack, working on it. */
-function botChopping(rig: Rig, items: Slot[]): BotHead {
+/** A bot standing beside the nearest tree, with these upgrades, working on it. */
+function botChopping(rig: Rig, upgrades: Upgrades): BotHead {
   const tree = must(rig.find((tile) => tile.tree));
   const bot: BotHead = {
     x: tree.x + 0.5,
@@ -60,15 +67,14 @@ function botChopping(rig: Rig, items: Slot[]): BotHead {
     target: null,
     wander: null,
     think: 1_000_000,
+    ...upgrades,
   };
   rig.head.bots = { "bot-1": bot };
-  invOf(rig.world, "bot-1").splice(0, items.length, ...items);
   work(rig.world, bot, invOf(rig.world, "bot-1"), { type: "work", x: tree.x, y: tree.y });
   return bot;
 }
 
 const AXE: Slot = { item: "axe", n: 1 };
-const PICKAXE: Slot = { item: "pickaxe", n: 1 };
 
 describe("tool speed", () => {
   it("the tools are items, one to a slot, at the end of the list", () => {
@@ -79,40 +85,38 @@ describe("tool speed", () => {
     expect(TUNING.toolSpeed).toBe(2);
   });
 
-  it("a tree takes 33 ticks by hand and 17 with an axe, in the hotbar and in the sheet", () => {
+  it("a tree takes 33 ticks with the starter axe and 17 with the iron one, which takes no slot", () => {
     expect(jobTicks("chop")).toBe(33);
     expect(ticksTaken(createRig(1), "tree")).toBe(33);
-    const hotbar = createRig(1);
-    inv(hotbar)[0] = AXE;
-    expect(ticksTaken(hotbar, "tree")).toBe(17);
-    const sheet = createRig(1);
-    inv(sheet)[14] = AXE;
-    expect(ticksTaken(sheet, "tree")).toBe(17);
+    const rig = createRig(1);
+    iron(rig, "axe");
+    expect(ticksTaken(rig, "tree")).toBe(17);
+    expect(countItem(inv(rig), "axe")).toBe(0);
   });
 
-  it("an ore takes 60 ticks by hand and 30 with a pickaxe, in the hotbar and in the sheet", () => {
+  it("an ore takes 60 ticks with the starter pickaxe and 30 with the iron one", () => {
     expect(jobTicks("mine")).toBe(60);
     expect(ticksTaken(createRig(1), "ore")).toBe(60);
-    const hotbar = createRig(1);
-    inv(hotbar)[4] = PICKAXE;
-    expect(ticksTaken(hotbar, "ore")).toBe(30);
-    const sheet = createRig(1);
-    inv(sheet)[10] = PICKAXE;
-    expect(ticksTaken(sheet, "ore")).toBe(30);
+    const rig = createRig(1);
+    iron(rig, "pickaxe");
+    expect(ticksTaken(rig, "ore")).toBe(30);
   });
 
-  it("the wrong tool does nothing: a pickaxe does not chop and an axe does not mine", () => {
+  it("the wrong tool does nothing, and neither does a tool item in a slot", () => {
     const pick = createRig(1);
-    inv(pick)[0] = PICKAXE;
+    iron(pick, "pickaxe");
     expect(ticksTaken(pick, "tree")).toBe(33);
     const axe = createRig(1);
-    inv(axe)[0] = AXE;
+    iron(axe, "axe");
     expect(ticksTaken(axe, "ore")).toBe(60);
+    const spare = createRig(1);
+    inv(spare)[0] = AXE;
+    expect(ticksTaken(spare, "tree")).toBe(33);
   });
 
   it("the next ore of the same job comes at the tool's speed too", () => {
     const rig = createRig(1);
-    inv(rig)[0] = PICKAXE;
+    iron(rig, "pickaxe");
     startWork(rig, "ore");
     rig.run(30);
     expect(ores(inv(rig))).toBe(1);
@@ -126,12 +130,12 @@ describe("tool speed", () => {
     const p = must(rig.head.players.p0);
     const left = () => must(p.job).left;
     const progress = () => must(game.snapshot(rig.head, rig.scratch).p[0])[4];
-    rig.run(10); // bare hands: 33 - 10 = 23 left
+    rig.run(10); // the starter axe: 33 - 10 = 23 left
     expect(left()).toBe(23);
     const before = progress();
-    inv(rig)[3] = AXE;
+    iron(rig, "axe");
     rig.step();
-    expect(left()).toBe(21); // two off in the first tick with the axe
+    expect(left()).toBe(21); // two off in the first tick with the iron axe
     expect(progress()).toBeGreaterThan(before);
     rig.run(10); // 21 - 20 = 1 left
     expect(left()).toBe(1);
@@ -140,27 +144,13 @@ describe("tool speed", () => {
     expect(countItem(inv(rig), "wood")).toBe(TUNING.woodPerTree);
   });
 
-  it("a tool that leaves in the middle of a job stops counting at once", () => {
-    const rig = createRig(1);
-    inv(rig)[0] = AXE;
-    startWork(rig, "tree");
-    const p = must(rig.head.players.p0);
-    rig.run(8); // 33 - 16 = 17 left
-    expect(must(p.job).left).toBe(17);
-    inv(rig)[0] = null;
-    rig.run(16);
-    expect(must(p.job).left).toBe(1);
-    rig.step();
-    expect(p.job).toBeNull();
-  });
-
-  it("bots run the same code: a bot that carries an axe chops in 17 ticks, one without in 33", () => {
-    for (const [pack, ticks] of [
-      [[AXE], 17],
-      [[], 33],
+  it("bots run the same code: a bot with the iron axe chops in 17 ticks, one without in 33", () => {
+    for (const [upgrades, ticks] of [
+      [{ axe: true }, 17],
+      [{}, 33],
     ] as const) {
       const rig = createRig(1);
-      const bot = botChopping(rig, [...pack]);
+      const bot = botChopping(rig, upgrades);
       let n = 0;
       while (bot.job && n < 100) {
         rig.step();
@@ -171,10 +161,10 @@ describe("tool speed", () => {
     }
   });
 
-  it("crafting is as fast as ever with both tools in the pack", () => {
+  it("crafting is as fast as ever with both iron tools", () => {
     const rig = createRig(1);
-    inv(rig)[13] = AXE;
-    inv(rig)[14] = PICKAXE;
+    iron(rig, "axe");
+    iron(rig, "pickaxe");
     rig.give(0, "wood", 1);
     rig.act(0, { type: "craft", recipe: "plank", n: 1 });
     rig.run(14);
@@ -190,16 +180,14 @@ describe("tool speed", () => {
     rig.act(0, { type: "craft", recipe: "axe", n: 1 });
     rig.act(0, { type: "craft", recipe: "pickaxe", n: 1 });
     rig.run(30);
-    expect(countItem(inv(rig), "axe")).toBe(1);
-    expect(countItem(inv(rig), "pickaxe")).toBe(1);
-    expect(countItem(inv(rig), "plank")).toBe(0);
-    expect(countItem(inv(rig), "iron-plate")).toBe(0);
+    expect(must(rig.head.players.p0)).toMatchObject({ axe: true, pickaxe: true });
+    expect(inv(rig).every((s) => s === null)).toBe(true);
     expect(Object.keys(rig.head.prices)).not.toContain("axe");
     expect(Object.keys(rig.head.prices)).not.toContain("pickaxe");
   });
 });
 
-describe("a tool is one to a slot", () => {
+describe("a tool item is one to a slot", () => {
   it("the inventory stacks no tools: three axes take three slots", () => {
     const pack = inv(createRig(1));
     expect(addItem(pack, "axe", 3)).toBe(0);
@@ -253,16 +241,16 @@ describe("the tool bit on the snapshot row", () => {
   const row = (rig: Rig, seat: number) => must(game.snapshot(rig.head, rig.scratch).p[seat]);
   const tooled = (rig: Rig, seat: number): boolean => ((row(rig, seat)[7] ?? 0) & FLAG_TOOL) !== 0;
 
-  it("is on while a job runs with its tool, and off by hand, with the wrong tool and when it ends", () => {
+  it("is on while a job runs with the iron tool, and off with the starter, the wrong tool and when it ends", () => {
     const rig = createRig(1);
     startWork(rig, "tree");
     rig.step();
     expect(tooled(rig, 0)).toBe(false);
-    expect(row(rig, 0)).toHaveLength(7); // bare hands: no `f` at all
-    inv(rig)[0] = PICKAXE;
+    expect(row(rig, 0)).toHaveLength(7); // the starter axe: no `f` at all
+    iron(rig, "pickaxe");
     rig.step();
     expect(tooled(rig, 0)).toBe(false); // the wrong tool
-    inv(rig)[1] = AXE;
+    iron(rig, "axe");
     rig.step();
     expect(tooled(rig, 0)).toBe(true);
     rig.run(20);
@@ -272,7 +260,7 @@ describe("the tool bit on the snapshot row", () => {
 
   it("goes off when the carrier walks away and the job stops", () => {
     const rig = createRig(1);
-    inv(rig)[0] = AXE;
+    iron(rig, "axe");
     startWork(rig, "tree");
     rig.step();
     expect(tooled(rig, 0)).toBe(true);
@@ -281,9 +269,9 @@ describe("the tool bit on the snapshot row", () => {
     expect(tooled(rig, 0)).toBe(false);
   });
 
-  it("is each seat's own: one seat with a tool, another by hand", () => {
+  it("is each seat's own: one seat with the iron tool, another with the starter", () => {
     const rig = createRig(2);
-    inv(rig, 0)[0] = AXE;
+    iron(rig, "axe");
     const first = startWork(rig, "tree", 0);
     const other = must(rig.find((tile, x, y) => tile.tree && (x !== first.x || y !== first.y)));
     rig.place(1, other.x + 0.5, other.y + 1.5);
@@ -295,11 +283,11 @@ describe("the tool bit on the snapshot row", () => {
 
   it("is there for a bot too, in its row after the seats", () => {
     const rig = createRig(1);
-    const bot = botChopping(rig, []);
+    const bot = botChopping(rig, {});
     rig.step();
     expect(bot.job).not.toBeNull();
     expect(tooled(rig, 1)).toBe(false);
-    invOf(rig.world, "bot-1")[0] = AXE;
+    bot.axe = true;
     rig.step();
     expect(tooled(rig, 1)).toBe(true);
     expect(tooled(rig, 0)).toBe(false);
@@ -307,7 +295,7 @@ describe("the tool bit on the snapshot row", () => {
 
   it("is no cheat flag: how the walk is read does not change", () => {
     const rig = createRig(1);
-    inv(rig)[0] = AXE;
+    iron(rig, "axe");
     startWork(rig, "tree");
     rig.step();
     expect(tooled(rig, 0)).toBe(true);

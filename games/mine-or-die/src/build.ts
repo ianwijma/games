@@ -1,7 +1,7 @@
 /**
  * Building actions: place, remove, grab, set a mine's ore, and selling a stack into the pit (spec 1B
- * "Rules"). They change the world (chunks, items, the overview's dots) and the head (money); none
- * emits an event: what a seat sees of them arrives in its area (2C).
+ * "Rules"). They change the world (chunks, items, the overview's dots) and the head (money, a tool
+ * upgrade). Only an upgrade emits an event: what a seat sees of the rest arrives in its area (2C).
  */
 import { GameError, type PlayerId } from "@games/game";
 import { canTakeAll, contentsOf, emptyChest, runningOf, takeContents } from "./contents";
@@ -10,12 +10,13 @@ import { pruneChunk } from "./edit";
 import { footprint, touchBuildings } from "./factory";
 import { GROUND, pitCentre } from "./gen";
 import { addItem, canTake } from "./inventory";
-import type { ItemId } from "./items";
+import type { ItemId, Stack } from "./items";
 import { HOLD_MAPS, isKind, KINDS } from "./kinds";
 import { emptyMachine, machineInReach } from "./machine";
 import { M } from "./messages";
 import { TUNING } from "./tuning";
-import type { Action, Building, BuildingKind, Head, PlayerHead, World } from "./types";
+import type { Action, Building, BuildingKind, Event, Head, PlayerHead, World } from "./types";
+import { isTool, type Tool, takerOf, wantsTool } from "./upgrades";
 import { buildingAt, defaultOre, deltaOf, inMap, isPit, locate, oresUnder, tileAt } from "./world";
 import { invOf } from "./worldstate";
 
@@ -184,6 +185,7 @@ export function remove(
   actor: PlayerId,
   p: PlayerHead,
   a: Extract<Action, { type: "remove" }>,
+  emit: (e: Event) => void,
 ): void {
   const b = buildingAt(world, a.x, a.y);
   if (!reaches(p, b, a.x, a.y)) throw new GameError(M.tooFar);
@@ -194,8 +196,19 @@ export function remove(
   const delta = world.chunks[key];
   // The building and everything it holds come along, or nothing changes. A machine also hands
   // over the inputs of the craft it was working on; the coal burning in it is lost.
-  const held = [...contentsOf(delta, b.kind, index), ...runningOf(delta, b.kind, index)];
+  // A tool the remover lacks becomes their upgrade; one they have comes along as an item, so a
+  // building with a spare in it can always be removed.
+  const taker = takerOf(actor, p, emit);
+  const upgrades: Tool[] = [];
+  const held: Stack[] = [];
+  for (const h of [...contentsOf(delta, b.kind, index), ...runningOf(delta, b.kind, index)]) {
+    if (wantsTool(taker, h.item) && !upgrades.includes(h.item)) {
+      upgrades.push(h.item);
+      if (h.n > 1) held.push({ item: h.item, n: h.n - 1 });
+    } else held.push(h);
+  }
   if (!canTakeAll(inv, b.kind, held)) throw new GameError(M.makeRoomFirst);
+  for (const tool of upgrades) taker.take(tool);
   addItem(inv, b.kind, 1);
   for (const h of held) addItem(inv, h.item, h.n);
   if (delta) {
@@ -214,6 +227,7 @@ export function grab(
   actor: PlayerId,
   p: PlayerHead,
   a: Extract<Action, { type: "grab" }>,
+  emit: (e: Event) => void,
 ): void {
   const b = buildingAt(world, a.x, a.y);
   if (!reaches(p, b, a.x, a.y)) throw new GameError(M.tooFar);
@@ -223,10 +237,13 @@ export function grab(
   const held = contentsOf(delta, b.kind, index);
   if (!delta || held.length === 0) throw new GameError(M.nothingToGrab);
   const inv = invOf(world, actor);
-  if (!held.some((h) => canTake(inv, [{ item: h.item, n: 1 }]))) {
-    throw new GameError(M.inventoryFull);
+  const taker = takerOf(actor, p, emit);
+  const fits = (h: Stack) =>
+    isTool(h.item) ? wantsTool(taker, h.item) : canTake(inv, [{ item: h.item, n: 1 }]);
+  if (!held.some(fits)) {
+    throw new GameError(held.every((h) => isTool(h.item)) ? M.haveTool : M.inventoryFull);
   }
-  takeContents(delta, b.kind, index, inv);
+  takeContents(delta, b.kind, index, inv, taker);
   countAction(world, actor);
 }
 

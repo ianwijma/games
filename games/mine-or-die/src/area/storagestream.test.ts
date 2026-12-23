@@ -1,4 +1,4 @@
-/** An opened chest or mine goes to its opener only, live, and closes like a machine's (d324, d330). */
+/** An opened chest or mine goes to its opener only, live, and closes like a machine's (d324). */
 import { describe, expect, it } from "vitest";
 import { pitCentre } from "../gen";
 import type { Rig } from "../testing";
