@@ -58,7 +58,7 @@ The screens on the way: [HUD and screens](#hud-and-screens). Sound, hints and ac
 | Scale     | Buildings at 3x the R2 lot size; player, car and tram keep their size (row 35).                                                  |
 | On screen | On foot, one building front about fills a landscape phone. Driving fast, the zoom-out shows a few streets around you. (proposed) |
 | Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (row 12).                                                   |
-| Tone      | Cartoon, no gore (row 14). People knocked over see stars, then get up and run. (proposed)                                        |
+| Tone      | Cartoon (row 14), with a little blood (row 220). People knocked over get up again and run. (proposed)                            |
 | People    | Hitting people pays like hitting objects (row 14).                                                                               |
 | Police    | Our own force, "the Patrol". (name proposed)                                                                                     |
 | Deaths    | A player is "downed", not killed (row 23). Comic pop. (look proposed)                                                            |

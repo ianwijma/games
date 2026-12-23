@@ -2,7 +2,8 @@
 
 Status: chunk 1, the variety step, the shores step, chunk 2 and the first version
 of chunk 3 are built (rows 155 to 193 in [decisions.md](decisions.md), rows 194 to
-211 in [decisions-2.md](decisions-2.md)).
+221 in [decisions-2.md](decisions-2.md)). What the owner says while testing is in
+[feedback.md](feedback.md).
 What a map must contain is in [map.md](map.md). This page is about the tool that
 makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/).
 
@@ -24,7 +25,7 @@ makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/)
 | Driving    | `games/crime-or-die/src/drive`    | How a car drives, and the list of 49 vehicles          |
 | Traffic    | `games/crime-or-die/src/traffic`  | Cars, people, traffic lights, tractors and boats       |
 | Sky        | `games/crime-or-die/src/sky`      | The light of the day and the weather                   |
-| Shops      | `games/crime-or-die/src/shops`    | 32 kinds of shops, and how each room is furnished      |
+| Shops      | `games/crime-or-die/src/shops`    | 113 kinds of shops, malls, food carts, and each room   |
 | Play       | `games/crime-or-die/src/play`     | Somebody who walks, steals, drives, crashes and buys   |
 | Score      | `games/crime-or-die/src/score`    | How good a map is to play on, rule by rule             |
 | Page       | `games/crime-or-die/src/designer` | Panels, Regenerate, Share. The game won't need it      |
@@ -86,7 +87,7 @@ loose word, in quotes.
 | Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 250 m works out its own from the seed when you look at it.                                                                                                                                                                                                                                                                         |
 | Drawing      | Plain WebGL 2 in a few small files. The camera looks straight down, so tall buildings lean outward by themselves (row 12). No drawing library: less to download on a phone.                                                                                                                                                                                                                                |
 | Cars, people | Never part of a map. A map has places where one can stand, and the page shows examples there. The game turns `show-cars` and `show-people` off and fills the same places itself (row 171): `SPOT_LIFE` and `Life` in `things.ts`.                                                                                                                                                                          |
-| Designs      | `map/designs.ts` lists 85 buildings as boxes, with how often each stands in which zone. Never three the same in a row, and one landmark tower per island. `draw/art.ts` gives them their colours, windows and roof under the same name. A new building is one entry in each.                                                                                                                               |
+| Designs      | `map/designs.ts` lists 88 buildings as boxes, with how often each stands in which zone. Never three the same in a row, and one landmark tower per island. `draw/art.ts` gives them their colours, windows and roof under the same name. A new building is one entry in each.                                                                                                                               |
 | Lots         | `map/yards.ts` dresses what is around a building (fences, driveways, pools, containers) and gives every open lot a use, such as a car park, market, building site or playground. It also puts the rubbish in the alleys.                                                                                                                                                                                   |
 | Coast        | `map/coast.ts` cuts the coast in stretches: beach, green shore with coves, cliffs, sea wall, rock bank, marsh, harbour. The road is smooth and the water is not, so the strip between them gets its own width everywhere. Sand gets narrower until it is gone.                                                                                                                                             |
 | Shore        | `map/shore.ts` dresses each stretch: towels and palms, a footpath, viewpoints, a promenade, boardwalks, a lighthouse. `map/piers.ts` builds small piers, marinas and the funfair pier with a roller coaster and a wheel.                                                                                                                                                                                   |
@@ -123,7 +124,13 @@ loose word, in quotes.
 | Playing         | `play/world.ts`: walk, get in, drive, crash, explode, walk into a shop, buy. The button "Play" tries it.                                                                                                                     |
 | Day and night   | `sky/day.ts`: nineteen moments with a smooth curve through them. Shadows turn and get longer with the sun, lamps come on one by one. A day takes 24 minutes, or stands still.                                                |
 | Weather         | `sky/weather.ts`: nine kinds, from the seed and the clock. Wet and white ground, puddles and fog are in the shaders (`draw/skyshaders.ts`). Rain points to one spot, because you look straight down.                         |
-| Shops           | `shops/units.ts` picks one open shop per building. `shops/layout.ts` furnishes it when you are 28 m away: first the way from the door to the till and the back, then the things beside it.                                   |
+| Shops           | `shops/units.ts` picks up to eight open shops per building. `shops/layout.ts` furnishes one when you come near: first the way from the door to the till and the back, then the things beside it.                             |
+| Kinds of shops  | `shops/kinds.ts` holds the 32 basic ones. The others say only what is different from one of those: `chains.ts`, `family.ts` (names from `names.ts`) and `special.ts`. `belt.ts` lays the belt of a sushi train.              |
+| Malls           | `map/malls.ts` chooses the blocks and puts the building down. `shops/mall.ts` makes each floor one big room with ordinary shops in it, so walking, people and paying work as in any shop.                                    |
+| Food carts      | `shops/carts.ts` finds their places from the map, block by block when you come near. `draw/carts.ts` lays the food on the roof, so you know it from above.                                                                   |
+| Going by train  | `play/travel.ts`: the board of a stop, platforms, getting on and off. Where everything is comes from `draw/rides.ts`.                                                                                                        |
+| Mess            | `play/mess.ts`: blood, trails, burning wreckage and who is on fire. Only to look at.                                                                                                                                         |
+| Two levels      | `traffic/decks.ts` knows every bridge, so you can be on it or under it.                                                                                                                                                      |
 | Walking in      | The building fades in a quarter of a second, the street goes to 45% light, and the room lies on the same spot in the same world. No loading.                                                                                 |
 | Signs           | `draw/signs.ts` has all words on one sheet. They lie on awnings and roofs, because from straight above you hardly see a wall. `draw/roofsigns.ts` says which building has which neon.                                        |
 | Buildings page  | The button "Buildings" goes past every design of the map, also from the inside.                                                                                                                                              |
@@ -195,7 +202,12 @@ countryside, settings for everything new.
   on a fast desktop.
 - Boats cannot be stolen yet, and nobody drives in the harbour or on the airport.
 - In a shop you can only buy. Guns, armour and food do nothing yet, because there
-  is no fighting and no health. No holding up, no back door, no upper floors.
+  is no fighting and no health. No holding up, no back door. Only malls have
+  upper floors.
+- Under the ground and on platforms the other people cannot be bumped into, and a
+  train that hits you leaves no blood.
+- A floor of a mall takes about 10 ms to furnish on a fast desktop, once, when you
+  come near. On a phone that can be a short hiccup.
 - In a shop customers walk from shelf to shelf. They never leave, and nobody new
   comes in.
 - Cars cannot drive through a shop front. Street things such as tables and
