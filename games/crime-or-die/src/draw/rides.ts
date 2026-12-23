@@ -35,6 +35,8 @@ interface Service {
   table: number[];
   round: number;
   count: number;
+  /** From 0 to 1: how far the first one is on its way to where the next one starts. */
+  start: number;
   ground: (x: number, y: number) => number;
 }
 
@@ -46,7 +48,7 @@ export class Rides {
   add(t: Transit, terrain: Terrain) {
     for (const line of t.lines) {
       const track = new Track(line);
-      const { speed, wait, every } = DRIVE[line.system];
+      const { speed, wait } = DRIVE[line.system];
       const stops = line.stops
         .map((n) => t.stops[n])
         .map((s) => (s ? along(line.path, s.x, s.y) : 0))
@@ -71,7 +73,9 @@ export class Rides {
         colour: lineColour(line, t.lines),
         table,
         round: time,
-        count: Math.max(1, Math.round(time / every)),
+        count: Math.max(1, Math.round(time / t.every[line.system])),
+        // Lines that share a road do not all leave at the same moment.
+        start: (this.services.length * 0.618) % 1,
         ground: (x, y) => heightAt(terrain, x, y),
       });
     }
@@ -87,7 +91,7 @@ export class Rides {
     for (const s of this.services) {
       if ((s.line.system === "metro") !== under) continue;
       for (let k = 0; k < s.count; k++) {
-        const time = (now + (k * s.round) / s.count) % s.round;
+        const time = (now + ((k + s.start) * s.round) / s.count) % s.round;
         let i = 0;
         while (i + 4 < s.table.length && (s.table[i + 2] as number) < time) i += 2;
         const [t0, d0, t1, d1] = s.table.slice(i, i + 4) as [number, number, number, number];

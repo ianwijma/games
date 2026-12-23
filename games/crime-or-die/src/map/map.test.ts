@@ -187,7 +187,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"HD925P"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"VA5DWA"`);
   });
 
   test("every zone is there, close to its share", () => {

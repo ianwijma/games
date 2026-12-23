@@ -145,7 +145,8 @@ export class Trips {
         });
       });
       lines.forEach((line, l) => {
-        const { every, speed, wait } = DRIVE[line.system];
+        const { speed, wait } = DRIVE[line.system];
+        const every = island.transit.every[line.system];
         for (const way of [1, -1]) {
           const ride = line.stops.map((stop, k) => {
             const node = add({ island: i, stop, line: l, at: k, way });
@@ -412,7 +413,8 @@ export class Trips {
         const [lo, hi] = [Math.min(from, to), i === now.island && i === off.island ? 0 : Infinity];
         paths.push(pieceOf(path, lo, Math.max(from, to, hi)));
       }
-      const { every, speed, wait } = DRIVE[line.system];
+      const { speed, wait } = DRIVE[line.system];
+      const every = land(now.island).island.transit.every[line.system];
       let seconds = 0;
       for (let n = k; n < e; n++) {
         const edge = this.edges[chain[n] as number]?.find((o) => o.to === chain[n + 1]);

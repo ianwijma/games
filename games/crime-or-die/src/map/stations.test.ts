@@ -18,6 +18,8 @@ import {
   type Transit,
   type TransitStop,
 } from "./index";
+import { holds, polyAt } from "./poly";
+import { OFF_CROSSING, STOP_LONG } from "./transit";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -212,6 +214,31 @@ describe("stations", () => {
       const back = Math.max(...s.floors.flatMap((f) => f.b.map(Math.abs)));
       expect(stop.half - back, `${where}: room for a car`).toBeGreaterThan(2.9);
     }
+  });
+
+  test("a stop on the street lies on a straight road, well away from every crossing", () => {
+    let count = 0;
+    for (const { map } of cities) {
+      for (const { blocks, transit: t } of map.islands) {
+        const shapes = Array.from({ length: blocks.kind.length }, (_, b) => polyAt(blocks, b));
+        for (const stop of t.stops) {
+          if (stop.system === "metro") continue;
+          count++;
+          const reach = STOP_LONG[stop.system] / 2 + OFF_CROSSING[stop.system][1] - 4;
+          for (const side of [1, -1]) {
+            // Along the pavement it is one and the same block, or there is no block at all.
+            const seen = new Set<number>();
+            for (let d = -reach; d <= reach; d += reach / 8) {
+              const off = side * (stop.half + 2.4);
+              const [x, y] = [stop.x + stop.dx * d - stop.dy * off, stop.y + stop.dy * d + stop.dx * off];
+              seen.add(shapes.findIndex((p) => holds(p, x, y)));
+            }
+            expect(seen.size, `${stop.system} ${stop.name} at ${stop.x}, ${stop.y}`).toBe(1);
+          }
+        }
+      }
+    }
+    expect(count).toBeGreaterThan(500);
   });
 
   test("an exit with trains for one direction leads to that platform only", () => {

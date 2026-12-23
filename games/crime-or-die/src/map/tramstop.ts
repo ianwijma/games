@@ -97,7 +97,7 @@ function thin(site: TramSite): Build | null {
 /** The two platforms lie past each other, with one zebra in the middle for both. */
 function staggered(site: TramSite): Build | null {
   const [from, long] = [3.4, 36];
-  if (site.half < 12 || Math.min(...site.clear) < from + RAMP + long + 4) return null;
+  if (site.half < 12 || Math.min(...site.clear) < from + RAMP + long + 13) return null;
   const o = new Build();
   const back = TRAM_HALF + 3.3;
   for (const side of SIDES) {
@@ -119,7 +119,7 @@ function staggered(site: TramSite): Build | null {
 
 /** One platform between the tracks. They bend apart for it. */
 function islandStop(site: TramSite): Build | null {
-  if (site.half < 12 || Math.min(...site.clear) < 62) return null;
+  if (site.half < 12 || Math.min(...site.clear) < 52) return null;
   const o = new Build();
   o.floor("platform", [-HALF, HALF], [-2, 2], HIGH);
   for (const s of SIDES) {
@@ -208,8 +208,9 @@ function lineEnd(site: TramSite): Build | null {
 const OFTEN: Partial<Record<StationPlan, number>> = {
   boulevard: 1,
   thin: 0.8,
-  staggered: 0.9,
-  "island-stop": 1.1,
+  // These two need a long piece of road, so where they fit they come up more often.
+  staggered: 2.4,
+  "island-stop": 2.4,
   cape: 1.1,
   raised: 1,
   road: 0.35,

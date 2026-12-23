@@ -31,17 +31,25 @@ import {
 } from "./types";
 
 /**
- * Metres per second between stops, seconds at a stop, and seconds from one to the next. A bus is the
- * slowest: it stands in the traffic.
+ * Metres per second between stops, and seconds at a stop. A bus is the slowest: it stands in the
+ * traffic. How often one comes is a setting: see `Transit.every`.
  */
-export const DRIVE: Record<System, { speed: number; wait: number; every: number }> = {
-  tram: { speed: 11, wait: 9, every: 100 },
-  express: { speed: 18, wait: 12, every: 110 },
-  metro: { speed: 20, wait: 12, every: 110 },
-  bus: { speed: 9, wait: 8, every: 120 },
+export const DRIVE: Record<System, { speed: number; wait: number }> = {
+  tram: { speed: 11, wait: 9 },
+  express: { speed: 18, wait: 12 },
+  metro: { speed: 20, wait: 12 },
+  bus: { speed: 9, wait: 8 },
 };
 /** How long a stop is, in metres. */
 export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro: 110, bus: 14 };
+/**
+ * Metres of straight road between the end of a stop and any crossing, small streets too: what it should
+ * be, and the least. A tram also has a ramp and a zebra there.
+ */
+export const OFF_CROSSING: Record<Exclude<System, "metro">, readonly [far: number, close: number]> =
+  { tram: [24, 15], express: [12, 5], bus: [18, 10] };
+/** A kerb that moves less than this many metres to the side is straight enough for a stop. */
+const SWAY = 2;
 /** How far a metro tunnel runs on past the middle of the last station. */
 const PAST = 66;
 /** The numbers in the settings are for an island of this many kilometres. */
@@ -127,8 +135,20 @@ interface Input {
 type Pavement = Omit<Kerbside, "stop" | "exit" | "leads" | "serves">;
 type Exits = (Pavement & Partial<Pick<Kerbside, "serves">>)[];
 
+/** Seconds between two vehicles of a line. In the settings that is in minutes. */
+const timetable = (settings: Settings): Record<System, number> => {
+  const of = (system: System) => numberOf(settings, `${system}-every`) * 60;
+  return { tram: of("tram"), express: of("express"), metro: of("metro"), bus: of("bus") };
+};
+
 export function layTransit(o: Input): Transit {
-  const none: Transit = { lines: [], stops: [], kerbs: [], stations: [] };
+  const none: Transit = {
+    lines: [],
+    stops: [],
+    kerbs: [],
+    stations: [],
+    every: timetable(o.settings),
+  };
   // An islet is a few minutes on foot from end to end.
   if (o.plan.theme >= 0 || o.net.edges.length === 0) return none;
   return new Planner(o).run();
@@ -223,7 +243,8 @@ class Planner {
 
   run(): Transit {
     const { systems } = this;
-    if (this.hub < 0) return { lines: [], stops: [], kerbs: [], stations: [] };
+    const every = timetable(this.o.settings);
+    if (this.hub < 0) return { lines: [], stops: [], kerbs: [], stations: [], every };
     // The elevated railway takes the widest roads first. Trams stay out from under it.
     if (systems.includes("express")) this.overground("express", "express-stop-gap", 0.5);
     if (systems.includes("tram")) this.overground("tram", "tram-stop-gap", 0.45);
@@ -239,7 +260,7 @@ class Planner {
     }
     nameStops(stops, this.beside, this.o, this.gate() >= 0 ? this.o.airport : null);
     this.paint();
-    const transit = { lines, stops, kerbs: this.beside, stations };
+    const transit = { lines, stops, kerbs: this.beside, stations, every };
     lines.forEach((line, n) => {
       if (line.system === "bus") return;
       const halts = line.stops.flatMap((stop) => {
@@ -500,6 +521,38 @@ class Planner {
         return [{ system, ...found }];
       });
     };
+    /**
+     * Straight road without any side street for so many metres to both sides, small streets too. Along
+     * the water or on a bridge a side without pavement does not count, but one side needs some.
+     */
+    const quiet = (d: number, need: number, sway = SWAY): boolean => {
+      const [s, half] = [spotAt(d), halfOf(pieces[pieceAt(d)] as number)];
+      const steps = Math.ceil(need / 7);
+      let paved = 0;
+      for (const side of [1, -1]) {
+        let [block, none] = [-1, 0];
+        /** How far the kerb lies from the middle of the road: the least and the most. */
+        let [low, high] = [Infinity, -Infinity];
+        for (let k = -steps; k <= steps; k++) {
+          const [x, y] = [s.x + (s.dx * need * k) / steps, s.y + (s.dy * need * k) / steps];
+          const kerb = this.kerbs.beside(x, y, s.dx, s.dy, side, half, 2);
+          if (!kerb) {
+            none++;
+            continue;
+          }
+          if (block < 0) block = kerb.block;
+          // On the other side of a street lies another block.
+          if (block !== kerb.block) return false;
+          const off = (kerb.y - s.y) * s.dx - (kerb.x - s.x) * s.dy;
+          [low, high] = [Math.min(low, off), Math.max(high, off)];
+        }
+        if (high - low > sway) return false;
+        if (none === 0) paved++;
+        // A corner or a bend, and not just nothing.
+        else if (block >= 0 || this.splits(way, s, side, half + need)) return false;
+      }
+      return paved > 0;
+    };
     const fits = (d: number, pavements: number): boolean => {
       if (d < room + 3 || d > total - room - 3) return false;
       let turned = 0;
@@ -514,17 +567,13 @@ class Planner {
       if (turned > 0.3) return false;
       const road = ways.road(pieces[pieceAt(d)] as number);
       if (system !== "express" && road === ROAD.highway) return false;
-      if (system !== "tram") return sides(d).length >= pavements;
-      // Not on a bridge, where there is no pavement, unless there is nothing else.
-      const [s, half] = [spotAt(d), halfOf(pieces[pieceAt(d)] as number)];
-      return (
-        pavements === 0 ||
-        [1, -1].some((side) => this.kerbs.beside(s.x, s.y, s.dx, s.dy, side, half, 30))
-      );
+      return system === "tram" || sides(d).length >= pavements;
     };
     /** Metres without a side street or a bend: back along the line, and on. */
     const clear = (d: number): [number, number] => {
-      const out: [number, number] = [d, total - d];
+      // Past the stop itself the road may bend a little. The tracks follow it.
+      const open = [80, 72, 64, 58, 52, 46, 40, 34, 28].find((need) => quiet(d, need, 6)) ?? 20;
+      const out: [number, number] = [Math.min(open, d), Math.min(open, total - d)];
       for (let i = 0; i < at.length; i++) {
         const wide = Math.max(cross[i] as number, (bend[i] as number) > 0.12 ? 14 : 0);
         if (wide === 0) continue;
@@ -580,12 +629,24 @@ class Planner {
         pavements: raised.exits.map(({ pavement, serves }) => ({ system, ...pavement, serves })),
       };
     };
-    /** The spot closest to this one where a stop fits. Along the water there is only one pavement. */
+    /**
+     * The spot closest to this one where a stop fits. Along the water there is only one pavement. When
+     * the blocks are too short to stay well away from a crossing, it comes a bit closer, but never next
+     * to one.
+     */
     const search = (goal: number, reach: number) => {
-      for (const pavements of system === "tram" ? [1, 0] : [2, 1]) {
+      const [far, close] = OFF_CROSSING[system];
+      for (const [need, pavements] of [
+        [far, 2],
+        [far, 1],
+        [close, 2],
+        [close, 1],
+      ] as const) {
+        if (system === "tram" && pavements === 1) continue;
         for (let off = 0; off <= reach; off += 4) {
           for (const d of off === 0 ? [goal] : [goal - off, goal + off]) {
             if (mine.some((m) => Math.abs(m.d - d) < gap * 0.5) || !fits(d, pavements)) continue;
+            if (!quiet(d, room + need)) continue;
             const made = build(d);
             if (made) return { d, ...made };
           }
@@ -702,6 +763,21 @@ class Planner {
     }
     this.shared.push({ line, pieces: new Set(pieces) });
     this.lines.push(line);
+  }
+
+  /** Whether another road comes close on a side without pavement: the open middle of a Y. */
+  private splits(
+    way: number[],
+    s: { x: number; y: number; dx: number; dy: number },
+    side: number,
+    reach: number,
+  ): boolean {
+    for (let k = 0; k < this.ways.count; k++) {
+      const [ex, ey] = [this.ways.x(k) - s.x, this.ways.y(k) - s.y];
+      if (Math.abs(ex) > reach || Math.abs(ey) > reach) continue;
+      if ((ey * s.dx - ex * s.dy) * side > 4 && !way.includes(k)) return true;
+    }
+    return false;
   }
 
   /** Where the legs under an elevated railway stand: every 28 m or so, never on a crossing. */
@@ -1172,6 +1248,8 @@ function nameStops(
     s.dice = rng.next();
   });
   const used = new Set<string>();
+  /** The stops that got a name of their own. Only those pass it on, or it would wander off. */
+  const first: TransitStop[] = [];
   /** The name of the district, or else a street in it: "Rowan Crescent", then "Rowan Gate". */
   const give = (s: TransitStop, base: string) => {
     const trait = base.split(" ").slice(0, -1).join(" ");
@@ -1184,6 +1262,7 @@ function nameStops(
     }
     used.add(name);
     s.name = name;
+    first.push(s);
   };
   const special: { at: { x: number; y: number }; name: string; reach: number; bus: boolean }[] = [
     { at: { x: middle[0], y: middle[1] }, name: `${plan.name} Central`, reach: 420, bus: false },
@@ -1219,7 +1298,7 @@ function nameStops(
       });
     for (const n of todo) {
       const s = stops[n] as TransitStop;
-      const known = stops.find((o) => o.name !== "" && o.system !== system && apart(o, s) < CHANGE);
+      const known = first.find((o) => o.system !== system && apart(o, s) < CHANGE);
       if (known) {
         s.name = known.name;
         continue;

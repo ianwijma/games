@@ -483,6 +483,8 @@ export interface Transit {
   stops: TransitStop[];
   kerbs: Kerbside[];
   stations: Station[];
+  /** Seconds from one tram, train or bus of a line to the next. */
+  every: Record<System, number>;
 }
 
 /** Streets are not stored as shapes: whatever is city and not a block is road. */

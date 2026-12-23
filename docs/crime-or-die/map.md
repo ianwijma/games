@@ -522,6 +522,10 @@ place decide which plans fit. Two in a row are never the same.
 - **Walkable:** every platform can be reached from the street, over stairs that are not too
   steep and never cut through a train. Tests walk every station.
 - **No lifts yet.** Long stairs are escalators.
+- **Where on the street (decision 184):** on a straight piece of road, never in a
+  bend or in the split of a Y. From the end of the stop to any crossing, small streets
+  too, there are 24 m for a tram (15 at least) and 18 m for a bus (10 at least).
+- **How often (decision 185):** a bus every 6 minutes per line, the rest every 2.
 
 ## 8. Places and services (proposed)
 

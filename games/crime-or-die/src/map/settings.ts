@@ -574,12 +574,12 @@ export const MAP_SETTINGS: Setting[] = [
   },
   ...(
     [
-      ["tram", "Tram", 3, 8, 380, [200, 800], ""],
-      ["express", "Elevated", 1, 5, 950, [500, 2000], "Over the wide roads, on steel legs"],
-      ["metro", "Metro", 3, 8, 720, [450, 1800], "Under the ground, also to the next island"],
-      ["bus", "Bus", 9, 30, 380, [200, 800], "Until nearly every street lies near a stop"],
+      ["tram", "Tram", 3, 8, 380, [200, 800], 2, ""],
+      ["express", "Elevated", 1, 5, 950, [500, 2000], 2, "Over the wide roads, on steel legs"],
+      ["metro", "Metro", 3, 8, 720, [450, 1800], 2, "Under the ground, also to the next island"],
+      ["bus", "Bus", 9, 30, 380, [200, 800], 6, "Until nearly every street lies near a stop"],
     ] as const
-  ).flatMap(([name, label, lines, high, gap, [low, far], hint]) => [
+  ).flatMap(([name, label, lines, high, gap, [low, far], every, hint]) => [
     num("Transit", `${name}-lines`, `${label} lines`, lines, [0, high], [0, 200], 1, {
       hint: `On an island of 5.5 km. A bigger one gets more${hint && `. ${hint}`}`,
     }),
@@ -593,6 +593,19 @@ export const MAP_SETTINGS: Setting[] = [
       10,
       {
         unit: "m",
+      },
+    ),
+    num(
+      "Transit",
+      `${name}-every`,
+      `${label}: one every`,
+      every,
+      [1, 15],
+      [0.25, 240],
+      0.5,
+      {
+        unit: "min",
+        hint: "In each direction of a line. The trip planner counts on it too",
       },
     ),
   ]),

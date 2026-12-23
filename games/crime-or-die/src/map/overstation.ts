@@ -162,7 +162,7 @@ function streetHall(r: Raiser): Plan | null {
 /** E4: one platform between the tracks, with stairs at both ends that stand between the lanes. */
 function middle(r: Raiser): Plan | null {
   const { o, site } = r;
-  if (site.half < WIDE || site.clear < 54) return null;
+  if (site.half < WIDE || site.clear < 52) return null;
   const z = EXPRESS_HIGH + PLATFORM.express.high;
   for (const s of SIDES) for (const side of SIDES) r.cross(s, side, 47, 3.4);
   const ends = SIDES.filter((s) => o.ways.some((w) => w.kind === "crossing" && w.from[0] * s > 0));
@@ -212,7 +212,7 @@ const OFTEN: Partial<Record<StationPlan, [narrow: number, wide: number]>> = {
   straight: [1, 0.6],
   footbridge: [0.9, 0.7],
   "street-hall": [0, 1.4],
-  middle: [0, 1.8],
+  middle: [0, 3],
   "hall-below": [1.3, 0.9],
 };
 

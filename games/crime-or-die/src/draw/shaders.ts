@@ -463,7 +463,8 @@ void main() {
       c = vInfo.y == 1 ? vec3(0.19, 0.31, 0.18) * (1.0 + n * 0.5 * seen(0.5)) : vec3(0.29, 0.25, 0.31) * (1.0 + n * 0.16 * seen(0.5));
       if (vInfo.y == 0 && fract(along / 1.5) < 0.14) c *= mix(1.0, 0.84, seen(0.3));
       a = seen(2.6);
-      if (y > 2.95) { c = vec3(0.46, 0.42, 0.48); a *= 0.9; }
+      // A kerb of stone along it. It also covers the lane lines of the road, which run right there.
+      if (y > 2.95) c = vec3(0.40, 0.36, 0.42) * (fract(along / 1.2) < 0.12 ? mix(1.0, 0.86, seen(0.3)) : 1.0);
     }
   } else if (vInfo.x == 6) {
     // Where a bus stops: a yellow frame with a zigzag along the kerb.

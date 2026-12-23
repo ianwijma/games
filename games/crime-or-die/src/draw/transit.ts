@@ -108,8 +108,9 @@ export function trackMesh(t: Transit): Uint8Array<ArrayBuffer> {
         const spots = track.part(from, to, 12);
         if (rails === 0) {
           // Where the tracks bend apart for a platform, the strip gets wider with them.
-          const grow = (p: Spot) => (p.apart + TRAM_HALF - APART) / TRAM_HALF;
-          strip(spots, from, TRAM_HALF, [TRACK, ground, rails], undefined, 0, grow);
+          const wide = TRAM_HALF + 0.65;
+          const grow = (p: Spot) => (p.apart + wide - APART) / wide;
+          strip(spots, from, wide, [TRACK, ground, rails], undefined, 0, grow);
           continue;
         }
         for (const side of [-1, 1]) {

@@ -214,7 +214,7 @@ export function railsOf(
 ): Float32Array {
   const level = PLATFORM[system].half + (system === "tram" ? 7 : 5);
   /** Metres to spread the tracks for an island, and to get up or down. */
-  const [spread, climb] = system === "metro" ? [75, 90] : system === "express" ? [60, 40] : [33, 1];
+  const [spread, climb] = system === "metro" ? [75, 90] : system === "express" ? [60, 40] : [26, 1];
   const list = [...halts].sort((a, b) => a.at - b.at);
   const spots = new Set<number>([0, long]);
   const reach = level + Math.max(spread, climb);
