@@ -26,6 +26,8 @@ import {
 
 /** How long a stop is, in metres. */
 export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro: 110, bus: 14 };
+/** How far a metro tunnel runs on past the middle of the last station. */
+const PAST = 66;
 /** Half the width of a tram's own strip in the middle of the road. */
 export const TRAM_HALF = 3.2;
 /** The height of the floor of an elevated railway. */
@@ -631,12 +633,22 @@ class Planner {
         dy,
         half: 10,
         line: number,
-        at: at[i] as number,
+        at: (at[i] as number) + PAST,
       });
       this.entrances(k);
       return this.stops.length - 1;
     });
-    this.lines.push({ system: "metro", name, path, stops, parts: new Float32Array(0) });
+    // The tunnel runs on past the last station, so a whole platform fits.
+    const past = (i: number, side: number): Point => {
+      const [[x, y], [dx, dy]] = [spots[i] as Point, way[i] as Point];
+      return [x + dx * PAST * side, y + dy * PAST * side];
+    };
+    const line = Float32Array.from([
+      ...past(0, -1),
+      ...path,
+      ...(out ? [] : past(spots.length - 1, 1)),
+    ]);
+    this.lines.push({ system: "metro", name, path: line, stops, parts: new Float32Array(0) });
   }
 
   /** Stairs down on the pavements round a junction, on both sides of the roads. */

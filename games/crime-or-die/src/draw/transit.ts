@@ -57,8 +57,18 @@ export function lineColour(line: TransitLine, lines: TransitLine[]): Colour {
   return list[own % list.length] as Colour;
 }
 
-/** A spot on a line: where, which way it runs, and what lies to its left. */
-interface Spot {
+/**
+ * How far below the street the rails of a metro line lie. Every line has a depth of its own, so they
+ * cross over and under each other. The line to the next island lies as deep on both sides.
+ */
+export function depthOf(line: TransitLine, lines: TransitLine[]): number {
+  const own = lines.filter((l) => l.system === "metro" && l.name !== "X").indexOf(line);
+  const level = line.name === "X" ? 1 : own === 0 ? 0 : 2 + ((own - 1) % 4);
+  return -7 - level * 5;
+}
+
+/** A spot on a line: where, and which way it runs. */
+export interface Spot {
   x: number;
   y: number;
   dx: number;
@@ -394,6 +404,20 @@ const DRIVE: Record<System, { speed: number; wait: number; every: number }> = {
   bus: { speed: 10, wait: 7, every: 120 },
 };
 
+/**
+ * How many cars, how long and wide each is, how high its floor lies and its roof above that, and how
+ * far it drives from the middle of the line. A bus keeps to the side of the road instead.
+ */
+const CARS: Record<
+  System,
+  { cars: number; long: number; wide: number; floor: number; high: number; off: number }
+> = {
+  tram: { cars: 3, long: 10.5, wide: 2.5, floor: 0.3, high: 3.3, off: 1.68 },
+  express: { cars: 4, long: 16, wide: 2.8, floor: EXPRESS_HIGH + 0.3, high: 3.4, off: 1.9 },
+  metro: { cars: 5, long: 17, wide: 2.8, floor: 0.4, high: 3.2, off: 2.2 },
+  bus: { cars: 1, long: 12, wide: 2.55, floor: 0.3, high: 2.9, off: 0 },
+};
+
 /** One line with its timetable: where a tram is at any moment. */
 interface Service {
   line: TransitLine;
@@ -415,6 +439,7 @@ export class Rides {
     for (const line of t.lines) {
       const track = new Track(line.path);
       const { speed, wait, every } = DRIVE[line.system];
+      const low = line.system === "metro" ? depthOf(line, t.lines) : 0;
       const stops = line.stops
         .map((n) => t.stops[n])
         .map((s) => (s ? along(line.path, s.x, s.y) : 0))
@@ -438,7 +463,7 @@ export class Rides {
         table,
         round: time,
         count: Math.max(1, Math.round(time / every)),
-        ground: (x, y) => heightAt(terrain, x, y),
+        ground: (x, y) => heightAt(terrain, x, y) + low,
       });
     }
   }
@@ -447,11 +472,11 @@ export class Rides {
     this.services.length = 0;
   }
 
-  /** Every tram, train and bus on the screen, `now` in seconds. */
-  at(now: number, view: Bounds): Uint8Array<ArrayBuffer> {
+  /** Every tram, train and bus on the screen, or every metro. `now` in seconds. */
+  at(now: number, view: Bounds, under: boolean): Uint8Array<ArrayBuffer> {
     this.out.out.clear();
     for (const s of this.services) {
-      if (s.line.system === "metro") continue;
+      if ((s.line.system === "metro") !== under) continue;
       for (let k = 0; k < s.count; k++) {
         const time = (now + (k * s.round) / s.count) % s.round;
         let i = 0;
@@ -473,14 +498,8 @@ export class Rides {
 
   private drive(s: Service, middle: number, way: number) {
     const { system } = s.line;
-    const [cars, long, wide, floor, high] =
-      system === "tram"
-        ? [3, 10.5, 2.5, 0.3, 3.3]
-        : system === "express"
-          ? [4, 16, 2.8, EXPRESS_HIGH + 0.3, 3.4]
-          : [1, 12, 2.55, 0.3, 2.9];
-    const right =
-      system === "tram" ? 1.68 : system === "express" ? 1.9 : roadAt(s.line, middle) - 3.7;
+    const { cars, long, wide, floor, high, off } = CARS[system];
+    const right = off || roadAt(s.line, middle) - 3.7;
     for (let k = 0; k < cars; k++) {
       const d = middle + (k - (cars - 1) / 2) * long;
       const [p, q] = [

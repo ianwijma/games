@@ -347,8 +347,10 @@ function Studio({ link }: { link: FromLink }) {
         count = 0;
       }
       if (signs.current) {
-        const { "show-places": places, "show-transit": lines } = latest.current;
-        icons.draw(signs.current, v, places !== false, lines === true);
+        const now = latest.current;
+        // Those icons stand for places on the street.
+        const places = now["show-places"] !== false && now["show-level"] === "street";
+        icons.draw(signs.current, v, places, now["show-transit"] === true);
       }
       const list = names.current?.children;
       if (list) {

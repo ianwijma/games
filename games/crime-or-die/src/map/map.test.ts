@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
+import { Track } from "../draw/transit";
+import { undergroundSolids } from "../draw/underground";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
 import { LANDMARK_SPOT } from "./landmarks";
@@ -22,7 +24,7 @@ import { Stream } from "./stream";
 import { heightAt } from "./terrain";
 import { THEMES } from "./themes";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
-import { along } from "./transit";
+import { along, STOP_LONG } from "./transit";
 import {
   BUILDING,
   BUILDING_STRIDE,
@@ -1247,6 +1249,28 @@ describe("roads and transit", () => {
       expect(ends.length).toBeGreaterThan(3);
       for (const end of ends) expect(ends.filter((e) => e === end).length, end).toBe(2);
     }
+  });
+
+  test("under the ground every metro station has room for its platforms, and a map without has none", () => {
+    const solids = (city: City) => city.islands.map((i) => undergroundSolids(i.transit, city.terrain));
+    const city = makeCity({ ...small, ...ALL });
+    for (const { transit } of bigOnes(city)) {
+      for (const line of transit.lines.filter((l) => l.system === "metro")) {
+        const track = new Track(line.path);
+        for (const n of line.stops) {
+          const s = transit.stops[n] as TransitStop;
+          const at = along(line.path, s.x, s.y);
+          expect(Math.min(at, track.long - at), line.name).toBeGreaterThan(STOP_LONG.metro / 2);
+        }
+      }
+    }
+    const numbers = solids(city).flatMap((m) => [
+      ...new Float32Array(m.buffer, m.byteOffset, m.byteLength / 4).filter((_, i) => i % 11 < 10),
+    ]);
+    expect(numbers.length).toBeGreaterThan(10_000);
+    expect(numbers.every(Number.isFinite)).toBe(true);
+    const without = makeCity({ ...small, "transit-mix": "tram" });
+    expect(solids(without).every((m) => m.length === 0)).toBe(true);
   });
 
   test("without buses there is no bus station", () => {

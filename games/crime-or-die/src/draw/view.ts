@@ -75,6 +75,7 @@ import {
 import { SOLID_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
 import { Rides, trackMesh, transitGlows, transitSolids } from "./transit";
+import { undergroundSolids, waiting } from "./underground";
 
 export interface Camera {
   x: number;
@@ -227,6 +228,9 @@ export class CityView {
   private viaducts: Layer[] = [];
   private stops: Layer[] = [];
   private stopGlows: Layer[] = [];
+  /** The metro under the ground and the people there, per island. Empty until someone looks. */
+  private below: Layer[] = [];
+  private waiting: Layer[] = [];
   private readonly rides = new Rides();
   /** What drives at this moment. Filled again in every frame. */
   private readonly riding: Mesh;
@@ -308,6 +312,8 @@ export class CityView {
       this.viaducts,
       this.stops,
       this.stopGlows,
+      this.below,
+      this.waiting,
       this.bigs,
       this.buildings,
     ]) {
@@ -554,7 +560,12 @@ export class CityView {
       y1: camera.y + halfH * more,
     };
     const mpp = camera.height / this.height;
-    const { tint, dark } = lightAt(numberOf(look, "time-of-day"));
+    const day = lightAt(numberOf(look, "time-of-day"));
+    // Someone in the metro sees the city above only faintly, or not at all.
+    const level = look["show-level"];
+    const faint = level === "metro" ? 0.3 : level === "metro-only" ? 0 : 1;
+    let { tint, dark } = day;
+    if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
     // From far away the dusk is too dark to read a map.
     const bright =
       share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
@@ -575,8 +586,9 @@ export class CityView {
       gl.uniform1f(p.at("uZones"), zones);
       return p;
     };
-    const visible = (b: Bounds) =>
+    const near = (b: Bounds) =>
       b.x1 > view.x0 && b.x0 < view.x1 && b.y1 > view.y0 && b.y0 < view.y1;
+    const visible = (b: Bounds) => faint > 0 && near(b);
     const triangles = (mesh: Mesh) => {
       if (mesh.count === 0) return;
       gl.bindVertexArray(mesh.array);
@@ -627,7 +639,7 @@ export class CityView {
       layer(this.roads);
       layer(this.tracks);
     }
-    if (this.bridges) {
+    if (this.bridges && faint > 0) {
       begin(this.programs.ground);
       triangles(this.bridges.decks);
       if (on("show-markings")) {
@@ -643,12 +655,12 @@ export class CityView {
       return 1 - (1 - t) * (1 - t) * (1 - t);
     };
     const buildings = on("show-buildings") ? this.buildings.filter((b) => visible(b.bounds)) : [];
-    const things = on("show-things") ? this.visibleThings(view, now) : [];
+    const things = on("show-things") && faint > 0 ? this.visibleThings(view, now) : [];
     const solids: Mesh[] = things.map((t) => t.solids);
     if (on("show-things") && camera.height < BIG_THINGS) {
       for (const b of this.bigs) if (visible(b.bounds)) solids.push(b.mesh);
     }
-    if (on("show-buildings")) {
+    if (on("show-buildings") && faint > 0) {
       if (this.bridges) solids.push(this.bridges.solids);
       if (camera.height < BIG_THINGS) {
         for (const c of [...this.crossings, ...this.viaducts]) {
@@ -659,13 +671,15 @@ export class CityView {
     if (on("show-things") && camera.height < STOPS) {
       for (const s of this.stops) if (visible(s.bounds)) solids.push(s.mesh);
     }
-    if (on("show-cars") && camera.height < RIDES) {
-      const data = this.rides.at(now / 1000, view);
+    const ride = (under: boolean): Mesh => {
+      const data = this.rides.at(now / 1000, view, under);
       this.riding.count = data.byteLength / SOLID_BYTES;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.riding.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-      solids.push(this.riding);
-    }
+      return this.riding;
+    };
+    const riding = on("show-cars") && camera.height < RIDES;
+    if (riding && faint === 1) solids.push(ride(false));
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {
@@ -726,7 +740,37 @@ export class CityView {
       for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
       gl.depthMask(true);
     }
+    if (faint < 1) {
+      // The metro lies over all that, in the light of its own lamps.
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.BLEND);
+      [tint, dark] = [[1.12, 1.04, 1], 1];
+      begin(this.programs.solid);
+      this.metro();
+      for (const m of this.below) if (near(m.bounds)) copies(m.mesh, this.box.count);
+      if (riding) copies(ride(true), this.box.count);
+      if (on("show-people") && camera.height < numberOf(look, "detail-distance")) {
+        const p = begin(this.programs.sprite);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.sheet);
+        gl.uniform1i(p.at("uSheet"), 0);
+        gl.uniform1f(p.at("uGrow"), 1);
+        for (const w of this.waiting) if (near(w.bounds)) copies(w.mesh, this.square.count);
+      }
+    }
     gl.bindVertexArray(null);
+  }
+
+  /** Builds the metro of the islands that have none yet. Only when someone looks at it. */
+  private metro() {
+    const { gl } = this;
+    for (const t of this.transit.slice(this.below.length)) {
+      const all = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
+      const under = undergroundSolids(t, this.terrain);
+      this.below.push({ mesh: makeMesh(gl, under, SOLID_FIELDS, this.box), bounds: all });
+      const people = waiting(t, this.terrain);
+      this.waiting.push({ mesh: makeMesh(gl, people, SPRITE_FIELDS, this.square), bounds: all });
+    }
   }
 
   private fillSea(view: Bounds) {
