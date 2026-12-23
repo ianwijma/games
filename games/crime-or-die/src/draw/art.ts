@@ -586,8 +586,19 @@ const PAINT: Record<string, Look> = {
     roof: 0,
   },
   "chop-shop": { ...works, roofs: one([0.44, 0.34, 0.26]), trim: [0.86, 0.56, 0.3] },
-  respray: { ...works, wall: [0.36, 0.48, 0.52], roofs: one([0.3, 0.5, 0.54]), trim: [0.96, 0.5, 0.7] },
-  store: { ...pale, wall: [0.5, 0.4, 0.3], roofs: one([0.54, 0.4, 0.24]), trim: [1, 0.76, 0.36], roof: 0 },
+  respray: {
+    ...works,
+    wall: [0.36, 0.48, 0.52],
+    roofs: one([0.3, 0.5, 0.54]),
+    trim: [0.96, 0.5, 0.7],
+  },
+  store: {
+    ...pale,
+    wall: [0.5, 0.4, 0.3],
+    roofs: one([0.54, 0.4, 0.24]),
+    trim: [1, 0.76, 0.36],
+    roof: 0,
+  },
   mall: {
     ...pale,
     wall: [0.56, 0.5, 0.52],

@@ -536,10 +536,7 @@ DESIGNS.push(
   {
     name: "store",
     zones: {},
-    parts: [
-      box(0, 1, 0.04, 1, { shop: true }),
-      box(0.2, 0.8, 0, 0.06, { cap: 5, up: 2, skin: 2 }),
-    ],
+    parts: [box(0, 1, 0.04, 1, { shop: true }), box(0.2, 0.8, 0, 0.06, { cap: 5, up: 2, skin: 2 })],
   },
 );
 

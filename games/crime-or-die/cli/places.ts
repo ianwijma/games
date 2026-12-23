@@ -241,7 +241,9 @@ export const TOUR = [
   "crossing:channel",
   ...THEMES.map((t) => `landmark:${t.landmark}`),
   ...(
-    "bank safehouse jetty hospital police chop-shop respray store jump ramp".split(" ") as PlaceKind[]
+    "bank safehouse jetty hospital police chop-shop respray store jump ramp".split(
+      " ",
+    ) as PlaceKind[]
   ).map((kind) => `place:${kind}`),
   "hill:all",
   "hill:top",

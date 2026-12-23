@@ -117,7 +117,9 @@ export function choosePlaces(
       if (near) take("bank", near);
     }
     while (of("bank").length < count) {
-      const next = best((c) => (built(c) ? -away(c, ["bank"], 9e9) - (c.main ? 120 : 0) : Infinity));
+      const next = best((c) =>
+        built(c) ? -away(c, ["bank"], 9e9) - (c.main ? 120 : 0) : Infinity,
+      );
       if (!next || away(next, ["bank"], 9e9) < 250) break;
       take("bank", next);
     }
@@ -321,8 +323,7 @@ function calmLanding({ blocks }: Ground, settings: Settings): (p: Place) => bool
   ]) as [number, number, number, number][];
   const built = (x: number, y: number) =>
     boxes.some(
-      ([x0, x1, y0, y1], b) =>
-        x > x0 && x < x1 && y > y0 && y < y1 && holds(all[b] as Poly, x, y),
+      ([x0, x1, y0, y1], b) => x > x0 && x < x1 && y > y0 && y < y1 && holds(all[b] as Poly, x, y),
     );
   const wide = Math.max(numberOf(settings, "avenue-width"), numberOf(settings, "boulevard-width"));
   return (p) => {

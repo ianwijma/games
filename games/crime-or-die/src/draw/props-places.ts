@@ -1,5 +1,18 @@
 /** The signs on the roofs of banks and hospitals, jumps, and the way out of a safehouse. */
-import { CONCRETE, DARK, flat, GLASS, one, PAPER, type Prop, RED, STEEL, WARM, WOOD, YELLOW } from "./palette";
+import {
+  CONCRETE,
+  DARK,
+  flat,
+  GLASS,
+  one,
+  PAPER,
+  type Prop,
+  RED,
+  STEEL,
+  WARM,
+  WOOD,
+  YELLOW,
+} from "./palette";
 import { type Colour, PATTERN } from "./solids";
 import type { Picture } from "./sprites";
 
@@ -23,9 +36,11 @@ export const PLACES = {
       s.box([6.4, 9], [-1.25, 1.25], [0.5, 2.5], c);
       s.box([7.4, 8.8], [-1.1, 1.1], [1.6, 2.4], GLASS);
       s.box([-7.5, 6], [-1.7, 1.7], [0.05, 0.3], STEEL, PATTERN.stripes, 2.9);
-      for (const b of [-1.75, 1.75]) s.box([-7.5, 6], [b - 0.12, b + 0.12], [0.1, 0.5], YELLOW, PATTERN.plain, 3.1);
+      for (const b of [-1.75, 1.75])
+        s.box([-7.5, 6], [b - 0.12, b + 0.12], [0.1, 0.5], YELLOW, PATTERN.plain, 3.1);
       for (const a of [1, 4.6]) s.box([a - 0.2, a + 0.2], [-1.4, 1.4], [0, 1.6], DARK);
-      for (const a of [2.8, 7]) for (const b of [-1.3, 1.3]) s.box([a - 0.5, a + 0.5], [b - 0.2, b + 0.2], [0, 1], DARK);
+      for (const a of [2.8, 7])
+        for (const b of [-1.3, 1.3]) s.box([a - 0.5, a + 0.5], [b - 0.2, b + 0.2], [0, 1], DARK);
     },
   },
   /** A heap of earth that somebody drove smooth, with old tyres along it. */
@@ -34,7 +49,8 @@ export const PLACES = {
     solids: (s) => {
       s.box([-6, 3.4], [-3, 3], [0, 0.15], EARTH, PATTERN.plain, 2.3);
       s.box([3.4, 5], [-3.4, 3.4], [0, 1.6], [104, 74, 52]);
-      for (const b of [-3.5, 3.5]) for (const a of [-4, -1.4, 1.2, 3.6]) s.round(a, b, 0.6, [0, 0.7], DARK);
+      for (const b of [-3.5, 3.5])
+        for (const a of [-4, -1.4, 1.2, 3.6]) s.round(a, b, 0.6, [0, 0.7], DARK);
     },
   },
   /** A jetty with a lit door: the way in by boat. */

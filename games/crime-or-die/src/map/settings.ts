@@ -527,10 +527,19 @@ export const MAP_SETTINGS: Setting[] = [
   num("Places", "safehouses", "Safehouses on each island", 1, [0, 4], [0, 40], 1, {
     hint: "At the water, with a jetty. The main island gets one more",
   }),
-  num("Places", "emergency-services", "Hospitals and police stations", 100, [0, 300], [0, 3000], 10, {
-    unit: "%",
-    hint: "At 100% one of each for every 8 km² of city",
-  }),
+  num(
+    "Places",
+    "emergency-services",
+    "Hospitals and police stations",
+    100,
+    [0, 300],
+    [0, 3000],
+    10,
+    {
+      unit: "%",
+      hint: "At 100% one of each for every 8 km² of city",
+    },
+  ),
   num("Places", "car-services", "Chop shop and respray", 1, [0, 4], [0, 60], 1, {
     hint: "At 1 every island has one chop shop and two places for another colour",
   }),

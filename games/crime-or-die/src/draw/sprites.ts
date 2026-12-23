@@ -485,7 +485,8 @@ const PICTURES = {
       [10, 10, 12, 12],
       [8, 20, 5, 5],
       [19, 20, 5, 5],
-    ] as const) pen("#ffe08a", x, y, w, h);
+    ] as const)
+      pen("#ffe08a", x, y, w, h);
     disc(pen, 15, 15, 3, "#274a9a");
   },
   markchop: (pen: Pen) => {
@@ -499,7 +500,8 @@ const PICTURES = {
   },
   markspray: (pen: Pen) => {
     badge(pen, "#1f7f88");
-    for (let k = 0; k < 8; k++) pen("#ff8fc0", 15 - Math.floor(k * 0.75), 5 + k, 2 + Math.floor(k * 1.5), 1);
+    for (let k = 0; k < 8; k++)
+      pen("#ff8fc0", 15 - Math.floor(k * 0.75), 5 + k, 2 + Math.floor(k * 1.5), 1);
     disc(pen, 15, 18, 7, "#ff8fc0");
     pen("#ffd6e8", 11, 16, 3, 5);
   },
