@@ -6,7 +6,7 @@
 import { GameError, type SaveEnvelope } from "@games/game";
 import type { RealtimeCapture, RealtimeSessionOptions, RestoreOutcome } from "./client";
 import { createRealtimeTable, type RealtimeTable, type Traffic } from "./testing";
-import { defineRealtimeGame, type RoundState } from "./types";
+import { type AnyHostTools, defineRealtimeGame, type RoundState } from "./types";
 
 export interface SaveState {
   ticks: number;
@@ -171,10 +171,11 @@ export interface Page {
   current: Partial<RealtimeSessionOptions>;
 }
 
-export function makeTable(page: Page, players = 3): Promise<SaveTable> {
+export function makeTable(page: Page, players = 3, tools?: AnyHostTools): Promise<SaveTable> {
   return createRealtimeTable(saveGame, {
     players,
     seed: 3,
+    ...(tools && { tools }),
     sessionOptions: (i) => (i === 0 ? page.current : {}),
   });
 }

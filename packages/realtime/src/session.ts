@@ -1023,7 +1023,12 @@ export function createRealtimeSession<
       return ctx.kick(id, "The owner did not let you in");
     };
 
-    /** `fresh`: `state` is the round a real Start just made (never one loaded from a save). */
+    /**
+     * `fresh`: `state` is the round a real Start just made (never one loaded from a save).
+     * Every run start tells the worker `own`: whether the test tools are on is this page's own
+     * build, never what a save, the room's checkpoint or an earlier run said (a restart before the
+     * first save, a Continue, an import, a restore, a takeover).
+     */
     const startRun = (state: Round, restore: boolean, fresh = false) => {
       stopRun();
       loadFailed = false;
@@ -1087,6 +1092,7 @@ export function createRealtimeSession<
         missing,
         owner: ctx.owner(),
         ...(fresh && { fresh: true as const }),
+        own: true as const,
         ...(ctx.config() !== null && { config: ctx.config() }),
         ...(world && { world }),
       });
@@ -2736,7 +2742,7 @@ export function createRealtimeSession<
         game,
         batch: play.batch,
         acts: mergeActs(play, envelope.run),
-        ...(play.tools && { tools: true as const }),
+        // No tools flag: the worker sets it from this page's own build (`own` on the load).
       };
       // A seat left out is a joiner again: gone from the player list this commit rides with.
       for (const id of refused) ctx.removePlayer(id);

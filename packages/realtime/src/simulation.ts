@@ -443,6 +443,12 @@ export class RealtimeSimulation {
     // A round the page just made at Start is a tools round when this worker has tool code; a saved
     // round keeps what it had.
     if (m.fresh && this.tools) state.tools = true;
+    // A loaded world (Continue, import, restore) is on or off by this build alone, whatever the
+    // save or the room's checkpoint carried.
+    if (m.own) {
+      if (this.tools) state.tools = true;
+      else delete state.tools;
+    }
     if (this.late) state.seatGen ??= 0;
     this.config = m.config ?? null;
     const worldDef = this.definition.world;
