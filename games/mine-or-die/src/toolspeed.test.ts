@@ -1,5 +1,5 @@
 /**
- * Tools (3B, "Tools"; upgrades d344 to d350): the iron axe and pickaxe take `toolSpeed` off a job a
+ * Tools (3B, "Tools"; upgrades d344 to d349): the iron axe and pickaxe take `toolSpeed` off a job a
  * tick, never change crafting, and show on the snapshot row while they work. The items still lie in
  * buildings, one to a slot.
  */

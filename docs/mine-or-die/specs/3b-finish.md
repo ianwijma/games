@@ -24,6 +24,8 @@ Gate G5 (tool and sapling art, d109) is approved: decisions 290 to 293, images `
 
 ## Tools (d74, d85, d104)
 
+**Changed by d344 to d349 (game version 19):** the axe and the pickaxe are upgrades of the character, not items in a slot. Everyone starts with a dull copper one of each at bare-hands speed. The crafted iron one needs no room, speeds the job by `toolSpeed` and is drawn in the hand. Items `axe` and `pickaxe` remain in buildings; taking one gives the upgrade. The rules are in `upgrades.ts`, a version 18 save is migrated in `saves.ts` (fixture `test/saves/tools.json`). The bullets below describe version 18 where they speak of slots.
+
 - A tool anywhere in the 15 slots works. No selecting, no wear.
 - `Job.left` keeps counting the work of bare hands. `runJob` takes `toolSpeed` off it a tick when the worker carries the tool of that job kind, else 1; the job ends at 0 or below. So a tool that arrives or leaves in the middle of a job counts from the next tick, the progress in the snapshot (`1 - left / jobTicks`) stays right, and `Job` and the save do not change. `toolSpeed` is a whole number.
 - Result: chopping takes 17 ticks instead of 33, one ore 30 instead of 60.

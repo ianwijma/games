@@ -73,7 +73,7 @@ function ironPick(c: Ctx): void {
   rect(c, -4.2, -38.8, 3.6, 9, 1.2, { fill: IRON.mid });
 }
 
-// ------------------------------------------------ the starter tools: dull copper (d350)
+// ------------------------------------------------ the starter tools: dull copper (d345)
 
 const COPPER = { mid: "#b0704a", lit: "#d29468", dk: "#74462e", green: "#62a48a" };
 const STICK = { mid: "#806046", lit: "#a4825e" };

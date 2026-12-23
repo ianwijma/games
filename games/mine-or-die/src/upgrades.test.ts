@@ -1,5 +1,5 @@
 /**
- * The axe and the pickaxe as upgrades (d344 to d350): crafting, taking them out of buildings, what
+ * The axe and the pickaxe as upgrades (d344 to d349): crafting, taking them out of buildings, what
  * is refused, leaving and joining, the page's copy, the cheat and the save.
  */
 import { describe, expect, it } from "vitest";
