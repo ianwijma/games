@@ -50,10 +50,10 @@ export class Icons {
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const { x, y, height } = view.camera;
-    const under = view.look["show-level"] !== "street";
+    const level = String(view.look["show-level"]);
     const counts = [view.places.length, view.transit.length];
     const spots = [trip?.from?.x, trip?.from?.y, trip?.to?.x, trip?.to?.y, trip?.journey?.seconds];
-    const parts = [...counts, signs, under, tour?.check.name, tour?.at, ...spots];
+    const parts = [...counts, signs, level, tour?.check.name, tour?.at, ...spots];
     const now = [on, lines, wide, high, sharp, x, y, height, ...parts].join();
     if (now === this.last) return;
     this.last = now;
@@ -74,7 +74,7 @@ export class Icons {
         height,
         wide,
         high,
-        under,
+        level,
       });
     }
     // The spots of a rule of the score: rings, and a bigger one round where you are.

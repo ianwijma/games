@@ -21,6 +21,12 @@ export const PATTERN = {
   planks: 6,
   /** Sleepers with the street showing between them. */
   ties: 7,
+  /** Floors: square tiles, a chess board, waves in two colours, a dark band round it, and stars. */
+  tiles: 8,
+  check: 9,
+  waves: 10,
+  border: 11,
+  stars: 12,
 } as const;
 
 export class Solids {

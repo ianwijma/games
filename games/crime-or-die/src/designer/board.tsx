@@ -212,6 +212,7 @@ export function StopBoard({
                   <span>
                     {e.leads}
                     {e.system === "express" && kinds.includes("Metro") ? " (elevated)" : ""}
+                    {e.towards.length > 0 && <small>Only trains to {e.towards.join(", ")}</small>}
                   </span>
                 </li>
               ))}

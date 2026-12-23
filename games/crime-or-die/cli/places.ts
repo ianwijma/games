@@ -153,6 +153,12 @@ export function allPlaces(city: City): Place[] {
       const height = s.system === "express" ? 130 : s.system === "bus" ? 70 : 95;
       out.push({ kind: `stop:${s.system}`, x: s.x, y: s.y, height });
     }
+    // Every way to build a station or a tram stop. For the metro, look below the street.
+    for (const s of island.transit.stations) {
+      const system = island.transit.lines[s.line]?.system;
+      const height = system === "metro" ? 135 : system === "express" ? 110 : 80;
+      out.push({ kind: `station:${s.plan}`, x: s.x, y: s.y, height });
+    }
     for (const line of island.transit.lines) {
       if (line.system === "metro") continue;
       // Halfway, and on the first crossing after that.

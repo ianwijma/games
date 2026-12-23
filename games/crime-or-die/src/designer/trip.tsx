@@ -150,6 +150,7 @@ export function TripPanel({
                 const lines = leg.kind === "ride" ? (islands[leg.island]?.transit.lines ?? []) : [];
                 const line = leg.kind === "ride" ? (lines[leg.line] as TransitLine) : null;
                 return (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a trip can pass the same stop twice
                   <li key={`${i} ${leg.kind} ${leg.to.name}`}>
                     <button type="button" onClick={() => onLeg(leg)}>
                       <i

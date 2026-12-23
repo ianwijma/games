@@ -53,6 +53,7 @@ import {
   type PatchIndex,
   thingPatch,
 } from "./meshes";
+import { Rides } from "./rides";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
@@ -74,7 +75,7 @@ import {
 } from "./shaders";
 import { SOLID_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
-import { Rides, trackMesh, transitGlows, transitSolids } from "./transit";
+import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 
 export interface Camera {
@@ -228,9 +229,14 @@ export class CityView {
   private viaducts: Layer[] = [];
   private stops: Layer[] = [];
   private stopGlows: Layer[] = [];
-  /** The metro under the ground and the people there, per island. Empty until someone looks. */
+  /**
+   * The metro under the ground and the people there, per island. Empty until someone looks. The halls
+   * lie over the platforms, so those can be left out.
+   */
   private below: Layer[] = [];
+  private halls: Layer[] = [];
   private waiting: Layer[] = [];
+  private inHalls: Layer[] = [];
   private readonly rides = new Rides();
   /** What drives at this moment. Filled again in every frame. */
   private readonly riding: Mesh;
@@ -313,7 +319,9 @@ export class CityView {
       this.stops,
       this.stopGlows,
       this.below,
+      this.halls,
       this.waiting,
+      this.inHalls,
       this.bigs,
       this.buildings,
     ]) {
@@ -563,7 +571,7 @@ export class CityView {
     const day = lightAt(numberOf(look, "time-of-day"));
     // Under the ground you do not see the street. A trace of it stays, or nothing at all.
     const level = look["show-level"];
-    const faint = level === "metro" ? 0.09 : level === "metro-only" ? 0 : 1;
+    const faint = level === "metro-only" ? 0 : level === "metro" || level === "platforms" ? 0.09 : 1;
     let { tint, dark } = day;
     if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
     // From far away the dusk is too dark to read a map.
@@ -747,7 +755,10 @@ export class CityView {
       [tint, dark] = [[1.12, 1.04, 1], 1];
       begin(this.programs.solid);
       this.metro();
-      for (const m of this.below) if (near(m.bounds)) copies(m.mesh, this.box.count);
+      const roofed = level !== "platforms";
+      for (const m of [...this.below, ...(roofed ? this.halls : [])]) {
+        if (near(m.bounds)) copies(m.mesh, this.box.count);
+      }
       if (riding) copies(ride(true), this.box.count);
       if (on("show-people") && camera.height < numberOf(look, "detail-distance")) {
         const p = begin(this.programs.sprite);
@@ -755,7 +766,9 @@ export class CityView {
         gl.bindTexture(gl.TEXTURE_2D, this.sheet);
         gl.uniform1i(p.at("uSheet"), 0);
         gl.uniform1f(p.at("uGrow"), 1);
-        for (const w of this.waiting) if (near(w.bounds)) copies(w.mesh, this.square.count);
+        for (const w of [...this.waiting, ...(roofed ? this.inHalls : [])]) {
+          if (near(w.bounds)) copies(w.mesh, this.square.count);
+        }
       }
     }
     gl.bindVertexArray(null);
@@ -766,10 +779,20 @@ export class CityView {
     const { gl } = this;
     for (const t of this.transit.slice(this.below.length)) {
       const all = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-      const under = undergroundSolids(t, this.terrain);
-      this.below.push({ mesh: makeMesh(gl, under, SOLID_FIELDS, this.box), bounds: all });
+      const solid = undergroundSolids(t);
       const people = waiting(t, this.terrain);
-      this.waiting.push({ mesh: makeMesh(gl, people, SPRITE_FIELDS, this.square), bounds: all });
+      for (const [list, data] of [
+        [this.below, solid.deep],
+        [this.halls, solid.halls],
+      ] as const) {
+        list.push({ mesh: makeMesh(gl, data, SOLID_FIELDS, this.box), bounds: all });
+      }
+      for (const [list, data] of [
+        [this.waiting, people.deep],
+        [this.inHalls, people.halls],
+      ] as const) {
+        list.push({ mesh: makeMesh(gl, data, SPRITE_FIELDS, this.square), bounds: all });
+      }
     }
   }
 

@@ -745,6 +745,25 @@ void main() {
     if (fract(vAt.y / 0.6) < 0.25) c *= mix(1.0, 0.8, seen(0.4));
   } else if (pattern == ${PATTERN.ties}) {
     if (fract(vAt.x / 0.8) > 0.5) { if (uMpp < 0.35) discard; c *= 0.6; }
+  } else if (pattern >= ${PATTERN.tiles} && vLight.y > 0.5) {
+    // Floors, seen from above.
+    vec2 p = vAt.xy;
+    if (pattern == ${PATTERN.tiles}) {
+      vec2 f = fract(p / 1.5);
+      if (f.x < 0.12 || f.y < 0.12) c *= mix(1.0, 0.84, seen(0.35));
+    } else if (pattern == ${PATTERN.check}) {
+      if (mod(floor(p.x / 2.2) + floor(p.y / 2.2), 2.0) < 1.0) c *= mix(1.0, 0.8, seen(1.4));
+    } else if (pattern == ${PATTERN.waves}) {
+      float w = sin(p.y * 1.5 + sin(p.x * 0.5) * 1.6);
+      c = mix(c, w > 0.4 ? vec3(0.98, 0.66, 0.38) : w < -0.5 ? vec3(0.66, 0.42, 0.72) : c, seen(1.2));
+    } else if (pattern == ${PATTERN.border}) {
+      float e = min(p.y, vAt.z - p.y);
+      if (e > 0.9 && e < 1.35) c *= mix(1.0, 0.62, seen(0.7));
+      else if (fract(p.x / 3.0) < 0.05) c *= mix(1.0, 0.86, seen(0.3));
+    } else {
+      vec2 f = abs(fract(p / 2.5) - 0.5) * 2.5;
+      if (f.x + f.y < 0.42 || (min(f.x, f.y) < 0.1 && max(f.x, f.y) < 0.7)) c = mix(c, vec3(0.98, 0.90, 0.62), seen(0.6));
+    }
   } else if (pattern == ${PATTERN.windows}) {
     vec2 g = vec2(vAt.x / 1.8, vAt.y / 2.8);
     vec2 f = fract(g);

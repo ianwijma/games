@@ -8,6 +8,17 @@ export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery }
 export { Ways } from "./network";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
+export {
+  HALF_METRO,
+  holesIn,
+  inStation,
+  onMap,
+  PLATFORM,
+  piecesOf,
+  STATION_LOOKS,
+  stationAt,
+  TRAIN,
+} from "./stations";
 export { Stream } from "./stream";
 export { heightAt } from "./terrain";
 export { THEMES, type Theme } from "./themes";
@@ -22,5 +33,6 @@ export {
   thingsOnBlock,
   thingsOnLot,
 } from "./things";
-export { along, DRIVE, EXPRESS_HIGH, STOP_LONG, systemsOf, TRAM_HALF } from "./transit";
+export { TRAM_HALF } from "./tramstop";
+export { along, DRIVE, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
-import { Track } from "../draw/transit";
+import { Track } from "../draw/track";
 import { undergroundSolids } from "../draw/underground";
 import { boardOf, titleOf } from "./board";
 import { DESIGNS, LANDMARK } from "./designs";
@@ -187,7 +187,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"XDNHDK"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"HD925P"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1280,8 +1280,10 @@ describe("roads and transit", () => {
         const { lines, stops } = island.transit;
         const blocks = blocksOf(island);
         const where = `${seed}, ${island.name}`;
-        for (const { system, name, path, stops: own, parts } of lines) {
-          expect(own.length, `${where}: stops of ${name}`).toBeGreaterThan(1);
+        for (const { system, name, path, stops: own, parts, to } of lines) {
+          // A line over the water has its other stops on the next island.
+          const least = to === undefined ? 1 : 0;
+          expect(own.length, `${where}: stops of ${name}`).toBeGreaterThan(least);
           if (system === "metro") continue;
           for (let i = 0; i < path.length; i += 2) {
             const [x, y] = [path[i] as number, path[i + 1] as number];
@@ -1348,11 +1350,11 @@ describe("roads and transit", () => {
 
   test("under the ground every metro station has room for its platforms, and a map without has none", () => {
     const solids = (city: City) =>
-      city.islands.map((i) => undergroundSolids(i.transit, city.terrain));
+      city.islands.flatMap((i) => Object.values(undergroundSolids(i.transit)));
     const city = makeCity({ ...small, ...ALL });
     for (const { transit } of bigOnes(city)) {
       for (const line of transit.lines.filter((l) => l.system === "metro")) {
-        const track = new Track(line.path);
+        const track = new Track(line);
         for (const n of line.stops) {
           const s = transit.stops[n] as TransitStop;
           const at = along(line.path, s.x, s.y);

@@ -2,6 +2,7 @@
  * What the information board at a stop says: which lines call here, their stops in order, where you
  * can change, and the exits. The page shows it when you tap a stop; the game can use it as it is.
  */
+import { facing } from "./transit";
 import type { System, Transit, TransitLine, TransitStop } from "./types";
 
 export interface BoardStop {
@@ -25,7 +26,15 @@ export interface Board {
   /** Every stop with this name: a tram in front of a station belongs to it. */
   stops: number[];
   lines: BoardLine[];
-  exits: { exit: string; leads: string; system: System; x: number; y: number }[];
+  exits: {
+    exit: string;
+    leads: string;
+    system: System;
+    x: number;
+    y: number;
+    /** Only for trains to these ends of the line. Empty when you get to all of them. */
+    towards: string[];
+  }[];
 }
 
 /** What a passenger calls a line. */
@@ -64,7 +73,16 @@ export function boardOf(t: Transit, stop: number): Board {
     .sort((a, b) => ORDER.indexOf(a.system) - ORDER.indexOf(b.system) || a.line - b.line);
   const exits = t.kerbs
     .filter((k) => k.exit !== "" && stops.includes(k.stop))
-    .map(({ exit, leads, system, x, y }) => ({ exit, leads, system, x, y }))
+    .map(({ exit, leads, system, x, y, serves, stop: own }) => {
+      const ends = serves === 0 ? [] : t.lines.filter((l) => l.stops.includes(own));
+      const towards = ends.map((l) => {
+        const on = serves * facing(l, t.stops[own] as TransitStop) > 0;
+        if (on && l.to !== undefined) return l.to;
+        const last = l.stops[on ? l.stops.length - 1 : 0] as number;
+        return (t.stops[last] as TransitStop).name;
+      });
+      return { exit, leads, system, x, y, towards: [...new Set(towards)].filter((n) => n !== name) };
+    })
     .sort(
       (a, b) => ORDER.indexOf(a.system) - ORDER.indexOf(b.system) || (a.exit < b.exit ? -1 : 1),
     );

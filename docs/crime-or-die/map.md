@@ -492,6 +492,37 @@ takes 5–20 s (proposed).
 | Metro and police    | Stations are walkable on foot, tunnels not yet (decision 179). Police lose sight there, like the search circle (decision 58). They follow only if they saw you go in. At heat 3 or more the entrances refuse you too (decision 98), so it helps at heat 1–2, or if you are already below. |
 | Metro risk          | The study's warning: a metro with few stops feels useless. Keep the counts above, never a cutscene ride.                                                                                                                                                                                  |
 
+### Stations and stops (decision 181)
+
+Built after real ones all over the world: [research 26](research/26-stations-metro-and-elevated.md)
+and [27](research/27-train-stations-and-tram-stops.md). The road, the depth and the
+place decide which plans fit. Two in a row are never the same.
+
+| System   | Plan            | What it is                                                                              |
+| -------- | --------------- | --------------------------------------------------------------------------------------- |
+| Metro    | Two doors       | Shallow and small. A room with gates per direction, each on its own side of the road    |
+|          | Sides           | A platform on both sides, a hall above with gates and four stairs                       |
+|          | Island          | One platform. The tunnel spreads before it                                              |
+|          | End halls       | A high open vault, with a hall at one end or at both                                    |
+|          | Three platforms | The busiest one: on in the middle, off at the sides                                     |
+|          | Pylons          | Deep: three halls next to each other with thick walls, and escalators                   |
+|          | Below           | The lower of two lines that meet. You come from the platforms above it                  |
+| Elevated | Straight        | One stair up on each pavement, for one direction each                                   |
+|          | Footbridge      | The same, with a bridge over the trains                                                 |
+|          | Street hall     | A hall on the street under the tracks, with zebras to both pavements                    |
+|          | Middle          | One platform between the tracks, stairs between the lanes                               |
+|          | Hall below      | A hall one floor up, with four stairs. The railway lies 1.3 m higher there              |
+| Tram     | On a wide road  | Two platforms, two platforms past each other, or one in the middle                      |
+|          | On a narrow one | Thin platforms, a pavement that grows out to the rails, a raised lane, or nothing at all |
+|          | End of the line | Buffers, and an easy way round them                                                     |
+
+- **Looks:** 14 for the metro, 5 for the elevated railway, one make of tram stop per island.
+- **Exits:** a letter per exit, A in the north-west and then clockwise. The same letter hangs
+  over the door in the hall. The board says it when an exit has trains for one direction only.
+- **Walkable:** every platform can be reached from the street, over stairs that are not too
+  steep and never cut through a train. Tests walk every station.
+- **No lifts yet.** Long stairs are escalators.
+
 ## 8. Places and services (proposed)
 
 | Place                    | Rule                                                                                                                                                                                                                                                                                                                                                                       |

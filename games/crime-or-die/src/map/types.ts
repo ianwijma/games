@@ -347,6 +347,91 @@ export interface TransitStop {
   zone: number;
   dice: number;
 }
+
+/** From one number to a bigger one. */
+export type Span = readonly [from: number, to: number];
+/**
+ * A spot in a station: metres along the line, metres to the left of that direction (where the trains
+ * run that way too), and how high. 0 is the street in the middle of the station.
+ */
+export type StationSpot = readonly [a: number, b: number, z: number];
+/** A level floor you can walk on. */
+export interface StationFloor {
+  kind: "platform" | "hall" | "refuge";
+  a: Span;
+  b: Span;
+  z: number;
+}
+/**
+ * A straight way from one spot to another. Stairs lie open, a shaft is a stair between walls. A bridge
+ * is in the open air, a ramp is a slope at the end of a platform, a crossing is a zebra on the road.
+ */
+export interface StationWay {
+  kind: "stairs" | "shaft" | "passage" | "bridge" | "ramp" | "crossing";
+  from: StationSpot;
+  to: StationSpot;
+  wide: number;
+  /** A way to the street: which of `Transit.kerbs` it comes out at. */
+  kerb?: number;
+  /** A passage on the way there. It ends at a door of the hall, where the sign of that exit hangs. */
+  leads?: number;
+}
+export const STATION_THINGS = [
+  "gates",
+  "fence",
+  "column",
+  "pylon",
+  "kiosk",
+  "machine",
+  "bench",
+  "board",
+  "roof",
+  "shelter",
+  "pole",
+  "buffer",
+] as const;
+/** What stands on those floors. You walk round it, through gates, and under a roof. */
+export interface StationThing {
+  kind: (typeof STATION_THINGS)[number];
+  a: Span;
+  b: Span;
+  z: number;
+}
+export const STATION_PLANS = {
+  metro: [
+    "two-doors",
+    "sides",
+    "island",
+    "end-halls",
+    "three-platforms",
+    "pylons",
+    "below",
+    "below-sides",
+  ],
+  express: ["straight", "footbridge", "street-hall", "middle", "hall-below"],
+  tram: ["boulevard", "thin", "staggered", "island-stop", "cape", "raised", "road", "end"],
+} as const;
+export type StationPlan = (typeof STATION_PLANS)[keyof typeof STATION_PLANS][number];
+/** How one stop of one line is built. Plans and sizes: docs/crime-or-die/research/26 and 27. */
+export interface Station {
+  stop: number;
+  line: number;
+  plan: StationPlan;
+  /** A place in `STATION_LOOKS`: its colours and materials. */
+  look: number;
+  /** The middle, the direction of the line there, and how high the ground is. */
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  ground: number;
+  /** How high the rails are, and metres from the middle of the line to the middle of each track. */
+  rails: number;
+  apart: number;
+  floors: StationFloor[];
+  ways: StationWay[];
+  things: StationThing[];
+}
 export interface TransitLine {
   system: System;
   /** "T1", "M2". Lines called "X" go on to the next island, which has the other half. */
@@ -364,9 +449,15 @@ export interface TransitLine {
   parts: Float32Array;
   /** What carries an elevated line, `LEG_STRIDE` numbers each: x, y, the direction, half the gap. */
   legs?: Float32Array;
+  /**
+   * How the rails lie, `RAIL_STRIDE` numbers each: how many metres along the path, how high, and metres
+   * from the middle to each of the two tracks. In between it goes in a straight line. Empty for a bus.
+   */
+  rails: Float32Array;
 }
 export const PART_STRIDE = 3;
 export const LEG_STRIDE = 5;
+export const RAIL_STRIDE = 3;
 /** The part of a stop that stands on the pavement: stairs or a shelter. Nothing else comes there. */
 export interface Kerbside {
   system: System;
@@ -381,11 +472,17 @@ export interface Kerbside {
   /** The letter of the exit and where it brings you: "B", "Market side". Empty for a tram or a bus. */
   exit: string;
   leads: string;
+  /**
+   * Which trains you get to by this exit: 1 only those that run along with the line, -1 only those that
+   * come back, 0 all of them.
+   */
+  serves: -1 | 0 | 1;
 }
 export interface Transit {
   lines: TransitLine[];
   stops: TransitStop[];
   kerbs: Kerbside[];
+  stations: Station[];
 }
 
 /** Streets are not stored as shapes: whatever is city and not a block is road. */

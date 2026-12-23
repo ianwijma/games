@@ -7,7 +7,7 @@ import { titleOf } from "./board";
 import type { Point } from "./extras";
 import { Ways } from "./network";
 import { holds, type Poly } from "./poly";
-import { along, DRIVE } from "./transit";
+import { along, DRIVE, facing, pieceOf } from "./transit";
 import type { City, Island, TransitLine, TransitStop } from "./types";
 
 /** Metres per second on foot, from map.md section 9. */
@@ -315,11 +315,23 @@ export class Trips {
     ]);
   }
 
-  /** A stop as something to walk to or from: at the exit closest to where you come from or go to. */
-  private placeAt(island: number, stop: number, other: { x: number; y: number }): Place {
-    const { kerbs } = (this.lands[island] as Land).island.transit;
+  /**
+   * A stop as something to walk to or from: at the exit closest to where you come from or go to. Some
+   * exits only have the trains of one direction, so it matters which ride comes before or after.
+   */
+  private placeAt(
+    island: number,
+    stop: number,
+    other: { x: number; y: number },
+    ride: Node | undefined,
+  ): Place {
+    const { kerbs, lines } = (this.lands[island] as Land).island.transit;
     const s = this.stop(island, stop);
-    const own = kerbs.filter((k) => k.stop === stop && k.exit !== "");
+    const line = ride && ride.line >= 0 ? lines[ride.line] : undefined;
+    const way = ride && line ? ride.way * facing(line, s) : 0;
+    const own = kerbs.filter(
+      (k) => k.stop === stop && k.exit !== "" && (k.serves === 0 || way === 0 || k.serves === way),
+    );
     const place = { name: s.name, x: s.x, y: s.y, island, stop };
     if (own.length === 0) return place;
     const best = own.reduce((p, q) => (between(p, other) <= between(q, other) ? p : q));
@@ -354,10 +366,12 @@ export class Trips {
       }
       out.push({ kind: "walk", from, to, metres, seconds: metres / WALK, path });
     };
-    walk(start, this.placeAt(first.island, first.stop, start), here.metres[first.stop] as number, [
-      here.door,
-      land(first.island).door[first.stop] as number,
-    ]);
+    walk(
+      start,
+      this.placeAt(first.island, first.stop, start, nodes[1]),
+      here.metres[first.stop] as number,
+      [here.door, land(first.island).door[first.stop] as number],
+    );
     for (let k = 1; k < nodes.length; k++) {
       const [before, now] = [nodes[k - 1] as Node, nodes[k] as Node];
       if (before.line < 0 && now.line < 0) {
@@ -367,8 +381,8 @@ export class Trips {
           land(now.island).door[now.stop] as number,
         ];
         walk(
-          this.placeAt(before.island, before.stop, b),
-          this.placeAt(now.island, now.stop, a),
+          this.placeAt(before.island, before.stop, b, nodes[k - 2]),
+          this.placeAt(now.island, now.stop, a, nodes[k + 1]),
           between(a, b) * 1.25,
           doors,
         );
@@ -396,7 +410,7 @@ export class Trips {
         // Over the water the line runs on to its end.
         const [from, to] = [at[p.at] as number, at[q.at] as number];
         const [lo, hi] = [Math.min(from, to), i === now.island && i === off.island ? 0 : Infinity];
-        paths.push(cut(path, lo, Math.max(from, to, hi)));
+        paths.push(pieceOf(path, lo, Math.max(from, to, hi)));
       }
       const { every, speed, wait } = DRIVE[line.system];
       let seconds = 0;
@@ -406,8 +420,8 @@ export class Trips {
       }
       out.push({
         kind: "ride",
-        from: this.placeAt(now.island, now.stop, this.stop(now.island, now.stop)),
-        to: this.placeAt(off.island, off.stop, end),
+        from: this.placeAt(now.island, now.stop, this.stop(now.island, now.stop), now),
+        to: this.placeAt(off.island, off.stop, end, off),
         island: now.island,
         line: now.line,
         title: line.to === undefined ? titleOf(line) : ISLAND[line.system === "bus" ? 0 : 1],
@@ -419,30 +433,14 @@ export class Trips {
       });
       k = e;
     }
-    walk(this.placeAt(final.island, final.stop, end), end, there.metres[final.stop] as number, [
-      land(final.island).door[final.stop] as number,
-      there.door,
-    ]);
+    walk(
+      this.placeAt(final.island, final.stop, end, nodes[nodes.length - 2]),
+      end,
+      there.metres[final.stop] as number,
+      [land(final.island).door[final.stop] as number, there.door],
+    );
     return out.filter((l) => l.kind === "ride" || l.metres > 8);
   }
-}
-
-/** The part of a line from one distance to another. */
-function cut(path: Float32Array, from: number, to: number): Float32Array {
-  const out: number[] = [];
-  let run = 0;
-  for (let i = 0; i + 3 < path.length; i += 2) {
-    const [ax, ay] = [path[i] as number, path[i + 1] as number];
-    const [ex, ey] = [(path[i + 2] as number) - ax, (path[i + 3] as number) - ay];
-    const len = Math.sqrt(ex * ex + ey * ey);
-    if (len > 0 && run + len >= from && run <= to) {
-      const [t, u] = [Math.max(0, (from - run) / len), Math.min(1, (to - run) / len)];
-      if (out.length === 0) out.push(ax + ex * t, ay + ey * t);
-      out.push(ax + ex * u, ay + ey * u);
-    }
-    run += len;
-  }
-  return Float32Array.from(out);
 }
 
 /** The cheapest one always comes out first. */

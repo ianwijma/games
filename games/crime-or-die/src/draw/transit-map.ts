@@ -2,7 +2,7 @@
  * The lines over the map, like the map on the wall of a station: a colour per line, a white dot per
  * stop. Always as thick on the screen, however far away you are.
  */
-import type { Leg, Transit, TransitLine } from "../map/index";
+import { type Leg, onMap, type Transit, type TransitLine } from "../map/index";
 import type { Colour } from "./solids";
 import { lineColour } from "./transit";
 
@@ -151,9 +151,12 @@ export function drawStopSigns(
   c: CanvasRenderingContext2D,
   all: Transit[],
   to: ToScreen,
-  at: { height: number; wide: number; high: number; under: boolean },
+  /** `level`: the setting "Look at". Without the halls there are no exits to see. */
+  at: { height: number; wide: number; high: number; level: string },
 ) {
-  const { height, wide, high, under } = at;
+  const { height, wide, high, level } = at;
+  const under = level !== "street";
+  const exits = level !== "platforms";
   if (height > (under ? 1600 : 340)) return;
   c.textBaseline = "middle";
   c.textAlign = "left";
@@ -180,7 +183,7 @@ export function drawStopSigns(
   };
   for (const t of all) {
     c.font = "700 12px system-ui, sans-serif";
-    for (const k of t.kerbs) {
+    for (const k of exits ? t.kerbs : []) {
       const s = t.stops[k.stop];
       if (!s || k.exit === "" || (under && k.system !== "metro")) continue;
       const parts: [string, string, string][] = [[k.exit, EXIT, "#fff"]];
@@ -192,6 +195,24 @@ export function drawStopSigns(
       }
       const [x, y] = to(k.x, k.y);
       sign(x, y - 20, parts);
+    }
+    if (under && exits && height < 200) {
+      // In the hall, at every door: which exits lie that way.
+      for (const o of t.stations) {
+        const doors = new Map<string, { x: number; y: number; letters: string[] }>();
+        for (const w of o.ways) {
+          const exit = w.leads === undefined ? undefined : t.kerbs[w.leads]?.exit;
+          if (!exit) continue;
+          const key = `${w.to[0].toFixed(1)} ${w.to[1].toFixed(1)}`;
+          const [x, y] = onMap(o, w.to[0], w.to[1]);
+          const door = doors.get(key) ?? { x, y, letters: [] };
+          door.letters.push(exit);
+          doors.set(key, door);
+        }
+        for (const { x, y, letters } of doors.values()) {
+          sign(...to(x, y), [[letters.sort().join(" "), EXIT, "#fff"]]);
+        }
+      }
     }
     c.font = "700 13px system-ui, sans-serif";
     t.stops.forEach((s) => {

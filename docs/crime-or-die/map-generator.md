@@ -97,7 +97,8 @@ loose word, in quotes.
 | Places       | `map/places.ts` gives existing buildings a job: bank, safehouse, hospital, police, chop shop, respray, store. Jumps stand on straight main roads, farm tracks and the floor of a storm channel.                                                                                                                                   |
 | Road network | `map/network.ts` turns the main roads into points and pieces. `Ways` finds the way over it. Transit and the score use it, and the game can too.                                                                                                                                                                                   |
 | Transit      | `map/transit.ts` lays trams, elevated trains, the metro and buses. Trams and trains run from one side of the city through the middle to the other. The metro crosses under everything and goes on to the next island. Buses fill what is left until nearly every street lies near a stop.                                         |
-| Under ground | `draw/underground.ts` builds the metro below the street: tunnels, platforms, stairs up to the pavement and from line to line. Every line lies at its own depth. Only made when someone looks at it.                                                                                                                               |
+| Under ground | `draw/underground.ts` draws the metro below the street. Every line lies at its own depth. The halls come apart, so you can take them off and see the platforms. Only made when someone looks at it: the button "Metro".                                                                                                                               |
+| Stations     | `map/metrostation.ts`, `map/overstation.ts` and `map/tramstop.ts` build every stop after a plan (row 181): floors, stairs, passages, gates, and what stands there. The game can walk on them as they are. `draw/stationlooks.ts` holds their colours.                                                                              |
 | Boards       | `map/board.ts` makes the information board of a stop: its lines with all stops, the exits with their street, and where you can change. Tap a stop to see it.                                                                                                                                                                      |
 | Trips        | `map/journey.ts` finds the quickest way from A to B: walk, get on, change, get off. Made for the transit app on the phone in the game (row 182). The button "Trip" tries it.                                                                                                                                                      |
 | Score        | `score/score.ts` holds the rules of [map.md](map.md) section 11. Each gives a number, what it should be, and the spots where it goes wrong. The page goes past those spots.                                                                                                                                                       |
@@ -165,9 +166,11 @@ countryside, settings for everything new.
 - No spits, dunes or gardens with a jetty yet.
 - Transit has no depots, and trams and elevated trains stay on their island. The
   metro and buses go to the next one.
-- The metro has no island platforms and no halls with ticket gates yet, and at
-  stations where two lines run almost side by side there are no stairs between
-  them.
+- No railway between cities yet, so no big train stations with many tracks. The
+  plans for those are ready in
+  [research 27](research/27-train-stations-and-tram-stops.md), part C.
+- No lifts in the stations (row 181 says later), and no elevated station with a
+  house beside it: that needs a lot of its own.
 - The score does not measure three things of section 11 yet: chase loops, dead
   ends and alleys that are open at both ends. No island has a special of its own.
 - The preset names are ours, but the land shares come from estimates in the map

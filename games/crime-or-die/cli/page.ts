@@ -44,10 +44,10 @@ const cod = {
     const to = (x: number, y: number) => view.toScreen(x, y);
     const { height } = view.camera;
     if (view.look["show-transit"] === true) drawTransit(c, view.transit, to, height);
-    const under = view.look["show-level"] !== "street";
+    const level = String(view.look["show-level"]);
     // Pictures of the street stay clean. Under the ground the signs belong to the picture.
-    if (under) {
-      drawStopSigns(c, view.transit, to, { height, wide: out.width, high: out.height, under });
+    if (level !== "street") {
+      drawStopSigns(c, view.transit, to, { height, wide: out.width, high: out.height, level });
     }
     return out;
   },

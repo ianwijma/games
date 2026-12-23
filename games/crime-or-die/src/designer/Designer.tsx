@@ -1010,6 +1010,17 @@ function Studio({ link }: { link: FromLink }) {
           </button>
           <button
             type="button"
+            title="Look below the street, at the stations of the metro"
+            aria-pressed={values["show-level"] !== "street"}
+            disabled={!info}
+            onClick={() =>
+              change("show-level", values["show-level"] === "street" ? "metro" : "street")
+            }
+          >
+            Metro
+          </button>
+          <button
+            type="button"
             title="Plan a trip by foot, bus, tram, train and metro"
             aria-pressed={trip !== null}
             disabled={!info || busy !== null}

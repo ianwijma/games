@@ -804,6 +804,7 @@ export const LOOK_SETTINGS: Setting[] = [
     options: [
       { value: "street", label: "The street" },
       { value: "metro", label: "The metro, with a trace of the city" },
+      { value: "platforms", label: "Only the platforms, without the halls" },
       { value: "metro-only", label: "The metro on black" },
     ],
   },

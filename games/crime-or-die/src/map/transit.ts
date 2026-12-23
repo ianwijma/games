@@ -5,17 +5,23 @@
 import { bendy, type Point } from "./extras";
 import { cityRadiusAt, type Plan } from "./islands";
 import { Kerbs } from "./kerbs";
+import { digStation, type Site } from "./metrostation";
 import { closest, Ways } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
+import { EXPRESS_HIGH, raiseStation } from "./overstation";
 import type { PolySet } from "./poly";
 import { numberOf, type Settings, ZONES } from "./settings";
+import { depthOf, inStation, railsOf, STATION_LOOKS, stationAt } from "./stations";
 import { heightAt } from "./terrain";
+import { layStop, TRAM_HALF } from "./tramstop";
 import {
   type Bridge,
   type District,
   type Kerbside,
   type Network,
   ROAD,
+  type Station,
+  type StationPlan,
   type System,
   type Terrain,
   type Transit,
@@ -38,10 +44,6 @@ export const DRIVE: Record<System, { speed: number; wait: number; every: number 
 export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro: 110, bus: 14 };
 /** How far a metro tunnel runs on past the middle of the last station. */
 const PAST = 66;
-/** Half the width of a tram's own strip in the middle of the road. */
-export const TRAM_HALF = 3.2;
-/** The height of the floor of an elevated railway. */
-export const EXPRESS_HIGH = 7.6;
 /** The numbers in the settings are for an island of this many kilometres. */
 const USUAL = 5.5;
 /** Buses do not serve every corner: this part of the city lying near a stop is enough. */
@@ -122,10 +124,11 @@ interface Input {
 }
 
 /** A piece of pavement before its stop has a name. */
-type Pavement = Omit<Kerbside, "stop" | "exit" | "leads">;
+type Pavement = Omit<Kerbside, "stop" | "exit" | "leads" | "serves">;
+type Exits = (Pavement & Partial<Pick<Kerbside, "serves">>)[];
 
 export function layTransit(o: Input): Transit {
-  const none: Transit = { lines: [], stops: [], kerbs: [] };
+  const none: Transit = { lines: [], stops: [], kerbs: [], stations: [] };
   // An islet is a few minutes on foot from end to end.
   if (o.plan.theme >= 0 || o.net.edges.length === 0) return none;
   return new Planner(o).run();
@@ -144,7 +147,14 @@ class Planner {
   private readonly rng: Rng;
   private readonly lines: TransitLine[] = [];
   private readonly stops: TransitStop[] = [];
-  private readonly beside: Kerbside[] = [];
+  private beside: Kerbside[] = [];
+  private readonly stations: Station[] = [];
+  /** Per line above the ground: the pieces of road it runs over. */
+  private readonly shared: { line: TransitLine; pieces: Set<number> }[] = [];
+  /** Which way a metro line runs through a stop, by "line stop". */
+  private readonly heading = new Map<string, Point>();
+  /** For what the stations look like, so that another station does not move the lines. */
+  private readonly art: Rng;
   /** Per piece of road, per system: how many lines run over it. */
   private readonly busy: Record<System, Uint8Array>;
   private readonly known = new Map<string, Known[]>();
@@ -166,6 +176,7 @@ class Planner {
     this.ways = new Ways(net);
     this.kerbs = new Kerbs(o.blocks);
     this.rng = new Rng(o.seed, 91, plan.index);
+    this.art = new Rng(o.seed, 93, plan.index);
     this.size = (plan.mean * 2.56) / 1000;
     const { count } = this.ways;
     const pieces = this.ways.long.length;
@@ -212,22 +223,86 @@ class Planner {
 
   run(): Transit {
     const { systems } = this;
-    if (this.hub < 0) return { lines: [], stops: [], kerbs: [] };
+    if (this.hub < 0) return { lines: [], stops: [], kerbs: [], stations: [] };
     // The elevated railway takes the widest roads first. Trams stay out from under it.
     if (systems.includes("express")) this.overground("express", "express-stop-gap", 0.5);
     if (systems.includes("tram")) this.overground("tram", "tram-stop-gap", 0.45);
     if (systems.includes("metro")) this.metro();
     this.buses();
-    nameStops(this.stops, this.beside, this.o, this.gate() >= 0 ? this.o.airport : null);
-    return { lines: this.lines, stops: this.stops, kerbs: this.beside };
+    const { lines, stops, stations } = this;
+    // Where another tram runs on past the end of a line, there are no buffers.
+    for (const s of stations) {
+      if (s.plan === "end" && lines.filter((l) => l.stops.includes(s.stop)).length > 1) {
+        s.plan = (stops[s.stop] as TransitStop).half < 12 ? "thin" : "boulevard";
+        s.things = s.things.filter((t) => t.kind !== "buffer");
+      }
+    }
+    nameStops(stops, this.beside, this.o, this.gate() >= 0 ? this.o.airport : null);
+    this.paint();
+    const transit = { lines, stops, kerbs: this.beside, stations };
+    lines.forEach((line, n) => {
+      if (line.system === "bus") return;
+      const halts = line.stops.flatMap((stop) => {
+        const station = stationAt(transit, stop, n);
+        return station ? [{ at: along(line.path, station.x, station.y), station }] : [];
+      });
+      const high = { metro: depthOf(line, lines), express: EXPRESS_HIGH, tram: 0 }[line.system];
+      const long = lengthOf(line.path);
+      line.rails = railsOf(line.path, long, halts, line.system, high, this.o.terrain);
+    });
+    return transit;
+  }
+
+  /** Gives every station its colours and materials. None looks like the one before it. */
+  private paint() {
+    const { art } = this;
+    const { plan, middle } = this.o;
+    for (const system of ["metro", "express", "tram"] as const) {
+      const looks: readonly string[] = STATION_LOOKS[system];
+      const own = this.stations.filter((s) => this.stops[s.stop]?.system === system);
+      if (system === "tram") {
+        // All stops of an island are of one make, as in a real city.
+        const look = art.int(looks.length);
+        for (const s of own) s.look = look;
+        continue;
+      }
+      const deck = looks.map((_, n) => n);
+      for (let k = deck.length - 1; k > 0; k--) {
+        const o = art.int(k + 1);
+        [deck[k], deck[o]] = [deck[o] as number, deck[k] as number];
+      }
+      const apart = (a: { x: number; y: number }, x: number, y: number) =>
+        (a.x - x) * (a.x - x) + (a.y - y) * (a.y - y);
+      // The oldest and proudest one lies in the middle of the main island.
+      const palace = looks.indexOf("palace");
+      if (palace >= 0 && plan.index === 0) deck.splice(0, 0, ...deck.splice(deck.indexOf(palace), 1));
+      own.sort((a, b) => apart(a, ...middle) - apart(b, ...middle));
+      own.forEach((s, n) => {
+        // The one that is used furthest away, or not at all.
+        let most = -1;
+        for (const look of deck) {
+          let near = Infinity;
+          for (const o of own.slice(0, n)) if (o.look === look) near = Math.min(near, apart(o, s.x, s.y));
+          if (near > most) [most, s.look] = [near, look];
+        }
+      });
+    }
   }
 
   /** Adds a stop. Its name comes when all of them are there. */
-  private stopAt(s: Omit<TransitStop, "name" | "zone" | "dice">, pavements: Pavement[]): number {
+  private stopAt(
+    s: Omit<TransitStop, "name" | "zone" | "dice">,
+    pavements: Exits,
+  ): number {
     const stop = this.stops.length;
     this.stops.push({ ...s, name: "", zone: 0, dice: 0 });
-    this.beside.push(...pavements.map((p) => ({ ...p, stop, exit: "", leads: "" })));
+    this.beside.push(...pavements.map((p) => ({ serves: 0 as const, ...p, stop, exit: "", leads: "" })));
     return stop;
+  }
+
+  /** What every station says of its spot on the map. */
+  private baseOf(stop: number, line: number, x: number, y: number, dx: number, dy: number) {
+    return { stop, line, x, y, dx, dy, ground: heightAt(this.o.terrain, x, y) };
   }
 
   /** How many lines: the setting is for an island of the usual size, a bigger one gets more. */
@@ -365,7 +440,11 @@ class Planner {
     const { widths } = this.o;
     const { ways } = this;
     const number = this.lines.length;
-    const before = { stops: this.stops.length, beside: this.beside.length };
+    const before = {
+      stops: this.stops.length,
+      beside: this.beside.length,
+      stations: this.stations.length,
+    };
     const pieces = way.slice(1).map((k, i) => ways.between(way[i] as number, k));
     const at = [0];
     for (const e of pieces) {
@@ -434,7 +513,25 @@ class Planner {
       if (turned > 0.3) return false;
       const road = ways.road(pieces[pieceAt(d)] as number);
       if (system !== "express" && road === ROAD.highway) return false;
-      return system === "tram" || sides(d).length >= pavements;
+      if (system !== "tram") return sides(d).length >= pavements;
+      // Not on a bridge, where there is no pavement, unless there is nothing else.
+      const [s, half] = [spotAt(d), halfOf(pieces[pieceAt(d)] as number)];
+      return (
+        pavements === 0 ||
+        [1, -1].some((side) => this.kerbs.beside(s.x, s.y, s.dx, s.dy, side, half, 30))
+      );
+    };
+    /** Metres without a side street or a bend: back along the line, and on. */
+    const clear = (d: number): [number, number] => {
+      const out: [number, number] = [d, total - d];
+      for (let i = 0; i < at.length; i++) {
+        const wide = Math.max(cross[i] as number, (bend[i] as number) > 0.12 ? 14 : 0);
+        if (wide === 0) continue;
+        const off = (at[i] as number) - d;
+        const side = off < 0 ? 0 : 1;
+        out[side] = Math.min(out[side] as number, Math.abs(off) - wide);
+      }
+      return out;
     };
     const mine: { d: number; stop: number }[] = [];
     pieces.forEach((e, i) => {
@@ -446,28 +543,67 @@ class Planner {
     });
     mine.sort((a, b) => a.d - b.d);
     const fresh: number[] = [];
+    /** Per new stop: the piece of road it is on. */
+    const pieceOn = new Map<number, number>();
+    /** How a stop is built at this spot, or null when nothing can be built there. */
+    const build = (d: number): { station?: Station; pavements: Exits } | null => {
+      if (system === "bus") return { pavements: sides(d) };
+      const s = spotAt(d);
+      const half = halfOf(pieces[s.i] as number);
+      const base = this.baseOf(this.stops.length, number, s.x, s.y, s.dx, s.dy);
+      const before = lastPlan(mine, d, (n) => this.stations.find((o) => o.stop === n)?.plan);
+      if (system === "tram") {
+        const last = Math.min(d, total - d) < 75;
+        const end = !last ? 0 : d < total / 2 ? -1 : 1;
+        const old = this.art.next() < 0.12;
+        const site = { base, half, clear: clear(d), end, old } as const;
+        // On a narrow road nobody parks next to a tram stop.
+        return {
+          station: layStop(site, this.art, before),
+          pavements: half < 11 ? sides(d) : [],
+        };
+      }
+      const find = (a: number, side: 1 | -1) => {
+        const [x, y] = [s.x + s.dx * a, s.y + s.dy * a];
+        const found = this.kerbs.beside(x, y, s.dx, s.dy, side, half, 14);
+        return !found || this.beside.some((k) => near(k, found) < 22) ? null : found;
+      };
+      const site = { base, half, clear: Math.min(...clear(d)), find };
+      const raised = raiseStation(site, this.o.terrain, this.art, before);
+      if (!raised) return null;
+      // Its stairs count from its own first one.
+      const first = this.beside.length;
+      for (const w of raised.station.ways) if (w.kerb !== undefined) w.kerb += first;
+      return {
+        station: raised.station,
+        pavements: raised.exits.map(({ pavement, serves }) => ({ system, ...pavement, serves })),
+      };
+    };
     /** The spot closest to this one where a stop fits. Along the water there is only one pavement. */
-    const search = (goal: number, reach: number): number | null => {
-      for (const pavements of system === "tram" ? [0] : [2, 1]) {
+    const search = (goal: number, reach: number) => {
+      for (const pavements of system === "tram" ? [1, 0] : [2, 1]) {
         for (let off = 0; off <= reach; off += 4) {
           for (const d of off === 0 ? [goal] : [goal - off, goal + off]) {
-            if (mine.some((m) => Math.abs(m.d - d) < gap * 0.5)) continue;
-            if (fits(d, pavements)) return d;
+            if (mine.some((m) => Math.abs(m.d - d) < gap * 0.5) || !fits(d, pavements)) continue;
+            const made = build(d);
+            if (made) return { d, ...made };
           }
         }
       }
       return null;
     };
     const place = (goal: number, reach: number) => {
-      const d = search(goal, reach);
-      if (d === null) return;
+      const found = search(goal, reach);
+      if (!found) return;
+      const { d, station, pavements } = found;
+      if (station) this.stations.push(station);
       const s = spotAt(d);
       const e = pieces[s.i] as number;
       const half = halfOf(e);
       const own = { system, x: s.x, y: s.y, dx: s.dx, dy: s.dy, half, line: number, at: d };
-      // On a narrow road nobody parks next to a tram stop.
-      const stop = this.stopAt(own, system !== "tram" || half < 11 ? sides(d) : []);
+      const stop = this.stopAt(own, pavements);
       fresh.push(stop);
+      pieceOn.set(stop, e);
       const back = this.o.net.edges[e * 3] !== way[s.i];
       const key = `${system} ${e}`;
       const far = back ? (ways.long[e] as number) - s.far : s.far;
@@ -475,9 +611,11 @@ class Planner {
       mine.push({ d, stop });
       mine.sort((a, b) => a.d - b.d);
     };
-    if (!mine[0] || mine[0].d > gap * 0.6) place(room + 6, gap * 0.8);
+    // A tram needs room past its last stop for the buffers and a way round them.
+    const first = room + (system === "tram" ? 28 : 6);
+    if (!mine[0] || mine[0].d > gap * 0.6) place(first, gap * 0.8);
     const last = mine[mine.length - 1];
-    if (!last || total - last.d > gap * 0.6) place(total - room - 6, gap * 0.8);
+    if (!last || total - last.d > gap * 0.6) place(total - first, gap * 0.8);
     const fixed = [0, ...mine.map((m) => m.d), total];
     for (let i = 0; i + 1 < fixed.length; i++) {
       const [a, b] = [fixed[i] as number, fixed[i + 1] as number];
@@ -489,6 +627,7 @@ class Planner {
     if (mine.length < 2) {
       this.stops.length = before.stops;
       this.beside.length = before.beside;
+      this.stations.length = before.stations;
       for (const [key, list] of this.known) {
         this.known.set(
           key,
@@ -508,33 +647,59 @@ class Planner {
         return clamp((1.414 * half - spare) / 0.414, 9, reach);
       },
     );
-    const path = Float32Array.from(points.flat());
+    const whole = Float32Array.from(points.flat());
+    // The rails stop at the buffers of the first and the last stop.
+    const buffers = (stop: number | undefined, side: -1 | 1): number | null => {
+      if (stop === undefined || !fresh.includes(stop)) return null;
+      const s = this.stations.find((o) => o.stop === stop);
+      const wall = s?.things.find((t) => t.kind === "buffer" && t.a[0] * side > 0);
+      return s && wall ? along(whole, s.x, s.y) + wall.a[side > 0 ? 1 : 0] : null;
+    };
+    const start = buffers(mine[0]?.stop, -1) ?? 0;
+    const stopAt = buffers(mine[mine.length - 1]?.stop, 1) ?? lengthOf(whole);
+    const path = pieceOf(whole, start, stopAt);
     for (const stop of fresh) {
       const s = this.stops[stop] as TransitStop;
       s.at = along(path, s.x, s.y);
     }
     // How wide the road under it is, from crossing to crossing.
     const parts: number[] = [];
+    const part = (a: number, b: number, half: number) => {
+      const [p, q] = [Math.max(a, start) - start, Math.min(b, stopAt) - start];
+      if (q > p) parts.push(p, q, half);
+    };
     let from = 0;
     way.forEach((k, i) => {
       const wide = cross[i] as number;
       if (wide === 0) return;
-      const d = along(path, ways.x(k), ways.y(k));
-      if (d - wide > from) parts.push(from, d - wide, halfOf(pieces[Math.max(0, i - 1)] as number));
-      parts.push(Math.max(from, d - wide), d + wide, 0);
+      const d = along(whole, ways.x(k), ways.y(k));
+      part(from, d - wide, halfOf(pieces[Math.max(0, i - 1)] as number));
+      part(Math.max(from, d - wide), d + wide, 0);
       from = d + wide;
     });
-    const end = lengthOf(path);
-    if (end > from) parts.push(from, end, halfOf(pieces[pieces.length - 1] as number));
+    part(from, Infinity, halfOf(pieces[pieces.length - 1] as number));
     const line: TransitLine = {
       system,
       name,
       path,
       stops: mine.map((m) => m.stop),
       parts: Float32Array.from(parts),
+      rails: new Float32Array(0),
       ...(to === undefined ? {} : { to }),
     };
     if (system === "express") line.legs = this.legs(way, pieces, at, cross);
+    // A tram that was here before stops at the new stops on the track they share.
+    for (const o of system === "bus" ? [] : this.shared) {
+      if (o.line.system !== system) continue;
+      const more = fresh.filter((n) => o.pieces.has(pieceOn.get(n) as number));
+      if (more.length === 0) continue;
+      const far = (n: number) => {
+        const s = this.stops[n] as TransitStop;
+        return along(o.line.path, s.x, s.y);
+      };
+      o.line.stops = [...o.line.stops, ...more].sort((a, b) => far(a) - far(b));
+    }
+    this.shared.push({ line, pieces: new Set(pieces) });
     this.lines.push(line);
   }
 
@@ -554,8 +719,7 @@ class Planner {
     for (const [a, b] of free) {
       if (b < a) continue;
       const parts = Math.max(1, Math.round((b - a) / 28));
-      for (let k = 0; k <= parts; k++) {
-        const d = a + ((b - a) * k) / parts;
+      const spot = (d: number): [number, number, number, number, number] => {
         let i = 0;
         while (i + 2 < at.length && (at[i + 1] as number) < d) i++;
         const [p, q] = [way[i] as number, way[i + 1] as number];
@@ -566,10 +730,41 @@ class Planner {
         const half = (this.o.widths[this.ways.road(e)] as number) / 2;
         // Over a wide road they stand between the lanes, over a narrow one on the pavement.
         const apart = half > 10.5 ? 5.2 : half + 0.7;
-        out.push(this.ways.x(p) + ex * t, this.ways.y(p) + ey * t, ex / len, ey / len, apart);
+        return [this.ways.x(p) + ex * t, this.ways.y(p) + ey * t, ex / len, ey / len, apart];
+      };
+      for (let k = 0; k <= parts; k++) {
+        const d = a + ((b - a) * k) / parts;
+        // Not in the middle of the stairs of a station: then a bit further.
+        let found = spot(d);
+        for (const off of [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10, 12, -12]) {
+          if (d + off < a || d + off > b) continue;
+          const own = spot(d + off);
+          if (this.inStairs(own)) continue;
+          found = own;
+          break;
+        }
+        out.push(...found);
       }
     }
     return Float32Array.from(out);
+  }
+
+  /** Whether a pair of legs would stand in the stairs from the street to an elevated station. */
+  private inStairs([x, y, dx, dy, apart]: [number, number, number, number, number]): boolean {
+    return this.stations.some((s) => {
+      if (Math.abs(s.x - x) + Math.abs(s.y - y) > 90) return false;
+      return [-1, 1].some((side) => {
+        const [a, b] = inStation(s, x - dy * side * apart, y + dx * side * apart);
+        return s.ways.some(
+          ({ kind, from, to, wide, kerb }) =>
+            kind === "stairs" &&
+            (kerb !== undefined || from[2] < 1) &&
+            a > Math.min(from[0], to[0]) - 1 &&
+            a < Math.max(from[0], to[0]) + 1 &&
+            Math.abs(b - from[1]) < wide / 2 + 0.6,
+        );
+      });
+    });
   }
 
   // --- The metro ---
@@ -658,11 +853,68 @@ class Planner {
         if (d < least) [least, near] = [d, k];
       }
       if (near < 0) return;
-      const last = this.junction(head[0], head[1], 420);
+      // Close to the bridge there are only ramps and highways. It needs pavement for its stairs.
+      let last = this.junction(head[0], head[1], 420);
+      const bad: number[] = [];
+      while (last >= 0 && !stations.includes(last) && this.entrances(last).length === 0) {
+        bad.push(last);
+        last = this.junction(head[0], head[1], 600, bad);
+      }
       const list = last >= 0 && !stations.includes(last) ? [near, last] : [near];
       if (list.length > 1) stations.push(last);
       this.tunnel("X", list, { spot: half, to: other.name });
     });
+    this.dig();
+  }
+
+  /** Builds the stations of the metro, now that it is known which lines meet where. */
+  private dig() {
+    const { terrain, middle } = this.o;
+    const metros = this.stops.flatMap((s, n) => (s.system === "metro" ? [n] : []));
+    const far = (n: number) => {
+      const s = this.stops[n] as TransitStop;
+      return (s.x - middle[0]) * (s.x - middle[0]) + (s.y - middle[1]) * (s.y - middle[1]);
+    };
+    const heart = metros.reduce((a, b) => (a < 0 || far(b) < far(a) ? b : a), -1);
+    const used = new Map<number, -1 | 0 | 1>();
+    for (const stop of metros) {
+      const s = this.stops[stop] as TransitStop;
+      let before: StationPlan | undefined;
+      const sites = this.lines.flatMap((line, l): Site[] => {
+        const k = line.system === "metro" ? line.stops.indexOf(stop) : -1;
+        if (k < 0) return [];
+        for (const o of [line.stops[k - 1], line.stops[k + 1]]) {
+          before ??= this.stations.find((t) => t.stop === o)?.plan;
+        }
+        const [dx, dy] = this.heading.get(`${l} ${stop}`) ?? [s.dx, s.dy];
+        const depth = depthOf(line, this.lines);
+        return [
+          {
+            base: this.baseOf(stop, l, s.x, s.y, dx, dy),
+            depth,
+            shallow: depth === -11,
+            end: line.name !== "X" && (k === 0 || k === line.stops.length - 1),
+            busy: stop === heart,
+          },
+        ];
+      });
+      const kerbs = this.beside.flatMap((kerb, index) =>
+        kerb.stop === stop ? [{ kerb, index }] : [],
+      );
+      this.stations.push(...digStation(sites, kerbs, terrain, this.art, before, used));
+    }
+    // Only where there are stairs, there is a sign on the pavement.
+    const moved = new Map<number, number>();
+    this.beside = this.beside.filter((k, index) => {
+      if (k.system === "metro" && !used.has(index)) return false;
+      moved.set(index, moved.size);
+      k.serves = used.get(index) ?? k.serves;
+      return true;
+    });
+    for (const w of this.stations.flatMap((t) => t.ways)) {
+      if (w.kerb !== undefined) w.kerb = moved.get(w.kerb) as number;
+      if (w.leads !== undefined) w.leads = moved.get(w.leads) as number;
+    }
   }
 
   private junctionNear(k: number): number {
@@ -670,21 +922,31 @@ class Planner {
   }
 
   /** One line under the ground through these junctions, and on to a spot at sea. */
-  private tunnel(name: string, list: number[], out?: { spot: Point; to: string }) {
+  private tunnel(name: string, all: number[], out?: { spot: Point; to: string }) {
+    // Where nobody can get to the street, no train stops.
+    const list = all.filter((k) => {
+      const [x, y] = [this.ways.x(k), this.ways.y(k)];
+      const known = this.stops.some((s) => s.system === "metro" && s.x === x && s.y === y);
+      return known || this.entrances(k).length > 0;
+    });
     if (list.length + (out ? 1 : 0) < 2) return;
     const number = this.lines.length;
     const spots = list.map((k): Point => [this.ways.x(k), this.ways.y(k)]);
-    const { path, along: at, way } = flowing(out ? [...spots, out.spot] : spots);
+    const { path, along: at, way } = flowing(out ? [...spots, out.spot] : spots, out ? 1 : 0);
     const stops = list.map((k, i) => {
       const [x, y] = spots[i] as Point;
-      const known = this.stops.findIndex((s) => s.system === "metro" && s.x === x && s.y === y);
-      if (known >= 0) return known;
       const [dx, dy] = way[i] as Point;
+      const known = this.stops.findIndex((s) => s.system === "metro" && s.x === x && s.y === y);
       const far = (at[i] as number) + PAST;
-      return this.stopAt(
-        { system: "metro", x, y, dx, dy, half: 10, line: number, at: far },
-        this.entrances(k),
-      );
+      const stop =
+        known >= 0
+          ? known
+          : this.stopAt(
+              { system: "metro", x, y, dx, dy, half: 10, line: number, at: far },
+              this.entrances(k),
+            );
+      this.heading.set(`${number} ${stop}`, [dx, dy]);
+      return stop;
     });
     // The tunnel runs on past the last station, so a whole platform fits.
     const past = (i: number, side: number): Point => {
@@ -702,6 +964,7 @@ class Planner {
       path: line,
       stops,
       parts: new Float32Array(0),
+      rails: new Float32Array(0),
       ...(out ? { to: out.to } : {}),
     });
   }
@@ -963,11 +1226,11 @@ function nameStops(
       give(s, own[n]?.name ?? plan.name);
     }
   }
-  // Exits in the order of the clock, from the north.
+  // Exits in the order of the clock. A is the one in the north-west, as in many cities.
   stops.forEach((s, n) => {
     if (s.system !== "metro" && s.system !== "express") return;
     const turnOf = (k: Kerbside) => {
-      const a = atan2(k.x - s.x, s.y - k.y);
+      const a = atan2(k.x - s.x, s.y - k.y) + TAU / 4;
       return a < 0 ? a + TAU : a;
     };
     const exits = kerbs.filter((k) => k.stop === n).sort((a, b) => turnOf(a) - turnOf(b));
@@ -997,8 +1260,22 @@ function nameStops(
   });
 }
 
+/** How the stop closest to this spot on the same line is built. */
+function lastPlan(
+  line: { d: number; stop: number }[],
+  at: number,
+  plan: (stop: number) => StationPlan | undefined,
+): StationPlan | undefined {
+  let [best, least] = [-1, Infinity];
+  for (const { d, stop } of line) {
+    const off = Math.abs(d - at);
+    if (off < least) [least, best] = [off, stop];
+  }
+  return best < 0 ? undefined : plan(best);
+}
+
 /** About how far two spots lie apart. */
-const near = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
+const near =(a: { x: number; y: number }, b: { x: number; y: number }): number =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 function lengthOf(path: Float32Array): number {
@@ -1009,6 +1286,39 @@ function lengthOf(path: Float32Array): number {
     run += Math.sqrt(ex * ex + ey * ey);
   }
   return run;
+}
+
+/**
+ * Two lines can share an elevated station and run through it in opposite ways. 1 when this one runs as
+ * the station does, -1 when it runs the other way. Exits for one direction count from the station.
+ */
+export function facing({ path }: TransitLine, s: TransitStop): 1 | -1 {
+  const d = along(path, s.x, s.y);
+  const p = pieceOf(path, Math.max(0, d - 4), d + 4);
+  const n = p.length;
+  const [ex, ey] = [
+    (p[n - 2] as number) - (p[0] as number),
+    (p[n - 1] as number) - (p[1] as number),
+  ];
+  return ex * s.dx + ey * s.dy < 0 ? -1 : 1;
+}
+
+/** The part of a line from one distance to another. */
+export function pieceOf(path: Float32Array, from: number, to: number): Float32Array {
+  const out: number[] = [];
+  let run = 0;
+  for (let i = 0; i + 3 < path.length; i += 2) {
+    const [ax, ay] = [path[i] as number, path[i + 1] as number];
+    const [ex, ey] = [(path[i + 2] as number) - ax, (path[i + 3] as number) - ay];
+    const len = Math.sqrt(ex * ex + ey * ey);
+    if (len > 0 && run + len >= from && run <= to) {
+      const [t, u] = [Math.max(0, (from - run) / len), Math.min(1, (to - run) / len)];
+      if (out.length === 0) out.push(ax + ex * t, ay + ey * t);
+      out.push(ax + ex * u, ay + ey * u);
+    }
+    run += len;
+  }
+  return Float32Array.from(out);
 }
 
 /** How far along a line the spot on it closest to x, y lies, in metres. */
@@ -1028,8 +1338,17 @@ export function along(path: Float32Array, x: number, y: number): number {
   return best;
 }
 
-/** A smooth line through all these spots. Also: how far along it each lies, and which way it runs. */
-function flowing(spots: Point[]): { path: Float32Array; along: number[]; way: Point[] } {
+/** Half of the straight piece at every station: a platform never lies in a bend. */
+const STRAIGHT = 62;
+
+/**
+ * A smooth line through all these spots, straight at each of them but the last `loose` ones. Also: how
+ * far along it each lies, and which way it runs.
+ */
+function flowing(
+  spots: Point[],
+  loose: number,
+): { path: Float32Array; along: number[]; way: Point[] } {
   const n = spots.length;
   const way = spots.map((_, i): Point => {
     const [a, b] = [spots[Math.max(0, i - 1)] as Point, spots[Math.min(n - 1, i + 1)] as Point];
@@ -1039,21 +1358,34 @@ function flowing(spots: Point[]): { path: Float32Array; along: number[]; way: Po
   const path: number[] = [...(spots[0] as Point)];
   const at = [0];
   for (let i = 0; i + 1 < n; i++) {
-    const [[ax, ay], [bx, by]] = [spots[i] as Point, spots[i + 1] as Point];
+    const [[sx, sy], [ex, ey]] = [spots[i] as Point, spots[i + 1] as Point];
     const [[px, py], [qx, qy]] = [way[i] as Point, way[i + 1] as Point];
+    const far = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
+    const flat = Math.min(STRAIGHT, far * 0.36);
+    const [ax, ay] = [sx + px * flat, sy + py * flat];
+    const last = i + 1 >= n - loose ? 0 : flat;
+    const [bx, by] = [ex - qx * last, ey - qy * last];
     const long = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
     const steps = Math.max(2, Math.round(long / 30));
     let run = at[i] as number;
+    const to = (x: number, y: number) => {
+      const [lx, ly] = [path[path.length - 2] as number, path[path.length - 1] as number];
+      const more = Math.sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly));
+      if (more < 0.01) return;
+      run += more;
+      path.push(x, y);
+    };
+    to(ax, ay);
     for (let s = 1; s <= steps; s++) {
       const t = s / steps;
       const [t2, t3] = [t * t, t * t * t];
       const [h0, h1, h2, h3] = [2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, 3 * t2 - 2 * t3, t3 - t2];
-      const x = ax * h0 + px * long * h1 + bx * h2 + qx * long * h3;
-      const y = ay * h0 + py * long * h1 + by * h2 + qy * long * h3;
-      const [lx, ly] = [path[path.length - 2] as number, path[path.length - 1] as number];
-      run += Math.sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly));
-      path.push(x, y);
+      to(
+        ax * h0 + px * long * h1 + bx * h2 + qx * long * h3,
+        ay * h0 + py * long * h1 + by * h2 + qy * long * h3,
+      );
     }
+    to(ex, ey);
     at.push(run);
   }
   return { path: Float32Array.from(path), along: at, way };
