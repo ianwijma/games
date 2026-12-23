@@ -3,13 +3,24 @@
  * shores with a path and little coves, cliffs, a promenade on the sea wall, marsh with a boardwalk.
  * And the lamps on the bridges.
  */
+import { clearSea, type Site } from "./airport";
 import { type Extras, type Point, smooth } from "./extras";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { layFunfairPier, layMarina, layPier } from "./piers";
 import { holds } from "./poly";
 import { numberOf, type Settings } from "./settings";
-import { type Land, outline, roadsTaken } from "./taken";
-import { type Bridge, type Coast, PARKING, PATH, SHORE, SPORT, SPOT, type SpotName } from "./types";
+import { type Land, mouthsTaken, outline, roadsTaken, type Taken } from "./taken";
+import {
+  type Bridge,
+  type Coast,
+  PARKING,
+  PATH,
+  SHORE,
+  SPORT,
+  SPOT,
+  type SpotName,
+  type Water,
+} from "./types";
 
 /** One point of the coast. */
 export interface Piece {
@@ -80,11 +91,14 @@ export function dressShore(
   settings: Settings,
   coast: Coast,
   bridges: Bridge[],
+  waters: Water[],
   land: Land,
+  airport: Site | null,
   rng: Rng,
 ) {
   const at = (name: string) => numberOf(settings, name);
-  const taken = roadsTaken(bridges, coast);
+  const taken = roadsTaken(bridges, coast, waters);
+  if (airport) clearSea(airport, taken);
   const town = outline(coast.city);
   const life = at("beach-life") / 100;
   const put = (name: SpotName, p: Point, dx: number, dy: number, r: number): boolean => {
@@ -155,7 +169,7 @@ export function dressShore(
   for (const run of runsOf(coast, SHORE.rocks)) rocks(run);
   for (const run of runsOf(coast, SHORE.marsh)) marsh(run);
   lighthouse();
-  lampsOnBridges(out, coast, bridges, rng);
+  lampsOnBridges(out, coast, bridges, mouthsTaken(waters), rng);
 
   /** A wall of boulders or old posts, from the dry sand into the sea. */
   function groyne(p: Piece) {
@@ -228,7 +242,8 @@ export function dressShore(
     for (const i of run) {
       const p = pieceOf(coast, i);
       if (p.rock < 3 || rng.next() > much) continue;
-      out.spot(SPOT.rock, ...p.at(rng.range(-9, p.rock * 0.7), rng.next() * p.long), p.ax, p.ay);
+      const spot = p.at(rng.range(-9, p.rock * 0.7), rng.next() * p.long);
+      if (taken.free(...spot, 0)) out.spot(SPOT.rock, ...spot, p.ax, p.ay);
     }
   }
 
@@ -309,14 +324,21 @@ export function dressShore(
   /** A path that follows the shore, halfway between the edge and the road. */
   function trail(run: number[], part: number, half: number, ground: number): Point[] {
     const line: Point[] = [];
+    /** Where the first and the last piece it passes meet the road. */
+    let ends: [Point, Point] | null = null;
     let sway = 0;
     every(run, 38, (p) => {
       const edge = p.sand + p.rock + 5;
       if (p.deep - edge < 12) return;
       sway = clamp(sway + rng.range(-0.16, 0.16), -0.24, 0.24);
       line.push(p.at(edge + (p.deep - edge - 6) * clamp(part + sway, 0.08, 0.9)));
+      const road = p.at(p.deep - 3);
+      ends = [ends ? ends[0] : road, road];
     });
-    if (line.length < 3) return [];
+    if (line.length < 3 || !ends) return [];
+    // It starts and ends at the road, not in the middle of the grass.
+    line.unshift((ends as [Point, Point])[0]);
+    line.push((ends as [Point, Point])[1]);
     const neat = smooth(line, false, 2);
     // Where a bridge comes over, or two parts of the shore are not next to each other, it stops.
     let piece: Point[] = [];
@@ -457,7 +479,9 @@ export function dressShore(
       }
       taken.add(...p.at(-long / 2), long / 2 + 3);
     });
-    every(run, 23, (p) => out.spot(SPOT.bollard, ...p.at(1.2), p.ax, p.ay));
+    every(run, 23, (p) => {
+      if (taken.free(...p.at(1.2), 0)) out.spot(SPOT.bollard, ...p.at(1.2), p.ax, p.ay);
+    });
   }
 
   /** Tipped stone along the water, and a paved path behind it. */
@@ -467,7 +491,7 @@ export function dressShore(
       const p = pieceOf(coast, i);
       for (let k = 0; k < 2; k++) {
         const spot = p.at(rng.range(-3, p.rock), rng.next() * p.long);
-        if (rng.next() < 0.7) out.spot(SPOT.rock, ...spot, p.ax, p.ay);
+        if (rng.next() < 0.7 && taken.free(...spot, 0)) out.spot(SPOT.rock, ...spot, p.ax, p.ay);
       }
     }
     every(run, 60, (p) => put("bench", p.at(p.rock + 3), p.ax, p.ay, 1.4));
@@ -530,7 +554,7 @@ export function dressShore(
   }
 }
 
-function lampsOnBridges(out: Extras, coast: Coast, bridges: Bridge[], rng: Rng) {
+function lampsOnBridges(out: Extras, coast: Coast, bridges: Bridge[], mouths: Taken, rng: Rng) {
   const town = outline(coast.city);
   for (const { line, from, to, kind } of bridges) {
     if (from !== coast.index && to !== coast.index) continue;
@@ -557,7 +581,7 @@ function lampsOnBridges(out: Extras, coast: Coast, bridges: Bridge[], rng: Rng) 
           const off = (half + rng.range(3, 7)) * s;
           const at = d + rng.range(0, 4);
           const [x, y] = [ax + ux * at - uy * off, ay + uy * at + ux * off];
-          if (!holds(town, x, y)) out.spot(SPOT.rock, x, y, ux, uy);
+          if (!holds(town, x, y) && mouths.free(x, y, 0)) out.spot(SPOT.rock, x, y, ux, uy);
         }
       }
       for (; next < len; next += 28) {

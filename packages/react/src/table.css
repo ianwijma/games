@@ -99,6 +99,10 @@ h3 {
   color: #cdbfae;
   opacity: 0.7;
   white-space: nowrap;
+  /* That of a preview is longer than a phone is wide. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bar .who {
   font-size: 0.9rem;

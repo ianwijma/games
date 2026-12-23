@@ -374,6 +374,522 @@
   margin-bottom: 14px;
 }
 
+.cod-after {
+  padding-bottom: 14px;
+}
+.cod-total {
+  margin: 0 0 6px;
+  color: var(--soft);
+}
+.cod-total strong {
+  color: var(--ink);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-checks {
+  margin: 0 -16px;
+  padding: 0 0 8px;
+  list-style: none;
+}
+.cod-designer .cod-checks > li > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-grade {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #2f6b4f;
+  color: #eafff4;
+  font-size: 12px;
+  font-weight: 800;
+}
+.cod-grade[data-grade="fair"] {
+  background: var(--amber);
+  color: #23170a;
+}
+.cod-grade[data-grade="bad"] {
+  background: #b83a4b;
+  color: #fff;
+}
+.cod-why {
+  padding: 0 16px 2px 48px;
+}
+.cod-why p {
+  margin: 0 0 8px;
+  color: var(--soft);
+}
+.cod-tour {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  translate: -50% 0;
+}
+.cod-tour p {
+  display: grid;
+  margin: 0 8px 0 0;
+  line-height: 1.25;
+}
+.cod-tour span {
+  color: var(--soft);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-tour button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.cod-designer .cod-zoom button[aria-pressed="true"] {
+  border-color: var(--amber);
+}
+/* The lift: up and down through the floors of the map. */
+.cod-lift {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  width: 72px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(29 22 41 / 0.92);
+  translate: 0 -50%;
+}
+.cod-lift p {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.cod-lift span {
+  display: grid;
+  gap: 3px;
+}
+.cod-lift i {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: #6d6084;
+}
+.cod-lift i[data-on] {
+  background: var(--amber);
+}
+.cod-lift small {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 400;
+}
+.cod-designer .cod-lift button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1;
+}
+.cod-designer .cod-lift button:disabled {
+  opacity: 0.3;
+}
+/* Which vehicle the camera stays with. */
+.cod-follow {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  translate: -50% 0;
+}
+.cod-follow b {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #170f24;
+}
+.cod-follow p {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.25;
+}
+.cod-follow span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.cod-designer .cod-follow button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.cod-designer .cod-ends {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.cod-ends > div {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.cod-designer .cod-ends > button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 18px;
+}
+.cod-designer .cod-end {
+  display: grid;
+  grid-template-columns: 14px 42px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-align: left;
+}
+.cod-designer .cod-end[aria-pressed="true"] {
+  border-color: var(--amber);
+}
+.cod-end i {
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #1f9d5c;
+}
+.cod-end i[data-end="to"] {
+  background: #e0445c;
+}
+.cod-end span {
+  color: var(--soft);
+}
+.cod-end b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cod-time {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px 4px;
+  color: var(--soft);
+}
+.cod-time strong {
+  color: var(--ink);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-legs {
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+}
+.cod-designer .cod-legs button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-designer .cod-legs button:hover {
+  background: var(--raised);
+}
+.cod-legs i {
+  flex: none;
+  width: 8px;
+  border-radius: 4px;
+}
+/* A walk is a row of footsteps. */
+.cod-legs i[data-kind="walk"] {
+  background: radial-gradient(circle, #cfc4dd 2.5px, transparent 3px) center / 8px 11px repeat-y;
+}
+.cod-legs div {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+}
+.cod-legs strong small {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+.cod-legs span {
+  color: var(--soft);
+}
+.cod-legs span b {
+  color: var(--ink);
+}
+.cod-legs time {
+  font-variant-numeric: tabular-nums;
+}
+/* The time before a ride: footsteps for the walk, and what is left of it in green. */
+.cod-legs .cod-gap {
+  --left: #46c98a;
+  height: 10px;
+  margin: 4px 0 3px;
+  border-radius: 3px;
+  background:
+    linear-gradient(to right, transparent var(--walk), var(--left) var(--walk)),
+    radial-gradient(circle, #cfc4dd 2.5px, transparent 3px) left center / 11px 10px repeat-x;
+}
+.cod-legs .cod-gap[data-tight] {
+  --left: var(--amber);
+}
+.cod-legs .cod-tight {
+  color: var(--amber);
+}
+.cod-legs b.cod-exit {
+  display: inline-block;
+  min-width: 20px;
+  border-radius: 5px;
+  background: #1f9d5c;
+  color: #fff;
+  text-align: center;
+}
+.cod-lost {
+  padding: 8px 16px 16px;
+}
+.cod-board-ends {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+.cod-board-ends button {
+  flex: 1;
+}
+
+/* The information board of a stop: at the side of a big screen, over the lower half of a phone. */
+.cod-board {
+  position: absolute;
+  top: 14px;
+  bottom: 60px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100% - 28px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+/* Only as high as what is in it: without a trip you need the map to pick one. */
+.cod-trip {
+  bottom: auto;
+  max-height: calc(100% - 74px);
+}
+.cod-trip .cod-board-body {
+  flex: 0 1 auto;
+}
+.cod-board > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  background: #14365f;
+}
+.cod-board > header > div {
+  flex: 1;
+  min-width: 0;
+}
+.cod-board h2 {
+  margin: 0;
+  font:
+    700 19px / 1.25 system-ui,
+    sans-serif;
+}
+.cod-board header p {
+  margin: 0;
+  color: #bcd4f2;
+  font-size: 13px;
+}
+.cod-designer .cod-board header button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.12);
+}
+.cod-board-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cod-diagram {
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  background: #130e1d;
+}
+.cod-exits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+}
+.cod-exits li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cod-exits b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: #1f9d5c;
+  color: #fff;
+}
+.cod-exits small {
+  display: block;
+  color: var(--soft);
+}
+.cod-lines {
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px 4px;
+  overflow-x: auto;
+}
+.cod-designer .cod-lines button {
+  flex: none;
+  min-height: 40px;
+  border-bottom: 4px solid var(--own);
+  font-weight: 700;
+}
+.cod-designer .cod-lines button[aria-selected="true"] {
+  border-color: var(--own);
+  background: var(--own);
+  color: #170f24;
+}
+.cod-strip {
+  margin: 0;
+  padding: 6px 16px 16px;
+  list-style: none;
+}
+.cod-strip li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 26px;
+}
+/* The line runs through the middle of the dots, and stops at the first and the last one. */
+.cod-strip li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6px;
+  width: 6px;
+  background: var(--own);
+}
+.cod-strip li:first-child::before {
+  top: 50%;
+}
+.cod-strip li:last-child::before {
+  bottom: 50%;
+}
+.cod-strip li::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 7px);
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--panel);
+  border-radius: 50%;
+  background: #fff;
+}
+.cod-strip li[data-here]::after {
+  background: #ffd166;
+  outline: 3px solid #ffd166;
+}
+.cod-designer .cod-strip button {
+  flex: 1;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-designer .cod-strip button:disabled {
+  opacity: 1;
+}
+.cod-strip small {
+  display: block;
+  color: #ffd166;
+  font-size: 12px;
+}
+.cod-strip li[data-here] button {
+  font-weight: 700;
+}
+.cod-change {
+  display: flex;
+  gap: 4px;
+}
+.cod-tag {
+  min-width: 26px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #170f24;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
 .cod-map {
   grid-area: map;
   position: relative;
@@ -400,6 +916,15 @@
   inset: 0;
   pointer-events: none;
 }
+.cod-signs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cod-signs canvas {
+  width: 100%;
+  height: 100%;
+}
 .cod-names span {
   position: absolute;
   top: 0;
@@ -416,6 +941,13 @@
 .cod-names span[data-big] {
   color: #fff;
   font-size: 18px;
+}
+.cod-names small {
+  display: block;
+  color: #e6dcf2;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
 }
 .cod-zoom {
   position: absolute;
@@ -638,6 +1170,41 @@
   .cod-status {
     bottom: calc(66px + env(safe-area-inset-bottom));
     font-size: 12px;
+  }
+  .cod-board {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    width: 100%;
+    height: 62%;
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+  }
+  .cod-trip {
+    height: auto;
+    max-height: 62%;
+  }
+  .cod-board-body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .cod-diagram {
+    max-height: 190px;
+  }
+  /* Below All and Street, over the full width. */
+  .cod-tour,
+  .cod-follow {
+    top: 66px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    translate: none;
+  }
+  .cod-tour p,
+  .cod-follow p {
+    flex: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {

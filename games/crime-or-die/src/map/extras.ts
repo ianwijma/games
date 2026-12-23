@@ -1,5 +1,6 @@
 /** What lies on top of the lots: alleys, paths, sports fields and things with their own place. */
-import { cos, type Rng, sin, TAU } from "./num";
+import { bytes, floats } from "./grow";
+import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { area, clip, holds, oriented, type Poly, PolyList } from "./poly";
 import { SPOT } from "./types";
 
@@ -52,6 +53,45 @@ export function rounded(points: Point[], radius: number): Point[] {
   return out;
 }
 
+/**
+ * An open line with every corner turned into a bend of this radius, or as wide as fits. It can differ
+ * per corner.
+ */
+export function bendy(points: Point[], radius: number | ((corner: number) => number)): Point[] {
+  const n = points.length;
+  if (n < 3) return points;
+  const out: Point[] = [points[0] as Point];
+  for (let i = 1; i + 1 < n; i++) {
+    const [px, py] = points[i - 1] as Point;
+    const [x, y] = points[i] as Point;
+    const [qx, qy] = points[i + 1] as Point;
+    const [a, b] = [
+      Math.sqrt((x - px) * (x - px) + (y - py) * (y - py)) || 1,
+      Math.sqrt((qx - x) * (qx - x) + (qy - y) * (qy - y)) || 1,
+    ];
+    const [ax, ay, bx, by] = [(x - px) / a, (y - py) / a, (qx - x) / b, (qy - y) / b];
+    const c = clamp(ax * bx + ay * by, -0.98, 1);
+    const wide = typeof radius === "number" ? radius : radius(i);
+    // From the corner to where the bend begins.
+    const t = Math.min(wide * Math.sqrt((1 - c) / (1 + c)), a * 0.49, b * 0.49);
+    if (t < 1) {
+      out.push([x, y]);
+      continue;
+    }
+    const steps = c > 0.9 ? 3 : c > 0.5 ? 5 : 8;
+    for (let k = 0; k <= steps; k++) {
+      const s = k / steps;
+      const [p, q, r] = [(1 - s) * (1 - s), 2 * s * (1 - s), s * s];
+      out.push([
+        (x - ax * t) * p + x * q + (x + bx * t) * r,
+        (y - ay * t) * p + y * q + (y + by * t) * r,
+      ]);
+    }
+  }
+  out.push(points[n - 1] as Point);
+  return out;
+}
+
 export function circle(x: number, y: number, r: number, corners = 16): Point[] {
   return Array.from({ length: corners }, (_, i): Point => {
     const a = (i / corners) * TAU;
@@ -72,9 +112,11 @@ export function blob(x: number, y: number, r: number, rng: Rng): Point[] {
 export class Extras {
   readonly paths = new PolyList();
   pathCount = 0;
-  readonly fields: number[] = [];
-  readonly spots: number[] = [];
-  readonly spotKind: number[] = [];
+  readonly fields = floats();
+  readonly spots = floats();
+  readonly spotKind = bytes();
+  /** Dirt tracks through the fields, from end to end. */
+  readonly tracks: [Point, Point][] = [];
   /** x, y and radius of water where `along` puts nothing. */
   pond: [number, number, number] | null = null;
   /** The land `along` stays on. */

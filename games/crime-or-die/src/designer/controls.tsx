@@ -79,6 +79,9 @@ function ChoiceRow({ s, value, onChange }: { s: ChoiceSetting; value: string; on
             {o.label}
           </option>
         ))}
+        {s.more && !s.options.some((o) => o.value === value) && (
+          <option value={value}>{s.more.label}</option>
+        )}
       </select>
     </>
   );

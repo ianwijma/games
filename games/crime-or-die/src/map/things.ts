@@ -4,9 +4,19 @@
  */
 import { polyAt } from "./lots";
 import { cos, hash, noise, sin, TAU, unit } from "./num";
-import { area, holds, type Poly } from "./poly";
+import { overheadOf } from "./overhead";
+import { area, areaIn, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
-import { BUILDING, BUILDING_STRIDE, type City, type Island, PARK, ROAD, SPOT } from "./types";
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  type Island,
+  PARK,
+  ROAD,
+  SPOT,
+  type System,
+} from "./types";
 
 /** How many there are per zone, compared with the other zones. Not named = none. */
 type Spread = Partial<Record<ZoneName, number>>;
@@ -37,6 +47,7 @@ export type Life = "cars" | "people";
 export const SPOT_LIFE: Partial<Record<number, Life>> = {
   [SPOT.car]: "cars",
   [SPOT.truck]: "cars",
+  [SPOT.bus]: "cars",
   [SPOT.person]: "people",
 };
 
@@ -50,7 +61,7 @@ const TOWN: Spread = {
   "leisure-coast": 1,
   parks: 1,
 };
-const LAMPS: Spread = { ...TOWN, suburbs: 0.75, industry: 0.8, countryside: 0.05 };
+const LAMPS: Spread = { ...TOWN, suburbs: 0.75, industry: 0.8, countryside: 0.05, airport: 0.8 };
 const TREES: Spread = {
   ...TOWN,
   downtown: 0.8,
@@ -80,7 +91,6 @@ export const THINGS: ThingKind[] = [
   { setting: "garden-trees", on: "green", spread: GARDENS, jitter: 0.45, size: 6 },
   { setting: "street-trees", on: "kerb", spread: TREES, offset: 1.2, jitter: 0.12, size: 5 },
   { setting: "parked-cars", on: "kerb", spread: CARS, jitter: 0.45, size: 4.4, life: "cars" },
-  { setting: "bus-stops", on: "kerb", spread: TOWN, offset: 1.3, jitter: 0.4, size: 3.5 },
   { setting: "park-bushes", on: "green", spread: WILD, jitter: 0.45, size: 2 },
   { setting: "garden-bushes", on: "green", spread: GARDENS, jitter: 0.45, size: 2 },
   { setting: "planters", on: "kerb", spread: NEAT, offset: 2.1, jitter: 0.3, size: 1.8 },
@@ -95,8 +105,8 @@ export const THINGS: ThingKind[] = [
   { setting: "people", on: "kerb", spread: WALKERS, jitter: 0.45, size: 0.8, life: "people" },
 ];
 
-/** How close the trees stand in each kind of park (`PARK`). Farmland and gardens count as 1. */
-const CLOSE = [1, 0.4, 0.5, 5, 1.5];
+/** How close the trees stand on each kind of green (`PARK`). Gardens and small farms count as 1. */
+const CLOSE = [1, 0.4, 0.5, 5, 1.5, 0.4, 0.3];
 
 /** Running totals over the whole map, for one spread: per island, per block or lot. */
 interface Line {
@@ -128,11 +138,14 @@ export function measure(islands: Island[]): Totals {
   );
   const greens = islands.map(({ lots, lotPark, lotPaths, paths }) =>
     Array.from({ length: lots.kind.length }, (_, l) => {
-      const all = area(polyAt(lots, l));
+      const all = areaIn(lots, l);
+      // Only where trees stand is it worth the work.
+      const zone = ZONES[lots.kind[l] as number] as ZoneName;
+      if (!(zone in WILD) && !(zone in GARDENS)) return all;
       let free = all;
       // Nothing grows on a path or between the crops.
       for (let i = lotPaths[l * 2] as number; i < (lotPaths[l * 2 + 1] as number); i++) {
-        free -= area(polyAt(paths, i));
+        free -= areaIn(paths, i);
       }
       return Math.max(free, all * 0.05) * (CLOSE[lotPark[l] as number] as number);
     }),
@@ -196,13 +209,20 @@ function each(
   }
 }
 
+/** How many metres of kerb stay free to each side of the middle of a stop. A bus has to pull in. */
+const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 17 };
+
 /** The length of a parking place along the kerb, and how wide a car is, in metres. */
 const PLACE = 6;
 export const CAR_WIDTH = 2.2;
 
 /** Everything along the kerb of one block. */
 export function thingsOnBlock(city: City, totals: Totals, n: number, block: number, emit: Emit) {
-  const { blocks } = city.islands[n] as Island;
+  const { blocks, places, transit } = city.islands[n] as Island;
+  /** Where nobody parks: in front of a jump, and where you land. */
+  const jumps = places.filter((p) => p.block === block);
+  /** Stairs and shelters, with nothing else in front of them. */
+  const stops = transit.kerbs.filter((s) => s.block === block);
   const zone = blocks.kind[block] as number;
   const p = polyAt(blocks, block);
   const points = p.x.length;
@@ -243,7 +263,20 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
           if (along < 9 || along > len - 9 || last === edge * 1000 + place) return;
           last = edge * 1000 + place;
           off = city.parkedOver - CAR_WIDTH / 2 - 0.1;
+          const [x, y] = [ax + ux * along, ay + uy * along];
+          const inTheWay = jumps.some((j) => {
+            const ahead = (x - j.x) * j.dx + (y - j.y) * j.dy;
+            const beside = Math.abs((y - j.y) * j.dx - (x - j.x) * j.dy);
+            return ahead > -60 && ahead < 70 && beside < 12;
+          });
+          if (inTheWay) return;
         }
+        const taken = stops.some((s) => {
+          const [px, py] = [ax + ux * along - s.x, ay + uy * along - s.y];
+          const room = STOP_ROOM[s.system] + (thing.size > 3 ? 3 : 0);
+          return Math.abs(px * s.dx + py * s.dy) < room && Math.abs(py * s.dx - px * s.dy) < 4;
+        });
+        if (taken && thing.setting !== "people") return;
         let dx = ux;
         let dy = uy;
         if (thing.setting === "people") {
@@ -252,10 +285,28 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
           dx = cos(angle);
           dy = sin(angle);
         }
-        emit(kind, ax + ux * along - uy * off, ay + uy * along + ux * off, dx, dy, dice, zone);
+        const [x, y] = [ax + ux * along - uy * off, ay + uy * along + ux * off];
+        // A car fits below the railway, a tree does not.
+        const tree = thing.setting === "street-trees";
+        if (tree && overheadOf(transit).over(x, y, 1, 0, thing.size, thing.size)) return;
+        emit(kind, x, y, dx, dy, dice, zone);
         return;
       }
     });
+  });
+}
+
+/** No dents: every corner turns the same way. */
+function isRound(p: Poly): boolean {
+  const n = p.x.length;
+  return p.x.every((x, i) => {
+    const [j, k] = [(i + 1) % n, (i + 2) % n];
+    const [ax, ay] = [(p.x[j] as number) - x, (p.y[j] as number) - (p.y[i] as number)];
+    const [bx, by] = [
+      (p.x[k] as number) - (p.x[j] as number),
+      (p.y[k] as number) - (p.y[j] as number),
+    ];
+    return ax * by - ay * bx >= -0.01;
   });
 }
 
@@ -293,6 +344,8 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
   const ox = p.x[0] as number;
   const oy = p.y[0] as number;
   const paths = pathsOf(island, lot);
+  const dented = !isRound(p);
+  const overhead = overheadOf(island.transit);
   for (const kind of kinds) {
     // A tree keeps its crown off the path too, or a forest would hide its own trails.
     const thing = THINGS[kind] as ThingKind;
@@ -321,6 +374,10 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
         }
         const x = ox + ((p.x[t] as number) - ox) * u + ((p.x[t + 1] as number) - ox) * v;
         const y = oy + ((p.y[t] as number) - oy) * u + ((p.y[t + 1] as number) - oy) * v;
+        // Where a lot has a dent, a triangle can lie partly outside it.
+        if (dented && !holds(p, x, y)) continue;
+        // Nor does a tree grow through the railway.
+        if (thing.size > 4 && overhead.over(x, y, 1, 0, thing.size, thing.size)) continue;
         if (b >= 0) {
           const dx = x - at(BUILDING.x);
           const dy = y - at(BUILDING.y);

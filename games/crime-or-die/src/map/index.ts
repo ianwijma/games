@@ -1,9 +1,46 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
+export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { DESIGNS, type Design, type Part } from "./designs";
-export { generate, makeCity } from "./generate";
+export {
+  type Floor,
+  floorOf,
+  floorOfLine,
+  isSeen,
+  landOn,
+  type Storeys,
+  storeysAt,
+} from "./floors";
+export { Assembly, generate, makeCity } from "./generate";
+export {
+  type Journey,
+  type Leg,
+  leavingAt,
+  type Place as TripPlace,
+  type Ride,
+  type Run,
+  type Timetable,
+  Trips,
+  type Walk,
+} from "./journey";
+export { LANDMARK_SPOT } from "./landmarks";
 export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
+export { Ways } from "./network";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
+export {
+  HALF_METRO,
+  holesIn,
+  inStation,
+  onMap,
+  PLATFORM,
+  piecesOf,
+  STATION_LOOKS,
+  stationAt,
+  TRAIN,
+} from "./stations";
+export { Stream } from "./stream";
+export { heightAt } from "./terrain";
+export { THEMES, type Theme } from "./themes";
 export {
   CAR_WIDTH,
   type Life,
@@ -15,4 +52,6 @@ export {
   thingsOnBlock,
   thingsOnLot,
 } from "./things";
+export { TRAM_HALF } from "./tramstop";
+export { along, DRIVE, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";

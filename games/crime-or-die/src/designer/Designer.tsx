@@ -11,20 +11,30 @@ import {
   BUILDING_STRIDE,
   type City,
   type FromLink,
+  floorOf,
   fromQuery,
   GENERATOR_VERSION,
   type Label,
   LOOK_SETTINGS,
+  landOn,
+  leavingAt,
   MAP_SETTINGS,
   PRESETS,
   type Preset,
   type Settings,
+  type Storeys,
+  Trips,
   toQuery,
   type Value,
 } from "../map/index";
+import { type Check, type Score, scoreMap } from "../score/score";
+import { type Picked, StopBoard, stopAt } from "./board";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
+import { Icons } from "./icons";
+import { FollowBar, type Followed, Lift } from "./lift";
 import { Menu, NamePopup, SurePopup } from "./popups";
+import { Scores, type Tour, TourBar } from "./scores";
 import {
   freeName,
   fromFile,
@@ -40,8 +50,17 @@ import {
 import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
 import { readSpot, spotText } from "./spot";
 import { newSeed, surprise } from "./surprise";
+import { type Trip, TripPanel } from "./trip";
+import { warningFor } from "./weight";
 import type { FromWorker } from "./worker";
 import "./designer.css";
+
+/** With more buildings than this the page would stand still for the score. */
+const BIG_MAP = 40_000;
+
+const isPhone = () => matchMedia("(pointer: coarse)").matches;
+/** The panels slide over the map: the same width as in the style sheet. */
+const isSmall = () => matchMedia("(max-width: 1000px)").matches;
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -155,9 +174,32 @@ function Studio({ link }: { link: FromLink }) {
   );
   const [popup, setPopup] = useState<"save" | "rename" | "delete" | null>(null);
   const [showCode, setShowCode] = useState(false);
+  /** A map that may be too big for this device, waiting for a yes. */
+  const [heavy, setHeavy] = useState<{
+    settings: Settings;
+    history: "push" | "keep";
+    fit: boolean;
+    warning: string;
+  } | null>(null);
+
+  const [mapScore, setMapScore] = useState<Score | null>(null);
+  /** The weak spots of one rule of the score, while someone looks at them. */
+  const [tour, setTour] = useState<Tour | null>(null);
+  /** The stop whose information board is open. */
+  const [board, setBoard] = useState<Picked | null>(null);
+  const [trip, setTrip] = useState<Trip | null>(null);
+  /** What the camera stays with. */
+  const [followed, setFollowed] = useState<Followed | null>(null);
+  /** The floors of what is on the screen. Changes when you move over the map. */
+  const [storeys, setStoreys] = useState<Storeys[]>([]);
+  /** Plans trips over this map. Made when someone plans the first one. */
+  const trips = useRef<Trips | null>(null);
+  /** What a tap on the map does: it opens a board, or fills in a trip. */
+  const tapped = useRef<(x: number, y: number) => void>(() => {});
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLDivElement>(null);
+  const signs = useRef<HTMLCanvasElement>(null);
   const view = useRef<CityView | null>(null);
   const worker = useRef<Worker | null>(null);
   const city = useRef<City | null>(null);
@@ -174,6 +216,10 @@ function Studio({ link }: { link: FromLink }) {
   latest.current = values;
   const madeNow = useRef(made);
   madeNow.current = made;
+  const tourNow = useRef(tour);
+  tourNow.current = tour;
+  const tripNow = useRef(trip);
+  tripNow.current = trip;
   const chosenNow = useRef(chosen);
   chosenNow.current = chosen;
   const codeNow = useRef<string | undefined>(undefined);
@@ -208,10 +254,26 @@ function Studio({ link }: { link: FromLink }) {
     saveTimer.current = setTimeout(() => window.history.replaceState(null, "", linkFor()), 350);
   }, [linkFor]);
 
+  /** Stops following. Says whether there was something to let go of. */
+  const letGo = useCallback((): boolean => {
+    const v = view.current;
+    if (!v?.follow) return false;
+    v.follow = null;
+    setFollowed(null);
+    saveSoon();
+    return true;
+  }, [saveSoon]);
+
   const run = useCallback(
-    (settings: Settings, history: "push" | "keep", fit: boolean) => {
+    (settings: Settings, history: "push" | "keep", fit: boolean, sure = false) => {
       const v = view.current;
       if (!v) return;
+      const warning = sure ? null : warningFor(settings, isPhone());
+      if (warning) {
+        setHeavy({ settings, history, fit, warning });
+        return;
+      }
+      letGo();
       worker.current?.terminate();
       const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
       worker.current = w;
@@ -236,6 +298,11 @@ function Studio({ link }: { link: FromLink }) {
           if (fit) v.showAll();
           city.current = null;
           setLabels([]);
+          setMapScore(null);
+          setTour(null);
+          setBoard(null);
+          setTrip(null);
+          trips.current = null;
           setBusy({ text: "Laying the roads", part: done / total });
         } else if (step.type === "ground") {
           setLabels(v.labels);
@@ -244,7 +311,7 @@ function Studio({ link }: { link: FromLink }) {
           buildings += step.built.buildings.length / BUILDING_STRIDE;
           setBusy({ text: "Laying the roads", part: done / total });
         } else {
-          city.current = step.city;
+          city.current = v.city;
           w.terminate();
           setBusy(null);
           madeNow.current = wanted;
@@ -254,10 +321,16 @@ function Studio({ link }: { link: FromLink }) {
             setDrift({ was: promised.current, now: step.city.code });
           }
           promised.current = null;
+          // The new map can have fewer metro lines than the floor you were on.
+          const level = landOn(v.transit, latest.current);
+          if (level !== latest.current["show-level"]) {
+            latest.current = { ...latest.current, "show-level": level };
+            setValues((s) => ({ ...s, "show-level": level }));
+          }
           setInfo({
             code: step.city.code,
             ms: data.ms,
-            islands: step.city.islands.length,
+            islands: v.city?.islands.length ?? 0,
             buildings,
           });
           if (history === "push") window.history.pushState(null, "", linkFor());
@@ -266,7 +339,7 @@ function Studio({ link }: { link: FromLink }) {
       };
       w.postMessage(settings);
     },
-    [linkFor, saveSoon],
+    [linkFor, saveSoon, letGo],
   );
 
   // The canvas, the first map and the drawing loop. Runs once.
@@ -288,16 +361,18 @@ function Studio({ link }: { link: FromLink }) {
     const height = Number(first["view-height"]);
     if (height > 0) v.camera = { x: Number(first["view-x"]), y: Number(first["view-y"]), height };
     run(first, "keep", height <= 0);
-    const stop = attachHands(el, v, saveSoon);
+    const stop = attachHands(el, v, saveSoon, (x, y) => tapped.current(x, y), letGo);
     // A phone can take the graphics memory back from a page in the background. The address holds
     // everything, so starting over brings the same map back.
     const lost = (e: Event) => e.preventDefault();
     const restored = () => window.location.reload();
     el.addEventListener("webglcontextlost", lost);
     el.addEventListener("webglcontextrestored", restored);
+    const icons = new Icons();
     let frame = 0;
     let last = performance.now();
     let since = last;
+    let looked = 0;
     let count = 0;
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop);
@@ -322,11 +397,29 @@ function Studio({ link }: { link: FromLink }) {
         const text = spotText(v.camera);
         if (field.value !== text) field.value = text;
       }
+      if (now - looked > 200) {
+        looked = now;
+        const next = v.storeys();
+        setStoreys((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+      }
       if (now - since > 500) {
         setFps(Math.round((count * 1000) / (now - since)));
         setStats(v.stats);
         since = now;
         count = 0;
+      }
+      if (signs.current) {
+        const now = latest.current;
+        // Those icons stand for places on the street.
+        const places = now["show-places"] !== false && floorOf(now) >= 0;
+        const lines = now["show-transit"] === true;
+        icons.draw(signs.current, v, {
+          places,
+          lines,
+          signs: now["show-names"] !== false,
+          tour: tourNow.current,
+          trip: tripNow.current,
+        });
       }
       const list = names.current?.children;
       if (list) {
@@ -341,7 +434,7 @@ function Studio({ link }: { link: FromLink }) {
             // A name that would lie over another one stays away until you zoom in.
             const half = label.text.length * (label.big ? 5.5 : 4);
             shown = !taken.some(
-              ([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 18,
+              ([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 30,
             );
             if (shown) {
               taken.push([x, y, half]);
@@ -363,7 +456,19 @@ function Studio({ link }: { link: FromLink }) {
       v.clear();
       view.current = null;
     };
-  }, [first, run, saveSoon]);
+  }, [first, run, saveSoon, letGo]);
+
+  // A trip is for when you leave now, so its times go on while you look at it.
+  const planned = Boolean(trip?.journey);
+  useEffect(() => {
+    if (!planned) return;
+    const timer = setInterval(() => {
+      const v = view.current;
+      if (!v) return;
+      setTrip((t) => (t?.journey ? { ...t, journey: leavingAt(t.journey, v.clock) } : t));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [planned]);
 
   // Back and forward in the browser are undo and redo.
   useEffect(() => {
@@ -385,10 +490,21 @@ function Studio({ link }: { link: FromLink }) {
 
   const dirty = made !== null && !sameMap(values, made);
   useEffect(() => {
-    if (!live || !dirty) return;
+    // A map that needs a yes first waits for the button.
+    if (!live || !dirty || warningFor(values, isPhone())) return;
     const timer = setTimeout(() => run(values, "keep", false), 160);
     return () => clearTimeout(timer);
   }, [live, dirty, values, run]);
+
+  // The score of a normal map takes a blink. That of a very big one waits until someone asks for it.
+  const scored = info !== null && (info.buildings < BIG_MAP || open.has("Score"));
+  useEffect(() => {
+    if (!scored || !info) return;
+    const timer = setTimeout(() => {
+      if (city.current && madeNow.current) setMapScore(scoreMap(city.current, madeNow.current));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [scored, info]);
 
   useEffect(() => {
     if (!message) return;
@@ -450,8 +566,93 @@ function Studio({ link }: { link: FromLink }) {
     return camera;
   };
   const lookAt = (camera: Camera | null) => {
+    letGo();
     if (camera && view.current) view.current.camera = camera;
     saveSoon();
+  };
+  const goOnTour = (check: Check, at: number) => {
+    const v = view.current;
+    const s = check.spots[at];
+    if (!v || !s) return;
+    lookAt({ x: s.x, y: s.y, height: limitZoom(v, s.height ?? 450) });
+    setTour({ check, at });
+    setPanel(null);
+  };
+  /** Looks at a piece of the map in the part of the screen that no board covers. */
+  const lookBeside = (x: number, y: number, wide: number, high: number) => {
+    const v = view.current;
+    if (!v) return;
+    const { clientWidth: w, clientHeight: h } = v.canvas;
+    // A phone has the upper part left, a big screen what lies to the right of the board.
+    const [freeW, freeH] = isSmall() ? [w, h * 0.38] : [w - 440, h];
+    const height = limitZoom(v, Math.max((high * h) / (freeH - 70), (wide * h) / (freeW - 60)));
+    const scale = height / h;
+    const [offX, offY] = isSmall() ? [0, (h - freeH) / 2] : [-(w - freeW) / 2, 0];
+    lookAt({ x: x + offX * scale, y: y + offY * scale, height });
+  };
+  const goToStop = (picked: Picked) => {
+    const v = view.current;
+    const s = v?.transit[picked.island]?.stops[picked.stop];
+    if (!v || !s) return;
+    // As far away as it is now, but out from under the board.
+    const { height } = v.camera;
+    lookAt({ x: s.x, y: s.y + (isSmall() ? height * 0.31 : 0), height });
+    setBoard(picked);
+  };
+  const plan = (next: Trip) => {
+    const [c, v] = [city.current, view.current];
+    if (!c || !v) return;
+    setBoard(null);
+    if (!next.from || !next.to) {
+      setTrip({ ...next, journey: undefined });
+      return;
+    }
+    trips.current ??= new Trips(c, v.timetable);
+    const journey = trips.current.plan(next.from, next.to, v.clock);
+    setTrip({ ...next, journey });
+    if (!journey) return;
+    const box = [Infinity, -Infinity, Infinity, -Infinity] as [number, number, number, number];
+    for (const leg of journey.legs) {
+      for (const path of leg.kind === "walk" ? [leg.path] : leg.paths) {
+        for (let i = 0; i < path.length; i += 2) {
+          box[0] = Math.min(box[0], path[i] as number);
+          box[1] = Math.max(box[1], path[i] as number);
+          box[2] = Math.min(box[2], path[i + 1] as number);
+          box[3] = Math.max(box[3], path[i + 1] as number);
+        }
+      }
+    }
+    const [x0, x1, y0, y1] = box;
+    lookBeside((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0);
+  };
+  tapped.current = (px, py) => {
+    const v = view.current;
+    // Only once the whole map is there: the board shows the island too.
+    if (!v || !city.current) return;
+    // On something that moves: the camera goes with it. Up close a finger can be anywhere on it.
+    const reach = Math.max(18, (6 * v.canvas.clientHeight) / v.camera.height);
+    const ride = trip ? null : v.rideUnder(px, py, reach);
+    if (ride) {
+      v.follow = ride;
+      setBoard(null);
+      setTour(null);
+      setFollowed(v.rideTitle(ride));
+      return;
+    }
+    const found = stopAt(v, px, py, latest.current["show-transit"] === true);
+    if (trip) {
+      const s = found && v.transit[found.island]?.stops[found.stop];
+      const [x, y] = v.toMap(px, py);
+      const spot = s ? { x: s.x, y: s.y, name: s.name } : { x, y };
+      const other = trip.next === "from" ? "to" : "from";
+      // With both known, the next tap changes where you want to go.
+      const next = trip[other] ? "to" : other;
+      plan({ ...trip, [trip.next]: spot, next });
+    } else if (found) {
+      // On a big screen the board lies beside the stop, so the map stays where it is.
+      if (isSmall()) goToStop(found);
+      else setBoard(found);
+    }
   };
   const goToSpot = () => {
     const v = view.current;
@@ -471,6 +672,7 @@ function Studio({ link }: { link: FromLink }) {
     saveSoon();
   };
   const showAll = () => {
+    letGo();
     view.current?.showAll();
     saveSoon();
   };
@@ -478,6 +680,7 @@ function Studio({ link }: { link: FromLink }) {
   const startTest = () => {
     const v = view.current;
     if (!v) return;
+    letGo();
     const back = { ...v.camera };
     v.showAll();
     const all = { ...v.camera, height: limitZoom(v, v.camera.height) };
@@ -516,6 +719,7 @@ function Studio({ link }: { link: FromLink }) {
     });
   };
 
+  const boardIsland = board && city.current?.islands[board.island];
   const changes = made ? MAP_SETTINGS.filter((m) => made[m.name] !== values[m.name]).length : 0;
   const all = [...PRESETS, ...mine];
   const current = all.find((p) => p.name === chosen);
@@ -821,15 +1025,20 @@ function Studio({ link }: { link: FromLink }) {
           tabIndex={0}
           aria-label="The map. Drag to move, scroll or pinch to zoom."
         />
+        <div className="cod-signs" aria-hidden="true">
+          <canvas ref={signs} />
+        </div>
         <div
           className="cod-names"
           ref={names}
-          hidden={values["show-names"] !== true}
+          // Under the ground the stations have their own signs.
+          hidden={values["show-names"] !== true || floorOf(values) < 0}
           aria-hidden="true"
         >
           {labels.map((l) => (
             <span key={`${l.text}${l.x}`} data-big={l.big || undefined}>
               {l.text}
+              {l.sub && <small>{l.sub}</small>}
             </span>
           ))}
         </div>
@@ -856,7 +1065,36 @@ function Studio({ link }: { link: FromLink }) {
           <button type="button" onClick={() => lookAt(nearestStreet())}>
             Street
           </button>
+          <button
+            type="button"
+            title="Look below the street, at the stations of the metro"
+            aria-pressed={floorOf(values) < 0}
+            disabled={!info}
+            onClick={() => change("show-level", floorOf(values) < 0 ? "all" : "metro")}
+          >
+            Metro
+          </button>
+          <button
+            type="button"
+            title="Plan a trip by foot, bus, tram, train and metro"
+            aria-pressed={trip !== null}
+            disabled={!info || busy !== null}
+            onClick={() => {
+              setBoard(null);
+              setTrip(trip ? null : { from: null, to: null, next: "from" });
+            }}
+          >
+            Trip
+          </button>
         </div>
+        {info && (
+          <Lift
+            storeys={storeys}
+            value={String(values["show-level"])}
+            onChange={(value) => change("show-level", value)}
+          />
+        )}
+        {followed && <FollowBar ride={followed} onStop={letGo} />}
         <div className="cod-status">
           {busy ? (
             <>
@@ -868,11 +1106,53 @@ function Studio({ link }: { link: FromLink }) {
               <span>
                 {fps} fps · {info.buildings.toLocaleString("en")} buildings · made in{" "}
                 {(info.ms / 1000).toFixed(info.ms < 950 ? 2 : 1)} s · {info.code}
+                {mapScore && ` · score ${mapScore.total}`}
               </span>
             )
           )}
         </div>
         <div className="cod-narrow-only cod-bottom">{regenerate}</div>
+        {board && boardIsland && (
+          <StopBoard
+            // A board of its own per stop, so it opens on its first line again.
+            key={`${board.island} ${board.stop}`}
+            island={boardIsland}
+            stop={board.stop}
+            onStop={(stop) => goToStop({ island: board.island, stop })}
+            onTrip={(end) => {
+              const s = boardIsland.transit.stops[board.stop];
+              if (!s) return;
+              const spot = { x: s.x, y: s.y, name: s.name };
+              const none = { from: null, to: null };
+              plan({ ...none, [end]: spot, next: end === "from" ? "to" : "from" });
+            }}
+            onClose={() => setBoard(null)}
+          />
+        )}
+        {trip && city.current && (
+          <TripPanel
+            trip={trip}
+            islands={city.current.islands}
+            onNext={(next) => setTrip({ ...trip, next })}
+            onSwap={() =>
+              plan({ from: trip.to, to: trip.from, next: trip.next === "from" ? "to" : "from" })
+            }
+            onLeg={(leg) => {
+              const { from, to } = leg;
+              const [wide, high] = [Math.abs(from.x - to.x), Math.abs(from.y - to.y)];
+              const least = 260;
+              const [x, y] = [(from.x + to.x) / 2, (from.y + to.y) / 2];
+              lookBeside(x, y, Math.max(wide, least), Math.max(high, least));
+            }}
+            onClose={() => setTrip(null)}
+          />
+        )}
+        {tour && (
+          <TourBar
+            tour={tour}
+            onGo={(at) => (at === null ? setTour(null) : goOnTour(tour.check, at))}
+          />
+        )}
         {(drift || message) && (
           <div className="cod-message" role="status">
             {drift ? (
@@ -929,6 +1209,20 @@ function Studio({ link }: { link: FromLink }) {
               Copy
             </button>
           </form>
+          <section className="cod-group">
+            <h3>
+              <button
+                type="button"
+                aria-expanded={open.has("Score")}
+                onClick={() => toggleGroup("Score")}
+              >
+                <span>Score</span>
+                {mapScore && <span className="cod-count">{mapScore.total}</span>}
+                <span aria-hidden="true">{open.has("Score") ? "−" : "+"}</span>
+              </button>
+            </h3>
+            {open.has("Score") && <Scores score={mapScore} onShow={(c) => goOnTour(c, 0)} />}
+          </section>
           <Groups
             settings={LOOK_SETTINGS}
             values={values}
@@ -995,6 +1289,15 @@ function Studio({ link }: { link: FromLink }) {
         </div>
       </aside>
 
+      {heavy && (
+        <SurePopup
+          title="A very big map"
+          text={heavy.warning}
+          button="Make it anyway"
+          onDone={() => run(heavy.settings, heavy.history, heavy.fit, true)}
+          onClose={() => setHeavy(null)}
+        />
+      )}
       {popup === "save" && (
         <NamePopup
           title="Save preset"

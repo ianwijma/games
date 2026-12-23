@@ -5,6 +5,7 @@
  */
 import type { Rng } from "./num";
 import { ZONES, type ZoneName } from "./settings";
+import { THEMES } from "./themes";
 
 /** One box. Places are parts of the building's own width and depth, seen from the street. */
 export interface Part {
@@ -202,7 +203,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "villa",
-    zones: { "rich-side": 26, countryside: 12 },
+    zones: { "rich-side": 20, countryside: 12 },
     most: 2,
     parts: [
       box(0, 0.6, 0.12, 1, { ridge: 3.4 }),
@@ -327,7 +328,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "distribution-hall",
-    zones: { industry: 26 },
+    zones: { industry: 15 },
     room: [40, 30],
     most: 1,
     parts: [
@@ -475,10 +476,150 @@ export const DESIGNS: Design[] = [
   },
 ];
 
+// The places a player looks for. All of them have a flat roof, for the sign on it.
+DESIGNS.push(
+  {
+    name: "bank",
+    zones: {},
+    parts: [
+      box(0.04, 0.96, 0.1, 1),
+      box(0, 1, 0, 0.12, { z1: 0.86, skin: 1 }),
+      box(0, 1, 0.94, 1, { up: 0.8, skin: 1 }),
+    ],
+  },
+  {
+    name: "safehouse",
+    zones: {},
+    parts: [
+      box(0, 1, 0.08, 1),
+      box(0.1, 0.34, 0, 0.1, { cap: 3.4 }),
+      box(0.62, 0.9, 0, 0.1, { cap: 3, skin: 2 }),
+    ],
+  },
+  {
+    name: "hospital",
+    zones: {},
+    parts: [
+      box(0, 1, 0.12, 1),
+      box(0.3, 0.7, 0, 0.14, { cap: 5, skin: 4 }),
+      box(0, 0.12, 0.16, 0.5, { up: 3.4 }),
+      box(0.88, 1, 0.16, 0.5, { up: 3.4 }),
+    ],
+  },
+  {
+    name: "police-station",
+    zones: {},
+    parts: [
+      box(0, 1, 0.1, 1),
+      box(0.36, 0.64, 0, 0.12, { cap: 5 }),
+      box(0.03, 0.1, 0.84, 0.94, { up: 13, skin: 2 }),
+    ],
+  },
+  {
+    name: "chop-shop",
+    zones: {},
+    parts: [
+      box(0, 1, 0.06, 1),
+      box(0.08, 0.44, 0, 0.08, { cap: 4.6, skin: 2 }),
+      box(0.56, 0.92, 0, 0.08, { cap: 4.6, skin: 2 }),
+    ],
+  },
+  {
+    name: "respray",
+    zones: {},
+    parts: [
+      box(0, 1, 0.2, 1),
+      box(0, 1, 0, 0.22, { cap: 4.6, skin: 2 }),
+      box(0.03, 0.12, 0.84, 0.94, { up: 5, skin: 2 }),
+    ],
+  },
+  {
+    name: "store",
+    zones: {},
+    parts: [box(0, 1, 0.04, 1, { shop: true }), box(0.2, 0.8, 0, 0.06, { cap: 5, up: 2, skin: 2 })],
+  },
+);
+
+// The airport and the landmarks put these up themselves, so they are in no zone.
+DESIGNS.push(
+  {
+    name: "mall",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1, { shop: true }),
+      box(0.02, 0.2, 0.06, 0.94, { up: 4 }),
+      box(0.8, 0.98, 0.06, 0.94, { up: 4 }),
+      box(0.2, 0.8, 0.42, 0.58, { up: 2, ridge: 3, skin: 4 }),
+      box(0.4, 0.6, 0.24, 0.76, { up: 6, ridge: 5, turned: true, skin: 4 }),
+      box(0.44, 0.56, -0.02, 0.06, { up: 5, skin: 2 }),
+    ],
+  },
+  {
+    name: "terminal",
+    zones: {},
+    parts: [
+      box(0, 1, 0.1, 0.9, { z1: 0.62 }),
+      box(0, 1, 0, 0.12, { cap: 6, skin: 4 }),
+      box(0.02, 0.98, 0.88, 1, { z1: 0.8, skin: 4 }),
+      box(0.08, 0.92, 0.22, 0.78, { ridge: 3 }),
+      box(0.4, 0.6, 0.02, 0.98, { z1: 1.12, ridge: 4, turned: true, skin: 4 }),
+    ],
+  },
+  {
+    name: "concourse",
+    zones: {},
+    parts: [box(0, 1, 0, 1, { ridge: 2.4 }), box(0.02, 0.98, 0.36, 0.64, { up: 3, skin: 4 })],
+  },
+  {
+    name: "hangar",
+    zones: {},
+    parts: [
+      box(0, 1, 0.05, 1, { ridge: 7, turned: true }),
+      box(0.08, 0.92, 0, 0.06, { z1: 0.86, skin: 2 }),
+    ],
+  },
+  {
+    name: "control-tower",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1, { cap: 9 }),
+      box(0.32, 0.68, 0.32, 0.68, { z1: 0.84 }),
+      box(0.2, 0.8, 0.2, 0.8, { z0: 0.84, z1: 0.96, skin: 4 }),
+      box(0.26, 0.74, 0.26, 0.74, { z0: 0.96, skin: 2 }),
+      roof(0.48, 0.52, 0.48, 0.52, 9, 2),
+    ],
+  },
+);
+
 export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 
 /** The first design of each zone, for a map without variety. */
 const FIRST = ZONES.map((zone) => DESIGNS.findIndex((d) => (d.zones[zone] ?? 0) > 0));
+
+/** Per theme: how often each design comes up when a building is one of the theme's own. */
+const THEMED = THEMES.map((t) => DESIGNS.map((d) => t.designs[d.name] ?? 0));
+
+/** One of the designs a theme is known for, or -1 when none fits here. */
+export function pickThemed(
+  theme: number,
+  width: number,
+  depth: number,
+  last: [number, number],
+  rng: Rng,
+): number {
+  const weights = (THEMED[theme] as number[]).map((w, i) => {
+    const room = (DESIGNS[i] as Design).room;
+    if (room && (width < room[0] || depth < room[1])) return 0;
+    if (last[0] === i && last[1] === i) return 0;
+    return w * (last[0] === i ? 0.5 : 1);
+  });
+  let roll = rng.next() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < weights.length; i++) {
+    roll -= weights[i] as number;
+    if (roll < 0) return i;
+  }
+  return -1;
+}
 
 /**
  * Picks a design that fits. `last` holds the designs of the two buildings before it: three of the

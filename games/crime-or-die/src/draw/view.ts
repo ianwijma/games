@@ -4,20 +4,31 @@
  * camera, call `draw` every frame.
  */
 import {
+  Assembly,
   type City,
   defaults,
+  floorOf,
+  heightAt,
+  isSeen,
   type Label,
   type Life,
   measure,
   numberOf,
+  type Place,
   type Settings,
   type Step,
+  type Storeys,
+  storeysAt,
+  type Terrain,
+  type Timetable,
   type Totals,
+  type Transit,
   type Widths,
 } from "../map/index";
 import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
-import { bridgesMesh } from "./bridges";
+import { bridgesMesh, crossingSolids } from "./bridges";
 import {
+  type Bounds,
   dropMesh,
   type Field,
   type Mesh,
@@ -26,17 +37,28 @@ import {
   makeShape,
   type Program,
   type Shape,
+  type Tile,
+  tileSide,
 } from "./gl";
-import { blocksMesh, coastMesh, coastRoadMesh, lotsMesh, pathsMesh, roadsMesh } from "./ground";
 import {
-  BUILDING_PATCH,
+  blockTiles,
+  coastMesh,
+  coastRoadMesh,
+  fenceTiles,
+  hillMesh,
+  lotTiles,
+  pathTiles,
+  roadTiles,
+} from "./ground";
+import {
   bigSolids,
   boxShape,
-  buildingPatches,
+  buildingTiles,
   indexPatches,
   type PatchIndex,
   thingPatch,
 } from "./meshes";
+import { type RideId, Rides } from "./rides";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
@@ -56,20 +78,16 @@ import {
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
+import { SOLID_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
+import { trackMesh, transitGlows, transitSolids } from "./transit";
+import { undergroundSolids, waiting } from "./underground";
 
 export interface Camera {
   x: number;
   y: number;
   /** Metres from the top to the bottom of the screen. */
   height: number;
-}
-
-export interface Bounds {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
 }
 
 /** What was drawn in the last frame. */
@@ -110,6 +128,7 @@ const SOLID_FIELDS: Field[] = [
   { place: 2, size: 4 },
   { place: 3, size: 4 },
   { place: 4, size: 1 },
+  { place: 6, size: 1 },
   { place: 5, size: 4, bytes: true },
 ];
 const SPORT_FIELDS: Field[] = [
@@ -125,6 +144,10 @@ const GLOW_FIELDS: Field[] = [
 interface Layer {
   mesh: Mesh;
   bounds: Bounds;
+}
+/** Something you only see when you look at its floor, or at one above it. See `map/floors.ts`. */
+interface Stacked extends Layer {
+  floor: number;
 }
 interface Patch extends Layer {
   born: number;
@@ -143,6 +166,11 @@ interface Things {
 const RISE = 900;
 /** From higher than this, in metres of map on the screen, cranes and ships are left out. */
 const BIG_THINGS = 9000;
+/** The same for tram stops, poles and stairs, and for trams and buses. */
+const STOPS = 2600;
+const RIDES = 1600;
+/** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
+const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 const PATCHES_PER_FRAME = 5;
 const KEEP_PATCHES = 260;
 
@@ -162,6 +190,10 @@ export class CityView {
   look: Settings = defaults();
   stats: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
   labels: Label[] = [];
+  /** Banks, hospitals, jumps and so on, of the islands that are there. */
+  places: Place[] = [];
+  /** Trams, trains and buses, per island that is there. */
+  transit: Transit[] = [];
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
 
   private readonly gl: WebGL2RenderingContext;
@@ -181,21 +213,54 @@ export class CityView {
   private readonly square: Shape;
   private readonly sheet: WebGLTexture;
   private readonly looks: WebGLTexture;
+  private readonly landSheet: WebGLTexture;
+  private terrain: Terrain = {
+    x: 0,
+    y: 0,
+    cell: 1,
+    wide: 0,
+    high: 0,
+    up: new Float32Array(0),
+  };
+  /** Asphalt under the hills. */
+  private hills: Layer[] = [];
   private readonly sea: Mesh;
   private coasts: Layer[] = [];
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
   private paths: Layer[] = [];
+  private fences: Layer[] = [];
   private fields: Layer[] = [];
   private roads: Layer[] = [];
   private bridges: { decks: Mesh; lines: Mesh; solids: Mesh; coastRoads: Mesh } | null = null;
+  /** What stands on the low bridges over rivers, per island. */
+  private crossings: Layer[] = [];
+  /** Per island: tram tracks, the elevated railway, stops and stairs, and their light. */
+  private tracks: Layer[] = [];
+  private viaducts: Stacked[] = [];
+  private stops: Stacked[] = [];
+  private stopGlows: Layer[] = [];
+  /** The metro under the ground and the people there, per floor. Empty until someone looks. */
+  private below: Stacked[] = [];
+  private waiting: Stacked[] = [];
+  /** Of how many islands the metro is in those. */
+  private dug = 0;
+  private readonly rides = new Rides();
+  /** The tram, train or bus the camera stays with. */
+  follow: RideId | null = null;
+  /** When the last picture was made, for who taps on something that moves. */
+  private moment = 0;
+  /** What drives at this moment. Filled again in every frame. */
+  private readonly riding: Mesh;
   /** Cranes, ships and towers, per island. */
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
   private things = new Map<string, Things>();
   /** Which examples the patches above were made with. */
   private examples = "";
-  private city: City | null = null;
+  /** The city, once it is complete, and the parts of it that came in so far. */
+  city: City | null = null;
+  private parts = new Assembly();
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
   private widths: Widths = [];
@@ -241,8 +306,11 @@ export class CityView {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LOOK_COLUMNS, lines, 0, gl.RGBA, gl.FLOAT, rows);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.landSheet = gl.createTexture();
+    this.fillLand();
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
+    this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
   }
 
   /** Forgets the city, for a new one. */
@@ -250,11 +318,20 @@ export class CityView {
     const { gl } = this;
     for (const list of [
       this.coasts,
+      this.hills,
       this.blocks,
       this.lots,
       this.paths,
+      this.fences,
       this.fields,
       this.roads,
+      this.crossings,
+      this.tracks,
+      this.viaducts,
+      this.stops,
+      this.stopGlows,
+      this.below,
+      this.waiting,
       this.bigs,
       this.buildings,
     ]) {
@@ -265,9 +342,15 @@ export class CityView {
     this.dropThings();
     this.bridges = null;
     this.city = null;
+    this.parts = new Assembly();
     this.totals = null;
     this.index = new Map();
     this.labels = [];
+    this.places = [];
+    this.transit = [];
+    this.dug = 0;
+    this.rides.clear();
+    this.follow = null;
   }
 
   private dropPatch(t: Things) {
@@ -282,9 +365,10 @@ export class CityView {
   /** Adds a part of the city as the map maker hands it out. */
   add(step: Step) {
     const { gl } = this;
+    if (step.type === "coast") this.clear();
+    this.city = this.parts.add(step);
     switch (step.type) {
       case "coast": {
-        this.clear();
         this.widths = step.widths;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const coast of step.coasts) {
@@ -300,6 +384,12 @@ export class CityView {
           });
         }
         this.bounds = all;
+        this.terrain = step.terrain;
+        this.fillLand();
+        if (step.terrain.wide > 0) {
+          const data = hillMesh(step.terrain);
+          this.hills.push({ mesh: makeMesh(gl, data, GROUND_FIELDS), bounds: all });
+        }
         const { decks, lines, solids } = bridgesMesh(step.bridges, step.widths);
         this.bridges = {
           decks: makeMesh(gl, decks, GROUND_FIELDS),
@@ -311,58 +401,104 @@ export class CityView {
       }
       case "ground": {
         const bounds = boundsOf(step.ground.blocks.xy, 40);
-        this.blocks.push({ mesh: makeMesh(gl, blocksMesh(step.ground), GROUND_FIELDS), bounds });
-        this.roads.push({
-          mesh: makeMesh(gl, roadsMesh(step.ground, this.widths), ROAD_FIELDS),
+        const side = tileSide(Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0));
+        this.pile(this.blocks, blockTiles(step.ground, this.terrain, side), GROUND_FIELDS);
+        this.pile(this.roads, roadTiles(step.ground, this.widths, side), ROAD_FIELDS);
+        this.crossings.push({
+          mesh: makeMesh(
+            gl,
+            crossingSolids(step.ground.crossings, this.widths),
+            SOLID_FIELDS,
+            this.box,
+          ),
           bounds,
         });
+        const { transit } = step.ground;
+        this.tracks.push({ mesh: makeMesh(gl, trackMesh(transit), ROAD_FIELDS), bounds });
+        for (const { floor, big, small } of transitSolids(transit, this.terrain)) {
+          this.viaducts.push({ mesh: makeMesh(gl, big, SOLID_FIELDS, this.box), bounds, floor });
+          this.stops.push({ mesh: makeMesh(gl, small, SOLID_FIELDS, this.box), bounds, floor });
+        }
+        const light = transitGlows(transit);
+        this.stopGlows.push({ mesh: makeMesh(gl, light, GLOW_FIELDS, this.square), bounds });
+        this.transit = [...this.transit, transit];
+        this.rides.add(transit, this.terrain);
         this.labels = [...this.labels, ...step.ground.labels];
         return;
       }
       case "built": {
         const { built } = step;
-        const bounds = boundsOf(built.lots.xy, 10);
-        this.lots.push({ mesh: makeMesh(gl, lotsMesh(built), GROUND_FIELDS), bounds });
+        this.places = [...this.places, ...built.places];
         // Piers and ships lie outside every lot.
         const wide = boundsOf(built.paths.xy, 150);
-        this.paths.push({ mesh: makeMesh(gl, pathsMesh(built), GROUND_FIELDS), bounds: wide });
+        const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
+        this.pile(this.lots, lotTiles(built, this.terrain, side), GROUND_FIELDS);
+        this.pile(this.paths, pathTiles(built, this.terrain, side), GROUND_FIELDS);
+        this.pile(this.fences, fenceTiles(built, this.terrain, side), GROUND_FIELDS);
         this.fields.push({
           mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
           bounds: wide,
         });
         this.bigs.push({
-          mesh: makeMesh(gl, bigSolids(built), SOLID_FIELDS, this.box),
+          mesh: makeMesh(gl, bigSolids(built, this.terrain), SOLID_FIELDS, this.box),
           bounds: wide,
         });
         const now = performance.now();
-        for (const [key, data] of buildingPatches(step.built)) {
-          const [px, py] = key.split(",").map(Number) as [number, number];
+        for (const { data, bounds: b } of buildingTiles(step.built, side)) {
           this.buildings.push({
-            mesh: makeMesh(gl, data.done(), BUILDING_FIELDS, this.box),
-            bounds: {
-              x0: px * BUILDING_PATCH - 200,
-              y0: py * BUILDING_PATCH - 200,
-              x1: (px + 1) * BUILDING_PATCH + 200,
-              y1: (py + 1) * BUILDING_PATCH + 200,
-            },
-            // Patches rise one after the other, so you see the city grow.
+            mesh: makeMesh(gl, data, BUILDING_FIELDS, this.box),
+            // Tall ones lean out far past the spot they stand on.
+            bounds: { x0: b.x0 - 200, y0: b.y0 - 200, x1: b.x1 + 200, y1: b.y1 + 200 },
+            // Tiles rise one after the other, so you see the city grow.
             born: now + (this.buildings.length % 40) * 25,
           });
         }
         return;
       }
-      case "done":
-        this.city = step.city;
-        this.totals = measure(step.city.islands);
-        this.index = indexPatches(step.city);
+      case "done": {
+        const { city } = this;
+        if (!city) return;
+        this.totals = measure(city.islands);
+        this.index = indexPatches(city);
         return;
+      }
+    }
+  }
+
+  /** Hands the hills to the graphics card: per point the height, and how much light it catches. */
+  private fillLand() {
+    const { gl, terrain: t } = this;
+    const [w, h] = [Math.max(1, t.wide), Math.max(1, t.high)];
+    const data = new Float32Array(w * h * 2);
+    const up = (i: number, j: number) =>
+      t.up[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] ?? 0;
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const east = (up(i + 1, j) - up(i - 1, j)) / (2 * t.cell);
+        const south = (up(i, j + 1) - up(i, j - 1)) / (2 * t.cell);
+        // The sun stands in the north-west: what rises towards the south-east faces it.
+        const light = (east * 0.65 + south * 0.76) * 3.4;
+        data[(j * w + i) * 2] = up(i, j);
+        data[(j * w + i) * 2 + 1] = Math.max(-0.5, Math.min(0.34, light));
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.landSheet);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
+  /** Puts tiles on the graphics card one by one. */
+  private pile(list: Layer[], tiles: Iterable<Tile>, fields: Field[]) {
+    for (const { data, bounds } of tiles) {
+      list.push({ mesh: makeMesh(this.gl, data, fields), bounds });
     }
   }
 
   /** A finished city in one go. */
-  addCity(city: City) {
-    const { islands, bridges, widths, pavement } = city;
-    this.add({ type: "coast", coasts: islands, bridges, widths, pavement });
+  addCity({ islands, ...city }: City) {
+    const { bridges, terrain, widths, pavement } = city;
+    this.add({ type: "coast", coasts: islands, bridges, terrain, widths, pavement });
     for (const island of islands) {
       this.add({ type: "ground", ground: island });
       this.add({ type: "built", built: island });
@@ -389,6 +525,48 @@ export class CityView {
       this.camera.y + (py - this.canvas.clientHeight / 2) * scale,
     ];
   }
+  /** The floors of what is on the screen now, for the lift. */
+  storeys(): Storeys[] {
+    const { clientWidth, clientHeight } = this.canvas;
+    const [[x0, y0], [x1, y1]] = [this.toMap(0, 0), this.toMap(clientWidth, clientHeight)];
+    return storeysAt(this.transit, { x0, y0, x1, y1 }, floorOf(this.look));
+  }
+
+  /** How high the camera hangs. Far away with a narrow lens nothing leans, close by it does a lot. */
+  private eye(): number {
+    const lens = 0.06 + (numberOf(this.look, "building-lean") / 100) * 1.3;
+    return this.camera.height / 2 / lens;
+  }
+
+  /** The tram, train or bus under a finger, no further than so many pixels away. */
+  rideUnder(px: number, py: number, reach: number): RideId | null {
+    if (this.look["show-cars"] !== true || this.camera.height > RIDES) return null;
+    const eye = this.eye();
+    const { x: cx, y: cy } = this.camera;
+    const ground = heightAt(this.terrain, cx, cy);
+    return this.rides.pick(this.moment, floorOf(this.look), reach, (x, y, high) => {
+      // The same as `lift` in the shaders: what is higher looks further from the middle.
+      const z = high + 2 - ground;
+      const cap = eye * 0.82;
+      const grow = eye / (eye - (z > 0 ? (cap * z) / (cap + z) : z));
+      const [sx, sy] = this.toScreen(cx + (x - cx) * grow, cy + (y - cy) * grow);
+      return Math.hypot(sx - px, sy - py);
+    });
+  }
+
+  /** When everything on the lines drives, and the time on that clock now, in seconds. */
+  get timetable(): Timetable {
+    return this.rides;
+  }
+  get clock(): number {
+    return this.moment;
+  }
+
+  /** What the one you follow is called. */
+  rideTitle(id: RideId) {
+    return this.rides.title(id);
+  }
+
   toScreen(x: number, y: number): [number, number] {
     const scale = this.canvas.clientHeight / this.camera.height;
     return [
@@ -417,6 +595,9 @@ export class CityView {
   draw(now: number) {
     const { gl, camera, look } = this;
     if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
+    this.moment = now / 1000;
+    const with_ = this.follow && this.rides.where(this.follow, this.moment);
+    if (with_) [camera.x, camera.y] = [with_.x, with_.y];
     this.resize();
     this.frame++;
     this.stats = { calls: 0, triangles: 0, things: 0, waiting: 0 };
@@ -425,17 +606,30 @@ export class CityView {
     const wide = this.width / this.height;
     const halfH = camera.height / 2;
     const halfW = halfH * wide;
+    const eye = this.eye();
+    const { terrain } = this;
+    const ground = heightAt(terrain, camera.x, camera.y);
+    // From a hill you look down on more land than fits on the screen when all is flat.
+    let deep = 0;
+    for (let k = 0; ground > 0 && k < 24; k++) {
+      const [r, a] = [1 + (k % 3) * 0.45, (k / 24) * Math.PI * 2];
+      const [x, y] = [camera.x + Math.cos(a) * halfW * r, camera.y + Math.sin(a) * halfH * r];
+      deep = Math.max(deep, ground - heightAt(terrain, x, y));
+    }
+    const more = 1 + deep / eye;
     const view: Bounds = {
-      x0: camera.x - halfW,
-      y0: camera.y - halfH,
-      x1: camera.x + halfW,
-      y1: camera.y + halfH,
+      x0: camera.x - halfW * more,
+      y0: camera.y - halfH * more,
+      x1: camera.x + halfW * more,
+      y1: camera.y + halfH * more,
     };
-    // A camera far away with a narrow lens sees no lean; close by with a wide lens a lot.
-    const lens = 0.06 + share("building-lean") * 1.3;
-    const eye = halfH / lens;
     const mpp = camera.height / this.height;
-    const { tint, dark } = lightAt(numberOf(look, "time-of-day"));
+    const day = lightAt(numberOf(look, "time-of-day"));
+    // Under the ground you do not see the street. A trace of it stays, to know where you are.
+    const floor = floorOf(look);
+    const faint = floor < 0 ? 0.09 : 1;
+    let { tint, dark } = day;
+    if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
     // From far away the dusk is too dark to read a map.
     const bright =
       share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
@@ -446,6 +640,9 @@ export class CityView {
       gl.useProgram(p.handle);
       gl.uniform3f(p.at("uEye"), camera.x, camera.y, eye);
       gl.uniform2f(p.at("uZoom"), eye / halfW, eye / halfH);
+      gl.uniform1i(p.at("uLand"), 2);
+      gl.uniform4f(p.at("uLandBox"), terrain.x, terrain.y, terrain.cell, terrain.wide > 0 ? 1 : 0);
+      gl.uniform1f(p.at("uGround"), ground);
       gl.uniform1f(p.at("uTall"), share("building-height"));
       gl.uniform3f(p.at("uTint"), tint[0] * bright, tint[1] * bright, tint[2] * bright);
       gl.uniform1f(p.at("uDark"), dark);
@@ -453,8 +650,9 @@ export class CityView {
       gl.uniform1f(p.at("uZones"), zones);
       return p;
     };
-    const visible = (b: Bounds) =>
+    const near = (b: Bounds) =>
       b.x1 > view.x0 && b.x0 < view.x1 && b.y1 > view.y0 && b.y0 < view.y1;
+    const visible = (b: Bounds) => faint > 0 && near(b);
     const triangles = (mesh: Mesh) => {
       if (mesh.count === 0) return;
       gl.bindVertexArray(mesh.array);
@@ -478,6 +676,8 @@ export class CityView {
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.landSheet);
     // Flat things lie on top of each other in this order, without depth.
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -486,9 +686,12 @@ export class CityView {
     this.fillSea(view);
     triangles(this.sea);
     layer(this.coasts);
+    layer(this.hills);
     layer(this.blocks);
     layer(this.lots);
     layer(this.paths);
+    // A fence is 0.3 m wide: with fewer than one pixel per two metres it only costs time.
+    if (mpp < 2) layer(this.fences);
     const lines = begin(this.programs.field);
     // Too far away for small things: the containers in the harbour are painted on the ground.
     const far = !on("show-things") || camera.height > numberOf(look, "detail-distance");
@@ -498,8 +701,9 @@ export class CityView {
       begin(this.programs.road);
       if (this.bridges) triangles(this.bridges.coastRoads);
       layer(this.roads);
+      layer(this.tracks);
     }
-    if (this.bridges) {
+    if (this.bridges && faint > 0) {
       begin(this.programs.ground);
       triangles(this.bridges.decks);
       if (on("show-markings")) {
@@ -515,12 +719,35 @@ export class CityView {
       return 1 - (1 - t) * (1 - t) * (1 - t);
     };
     const buildings = on("show-buildings") ? this.buildings.filter((b) => visible(b.bounds)) : [];
-    const things = on("show-things") ? this.visibleThings(view, now) : [];
+    const things = on("show-things") && faint > 0 ? this.visibleThings(view, now) : [];
     const solids: Mesh[] = things.map((t) => t.solids);
     if (on("show-things") && camera.height < BIG_THINGS) {
       for (const b of this.bigs) if (visible(b.bounds)) solids.push(b.mesh);
     }
-    if (on("show-buildings") && this.bridges) solids.push(this.bridges.solids);
+    if (on("show-buildings") && faint > 0) {
+      if (this.bridges) solids.push(this.bridges.solids);
+      if (camera.height < BIG_THINGS) {
+        // From below the street the railway above it is only in the way.
+        const over = this.viaducts.filter((v) => isSeen(v.floor, Math.max(0, floor)));
+        for (const c of [...this.crossings, ...over]) {
+          if (visible(c.bounds)) solids.push(c.mesh);
+        }
+      }
+    }
+    if (on("show-things") && camera.height < STOPS) {
+      for (const s of this.stops) {
+        if (visible(s.bounds) && isSeen(s.floor, Math.max(0, floor))) solids.push(s.mesh);
+      }
+    }
+    const ride = (wanted: (own: number) => boolean): Mesh => {
+      const data = this.rides.at(this.moment, view, wanted);
+      this.riding.count = data.byteLength / SOLID_BYTES;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.riding.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      return this.riding;
+    };
+    const riding = on("show-cars") && camera.height < RIDES;
+    if (riding && floor >= 0) solids.push(ride((own) => isSeen(own, floor)));
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {
@@ -578,9 +805,52 @@ export class CityView {
       const p = begin(this.programs.glow);
       gl.uniform1f(p.at("uGlow"), glow);
       for (const t of things) copies(t.glows, this.square.count);
+      for (const s of this.stopGlows) if (visible(s.bounds)) copies(s.mesh, this.square.count);
       gl.depthMask(true);
     }
+    if (floor < 0) {
+      // The metro lies over all that, in the light of its own lamps.
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.BLEND);
+      this.metro();
+      const people = on("show-people") && camera.height < numberOf(look, "detail-distance");
+      // The floor you are on is lit. What lies deeper is darker, so one is never mistaken for the other.
+      for (const lit of [true, false]) {
+        const wanted = (own: number) => isSeen(own, floor) && (own === floor) === lit;
+        const lamps = lit ? 1 : floor === -1 ? UNDER_HALLS : DEEPER;
+        [tint, dark] = [[1.12 * lamps, 1.04 * lamps, lamps], lamps];
+        begin(this.programs.solid);
+        for (const m of this.below) {
+          if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, this.box.count);
+        }
+        if (riding) copies(ride(wanted), this.box.count);
+        if (!people) continue;
+        const p = begin(this.programs.sprite);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.sheet);
+        gl.uniform1i(p.at("uSheet"), 0);
+        gl.uniform1f(p.at("uGrow"), 1);
+        for (const w of this.waiting) {
+          if (wanted(w.floor) && near(w.bounds)) copies(w.mesh, this.square.count);
+        }
+      }
+    }
     gl.bindVertexArray(null);
+  }
+
+  /** Builds the metro of the islands that have none yet. Only when someone looks at it. */
+  private metro() {
+    const { gl } = this;
+    for (const t of this.transit.slice(this.dug)) {
+      const bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
+      for (const { floor, data } of undergroundSolids(t)) {
+        this.below.push({ mesh: makeMesh(gl, data, SOLID_FIELDS, this.box), bounds, floor });
+      }
+      for (const { floor, data } of waiting(t, this.terrain)) {
+        this.waiting.push({ mesh: makeMesh(gl, data, SPRITE_FIELDS, this.square), bounds, floor });
+      }
+    }
+    this.dug = this.transit.length;
   }
 
   private fillSea(view: Bounds) {

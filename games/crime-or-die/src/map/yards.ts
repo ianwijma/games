@@ -7,6 +7,7 @@ import { band, type Extras, type Point } from "./extras";
 import { clamp, type Rng } from "./num";
 import { type Box, extent, holds, type Poly } from "./poly";
 import { ZONES } from "./settings";
+import type { Theme, UseName } from "./themes";
 import { PARKING, PATH, ROAD, SPORT, SPOT, type SpotName } from "./types";
 
 /** A building in the lot's own directions: `u` along the street, `v` away from it. */
@@ -96,8 +97,10 @@ export class Yard {
   }
 
   ground([u0, u1, v0, v1]: Area, kind: number) {
-    const part = band(this.lot, this.ux, this.uy, u0, u1);
-    this.out.path(band(part, -this.uy, this.ux, v0, v1), kind);
+    const part = band(band(this.lot, this.ux, this.uy, u0, u1), -this.uy, this.ux, v0, v1);
+    // On a lot the tags are roads. On a path they would be the walls of a pier.
+    part.tag.fill(0);
+    this.out.path(part, kind);
   }
 
   /** Behind the building, or most of the lot when there is none. */
@@ -446,8 +449,9 @@ function farm(y: Yard) {
 
 /** Uses of an open lot, with how often they come up per zone. */
 type Use = (y: Yard, room: Walls | null) => void;
-const USES: [Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
+const USES: [UseName, Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
   [
+    "car-park",
     carPark,
     {
       downtown: 42,
@@ -459,31 +463,43 @@ const USES: [Use, Partial<Record<(typeof ZONES)[number], number>>][] = [
     },
   ],
   [
+    "building-site",
     buildingSite,
     { downtown: 24, waterfront: 14, "rich-side": 20, "poor-side": 12, suburbs: 16, industry: 10 },
   ],
-  [square, { downtown: 24, "rich-side": 30, "leisure-coast": 14 }],
-  [market, { waterfront: 30, "poor-side": 12, "leisure-coast": 22 }],
-  [junkyard, { "poor-side": 14, industry: 30, waterfront: 8 }],
-  [playground, { "rich-side": 20, "poor-side": 14, suburbs: 34, "leisure-coast": 12 }],
-  [streetCourt, { "poor-side": 18, downtown: 6, suburbs: 10 }],
-  [tennis, { "rich-side": 24, suburbs: 10, "leisure-coast": 10 }],
-  [allotments, { suburbs: 30, "rich-side": 10 }],
-  [containerYard, { industry: 40, waterfront: 14 }],
-  [filling, { downtown: 5, "poor-side": 8, suburbs: 9, industry: 8, "leisure-coast": 10 }],
-  [cropField, { countryside: 100 }],
+  ["square", square, { downtown: 24, "rich-side": 30, "leisure-coast": 14 }],
+  ["market", market, { waterfront: 30, "poor-side": 12, "leisure-coast": 22 }],
+  ["junkyard", junkyard, { "poor-side": 14, industry: 30, waterfront: 8 }],
+  [
+    "playground",
+    playground,
+    { "rich-side": 20, "poor-side": 14, suburbs: 34, "leisure-coast": 12 },
+  ],
+  ["street-court", streetCourt, { "poor-side": 18, downtown: 6, suburbs: 10 }],
+  ["tennis", tennis, { "rich-side": 24, suburbs: 10, "leisure-coast": 10 }],
+  ["allotments", allotments, { suburbs: 30, "rich-side": 10 }],
+  ["container-yard", containerYard, { industry: 40, waterfront: 14 }],
+  [
+    "filling",
+    filling,
+    { downtown: 5, "poor-side": 8, suburbs: 9, industry: 8, "leisure-coast": 10 },
+  ],
+  ["crop-field", cropField, { countryside: 100 }],
 ];
 
-/** Finds a use for a lot without a building. `room` is the biggest rectangle that fits on it. */
-export function fillLot(y: Yard, zone: number, room: Walls | null) {
+/**
+ * Finds a use for a lot without a building. `room` is the biggest rectangle that fits on it, `more`
+ * what the theme of the district adds.
+ */
+export function fillLot(y: Yard, zone: number, room: Walls | null, more: Theme["uses"] = {}) {
   const name = ZONES[zone] as (typeof ZONES)[number];
   const small = !room || room.width < 16 || room.depth < 16;
   if (small && name !== "countryside") return scrap(y, zone);
-  const weights = USES.map(([, zones]) => zones[name] ?? 0);
+  const weights = USES.map(([use, , zones]) => (zones[name] ?? 0) + (more[use] ?? 0));
   let roll = y.rng.next() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < USES.length; i++) {
     roll -= weights[i] as number;
-    if (roll < 0) return (USES[i] as (typeof USES)[number])[0](y, room);
+    if (roll < 0) return (USES[i] as (typeof USES)[number])[1](y, room);
   }
 }
 

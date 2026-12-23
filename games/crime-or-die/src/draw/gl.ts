@@ -114,6 +114,65 @@ export function dropMesh(gl: WebGL2RenderingContext, mesh: Mesh) {
   gl.deleteBuffer(mesh.buffer);
 }
 
+/** A rectangle of the map, in metres. */
+export interface Bounds {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** A square piece of a layer, so what is off the screen is not drawn. */
+export interface Tile {
+  /** Only valid until the next tile: they all use the same memory. */
+  data: Uint8Array<ArrayBuffer>;
+  bounds: Bounds;
+}
+
+/** The side of a tile in metres. A very big island gets bigger ones, not thousands of them. */
+export const tileSide = (size: number): number => Math.max(1000, size / 8);
+
+/**
+ * Sorts `count` things into tiles by where they are and works out one tile at a time. Every point
+ * takes `stride` bytes and begins with its x and y.
+ */
+export function* tilesOf(
+  count: number,
+  at: (i: number) => readonly [number, number],
+  side: number,
+  stride: number,
+  draw: (out: Packer, i: number) => void,
+): Generator<Tile> {
+  const tiles = new Map<number, number[]>();
+  for (let i = 0; i < count; i++) {
+    const [x, y] = at(i);
+    const key = Math.floor(x / side) * 65_536 + Math.floor(y / side);
+    const list = tiles.get(key);
+    if (list) list.push(i);
+    else tiles.set(key, [i]);
+  }
+  const out = new Packer();
+  for (const list of tiles.values()) {
+    out.clear();
+    for (const i of list) draw(out, i);
+    if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), stride) };
+  }
+}
+
+/** The rectangle round all points of a mesh. */
+export function boundsIn(data: Uint8Array<ArrayBuffer>, stride: number): Bounds {
+  const all = new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (let i = 0; i < all.length; i += stride / 4) {
+    const [x, y] = [all[i] as number, all[i + 1] as number];
+    if (x < b.x0) b.x0 = x;
+    if (x > b.x1) b.x1 = x;
+    if (y < b.y0) b.y0 = y;
+    if (y > b.y1) b.y1 = y;
+  }
+  return b;
+}
+
 /** Collects numbers and bytes side by side, growing as needed. */
 export class Packer {
   private buffer = new ArrayBuffer(1 << 14);
@@ -144,6 +203,10 @@ export class Packer {
   }
   get size() {
     return this.length;
+  }
+  /** Starts again in the same memory. What `done` gave out before is overwritten. */
+  clear() {
+    this.length = 0;
   }
   done(): Uint8Array<ArrayBuffer> {
     return new Uint8Array(this.buffer, 0, this.length);

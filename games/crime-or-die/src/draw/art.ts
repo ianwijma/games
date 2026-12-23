@@ -135,6 +135,9 @@ const farm: Look = {
   roof: 2,
 };
 
+/** The same roof on every building of this design. */
+const one = (c: Rgb): Look["roofs"] => [c, c, c];
+
 const PAINT: Record<string, Look> = {
   tower: base,
   "slab-tower": {
@@ -518,6 +521,96 @@ const PAINT: Record<string, Look> = {
     lit: 1,
     roof: 1,
   },
+  terminal: {
+    ...pale,
+    wall: [0.5, 0.5, 0.54],
+    roofs: [
+      [0.52, 0.52, 0.58],
+      [0.52, 0.52, 0.58],
+      [0.52, 0.52, 0.58],
+    ],
+    trim: [0.86, 0.86, 0.9],
+    bay: 5,
+    glass: 0.8,
+    floor: 5,
+    lit: 1.7,
+  },
+  concourse: {
+    ...pale,
+    wall: [0.46, 0.47, 0.52],
+    roofs: [
+      [0.47, 0.49, 0.56],
+      [0.47, 0.49, 0.56],
+      [0.47, 0.49, 0.56],
+    ],
+    trim: [0.8, 0.82, 0.88],
+    glass: 0.84,
+    lit: 1.7,
+  },
+  hangar: {
+    ...works,
+    wall: [0.38, 0.41, 0.46],
+    roofs: [
+      [0.42, 0.45, 0.5],
+      [0.36, 0.42, 0.44],
+      [0.46, 0.44, 0.44],
+    ],
+    trim: [0.78, 0.6, 0.34],
+    bay: 0,
+  },
+  "control-tower": {
+    ...pale,
+    wall: [0.52, 0.5, 0.54],
+    trim: [0.84, 0.8, 0.78],
+    bay: 0,
+    lit: 1.7,
+    roof: 0,
+  },
+  // The places a player looks for: one clear colour each, so you know the roof.
+  bank: { ...pale, wall: [0.56, 0.52, 0.4], roofs: one([0.3, 0.46, 0.34]), trim: [0.9, 0.8, 0.5] },
+  safehouse: { ...brick, roofs: one([0.42, 0.3, 0.5]), trim: [0.86, 0.7, 0.94], roof: 0 },
+  hospital: {
+    ...pale,
+    wall: [0.66, 0.66, 0.68],
+    roofs: one([0.62, 0.62, 0.66]),
+    trim: [0.92, 0.4, 0.4],
+    lit: 1.7,
+    roof: 0,
+  },
+  "police-station": {
+    ...pale,
+    wall: [0.4, 0.44, 0.56],
+    roofs: one([0.24, 0.32, 0.54]),
+    trim: [0.7, 0.8, 1],
+    lit: 1.6,
+    roof: 0,
+  },
+  "chop-shop": { ...works, roofs: one([0.44, 0.34, 0.26]), trim: [0.86, 0.56, 0.3] },
+  respray: {
+    ...works,
+    wall: [0.36, 0.48, 0.52],
+    roofs: one([0.3, 0.5, 0.54]),
+    trim: [0.96, 0.5, 0.7],
+  },
+  store: {
+    ...pale,
+    wall: [0.5, 0.4, 0.3],
+    roofs: one([0.54, 0.4, 0.24]),
+    trim: [1, 0.76, 0.36],
+    roof: 0,
+  },
+  mall: {
+    ...pale,
+    wall: [0.56, 0.5, 0.52],
+    roofs: [
+      [0.5, 0.48, 0.54],
+      [0.54, 0.48, 0.5],
+      [0.46, 0.48, 0.54],
+    ],
+    trim: [0.92, 0.5, 0.62],
+    bay: 6,
+    lit: 1.8,
+  },
   greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
 };
 
@@ -578,6 +671,22 @@ const SURFACES = {
   coal: [0.15, 0.13, 0.17],
   ore: [0.38, 0.22, 0.17],
   track: [0.5, 0.24, 0.2],
+  river: [0.08, 0.15, 0.26],
+  concrete: [0.42, 0.4, 0.44],
+  slope: [0.36, 0.34, 0.39],
+  puddle: [0.2, 0.24, 0.31],
+  ramp: [0.31, 0.28, 0.34],
+  hay: [0.45, 0.42, 0.25],
+  rapeseed: [0.62, 0.53, 0.17],
+  maize: [0.17, 0.29, 0.13],
+  vines: [0.36, 0.28, 0.21],
+  orchard: [0.24, 0.35, 0.2],
+  tulips: [0.52, 0.28, 0.36],
+  taxi: [0.235, 0.205, 0.285],
+  shoulder: [0.31, 0.29, 0.31],
+  marking: [0.88, 0.66, 0.24],
+  pit: [0.42, 0.34, 0.27],
+  pitwall: [0.3, 0.23, 0.2],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -600,10 +709,11 @@ export const LOT_SURFACE = surfaces(
   "plaza",
   "field",
   "park",
+  "grass",
 );
 
 /** The ground of each kind of park, in the order of `PARK`. */
-export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park");
+export const PARK_SURFACE = surfaces("park", "meadow", "park", "wood", "park", "lawn", "lawn");
 
 /** In the order of `PATH`. */
 export const PATH_SURFACE = surfaces(
@@ -634,6 +744,25 @@ export const PATH_SURFACE = surfaces(
   "wall",
   "grass",
   "track",
+  "river",
+  "wall",
+  "rock",
+  "concrete",
+  "slope",
+  "puddle",
+  "ramp",
+  "asphalt",
+  "hay",
+  "rapeseed",
+  "maize",
+  "vines",
+  "orchard",
+  "tulips",
+  "taxi",
+  "shoulder",
+  "marking",
+  "pit",
+  "pitwall",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */
@@ -647,6 +776,7 @@ export const ZONE_COLOURS: Rgb[] = [
   [0.95, 0.52, 0.74],
   [0.55, 0.68, 0.3],
   [0.25, 0.72, 0.38],
+  [0.42, 0.62, 0.92],
 ];
 
 /** Light over the day: hour, colour of the light, how dark it is (0 to 1). */

@@ -1,10 +1,19 @@
 /** Step 6: blocks become lots, and every lot gets one building that lies fully inside it. */
-import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
+import { layAirport } from "./airground";
+import { fenced, type Raise } from "./airport";
+import { dressWaters } from "./banks";
+import { layStation } from "./busstation";
+import { DESIGNS, type Design, LANDMARK, pickDesign, pickThemed } from "./designs";
 import { band, Extras, type Point } from "./extras";
+import { farmRules, layFarm, styleOf } from "./farms";
 import { layHarbour } from "./harbour";
+import { layPeak, wildLot } from "./hilltop";
 import { cityRadiusAt, type Plan } from "./islands";
+import { layLandmark } from "./landmarks";
 import { atan2, clamp, Rng } from "./num";
+import { overheadOf } from "./overhead";
 import { layPark, parkRules } from "./parks";
+import { type Candidate, choosePlaces, JOBS } from "./places";
 import {
   area,
   centroid,
@@ -14,39 +23,34 @@ import {
   inset,
   type Poly,
   PolyList,
-  type PolySet,
+  polyAt,
   spanAt,
   tightBox,
 } from "./poly";
-import { numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
+import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
 import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
+import { heightAt } from "./terrain";
+import { THEMES, type Theme } from "./themes";
 import {
   type Bridge,
   BUILDING,
   BUILDING_STRIDE,
   type Built,
   type Coast,
+  type Ground,
   PARK,
   PATH,
+  type Place,
   ROAD,
   SPOT,
+  type Terrain,
+  type Widths,
 } from "./types";
 import { dressAlley, dressYard, fillLot, Yard } from "./yards";
 
-/** One polygon out of a set. */
-export function polyAt(set: PolySet, i: number): Poly {
-  const from = set.start[i] as number;
-  const to = set.start[i + 1] as number;
-  const p: Poly = { x: [], y: [], tag: [] };
-  for (let k = from; k < to; k++) {
-    p.x.push(set.xy[k * 2] as number);
-    p.y.push(set.xy[k * 2 + 1] as number);
-    p.tag.push(set.tag[k] as number);
-  }
-  return p;
-}
+export { polyAt };
 
 interface ZoneRules {
   floorsMin: number;
@@ -79,6 +83,23 @@ function rulesFor(settings: Settings, zone: number): ZoneRules {
   };
 }
 
+/** The rules of a zone, with what the theme of the district says instead. */
+const withTheme = (r: ZoneRules, t: Theme): ZoneRules => ({
+  ...r,
+  empty: t.empty ?? r.empty,
+  alleys: t.alleys ?? r.alleys,
+  courts: t.courts ?? r.courts,
+  floorsMax: Math.max(r.floorsMin, r.floorsMax * (t.tall ?? 1)),
+  floorsMin: r.floorsMin * Math.min(1, t.tall ?? 1),
+});
+
+const COUNTRY = ZONES.indexOf("countryside");
+const RICH = ZONES.indexOf("rich-side");
+/** What stands on a hillside, the first one most. */
+const HILLSIDE = ["villa", "corner-house", "bungalow", "house-garage"].map((name) =>
+  DESIGNS.findIndex((d) => d.name === name),
+);
+
 /** Next to a highway it is a verge with a crash barrier instead of a pavement. */
 export const pavementOf = (tag: number, pavement: number, zone = -1): number => {
   if (tag === ROAD.highway) return pavement * 1.4;
@@ -87,7 +108,7 @@ export const pavementOf = (tag: number, pavement: number, zone = -1): number => 
   return pavement * Math.max(tag === ROAD.boulevard ? 1.6 : 1, shops);
 };
 /** How wide the pavement is in each zone, compared with a normal one, in the order of `ZONES`. */
-const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1];
+const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1, 1];
 /** Zones where shops with a car park in front come up on any lot. */
 const MALLS = [3, 5, 6];
 
@@ -163,12 +184,14 @@ export function buildLots(
   plan: Plan,
   coasts: Coast[],
   bridges: Bridge[],
-  blocks: PolySet,
+  ground: Ground,
+  terrain: Terrain,
+  widths: Widths,
   seed: number,
   pavement: number,
 ): Built {
   const rng = new Rng(seed, 40, plan.index);
-  const rules = ZONES.map((_, z) => (z === PARKS ? null : rulesFor(settings, z)));
+  const rules = ZONES.map((_, z) => (z === PARKS || z === AIRPORT ? null : rulesFor(settings, z)));
   const alley = numberOf(settings, "alley-width");
   const skyline = numberOf(settings, "skyline") / 100;
   const tall = plan.index === 0 ? 1 : numberOf(settings, "small-island-height") / 100;
@@ -199,12 +222,28 @@ export function buildLots(
   /** Per building: its block. */
   const blockOf: number[] = [];
   let blockNow = 0;
+  /** This block is countryside on a slope: villas and woods instead of farms. */
+  let hilly = false;
+  const hillDice = new Rng(seed, 50, plan.index);
+  const hillWoods = numberOf(settings, "hill-woods");
+  const farmland = farmRules(settings);
+  const fieldDice = new Rng(seed, 51, plan.index);
+  const themeDice = new Rng(seed, 53, plan.index);
+  /** The theme of the block that is being built, as a place in `THEMES`. */
+  let themeNow = -1;
+  /** Buildings that could become a bank, a hospital, a store… */
+  const candidates: Candidate[] = [];
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
   const coast = coasts[plan.index] as Coast;
   const sea = new Land(coasts, plan.index);
-  dressShore(extras, settings, coast, bridges, sea, new Rng(seed, 43, plan.index));
-  layHarbour(extras, settings, coast, bridges, sea, new Rng(seed, 44, plan.index));
+  const { blocks, waters } = ground;
+  const overhead = overheadOf(ground.transit);
+  const shoreDice = new Rng(seed, 43, plan.index);
+  dressShore(extras, settings, coast, bridges, waters, sea, plan.airport, shoreDice);
+  layHarbour(extras, settings, coast, bridges, waters, sea, new Rng(seed, 44, plan.index));
+  dressWaters(extras, settings, ground, widths, sea, new Rng(seed, 48, plan.index));
+  const shorePaths = extras.pathCount;
 
   const addLot = (lot: Poly, zone: number, building: number, park: number, firstPath: number) => {
     lots.push(lot, zone);
@@ -251,12 +290,25 @@ export function buildLots(
     }
     const x = u * ux - v * uy;
     const y = u * uy + v * ux;
+    // The railway turns round over this lot. It stays open, like the ones under a real viaduct.
+    if (overhead.over(x, y, ux, uy, width, deep)) return false;
     const dx = x - plan.x;
     const dy = y - plan.y;
     const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx)) / middle;
     const centre = zone === 0 ? 1 - skyline * clamp(far, 0, 1) : 1;
     const dice = rng.next();
     const top = Math.max(r.floorsMin, r.floorsMax * tall);
+    if (kind < 0 && hilly && variety > 0) {
+      const pick = rng.next() < 0.36 ? 0 : 1 + rng.int(HILLSIDE.length - 1);
+      kind = HILLSIDE[pick] as number;
+      // Never three the same in a row.
+      if (last[0] === kind && last[1] === kind)
+        kind = HILLSIDE[(pick + 1) % HILLSIDE.length] ?? kind;
+    }
+    const own = THEMES[themeNow];
+    if (kind < 0 && own && variety > 0 && themeDice.next() < own.share) {
+      kind = pickThemed(themeNow, width, deep, last, themeDice);
+    }
     if (kind < 0) kind = pickDesign(zone, width, deep, variety, last, rng);
     last = [kind, last[0]];
     const design = DESIGNS[kind] as Design;
@@ -282,7 +334,11 @@ export function buildLots(
         depth: at(BUILDING.depth),
       };
       const design = DESIGNS[kinds[kinds.length - 1] as number] as Design;
-      dressYard(new Yard(extras, lot, ux, uy, walls, dress), zone, design);
+      dressYard(new Yard(extras, lot, ux, uy, walls, dress), hilly ? RICH : zone, design);
+      return;
+    }
+    if (hilly) {
+      wildLot(new Yard(extras, lot, ux, uy, null, dress));
       return;
     }
     const room = roomIn(lot, ux, uy, 1, area(lot));
@@ -292,7 +348,7 @@ export function buildLots(
       width: room.hi - room.lo,
       depth: room.deep,
     };
-    fillLot(new Yard(extras, lot, ux, uy, null, dress), zone, free);
+    fillLot(new Yard(extras, lot, ux, uy, null, dress), zone, free, THEMES[themeNow]?.uses);
   };
 
   for (let b = 0; b < blocks.kind.length; b++) {
@@ -302,15 +358,101 @@ export function buildLots(
     const land = inset(kerb, (tag) => pavementOf(tag, pavement, zone));
     if (land.x.length < 3) continue;
     verge(kerb, zone);
-    const r = rules[zone];
+    const raise: Raise = (x, y, ux, uy, width, depth, height, design) => {
+      if (overhead.over(x, y, ux, uy, width, depth)) return;
+      buildings.push(x, y, ux, uy, width, depth, height, dress.next(), 0);
+      const kind = DESIGNS.findIndex((d) => d.name === design);
+      kinds.push(kind);
+      last = [kind, last[0]];
+      zones.push(zone);
+      blockOf.push(b);
+    };
+    if (zone === AIRPORT && plan.airport) {
+      const air = new Rng(seed, 49, plan.index);
+      const { inside, outside } = fenced(plan.airport, land);
+      const field = inside.sort((p, q) => area(q) - area(p))[0] ?? land;
+      const from = extras.pathCount;
+      layAirport(settings, extras, plan.airport, field, raise, air);
+      addLot(field, AIRPORT, -1, PARK.none, from);
+      // A green strip along the coast road, with room to stop and watch the planes.
+      for (const piece of outside) {
+        if (area(piece) < 300) continue;
+        const first = extras.pathCount;
+        extras.land = piece;
+        const calm = area(piece) > 20_000;
+        const park = calm
+          ? layPark(extras, piece, false, { ...parks, kinds: [0, 1, 2] }, air)
+          : PARK.green;
+        extras.land = null;
+        addLot(piece, PARKS, -1, park, first);
+      }
+      continue;
+    }
+    // A block that went over to the next zone does not follow the theme of its district.
+    const district = ground.districts[ground.blockDistrict[b] as number];
+    themeNow = district?.zone === zone ? district.theme : -1;
+    const theme = THEMES[themeNow];
+    const r = rules[zone] && theme ? withTheme(rules[zone], theme) : rules[zone];
+    const [hx, hy] = centroid(land);
+    hilly = zone === COUNTRY && plan.hill !== null && heightAt(terrain, hx, hy) > 9;
+    if (plan.hill && zone === COUNTRY) {
+      const from = extras.pathCount;
+      const [px, py] = plan.hill.peak;
+      if (holds(kerb, px, py) && area(land) > 6000) {
+        layPeak(extras, land, [px, py], hillDice);
+        addLot(land, zone, -1, PARK.green, from);
+        continue;
+      }
+      if (hilly && district?.landmark !== b && hillDice.next() * 100 < hillWoods) {
+        extras.land = land;
+        const park = layPark(extras, land, false, { ...parks, kinds: [0, 0, 1] }, hillDice);
+        extras.land = null;
+        addLot(land, zone, -1, park, from);
+        continue;
+      }
+    }
+    if (ground.station === b) {
+      const from = extras.pathCount;
+      layStation(extras, kerb, land, new Rng(seed, 55, plan.index));
+      addLot(land, zone, -1, PARK.none, from);
+      continue;
+    }
+    if (theme && district?.landmark === b) {
+      const from = extras.pathCount;
+      const dice = new Rng(seed, 52, plan.index * 1000 + b);
+      const before = [last[1], last[0]].map((k) => DESIGNS[k]?.name ?? "");
+      layLandmark(extras, land, theme.landmark, raise, dice, before);
+      addLot(land, zone, -1, PARK.landmark, from);
+      continue;
+    }
+    if (zone === COUNTRY && plan.theme < 0) {
+      // On a slope it is villas and rough grass, or now and then a vineyard.
+      const style = hilly
+        ? hillDice.next() < 0.35
+          ? "fruit"
+          : "small"
+        : styleOf(farmland, fieldDice);
+      if (style !== "small") {
+        const from = extras.pathCount;
+        const some = hilly ? { ...farmland, farms: farmland.farms / 2 } : farmland;
+        layFarm(extras, land, style, some, !tilted(land), raise, fieldDice);
+        addLot(land, zone, -1, PARK.farmland, from);
+        continue;
+      }
+    }
     if (!r) {
       const [cx, cy] = centroid(land);
       const dx = cx - plan.x;
       const dy = cy - plan.y;
       const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx));
       const from = extras.pathCount;
+      // Nobody plays football on a slope.
+      const [, walking, forest] = parks.kinds;
+      const fit: typeof parks = tilted(land)
+        ? { ...parks, kinds: [0, walking || 1, forest] }
+        : parks;
       extras.land = land;
-      const park = layPark(extras, land, far < middle * 1.7, parks, green);
+      const park = layPark(extras, land, far < middle * 1.7, fit, green);
       extras.land = null;
       addLot(land, PARKS, -1, park, from);
       continue;
@@ -318,7 +460,8 @@ export function buildLots(
     const box = tightBox(land);
     const deep = box.v1 - box.v0;
     const long = box.u1 - box.u0;
-    const rows = clamp(Math.round(deep / r.lotDepth), 1, 60);
+    // On the land every lot lies at a road.
+    const rows = clamp(Math.round(deep / r.lotDepth), 1, zone === COUNTRY ? 2 : 60);
     const columns = clamp(Math.round(long / r.lotWidth), 1, 400);
     /** Where the lots of every row meet: the same places in each row, so alleys run straight on. */
     const bounds: number[] = [];
@@ -447,15 +590,47 @@ export function buildLots(
           else furnish(site, zone, box.ux, box.uy, made);
         }
         addLot(lot, zone, made ? kinds.length - 1 : -1, PARK.none, from);
+        if (!made) continue;
+        const at = (k: number) => buildings[buildings.length - BUILDING_STRIDE + k] as number;
+        candidates.push({
+          building: kinds.length - 1,
+          x: at(BUILDING.x),
+          y: at(BUILDING.y),
+          zone,
+          size: at(BUILDING.width) * at(BUILDING.depth),
+          main: lot.tag.some((tag) => tag === ROAD.avenue || tag === ROAD.boulevard),
+          district: ground.blockDistrict[b] as number,
+        });
       }
     }
   }
   crown();
+  const places = choosePlaces(
+    settings,
+    plan,
+    coast,
+    ground,
+    bridges,
+    candidates.filter((c) => kinds[c.building] !== LANDMARK),
+    extras.tracks,
+    [coast.x, coast.y],
+    new Rng(seed, 54, plan.index),
+  );
+  /** Buildings with a job. Nothing else comes on their roof. */
+  const jobs = new Set<number>();
+  for (const p of places) {
+    if (p.kind === "jump" || p.kind === "ramp") {
+      const kind = p.kind === "jump" ? SPOT.ramptruck : SPOT.dirtramp;
+      extras.spot(kind, p.x, p.y, p.dx, p.dy, -(p.deep ?? 0));
+    } else if (p.kind === "jetty") extras.spot(SPOT.waterdoor, p.x, p.y, p.dx, p.dy);
+    else hire(p);
+  }
   let line: Poly = { x: [], y: [], tag: [] };
   let lineOf = -1;
   for (let b = 0; b < kinds.length; b++) {
     const at = (k: number) => buildings[b * BUILDING_STRIDE + k] as number;
     const zone = zones[b] as number;
+    if (zone === AIRPORT) continue;
     const house: House = {
       x: at(BUILDING.x),
       y: at(BUILDING.y),
@@ -491,7 +666,7 @@ export function buildLots(
     };
     const room = pavementOf(ROAD.street, pavement, zone) + garden;
     dressShops(extras, house, room, shopLife, free, shopDice);
-    dressRoof(extras, house, roofLife, roofThings, roofDice);
+    if (!jobs.has(b)) dressRoof(extras, house, roofLife, roofThings, roofDice);
   }
   return {
     index: plan.index,
@@ -503,10 +678,31 @@ export function buildLots(
     lotPark: Uint8Array.from(lotPark),
     paths: extras.paths.pack(),
     lotPaths: Uint32Array.from(lotPaths),
-    fields: Float32Array.from(extras.fields),
-    spots: Float32Array.from(extras.spots),
-    spotKind: Uint8Array.from(extras.spotKind),
+    shorePaths,
+    fields: extras.fields.take(),
+    spots: extras.spots.take(),
+    spotKind: extras.spotKind.take(),
+    places,
   };
+
+  /** Turns a building into a bank, a hospital and so on, with its sign on the roof. */
+  function hire(p: Place) {
+    const job = JOBS[p.kind];
+    if (!job) return;
+    const kind = DESIGNS.findIndex((d) => d.name === job.design);
+    kinds[p.building] = kind;
+    jobs.add(p.building);
+    buildings[p.building * BUILDING_STRIDE + BUILDING.height] = job.high;
+    // Always upright, whichever way the building stands.
+    extras.spot(SPOT[job.mark], p.x, p.y, 1, 0, job.high);
+  }
+
+  /** Does the ground climb more than a few metres from one end of this land to the other? */
+  function tilted(land: Poly): boolean {
+    if (!plan.hill) return false;
+    const heights = land.x.map((x, i) => heightAt(terrain, x, land.y[i] as number));
+    return Math.max(...heights) - Math.min(...heights) > 4;
+  }
 
   /** A crash barrier along every highway, on grass outside the dense parts of town. */
   function verge(kerb: Poly, zone: number) {

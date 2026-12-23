@@ -5,83 +5,89 @@ import {
   type Built,
   type City,
   DESIGNS,
+  heightAt,
   type Life,
   SPOT,
   SPOT_LIFE,
   SPOT_STRIDE,
   type SpotName,
+  type Terrain,
   THINGS,
   type Totals,
   thingsOnBlock,
   thingsOnLot,
 } from "../map/index";
-import { Packer } from "./gl";
+import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
 import { SPOT_PROPS, thingProp } from "./props";
 import { Solids } from "./solids";
 import { cellOf } from "./sprites";
 
-/** Side of a square patch of the map, in metres. Patches off the screen are not drawn. */
-export const BUILDING_PATCH = 1000;
+/** Side of a square patch of small things, in metres. Patches off the screen are not drawn. */
 export const THING_PATCH = 250;
 /** How far a shop awning hangs out, in metres. */
 const AWNING = 2;
 /** The skin of an awning. The others are in `Part`. */
 const CLOTH = 3;
 
-/** Every box of every building, sorted into patches. Per box: see `iPos`, `iSize`, `iMore`. */
-export function buildingPatches(b: Built): Map<string, Packer> {
-  const patches = new Map<string, Packer>();
-  for (let i = 0; i < b.buildingKind.length; i++) {
-    const at = (k: number) => b.buildings[i * BUILDING_STRIDE + k] as number;
-    const kind = b.buildingKind[i] as number;
-    const zone = b.buildingZone[i] as number;
-    const x = at(BUILDING.x);
-    const y = at(BUILDING.y);
-    const ux = at(BUILDING.ux);
-    const uy = at(BUILDING.uy);
-    const width = at(BUILDING.width);
-    const depth = at(BUILDING.depth);
-    const height = at(BUILDING.height);
-    const key = `${Math.floor(x / BUILDING_PATCH)},${Math.floor(y / BUILDING_PATCH)}`;
-    let out = patches.get(key);
-    if (!out) {
-      out = new Packer();
-      patches.set(key, out);
-    }
-    const parts = DESIGNS[kind]?.parts ?? [];
-    for (const part of parts) {
-      if (part.from && height < part.from) continue;
-      const u = ((part.x0 + part.x1) / 2 - 0.5) * width;
-      const v = ((part.y0 + part.y1) / 2 - 0.5) * depth;
-      const top = Math.min(part.z1 * height, part.cap ?? Infinity) + (part.up ?? 0);
-      const w = (part.x1 - part.x0) * width;
-      const d = (part.y1 - part.y0) * depth;
-      out.f(x + u * ux - v * uy, y + u * uy + v * ux);
-      // A turned part is the same box a quarter further round.
-      if (part.turned) out.f(-uy, ux, d, w);
-      else out.f(ux, uy, w, d);
-      out.f(
-        part.z0 * height,
-        top,
-        part.ridge ?? 0,
-        at(BUILDING.dice),
-        kind + 64 * (part.skin ?? 0),
-        (part.shop ? 1 + at(BUILDING.corner) : 0) + (part.turned ? 8 : 0) + 16 * zone,
-      );
-    }
-    for (const part of parts) {
-      if (!part.shop) continue;
-      // The awning over the shop windows, hanging out over the pavement.
-      const v = (part.y0 - 0.5) * depth - AWNING / 2;
-      const from = (part.x0 - 0.5) * width;
-      const to = (part.x1 - 0.5) * width;
-      const u = (from + to) / 2;
-      out.f(x + u * ux - v * uy, y + u * uy + v * ux, ux, uy, to - from - 1, AWNING);
-      out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 64 * CLOTH, 16 * zone);
-    }
+/** Bytes per box of a building. */
+const BOX_BYTES = 48;
+
+/** Every box of every building, sorted into tiles. Per box: see `iPos`, `iSize`, `iMore`. */
+export const buildingTiles = (b: Built, side: number): Generator<Tile> =>
+  tilesOf(
+    b.buildingKind.length,
+    (i) => {
+      const k = i * BUILDING_STRIDE;
+      return [b.buildings[k] as number, b.buildings[k + 1] as number];
+    },
+    side,
+    BOX_BYTES,
+    (out, i) => building(out, b, i),
+  );
+
+function building(out: Packer, b: Built, i: number) {
+  const at = (k: number) => b.buildings[i * BUILDING_STRIDE + k] as number;
+  const kind = b.buildingKind[i] as number;
+  const zone = b.buildingZone[i] as number;
+  const x = at(BUILDING.x);
+  const y = at(BUILDING.y);
+  const ux = at(BUILDING.ux);
+  const uy = at(BUILDING.uy);
+  const width = at(BUILDING.width);
+  const depth = at(BUILDING.depth);
+  const height = at(BUILDING.height);
+  const parts = DESIGNS[kind]?.parts ?? [];
+  for (const part of parts) {
+    if (part.from && height < part.from) continue;
+    const u = ((part.x0 + part.x1) / 2 - 0.5) * width;
+    const v = ((part.y0 + part.y1) / 2 - 0.5) * depth;
+    const top = Math.min(part.z1 * height, part.cap ?? Infinity) + (part.up ?? 0);
+    const w = (part.x1 - part.x0) * width;
+    const d = (part.y1 - part.y0) * depth;
+    out.f(x + u * ux - v * uy, y + u * uy + v * ux);
+    // A turned part is the same box a quarter further round.
+    if (part.turned) out.f(-uy, ux, d, w);
+    else out.f(ux, uy, w, d);
+    out.f(
+      part.z0 * height,
+      top,
+      part.ridge ?? 0,
+      at(BUILDING.dice),
+      kind + 64 * (part.skin ?? 0),
+      (part.shop ? 1 + at(BUILDING.corner) : 0) + (part.turned ? 8 : 0) + 16 * zone,
+    );
   }
-  return patches;
+  for (const part of parts) {
+    if (!part.shop) continue;
+    // The awning over the shop windows, hanging out over the pavement.
+    const v = (part.y0 - 0.5) * depth - AWNING / 2;
+    const from = (part.x0 - 0.5) * width;
+    const to = (part.x1 - 0.5) * width;
+    const u = (from + to) / 2;
+    out.f(x + u * ux - v * uy, y + u * uy + v * ux, ux, uy, to - from - 1, AWNING);
+    out.f(3.2, 3.6, 0, at(BUILDING.dice), kind + 64 * CLOTH, 16 * zone);
+  }
 }
 
 /** The corners of the one box that every building is made of: four walls, a roof, two gables. */
@@ -231,8 +237,8 @@ export function indexPatches(city: City): PatchIndex {
 }
 
 /** Cranes, ships and towers of one island: big enough to see from far away. */
-export function bigSolids(b: Built): Uint8Array<ArrayBuffer> {
-  const solids = new Solids();
+export function bigSolids(b: Built, terrain: Terrain): Uint8Array<ArrayBuffer> {
+  const solids = new Solids((x, y) => heightAt(terrain, x, y));
   for (let s = 0; s < b.spotKind.length; s++) {
     const prop = SPOTS[b.spotKind[s] as number] as Prop;
     if (!prop.big) continue;
@@ -270,7 +276,7 @@ export function thingPatch(
   const perKind = THINGS.map(() => new Packer());
   const shades = new Packer();
   const glows = new Packer();
-  const solids = new Solids();
+  const solids = new Solids((x, y) => heightAt(city.terrain, x, y));
   const picture = (
     look: SpriteLook,
     out: Packer,

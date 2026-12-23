@@ -22,8 +22,11 @@ import {
   WOOD,
   YELLOW,
 } from "./palette";
+import { CITY } from "./props-city";
 import { FUNFAIR } from "./props-fun";
 import { HARBOUR } from "./props-harbour";
+import { LANDMARKS } from "./props-landmarks";
+import { PLACES } from "./props-places";
 import { ROOFS, SHOPS } from "./props-shops";
 import { type Colour, PATTERN } from "./solids";
 
@@ -94,17 +97,6 @@ function carIn(zone: number, dice: number): Prop {
 }
 const LEISURE = ZONES.indexOf("leisure-coast");
 
-/** Glass at the back and on one side, a lit poster on the other. */
-const BUS_STOP: Prop = {
-  solids: (s) => {
-    s.box([-2, 2], [0.62, 0.74], [0, 2.4], GLASS);
-    s.box([-1.4, 1], [0.1, 0.5], [0.4, 0.55], WOOD);
-    s.box([1.9, 2.05], [-0.6, 0.7], [0.2, 2.3], [214, 232, 255], PATTERN.light);
-    s.box([-2.2, 2.2], [-0.7, 0.85], [2.4, 2.6], [84, 92, 122]);
-    s.box([-2.05, 2.05], [-0.55, 0.7], [2.6, 2.66], [116, 134, 168]);
-  },
-  glow: [190, 214, 255, 80, 9, 0],
-};
 const PHONE: Prop = {
   solids: (s, dice) => {
     const c = one([RED, [58, 92, 156], [70, 116, 96]] as Colour[], dice);
@@ -120,7 +112,6 @@ const STREET: Record<string, Prop> = {
   "street-trees": STREET_TREE,
   "park-bushes": BUSH,
   "garden-bushes": BUSH,
-  "bus-stops": BUS_STOP,
   planters: PLANTER,
   "street-lamps": LAMP,
   benches: BENCH,
@@ -146,12 +137,30 @@ export function thingProp(kind: number, zone: number, dice: number): Prop {
 /** What a thing with its own place looks like, by its name in `SPOT`. */
 export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...HARBOUR,
+  ...CITY,
   ...FUNFAIR,
   ...SHOPS,
   ...ROOFS,
+  ...LANDMARKS,
+  ...PLACES,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,
+  /** In rows in an orchard, some of them in blossom. */
+  fruittree: {
+    sprites: [
+      flat("tree", 5.2, 5.2, {
+        height: 3,
+        vary: 0.15,
+        shadow: true,
+        colours: [
+          [232, 250, 200],
+          [255, 240, 180],
+          [255, 214, 214],
+        ],
+      }),
+    ],
+  },
   bush: BUSH,
   person: PERSON,
   tent: {

@@ -19,9 +19,9 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | State                      | What                                                                                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Decided (rows 1 to 166)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
-| Open owner questions       | None. Small gaps with a proposed answer are in [Open points](#open-points).                                                                                   |
+| Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
-| Next                       | The [map generator](map-generator.md): chunk 1 is built, chunk 2 is the full map recipe (row 158).                                                            |
+| Next                       | The [map generator](map-generator.md): chunks 1 and 2 are built, chunk 3 is life and art (row 158), then a railway (row 183).                                 |
 
 ## Player journey
 
@@ -518,7 +518,9 @@ The owner chose its scheme C for the first version, not the scheme A it recommen
 | Heat            | Siren lights (row 144).                                                                                         |
 | Weapon and ammo | Small box above the main button, as drawn (row 144).                                                            |
 | Day clock       | Shaped like a phone. Tap it to open the phone menu (rows 139, 144).                                             |
-| Phone menu      | App tiles: hit list, wanted cars, transit map, team, chat, settings (rows 74, 86).                              |
+| Phone menu      | App tiles: hit list, wanted cars, transit, navigation, team, chat, settings (rows 74, 182).                     |
+| Transit app     | Point at where you want to go. It says where to walk, get on, change and get off (row 182).                     |
+| Navigation app  | The way over the road to a point on the map (row 182).                                                          |
 | Combo           | Shown live with the floating +$ (row 18).                                                                       |
 | Minimap         | Islands, streets, transit, bridges, safehouses, banking spots, teammates, the search circle. No fog. (proposed) |
 

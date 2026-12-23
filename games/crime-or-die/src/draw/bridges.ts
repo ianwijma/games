@@ -1,5 +1,5 @@
 /** Bridges: the deck with its road lines, and per kind of bridge what stands on it. */
-import { BRIDGES, type Bridge, ROAD, type Widths } from "../map/index";
+import { BRIDGES, type Bridge, type Crossing, ROAD, type Widths } from "../map/index";
 import { SURFACE } from "./art";
 import { Packer } from "./gl";
 import { OVER, quad } from "./ground";
@@ -119,6 +119,53 @@ export function bridgesMesh(
     build(solids, b, points, from, to, index);
   });
   return { decks: decks.done(), lines: lines.done(), solids: solids.out.done() };
+}
+
+/** What stands on the low bridges over a river or a channel. */
+export function crossingSolids(crossings: Crossing[], widths: Widths): Uint8Array<ArrayBuffer> {
+  const s = new Solids();
+  crossings.forEach((c, i) => {
+    const [ex, ey] = [c.bx - c.ax, c.by - c.ay];
+    const len = Math.hypot(ex, ey) || 1;
+    s.at(c.ax, c.ay, ex / len, ey / len);
+    const half = (widths[c.road] as number) / 2;
+    const edge = half + (c.road === ROAD.highway ? 1.4 : 2.8);
+    const paint = PAINT[(i * 3 + c.road) % PAINT.length] as Colour;
+    // A big road over wide water gets steel bows, a small one stone walls with posts.
+    const bows = c.road <= ROAD.boulevard && len > 70;
+    for (const side of [-1, 1]) {
+      const b = side * edge;
+      // Each side starts where the bank is, also when the road comes in at an angle.
+      const shift = b * c.skew;
+      s.at(c.ax + (ex / len) * shift, c.ay + (ey / len) * shift, ex / len, ey / len);
+      s.box([0, len], [b - 0.25, b + 0.25], [0, bows ? 0.9 : 1.1], bows ? RAIL : STONE);
+      for (const a of [0, len]) s.box([a - 1, a + 1], [b - 0.8, b + 0.8], [0, 2.2], STONE);
+      if (!bows) {
+        const posts = Math.max(1, Math.round(len / 14));
+        for (let k = 1; k < posts; k++) {
+          const a = (len * k) / posts;
+          s.box([a - 0.4, a + 0.4], [b - 0.45, b + 0.45], [0, 1.5], STONE);
+        }
+        continue;
+      }
+      const high = Math.min(11, len * 0.12);
+      const parts = 8;
+      const bow = (t: number) => 0.8 + high * 4 * t * (1 - t);
+      for (let k = 0; k < parts; k++) {
+        const [t, u] = [k / parts, (k + 1) / parts];
+        s.beam([len * t, b, bow(t)], [len * u, b, bow(u)], 0.9, paint, PATTERN.plain, 1);
+        if (k > 0) s.beam([len * t, b, 0.5], [len * t, b, bow(t)], 0.35, paint);
+      }
+    }
+    if (!bows) return;
+    s.at(c.ax, c.ay, ex / len, ey / len);
+    for (const t of [0.4, 0.6]) {
+      const z = 0.8 + Math.min(11, len * 0.12) * 4 * t * (1 - t);
+      const [a, shift] = [len * t, edge * c.skew];
+      s.beam([a - shift, -edge, z], [a + shift, edge, z], 0.6, paint);
+    }
+  });
+  return s.out.done();
 }
 
 const PAINT: Colour[] = [

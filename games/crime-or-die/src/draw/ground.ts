@@ -1,11 +1,29 @@
 /** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
-import { type Built, type Coast, type Ground, PARK, PATH, ROAD, type Widths } from "../map/index";
+import {
+  type Built,
+  type Coast,
+  type Crossing,
+  FADES,
+  type Ground,
+  heightAt,
+  PARK,
+  PATH,
+  ROAD,
+  ROWS,
+  Stream,
+  SUNK,
+  type Terrain,
+  type Water,
+  type Widths,
+} from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
-import { Packer } from "./gl";
+import { boundsIn, Packer, type Tile, tilesOf } from "./gl";
 
 const NO_ZONE = 255;
+/** In how many directions the rows of a field can run. */
+export const ROW_WAYS = 55;
 /** Width of the pavement along the beach, in metres. */
 const PROMENADE = 5;
 
@@ -43,21 +61,77 @@ const isRound = (p: Poly): boolean => {
   return true;
 };
 
-/** Fills a polygon. Shapes with dents are cut up ear by ear. */
-function fill(out: Packer, p: Poly, surface: number, zone: number) {
-  const n = p.x.length;
-  const tri = (a: number, b: number, c: number) =>
-    triangle(
-      out,
-      p.x[a] as number,
-      p.y[a] as number,
-      p.x[b] as number,
-      p.y[b] as number,
-      p.x[c] as number,
-      p.y[c] as number,
-      surface,
-      zone,
+const minus = (a: [number, number], b: [number, number]): [number, number] => [
+  a[0] - b[0],
+  a[1] - b[1],
+];
+
+/** On a hill no side of a triangle is longer than this, in metres, so the ground bends with it. */
+const HILL_STEP = 44;
+
+/**
+ * A triangle that follows the hills. Each side is cut in the middle on its own account, so two
+ * triangles next to each other always get the same points and no gap opens between them.
+ */
+function drape(
+  out: Packer,
+  land: Terrain,
+  corners: [number, number][],
+  surface: number,
+  zone: number,
+  guard = 12,
+) {
+  let side = -1;
+  let longest = HILL_STEP * HILL_STEP;
+  for (let i = 0; i < 3 && guard > 0; i++) {
+    const [ax, ay] = corners[i] as [number, number];
+    const [bx, by] = corners[(i + 1) % 3] as [number, number];
+    const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+    if (long <= longest) continue;
+    const hilly = [0.25, 0.5, 0.75].some(
+      (t) => heightAt(land, ax + (bx - ax) * t, ay + (by - ay) * t) > 0,
     );
+    if (!hilly) continue;
+    side = i;
+    longest = long;
+  }
+  const [a, b, c] = [0, 1, 2].map((k) => corners[(Math.max(0, side) + k) % 3]) as [
+    [number, number],
+    [number, number],
+    [number, number],
+  ];
+  if (side < 0) {
+    triangle(out, ...a, ...b, ...c, surface, zone);
+    return;
+  }
+  const middle: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  drape(out, land, [a, middle, c], surface, zone, guard - 1);
+  drape(out, land, [middle, b, c], surface, zone, guard - 1);
+}
+
+/** Asphalt under every hill: the slab under the whole city is flat and would lie too low there. */
+export function hillMesh(land: Terrain): Uint8Array<ArrayBuffer> {
+  const out = new Packer();
+  const up = (i: number, j: number) => land.up[j * land.wide + i] as number;
+  for (let j = 0; j + 1 < land.high; j++) {
+    for (let i = 0; i + 1 < land.wide; i++) {
+      if (up(i, j) + up(i + 1, j) + up(i, j + 1) + up(i + 1, j + 1) === 0) continue;
+      const [x0, y0] = [land.x + i * land.cell, land.y + j * land.cell];
+      const [x1, y1] = [x0 + land.cell, y0 + land.cell];
+      quad(out, [x0, y0, x1, y0, x1, y1, x0, y1], SURFACE.asphalt);
+    }
+  }
+  return out.done();
+}
+
+/** Fills a polygon. Shapes with dents are cut up ear by ear. */
+function fill(out: Packer, p: Poly, surface: number, zone: number, land: Terrain) {
+  const n = p.x.length;
+  const at = (k: number): [number, number] => [p.x[k] as number, p.y[k] as number];
+  const tri = (a: number, b: number, c: number) => {
+    if (land.wide > 0) drape(out, land, [at(a), at(b), at(c)], surface, zone);
+    else triangle(out, ...at(a), ...at(b), ...at(c), surface, zone);
+  };
   if (isRound(p)) {
     for (let i = 1; i < n - 1; i++) tri(0, i, i + 1);
     return;
@@ -258,10 +332,33 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
     (i) => [below(i), below(i)],
   );
   const road: Side = (i) => [at(city, i * 2), at(city, i * 2 + 1)];
+  // Behind it lies grass, or the concrete of the port. Marsh and paving lie on top of the grass, and
+  // end little by little: marsh in loose clumps, paving in a curve towards the road.
+  let round = 0;
+  for (let i = 0; i < n; i++) round += Math.hypot(...minus(road(i), road((i + 1) % n)));
+  const back = (s: number, metres: number) =>
+    soft((i) => (look(i).back === s ? 1 : 0), Math.max(1, Math.round((metres * n) / round)));
+  const [marsh, paved] = [back(SURFACE.reeds, 45), back(SURFACE.pavement, 75)];
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const top: Side = (i) => spot(i, wallTop(i));
+  strip(top, road, (i) => (look(i).back === SURFACE.quay ? SURFACE.quay : SURFACE.grass));
   strip(
-    (i) => spot(i, wallTop(i)),
+    top,
     road,
-    (i) => look(i).back,
+    (i) =>
+      of(marsh, i) + of(marsh, (i + 1) % n) > 0 && look(i).back !== SURFACE.quay
+        ? SURFACE.reeds
+        : -1,
+    (i) => [of(marsh, i) * 255, of(marsh, i) * 255],
+  );
+  strip(
+    (i) => {
+      const [[ax, ay], [bx, by]] = [top(i), road(i)];
+      const t = ease(Math.max(0, of(paved, i) * 2 - 1));
+      return [bx + (ax - bx) * t, by + (ay - by) * t];
+    },
+    road,
+    (i) => (of(paved, i) + of(paved, (i + 1) % n) > 0 ? SURFACE.pavement : -1),
   );
   // A promenade next to the coast road.
   const wide = (i: number) => {
@@ -287,53 +384,145 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
   return out.done();
 }
 
-function polysMesh(
+/** Bytes per point of everything that lies flat. */
+const POINT = 12;
+/** Bytes per point of a road line. */
+const LINE_POINT = 32;
+
+/** The first corner of polygon i. */
+const cornerOf = (set: PolySet, i: number): [number, number] => {
+  const k = (set.start[i] as number) * 2;
+  return [set.xy[k] as number, set.xy[k + 1] as number];
+};
+
+function polyTiles(
   set: PolySet,
+  land: Terrain,
+  side: number,
   surfaceOf: (kind: number, i: number) => number,
-  zoned = true,
-): Uint8Array<ArrayBuffer> {
-  const out = new Packer();
-  for (let i = 0; i < set.kind.length; i++) {
-    const kind = set.kind[i] as number;
-    fill(out, polyAt(set, i), surfaceOf(kind, i), zoned ? kind : NO_ZONE);
-  }
-  return out.done();
+) {
+  return tilesOf(
+    set.kind.length,
+    (i) => cornerOf(set, i),
+    side,
+    POINT,
+    (out, i) => {
+      const kind = set.kind[i] as number;
+      fill(out, polyAt(set, i), surfaceOf(kind, i), kind, land);
+    },
+  );
 }
 
-export const blocksMesh = (g: Ground) => polysMesh(g.blocks, () => SURFACE.pavement);
-export const lotsMesh = (b: Built) =>
-  polysMesh(b.lots, (zone, i) => {
+export const blockTiles = (g: Ground, land: Terrain, side: number) =>
+  polyTiles(g.blocks, land, side, () => SURFACE.pavement);
+export const lotTiles = (b: Built, land: Terrain, side: number) =>
+  polyTiles(b.lots, land, side, (zone, i) => {
     const park = b.lotPark[i] as number;
     return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
   });
 /** How far a pier stands above the water, in quarter metres. */
 const PIER_HIGH = 14;
 
-/** Alleys, piers, and the paths, ponds and fields in parks. */
-export function pathsMesh({ paths }: Built): Uint8Array<ArrayBuffer> {
+/**
+ * Alleys, piers, and the paths, ponds and fields in parks. The shore, the harbour and the rivers come
+ * first, as one piece: there the parts lie on top of each other over long distances.
+ */
+export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Tile> {
+  const { paths, shorePaths } = b;
   const out = new Packer();
-  for (let i = 0; i < paths.kind.length; i++) {
-    const kind = paths.kind[i] as number;
-    const p = polyAt(paths, i);
-    // The sides of a pier go down to the water. They lie under its deck.
-    const n = p.x.length;
-    for (let k = 0; k < n; k++) {
-      if (p.tag[k] !== 1) continue;
-      const j = (k + 1) % n;
-      const corner = (c: number, down: number) => {
-        out.f(p.x[c] as number, p.y[c] as number);
-        out.b(kind === PATH.rock ? SURFACE.rock : SURFACE.wall, NO_ZONE, 255, down);
-      };
-      corner(k, 0);
-      corner(j, 0);
-      corner(j, PIER_HIGH);
-      corner(k, 0);
-      corner(j, PIER_HIGH);
-      corner(k, PIER_HIGH);
-    }
-    fill(out, p, PATH_SURFACE[kind] as number, NO_ZONE);
+  for (let i = 0; i < shorePaths; i++) path(out, paths, i, land);
+  if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
+  yield* lotPathTiles(b, land, side, (kind) => !THIN.includes(kind));
+}
+
+/** Too thin to see from far away, and more than half of all there is to draw. */
+const THIN: number[] = [PATH.fence, PATH.picket, PATH.hedge, PATH.marking];
+/** Fences and hedges round the lots. They lie on top of everything of `pathTiles`. */
+export const fenceTiles = (b: Built, land: Terrain, side: number): Generator<Tile> =>
+  lotPathTiles(b, land, side, (kind) => THIN.includes(kind));
+
+function lotPathTiles(
+  { paths, lots, lotPaths, shorePaths }: Built,
+  land: Terrain,
+  side: number,
+  wanted: (kind: number) => boolean,
+): Generator<Tile> {
+  // All paths of one lot stay together, or a later one could end up under an earlier one.
+  const lotOf = new Int32Array(paths.kind.length).fill(-1);
+  for (let l = 0; l * 2 < lotPaths.length; l++) {
+    lotOf.fill(l, lotPaths[l * 2], lotPaths[l * 2 + 1]);
   }
-  return out.done();
+  const own: number[] = [];
+  for (let i = shorePaths; i < paths.kind.length; i++) {
+    if (wanted(paths.kind[i] as number)) own.push(i);
+  }
+  return tilesOf(
+    own.length,
+    (k) => {
+      const i = own[k] as number;
+      const lot = lotOf[i] as number;
+      return lot < 0 ? cornerOf(paths, i) : cornerOf(lots, lot);
+    },
+    side,
+    POINT,
+    (tile, k) => path(tile, paths, own[k] as number, land),
+  );
+}
+
+function path(out: Packer, paths: PolySet, i: number, land: Terrain) {
+  const kind = paths.kind[i] as number;
+  const p = polyAt(paths, i);
+  if (SUNK.includes(kind)) {
+    // Round shapes all of them, so a fan will do. The tags say how deep every corner lies.
+    const corner = (c: number) => {
+      const tag = p.tag[c] as number;
+      out.f(p.x[c] as number, p.y[c] as number);
+      out.b(PATH_SURFACE[kind] as number, NO_ZONE, tag >= FADES ? 0 : 255, tag % FADES);
+    };
+    for (let k = 1; k + 1 < p.x.length; k++) {
+      corner(0);
+      corner(k);
+      corner(k + 1);
+    }
+    return;
+  }
+  // The sides of a pier go down to the water. They lie under its deck.
+  const n = p.x.length;
+  for (let k = 0; k < n; k++) {
+    if (p.tag[k] !== 1) continue;
+    const j = (k + 1) % n;
+    const corner = (c: number, down: number) => {
+      out.f(p.x[c] as number, p.y[c] as number);
+      out.b(kind === PATH.rock ? SURFACE.rock : SURFACE.wall, NO_ZONE, 255, down);
+    };
+    corner(k, 0);
+    corner(j, 0);
+    corner(j, PIER_HIGH);
+    corner(k, 0);
+    corner(j, PIER_HIGH);
+    corner(k, PIER_HIGH);
+  }
+  fill(out, p, PATH_SURFACE[kind] as number, ROWS.includes(kind) ? rowsOf(p) : NO_ZONE, land);
+}
+
+/**
+ * Which way the rows of a field run: along its longest side. Goes where a zone would be, as 200 for
+ * the direction of x and 254 for almost half a turn.
+ */
+function rowsOf(p: Poly): number {
+  const n = p.x.length;
+  let long = 0;
+  let angle = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const dx = (p.x[j] as number) - (p.x[i] as number);
+    const dy = (p.y[j] as number) - (p.y[i] as number);
+    if (dx * dx + dy * dy <= long) continue;
+    long = dx * dx + dy * dy;
+    angle = Math.atan2(dy, dx);
+  }
+  const turn = (angle / Math.PI + 1) % 1;
+  return 200 + (Math.round(turn * ROW_WAYS) % ROW_WAYS);
 }
 
 /** One side of a block, with the half of the road that lies along it. */
@@ -388,19 +577,19 @@ function kerbsOf(g: Ground, widths: Widths): Kerb[] {
  */
 function middles(kerbs: Kerb[]): [number, number][][] {
   const CELL = 60;
-  const cells = new Map<string, number[]>();
+  const cells = new Map<number, number[]>();
   const mid = (k: Kerb, t: number): [number, number] => [
     k.ax + k.ux * t + k.uy * k.half,
     k.ay + k.uy * t - k.ux * k.half,
   ];
-  const cellsOf = (k: Kerb): Set<string> => {
-    const keys = new Set<string>();
+  const cellsOf = (k: Kerb): Set<number> => {
+    const keys = new Set<number>();
     const steps = Math.ceil(k.len / (CELL / 2));
     for (let s = 0; s <= steps; s++) {
       const [x, y] = mid(k, (k.len * s) / steps);
       for (const dx of [-3, 3]) {
         for (const dy of [-3, 3]) {
-          keys.add(`${Math.floor((x + dx) / CELL)},${Math.floor((y + dy) / CELL)}`);
+          keys.add(Math.floor((x + dx) / CELL) * 1e6 + Math.floor((y + dy) / CELL));
         }
       }
     }
@@ -441,12 +630,14 @@ function middles(kerbs: Kerb[]): [number, number][][] {
 /** How far a side reaches over the middle, so it can draw the whole middle line. */
 export const OVER = 0.5;
 
-/** The lines on the roads, taken from the kerbs, so they always fit the streets. */
-export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
-  const out = new Packer();
+/**
+ * The lines on the roads, taken from the kerbs, so they always fit the streets. Streets first and the
+ * main roads last, as one piece: where two meet, the bigger one keeps its lines.
+ */
+export function* roadTiles(g: Ground, widths: Widths, side: number): Generator<Tile> {
   const kerbs = kerbsOf(g, widths);
   const own = middles(kerbs);
-  const strip = (k: Kerb, from: number, to: number, middle: number) => {
+  const strip = (out: Packer, k: Kerb, from: number, to: number, middle: number) => {
     const wide = k.half + OVER * middle;
     const point = (along: number, across: number) => {
       out.f(k.ax + k.ux * along + k.uy * across, k.ay + k.uy * along - k.ux * across);
@@ -460,20 +651,98 @@ export function roadsMesh(g: Ground, widths: Widths): Uint8Array<ArrayBuffer> {
     point(to, wide);
     point(from, wide);
   };
-  // Small roads first: where two meet, the bigger one keeps its lines.
-  for (const road of [4, 3, 2, 1]) {
-    kerbs.forEach((k, i) => {
-      if (k.road !== road) return;
-      let at = 0;
-      for (const [from, to] of own[i] as [number, number][]) {
-        if (from > at) strip(k, at, from, 0);
-        strip(k, from, to, 1);
-        at = to;
-      }
-      if (at < k.len) strip(k, at, k.len, 0);
-    });
+  const lines = (out: Packer, i: number) => {
+    const k = kerbs[i] as Kerb;
+    let at = 0;
+    for (const [from, to] of own[i] as [number, number][]) {
+      if (from > at) strip(out, k, at, from, 0);
+      strip(out, k, from, to, 1);
+      at = to;
+    }
+    if (at < k.len) strip(out, k, at, k.len, 0);
+  };
+  const ofClass = (road: number) => [...kerbs.keys()].filter((i) => kerbs[i]?.road === road);
+  const streets = ofClass(ROAD.street);
+  yield* tilesOf(
+    streets.length,
+    (n) => {
+      const k = kerbs[streets[n] as number] as Kerb;
+      return [k.ax, k.ay];
+    },
+    side,
+    LINE_POINT,
+    (out, n) => lines(out, streets[n] as number),
+  );
+  const out = new Packer();
+  for (const w of g.waters) bankLines(out, w, g.crossings, widths);
+  for (const c of g.crossings) crossingLines(out, c, widths);
+  for (const road of [ROAD.avenue, ROAD.boulevard, ROAD.highway]) {
+    for (const i of ofClass(road)) lines(out, i);
   }
-  return out.done();
+  if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), LINE_POINT) };
+}
+
+/** The lines on a low bridge, from bank to bank. */
+function crossingLines(out: Packer, c: Crossing, widths: Widths) {
+  const [ex, ey] = [c.bx - c.ax, c.by - c.ay];
+  const len = Math.hypot(ex, ey) || 1;
+  const [nx, ny] = [-ey / len, ex / len];
+  const half = (widths[c.road] as number) / 2;
+  for (const side of [1, -1]) {
+    // One of the two halves draws the middle line.
+    const over = side === 1 ? OVER : 0;
+    const point = (t: number, kerb: boolean) => {
+      const off = kerb ? half * side : -over;
+      const a = t + (off * c.skew) / len;
+      out.f(c.ax + ex * a + nx * off, c.ay + ey * a + ny * off);
+      out.f(len * t, kerb ? 0 : half + over, len, half, len * t);
+      out.b(c.road, 0, 0, side === 1 ? 1 : 0);
+    };
+    point(0, true);
+    point(1, true);
+    point(1, false);
+    point(0, true);
+    point(1, false);
+    point(0, false);
+  }
+}
+
+/** The half of a road along a river that lies at the water. The blocks draw the other half. */
+function bankLines(out: Packer, w: Water, crossings: Crossing[], widths: Widths) {
+  const s = new Stream(w);
+  const half = (widths[w.road] as number) / 2;
+  const [from, town] = w.town;
+  for (const side of [1, -1]) {
+    const bank = w.banks[side > 0 ? 0 : 1];
+    const kerb = (at: number, across: number) => s.spot(at, side * (bank + across));
+    let along = 0;
+    const parts = 4;
+    for (let k = from * parts; k < town * parts; k++) {
+      const [a, b] = [k / parts, (k + 1) / parts];
+      const [ax, ay] = kerb(a, 0);
+      const [bx, by] = kerb(b, 0);
+      const len = Math.hypot(bx - ax, by - ay);
+      const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
+      const open = crossings.some((c) => {
+        const r = (widths[c.road] as number) / 2 + 6;
+        return Math.hypot(c.ax - mx, c.ay - my) < r || Math.hypot(c.bx - mx, c.by - my) < r;
+      });
+      if (!open) {
+        const point = (at: number, run: number, across: number) => {
+          out.f(...kerb(at, across));
+          out.f(run, across, 1e6, half, run);
+          out.b(w.road, 0, 0, 0);
+        };
+        point(a, along, 0);
+        point(b, along + len, 0);
+        point(b, along + len, half);
+        point(a, along, 0);
+        point(b, along + len, half);
+        point(a, along, half);
+      }
+      along += len;
+    }
+  }
 }
 
 /** The outer half of the coast road, which no block draws. */

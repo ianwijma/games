@@ -2,6 +2,7 @@
  * Every setting of the map, once. The panels, the link, "Surprise me" and the generator all read
  * this list, so a new setting is one new entry here plus the code that uses it.
  */
+import { LINE_FLOORS } from "./floors";
 
 export type Value = number | string | boolean;
 export type Settings = Record<string, Value>;
@@ -31,6 +32,8 @@ export interface ChoiceSetting extends Base {
   kind: "choice";
   value: string;
   options: { value: string; label: string }[];
+  /** Values that depend on the map, so they cannot be in the list. `pattern` is a regular expression. */
+  more?: { pattern: string; example: string; label: string };
 }
 export interface ToggleSetting extends Base {
   kind: "toggle";
@@ -53,9 +56,12 @@ export const ZONES = [
   "leisure-coast",
   "countryside",
   "parks",
+  "airport",
 ] as const;
 export type ZoneName = (typeof ZONES)[number];
 export const PARKS = 8;
+/** Not shared out like the other zones: `airport.ts` picks its place. */
+export const AIRPORT = 9;
 export const SUBURBS = 4;
 
 export const ZONE_LABELS: Record<ZoneName, string> = {
@@ -68,6 +74,7 @@ export const ZONE_LABELS: Record<ZoneName, string> = {
   "leisure-coast": "Leisure coast",
   countryside: "Countryside",
   parks: "Parks",
+  airport: "Airport",
 };
 
 type Extra = Partial<Pick<NumberSetting, "unit" | "hint" | "curve">>;
@@ -86,7 +93,8 @@ function num(
 }
 
 /** Starting values per zone, from docs/crime-or-die/map.md section 1. */
-const ZONE_START: Record<ZoneName, number[]> = {
+type Shared = Exclude<ZoneName, "airport">;
+const ZONE_START: Record<Shared, number[]> = {
   // share, floors min, floors max, block depth, block length, lot width, lot depth, cover, setback,
   // alleys between lots, empty, alley behind the lots, hidden courts
   downtown: [6, 10, 60, 112, 155, 56, 52, 92, 0, 45, 3, 45, 14],
@@ -96,7 +104,7 @@ const ZONE_START: Record<ZoneName, number[]> = {
   suburbs: [0, 1, 2, 112, 230, 40, 52, 26, 9, 10, 4, 10, 2],
   industry: [14, 1, 3, 250, 320, 120, 118, 55, 8, 0, 10, 0, 0],
   "leisure-coast": [7, 2, 8, 110, 170, 58, 52, 55, 3, 40, 5, 25, 5],
-  countryside: [7, 1, 2, 330, 420, 150, 150, 6, 24, 0, 45, 0, 0],
+  countryside: [7, 1, 2, 460, 620, 150, 150, 6, 24, 0, 45, 0, 0],
   parks: [8, 0, 0, 380, 420, 0, 0, 0, 0, 0, 0, 0, 0],
 };
 
@@ -147,7 +155,47 @@ SPORT_SETTINGS.push(
   ),
 );
 
-function zoneSettings(zone: ZoneName): Setting[] {
+/** What the countryside is used for. The lots and buildings of the zone are for small farms. */
+const FARM_SETTINGS: Setting[] = [
+  {
+    kind: "choice",
+    group: ZONE_LABELS.countryside,
+    name: "farmland",
+    label: "Farmland",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different kind per block" },
+      { value: "open", label: "Big open fields" },
+      { value: "hedges", label: "Smaller fields with hedges" },
+      { value: "strips", label: "Long strips with ditches" },
+      { value: "fruit", label: "Orchards, vines and greenhouses" },
+      { value: "small", label: "Many small farms" },
+    ],
+  },
+  num(ZONE_LABELS.countryside, "field-width", "Width of a field", 190, [80, 500], [30, 5000], 5, {
+    unit: "m",
+    hint: "In big open fields. The other kinds of farmland get smaller ones",
+  }),
+  num(ZONE_LABELS.countryside, "farms", "Blocks with a farm", 42, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "At 0% it is all land, without one house. Small farms and hills do not listen to this",
+  }),
+  num(
+    ZONE_LABELS.countryside,
+    "farm-tracks",
+    "Blocks with a dirt track",
+    70,
+    [0, 100],
+    [0, 100],
+    1,
+    {
+      unit: "%",
+      hint: "From road to road, straight through the fields",
+    },
+  ),
+];
+
+function zoneSettings(zone: Shared): Setting[] {
   const v = ZONE_START[zone];
   const at = (i: number) => v[i] as number;
   const g = ZONE_LABELS[zone];
@@ -157,10 +205,16 @@ function zoneSettings(zone: ZoneName): Setting[] {
       num(g, `${zone}-share`, "Share of the land", at(0), [0, 40], [0, 100], 1, { unit: "%" }),
     );
   }
+  const open = zone === "countryside" ? 2 : 1;
   out.push(
-    num(g, `${zone}-block-depth`, "Block depth", at(3), [60, 400], [20, 5000], 1, { unit: "m" }),
-    num(g, `${zone}-block-length`, "Block length", at(4), [60, 500], [20, 5000], 1, { unit: "m" }),
+    num(g, `${zone}-block-depth`, "Block depth", at(3), [60, 400 * open], [20, 5000], 1, {
+      unit: "m",
+    }),
+    num(g, `${zone}-block-length`, "Block length", at(4), [60, 500 * open], [20, 5000], 1, {
+      unit: "m",
+    }),
   );
+  if (zone === "countryside") out.push(...FARM_SETTINGS);
   if (zone === "parks") {
     return out.concat(
       PARK_SETTINGS,
@@ -343,6 +397,82 @@ export const MAP_SETTINGS: Setting[] = [
 
   {
     kind: "choice",
+    group: "River and channel",
+    name: "river-route",
+    label: "River",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different one per island" },
+      { value: "straight", label: "Straight past downtown" },
+      { value: "bend", label: "In a bend round downtown" },
+      { value: "across", label: "Right across the island" },
+      { value: "none", label: "No river" },
+    ],
+  },
+  num("River and channel", "river-width", "River width", 84, [30, 160], [12, 600], 2, {
+    unit: "m",
+    hint: "Small islands get a narrower one",
+  }),
+  num("River and channel", "river-park-width", "Park on one bank", 34, [7, 120], [0, 600], 1, {
+    unit: "m",
+  }),
+  num(
+    "River and channel",
+    "river-bridge-gap",
+    "Most between two bridges",
+    460,
+    [200, 900],
+    [100, 9000],
+    10,
+    {
+      unit: "m",
+    },
+  ),
+  num(
+    "River and channel",
+    "river-life",
+    "Boats, jetties and benches",
+    100,
+    [0, 200],
+    [0, 1000],
+    5,
+    {
+      unit: "%",
+    },
+  ),
+  {
+    kind: "choice",
+    group: "River and channel",
+    name: "channel-route",
+    label: "Storm channel",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different one per island" },
+      { value: "port", label: "Out at the port" },
+      { value: "side", label: "Out at another coast" },
+      { value: "arc", label: "In an arc round downtown" },
+      { value: "none", label: "No storm channel" },
+    ],
+  },
+  num("River and channel", "channel-width", "Storm channel width", 46, [24, 90], [14, 400], 2, {
+    unit: "m",
+  }),
+  num(
+    "River and channel",
+    "channel-ramp-gap",
+    "Between two ramps",
+    700,
+    [250, 1500],
+    [120, 9000],
+    10,
+    {
+      unit: "m",
+      hint: "Ramps to drive in and out of the storm channel",
+    },
+  ),
+
+  {
+    kind: "choice",
     group: "Main roads",
     name: "main-road-plan",
     label: "Main road plan",
@@ -352,6 +482,8 @@ export const MAP_SETTINGS: Setting[] = [
       { value: "loop-and-spokes", label: "Loop and spokes" },
       { value: "shore-ring", label: "Shore ring" },
       { value: "cross", label: "Cross" },
+      { value: "coastal-trunk", label: "Trunk along the coast" },
+      { value: "riverside", label: "Highways along the river" },
       { value: "main-street", label: "Main street" },
       { value: "none", label: "No plan, streets only" },
     ],
@@ -382,6 +514,96 @@ export const MAP_SETTINGS: Setting[] = [
   num("Main roads", "boulevard-width", "Boulevard width", 28, [10, 60], [4, 400], 1, { unit: "m" }),
   num("Main roads", "avenue-width", "Avenue width", 18, [8, 40], [4, 400], 1, { unit: "m" }),
 
+  num("Districts", "district-size", "Size of a district", 1.3, [0.4, 4], [0.05, 100], 0.1, {
+    unit: "km²",
+    hint: "Neighbouring blocks of one zone form a district with a name of its own",
+  }),
+  num("Districts", "district-themes", "Districts with a theme", 100, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "Such as Night Mile, Market Maze or Racecourse, each with its own buildings and landmark",
+  }),
+
+  num("Places", "bank-density", "Banks", 100, [25, 250], [0, 2000], 5, {
+    unit: "%",
+    hint: "At 100% a normal island has 4 to 6 and the main island 8 to 12",
+  }),
+  num("Places", "safehouses", "Safehouses on each island", 1, [0, 4], [0, 40], 1, {
+    hint: "At the water, with a jetty. The main island gets one more",
+  }),
+  num(
+    "Places",
+    "emergency-services",
+    "Hospitals and police stations",
+    100,
+    [0, 300],
+    [0, 3000],
+    10,
+    {
+      unit: "%",
+      hint: "At 100% one of each for every 8 km² of city",
+    },
+  ),
+  num("Places", "car-services", "Chop shop and respray", 1, [0, 4], [0, 60], 1, {
+    hint: "At 1 every island has one chop shop and two places for another colour",
+  }),
+  num("Places", "stores", "Stores", 100, [0, 300], [0, 3000], 10, {
+    unit: "%",
+    hint: "At 100% about five in a district downtown and two or three elsewhere",
+  }),
+  num("Places", "jumps", "Jumps", 4.5, [0, 8], [0, 200], 0.1, {
+    unit: "per km²",
+    hint: "Trucks with a ramp on main roads, and ramps of earth on farm tracks and in storm channels",
+  }),
+
+  {
+    kind: "choice",
+    group: "Transit",
+    name: "transit-mix",
+    label: "Trains and trams",
+    value: "mixed",
+    hint: "The last seven are the same on every island. Buses have a setting of their own",
+    options: [
+      { value: "mixed", label: "Every island its own mix" },
+      { value: "one-mix", label: "One mix for the whole map" },
+      { value: "tram-and-express-and-metro", label: "Trams, elevated trains and metro" },
+      { value: "tram", label: "Only trams" },
+      { value: "express", label: "Only elevated trains" },
+      { value: "metro", label: "Only the metro" },
+      { value: "tram-and-express", label: "Trams and elevated trains" },
+      { value: "tram-and-metro", label: "Trams and metro" },
+      { value: "express-and-metro", label: "Elevated trains and metro" },
+      { value: "none", label: "None" },
+    ],
+  },
+  ...(
+    [
+      ["tram", "Tram", 3, 8, 380, [200, 800], 2, ""],
+      ["express", "Elevated", 1, 5, 950, [500, 2000], 2, "Over the wide roads, on steel legs"],
+      ["metro", "Metro", 3, 8, 720, [450, 1800], 2, "Under the ground, also to the next island"],
+      ["bus", "Bus", 9, 30, 380, [200, 800], 6, "Until nearly every street lies near a stop"],
+    ] as const
+  ).flatMap(([name, label, lines, high, gap, [low, far], every, hint]) => [
+    num("Transit", `${name}-lines`, `${label} lines`, lines, [0, high], [0, 200], 1, {
+      hint: `On an island of 5.5 km. A bigger one gets more${hint && `. ${hint}`}`,
+    }),
+    num(
+      "Transit",
+      `${name}-stop-gap`,
+      `${label}: between two stops`,
+      gap,
+      [low, far],
+      [80, 9000],
+      10,
+      {
+        unit: "m",
+      },
+    ),
+    num("Transit", `${name}-every`, `${label}: one every`, every, [1, 15], [0.25, 240], 0.5, {
+      unit: "min",
+      hint: "In each direction of a line. The trip planner counts on it too",
+    }),
+  ]),
+
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),
   num("Streets", "pavement-width", "Pavement width", 3, [1, 12], [0, 100], 0.5, { unit: "m" }),
   num("Streets", "street-order", "Streets line up", 55, [0, 100], [0, 100], 1, {
@@ -391,6 +613,10 @@ export const MAP_SETTINGS: Setting[] = [
   num("Streets", "alley-width", "Alley width", 4, [1, 10], [0.5, 60], 0.5, { unit: "m" }),
   num("Streets", "pocket-parks", "Blocks that are a small park", 3, [0, 30], [0, 100], 1, {
     unit: "%",
+  }),
+  num("Streets", "zone-mixing", "Zones run into each other", 35, [0, 80], [0, 100], 1, {
+    unit: "%",
+    hint: "Blocks along the border of a zone that go over to the next one. At 0% a zone ends at a road",
   }),
 
   num(
@@ -432,7 +658,60 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
   }),
 
-  ...ZONES.flatMap(zoneSettings),
+  {
+    kind: "choice",
+    group: "Hills",
+    name: "hilliness",
+    label: "Hills",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different amount per island" },
+      { value: "none", label: "Flat" },
+      { value: "one-hill", label: "One hill" },
+      { value: "wedge", label: "Hills along one side" },
+      { value: "hilly", label: "Mostly hills" },
+    ],
+  },
+  num("Hills", "hill-height", "Height of a hill", 62, [15, 140], [0, 600], 1, {
+    unit: "m",
+    hint: "Downtown, the port, rivers and the airport always stay flat",
+  }),
+  num("Hills", "hill-steepness", "Steepest slope", 24, [8, 45], [1, 100], 1, {
+    unit: "%",
+    hint: "Metres up per 100 metres. A hill without room for that stays lower",
+  }),
+  num("Hills", "hill-road-bend", "Winding hill roads", 100, [0, 150], [0, 180], 5, { unit: "%" }),
+  num("Hills", "hill-woods", "Hillside that is forest", 45, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "The rest is villas and rough grass",
+  }),
+
+  num("Airport", "airports", "Airports", 1, [0, 3], [0, 400], 1, {
+    hint: "The main island gets the first one. An island without room for one gets none",
+  }),
+  {
+    kind: "choice",
+    group: "Airport",
+    name: "airport-layout",
+    label: "Kind of airport",
+    value: "mixed",
+    hint: "Without room for this kind you get a smaller one",
+    options: [
+      { value: "mixed", label: "What fits the size of the island" },
+      { value: "airfield", label: "Small airfield" },
+      { value: "strip", label: "One runway, curved terminal" },
+      { value: "crossed", label: "Two runways that cross" },
+      { value: "sea", label: "Runway in the sea" },
+      { value: "hub", label: "Big hub" },
+    ],
+  },
+  num("Airport", "airport-size", "Size", 100, [60, 160], [30, 300], 5, {
+    unit: "%",
+    hint: "At 100% it fits the island: a big city gets a big airport, a small one an airfield",
+  }),
+  num("Airport", "airport-life", "Planes and carts", 100, [0, 140], [0, 400], 5, { unit: "%" }),
+
+  ...ZONES.flatMap((zone) => (zone === "airport" ? [] : zoneSettings(zone))),
 
   many("street-lamps", "Street lamps", 40_000, 400_000),
   many("fire-hydrants", "Fire hydrants", 8_000, 1_000_000),
@@ -454,7 +733,6 @@ export const MAP_SETTINGS: Setting[] = [
     },
   ),
   many("people", "Places for a person", 25_000, 300_000),
-  many("bus-stops", "Bus stops", 1_200, 40_000),
   many("planters", "Planters", 5_000, 100_000),
   many("trash-bags", "Rubbish bags", 9_000, 200_000),
   many("phone-booths", "Phone booths", 1_200, 40_000),
@@ -469,8 +747,11 @@ export const MAP_SETTINGS: Setting[] = [
     [
       ["islands", "Islands and coast"],
       ["roads", "Main roads"],
+      ["hills", "Hills"],
       ["zones", "Zones"],
+      ["districts", "Districts"],
       ["streets", "Streets"],
+      ["transit", "Transit"],
       ["buildings", "Lots and buildings"],
       ["things", "Street things and green"],
     ] as const
@@ -504,6 +785,38 @@ export const LOOK_SETTINGS: Setting[] = [
   { kind: "toggle", group: "Show", name: "show-shadows", label: "Shadows", value: true },
   { kind: "toggle", group: "Show", name: "show-markings", label: "Road lines", value: true },
   { kind: "toggle", group: "Show", name: "show-names", label: "Names", value: true },
+  {
+    kind: "toggle",
+    group: "Show",
+    name: "show-places",
+    label: "Icons of places",
+    value: true,
+    hint: "Banks, safehouses, hospitals, police, stores and jumps",
+  },
+  {
+    kind: "toggle",
+    group: "Show",
+    name: "show-transit",
+    label: "Transit lines",
+    value: false,
+    hint: "Trams, elevated trains, metro and buses as coloured lines",
+  },
+  {
+    kind: "choice",
+    group: "Show",
+    name: "show-level",
+    label: "Look at",
+    value: "all",
+    hint: "Takes off everything above it. The arrows on the map do the same, line by line",
+    options: [
+      { value: "all", label: "Everything, with the roofs on" },
+      { value: "trains", label: "The elevated platforms" },
+      { value: "halls", label: "The halls above the street" },
+      { value: "street", label: "The street, with nothing above it" },
+      { value: "metro", label: "The halls of the metro" },
+    ],
+    more: { pattern: LINE_FLOORS, example: "metro-1", label: "One metro line" },
+  },
   { kind: "toggle", group: "Show", name: "show-zones", label: "Zone colours", value: false },
   num("Light", "time-of-day", "Time of day", 19.5, [0, 24], [0, 24], 0.25, { unit: "h" }),
   num("Light", "lamp-glow", "Lamp glow", 70, [0, 100], [0, 400], 1, { unit: "%" }),
@@ -548,8 +861,12 @@ export function tidy(setting: Setting, raw: unknown): Value {
         : raw === false || raw === "no"
           ? false
           : setting.value;
-    case "choice":
-      return setting.options.some((o) => o.value === raw) ? (raw as string) : setting.value;
+    case "choice": {
+      const text = String(raw);
+      const { options, more } = setting;
+      const known = options.some((o) => o.value === text);
+      return known || (more && new RegExp(`^(${more.pattern})$`).test(text)) ? text : setting.value;
+    }
     case "text":
       return typeof raw === "string" && raw.trim() !== "" ? raw.trim().slice(0, 60) : setting.value;
   }

@@ -3,17 +3,22 @@
  * was: "street:downtown", "park:forest", "bridge". Every place has the height of someone looking.
  */
 import {
+  AIRPORT,
   BUILDING,
   BUILDING_STRIDE,
   type City,
   DESIGNS,
   type Design,
+  heightAt,
   PARK,
   PATH,
+  type PlaceKind,
   ROAD,
   SHORE,
   SPOT,
   SPOT_STRIDE,
+  Stream,
+  THEMES,
   ZONES,
 } from "../src/map/index";
 import { polyAt } from "../src/map/lots";
@@ -45,6 +50,7 @@ const BIG: Record<string, number> = {
   clubhouse: 90,
   lighthouse: 100,
   windmill: 80,
+  jet: 90,
 };
 
 /** Every place on the map that has a name. */
@@ -88,7 +94,9 @@ export function allPlaces(city: City): Place[] {
       const [x, y] = centroid(p);
       const park = island.lotPark[l] as number;
       const wide = Math.max(...p.y) - Math.min(...p.y);
-      if (park !== PARK.none) {
+      if (island.lots.kind[l] === AIRPORT) {
+        out.push({ kind: "airport", x, y, height: Math.max(wide, 900) * 1.1 });
+      } else if (park !== PARK.none) {
         const small = area(p) < 9000 ? "small-" : "";
         out.push({ kind: `park:${small}${nameOf(PARK, park)}`, x, y, height: wide * 1.1 });
       } else if ((island.lotBuilding[l] as number) < 0) {
@@ -122,6 +130,79 @@ export function allPlaces(city: City): Place[] {
         y: island.spots[s * SPOT_STRIDE + 1] as number,
         height: BIG[name],
       });
+    }
+    for (const d of island.districts) {
+      const theme = THEMES[d.theme];
+      if (!theme) continue;
+      const slug = theme.name.toLowerCase().replaceAll(" ", "-");
+      out.push({ kind: `district:${slug}`, x: d.x, y: d.y, height: 520 });
+      const plot = blocks[d.landmark];
+      if (!plot) continue;
+      const [x, y] = centroid(plot);
+      const size = Math.max(
+        Math.max(...plot.x) - Math.min(...plot.x),
+        Math.max(...plot.y) - Math.min(...plot.y),
+      );
+      out.push({ kind: `landmark:${theme.landmark}`, x, y, height: size * 0.95 });
+    }
+    for (const p of island.places) {
+      const height = p.kind === "jump" || p.kind === "ramp" || p.kind === "jetty" ? 70 : 95;
+      out.push({ kind: `place:${p.kind}`, x: p.x, y: p.y, height });
+    }
+    for (const s of island.transit.stops) {
+      const height = s.system === "express" ? 130 : s.system === "bus" ? 70 : 95;
+      out.push({ kind: `stop:${s.system}`, x: s.x, y: s.y, height });
+    }
+    // Every way to build a station or a tram stop. For the metro, look below the street.
+    for (const s of island.transit.stations) {
+      const system = island.transit.lines[s.line]?.system;
+      const height = system === "metro" ? 135 : system === "express" ? 110 : 80;
+      out.push({ kind: `station:${s.plan}`, x: s.x, y: s.y, height });
+    }
+    for (const line of island.transit.lines) {
+      if (line.system === "metro") continue;
+      // Halfway, and on the first crossing after that.
+      const middle = Math.floor(line.path.length / 4) * 2;
+      const [x, y] = [line.path[middle] as number, line.path[middle + 1] as number];
+      out.push({ kind: `line:${line.system}`, x, y, height: 170 });
+    }
+    for (const k of island.transit.kerbs) {
+      if (k.system !== "tram") out.push({ kind: `stairs:${k.system}`, x: k.x, y: k.y, height: 50 });
+    }
+    if (island.station >= 0) {
+      const [x, y] = centroid(blocks[island.station] as (typeof blocks)[number]);
+      out.push({ kind: "stop:bus-station", x, y, height: 170 });
+    }
+    // The highest spot, and the blocks on a real slope: 12 metres up over 80 metres, or more.
+    let top = { x: 0, y: 0, up: 0 };
+    blocks.forEach((p) => {
+      const [x, y] = centroid(p);
+      const up = (dx: number, dy: number) => heightAt(city.terrain, x + dx, y + dy);
+      const climb = Math.hypot(up(40, 0) - up(-40, 0), up(0, 40) - up(0, -40));
+      if (climb > 12) out.push({ kind: "hill:side", x, y, height: 260 });
+      if (up(0, 0) > top.up) top = { x, y, up: up(0, 0) };
+    });
+    if (top.up > 0) {
+      out.push(
+        { kind: "hill:top", x: top.x, y: top.y, height: 260 },
+        { kind: "hill:all", x: top.x, y: top.y, height: 1700 },
+      );
+    }
+    for (const water of island.waters) {
+      const s = new Stream(water);
+      const [from, to] = water.town;
+      const spot = (kind: string, at: number, height?: number) => {
+        const [x, y] = s.spot(at, 0);
+        out.push({ kind: `${water.kind}:${kind}`, x, y, height });
+      };
+      for (let i = from + 4; i < to - 2; i += 3) spot("middle", i, 230);
+      spot("start", 1, 260);
+      spot("mouth", to, 420);
+      for (const r of water.ramps) spot("ramp", (r.top + r.foot) / 2, 110);
+    }
+    for (const c of island.crossings) {
+      const kind = `crossing:${island.waters[c.water]?.kind}`;
+      out.push({ kind, x: (c.ax + c.bx) / 2, y: (c.ay + c.by) / 2, height: 170 });
     }
     for (let i = 0; i < island.shoreKind.length; i += 3) {
       const at = (a: Float32Array, k: number) => a[i * 2 + k] as number;
@@ -178,6 +259,26 @@ export const TOUR = [
   "coast:wall",
   "coast:rocks",
   "coast:marsh",
+  ...["start", "middle", "mouth"].map((k) => `river:${k}`),
+  ...["start", "middle", "ramp", "mouth"].map((k) => `channel:${k}`),
+  "crossing:river",
+  "crossing:channel",
+  ...THEMES.map((t) => `landmark:${t.landmark}`),
+  ...(
+    "bank safehouse jetty hospital police chop-shop respray store jump ramp".split(
+      " ",
+    ) as PlaceKind[]
+  ).map((kind) => `place:${kind}`),
+  ...["tram", "express", "metro", "bus", "bus-station"].map((k) => `stop:${k}`),
+  ...["tram", "express"].map((k) => `line:${k}`),
+  "stairs:metro",
+  "hill:all",
+  "hill:top",
+  "hill:side",
+  "airport",
+  "design:terminal",
+  "spot:jet",
+  "spot:propplane",
   "bridge:middle",
   "bridge:end",
   "road:highway",

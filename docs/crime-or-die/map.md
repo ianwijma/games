@@ -450,40 +450,95 @@ this deck, no repeats:
 
 ## 6. Airport (decision 91; layout proposed)
 
-| Point  | Rule                                                                                                           |
-| ------ | -------------------------------------------------------------------------------------------------------------- |
-| Count  | One per map, on the hub island (decision 91).                                                                  |
-| Where  | A flat coastal corner or peninsula, away from the hills, not next to downtown.                                 |
-| Size   | About 5% of the hub: 1.2–1.7 km long, 0.7–1.1 km wide; 2 runways in an L or parallel; one points at the sea.   |
-| Access | One highway link, a service gate, a transit stop (section 7).                                                  |
-| Fence  | Fenced. The runway raises heat (decision 91): heat 2 at once. (level proposed)                                 |
-| Play   | The longest straights on the map, baggage-ramp jumps, parked planes as a big wreck set piece. No flying in v1. |
+| Point  | Rule                                                                                                                                                                                        |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Count  | One per map, on the hub island (decision 91).                                                                                                                                               |
+| Where  | A flat coastal corner or peninsula, away from the hills, not next to downtown.                                                                                                              |
+| Kind   | One of five (row 176): a small airfield, one runway with a curved terminal, two runways that cross, a runway in the sea, a big hub. Which one, and how big, follows the size of the island. |
+| Access | One highway link, a service gate, a transit stop (section 7).                                                                                                                               |
+| Fence  | Fenced. The runway raises heat (decision 91): heat 2 at once. (level proposed)                                                                                                              |
+| Play   | The longest straights on the map, baggage-ramp jumps, parked planes as a big wreck set piece. No flying in v1.                                                                              |
 
 ## 7. Transit (decision 86; layouts proposed)
 
-The game supports three systems. Each map picks a random mix: one, two or all
-three (decision 86, parameter in section 12). Every system works as fast travel
+The game supports three systems. Each island picks its own random mix: one, two or
+all three on the hub, often one or none on a small island (decisions 86 and 180,
+parameter in section 12). Buses run on every island. They start at the bus station
+and at the outer train stations, and go into the quiet streets where no train
+comes. They also go where the trains go, but slower, because of the traffic
+(decision 180). Every system works as fast travel
 (decision 8): from any stop, ride to any stop on any network the map has. Heat
 freezes during the ride (decision 84). Riding away from heat 1 or 2 is allowed
 (decision 121); stops refuse players at heat 3 or more (decision 98). A ride
 takes 5–20 s (proposed).
 
-| System            | Layout (proposed)                                                                                                                                                                             | Seen from above     |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Street trams      | 2–3 lines per island, 3–5 on the hub, on boulevards and on avenues of at least 19 m, through the CBD, inner ring and suburbs. Stops every 400–500 m. Trams run in the world and flatten cars. | Yes                 |
-| Elevated express  | A viaduct in the highway median, over an avenue where there is no highway, and over the lift bridges. Stops every 0.8–1.3 km, always at the CBD, port, airport, beach and every hub link.     | Yes, casts a shadow |
-| Underground metro | Radial lines from the CBD to the nuclei and, through tunnels, to other islands. Stops every 0.7–1.2 km. Street entrances with stairs and a lit sign.                                          | Entrances only      |
+| System            | Layout (proposed)                                                                                                                                                                                                          | Seen from above     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Street trams      | 2–3 lines per island, 3–5 on the hub, on boulevards and on avenues of at least 19 m, through the CBD, inner ring and suburbs. Stops every 300–450 m. Trams run in the world and flatten cars.                              | Yes                 |
+| Elevated express  | A steel viaduct 7.6 m above the widest roads, with its legs between the lanes. It stays on its island. Stops every 0.8–1.3 km, always at the CBD, port, airport, beach and every hub link.                                 | Yes, casts a shadow |
+| Underground metro | Radial lines from the CBD to the nuclei and, through tunnels, to other islands. Stops every 0.7–1.2 km. Street entrances with stairs and a lit sign.                                                                       | Entrances only      |
+| Buses             | 6 lines on an island, about 10 on the hub, more on a bigger one, until 93% of the city lies near a stop. Stops every 380 m with a shelter on both pavements. One bus station near the CBD, and a line over every hub link. | Yes                 |
 
-| Rule                | Design (proposed)                                                                                                                                                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Coverage            | 90% of city land (no countryside, no airport) lies within 800 m of a stop, or within 1.2 km on a map without trams.                                                                                                                                          |
-| Stop count          | Without trams: at least one stop per 3 km² of city and never under 4, so at least 4–7 on a normal island and 5–13 on the hub.                                                                                                                                |
-| A system on its own | Metro: 2 lines across the CBD up to 4 km, 3 up to 6 km, 4 above that. Express: a full ring through the outer nuclei plus one line through the CBD.                                                                                                           |
-| Between islands     | Every island links to the hub by at least one system. With trams only, one tram line runs over each hub link.                                                                                                                                                |
-| Airport             | The airport always gets a stop on the fastest system in the mix: metro, then express, then trams.                                                                                                                                                            |
-| Metro view          | Underground needs a layer switch: roofs and streets fade and the tunnel shows. It is the same view the building interiors need (decision 28).                                                                                                                |
-| Metro and police    | Tunnels are walkable on foot, and police lose sight there, like the search circle (decision 58). They follow only if they saw you go in. At heat 3 or more the entrances refuse you too (decision 98), so it helps at heat 1–2, or if you are already below. |
-| Metro risk          | The study's warning: a metro with few stops feels useless. Keep the counts above, never a cutscene ride.                                                                                                                                                     |
+| Rule                | Design (proposed)                                                                                                                                                                                                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coverage            | 90% of city land (no countryside, no airport) lies within 800 m of a stop, or within 1.2 km on a map without trams.                                                                                                                                                                       |
+| Stop count          | Without trams: at least one stop per 3 km² of city and never under 4, so at least 4–7 on a normal island and 5–13 on the hub.                                                                                                                                                             |
+| A system on its own | Metro: 2 lines across the CBD up to 4 km, 3 up to 6 km, 4 above that. Express: a full ring through the outer nuclei plus one line through the CBD.                                                                                                                                        |
+| Between islands     | Every island links to the hub by at least one system: buses always, over the bridge, and the metro through a tunnel.                                                                                                                                                                      |
+| Airport             | The airport always gets a stop on the fastest system in the mix: metro, then express, then trams.                                                                                                                                                                                         |
+| Boards              | Every stop has an information board: a map with the lines, the stops in order, where you are and where you can change, and the exits (decision 178).                                                                                                                                      |
+| Names and exits     | A station is named after its district, a stop next to it has the same name. Exits have a letter and say where they lead. They are clearly marked at every stop (decision 178).                                                                                                            |
+| Metro view          | Going down fades the city to nearly black (decision 177). It is the same view the building interiors need (decision 28).                                                                                                                                                                  |
+| Metro and police    | Stations are walkable on foot, tunnels not yet (decision 179). Police lose sight there, like the search circle (decision 58). They follow only if they saw you go in. At heat 3 or more the entrances refuse you too (decision 98), so it helps at heat 1–2, or if you are already below. |
+| Metro risk          | The study's warning: a metro with few stops feels useless. Keep the counts above, never a cutscene ride.                                                                                                                                                                                  |
+
+### Stations and stops (decision 181)
+
+Built after real ones all over the world: [research 26](research/26-stations-metro-and-elevated.md)
+and [27](research/27-train-stations-and-tram-stops.md). The road, the depth and the
+place decide which plans fit. Two in a row are never the same.
+
+| System   | Plan            | What it is                                                                               |
+| -------- | --------------- | ---------------------------------------------------------------------------------------- |
+| Metro    | Two doors       | Shallow and small. A room with gates per direction, each on its own side of the road     |
+|          | Sides           | A platform on both sides, a hall above with gates and four stairs                        |
+|          | Island          | One platform. The tunnel spreads before it                                               |
+|          | End halls       | A high open vault, with a hall at one end or at both                                     |
+|          | Three platforms | The busiest one: on in the middle, off at the sides                                      |
+|          | Pylons          | Deep: three halls next to each other with thick walls, and escalators                    |
+|          | Below           | The lower of two lines that meet. You come from the platforms above it                   |
+| Elevated | Straight        | One stair up on each pavement, for one direction each                                    |
+|          | Footbridge      | The same, with a bridge over the trains                                                  |
+|          | Street hall     | A hall on the street under the tracks, with zebras to both pavements                     |
+|          | Middle          | One platform between the tracks, stairs between the lanes                                |
+|          | Hall below      | A hall one floor up, with four stairs. The railway lies 1.3 m higher there               |
+| Tram     | On a wide road  | Two platforms, two platforms past each other, or one in the middle                       |
+|          | On a narrow one | Thin platforms, a pavement that grows out to the rails, a raised lane, or nothing at all |
+|          | End of the line | Buffers, and an easy way round them                                                      |
+
+- **Looks:** 14 for the metro, 5 for the elevated railway, one make of tram stop per island.
+- **Exits:** a letter per exit, A in the north-west and then clockwise. The same letter hangs
+  over the door in the hall. The board says it when an exit has trains for one direction only.
+- **Walkable:** every platform can be reached from the street, over stairs that are not too
+  steep and never cut through a train. Tests walk every station.
+- **No lifts yet.** Long stairs are escalators.
+- **Where on the street (decision 184):** on a straight piece of road, never in a
+  bend or in the split of a Y. From the end of the stop to any crossing, small streets
+  too, there are 24 m for a tram (15 at least) and 18 m for a bus (10 at least).
+- **How often (decision 185):** a bus every 6 minutes per line, the rest every 2.
+- **Passages (decision 189):** straight out of the wall of the hall, only square corners,
+  never through a wall or a train, and a small landing where the stairs begin.
+- **End of the line (decision 188):** a turning loop to the other side of the station.
+  The metro has it in the ground, the elevated railway over the next block, on single
+  legs that never stand in a street. No house or tree stands under it. A tram, or an
+  elevated train without room for a loop, changes track before its last stop. A bus
+  turns on the junction.
+- **Metro depth (decision 192):** every line on an island has a depth of its own, 5 m below
+  the one above it, so tunnels never meet. A line through the sea is as deep on both sides.
+- **Bends:** part of a circle. Trams at least 10 m, elevated trains 14 m, metro tunnels
+  45 m where that fits. Two corners close to each other become one bend.
+- **Driving (decisions 186, 187):** everything speeds up and brakes slowly, about 1 metre
+  per second faster every second. A bus pulls in to the kerb at its stop.
 
 ## 8. Places and services (proposed)
 

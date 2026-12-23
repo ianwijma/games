@@ -18,6 +18,7 @@ Commands
   places [kind]        What there is to see, or the places of one kind with their links.
   info                 The map in numbers.
   presets              Every preset as a whole map, glued into sheets.
+  score                How good the map is to play on, rule by rule. --seeds 20: the mean of 20 maps.
   crowd                How full every preset is, compared with the first one. 1.00 is just as full.
   link                 The same map as a link for the page, and as a command. Works both ways.
   check                Looks for mistakes on many maps: overlaps, things inside walls, empty land.
@@ -46,7 +47,8 @@ Pictures
   --only <words>       A tour of only these kinds: --only alley,park
   --by kind            For compare: the same kind of place, not the same spot.
   --out <file or dir>  Default: ~/.cache/crime-map
-  --seeds <n>          For check: how many maps. Default 20.
+  --seeds <n>          For check and score: how many maps. Default 20, and 1 for score.
+  --from <n>           For check: start at this map, to run several parts side by side. Default 0.
   --site <address>     For guide: the map page its links open.
 `;
 
@@ -54,7 +56,8 @@ const HEIGHTS = { walker: 55, driver: 150, bird: 600 };
 /** One picture for every sort of place in the guide. */
 const GUIDE_PLACES = (
   "alley:poor-side bridge:suspension building:downtown coast:cliff corner:leisure-coast " +
-  "design:strip-mall empty:waterfront island park:sports road:highway spot:gantry street:rich-side"
+  "design:strip-mall empty:waterfront island park:sports road:highway spot:gantry street:rich-side " +
+  "stop:express stop:bus-station park:farmland place:bank airport"
 ).split(" ");
 const here = dirname(fileURLToPath(import.meta.url));
 /** "--name value" pairs and loose words. Every option takes a value, so -300,20,55 stays a word. */
@@ -69,7 +72,9 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN = "as height size columns each only by out seeds site preset preset-file link".split(" ");
+const OWN = "as height size columns each only by out seeds from site preset preset-file link".split(
+  " ",
+);
 
 function fail(why) {
   console.error(why);
@@ -225,7 +230,7 @@ const commands = {
         s.kind === "number"
           ? `${s.value} ${s.unit ?? ""} (${s.low} to ${s.high}, at most ${s.max})`
           : s.kind === "choice"
-            ? `${s.value} (${s.options.map((o) => o.value).join(", ")})`
+            ? `${s.value} (${[...s.options.map((o) => o.value), ...(s.more ? [`${s.more.example}…`] : [])].join(", ")})`
             : String(s.value);
       console.log(`--${s.name.padEnd(32)} ${s.group}: ${s.label}. ${range}`);
     }
@@ -253,11 +258,51 @@ const commands = {
       console.log(`  ${zone.padEnd(14)} ${n} buildings: ${list}`);
     });
     console.log(`  bridges: ${city.bridges.map((b) => b.kind).join(", ")}`);
+    for (const system of cod.SYSTEMS) {
+      const lines = sum((i) => i.transit.lines.filter((l) => l.system === system).length);
+      const stops = sum((i) => i.transit.stops.filter((s) => s.system === system).length);
+      if (lines > 0) console.log(`  ${system.padEnd(14)} ${lines} lines, ${stops} stops`);
+    }
     for (const [name, kind] of Object.entries(cod.SPOT)) {
       const n = sum((i) => i.spotKind.filter((k) => k === kind).length);
       if (n > 0) console.log(`  ${name.padEnd(14)} ${n}`);
     }
     console.log(linkTo({ x: 0, y: 0, height: 0 }));
+  },
+
+  score() {
+    const count = Number(flags.seeds ?? 1);
+    const from = Number(flags.from ?? 0);
+    const all = [];
+    let slowest = 0;
+    for (let i = from; i < from + count; i++) {
+      const s = count > 1 ? { ...settings, seed: `score-${i}` } : settings;
+      const city = cod.makeCity(s);
+      const start = performance.now();
+      all.push(cod.scoreMap(city, s));
+      slowest = Math.max(slowest, performance.now() - start);
+    }
+    const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+    const totals = all.map((a) => a.total);
+    console.log(
+      count > 1
+        ? `${count} maps: ${Math.round(mean(totals))} of 100, from ${Math.min(...totals)} to ${Math.max(...totals)}. Slowest ${Math.round(slowest)} ms`
+        : `${totals[0]} of 100, worked out in ${Math.round(slowest)} ms`,
+    );
+    const names = [...new Set(all.flatMap((a) => a.checks.map((c) => c.name)))];
+    for (const name of names) {
+      const own = all.flatMap((a) => a.checks.filter((c) => c.name === name));
+      const [first] = own;
+      const part = `${Math.round(mean(own.map((c) => c.score)) * 100)}%`;
+      const kind = first.must ? "must" : `×${first.weight}`;
+      const found = own.slice(0, 6).map((c) => c.found);
+      const worst = own.find((c) => c.spots.length > 0)?.spots[0];
+      const where =
+        count === 1 && worst ? `  ${Math.round(worst.x)},${Math.round(worst.y)},400` : "";
+      console.log(
+        `${part.padStart(5)} ${kind.padEnd(5)} ${name.padEnd(36)} ${found.join(" | ")}  (${first.wanted})${where}`,
+      );
+    }
   },
 
   crowd() {
@@ -425,8 +470,9 @@ const commands = {
   check() {
     const total = new Map();
     const count = Number(flags.seeds ?? 20);
+    const from = Number(flags.from ?? 0);
     let slowest = 0;
-    for (let i = 0; i < count; i++) {
+    for (let i = from; i < from + count; i++) {
       const preset = cod.PRESETS[i % cod.PRESETS.length];
       const s = flags.preset || flags.link ? settings : { ...settings, ...preset.settings };
       const start = performance.now();

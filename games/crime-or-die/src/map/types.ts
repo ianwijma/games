@@ -41,8 +41,22 @@ export interface Label {
   text: string;
   x: number;
   y: number;
-  /** An island's own name is drawn bigger than a zone name. */
+  /** An island's own name is drawn bigger than the name of a district. */
   big: boolean;
+  /** What the district is about. */
+  sub?: string;
+}
+
+/** A part of an island with its own name. Its blocks point at it: `Ground.blockDistrict`. */
+export interface District {
+  name: string;
+  zone: number;
+  /** A place in `THEMES`, or -1 for a district without one. */
+  theme: number;
+  /** The block its landmark stands on, or -1. */
+  landmark: number;
+  x: number;
+  y: number;
 }
 
 /** The outline of an island, known before anything on it. */
@@ -109,12 +123,73 @@ export const PATH = {
   grass: 25,
   /** A running track. */
   track: 26,
+  /** Water of a river, and its bank below the city. For these the tags say how deep: `SUNK`. */
+  river: 27,
+  bank: 28,
+  stones: 29,
+  /** The floor and the sides of a storm channel, and what runs down the middle of it. */
+  channel: 30,
+  slope: 31,
+  puddle: 32,
+  ramp: 33,
+  /** Asphalt on a bridge. */
+  deck: 34,
+  /** More of what grows on farmland. */
+  hay: 35,
+  rapeseed: 36,
+  maize: 37,
+  vines: 38,
+  orchard: 39,
+  tulips: 40,
+  /** Where planes drive, the weaker edge along it, and the yellow line down the middle. */
+  taxi: 41,
+  shoulder: 42,
+  marking: 43,
+  /** The floors of a quarry, and the steep sides between them. The tags say how deep: `SUNK`. */
+  pit: 44,
+  pitwall: 45,
 } as const;
+/** Fields with rows, which run along the longest side of the field. */
+export const ROWS: number[] = [
+  PATH.wheat,
+  PATH.crops,
+  PATH.soil,
+  PATH.hay,
+  PATH.rapeseed,
+  PATH.maize,
+  PATH.vines,
+  PATH.orchard,
+  PATH.tulips,
+];
 /** Where you swim. */
-export const WATER: number[] = [PATH.water, PATH.basin];
+export const WATER: number[] = [PATH.water, PATH.basin, PATH.river];
+/**
+ * Ground that lies below the city. The tag of every point is how far below, in quarter metres, up to
+ * 63. Add `FADES` to a point where it turns see-through, for a river that runs out into the sea.
+ */
+export const SUNK: number[] = [
+  PATH.river,
+  PATH.bank,
+  PATH.stones,
+  PATH.channel,
+  PATH.slope,
+  PATH.puddle,
+  PATH.ramp,
+  PATH.pit,
+  PATH.pitwall,
+];
+export const FADES = 128;
 
-/** What kind of green a lot is. `none` for every lot that is not a park. */
-export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as const;
+/** What a lot of its own kind is: a park, a block of fields, the landmark of a district. */
+export const PARK = {
+  none: 0,
+  sports: 1,
+  walking: 2,
+  forest: 3,
+  green: 4,
+  farmland: 5,
+  landmark: 6,
+} as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
 export const FIELD_STRIDE = 7;
@@ -134,6 +209,15 @@ export const SPORT = {
   track: 8,
   /** Rows of containers as a painting, for when you are too far away to see the real ones. */
   stacks: 9,
+  runway: 10,
+  /** The strip past the end of a runway where nobody may land: yellow arrows towards the runway. */
+  blast: 11,
+  /** Where a plane parks, with its nose in the direction of the field. */
+  stand: 12,
+  /** A round field on a farm, watered by an arm that turns round the middle. */
+  watered: 13,
+  /** A place for one bus at the bus station. */
+  busbay: 14,
 } as const;
 /** One place in a stack of containers: how long and how wide, in metres. */
 export const STACK = { long: 12.9, wide: 2.7 } as const;
@@ -158,6 +242,16 @@ const SPOT_LIST = {
   shops: "terrace sign icecream rack fruit billboard",
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
+  hills: "boulder radiomast observatory telescope cabin",
+  channel: "culvert",
+  airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
+  fields: "fruittree",
+  runways: "taxideck",
+  landmarks:
+    "obelisk bigsign customsdome clockhall domedvilla library marketroof archway paintedslab carpole bandstand grandstand filmtank bucketwheel",
+  places:
+    "markbank marksafe markhospital markpolice markchop markspray markstore ramptruck dirtramp waterdoor",
+  transit: "bus bushall buscanopy",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -167,19 +261,303 @@ export const SPOT = Object.fromEntries(
     .flatMap((names) => names.split(" "))
     .map((name, i) => [name, i]),
 ) as Record<SpotName, number>;
-/** x, y, which way it faces, and how high the floor it stands on is: 0, or that of a roof. */
+/**
+ * x, y, which way it faces, and how high the floor it stands on is: 0, that of a roof, or less than
+ * 0 on a river or in a storm channel.
+ */
 export const SPOT_STRIDE = 5;
+
+export const WATER_STRIDE = 7;
+/** A river you can sail on, or a dry storm channel you can drive in. */
+export interface Water {
+  kind: "river" | "channel";
+  /**
+   * The middle line from the source to the sea, `WATER_STRIDE` numbers per point: x, y, half the
+   * width of the water, and what one metre to the left and one metre to the right is, as x and y.
+   * The first point lies inland, the last one out at sea. `Stream` reads it.
+   */
+  line: Float32Array;
+  /** Metres from the middle line to the road on the left and on the right bank. */
+  banks: [number, number];
+  /** The class of the road along both banks. */
+  road: number;
+  /** The part of the line where it runs through the city, as point numbers. After it comes the coast. */
+  town: [number, number];
+  /** It starts inland, at a source. If not, it runs from one coast to another. */
+  rises: boolean;
+  /** Up to this point the banks are rocks and grass, after it walls. */
+  wild: number;
+  /** Metres from the ground down to the water, or to the floor of the channel. */
+  deep: number;
+  /** Ways to drive into a channel, from the road on its bank. */
+  ramps: Ramp[];
+}
+export interface Ramp {
+  /** Where on the line the top lies, as a point number with a fraction, and where the foot. */
+  top: number;
+  foot: number;
+  /** 1 on the left bank, -1 on the right. */
+  side: number;
+}
+
+/** A low bridge that takes a road over a river or a channel. */
+export interface Crossing {
+  /** Where the road leaves one bank and reaches the other. */
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /**
+   * The banks need not lie square to the road. So many metres further along for every metre to the
+   * left of the middle of the road, the bank is reached.
+   */
+  skew: number;
+  /** A road class. */
+  road: number;
+  /** Which of `waters` it crosses. */
+  water: number;
+}
+
+/** The main roads of an island as points with pieces of road between them. `Ways` reads it. */
+export interface Network {
+  /** x, y in pairs: where roads meet, and every 45 metres or so in between. */
+  nodes: Float32Array;
+  /** Three numbers per piece: from which point, to which point, and the class of the road. */
+  edges: Uint32Array;
+}
+
+export const SYSTEMS = ["tram", "express", "metro", "bus"] as const;
+export type System = (typeof SYSTEMS)[number];
+export interface TransitStop {
+  system: System;
+  /** The middle of the stop, on the middle line of the road. */
+  x: number;
+  y: number;
+  /** The direction the line runs in here. */
+  dx: number;
+  dy: number;
+  /** Metres from the middle to the kerb. */
+  half: number;
+  /** The first line that stops here, and how many metres along its path. */
+  line: number;
+  at: number;
+  /** "Quince Plaza". Stops of other systems next to each other have the same name: you change there. */
+  name: string;
+  /** The zone it lies in, and a number of its own from 0 to 1. They decide what a station looks like. */
+  zone: number;
+  dice: number;
+}
+
+/** From one number to a bigger one. */
+export type Span = readonly [from: number, to: number];
+/**
+ * A spot in a station: metres along the line, metres to the left of that direction (where the trains
+ * run that way too), and how high. 0 is the street in the middle of the station.
+ */
+export type StationSpot = readonly [a: number, b: number, z: number];
+/** A level floor you can walk on. */
+export interface StationFloor {
+  /** A landing is the small room between stairs and a passage. */
+  kind: "platform" | "hall" | "refuge" | "landing";
+  a: Span;
+  b: Span;
+  z: number;
+}
+/**
+ * A straight way from one spot to another. Stairs lie open, a shaft is a stair between walls. A bridge
+ * is in the open air, a ramp is a slope at the end of a platform, a crossing is a zebra on the road.
+ */
+export interface StationWay {
+  kind: "stairs" | "shaft" | "passage" | "bridge" | "ramp" | "crossing";
+  from: StationSpot;
+  to: StationSpot;
+  wide: number;
+  /** A way to the street: which of `Transit.kerbs` it comes out at. */
+  kerb?: number;
+  /** A passage on the way there. It ends at a door of the hall, where the sign of that exit hangs. */
+  leads?: number;
+}
+export const STATION_THINGS = [
+  "gates",
+  "fence",
+  "column",
+  "pylon",
+  "kiosk",
+  "machine",
+  "bench",
+  "board",
+  "roof",
+  "shelter",
+  "pole",
+  "buffer",
+] as const;
+/** What stands on those floors. You walk round it, through gates, and under a roof. */
+export interface StationThing {
+  kind: (typeof STATION_THINGS)[number];
+  a: Span;
+  b: Span;
+  z: number;
+}
+export const STATION_PLANS = {
+  metro: [
+    "two-doors",
+    "sides",
+    "island",
+    "end-halls",
+    "three-platforms",
+    "pylons",
+    "below",
+    "below-sides",
+  ],
+  express: ["straight", "footbridge", "street-hall", "middle", "hall-below"],
+  tram: ["boulevard", "thin", "staggered", "island-stop", "cape", "raised", "road", "end"],
+} as const;
+export type StationPlan = (typeof STATION_PLANS)[keyof typeof STATION_PLANS][number];
+/** How one stop of one line is built. Plans and sizes: docs/crime-or-die/research/26 and 27. */
+export interface Station {
+  stop: number;
+  line: number;
+  plan: StationPlan;
+  /** A place in `STATION_LOOKS`: its colours and materials. */
+  look: number;
+  /** The middle, the direction of the line there, and how high the ground is. */
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  ground: number;
+  /** How high the rails are, and metres from the middle of the line to the middle of each track. */
+  rails: number;
+  apart: number;
+  floors: StationFloor[];
+  ways: StationWay[];
+  things: StationThing[];
+}
+export interface TransitLine {
+  system: System;
+  /** "T1", "M2". Lines called "X" go on to the next island, which has the other half. */
+  name: string;
+  /** For those: the name of that island. */
+  to?: string;
+  /**
+   * For the metro: how many lines can lie above it. No two on an island have the same, so each has a
+   * depth and a floor of its own, and they never meet. 0 for everything else.
+   */
+  layer: number;
+  /** x, y in pairs, from end to end. */
+  path: Float32Array;
+  /** Numbers in `Transit.stops`, in order. */
+  stops: number[];
+  /**
+   * The road under it, `PART_STRIDE` numbers each: from how many metres along the path until how many,
+   * and half the width of the road. That is 0 on a crossing. Empty for the metro.
+   */
+  parts: Float32Array;
+  /** What carries an elevated line, `LEG_STRIDE` numbers each: x, y, the direction, half the gap. */
+  legs?: Float32Array;
+  /**
+   * How the rails lie, `RAIL_STRIDE` numbers each: how many metres along the path, how high, and metres
+   * from the middle to each of the two tracks. In between it goes in a straight line. Empty for a bus.
+   */
+  rails: Float32Array;
+  /** How it turns round at the start of its path, and at the end. */
+  ends: readonly [LineEnd, LineEnd];
+}
+/**
+ * What happens where a line ends. Both directions have a track or a side of the road of their own, so
+ * everything has to get over to the other one.
+ * - `loop`: round to the other platform, below the ground or over the next block: x, y in pairs from the
+ *   track where it comes in to the track where it goes out, and how high the rails are. Over the ground
+ *   it stands on legs: x, y and its direction there, four numbers each.
+ * - `switch`: it leaves by the track it came in on, and changes over between these two distances.
+ * - `road`: it turns round on the junction. For a bus.
+ * - `sea`: it goes on to the next island.
+ */
+export type LineEnd =
+  | { kind: "loop"; path: Float32Array; high: number; legs: Float32Array }
+  | { kind: "switch"; from: number; to: number }
+  | { kind: "road" }
+  | { kind: "sea" };
+export const PART_STRIDE = 3;
+export const LEG_STRIDE = 5;
+export const RAIL_STRIDE = 3;
+/** The part of a stop that stands on the pavement: stairs or a shelter. Nothing else comes there. */
+export interface Kerbside {
+  system: System;
+  /** On the kerb. The pavement lies to the left of the direction, the road to the right. */
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  block: number;
+  /** Which of `Transit.stops` it belongs to. */
+  stop: number;
+  /** The letter of the exit and where it brings you: "B", "Market side". Empty for a tram or a bus. */
+  exit: string;
+  leads: string;
+  /**
+   * Which trains you get to by this exit: 1 only those that run along with the line, -1 only those that
+   * come back, 0 all of them.
+   */
+  serves: -1 | 0 | 1;
+}
+export interface Transit {
+  lines: TransitLine[];
+  stops: TransitStop[];
+  kerbs: Kerbside[];
+  stations: Station[];
+  /** Seconds from one tram, train or bus of a line to the next. */
+  every: Record<System, number>;
+}
 
 /** Streets are not stored as shapes: whatever is city and not a block is road. */
 export interface Ground {
   index: number;
   /** One polygon per block, up to the kerb. Kind = zone. Tag = the road along that edge. */
   blocks: PolySet;
+  waters: Water[];
+  crossings: Crossing[];
+  districts: District[];
+  /** Per block: which of `districts` it belongs to, or -1. */
+  blockDistrict: Int16Array;
+  roads: Network;
+  transit: Transit;
+  /** The block with the bus station, or -1. */
+  station: number;
   labels: Label[];
+}
+
+/** What the game uses a spot for. The generator shows them, and the score counts them. */
+export type PlaceKind =
+  | "bank"
+  | "safehouse"
+  /** The way a safehouse has out over the water. */
+  | "jetty"
+  | "hospital"
+  | "police"
+  | "chop-shop"
+  | "respray"
+  | "store"
+  /** A truck with its ramp down on a main road, and a ramp of earth on a track. */
+  | "jump"
+  | "ramp";
+export interface Place {
+  kind: PlaceKind;
+  x: number;
+  y: number;
+  /** Where a jump goes, or the water lies. */
+  dx: number;
+  dy: number;
+  /** The building that has the job, and the block a jump lies along. Or -1. */
+  building: number;
+  block: number;
+  /** Metres below the street, for a ramp on the floor of a storm channel. */
+  deep?: number;
 }
 
 export interface Built {
   index: number;
+  places: Place[];
   /** Kind = zone; a pocket park is a lot of the zone "parks". */
   lots: PolySet;
   /** Per lot: which building stands on it, or -1. */
@@ -195,6 +573,8 @@ export interface Built {
   paths: PolySet;
   /** Per lot, two numbers: its first path and the one after its last. Trees stay off them. */
   lotPaths: Uint32Array;
+  /** The first so many paths belong to no lot: the shore, the harbour, the river and its banks. */
+  shorePaths: number;
   /** Sports fields, for the lines on them. Their ground is a path too. */
   fields: Float32Array;
   spots: Float32Array;
@@ -224,9 +604,23 @@ export interface Bridge {
 /** Road widths in metres by road class. */
 export type Widths = number[];
 
+/**
+ * How high the ground is, in metres, on a grid of `wide` by `high` points that lie `cell` metres
+ * apart. The first point lies at x, y. Outside the grid it is flat: 0. `heightAt` reads it.
+ */
+export interface Terrain {
+  x: number;
+  y: number;
+  cell: number;
+  wide: number;
+  high: number;
+  up: Float32Array;
+}
+
 export interface City {
   islands: Island[];
   bridges: Bridge[];
+  terrain: Terrain;
   widths: Widths;
   pavement: number;
   /** How many metres of a parked car stand on the pavement. */
@@ -240,7 +634,15 @@ export interface City {
 
 /** What the generator hands out while it works, in this order. */
 export type Step =
-  | { type: "coast"; coasts: Coast[]; bridges: Bridge[]; widths: Widths; pavement: number }
+  | {
+      type: "coast";
+      coasts: Coast[];
+      bridges: Bridge[];
+      terrain: Terrain;
+      widths: Widths;
+      pavement: number;
+    }
   | { type: "ground"; ground: Ground }
   | { type: "built"; built: Built }
-  | { type: "done"; city: City };
+  /** Everything but the islands: those went out before. `Assembly` puts them together. */
+  | { type: "done"; city: Omit<City, "islands"> };
