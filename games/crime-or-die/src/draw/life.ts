@@ -172,7 +172,9 @@ export class Life {
               : // At a fire they hold up their hands.
                 w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
                 ? "hands"
-                : "stand";
+                : w.state === "work" && flow.rescue.kneels(w)
+                  ? "kneel"
+                  : "stand";
       drawPerson(this.layer(flow, w.x, w.y, w.low), w.look, { ...pose, state });
     }
   }

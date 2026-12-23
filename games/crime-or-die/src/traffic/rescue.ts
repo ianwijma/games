@@ -1,7 +1,8 @@
 /**
  * The ambulance. Whoever is hurt too badly to get up waits a moment, and then one drives there over the
- * road, from out of sight and through red lights. Two medics get out, help everybody close by back on their
- * feet, get in again and drive off.
+ * road, from out of sight and through red lights. Two medics get out and walk up to who is hurt. They kneel
+ * beside them for a while, and then both get up. When nobody close by needs help any more they get in again
+ * and drive off. Nobody who is hurt gets up without them.
  */
 import { hash } from "../map/index";
 import type { Body, Flow } from "./flow";
@@ -16,18 +17,25 @@ const WAIT = 7;
 const REACH = 50;
 /** So many are on their way at once. */
 const MOST = 2;
-/** Seconds to help one person, and metres per second of a medic. */
-const [HELP, PACE] = [4, 3.8];
-/** After so many seconds an ambulance that cannot get there gives up, and so does who waits. */
-const [LOST, FORGOTTEN] = [60, 110];
+/** Seconds to help one person, and how long a medic stays with them while they get up. */
+const [HELP, RISE] = [5, 1.2];
+/** Metres per second of a medic: over a longer way, and for the last metres to somebody. */
+const [JOG, PACE, CLOSE] = [3.6, 2, 7];
+/** After so many seconds an ambulance that cannot get there gives up. */
+const LOST = 60;
+/** Seconds until the next try for somebody no ambulance could get to. */
+const RETRY = 15;
 
 interface Medic {
   w: Walker;
   task: Walker | null;
+  /** Seconds of help still to give. Below zero the patient gets up. */
   left: number;
 }
 interface Run {
-  b: Body;
+  b: Pick<Body, "x" | "y" | "dx" | "dy" | "long">;
+  /** The ambulance while it is part of the traffic. Null: somebody took it, or ran into it. */
+  body: Body | null;
   /** Where somebody needs help. */
   x: number;
   y: number;
@@ -47,6 +55,8 @@ export class Rescue {
   runs: Run[] = [];
   private sent = 0;
   private again = 0;
+  /** Whom nobody could get to, and when to try again. */
+  private later = new WeakMap<Walker, number>();
 
   constructor(private readonly flow: Flow) {}
 
@@ -60,18 +70,49 @@ export class Rescue {
     const { now, people } = flow;
     const hurt = people.walkers.filter((w) => w.hurt && w.state === "lie");
     for (const r of [...this.runs]) this.go(r, hurt);
-    for (const w of hurt) if (now - w.since > FORGOTTEN) people.revive(w);
-    if (this.runs.length >= MOST || now < this.again) return;
+    // One whose medics are all hurt themselves helps nobody.
+    const busy = this.runs.filter((r) => !r.medics || r.medics.some((m) => !m.w.hurt));
+    if (busy.length >= MOST || now < this.again) return;
     const next = hurt.find(
       (w) =>
         now - w.since > WAIT + w.look.dice * 4 &&
-        !this.runs.some((r) => Math.hypot(r.x - w.x, r.y - w.y) < REACH),
+        now >= (this.later.get(w) ?? 0) &&
+        !busy.some((r) => Math.hypot(r.x - w.x, r.y - w.y) < REACH),
     );
     if (!next) return;
     this.again = now + 2;
     const route = this.routeTo(next.x, next.y);
-    const b = route && flow.dispatch("ambulance", route);
-    if (b) this.runs.push({ b, x: next.x, y: next.y, since: now, medics: null });
+    // Somebody else first, or one person nobody can get to keeps everybody waiting.
+    this.later.set(next, now + RETRY);
+    if (!route) return;
+    const b = flow.dispatch("ambulance", route);
+    this.runs.push({ b, body: b, x: next.x, y: next.y, since: now, medics: null });
+  }
+
+  /** Whether the medics of this ambulance got out. */
+  isOut(b: Body): boolean {
+    return this.runs.some((r) => r.body === b && r.medics !== null);
+  }
+
+  /** Whether a medic kneels beside somebody now. */
+  kneels(w: Walker): boolean {
+    return this.runs.some((r) =>
+      r.medics?.some((m) => m.w === w && w.v === 0 && m.task !== null && m.left > 0),
+    );
+  }
+
+  /** A medic who had to leave their ambulance does not walk off while somebody close by is hurt. */
+  enlist(w: Walker, van: { x: number; y: number; dir: number; long: number }): boolean {
+    const { walkers } = this.flow.people;
+    const close = (o: Walker) => Math.hypot(o.x - van.x, o.y - van.y) < REACH;
+    if (!walkers.some((o) => o.hurt && close(o))) return false;
+    const m: Medic = { w, task: null, left: HELP };
+    const { x, y, long } = van;
+    const b = { x, y, long, dx: Math.cos(van.dir), dy: Math.sin(van.dir) };
+    const old = this.runs.find((r) => !r.body && r.medics && Math.hypot(r.b.x - x, r.b.y - y) < 12);
+    if (old) old.medics?.push(m);
+    else this.runs.push({ b, body: null, x, y, since: this.flow.now, medics: [m] });
+    return true;
   }
 
   /** The shortest way there that begins where nobody looks. */
@@ -136,19 +177,20 @@ export class Rescue {
 
   private go(r: Run, hurt: Walker[]) {
     const { flow } = this;
-    const { b } = r;
-    if (!flow.bodies.includes(b)) {
-      // Somebody drove off with it, or it burned out.
-      for (const { w } of r.medics ?? []) if (w.state === "work") w.state = "back";
-      this.end(r);
-      return;
-    }
+    // Somebody drove off with it, or it burned out. Who is out already goes on helping.
+    if (r.body && !flow.bodies.includes(r.body)) r.body = null;
+    const b = r.body;
     if (r.medics) {
-      r.medics = r.medics.filter((m) => m.w.state === "work" && flow.people.walkers.includes(m.w));
-      for (const m of [...r.medics]) this.help(r, m, hurt);
+      r.medics = r.medics.filter((m) => flow.people.walkers.includes(m.w));
+      for (const m of [...r.medics]) {
+        // Back on their feet, or done running from something: on with the work.
+        if (["back", "walk", "stand"].includes(m.w.state)) m.w.state = "work";
+        if (m.w.state === "work") this.help(r, m, hurt);
+      }
       if (r.medics.length === 0) this.end(r);
       return;
     }
+    if (!b) return this.end(r);
     const close = Math.hypot(b.x - r.x, b.y - r.y) < REACH - 5;
     const there = b.stop !== null && b.stop - b.s < 1.5 && b.v < 0.5;
     if (there || (close && b.still > 3)) {
@@ -171,14 +213,16 @@ export class Rescue {
 
   /** It drives on like everybody else. */
   private end(r: Run) {
-    r.b.stop = null;
+    if (r.body) r.body.stop = null;
     this.runs = this.runs.filter((o) => o !== r);
   }
 
   private help(r: Run, m: Medic, hurt: Walker[]) {
     const { b, medics } = r;
     const { w } = m;
-    if (m.task && !hurt.includes(m.task)) [m.task, m.left] = [null, HELP];
+    // With somebody who gets up they stay until that one stands.
+    const done = m.left <= 0 ? m.left < -RISE : m.task !== null && !hurt.includes(m.task);
+    if (done) [m.task, m.left] = [null, HELP];
     if (!m.task) {
       // Somebody nobody helps yet, and otherwise together with the other one.
       const taken = (medics ?? []).map((o) => o.task);
@@ -188,14 +232,24 @@ export class Rescue {
       m.task = near.find((o) => !taken.includes(o)) ?? near[0] ?? null;
     }
     const { task } = m;
+    if (m.left <= 0) {
+      [w.v, m.left] = [0, m.left - TICK];
+      return;
+    }
+    if (!task && !r.body) {
+      // Nothing to get into any more: off on foot.
+      w.state = "back";
+      r.medics = (medics ?? []).filter((o) => o !== m);
+      return;
+    }
     const back = b.long / 2 + 0.5;
     const to = task ?? { x: b.x - b.dx * back, y: b.y - b.dy * back };
     const [ex, ey] = [to.x - w.x, to.y - w.y];
     const far = Math.hypot(ex, ey);
     if (far > 0.01) [w.dx, w.dy] = [ex / far, ey / far];
     if (far > (task ? 0.95 : 0.3)) {
-      const go = Math.min(far, PACE * TICK);
-      w.v = PACE;
+      w.v = far > CLOSE ? JOG : PACE;
+      const go = Math.min(far, w.v * TICK);
       w.steps += go;
       [w.x, w.y] = [w.x + w.dx * go, w.y + w.dy * go];
       return;

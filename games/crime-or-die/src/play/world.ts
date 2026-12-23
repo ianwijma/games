@@ -287,7 +287,7 @@ const JUMP = 4;
 /** Metres the water of a fire engine reaches. */
 const CANNON = 19;
 /** Metres per second a bike can go sideways before it slips away under you. */
-const SLIP = 5.5;
+const SLIP = 12;
 /** From this speed on, straight at it, a car goes through the wall of an upper floor. */
 const THROUGH = 9;
 const BODY = 0.35;
@@ -1277,8 +1277,8 @@ export class World {
     const car = this.free(vehicle, b.colour, b.dice, b.x + b.dx * back, b.y + b.dy * back, dir);
     [car.vx, car.vy] = [b.dx * b.v, b.dy * b.v];
     if (b.trailer) hang(car, b.trailer, dir);
-    // The medics of an ambulance that stands somewhere are out already.
-    if (b.stop === null || b.v > 1) {
+    // The medics of an ambulance can be out already.
+    if (!this.flow.rescue.isOut(b)) {
       const zone = this.flow.finder.zoneAt(b.x, b.y) ?? "suburbs";
       car.aboard = ridersOf(b, zone, this.flow.hour);
     }
@@ -1311,6 +1311,8 @@ export class World {
       const [ux, uy] = [ax + c * back, ay + s * back];
       const len = Math.hypot(ux, uy) || 1;
       this.flow.people.away(w, ux / len, uy / len, danger ? 2.6 : 0.7);
+      // Its medics turn round again for whoever lies there.
+      if (car.vehicle.name === "ambulance") this.flow.rescue.enlist(w, car);
       return w;
     }
     return null;
@@ -2226,15 +2228,14 @@ export class World {
   /** The hardest blow to the own car in this step, in metres per second. */
   private hardest = 0;
 
-  /** Too hard a blow throws them over the bonnet. Off a bike it takes little, and a slip does it too. */
+  /** Too hard a blow throws them over the bonnet. Off a bike it takes a bit less, and a wild slide does it. */
   private holdOn(car: Loose, vx: number, vy: number) {
     const { hero, hardest } = this;
     if (hero.car !== car) return;
     const bike = car.vehicle.family === "bike";
     const slip = Math.abs(vy * Math.cos(car.dir) - vx * Math.sin(car.dir));
-    // On a bike every real blow does it, also one that comes a bit from the side.
     const lost = Math.hypot(vx - car.vx, vy - car.vy);
-    const chance = bike ? (Math.max(hardest, lost) > 2.2 ? 1 : 0) : (hardest - 12) / 16;
+    const chance = (hardest - (bike ? 9 : 12)) / (bike ? 14 : 16);
     const dice = Math.abs(Math.sin(this.now * 77.7 + car.dice * 40));
     if (chance <= dice * 0.9 && !(bike && slip > SLIP)) return;
     const v = Math.hypot(vx, vy);

@@ -24,8 +24,8 @@ const TICK = 0.1;
 /** Metres from the kerb that people walk, one of these each. */
 const LANES = [1.0, 1.6, 2.2, 0.7, 2.7];
 const BODY = 0.35;
-/** Hit with this many metres per second or more, somebody stays down. */
-const HARD = 9;
+/** Hit with this many metres per second or more, somebody is hurt and stays down. Slower is a push. */
+const HARD = 5;
 
 export type State =
   | "walk"

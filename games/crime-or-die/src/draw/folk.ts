@@ -15,7 +15,7 @@ export interface Pose {
   /** Metres walked, for the legs, and metres per second. */
   steps: number;
   pace: number;
-  state: "stand" | "walk" | "run" | "fly" | "flail" | "lie" | "hands" | "sit" | "phone";
+  state: "stand" | "walk" | "run" | "fly" | "flail" | "lie" | "hands" | "sit" | "phone" | "kneel";
   /** Seconds on the clock. */
   clock: number;
   /** Only the main boxes. */
@@ -52,7 +52,31 @@ function dog(s: Solids, a: number, b: number, k: number, steps: number) {
 export function drawPerson(s: Solids, l: Look, p: Pose) {
   if (p.state === "flail") flail(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p.clock);
   else if (p.state === "lie" || p.state === "fly") tumble(s, l, p);
+  else if (p.state === "kneel") kneel(s, l, p);
   else figure(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
+}
+
+/** On their knees beside somebody, both hands at work, with a first-aid bag next to them. */
+function kneel(s: Solids, l: Look, p: Pose) {
+  const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
+  const o = s.at(p.x, p.y, p.dx, p.dy, p.z);
+  const w = 0.5 * l.size;
+  // Two pushes a second.
+  const push = Math.sin(p.clock * 12 + l.dice * 6) * 0.07;
+  o.box([-0.62, 0.12], [0.05, 0.27], [0, 0.24], legs);
+  o.box([-0.62, 0.12], [-0.27, -0.05], [0, 0.24], legs);
+  o.box([-0.74, -0.6], [-0.27, 0.27], [0, 0.2], BLACK);
+  o.box([-0.2, 0.2], [-w, w], [0.24, 0.92], top);
+  for (const side of [1, -1]) {
+    o.beam([0.1, side * w, 0.8], [0.62 + push, side * 0.12, 0.44 - push], 0.16, dark(l.top, 0.9));
+  }
+  o.box([0.56 + push, 0.76 + push], [-0.15, 0.15], [0.36 - push, 0.5 - push], skin);
+  if (!p.plain) {
+    o.box([-0.1, 0.4], [w + 0.3, w + 0.66], [0, 0.34], [206, 44, 44]);
+    o.box([0.06, 0.24], [w + 0.33, w + 0.63], [0.34, 0.37], WHITE);
+    o.box([-0.04, 0.34], [w + 0.42, w + 0.54], [0.34, 0.37], WHITE);
+  }
+  head(s.at(p.x, p.y, p.dx, p.dy, p.z - 0.5), l, 0.14, p);
 }
 
 /** Somebody upright, on the spot where `o` was put and looking along its direction. */
