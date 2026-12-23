@@ -34,6 +34,8 @@ import { Inside } from "../shops/inside";
 import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
+import { animalsAt } from "../traffic/herds";
+import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import { garageSolids, roofOf, shownFloor } from "./garage";
@@ -204,6 +206,8 @@ const BIG_THINGS = 9000;
 /** The same for tram stops, poles and stairs, and for trams and buses. */
 const STOPS = 2600;
 const RIDES = 1600;
+/** The same for animals. */
+const HERDS = 700;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -891,6 +895,11 @@ export class CityView {
       moving.clear();
       const gone = this.play?.taken ?? null;
       drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
+      if (camera.height < HERDS && this.city) {
+        const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
+        const hero = this.play && !this.play.inside ? this.play.hero : null;
+        for (const a of animalsAt(this.city, this.moment, area, hero)) drawAnimal(this.moving, a);
+      }
       this.refill(this.movers, moving.done(), SOLID_BYTES);
       solids.push(this.movers);
     }

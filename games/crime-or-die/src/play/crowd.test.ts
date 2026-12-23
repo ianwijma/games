@@ -7,13 +7,14 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { outside } from "../traffic/people";
+import { testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const city: City = makeCity(defaults());
 const hub = city.islands[0] as City["islands"][0];
-const HERE = { x: hub.x + 40, y: hub.y + 200 };
+const HERE = testSpot(city);
 
 type Run = (seconds: number, wish: Partial<Wish>, each?: () => void) => void;
 function start(cars = 25, walkers = 40, at = HERE, hour = 14) {

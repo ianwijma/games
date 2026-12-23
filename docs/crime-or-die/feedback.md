@@ -78,7 +78,7 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 67  | done  | Invisible things float in the sky and make what is below them transparent, such as a truck in the storm channel. (It was the shadows: they lay at street level and hid everything lower. The roof of the crane of 58 had the same cause)                                                            |
 | 68  | done  | A storm drain feels flat. It should really lie lower: you drive or jump down into it, and pass under the bridges. Now you crash into the bridge and burn. The drain is drawn lower, but an invisible floor at street level keeps you up                                                             |
 | 69  | done  | The trucks with a ramp are great, but they should be real trucks you can jump off, and drive around instead of standing still out of place                                                                                                                                                          |
-| 70  | busy  | More zones, maybe in a later chunk, after in-depth research. See below                                                                                                                                                                                                                              |
+| 70  | done  | More zones, maybe in a later chunk, after in-depth research. See below                                                                                                                                                                                                                              |
 | 71  | done  | More sketchy places: strip clubs and casinos. Casinos come in levels and sizes: shabby ones in the poor area, grand ones downtown and in rich areas. Put the typical tables and several kinds of slot machines in already, so the games can be added later and gambling becomes a way to make money |
 | 72  | done  | Arcades, after in-depth research: a vast range of machines, also those where you win prizes, coin pushers, air hockey tables and more. Not every arcade has every machine, so you explore several to find the one you want. Only the machines now, the games themselves later                       |
 | 73  | done  | Electronics shops, one for each country: a yellow one inspired by JB Hi-Fi, one by MediaMarkt, and one by a big one of America and of England, each with a funny name and an interior like theirs. They share things such as a laptop area. And a game shop                                         |
@@ -110,9 +110,9 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 - Every zone can be switched on or off. Many maps only want a city. The deserts are there for the looks.
 - **Done:** schools and hospitals with a block of their own; grassland, woodland, wetland, savannah, bushland,
   sandy desert and red desert, on every existing map that has countryside, with a setting for each; four new
-  presets.
-- **Still to do:** more pizzazz downtown, new kinds of homes in the suburbs, more kinds of beach, animals, and
-  dirt roads instead of avenues through the wild.
+  presets; animals that shy away from you. Six new district styles: Lantern Town, Old Exchange and Glass
+  Gardens downtown, and Garden Rows, Step Flats and Painted Rows to live in.
+- **Later (L10):** more kinds of beach with dunes, and dirt roads instead of avenues through the wild.
 
 ### Malls (14)
 
@@ -134,4 +134,5 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                  | industry (61)          |
 | L8  | Sail away with a boat                                                                                                | boats                  |
 | L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church  | an inventory, police   |
+| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                  | -                      |
 | L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd | police                 |

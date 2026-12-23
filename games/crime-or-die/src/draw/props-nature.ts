@@ -157,6 +157,66 @@ export const NATURE = {
       }),
     ],
   },
+  /** A red gate with a green roof over the street, and lit lanterns under it. */
+  lanterngate: {
+    big: true,
+    solids: (s) => {
+      const [red, green]: [Colour, Colour] = [
+        [186, 44, 44],
+        [46, 122, 96],
+      ];
+      for (const b of [-5.4, 5.4]) {
+        s.box([-0.6, 0.6], [b - 0.6, b + 0.6], [0, 8], red);
+        s.box([-0.9, 0.9], [b - 0.9, b + 0.9], [0, 0.8], [196, 190, 184]);
+      }
+      s.box([-0.5, 0.5], [-7, 7], [6.4, 7.2], [232, 186, 74]);
+      for (const [wide, z] of [
+        [2.4, 8],
+        [1.7, 9.2],
+        [0.8, 10.2],
+      ] as const) {
+        s.box([-wide, wide], [-8.4, 8.4], [z, z + 0.5], green, PATTERN.ribs);
+      }
+      s.box([-0.3, 0.3], [-8.6, 8.6], [10.7, 11.1], [240, 200, 90]);
+      for (const b of [-3.6, -1.2, 1.2, 3.6]) {
+        for (const a of [-2.9, 2.9]) s.round(a, b, 0.6, [6.6, 7.8], [255, 96, 60], PATTERN.light);
+      }
+    },
+    glow: [255, 120, 70, 170, 26, 0],
+  },
+  /** Ribs of steel with trees behind the glass. */
+  glassdome: {
+    big: true,
+    solids: (s) => {
+      const glass: Colour = [150, 206, 200];
+      s.round(0, 0, 17, [0, 3], [214, 220, 222], PATTERN.windows);
+      for (let k = 0; k < 7; k++) {
+        const a = k * 2.4;
+        const r = k === 0 ? 0 : 7 + (k % 3) * 2.4;
+        s.round(Math.cos(a) * r, Math.sin(a) * r, 3.2, [3, 7 + (k % 3)], [48, 112 + k * 6, 62]);
+      }
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const [c, n] = [Math.cos(a), Math.sin(a)];
+        s.beam([c * 17, n * 17, 3], [c * 13, n * 13, 9.5], 0.4, PAPER);
+        s.beam([c * 13, n * 13, 9.5], [c * 4, n * 4, 14.4], 0.4, PAPER);
+        s.beam(
+          [c * 15, n * 15, 6.4],
+          [Math.cos(a + 0.52) * 15, Math.sin(a + 0.52) * 15, 6.4],
+          0.26,
+          glass,
+        );
+        s.beam(
+          [c * 9, n * 9, 12],
+          [Math.cos(a + 0.52) * 9, Math.sin(a + 0.52) * 9, 12],
+          0.26,
+          glass,
+        );
+      }
+      s.round(0, 0, 4.2, [14.2, 14.9], glass, PATTERN.light);
+    },
+    glow: [160, 240, 200, 130, 48, 0],
+  },
   /** What is left of a temple: a column, whole or broken. */
   column: {
     solids: (s, dice) => {

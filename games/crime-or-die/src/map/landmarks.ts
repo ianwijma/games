@@ -285,6 +285,42 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     }
     p.edge();
   },
+  "lantern-gate": (p) => {
+    // A gate over a street of stalls, with lamps on both sides.
+    p.floor(PATH.paved);
+    p.frame(["lantern-block", "shop-row", "food-hall"], 14, 34);
+    p.rect(-p.half + 2, p.half - 2, -5, 5, PATH.alley);
+    for (const s of [-1, 1]) {
+      p.put("lanterngate", s * Math.min(p.half - 6, 26), 0, 0, 0, 7);
+      for (let a = -p.half + 9; a < p.half - 7; a += 6.4) {
+        if (p.rng.next() < 0.85) p.put("stall", a, s * 8, s > 0 ? 0 : 2);
+        p.put("lamp", a + 3.2, s * 5.4);
+      }
+    }
+    p.edge(0.2);
+  },
+  "glass-dome": (p) => {
+    // A dome of glass with a jungle in it, in a garden with water round it.
+    p.floor(PATH.clearing);
+    const r = Math.min(p.half, p.side, 46);
+    p.disc(0, 0, r * 0.92, PATH.paved);
+    p.disc(0, 0, r * 0.64, PATH.grass);
+    const ring = Array.from({ length: 28 }, (_, k): Point => {
+      const a = (k / 28) * TAU;
+      return [cos(a) * r * 0.71, sin(a) * r * 0.71];
+    });
+    p.line(ring, r * 0.17, PATH.water, true);
+    p.put("glassdome", 0, 0, 0, 0, 12);
+    for (const s of [-1, 1]) {
+      p.rect(s > 0 ? 0 : -p.half, s > 0 ? p.half : 0, -2, 2, PATH.paved);
+      for (let a = r + 8; a < p.half - 6; a += 9) {
+        for (const t of [-1, 1]) p.put("palm", s * a, t * 6);
+        p.disc(s * a, p.side * 0.6, 3.4, PATH.flowers);
+      }
+    }
+    p.round("bench", r * 0.87, 12, 1);
+    p.edge();
+  },
   "clock-hall": (p) => {
     p.floor(PATH.quay);
     p.frame(["warehouse-row", "market-hall", "warehouse"], 11, 38);
@@ -820,6 +856,8 @@ export function layLandmark(
 
 /** What to look for on the map: the thing itself, for the tools and the checks. */
 export const LANDMARK_SPOT: Record<LandmarkName, SpotName | null> = {
+  "lantern-gate": "lanterngate",
+  "glass-dome": "glassdome",
   obelisk: "obelisk",
   "big-sign": "bigsign",
   "customs-dome": "customsdome",

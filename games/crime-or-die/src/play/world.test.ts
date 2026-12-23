@@ -4,13 +4,14 @@ import { HANDS_OFF, hang, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const city: City = makeCity(defaults());
 const hub = city.islands[0] as City["islands"][0];
-const HERE = { x: hub.x + 40, y: hub.y + 200 };
+const HERE = testSpot(city);
 
 function start(cars = 25, walkers = 40): { world: World; flow: Flow; run: Run } {
   const flow = new Flow(city);
@@ -519,12 +520,14 @@ describe("playing", () => {
     const { spots, spotKind } = hub;
     for (const kind of [SPOT.terrace, SPOT.planter, SPOT.tree]) {
       let [tried, through] = [0, 0];
-      for (let n = 0; n < spotKind.length && tried < 12; n++) {
+      for (let n = 0; n < spotKind.length && tried < 24; n++) {
         if (spotKind[n] !== kind || (spots[n * SPOT_STRIDE + 4] as number) > 0.5) continue;
-        tried++;
         const [x, y] = [spots[n * SPOT_STRIDE] as number, spots[n * SPOT_STRIDE + 1] as number];
         Object.assign(hero, { x: x + 2.2, y, v: 0, down: 0 });
         run(STEP * 2, {});
+        // From inside a shop it is out of reach, and a shop puts away what stands in its doorway.
+        if (world.inside || world.taken.has(`spot:0:${n}`)) continue;
+        tried++;
         let least = Infinity;
         run(1.2, { toward: Math.PI, push: 0.8 }, () => {
           least = Math.min(least, Math.hypot(hero.x - x, hero.y - y));

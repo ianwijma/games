@@ -5,13 +5,13 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const city: City = makeCity(defaults());
-const hub = city.islands[0] as City["islands"][0];
-const HERE = { x: hub.x + 40, y: hub.y + 200 };
+const HERE = testSpot(city);
 
 function start(cars: number, walkers: number) {
   const flow = new Flow(city);
