@@ -50,7 +50,7 @@ export interface WorldSession {
     /** This page hosts the room now. */
     isHost?: boolean;
     /** The run's view: its load sheet (`saveLost`, `loadFailed`) says the world was never installed. */
-    view?: { saveLost?: unknown; loadFailed?: unknown } | null;
+    view?: { saveLost?: unknown; loadFailed?: unknown; ownerLoading?: unknown } | null;
   };
   /**
    * The page that is going has a last (teardown) capture on its way. A session without it is
@@ -75,6 +75,11 @@ export interface WorldState {
   writing: boolean;
   /** Leave, Back to lobby or the move waits: "Saving...". */
   waiting: FinalizePhase | null;
+  /**
+   * "Saving…" has lasted `LEAVE_WAIT_OFFER_MS` (a slow device): "Leave without saving" is offered
+   * beside it (Leave and Back to lobby). The save goes on; landing first, the step goes on.
+   */
+  leaveNow: boolean;
   /** The save error sheet. */
   error: WorldError | null;
   /** Another tab owns this world's save. This tab no longer saves. */
@@ -186,6 +191,11 @@ export const AUTOSAVE_EVERY_MS = 300_000;
  * (Leave, the background save): it still lands. One such capture at a time.
  */
 export const BACKGROUND_CAPTURE_TIMEOUT_MS = 15_000;
+/**
+ * After this long of "Saving…" (Leave, Back to lobby waiting for a slow save), "Leave without
+ * saving" is offered beside it, ms.
+ */
+export const LEAVE_WAIT_OFFER_MS = 3_000;
 /** The owner is told when nothing was written for this long while play went on. */
 export const NOT_SAVED_NOTICE_AFTER_MS = 180_000;
 export const NOT_SAVED_NOTICE =
@@ -341,6 +351,7 @@ export function inertWriter(gameId: string, worldId = ""): WorldWriter {
     save: async () => ({ status: "failed", revision: 0, error: "no world" }),
     retry: async () => ({ status: "stale", revision: 0 }),
     failedCapture: () => null,
+    markEnded: async () => ({ status: "stale", revision: 0 }),
     settled: async () => {},
     discard() {},
     release() {},
@@ -355,6 +366,11 @@ interface RunBinding {
   worldId: string | null;
   /** The newest capture of this run handed to the writer: an older one is never written after it. */
   lastTick: number | null;
+  /**
+   * What every row this run writes carries (`markEnded`): this page and this binding of its world.
+   * A run that continues the world of the run before keeps it; a run that opens a world gets its own.
+   */
+  stamp: string;
 }
 
 /** Why `admit` refused a capture. `unbound` is the current run with no world: the owner is told. */
@@ -381,17 +397,27 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   lingering.get(writer)?.cancel();
   lingering.delete(writer);
 
+  /** This page, for the stamp a row carries of the run that wrote it (`markEnded`). */
+  const pageId =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  let worldSeq = 0;
+  const newStamp = () => `${pageId}:${++worldSeq}`;
+
   const startsUnbound = options.unbound === true || options.openNow === true;
   let bound: RunBinding = {
     runId: 0,
     round: null,
     worldId: startsUnbound ? null : info.worldId,
     lastTick: null,
+    stamp: newStamp(),
   };
 
   let state: WorldState = {
     writing: false,
     waiting: null,
+    leaveNow: false,
     error: options.unbound ? autoError(false) : null,
     fenced: false,
     savedAt: null,
@@ -401,6 +427,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   const set = (patch: Partial<WorldState>) => {
     const wasFenced = state.fenced;
     state = { ...state, ...patch };
+    // The offer belongs to "Saving…": it goes with it (the sheet, the step going on).
+    if (state.waiting === null && state.leaveNow) state = { ...state, leaveNow: false };
     // The sheet and the fenced notice hold the run for as long as they show.
     holdWhile("sheet", state.error !== null);
     holdWhile("fenced", state.fenced);
@@ -536,7 +564,58 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
    * The game over of a run: when it was asked for, and whether its own capture is lost (no answer
    * in time, or no world to save it under). See `submit`.
    */
-  let gameOver: { runId: number; asked: number; lost: boolean } | null = null;
+  let gameOver: {
+    runId: number;
+    asked: number;
+    lost: boolean;
+    /** The world and the writer of that run when its game over was asked for (null: none). */
+    worldId: string | null;
+    writer: WorldWriter;
+    /** The run's stamp (`RunBinding.stamp`): the stored row must carry it to be marked. */
+    stamp: string;
+    /** An ended row of this run is on the device (written, or marked). */
+    landed?: boolean;
+    marking?: boolean;
+  } | null = null;
+  /** The last wait for a late answer of a lost game-over capture, before the row is marked. */
+  let lostMarkTimer: unknown = null;
+
+  /**
+   * The game over's own capture is lost for good (no late answer in time, or the run or the page
+   * ended): the stored row of that run's own world is marked ended, so the lost world is never
+   * continued. Only while this is still that run, with that world and that writer: a run without a
+   * world marks nothing, and never another run's world. The store checks it again (the row must
+   * carry the run's stamp). A mark that failed is tried again at the next chance.
+   */
+  function markLostGameOver() {
+    const over = gameOver;
+    if (lostMarkTimer !== null) {
+      clearTimer(lostMarkTimer);
+      lostMarkTimer = null;
+    }
+    if (!over || !over.lost || over.landed || over.marking) return;
+    if (
+      over.worldId === null ||
+      over.runId !== bound.runId ||
+      bound.worldId !== over.worldId ||
+      bound.stamp !== over.stamp ||
+      writer !== over.writer ||
+      writer.worldId !== over.worldId
+    ) {
+      return;
+    }
+    over.marking = true;
+    void over.writer.markEnded({ worldId: over.worldId, stamp: over.stamp }).then(
+      (result) => {
+        over.marking = false;
+        if (result.status === "final") over.landed = true;
+        if (!disposed) settle(result, null);
+      },
+      () => {
+        over.marking = false;
+      },
+    );
+  }
   /** When the world was last known to be safe on the device: a write landed, or nothing changed. */
   let safeAt = now();
   /** The tick of the newest recovery copy that was written. */
@@ -566,7 +645,25 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   function setFin(next: Finalizing | null) {
     fin = next;
     holdWhile("finalize", next !== null);
+    if (leaveOfferTimer !== null) {
+      clearTimer(leaveOfferTimer);
+      leaveOfferTimer = null;
+    }
+    if (next === null) {
+      if (state.leaveNow) set({ leaveNow: false });
+      return;
+    }
+    // A slow device can keep "Saving…" up for many seconds: after a few, the owner may leave
+    // without the save (as on the sheet), while it goes on.
+    if (next.options.canDiscard) {
+      leaveOfferTimer = setTimer(() => {
+        leaveOfferTimer = null;
+        if (fin === next && state.waiting !== null && !next.proceeding) set({ leaveNow: true });
+      }, LEAVE_WAIT_OFFER_MS);
+    }
   }
+  /** The offer of "Leave without saving" beside a long "Saving…". */
+  let leaveOfferTimer: unknown = null;
 
   /** The current run has no world (and none is opening): nothing can be saved. */
   const unbound = () => renewing === null && bound.worldId === null;
@@ -642,7 +739,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       haveFull = true;
       safeNow();
       if (state.notice === SAVE_PENDING_NOTICE) set({ notice: null });
-      if (envelope?.ended) endedKnown = true;
+      if (envelope?.ended) {
+        endedKnown = true;
+        if (gameOver) gameOver.landed = true; // the ended row is there: nothing to mark
+      }
       if (result.sizeBytes !== undefined) publishSize(result.sizeBytes);
       // A save that went through ends the sheet of an earlier one (and so its hold).
       set({
@@ -659,7 +759,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   async function write(
     envelope: SaveEnvelope,
-    saveOptions: { auto?: boolean } = {},
+    saveOptions: { auto?: boolean; stamp?: string } = {},
   ): Promise<WriteResult> {
     writes++;
     set({ writing: true });
@@ -735,7 +835,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     lastEnvelope = envelope;
     lastCaptured = { round: capture.round, tick: capture.tick, ended: capture.ended };
     if (envelope.ended) endedKnown = true;
-    return write(envelope);
+    // The row carries the run that wrote it: only that run's lost game over may end it.
+    return write(envelope, { stamp: bound.stamp });
   }
 
   async function saveNow(
@@ -760,7 +861,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     // lost (see `gameOver`).
     if (opts.ended) {
       endedRun = bound.runId;
-      gameOver = { runId: bound.runId, asked, lost: false };
+      gameOver = {
+        runId: bound.runId,
+        asked,
+        lost: false,
+        worldId: bound.worldId,
+        writer,
+        stamp: bound.stamp,
+      };
     }
     if (unbound()) {
       // The world is lost even while the run has no world: it sticks (Retry writes it ended).
@@ -811,6 +919,13 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         // The game over's own capture is lost: what this run already asked for carries the end.
         if (opts.ended && gameOver?.runId === given.runId && gameOver.asked === asked) {
           gameOver.lost = true;
+          // One last wait for a late answer (or a later capture of the run, written ended), then
+          // the stored row is marked ended.
+          if (lostMarkTimer !== null) clearTimer(lostMarkTimer);
+          lostMarkTimer = setTimer(() => {
+            lostMarkTimer = null;
+            markLostGameOver();
+          }, BACKGROUND_CAPTURE_TIMEOUT_MS);
         }
       }
       return null;
@@ -845,6 +960,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   // -- finalization ------------------------------------------------------------------------
 
   async function complete(f: Finalizing) {
+    // Once: a save that lands while Leave without saving is under way leaves nothing to do.
+    if (f.proceeding) return;
     // Back to lobby: the save is safe now, so no "Saving…" while `finish` waits for the link (the
     // page shows its reconnecting state, with its way out).
     f.proceeding = true;
@@ -945,7 +1062,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       // it, and when it came back with nothing the run's own capture below carries the end.
       const pending = dayEnd;
       if (pending) await pending.promise.catch(() => null);
-      if (fin !== f) return;
+      // Left meanwhile (Leave without saving): that leave is the one.
+      if (f.proceeding || fin !== f) return;
       if (renewing) {
         // The world was still opening: the same rule as Retry, so a run that stopped meanwhile
         // (the page hid) writes its kept save or keeps the sheet up, never a silent leave.
@@ -1022,7 +1140,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   const neverLoaded = () => {
     try {
       const view = session.getSnapshot().view;
-      return view != null && (view.saveLost != null || view.loadFailed != null);
+      // The load sheet, or the loading slip of a reload: no world is installed on this page yet.
+      return (
+        view != null &&
+        (view.saveLost != null || view.loadFailed != null || view.ownerLoading === true)
+      );
     } catch {
       return false;
     }
@@ -1212,6 +1334,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     writer = next.writer;
     info = next.info;
     binding.worldId = next.info.worldId;
+    binding.stamp = newStamp();
     endedKnown = false;
     lastEnvelope = null;
     lastCopied = null;
@@ -1230,6 +1353,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   function runStarted(event: { usedSave: boolean; round?: number }): Promise<void> {
     if (disposed) return Promise.resolve();
+    // The run whose game over was lost is over: its world's row is marked ended now.
+    markLostGameOver();
     const wasPristine = pristine;
     pristine = false;
     const keep = event.usedSave || wasPristine;
@@ -1239,6 +1364,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       round: event.round ?? null,
       worldId: keep ? bound.worldId : null,
       lastTick: null,
+      stamp: keep ? bound.stamp : newStamp(),
     };
     // The kept save of the run before is not this run's: Retry never weighs it against this one.
     unsaved = null;
@@ -1350,7 +1476,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         revision: writer.currentRevision(),
         ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
       });
-      const written = await writer.saveRecovery(envelope);
+      const written = await writer.saveRecovery(envelope, { stamp: bound.stamp });
       if (written.status === "written") lastCopied = { round: capture.round, tick: capture.tick };
       settle(written, envelope, true);
     } catch {
@@ -1624,7 +1750,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     announceMove,
     dispose(opts = {}) {
       if (disposed) return;
+      // A game over whose capture was lost, or is still on its way (Leave without saving, a page
+      // that goes): the row is marked ended before the writer lets go. A late game-over capture
+      // that still lands writes its ended row over it.
+      if (gameOver && gameOver.runId === bound.runId && !gameOver.landed) gameOver.lost = true;
+      markLostGameOver();
       disposed = true;
+      if (leaveOfferTimer !== null) clearTimer(leaveOfferTimer);
+      leaveOfferTimer = null;
       // No more copies or autosaves: the page's teardown capture is the last write.
       fullLoop?.stop();
       if (recoveryTimer !== null) clearTimer(recoveryTimer);

@@ -520,8 +520,20 @@ whatever arrives first: once game over is asked for, every capture of that run a
 (a teardown, a Leave, a late answer) is written ended, and no copy is made on top of the old row. A
 capture asked for before the game over is written as it is, so the game-over save (with the last
 seconds and the report) is never refused behind it; only when the game over's own capture is lost
-does every capture of the run carry the end. A Leave asked during the game-over capture waits for
-it. A capture
+does every capture of the run carry the end. When the game over's own capture is lost for good (no
+late answer within another 15 s, or the run or the page ended first), the stored row is marked
+ended, so Continue refuses the lost world. Only the run's own world is marked: every row and copy
+a run writes carries its stamp (this page and this binding of the world; a run that continues the
+world on the same page keeps it), and the store marks a row only when it, or the copy on it, carries
+that stamp. A run with no world marks nothing, and a world another tab took over is left alone.
+Limit: a world continued on a new page whose game over is lost before its first copy or save
+(about the first 2.5 s) is not marked, and stays continuable from its last save. A failed mark is
+tried again at the next chance (a new run, the page going). A Leave asked during a day end or
+game-over capture waits for it; after 3 s of "Saving…" (`LEAVE_WAIT_OFFER_MS`) "Leave without
+saving" is offered beside it, while the save goes on; leaving that way while a game-over capture
+is still on its way counts it as lost, so the row is ended either way, and a save that lands
+meanwhile never starts the leave a second time. Leave on the loading slip of a reload (no world installed yet)
+leaves at once, with no save error. A capture
 someone waits for (Leave, Back to lobby, the move) keeps the 1 s limit and the save error sheet;
 an answer that comes later while that sheet is open is written and the step goes on, as a Retry
 that worked (not once the page has gone). The page going to the background keeps 1 s too, with no

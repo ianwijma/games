@@ -375,7 +375,7 @@ function loggedStore(inner: SaveStore): SaveStore {
       },
       nextRevision: () => writer.nextRevision(),
       currentRevision: () => writer.currentRevision(),
-      saveRecovery: (envelope) => writer.saveRecovery(envelope),
+      saveRecovery: (envelope, copyOptions) => writer.saveRecovery(envelope, copyOptions),
       save: (envelope, o) => log(envelope, writer.save(envelope, o)),
       retry: () => {
         const failed = writer.failedCapture();
@@ -383,6 +383,7 @@ function loggedStore(inner: SaveStore): SaveStore {
         return failed ? log(failed, result) : result;
       },
       failedCapture: () => writer.failedCapture(),
+      markEnded: (expected) => writer.markEnded(expected),
       settled: () => writer.settled(),
       discard: () => writer.discard(),
       release: () => writer.release(),

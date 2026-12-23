@@ -6,11 +6,12 @@ import type { CaptureOptions, FinalizationFence, RealtimeCapture } from "@games/
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, test, vi } from "vitest";
 import { createSaveStore } from "./save-store";
-import { createFakeLocks, toyGame, toyRun, toyState } from "./save-test-util";
+import { createFakeLocks, toyEnvelope, toyGame, toyRun, toyState } from "./save-test-util";
 import {
   AUTOSAVE_EVERY_MS,
   BACKGROUND_CAPTURE_TIMEOUT_MS,
   createWorldController,
+  LEAVE_WAIT_OFFER_MS,
   NOT_SAVED_NOTICE,
   RECOVERY_EVERY_MS,
   RECOVERY_MAX_MS,
@@ -19,6 +20,7 @@ import {
   type WorldControllerOptions,
   type WorldSession,
 } from "./world-controller";
+import { startContinue } from "./world-ops";
 
 /**
  * The controller's recovery copies and autosave (2C, decision 281) against a fake session and
@@ -759,12 +761,18 @@ describe("a worker that needs 3 s for every capture (a slow device): saves still
   });
 
   test("game over whose capture never comes in time: whatever lands next for that run is written ended", async () => {
-    const { controller, session, store, copies, fire } = await setup();
+    const { controller, session, store, copies, timers } = await setup();
     await controller.saveDayEnd();
     session.workMs = 20_000; // past every limit
     expect(await controller.saveDayEnd({ ended: true })).toBeNull();
     // A copy finds nothing to do: the world is lost, no copy may build on the old row.
-    await fire();
+    const copyTimer = timers.filter((t) => t.live && t.ms === RECOVERY_EVERY_MS).at(-1);
+    if (!copyTimer) throw new Error("no copy timer");
+    copyTimer.live = false;
+    copyTimer.fn();
+    await vi.waitFor(() =>
+      expect(timers.filter((t) => t.live && t.ms <= RECOVERY_EVERY_MS)).toHaveLength(1),
+    );
     expect(copies).not.toHaveBeenCalled();
     // The page goes: its teardown capture (taken before, not ended) is written ended.
     session.workMs = 0;
@@ -957,3 +965,353 @@ describe("game over and the captures around it", () => {
 function made(fire: (autosave?: boolean) => Promise<void>): Promise<void> {
   return fire(true);
 }
+
+describe("leaving while a day end is saved on a slow device", () => {
+  const leave = (
+    controller: Awaited<ReturnType<typeof setup>>["controller"],
+    proceed: () => Promise<void>,
+  ) =>
+    controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+  /** The day end's capture waits until the returned function is called. */
+  function holdDayEnd(session: Fake) {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    session.before = async (options) => {
+      if (options.kind === "dayEnd") await gate;
+    };
+    return open;
+  }
+  const offerTimer = (timers: Awaited<ReturnType<typeof setup>>["timers"]) =>
+    timers.filter((t) => t.live && t.ms === LEAVE_WAIT_OFFER_MS).at(-1);
+
+  test("after a few seconds of Saving…, Leave without saving is offered, and leaves at once", async () => {
+    const { controller, session, timers } = await setup();
+    const release = holdDayEnd(session);
+    void controller.saveDayEnd();
+    const proceed = vi.fn(async () => {});
+    const done = leave(controller, proceed);
+    expect(controller.getState().waiting).toBe("leave");
+    expect(controller.getState().leaveNow, "not at once").toBe(false);
+    const timer = offerTimer(timers);
+    expect(timer, "the offer comes after a few seconds").toBeDefined();
+    timer?.fn();
+    expect(controller.getState().leaveNow).toBe(true);
+    await controller.leaveWithoutSaving();
+    expect(await done).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  test("when the save lands first, the offer goes and the leave goes on as normal", async () => {
+    const { controller, session, timers, store } = await setup();
+    const release = holdDayEnd(session);
+    const dayEnd = controller.saveDayEnd();
+    let rowAtLeave: { kind?: string } | null | undefined;
+    const done = leave(controller, async () => {
+      rowAtLeave = await row(store);
+    });
+    release();
+    await dayEnd;
+    expect(await done).toBe("done");
+    expect(rowAtLeave?.kind).toBe("leave");
+    expect(offerTimer(timers), "no offer left armed").toBeUndefined();
+    expect(controller.getState().leaveNow).toBe(false);
+  });
+});
+
+describe("a game over whose capture is lost for good", () => {
+  test("the stored row is marked ended (once the late answer can no longer come), and Continue refuses it", async () => {
+    const { controller, session, store, timers, fire } = await setup();
+    await controller.saveDayEnd();
+    await fire(); // a copy sees play
+    await fire(true); // the autosave lands: an open row, revision 2
+    session.workMs = 20_000; // the game over's capture never comes
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    expect((await row(store))?.ended).toBe(false);
+    const mark = timers.filter((t) => t.live && t.ms === BACKGROUND_CAPTURE_TIMEOUT_MS).at(-1);
+    expect(mark, "a last wait for a late answer").toBeDefined();
+    mark?.fn();
+    await vi.waitFor(async () => expect((await row(store))?.ended).toBe(true));
+    const again = await startContinue(store, toyGame, W, { steal: true });
+    expect(again.ok, "Continue refuses a lost world").toBe(false);
+  });
+
+  test("the page goes before that: the row is marked ended at once", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 20_000;
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    controller.dispose();
+    await vi.waitFor(async () => expect((await row(store))?.ended).toBe(true));
+  });
+
+  test("a run without a world loses its game over: the world of the run before is never marked", async () => {
+    const made = await setup({ openWorld: async () => null });
+    const { controller, store, writer } = made;
+    await controller.saveDayEnd(); // world A: a healthy row of the run before
+    const before = await row(store);
+    // Back to lobby, Start: the new run's world cannot be opened; it plays on with no world.
+    await controller.runStarted({ usedSave: false, round: 2 });
+    made.session.round = 2;
+    expect(controller.boundWorldId).toBeNull();
+    // Its game over has nowhere to go: lost at once.
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    // Another run, then the page goes: world A must stay as it was.
+    await controller.runStarted({ usedSave: false, round: 3 });
+    controller.dispose();
+    await writer.settled();
+    expect(await row(store), "world A untouched").toEqual(before);
+    expect((await startContinue(store, toyGame, W, { steal: true })).ok, "A can be continued").toBe(
+      true,
+    );
+  });
+
+  test("Leave without saving while the game-over capture is on its way: the row ends up ended", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    // The game over's capture never comes (the worker is stuck).
+    session.before = async (options) => {
+      if (options.ended) await new Promise<void>(() => {});
+    };
+    void controller.saveDayEnd({ ended: true });
+    const done = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed: async () => {},
+    });
+    await controller.leaveWithoutSaving();
+    expect(await done).toBe("done");
+    controller.dispose();
+    await vi.waitFor(async () => expect((await row(store))?.ended).toBe(true));
+  });
+
+  test("a mark that failed is tried again at the next chance", async () => {
+    const { controller, session, store, timers, writer } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 20_000;
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    const marks = vi.spyOn(writer, "markEnded");
+    marks.mockResolvedValueOnce({ status: "failed", revision: 1, error: "disk" });
+    const mark = timers.filter((t) => t.live && t.ms === BACKGROUND_CAPTURE_TIMEOUT_MS).at(-1);
+    mark?.fn();
+    await vi.waitFor(() => expect(marks).toHaveBeenCalledTimes(1));
+    expect((await row(store))?.ended).toBe(false);
+    controller.dispose(); // the next chance
+    await vi.waitFor(async () => expect((await row(store))?.ended, "tried again").toBe(true));
+  });
+});
+
+describe("what can end a stored world: the right row, and no other", () => {
+  type Made = Awaited<ReturnType<typeof setup>>;
+  /** The game over's own capture never comes; the last wait for it ends. */
+  async function loseGameOver(made: Made, fireMark = true) {
+    made.session.workMs = 20_000;
+    expect(await made.controller.saveDayEnd({ ended: true })).toBeNull();
+    made.session.workMs = 0;
+    if (!fireMark) return;
+    const mark = made.timers.filter((t) => t.live && t.ms === BACKGROUND_CAPTURE_TIMEOUT_MS).at(-1);
+    mark?.fn();
+  }
+  interface Case {
+    name: string;
+    /** The world the next run opens (null: it cannot be opened). */
+    opens?: string | null;
+    prepare(made: Made): Promise<void>;
+    end(made: Made): Promise<void>;
+    /** The worlds whose rows must be ended after `end`. */
+    ended: string[];
+  }
+  const cases: Case[] = [
+    {
+      name: "a normal game over",
+      prepare: async ({ controller }) => {
+        await controller.saveDayEnd();
+      },
+      end: async ({ controller }) => {
+        await controller.saveDayEnd({ ended: true });
+      },
+      ended: [W],
+    },
+    {
+      name: "a lost game over",
+      prepare: async ({ controller }) => {
+        await controller.saveDayEnd();
+      },
+      end: (made) => loseGameOver(made),
+      ended: [W],
+    },
+    {
+      name: "a run without a world (its game over is lost)",
+      opens: null,
+      prepare: async ({ controller, session }) => {
+        await controller.saveDayEnd();
+        await controller.runStarted({ usedSave: false, round: 2 });
+        session.round = 2;
+      },
+      end: async (made) => {
+        await loseGameOver(made, false);
+        await made.controller.runStarted({ usedSave: false, round: 3 });
+        made.controller.dispose();
+      },
+      ended: [],
+    },
+    {
+      name: "a new run after a lost game over (it opens world-2)",
+      opens: "world-2",
+      prepare: async ({ controller }) => {
+        await controller.saveDayEnd();
+      },
+      end: async (made) => {
+        await loseGameOver(made, false);
+        await made.controller.runStarted({ usedSave: false, round: 2 });
+        made.session.round = 2;
+      },
+      ended: [W],
+    },
+    {
+      name: "a second tab took the world over",
+      prepare: async ({ controller, store }) => {
+        await controller.saveDayEnd();
+        const tab = await store.open(toyGame, W, { steal: true });
+        if (!tab.ok) throw new Error(tab.message);
+        await tab.writer.save(toyEnvelope(tab.writer, { state: { money: 7 } }));
+        await tab.writer.settled();
+      },
+      end: async (made) => {
+        await loseGameOver(made);
+        made.controller.dispose();
+      },
+      ended: [],
+    },
+    {
+      name: "a world continued on this page (Back to lobby, Continue)",
+      prepare: async ({ controller, session }) => {
+        await controller.saveDayEnd();
+        await controller.runStarted({ usedSave: true, round: 2 });
+        session.round = 2;
+      },
+      end: (made) => loseGameOver(made),
+      ended: [W],
+    },
+    {
+      name: "a world continued on a new page, after its first copy",
+      prepare: async ({ writer, fire }) => {
+        // The row of an earlier page: this page never wrote it; its copy goes on top.
+        await writer.save(toyEnvelope(writer, { state: { money: 50 } }), { stamp: "earlier:1" });
+        await writer.settled();
+        await fire();
+      },
+      end: (made) => loseGameOver(made),
+      ended: [W],
+    },
+  ];
+
+  test.each(cases)("$name", async (c) => {
+    const worlds = [W, "world-2", "world-3"];
+    let made!: Made;
+    const openWorld = async () => {
+      if (!c.opens) return null;
+      const opened = await made.store.open(toyGame, c.opens);
+      if (!opened.ok) return null;
+      return { writer: opened.writer, info: { worldId: c.opens, name: "Next", createdAt: 2 } };
+    };
+    made = await setup({ openWorld });
+    // A bystander: another world on the device, never played here.
+    const other = await made.store.open(toyGame, "world-3");
+    if (!other.ok) throw new Error(other.message);
+    await other.writer.save(toyEnvelope(other.writer, { state: { money: 3 } }));
+    await other.writer.settled();
+    other.writer.release();
+    await c.prepare(made);
+    const before = new Map<string, unknown>();
+    for (const id of worlds) before.set(id, (await made.store.get("toy", id)) ?? null);
+    await c.end(made);
+    for (const id of c.ended) {
+      await vi.waitFor(async () => expect((await made.store.get("toy", id))?.ended, id).toBe(true));
+    }
+    await made.writer.settled();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const id of worlds.filter((w) => !c.ended.includes(w))) {
+      const now = (await made.store.get("toy", id)) ?? null;
+      // A row that was there stays as it was; one written meanwhile (a new run's world) is open.
+      if (before.get(id) !== null) expect(now, `${id} untouched`).toEqual(before.get(id));
+      else expect(now?.ended ?? false, `${id} not ended`).toBe(false);
+    }
+  });
+});
+
+describe("Leave without saving while the day end is saved, and the save lands meanwhile", () => {
+  test("the leave runs once: never a second exit, never Back to lobby twice", async () => {
+    const { controller, session } = await setup();
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    session.before = async (options) => {
+      if (options.kind === "dayEnd") await gate;
+    };
+    const dayEnd = controller.saveDayEnd();
+    let leaving!: () => void;
+    const left = new Promise<void>((resolve) => {
+      leaving = resolve;
+    });
+    const proceed = vi.fn(() => left);
+    const done = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    const leaveNow = controller.leaveWithoutSaving();
+    expect(proceed).toHaveBeenCalledTimes(1);
+    // While the leave is under way the day end's save lands.
+    open();
+    await dayEnd;
+    await new Promise((resolve) => setImmediate(resolve));
+    // The leave that waited for it does not go on a second time: no capture of its own now.
+    expect(
+      session.calls.filter((c) => c.kind === "leave"),
+      "no second leave",
+    ).toEqual([]);
+    leaving();
+    await leaveNow;
+    expect(await done).toBe("done");
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(proceed, "one leave").toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Leave on the loading slip of a reload", () => {
+  test("no world was loaded yet: no save error, the leave goes on", async () => {
+    const { controller, session } = await setup();
+    session.getSnapshot = () => ({
+      roomMeta: null,
+      status: "connected",
+      phase: "playing",
+      view: { ownerLoading: true },
+    });
+    session.workMs = 20_000; // no run answers: the world is still being read
+    const proceed = vi.fn(async () => {});
+    const done = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    expect(await done).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+    expect(controller.getState().error).toBeNull();
+  });
+});

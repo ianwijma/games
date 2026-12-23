@@ -84,6 +84,8 @@ export interface SaveRow {
   sizeBytes: number;
   enc: "gzip" | "json";
   body: Uint8Array;
+  /** The run that wrote it (the page and its run), so `markEnded` ends only that run's row. */
+  stamp?: string;
 }
 
 /** A row without its body: what the Continue list shows. */
@@ -147,7 +149,7 @@ export interface WorldWriter {
    * waiting one (both promises then resolve with the newer one's result). A Failed write is tried
    * once more after 1 s unless `auto` is false (the Retry button).
    */
-  save(envelope: SaveEnvelope, options?: { auto?: boolean }): Promise<WriteResult>;
+  save(envelope: SaveEnvelope, options?: { auto?: boolean; stamp?: string }): Promise<WriteResult>;
   /** Writes the newest Failed capture again, one attempt. `stale` when there is none. */
   retry(): Promise<WriteResult>;
   /** The newest `revision` handed out so far (what a recovery copy built on, see `saveRecovery`). */
@@ -161,9 +163,18 @@ export interface WorldWriter {
    * error: the next copy is the retry. At most one is written at a time; a newer one replaces the
    * waiting one.
    */
-  saveRecovery(envelope: SaveEnvelope): Promise<WriteResult>;
+  saveRecovery(envelope: SaveEnvelope, options?: { stamp?: string }): Promise<WriteResult>;
   /** The newest capture whose write ended Failed, for "Export backup". */
   failedCapture(): SaveEnvelope | null;
+  /**
+   * The world is lost but its game-over capture never came (2C): marks the stored row ended
+   * (nothing else changed, the recovery copy dropped), after the writes queued before it, so
+   * Continue refuses it. Only for `expected.worldId` (this writer's world) and only when the
+   * stored row, or the recovery copy on it, was written by the run `expected.stamp` names (the
+   * `stamp` given to `save`/`saveRecovery`); anything else is `stale` and left as it is. `final`
+   * once marked; from then on nothing that is not ended is written.
+   */
+  markEnded(expected: { worldId: string; stamp: string }): Promise<WriteResult>;
   /** Resolves when the running write and the waiting capture have settled. */
   settled(): Promise<void>;
   /** "Leave without saving": empties the queue so no later retry writes the capture. */
@@ -251,6 +262,8 @@ interface RecoveryRow {
   sizeBytes: number;
   enc: "gzip" | "json";
   body: Uint8Array;
+  /** The run that wrote it, as on `SaveRow`: a run whose only writes were copies may mark the row. */
+  stamp?: string;
 }
 const lockName = (gameId: string, worldId: string) => `games-world:${gameId}:${worldId}`;
 
@@ -787,11 +800,16 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     );
   }
 
-  /** `markEnded`: the stored row back with `ended: true`, nothing else changed. */
+  /**
+   * `markEnded`: the stored row back with `ended: true`, nothing else changed. With `stamp`, only
+   * when the run it names wrote that row, or the recovery copy on top of it; otherwise "none" and
+   * nothing changes (a row of another run, another world or another tab is never ended this way).
+   */
   async function markEnded(
     gameId: string,
     worldId: string,
     gen: number,
+    stamp?: string,
   ): Promise<"marked" | "fenced" | "none"> {
     const database = await db();
     return transact<"marked" | "fenced" | "none">(
@@ -808,9 +826,23 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           }
           get<Record<string, unknown> | undefined>(saves, key(gameId, worldId), (old) => {
             if (!old) return;
-            if (old.ended !== true) saves.put({ ...old, ended: true });
-            saves.delete(recoveryKey(gameId, worldId));
-            done("marked");
+            const mark = () => {
+              if (old.ended !== true) saves.put({ ...old, ended: true });
+              saves.delete(recoveryKey(gameId, worldId));
+              done("marked");
+            };
+            if (stamp === undefined || old.stamp === stamp) {
+              mark();
+              return;
+            }
+            get<Record<string, unknown> | undefined>(
+              saves,
+              recoveryKey(gameId, worldId),
+              (copy) => {
+                // The run only made copies on this row since it was written: they say it is its.
+                if (copy?.stamp === stamp && copy.base === old.revision) mark();
+              },
+            );
           });
         });
       },
@@ -822,6 +854,8 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     envelope: SaveEnvelope;
     auto: boolean;
     waiters: ((result: WriteResult) => void)[];
+    /** The run that asked for it (see `markEnded`), stored with the row. */
+    stamp?: string;
   }
 
   function createWriter(
@@ -839,6 +873,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     let running: Promise<void> | null = null;
     let pending: Job | null = null;
     let lastFailed: SaveEnvelope | null = null;
+    let lastFailedStamp: string | undefined;
     let endedSeen = false;
     let endedDone = false;
     let idleWaiters: (() => void)[] = [];
@@ -860,8 +895,8 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       lock.release();
     };
 
-    /** One attempt: validate, encode, write. Never throws. */
-    async function attempt(envelope: SaveEnvelope): Promise<WriteResult> {
+    /** One attempt: validate, encode, write. Never throws. `stamp`: the run that wrote it. */
+    async function attempt(envelope: SaveEnvelope, stamp?: string): Promise<WriteResult> {
       const revision = envelope.revision;
       if (fenced || released) return stopped(revision);
       const checked = loadSave(game, envelope);
@@ -887,6 +922,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           sizeBytes: body.byteLength,
           enc,
           body,
+          ...(stamp !== undefined && { stamp }),
         };
         const verdict = await withTimeout(writeRow(row, gen), writeTimeoutMs);
         if (verdict === "fenced") {
@@ -923,21 +959,25 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     }
 
     async function process(job: Job): Promise<void> {
-      let { envelope } = job;
-      let result = await attempt(envelope);
+      let { envelope, stamp } = job;
+      let result = await attempt(envelope, stamp);
       if (result.status === "failed" && job.auto) {
         await delay(retryDelayMs);
         if (pending) {
           // A newer capture came while we waited: that is the one to retry.
           job.waiters.push(...pending.waiters);
           envelope = pending.envelope;
+          stamp = pending.stamp;
           pending = null;
         }
-        result = await attempt(envelope);
+        result = await attempt(envelope, stamp);
       }
       if (result.status === "failed") {
         result = await tryMarkEnded(envelope, result);
-        if (result.status === "failed") lastFailed = envelope;
+        if (result.status === "failed") {
+          lastFailed = envelope;
+          lastFailedStamp = stamp;
+        }
       }
       if (result.status !== "failed") lastFailed = null;
       if (envelope.ended && (result.status === "written" || result.status === "final")) {
@@ -956,13 +996,57 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           if (fenced || released) next = null;
         }
         running = null;
-        finishIdle();
+        if (marking === 0) finishIdle();
       })();
+    }
+
+    /** `markEnded` calls under way: `settled` waits for them too (a page that goes lets them land). */
+    let marking = 0;
+
+    /**
+     * The world is lost but its game-over capture never came (2C): the stored row is marked ended,
+     * nothing else changed, after the writes queued before it. Only for the world and the run that
+     * ask: `expected.worldId` must be this writer's world, and the stored row (or the recovery copy
+     * on it) must carry `expected.stamp`, the run that wrote it. Anything else is refused (`stale`)
+     * and left as it is. Never throws.
+     */
+    async function markEndedNow(expected: {
+      worldId: string;
+      stamp: string;
+    }): Promise<WriteResult> {
+      const revision = counter;
+      if (fenced || released) return stopped(revision);
+      if (expected.worldId !== worldId || expected.stamp === "") {
+        return { status: "stale", revision };
+      }
+      marking++;
+      try {
+        while (running) await running;
+        const verdict = await withTimeout(
+          markEnded(gameId, worldId, gen, expected.stamp),
+          writeTimeoutMs,
+        );
+        if (verdict === "fenced") {
+          fence();
+          return stopped(revision);
+        }
+        if (verdict === "marked") {
+          endedSeen = true;
+          endedDone = true;
+          return { status: "final", revision, markedEnded: true };
+        }
+        return { status: "stale", revision };
+      } catch (error) {
+        return { status: "failed", revision, error: errorText(error) };
+      } finally {
+        marking--;
+        if (marking === 0 && !running) finishIdle();
+      }
     }
 
     function save(
       envelope: SaveEnvelope,
-      saveOptions: { auto?: boolean } = {},
+      saveOptions: { auto?: boolean; stamp?: string } = {},
     ): Promise<WriteResult> {
       if (fenced || released) return Promise.resolve(stopped(envelope.revision));
       // A capture of another world is never written under this one's key (run binding, 2B).
@@ -984,7 +1068,12 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       }
       if (envelope.ended) endedSeen = true;
       return new Promise<WriteResult>((resolve) => {
-        const job: Job = { envelope, auto: saveOptions.auto ?? true, waiters: [resolve] };
+        const job: Job = {
+          envelope,
+          auto: saveOptions.auto ?? true,
+          waiters: [resolve],
+          ...(saveOptions.stamp !== undefined && { stamp: saveOptions.stamp }),
+        };
         if (running) {
           // A newer capture replaces the waiting one; both callers get the newer result. A
           // waiting ended capture is never replaced by one that is not ended (dropped above).
@@ -1009,7 +1098,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
     let openCopy: object | null = null;
 
     /** One attempt at one copy. Never throws, never retries. */
-    async function recoveryAttempt(envelope: SaveEnvelope): Promise<WriteResult> {
+    async function recoveryAttempt(envelope: SaveEnvelope, stamp?: string): Promise<WriteResult> {
       const revision = envelope.revision;
       if (fenced || released) return stopped(revision);
       // A full save in flight comes first: it drops the copy when it lands anyway.
@@ -1042,6 +1131,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           sizeBytes: body.byteLength,
           enc,
           body,
+          ...(stamp !== undefined && { stamp }),
         };
         // Open until the transaction itself ends, completed or aborted, whatever the timeout says.
         const mine = {};
@@ -1064,7 +1154,10 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       }
     }
 
-    function saveRecovery(envelope: SaveEnvelope): Promise<WriteResult> {
+    function saveRecovery(
+      envelope: SaveEnvelope,
+      copyOptions: { stamp?: string } = {},
+    ): Promise<WriteResult> {
       if (fenced || released) return Promise.resolve(stopped(envelope.revision));
       if (envelope.worldId !== worldId || envelope.gameId !== gameId) {
         return Promise.resolve<WriteResult>({
@@ -1076,7 +1169,12 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       // An ended capture is a full save's business (d31), never a copy.
       if (envelope.ended) return Promise.resolve({ status: "stale", revision: envelope.revision });
       return new Promise<WriteResult>((resolve) => {
-        const job: Job = { envelope, auto: false, waiters: [resolve] };
+        const job: Job = {
+          envelope,
+          auto: false,
+          waiters: [resolve],
+          ...(copyOptions.stamp !== undefined && { stamp: copyOptions.stamp }),
+        };
         if (recoveryRunning) {
           // The newer copy replaces the waiting one.
           for (const waiter of recoveryPending?.waiters ?? []) {
@@ -1089,7 +1187,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         void (async () => {
           let next: Job | null = job;
           while (next) {
-            const result = await recoveryAttempt(next.envelope);
+            const result = await recoveryAttempt(next.envelope, next.stamp);
             for (const waiter of next.waiters) waiter(result);
             next = recoveryPending;
             recoveryPending = null;
@@ -1116,11 +1214,17 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       retry() {
         const capture = lastFailed;
         if (!capture) return Promise.resolve({ status: "stale", revision: counter });
-        return save(capture, { auto: false });
+        return save(capture, {
+          auto: false,
+          ...(lastFailedStamp !== undefined && { stamp: lastFailedStamp }),
+        });
       },
       failedCapture: () => lastFailed,
+      markEnded: markEndedNow,
       settled: () =>
-        running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve(),
+        running || marking > 0
+          ? new Promise<void>((resolve) => idleWaiters.push(resolve))
+          : Promise.resolve(),
       discard() {
         const waiting = pending;
         pending = null;
