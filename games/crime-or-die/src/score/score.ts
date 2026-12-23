@@ -214,7 +214,9 @@ export function scoreMap(city: City, settings: Settings): Score {
       found: percent(worst),
       wanted: "at least 90%",
       score: perOther(others),
-      spots: lands.slice(1).flatMap(({ island }, k) => ((others[k] as number) < 0.9 ? [island] : [])),
+      spots: lands
+        .slice(1)
+        .flatMap(({ island }, k) => ((others[k] as number) < 0.9 ? [island] : [])),
     };
   }
   function perOther(others: number[]): number {
@@ -391,7 +393,10 @@ function detours(lands: Land[]): Finding {
     found: `${mean(own).toFixed(2)}×`,
     wanted: "1.15× to 1.40×",
     score: mean(own.map((r) => 1 - min(1, max(1.15 - r, r - 1.4, 0) / 0.2))),
-    spots: apart(spots.map((s) => s.spot), 400),
+    spots: apart(
+      spots.map((s) => s.spot),
+      400,
+    ),
   };
 }
 
@@ -439,8 +444,14 @@ function sidesOf(p: Poly): number[] {
   let run = 0;
   for (let i = 0; i < n; i++) {
     const [a, b, c] = [i, (i + 1) % n, (i + 2) % n];
-    const [ex, ey] = [(p.x[b] as number) - (p.x[a] as number), (p.y[b] as number) - (p.y[a] as number)];
-    const [fx, fy] = [(p.x[c] as number) - (p.x[b] as number), (p.y[c] as number) - (p.y[b] as number)];
+    const [ex, ey] = [
+      (p.x[b] as number) - (p.x[a] as number),
+      (p.y[b] as number) - (p.y[a] as number),
+    ];
+    const [fx, fy] = [
+      (p.x[c] as number) - (p.x[b] as number),
+      (p.y[c] as number) - (p.y[b] as number),
+    ];
     const long = hypot(ex, ey);
     run += long;
     const straight = (ex * fx + ey * fy) / (long * hypot(fx, fy) || 1);
@@ -468,7 +479,10 @@ function straights(lands: Land[]): Finding {
         [b, a],
       ] as const) {
         const len = ways.long[e] as number;
-        const [ux, uy] = [(ways.x(start) - ways.x(from)) / len, (ways.y(start) - ways.y(from)) / len];
+        const [ux, uy] = [
+          (ways.x(start) - ways.x(from)) / len,
+          (ways.y(start) - ways.y(from)) / len,
+        ];
         let k: number = start;
         for (;;) {
           let next = -1;
@@ -813,7 +827,10 @@ function reach(
     found: percent(mean(parts)),
     wanted: `at least ${percent(o.wanted)}`,
     score: mean(parts.map((p) => within(min(p, o.wanted), o.wanted, 1))),
-    spots: apart(spots.map((s) => s.spot), o.metres * 0.6),
+    spots: apart(
+      spots.map((s) => s.spot),
+      o.metres * 0.6,
+    ),
   };
 }
 
@@ -826,7 +843,10 @@ function trips(city: City, lands: Land[]): Finding {
   /** Per island: the best time so far, from the main one. */
   const best = new Map<number, number>([[lands[0]?.island.index ?? 0, 0]]);
   const heads = city.bridges.flatMap(({ line, from, to, road }) => {
-    const [a, b] = [lands.find((l) => l.island.index === from), lands.find((l) => l.island.index === to)];
+    const [a, b] = [
+      lands.find((l) => l.island.index === from),
+      lands.find((l) => l.island.index === to),
+    ];
     if (!a || !b) return [];
     let long = 0;
     for (let i = 3; i < line.length; i += 3) {

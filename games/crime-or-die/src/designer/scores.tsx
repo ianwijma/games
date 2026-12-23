@@ -54,7 +54,8 @@ export function Scores({ score, onShow }: { score: Score | null; onShow: (c: Che
                   </dl>
                   {c.spots.length > 0 && (
                     <button type="button" className="cod-block" onClick={() => onShow(c)}>
-                      {grade === "good" ? "Show the weakest spots" : "Show where"} ({c.spots.length})
+                      {grade === "good" ? "Show the weakest spots" : "Show where"} ({c.spots.length}
+                      )
                     </button>
                   )}
                 </div>

@@ -42,9 +42,15 @@ describe("the score of a map", () => {
     const worse: [rule: string, settings: Settings][] = [
       ["Enough jumps", { jumps: 0.5 }],
       ["A corner every few seconds", { "suburbs-block-length": 900, "downtown-block-length": 700 }],
-      ["Streets run in many directions", { "road-bend": 0, "road-angle": 0, "main-road-plan": "main-street", "island-count": 1 }],
+      [
+        "Streets run in many directions",
+        { "road-bend": 0, "road-angle": 0, "main-road-plan": "main-street", "island-count": 1 },
+      ],
       ["A stop is never far", { "transit-mix": "metro", "bus-lines": 1 }],
-      ["No dead middles", { "industry-block-depth": 700, "industry-block-length": 700, "big-block-size": 1200 }],
+      [
+        "No dead middles",
+        { "industry-block-depth": 700, "industry-block-length": 700, "big-block-size": 1200 },
+      ],
     ];
     for (const [rule, settings] of worse) {
       const { checks } = scoreOf(settings);
@@ -63,7 +69,12 @@ describe("the score of a map", () => {
   });
 
   test("what you leave out on purpose is not held against the map", () => {
-    const { checks } = scoreOf({ jumps: 0, "bank-density": 0, "transit-mix": "none", "bus-lines": 0 });
+    const { checks } = scoreOf({
+      jumps: 0,
+      "bank-density": 0,
+      "transit-mix": "none",
+      "bus-lines": 0,
+    });
     for (const name of ["Enough jumps", "A bank is never far", "A stop is never far"]) {
       expect(find(checks, name), name).toBeUndefined();
     }
