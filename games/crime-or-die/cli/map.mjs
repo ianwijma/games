@@ -70,7 +70,9 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN = "as height size columns each only by out seeds from site preset preset-file link".split(" ");
+const OWN = "as height size columns each only by out seeds from site preset preset-file link".split(
+  " ",
+);
 
 function fail(why) {
   console.error(why);

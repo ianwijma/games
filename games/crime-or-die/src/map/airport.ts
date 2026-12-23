@@ -91,23 +91,29 @@ export function siteFor(settings: Settings, plan: Plan, rng: Rng): Site | null {
         const [u, v] = [dx * ux + dy * uy, dy * ux - dx * uy];
         return Math.abs(u) < half + room && v < site.deep + room && v > -400;
       };
-      if ([-half, 0, half].some((u) => {
-        const [x, y] = spotOn(site, u, site.deep);
-        const [dx, dy] = [x - plan.x, y - plan.y];
-        return Math.sqrt(dx * dx + dy * dy) < core;
-      })) {
+      if (
+        [-half, 0, half].some((u) => {
+          const [x, y] = spotOn(site, u, site.deep);
+          const [dx, dy] = [x - plan.x, y - plan.y];
+          return Math.sqrt(dx * dx + dy * dy) < core;
+        })
+      ) {
         continue;
       }
       // No bridge lands here, and no river runs through.
-      if (plan.anchors.some((b) => {
-        const q = edge(b.angle);
-        return inside(plan.x + cos(b.angle) * q, plan.y + sin(b.angle) * q, 90);
-      })) {
+      if (
+        plan.anchors.some((b) => {
+          const q = edge(b.angle);
+          return inside(plan.x + cos(b.angle) * q, plan.y + sin(b.angle) * q, 90);
+        })
+      ) {
         continue;
       }
-      if (plan.routes.some((route) =>
-        route.x.some((x, i) => i >= route.wet - 2 && inside(x, route.y[i] as number, 170)),
-      )) {
+      if (
+        plan.routes.some((route) =>
+          route.x.some((x, i) => i >= route.wet - 2 && inside(x, route.y[i] as number, 170)),
+        )
+      ) {
         continue;
       }
       for (const p of plan.roads.shapes) {
@@ -257,8 +263,15 @@ export function layAirport(
   /** Lines on the ground: along u, or along v when `w` says so. */
   const lines = (u: number, v: number, long: number, wide: number, kind: number, w: Way = "u") =>
     out.field(...at(u, v), ...way(w), long, wide, kind);
-  const build = (u: number, v: number, w: Way, wide: number, deep: number, high: number, name: string) =>
-    raise(...at(u, v), ...way(w), wide, deep, high, name);
+  const build = (
+    u: number,
+    v: number,
+    w: Way,
+    wide: number,
+    deep: number,
+    high: number,
+    name: string,
+  ) => raise(...at(u, v), ...way(w), wide, deep, high, name);
 
   // From the sea inland: runway, grass, taxiway, apron, terminal, car park, road.
   const RUNWAY = 46;
@@ -364,7 +377,8 @@ export function layAirport(
     for (let k = 0; k < count; k++) {
       const u = (k - (count - 1) / 2) * step;
       lines(mid + u, front - 26, 44, 44, SPORT.stand, "v");
-      if (rng.next() < 0.7 * life && put("jet", mid + u, front - 25, "v", 20)) busy(mid + u, front - 25);
+      if (rng.next() < 0.7 * life && put("jet", mid + u, front - 25, "v", 20))
+        busy(mid + u, front - 25);
     }
   }
   /** Carts, stairs and a tanker round a parked plane. */
@@ -390,10 +404,15 @@ export function layAirport(
   for (let u = far + cross * 12; (end - u) * cross > 8; u += cross * 13.5) {
     for (const v of [near0 + 12, near0 + 34]) {
       // The doors of the hangars stay free.
-      if (v < front + 12 - size && rng.next() < 0.62 * life) put("propplane", u + rng.range(-0.6, 0.6), v, "v", 6);
+      if (v < front + 12 - size && rng.next() < 0.62 * life)
+        put("propplane", u + rng.range(-0.6, 0.6), v, "v", 6);
     }
   }
-  for (let u = far + cross * (size / 2 + 4); (end - u) * cross > size / 2; u += cross * (size + 12)) {
+  for (
+    let u = far + cross * (size / 2 + 4);
+    (end - u) * cross > size / 2;
+    u += cross * (size + 12)
+  ) {
     const v = front - size / 2 + 26;
     if (!free(u, v, size * 0.72)) continue;
     build(u, v, "u", size, size, 15, "hangar");
@@ -485,7 +504,12 @@ export function layAirport(
   // From the building to the fence, so nobody just drives round the terminal.
   for (const s of [-1, 1]) {
     const u = mid + s * (wide / 2);
-    out.stroke([at(u, vHall), at(mid + s * open, vHall), at(mid + s * open, back)], false, 0.25, PATH.fence);
+    out.stroke(
+      [at(u, vHall), at(mid + s * open, vHall), at(mid + s * open, back)],
+      false,
+      0.25,
+      PATH.fence,
+    );
   }
   put("gate", cargo + cross * 36, back - 8, "v", 6);
 }

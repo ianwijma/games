@@ -188,8 +188,7 @@ const SPOT_LIST = {
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
   channel: "culvert",
-  airport:
-    "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
+  airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

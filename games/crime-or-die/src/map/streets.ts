@@ -17,15 +17,7 @@ import {
   tightBox,
 } from "./poly";
 import { cutAlong, toWater } from "./rivers";
-import {
-  AIRPORT,
-  numberOf,
-  PARKS,
-  type Settings,
-  SUBURBS,
-  ZONE_LABELS,
-  ZONES,
-} from "./settings";
+import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
 import { type Ground, type Label, ROAD, type Widths } from "./types";
 
 const middle = (b: Box, t: number): [number, number] => {
@@ -243,7 +235,11 @@ export function layStreets(
   const pocket = numberOf(settings, "pocket-parks");
   const list = new PolyList();
   // The airport is one block, whatever its shape.
-  if (field) list.push(inset(oriented(bend(field, warp)), (tag) => reach[tag] as number), AIRPORT);
+  if (field)
+    list.push(
+      inset(oriented(bend(field, warp)), (tag) => reach[tag] as number),
+      AIRPORT,
+    );
   cells.forEach((cell, i) => {
     const zone = zones[i] as number;
     const name = ZONES[zone];

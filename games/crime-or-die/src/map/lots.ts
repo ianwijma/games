@@ -173,9 +173,7 @@ export function buildLots(
   pavement: number,
 ): Built {
   const rng = new Rng(seed, 40, plan.index);
-  const rules = ZONES.map((_, z) =>
-    z === PARKS || z === AIRPORT ? null : rulesFor(settings, z),
-  );
+  const rules = ZONES.map((_, z) => (z === PARKS || z === AIRPORT ? null : rulesFor(settings, z)));
   const alley = numberOf(settings, "alley-width");
   const skyline = numberOf(settings, "skyline") / 100;
   const tall = plan.index === 0 ? 1 : numberOf(settings, "small-island-height") / 100;
@@ -320,7 +318,15 @@ export function buildLots(
         zones.push(AIRPORT);
         blockOf.push(b);
       };
-      layAirport(settings, extras, plan.airport, land, widths, raise, new Rng(seed, 49, plan.index));
+      layAirport(
+        settings,
+        extras,
+        plan.airport,
+        land,
+        widths,
+        raise,
+        new Rng(seed, 49, plan.index),
+      );
       addLot(land, AIRPORT, -1, PARK.none, from);
       continue;
     }

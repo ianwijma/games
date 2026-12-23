@@ -514,7 +514,7 @@ DESIGNS.push(
   },
 );
 
-export const LANDMARK =DESIGNS.findIndex((d) => d.name === "landmark-tower");
+export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 
 /** The first design of each zone, for a map without variety. */
 const FIRST = ZONES.map((zone) => DESIGNS.findIndex((d) => (d.zones[zone] ?? 0) > 0));
