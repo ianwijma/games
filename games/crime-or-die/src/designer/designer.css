@@ -718,6 +718,14 @@
   background: var(--panel);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
 }
+/* Only as high as what is in it: without a trip you need the map to pick one. */
+.cod-trip {
+  bottom: auto;
+  max-height: calc(100% - 74px);
+}
+.cod-trip .cod-board-body {
+  flex: 0 1 auto;
+}
 .cod-board > header {
   display: flex;
   align-items: center;
@@ -1173,6 +1181,10 @@
     height: 62%;
     border-width: 1px 0 0;
     border-radius: 14px 14px 0 0;
+  }
+  .cod-trip {
+    height: auto;
+    max-height: 62%;
   }
   .cod-board-body {
     padding-bottom: env(safe-area-inset-bottom);

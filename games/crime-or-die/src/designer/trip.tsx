@@ -68,10 +68,12 @@ function OnFoot({ leg, next, islands }: { leg: Walk; next?: Ride; islands: Islan
   const system = islands[to.island]?.transit.stops[to.stop]?.system;
   const change = from.stop >= 0 && to.stop >= 0;
   const stay = leg.metres < THERE;
+  // From the street in front of a station you still take the stairs.
+  const wait = system === "metro" || system === "express" ? "To the platform" : "Wait here";
   return (
     <>
       <strong>
-        {change ? "Change" : stay ? (next ? "Wait here" : "You are there") : "Walk"}
+        {change ? "Change" : stay ? (next ? wait : "You are there") : "Walk"}
         {system && change ? ` to ${stay ? "the other line" : WORDS[system]}` : ""}
         {stay ? "" : change ? `, ${metres(leg.metres)}` : ` ${metres(leg.metres)}`}
       </strong>
