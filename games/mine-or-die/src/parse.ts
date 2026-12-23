@@ -316,5 +316,15 @@ export function normaliseConfig(raw: unknown): Config {
     }
     if (Object.keys(picks).length > 0) config.picks = picks;
   }
+  if (isRecord(raw.played)) {
+    const played: NonNullable<Config["played"]> = {};
+    for (const [id, p] of Object.entries(raw.played).slice(0, TUNING.maxSeats)) {
+      if (!isCharId(id) || !isRecord(p)) continue;
+      if (typeof p.name !== "string" || typeof p.items !== "number") continue;
+      if (!Number.isInteger(p.items) || p.items < 0) continue;
+      played[id] = { name: p.name.slice(0, 64), items: p.items };
+    }
+    config.played = played;
+  }
   return config;
 }

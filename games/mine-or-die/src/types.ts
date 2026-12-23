@@ -620,6 +620,12 @@ export interface Config {
    * `c` an unassigned character's id, null a new one. Seats without a pick get a new character.
    */
   picks?: Record<PlayerId, Pick>;
+  /**
+   * The picked characters by id, written by the owner's lobby so that guests can read who plays
+   * what (they have no save). Present, even empty, means the lobby continues a saved world. The
+   * rules never read it.
+   */
+  played?: Record<string, { name: string; items: number }>;
 }
 
 /**
