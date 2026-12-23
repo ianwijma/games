@@ -136,9 +136,7 @@ export function legsOf(t: Transit, line: TransitLine): Leg[] {
   const bus = line.system === "bus";
   const bays = bus ? baysOf(t, line, track) : [];
   // They are in order along the path already.
-  const stops = line.stops
-    .map((n) => t.stops[n])
-    .map((s) => (s ? along(line.path, s.x, s.y) : 0));
+  const stops = line.stops.map((n) => t.stops[n]).map((s) => (s ? along(line.path, s.x, s.y) : 0));
   const side = (p: Spot, way: number): number =>
     way * (bus ? busSide(line, bays, p.d, way) : p.apart * overSwitch(line, p.d, way));
 

@@ -19,7 +19,8 @@ const CHANGE = 260;
 /** Seconds down or up the stairs of a station. For the metro: as far as the hall. */
 const STAIRS: Record<TransitStop["system"], number> = { metro: 8, express: 9, tram: 1, bus: 1 };
 /** Seconds from there onto the vehicle, or off it. Every metro line lies on a floor of its own. */
-const boarding = ({ system, layer }: TransitLine): number => (system === "metro" ? 4 + 3 * layer : 1);
+const boarding = ({ system, layer }: TransitLine): number =>
+  system === "metro" ? 4 + 3 * layer : 1;
 /** Nobody counts on a change with less time left than this, in seconds. */
 const SPARE = 5;
 /** Getting on once more has to win at least this many seconds. */
@@ -251,7 +252,10 @@ export class Trips {
         let time = 0;
         if (line.ends[1].kind === "sea") {
           // The same train drives on, so its timetable says how long it takes.
-          const [leaves, comes] = [out.leaves[line.stops.length - 1], home.comes[other.stops.length - 1]];
+          const [leaves, comes] = [
+            out.leaves[line.stops.length - 1],
+            home.comes[other.stops.length - 1],
+          ];
           time = rest((comes as number) - (leaves as number), out.round);
         } else {
           const [ax, ay] = line.path.slice(-2) as unknown as Point;
@@ -298,11 +302,7 @@ export class Trips {
    * The best way from one spot to the other when you leave at `now` on the clock of the timetable, or null
    * when there is none. That is the quickest one, but not with a change that wins next to nothing.
    */
-  plan(
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-    now: number,
-  ): Journey | null {
+  plan(from: { x: number; y: number }, to: { x: number; y: number }, now: number): Journey | null {
     const [a, b] = [this.islandAt(from.x, from.y), this.islandAt(to.x, to.y)];
     if (a < 0 || b < 0) return null;
     const [here, there] = [this.reach(a, from), this.reach(b, to)];

@@ -56,7 +56,9 @@ function Gap({ walk, ride }: { walk: Walk; ride: Ride }) {
       <span>
         {clock(walk.seconds)} to get there, <b>{clock(ride.wait)} to spare</b>
       </span>
-      {tight && <span className="cod-tight">Tight. The next one is {clock(ride.every)} later.</span>}
+      {tight && (
+        <span className="cod-tight">Tight. The next one is {clock(ride.every)} later.</span>
+      )}
     </>
   );
 }
