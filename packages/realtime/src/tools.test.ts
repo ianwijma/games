@@ -191,7 +191,7 @@ describe("host tools: a table", () => {
     expect(handle.frame().restored).toBe(false);
   });
 
-  it("a host loading a saved round without the flag does not add it", async () => {
+  it("a host loading a round without the flag sets it from its own build", async () => {
     const t = await make();
     await t.start();
     await t.ticks(10);
@@ -201,11 +201,8 @@ describe("host tools: a table", () => {
     delete room.checkpoint!.state!.game!.tools;
     await t.restart({ snapshot });
     await t.ticks(5);
-    expect(t.hostGame()?.tools).toBeUndefined();
-    expect(await t.tool(0, "give", { v: 1 })).toEqual({
-      outcome: "refused",
-      message: "invalid action",
-    });
+    expect(t.hostGame()?.tools).toBe(true);
+    expect(await t.tool(0, "give", { v: 1 })).toEqual({ outcome: "accepted" });
   });
 
   it("a second test-build host loads a tools round and accepts calls", async () => {
@@ -308,6 +305,23 @@ describe("host tools: the simulation", () => {
       offset: 0,
     });
     expect(flagged.state().tools).toBe(true);
+  });
+
+  it("a loaded world (own) is on or off by this build alone, whatever the state carried", () => {
+    const on = sim(tools);
+    on.port.post({ t: "load", sim: 1, state: on.saved({ tick: 9 }), offset: 0, own: true });
+    expect(on.state().tools).toBe(true);
+    on.tool("give", { v: 5 });
+    expect(on.state().game.n).toBe(5);
+    const off = sim(null);
+    off.port.post({
+      t: "load",
+      sim: 1,
+      state: off.saved({ tick: 9, tools: true }),
+      offset: 0,
+      own: true,
+    });
+    expect(off.state().tools).toBeUndefined();
   });
 
   it("refuses with tools loaded when the round has no flag, applies with both", () => {
