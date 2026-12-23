@@ -58,9 +58,15 @@ export const THEME_STYLE: CSSProperties = Object.fromEntries(
  * (the save's characters); a running round's page holds no one else's items, so the sheets omit it.
  */
 export function itemsText(c: Pick<Character, "inv">): string {
-  const n = c.inv.filter((s) => s !== null).length;
-  return n === 0 ? "no items" : n === 1 ? "1 item" : `${n} items`;
+  return countText(itemCount(c));
 }
+
+/** The full slots of a saved character. */
+export const itemCount = (c: Pick<Character, "inv">): number =>
+  c.inv.filter((s) => s !== null).length;
+
+export const countText = (n: number): string =>
+  n === 0 ? "no items" : n === 1 ? "1 item" : `${n} items`;
 
 function Prompt({
   joiner,

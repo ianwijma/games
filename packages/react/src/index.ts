@@ -27,6 +27,8 @@ export {
   type GameProps,
   isRealtimeModule,
   type LobbyHooks,
+  type LobbySeat,
+  type LobbySlotProps,
   type RealtimeGameModule,
   type SeatColours,
   type SettingsComponent,

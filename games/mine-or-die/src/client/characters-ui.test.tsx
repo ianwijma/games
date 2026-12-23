@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /**
  * The 2B character screens (d123, d140, d162, d227, d228): the owner's prompt for a joiner (a match
- * for the device, no match, no free character, a full world), the players sheet, the "Go on" slip
- * and the lobby's character list. Components on a real rules state; the board's wiring is in
- * `board.test.tsx`.
+ * for the device, no match, no free character, a full world), the players sheet and the "Go on"
+ * slip. Components on a real rules state; the board's wiring is in `board.test.tsx`; the lobby's
+ * characters are in `lobby-characters.test.tsx`.
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -16,7 +16,6 @@ import type { Character, Config, State } from "../types";
 import { GoOnSlip } from "./GoOn";
 import { type JoinControls, JoinSection } from "./Join";
 import { PlayersSheet } from "./Players";
-import { Settings } from "./Settings";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -305,136 +304,5 @@ describe("the Go on slip (2B)", () => {
     expect(text()).toContain("Waiting for the owner");
     expect(host.querySelector("button")).toBeNull();
     expect(text()).not.toContain("Ann");
-  });
-});
-
-describe("the lobby of a continued world (d123)", () => {
-  const saved = [character("c5", "Rook", DEVICE_A, 1), character("c6", "Sable", DEVICE_B)];
-  const seats = [
-    { id: "p0", name: "Ann", device: DEVICE_A },
-    { id: "p1", name: "Bo", device: DEVICE_B },
-  ];
-  function lobby(config: Config, disabled: boolean) {
-    const onChange = vi.fn();
-    act(() =>
-      root.render(
-        <Settings
-          config={{ seed: 1, seedTyped: true, ...config }}
-          onChange={onChange}
-          disabled={disabled}
-          seats={seats}
-          saved={{ characters: saved, priceMode: "fixed" }}
-        />,
-      ),
-    );
-    return onChange;
-  }
-  const select = (seat: string) =>
-    host.querySelector(`[data-seat="${seat}"] select`) as HTMLSelectElement;
-  const choose = (el: HTMLSelectElement, value: string) =>
-    act(() => {
-      el.value = value;
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-
-  it("shows each seat's character from the picks; no pick is a new character", () => {
-    lobby({ picks: { p0: { c: "c5", device: DEVICE_A } } }, false);
-    expect(select("p0").value).toBe("c5");
-    expect(select("p1").value).toBe("");
-    const none = host.querySelector('[data-seat="p1"] option[value=""]');
-    expect(none?.textContent).toBe("New character");
-  });
-
-  it("the owner changes a seat's character; a character another seat holds is disabled", () => {
-    const onChange = lobby({ picks: { p0: { c: "c5", device: DEVICE_A } } }, false);
-    const taken = select("p1").querySelector('option[value="c5"]') as HTMLOptionElement;
-    expect(taken.disabled).toBe(true);
-    choose(select("p1"), "c6");
-    expect(lastConfig(onChange).picks).toEqual({
-      p0: { c: "c5", device: DEVICE_A },
-      p1: { c: "c6", device: DEVICE_B },
-    });
-    choose(select("p0"), "");
-    expect(lastConfig(onChange).picks).toEqual({});
-  });
-
-  it("offers the character this device played last, and the owner takes it with one tap", () => {
-    const onChange = lobby({}, false);
-    click(named("Play as Rook (last on this device)"));
-    expect(lastConfig(onChange).picks).toEqual({ p0: { c: "c5", device: DEVICE_A } });
-  });
-
-  it("a guest reads it but cannot change it", () => {
-    lobby({ picks: { p0: { c: "c5", device: DEVICE_A } } }, true);
-    expect(select("p0").disabled).toBe(true);
-    expect(select("p0").value).toBe("c5");
-    expect(labels().some((l) => l.startsWith("Play as"))).toBe(false);
-  });
-
-  function ownerLobby(config: Config, characters = saved, device = DEVICE_A) {
-    const onChange = vi.fn();
-    act(() =>
-      root.render(
-        <Settings
-          config={{ seed: 1, seedTyped: true, ...config }}
-          onChange={onChange}
-          disabled={false}
-          seats={[
-            { id: "p0", name: "Ann", device, isOwner: true },
-            { id: "p1", name: "Bo", device: DEVICE_B },
-          ]}
-          saved={{ characters, priceMode: "fixed" }}
-        />,
-      ),
-    );
-    return onChange;
-  }
-
-  it("starts the owner's seat on the character this device played last, not a guest's (d331)", () => {
-    const onChange = ownerLobby({});
-    expect(lastConfig(onChange).picks).toEqual({ p0: { c: "c5", device: DEVICE_A } });
-    // One write holds everything the lobby filled in: the price mode is not lost.
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(lastConfig(onChange).priceMode).toBe("fixed");
-  });
-
-  it("starts the owner's seat on the only character, whatever the device", () => {
-    const onChange = ownerLobby({}, [character("c6", "Sable", DEVICE_B)], "other-device");
-    expect(lastConfig(onChange).picks).toEqual({ p0: { c: "c6", device: "other-device" } });
-  });
-
-  it("preselects nothing when several characters and none is this device's", () => {
-    const onChange = ownerLobby({}, saved, "other-device");
-    expect(lastConfig(onChange).picks).toBeUndefined();
-  });
-
-  it("keeps New character once the owner chose it", () => {
-    const onChange = ownerLobby({ picks: { p0: { c: "c5", device: DEVICE_A } } });
-    choose(select("p0"), "");
-    const picks = lastConfig(onChange).picks;
-    expect(picks).toEqual({ p0: { c: null, device: DEVICE_A } });
-    onChange.mockClear();
-    ownerLobby({ picks: picks as NonNullable<Config["picks"]> });
-    expect(select("p0").value).toBe("");
-  });
-
-  it("puts the characters above the world settings", () => {
-    ownerLobby({});
-    expect(host.querySelector(".stack")?.firstElementChild?.className).toBe("mod-lobby-chars");
-  });
-
-  it("a new world's lobby (no saved characters) shows no list", () => {
-    act(() =>
-      root.render(
-        <Settings
-          config={{ seed: 1, seedTyped: true }}
-          onChange={() => {}}
-          disabled
-          seats={seats}
-          saved={{ characters: [], priceMode: "fixed" }}
-        />,
-      ),
-    );
-    expect(host.querySelector(".mod-lobby-chars")).toBeNull();
   });
 });
