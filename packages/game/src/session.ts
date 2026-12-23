@@ -395,9 +395,15 @@ export function createSessionCore<A, P, Slice, C>(
     for (const p of done) {
       const refusal = rej?.find((r) => r.n === p.n);
       if (refusal) p.reject(new GameError(refusal.error));
-      else p.resolve();
+      else {
+        // An answer can arrive before the view that holds its result: keep showing the settings.
+        if (p.action.type === "@config" && view && view.ack < (p.n as number)) accepted = p;
+        p.resolve();
+      }
     }
   };
+  /** The newest accepted settings change whose view has not arrived yet. */
+  let accepted: Pending | null = null;
 
   /**
    * `own`: the host's own view, applied once the relay confirmed its commit. It updates the UI and
@@ -408,6 +414,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (view && message.seq < view.seq && !resync) return;
     resync = false;
     view = message;
+    accepted = null;
     applyAck(message.ack, message.rej);
     if (!own) notePhase(message.v.phase, null, message.v.round ?? null);
     flush(false);
@@ -1311,8 +1318,9 @@ export function createSessionCore<A, P, Slice, C>(
    */
   const sentConfig = (v: View["v"] | undefined): C | null => {
     if (v?.phase !== "lobby" || v.ownerId !== client.me) return null;
-    for (let i = pending.length - 1; i >= 0; i--) {
-      const action = pending[i]?.action as { type: string; config?: unknown };
+    const sent = accepted ? [accepted, ...pending] : pending;
+    for (let i = sent.length - 1; i >= 0; i--) {
+      const action = sent[i]?.action as { type: string; config?: unknown };
       if (action.type !== "@config") continue;
       try {
         return (game.validateConfig ? game.validateConfig(action.config) : action.config) as C;

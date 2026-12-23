@@ -128,13 +128,13 @@ export function LobbySeatSlot({
         aria-haspopup={hinted ? undefined : "dialog"}
         aria-label={
           hinted
-            ? `${hinted.name}? Tap: confirm for ${seat.name}`
+            ? `${hinted.name}? Confirm for ${seat.name}`
             : `${mine ? `${mine.name}, ${countText(itemCount(mine))}` : "New character"}, change for ${seat.name}`
         }
         onClick={() => (hinted ? set(hinted.id) : setOpen(true))}
       >
         {hinted ? (
-          <Face name={`${hinted.name}?`} sub="Tap: confirm" />
+          <Face name={`${hinted.name}?`} sub="Confirm" />
         ) : mine ? (
           <Face name={mine.name} sub={countText(itemCount(mine))} />
         ) : (
@@ -171,30 +171,30 @@ const EDGE = 8;
 
 /**
  * Where the popover goes so the seat's name stays visible: below the card, else beside it, else
- * above it, else under the name, scrolling in the room that is left.
+ * above it, else along the bottom of the window, scrolling there. Always wholly on screen.
  */
 export function placePopover(
   card: { left: number; right: number; top: number; bottom: number },
-  button: { bottom: number; top: number },
   size: { width: number; height: number },
   view: { width: number; height: number },
 ): { left: number; top: number; maxHeight?: number } {
   const { width: w, height: h } = size;
   const within = (value: number, room: number) => Math.max(EDGE, Math.min(value, room - EDGE));
   const centred = within((card.left + card.right - w) / 2, view.width - w);
-  if (card.bottom + GAP + h <= view.height - EDGE) return { left: centred, top: card.bottom + GAP };
-  const right = card.right + GAP;
-  const left = card.left - GAP - w;
-  const fitsRight = right + w <= view.width - EDGE;
-  if ((fitsRight || left >= EDGE) && h <= view.height - 2 * EDGE) {
-    return { left: fitsRight ? right : left, top: within(card.top, view.height - h) };
+  const onScreen = (start: number, length: number, room: number) =>
+    start >= EDGE && start + length <= room - EDGE;
+  const below = card.bottom + GAP;
+  if (onScreen(below, h, view.height)) return { left: centred, top: below };
+  const beside = [card.right + GAP, card.left - GAP - w].find((x) => onScreen(x, w, view.width));
+  if (beside !== undefined && h <= view.height - 2 * EDGE) {
+    return { left: beside, top: within(card.top, view.height - h) };
   }
-  if (card.top - GAP - h >= EDGE) return { left: centred, top: card.top - GAP - h };
-  const top = within(button.bottom + GAP, view.height);
+  const above = card.top - GAP - h;
+  if (onScreen(above, h, view.height)) return { left: centred, top: above };
   return {
     left: centred,
-    top,
-    maxHeight: Math.max(120, view.height - top - EDGE),
+    top: Math.max(EDGE, view.height - EDGE - h),
+    maxHeight: view.height - 2 * EDGE,
   };
 }
 
@@ -229,7 +229,6 @@ function Picker({
       if (!anchor || window.matchMedia?.(SHEET).matches) return;
       const at = placePopover(
         (anchor.closest(".seat-card") ?? anchor).getBoundingClientRect(),
-        anchor.getBoundingClientRect(),
         { width: el.offsetWidth, height: el.offsetHeight },
         { width: window.innerWidth, height: window.innerHeight },
       );

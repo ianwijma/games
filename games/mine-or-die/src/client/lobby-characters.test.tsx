@@ -97,9 +97,8 @@ const unplayed = () => host.querySelector(".mod-unplayed")?.textContent;
 
 describe("where the popover goes", () => {
   const card = { left: 300, right: 420, top: 300, bottom: 440 };
-  const button = { top: 396, bottom: 440 };
   const at = (height: number, view = { width: 1280, height: 720 }) =>
-    placePopover(card, button, { width: 280, height }, view);
+    placePopover(card, { width: 280, height }, view);
 
   it("below the card, else beside it, so the name stays visible", () => {
     expect(at(200)).toEqual({ left: 220, top: 446 });
@@ -107,10 +106,43 @@ describe("where the popover goes", () => {
     expect(at(420, { width: 600, height: 720 })).toEqual({ left: 14, top: 292 });
   });
 
-  it("with no room anywhere it scrolls under the name", () => {
-    const spot = at(900, { width: 560, height: 600 });
-    expect(spot.top).toBe(446);
-    expect(spot.maxHeight).toBe(146);
+  it("with no room anywhere it takes the window's height and scrolls", () => {
+    // A middle card in a narrow window: neither side has room.
+    const middle = { left: 235, right: 365, top: 800, bottom: 902 };
+    const view = { width: 600, height: 960 };
+    for (const height of [944, 1200]) {
+      expect(placePopover(middle, { width: 280, height }, view)).toEqual({
+        left: 160,
+        top: 8,
+        maxHeight: 944,
+      });
+    }
+  });
+
+  it("is wholly on screen and usably tall for any window, card and list", () => {
+    const bad: string[] = [];
+    const width = 280;
+    for (const vw of [560, 600, 700, 900, 1280, 1920]) {
+      for (const vh of [521, 600, 720, 960, 1400]) {
+        for (let x = -150; x <= vw; x += 70) {
+          for (let y = -200; y <= vh + 100; y += 50) {
+            for (const height of [100, 320, 500, 944, 1300]) {
+              const box = { left: x, right: x + 130, top: y, bottom: y + 140 };
+              const spot = placePopover(box, { width, height }, { width: vw, height: vh });
+              const shown = Math.min(height, spot.maxHeight ?? height);
+              const ok =
+                spot.left >= 8 &&
+                spot.left + width <= vw - 8 &&
+                spot.top >= 8 &&
+                spot.top + shown <= vh - 8 &&
+                shown >= Math.min(height, vh - 16);
+              if (!ok) bad.push(`${vw}x${vh} card ${x},${y} height ${height}`);
+            }
+          }
+        }
+      }
+    }
+    expect(bad.slice(0, 5)).toEqual([]);
   });
 });
 
@@ -124,7 +156,7 @@ describe("the seat cards of a continued world", () => {
 
   it("offers this device's last character, and one tap accepts it", () => {
     show();
-    expect(trigger("p1").textContent).toBe("Sable?Tap: confirm");
+    expect(trigger("p1").textContent).toBe("Sable?Confirm");
     expect(trigger("p1").classList.contains("hint")).toBe(true);
     click(trigger("p1"));
     expect(dialog()).toBeNull();
