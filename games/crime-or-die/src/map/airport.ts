@@ -260,7 +260,8 @@ function placeFor(
     if (
       plan.routes.some((route) =>
         route.x.some(
-          (x, i) => i >= route.wet - 2 && near(ground, ...toFlat(site, x, route.y[i] as number), 170),
+          (x, i) =>
+            i >= route.wet - 2 && near(ground, ...toFlat(site, x, route.y[i] as number), 170),
         ),
       )
     ) {

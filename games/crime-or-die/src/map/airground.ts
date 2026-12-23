@@ -145,7 +145,9 @@ export function layAirport(
     ).map(([s, t]): Point => [b.u + b.du * s - b.dv * t, b.v + b.dv * s + b.du * t]);
   };
   const lines = (of: (p: Parts) => readonly (readonly Spot[])[] | undefined): Point[][] =>
-    groups.flatMap(({ parts, by }) => (of(parts) ?? []).map((l) => l.map((p) => onSite(site, p, by))));
+    groups.flatMap(({ parts, by }) =>
+      (of(parts) ?? []).map((l) => l.map((p) => onSite(site, p, by))),
+    );
 
   // --- Where planes drive ---
 
@@ -197,7 +199,14 @@ export function layAirport(
       }
       const [ex, ey] = minus(p, lane.at[next] as Point);
       const back = length([ex, ey]) || 1;
-      joints.push({ p, way: [ex / back, ey / back], back, a: host.a, b: host.b, runway: host.runway });
+      joints.push({
+        p,
+        way: [ex / back, ey / back],
+        back,
+        a: host.a,
+        b: host.b,
+        runway: host.runway,
+      });
     }
   }
   const bends = taxi.map((l) => bendy(l.at, BEND));
@@ -290,7 +299,14 @@ export function layAirport(
         const now = !offLanes(u, v, 1);
         if (now !== under && d > 0) {
           const [nu, nv] = [(-ey / far) * 9.5, (ex / far) * 9.5];
-          line([[u - nu, v - nv], [u + nu, v + nv]], 0.9, PATH.wall);
+          line(
+            [
+              [u - nu, v - nv],
+              [u + nu, v + nv],
+            ],
+            0.9,
+            PATH.wall,
+          );
         }
         under = now;
       }
@@ -442,7 +458,14 @@ export function layAirport(
     const [ex, ey] = minus(last.b, last.a);
     const long = length([ex, ey]) || 1;
     const start = small ? 22 : 60;
-    put(plane, last.a[0] + (ex / long) * start, last.a[1] + (ey / long) * start, ex / long, ey / long, 8);
+    put(
+      plane,
+      last.a[0] + (ex / long) * start,
+      last.a[1] + (ey / long) * start,
+      ex / long,
+      ey / long,
+      8,
+    );
     let best = 0;
     let way: [Point, Point] | null = null;
     for (const l of taxi) {
@@ -475,7 +498,9 @@ export function layAirport(
       pads++;
     }
   }
-  const fuel = groups.flatMap(({ parts, by }) => (parts.fuel ?? []).map((p) => onSite(site, p, by)));
+  const fuel = groups.flatMap(({ parts, by }) =>
+    (parts.fuel ?? []).map((p) => onSite(site, p, by)),
+  );
   const tank = small ? 6 : 15;
   for (const [u, v] of fuel) {
     shape(circle(u, v, tank * 0.98, 14), PATH.soil);
@@ -584,7 +609,14 @@ export function layAirport(
       const far = length([ex, ey]) || 1;
       const [du, dv] = [ex / far, ey / far];
       const end = Math.max(12, far - Math.max(yard.wide, yard.deep) / 2 - 4);
-      line([[gate[0] - du * 12, gate[1] - dv * 12], [gate[0] + du * end, gate[1] + dv * end]], 4.5, PATH.lot);
+      line(
+        [
+          [gate[0] - du * 12, gate[1] - dv * 12],
+          [gate[0] + du * end, gate[1] + dv * end],
+        ],
+        4.5,
+        PATH.lot,
+      );
       const [gu, gv] = [gate[0] + du * 8, gate[1] + dv * 8];
       if (offWalls(gu, gv, 3)) put("gate", gu, gv, du, dv, 3);
     }
