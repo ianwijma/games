@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyInventory } from "../inventory";
 import { normaliseConfig } from "../parse";
 import type { Character, Config, SavedLobby } from "../types";
-import { LobbySeatSlot, LobbyUnplayed } from "./LobbyCharacters";
+import { LobbySeatSlot, LobbyUnplayed, placePopover } from "./LobbyCharacters";
 import { Settings } from "./Settings";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -94,6 +94,25 @@ const options = () => [...(dialog()?.querySelectorAll("button") ?? [])];
 const option = (name: string) =>
   options().find((b) => b.textContent?.replace("✓ ", "").startsWith(name)) as HTMLButtonElement;
 const unplayed = () => host.querySelector(".mod-unplayed")?.textContent;
+
+describe("where the popover goes", () => {
+  const card = { left: 300, right: 420, top: 300, bottom: 440 };
+  const button = { top: 396, bottom: 440 };
+  const at = (height: number, view = { width: 1280, height: 720 }) =>
+    placePopover(card, button, { width: 280, height }, view);
+
+  it("below the card, else beside it, so the name stays visible", () => {
+    expect(at(200)).toEqual({ left: 220, top: 446 });
+    expect(at(420)).toEqual({ left: 426, top: 292 });
+    expect(at(420, { width: 600, height: 720 })).toEqual({ left: 14, top: 292 });
+  });
+
+  it("with no room anywhere it scrolls under the name", () => {
+    const spot = at(900, { width: 560, height: 600 });
+    expect(spot.top).toBe(446);
+    expect(spot.maxHeight).toBe(146);
+  });
+});
 
 describe("the seat cards of a continued world", () => {
   it("shows each seat's character with its items, else a new one", () => {

@@ -547,7 +547,7 @@ input.code {
 }
 .seat-state {
   color: #d3f0df;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   white-space: nowrap;
 }
 .seat-state.host {
@@ -1312,9 +1312,6 @@ fieldset.paper {
 @media (max-width: 559px) {
   .plaque {
     padding: 6px 12px;
-  }
-  .plaque small {
-    font-size: 0.75rem;
   }
   .plaque strong {
     font-size: 1.25rem;

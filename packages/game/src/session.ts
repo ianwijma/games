@@ -331,6 +331,8 @@ export function createSessionCore<A, P, Slice, C>(
       if (action.type === "@lobby") entry.round = currentRound();
       pending.push(entry);
       transmit(entry);
+      // New settings show at once on this page (`sentConfig`).
+      if (action.type === "@config") refresh();
     });
   };
 
@@ -416,6 +418,7 @@ export function createSessionCore<A, P, Slice, C>(
   const onAck = (message: AckMessage) => {
     applyAck(message.ack, message.rej);
     flush(false);
+    refresh();
   };
 
   const onReject = (n: number, error: string) => {
@@ -423,6 +426,7 @@ export function createSessionCore<A, P, Slice, C>(
     if (!entry) return;
     pending = pending.filter((p) => p !== entry);
     entry.reject(new GameError(error));
+    refresh();
   };
 
   // -- host ----------------------------------------------------------------
@@ -1300,7 +1304,26 @@ export function createSessionCore<A, P, Slice, C>(
 
   // -- snapshot ------------------------------------------------------------
 
-  const build = (): SessionSnapshot<Slice, C> => {
+  /**
+   * The settings this page sent last and has no answer for yet. The view only shows what the relay
+   * stored, so an owner who changes two things within one round trip would build the second on the
+   * old settings and lose the first. Null when nothing is on its way; a refusal drops it.
+   */
+  const sentConfig = (v: View["v"] | undefined): C | null => {
+    if (v?.phase !== "lobby" || v.ownerId !== client.me) return null;
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const action = pending[i]?.action as { type: string; config?: unknown };
+      if (action.type !== "@config") continue;
+      try {
+        return (game.validateConfig ? game.validateConfig(action.config) : action.config) as C;
+      } catch {
+        // The host will refuse it: show what came before.
+      }
+    }
+    return null;
+  };
+
+  const build = ():SessionSnapshot<Slice, C> => {
     const room = client.room;
     const me = client.me;
     const v = view?.v;
@@ -1325,7 +1348,7 @@ export function createSessionCore<A, P, Slice, C>(
       isPlayer: players.some((p) => p.isYou),
       phase: v?.phase ?? null,
       players,
-      config: v?.config ?? null,
+      config: sentConfig(v) ?? v?.config ?? null,
       view: live ? live.snapshot() : ((v?.game ?? null) as Slice | null),
       closed: closedInfo,
       drainAt: closedInfo === null ? client.drainAt : null,

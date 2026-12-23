@@ -111,11 +111,11 @@ export function LobbySeatSlot({
   const hinted = suggestion(seat, characters, picks);
 
   // The owner's "New character" is kept as a pick too, so no default or hint comes back over it.
-  const set = (character: string | null): void =>
-    onChange({
-      ...config,
-      picks: { ...picks, [seat.id]: { c: character, device: seat.device ?? "" } },
-    });
+  // The guests' copy goes in the same write as the pick.
+  const set = (character: string | null): void => {
+    const next = { ...picks, [seat.id]: { c: character, device: seat.device ?? "" } };
+    onChange({ ...config, picks: next, played: playedOf(next, characters) });
+  };
   const close = (): void => setOpen(false);
 
   return (
@@ -165,6 +165,39 @@ export function LobbySeatSlot({
 /** A phone, upright or on its side: the picker is a sheet at the bottom. Elsewhere a popover. */
 const SHEET = "(max-width: 559px), (max-height: 520px)";
 
+/** Space between the popover and its card, and between it and the screen's edge. */
+const GAP = 6;
+const EDGE = 8;
+
+/**
+ * Where the popover goes so the seat's name stays visible: below the card, else beside it, else
+ * above it, else under the name, scrolling in the room that is left.
+ */
+export function placePopover(
+  card: { left: number; right: number; top: number; bottom: number },
+  button: { bottom: number; top: number },
+  size: { width: number; height: number },
+  view: { width: number; height: number },
+): { left: number; top: number; maxHeight?: number } {
+  const { width: w, height: h } = size;
+  const within = (value: number, room: number) => Math.max(EDGE, Math.min(value, room - EDGE));
+  const centred = within((card.left + card.right - w) / 2, view.width - w);
+  if (card.bottom + GAP + h <= view.height - EDGE) return { left: centred, top: card.bottom + GAP };
+  const right = card.right + GAP;
+  const left = card.left - GAP - w;
+  const fitsRight = right + w <= view.width - EDGE;
+  if ((fitsRight || left >= EDGE) && h <= view.height - 2 * EDGE) {
+    return { left: fitsRight ? right : left, top: within(card.top, view.height - h) };
+  }
+  if (card.top - GAP - h >= EDGE) return { left: centred, top: card.top - GAP - h };
+  const top = within(button.bottom + GAP, view.height);
+  return {
+    left: centred,
+    top,
+    maxHeight: Math.max(120, view.height - top - EDGE),
+  };
+}
+
 function Picker({
   anchor,
   seat,
@@ -192,13 +225,17 @@ function Picker({
     if (typeof el.showModal === "function") el.showModal();
     else el.setAttribute("open", "");
     const place = () => {
-      el.style.left = el.style.top = "";
+      el.style.left = el.style.top = el.style.maxHeight = "";
       if (!anchor || window.matchMedia?.(SHEET).matches) return;
-      const at = anchor.getBoundingClientRect();
-      const { offsetWidth: w, offsetHeight: h } = el;
-      const room = (value: number, max: number) => `${Math.max(8, Math.min(value, max - 8))}px`;
-      el.style.left = room(at.left + at.width / 2 - w / 2, window.innerWidth - w);
-      el.style.top = room(at.bottom + 6, window.innerHeight - h);
+      const at = placePopover(
+        (anchor.closest(".seat-card") ?? anchor).getBoundingClientRect(),
+        anchor.getBoundingClientRect(),
+        { width: el.offsetWidth, height: el.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+      );
+      el.style.left = `${at.left}px`;
+      el.style.top = `${at.top}px`;
+      if (at.maxHeight !== undefined) el.style.maxHeight = `${at.maxHeight}px`;
     };
     place();
     el.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();

@@ -63,7 +63,8 @@ the module's optional `lobby`, turn-based and real-time alike:
 
 `LobbySlotProps`: `config`, `onChange(config)`, `disabled` (true for all but the owner), `seats`
 (`LobbySeat`: `id`, `name`, `device`, `isOwner`, `isYou`) and, for a game with `savedLobby`,
-`saved` on the owner's page. Slots are drawn once the settings are known. A card is narrow (about
+`saved` on the owner's page. On the owner's page `config` is what it sent last, also before the
+relay has stored it, so build the next change on it. Slots are drawn once the settings are known. A card is narrow (about
 100 px on a phone): keep a slot short, its controls at least 44 px high, and open anything longer
 in a `<dialog>`. With more than eight seated the list has the class `compact`. Mine or Die's
 `client/LobbyCharacters.tsx` is the example.
