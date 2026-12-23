@@ -58,8 +58,11 @@ describe("which slip", () => {
   test("a guest keeps the loading slip until the world's full game arrives", () => {
     expect(ownerScreen(room(null), "g", false, true)).toBe("loading");
     expect(ownerScreen(room(1_000), "g", false, true)).toBe("waiting");
-    expect(ownerScreen(room(null), "o", false, true)).toBeNull();
     expect(ownerScreen(null, "g", false, true)).toBeNull();
+  });
+  test("the owner's own page keeps the loading slip until its world is in (a reload)", () => {
+    expect(ownerScreen(room(null), "o", false, true)).toBe("loading");
+    expect(ownerScreen(room(null), "o", true, true), "a failed load says so").toBe("load-failed");
   });
   test("the countdown wins over a stale loading flag", () => {
     expect(ownerScreen(room(1_000, true), "g", false)).toBe("waiting");
@@ -160,6 +163,12 @@ describe("the slips", () => {
     const html = render("loading", { deadline: null });
     expect(html).toContain("Ada is back, loading the world");
     expect(html).not.toMatch(/\d:\d\d/);
+    expect(html).toContain("Leave");
+  });
+  test("loading on the owner's own page (a reload): its own words, nothing older under it", () => {
+    const html = render("loading", { deadline: null, own: true });
+    expect(html).toContain("Loading the world");
+    expect(html).not.toContain("Ada is back");
     expect(html).toContain("Leave");
   });
   test("a load that failed offers Retry and Leave", () => {

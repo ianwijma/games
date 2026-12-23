@@ -28,7 +28,8 @@ export function ownerScreen(
   awaitingFull = false,
 ): OwnerScreen {
   if (info === null) return null;
-  if (me === info.creator) return loadFailed ? "load-failed" : null;
+  // The owner's own page: its world is being read after a reload (nothing older is shown).
+  if (me === info.creator) return loadFailed ? "load-failed" : awaitingFull ? "loading" : null;
   if (info.deadline !== null) return "waiting";
   // The owner is back, but the world's full game has not reached this guest yet.
   if (info.loading || awaitingFull) return "loading";

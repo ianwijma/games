@@ -285,6 +285,7 @@ export function Room({
       onLeave={leave}
       message={realtime ? snap.view?.loadMessage : undefined}
       lost={realtime && snap.view?.saveLost !== undefined}
+      own={snap.fixedOwner !== null && snap.fixedOwner.creator === snap.me}
       onRetry={() => (session as { retryLoad?(): void }).retryLoad?.()}
       theme={game.ownerTheme}
     />

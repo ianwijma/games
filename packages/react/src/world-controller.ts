@@ -518,7 +518,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   let moved = false;
   let drainSeen = false;
   let lastCaptured: { round: number; tick: number; ended: boolean } | null = null;
-  let dayEnd: Promise<WriteResult | null> | null = null;
+  /** The day end or game over whose capture or write is under way, and the run it is of. */
+  let dayEnd: { runId: number; promise: Promise<WriteResult | null> } | null = null;
   /**
    * A full row of this world is on the device. False for a world that was just made (its first
    * save is still to come): until it is true, `ensureFull` keeps trying and a recovery copy has
@@ -529,6 +530,13 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   let fullLoop: { stop(): void; now(): void } | null = null;
   /** A capture nobody waits for (copy, autosave, first save) is on its way: one at a time. */
   let backgroundCapture = false;
+  /** Counts the captures asked for, in order (`saveNowInner`). */
+  let askSeq = 0;
+  /**
+   * The game over of a run: when it was asked for, and whether its own capture is lost (no answer
+   * in time, or no world to save it under). See `submit`.
+   */
+  let gameOver: { runId: number; asked: number; lost: boolean } | null = null;
   /** When the world was last known to be safe on the device: a write landed, or nothing changed. */
   let safeAt = now();
   /** The tick of the newest recovery copy that was written. */
@@ -666,10 +674,14 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     return result;
   }
 
-  /** Writes a capture of the bound run; refuses (writes nothing) any other. */
+  /**
+   * Writes a capture of the bound run; refuses (writes nothing) any other. `asked`: when it was
+   * asked for (`askSeq`); absent for one the runtime took on its own (a teardown), taken as now.
+   */
   async function submit(
     capture: RealtimeCapture,
     given: CaptureStamp | null | undefined,
+    asked?: number,
   ): Promise<WriteResult | null> {
     if (discarded) return null;
     const refused = admit(capture, given);
@@ -696,8 +708,19 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         revision: writer.nextRevision(),
         ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
       });
-      // The run was lost while it had no world: its capture is saved as the ended world it is.
-      if (given?.runId === endedRun && !envelope.ended) envelope = { ...envelope, ended: true };
+      // The run's world is lost: a capture asked for after the game over (or any, once the game
+      // over's own capture is lost) is saved as the ended world it is. One asked for before it is
+      // written as it is, so the game over's own capture, with the last seconds and the report,
+      // is never refused as Final behind it.
+      const over = gameOver;
+      if (
+        over !== null &&
+        given?.runId === over.runId &&
+        (asked === undefined || asked > over.asked || over.lost) &&
+        !envelope.ended
+      ) {
+        envelope = { ...envelope, ended: true };
+      }
     } catch (error) {
       // The game's own `toSave` threw: nothing to write, nothing to export.
       const failed: WriteResult = {
@@ -729,11 +752,19 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   async function saveNowInner(opts: SaveNowOptions, captured?: () => void) {
     if (renewing) await renewing;
+    // The order in which captures are asked for: what came before a game over is not ended.
+    const asked = ++askSeq;
     // The world is lost (game over): that sticks for this run whatever arrives first, so every
-    // later capture of it (a teardown, a Leave, a late answer) is written ended (d31).
-    if (opts.ended) endedRun = bound.runId;
+    // capture of it asked for from now on (a teardown, a Leave, a late answer) is written ended
+    // (d31). One asked for before it is written as it is, unless the game over's own capture is
+    // lost (see `gameOver`).
+    if (opts.ended) {
+      endedRun = bound.runId;
+      gameOver = { runId: bound.runId, asked, lost: false };
+    }
     if (unbound()) {
       // The world is lost even while the run has no world: it sticks (Retry writes it ended).
+      if (opts.ended && gameOver) gameOver.lost = true;
       showUnbound();
       return null;
     }
@@ -767,14 +798,21 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         ended: opts.ended ?? false,
         ...((opts.background || opts.long) && { timeoutMs: BACKGROUND_CAPTURE_TIMEOUT_MS }),
         // An answer after the limit is still a true picture of its tick: written if it fits.
-        ...(opts.late && { onLate: (late: RealtimeCapture) => lateSave(late, given) }),
+        ...(opts.late && { onLate: (late: RealtimeCapture) => lateSave(late, given, asked) }),
       });
     } finally {
       if (opts.background) backgroundCapture = false;
     }
     captured?.();
     if (!capture) {
-      endedKnown = wasKnown; // no answer yet, so no ended capture exists (`endedRun` stays)
+      // No answer (yet). Only this run's state is put back: another run's game over stays.
+      if (given.runId === bound.runId) {
+        endedKnown = wasKnown;
+        // The game over's own capture is lost: what this run already asked for carries the end.
+        if (opts.ended && gameOver?.runId === given.runId && gameOver.asked === asked) {
+          gameOver.lost = true;
+        }
+      }
       return null;
     }
     // The same tick of the same round with the same end flag is the same save.
@@ -789,7 +827,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     ) {
       return null;
     }
-    return submit(capture, given);
+    return submit(capture, given, asked);
   }
 
   /**
@@ -798,10 +836,10 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
    * in `submit`: the same world and run, nothing newer stored); written ended when the run's world
    * is lost.
    */
-  function lateSave(late: RealtimeCapture, given: CaptureStamp) {
+  function lateSave(late: RealtimeCapture, given: CaptureStamp, asked: number) {
     if (disposed || discarded || writer.fenced) return;
     if (endedKnown && !late.ended && endedRun !== given.runId) return;
-    void submit(late, given);
+    void submit(late, given, asked);
   }
 
   // -- finalization ------------------------------------------------------------------------
@@ -903,6 +941,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     setFin(f);
     set({ waiting: opts.phase, error: null });
     void (async () => {
+      // A day end or game over whose capture is still on its way comes first: the leave waits for
+      // it, and when it came back with nothing the run's own capture below carries the end.
+      const pending = dayEnd;
+      if (pending) await pending.promise.catch(() => null);
+      if (fin !== f) return;
       if (renewing) {
         // The world was still opening: the same rule as Retry, so a run that stopped meanwhile
         // (the page hid) writes its kept save or keeps the sheet up, never a silent leave.
@@ -1503,16 +1546,22 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     saveNow,
     saveDayEnd(opts = {}) {
       // Day end and game over: nobody waits, so the long limit, and a later answer still counts.
-      dayEnd ??= saveNow({
-        kind: "dayEnd",
-        pause: false,
-        ended: opts.ended ?? false,
-        long: true,
-        late: true,
-      }).finally(() => {
-        dayEnd = null;
-      });
-      return dayEnd;
+      // One per run at a time: a new run's day end never shares the last run's capture.
+      if (dayEnd && dayEnd.runId === bound.runId) return dayEnd.promise;
+      const mine = {
+        runId: bound.runId,
+        promise: saveNow({
+          kind: "dayEnd",
+          pause: false,
+          ended: opts.ended ?? false,
+          long: true,
+          late: true,
+        }).finally(() => {
+          if (dayEnd === mine) dayEnd = null;
+        }),
+      };
+      dayEnd = mine;
+      return mine.promise;
     },
     onHidden() {
       if (disposed) return;
