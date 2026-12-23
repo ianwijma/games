@@ -5,7 +5,7 @@
  */
 import type { Plan } from "./islands";
 import { clamp, type Rng } from "./num";
-import { holds, type Poly } from "./poly";
+import { holds, type Poly, polyAt } from "./poly";
 import { numberOf, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
 import {
@@ -48,6 +48,14 @@ const WORKS = ZONES.indexOf("industry");
 const LEISURE = ZONES.indexOf("leisure-coast");
 const LAND = ZONES.indexOf("countryside");
 
+/** Kinds that keep away from each other. Lists of their own, so `away` can remember them. */
+const BANK: PlaceKind[] = ["bank"];
+const SAFEHOUSE: PlaceKind[] = ["safehouse"];
+const HOSPITAL: PlaceKind[] = ["hospital"];
+const POLICE: PlaceKind[] = ["police"];
+const GARAGES: PlaceKind[] = ["respray", "chop-shop"];
+const STORE: PlaceKind[] = ["store"];
+
 const off = (a: { x: number; y: number }, x: number, y: number): number =>
   Math.sqrt((a.x - x) * (a.x - x) + (a.y - y) * (a.y - y));
 
@@ -66,32 +74,52 @@ export function choosePlaces(
 ): Place[] {
   const out: Place[] = [];
   const small = plan.theme >= 0;
-  const free = new Set(candidates);
+  const last = candidates.reduce((most, c) => Math.max(most, c.building), 0) + 1;
+  /** Per building: 1 once it has a job. */
+  const taken = new Uint8Array(last);
   const size = (plan.mean * 2.56) / 1000;
   const hub = plan.index === 0;
   const share = (name: string) => numberOf(settings, name) / 100;
   const of = (kind: PlaceKind) => out.filter((p) => p.kind === kind);
 
   const take = (kind: PlaceKind, c: Candidate) => {
-    free.delete(c);
+    taken[c.building] = 1;
     out.push({ kind, x: c.x, y: c.y, dx: 1, dy: 0, building: c.building, block: -1 });
   };
   /** The free building with the lowest score. Null when there is none, or only `Infinity`. */
-  const best = (score: (c: Candidate) => number, among: Iterable<Candidate> = free) => {
+  const best = (score: (c: Candidate) => number, among: Candidate[] = candidates) => {
     let found: Candidate | null = null;
     let least = Infinity;
-    for (const c of among) {
-      if (!free.has(c)) continue;
+    for (let i = 0; i < among.length; i++) {
+      const c = among[i] as Candidate;
+      if (taken[c.building]) continue;
       const s = score(c);
-      if (s < least) [least, found] = [s, c];
+      if (s >= least) continue;
+      least = s;
+      found = c;
     }
     return found;
   };
+  /**
+   * Per group of kinds and per building: how far the nearest one is, and how many of `out` were looked
+   * at for that. Only new ones are looked at again, or a big island would take minutes.
+   */
+  const known = new Map<PlaceKind[], { near: Float64Array; seen: Uint32Array }>();
   /** As far as it goes from all places of these kinds, up to `enough` metres. */
   const away = (c: Candidate, kinds: PlaceKind[], enough: number): number => {
-    let near = enough;
-    for (const p of out) if (kinds.includes(p.kind)) near = Math.min(near, off(p, c.x, c.y));
-    return near;
+    let own = known.get(kinds);
+    if (!own) {
+      own = { near: new Float64Array(last).fill(Infinity), seen: new Uint32Array(last) };
+      known.set(kinds, own);
+    }
+    let near = own.near[c.building] as number;
+    for (let k = own.seen[c.building] as number; k < out.length; k++) {
+      const p = out[k] as Place;
+      if (kinds.includes(p.kind)) near = Math.min(near, off(p, c.x, c.y));
+    }
+    own.near[c.building] = near;
+    own.seen[c.building] = out.length;
+    return Math.min(near, enough);
   };
 
   // --- Banks: downtown first, then near every bridge, then where it is far to the next one ---
@@ -110,17 +138,15 @@ export function choosePlaces(
     for (const [x, y] of hub && count > 5 ? [[mx, my] as Spot, ...heads] : heads) {
       if (of("bank").length >= count) break;
       const near = best((c) =>
-        built(c) && away(c, ["bank"], 600) >= 600 && off(c, x, y) < 900
+        built(c) && off(c, x, y) < 900 && away(c, BANK, 600) >= 600
           ? off(c, x, y) - (c.main ? 150 : 0)
           : Infinity,
       );
       if (near) take("bank", near);
     }
     while (of("bank").length < count) {
-      const next = best((c) =>
-        built(c) ? -away(c, ["bank"], 9e9) - (c.main ? 120 : 0) : Infinity,
-      );
-      if (!next || away(next, ["bank"], 9e9) < 250) break;
+      const next = best((c) => (built(c) ? -away(c, BANK, 9e9) - (c.main ? 120 : 0) : Infinity));
+      if (!next || away(next, BANK, 9e9) < 250) break;
       take("bank", next);
     }
   }
@@ -132,10 +158,11 @@ export function choosePlaces(
     let door: Door | null = null;
     let house: Candidate | null = null;
     let least = Infinity;
-    for (const c of free) {
+    for (const c of candidates) {
+      if (taken[c.building]) continue;
       if (c.zone === LAND || c.zone === WORKS || c.size < 60) continue;
       const far = off(c, mx, my);
-      const apart = away(c, ["safehouse"], 2500);
+      const apart = away(c, SAFEHOUSE, 2500);
       const score = Math.abs(far - 800) * 0.4 + (2500 - apart) * 0.8;
       if (score >= least) continue;
       let near = 150;
@@ -159,15 +186,15 @@ export function choosePlaces(
   if (!small) {
     const count = Math.max(1, Math.round((city / 8) * share("emergency-services")));
     for (let k = 0; k < count && share("emergency-services") > 0; k++) {
-      for (const [kind, other] of [
-        ["hospital", "police"],
-        ["police", "hospital"],
+      for (const [kind, own, other] of [
+        ["hospital", HOSPITAL, POLICE],
+        ["police", POLICE, HOSPITAL],
       ] as const) {
         const next = best((c) => {
           if (c.zone === LAND || c.zone === WORKS) return Infinity;
           const room = c.size < 420 ? (420 - c.size) * 3 : 0;
-          const apart = 800 - away(c, [other], 800);
-          const spread = k === 0 ? off(c, mx, my) * 0.5 : -away(c, [kind], 9e9);
+          const apart = 800 - away(c, other, 800);
+          const spread = k === 0 ? off(c, mx, my) * 0.5 : -away(c, own, 9e9);
           return spread + room + apart * 6 + (c.main ? 0 : 500) + (c.zone === HOMES ? 300 : 0);
         });
         if (next) take(kind, next);
@@ -187,20 +214,22 @@ export function choosePlaces(
       const next = best((c) => {
         const fits = c.zone === WORKS || c.zone === POOR || c.zone === HOMES || c.zone === LEISURE;
         if (!fits || c.size < 90) return Infinity;
-        return -away(c, ["respray", "chop-shop"], 2600) + (c.main ? 0 : 700) + rng.range(0, 200);
+        return -away(c, GARAGES, 2600) + (c.main ? 0 : 700) + rng.range(0, 200);
       });
-      if (next && away(next, ["respray", "chop-shop"], 2600) > 300) take("respray", next);
+      if (next && away(next, GARAGES, 2600) > 300) take("respray", next);
     }
   }
 
   // --- Stores: a few in every district ---
+  const perDistrict = ground.districts.map((): Candidate[] => []);
+  for (const c of candidates) if (c.size >= 70) perDistrict[c.district]?.push(c);
   ground.districts.forEach((d, k) => {
     const often = d.zone === DOWNTOWN ? 5 : d.zone === LAND || d.zone === WORKS ? 0.6 : 2.4;
     const count = Math.floor(often * share("stores") + rng.next());
-    const own = candidates.filter((c) => c.district === k && c.size >= 70);
+    const own = perDistrict[k] as Candidate[];
     for (let n = 0; n < count; n++) {
       const next = best((c) => {
-        const near = away(c, ["store"], 700);
+        const near = away(c, STORE, 700);
         if (near < 160) return Infinity;
         return (c.main ? 0 : 400) - near + rng.range(0, 260);
       }, own);
@@ -309,24 +338,23 @@ function straights({ blocks }: Ground): Place[] {
  * you have stopped after it.
  */
 function calmLanding({ blocks }: Ground, settings: Settings): (p: Place) => boolean {
-  const all = Array.from({ length: blocks.kind.length }, (_, b): Poly => {
-    const p: Poly = { x: [], y: [], tag: [] };
-    for (let k = blocks.start[b] as number; k < (blocks.start[b + 1] as number); k++) {
-      p.x.push(blocks.xy[k * 2] as number);
-      p.y.push(blocks.xy[k * 2 + 1] as number);
+  // Every block in all the squares of a grid it touches, so only a few are looked at per spot.
+  const CELL = 150;
+  const cells = new Map<number, Poly[]>();
+  const key = (i: number, j: number) => i * 1_000_003 + j;
+  const square = (v: number) => Math.floor(v / CELL);
+  for (let b = 0; b < blocks.kind.length; b++) {
+    const p = polyAt(blocks, b);
+    for (let i = square(Math.min(...p.x)); i <= square(Math.max(...p.x)); i++) {
+      for (let j = square(Math.min(...p.y)); j <= square(Math.max(...p.y)); j++) {
+        const list = cells.get(key(i, j));
+        if (list) list.push(p);
+        else cells.set(key(i, j), [p]);
+      }
     }
-    return p;
-  });
-  const boxes = all.map((p) => [
-    Math.min(...p.x),
-    Math.max(...p.x),
-    Math.min(...p.y),
-    Math.max(...p.y),
-  ]) as [number, number, number, number][];
+  }
   const built = (x: number, y: number) =>
-    boxes.some(
-      ([x0, x1, y0, y1], b) => x > x0 && x < x1 && y > y0 && y < y1 && holds(all[b] as Poly, x, y),
-    );
+    cells.get(key(square(x), square(y)))?.some((p) => holds(p, x, y)) === true;
   const wide = Math.max(numberOf(settings, "avenue-width"), numberOf(settings, "boulevard-width"));
   return (p) => {
     // In a bend you would end up on the pavement.

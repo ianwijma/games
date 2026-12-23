@@ -297,7 +297,8 @@ const commands = {
       const kind = first.must ? "must" : `×${first.weight}`;
       const found = own.slice(0, 6).map((c) => c.found);
       const worst = own.find((c) => c.spots.length > 0)?.spots[0];
-      const where = count === 1 && worst ? `  ${Math.round(worst.x)},${Math.round(worst.y)},400` : "";
+      const where =
+        count === 1 && worst ? `  ${Math.round(worst.x)},${Math.round(worst.y)},400` : "";
       console.log(
         `${part.padStart(5)} ${kind.padEnd(5)} ${name.padEnd(36)} ${found.join(" | ")}  (${first.wanted})${where}`,
       );
