@@ -28,13 +28,16 @@ block is road. So a sketch only has to deliver blocks.
 | Sketch        | `src/sketch/sketch.ts`         | The file format, and reading one from a file               |
 | Real place    | `src/sketch/osm.ts`            | The question to the map server, and its answer as a sketch |
 | Neighbourhood | `src/sketch/guess.ts`          | Tells old town from suburb by the real buildings           |
+| Nature        | `src/sketch/world.ts`          | What grows where, from the weather of a whole year         |
+| Land          | `src/sketch/land.ts`           | Heights, drawn hills and nature as one grid                |
+| Heights       | `src/sketcher/earth.ts`        | Fetches real heights and weather                           |
 | City          | `src/sketch/city.ts`           | Roads get their width, the rest becomes blocks             |
 | Shapes        | `src/sketch/clip.ts`           | Adding and subtracting shapes in whole centimetres         |
 | Page          | `src/sketcher`                 | Pick a place, draw, look                                   |
 | Command line  | `npm run map … real`, `sketch` | Pictures and checks without the page                       |
 
 `src/map` and `src/draw` know nothing about sketches, apart from: `Coast.edge`
-(a flat map with a hard edge), the roadblock, and the extra zones.
+(a map with a hard edge), the roadblock, the extra zones, and `City.terrain`.
 
 ## The edge of the map
 
@@ -42,19 +45,45 @@ block is road. So a sketch only has to deliver blocks.
 | ---------------- | --------------- | --------------------------------- |
 | On land          | Nothing, black  | A row of barriers across each one |
 | Drawn in the sea | The sea         | Stop at the coast                 |
+| A whole island   | The sea         | Stop at the coast                 |
 
 ## Extra zones
 
-The generator's islands have 9 zones. Real places needed 12 more. They come after
-the old ones in the list, so every existing map stays exactly the same.
+The generator's islands have 9 zones. The rest of the world needed 29 more. They
+come after the old ones in the list, so every existing map stays exactly the same.
 
-| Homes            | Work and shops        | Open ground |
-| ---------------- | --------------------- | ----------- |
-| Old town         | Schools and hospitals | Grassland   |
-| City blocks      | Shopping centre       | Woodland    |
-| Row houses       | Railway               | Wetland     |
-| Apartment blocks |                       | Cemetery    |
-|                  |                       | Square      |
+| Homes                  | Work and shops        | Land in use | Nature                                 |
+| ---------------------- | --------------------- | ----------- | -------------------------------------- |
+| Old town, city blocks  | Schools and hospitals | Cemetery    | Grassland, woodland, wetland, mangrove |
+| Row houses, apartments | Shopping centre       | Square      | Jungle, savanna, bushland, pine forest |
+| Desert town (medina)   | Railway               | Rice fields | Sand desert, red desert, salt flat     |
+| Shanty town, village   |                       | Plantation  | Tundra, snow and ice, rock, lava field |
+
+### Nature comes through
+
+- Land without a drawn zone and without houses becomes nature. In "Map…" you
+  choose what empty land is on a drawn map: a town, or any kind of nature.
+- On a real place the climate decides: the temperature and the rain of a whole
+  year, colder the higher you go. So one side of Hawaii is jungle, the other dry.
+- Where the ground is red (Australia, the Kalahari, the American southwest) the
+  sand and the rocks are red. Near a volcano bare ground is lava.
+- Nature has no pavement and no straight borders: one kind runs over into the next.
+  Steep slopes show bare rock. Rice fields follow the height lines.
+
+## Height
+
+- A grid over the whole map, at most 385 points wide. The game can ask it:
+  `heightAt(city.terrain, x, y)`.
+- The camera hangs above the land under it, so a mountain rises towards you when
+  you come close. Every shader reads the same grid.
+- "Mountains" makes them flat, or up to 4 times as high. A whole island gets 2×.
+- Draw your own with **Hill**: a hill, a mountain, or a volcano with a crater.
+
+## Whole islands
+
+From 6.5 km on, an area is a region: no separate houses, only the bigger roads,
+and it shrinks. Hawaii's Big Island (150 km) becomes 9.5 km. Every town gets a
+size you can drive round in, and a city gets a downtown.
 
 Map data hardly ever says what kind of homes there are. So `guess.ts` looks at the
 real buildings in every square of 50 m: how much ground they cover, how big and
@@ -70,9 +99,11 @@ Areas of 2.4 by 2.4 km, enlarged 1.3 times. On the development machine.
 | Barcelona, Eixample | 5,695          | 1.9 s        | 117 KB |
 | New York, Manhattan | 1,417          | 2.7 s        | 237 KB |
 
+Regions take 1 to 4 s: Hawaii's Big Island about 2 s, the south of Iceland 3.6 s. How smoothly a phone draws the hills is not measured yet.
+
 ## Where the map data comes from
 
-No API key is needed. Three free services are used now, each straight from the
+No API key is needed. Five free services are used now, each straight from the
 browser:
 
 | What            | Service              | Their rule                                                                   |
@@ -80,6 +111,8 @@ browser:
 | Search          | Nominatim            | 1 question a second for the whole app, never while typing                    |
 | Picture to pick | OpenStreetMap tiles  | Only what someone looks at, no downloading ahead                             |
 | Streets, houses | Overpass (2 servers) | The main server strongly discourages apps; Private.coffee allows any project |
+| Heights         | Terrain Tiles (AWS)  | Open data; name the sources                                                  |
+| Weather         | Open-Meteo           | Free without ads or income, 600 questions a minute; a region counts as 416   |
 
 Fine for trying things out by hand, not for players: during this work the main
 Overpass server refused two of the first four requests because it was full.
@@ -125,6 +158,10 @@ OpenStreetMap data is free to use, also in a game, under the ODbL:
   the game may ask for that sketch, under the same licence. The code, the art and
   the game itself stay ours. This is our reading, not legal advice.
 
+The heights come from many countries. A game that ships such a map needs their full
+list of credits, not only the short line on the page. Open-Meteo is CC-BY, and its
+free service is not for a game that earns money.
+
 ## Tracing a map of another game
 
 "Map… → Choose a picture" lays any picture under the drawing. It stays in the
@@ -134,6 +171,8 @@ ship an exact copy of another game's map.
 ## Known gaps
 
 - Everything is on one level: highways cross streets, bridges have no towers.
+- Roads go straight up a slope, however steep. The game does nothing with height yet.
+- Rivers without banks on the map are left out, so jungles miss their small rivers.
 - Tunnels are left out. Railway yards are there, the lines between them are not.
 - Buildings follow the kind of neighbourhood, not the real outline or height.
 - A drawn point cannot be moved afterwards; erase the line and draw it again.

@@ -5,7 +5,7 @@ import { polyAt } from "../map/lots";
 import { area, centroid, holds } from "../map/poly";
 import { defaults, isOpen, ZONES } from "../map/settings";
 import { heightAt, wildAt } from "../map/terrain";
-import { measure } from "../map/things";
+import { measure, thingsOnLot } from "../map/things";
 import { PATH, ROAD, SPOT, SPOT_STRIDE } from "../map/types";
 import { erase, snap } from "../sketcher/edit";
 import { EXAMPLE, ZONE_SAMPLES } from "../sketcher/example";
@@ -67,6 +67,28 @@ describe("a city from a sketch", () => {
     expect(own.spotKind).not.toContain(SPOT.roadblock);
     expect(own.paths.kind).toContain(PATH.basin);
     for (const v of own.blocks.xy) expect(Math.abs(v)).toBeLessThan(300.5);
+  });
+
+  test("no jungle tree hangs over a road, also not in a bend", () => {
+    const bend = { road: ROAD.avenue, line: [-500, -200, 0, -150, 60, 40, 20, 300, 500, 350] };
+    const wild = ZONES.indexOf("jungle");
+    const { city } = makeSketchCity({ ...emptySketch(1000, 1000), wild, roads: [bend] });
+    const totals = measure(city.islands);
+    const lots = city.islands[0]?.lots.kind.length ?? 0;
+    let trees = 0;
+    for (let lot = 0; lot < lots; lot++) {
+      thingsOnLot(city, totals, 0, lot, (_, x, y) => {
+        trees++;
+        for (let i = 0; i + 3 < bend.line.length; i += 2) {
+          const [ax, ay, bx, by] = bend.line.slice(i, i + 4) as [number, number, number, number];
+          const [ex, ey] = [bx - ax, by - ay];
+          const t = ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey);
+          const at = Math.min(1, Math.max(0, t));
+          expect(Math.hypot(ax + ex * at - x, ay + ey * at - y)).toBeGreaterThan(7);
+        }
+      });
+    }
+    expect(trees).toBeGreaterThan(1000);
   });
 
   test("land with only water round it is an island too, and one that touches the edge is not", () => {

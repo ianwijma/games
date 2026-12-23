@@ -29,7 +29,7 @@ interface Look {
 /** Places that show what it can do: name, latitude, longitude, kilometres. */
 const EXAMPLES: [string, number, number, number][] = [
   ["Amsterdam", 52.3702, 4.8952, 2.4],
-  ["Hawaii, Big Island", 19.6, -155.5, 150],
+  ["Hawaii, Big Island", 19.58, -155.43, 165],
   ["Uluru", -25.345, 131.036, 9],
   ["Rio de Janeiro", -22.9885, -43.248, 2.4],
   ["Marrakech", 31.6295, -7.9811, 2.2],

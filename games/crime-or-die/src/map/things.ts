@@ -344,6 +344,22 @@ function pathsOf(island: Island, lot: number) {
   return out;
 }
 
+/** Is one of the sides with a road along it closer than this? */
+function nearRoad(p: Poly, x: number, y: number, close: number): boolean {
+  const n = p.x.length;
+  for (let i = 0; i < n; i++) {
+    if (p.tag[i] === ROAD.none) continue;
+    const j = (i + 1) % n;
+    const [ax, ay] = [p.x[i] as number, p.y[i] as number];
+    const [ex, ey] = [(p.x[j] as number) - ax, (p.y[j] as number) - ay];
+    const long = ex * ex + ey * ey || 1;
+    const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / long));
+    const [dx, dy] = [ax + ex * t - x, ay + ey * t - y];
+    if (dx * dx + dy * dy < close * close) return true;
+  }
+  return false;
+}
+
 /** Trees and bushes on one lot. None stands inside the building or on a path. */
 export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, emit: Emit) {
   const island = city.islands[n] as Island;
@@ -408,6 +424,9 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
               holds(q.p, x, y - room)),
         );
         if (inTheWay) continue;
+        // Nature has no pavement, so its trees would hang over the road and hide what drives there.
+        // The triangles above can also reach over a dent in the lot, and there the road lies.
+        if (isWild(zone) && (!holds(p, x, y) || nearRoad(p, x, y, room + 3))) continue;
         // Trees stand in groups with open grass between them. A few stand alone.
         if (groves && attempt < 5 && noise(city.thingSeed, 40, x, y, 42) < 0.06) continue;
         // In nature the plants follow the ground they really stand on, not the lot.

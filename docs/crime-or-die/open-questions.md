@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 139. Design draft: [README.md](README.md).
+The next new question is number 141. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -14,12 +14,15 @@ Questions the lead cannot answer alone.
 
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 - 136 GAME: How do drawings and real places join the map generator ([map-from-sketch.md](map-from-sketch.md))? The owner decides later, after playing with it. Proposed: as extra starting points on the same page, next to "generated islands", because everything after the blocks is already shared.
+- 139 GAME: What does height do in the game? Proposed: a car is slower uphill and faster downhill, very steep slopes stop it, and cliffs are for jumps. For now it is only drawn.
 
 ## To be confirmed
 
 Questions the lead has answered. Each needs a yes from the owner.
 
-None right now. The owner is reading the design before calling it ready
+- 140 GAME: The 17 zones added after row 175 (jungle, deserts, snow, lava, rice fields, desert town, shanty town and so on), and that land without houses becomes nature by its climate. See [map-from-sketch.md](map-from-sketch.md).
+
+The owner is reading the design before calling it ready
 (question 130).
 
 ## Watch in the playtest

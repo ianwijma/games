@@ -184,22 +184,57 @@ function signedArea(r: Ring): number {
   return a;
 }
 
-/** Loose lines that share their ends, as closed rings. A line that never closes is left out. */
-export function closeRings(lines: Ring[]): Ring[] {
-  const left = lines.filter((l) => l.length >= 4);
+/**
+ * Loose lines that share their ends, glued into long ones. `turn`: a line may be used backwards. An
+ * island can have thousands of pieces, so it looks up who starts where.
+ */
+function glue(lines: Ring[], turn: boolean): Ring[] {
+  const key = (r: Ring, i: number) => `${r.at(i)},${r.at(i + 1)}`;
+  const at = new Map<string, number[]>();
+  const note = (k: string, i: number) => {
+    const known = at.get(k);
+    if (known) known.push(i);
+    else at.set(k, [i]);
+  };
+  const isEnd = new Set<string>();
+  lines.forEach((l, i) => {
+    note(key(l, 0), i);
+    if (turn) note(key(l, -2), i);
+    else isEnd.add(key(l, -2));
+  });
+  // A line nobody runs into has to come first, or it would be cut off from what follows.
+  const heads = [...lines.keys()].filter((i) => !isEnd.has(key(lines[i] as Ring, 0)));
+  const used = new Set<number>();
   const out: Ring[] = [];
-  while (left.length > 0) {
-    let ring = left.pop() as Ring;
-    while (!same(ring, 0, ring, -2)) {
-      const next = left.findIndex((l) => same(ring, -2, l, 0) || same(ring, -2, l, -2));
-      if (next < 0) break;
-      const [line] = left.splice(next, 1) as [Ring];
-      ring = [...ring, ...(same(ring, -2, line, 0) ? line : reversed(line)).slice(2)];
+  for (const first of [...heads, ...lines.keys()]) {
+    if (used.has(first)) continue;
+    used.add(first);
+    const start = lines[first] as Ring;
+    const pieces = [start];
+    const home = key(start, 0);
+    let here = key(start, -2);
+    while (here !== home) {
+      const next = at.get(here)?.find((i) => !used.has(i));
+      if (next === undefined) break;
+      used.add(next);
+      const line = lines[next] as Ring;
+      const piece = key(line, 0) === here ? line : reversed(line);
+      pieces.push(piece.slice(2));
+      here = key(piece, -2);
     }
-    if (same(ring, 0, ring, -2) && ring.length >= 8) out.push(ring.slice(0, -2));
+    out.push(pieces.flat());
   }
   return out;
 }
+
+/** Outlines in pieces as closed rings. A line that never closes is left out. */
+export const closeRings = (lines: Ring[]): Ring[] =>
+  glue(
+    lines.filter((l) => l.length >= 4),
+    true,
+  )
+    .filter((ring) => same(ring, 0, ring, -2) && ring.length >= 8)
+    .map((ring) => ring.slice(0, -2));
 
 /** The part of a line inside a frame, in as many pieces as it takes. */
 export function insideFrame(line: Ring, hw: number, hh: number): Ring[] {
@@ -246,18 +281,10 @@ export function insideFrame(line: Ring, hw: number, hh: number): Ring[] {
  */
 export function seaFrom(coast: Ring[], hw: number, hh: number): Shape[] {
   // Pieces of one coast first become one line, or the loose ends in the middle go nowhere.
-  const lines = coast.filter((l) => l.length >= 4);
-  for (let i = 0; i < lines.length; ) {
-    const a = lines[i] as Ring;
-    const j = lines.findIndex((b, k) => k !== i && same(a, -2, b, 0));
-    if (j < 0 || same(a, 0, a, -2)) {
-      i++;
-      continue;
-    }
-    lines[i] = [...a, ...(lines[j] as Ring).slice(2)];
-    lines.splice(j, 1);
-    i = 0;
-  }
+  const lines = glue(
+    coast.filter((l) => l.length >= 4),
+    false,
+  );
   const round = 4 * (hw + hh);
   /** How far along the frame, clockwise on the screen from the top left corner. */
   const along = (x: number, y: number): number => {
@@ -402,7 +429,18 @@ function townsOf(
     areas.some((a) => lived.has(a.zone) && inShape(a.shape, x, y));
   const zone = (name: ZoneName) => ZONES.indexOf(name);
   const out: Sketch["areas"] = [];
-  for (const { x, y, kind } of towns) {
+
+  // Shrunk this much, neighbours would lie on top of each other. The biggest one stays.
+  const order = ["city", "town", "suburb", "village"];
+  const kept: { x: number; y: number }[] = [];
+  const apart = [...towns]
+    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
+    .filter(({ x, y }) => {
+      const free = kept.every((k) => (k.x - x) ** 2 + (k.y - y) ** 2 > 520 ** 2);
+      if (free) kept.push({ x, y });
+      return free;
+    });
+  for (const { x, y, kind } of apart) {
     if (kind === "city") {
       out.push({ zone: zone(homes), shape: round(x, y, 620) });
       out.push({ zone: zone("city-blocks"), shape: round(x, y, 400) });
@@ -414,7 +452,10 @@ function townsOf(
       out.push({ zone: zone(tropics ? "village" : homes), shape: round(x, y, 170) });
     }
   }
-  return out;
+  // The same kinds together: every change of kind costs time later on. The middle lies on top.
+  const layers = [zone("village"), zone(homes), zone("shopping"), zone("city-blocks")];
+  const layer = (z: number) => (layers.includes(z) ? layers.indexOf(z) : layers.length);
+  return out.sort((a, b) => layer(a.zone) - layer(b.zone));
 }
 
 /** Reads an answer to `question`. */

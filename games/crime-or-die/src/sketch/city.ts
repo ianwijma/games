@@ -258,7 +258,7 @@ const WILD = 1000;
 const HAMLET = 6000;
 
 /** Zone shapes without overlap: a later one takes the ground from an earlier one. */
-function zonesOf(sketch: Sketch, frame: Paths): Map<number, Paths> {
+function zonesOf(sketch: Sketch, frame: Paths, withWild: boolean): Map<number, Paths> {
   const out = new Map<number, Paths>();
   const kindOf = (i: number): number => {
     const zone = sketch.areas[i]?.zone ?? -1;
@@ -270,7 +270,7 @@ function zonesOf(sketch: Sketch, frame: Paths): Map<number, Paths> {
     while (kindOf(j) === zone) j++;
     const run = both(areaOf(sketch.areas.slice(i, j).map((a) => a.shape)), frame);
     for (const [other, paths] of out) if (other !== zone) out.set(other, minus(paths, run));
-    out.set(zone, union([...(out.get(zone) ?? []), ...run]));
+    if (zone !== WILD || withWild) out.set(zone, union([...(out.get(zone) ?? []), ...run]));
     i = j;
   }
   return out;
@@ -279,8 +279,11 @@ function zonesOf(sketch: Sketch, frame: Paths): Map<number, Paths> {
 /** An area in loose parts, to find the few that lie near a block. */
 class Pieces {
   private readonly all: { paths: Paths; box: [number, number, number, number] }[];
+  private readonly whole: { paths: Paths; box: [number, number, number, number] }[];
   constructor(paths: Paths) {
-    this.all = parts(paths).flatMap((p) => {
+    const loose = parts(paths);
+    this.whole = loose.map((p) => ({ paths: p, box: extentOf(p) }));
+    this.all = loose.flatMap((p) => {
       const [x0, y0, x1, y1] = extentOf(p);
       const whole = { paths: p, box: [x0, y0, x1, y1] as [number, number, number, number] };
       if (p.reduce((n, path) => n + path.length, 0) < 300) return [whole];
@@ -298,7 +301,9 @@ class Pieces {
   }
   near(block: Paths): Paths {
     const [x0, y0, x1, y1] = extentOf(block);
-    return this.all
+    // A block as big as an island touches all the tiles, so then the shapes themselves are simpler.
+    const from = (x1 - x0) * (y1 - y0) > 1_500_000 ? this.whole : this.all;
+    return from
       .filter(({ box: b }) => b[0] < x1 && b[2] > x0 && b[1] < y1 && b[3] > y0)
       .flatMap((p) => p.paths);
   }
@@ -429,7 +434,10 @@ export function* generateSketch(
 
   const roads = new RoadMap(sketch, widths);
   const free = minus(minus(minus(frame, asphalt), water), beach);
-  const zoned = [...zonesOf(sketch, frame)].map(([zone, paths]) => ({
+  const lived = livedIn(sketch);
+  // When all that nobody claims becomes nature, there is no need to cut the nature out first.
+  const rested = sketch.wild !== undefined || (sketch.guess !== undefined && lived.length === 0);
+  const zoned = [...zonesOf(sketch, frame, !rested)].map(([zone, paths]) => ({
     zone,
     ground: new Pieces(paths),
   }));
@@ -479,16 +487,15 @@ export function* generateSketch(
     }
     return rest;
   };
-  const lived = livedIn(sketch);
   for (const block of parts(free)) {
     let rest = share(block, zoned);
     if (rest.length === 0) continue;
-    if (sketch.guess && sizeOf(rest) > 40_000) {
+    if (rested) addWild(rest);
+    else if (sketch.guess && sizeOf(rest) > 40_000) {
       // Too big for one answer: houses where the houses are, and nature in between.
       rest = share(rest, lived);
       if (rest.length > 0) addWild(rest);
-    } else if (sketch.wild !== undefined) addWild(rest);
-    else addBlock(rest, -1);
+    } else addBlock(rest, -1);
   }
 
   const busy = blocks.map(({ p }) => bustle.at(...centroid(p)));
