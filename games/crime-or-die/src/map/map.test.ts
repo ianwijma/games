@@ -1252,7 +1252,8 @@ describe("roads and transit", () => {
   });
 
   test("under the ground every metro station has room for its platforms, and a map without has none", () => {
-    const solids = (city: City) => city.islands.map((i) => undergroundSolids(i.transit, city.terrain));
+    const solids = (city: City) =>
+      city.islands.map((i) => undergroundSolids(i.transit, city.terrain));
     const city = makeCity({ ...small, ...ALL });
     for (const { transit } of bigOnes(city)) {
       for (const line of transit.lines.filter((l) => l.system === "metro")) {
