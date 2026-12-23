@@ -255,7 +255,7 @@ export const swingFrame = (now: number): number => Math.floor(now / SWING_FRAME_
 
 /** The figure's pose now: swinging while working, walking while it moved lately, else standing. */
 export function poseOf(p: ScenePlayer, m: Motion, now: number): number {
-  if (p.working) return swingPose(p.job === 2, swingFrame(now + m.extra));
+  if (p.working) return swingPose(p.job === 2, swingFrame(now + m.extra), p.tool === true);
   if (now - m.movedAt < WALK_HOLD_MS) return walkPose(strideFrame(m.phase));
   return POSE_IDLE;
 }

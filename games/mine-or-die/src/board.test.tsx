@@ -4171,6 +4171,34 @@ describe("Board: the tip of a tool and of a sapling (3B)", () => {
   });
 });
 
+describe("Board: the tools spot and the tool recipes (d344)", () => {
+  it("shows starter and upgraded tools in the Items view, and an owned recipe says so", () => {
+    const rig = createRig(1);
+    const me = rig.head.players[rig.ids[0] as string];
+    if (me) me.pickaxe = true;
+    rig.give(0, "plank", 4);
+    rig.give(0, "iron-plate", 3);
+    mount(1, { rig });
+    click($('button[aria-label="Open inventory"]'));
+    const tool = (name: string) => $(`.mod-tool[data-tool="${name}"]`);
+    expect(tool("axe").getAttribute("aria-label")).toBe(
+      `Axe, starter. Craft the iron one: chops ${TUNING.toolSpeed}x faster`,
+    );
+    expect(tool("pickaxe").getAttribute("aria-label")).toBe(
+      `Pickaxe, upgraded. Mines ${TUNING.toolSpeed}x faster`,
+    );
+    // no hover only: a tap shows the tip too
+    click(tool("axe"));
+    expect(tool("axe").dataset.tip).toBeDefined();
+    click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
+    const row = $('[data-recipe="pickaxe"]');
+    expect(row.getAttribute("aria-label")).toBe("Make Pickaxe. Owned");
+    expect(row.getAttribute("aria-disabled")).toBe("true");
+    expect(row.querySelector(".mod-need")).toBeNull();
+    expect($('[data-recipe="axe"]').dataset.had).toBeUndefined();
+  });
+});
+
 // --- step 4: sound ---------------------------------------------------------------------------------
 
 describe("Board: sound (step 4)", () => {

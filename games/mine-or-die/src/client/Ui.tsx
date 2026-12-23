@@ -22,6 +22,7 @@ import { seatColour } from "../palette";
 import { RECIPE_LIST, type Recipe, type RecipeId, recipeOf } from "../recipes";
 import { TUNING } from "../tuning";
 import type { State } from "../types";
+import { hasTool, isTool } from "../upgrades";
 import { formatMoney } from "./format";
 import { useSheetGuard } from "./guard";
 import type { Mine } from "./model";
@@ -40,6 +41,7 @@ import {
   tipText,
   type UiState,
 } from "./slots";
+import { ToolSpot } from "./ToolSpot";
 import { recipeWorth, slotWorth } from "./worth";
 
 /** An item's picture, or its first letters where the page cannot draw. */
@@ -578,12 +580,15 @@ function RecipeRow({
   counts,
   prices,
   onCraft,
+  had,
 }: {
   recipe: Recipe;
   can: boolean;
   counts: readonly InputCount[];
   prices: State["prices"];
   onCraft(id: string, n: number): void;
+  /** A tool you have or are making: it cannot be made again (d346). */
+  had?: "Owned" | "Queued";
 }) {
   const many = (id: string) => onCraft(id, TUNING.craftHold);
   // Shift + click queues as many as a hold does (d322).
@@ -602,10 +607,13 @@ function RecipeRow({
       data-recipe={r.id}
       data-muted={!can || undefined}
       aria-disabled={!can}
+      data-had={had}
       aria-label={
-        worth !== null
-          ? `${recipeLabel(r, counts)}. Sells for ${formatMoney(worth)} each`
-          : recipeLabel(r, counts)
+        had
+          ? `Make ${recipeName(r)}. ${had}`
+          : worth !== null
+            ? `${recipeLabel(r, counts)}. Sells for ${formatMoney(worth)} each`
+            : recipeLabel(r, counts)
       }
       {...hold}
     >
@@ -620,7 +628,13 @@ function RecipeRow({
           {worth !== null && <span className="mod-worth">{formatMoney(worth)}</span>}
         </span>
         <span className="mod-recipe-in">
-          {counts.map((c) => (
+          {had && (
+            <span className="mod-had">
+              <span aria-hidden="true">✓ </span>
+              {had}
+            </span>
+          )}
+          {(had ? [] : counts).map((c) => (
             <span key={c.item} className="mod-need" data-short={c.short || undefined}>
               <ItemIcon item={c.item} />
               <span className="mod-need-name">{ITEM_NAMES[c.item]}</span>
@@ -646,7 +660,12 @@ export interface CraftProps {
 }
 
 export function CraftView({ mine, prices, onCraft, onCancelGroup, onCancelAll }: CraftProps) {
-  const p = { inv: mine.inv, craft: mine.craftRef };
+  const p = { inv: mine.inv, craft: mine.craftRef, ...mine.tools };
+  const had = (r: Recipe): "Owned" | "Queued" | undefined => {
+    if (!isTool(r.output.item)) return undefined;
+    if (mine.tools[r.output.item]) return "Owned";
+    return hasTool(p, r.output.item) ? "Queued" : undefined;
+  };
   const listRef = useRef<HTMLUListElement>(null);
   const press = useRef<{ row: Element; top: number; at: number } | null>(null);
   const empty = mine.groups.length === 0;
@@ -685,6 +704,7 @@ export function CraftView({ mine, prices, onCraft, onCancelGroup, onCancelAll }:
             <RecipeRow
               recipe={r}
               can={canQueue(p, r)}
+              had={had(r)}
               counts={inputCounts(p, r)}
               prices={prices}
               onCraft={onCraft}
@@ -730,7 +750,15 @@ export function Sheet({
       onCancelAll={onCancelAll}
     />
   );
-  const yours = <Yours inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />;
+  const yours = (
+    <Yours
+      inv={mine.inv}
+      ui={ui}
+      onSlot={onSlot}
+      onDrag={onDrag}
+      side={<ToolSpot tools={mine.tools} />}
+    />
+  );
   if (desk) {
     return (
       <section

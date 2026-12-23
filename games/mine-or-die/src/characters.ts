@@ -29,6 +29,7 @@ import type {
   World,
 } from "./types";
 import { unstick } from "./unstick";
+import { upgradesOf } from "./upgrades";
 import { charInvOf, invOf } from "./worldstate";
 
 /** The id of a character made by the rules: "c" and a number. */
@@ -62,6 +63,7 @@ export const headOf = (c: CharacterHead): CharacterHead => ({
   x: c.x,
   y: c.y,
   lastDevice: c.lastDevice,
+  ...upgradesOf(c),
 });
 
 const own = <T>(record: Record<string, T>, key: string): T | undefined =>
@@ -73,7 +75,7 @@ const own = <T>(record: Record<string, T>, key: string): T | undefined =>
  * into the items as far as it fits; the rest is lost with the queue. Changes nothing.
  */
 export function shelveFrom(
-  p: Pick<PlayerHead, "x" | "y" | "craft">,
+  p: Pick<PlayerHead, "x" | "y" | "craft" | "axe" | "pickaxe">,
   inv: Slot[],
   plays: Plays,
 ): Character {
@@ -85,7 +87,15 @@ export function shelveFrom(
       if (held > 0) addItem(items, input.item, held);
     });
   }
-  return { id: plays.c, name: plays.name, inv: items, x: p.x, y: p.y, lastDevice: plays.device };
+  return {
+    id: plays.c,
+    name: plays.name,
+    inv: items,
+    x: p.x,
+    y: p.y,
+    lastDevice: plays.device,
+    ...upgradesOf(p),
+  };
 }
 
 /** `shelveFrom` for a seat of the round: its pose and record from the head, its items from the world. */
@@ -315,6 +325,11 @@ export function applyAssign(head: Head, e: Extract<Event, { t: "assign" }>): voi
   const p = own(head.players, e.p);
   if (!p) return;
   if (e.drop) head.characters[e.drop.id] = headOf(e.drop);
+  // The tools are the character's: the seat takes those of the one it plays now.
+  const taken = own(head.characters, e.c);
+  delete p.axe;
+  delete p.pickaxe;
+  if (taken) Object.assign(p, upgradesOf(taken));
   delete head.characters[e.c];
   noteCharacter(head, e.c);
   p.x = e.x;

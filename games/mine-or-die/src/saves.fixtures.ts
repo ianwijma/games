@@ -1,12 +1,12 @@
 /**
  * Builders of worlds the save tests use and of the checked-in saves under `test/saves/`. The
  * version 15 fixtures of 2B (`d4.json`, `d4-at-limit.json`) are checked-in files: this build writes
- * version 18 saves, so it cannot make them again. The step 2 (version 16) and step 3b (version 18)
- * fixtures are made here (`buildStep2`, `buildStep3b`), printed by `saves.print.test.ts`
+ * version 19 saves, so it cannot make them again. The step 2 (version 16) and tools (version 19)
+ * fixtures are made here (`buildStep2`, `buildTools`), printed by `saves.print.test.ts`
  * (`PRINT_SAVE=1`) and stored as `.json` (the spec names `.json.gz`; gzip is the shell's, the
- * fixture is the envelope itself). The step 3 fixture (version 17, 3A) is a checked-in file that
- * stays as 3A made it; `buildStep3` still makes the same world. The demo world (`demoRig`) is
- * printed the same way for the designer's video.
+ * fixture is the envelope itself). The step 3 (version 17, 3A) and step 3b (version 18, 3B)
+ * fixtures are checked-in files that stay as they were made; `buildStep3` still makes the same
+ * world. The demo world (`demoRig`) is printed the same way for the designer's video.
  */
 import { createEnvelope, type GameSaves, type SaveEnvelope, type SaveGame } from "@games/game";
 import type { WorldSave } from "@games/realtime";
@@ -484,51 +484,47 @@ export const STEP3B_TREES = {
 } as const;
 
 /**
- * The step 3b world (3B): version 18. Four saplings are planted by the rules in a clear spot: the
- * first two grow up (one is felled with the axe, which leaves a stump), the third is planted after
- * them and a little over half grown, the fourth a few ticks before the save and a sprout. The
- * player carries an axe and a pickaxe. This is the live rig the fixture is saved from.
+ * The tools world (d344): version 19. Bo has the iron axe, is making the iron pickaxe and carries a
+ * spare axe as an item; Cy left with the iron pickaxe. A chest holds one more axe. All but the spare
+ * and the chest's axe are made by the rules.
  */
-export function step3bRig(): Rig {
-  const rig = createRig(2, { seed: 2024, config: { dayMinutes: 10 } });
+export function toolsRig(): Rig {
+  const rig = createRig(2, { seed: 2025, config: { dayMinutes: 10 } });
   rig.state.names.p0 = "Bo";
   rig.state.names.p1 = "Cy";
   rig.state.plays.p0 = { c: "c1", name: "Bo", device: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" };
   rig.state.plays.p1 = { c: "c2", name: "Cy", device: "" };
   rig.place(0, 75.5, 71.5);
-  rig.give(0, "sapling", 4);
+  rig.put("chest", 77, 71, 0);
+  const slots = rig.chestAt(77, 71);
+  if (slots) slots[0] = { item: "axe", n: 1 };
+  for (const seat of [0, 1]) {
+    rig.give(seat, "plank", 4);
+    rig.give(seat, "iron-plate", 3);
+  }
+  rig.act(0, { type: "craft", recipe: "axe", n: 1 });
+  rig.act(1, { type: "craft", recipe: "pickaxe", n: 1 });
+  rig.run(30);
+  leavePlayer(rig.head, rig.world, rig.ids[1] as string, rig.ctx());
   rig.give(0, "axe", 1);
-  rig.give(0, "pickaxe", 1);
-  const plant = (at: { x: number; y: number }): void => {
-    const slot = invOf(rig.world, rig.ids[0] as string).findIndex((s) => s?.item === "sapling");
-    rig.act(0, { type: "plant", slot, x: at.x, y: at.y });
-  };
-  plant(STEP3B_TREES.grown);
-  plant(STEP3B_TREES.cut);
-  rig.run(GROW_TICKS);
-  const { cut } = STEP3B_TREES;
-  rig.act(0, { type: "work", x: cut.x, y: cut.y });
-  rig.run(20);
-  plant(STEP3B_TREES.stageTwo);
-  rig.run(GROW_TICKS / 2 + 100);
-  plant(STEP3B_TREES.stageOne);
-  rig.run(50);
+  rig.act(0, { type: "craft", recipe: "pickaxe", n: 1 });
+  rig.run(5);
   return rig;
 }
 
-/** The step 3b fixture (`test/saves/step3b.json`), made by `step3bRig`. */
-export function buildStep3b(): SaveEnvelope {
-  const rig = step3bRig();
+/** The tools fixture (`test/saves/tools.json`), made by `toolsRig`. */
+export function buildTools(): SaveEnvelope {
+  const rig = toolsRig();
   return createEnvelope(saveGame, {
-    worldId: "00000000-0000-4000-8000-000000000019",
-    name: "Fixture step 3b",
+    worldId: "00000000-0000-4000-8000-000000000020",
+    name: "Fixture tools",
     createdAt: 1_700_000_000_000,
     savedAt: 1_700_000_100_000,
     kind: "background",
     ended: false,
-    revision: 11,
+    revision: 12,
     generatorVersion: GENERATOR_VERSION,
-    run: { rng: 0x3456cdef, tick: rig.tick, round: 1, acts: {} },
+    run: { rng: 0x456789ab, tick: rig.tick, round: 1, acts: {} },
     state: captureOf(rig),
   });
 }

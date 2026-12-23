@@ -53,6 +53,7 @@ export const M = {
   cannotPlantThere: "You cannot plant there.",
   shutsIn: "That would shut someone in.",
   stillGrowing: "This tree is still growing.",
+  haveTool: "You already have that tool.",
 } as const;
 
 /** What the runtime says when a rule threw something that is not a `GameError`. */

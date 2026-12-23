@@ -8,6 +8,7 @@ import type { ItemId, Slot } from "./items";
 import { type Recipe, recipeOf } from "./recipes";
 import { TUNING } from "./tuning";
 import type { CraftGroup, PlayerState } from "./types";
+import { hasTool, isTool } from "./upgrades";
 
 /** A copy of a queue; events and snapshots never share arrays with the live state. */
 export const cloneQueue = (queue: readonly CraftGroup[]): CraftGroup[] =>
@@ -79,8 +80,12 @@ export function inputCounts(
 }
 
 /** Whether a tap would queue at least one craft: something to make it from, and a group for it. */
-export function canQueue(p: Pick<PlayerState, "inv" | "craft">, recipe: Recipe | string): boolean {
+export function canQueue(
+  p: Pick<PlayerState, "inv" | "craft" | "axe" | "pickaxe">,
+  recipe: Recipe | string,
+): boolean {
   const r = asRecipe(recipe);
   if (!r || maxCraftable(p, r) < 1) return false;
+  if (isTool(r.output.item) && hasTool(p, r.output.item)) return false;
   return p.craft[p.craft.length - 1]?.recipe === r.id || p.craft.length < TUNING.craftQueueMax;
 }

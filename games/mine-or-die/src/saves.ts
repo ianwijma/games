@@ -22,6 +22,7 @@ import {
 } from "./characters";
 import { dayTicks, reportOf } from "./day";
 import { GENERATOR_VERSION } from "./gen";
+import { addItem, canTake } from "./inventory";
 import { ITEM_IDS, ORE_ITEMS, type Slot, stackSize } from "./items";
 import { HOLD_MAPS, isKind, KINDS } from "./kinds";
 import { craftTicks } from "./machine";
@@ -49,6 +50,7 @@ import type {
   CharacterHead,
   ChunkDelta,
   Controls,
+  CraftGroup,
   DayReport,
   DaySamples,
   Face,
@@ -64,10 +66,12 @@ import type {
   Rot,
   SavedLobby,
   State,
+  Upgrades,
   World,
   WorldData,
 } from "./types";
 import { unstick } from "./unstick";
+import { isTool, TOOLS, upgradesOf } from "./upgrades";
 import { GAME_VERSION } from "./version";
 import { locate } from "./world";
 import { dataOf } from "./worldstate";
@@ -157,6 +161,15 @@ function craftOf(v: unknown, what: string): PlayerHead["craft"] {
   });
 }
 
+/** A player's, bot's or character's iron tools: each is `true` or absent. */
+function toolsOf(r: Rec, what: string): Upgrades {
+  const out: Upgrades = {};
+  for (const tool of TOOLS) {
+    if (r[tool] !== undefined) out[tool] = oneOf(r[tool], [true] as const, `${what}.${tool}`);
+  }
+  return out;
+}
+
 function playerOf(v: unknown, side: number, what: string): PlayerHead {
   const r = rec(v, what);
   const p: PlayerHead = {
@@ -167,6 +180,7 @@ function playerOf(v: unknown, side: number, what: string): PlayerHead {
     craft: craftOf(r.craft, `${what}.craft`),
   };
   if (r.speed !== undefined) p.speed = oneOf(r.speed, [2, 3] as const, `${what}.speed`);
+  Object.assign(p, toolsOf(r, what));
   for (const flag of ["ghost", "instant", "free"] as const) {
     if (r[flag] !== undefined) p[flag] = oneOf(r[flag], [true] as const, `${what}.${flag}`);
   }
@@ -195,6 +209,7 @@ function botOf(v: unknown, side: number, what: string): BotHead {
       : null,
     wander: r.wander === null ? null : controlsOf(r.wander, `${what}.wander`),
     think: int(r.think, `${what}.think`, 0, MONEY_MAX),
+    ...toolsOf(r, what),
   };
 }
 
@@ -208,6 +223,7 @@ function characterOf(v: unknown, side: number, what: string): CharacterHead {
     x: num(r.x, `${what}.x`, 0, side),
     y: num(r.y, `${what}.y`, 0, side),
     lastDevice: r.lastDevice as string,
+    ...toolsOf(r, what),
   };
 }
 
@@ -831,7 +847,15 @@ function rejoinState(
       delete out.characters[spec.c];
     } else if (spec.how === "take") {
       const ch = out.characters[spec.c] as State["characters"][string];
-      out.players[spec.seat] = { x: ch.x, y: ch.y, face: 0, inv: ch.inv, job: null, craft: [] };
+      out.players[spec.seat] = {
+        x: ch.x,
+        y: ch.y,
+        face: 0,
+        inv: ch.inv,
+        job: null,
+        craft: [],
+        ...upgradesOf(ch),
+      };
       out.plays[spec.seat] = { c: ch.id, name: ch.name, device: device || ch.lastDevice };
       delete out.characters[spec.c];
     } else {
@@ -962,7 +986,72 @@ function migrate16(data: Json): Json {
 }
 
 /**
- * Brings a save of version `from` to `from + 1`. 17 to 18: as it is. 16 to 17: `migrate16`. 15 to 16 (2C): the one state of 2B becomes head
+ * A character's iron tools out of its slots and queue (18 to 19, d348). A tool in a slot becomes the
+ * upgrade and frees the slot. Each spare gives back its ingredients where they all fit, else stays as
+ * an item. Of a queued tool one craft stays, none when the tool is owned; the ingredients held for
+ * the others go back where they fit, else the queue keeps them and makes spares.
+ */
+function upgradeTools(who: Upgrades & { craft?: CraftGroup[] }, inv: Slot[]): void {
+  for (const tool of TOOLS) {
+    const recipe = recipeOf(tool);
+    let at = inv.findIndex((s) => s?.item === tool);
+    if (at < 0 || !recipe) continue;
+    who[tool] = true;
+    inv[at] = null;
+    for (at = inv.length - 1; at >= 0; at--) {
+      if (inv[at]?.item !== tool) continue;
+      inv[at] = null;
+      if (canTake(inv, recipe.inputs)) for (const i of recipe.inputs) addItem(inv, i.item, i.n);
+      else inv[at] = { item: tool, n: 1 };
+    }
+  }
+  if (!who.craft) return;
+  const queued = new Set<string>();
+  const queue: CraftGroup[] = [];
+  for (const g of who.craft) {
+    const recipe = recipeOf(g.recipe);
+    let group = g;
+    if (recipe && isTool(recipe.output.item)) {
+      const wanted = who[recipe.output.item] || queued.has(g.recipe) ? 0 : 1;
+      queued.add(g.recipe);
+      const held = recipe.inputs.map((input, i) => Math.min(g.held[i] ?? 0, wanted * input.n));
+      const back = recipe.inputs.map((input, i) => ({
+        item: input.item,
+        n: (g.held[i] ?? 0) - (held[i] ?? 0),
+      }));
+      if (g.n > wanted && canTake(inv, back)) {
+        for (const s of back) addItem(inv, s.item, s.n);
+        if (wanted === 0) continue;
+        group = { ...g, n: wanted, held };
+      }
+    }
+    const last = queue[queue.length - 1];
+    if (last && last.recipe === group.recipe) {
+      last.n += group.n;
+      last.held = last.held.map((h, i) => h + (group.held[i] ?? 0));
+    } else queue.push(group);
+  }
+  who.craft = queue;
+}
+
+/** 18 to 19: every character's and bot's tools become upgrades. Tools in buildings stay items. */
+function migrate18(data: Json): Json {
+  const save = structuredClone(data) as unknown as { head: Head; world: WorldData };
+  const { head, world } = save;
+  const of = <T>(record: Record<string, T>, id: string): T | undefined => own(record, id);
+  for (const [id, p] of [...Object.entries(head.players), ...Object.entries(head.bots ?? {})]) {
+    const inv = of(world.inv, id);
+    if (inv) upgradeTools(p, inv);
+  }
+  for (const [id, ch] of Object.entries(head.characters)) {
+    const inv = of(world.charInv, id);
+    if (inv) upgradeTools(ch, inv);
+  }
+  return save as unknown as Json;
+}
+
+/**
+ * Brings a save of version `from` to `from + 1`. 18 to 19: `migrate18`. 17 to 18: as it is. 16 to 17: `migrate16`. 15 to 16 (2C): the one state of 2B becomes head
  * plus world. Its kept reports (the envelope's `kept`, each already one whole `DayReport`) move
  * into the world as they are; a save taken in "shift" or "over" also builds that day's report from
  * its samples. `reportId` is the last ended day; `reportFirst` the first day with a report: the
@@ -973,6 +1062,7 @@ export function migrate(data: Json, from: number, kept?: Record<string, Json>): 
   if (from === 16) return migrate16(data);
   // 17 to 18 (3B): nothing changes. `grow` is optional and an old `trees` holds 0 or 1.
   if (from === 17) return data;
+  if (from === 18) return migrate18(data);
   if (from !== 15) return data;
   const old = data as unknown as State;
   const ended = old.phase !== "day";

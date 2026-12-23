@@ -11,7 +11,16 @@ import { M } from "./messages";
 import { type Recipe, recipeOf, recipesFor } from "./recipes";
 import { opens, storePut, storeTake } from "./storage";
 import { SMELTER_COAL_TICKS, TUNING, ticksOf } from "./tuning";
-import type { Action, Building, MachineState, MachineStatus, PlayerHead, World } from "./types";
+import type {
+  Action,
+  Building,
+  Event,
+  MachineState,
+  MachineStatus,
+  PlayerHead,
+  World,
+} from "./types";
+import { takerOf } from "./upgrades";
 import { buildingAt, locate, type WorldView } from "./world";
 import { invOf } from "./worldstate";
 
@@ -245,10 +254,11 @@ export function machinePut(
   actor: PlayerId,
   p: PlayerHead,
   a: Extract<Action, { type: "machinePut" }>,
+  emit: (e: Event) => void,
 ): void {
   const at = openableAt(world, p, a.x, a.y);
   if (!KINDS[at.kind].works) {
-    storePut(world, at, invOf(world, actor), a);
+    storePut(world, at, invOf(world, actor), a, takerOf(actor, p, emit));
     return;
   }
   const { b, m } = machineAtTile(world, p, a.x, a.y);
@@ -269,10 +279,11 @@ export function machineTake(
   actor: PlayerId,
   p: PlayerHead,
   a: Extract<Action, { type: "machineTake" }>,
+  emit: (e: Event) => void,
 ): void {
   const at = openableAt(world, p, a.x, a.y);
   if (!KINDS[at.kind].works) {
-    storeTake(world, at, invOf(world, actor), a.slot);
+    storeTake(world, at, invOf(world, actor), a.slot, takerOf(actor, p, emit));
     return;
   }
   const { b, m } = machineAtTile(world, p, a.x, a.y);

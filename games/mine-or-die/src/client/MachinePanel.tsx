@@ -29,6 +29,7 @@ import {
 } from "./machineview";
 import type { Mine } from "./model";
 import { ITEM_NAMES, isMuted, machinePlace, recipeName, secondsText, type UiState } from "./slots";
+import { ToolSpot } from "./ToolSpot";
 import { type DragStart, ItemIcon, SlotButton, type SlotLook, Yours } from "./Ui";
 
 /** What the panel shows: where the machine stands, what it is, and its slots (null: not arrived yet). */
@@ -339,7 +340,15 @@ export function MachinePanel({
     </button>
   );
   const desk = craft !== undefined;
-  const yours = <Yours inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />;
+  const yours = (
+    <Yours
+      inv={mine.inv}
+      ui={ui}
+      onSlot={onSlot}
+      onDrag={onDrag}
+      side={desk && <ToolSpot tools={mine.tools} />}
+    />
+  );
   return (
     <section
       ref={ref}

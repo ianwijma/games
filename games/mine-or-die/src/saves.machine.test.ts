@@ -11,11 +11,12 @@ import type { WorldSave } from "@games/realtime";
 import { describe, expect, it } from "vitest";
 import { game } from "./game";
 import { GENERATOR_VERSION, pitCentre } from "./gen";
+import { countItem } from "./inventory";
 import type { ItemId } from "./items";
 import { saves } from "./saves";
 import {
   buildStep3,
-  buildStep3b,
+  buildTools,
   captureOf,
   finishDay,
   STEP3B_TREES,
@@ -77,14 +78,9 @@ describe("the step 3b fixture", () => {
   const { grown, cut, stageTwo, stageOne } = STEP3B_TREES;
   const at = (t: { x: number; y: number }) => locate(t.x, t.y);
 
-  it("is what buildStep3b makes", () => {
-    expect(json(buildStep3b())).toEqual(fixture("step3b.json"));
-  });
-
   it("is a version 18 save with a young tree in each stage, a grown one, a cut one and both tools", () => {
     const e = fixture("step3b.json");
     expect(e.gameVersion).toBe(18);
-    expect(e.gameVersion).toBe(game.version);
     const state = loaded(e);
     const world = state.world as unknown as WorldData;
     const delta = must(world.chunks[at(grown).key]);
@@ -96,9 +92,14 @@ describe("the step 3b fixture", () => {
     expect(delta.grow).toEqual({ [at(stageTwo).index]: 2550, [at(stageOne).index]: 5350 });
     expect(youngStage(delta, at(stageTwo).index)).toBe(2);
     expect(youngStage(delta, at(stageOne).index)).toBe(1);
-    const items = must(world.inv.p0).map((s) => s?.item);
-    expect(items).toContain("axe");
-    expect(items).toContain("pickaxe");
+    // 18 to 19: the tools in the slots are upgrades now, and their slots are free
+    expect(state.head.players.p0).toMatchObject({ axe: true, pickaxe: true });
+    const before = must(e.data.world.inv.p0 as ({ item: string } | null)[]);
+    const items = must(world.inv.p0);
+    for (const [i, slot] of before.entries()) {
+      const tool = slot?.item === "axe" || slot?.item === "pickaxe";
+      expect(items[i], `slot ${i}`).toEqual(tool ? null : slot);
+    }
   });
 
   it("goes on for a minute: the young trees grow, the stage-two one is full first", () => {
@@ -111,6 +112,82 @@ describe("the step 3b fixture", () => {
     expect(delta().trees?.[at(stageTwo).index]).toBe(1);
     expect(delta().grow?.[at(stageTwo).index]).toBeUndefined();
     expect(delta().trees?.[at(stageOne).index]).toBe(2);
+  });
+});
+
+describe("the tools fixture", () => {
+  it("is what buildTools makes", () => {
+    expect(json(buildTools())).toEqual(fixture("tools.json"));
+  });
+
+  it("loads with the upgrades, the character's too, and the queued pickaxe gets made", () => {
+    const e = fixture("tools.json");
+    expect(e.gameVersion).toBe(game.version);
+    const state = loaded(e);
+    expect(state.head.players.p0).toMatchObject({ axe: true });
+    expect(state.head.players.p0?.pickaxe).toBeUndefined();
+    expect(state.head.characters.c2).toMatchObject({ pickaxe: true });
+    const world = state.world as unknown as WorldData;
+    expect(must(world.inv.p0).filter((s) => s?.item === "axe")).toHaveLength(1);
+    const rig = rigOfSave(state);
+    rig.run(60);
+    expect(rig.head.players.p0?.pickaxe).toBe(true);
+    expect(rig.chestAt(77, 71)?.[0]).toEqual({ item: "axe", n: 1 });
+  });
+
+  it("refuses an upgrade that is anything but true", () => {
+    for (const bad of [false, 1, "yes", null]) {
+      const e = fixture("tools.json");
+      e.data.head.players.p0.axe = bad;
+      expect(loadSave(saveGame, e).ok, `${bad}`).toBe(false);
+    }
+  });
+});
+
+describe("18 to 19: tools become upgrades", () => {
+  /** The step 3b save with Bo's bag and queue replaced, brought to version 19. */
+  function migrated(inv: unknown[], craft: unknown[] = []) {
+    const e = fixture("step3b.json");
+    e.data.world.inv.p0 = [...inv, ...Array(15 - inv.length).fill(null)];
+    e.data.head.players.p0.craft = craft;
+    const state = loaded(e);
+    const world = state.world as unknown as WorldData;
+    return { p: must(state.head.players.p0), inv: must(world.inv.p0) };
+  }
+  const axe = { item: "axe", n: 1 };
+  const full = Array.from({ length: 12 }, () => ({ item: "stone", n: 20 }));
+
+  it("a spare gives back its ingredients, also in a full pack: two slots come free", () => {
+    const room = migrated([axe, axe]);
+    expect(room.p.axe).toBe(true);
+    expect(room.inv.slice(0, 2)).toEqual([
+      { item: "plank", n: 2 },
+      { item: "iron-plate", n: 1 },
+    ]);
+    const tight = migrated([axe, ...full, axe, axe]);
+    expect(countItem(tight.inv, "axe")).toBe(0);
+    expect(countItem(tight.inv, "plank")).toBe(4);
+    expect(countItem(tight.inv, "iron-plate")).toBe(2);
+    expect(countItem(tight.inv, "stone")).toBe(240);
+  });
+
+  it("a queued tool that is owned gives its ingredients back; queued twice, one stays", () => {
+    const owned = migrated([axe], [{ recipe: "axe", n: 3, left: 5, held: [6, 3] }]);
+    expect(owned.p.craft).toEqual([]);
+    expect(countItem(owned.inv, "plank")).toBe(6);
+    expect(countItem(owned.inv, "iron-plate")).toBe(3);
+    const lacking = migrated([], [{ recipe: "axe", n: 3, left: 5, held: [6, 3] }]);
+    expect(lacking.p.axe).toBeUndefined();
+    expect(lacking.p.craft).toEqual([{ recipe: "axe", n: 1, left: 5, held: [2, 1] }]);
+    expect(countItem(lacking.inv, "plank")).toBe(4);
+  });
+
+  it("a queue whose ingredients do not fit keeps them and makes spares", () => {
+    const stuck = migrated(
+      [axe, ...full, { item: "gear", n: 20 }, { item: "gear", n: 20 }],
+      [{ recipe: "axe", n: 9, left: 5, held: [18, 9] }],
+    );
+    expect(stuck.p.craft).toMatchObject([{ recipe: "axe", n: 9, held: [18, 9] }]);
   });
 });
 

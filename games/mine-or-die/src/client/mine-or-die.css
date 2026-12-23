@@ -567,6 +567,109 @@ html.mod-noscroll body {
 }
 
 /*
+ * The tools spot (d344): axe and pickaxe, starter or upgraded (a mark and a word, never colour
+ * alone). On a phone upright it stands over the items; on its side and on a desktop, beside them.
+ */
+.mod-sheet .mod-yours {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-sheet .mod-tools {
+  order: -1;
+}
+
+.mod-tools .mod-label {
+  text-align: center;
+}
+
+.mod-toolrow {
+  display: flex;
+  gap: 8px;
+}
+
+.mod-tool {
+  position: relative;
+  width: 76px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.mod-toolbox {
+  position: relative;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+  border: 2px solid var(--mod-plate-edge);
+  border-radius: 50%;
+  background: #181a1e;
+}
+
+.mod-tool[data-up] .mod-toolbox {
+  border-color: var(--mod-ink);
+}
+
+.mod-up {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--mod-ink);
+  color: #1a1816;
+  font-size: 11px;
+}
+
+.mod-toolstate {
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+.mod-tooltip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 3;
+  width: max-content;
+  max-width: 180px;
+  padding: 4px 10px;
+  border: 1px solid var(--mod-plate-edge);
+  border-radius: 8px;
+  background: rgb(12 11 10 / 0.95);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mod-tool:hover .mod-tooltip,
+.mod-tool:focus-visible .mod-tooltip,
+.mod-tool[data-tip] .mod-tooltip {
+  opacity: 1;
+}
+
+/* A tool you have or are making, in the recipe list. */
+.mod-had {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 22px;
+}
+
+/*
  * Another player's items (2C, d105): the same panel as the sheet, its slots only to look at. They are
  * no buttons, so no pointer cursor and no press.
  */
@@ -2760,6 +2863,29 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
     justify-content: flex-start;
   }
 
+  .mod-sheet .mod-yours {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: flex-end;
+  }
+
+  .mod-sheet .mod-tools {
+    order: 0;
+  }
+
+  .mod-sheet .mod-tool {
+    width: 56px;
+    font-size: 14px;
+  }
+
+  .mod-sheet .mod-toolrow {
+    gap: 4px;
+  }
+
+  .mod-sheet .mod-toolstate {
+    display: none;
+  }
+
   .mod-machine[data-view="machine"] {
     --mod-left: max(0px, calc((100% - 480px) / 2));
     flex-direction: row;
@@ -3001,6 +3127,18 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
 
   .mod-desk .mod-bag {
     grid-column: 2;
+  }
+
+  .mod-desk .mod-tools {
+    order: 0;
+    justify-self: start;
+    padding-left: 16px;
+    border-left: 2px solid var(--mod-panel-edge);
+  }
+
+  .mod-desk .mod-toolbox {
+    width: 60px;
+    height: 60px;
   }
 
   /* An opened building: the line above it, and the clear line between it and the player's items. */

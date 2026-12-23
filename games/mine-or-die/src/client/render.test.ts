@@ -130,7 +130,10 @@ describe("tool swing", () => {
 
   it("every pose is a distinct number inside the cache's table", () => {
     const all = [POSE_IDLE];
-    for (let f = 0; f < 4; f++) all.push(walkPose(f), swingPose(false, f), swingPose(true, f));
+    for (let f = 0; f < 4; f++) {
+      all.push(walkPose(f), swingPose(false, f), swingPose(true, f));
+      all.push(swingPose(false, f, true), swingPose(true, f, true)); // the iron tools
+    }
     expect(new Set(all).size).toBe(POSE_COUNT);
     expect(Math.max(...all)).toBe(POSE_COUNT - 1);
   });

@@ -22,13 +22,14 @@ import { cutTree, takeOre } from "./edit";
 import { emitGain, emitQueue } from "./emit";
 import { stepFactory } from "./factory";
 import { addItem, canTake } from "./inventory";
-import type { ItemId, Stack } from "./items";
+import type { Stack } from "./items";
 import { M } from "./messages";
 import { type Body, type MoveMode, modeOf, moveStepBodies, NORMAL_MODE, shove } from "./move";
 import { stepGrowth } from "./plant";
 import { recipeOf } from "./recipes";
 import { TUNING, ticksOf } from "./tuning";
 import type { Controls, Event, Head, Job, JobKind, PlayerHead, Scratch, World } from "./types";
+import { isTool, type Tool, upgrade } from "./upgrades";
 import { stepVotes } from "./vote";
 import { tileAt, type WorldTile } from "./world";
 import { invOf } from "./worldstate";
@@ -48,18 +49,18 @@ export function jobTicks(kind: JobKind): number {
 }
 
 /** What a work job needs of whoever does it: a seat's player or a bot. */
-type Worker = Pick<PlayerHead, "job">;
+type Worker = Pick<PlayerHead, "job" | "axe" | "pickaxe">;
 
 type Ctx = RealtimeContext<Event, World>;
 
-/** The tool that speeds up a kind of job (3B): any slot of the inventory will do (d74). */
-const TOOL_OF: Record<JobKind, ItemId> = { mine: "pickaxe", chop: "axe" };
+/** The tool that speeds up a kind of job (3B). */
+const TOOL_OF: Record<JobKind, Tool> = { mine: "pickaxe", chop: "axe" };
 
 /**
- * One tick of a work job. `Job.left` counts the work of bare hands: with the job's tool in the
- * inventory a tick takes `toolSpeed` off it, so a tool that comes or goes in the middle counts from
- * the next tick and the progress in the snapshot stays right. A worker whose job still runs with
- * its tool goes into `scratch.tools` (the snapshot's `FLAG_TOOL`).
+ * One tick of a work job. `Job.left` counts the work of the starter tool: with the job's iron tool
+ * (d344) a tick takes `toolSpeed` off it, so a tool that comes in the middle counts from the next
+ * tick and the progress in the snapshot stays right. A worker whose job still runs with the iron
+ * tool goes into `scratch.tools` (the snapshot's `FLAG_TOOL`).
  */
 function runJob(world: World, id: PlayerId, p: Worker, ctx: Ctx, scratch: Scratch): void {
   const job = p.job;
@@ -70,8 +71,7 @@ function runJob(world: World, id: PlayerId, p: Worker, ctx: Ctx, scratch: Scratc
     p.job = null;
     return;
   }
-  const tool = TOOL_OF[job.kind];
-  const tooled = invOf(world, id).some((s) => s?.item === tool);
+  const tooled = p[TOOL_OF[job.kind]] === true;
   job.left -= tooled ? TUNING.toolSpeed : 1;
   if (job.left <= 0) finishJob(world, id, p, job, tile, ctx);
   if (tooled && p.job) scratch.tools.add(id);
@@ -130,6 +130,21 @@ function runCraft(world: World, id: PlayerId, p: PlayerHead, ctx: Ctx): void {
     return;
   }
   const inv = invOf(world, id);
+  // A tool the player lacks is an upgrade, not an item: it needs no room (d344). One they have
+  // already (an old save's queue) is made as a spare item.
+  if (isTool(recipe.output.item) && !p[recipe.output.item]) {
+    upgrade(id, p, recipe.output.item, ctx.emit);
+    recipe.inputs.forEach((input, i) => {
+      head.held[i] = Math.max(0, (head.held[i] ?? 0) - input.n);
+    });
+    head.n -= 1;
+    if (head.n <= 0) p.craft.shift();
+    else head.left = recipe.ticks;
+    countAction(world, id);
+    emitGain(id, [{ item: recipe.output.item, n: 1 }], ctx.emit);
+    emitQueue(id, p, ctx.emit);
+    return;
+  }
   // The output goes first to the later groups that wait for it, in queue order; the rest to the
   // inventory. Nothing changes until all of it has a place: otherwise the craft waits at 100%.
   const { item, n } = recipe.output;

@@ -14,8 +14,10 @@ import { pruneChunk } from "../edit";
 import { hash, unit } from "../gen/hash";
 import { addItem, canTake } from "../inventory";
 import { type ItemId, isItem, type Slot, stackSize } from "../items";
+import { M } from "../messages";
 import { boxFree, nearestFree as nearestFreeTile } from "../move";
 import { TUNING, WORLD } from "../tuning";
+import { hasTool, isTool, upgrade } from "../upgrades";
 import type { BotHead, Controls, Event, Head, PlayerHead, Scratch, World } from "../types";
 import { buildingAt, inMap, isBlocked, locate, tileAt, type WorldView } from "../world";
 import { invOf } from "../worldstate";
@@ -130,10 +132,16 @@ export const tools = defineHostTools<Head, Event, Scratch>({
     const who = nameOf(state, actor);
     switch (id) {
       case "give": {
-        playerOf(state, actor);
+        const p = playerOf(state, actor);
         const inv = invOf(world, actor);
         if (!isItem(args.item)) throw new GameError(REFUSE.badArgs);
         const n = whole(args.amount, CHEAT.giveMin, CHEAT.giveMax);
+        // A tool is an upgrade, whatever the amount (d344).
+        if (isTool(args.item)) {
+          if (hasTool(p, args.item)) throw new GameError(M.haveTool);
+          upgrade(actor, p, args.item, ctx.emit);
+          return noteOf(`${who} gave themselves the iron ${itemName(args.item)}`);
+        }
         if (!canTake(inv, [{ item: args.item, n }])) throw new GameError(REFUSE.noRoom);
         addItem(inv, args.item, n);
         return noteOf(`${who} gave themselves ${n} ${itemName(args.item)}`);

@@ -540,7 +540,11 @@ describe("trees, machines and tools, near the owner", () => {
     ];
     await w.teleport(1, ore.x + side[0], ore.y + side[1]);
     await w.teleport(2, FAR.x, FAR.y);
-    w.rig.give(0, "pickaxe", 1);
+    // The owner makes the iron pickaxe; the guest keeps the starter one.
+    w.rig.give(0, "plank", 2);
+    w.rig.give(0, "iron-plate", 2);
+    await w.act(0, { type: "craft", recipe: "pickaxe", n: 1 });
+    await w.run(1500);
     await w.settle();
     const [owner, guest] = w.pages as [Page, Page];
 
