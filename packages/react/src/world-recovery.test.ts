@@ -6,7 +6,7 @@ import type { CaptureOptions, FinalizationFence, RealtimeCapture } from "@games/
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, test, vi } from "vitest";
 import { createSaveStore } from "./save-store";
-import { createFakeLocks, toyGame, toyRun, toyState } from "./save-test-util";
+import { createFakeLocks, toyEnvelope, toyGame, toyRun, toyState } from "./save-test-util";
 import {
   AUTOSAVE_EVERY_MS,
   BACKGROUND_CAPTURE_TIMEOUT_MS,
@@ -1108,6 +1108,145 @@ describe("a game over whose capture is lost for good", () => {
     expect((await row(store))?.ended).toBe(false);
     controller.dispose(); // the next chance
     await vi.waitFor(async () => expect((await row(store))?.ended, "tried again").toBe(true));
+  });
+});
+
+describe("what can end a stored world: the right row, and no other", () => {
+  type Made = Awaited<ReturnType<typeof setup>>;
+  /** The game over's own capture never comes; the last wait for it ends. */
+  async function loseGameOver(made: Made, fireMark = true) {
+    made.session.workMs = 20_000;
+    expect(await made.controller.saveDayEnd({ ended: true })).toBeNull();
+    made.session.workMs = 0;
+    if (!fireMark) return;
+    const mark = made.timers.filter((t) => t.live && t.ms === BACKGROUND_CAPTURE_TIMEOUT_MS).at(-1);
+    mark?.fn();
+  }
+  interface Case {
+    name: string;
+    /** The world the next run opens (null: it cannot be opened). */
+    opens?: string | null;
+    prepare(made: Made): Promise<void>;
+    end(made: Made): Promise<void>;
+    /** The worlds whose rows must be ended after `end`. */
+    ended: string[];
+  }
+  const cases: Case[] = [
+    {
+      name: "a normal game over",
+      prepare: async ({ controller }) => {
+        await controller.saveDayEnd();
+      },
+      end: async ({ controller }) => {
+        await controller.saveDayEnd({ ended: true });
+      },
+      ended: [W],
+    },
+    {
+      name: "a lost game over",
+      prepare: async ({ controller }) => {
+        await controller.saveDayEnd();
+      },
+      end: (made) => loseGameOver(made),
+      ended: [W],
+    },
+    {
+      name: "a run without a world (its game over is lost)",
+      opens: null,
+      prepare: async ({ controller, session }) => {
+        await controller.saveDayEnd();
+        await controller.runStarted({ usedSave: false, round: 2 });
+        session.round = 2;
+      },
+      end: async (made) => {
+        await loseGameOver(made, false);
+        await made.controller.runStarted({ usedSave: false, round: 3 });
+        made.controller.dispose();
+      },
+      ended: [],
+    },
+    {
+      name: "a new run after a lost game over (it opens world-2)",
+      opens: "world-2",
+      prepare: async ({ controller }) => {
+        await controller.saveDayEnd();
+      },
+      end: async (made) => {
+        await loseGameOver(made, false);
+        await made.controller.runStarted({ usedSave: false, round: 2 });
+        made.session.round = 2;
+      },
+      ended: [W],
+    },
+    {
+      name: "a second tab took the world over",
+      prepare: async ({ controller, store }) => {
+        await controller.saveDayEnd();
+        const tab = await store.open(toyGame, W, { steal: true });
+        if (!tab.ok) throw new Error(tab.message);
+        await tab.writer.save(toyEnvelope(tab.writer, { state: { money: 7 } }));
+        await tab.writer.settled();
+      },
+      end: async (made) => {
+        await loseGameOver(made);
+        made.controller.dispose();
+      },
+      ended: [],
+    },
+    {
+      name: "a world continued on this page (Back to lobby, Continue)",
+      prepare: async ({ controller, session }) => {
+        await controller.saveDayEnd();
+        await controller.runStarted({ usedSave: true, round: 2 });
+        session.round = 2;
+      },
+      end: (made) => loseGameOver(made),
+      ended: [W],
+    },
+    {
+      name: "a world continued on a new page, after its first copy",
+      prepare: async ({ writer, fire }) => {
+        // The row of an earlier page: this page never wrote it; its copy goes on top.
+        await writer.save(toyEnvelope(writer, { state: { money: 50 } }), { stamp: "earlier:1" });
+        await writer.settled();
+        await fire();
+      },
+      end: (made) => loseGameOver(made),
+      ended: [W],
+    },
+  ];
+
+  test.each(cases)("$name", async (c) => {
+    const worlds = [W, "world-2", "world-3"];
+    let made!: Made;
+    const openWorld = async () => {
+      if (!c.opens) return null;
+      const opened = await made.store.open(toyGame, c.opens);
+      if (!opened.ok) return null;
+      return { writer: opened.writer, info: { worldId: c.opens, name: "Next", createdAt: 2 } };
+    };
+    made = await setup({ openWorld });
+    // A bystander: another world on the device, never played here.
+    const other = await made.store.open(toyGame, "world-3");
+    if (!other.ok) throw new Error(other.message);
+    await other.writer.save(toyEnvelope(other.writer, { state: { money: 3 } }));
+    await other.writer.settled();
+    other.writer.release();
+    await c.prepare(made);
+    const before = new Map<string, unknown>();
+    for (const id of worlds) before.set(id, (await made.store.get("toy", id)) ?? null);
+    await c.end(made);
+    for (const id of c.ended) {
+      await vi.waitFor(async () => expect((await made.store.get("toy", id))?.ended, id).toBe(true));
+    }
+    await made.writer.settled();
+    await new Promise((resolve) => setImmediate(resolve));
+    for (const id of worlds.filter((w) => !c.ended.includes(w))) {
+      const now = (await made.store.get("toy", id)) ?? null;
+      // A row that was there stays as it was; one written meanwhile (a new run's world) is open.
+      if (before.get(id) !== null) expect(now, `${id} untouched`).toEqual(before.get(id));
+      else expect(now?.ended ?? false, `${id} not ended`).toBe(false);
+    }
   });
 });
 
