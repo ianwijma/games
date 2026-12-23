@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How our cars drive</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* One dusk look, as in the game. A test track first, then short facts to scan. */
+:root {
+  color-scheme: dark;
+  --night: #1b1626; --road: #2b2536; --panel: #262033; --line: #453b57;
+  --text: #efe9f4; --soft: #b7abc6; --lamp: #f2b04c; --go: #7fc9a2; --stop: #ee7a68;
+  --head: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --body: "Barlow", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--night); color: var(--text); font: 17px/1.55 var(--body); }
+main { max-width: 920px; margin: 0 auto; padding-block: 28px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2 { font-family: var(--head); line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: 42px; }
+h2 { font-size: 30px; margin-top: 56px; }
+p { max-width: 62ch; margin: 10px 0; }
+.soft { color: var(--soft); }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--soft); font-weight: 600; }
+.wide { overflow-x: auto; margin-top: 14px; }
+#list small { display: block; color: var(--soft); font-size: 15px; }
+#list td:not(:first-child) { white-space: nowrap; }
+#stage { position: relative; margin-top: 18px; height: min(72vh, 620px); background: var(--road);
+  border-radius: 6px; overflow: hidden; }
+#stage.full { position: fixed; inset: 0; z-index: 5; height: auto; margin: 0; border-radius: 0; }
+#track { width: 100%; height: 100%; display: block; touch-action: none; }
+#read { position: absolute; left: 12px; top: 10px; font: 700 30px/1 var(--head); pointer-events: none;
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000a; }
+#read small { display: block; font: 600 14px/1.5 var(--body); color: var(--soft); }
+button { font: 600 16px var(--body); color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 10px 14px; min-height: 44px; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--lamp); color: #241a08; border-color: var(--lamp); }
+#hand { position: absolute; right: 16px; bottom: 18px; width: 104px; height: 104px; border-radius: 50%;
+  background: #262033cc; touch-action: none; user-select: none; -webkit-user-select: none; }
+#hand.on { background: var(--stop); color: #2a0d08; }
+#corner { position: absolute; right: 12px; top: 10px; display: flex; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#say { min-height: 3.1em; }
+.bars { display: grid; grid-template-columns: minmax(92px, auto) 1fr; gap: 6px 14px; margin-top: 14px; align-items: center; }
+.bar { background: var(--panel); border-radius: 3px; }
+.bar i { display: block; height: 26px; line-height: 26px; border-radius: 3px; background: var(--lamp); color: #241a08;
+  font-style: normal; font-weight: 600; font-size: 15px; padding-left: 8px; white-space: nowrap; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 36px; margin-top: 12px; }
+.two h3 { margin: 0 0 4px; font: 700 21px var(--head); }
+.two ul, ol { margin: 0; padding-left: 20px; }
+li { margin: 5px 0; }
+svg text { font: 600 23px var(--body); fill: var(--text); }
+</style>
+</head>
+<body>
+<main>
+<h1>How our cars drive</h1>
+<p>Pick a vehicle and drive it. This is the driving that the research advises, as a rough test. It is not the game yet.</p>
+
+<div id="stage">
+  <canvas id="track" aria-label="Test track, seen from above"></canvas>
+  <div id="read"></div>
+  <div id="corner"><button id="again" type="button">Restart</button><button id="big" type="button">Full screen</button></div>
+  <button id="hand" type="button">Handbrake</button>
+</div>
+<div class="row" id="cars"></div>
+<p id="say"></p>
+<div class="row">
+  <button id="slow" type="button" aria-pressed="true">Brakes for corners by itself</button>
+  <button id="line" type="button" aria-pressed="true">Helps you stay straight</button>
+</div>
+<div class="wide"><table>
+  <tr><th></th><th>Phone or mouse</th><th>Keyboard</th></tr>
+  <tr><td>Drive</td><td>Drag anywhere on the track, the way the car should go. Further is faster.</td><td>Arrows or WASD, seen from the car</td></tr>
+  <tr><td>Slide</td><td>Hold Handbrake in a corner</td><td>Space</td></tr>
+  <tr><td>Reverse</td><td>Stand still, then drag backwards</td><td>Down</td></tr>
+</table></div>
+
+<h2>What makes a car feel good</h2>
+<div class="wide"><table>
+  <tr><th>Rule</th><th>Why</th></tr>
+  <tr><td>You see it coming</td><td>GTA 1, Micro Machines and American Fugitive all lost points because crashes came from off the screen. So the camera looks ahead first, and zooms out second.</td></tr>
+  <tr><td>Never slippery by accident</td><td>Touch controls plus a slippery car is the worst mix. Players hated it in Absolute Drift on phones. You only slide when you ask for it.</td></tr>
+  <tr><td>Help, but quietly</td><td>Chinatown Wars lines the car up with the street. You should not notice the help.</td></tr>
+  <tr><td>Heavy means slow to answer</td><td>A bus needs room and stops late. It must still turn when you ask.</td></tr>
+  <tr><td>A bump is not the end</td><td>Hit a wall at an angle and you slide along it.</td></tr>
+</table></div>
+
+<h2>How it works</h2>
+<p>The car has a front axle and a rear axle. Each can only hold on so hard. GTA 1 worked this way too.</p>
+<svg viewBox="0 0 640 210" width="100%" role="img" aria-label="The thumb points to the side, the front wheels turn there, the rear axle slides when the handbrake is on">
+  <rect x="150" y="70" width="240" height="84" rx="10" fill="#b0343a"/><rect x="215" y="80" width="26" height="64" fill="#1a2233"/><rect x="315" y="80" width="26" height="64" fill="#1a2233"/>
+  <g fill="#0f0c16" stroke="#efe9f4" stroke-width="2"><rect x="172" y="56" width="42" height="14"/><rect x="172" y="154" width="42" height="14"/>
+  <rect x="332" y="56" width="42" height="14" transform="rotate(24 353 63)"/><rect x="332" y="154" width="42" height="14" transform="rotate(24 353 161)"/></g>
+  <path d="M400 112 Q470 118 520 170" fill="none" stroke="#f2b04c" stroke-width="5"/><path d="M528 180l-20-5 15-14z" fill="#f2b04c"/>
+  <path d="M160 176 v18" stroke="#ee7a68" stroke-width="5"/><path d="M160 204l-9-13h18z" fill="#ee7a68"/>
+  <text x="20" y="34">The handbrake lets go here</text><text x="372" y="34">Follows your thumb</text><text x="182" y="202">so the tail swings out</text>
+</svg>
+<p>In a slide the front wheels keep pointing where you want to go. So the car catches itself.</p>
+
+<h2>Every vehicle is different</h2>
+<div class="wide"><table id="list"><tr><th>Vehicle</th><th>Top speed</th><th>Full stop</th><th>Turns within</th></tr></table></div>
+<p class="soft">The full note has 18 vehicles, also a tractor, a police car, a fire engine and trucks with trailers. "Turns within" is the width of street it needs to turn round.</p>
+
+<h2>Hitting a wall</h2>
+<p>How much speed you keep at 72 km/h.</p>
+<div class="bars">
+  <span>10 degrees</span><div class="bar"><i style="width:94%">94%</i></div>
+  <span>20 degrees</span><div class="bar"><i style="width:84%">84%</i></div>
+  <span>30 degrees</span><div class="bar"><i style="width:73%">73%</i></div>
+  <span>45 degrees</span><div class="bar"><i style="width:51%">51%</i></div>
+  <span>Straight on</span><div class="bar"><i style="width:15%">15%</i></div>
+</div>
+
+<h2>The old test car</h2>
+<div class="two">
+  <div><h3>Keep</h3><ul><li>Steering by pointing your thumb</li><li>Hills, jumps and water</li><li>Sliding along walls</li></ul></div>
+  <div><h3>Missing</h3><ul><li>A handbrake</li><li>Weight: every car would feel the same</li><li>Real corners: it turned like a toy, at 4 times its own weight</li></ul></div>
+</div>
+
+<h2>Not sure yet</h2>
+<ul>
+  <li>The handbrake turn is still a bit slow. A family car needs 2.7 seconds to turn round, and we want 2.5.</li>
+  <li>The numbers are a first guess. They change after people drive.</li>
+  <li>This track has no traffic, people, hills or trailers.</li>
+</ul>
+</main>
+<script>
+"use strict";
+const { sin, cos, atan2, hypot, abs, min, max, sqrt, exp, sign, PI } = Math;
+const clamp = (v, a, b) => min(b, max(a, v));
+const turnTo = (a, b) => { const d = (b - a) / (2 * PI); return (d - Math.floor(d + 0.5)) * 2 * PI; };
+const toward0 = (v, d) => (abs(v) <= d ? 0 : v - sign(v) * d);
+
+/* name, kg, long, wide, axles, share in front, circle, top, grip front, rear, hand, pull, brake, bite, rate, loose, colour, turns within, stop, words */
+const CARS = [
+  ["Sedan", 1450, 4.7, 1.85, 2.8, .46, 11, 30, 20, 21, .28, 10, 19, .07, 6, .15, "#8d93a8", 12.3, 23, "The honest one. It does what you ask."],
+  ["Hatchback", 1100, 4, 1.75, 2.5, .42, 10, 26, 22, 23, .3, 10, 20, .05, 7, 0, "#d9a441", 11, 17, "Eager and nimble, never scary."],
+  ["Sports car", 1350, 4.4, 1.9, 2.55, .52, 11, 38, 27, 28, .28, 15, 24, .035, 8, .3, "#c23a40", 11.6, 30, "Sharp. Sticks to the road until you pull the handbrake."],
+  ["Muscle car", 1700, 5, 1.95, 2.9, .48, 12, 36, 21, 19, .2, 15, 17, .08, 5.5, .6, "#3f6db0", 13.6, 38, "All engine. The tail wants to come round."],
+  ["Van", 2400, 5.8, 2.05, 3.5, .47, 13, 25, 14, 15.5, .28, 6.5, 14, .14, 4.5, 0, "#d6d2cc", 15.4, 22, "Slow to answer, but carries the crew."],
+  ["Box truck", 6500, 7.5, 2.4, 4.2, .52, 16.5, 22, 11, 12.5, .4, 4.5, 11, .18, 3.2, 0, "#5d8f73", 19.8, 22, "Plan ahead, then push through."],
+  ["Bus", 12000, 12, 2.55, 5.9, .58, 21.5, 21, 9.5, 11, .5, 3.5, 9, .22, 2.6, 0, "#cf6a3c", 25.4, 24, "A ship. Slow to turn, hard to stop."],
+  ["Motorbike", 230, 2.2, .8, 1.45, .5, 6.5, 38, 24, 25, .55, 17, 18, .03, 9, .15, "#e7e2ee", 7.2, 40, "The fastest way through traffic."],
+].map((r) => {
+  const [name, mass, long, wide, L, share, circle, top, gripFront, gripRear, handGrip, launch, brake, bite, steerRate, loose, colour, within, stop, words] = r;
+  const R = circle / 2 - wide / 2;
+  return { name, mass, long, wide, L, a: L * share, b: L * (1 - share), top, gripFront, gripRear, handGrip, launch, brake, bite,
+    steerRate, loose, colour, within, stop, words, minRadius: sqrt(R * R - L * L), lock: Math.asin(L / R) };
+});
+CARS.push({ ...CARS[0], name: "Old test car", old: true, colour: "#a06ac0", words: "The car from the earlier test, to compare. It has no handbrake." });
+
+/* The track: streets of 11, 18 and 28 metres, with blocks in between. */
+const SIZE = 300, WIDE = [11, 18, 28, 11];
+const roads = []; { let at = 22; for (const w of WIDE) { roads.push([at, at + w]); at += w + 56; } }
+const walls = [], grounds = [];
+const cuts = [[0, 14], ...roads.slice(0, -1).map((r, i) => [r[1], roads[i + 1][0]]), [roads[3][1], SIZE]];
+for (const [i, [x0, x1]] of cuts.entries()) for (const [j, [y0, y1]] of cuts.entries()) {
+  if (i === 0 || j === 0) continue;
+  const k = i * 5 + j;
+  if (k === 12) { grounds.push([x0, y0, x1, y1, "#3c5a3a", 0.5, "Grass"]); continue; }
+  if (k === 7) { grounds.push([x0, y0, x1, y1, "#34303f", 1, "Square"]); continue; }
+  grounds.push([x0, y0, x1, y1, "#4a4358", 1, "Pavement"]);
+  if (x1 - x0 < 12 || y1 - y0 < 12) continue;
+  walls.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, h: 0, long: x1 - x0 - 7, wide: y1 - y0 - 7, still: true, tone: k });
+}
+const wet = [roads[1][0], roads[1][1], 150, 215];
+for (const [x, y, l, w] of [[SIZE / 2, -2, SIZE, 4], [SIZE / 2, SIZE + 2, SIZE, 4], [-2, SIZE / 2, 4, SIZE], [SIZE + 2, SIZE / 2, 4, SIZE]])
+  walls.push({ x, y, h: 0, long: l, wide: w, still: true, edge: true });
+let props = [], cones = [];
+function place() {
+  props = []; cones = [];
+  const [bx] = roads[2];
+  for (const [colour, y] of [["#7d5aa0", 62], ["#c79a3f", 70], ["#5f8fb0", 92], ["#a9483f", 176]])
+    props.push({ x: bx + 1.4, y, h: PI / 2, vx: 0, vy: 0, w: 0, long: 4.6, wide: 1.85, mass: 1400, colour });
+  for (let k = 0; k < 7; k++) cones.push({ x: roads[2][0] + 14 + (k % 2 ? 1.5 : -1.5), y: 100 + k * 12, vx: 0, vy: 0 });
+}
+
+const boxI = (b) => (b.long * b.long + b.wide * b.wide) / 12;
+/** Pushes two boxes apart, with the speed they lose and the spin they get. */
+function hit(A, B) {
+  const reach = hypot(A.long, A.wide) / 2 + hypot(B.long, B.wide) / 2;
+  if (abs(A.x - B.x) > reach || abs(A.y - B.y) > reach) return 0;
+  const axes = [A.h, A.h + PI / 2, B.h, B.h + PI / 2].map((h) => [cos(h), sin(h)]);
+  const span = (o, [x, y]) => abs(cos(o.h) * x + sin(o.h) * y) * o.long / 2 + abs(-sin(o.h) * x + cos(o.h) * y) * o.wide / 2;
+  let deep = Infinity, n = null;
+  for (const ax of axes) {
+    const far = (A.x - B.x) * ax[0] + (A.y - B.y) * ax[1];
+    const over = span(A, ax) + span(B, ax) - abs(far);
+    if (over <= 0) return 0;
+    if (over < deep) { deep = over; n = far < 0 ? [-ax[0], -ax[1]] : ax; }
+  }
+  const inside = (o, x, y) => abs((x - o.x) * cos(o.h) + (y - o.y) * sin(o.h)) <= o.long / 2 + .02 && abs((y - o.y) * cos(o.h) - (x - o.x) * sin(o.h)) <= o.wide / 2 + .02;
+  const pts = [];
+  for (const [p, q] of [[A, B], [B, A]]) for (const s of [1, -1]) for (const t of [1, -1]) {
+    const x = p.x + cos(p.h) * s * p.long / 2 - sin(p.h) * t * p.wide / 2, y = p.y + sin(p.h) * s * p.long / 2 + cos(p.h) * t * p.wide / 2;
+    if (inside(q, x, y)) pts.push([x, y]);
+  }
+  const c = pts.length ? [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length] : [(A.x + B.x) / 2, (A.y + B.y) / 2];
+  const ia = 1 / A.mass, ib = B.still ? 0 : 1 / B.mass;
+  A.x += n[0] * deep * ia / (ia + ib); A.y += n[1] * deep * ia / (ia + ib);
+  if (ib) { B.x -= n[0] * deep * ib / (ia + ib); B.y -= n[1] * deep * ib / (ia + ib); }
+  const ra = [c[0] - A.x, c[1] - A.y], rb = [c[0] - B.x, c[1] - B.y];
+  const at = (o, r) => o.still ? [0, 0] : [o.vx - o.w * r[1], o.vy + o.w * r[0]];
+  const va = at(A, ra), vb = at(B, rb), v = [va[0] - vb[0], va[1] - vb[1]];
+  const into = v[0] * n[0] + v[1] * n[1];
+  if (into >= 0) return 0;
+  const x = (r, d) => r[0] * d[1] - r[1] * d[0];
+  const jIa = ia / boxI(A), jIb = ib ? ib / boxI(B) : 0;
+  const push = (d, much) => {
+    A.vx += d[0] * much * ia; A.vy += d[1] * much * ia; A.w += x(ra, d) * much * jIa;
+    if (ib) { B.vx -= d[0] * much * ib; B.vy -= d[1] * much * ib; B.w -= x(rb, d) * much * jIb; }
+  };
+  const j = -1.15 * into / (ia + ib + x(ra, n) ** 2 * jIa + x(rb, n) ** 2 * jIb);
+  push(n, j);
+  const t = [-n[1], n[0]], slip = v[0] * t[0] + v[1] * t[1];
+  push(t, -clamp(slip / (ia + ib + x(ra, t) ** 2 * jIa + x(rb, t) ** 2 * jIb), -.25 * j, .25 * j));
+  A.w = clamp(A.w, -6, 6); if (ib) B.w = clamp(B.w, -6, 6);
+  return -into;
+}
+
+const DT = 1 / 60;
+const help = { slow: true, line: true };
+let spec = CARS[0], car;
+function start() {
+  car = { x: roads[2][0] + 20, y: 40, h: PI / 2, vx: 0, vy: 0, w: 0, steer: 0, back: false, stuck: 0, free: 0, side: 1, slide: 0,
+    long: spec.long, wide: spec.wide, mass: spec.mass };
+}
+function under(x, y) {
+  for (const [x0, y0, x1, y1, , grip, name] of grounds) if (x > x0 && x < x1 && y > y0 && y < y1) return [grip, name];
+  if (x > wet[0] && x < wet[1] && y > wet[2] && y < wet[3]) return [.7, "Wet road"];
+  return [1, "Dry road"];
+}
+/** input: direction and push (thumb), or key and gas/brake (keyboard), and hand. */
+function step(input) {
+  const p = spec, [GRIP, ground] = under(car.x, car.y);
+  let u = car.vx * cos(car.h) + car.vy * sin(car.h), v = -car.vx * sin(car.h) + car.vy * cos(car.h);
+  const speed = hypot(u, v), H = car.h, thumb = input.push > 0;
+  let gas = input.gas, brake = input.brake;
+  let off = thumb ? turnTo(car.h, input.direction) : 0;
+  if (p.old) { old(input, u, v, GRIP, off); return ground; }
+  // Backwards: from standing still only, and until you let go or point forwards again.
+  if (thumb) {
+    if (car.free > 0) car.free -= DT;
+    else if (!car.back && speed < 1.5 && abs(off) > 2.1) car.back = true;
+    else if (car.back && abs(off) < 1.05) car.back = false;
+    car.stuck = !car.back && car.free <= 0 && speed < .5 && abs(off) > .6 ? car.stuck + DT : 0;
+    if (car.stuck > .4) { car.free = .9; car.stuck = 0; }
+  } else { car.back = brake > 0 && u < .5; car.free = 0; }
+  const back = car.back || car.free > 0;
+  if (back && thumb && car.free <= 0) off = turnTo(car.h + PI, input.direction);
+  if (abs(off) > 2.88) off = abs(off) * car.side; else if (off) car.side = sign(off);
+  const slide = u > 3 ? abs(atan2(v - p.b * car.w, u)) : 0;
+  car.slide = slide;
+  const hand = input.hand ? 1 - clamp((slide - .6) / .25, 0, 1) : 0;
+  if (slide > .5) gas *= 1 - .8 * clamp((slide - .5) / .35, 0, 1);
+  if (help.line && !back && !input.hand && speed > 6) {
+    const street = Math.round(car.h / (PI / 2)) * PI / 2, lean = turnTo(car.h, street);
+    if (abs(lean) < .21 && (thumb ? abs(turnTo(input.direction, street)) < .21 : !input.key)) off = lean * .6;
+  }
+  const au = max(abs(u), 1), grip = min(p.gripFront, p.gripRear) * GRIP;
+  let most = min(au / p.minRadius, .95 * grip / au);
+  if (input.hand) most = min(au / p.minRadius, max(most, p.steerRate * .5));
+  const spin = clamp(input.key ? input.key * most : p.steerRate * off, -most, most), sharp = abs(off);
+  if (thumb && help.slow && !input.hand && !back && sharp > .35) {
+    const corner = sqrt(.9 * grip * p.minRadius * 1.6);
+    const allowed = p.top + (corner - p.top) * sqrt(clamp((sharp - .35) / .9, 0, 1));
+    if (u > allowed) { gas = 0; brake = max(brake, clamp((u - allowed) / 2, 0, .8)); } else gas = min(gas, clamp((allowed - u) / 2, 0, 1));
+  }
+  const want = back ? clamp(-atan2(p.L * spin, au), -p.lock, p.lock)
+    : clamp(.9 * atan2(v + p.a * spin, au) + .1 * atan2(p.L * spin, au), -p.lock, p.lock);
+  car.steer += clamp(want - car.steer, -p.steerRate * DT, p.steerRate * DT);
+  let vf = v + p.a * car.w, vr = v - p.b * car.w;
+  const bite = 1 - exp(-DT / p.bite), curve = (s) => 1 - .2 * clamp((abs(s) / max(speed, 3) - .12) / .35, 0, 1);
+  const held = back ? 0 : brake, slipF = vf * cos(car.steer) - u * sin(car.steer);
+  const useF = held * .5, useR = max(useF, p.loose * gas * clamp(1 - u / p.top, 0, 1));
+  const capF = p.gripFront * GRIP * DT * curve(slipF) * sqrt(1 - useF * useF);
+  const capR = p.gripRear * GRIP * DT * curve(vr) * sqrt(1 - useR * useR) * (1 + (p.handGrip - 1) * hand);
+  const jf = clamp(-slipF * bite, -capF, capF), jr = clamp(-vr * bite, -capR, capR), before = u * u + v * v;
+  car.marks = speed > 4 && (abs(jr) > capR * .98 || (hand > 0 && speed > 5));
+  vf += jf * cos(car.steer); vr += jr; u -= jf * sin(car.steer) * p.b / p.L;
+  v = (vf * p.b + vr * p.a) / p.L; car.w = (vf - vr) / p.L;
+  const after = u * u + v * v;
+  if (gas > 0 && before > after && speed > 1) { const k = sqrt((after + before) / 2 / after); u *= k; v *= k; }
+  if (back) {
+    const goal = -min(8, p.top * .3) * (thumb ? input.push : 1);
+    if (u > goal) u -= min(u - goal, (u > 0 ? p.brake : p.launch * .7) * DT);
+  } else {
+    const goal = p.top * (thumb ? input.push : 1), pull = p.launch * gas * max(0, 1 - (max(u, 0) / (1.02 * p.top)) ** 2);
+    if (gas > 0 && u < goal) u += min(goal - u, pull * DT);
+    u = toward0(u, p.brake * (brake + .35 * hand) * GRIP * DT);
+    if (gas === 0 && brake === 0) u = toward0(u, (1.5 + .06 * abs(u)) * DT);
+  }
+  if (ground === "Grass") u = toward0(u, 2.5 * DT);
+  car.vx = cos(H) * u - sin(H) * v; car.vy = sin(H) * u + cos(H) * v;
+  car.h += car.w * DT; car.x += car.vx * DT; car.y += car.vy * DT;
+  return ground;
+}
+/** The car of the earlier test: sideways speed simply fades. */
+function old(input, u, v, GRIP, off) {
+  const gas = input.push > 0 ? input.push * (abs(off) > 1.9 ? .45 : 1) : input.gas - input.brake;
+  const turn = input.push > .15 ? clamp(off * 2.4, -1, 1) : input.key;
+  u += gas * (gas * u < 0 ? 24 : 12) * DT; u -= u * abs(u) * 12 / 2500 * DT + u * .035 * DT;
+  if (!gas) u = toward0(u, 1.6 * DT);
+  const was = abs(v); v *= exp(-7.5 * GRIP * DT); u += sign(u) * (was - abs(v)) * .35;
+  car.w = turn * 2.9 * clamp(u / 8, -1, 1) / (1 + abs(u) / 42); car.steer = turn * .5; car.slide = 0; car.marks = false;
+  car.vx = cos(car.h) * u - sin(car.h) * v; car.vy = sin(car.h) * u + cos(car.h) * v;
+  car.h += car.w * DT; car.x += car.vx * DT; car.y += car.vy * DT;
+}
+let shake = 0;
+function world() {
+  for (const w of walls) { const f = hit(car, w); if (f > 3) shake = min(.3, f * .02); }
+  for (const p of props) {
+    const f = hit(car, p); if (f > 3) shake = min(.3, f * .02);
+    for (const w of walls) hit(p, w);
+    for (const q of props) if (q !== p) hit(p, q);
+    const k = exp(-2.2 * DT); p.vx *= k; p.vy *= k; p.w *= k;
+    p.x += p.vx * DT; p.y += p.vy * DT; p.h += p.w * DT;
+  }
+  for (const c of cones) {
+    const dx = c.x - car.x, dy = c.y - car.y, a = dx * cos(car.h) + dy * sin(car.h), b = dy * cos(car.h) - dx * sin(car.h);
+    if (abs(a) < car.long / 2 + .3 && abs(b) < car.wide / 2 + .3) { c.vx = car.vx * 1.2; c.vy = car.vy * 1.2 + b * 3; c.down = true; }
+    c.x += c.vx * DT; c.y += c.vy * DT; c.vx *= .95; c.vy *= .95;
+  }
+}
+
+/* Controls */
+const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("track"), g = canvas.getContext("2d");
+let stick = null, handOn = false; const keys = new Set();
+canvas.addEventListener("pointerdown", (e) => { if (stick) return; try { canvas.setPointerCapture(e.pointerId); } catch { /* a test can send fake touches */ } stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; });
+canvas.addEventListener("pointermove", (e) => { if (stick?.id !== e.pointerId) return; stick.dx = e.clientX - stick.x; stick.dy = e.clientY - stick.y; });
+for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, (e) => { if (stick?.id === e.pointerId) stick = null; });
+$("hand").addEventListener("pointerdown", (e) => { e.preventDefault(); handOn = true; });
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, (e) => { if (!stick || stick.id !== e.pointerId) handOn = false; });
+$("hand").addEventListener("contextmenu", (e) => e.preventDefault());
+const KEYS = { ArrowUp: "u", KeyW: "u", ArrowDown: "d", KeyS: "d", ArrowLeft: "l", KeyA: "l", ArrowRight: "r", KeyD: "r", Space: "h" };
+addEventListener("keydown", (e) => { const k = KEYS[e.code]; if (!k || (k === "h" && e.target.tagName === "BUTTON" && !keys.size)) return; keys.add(k); e.preventDefault(); });
+addEventListener("keyup", (e) => { const k = KEYS[e.code]; if (k) keys.delete(k); });
+addEventListener("blur", () => { keys.clear(); stick = null; handOn = false; });
+let ease = 0;
+function controls() {
+  const hand = handOn || keys.has("h"), goal = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0);
+  ease += clamp(goal - ease, -DT / (goal ? .12 : .08), DT / (goal ? .12 : .08));
+  if (stick) {
+    const much = clamp((hypot(stick.dx, stick.dy) - 8) / 62, 0, 1);
+    if (much > 0) return { direction: atan2(stick.dy, stick.dx), push: much, gas: 1, brake: 0, key: 0, hand };
+  }
+  return { direction: 0, push: 0, gas: keys.has("u") ? 1 : 0, brake: keys.has("d") ? 1 : 0, key: ease, hand };
+}
+
+/* Drawing. Tyre marks stay on a picture of their own. */
+const PX = 4, marks = document.createElement("canvas"); marks.width = marks.height = SIZE * PX;
+const m = marks.getContext("2d");
+let view = { x: 0, y: 0, short: 60 }, wasRear = null;
+function rear() { return [1, -1].map((s) => [car.x - cos(car.h) * spec.b - sin(car.h) * s * car.wide * .4, car.y - sin(car.h) * spec.b + cos(car.h) * s * car.wide * .4]); }
+function mark() {
+  const now = car.marks ? rear() : null;
+  if (now && wasRear) { m.strokeStyle = "#0b081066"; m.lineWidth = .28 * PX; now.forEach((p, i) => { m.beginPath(); m.moveTo(wasRear[i][0] * PX, wasRear[i][1] * PX); m.lineTo(p[0] * PX, p[1] * PX); m.stroke(); }); }
+  wasRear = now;
+}
+function body(o, colour, wheel, glass = true) {
+  g.save(); g.translate(o.x, o.y); g.rotate(o.h);
+  const [l, w] = [o.long / 2, o.wide / 2];
+  g.fillStyle = "#0008"; g.fillRect(-l + .3, -w + .35, l * 2, w * 2);
+  if (wheel !== undefined) for (const s of [1, -1]) { g.save(); g.translate(spec.a, s * w * .92); g.rotate(wheel); g.fillStyle = "#0c0a12"; g.fillRect(-.45, -.16, .9, .32); g.restore(); }
+  g.fillStyle = colour; g.fillRect(-l, -w, l * 2, w * 2);
+  g.fillStyle = "#1a2233";
+  if (o.long < 3) { g.beginPath(); g.arc(-.1, 0, .33, 0, 7); g.fill(); }
+  else if (glass) { const f = o.long > 7 ? l - 1.1 : l * .28; g.fillRect(f, -w * .82, .75, w * 1.64); if (o.long < 5.5) g.fillRect(-l * .55, -w * .8, .5, w * 1.6); }
+  g.fillStyle = "#ffe9a8"; for (const s of [.7, -.95]) g.fillRect(l - .18, s * w, .18, w * .25);
+  g.fillStyle = o === car && (last.brake || last.hand) ? "#ff4a3a" : "#7c2320"; for (const s of [.7, -.95]) g.fillRect(-l, s * w, .18, w * .25);
+  g.restore();
+}
+let last = { brake: 0, hand: false }, ground = "Dry road";
+function draw(dt) {
+  const ratio = min(2, devicePixelRatio || 1), W = Math.round(stage.clientWidth * ratio), H = Math.round(stage.clientHeight * ratio);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const speed = hypot(car.vx, car.vy), want = 60 + min(1, speed / 38) * 80;
+  view.short += (want - view.short) * (1 - exp(-dt / (want > view.short ? .5 : 1.2)));
+  const scale = min(W, H) / view.short, room = view.short * .3, look = min(room, speed * .6) / max(speed, .1), k = 1 - exp(-dt * 5);
+  view.x += (car.x + car.vx * look - view.x) * k; view.y += (car.y + car.vy * look - view.y) * k;
+  shake *= exp(-dt * 12);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#120e1a"; g.fillRect(0, 0, W, H);
+  g.setTransform(scale, 0, 0, scale, W / 2 - (view.x + sin(performance.now() / 17) * shake) * scale, H / 2 - (view.y + cos(performance.now() / 13) * shake) * scale);
+  g.fillStyle = "#2b2536"; g.fillRect(0, 0, SIZE, SIZE);
+  g.fillStyle = "#222a3f"; g.fillRect(wet[0], wet[2], wet[1] - wet[0], wet[3] - wet[2]);
+  g.strokeStyle = "#a08e6a88"; g.lineWidth = .25; g.setLineDash([4, 5]); g.beginPath();
+  for (const [a, b] of roads) { const c = (a + b) / 2; g.moveTo(c, 0); g.lineTo(c, SIZE); g.moveTo(0, c); g.lineTo(SIZE, c); }
+  g.stroke(); g.setLineDash([]);
+  for (const [x0, y0, x1, y1, colour] of grounds) { g.fillStyle = colour; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  g.drawImage(marks, 0, 0, SIZE, SIZE);
+  for (const c of cones) { g.fillStyle = "#0006"; g.fillRect(c.x - .3, c.y - .25, .9, .9); g.fillStyle = c.down ? "#b5622a" : "#ff8a3a"; g.fillRect(c.x - .4, c.y - .4, .8, .8); g.fillStyle = "#fff"; g.fillRect(c.x - .15, c.y - .15, .3, .3); }
+  for (const p of props) body(p, p.colour);
+  body(car, spec.colour, car.steer);
+  for (const w of walls) if (!w.edge) {
+    // Buildings lean out from the middle, as in the game.
+    const [dx, dy] = [(w.x - view.x) * .07, (w.y - view.y) * .07], [l, d] = [w.long / 2, w.wide / 2];
+    g.fillStyle = "#1c1729"; g.beginPath();
+    const c = [[-l, -d], [l, -d], [l, d], [-l, d]];
+    c.forEach(([x, y], i) => { const [x2, y2] = c[(i + 1) % 4]; g.moveTo(w.x + x, w.y + y); g.lineTo(w.x + x2, w.y + y2); g.lineTo(w.x + x2 * 1.07 + dx, w.y + y2 * 1.07 + dy); g.lineTo(w.x + x * 1.07 + dx, w.y + y * 1.07 + dy); g.closePath(); });
+    g.fill("nonzero");
+    g.fillStyle = ["#5a4766", "#66504f", "#4c4a68", "#6a5a52"][w.tone % 4];
+    g.fillRect(w.x - l * 1.07 + dx, w.y - d * 1.07 + dy, w.long * 1.07, w.wide * 1.07);
+    g.strokeStyle = "#ffffff14"; g.lineWidth = .8; g.strokeRect(w.x - l + dx, w.y - d + dy, w.long, w.wide);
+  }
+  if (stick) {
+    const box = canvas.getBoundingClientRect(), [x, y] = [stick.x - box.left, stick.y - box.top];
+    g.setTransform(ratio, 0, 0, ratio, 0, 0); g.strokeStyle = "#ffffff55"; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 56, 0, 7); g.stroke();
+    const far = max(1, hypot(stick.dx, stick.dy) / 56); g.fillStyle = "#f2b04ccc"; g.beginPath(); g.arc(x + stick.dx / far, y + stick.dy / far, 24, 0, 7); g.fill();
+  }
+  const slip = Math.round(car.slide * 180 / PI);
+  $("read").innerHTML = `${Math.round(speed * 3.6)} km/h<small>${ground}${slip > 8 ? `, sliding ${slip}°` : ""}</small>`;
+  $("hand").classList.toggle("on", handOn);
+}
+let before = 0, left = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = min(.1, (t - before) / 1000); before = t; left += dt;
+  while (left >= DT) { left -= DT; last = controls(); ground = step(last); world(); mark(); }
+  draw(dt);
+}
+
+/* Buttons and the table */
+function choose(c) {
+  const at = car && { x: car.x, y: car.y, h: car.h };
+  spec = c; start(); if (at) Object.assign(car, at);
+  wasRear = null; $("say").textContent = c.words;
+  for (const b of $("cars").children) b.setAttribute("aria-pressed", String(b.textContent === c.name));
+}
+for (const c of CARS) { const b = document.createElement("button"); b.type = "button"; b.textContent = c.name; b.onclick = () => { choose(c); b.blur(); }; $("cars").append(b); }
+for (const c of CARS) if (!c.old) { const r = $("list").insertRow(); for (const t of [c.name, `${Math.round(c.top * 3.6)} km/h`, `${c.stop} m`, `${c.within} m`]) r.insertCell().textContent = t; const w = document.createElement("small"); w.textContent = c.words; r.cells[0].append(w); }
+for (const k of ["slow", "line"]) $(k).onclick = (e) => { help[k] = !help[k]; e.currentTarget.setAttribute("aria-pressed", String(help[k])); e.currentTarget.blur(); };
+$("again").onclick = () => { place(); start(); m.clearRect(0, 0, marks.width, marks.height); view = { x: car.x, y: car.y, short: 60 }; $("again").blur(); };
+$("big").onclick = () => { const on = stage.classList.toggle("full"); $("big").textContent = on ? "Close" : "Full screen"; document.body.style.overflow = on ? "hidden" : ""; $("big").blur(); };
+place(); choose(CARS[0]); view.x = car.x; view.y = car.y;
+requestAnimationFrame(frame);
+/* For the automatic check. */
+window.lab = { CARS, choose, step, world, place, start, help, get car() { return car; }, get spec() { return spec; } };
+</script>
+</body>
+</html>
