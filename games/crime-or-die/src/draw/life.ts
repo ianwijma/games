@@ -192,7 +192,7 @@ export class Life {
       const len = Math.hypot(spot.x - px, spot.y - py) || 1;
       const [dx, dy] = [(spot.x - px) / len, (spot.y - py) / len];
       const [x, y] = [(spot.x + px) / 2, (spot.y + py) / 2];
-      this.solids.at(x, y, dx, dy);
+      this.solids.at(x, y, dx, dy, b.highAt(at));
       return [x, y, dx, dy];
     };
     const dress = { colour: b.colour, dice: b.dice, braking: b.braking, clock: now, plain };
@@ -206,7 +206,7 @@ export class Life {
     const [x, y, dx, dy] = lay(front, long * 0.3);
     drawVehicle(this.solids, vehicle, dress);
     if (plain) return;
-    this.beams(x, y, dx, dy, long, b.braking);
+    this.beams(x, y, dx, dy, long, b.braking, b.h);
     if (b.stop === null) return;
     // An ambulance on its way lights up the street, red and blue in turn.
     const red = Math.sin(now * 11) > 0;

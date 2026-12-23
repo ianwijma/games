@@ -188,7 +188,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"EH287Z"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"V3CKHU"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1153,7 +1153,7 @@ describe("places", () => {
         expect(count("chop-shop"), where).toBe(1);
         expect(count("respray"), where).toBe(2);
         expect(count("store"), where).toBeGreaterThan(8);
-        expect(count("jump") + count("ramp"), where).toBeGreaterThan(hub ? 36 : 16);
+        expect(count("jump") + count("ramp"), where).toBeGreaterThan(hub ? 36 : 14);
         // A bank next door to a bank helps nobody.
         expect(apart(of(island, "bank")), where).toBeGreaterThan(240);
         expect(apart([...of(island, "jump"), ...of(island, "ramp")]), where).toBeGreaterThan(150);

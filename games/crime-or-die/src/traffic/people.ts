@@ -446,7 +446,7 @@ export class People {
   /** Those who are on the road, so cars see them. */
   mark() {
     for (const w of this.walkers) {
-      if (ON_ROAD.has(w.state)) this.flow.crowd.add(w.x, w.y, BODY + 0.1, w);
+      if (ON_ROAD.has(w.state)) this.flow.crowd.add(w.x, w.y, BODY + 0.1, w, w.low);
     }
   }
 
@@ -487,10 +487,14 @@ export class People {
     [w.px, w.py, w.pz] = [w.x, w.y, w.z];
     w.paid = Math.max(0, w.paid - TICK);
     // Only who left the pavement can end up in a storm drain.
-    if (w.low < 0 || OFF_KERB.has(w.state)) {
+    if (w.low !== 0 || OFF_KERB.has(w.state)) {
       const under = this.flow.hollows.at(w.x, w.y);
       const over = w.low > -1.5 && this.flow.decks.over(w.x, w.y);
-      const to = under && !over ? Math.min(0, under.z) : 0;
+      // Who got out of a car on a highway on legs stays up there.
+      const high =
+        w.low > 0.1 &&
+        this.flow.highways.surfaces(w.x, w.y).find((s) => Math.abs(s.z - w.low) < 1.2);
+      const to = high ? high.z : under && !over ? Math.min(0, under.z) : 0;
       w.low += Math.max(-0.9, Math.min(0.5, to - w.low));
     }
     switch (w.state) {

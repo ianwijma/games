@@ -28,6 +28,7 @@ import { Freight } from "./freight";
 import { Hollows } from "./hollows";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
 import { type Dot, Line } from "./line";
+import { Overpasses } from "./overpasses";
 import { People, type Walker } from "./people";
 import { Rescue, type Route } from "./rescue";
 import { type Junction, type Lane, Roads, type Stretch, type Turn } from "./roads";
@@ -119,6 +120,8 @@ export class Body implements Mover {
   y = 0;
   dx = 1;
   dy = 0;
+  /** Metres above the street. */
+  h = 0;
   /** Who it waits for, and for how many seconds it stands still. */
   behind: Body | Walker | null = null;
   gap = Infinity;
@@ -163,6 +166,14 @@ export class Body implements Mover {
     const p = pieces[i] as Piece;
     return p.line.locate(s - p.start + p.skip, out);
   }
+  /** Metres above the street at a spot on its way. */
+  highAt(s: number): number {
+    const { pieces } = this;
+    let i = pieces.length - 1;
+    while (i > 0 && (pieces[i] as Piece).start > s) i--;
+    const p = pieces[i] as Piece;
+    return p.line.highAt(s - p.start + p.skip);
+  }
   get end(): number {
     const p = this.pieces[this.pieces.length - 1] as Piece;
     return p.start + p.line.long - p.skip;
@@ -184,6 +195,8 @@ export interface Obstacle {
   y: number;
   r: number;
   who: Body;
+  /** Metres above the street. */
+  h?: number;
 }
 
 export class Flow {
@@ -206,6 +219,8 @@ export class Flow {
   readonly carts: Carts;
   /** Where roads go over water. */
   readonly decks: Decks;
+  /** Highways on legs. */
+  readonly highways: Overpasses;
   /** Storm drains and quarries: ground below the street. */
   readonly hollows: Hollows;
   /** Cranes, diggers, yard tractors and who works there. */
@@ -250,6 +265,7 @@ export class Flow {
     this.rescue = new Rescue(this);
     this.brigade = new Brigade(this);
     this.decks = new Decks(city);
+    this.highways = new Overpasses(city);
     this.hollows = new Hollows(city);
     this.works = new Works(city, this.finder, this.hollows);
     this.freight = new Freight(this);
@@ -376,7 +392,7 @@ export class Flow {
         let free = !this.inside(b.x, b.y, this.view, 4);
         for (let d = -b.long / 2; d <= b.long / 2 && free; d += 1.5) {
           b.locate(b.s + d, spot);
-          if (this.crowd.hit(spot.x, spot.y, 1.1, () => false)) free = false;
+          if (this.crowd.hit(spot.x, spot.y, 1.1, () => false, b.h)) free = false;
         }
         // On a junction it would stand in the way of whoever drives there now.
         const nose = b.s + b.long / 2;
@@ -425,9 +441,11 @@ export class Flow {
     this.freight.step();
   }
 
-  /** Every lane in the area. */
+  /** Every lane at street level in the area. */
   lanesNear(): Lane[] {
-    return this.near.flatMap((s) => [...this.roads.lanesOf(s, 1), ...this.roads.lanesOf(s, -1)]);
+    return this.near
+      .filter((s) => !s.deck)
+      .flatMap((s) => [...this.roads.lanesOf(s, 1), ...this.roads.lanesOf(s, -1)]);
   }
   /** Whether something so long can appear in a lane: nobody sees it, and nobody is there. */
   unseen(lane: Lane, s: number, long: number): boolean {
@@ -493,7 +511,7 @@ export class Flow {
     const { crowd } = this;
     crowd.clear();
     for (const b of this.bodies) this.put(b);
-    for (const o of this.others) crowd.add(o.x, o.y, o.r, o.who);
+    for (const o of this.others) crowd.add(o.x, o.y, o.r, o.who, o.h);
     this.people.mark();
   }
 
@@ -502,9 +520,10 @@ export class Flow {
     const r = b.wide / 2;
     const [from, to] = [b.s - b.long / 2 + r, b.s + b.long / 2 - r];
     const parts = Math.max(1, Math.ceil((to - from) / 1.7));
+    b.h = b.highAt(b.s);
     for (let k = 0; k <= parts; k++) {
       b.locate(from + ((to - from) * k) / parts, spot);
-      this.crowd.add(spot.x, spot.y, r, b);
+      this.crowd.add(spot.x, spot.y, r, b, b.h);
     }
     const half = Math.min(1.2, b.long / 3);
     b.locate(b.s - half, spot);
@@ -522,7 +541,7 @@ export class Flow {
     const skip = (who: Body | Walker) => who === b || who === b.past || who.v > slow;
     for (let s = from; s <= to; s += 1.5) {
       b.locate(s, spot);
-      const who = this.crowd.hit(spot.x, spot.y, r, skip);
+      const who = this.crowd.hit(spot.x, spot.y, r, skip, b.highAt(s));
       if (who) return { gap: s - from, who };
     }
     return { gap: Infinity, who: null };
@@ -684,7 +703,9 @@ export class Flow {
     while (b.end - b.s < 110) {
       const last = b.pieces[b.pieces.length - 1] as Piece;
       if (!last.lane) return;
-      this.append(b, this.choose(b, this.roads.turns(last.lane)));
+      const turns = this.roads.turns(last.lane);
+      if (turns.length === 0) return;
+      this.append(b, this.choose(b, turns));
     }
     while (b.pieces.length > 1 && (b.pieces[1] as Piece).start < b.s - b.long) b.pieces.shift();
   }
@@ -771,7 +792,7 @@ export class Flow {
     if (hidden && this.inside(spot.x, spot.y, this.view, 14)) return false;
     for (let d = -long / 2 - 4; d <= long / 2 + 6; d += 1.5) {
       line.locate(s + d, spot);
-      if (this.crowd.hit(spot.x, spot.y, 1.2, () => false)) return false;
+      if (this.crowd.hit(spot.x, spot.y, 1.2, () => false, line.highAt(s + d))) return false;
     }
     const kind = vehicle.long > 6.9 ? "heavy" : "car";
     const b = new Body(id, kind, long, Math.min(vehicle.wide, 2.6), dice);
@@ -801,7 +822,8 @@ export class Flow {
     const want = Math.min(MOST_CARS, this.wanted);
     for (let k = 0; k < 16 && cars.length + k < want; k++) {
       const s = this.near[this.rng.int(this.near.length)] as Stretch;
-      const lanes = this.roads.lanesOf(s, this.rng.next() < 0.5 ? 1 : -1);
+      // A deck has one direction only.
+      const lanes = this.roads.lanesOf(s, this.rng.next() < 0.5 || s.deck ? 1 : -1);
       const lane = lanes[this.rng.int(lanes.length)] as Lane;
       this.enter(lane, this.rng.int(Math.max(1, Math.floor(lane.line.long / PLACE))), true);
     }
@@ -827,7 +849,7 @@ export class Flow {
     });
     const own = b.pieces[i];
     const [lane, first] = [own?.lane, b.crossings[0]];
-    if (!own || !lane || lane.count < 2 || !first || first.granted) return;
+    if (!own || !lane || lane.count < 2 || lane.fixed || !first || first.granted) return;
     const slow = b.behind !== null && b.behind.v < b.top * 0.55;
     if (!slow && this.rng.next() > 0.03) return;
     const long = Math.max(15, b.v * 2.4);
@@ -843,7 +865,7 @@ export class Flow {
       const [ux, uy] = [b.dx, b.dy];
       const [vx, vy] = to.line.way(s + long);
       to.line.locate(s + long, spot);
-      const [px, py]: [number[], number[]] = [[], []];
+      const [px, py, ph]: [number[], number[], number[]] = [[], [], []];
       const pull = long * 0.42;
       for (let k = 0; k <= 10; k++) {
         const t = k / 10;
@@ -851,8 +873,9 @@ export class Flow {
         const [c0, c1, c2, c3] = [w * w * w, 3 * w * w * t, 3 * w * t * t, t * t * t];
         px.push(x * c0 + (x + ux * pull) * c1 + (spot.x - vx * pull) * c2 + spot.x * c3);
         py.push(y * c0 + (y + uy * pull) * c1 + (spot.y - vy * pull) * c2 + spot.y * c3);
+        ph.push(to.line.highAt(s + long * t));
       }
-      const line = new Line(px, py);
+      const line = new Line(px, py, undefined, to.line.high ? ph : null);
       b.pieces.length = i + 1;
       b.pieces.push({ line, start: b.s, skip: 0 });
       b.pieces.push({ line: to.line, start: b.s + line.long, skip: s + long, lane: to });
@@ -867,7 +890,8 @@ export class Flow {
   private gapIn(b: Body, line: Line, s: number, long: number): boolean {
     for (let d = -b.v * 1.2 - 7; d < long + 6; d += 1.6) {
       line.locate(s + d, this.spot);
-      if (this.crowd.hit(this.spot.x, this.spot.y, 1.05, (who) => who === b)) return false;
+      const { x, y } = this.spot;
+      if (this.crowd.hit(x, y, 1.05, (who) => who === b, line.highAt(s + d))) return false;
     }
     return true;
   }

@@ -105,6 +105,7 @@ import { SOLID_BYTES, Solids } from "./solids";
 import { drawSprites } from "./sprites";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
+import { viaductSolids } from "./viaducts";
 import { type Eye, type Seer, Sky } from "./weather";
 import { drawWorks } from "./works";
 
@@ -513,6 +514,14 @@ export class CityView {
           this.viaducts.push({ mesh: makeMesh(gl, big, SOLID_FIELDS, this.box), bounds, floor });
           this.stops.push({ mesh: makeMesh(gl, small, SOLID_FIELDS, this.box), bounds, floor });
         }
+        const high = viaductSolids(step.ground.viaducts, this.terrain);
+        // The deck hides from below the street, like the railway.
+        this.viaducts.push({
+          mesh: makeMesh(gl, high.solids, SOLID_FIELDS, this.box),
+          bounds,
+          floor: 0,
+        });
+        this.stopGlows.push({ mesh: makeMesh(gl, high.glows, GLOW_FIELDS, this.square), bounds });
         const light = transitGlows(transit);
         this.stopGlows.push({ mesh: makeMesh(gl, light, GLOW_FIELDS, this.square), bounds });
         this.transit = [...this.transit, transit];

@@ -406,7 +406,7 @@ export class World {
     this.city = flow.city;
     this.piers = new Piers(flow.city);
     this.garages = garagesOf(flow.city, flow.finder);
-    this.floors = new Floors(flow.hollows, flow.decks, this.garages);
+    this.floors = new Floors(flow.hollows, flow.decks, this.garages, flow.highways);
     this.fences = fencesOf(flow.city);
     this.machines = new Machines({
       works: flow.works,
@@ -676,6 +676,7 @@ export class World {
         walls.push({ x: bx, y: by, dir, long, wide, ...still, h });
       }
     }
+    for (const w of this.flow.highways.wallsNear(x, y, CLOSE)) walls.push({ ...w, ...still });
     const { carts: all } = this.flow;
     const carts = all
       .near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)
@@ -1224,8 +1225,10 @@ export class World {
     y: number,
     /** Somebody who swims is below the bridges. Everybody else is on them. */
     below = false,
+    h = 0,
   ): { grip: number; drag: number; water: boolean } {
     const road = { grip: 1, drag: 0, water: false };
+    if (h > 0.1 && this.flow.highways.carries(x, y, h)) return road;
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
       const soft = block.zone === "parks" || block.zone === "countryside";
@@ -1258,9 +1261,13 @@ export class World {
   }
 
   /** The way the street runs, to line a car up with. */
-  private street(car: Car): number | null {
+  private street(car: Loose): number | null {
     let [best, least] = [null as number | null, 14];
+    const high = car.h > 0.1 ? this.flow.highways.way(car.x, car.y, car.h) : null;
+    if (high !== null) return Math.cos(car.dir - high) >= 0 ? high : high + Math.PI;
+    if (Math.abs(car.h) >= 1) return null;
     for (const s of this.flow.roads.stretchesIn(car.x - 40, car.y - 40, car.x + 40, car.y + 40)) {
+      if (s.deck) continue;
       const { s: at, off } = s.line.nearest(car.x, car.y);
       if (off > Math.min(least, s.half) || at < 14 || at > s.line.long - 14) continue;
       const [dx, dy] = s.line.way(at);
@@ -1328,7 +1335,7 @@ export class World {
     const dir = Math.atan2(b.dy, b.dx);
     const back = b.trailer ? b.long / 2 - vehicle.long / 2 : 0;
     const car = this.free(vehicle, b.colour, b.dice, b.x + b.dx * back, b.y + b.dy * back, dir);
-    [car.vx, car.vy] = [b.dx * b.v, b.dy * b.v];
+    [car.vx, car.vy, car.h] = [b.dx * b.v, b.dy * b.v, b.h];
     if (b.trailer) hang(car, b.trailer, dir);
     // The medics of an ambulance can be out already.
     if (!this.flow.rescue.isOut(b)) {
@@ -1356,7 +1363,7 @@ export class World {
       if (this.wallsAt(car.h).some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
       const w = this.flow.people.join(x, y, look);
       if (!w) return null;
-      w.low = Math.min(0, car.h);
+      w.low = this.flow.highways.carries(x, y, car.h) ? car.h : Math.min(0, car.h);
       // Away from the door, and a bit away from whoever pulled them out.
       const far = Math.hypot(x - hx, y - hy) || 1;
       const [ax, ay] = [-s * side + ((x - hx) / far) * 0.4, c * side + ((y - hy) / far) * 0.4];
@@ -1390,7 +1397,7 @@ export class World {
     flow.people.alarm(car.x, car.y, 13);
     car.next = 0.2;
     for (const b of [...flow.bodies]) {
-      const far = Math.hypot(b.x - car.x, b.y - car.y);
+      const far = Math.hypot(b.x - car.x, b.y - car.y, b.h - car.h);
       if (!b.vehicle || b.v > 2.5 || b.stop !== null || far > 12 || b.dice < 0.2) continue;
       const other = this.outOfTraffic(b);
       if (!other) continue;
@@ -1418,6 +1425,35 @@ export class World {
       car: null,
       h: 0,
     });
+    return true;
+  }
+  /** Puts them in a car at the foot of the closest way up to a highway on legs. */
+  visitHighway(): boolean {
+    const { x, y } = this.hero;
+    const feet = this.city.islands.flatMap(({ viaducts }) =>
+      viaducts.flatMap(({ ramps }) =>
+        ramps.flatMap((r) => {
+          if (r.off) return [];
+          // The path runs along the deck. Who drives the other way begins at its end.
+          const at = (k: number) => {
+            const i = r.way > 0 ? k * 3 : r.path.length - 3 - k * 3;
+            return [r.path[i] as number, r.path[i + 1] as number] as const;
+          };
+          const [[ax, ay], [bx, by]] = [at(0), at(3)];
+          return [{ x: ax, y: ay, dir: Math.atan2(by - ay, bx - ax) }];
+        }),
+      ),
+    );
+    const far = (f: { x: number; y: number }) => Math.hypot(f.x - x, f.y - y);
+    const [foot] = feet.sort((a, b) => far(a) - far(b));
+    if (!foot) return false;
+    if (this.travels) this.travels.now = null;
+    this.inside = null;
+    const vehicle = vehicleOf("merrow");
+    const car = this.free(vehicle, [214, 70, 58], 0.4, foot.x, foot.y, foot.dir);
+    car.driven = false;
+    const [dx, dy] = [Math.cos(foot.dir), Math.sin(foot.dir)];
+    Object.assign(this.hero, { x: foot.x, y: foot.y, dx, dy, v: 0, car, h: 0, z: 0 });
     return true;
   }
   /** The bodies of planes on the ground close by that come and go, and how fast they move. */
@@ -1489,6 +1525,7 @@ export class World {
     if (h > 4) return null;
     for (const b of this.flow.bodies) {
       if (!b.vehicle || b.kind === "tram" || Math.abs(b.x - x) + Math.abs(b.y - y) > 16) continue;
+      if (b.h > 1) continue;
       if (boxesOf(b).some((box) => inBox(box, x, y, 0.3))) return this.outOfTraffic(b);
     }
     return null;
@@ -1522,6 +1559,7 @@ export class World {
       this.mess.splash(w.x, w.y, dx, dy);
     }
     for (const b of [...this.flow.bodies]) {
+      if (Math.abs(b.h - car.h) > 4) continue;
       if (b.vehicle && b.kind !== "tram" && boxesOf(b).some((o) => overlap(box, o))) {
         this.outOfTraffic(b);
       }
@@ -1613,6 +1651,7 @@ export class World {
         }
       }
       for (const b of [...this.flow.bodies]) {
+        if (Math.abs(b.h - car.h) > APART) continue;
         if (b.vehicle && b.kind !== "tram" && Math.hypot(b.x - x, b.y - y) < b.long / 2 + 1) {
           this.outOfTraffic(b);
         }
@@ -1670,7 +1709,7 @@ export class World {
     }
     for (const b of this.flow.bodies) {
       if (!b.vehicle || b.v > 5 || Math.abs(b.x - x) + Math.abs(b.y - y) > 30) continue;
-      if (Math.abs(h) > APART) continue;
+      if (Math.abs(b.h - h) > APART) continue;
       const v = b.vehicle;
       for (const box of boxesOf(b)) try_(box, v.label, () => this.outOfTraffic(b));
     }
@@ -1910,7 +1949,7 @@ export class World {
       if (v > 1) mess.tread(c, c.x, c.y, c.vx / v, c.vy / v, c.long, c.wide / 2 - 0.25);
     }
     for (const b of flow.bodies) {
-      const close = Math.abs(b.x - hero.x) + Math.abs(b.y - hero.y) < 70;
+      const close = Math.abs(b.x - hero.x) + Math.abs(b.y - hero.y) < 70 && b.h < 1;
       if (b.v > 1 && close) mess.tread(b, b.x, b.y, b.dx, b.dy, b.long, b.wide / 2 - 0.25);
     }
   }
@@ -1919,32 +1958,34 @@ export class World {
   private tell() {
     const { flow, shadow, hero } = this;
     const list: Flow["others"] = [];
-    const put = (b: Box, who: Body) => {
+    const put = (b: Box, who: Body, h = 0) => {
       const r = b.wide / 2;
       const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
       const parts = Math.max(1, Math.ceil((b.long - 2 * r) / 1.8));
       for (let k = 0; k <= parts; k++) {
         const a = -b.long / 2 + r + ((b.long - 2 * r) * k) / parts;
-        list.push({ x: b.x + c * a, y: b.y + s * a, r, who });
+        list.push({ x: b.x + c * a, y: b.y + s * a, r, who, h });
       }
     };
+    const { highways } = flow;
     for (const c of this.loose) {
       // On a ramp or down in a storm drain nobody on the street minds them.
-      if (Math.abs(c.h) > 0.25) continue;
+      if (Math.abs(c.h) > 0.25 && !highways.carries(c.x, c.y, c.h)) continue;
       const who = c === hero.car ? shadow : new Body(-2e9, "car", c.long, c.wide, 0);
       const v = speedOf(c);
       who.v = v;
       [who.dx, who.dy] = v > 1 ? [c.vx / v, c.vy / v] : [Math.cos(c.dir), Math.sin(c.dir)];
-      put(c, who);
-      if (c.trailer) put(c.trailer, who);
+      put(c, who, c.h);
+      if (c.trailer) put(c.trailer, who, c.h);
     }
     for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
     // Drivers brake for them, but no harder than a car can. In the air nobody can do a thing.
-    const onRoad = hero.z <= 0 && Math.abs(hero.h) < 0.25;
+    const stands = Math.abs(hero.h) < 0.25 || highways.carries(hero.x, hero.y, hero.h);
+    const onRoad = hero.z <= 0 && stands;
     if (!hero.car && onRoad && !this.inside && !this.travels?.now) {
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
-      list.push({ x: hero.x, y: hero.y, r: 0.4, who });
+      list.push({ x: hero.x, y: hero.y, r: 0.4, who, h: hero.h });
     }
     flow.others = list;
   }
@@ -1997,7 +2038,7 @@ export class World {
     const { hero } = this;
     const [ax, ay, push] = this.towards(wish);
     const below = hero.swims || hero.h < -APART;
-    const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y, below);
+    const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y, below, hero.h);
     hero.swims = water;
     if (water) hero.h *= 0.9;
     const quick = this.style.shoes * (this.now < this.style.awake ? 1.12 : 1);
@@ -2090,8 +2131,8 @@ export class World {
       if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) this.runOver(c, c.vx, c.vy);
     }
     for (const p of this.planes(x, y)) if (inBox(p, x, y, 0.4)) this.runOver(p, p.vx, p.vy);
-    if (!onStreet) return;
     for (const b of this.flow.bodies) {
+      if (Math.abs(b.h - hero.h) > APART) continue;
       if (b.v < HIT || Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 3) continue;
       const box = boxesOf(b).find((o) => inBox(o, x, y, 0.45));
       if (box) this.runOver(box, b.dx * b.v, b.dy * b.v);
@@ -2248,13 +2289,14 @@ export class World {
     for (const r of this.haulers(x, y)) {
       if (Math.abs(r.h - h) < APART) out.push(...boxesOfHauler(r));
     }
+    for (const b of this.flow.bodies) {
+      if (Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 6) continue;
+      if (Math.abs(b.h - h) > APART) continue;
+      if (!this.onRampOf(b, x, y, h)) out.push(...boxesOf(b));
+    }
     if (!onStreet) return out;
     out.push(...this.near.carts.map(boxOfCart));
     out.push(...this.trailers, ...this.tractors(x, y).map(boxOfTractor), ...this.planes(x, y));
-    for (const b of this.flow.bodies) {
-      if (Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 6) continue;
-      if (!this.onRampOf(b, x, y, h)) out.push(...boxesOf(b));
-    }
     return out;
   }
 
@@ -2276,9 +2318,9 @@ export class World {
 
   private steer(car: Loose, wish: Wish) {
     const wreck = car.damage >= 100;
-    const under = this.ground(car.x, car.y, car.h < -APART);
+    const under = this.ground(car.x, car.y, car.h < -APART, car.h);
     if (under.water) return this.sink(car);
-    this.help.street = Math.abs(car.h) < 1 ? this.street(car) : null;
+    this.help.street = this.street(car);
     const rough = driveOf(car) && ["offroad", "pickup", "tractor"].includes(car.vehicle.drive);
     const grip = under.grip * this.grip;
     const drag = under.drag * (rough ? 0.4 : 1);
@@ -2417,9 +2459,9 @@ export class World {
       if (Math.abs(r.h - car.h) > APART) continue;
       if (boxesOfHauler(r).some((b) => collide({ ...car }, b) > 0)) this.outOfYard(r);
     }
-    // What follows is all at street level: over it or under it nothing touches.
-    if (Math.abs(car.h) > APART) return;
     for (const b of [...this.flow.bodies]) {
+      // Over it or under it nothing touches.
+      if (Math.abs(b.h - car.h) > APART) continue;
       if (Math.abs(b.x - car.x) + Math.abs(b.y - car.y) > (b.long + car.long) * 0.8 + 4) continue;
       if (this.onRampOf(b, car.x, car.y, car.h)) continue;
       const boxes = boxesOf(b);
@@ -2436,6 +2478,8 @@ export class World {
       const other = this.outOfTraffic(b);
       if (other) this.meet(car, other, hurt);
     }
+    // What follows is all at street level.
+    if (Math.abs(car.h) > APART) return;
     for (const r of this.tractors(car.x, car.y)) {
       if (collide({ ...car }, boxOfTractor(r)) > 0) this.offField(r);
     }
@@ -2521,7 +2565,7 @@ export class World {
         if (Math.abs(o.h - car.h) < APART) collide(car, o);
       }
     }
-    if (this.ground(car.x, car.y, car.h < -APART).water) this.sink(car);
+    if (this.ground(car.x, car.y, car.h < -APART, car.h).water) this.sink(car);
   }
 
   /** Friction of something that lies or stands on its tyres. */
@@ -2673,6 +2717,7 @@ export class World {
       }
     }
     for (const b of [...this.flow.bodies]) {
+      if (Math.abs(b.h - car.h) > 4) continue;
       if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);
     }
     for (const c of this.loose) {

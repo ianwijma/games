@@ -13,6 +13,7 @@ import {
   type Station,
   Ways,
 } from "../map/index";
+import { type Below, feetOf, layHighway } from "./highways";
 import { bezier, type Dot, Line, rounded } from "./line";
 
 export const ROAD_STREET = ROAD.street;
@@ -37,6 +38,8 @@ export interface Stretch {
   /** Half the width of the road where it is narrowest. */
   half: number;
   line: Line;
+  /** It lies on the deck of a highway on legs, and has one direction only. */
+  deck?: boolean;
 }
 
 export interface Lane {
@@ -50,6 +53,8 @@ export interface Lane {
   count: number;
   /** From the stop line of one junction to where it leaves the other. */
   line: Line;
+  /** A ramp, or the slope of a highway on legs: nobody changes lanes there. */
+  fixed?: boolean;
 }
 
 /** A road that comes out on a junction. */
@@ -259,7 +264,65 @@ export class Roads {
         }
       }
     }
+    for (const { viaducts } of city.islands) {
+      for (const v of viaducts) {
+        for (const p of feetOf(v)) {
+          const r = p.long + p.wide;
+          this.posts.add(p.x - r, p.y - r, p.x + r, p.y + r, p);
+        }
+      }
+    }
+    for (const { viaducts } of city.islands) for (const v of viaducts) layHighway(v, this.below());
   }
+
+  /** What a highway on legs needs from the roads below it. */
+  private below(): Below {
+    return {
+      under: (x, y) => {
+        let best: { stretch: Stretch; s: number } | null = null;
+        let least = 6;
+        for (const stretch of this.near.at(x - 10, y - 10, x + 10, y + 10)) {
+          if (stretch.deck || stretch.road !== ROAD.highway) continue;
+          const { s, off } = stretch.line.nearest(x, y);
+          if (off < least) [best, least] = [{ stretch, s }, off];
+        }
+        return best;
+      },
+      junction: (id) => this.junction(id),
+      newStretch: (line, half, ends) => {
+        const id = this.stretches.length;
+        const made: Stretch = { id, ends, road: ROAD.highway, half, line, deck: true };
+        this.stretches.push(made);
+        const { x, y } = line;
+        this.near.add(Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y), made);
+        return made;
+      },
+      newJunction: (x, y) => {
+        const id = this.spots.length;
+        // Not in `nearJunctions`: nobody on the street has to do with it.
+        this.spots.push({ x, y, arms: [] });
+        const made = { id, x, y, arms: [], reach: 8, lit: false, groups: 1, shift: 0 };
+        this.made[id] = made;
+        return made;
+      },
+      newLane: (own) => ({ id: this.lanes++, ...own }),
+      setLanes: (stretch, lanes) => {
+        this.laneOf.set(stretch.id * 2, lanes);
+        this.laneOf.set(stretch.id * 2 + 1, []);
+      },
+      addTurn: (from, own) => {
+        const list = this.turnsOf.get(from.id) ?? [];
+        list.push({ id: this.turnCount++, ...own });
+        this.turnsOf.set(from.id, list);
+      },
+      addWay: (stretch, way, lanes) => {
+        const key = stretch.id * 2 + (way > 0 ? 0 : 1);
+        this.ups.set(key, [...(this.ups.get(key) ?? []), lanes]);
+      },
+    };
+  }
+  /** Ways up to a highway on legs, per direction of a stretch: what starts at its junction as well. */
+  private readonly ups = new Map<number, Lane[][]>();
 
   /** Cuts the network at its junctions. Roads that end nowhere are left out: nobody turns round there. */
   private link(ways: Ways, halves: Float32Array) {
@@ -592,20 +655,23 @@ export class Roads {
       const [straight, cross] = [ix * to.dx + iy * to.dy, ix * to.dy - iy * to.dx];
       if (straight < -0.94) continue;
       const side = straight > 0.75 ? 0 : cross > 0 ? 1 : -1;
-      const next =
-        side > 0
-          ? out[0]
-          : side < 0
-            ? out[out.length - 1]
-            : out[Math.min(lane.index, out.length - 1)];
-      if (!next) continue;
-      const line = over(lane.line, arm, next.line, to);
-      // The wider the bend, the faster. A big junction has very wide ones.
-      const angle = Math.acos(Math.max(-1, Math.min(1, straight)));
-      const wide = (line.long * 0.7) / Math.max(0.1, angle);
-      const speed = straight > 0.93 ? 30 : Math.max(4.2, Math.min(16, Math.sqrt(3.2 * wide)));
-      const turn = { id: this.turnCount++, junction, from: arm, to, line, next, speed };
-      all.push({ turn, side });
+      const ups = this.ups.get(to.stretch.id * 2 + to.end) ?? [];
+      for (const lanes of [out, ...ups]) {
+        const next =
+          side > 0
+            ? lanes[0]
+            : side < 0
+              ? lanes[lanes.length - 1]
+              : lanes[Math.min(lane.index, lanes.length - 1)];
+        if (!next) continue;
+        const line = over(lane.line, arm, next.line, to);
+        // The wider the bend, the faster. A big junction has very wide ones.
+        const angle = Math.acos(Math.max(-1, Math.min(1, straight)));
+        const wide = (line.long * 0.7) / Math.max(0.1, angle);
+        const speed = straight > 0.93 ? 30 : Math.max(4.2, Math.min(16, Math.sqrt(3.2 * wide)));
+        const turn = { id: this.turnCount++, junction, from: arm, to, line, next, speed };
+        all.push({ turn, side });
+      }
     }
     const allowed = all.filter(({ side }) => {
       if (side === 0 || lane.count === 1) return true;

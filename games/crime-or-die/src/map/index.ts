@@ -61,6 +61,7 @@ export {
 export { TRAM_HALF } from "./tramstop";
 export { along, DRIVE, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";
+export { DECK_HIGH, Highline, RAMP_HALF } from "./viaducts";
 export {
   type Kerb,
   kerbsOf,

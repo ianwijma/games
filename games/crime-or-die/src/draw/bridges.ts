@@ -132,7 +132,7 @@ export function crossingSolids(crossings: Crossing[], widths: Widths): Uint8Arra
     const edge = half + (c.road === ROAD.highway ? 1.4 : 2.8);
     const paint = PAINT[(i * 3 + c.road) % PAINT.length] as Colour;
     // A big road over wide water gets steel bows, a small one stone walls with posts.
-    const bows = c.road <= ROAD.boulevard && len > 70;
+    const bows = c.road <= ROAD.boulevard && len > 70 && !c.below;
     for (const side of [-1, 1]) {
       const b = side * edge;
       // Each side starts where the bank is, also when the road comes in at an angle.

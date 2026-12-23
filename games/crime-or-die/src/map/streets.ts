@@ -26,6 +26,7 @@ import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } 
 import { THEMES } from "./themes";
 import { layTransit } from "./transit";
 import { type District, type Ground, type Label, ROAD, type Widths } from "./types";
+import { layViaducts } from "./viaducts";
 
 const middle = (b: Box, t: number): [number, number] => {
   const u = b.u0 + (b.u1 - b.u0) * t;
@@ -409,6 +410,18 @@ export function layStreets(
     blockDistrict,
     seed: seeds.transit,
   });
+  const small = makeNetwork(whole, crossings, warp, true);
+  const viaducts =
+    plan.theme < 0 && settings.viaducts === true
+      ? layViaducts({
+          roads,
+          streets: small,
+          transit,
+          crossings,
+          widths,
+          gap: numberOf(settings, "interchange-gap"),
+        })
+      : [];
   return {
     index: plan.index,
     blocks,
@@ -417,8 +430,9 @@ export function layStreets(
     districts,
     blockDistrict: Int16Array.from(blockDistrict),
     roads,
-    streets: makeNetwork(whole, crossings, warp, true),
+    streets: small,
     transit,
+    viaducts,
     station,
     labels,
   };

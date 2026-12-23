@@ -463,6 +463,8 @@ class Planner {
     const road = this.ways.road(e);
     if ((this.o.widths[road] as number) < ROOM[system]) return Infinity;
     let cost = (TASTE[system][road] as number) * (this.steep[e] as number);
+    // A highway on legs has no room for rails, below it or above it. They only cross it.
+    if (system !== "bus" && road === ROAD.highway && this.o.settings.viaducts === true) cost *= 9;
     // Lines share their way through the middle, as in a real city.
     if (system !== "bus" && (this.busy[system][e] as number) > 0) cost *= 0.7;
     if (system === "tram" && (this.busy.express[e] as number) > 0) cost *= 3.5;

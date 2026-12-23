@@ -25,7 +25,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const city = (settings: Settings) =>
   makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro", ...settings });
-const cities = ["dusk-4821", "a", "b", "d"].map((seed) => ({ seed, map: city({ seed }) }));
+const cities = ["dusk-4821", "a", "b", "c", "d"].map((seed) => ({ seed, map: city({ seed }) }));
 
 interface Case {
   t: Transit;
