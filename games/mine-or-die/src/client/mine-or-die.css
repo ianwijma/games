@@ -3106,6 +3106,11 @@ button.mod-pick {
   }
 }
 
+/* Every ingredient of a recipe in one line: the desktop's overlay for the keyboard. */
+.mod-need-all {
+  display: none;
+}
+
 /*
  * The desktop panel, option "C: Three columns" (the same query as `DESK_QUERY` in `desk.ts`): one
  * panel above the hotbar, no tabs. The queue in one line, the recipes in three columns with picture
@@ -3224,33 +3229,8 @@ button.mod-pick {
     padding-block: 0;
   }
 
-  /* An ingredient is its picture and have/need; its name shows on hover, above it. */
-  .mod-desk .mod-need-name {
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 3px);
-    translate: -50% 0;
-    z-index: 2;
-    padding: 0 8px;
-    border: 1px solid var(--mod-plate-edge);
-    border-radius: 6px;
-    background: rgb(12 11 10 / 0.95);
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .mod-desk .mod-need:hover .mod-need-name {
-    opacity: 1;
-  }
-
-  /* With the keyboard on a recipe, every ingredient of it is named in place. */
-  .mod-desk .mod-recipe:focus-visible .mod-need-name {
-    position: static;
-    translate: none;
-    padding: 0;
-    border: 0;
-    background: none;
-    opacity: 1;
+  .mod-desk .mod-recipe {
+    position: relative;
   }
 
   /* The player's items: centred, what stands beside them on the right. */
@@ -3338,6 +3318,173 @@ button.mod-pick {
 
   .mod-desk .mod-mlist {
     flex: 0 1 auto;
+  }
+}
+
+/*
+ * A desktop with a mouse: an ingredient is its picture and have/need. Its name shows over it on
+ * hover, and the keyboard's recipe shows them all over its first line: nothing moves. A touch screen
+ * has no hover, and a tap would craft, so there the names stay in view.
+ */
+@media (min-width: 1100px) and (min-height: 640px) and (hover: hover) and (pointer: fine) {
+  .mod-desk .mod-need-name {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 3px);
+    translate: -50% 0;
+    z-index: 2;
+    padding: 0 8px;
+    border: 1px solid var(--mod-plate-edge);
+    border-radius: 6px;
+    background: rgb(12 11 10 / 0.95);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mod-desk .mod-need:hover .mod-need-name {
+    opacity: 1;
+  }
+
+  .mod-desk .mod-recipe:focus-visible .mod-need-all {
+    display: block;
+    position: absolute;
+    top: 1px;
+    right: 4px;
+    z-index: 2;
+    max-width: calc(100% - 8px);
+    padding: 0 8px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    border: 1px solid var(--mod-ink);
+    border-radius: 6px;
+    background: rgb(12 11 10 / 0.95);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 20px;
+    pointer-events: none;
+  }
+}
+
+/*
+ * A low desktop window (1366 x 641): the building is one line, its head beside its slots, so two rows
+ * of recipes always stay in view, with a queue too.
+ */
+@media (min-width: 1100px) and (min-height: 640px) and (max-height: 759px) {
+  .mod-desk,
+  .mod-desk.mod-machine {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .mod-desk .mod-queue {
+    padding-block: 4px;
+  }
+
+  .mod-desk .mod-chips,
+  .mod-desk .mod-qrow {
+    height: 48px;
+  }
+
+  .mod-desk .mod-chip {
+    width: 48px;
+    height: 48px;
+  }
+
+  .mod-desk .mod-recipes {
+    min-height: 103px;
+  }
+
+  .mod-desk.mod-machine .mod-yours {
+    padding-top: 6px;
+  }
+
+  .mod-desk.mod-machine[data-view="machine"]:not([data-store]) .mod-mbuilding {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding-top: 4px;
+  }
+
+  .mod-desk.mod-machine[data-view="machine"]:not([data-store]) .mod-mhead {
+    flex: none;
+    width: 300px;
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+
+  .mod-desk.mod-machine:not([data-store]) .mod-micon {
+    grid-column: 1;
+    grid-row: 1;
+    height: 24px;
+  }
+
+  .mod-desk.mod-machine:not([data-store]) .mod-mtitle {
+    grid-column: 2 / 4;
+    grid-row: 1;
+  }
+
+  .mod-desk.mod-machine:not([data-store]) .mod-status {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+  }
+
+  .mod-desk.mod-machine:not([data-store]) .mod-mbtn {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .mod-desk.mod-machine:not([data-store]) .mod-mclose {
+    order: 2;
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .mod-desk.mod-machine:not([data-store]) .mod-mspace,
+  .mod-desk.mod-machine:not([data-store]) .mod-msum,
+  .mod-desk.mod-machine:not([data-store]) .mod-mhint {
+    display: none;
+  }
+
+  .mod-desk.mod-machine:not([data-store]) .mod-mbody {
+    flex: 1 1 auto;
+  }
+}
+
+/*
+ * A very low phone on its side (667 x 320): the crafter's three inputs, arrow and output stand in
+ * one line beside the items, so the output needs no scrolling.
+ */
+@media (orientation: landscape) and (max-height: 360px) {
+  .mod-machine[data-view="machine"] .mod-mhead {
+    gap: 4px 6px;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mgroup {
+    gap: 2px;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mrow {
+    gap: 4px;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mcell {
+    width: 54px;
+  }
+
+  .mod-machine[data-view="machine"] .mod-mcell .mod-slot {
+    width: 52px;
+    height: 52px;
+  }
+
+  .mod-machine[data-view="machine"] .mod-marrow {
+    width: 44px;
+    margin-top: 4px;
   }
 }
 

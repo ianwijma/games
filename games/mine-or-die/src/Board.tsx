@@ -1014,6 +1014,14 @@ export function Board(props: BoardProps) {
   // The desktop panel always shows the items.
   const desk = useDesk();
   const bagShown = sheetShown && (desk || machineSel !== null || ui.tab === "items");
+  // A pick stays only while its slot is on screen: a resize can take the bag away, and a hotbar tap
+  // would then swap with something you cannot see.
+  useEffect(() => {
+    const u = uiRef.current;
+    if (!bagShown && u.open && u.picked !== null && u.picked >= HOTBAR) {
+      setUi({ ...u, picked: null });
+    }
+  }, [bagShown, setUi]);
   overlayRef.current = menuOpen || worldOpen || playersOpen || overviewOpen || options !== null;
   // What is open, for the sound of opening and closing: the sheet or a machine's panel or another's
   // items (one place on the screen), the menu, the overview, an options menu. None between days.
@@ -1027,8 +1035,9 @@ export function Board(props: BoardProps) {
   soundRef.current.slip = slip;
   // Between days the day-end sequence owns the screen (its report mounts the chat inline): the
   // floating button would sit over the player list. The options menu can open anywhere.
+  // The desktop panel leaves the chat its corner, and Enter opens it over the open inventory (d350).
   useHideChat(
-    sheetShown ||
+    (sheetShown && !desk) ||
       menuOpen ||
       worldOpen ||
       playersOpen ||

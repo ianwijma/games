@@ -3363,6 +3363,8 @@ describe("Board: the machine panel (3A)", () => {
       expect(panel().querySelector(".mod-recipes")).not.toBeNull();
       expect(panel().querySelectorAll(".mod-yours .mod-grid .mod-slot")).toHaveLength(10);
       expect(host.querySelector(".mod-tab")).toBeNull();
+      // The desktop panel leaves the chat its corner (d350); the phone layout hides it (d168).
+      expect(chatHidden()).toBe(false);
       click($('[data-slot="0"]'));
       expect($('[data-slot="0"]').getAttribute("aria-pressed")).toBe("true");
       screen.resize(false);
@@ -3374,6 +3376,26 @@ describe("Board: the machine panel (3A)", () => {
       expect(panel().querySelector(".mod-recipes")).not.toBeNull();
       esc();
       expect(host.querySelector(".mod-machine")).toBeNull();
+    } finally {
+      screen.restore();
+    }
+  });
+
+  it("a pick in the bag is let go when a resize takes the bag away", () => {
+    const screen = deskScreen(false);
+    try {
+      const rig = createRig(1);
+      rig.give(0, "wood", 3);
+      rig.state.players[rig.ids[0] as string]?.inv.splice(5, 1, { item: "stone", n: 2 });
+      const m = mount(1, { rig });
+      click($('button[aria-label="Open inventory"]'));
+      click([...host.querySelectorAll<HTMLButtonElement>(".mod-tab")][1] as HTMLButtonElement);
+      screen.resize(true);
+      click($('[data-slot="5"]'));
+      expect($('[data-slot="5"]').getAttribute("aria-pressed")).toBe("true");
+      screen.resize(false);
+      click($('[data-slot="0"]'));
+      expect(m.act).not.toHaveBeenCalled();
     } finally {
       screen.restore();
     }

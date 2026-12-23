@@ -618,6 +618,11 @@ function RecipeRow({
       {...hold}
     >
       <ItemIcon item={r.output.item} />
+      {!had && (
+        <span className="mod-need-all" aria-hidden="true">
+          {counts.map((c) => ITEM_NAMES[c.item]).join(", ")}
+        </span>
+      )}
       <span className="mod-recipe-text">
         <span className="mod-recipe-name">
           <span className="mod-recipe-title">
