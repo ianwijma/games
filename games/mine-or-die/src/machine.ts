@@ -9,6 +9,7 @@ import { type ItemId, type Stack, stackSize } from "./items";
 import { KINDS, tilesOf } from "./kinds";
 import { M } from "./messages";
 import { type Recipe, recipeOf, recipesFor } from "./recipes";
+import { opens, storePut, storeTake } from "./storage";
 import { SMELTER_COAL_TICKS, TUNING, ticksOf } from "./tuning";
 import type { Action, Building, MachineState, MachineStatus, PlayerHead, World } from "./types";
 import { buildingAt, locate, type WorldView } from "./world";
@@ -200,36 +201,56 @@ export function machineInReach(
   });
 }
 
-/**
- * The machine covering (x, y), when its nearest tile is within reach (the sent tile need not be).
- * Out of reach says "too far" whatever stands there, so a guest cannot find where distant machines
- * are; "not a machine" is only said of a tile in reach.
- */
-export function machineAtTile(
-  world: World,
-  p: Pick<PlayerHead, "x" | "y">,
-  x: number,
-  y: number,
-): { b: Building; m: MachineState } {
-  const b = buildingAt(world, x, y);
-  const m = b ? machineOf(world, b) : undefined;
-  if (b && m) {
-    if (!machineInReach(b, p)) throw new GameError(M.tooFar);
-    return { b, m };
-  }
+/** Refuses a tile without the wanted building: "too far" unless the tile itself is in reach. */
+function noMachine(p: Pick<PlayerHead, "x" | "y">, x: number, y: number): never {
   const dx = x + 0.5 - p.x;
   const dy = y + 0.5 - p.y;
   const reach = TUNING.buildReachTiles;
   throw new GameError(dx * dx + dy * dy <= reach * reach ? M.notAMachine : M.tooFar);
 }
 
-/** Moves what fits of an inventory slot into a machine slot. Not an action in the stats. */
+/**
+ * The building with a panel (a machine, a chest, a mine) covering (x, y), when its nearest tile is
+ * within reach (the sent tile need not be). Out of reach says "too far" whatever stands there, so a
+ * guest cannot find where distant buildings are; "not a machine" is only said of a tile in reach.
+ */
+export function openableAt(
+  world: World,
+  p: Pick<PlayerHead, "x" | "y">,
+  x: number,
+  y: number,
+): Building {
+  const b = buildingAt(world, x, y);
+  if (!b || !opens(b.kind)) noMachine(p, x, y);
+  if (!machineInReach(b, p)) throw new GameError(M.tooFar);
+  return b;
+}
+
+/** `openableAt` for the smelter or crafter itself: a chest or a mine is not one. */
+export function machineAtTile(
+  world: World,
+  p: Pick<PlayerHead, "x" | "y">,
+  x: number,
+  y: number,
+): { b: Building; m: MachineState } {
+  const b = openableAt(world, p, x, y);
+  const m = machineOf(world, b);
+  if (!m) noMachine(p, x, y);
+  return { b, m };
+}
+
+/** Moves what fits of an inventory slot into a machine or chest slot. Not an action in the stats. */
 export function machinePut(
   world: World,
   actor: PlayerId,
   p: PlayerHead,
   a: Extract<Action, { type: "machinePut" }>,
 ): void {
+  const at = openableAt(world, p, a.x, a.y);
+  if (!KINDS[at.kind].works) {
+    storePut(world, at, invOf(world, actor), a);
+    return;
+  }
   const { b, m } = machineAtTile(world, p, a.x, a.y);
   const inv = invOf(world, actor);
   const have = Number.isInteger(a.from) ? inv[a.from] : undefined;
@@ -242,13 +263,18 @@ export function machinePut(
   setSlotCount(m, a.slot, slotCount(m, a.slot) + moved);
 }
 
-/** Moves what fits of a machine slot into the inventory. Not an action in the stats. */
+/** Moves what fits of a machine, chest or mine slot into the inventory. Not an action in the stats. */
 export function machineTake(
   world: World,
   actor: PlayerId,
   p: PlayerHead,
   a: Extract<Action, { type: "machineTake" }>,
 ): void {
+  const at = openableAt(world, p, a.x, a.y);
+  if (!KINDS[at.kind].works) {
+    storeTake(world, at, invOf(world, actor), a.slot);
+    return;
+  }
   const { b, m } = machineAtTile(world, p, a.x, a.y);
   const item = slotItem(b, m, a.slot);
   const n = slotCount(m, a.slot);

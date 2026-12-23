@@ -35,9 +35,10 @@ import {
   type ChunkPart,
   MACHINE_STATUS,
   type MachinePiece,
-  type MachineSlots,
   type MachineWant,
+  type OpenedSlots,
   type ReportRow,
+  type StoreSlots,
 } from "./wire";
 
 const CHUNK = WORLD.chunk;
@@ -319,16 +320,11 @@ function applyReport(cache: AreaCache, d: Record<string, unknown>): boolean {
 
 // -- inventories --------------------------------------------------------------------------------
 
+const validSlot = (slot: unknown): slot is Slot =>
+  slot === null || (isRecord(slot) && isItem(slot.item) && isInt(slot.n, 1, stackSize(slot.item)));
+
 function validSlots(s: unknown): s is Slot[] {
-  return (
-    Array.isArray(s) &&
-    s.length === TUNING.inventorySlots &&
-    s.every(
-      (slot) =>
-        slot === null ||
-        (isRecord(slot) && isItem(slot.item) && isInt(slot.n, 1, stackSize(slot.item))),
-    )
-  );
+  return Array.isArray(s) && s.length === TUNING.inventorySlots && s.every(validSlot);
 }
 
 function applyInventory(cache: AreaCache, d: Record<string, unknown>): boolean {
@@ -360,9 +356,19 @@ export function wantInventory(cache: AreaCache, who: string | null): void {
 
 // -- an opened machine ------------------------------------------------------------------------------
 
-/** The slots of an opened machine as the page keeps them, or null when anything in them is invalid. */
-function validMachine(s: unknown): MachineSlots | null {
+/** A chest's or a mine's slots, or null when anything in them is invalid. */
+function validStore(s: Record<string, unknown>): StoreSlots | null {
+  const { c, ore } = s;
+  if (!Array.isArray(c) || c.length < 1 || c.length > TUNING.chestSlots) return null;
+  if (!c.every(validSlot)) return null;
+  if (ore !== undefined && !isItem(ore)) return null;
+  return { c: c.map((slot) => (slot ? { ...slot } : null)), ...(ore !== undefined && { ore }) };
+}
+
+/** The slots of an opened building as the page keeps them, or null when anything in them is invalid. */
+function validMachine(s: unknown): OpenedSlots | null {
   if (!isRecord(s)) return null;
+  if ("c" in s) return validStore(s);
   const { r, in: fed, f, b, out, t, st } = s;
   const recipe = r === null ? undefined : recipeOf(r);
   if (r !== null && !recipe) return null;

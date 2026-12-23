@@ -1,14 +1,14 @@
 "use client";
 /**
- * The machine panel (spec 3A, "Screens", gate G4 "Machine above items"): in the inventory sheet's
- * place and dark plate style. The machine's slots on top, the player's bag below, the hotbar stays
+ * The machine panel (spec 3A, "Screens", gate G4 "Machine above items"), also a chest's and a mine's
+ * (d324): in the inventory sheet's place and dark plate style. The building's slots on top, the player's bag below, the hotbar stays
  * where it is. A machine with no recipe opens on the recipe list (rows, one tap picks and goes back).
  *
  * It draws what it is given: the streamed slots (`MachineSlots`, see `area/wire.ts`) and the
  * player's items. Every tap and drag goes out through `onSlot` and `onDrag`, the same as the sheet's.
  */
 import { type ReactNode, useRef } from "react";
-import type { MachineSlots } from "../area/wire";
+import { isStore, type MachineSlots, type OpenedSlots, type StoreSlots } from "../area/wire";
 import type { ItemId, Slot } from "../items";
 import { KINDS } from "../kinds";
 import { craftTicks } from "../machine";
@@ -36,7 +36,7 @@ export interface PanelMachine {
   x: number;
   y: number;
   kind: BuildingKind;
-  s: MachineSlots | null;
+  s: OpenedSlots | null;
 }
 
 const CLOSE_ICON = (
@@ -187,6 +187,52 @@ function MachineRow({
   );
 }
 
+/** A chest's stacks, or the one slot of ore a mine holds. */
+function StoreRow({
+  machine,
+  s,
+  mine,
+  ui,
+  onSlot,
+  onDrag,
+}: {
+  machine: PanelMachine;
+  s: StoreSlots;
+  mine: Mine;
+  ui: UiState;
+  onSlot(i: number): void;
+  onDrag: DragStart | undefined;
+}) {
+  const view = viewOf(machine.x, machine.y, machine.kind, s);
+  return (
+    <div className="mod-mrow">
+      <div className="mod-mgroup">
+        {s.c.map((held, i) => {
+          const place = machinePlace(i);
+          const what = held ? `${ITEM_NAMES[held.item]}, ${held.n}` : "empty";
+          const item = held?.item ?? s.ore;
+          return (
+            <Cell
+              // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place; nothing reorders
+              key={i}
+              place={place}
+              slot={held}
+              ui={ui}
+              look={{
+                muted: isMuted(ui, place, mine.inv, view),
+                label: s.ore ? `Ore: ${what}` : `Chest slot ${i + 1}: ${what}`,
+              }}
+              caption={item ? ITEM_NAMES[item] : "Empty"}
+              onSlot={onSlot}
+              onDrag={onDrag}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** The recipes of the machine as rows: name, time, inputs, an arrow, the output. One tap picks. */
 function RecipeRows({
   kind,
@@ -271,6 +317,9 @@ export function MachinePanel({
   useSheetGuard(ref);
   const { s, kind } = machine;
   const name = machineName(kind);
+  // A chest or a mine has slots only: no status, no recipe.
+  const works = KINDS[kind].works !== undefined;
+  const slots = s && !isStore(s) ? s : null;
   const close = (
     <button
       type="button"
@@ -306,7 +355,7 @@ export function MachinePanel({
             <h2 className="mod-mtitle">Pick recipe: {name}</h2>
             {close}
           </header>
-          <RecipeRows kind={kind} current={s?.r ?? null} onPick={onPick} />
+          <RecipeRows kind={kind} current={slots?.r ?? null} onPick={onPick} />
         </>
       ) : (
         <>
@@ -315,29 +364,46 @@ export function MachinePanel({
               <ItemIcon item={kind as ItemId} />
             </span>
             <h2 className="mod-mtitle">{name}</h2>
-            {s && (
-              <span className="mod-status" data-st={s.st} role="status">
-                <span aria-hidden="true">{statusMark(s)}</span> {statusWords(s)}
+            {slots && (
+              <span className="mod-status" data-st={slots.st} role="status">
+                <span aria-hidden="true">{statusMark(slots)}</span> {statusWords(slots)}
               </span>
             )}
             <span className="mod-mspace" />
-            <button type="button" className="mod-mbtn" data-control onClick={() => onList(true)}>
-              Pick recipe
-            </button>
+            {works && (
+              <button type="button" className="mod-mbtn" data-control onClick={() => onList(true)}>
+                Pick recipe
+              </button>
+            )}
             {close}
           </header>
           <div className="mod-mbody" data-scroll="y">
             {s ? (
               <>
-                <MachineRow
-                  machine={machine}
-                  s={s}
-                  mine={mine}
-                  ui={ui}
-                  onSlot={onSlot}
-                  onDrag={onDrag}
-                />
-                <p className="mod-mhint">Your items: tap an item, then a slot</p>
+                {isStore(s) ? (
+                  <StoreRow
+                    machine={machine}
+                    s={s}
+                    mine={mine}
+                    ui={ui}
+                    onSlot={onSlot}
+                    onDrag={onDrag}
+                  />
+                ) : (
+                  <MachineRow
+                    machine={machine}
+                    s={s}
+                    mine={mine}
+                    ui={ui}
+                    onSlot={onSlot}
+                    onDrag={onDrag}
+                  />
+                )}
+                <p className="mod-mhint">
+                  {kind === "mine"
+                    ? "Tap the ore to take it. Your items:"
+                    : "Your items: tap an item, then a slot"}
+                </p>
                 <BagGrid inv={mine.inv} ui={ui} onSlot={onSlot} onDrag={onDrag} />
               </>
             ) : (

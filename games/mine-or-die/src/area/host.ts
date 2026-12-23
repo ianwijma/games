@@ -7,12 +7,13 @@
 import { GameError, type PlayerId } from "@games/game";
 import { AREA_PIECE_BYTES } from "@games/realtime";
 import { shownStatus } from "../jam";
-import { machineAtTile, machineInReach, machineOf, recipeIn } from "../machine";
+import { machineInReach, machineOf, openableAt, recipeIn } from "../machine";
 import { M } from "../messages";
 import { createOverviewDelivery, type OverviewDelivery, type OverviewOut } from "../overview";
+import { storedSlots } from "../storage";
 import { TUNING } from "../tuning";
 import type { Action, Building, Head, MachineState, PlayerHead, World } from "../types";
-import { buildingAt } from "../world";
+import { buildingAt, locate } from "../world";
 import { invOf } from "../worldstate";
 import { beltNews, dropChunk, newBeltSeat, packBelts } from "./beltsend";
 import { diffContent, encodeContent, fullPart, packChunk, parseKey } from "./chunk";
@@ -33,6 +34,7 @@ import {
   type Json,
   type MachinePiece,
   type MachineSlots,
+  type OpenedSlots,
   pieceBytes,
 } from "./wire";
 
@@ -292,19 +294,18 @@ export function area(
     }
   }
 
-  // An opened machine: its slots to the opener only, as they change, at most every `invMinTicks`.
-  // It closes (`s: null`) out of reach, when that building is gone or another stands there, and at
+  // An opened machine, chest or mine: its slots to the opener only, as they change (by hand, by an
+  // arm, by a mine), at most every `invMinTicks`. It closes (`s: null`) out of reach, when that building is gone or another stands there, and at
   // the day's end; nothing more is sent after.
   if (s.mcOpen !== null && !full()) {
     const open = s.mcOpen;
     const b = buildingAt(world, open.x, open.y);
-    const m = b && b.id === open.id ? machineOf(world, b) : undefined;
-    if (!b || !m || !me || head.phase !== "day" || !machineInReach(b, me)) {
+    const slots = b && b.id === open.id ? openedSlots(world, b) : null;
+    if (!b || !slots || !me || head.phase !== "day" || !machineInReach(b, me)) {
       s.mcOpen = null;
       s.mcSent = null;
       add([{ k: "mc", id: open.id, x: open.x, y: open.y, s: null } satisfies MachinePiece]);
     } else {
-      const slots = machineSlots(world, b, m);
       const json = JSON.stringify(slots);
       if (json !== s.mcSent && A.ticks - s.mcAt >= TUNING.invMinTicks) {
         s.mcSent = json;
@@ -462,9 +463,20 @@ export function machineSlots(world: World, b: Building, m: MachineState): Machin
   };
 }
 
+/** What the opener sees of the building: a machine's slots, or a chest's or a mine's; else null. */
+function openedSlots(world: World, b: Building): OpenedSlots | null {
+  const m = machineOf(world, b);
+  if (m) return machineSlots(world, b, m);
+  const c = storedSlots(world, b);
+  if (!c) return null;
+  const { key, index } = locate(b.x, b.y);
+  const ore = world.chunks[key]?.mine?.[index]?.ore;
+  return b.kind === "mine" && ore ? { c, ore } : { c };
+}
+
 /**
- * The action `openMachine`: the machine at (x, y) is sent to the opener, on change, while in reach.
- * It replaces an open inventory (a seat has one thing open).
+ * The action `openMachine`: the machine, chest or mine at (x, y) is sent to the opener, on change,
+ * while in reach. It replaces an open inventory (a seat has one thing open).
  */
 export function openMachine(
   world: World,
@@ -472,7 +484,7 @@ export function openMachine(
   p: PlayerHead,
   a: Extract<Action, { type: "openMachine" }>,
 ): void {
-  const { b } = machineAtTile(world, p, a.x, a.y);
+  const b = openableAt(world, p, a.x, a.y);
   // The page tapped a building it saw; another one on the tile now is not the one it means.
   if (b.id !== a.id) throw new GameError(M.machineReplaced);
   const s = seatAreaOf(world, actor);

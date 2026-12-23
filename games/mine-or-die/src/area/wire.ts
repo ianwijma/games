@@ -12,7 +12,7 @@
 
 import type { GameSaves } from "@games/game";
 import { relayMessageBytes } from "@games/realtime";
-import type { Slot } from "../items";
+import type { ItemId, Slot } from "../items";
 import type { RecipeId } from "../recipes";
 import type { MachineStatus } from "../types";
 
@@ -165,14 +165,33 @@ export interface MachineSlots {
   st: MachineStatus;
 }
 
-/** An opened machine, to its opener only. `s: null`: the host closed it (out of reach, or the building is gone). */
+/** What the host streams about an opened chest or mine: its slots (a mine has one, the ore it holds). */
+export interface StoreSlots {
+  c: Slot[];
+  /** The ore a mine takes; absent for a chest. */
+  ore?: ItemId;
+  // Never sent: a machine's fields, so that `OpenedSlots` can be read without narrowing first.
+  r?: undefined;
+  in?: undefined;
+  out?: undefined;
+  st?: undefined;
+}
+
+export type OpenedSlots = MachineSlots | StoreSlots;
+
+export const isStore = (s: OpenedSlots): s is StoreSlots => "c" in s;
+
+/**
+ * An opened machine, chest or mine, to its opener only. `s: null`: the host closed it (out of reach,
+ * or the building is gone).
+ */
 export interface MachinePiece {
   k: "mc";
   /** The building's id and its origin tile. */
   id: number;
   x: number;
   y: number;
-  s: MachineSlots | null;
+  s: OpenedSlots | null;
 }
 
 /** The building a page wants open: its id and its origin tile. */

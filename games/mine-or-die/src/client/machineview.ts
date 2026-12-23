@@ -3,7 +3,7 @@
  * their items and counts, the status in words, the progress of the craft and the seconds a coal has
  * left. Read from the streamed `MachineSlots`; nothing here changes anything.
  */
-import type { MachineSlots } from "../area/wire";
+import { isStore, type MachineSlots, type OpenedSlots } from "../area/wire";
 import type { ItemId } from "../items";
 import { KINDS } from "../kinds";
 import { MUCH_COAL, MUCH_ORE, MUCH_STONE } from "../labels";
@@ -22,12 +22,12 @@ export function stateOf(s: MachineSlots): MachineState {
   return m;
 }
 
-/** The machine as the tap and drag rules see it. */
-export const viewOf = (x: number, y: number, kind: BuildingKind, s: MachineSlots): MachineView => ({
+/** The opened building as the tap and drag rules see it. */
+export const viewOf = (x: number, y: number, kind: BuildingKind, s: OpenedSlots): MachineView => ({
   x,
   y,
   kind,
-  state: stateOf(s),
+  ...(isStore(s) ? { store: s.c } : { state: stateOf(s) }),
 });
 
 export const recipeOfSlots = (s: MachineSlots): Recipe | undefined =>
