@@ -287,7 +287,7 @@ function tidy(s, raw) {
     return Number.isFinite(n) ? Math.min(s.max, Math.max(s.min, n)) : s.value;
   }
   if (s.kind === "toggle") return raw === true || raw === "yes" ? true : raw === false || raw === "no" ? false : s.value;
-  if (s.kind === "choice") return s.options.some((o) => o.value === raw) ? raw : s.value;
+  if (s.kind === "choice") return s.options.some((o) => o.value === raw) || (s.more && new RegExp(`^(${s.more.pattern})$`).test(raw)) ? raw : s.value;
   return typeof raw === "string" && raw.trim() !== "" ? raw.trim().slice(0, 60) : s.value;
 }
 const presetOf = (name) => D.presets.find((p) => p.name.toLowerCase() === String(name).toLowerCase());
@@ -458,9 +458,14 @@ function settingRow(s) {
     };
     control.append(slider, box);
   } else if (s.kind === "choice") {
-    const pick = el("select", { id }, ...s.options.map((o) => el("option", { value: o.value, textContent: `${o.label} (${o.value})` })));
+    const known = s.more ? [...s.options, { value: s.more.example, label: s.more.label }] : s.options;
+    const pick = el("select", { id }, ...known.map((o) => el("option", { value: o.value, textContent: `${o.label} (${o.value})` })));
     pick.onchange = () => set(pick.value);
-    put = (v) => (pick.value = v);
+    put = (v) => {
+      // A floor deeper than the example, from a link.
+      if (!known.some((o) => o.value === v)) pick.append(el("option", { value: v, textContent: `${s.more?.label ?? ""} (${v})` }));
+      pick.value = v;
+    };
     control.append(pick);
   } else if (s.kind === "toggle") {
     const check = el("input", { type: "checkbox", id });

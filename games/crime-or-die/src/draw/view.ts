@@ -17,6 +17,8 @@ import {
   type Place,
   type Settings,
   type Step,
+  type Storeys,
+  storeysAt,
   type Terrain,
   type Totals,
   type Transit,
@@ -142,7 +144,7 @@ interface Layer {
   mesh: Mesh;
   bounds: Bounds;
 }
-/** Something you only see when you look at its floor, or at one above it. See `LEVELS`. */
+/** Something you only see when you look at its floor, or at one above it. See `map/floors.ts`. */
 interface Stacked extends Layer {
   floor: number;
 }
@@ -166,6 +168,8 @@ const BIG_THINGS = 9000;
 /** The same for tram stops, poles and stairs, and for trams and buses. */
 const STOPS = 2600;
 const RIDES = 1600;
+/** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
+const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 const PATCHES_PER_FRAME = 5;
 const KEEP_PATCHES = 260;
 
@@ -520,6 +524,13 @@ export class CityView {
       this.camera.y + (py - this.canvas.clientHeight / 2) * scale,
     ];
   }
+  /** The floors of what is on the screen now, for the lift. */
+  storeys(): Storeys[] {
+    const { clientWidth, clientHeight } = this.canvas;
+    const [[x0, y0], [x1, y1]] = [this.toMap(0, 0), this.toMap(clientWidth, clientHeight)];
+    return storeysAt(this.transit, { x0, y0, x1, y1 }, floorOf(this.look));
+  }
+
   /** How high the camera hangs. Far away with a narrow lens nothing leans, close by it does a lot. */
   private eye(): number {
     const lens = 0.06 + (numberOf(this.look, "building-lean") / 100) * 1.3;
@@ -607,7 +618,6 @@ export class CityView {
     const day = lightAt(numberOf(look, "time-of-day"));
     // Under the ground you do not see the street. A trace of it stays, to know where you are.
     const floor = floorOf(look);
-    const seen = (l: Stacked) => isSeen(l.floor, floor);
     const faint = floor < 0 ? 0.09 : 1;
     let { tint, dark } = day;
     if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
@@ -720,15 +730,15 @@ export class CityView {
         if (visible(s.bounds) && isSeen(s.floor, Math.max(0, floor))) solids.push(s.mesh);
       }
     }
-    const ride = (): Mesh => {
-      const data = this.rides.at(this.moment, view, floor);
+    const ride = (wanted: (own: number) => boolean): Mesh => {
+      const data = this.rides.at(this.moment, view, wanted);
       this.riding.count = data.byteLength / SOLID_BYTES;
       gl.bindBuffer(gl.ARRAY_BUFFER, this.riding.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       return this.riding;
     };
     const riding = on("show-cars") && camera.height < RIDES;
-    if (riding && floor >= 0) solids.push(ride());
+    if (riding && floor >= 0) solids.push(ride((own) => isSeen(own, floor)));
     if (on("show-shadows")) {
       // All shadows lie at one height, so where two overlap it does not get darker.
       for (const program of [this.programs.shadow, this.programs.solidShadow]) {
@@ -793,21 +803,26 @@ export class CityView {
       // The metro lies over all that, in the light of its own lamps.
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.BLEND);
-      [tint, dark] = [[1.12, 1.04, 1], 1];
-      begin(this.programs.solid);
       this.metro();
-      for (const m of this.below) {
-        if (seen(m) && near(m.bounds)) copies(m.mesh, this.box.count);
-      }
-      if (riding) copies(ride(), this.box.count);
-      if (on("show-people") && camera.height < numberOf(look, "detail-distance")) {
+      const people = on("show-people") && camera.height < numberOf(look, "detail-distance");
+      // The floor you are on is lit. What lies deeper is darker, so one is never mistaken for the other.
+      for (const lit of [true, false]) {
+        const wanted = (own: number) => isSeen(own, floor) && (own === floor) === lit;
+        const lamps = lit ? 1 : floor === -1 ? UNDER_HALLS : DEEPER;
+        [tint, dark] = [[1.12 * lamps, 1.04 * lamps, lamps], lamps];
+        begin(this.programs.solid);
+        for (const m of this.below) {
+          if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, this.box.count);
+        }
+        if (riding) copies(ride(wanted), this.box.count);
+        if (!people) continue;
         const p = begin(this.programs.sprite);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.sheet);
         gl.uniform1i(p.at("uSheet"), 0);
         gl.uniform1f(p.at("uGrow"), 1);
         for (const w of this.waiting) {
-          if (seen(w) && near(w.bounds)) copies(w.mesh, this.square.count);
+          if (wanted(w.floor) && near(w.bounds)) copies(w.mesh, this.square.count);
         }
       }
     }

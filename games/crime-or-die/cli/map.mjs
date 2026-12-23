@@ -230,7 +230,7 @@ const commands = {
         s.kind === "number"
           ? `${s.value} ${s.unit ?? ""} (${s.low} to ${s.high}, at most ${s.max})`
           : s.kind === "choice"
-            ? `${s.value} (${s.options.map((o) => o.value).join(", ")})`
+            ? `${s.value} (${[...s.options.map((o) => o.value), ...(s.more ? [`${s.more.example}…`] : [])].join(", ")})`
             : String(s.value);
       console.log(`--${s.name.padEnd(32)} ${s.group}: ${s.label}. ${range}`);
     }

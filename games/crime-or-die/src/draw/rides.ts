@@ -51,7 +51,7 @@ interface Service {
   count: number;
   /** From 0 to 1: how far the first one is on its way to where the next one starts. */
   start: number;
-  /** On which floor you see it. See `LEVELS`. */
+  /** On which floor you see it. See `map/floors.ts`. */
   floor: number;
   /** Where its line ends, for who follows it. */
   towards: string;
@@ -117,7 +117,7 @@ export class Rides {
         count: Math.max(1, Math.round(time / t.every[system])),
         // Lines that share a road do not all leave at the same moment.
         start: (this.services.length * 0.618) % 1,
-        floor: floorOfLine(line, t.lines),
+        floor: floorOfLine(line),
         towards: names ? `${names[0]?.name} – ${names[names.length - 1]?.name}` : "",
         ground: (x, y) => heightAt(terrain, x, y),
       });
@@ -158,11 +158,11 @@ export class Rides {
     return route.spot(at);
   }
 
-  /** Every tram, train and bus on the screen that you see on a floor. `now` in seconds. */
-  at(now: number, view: Bounds, floor: number): Uint8Array<ArrayBuffer> {
+  /** Every tram, train and bus on the screen, of the floors you ask for. `now` in seconds. */
+  at(now: number, view: Bounds, wanted: (floor: number) => boolean): Uint8Array<ArrayBuffer> {
     this.out.out.clear();
     for (const s of this.services) {
-      if (!isSeen(s.floor, floor)) continue;
+      if (!wanted(s.floor)) continue;
       for (let k = 0; k < s.count; k++) {
         const [leg, at] = this.state(s, k, now);
         const middle = this.spot(leg, at);

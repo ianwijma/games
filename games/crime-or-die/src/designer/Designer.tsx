@@ -16,10 +16,12 @@ import {
   GENERATOR_VERSION,
   type Label,
   LOOK_SETTINGS,
+  landOn,
   MAP_SETTINGS,
   PRESETS,
   type Preset,
   type Settings,
+  type Storeys,
   Trips,
   toQuery,
   type Value,
@@ -29,7 +31,7 @@ import { type Picked, StopBoard, stopAt } from "./board";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
 import { Icons } from "./icons";
-import { FollowBar, type Followed, Lift, levelsOf } from "./lift";
+import { FollowBar, type Followed, Lift } from "./lift";
 import { Menu, NamePopup, SurePopup } from "./popups";
 import { Scores, type Tour, TourBar } from "./scores";
 import {
@@ -187,6 +189,8 @@ function Studio({ link }: { link: FromLink }) {
   const [trip, setTrip] = useState<Trip | null>(null);
   /** What the camera stays with. */
   const [followed, setFollowed] = useState<Followed | null>(null);
+  /** The floors of what is on the screen. Changes when you move over the map. */
+  const [storeys, setStoreys] = useState<Storeys[]>([]);
   /** Plans trips over this map. Made when someone plans the first one. */
   const trips = useRef<Trips | null>(null);
   /** What a tap on the map does: it opens a board, or fills in a trip. */
@@ -259,12 +263,6 @@ function Studio({ link }: { link: FromLink }) {
     return true;
   }, [saveSoon]);
 
-  /** The floors of this map. The city only changes together with `info`. */
-  const levels = useMemo(
-    () => levelsOf(info ? (city.current?.islands.map((i) => i.transit) ?? []) : []),
-    [info],
-  );
-
   const run = useCallback(
     (settings: Settings, history: "push" | "keep", fit: boolean, sure = false) => {
       const v = view.current;
@@ -322,6 +320,12 @@ function Studio({ link }: { link: FromLink }) {
             setDrift({ was: promised.current, now: step.city.code });
           }
           promised.current = null;
+          // The new map can have fewer metro lines than the floor you were on.
+          const level = landOn(v.transit, latest.current);
+          if (level !== latest.current["show-level"]) {
+            latest.current = { ...latest.current, "show-level": level };
+            setValues((s) => ({ ...s, "show-level": level }));
+          }
           setInfo({
             code: step.city.code,
             ms: data.ms,
@@ -367,6 +371,7 @@ function Studio({ link }: { link: FromLink }) {
     let frame = 0;
     let last = performance.now();
     let since = last;
+    let looked = 0;
     let count = 0;
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop);
@@ -390,6 +395,11 @@ function Studio({ link }: { link: FromLink }) {
       if (field && document.activeElement !== field) {
         const text = spotText(v.camera);
         if (field.value !== text) field.value = text;
+      }
+      if (now - looked > 200) {
+        looked = now;
+        const next = v.storeys();
+        setStoreys((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
       }
       if (now - since > 500) {
         setFps(Math.round((count * 1000) / (now - since)));
@@ -1066,7 +1076,7 @@ function Studio({ link }: { link: FromLink }) {
         </div>
         {info && (
           <Lift
-            levels={levels}
+            storeys={storeys}
             value={String(values["show-level"])}
             onChange={(value) => change("show-level", value)}
           />

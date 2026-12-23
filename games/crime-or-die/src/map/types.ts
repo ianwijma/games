@@ -439,6 +439,11 @@ export interface TransitLine {
   name: string;
   /** For those: the name of that island. */
   to?: string;
+  /**
+   * For the metro: how many lines can lie above it. No two on an island have the same, so each has a
+   * depth and a floor of its own, and they never meet. 0 for everything else.
+   */
+  layer: number;
   /** x, y in pairs, from end to end. */
   path: Float32Array;
   /** Numbers in `Transit.stops`, in order. */

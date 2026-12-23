@@ -533,6 +533,8 @@ place decide which plans fit. Two in a row are never the same.
   legs that never stand in a street. No house or tree stands under it. A tram, or an
   elevated train without room for a loop, changes track before its last stop. A bus
   turns on the junction.
+- **Metro depth (decision 192):** every line on an island has a depth of its own, 5 m below
+  the one above it, so tunnels never meet. A line through the sea is as deep on both sides.
 - **Bends:** part of a circle. Trams at least 10 m, elevated trains 14 m, metro tunnels
   45 m where that fits. Two corners close to each other become one bend.
 - **Driving (decisions 186, 187):** everything speeds up and brakes slowly, about 1 metre

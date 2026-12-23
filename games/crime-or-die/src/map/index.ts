@@ -1,6 +1,15 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { DESIGNS, type Design, type Part } from "./designs";
+export {
+  type Floor,
+  floorOf,
+  floorOfLine,
+  isSeen,
+  landOn,
+  type Storeys,
+  storeysAt,
+} from "./floors";
 export { Assembly, generate, makeCity } from "./generate";
 export { type Journey, type Leg, type Place as TripPlace, Trips } from "./journey";
 export { LANDMARK_SPOT } from "./landmarks";
@@ -9,7 +18,6 @@ export { Ways } from "./network";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
 export {
-  floorOfLine,
   HALF_METRO,
   holesIn,
   inStation,

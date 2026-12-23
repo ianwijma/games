@@ -61,7 +61,7 @@ export function undergroundSolids(t: Transit): Below[] {
   const floors = new Map<number, Solids>();
   /** The floor of a line: its tunnels and its platforms. */
   const deepOf = (line: TransitLine): Solids => {
-    const floor = floorOfLine(line, t.lines);
+    const floor = floorOfLine(line);
     const own = floors.get(floor) ?? new Solids();
     floors.set(floor, own);
     return own;
@@ -531,7 +531,7 @@ export function waiting(t: Transit, terrain: Terrain): Below[] {
         const [x, y] = onMap(s, a, b);
         const { colours, width, depth, cell } = look as NonNullable<typeof look>;
         const colour = colours[Math.floor(dice * 997) % colours.length] as Colour;
-        const floor = f.z > low + 2.4 ? -1 : floorOfLine(line, t.lines);
+        const floor = f.z > low + 2.4 ? -1 : floorOfLine(line);
         const to = floors.get(floor) ?? new Packer();
         floors.set(floor, to);
         // A picture stands on the ground where it is, a station on that of its middle.

@@ -2,7 +2,7 @@
  * The lines over the map, like the map on the wall of a station: a colour per line, a white dot per
  * stop. Always as thick on the screen, however far away you are.
  */
-import { type Leg, onMap, type Transit, type TransitLine } from "../map/index";
+import { floorOfLine, type Leg, onMap, type Transit, type TransitLine } from "../map/index";
 import type { Colour } from "./solids";
 import { lineColour } from "./transit";
 
@@ -215,9 +215,12 @@ export function drawStopSigns(
       }
     }
     c.font = "700 13px system-ui, sans-serif";
-    t.stops.forEach((s) => {
+    // On the floor of a line only the stations of that line have their name.
+    const here = floor < -1 ? t.lines.filter((l) => floorOfLine(l) === floor) : null;
+    t.stops.forEach((s, n) => {
       const metro = s.system === "metro";
       if (metro !== under || (!under && (s.system === "express" || height > 230))) return;
+      if (here && !here.some((l) => l.stops.includes(n))) return;
       const [x, y] = to(s.x, s.y);
       sign(x, y, [[s.name, "rgba(20, 54, 95, 0.95)", "#fff"]]);
     });

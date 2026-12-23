@@ -499,18 +499,25 @@
   border-radius: 2px;
   background: #6d6084;
 }
-.cod-lift i[data-below] {
-  background: #44395a;
-}
 .cod-lift i[data-on] {
   background: var(--amber);
 }
+.cod-lift small {
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 400;
+}
 .cod-designer .cod-lift button {
-  min-height: 48px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  height: 54px;
   padding: 0;
   border: 0;
   background: none;
   font-size: 16px;
+  line-height: 1;
 }
 .cod-designer .cod-lift button:disabled {
   opacity: 0.3;

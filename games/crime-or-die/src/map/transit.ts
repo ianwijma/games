@@ -310,7 +310,7 @@ class Planner {
         const station = stationAt(transit, stop, n);
         return station ? [{ at: along(line.path, station.x, station.y), station }] : [];
       });
-      const high = { metro: depthOf(line, lines), express: EXPRESS_HIGH, tram: 0 }[line.system];
+      const high = { metro: depthOf(line), express: EXPRESS_HIGH, tram: 0 }[line.system];
       const long = lengthOf(line.path);
       line.rails = railsOf(line.path, long, halts, line.system, high, this.o.terrain);
     });
@@ -800,6 +800,7 @@ class Planner {
     const line: TransitLine = {
       system,
       name,
+      layer: 0,
       path,
       stops: mine.map((m) => m.stop),
       parts: Float32Array.from(parts),
@@ -969,6 +970,11 @@ class Planner {
         (k, i, all) => k >= 0 && k !== all[i - 1],
       );
     });
+    // The depths that the lines through the sea leave free, from the top down.
+    const straits = this.straits().filter((s) => s.layer > 0);
+    const free = Array.from({ length: count + straits.length }, (_, layer) => layer).filter(
+      (layer) => !straits.some((s) => s.layer === layer),
+    );
     ways.forEach((fixed, n) => {
       const list: number[] = [];
       fixed.forEach((k, i) => {
@@ -985,11 +991,10 @@ class Planner {
         list.push(k);
       });
       for (const k of list) if (!stations.includes(k)) stations.push(k);
-      this.tunnel(`M${n + 1}`, list);
+      this.tunnel(`M${n + 1}`, list, free[n] as number);
     });
-    // Through the sea to the next island. The one there digs the other half, if it has a metro.
-    this.straits().forEach(({ head, half, other }) => {
-      if (!systemsOf(settings, this.o.seed, other).includes("metro")) return;
+    // Through the sea to the next island. The one there digs the other half.
+    straits.forEach(({ head, half, other, layer }) => {
       let [near, least] = [-1, Infinity];
       for (const k of stations) {
         const [dx, dy] = [this.ways.x(k) - head[0], this.ways.y(k) - head[1]];
@@ -1006,7 +1011,7 @@ class Planner {
       }
       const list = last >= 0 && !stations.includes(last) ? [near, last] : [near];
       if (list.length > 1) stations.push(last);
-      this.tunnel("X", list, { spot: half, to: other.name });
+      this.tunnel("X", list, layer, { spot: half, to: other.name });
     });
     this.dig();
   }
@@ -1031,7 +1036,7 @@ class Planner {
           before ??= this.stations.find((t) => t.stop === o)?.plan;
         }
         const [dx, dy] = this.heading.get(`${l} ${stop}`) ?? [s.dx, s.dy];
-        const depth = depthOf(line, this.lines);
+        const depth = depthOf(line);
         return [
           {
             base: this.baseOf(stop, l, s.x, s.y, dx, dy),
@@ -1045,7 +1050,26 @@ class Planner {
       const kerbs = this.beside.flatMap((kerb, index) =>
         kerb.stop === stop ? [{ kerb, index }] : [],
       );
-      const dug = digStation(sites, kerbs, terrain, this.art, before, used);
+      const build = (lines: Site[]) => {
+        const stairs = new Map(used);
+        const made = digStation(lines, kerbs, terrain, this.art, before, stairs);
+        // A line without a stop here, that has too few others left to be of any use.
+        const lost = sites.some((s) => needs(s) && !made.some((o) => o.line === s.base.line));
+        return { made, stairs, lost };
+      };
+      const needs = ({ base }: Site): boolean => {
+        const line = this.lines[base.line] as TransitLine;
+        return line.stops.length <= (line.to === undefined ? 2 : 1);
+      };
+      let best = build(sites);
+      for (const out of best.lost ? sites.filter((s) => !needs(s)) : []) {
+        const other = build(sites.filter((s) => s !== out));
+        if (other.lost) continue;
+        best = other;
+        break;
+      }
+      const dug = best.made;
+      for (const [kerb, way] of best.stairs) used.set(kerb, way);
       this.stations.push(...dug);
       // A line for which there is no room goes through without stopping.
       this.lines.forEach((line, l) => {
@@ -1072,7 +1096,12 @@ class Planner {
   }
 
   /** One line under the ground through these junctions, and on to a spot at sea. */
-  private tunnel(name: string, all: number[], out?: { spot: Point; to: string }) {
+  private tunnel(
+    name: string,
+    all: number[],
+    layer: number,
+    out?: { spot: Point; to: string },
+  ) {
     // Where nobody can get to the street, no train stops.
     const list = all.filter((k) => {
       const [x, y] = [this.ways.x(k), this.ways.y(k)];
@@ -1111,6 +1140,7 @@ class Planner {
     this.lines.push({
       system: "metro",
       name,
+      layer,
       path: line,
       stops,
       parts: new Float32Array(0),
@@ -1147,19 +1177,36 @@ class Planner {
     return found;
   }
 
-  /** The straits to the next big islands: where the bridge lands here, and the middle of the water. */
-  private straits(): { head: Point; half: Point; other: Plan }[] {
-    const { bridges, plan, plans } = this.o;
-    const seen = new Set<number>();
+  /**
+   * The straits to the next big islands: where the bridge lands here, and the middle of the water. When
+   * both sides have a metro, also how deep its tunnel lies, or else 0. Both islands work out the same
+   * depth, and no other line lies at that depth on either of them. The depth right below the street is
+   * kept free for a line that stays on the island.
+   */
+  private straits(): { head: Point; half: Point; other: Plan; layer: number }[] {
+    const { bridges, plan, plans, settings, seed } = this.o;
+    const taken = plans.map((p) =>
+      systemsOf(settings, seed, p).includes("metro") ? new Set([0]) : null,
+    );
+    const seen = new Set<string>();
     return bridges.flatMap(({ from, to, line, road }) => {
-      if (road !== ROAD.highway || (from !== plan.index && to !== plan.index)) return [];
-      const other = from === plan.index ? to : from;
-      if (seen.has(other)) return [];
-      seen.add(other);
+      const key = `${Math.min(from, to)} ${Math.max(from, to)}`;
+      if (road !== ROAD.highway || seen.has(key)) return [];
+      seen.add(key);
+      const [here, there] = [taken[from], taken[to]];
+      let layer = 0;
+      if (here && there) {
+        do layer++;
+        while (here.has(layer) || there.has(layer));
+        here.add(layer);
+        there.add(layer);
+      }
+      if (from !== plan.index && to !== plan.index) return [];
       const n = line.length / 3;
       const at = (i: number): Point => [line[i * 3] as number, line[i * 3 + 1] as number];
       const head = at(from === plan.index ? 0 : n - 1);
-      return [{ head, half: at(Math.floor(n / 2)), other: plans[other] as Plan }];
+      const other = plans[from === plan.index ? to : from] as Plan;
+      return [{ head, half: at(Math.floor(n / 2)), other, layer }];
     });
   }
 

@@ -1,83 +1,67 @@
 /**
- * The lift: goes up and down through the floors of the map, and takes off everything above the one you
- * are on. And the sign that says which tram, train or bus the camera stays with.
+ * The lift: goes up and down through the floors of what is on the screen, and takes off everything above
+ * the one you are on. And the sign that says which tram, train or bus the camera stays with.
  */
 import type { Colour } from "../draw/solids";
-import { floorOfLine, LEVELS, type Transit, titleOf } from "../map/index";
+import type { Storeys } from "../map/index";
 
-export interface Level {
-  value: string;
-  floor: number;
-  name: string;
-}
-
-/** The floors this map has, from the top down. */
-export function levelsOf(transit: Transit[]): Level[] {
-  const has = (system: string) => transit.some((t) => t.lines.some((l) => l.system === system));
-  const over = has("express");
-  const halls = transit.some((t) => t.stations.some((s) => s.plan === "hall-below"));
-  /** Per floor below the street: which lines run there. */
-  const below = new Map<number, Set<string>>();
-  for (const t of transit) {
-    for (const line of t.lines) {
-      if (line.system !== "metro") continue;
-      const floor = floorOfLine(line, t.lines);
-      const name = line.to === undefined ? titleOf(line) : "Island line";
-      below.set(floor, (below.get(floor) ?? new Set()).add(name));
-    }
-  }
-  return LEVELS.flatMap(({ value, floor, name }): Level[] => {
-    if (floor === 3) return [{ value, floor, name: over ? name : "Street" }];
-    if (floor >= 0) return over && (floor !== 1 || halls) ? [{ value, floor, name }] : [];
-    if (floor === -1) return below.size > 0 ? [{ value, floor, name }] : [];
-    const lines = below.get(floor);
-    return lines ? [{ value, floor, name: [...lines].sort().join(", ") }] : [];
-  });
-}
+/** With more floors than this there is a number instead of a stripe for each. */
+const STRIPES = 12;
 
 export function Lift({
-  levels,
+  storeys,
   value,
   onChange,
 }: {
-  levels: Level[];
+  storeys: Storeys[];
   value: string;
   onChange: (value: string) => void;
 }) {
-  if (levels.length < 2) return null;
+  const all = storeys.flatMap((of) => of.floors.map((floor) => ({ ...floor, of })));
+  if (all.length < 2) return null;
   const at = Math.max(
     0,
-    levels.findIndex((l) => l.value === value),
+    all.findIndex((f) => f.value === value),
   );
-  const go = (step: number) => {
-    const next = levels[at + step];
-    if (next) onChange(next.value);
+  const here = all[at];
+  const floors = here?.of.floors ?? [];
+  const step = (by: number, sign: string, label: string) => {
+    const next = all[at + by];
+    // Out of the metro to the street, or the other way: then the button says where it goes.
+    const out = next && next.of !== here?.of ? next.of.name : null;
+    return (
+      <button
+        type="button"
+        aria-label={out ? `${label}, to: ${out}` : label}
+        disabled={!next}
+        onClick={() => next && onChange(next.value)}
+      >
+        {by < 0 && sign}
+        {out && <small>{out}</small>}
+        {by > 0 && sign}
+      </button>
+    );
   };
   return (
     <div className="cod-lift">
-      <button type="button" aria-label="One floor up" disabled={at === 0} onClick={() => go(-1)}>
-        ▲
-      </button>
+      {step(-1, "▲", "One floor up")}
       <p aria-live="polite">
-        {levels[at]?.name}
-        <span aria-hidden="true">
-          {levels.map((l, n) => (
-            <i
-              key={l.value}
-              data-on={n === at || undefined}
-              data-below={l.floor < 0 || undefined}
-            />
-          ))}
-        </span>
+        {here?.name}
+        {floors.length > STRIPES ? (
+          <small>
+            {floors.findIndex((f) => f.value === value) + 1} of {floors.length}
+          </small>
+        ) : (
+          floors.length > 1 && (
+            <span aria-hidden="true">
+              {floors.map((f) => (
+                <i key={f.value} data-on={f === floors.find((o) => o.value === value) || undefined} />
+              ))}
+            </span>
+          )
+        )}
       </p>
-      <button
-        type="button"
-        aria-label="One floor down"
-        disabled={at === levels.length - 1}
-        onClick={() => go(1)}
-      >
-        ▼
-      </button>
+      {step(1, "▼", "One floor down")}
     </div>
   );
 }
