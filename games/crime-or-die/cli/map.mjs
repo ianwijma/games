@@ -18,8 +18,7 @@ Commands
   places [kind]        What there is to see, or the places of one kind with their links.
   info                 The map in numbers.
   presets              Every preset as a whole map, glued into sheets.
-  score                How good the map is to play on, rule by rule. With --seeds 20: the mean of
-                       many maps.
+  score                How good the map is to play on, rule by rule. --seeds 20: the mean of 20 maps.
   crowd                How full every preset is, compared with the first one. 1.00 is just as full.
   link                 The same map as a link for the page, and as a command. Works both ways.
   check                Looks for mistakes on many maps: overlaps, things inside walls, empty land.
@@ -48,7 +47,7 @@ Pictures
   --only <words>       A tour of only these kinds: --only alley,park
   --by kind            For compare: the same kind of place, not the same spot.
   --out <file or dir>  Default: ~/.cache/crime-map
-  --seeds <n>          For check: how many maps. Default 20.
+  --seeds <n>          For check and score: how many maps. Default 20, and 1 for score.
   --from <n>           For check: start at this map, to run several parts side by side. Default 0.
   --site <address>     For guide: the map page its links open.
 `;
@@ -57,7 +56,8 @@ const HEIGHTS = { walker: 55, driver: 150, bird: 600 };
 /** One picture for every sort of place in the guide. */
 const GUIDE_PLACES = (
   "alley:poor-side bridge:suspension building:downtown coast:cliff corner:leisure-coast " +
-  "design:strip-mall empty:waterfront island park:sports road:highway spot:gantry street:rich-side"
+  "design:strip-mall empty:waterfront island park:sports road:highway spot:gantry street:rich-side " +
+  "stop:express stop:bus-station park:farmland place:bank airport"
 ).split(" ");
 const here = dirname(fileURLToPath(import.meta.url));
 /** "--name value" pairs and loose words. Every option takes a value, so -300,20,55 stays a word. */

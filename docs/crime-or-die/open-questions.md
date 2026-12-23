@@ -13,7 +13,7 @@ The next new question is number 137. Design draft: [README.md](README.md).
 Questions the lead cannot answer alone.
 
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
-- 135 GAME: How do you go under the map to walk around in the metro (row 174)? A separate map you step into, streets that fade while you are below, or something else. Being studied: `research/24-transit-in-games.md`.
+- 135 GAME: How do you go under the map to walk around in the metro (row 174)? A separate map you step into, streets that fade while you are below, or something else. Studied in `research/24-transit-in-games.md`. The generator can show both: Show, Look at.
 - 136 GAME: What are buses for (row 173)? Proposed: on every map, next to the random mix of row 86, for the places without rails: suburbs, industry, port, beach. Fast travel only from the big stops.
 
 ## To be confirmed
