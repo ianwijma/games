@@ -1,7 +1,9 @@
 /** Step 1 and 2: which islands there are, where they lie, their coast and the bridges. */
+import { flatten, type Site, siteFor } from "./airport";
 import { layShoreline, RAYS, type Shoreline, type Sides } from "./coast";
 import { planRoads, type RoadPlan } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, ringNoise, sin, TAU, turn } from "./num";
+import { emptyPoly } from "./poly";
 import { type Route, routesFor } from "./rivers";
 import { numberOf, type Settings } from "./settings";
 import { BRIDGES, type Bridge, type BridgeKind, type Coast, ROAD, type Widths } from "./types";
@@ -27,6 +29,7 @@ export interface Plan extends Sides {
   roads: RoadPlan;
   /** The river and the storm channel. */
   routes: Route[];
+  airport: Site | null;
 }
 
 const TRAITS =
@@ -151,8 +154,8 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
     hills: working + side * rng.range(1.3, 1.9),
   };
   const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
-  const roads: RoadPlan = { kind: "none", shapes: [], loop: 0 };
-  const later = { anchors: [], roads, routes: [] };
+  const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
+  const later = { anchors: [], roads, routes: [], airport: null };
   return { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later };
 }
 
@@ -319,6 +322,8 @@ export interface Layout {
   plans: Plan[];
   coasts: Coast[];
   bridges: Bridge[];
+  /** How the map is bent, with the airports left straight. */
+  warp: Warp;
 }
 
 /** Where the water of a route leaves the island, as angles seen from the centre. */
@@ -332,7 +337,7 @@ function mouthsOf(plan: Plan, r: Route): number[] {
 export function layIslands(
   settings: Settings,
   seeds: { coast: number; roads: number },
-  warp: Warp,
+  bent: Warp,
   widths: Widths,
 ): Layout {
   const seed = seeds.coast;
@@ -385,6 +390,20 @@ export function layIslands(
     plan.roads = planRoads(settings, plan, seeds.roads);
     plan.routes = routesFor(settings, plan, plan.roads, seeds.roads, widths);
   }
+  // The main island gets the first airport. The next one goes to the biggest island that is left.
+  const order = plans
+    .filter((p) => p.theme < 0)
+    .sort((a, b) => (a.index === 0 ? -1 : b.index === 0 ? 1 : b.mean - a.mean));
+  let airports = Math.round(numberOf(settings, "airports"));
+  for (const plan of order) {
+    if (airports <= 0) break;
+    plan.airport = siteFor(settings, plan, new Rng(seeds.roads, 70, plan.index));
+    if (plan.airport) airports--;
+  }
+  const warp = flatten(
+    bent,
+    plans.flatMap((p) => (p.airport ? [p.airport] : [])),
+  );
 
   const coasts = plans.map((plan): Coast => {
     const { coast } = plan;
@@ -492,7 +511,7 @@ export function layIslands(
     used.push(kind);
     return { kind, from: c.a.index, to: c.b.index, line, road: c.road };
   });
-  return { plans, coasts, bridges };
+  return { plans, coasts, bridges, warp };
 }
 
 /** Per kind of bridge: the roads that use it, and the shortest gap in metres it makes sense for. */

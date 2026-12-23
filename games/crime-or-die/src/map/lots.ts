@@ -1,4 +1,5 @@
 /** Step 6: blocks become lots, and every lot gets one building that lies fully inside it. */
+import { layAirport, type Raise } from "./airport";
 import { dressWaters } from "./banks";
 import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
 import { band, Extras, type Point } from "./extras";
@@ -19,7 +20,7 @@ import {
   spanAt,
   tightBox,
 } from "./poly";
-import { numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
+import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./settings";
 import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
@@ -90,7 +91,7 @@ export const pavementOf = (tag: number, pavement: number, zone = -1): number => 
   return pavement * Math.max(tag === ROAD.boulevard ? 1.6 : 1, shops);
 };
 /** How wide the pavement is in each zone, compared with a normal one, in the order of `ZONES`. */
-const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1];
+const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1, 1];
 /** Zones where shops with a car park in front come up on any lot. */
 const MALLS = [3, 5, 6];
 
@@ -172,7 +173,9 @@ export function buildLots(
   pavement: number,
 ): Built {
   const rng = new Rng(seed, 40, plan.index);
-  const rules = ZONES.map((_, z) => (z === PARKS ? null : rulesFor(settings, z)));
+  const rules = ZONES.map((_, z) =>
+    z === PARKS || z === AIRPORT ? null : rulesFor(settings, z),
+  );
   const alley = numberOf(settings, "alley-width");
   const skyline = numberOf(settings, "skyline") / 100;
   const tall = plan.index === 0 ? 1 : numberOf(settings, "small-island-height") / 100;
@@ -308,6 +311,18 @@ export function buildLots(
     const land = inset(kerb, (tag) => pavementOf(tag, pavement, zone));
     if (land.x.length < 3) continue;
     verge(kerb, zone);
+    if (zone === AIRPORT && plan.airport) {
+      const from = extras.pathCount;
+      const raise: Raise = (x, y, ux, uy, width, depth, height, design) => {
+        buildings.push(x, y, ux, uy, width, depth, height, dress.next(), 0);
+        kinds.push(DESIGNS.findIndex((d) => d.name === design));
+        zones.push(AIRPORT);
+        blockOf.push(b);
+      };
+      layAirport(settings, extras, plan.airport, land, widths, raise, new Rng(seed, 49, plan.index));
+      addLot(land, AIRPORT, -1, PARK.none, from);
+      continue;
+    }
     const r = rules[zone];
     if (!r) {
       const [cx, cy] = centroid(land);
@@ -462,6 +477,7 @@ export function buildLots(
   for (let b = 0; b < kinds.length; b++) {
     const at = (k: number) => buildings[b * BUILDING_STRIDE + k] as number;
     const zone = zones[b] as number;
+    if (zone === AIRPORT) continue;
     const house: House = {
       x: at(BUILDING.x),
       y: at(BUILDING.y),

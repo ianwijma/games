@@ -224,6 +224,38 @@ void main() {
       vec2 b = vec2(i == 1 || i == 2 ? 27.4 : 0.0, i > 1 ? 27.4 : 0.0);
       if (max(abs(q.x - b.x), abs(q.y - b.y)) < 0.7) ink = 1.0;
     }
+  } else if (vSize.z > 11.5) {
+    // Where a plane parks: a yellow line for the nose wheel, and where to stop.
+    bool line = (abs(vAt.y) < 0.28 && vAt.x < h.x * 0.62) || (abs(vAt.x - h.x * 0.62) < 0.3 && abs(vAt.y) < 2.6);
+    bool edge = abs(abs(vAt.y) - (h.y - 0.6)) < 0.22 && mod(vAt.x, 4.0) < 2.4;
+    if (!line && !edge) discard;
+    c = line ? vec3(0.88, 0.66, 0.24) : vec3(0.66, 0.28, 0.26);
+  } else if (vSize.z > 10.5) {
+    // A taxiway: a yellow middle line, a double one along the edge.
+    c = vec3(${(SURFACE_COLOURS[S.lot] ?? []).map((v) => (v * 1.12).toFixed(3)).join(",")});
+    n += (hash(ivec2(floor(vAt / 3.0)), 22) - 0.5) * 0.12 * seen(3.0);
+    float e = h.y - abs(vAt.y);
+    if (abs(vAt.y) < 0.24 || abs(e - 1.0) < 0.14 || abs(e - 1.6) < 0.14) c = mix(c, vec3(0.88, 0.66, 0.24), 0.9 * seen(0.3));
+  } else if (vSize.z > 9.5) {
+    // A runway: edges, a dashed middle, piano keys at both ends, numbers and black rubber.
+    c = vec3(0.145, 0.13, 0.18);
+    n += (hash(ivec2(floor(vAt / 4.0)), 22) - 0.5) * 0.14 * seen(4.0);
+    float e = h.x - p.x, y = abs(vAt.y);
+    if (y < 7.0 && e > 90.0 && e < 330.0) n -= 0.4 * (1.0 - y / 7.0) * hash(ivec2(int(floor(vAt.x / 14.0)), int(floor(vAt.y * 2.0))), 23);
+    draw(y - (h.y - 1.4));
+    if (y < 0.5 && e > 100.0 && mod(vAt.x, 50.0) < 30.0) ink = max(ink, seen(0.7));
+    if (e > 8.0 && e < 36.0 && y < h.y - 3.0 && mod(y + 0.9, 3.6) < 1.8) ink = max(ink, seen(1.4));
+    if (e > 112.0 && e < 150.0 && y > 4.0 && y < 9.0) ink = max(ink, seen(2.0));
+    // Two digits of 6 by 10 metres that you read when you land.
+    vec2 q = vec2(vAt.y * sign(vAt.x), e - 48.0);
+    if (q.y > 0.0 && q.y < 15.0 && abs(q.x) < 8.0) {
+      int digits[10] = int[](31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695);
+      int number = 1 + int(vDice * 17.0) + (vAt.x > 0.0 ? 18 : 0);
+      int digit = q.x < 0.0 ? number / 10 : number % 10;
+      vec2 g = vec2(q.x < 0.0 ? q.x + 7.5 : q.x - 0.5, q.y);
+      ivec2 cell = ivec2(floor(g / vec2(2.3, 3.0)));
+      if (cell.x >= 0 && cell.x < 3 && ((digits[digit] >> (cell.y * 3 + 2 - cell.x)) & 1) == 1) ink = max(ink, seen(1.4));
+    }
   } else if (vSize.z > 8.5) {
     // Containers from far away: a colour per place, and here and there none.
     if (uFar < 0.5) discard;

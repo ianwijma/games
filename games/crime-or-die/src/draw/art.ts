@@ -518,6 +518,51 @@ const PAINT: Record<string, Look> = {
     lit: 1,
     roof: 1,
   },
+  terminal: {
+    ...pale,
+    wall: [0.5, 0.5, 0.54],
+    roofs: [
+      [0.52, 0.52, 0.58],
+      [0.52, 0.52, 0.58],
+      [0.52, 0.52, 0.58],
+    ],
+    trim: [0.86, 0.86, 0.9],
+    bay: 5,
+    glass: 0.8,
+    floor: 5,
+    lit: 1.7,
+  },
+  concourse: {
+    ...pale,
+    wall: [0.46, 0.47, 0.52],
+    roofs: [
+      [0.47, 0.49, 0.56],
+      [0.47, 0.49, 0.56],
+      [0.47, 0.49, 0.56],
+    ],
+    trim: [0.8, 0.82, 0.88],
+    glass: 0.84,
+    lit: 1.7,
+  },
+  hangar: {
+    ...works,
+    wall: [0.38, 0.41, 0.46],
+    roofs: [
+      [0.42, 0.45, 0.5],
+      [0.36, 0.42, 0.44],
+      [0.46, 0.44, 0.44],
+    ],
+    trim: [0.78, 0.6, 0.34],
+    bay: 0,
+  },
+  "control-tower": {
+    ...pale,
+    wall: [0.52, 0.5, 0.54],
+    trim: [0.84, 0.8, 0.78],
+    bay: 0,
+    lit: 1.7,
+    roof: 0,
+  },
   greenhouses: { ...farm, wall: [0.42, 0.5, 0.46], trim: [0.7, 0.78, 0.72], lit: 1.5, roof: 3 },
 };
 
@@ -605,6 +650,7 @@ export const LOT_SURFACE = surfaces(
   "plaza",
   "field",
   "park",
+  "grass",
 );
 
 /** The ground of each kind of park, in the order of `PARK`. */
@@ -660,6 +706,7 @@ export const ZONE_COLOURS: Rgb[] = [
   [0.95, 0.52, 0.74],
   [0.55, 0.68, 0.3],
   [0.25, 0.72, 0.38],
+  [0.42, 0.62, 0.92],
 ];
 
 /** Light over the day: hour, colour of the light, how dark it is (0 to 1). */

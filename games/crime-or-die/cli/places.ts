@@ -3,6 +3,7 @@
  * was: "street:downtown", "park:forest", "bridge". Every place has the height of someone looking.
  */
 import {
+  AIRPORT,
   BUILDING,
   BUILDING_STRIDE,
   type City,
@@ -46,6 +47,7 @@ const BIG: Record<string, number> = {
   clubhouse: 90,
   lighthouse: 100,
   windmill: 80,
+  jet: 90,
 };
 
 /** Every place on the map that has a name. */
@@ -89,7 +91,9 @@ export function allPlaces(city: City): Place[] {
       const [x, y] = centroid(p);
       const park = island.lotPark[l] as number;
       const wide = Math.max(...p.y) - Math.min(...p.y);
-      if (park !== PARK.none) {
+      if (island.lots.kind[l] === AIRPORT) {
+        out.push({ kind: "airport", x, y, height: Math.max(wide, 900) * 1.1 });
+      } else if (park !== PARK.none) {
         const small = area(p) < 9000 ? "small-" : "";
         out.push({ kind: `park:${small}${nameOf(PARK, park)}`, x, y, height: wide * 1.1 });
       } else if ((island.lotBuilding[l] as number) < 0) {
@@ -199,6 +203,10 @@ export const TOUR = [
   ...["start", "middle", "ramp", "mouth"].map((k) => `channel:${k}`),
   "crossing:river",
   "crossing:channel",
+  "airport",
+  "design:terminal",
+  "spot:jet",
+  "spot:propplane",
   "bridge:middle",
   "bridge:end",
   "road:highway",

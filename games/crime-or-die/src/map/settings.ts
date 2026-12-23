@@ -53,9 +53,12 @@ export const ZONES = [
   "leisure-coast",
   "countryside",
   "parks",
+  "airport",
 ] as const;
 export type ZoneName = (typeof ZONES)[number];
 export const PARKS = 8;
+/** Not shared out like the other zones: `airport.ts` picks its place. */
+export const AIRPORT = 9;
 export const SUBURBS = 4;
 
 export const ZONE_LABELS: Record<ZoneName, string> = {
@@ -68,6 +71,7 @@ export const ZONE_LABELS: Record<ZoneName, string> = {
   "leisure-coast": "Leisure coast",
   countryside: "Countryside",
   parks: "Parks",
+  airport: "Airport",
 };
 
 type Extra = Partial<Pick<NumberSetting, "unit" | "hint" | "curve">>;
@@ -86,7 +90,8 @@ function num(
 }
 
 /** Starting values per zone, from docs/crime-or-die/map.md section 1. */
-const ZONE_START: Record<ZoneName, number[]> = {
+type Shared = Exclude<ZoneName, "airport">;
+const ZONE_START: Record<Shared, number[]> = {
   // share, floors min, floors max, block depth, block length, lot width, lot depth, cover, setback,
   // alleys between lots, empty, alley behind the lots, hidden courts
   downtown: [6, 10, 60, 112, 155, 56, 52, 92, 0, 45, 3, 45, 14],
@@ -147,7 +152,7 @@ SPORT_SETTINGS.push(
   ),
 );
 
-function zoneSettings(zone: ZoneName): Setting[] {
+function zoneSettings(zone: Shared): Setting[] {
   const v = ZONE_START[zone];
   const at = (i: number) => v[i] as number;
   const g = ZONE_LABELS[zone];
@@ -510,7 +515,19 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
   }),
 
-  ...ZONES.flatMap(zoneSettings),
+  num("Airport", "airports", "Airports", 1, [0, 3], [0, 400], 1, {
+    hint: "The main island gets the first one. An island without room for one gets none",
+  }),
+  num("Airport", "airport-length", "Length along the coast", 1380, [800, 2200], [600, 9000], 10, {
+    unit: "m",
+    hint: "On a normal main island. Smaller islands get a smaller airport",
+  }),
+  num("Airport", "airport-depth", "Depth, from sea to road", 760, [500, 1200], [380, 6000], 10, {
+    unit: "m",
+  }),
+  num("Airport", "airport-life", "Planes and carts", 100, [0, 140], [0, 400], 5, { unit: "%" }),
+
+  ...ZONES.flatMap((zone) => (zone === "airport" ? [] : zoneSettings(zone))),
 
   many("street-lamps", "Street lamps", 40_000, 400_000),
   many("fire-hydrants", "Fire hydrants", 8_000, 1_000_000),

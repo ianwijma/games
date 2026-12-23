@@ -68,11 +68,10 @@ export function* generate(settings: Settings): Generator<Step, City> {
     zones: seedOf(settings, "zones"),
     streets: seedOf(settings, "streets"),
   };
-  const warp = makeWarp(settings, coastSeed);
-  const { plans, coasts, bridges } = layIslands(
+  const { plans, coasts, bridges, warp } = layIslands(
     settings,
     { coast: coastSeed, roads: seeds.roads },
-    warp,
+    makeWarp(settings, coastSeed),
     widths,
   );
   yield { type: "coast", coasts, bridges, widths, pavement };

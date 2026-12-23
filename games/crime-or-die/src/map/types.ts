@@ -159,6 +159,10 @@ export const SPORT = {
   track: 8,
   /** Rows of containers as a painting, for when you are too far away to see the real ones. */
   stacks: 9,
+  runway: 10,
+  taxiway: 11,
+  /** Where a plane parks, with its nose in the direction of the field. */
+  stand: 12,
 } as const;
 /** One place in a stack of containers: how long and how wide, in metres. */
 export const STACK = { long: 12.9, wide: 2.7 } as const;
@@ -184,6 +188,8 @@ const SPOT_LIST = {
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
   channel: "culvert",
+  airport:
+    "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

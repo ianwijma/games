@@ -8,6 +8,7 @@ import { atan2, cos, sin } from "./num";
 import { area, centroid, holds, inset, type Poly, split } from "./poly";
 import { PRESETS } from "./presets";
 import {
+  AIRPORT,
   ALL_SETTINGS,
   defaults,
   MAP_SETTINGS,
@@ -174,7 +175,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"LP875Q"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"ETY49M"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -188,7 +189,9 @@ describe("the city", () => {
         total += a;
       }
       ZONES.forEach((zone, z) => {
-        expect(land[z], `${zone} on ${island.name}`).toBeGreaterThan(0);
+        // Only the main island has an airport.
+        if (zone === "airport" && island.index > 0) expect(land[z]).toBe(0);
+        else expect(land[z], `${zone} on ${island.name}`).toBeGreaterThan(0);
       });
       const industry = (land[ZONES.indexOf("industry")] / total) * 100;
       expect(industry).toBeGreaterThan(8);
@@ -647,6 +650,70 @@ describe("rivers and storm channels", () => {
   });
 });
 
+describe("the airport", () => {
+  const fieldsOf = (city: City, sport: number) =>
+    city.islands.flatMap((i) =>
+      Array.from({ length: i.fields.length / FIELD_STRIDE }, (_, f) => [
+        ...i.fields.slice(f * FIELD_STRIDE, (f + 1) * FIELD_STRIDE),
+      ]).filter((f) => f[6] === sport),
+    );
+  const airportOf = (island: Island) =>
+    [...island.lots.kind.keys()]
+      .filter((l) => island.lots.kind[l] === AIRPORT)
+      .map((l) => polyAt(island.lots, l));
+
+  test("the main island has one, with two straight runways that stay on its ground", () => {
+    for (const seed of ["a", "b", "c", "d", "e"]) {
+      const city = makeCity(withSettings({ seed }));
+      const grounds = city.islands.map(airportOf);
+      expect(grounds.map((g) => g.length)).toEqual(grounds.map((_, i) => (i === 0 ? 1 : 0)));
+      const [ground] = grounds[0] as [Poly];
+      const runways = fieldsOf(city, SPORT.runway);
+      expect(runways.length, seed).toBe(2);
+      for (const [x, y, ux, uy, w, d] of runways as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ][]) {
+        expect(w).toBeGreaterThan(400);
+        for (const [s, t] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ] as const) {
+          const [u, v] = [(s * w) / 2, (t * d) / 2];
+          expect(holds(ground, x + u * ux - v * uy, y + u * uy + v * ux), seed).toBe(true);
+        }
+      }
+    }
+  });
+
+  test("no bridge road and no river runs through it, and you can leave it out", () => {
+    for (const seed of ["a", "b", "c", "d", "e"]) {
+      const city = makeCity(withSettings({ seed }));
+      const hub = city.islands[0] as Island;
+      const [ground] = airportOf(hub) as [Poly];
+      for (const water of hub.waters) {
+        const s = new Stream(water);
+        for (let i = 0; i < s.count; i++) expect(holds(ground, ...s.spot(i, 0))).toBe(false);
+      }
+      for (const { line } of city.bridges) {
+        for (let k = 0; k < line.length; k += 3) {
+          expect(holds(ground, line[k] as number, line[k + 1] as number)).toBe(false);
+        }
+      }
+    }
+    const none = makeCity(withSettings({ airports: 0 }));
+    expect(fieldsOf(none, SPORT.runway)).toEqual([]);
+    const more = makeCity(withSettings({ airports: 3 }));
+    expect(more.islands.flatMap(airportOf).length).toBeGreaterThan(1);
+  });
+});
+
 describe("cutting shapes along a line", () => {
   const box: Poly = { x: [0, 100, 100, 0], y: [0, 0, 100, 100], tag: [1, 2, 3, 4] };
   const along = (x: number[], y: number[]) => ({
@@ -719,7 +786,8 @@ describe("variety", () => {
     for (const { buildingKind: k, buildingZone: zone } of city.islands) {
       for (let b = 2; b < k.length; b++) {
         const same = k[b] === k[b - 1] && k[b] === k[b - 2] && zone[b] === zone[b - 2];
-        expect(same).toBe(false);
+        // A row of hangars is meant to be a row.
+        if (zone[b] !== AIRPORT) expect(same).toBe(false);
       }
     }
   });

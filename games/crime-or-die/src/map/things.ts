@@ -50,7 +50,7 @@ const TOWN: Spread = {
   "leisure-coast": 1,
   parks: 1,
 };
-const LAMPS: Spread = { ...TOWN, suburbs: 0.75, industry: 0.8, countryside: 0.05 };
+const LAMPS: Spread = { ...TOWN, suburbs: 0.75, industry: 0.8, countryside: 0.05, airport: 0.8 };
 const TREES: Spread = {
   ...TOWN,
   downtown: 0.8,

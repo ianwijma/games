@@ -475,7 +475,46 @@ export const DESIGNS: Design[] = [
   },
 ];
 
-export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
+// The airport puts these up itself, so they are in no zone.
+DESIGNS.push(
+  {
+    name: "terminal",
+    zones: {},
+    parts: [
+      box(0, 1, 0.1, 0.9, { z1: 0.62 }),
+      box(0, 1, 0, 0.12, { cap: 6, skin: 4 }),
+      box(0.02, 0.98, 0.88, 1, { z1: 0.8, skin: 4 }),
+      box(0.08, 0.92, 0.22, 0.78, { ridge: 3 }),
+      box(0.4, 0.6, 0.02, 0.98, { z1: 1.12, ridge: 4, turned: true, skin: 4 }),
+    ],
+  },
+  {
+    name: "concourse",
+    zones: {},
+    parts: [box(0, 1, 0, 1, { ridge: 2.4 }), box(0.02, 0.98, 0.36, 0.64, { up: 3, skin: 4 })],
+  },
+  {
+    name: "hangar",
+    zones: {},
+    parts: [
+      box(0, 1, 0.05, 1, { ridge: 7, turned: true }),
+      box(0.08, 0.92, 0, 0.06, { z1: 0.86, skin: 2 }),
+    ],
+  },
+  {
+    name: "control-tower",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1, { cap: 9 }),
+      box(0.32, 0.68, 0.32, 0.68, { z1: 0.84 }),
+      box(0.2, 0.8, 0.2, 0.8, { z0: 0.84, z1: 0.96, skin: 4 }),
+      box(0.26, 0.74, 0.26, 0.74, { z0: 0.96, skin: 2 }),
+      roof(0.48, 0.52, 0.48, 0.52, 9, 2),
+    ],
+  },
+);
+
+export const LANDMARK =DESIGNS.findIndex((d) => d.name === "landmark-tower");
 
 /** The first design of each zone, for a map without variety. */
 const FIRST = ZONES.map((zone) => DESIGNS.findIndex((d) => (d.zones[zone] ?? 0) > 0));

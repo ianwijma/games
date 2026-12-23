@@ -1,6 +1,44 @@
 /** What stands in the storm channel, at the airport, on the hills and at the landmarks. */
-import { CONCRETE, DARK, type Prop, STEEL } from "./palette";
-import { PATTERN } from "./solids";
+import {
+  BEACON,
+  BLUE,
+  CONCRETE,
+  DARK,
+  GLASS,
+  one,
+  PAPER,
+  type Prop,
+  RED,
+  STEEL,
+  WARM,
+  YELLOW,
+} from "./palette";
+import { type Colour, PATTERN, type Solids } from "./solids";
+
+/** The colours of the airlines: tail and stripe. */
+const TAILS: Colour[] = [
+  [206, 70, 58],
+  [52, 104, 172],
+  [226, 158, 50],
+  [70, 146, 116],
+  [128, 72, 148],
+  [44, 58, 96],
+];
+
+/** Wings to both sides: from the body, back and out to the tip. */
+function wings(
+  s: Solids,
+  [a0, b0, z0]: readonly [number, number, number],
+  [a1, b1, z1]: readonly [number, number, number],
+  wide: number,
+  c: Colour,
+) {
+  for (const side of [-1, 1]) {
+    const half = [(a0 + a1) / 2, (b0 + b1) / 2, (z0 + z1) / 2] as const;
+    s.beam([a0, b0 * side, z0], [half[0], half[1] * side, half[2]], wide, c, PATTERN.plain, 0.5);
+    s.beam([half[0], half[1] * side, half[2]], [a1, b1 * side, z1], wide * 0.68, c, 0, 0.4);
+  }
+}
 
 export const CITY = {
   /** The mouth of a sewer, where the storm channel begins. It looks down the channel. */
@@ -16,4 +54,124 @@ export const CITY = {
       s.box([-4.4, 0.6], [-9.4, 9.4], [5.4, 5.8], [156, 148, 160], PATTERN.planks);
     },
   },
+
+  /** An airliner of 38 m, nose in its own direction. */
+  jet: {
+    big: true,
+    solids: (s, dice) => {
+      const tail = one(TAILS, dice);
+      const body: Colour = [232, 230, 234];
+      const wing: Colour = [186, 186, 196];
+      wings(s, [5, 1.6, 2.8], [-7.5, 18, 3.8], 6.4, wing);
+      for (const side of [-1, 1]) {
+        s.box([1, 5.4], [side * 6.6 - 1, side * 6.6 + 1], [1, 2.9], [128, 128, 140]);
+        s.box([5.4, 5.6], [side * 6.6 - 0.8, side * 6.6 + 0.8], [1.2, 2.7], DARK);
+        s.box([-7.9, -6.9], [side * 18 - 0.3, side * 18 + 0.3], [3.8, 5.4], tail);
+      }
+      s.box([-13, 14], [-2, 2], [1.8, 5.6], body);
+      s.box([-13, 14], [-1.3, 1.3], [5.6, 6], body);
+      s.box([14, 17], [-1.6, 1.6], [2, 5.2], body);
+      s.box([17, 18.8], [-0.9, 0.9], [2.4, 4.4], body);
+      s.box([15.4, 16.6], [-1.3, 1.3], [5.2, 5.5], GLASS);
+      s.box([-17, -13], [-1.5, 1.5], [2.6, 5.8], body);
+      s.box([-19.6, -17], [-0.8, 0.8], [3.6, 5.8], tail);
+      for (const b of [-2.05, 2.05]) s.box([-12, 13], [b - 0.05, b + 0.05], [3.6, 4.2], tail);
+      wings(s, [-15, 1, 5.2], [-19, 7, 5.6], 3, wing);
+      s.box([-19.4, -13.4], [-0.35, 0.35], [5.8, 12], tail, PATTERN.plain, 7);
+      s.box([-0.3, 0.3], [-0.3, 0.3], [6, 6.4], BEACON, PATTERN.light);
+    },
+  },
+  /** A small plane with one propeller. */
+  propplane: {
+    solids: (s, dice) => {
+      const c = one([PAPER, RED, BLUE, YELLOW], dice);
+      const stripe = one([RED, BLUE, DARK], dice, 3);
+      s.box([-1.2, 0.8], [-5.6, 5.6], [2, 2.3], c);
+      s.box([-2.4, 2.6], [-0.65, 0.65], [0.8, 2], c);
+      s.box([-0.4, 1.2], [-0.55, 0.55], [2.3, 2.6], GLASS);
+      s.box([2.6, 3.4], [-0.45, 0.45], [0.9, 1.7], stripe);
+      s.beam([-2.4, 0, 1.5], [-5, 0, 1.7], 0.6, c);
+      s.box([-5.4, -4.4], [-1.7, 1.7], [1.7, 1.9], stripe);
+      s.box([-5.5, -4.5], [-0.12, 0.12], [1.8, 3.3], stripe);
+      s.beam([3.5, -1, 0.9], [3.5, 1, 1.8], 0.16, DARK);
+    },
+  },
+  heli: {
+    solids: (s, dice) => {
+      const c = one([RED, BLUE, [70, 80, 90], YELLOW] as Colour[], dice);
+      s.box([-1.6, 2.4], [-1.1, 1.1], [0.6, 2.7], c);
+      s.box([1.6, 2.9], [-0.95, 0.95], [0.9, 2.3], GLASS);
+      s.beam([-1.6, 0, 2.1], [-6.6, 0, 2.5], 0.5, c);
+      s.box([-7, -6], [-0.1, 0.1], [2.1, 4], c);
+      for (const b of [-1.2, 1.2]) s.box([-1.8, 2], [b - 0.1, b + 0.1], [0, 0.25], DARK);
+      const angle = dice * 3;
+      const [x, y] = [Math.cos(angle) * 5.6, Math.sin(angle) * 5.6];
+      s.beam([-x, -y, 3.3], [x, y, 3.3], 0.4, DARK, PATTERN.plain, 0.1);
+      s.beam([y, -x, 3.3], [-y, x, 3.3], 0.4, DARK, PATTERN.plain, 0.1);
+    },
+  },
+  /** The arm from the building to the door of a plane. */
+  jetbridge: {
+    solids: (s) => {
+      s.beam([-4, 0, 6], [13, -4.5, 4.4], 3, [176, 176, 188], PATTERN.ribs, 2.8);
+      s.box([11.6, 15], [-6.6, -3], [2.9, 6], [152, 154, 168]);
+      s.box([6.4, 7.6], [-3.4, -2.2], [0, 3.6], DARK);
+    },
+  },
+  /** A tug with three carts full of cases. */
+  baggage: {
+    solids: (s, dice) => {
+      s.box([3.4, 5.6], [-0.7, 0.7], [0.2, 1.4], YELLOW);
+      s.box([3.6, 4.3], [-0.6, 0.6], [1.4, 2.1], GLASS);
+      for (let k = 0; k < 3; k++) {
+        const a = 1 - k * 2.8;
+        s.box([a - 1, a + 1.1], [-0.8, 0.8], [0.3, 0.7], STEEL);
+        const c = one([RED, BLUE, [92, 70, 58], [70, 116, 96]] as Colour[], dice, k + 2);
+        s.box([a - 0.8, a + 0.8], [-0.65, 0.65], [0.7, 1.5], c);
+      }
+    },
+  },
+  stairs: {
+    solids: (s) => {
+      s.box([-2.4, 1.6], [-0.9, 0.9], [0.2, 0.9], PAPER);
+      s.beam([-2.2, 0, 1], [2, 0, 3.8], 1.6, [168, 168, 180], PATTERN.ribs, 0.3);
+      s.box([1.6, 2.8], [-0.9, 0.9], [3.6, 3.8], YELLOW);
+    },
+  },
+  fueltruck: {
+    solids: (s) => {
+      s.box([-4.4, 4], [-1, 1], [0.4, 1], DARK);
+      s.beam([-4.3, 0, 2.1], [1.4, 0, 2.1], 2.1, PAPER, PATTERN.plain, 2);
+      s.box([-4.4, 1.5], [-0.2, 0.2], [3.1, 3.3], RED);
+      s.box([1.9, 4], [-1.05, 1.05], [0.6, 2.7], RED);
+      s.box([3.3, 4.05], [-0.9, 0.9], [1.7, 2.5], GLASS);
+    },
+  },
+  runlight: {
+    solids: (s) => s.box([-0.3, 0.3], [-0.3, 0.3], [0, 0.4], [255, 240, 200], PATTERN.light),
+    glow: [255, 226, 160, 90, 7, 0],
+  },
+  windsock: {
+    solids: (s) => {
+      s.box([-0.15, 0.15], [-0.15, 0.15], [0, 7], PAPER);
+      s.beam([0, 0, 6.8], [4.6, 1.2, 6.2], 1, [232, 112, 46], PATTERN.stripes);
+    },
+  },
+  /** A dish that turns, on a steel tower. */
+  radar: {
+    big: true,
+    solids: (s, dice) => {
+      s.box([-3, 3], [-3, 3], [0, 3], CONCRETE);
+      s.box([-1.4, 1.4], [-1.4, 1.4], [3, 15], STEEL, PATTERN.lattice);
+      s.box([-2, 2], [-2, 2], [15, 15.6], DARK);
+      const angle = dice * 6;
+      const [x, y] = [Math.cos(angle) * 5, Math.sin(angle) * 5];
+      s.beam([-x, -y, 17.4], [x, y, 17.4], 1, [206, 84, 62], PATTERN.lattice, 2.8);
+      s.box([-0.3, 0.3], [-0.3, 0.3], [19, 19.6], BEACON, PATTERN.light);
+    },
+    glow: [255, 190, 150, 60, 18, 0],
+  },
 } satisfies Record<string, Prop>;
+
+/** Lit from inside, for the glass of a tower. */
+export const LAMPLIGHT: Colour = WARM;

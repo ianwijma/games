@@ -1,4 +1,5 @@
 /** Step 5: avenues cut an island into big blocks, zones colour them, streets cut them up. */
+import { cutOut, outlineOf } from "./airport";
 import type { Plan, Warp } from "./islands";
 import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
@@ -16,7 +17,15 @@ import {
   tightBox,
 } from "./poly";
 import { cutAlong, toWater } from "./rivers";
-import { numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
+import {
+  AIRPORT,
+  numberOf,
+  PARKS,
+  type Settings,
+  SUBURBS,
+  ZONE_LABELS,
+  ZONES,
+} from "./settings";
 import { type Ground, type Label, ROAD, type Widths } from "./types";
 
 const middle = (b: Box, t: number): [number, number] => {
@@ -220,7 +229,11 @@ export function layStreets(
   widths: Widths,
 ): Ground {
   const edge = edgeOf(plan);
-  const { shapes, crossings } = cutAlong(settings, plan.roads.shapes, plan.routes, warp);
+  const { shapes: dry, crossings } = cutAlong(settings, plan.roads.shapes, plan.routes, warp);
+  const site = plan.airport;
+  const { shapes, field } = site
+    ? cutOut(site, dry, plan.roads.whole)
+    : { shapes: dry, field: null };
   const reach = widths.map((w) => w / 2);
   const cells = bigBlocks(settings, plan, shapes, new Rng(seeds.roads, 23, plan.index));
   const { zones, info } = zoneOf(settings, plan, cells, new Rng(seeds.zones, 21, plan.index), edge);
@@ -229,6 +242,8 @@ export function layStreets(
   const order = numberOf(settings, "street-order");
   const pocket = numberOf(settings, "pocket-parks");
   const list = new PolyList();
+  // The airport is one block, whatever its shape.
+  if (field) list.push(inset(oriented(bend(field, warp)), (tag) => reach[tag] as number), AIRPORT);
   cells.forEach((cell, i) => {
     const zone = zones[i] as number;
     const name = ZONES[zone];
@@ -272,6 +287,10 @@ export function layStreets(
     });
     labels.push({ text: ZONE_LABELS[name], x: bx, y: by, big: false });
   });
+  if (site) {
+    const [x, y] = centroid(outlineOf(site));
+    labels.push({ text: ZONE_LABELS.airport, x, y, big: false });
+  }
   const waters = plan.routes.map((r, i) =>
     toWater(
       settings,

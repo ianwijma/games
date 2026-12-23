@@ -1,5 +1,6 @@
 /** Looks for things that make no sense on a map: the mistakes a player would stumble over. */
 import {
+  AIRPORT,
   BUILDING,
   BUILDING_STRIDE,
   type City,
@@ -225,7 +226,7 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   }
   const zones = new Map<string, { lots: number; empty: number; x: number; y: number }>();
   for (let l = 0; l < island.lots.kind.length; l++) {
-    if (island.lotPark[l] !== PARK.none) continue;
+    if (island.lotPark[l] !== PARK.none || island.lots.kind[l] === AIRPORT) continue;
     const zone = ZONES[island.lots.kind[l] as number] as string;
     const p = polyAt(island.lots, l);
     const z = zones.get(zone) ?? { lots: 0, empty: 0, x: 0, y: 0 };

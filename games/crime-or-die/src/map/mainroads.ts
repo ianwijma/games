@@ -28,6 +28,8 @@ export interface RoadPlan {
   kind: string;
   /** The shapes between the main roads. They fill the whole city, up to the coast road. */
   shapes: Poly[];
+  /** The whole city as one shape. */
+  whole: Poly;
   /** How far the loop round downtown lies from the centre. 0 without one. */
   loop: number;
 }
@@ -132,6 +134,7 @@ export function planRoads(settings: Settings, plan: Plan, seed: number): RoadPla
   const done = (shapes: Poly[], loop = 0): RoadPlan => ({
     kind,
     shapes: shapes.map(oriented),
+    whole: whole()[0] as Poly,
     loop,
   });
   if (kind === "islet") {
