@@ -99,13 +99,18 @@ function arrow(s: Solids, u: Unit, p: Stand, c: Colour) {
 
 /** What a shop in a mall is called, in lit letters on the floor before it. */
 function nameOnFloor(s: Solids, u: Unit, room: Room) {
-  const { wide, door, half } = room;
+  const { wide, door, half, open } = room;
   const [left, right] = [door - half - 0.3, wide - door - half - 0.3];
-  const [from, to] = left > right ? [0.2, left] : [door + half + 0.3, wide - 0.2];
+  // A counter has it over its whole width.
+  const [from, to] = open
+    ? [0.15, wide - 0.15]
+    : left > right
+      ? [0.2, left]
+      : [door + half + 0.3, wide - 0.2];
   const rows = dotsOf(u.title.sign);
   const across = Math.max(...rows.map((r) => r.length));
-  const dot = Math.min(0.2, (to - from - 0.4) / across);
-  const [mid, high] = [(from + to) / 2, 1.8];
+  const dot = Math.min(open ? 0.15 : 0.2, (to - from - 0.4) / across);
+  const [mid, high] = [(from + to) / 2, open ? 1.25 : 1.8];
   const [board, letters] = u.kind.colours as unknown as [Colour, Colour];
   boxesIn(s, u)({ a0: from, a1: to, b0: -high, b1: -0.1 }, [0.04, 0.07], board);
   // Always the right way up for who looks at the screen.
@@ -132,18 +137,32 @@ function paint(s: Solids, unit: Unit, room: Room) {
   if (split < deep) {
     box({ a0: 0, a1: wide, b0: split, b1: deep }, [-0.4, 0.05], [104, 100, 106]);
   }
-  // The mat, with light round it: that is the way out.
-  box(
-    { a0: door - half + 0.1, a1: door + half - 0.1, b0: 0, b1: 1.7 },
-    [0.05, 0.07],
-    by(kind.colours[1], 0.8),
-    PATTERN.light,
-  );
-  box(
-    { a0: door - half + 0.25, a1: door + half - 0.25, b0: 0, b1: 1.55 },
-    [0.07, 0.09],
-    [62, 56, 66],
-  );
+  if (room.open) {
+    // A counter in its own colour, with a line of light along it, and the menu over the kitchen.
+    const [sign, light] = [by(kind.colours[0], 1.2), by(kind.colours[1], 1)];
+    box({ a0: 0, a1: wide, b0: 0.1, b1: 0.3 }, [0, 1], sign);
+    box({ a0: 0, a1: wide, b0: 0.1, b1: 0.24 }, [1, 1.06], light, PATTERN.light);
+    box({ a0: 0.4, a1: wide - 0.4, b0: deep - 0.55, b1: deep - 0.3 }, [2.1, 2.5], sign);
+    box(
+      { a0: 0.6, a1: wide - 0.6, b0: deep - 0.5, b1: deep - 0.36 },
+      [2.5, 2.54],
+      light,
+      PATTERN.light,
+    );
+  } else {
+    // The mat, with light round it: that is the way out.
+    box(
+      { a0: door - half + 0.1, a1: door + half - 0.1, b0: 0, b1: 1.7 },
+      [0.05, 0.07],
+      by(kind.colours[1], 0.8),
+      PATTERN.light,
+    );
+    box(
+      { a0: door - half + 0.25, a1: door + half - 0.25, b0: 0, b1: 1.55 },
+      [0.07, 0.09],
+      [62, 56, 66],
+    );
+  }
 
   const wall = by(kind.wall, 1);
   const cap = by(kind.wall, 1.25);
@@ -168,10 +187,11 @@ function paint(s: Solids, unit: Unit, room: Room) {
     box(grow(w, -0.07), [HIGH, HIGH + 0.03], cap);
   }
   // The street side is glass on a low wall, so you see who comes.
-  for (const [a0, a1] of [
+  const glass = [
     [0, door - half],
     [door + half, wide],
-  ] as const) {
+  ] as const;
+  for (const [a0, a1] of room.open ? [] : glass) {
     box({ a0, a1, b0: 0, b1: WALL }, [0, 0.8], wall);
     box({ a0, a1, b0: 0.1, b1: 0.2 }, [0.8, 0.9], [176, 222, 236], PATTERN.light);
     for (const a of [a0, a1 - 0.2]) {

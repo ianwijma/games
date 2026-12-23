@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder, makeCity } from "../map/index";
-import { floorsOf, type Mall, mallOf, mallRoom } from "./mall";
+import { floorsOf, type Mall, mallOf, mallPlan, mallRoom } from "./mall";
 import { HIGH_END } from "./special";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -51,10 +51,34 @@ describe("malls", () => {
     });
   });
 
-  test("shops lie next to each other, and none comes twice in one mall", () => {
+  test("come in three shapes, and each has a food court with counters round shared tables", () => {
+    const shapes = new Set(malls.map((m) => mallPlan(m, 0).shape));
+    expect([...shapes].sort()).toEqual(["loop", "square", "straight"]);
+    floors.forEach((list, k) => {
+      const top = list[list.length - 1];
+      const counters = top?.room.halls?.stalls.filter((s) => s.room.open) ?? [];
+      expect(counters.length, malls[k]?.title.name).toBeGreaterThanOrEqual(5);
+      for (const c of counters) expect(c.unit.kind.goods[0]?.does).toMatch(/snack|coffee/);
+      const tables = top?.room.halls?.things.filter((t) => t.thing === "cafe") ?? [];
+      expect(tables.length, malls[k]?.title.name).toBeGreaterThan(9);
+      // Nowhere else in the mall is there another one.
+      for (const f of list.slice(0, -1)) {
+        expect(f.room.halls?.stalls.some((s) => s.room.open)).toBe(false);
+      }
+    });
+  });
+
+  test("shops lie next to each other, and hardly any comes twice in one mall", () => {
     floors.forEach((list) => {
-      const kinds = list.flatMap((f) => f.room.halls?.stalls.map((s) => s.unit.kind.id) ?? []);
-      expect(new Set(kinds).size).toBe(kinds.length);
+      const on = list.map((f) => f.room.halls?.stalls.map((s) => s.unit.kind.id) ?? []);
+      on.forEach((kinds, k) => {
+        // In a very high one a shop can come back, but never on the same floor or the next.
+        const both = [...kinds, ...(on[k + 1] ?? [])];
+        expect(new Set(both).size).toBe(both.length);
+      });
+      const all = on.flat();
+      if (list.length < 3) expect(new Set(all).size).toBe(all.length);
+      else expect(new Set(all).size / all.length).toBeGreaterThan(0.6);
       for (const { room } of list) {
         const rects = room.halls?.stalls.map((s) => s.rect) ?? [];
         rects.forEach((p, i) => {

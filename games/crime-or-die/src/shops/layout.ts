@@ -65,6 +65,8 @@ export interface Room {
   belt?: Belt;
   /** For a floor of a mall: its shops, escalators and doors. */
   halls?: Halls;
+  /** A counter in a food court: no glass and no door, you stand before it. */
+  open?: boolean;
 }
 
 export const WALL = 0.3;

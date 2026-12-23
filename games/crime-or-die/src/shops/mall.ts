@@ -15,7 +15,7 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
-import type { ShopKind } from "./kinds";
+import { type ShopKind, THING_SIZE } from "./kinds";
 import {
   Grid,
   layoutOf,
@@ -26,6 +26,7 @@ import {
   type Turn,
   WALL,
 } from "./layout";
+import { type MallPlan, planOf, type Row, shapeOf, waysIn } from "./mallplan";
 import { type Title, titleFor } from "./names";
 import { onMapOf, pickKind, type Unit } from "./units";
 
@@ -182,87 +183,110 @@ interface Lot {
   rect: Rect;
   kind: ShopKind;
   flip: boolean;
+  /** A counter of the food court. */
+  counter?: boolean;
 }
 
-/** Which shops are where, on all floors at once: no shop comes twice in one mall. */
+/** Which shops are where, on all floors at once: none twice, as long as there are others. */
 function lotsOf(mall: Mall): { lots: Lot[]; dark: Rect[] }[] {
-  const { house: h, levels, zone, seed } = mall;
+  const { levels, zone, seed } = mall;
   const rng = new Rng(seed, 7);
   const used: ShopKind[] = [];
+  // The counters of the food court choose first: what they sell is nowhere else in the mall.
+  const counters: Lot[] = [];
+  for (const row of mallPlan(mall, levels - 1).food?.counters ?? []) {
+    const count = Math.floor((row.a1 - row.a0) / 4.8);
+    const wide = (row.a1 - row.a0) / count;
+    for (let k = 0; k < count; k++) {
+      // The same chains as downtown, wherever the mall is.
+      const kind = pickKind("shopping-arcade", "downtown", 99, 99, used, rng, {
+        only: (o) => !o.only && isFood(o),
+      });
+      if (!kind) break;
+      used.push(kind);
+      const [a0, b] = [row.a0 + k * wide, row.edge];
+      const [b0, b1] = row.flip ? [b - row.deep, b] : [b, b + row.deep];
+      counters.push({ rect: { a0, a1: a0 + wide, b0, b1 }, kind, flip: row.flip, counter: true });
+    }
+  }
+  /** High malls have bigger shops, or there would not be enough different ones. */
+  const [narrow, broad] = levels > 3 ? [0.5, 1] : [0.15, 0.6];
+  let below: ShopKind[] = [];
   return Array.from({ length: levels }, (_, level) => {
-    const { hall, ways } = hallOf(h.width, h.depth, level);
-    const [lots, dark]: [Lot[], Rect[]] = [[], []];
-    const food = levels > 1 ? level === levels - 1 : false;
-    for (const flip of [false, true]) {
-      // The row behind the hall looks at the front of the building, the one before it at the back.
-      const depth = flip ? hall.b0 : h.depth - hall.b1;
-      const cuts = ways.filter((w) => (flip ? w.b0 < hall.b0 : w.b1 > hall.b1));
-      const edges = [0, ...cuts.flatMap((w) => [w.a0, w.a1]), h.width];
-      for (let k = 0; k < edges.length; k += 2) {
-        let [at, end] = [edges[k] as number, edges[k + 1] as number];
-        while (end - at > 0.5) {
-          const rest = end - at;
-          const anchor = level === 0 && !flip && k === 0 && at === 0;
-          const names = anchor ? (ANCHORS[zone] ?? ANCHORS.other) : [];
-          const kind =
-            rest < 6.5
-              ? null
-              : (pickKind("shopping-arcade", zone, rest, depth, used, rng, {
-                  only: (o) =>
-                    names.length > 0 ? names.includes(o.id) : !o.only && (!food || isFood(o)),
-                }) ??
-                pickKind("shopping-arcade", zone, rest, depth, used, rng, {
-                  only: (o) => !o.only,
-                }));
-          if (!kind) {
-            const b: [number, number] = flip ? [0, hall.b0] : [hall.b1, h.depth];
-            dark.push({ a0: at, a1: end, b0: b[0], b1: b[1] });
-            break;
-          }
-          used.push(kind);
-          const [least, most] = [kind.wide[0], Math.min(rest, kind.wide[1])];
-          let wide = Math.min(most, least + (most - least) * (anchor ? 0.6 : rng.range(0.15, 0.6)));
-          if (rest - wide < 7) wide = most;
-          const deep = Math.min(depth, kind.deep[1]);
-          const [b0, b1] = flip ? [hall.b0 - deep, hall.b0] : [hall.b1, hall.b1 + deep];
-          lots.push({ rect: { a0: at, a1: at + wide, b0, b1 }, kind, flip });
-          if (depth - deep > 0.3) {
-            const behind = flip ? { b0: 0, b1: b0 } : { b0: b1, b1: h.depth };
-            dark.push({ a0: at, a1: at + wide, ...behind });
-          }
-          at += wide;
+    const plan = mallPlan(mall, level);
+    const lots: Lot[] = level === levels - 1 ? [...counters] : [];
+    const dark: Rect[] = [];
+    // The one with the most room gets the big shop everybody comes for.
+    const big = level === 0 ? [...plan.rows].sort((p, q) => sizeOf(q) - sizeOf(p))[0] : undefined;
+    for (const row of plan.rows) {
+      const { edge, deep: depth, flip } = row;
+      let at = row.a0;
+      while (row.a1 - at > 0.5) {
+        const rest = row.a1 - at;
+        const anchor = row === big && at === row.a0;
+        const names = anchor ? (ANCHORS[zone] ?? ANCHORS.other) : [];
+        const kind =
+          rest < 6.5
+            ? null
+            : ((anchor
+                ? pickKind("shopping-arcade", zone, rest, depth, used, rng, {
+                    only: (o) => names.includes(o.id),
+                  })
+                : null) ??
+              pickKind("shopping-arcade", zone, rest, depth, used, rng, {
+                only: (o) => !o.only,
+              }) ??
+              // Every kind there is has a shop. One may come back, but not on this floor or the next.
+              pickKind(
+                "shopping-arcade",
+                zone,
+                rest,
+                depth,
+                [...below, ...lots.map((l) => l.kind), ...counters.map((l) => l.kind)],
+                rng,
+                { only: (o) => !o.only },
+              ));
+        if (!kind) {
+          const [b0, b1] = flip ? [edge - depth, edge] : [edge, edge + depth];
+          dark.push({ a0: at, a1: row.a1, b0, b1 });
+          break;
         }
-        end = at;
+        used.push(kind);
+        const [least, most] = [kind.wide[0], Math.min(rest, kind.wide[1])];
+        let wide = Math.min(
+          most,
+          least + (most - least) * (anchor ? 0.6 : rng.range(narrow, broad)),
+        );
+        if (rest - wide < 7) wide = most;
+        const deep = Math.min(depth, kind.deep[1]);
+        const [b0, b1] = flip ? [edge - deep, edge] : [edge, edge + deep];
+        lots.push({ rect: { a0: at, a1: at + wide, b0, b1 }, kind, flip });
+        if (depth - deep > 0.3) {
+          const behind = flip ? { b0: edge - depth, b1: b0 } : { b0: b1, b1: edge + depth };
+          dark.push({ a0: at, a1: at + wide, ...behind });
+        }
+        at += wide;
       }
     }
+    below = lots.map((l) => l.kind);
     return { lots, dark };
   });
 }
+const sizeOf = (r: Row) => Math.min(60, r.a1 - r.a0) * r.deep;
 
-/** The hall from end to end, and on the ground floor the ways from the doors to it. */
-function hallOf(wide: number, deep: number, level: number): { hall: Rect; ways: Rect[] } {
-  const half = Math.min(11, Math.max(7.6, deep * 0.17)) / 2;
-  // On half metres, so everything lies on the grid of the room.
-  const mid = Math.round(deep) / 2;
-  const hall = { a0: 0, a1: wide, b0: mid - half, b1: mid + half };
-  if (level > 0) return { hall, ways: [] };
-  const front = wide > 85 ? [wide * 0.3, wide * 0.7] : [wide / 2];
-  const way = (a: number, b0: number, b1: number): Rect => ({ a0: a - 2.6, a1: a + 2.6, b0, b1 });
-  return {
-    hall,
-    ways: [...front.map((a) => way(a, 0, hall.b0)), way(wide / 2, hall.b1, deep)],
-  };
+/** The halls of one floor. The food is upstairs, or in a low mall on the only floor there is. */
+export function mallPlan({ house: h, levels, seed }: Mall, level: number): MallPlan {
+  const shape = shapeOf(h.width, h.depth, seed);
+  return planOf(h.width, h.depth, shape, { street: level === 0, food: level === levels - 1 });
 }
 
 /** The doors to the street, on every side of the building. The first one is at the front. */
 export function exitsOf(wide: number, deep: number): Exit[] {
-  const { hall, ways } = hallOf(wide, deep, 0);
-  const b = (hall.b0 + hall.b1) / 2;
+  const { front, back } = waysIn(wide);
+  const b = Math.round(deep) / 2;
   return [
-    ...ways.map((w): Exit => {
-      const out = w.b0 === 0 ? -1 : 1;
-      return { a: (w.a0 + w.a1) / 2, b: out < 0 ? 0 : deep, da: 0, db: out, half: 2.2 };
-    }),
+    ...front.map((a): Exit => ({ a, b: 0, da: 0, db: -1, half: 2.2 })),
+    { a: back, b: deep, da: 0, db: 1, half: 2.2 },
     { a: 0, b, da: -1, db: 0, half: 2.2 },
     { a: wide, b, da: 1, db: 0, half: 2.2 },
   ];
@@ -273,10 +297,10 @@ export function mallRoom(unit: Unit): Room {
   const { mall, wide, deep } = unit;
   if (!mall) throw new Error("Not a mall");
   const { level, levels } = mall;
-  const { hall, ways } = hallOf(wide, deep, level);
+  const plan = mallPlan(mall, level);
   const { lots, dark } = lotsOf(mall)[level] as { lots: Lot[]; dark: Rect[] };
   const grid = new Grid(wide, deep);
-  const [mid, middle] = [wide / 2, (hall.b0 + hall.b1) / 2];
+  const [mid, middle] = [wide / 2, Math.round(deep) / 2];
   const rng = new Rng(unit.seed, 8);
 
   const exits = level > 0 ? [] : exitsOf(wide, deep);
@@ -306,10 +330,10 @@ export function mallRoom(unit: Unit): Room {
   };
   room.halls = halls;
 
-  for (const [n, { rect, kind, flip }] of lots.entries()) {
+  for (const [n, { rect, kind, flip, counter }] of lots.entries()) {
     const [w, d] = [rect.a1 - rect.a0, rect.b1 - rect.b0];
     const seed = hash(unit.seed, n, 3, 313);
-    const own = layoutOf(kind, w, d, seed);
+    const own = counter ? counterRoom(kind, w, d, seed) : layoutOf(kind, w, d, seed);
     const [x, y] = flip ? onMapOf(unit, rect.a1, rect.b1) : onMapOf(unit, rect.a0, rect.b0);
     const s = flip ? -1 : 1;
     const shop: Unit = {
@@ -358,7 +382,7 @@ export function mallRoom(unit: Unit): Room {
     for (let i = 0; i < grid.cols; i++) {
       const [a, b] = [grid.a(i), grid.b(j)];
       const within = (r: Rect) => a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1;
-      if (within(hall) || ways.some(within)) continue;
+      if (plan.floors.some(within)) continue;
       const stall = halls.stalls.find((s) => within(s.rect));
       if (!stall) {
         grid.set(i, j, 1);
@@ -413,27 +437,98 @@ export function mallRoom(unit: Unit): Room {
     });
   }
   if (level === 0) put("fountain", mid, middle, 2, 2, 0);
-  const food = levels > 1 && level === levels - 1;
-  for (let a = 6; a < wide - 5; a += food ? 3.6 : 5.5) {
-    // Round the escalators and before the doors it stays free.
-    if (Math.abs(a - mid) < 15) continue;
-    if (exits.some((e) => e.da === 0 && Math.abs(e.a - a) < 3.4)) continue;
-    if (food) {
-      for (const s of [-1, 1]) if (rng.next() < 0.8) put("cafe", a, middle + s * 1.6, 2, 2, 0);
-      continue;
+  for (const { b0, b1 } of plan.halls) {
+    const center = (b0 + b1) / 2;
+    for (let a = plan.halls.length > 1 ? 10 : 6; a < wide - 9; a += 5.5) {
+      // Round the escalators and before the doors it stays free.
+      if (Math.abs(a - mid) < 15) continue;
+      if (exits.some((e) => e.da === 0 && Math.abs(e.a - a) < 3.4)) continue;
+      const roll = rng.next();
+      if (roll < 0.45) put("plant", a, center, 1, 1, 0);
+      else if (roll < 0.8) put("sofa", a, center, 2, 1, roll < 0.6 ? 0 : 2);
+      else put("goods", a, center, 2, 1, 0);
     }
-    const roll = rng.next();
-    if (roll < 0.45) put("plant", a, middle, 1, 1, 0);
-    else if (roll < 0.8) put("sofa", a, middle, 2, 1, roll < 0.6 ? 0 : 2);
-    else put("goods", a, middle, 2, 1, 0);
+    for (let a = 4; a < wide - 3; a += 6) {
+      for (const s of [-1, 1]) {
+        room.spots.push({ a, b: center + s * ((b1 - b0) / 2 - 1), da: 0, db: s });
+      }
+    }
   }
-  for (let a = 4; a < wide - 3; a += 6) {
+  // In the corners of the square stand trees.
+  if (plan.shape !== "straight") {
     for (const s of [-1, 1]) {
-      const b = middle + s * ((hall.b1 - hall.b0) / 2 - 1);
-      room.spots.push({ a, b, da: 0, db: s });
+      for (const t of [-1, 1]) put("plant", mid + s * 12, middle + t * 4, 1, 1, 0);
+    }
+  }
+  for (const t of plan.food?.tables ?? []) {
+    // One field of tables, a queue before the counters, and a lane every other table.
+    const back = t.b0 < middle;
+    const [from, to] = back ? [t.b0 + 3.6, t.b1 - 0.4] : [t.b0 + 0.4, t.b1 - 3.6];
+    const lines = Math.floor((to - from) / 2.9);
+    for (let j = 0; j < lines; j++) {
+      const b = from + (j + 0.5) * ((to - from) / lines);
+      let k = 0;
+      for (let a = t.a0 + 2; a < t.a1 - 1.6; a += k % 2 === 0 ? 3.4 : 2.5, k++) {
+        if (rng.next() < 0.07) put("plant", a, b, 1, 1, 0);
+        else put("cafe", a, b, 2, 2, 0);
+        room.spots.push({ a: a + 1.3, b, da: -1, db: 0 });
+      }
     }
   }
   return room;
+}
+
+/** A counter you never walk behind: open over its whole front, with the kitchen at the back. */
+function counterRoom(kind: ShopKind, wide: number, deep: number, seed: number): Room {
+  const grid = new Grid(wide, deep);
+  grid.fill(0, 0, grid.cols, grid.rows, 1);
+  const rng = new Rng(seed, 2);
+  const till = Math.round(wide * (rng.next() < 0.5 ? 0.35 : 0.65) * 2) / 2;
+  const things: Placed[] = [];
+  const tools = ["fryer", "worktop", "oven", "drinks", "worktop"] as const;
+  let a = 0.5;
+  for (let k = rng.int(tools.length); a < wide - 1.4; k++) {
+    const thing = tools[k % tools.length] as (typeof tools)[number];
+    const [long, , high] = THING_SIZE[thing];
+    const size = Math.min(1, THING_SIZE[thing][1]);
+    if (a + long > wide - 0.4) {
+      a += 0.5;
+      continue;
+    }
+    const rect = { a0: a, a1: a + long, b0: deep - WALL - size, b1: deep - WALL };
+    things.push({ ...rect, thing, turn: 0, high, dice: rng.next(), tone: 1, behind: false });
+    a += long + 0.1;
+  }
+  const counter = { a0: WALL, a1: wide - WALL, b0: 0.3, b1: 1.3 };
+  return {
+    kind,
+    wide,
+    deep,
+    door: wide / 2,
+    half: wide / 2 - WALL,
+    split: deep,
+    inner: wide / 2,
+    walls: [
+      { a0: 0, a1: WALL, b0: 0, b1: deep },
+      { a0: wide - WALL, a1: wide, b0: 0, b1: deep },
+      { a0: 0, a1: wide, b0: deep - WALL, b1: deep },
+    ],
+    counters: [counter],
+    tills: [
+      {
+        a0: till - 0.3,
+        a1: till + 0.3,
+        b0: 0.5,
+        b1: 1.1,
+        pay: { a: till, b: -0.7, da: 0, db: 1 },
+        serve: { a: till, b: 2, da: 0, db: -1 },
+      },
+    ],
+    things,
+    spots: [{ a: wide - till, b: -1.4, da: 0, db: 1 }],
+    grid,
+    open: true,
+  };
 }
 
 /** The four walls, with a gap for every door. */
