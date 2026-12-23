@@ -515,6 +515,34 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
   }),
 
+  {
+    kind: "choice",
+    group: "Hills",
+    name: "hilliness",
+    label: "Hills",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "A different amount per island" },
+      { value: "none", label: "Flat" },
+      { value: "one-hill", label: "One hill" },
+      { value: "wedge", label: "Hills along one side" },
+      { value: "hilly", label: "Mostly hills" },
+    ],
+  },
+  num("Hills", "hill-height", "Height of a hill", 62, [15, 140], [0, 600], 1, {
+    unit: "m",
+    hint: "Downtown, the port, rivers and the airport always stay flat",
+  }),
+  num("Hills", "hill-steepness", "Steepest slope", 24, [8, 45], [1, 100], 1, {
+    unit: "%",
+    hint: "Metres up per 100 metres. A hill without room for that stays lower",
+  }),
+  num("Hills", "hill-road-bend", "Winding hill roads", 100, [0, 150], [0, 180], 5, { unit: "%" }),
+  num("Hills", "hill-woods", "Hillside that is forest", 45, [0, 100], [0, 100], 1, {
+    unit: "%",
+    hint: "The rest is villas and rough grass",
+  }),
+
   num("Airport", "airports", "Airports", 1, [0, 3], [0, 400], 1, {
     hint: "The main island gets the first one. An island without room for one gets none",
   }),
@@ -564,6 +592,7 @@ export const MAP_SETTINGS: Setting[] = [
     [
       ["islands", "Islands and coast"],
       ["roads", "Main roads"],
+      ["hills", "Hills"],
       ["zones", "Zones"],
       ["streets", "Streets"],
       ["buildings", "Lots and buildings"],

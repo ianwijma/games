@@ -9,6 +9,7 @@ import {
   type City,
   DESIGNS,
   type Design,
+  heightAt,
   PARK,
   PATH,
   ROAD,
@@ -128,6 +129,21 @@ export function allPlaces(city: City): Place[] {
         height: BIG[name],
       });
     }
+    // The highest spot, and the blocks on a real slope: 12 metres up over 80 metres, or more.
+    let top = { x: 0, y: 0, up: 0 };
+    blocks.forEach((p) => {
+      const [x, y] = centroid(p);
+      const up = (dx: number, dy: number) => heightAt(city.terrain, x + dx, y + dy);
+      const climb = Math.hypot(up(40, 0) - up(-40, 0), up(0, 40) - up(0, -40));
+      if (climb > 12) out.push({ kind: "hill:side", x, y, height: 260 });
+      if (up(0, 0) > top.up) top = { x, y, up: up(0, 0) };
+    });
+    if (top.up > 0) {
+      out.push(
+        { kind: "hill:top", x: top.x, y: top.y, height: 260 },
+        { kind: "hill:all", x: top.x, y: top.y, height: 1700 },
+      );
+    }
     for (const water of island.waters) {
       const s = new Stream(water);
       const [from, to] = water.town;
@@ -203,6 +219,9 @@ export const TOUR = [
   ...["start", "middle", "ramp", "mouth"].map((k) => `channel:${k}`),
   "crossing:river",
   "crossing:channel",
+  "hill:all",
+  "hill:top",
+  "hill:side",
   "airport",
   "design:terminal",
   "spot:jet",

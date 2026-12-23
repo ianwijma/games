@@ -6,7 +6,16 @@ import { atan2, clamp, cos, noise, Rng, ringNoise, sin, TAU, turn } from "./num"
 import { emptyPoly } from "./poly";
 import { type Route, routesFor } from "./rivers";
 import { numberOf, type Settings } from "./settings";
-import { BRIDGES, type Bridge, type BridgeKind, type Coast, ROAD, type Widths } from "./types";
+import { type Hill, makeTerrain, planHill, wind } from "./terrain";
+import {
+  BRIDGES,
+  type Bridge,
+  type BridgeKind,
+  type Coast,
+  ROAD,
+  type Terrain,
+  type Widths,
+} from "./types";
 
 /** A road from the centre to the coast at this angle, because a bridge lands there. */
 export interface Anchor {
@@ -30,6 +39,7 @@ export interface Plan extends Sides {
   /** The river and the storm channel. */
   routes: Route[];
   airport: Site | null;
+  hill: Hill | null;
 }
 
 const TRAITS =
@@ -155,7 +165,7 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
   };
   const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
   const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
-  const later = { anchors: [], roads, routes: [], airport: null };
+  const later = { anchors: [], roads, routes: [], airport: null, hill: null };
   return { ...sides, index, name: "", x: 0, y: 0, coast, theme, mean, ...later };
 }
 
@@ -169,6 +179,22 @@ function sideOf(settings: Settings, name: string): number | null {
 }
 
 /**
+ * The narrowest water between island `b` and island `a`, if `a` lay at x, y. Stretched islands can
+ * come closer to each other than on the line between their centres.
+ */
+function waterBetween(a: Plan, x: number, y: number, b: Plan): number {
+  const way = atan2(b.y - y, b.x - x);
+  let least = Infinity;
+  for (let k = -12; k <= 12; k++) {
+    const angle = way + k * 0.11;
+    const r = radiusAt(a, angle);
+    const [dx, dy] = [x + cos(angle) * r - b.x, y + sin(angle) * r - b.y];
+    least = Math.min(least, Math.sqrt(dx * dx + dy * dy) - radiusAt(b, atan2(dy, dx)));
+  }
+  return least;
+}
+
+/**
  * Puts every island next to one that is already there: round the main island, or in a row. Islets
  * come last and lie in the straits between the others.
  */
@@ -177,6 +203,7 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
   const hub = plans[0] as Plan;
   const layout = settings["island-layout"];
   const lane = (numberOf(settings, "island-row-direction") / 360) * TAU;
+  const bend = numberOf(settings, "road-bend");
   for (let i = 1; i < plans.length; i++) {
     const me = plans[i] as Plan;
     const islet = me.theme >= 0;
@@ -188,8 +215,15 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
     const consider = (p: number, angle: number, more = 0) => {
       const them = plans[p] as Plan;
       const d = radiusAt(them, angle) + radiusAt(me, angle + TAU / 2) + strait + more;
-      const x = them.x + cos(angle) * d;
-      const y = them.y + sin(angle) * d;
+      let x = them.x + cos(angle) * d;
+      let y = them.y + sin(angle) * d;
+      // The map still bends after this, so a strait needs some water to spare.
+      const least = Math.min(strait * 0.75, strait * 0.4 + bend * 0.7);
+      for (let k = 0; k < 4; k++) {
+        const short = least - waterBetween(me, x, y, them);
+        if (short <= 0) break;
+        [x, y] = [x + cos(angle) * (short + 20), y + sin(angle) * (short + 20)];
+      }
       const gaps: number[] = [];
       for (let q = 0; q < i; q++) {
         if (q === p) continue;
@@ -200,6 +234,7 @@ function place(settings: Settings, plans: Plan[], water: number, seed: number): 
         const reach = radiusAt(other, at) + radiusAt(me, at + TAU / 2);
         const gap = Math.sqrt(dx * dx + dy * dy) - reach;
         if (gap < reach * (islet ? 0.02 : 0.08) + strait * 0.8) return;
+        if (gap < reach * 0.4 && waterBetween(me, x, y, other) < least) return;
         if (other.theme < 0) gaps.push(gap);
       }
       // Beside a main bridge, not under it.
@@ -322,8 +357,9 @@ export interface Layout {
   plans: Plan[];
   coasts: Coast[];
   bridges: Bridge[];
-  /** How the map is bent, with the airports left straight. */
+  /** How the map is bent, with the airports left straight and more bends in the hills. */
   warp: Warp;
+  terrain: Terrain;
 }
 
 /** Where the water of a route leaves the island, as angles seen from the centre. */
@@ -336,7 +372,7 @@ function mouthsOf(plan: Plan, r: Route): number[] {
 
 export function layIslands(
   settings: Settings,
-  seeds: { coast: number; roads: number },
+  seeds: { coast: number; roads: number; hills: number },
   bent: Warp,
   widths: Widths,
 ): Layout {
@@ -400,10 +436,13 @@ export function layIslands(
     plan.airport = siteFor(settings, plan, new Rng(seeds.roads, 70, plan.index));
     if (plan.airport) airports--;
   }
+  for (const plan of plans) plan.hill = planHill(settings, plan, seeds.hills);
   const warp = flatten(
-    bent,
+    wind(settings, bent, plans, seeds.hills),
     plans.flatMap((p) => (p.airport ? [p.airport] : [])),
+    numberOf(settings, "road-bend"),
   );
+  const terrain = makeTerrain(settings, plans, warp, seeds.hills);
 
   const coasts = plans.map((plan): Coast => {
     const { coast } = plan;
@@ -511,7 +550,7 @@ export function layIslands(
     used.push(kind);
     return { kind, from: c.a.index, to: c.b.index, line, road: c.road };
   });
-  return { plans, coasts, bridges, warp };
+  return { plans, coasts, bridges, warp, terrain };
 }
 
 /** Per kind of bridge: the roads that use it, and the shortest gap in metres it makes sense for. */

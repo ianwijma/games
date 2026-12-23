@@ -139,10 +139,14 @@ export function siteFor(settings: Settings, plan: Plan, rng: Rng): Site | null {
   return null;
 }
 
-/** Keeps the map from bending under an airport. Around it the bends come back little by little. */
-export function flatten(warp: Warp, sites: Site[]): Warp {
+/**
+ * Keeps the map from bending under an airport. Around it the bends come back little by little. `bend`
+ * is how far the map moves at most: the further, the longer that takes, or it would fold over a
+ * narrow strait.
+ */
+export function flatten(warp: Warp, sites: Site[], bend: number): Warp {
   if (sites.length === 0) return warp;
-  const FADE = 520;
+  const FADE = Math.max(520, bend * 7);
   const fixed = sites.map((s) => {
     const [x, y] = spotOn(s, 0, s.deep / 2);
     const [wx, wy] = warp(x, y);

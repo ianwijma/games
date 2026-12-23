@@ -4,11 +4,13 @@ import {
   BUILDING,
   BUILDING_STRIDE,
   type City,
+  heightAt,
   type Island,
   PARK,
   PATH,
   SPOT,
   SPOT_STRIDE,
+  Stream,
   ZONES,
 } from "../src/map/index";
 import { polyAt } from "../src/map/lots";
@@ -93,10 +95,22 @@ export function inspect(city: City): Finding[] {
     if (f) f.count++;
     else found.set(what, { what, count: 1, x: Math.round(x), y: Math.round(y) });
   };
-  for (const island of city.islands) check(island, note);
+  for (const island of city.islands) {
+    check(island, note);
+    checkHills(city, island, note);
+  }
   // A bridge flies over water, not over the houses of an island it does not go to.
   for (const island of city.islands) {
     const town = new Town(island);
+    for (const other of city.islands) {
+      if (other === island) continue;
+      for (let i = 0; i < other.shore.length; i += 2) {
+        const [x, y] = [other.shore[i] as number, other.shore[i + 1] as number];
+        if (!town.holds(x, y)) continue;
+        note("two islands run into each other", x, y);
+        break;
+      }
+    }
     for (const { line, from, to } of city.bridges) {
       if (island.index === from || island.index === to) continue;
       for (let k = 0; k < line.length; k += 3) {
@@ -108,6 +122,39 @@ export function inspect(city: City): Finding[] {
     }
   }
   return [...found.values()].sort((a, b) => b.count - a.count);
+}
+
+/** Water, runways and quays lie flat, and every road can be driven. */
+function checkHills(
+  city: City,
+  island: Island,
+  note: (what: string, x: number, y: number) => void,
+) {
+  const up = (x: number, y: number) => heightAt(city.terrain, x, y);
+  for (const water of island.waters) {
+    const s = new Stream(water);
+    for (let i = 0; i < s.count; i++) {
+      const [x, y] = s.spot(i, 0);
+      if (up(x, y) > 0.5) note(`a ${water.kind} runs over a hill`, x, y);
+    }
+  }
+  for (let i = 0; i < island.shore.length; i += 2) {
+    const [x, y] = [island.shore[i] as number, island.shore[i + 1] as number];
+    if (up(x, y) > 0.5) note("the sea lies on a hill", x, y);
+  }
+  for (let b = 0; b < island.blocks.kind.length; b++) {
+    const zone = ZONES[island.blocks.kind[b] as number] as string;
+    const p = polyAt(island.blocks, b);
+    p.x.forEach((x, i) => {
+      const y = p.y[i] as number;
+      // The last street of downtown may climb a little, and a small island has no other place.
+      if (up(x, y) > (zone === "airport" ? 1.5 : zone === "downtown" ? 25 : Infinity)) {
+        note(`${zone} lies on a hill`, x, y);
+      }
+      const steep = Math.hypot(up(x + 6, y) - up(x - 6, y), up(x, y + 6) - up(x, y - 6)) / 12;
+      if (steep > 0.4) note("a road too steep to drive", x, y);
+    });
+  }
 }
 
 function check(island: Island, note: (what: string, x: number, y: number) => void) {

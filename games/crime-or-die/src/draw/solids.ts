@@ -23,6 +23,9 @@ export const PATTERN = {
 
 export class Solids {
   readonly out = new Packer();
+  /** How high the ground is under the thing that is being built. */
+  private base = 0;
+  constructor(private readonly ground: (x: number, y: number) => number = () => 0) {}
   private x = 0;
   private y = 0;
   private dx = 1;
@@ -39,6 +42,7 @@ export class Solids {
     this.dx = dx;
     this.dy = dy;
     this.floor = floor;
+    this.base = this.ground(x, y);
     return this;
   }
 
@@ -55,7 +59,7 @@ export class Solids {
   ) {
     const [a, b, c, d] = heights;
     const { floor } = this;
-    this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width);
+    this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width, this.base);
     this.out.b(colour[0], colour[1], colour[2], pattern);
   }
 
@@ -148,4 +152,4 @@ export class Solids {
   }
 }
 
-export const SOLID_BYTES = 40;
+export const SOLID_BYTES = 44;

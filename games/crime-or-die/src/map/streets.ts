@@ -112,7 +112,12 @@ function zoneOf(
   const share = (i: number) => numberOf(settings, `${ZONES[i]}-share`);
   const port = near(plan.working, 0.95);
   const old = near(plan.working, 0.6);
-  const hills = near(plan.hills, 0.95);
+  // The countryside begins on top of the hills, when there are any.
+  const { hill } = plan;
+  const hills = hill
+    ? (c: Info) =>
+        Math.sqrt((c.x - hill.x) * (c.x - hill.x) + (c.y - hill.y) * (c.y - hill.y)) / plan.mean
+    : near(plan.hills, 0.95);
   const parkAngle = rng.range(0, TAU);
   const parkFar = Math.sqrt(share(0) / 100) + 0.12;
   give(0, share(0), (c) => c.far);
@@ -131,8 +136,10 @@ function zoneOf(
   return { zones, info };
 }
 
-/** Long edges get extra points first, so they follow the bends of the map. */
-function bend(p: Poly, warp: Warp): Poly {
+/**
+ * Long edges get extra points first, one every `step` metres, so they follow the bends of the map.
+ */
+function bend(p: Poly, warp: Warp, step = 90): Poly {
   const out = emptyPoly();
   const n = p.x.length;
   for (let i = 0; i < n; i++) {
@@ -141,7 +148,7 @@ function bend(p: Poly, warp: Warp): Poly {
     const ay = p.y[i] as number;
     const ex = (p.x[j] as number) - ax;
     const ey = (p.y[j] as number) - ay;
-    const steps = clamp(Math.round(Math.sqrt(ex * ex + ey * ey) / 90), 1, 40);
+    const steps = clamp(Math.round(Math.sqrt(ex * ex + ey * ey) / step), 1, 40);
     for (let s = 0; s < steps; s++) {
       const [x, y] = warp(ax + (ex * s) / steps, ay + (ey * s) / steps);
       out.x.push(x);
@@ -245,8 +252,15 @@ export function layStreets(
     const name = ZONES[zone];
     const depth = numberOf(settings, `${name}-block-depth`);
     const length = numberOf(settings, `${name}-block-length`);
+    // In the hills the roads wind, and the ground between two points rises.
+    const { hill } = plan;
+    const [hx, hy] = centroid(cell);
+    const steep =
+      hill &&
+      Math.abs(hx - hill.x) < hill.along + hill.deep &&
+      Math.abs(hy - hill.y) < hill.along + hill.deep;
     for (const block of streets(cell, depth, length, order, reach, rng)) {
-      for (const kerb of kerbsOf(oriented(bend(block, warp)), reach)) {
+      for (const kerb of kerbsOf(oriented(bend(block, warp, steep ? 42 : 90)), reach)) {
         // Scraps too small to build on, and now and then a whole block, become a small park.
         const green = area(kerb) < 1400 || rng.next() * 100 < pocket;
         list.push(kerb, green && zone !== 7 ? PARKS : zone);

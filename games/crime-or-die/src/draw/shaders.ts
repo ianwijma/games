@@ -11,15 +11,34 @@ const COMMON = `
 uniform vec3 uEye;      // x, y of the middle of the screen, and how high the camera hangs
 uniform vec2 uZoom;     // from metres to screen, at ground level
 uniform float uTall;    // stretches buildings
-vec4 place(vec2 p, float z) {
+uniform highp sampler2D uLand; // the hills: how high, and how much light the slope catches
+uniform vec4 uLandBox;  // x, y of the first point, metres between two points, 1 when there are hills
+uniform float uGround;  // how high the ground is in the middle of the screen
+// How high the ground is at a spot, and its light: 0 is flat, more than 0 looks at the sun.
+vec2 land(vec2 p) {
+  if (uLandBox.w < 0.5) return vec2(0.0);
+  vec2 g = (p - uLandBox.xy) / uLandBox.z;
+  ivec2 size = textureSize(uLand, 0);
+  if (g.x < 0.0 || g.y < 0.0 || g.x >= float(size.x - 1) || g.y >= float(size.y - 1)) return vec2(0.0);
+  ivec2 i = ivec2(g);
+  vec2 f = g - vec2(i);
+  vec2 top = mix(texelFetch(uLand, i, 0).rg, texelFetch(uLand, i + ivec2(1, 0), 0).rg, f.x);
+  vec2 low = mix(texelFetch(uLand, i + ivec2(0, 1), 0).rg, texelFetch(uLand, i + ivec2(1, 1), 0).rg, f.x);
+  return mix(top, low, f.y);
+}
+// A point z metres above the ground in the middle of the screen.
+vec4 lift(vec2 p, float z) {
   vec2 r = p - uEye.xy;
   // Tops never rise above the camera: the higher, the more they are squeezed.
   float cap = uEye.z * 0.82;
-  float h = cap * z / (cap + z);
+  float h = z > 0.0 ? cap * z / (cap + z) : z;
   float w = uEye.z - h;
-  float n = uEye.z * 0.08, f = uEye.z * 1.05;
+  // The far end lies well below, for when you look down from a hill.
+  float n = uEye.z * 0.08, f = uEye.z * 1.05 + 700.0;
   return vec4(r.x * uZoom.x, -r.y * uZoom.y, (f + n) / (f - n) * w - 2.0 * f * n / (f - n), w);
 }
+// A point z metres above the ground right there.
+vec4 place(vec2 p, float z) { return lift(p, land(p).x - uGround + z); }
 `;
 
 const LIGHT = `
@@ -49,12 +68,14 @@ out vec2 vPos;
 flat out ivec2 vInfo;
 out float vAlpha;
 out float vDeep;
+out vec2 vLand;
 void main() {
   vPos = aPos;
   vInfo = ivec2(aInfo.xy + 0.5);
   vAlpha = aInfo.z / 255.0;
   vDeep = aInfo.w / 4.0;
-  gl_Position = place(aPos, 0.0);
+  vLand = land(aPos);
+  gl_Position = lift(aPos, vLand.x - uGround);
   // Below the city: the foot of a cliff or a quay lies further from the camera.
   if (vDeep > 0.0) {
     gl_Position.xy *= gl_Position.w / (gl_Position.w + vDeep * 0.7);
@@ -66,6 +87,7 @@ in vec2 vPos;
 flat in ivec2 vInfo;
 in float vAlpha;
 in float vDeep;
+in vec2 vLand;
 out vec4 colour;
 void main() {
   float alpha = vAlpha;
@@ -154,6 +176,16 @@ void main() {
     if (pool > 0.76) c = mix(c, base[${S.shallow}], 0.75);
     else if (pool < 0.22) c = mix(c, vec3(0.20, 0.29, 0.17), 0.7);
   }
+  if (vLand.x > 0.05) {
+    // A hill: one side catches the light. On grass a fine line at every step of 8 metres.
+    n += vLand.y;
+    if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass} || s == ${S.wood} || s == ${S.meadow}) {
+      float level = vLand.x / 8.0;
+      float thin = fwidth(level);
+      n += floor(level) * 0.018;
+      if (thin < 0.25 && abs(fract(level + 0.5) - 0.5) < thin * 0.8) n -= 0.2;
+    }
+  }
   c *= 1.0 + n;
   if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
   colour = vec4(c * uTint, alpha);
@@ -167,12 +199,15 @@ layout(location=2) in vec3 iSize;    // width, depth, sport
 out vec2 vAt;                        // metres from the middle
 flat out vec3 vSize;
 flat out float vDice;
+out float vSlope;
 void main() {
   vec2 l = aCorner * iSize.xy;
   vAt = l;
   vSize = iSize;
   vDice = fract(iPos.x * 0.137 + iPos.y * 0.291);
-  gl_Position = place(iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z), 0.0);
+  vec2 p = iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z);
+  vSlope = land(p).y;
+  gl_Position = place(p, 0.0);
 }`;
 
 export const FIELD_FRAGMENT = `${LIGHT}
@@ -180,6 +215,7 @@ uniform float uFar;                  // 1 when small things are not drawn
 in vec2 vAt;
 flat in vec3 vSize;
 flat in float vDice;
+in float vSlope;
 out vec4 colour;
 float ink = 0.0;
 // A line where d is 0. It never gets thinner than a pixel, but fades from far away.
@@ -322,7 +358,7 @@ void main() {
     box(vec2(side * (h.x - 2.9), 0.0), vec2(2.9, 2.45));
     if (length(vAt - hoop) < 0.55) { c = vec3(0.95, 0.50, 0.20); ink = 0.0; }
   }
-  c = mix(c * (1.0 + n), vec3(0.82, 0.80, 0.84), ink * 0.85);
+  c = mix(c * (1.0 + n), vec3(0.82, 0.80, 0.84), ink * 0.85) * (1.0 + vSlope);
   colour = vec4(c * uTint, 1.0);
 }`;
 
@@ -416,7 +452,9 @@ void main() {
   vec2 look = vec2(aFace.x * iPos.z - aFace.y * iPos.w, aFace.x * iPos.w + aFace.y * iPos.z);
   float light = 0.80 - 0.22 * look.x - 0.14 * look.y;
   vSize = vec4(aFace.z < 0.5 ? across : iSize.x, iSize.y, iSize.w, light);
-  gl_Position = place(spot(), z);
+  // It stands upright on a slope: the walls reach down to the ground at every corner.
+  bool foot = aCorner.z < 0.5 && iSize.z < 0.01;
+  gl_Position = lift(spot(), (foot ? land(spot()).x : land(iPos.xy).x + z) - uGround);
 }`;
 
 export const BUILDING_FRAGMENT = `${LIGHT}
@@ -557,7 +595,7 @@ uniform vec2 uSun;
 void main() {
   float z = heightOf();
   z = 70.0 * z / (70.0 + z);
-  gl_Position = place(spot() + uSun * z, 0.02);
+  gl_Position = lift(spot() + uSun * z, land(iPos.xy).x - uGround + 0.02);
 }`;
 
 export const SHADOW_FRAGMENT = `
@@ -570,6 +608,7 @@ layout(location=2) in vec4 iEnds;    // x, y of one end and of the other
 layout(location=3) in vec4 iHigh;    // bottom and top at the first end, and at the other
 layout(location=4) in float iWidth;
 layout(location=5) in vec4 iLook;    // colour, pattern
+layout(location=6) in float iBase;   // how high the ground is under the whole thing
 vec2 way() {
   vec2 d = iEnds.zw - iEnds.xy;
   float l = length(d);
@@ -601,7 +640,7 @@ void main() {
   vec2 look = vec2(aFace.x * d.x - aFace.y * d.y, aFace.x * d.y + aFace.y * d.x);
   vLight = vec2(top ? 1.12 : 0.80 - 0.22 * look.x - 0.14 * look.y, top ? 1.0 : 0.0);
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
-  gl_Position = place(p.xy, p.z);
+  gl_Position = lift(p.xy, iBase - uGround + p.z);
 }`;
 
 export const SOLID_FRAGMENT = `${LIGHT}
@@ -649,7 +688,7 @@ uniform vec2 uSun;
 void main() {
   vec3 p = solid();
   float z = 70.0 * p.z / (70.0 + p.z);
-  gl_Position = place(p.xy + uSun * z, 0.02);
+  gl_Position = lift(p.xy + uSun * z, iBase - uGround + 0.02);
 }`;
 
 export const SPRITE_VERTEX = `${COMMON}
@@ -669,7 +708,7 @@ void main() {
   vUv = (vec2(cell % 8, cell / 8) + aCorner * 0.998 + 0.5) / 8.0;
   vTint = iLook.yzw / 255.0;
   vFlag = code >> 6;
-  gl_Position = place(p, iSize.z + iSize.w * uTall);
+  gl_Position = lift(p, land(iPos.xy).x - uGround + iSize.z + iSize.w * uTall);
 }`;
 
 export const SPRITE_FRAGMENT = `

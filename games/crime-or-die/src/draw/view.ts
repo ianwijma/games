@@ -7,12 +7,14 @@ import {
   Assembly,
   type City,
   defaults,
+  heightAt,
   type Label,
   type Life,
   measure,
   numberOf,
   type Settings,
   type Step,
+  type Terrain,
   type Totals,
   type Widths,
 } from "../map/index";
@@ -36,6 +38,7 @@ import {
   coastMesh,
   coastRoadMesh,
   fenceTiles,
+  hillMesh,
   lotTiles,
   pathTiles,
   roadTiles,
@@ -114,6 +117,7 @@ const SOLID_FIELDS: Field[] = [
   { place: 2, size: 4 },
   { place: 3, size: 4 },
   { place: 4, size: 1 },
+  { place: 6, size: 1 },
   { place: 5, size: 4, bytes: true },
 ];
 const SPORT_FIELDS: Field[] = [
@@ -185,6 +189,17 @@ export class CityView {
   private readonly square: Shape;
   private readonly sheet: WebGLTexture;
   private readonly looks: WebGLTexture;
+  private readonly landSheet: WebGLTexture;
+  private terrain: Terrain = {
+    x: 0,
+    y: 0,
+    cell: 1,
+    wide: 0,
+    high: 0,
+    up: new Float32Array(0),
+  };
+  /** Asphalt under the hills. */
+  private hills: Layer[] = [];
   private readonly sea: Mesh;
   private coasts: Layer[] = [];
   private blocks: Layer[] = [];
@@ -250,6 +265,8 @@ export class CityView {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LOOK_COLUMNS, lines, 0, gl.RGBA, gl.FLOAT, rows);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.landSheet = gl.createTexture();
+    this.fillLand();
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
   }
@@ -259,6 +276,7 @@ export class CityView {
     const { gl } = this;
     for (const list of [
       this.coasts,
+      this.hills,
       this.blocks,
       this.lots,
       this.paths,
@@ -313,6 +331,12 @@ export class CityView {
           });
         }
         this.bounds = all;
+        this.terrain = step.terrain;
+        this.fillLand();
+        if (step.terrain.wide > 0) {
+          const data = hillMesh(step.terrain);
+          this.hills.push({ mesh: makeMesh(gl, data, GROUND_FIELDS), bounds: all });
+        }
         const { decks, lines, solids } = bridgesMesh(step.bridges, step.widths);
         this.bridges = {
           decks: makeMesh(gl, decks, GROUND_FIELDS),
@@ -325,7 +349,7 @@ export class CityView {
       case "ground": {
         const bounds = boundsOf(step.ground.blocks.xy, 40);
         const side = tileSide(Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0));
-        this.pile(this.blocks, blockTiles(step.ground, side), GROUND_FIELDS);
+        this.pile(this.blocks, blockTiles(step.ground, this.terrain, side), GROUND_FIELDS);
         this.pile(this.roads, roadTiles(step.ground, this.widths, side), ROAD_FIELDS);
         this.crossings.push({
           mesh: makeMesh(
@@ -344,15 +368,15 @@ export class CityView {
         // Piers and ships lie outside every lot.
         const wide = boundsOf(built.paths.xy, 150);
         const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
-        this.pile(this.lots, lotTiles(built, side), GROUND_FIELDS);
-        this.pile(this.paths, pathTiles(built, side), GROUND_FIELDS);
-        this.pile(this.fences, fenceTiles(built, side), GROUND_FIELDS);
+        this.pile(this.lots, lotTiles(built, this.terrain, side), GROUND_FIELDS);
+        this.pile(this.paths, pathTiles(built, this.terrain, side), GROUND_FIELDS);
+        this.pile(this.fences, fenceTiles(built, this.terrain, side), GROUND_FIELDS);
         this.fields.push({
           mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
           bounds: wide,
         });
         this.bigs.push({
-          mesh: makeMesh(gl, bigSolids(built), SOLID_FIELDS, this.box),
+          mesh: makeMesh(gl, bigSolids(built, this.terrain), SOLID_FIELDS, this.box),
           bounds: wide,
         });
         const now = performance.now();
@@ -377,6 +401,29 @@ export class CityView {
     }
   }
 
+  /** Hands the hills to the graphics card: per point the height, and how much light it catches. */
+  private fillLand() {
+    const { gl, terrain: t } = this;
+    const [w, h] = [Math.max(1, t.wide), Math.max(1, t.high)];
+    const data = new Float32Array(w * h * 2);
+    const up = (i: number, j: number) =>
+      t.up[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] ?? 0;
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const east = (up(i + 1, j) - up(i - 1, j)) / (2 * t.cell);
+        const south = (up(i, j + 1) - up(i, j - 1)) / (2 * t.cell);
+        // The sun stands in the north-west: what rises towards the south-east faces it.
+        const light = (east * 0.65 + south * 0.76) * 3.4;
+        data[(j * w + i) * 2] = up(i, j);
+        data[(j * w + i) * 2 + 1] = Math.max(-0.5, Math.min(0.6, light));
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.landSheet);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, data);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
   /** Puts tiles on the graphics card one by one. */
   private pile(list: Layer[], tiles: Iterable<Tile>, fields: Field[]) {
     for (const { data, bounds } of tiles) {
@@ -386,8 +433,8 @@ export class CityView {
 
   /** A finished city in one go. */
   addCity({ islands, ...city }: City) {
-    const { bridges, widths, pavement } = city;
-    this.add({ type: "coast", coasts: islands, bridges, widths, pavement });
+    const { bridges, terrain, widths, pavement } = city;
+    this.add({ type: "coast", coasts: islands, bridges, terrain, widths, pavement });
     for (const island of islands) {
       this.add({ type: "ground", ground: island });
       this.add({ type: "built", built: island });
@@ -450,15 +497,25 @@ export class CityView {
     const wide = this.width / this.height;
     const halfH = camera.height / 2;
     const halfW = halfH * wide;
-    const view: Bounds = {
-      x0: camera.x - halfW,
-      y0: camera.y - halfH,
-      x1: camera.x + halfW,
-      y1: camera.y + halfH,
-    };
     // A camera far away with a narrow lens sees no lean; close by with a wide lens a lot.
     const lens = 0.06 + share("building-lean") * 1.3;
     const eye = halfH / lens;
+    const { terrain } = this;
+    const ground = heightAt(terrain, camera.x, camera.y);
+    // From a hill you look down on more land than fits on the screen when all is flat.
+    let deep = 0;
+    for (let k = 0; ground > 0 && k < 24; k++) {
+      const [r, a] = [1 + (k % 3) * 0.45, (k / 24) * Math.PI * 2];
+      const [x, y] = [camera.x + Math.cos(a) * halfW * r, camera.y + Math.sin(a) * halfH * r];
+      deep = Math.max(deep, ground - heightAt(terrain, x, y));
+    }
+    const more = 1 + deep / eye;
+    const view: Bounds = {
+      x0: camera.x - halfW * more,
+      y0: camera.y - halfH * more,
+      x1: camera.x + halfW * more,
+      y1: camera.y + halfH * more,
+    };
     const mpp = camera.height / this.height;
     const { tint, dark } = lightAt(numberOf(look, "time-of-day"));
     // From far away the dusk is too dark to read a map.
@@ -471,6 +528,9 @@ export class CityView {
       gl.useProgram(p.handle);
       gl.uniform3f(p.at("uEye"), camera.x, camera.y, eye);
       gl.uniform2f(p.at("uZoom"), eye / halfW, eye / halfH);
+      gl.uniform1i(p.at("uLand"), 2);
+      gl.uniform4f(p.at("uLandBox"), terrain.x, terrain.y, terrain.cell, terrain.wide > 0 ? 1 : 0);
+      gl.uniform1f(p.at("uGround"), ground);
       gl.uniform1f(p.at("uTall"), share("building-height"));
       gl.uniform3f(p.at("uTint"), tint[0] * bright, tint[1] * bright, tint[2] * bright);
       gl.uniform1f(p.at("uDark"), dark);
@@ -503,6 +563,8 @@ export class CityView {
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.landSheet);
     // Flat things lie on top of each other in this order, without depth.
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -511,6 +573,7 @@ export class CityView {
     this.fillSea(view);
     triangles(this.sea);
     layer(this.coasts);
+    layer(this.hills);
     layer(this.blocks);
     layer(this.lots);
     layer(this.paths);

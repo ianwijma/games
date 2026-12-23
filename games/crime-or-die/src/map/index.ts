@@ -5,6 +5,7 @@ export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery }
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
 export { Stream } from "./stream";
+export { heightAt } from "./terrain";
 export {
   CAR_WIDTH,
   type Life,

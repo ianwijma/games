@@ -187,6 +187,7 @@ const SPOT_LIST = {
   shops: "terrace sign icecream rack fruit billboard",
   roofs: "aircon solar watertower helipad roofbar poolroof hottub dish",
   sport: "stand dugout goal scoreboard skatepark clubhouse",
+  hills: "boulder radiomast observatory telescope cabin",
   channel: "culvert",
   airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
 } as const;
@@ -313,9 +314,23 @@ export interface Bridge {
 /** Road widths in metres by road class. */
 export type Widths = number[];
 
+/**
+ * How high the ground is, in metres, on a grid of `wide` by `high` points that lie `cell` metres
+ * apart. The first point lies at x, y. Outside the grid it is flat: 0. `heightAt` reads it.
+ */
+export interface Terrain {
+  x: number;
+  y: number;
+  cell: number;
+  wide: number;
+  high: number;
+  up: Float32Array;
+}
+
 export interface City {
   islands: Island[];
   bridges: Bridge[];
+  terrain: Terrain;
   widths: Widths;
   pavement: number;
   /** How many metres of a parked car stand on the pavement. */
@@ -329,7 +344,14 @@ export interface City {
 
 /** What the generator hands out while it works, in this order. */
 export type Step =
-  | { type: "coast"; coasts: Coast[]; bridges: Bridge[]; widths: Widths; pavement: number }
+  | {
+      type: "coast";
+      coasts: Coast[];
+      bridges: Bridge[];
+      terrain: Terrain;
+      widths: Widths;
+      pavement: number;
+    }
   | { type: "ground"; ground: Ground }
   | { type: "built"; built: Built }
   /** Everything but the islands: those went out before. `Assembly` puts them together. */

@@ -14,6 +14,7 @@ import {
   type Ground,
   type Island,
   type Step,
+  type Terrain,
   type Widths,
 } from "./types";
 
@@ -37,6 +38,10 @@ class Code {
     const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
     for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ (bytes[i] as number), 0x01000193);
     this.h = h;
+  }
+  terrain(t: Terrain) {
+    this.eat(t.up);
+    this.eat(Float32Array.of(t.x, t.y, t.cell));
   }
   coast(c: Coast) {
     this.eat(c.shore);
@@ -85,16 +90,17 @@ export function* generate(settings: Settings): Generator<Step, void> {
     zones: seedOf(settings, "zones"),
     streets: seedOf(settings, "streets"),
   };
-  const { plans, coasts, bridges, warp } = layIslands(
+  const { plans, coasts, bridges, warp, terrain } = layIslands(
     settings,
-    { coast: coastSeed, roads: seeds.roads },
+    { coast: coastSeed, roads: seeds.roads, hills: seedOf(settings, "hills") },
     makeWarp(settings, coastSeed),
     widths,
   );
   const code = new Code();
   for (const c of coasts) code.coast(c);
   for (const b of bridges) code.bridge(b);
-  yield { type: "coast", coasts, bridges, widths, pavement };
+  code.terrain(terrain);
+  yield { type: "coast", coasts, bridges, terrain, widths, pavement };
   const buildingSeed = seedOf(settings, "buildings");
   for (const plan of plans) {
     const ground = layStreets(settings, plan, seeds, warp, widths);
@@ -106,6 +112,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
       coasts,
       bridges,
       ground,
+      terrain,
       widths,
       buildingSeed,
       pavement,
@@ -115,6 +122,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
   }
   const city = {
     bridges,
+    terrain,
     widths,
     pavement,
     parkedOver: Math.min(

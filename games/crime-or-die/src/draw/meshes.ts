@@ -5,11 +5,13 @@ import {
   type Built,
   type City,
   DESIGNS,
+  heightAt,
   type Life,
   SPOT,
   SPOT_LIFE,
   SPOT_STRIDE,
   type SpotName,
+  type Terrain,
   THINGS,
   type Totals,
   thingsOnBlock,
@@ -235,8 +237,8 @@ export function indexPatches(city: City): PatchIndex {
 }
 
 /** Cranes, ships and towers of one island: big enough to see from far away. */
-export function bigSolids(b: Built): Uint8Array<ArrayBuffer> {
-  const solids = new Solids();
+export function bigSolids(b: Built, terrain: Terrain): Uint8Array<ArrayBuffer> {
+  const solids = new Solids((x, y) => heightAt(terrain, x, y));
   for (let s = 0; s < b.spotKind.length; s++) {
     const prop = SPOTS[b.spotKind[s] as number] as Prop;
     if (!prop.big) continue;
@@ -274,7 +276,7 @@ export function thingPatch(
   const perKind = THINGS.map(() => new Packer());
   const shades = new Packer();
   const glows = new Packer();
-  const solids = new Solids();
+  const solids = new Solids((x, y) => heightAt(city.terrain, x, y));
   const picture = (
     look: SpriteLook,
     out: Packer,

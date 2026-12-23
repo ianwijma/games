@@ -4,6 +4,7 @@ import { dressWaters } from "./banks";
 import { DESIGNS, type Design, LANDMARK, pickDesign } from "./designs";
 import { band, Extras, type Point } from "./extras";
 import { layHarbour } from "./harbour";
+import { layPeak, wildLot } from "./hilltop";
 import { cityRadiusAt, type Plan } from "./islands";
 import { atan2, clamp, Rng } from "./num";
 import { layPark, parkRules } from "./parks";
@@ -24,6 +25,7 @@ import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONES } from "./setti
 import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
+import { heightAt } from "./terrain";
 import {
   type Bridge,
   BUILDING,
@@ -35,6 +37,7 @@ import {
   PATH,
   ROAD,
   SPOT,
+  type Terrain,
   type Widths,
 } from "./types";
 import { dressAlley, dressYard, fillLot, Yard } from "./yards";
@@ -82,6 +85,13 @@ function rulesFor(settings: Settings, zone: number): ZoneRules {
     floorHeight: ZONES[zone] === "industry" ? 8 : 3.5,
   };
 }
+
+const COUNTRY = ZONES.indexOf("countryside");
+const RICH = ZONES.indexOf("rich-side");
+/** What stands on a hillside, the first one most. */
+const HILLSIDE = ["villa", "corner-house", "bungalow"].map((name) =>
+  DESIGNS.findIndex((d) => d.name === name),
+);
 
 /** Next to a highway it is a verge with a crash barrier instead of a pavement. */
 export const pavementOf = (tag: number, pavement: number, zone = -1): number => {
@@ -168,6 +178,7 @@ export function buildLots(
   coasts: Coast[],
   bridges: Bridge[],
   ground: Ground,
+  terrain: Terrain,
   widths: Widths,
   seed: number,
   pavement: number,
@@ -204,6 +215,10 @@ export function buildLots(
   /** Per building: its block. */
   const blockOf: number[] = [];
   let blockNow = 0;
+  /** This block is countryside on a slope: villas and woods instead of farms. */
+  let hilly = false;
+  const hillDice = new Rng(seed, 50, plan.index);
+  const hillWoods = numberOf(settings, "hill-woods");
   /** The designs of the two buildings before this one. */
   let last: [number, number] = [-1, -1];
   const coast = coasts[plan.index] as Coast;
@@ -265,6 +280,12 @@ export function buildLots(
     const centre = zone === 0 ? 1 - skyline * clamp(far, 0, 1) : 1;
     const dice = rng.next();
     const top = Math.max(r.floorsMin, r.floorsMax * tall);
+    if (kind < 0 && hilly && variety > 0) {
+      const pick = rng.next() < 0.6 ? 0 : 1 + rng.int(HILLSIDE.length - 1);
+      kind = HILLSIDE[pick] as number;
+      // Never three the same in a row.
+      if (last[0] === kind && last[1] === kind) kind = HILLSIDE[(pick + 1) % HILLSIDE.length] ?? kind;
+    }
     if (kind < 0) kind = pickDesign(zone, width, deep, variety, last, rng);
     last = [kind, last[0]];
     const design = DESIGNS[kind] as Design;
@@ -290,7 +311,11 @@ export function buildLots(
         depth: at(BUILDING.depth),
       };
       const design = DESIGNS[kinds[kinds.length - 1] as number] as Design;
-      dressYard(new Yard(extras, lot, ux, uy, walls, dress), zone, design);
+      dressYard(new Yard(extras, lot, ux, uy, walls, dress), hilly ? RICH : zone, design);
+      return;
+    }
+    if (hilly) {
+      wildLot(new Yard(extras, lot, ux, uy, null, dress));
       return;
     }
     const room = roomIn(lot, ux, uy, 1, area(lot));
@@ -331,14 +356,37 @@ export function buildLots(
       continue;
     }
     const r = rules[zone];
+    const [hx, hy] = centroid(land);
+    hilly = zone === COUNTRY && plan.hill !== null && heightAt(terrain, hx, hy) > 9;
+    if (plan.hill && zone === COUNTRY) {
+      const from = extras.pathCount;
+      const [px, py] = plan.hill.peak;
+      if (holds(kerb, px, py) && area(land) > 6000) {
+        layPeak(extras, land, [px, py], hillDice);
+        addLot(land, zone, -1, PARK.green, from);
+        continue;
+      }
+      if (hilly && hillDice.next() * 100 < hillWoods) {
+        extras.land = land;
+        const park = layPark(extras, land, false, { ...parks, kinds: [0, 0, 1] }, hillDice);
+        extras.land = null;
+        addLot(land, zone, -1, park, from);
+        continue;
+      }
+    }
     if (!r) {
       const [cx, cy] = centroid(land);
       const dx = cx - plan.x;
       const dy = cy - plan.y;
       const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx));
       const from = extras.pathCount;
+      // Nobody plays football on a slope.
+      const [, walking, forest] = parks.kinds;
+      const fit: typeof parks = tilted(land)
+        ? { ...parks, kinds: [0, walking || 1, forest] }
+        : parks;
       extras.land = land;
-      const park = layPark(extras, land, far < middle * 1.7, parks, green);
+      const park = layPark(extras, land, far < middle * 1.7, fit, green);
       extras.land = null;
       addLot(land, PARKS, -1, park, from);
       continue;
@@ -537,6 +585,13 @@ export function buildLots(
     spots: extras.spots.take(),
     spotKind: extras.spotKind.take(),
   };
+
+  /** Does the ground climb more than a few metres from one end of this land to the other? */
+  function tilted(land: Poly): boolean {
+    if (!plan.hill) return false;
+    const heights = land.x.map((x, i) => heightAt(terrain, x, land.y[i] as number));
+    return Math.max(...heights) - Math.min(...heights) > 4;
+  }
 
   /** A crash barrier along every highway, on grass outside the dense parts of town. */
   function verge(kerb: Poly, zone: number) {

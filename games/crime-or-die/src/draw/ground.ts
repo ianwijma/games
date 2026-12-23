@@ -5,11 +5,13 @@ import {
   type Crossing,
   FADES,
   type Ground,
+  heightAt,
   PARK,
   PATH,
   ROAD,
   Stream,
   SUNK,
+  type Terrain,
   type Water,
   type Widths,
 } from "../map/index";
@@ -56,21 +58,72 @@ const isRound = (p: Poly): boolean => {
   return true;
 };
 
-/** Fills a polygon. Shapes with dents are cut up ear by ear. */
-function fill(out: Packer, p: Poly, surface: number, zone: number) {
-  const n = p.x.length;
-  const tri = (a: number, b: number, c: number) =>
-    triangle(
-      out,
-      p.x[a] as number,
-      p.y[a] as number,
-      p.x[b] as number,
-      p.y[b] as number,
-      p.x[c] as number,
-      p.y[c] as number,
-      surface,
-      zone,
+/** On a hill no side of a triangle is longer than this, in metres, so the ground bends with it. */
+const HILL_STEP = 44;
+
+/**
+ * A triangle that follows the hills. Each side is cut in the middle on its own account, so two
+ * triangles next to each other always get the same points and no gap opens between them.
+ */
+function drape(
+  out: Packer,
+  land: Terrain,
+  corners: [number, number][],
+  surface: number,
+  zone: number,
+  guard = 12,
+) {
+  let side = -1;
+  let longest = HILL_STEP * HILL_STEP;
+  for (let i = 0; i < 3 && guard > 0; i++) {
+    const [ax, ay] = corners[i] as [number, number];
+    const [bx, by] = corners[(i + 1) % 3] as [number, number];
+    const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+    if (long <= longest) continue;
+    const hilly = [0.25, 0.5, 0.75].some(
+      (t) => heightAt(land, ax + (bx - ax) * t, ay + (by - ay) * t) > 0,
     );
+    if (!hilly) continue;
+    side = i;
+    longest = long;
+  }
+  const [a, b, c] = [0, 1, 2].map((k) => corners[(Math.max(0, side) + k) % 3]) as [
+    [number, number],
+    [number, number],
+    [number, number],
+  ];
+  if (side < 0) {
+    triangle(out, ...a, ...b, ...c, surface, zone);
+    return;
+  }
+  const middle: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  drape(out, land, [a, middle, c], surface, zone, guard - 1);
+  drape(out, land, [middle, b, c], surface, zone, guard - 1);
+}
+
+/** Asphalt under every hill: the slab under the whole city is flat and would lie too low there. */
+export function hillMesh(land: Terrain): Uint8Array<ArrayBuffer> {
+  const out = new Packer();
+  const up = (i: number, j: number) => land.up[j * land.wide + i] as number;
+  for (let j = 0; j + 1 < land.high; j++) {
+    for (let i = 0; i + 1 < land.wide; i++) {
+      if (up(i, j) + up(i + 1, j) + up(i, j + 1) + up(i + 1, j + 1) === 0) continue;
+      const [x0, y0] = [land.x + i * land.cell, land.y + j * land.cell];
+      const [x1, y1] = [x0 + land.cell, y0 + land.cell];
+      quad(out, [x0, y0, x1, y0, x1, y1, x0, y1], SURFACE.asphalt);
+    }
+  }
+  return out.done();
+}
+
+/** Fills a polygon. Shapes with dents are cut up ear by ear. */
+function fill(out: Packer, p: Poly, surface: number, zone: number, land: Terrain) {
+  const n = p.x.length;
+  const at = (k: number): [number, number] => [p.x[k] as number, p.y[k] as number];
+  const tri = (a: number, b: number, c: number) => {
+    if (land.wide > 0) drape(out, land, [at(a), at(b), at(c)], surface, zone);
+    else triangle(out, ...at(a), ...at(b), ...at(c), surface, zone);
+  };
   if (isRound(p)) {
     for (let i = 1; i < n - 1; i++) tri(0, i, i + 1);
     return;
@@ -311,7 +364,12 @@ const cornerOf = (set: PolySet, i: number): [number, number] => {
   return [set.xy[k] as number, set.xy[k + 1] as number];
 };
 
-function polyTiles(set: PolySet, side: number, surfaceOf: (kind: number, i: number) => number) {
+function polyTiles(
+  set: PolySet,
+  land: Terrain,
+  side: number,
+  surfaceOf: (kind: number, i: number) => number,
+) {
   return tilesOf(
     set.kind.length,
     (i) => cornerOf(set, i),
@@ -319,15 +377,15 @@ function polyTiles(set: PolySet, side: number, surfaceOf: (kind: number, i: numb
     POINT,
     (out, i) => {
       const kind = set.kind[i] as number;
-      fill(out, polyAt(set, i), surfaceOf(kind, i), kind);
+      fill(out, polyAt(set, i), surfaceOf(kind, i), kind, land);
     },
   );
 }
 
-export const blockTiles = (g: Ground, side: number) =>
-  polyTiles(g.blocks, side, () => SURFACE.pavement);
-export const lotTiles = (b: Built, side: number) =>
-  polyTiles(b.lots, side, (zone, i) => {
+export const blockTiles = (g: Ground, land: Terrain, side: number) =>
+  polyTiles(g.blocks, land, side, () => SURFACE.pavement);
+export const lotTiles = (b: Built, land: Terrain, side: number) =>
+  polyTiles(b.lots, land, side, (zone, i) => {
     const park = b.lotPark[i] as number;
     return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
   });
@@ -338,22 +396,23 @@ const PIER_HIGH = 14;
  * Alleys, piers, and the paths, ponds and fields in parks. The shore, the harbour and the rivers come
  * first, as one piece: there the parts lie on top of each other over long distances.
  */
-export function* pathTiles(b: Built, side: number): Generator<Tile> {
+export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Tile> {
   const { paths, shorePaths } = b;
   const out = new Packer();
-  for (let i = 0; i < shorePaths; i++) path(out, paths, i);
+  for (let i = 0; i < shorePaths; i++) path(out, paths, i, land);
   if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
-  yield* lotPathTiles(b, side, (kind) => !THIN.includes(kind));
+  yield* lotPathTiles(b, land, side, (kind) => !THIN.includes(kind));
 }
 
 /** Too thin to see from far away, and more than half of all there is to draw. */
 const THIN: number[] = [PATH.fence, PATH.picket, PATH.hedge];
 /** Fences and hedges round the lots. They lie on top of everything of `pathTiles`. */
-export const fenceTiles = (b: Built, side: number): Generator<Tile> =>
-  lotPathTiles(b, side, (kind) => THIN.includes(kind));
+export const fenceTiles = (b: Built, land: Terrain, side: number): Generator<Tile> =>
+  lotPathTiles(b, land, side, (kind) => THIN.includes(kind));
 
 function lotPathTiles(
   { paths, lots, lotPaths, shorePaths }: Built,
+  land: Terrain,
   side: number,
   wanted: (kind: number) => boolean,
 ): Generator<Tile> {
@@ -375,11 +434,11 @@ function lotPathTiles(
     },
     side,
     POINT,
-    (tile, k) => path(tile, paths, own[k] as number),
+    (tile, k) => path(tile, paths, own[k] as number, land),
   );
 }
 
-function path(out: Packer, paths: PolySet, i: number) {
+function path(out: Packer, paths: PolySet, i: number, land: Terrain) {
   const kind = paths.kind[i] as number;
   const p = polyAt(paths, i);
   if (SUNK.includes(kind)) {
@@ -412,7 +471,7 @@ function path(out: Packer, paths: PolySet, i: number) {
     corner(j, PIER_HIGH);
     corner(k, PIER_HIGH);
   }
-  fill(out, p, PATH_SURFACE[kind] as number, NO_ZONE);
+  fill(out, p, PATH_SURFACE[kind] as number, NO_ZONE, land);
 }
 
 /** One side of a block, with the half of the road that lies along it. */

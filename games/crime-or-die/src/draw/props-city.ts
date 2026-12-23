@@ -4,13 +4,16 @@ import {
   BLUE,
   CONCRETE,
   DARK,
+  flat,
   GLASS,
+  LEAVES,
   one,
   PAPER,
   type Prop,
   RED,
   STEEL,
   WARM,
+  WOOD,
   YELLOW,
 } from "./palette";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -53,6 +56,68 @@ export const CITY = {
       }
       s.box([-4.4, 0.6], [-9.4, 9.4], [5.4, 5.8], [156, 148, 160], PATTERN.planks);
     },
+  },
+
+  boulder: {
+    sprites: [flat("rock", 3.4, 3.4, { height: 0.9, vary: 0.5, shadow: true, colours: LEAVES })],
+  },
+  /** A steel mast with red lights, held up by wires. You see it from the whole island. */
+  radiomast: {
+    big: true,
+    solids: (s) => {
+      s.box([-4, 4], [-3, 3], [0, 3.4], PAPER, PATTERN.ribs);
+      s.box([-1.1, 1.1], [-1.1, 1.1], [0, 30], RED, PATTERN.lattice);
+      s.box([-0.9, 0.9], [-0.9, 0.9], [30, 52], PAPER, PATTERN.lattice);
+      s.box([-0.5, 0.5], [-0.5, 0.5], [52, 70], RED, PATTERN.lattice);
+      for (let k = 0; k < 3; k++) {
+        const [a, b] = [Math.cos(k * 2.1 + 0.5) * 12, Math.sin(k * 2.1 + 0.5) * 12];
+        s.beam([a, b, 0], [0, 0, 50], 0.16, DARK);
+      }
+      for (const z of [30, 52, 70]) {
+        s.box([-0.8, 0.8], [-0.8, 0.8], [z, z + 0.9], BEACON, PATTERN.light);
+      }
+      for (const b of [-1.6, 1.6]) s.round(0, b, 1.1, [38, 39.4], PAPER);
+    },
+    glow: [255, 90, 80, 90, 34, 0],
+  },
+  /** A white dome with a slit for the telescope, and a lower wing on both sides. */
+  observatory: {
+    big: true,
+    solids: (s) => {
+      s.box([-15, 15], [-3.6, 3.6], [0, 4], PAPER, PATTERN.windows);
+      s.box([-15.4, 15.4], [-4, 4], [4, 4.4], [150, 128, 118]);
+      for (const a of [-13, 13]) s.round(a, 0, 3.6, [0, 6.4], PAPER);
+      for (const a of [-13, 13]) s.round(a, 0, 2.6, [6.4, 7.6], [96, 132, 124]);
+      s.round(0, 0, 8, [0, 7], PAPER, PATTERN.windows);
+      s.round(0, 0, 8.6, [7, 7.6], [150, 128, 118]);
+      const dome: Colour = [104, 146, 136];
+      for (const [r, z] of [
+        [7.6, 9.6],
+        [6.6, 11.4],
+        [5, 13],
+        [2.8, 14],
+      ] as const) {
+        s.round(0, 0, r, [7.6, z], dome);
+      }
+      s.box([-0.9, 7.4], [-0.9, 0.9], [7.6, 14.2], DARK);
+    },
+    glow: [255, 226, 170, 130, 52, 0],
+  },
+  telescope: {
+    solids: (s) => {
+      s.box([-0.15, 0.15], [-0.15, 0.15], [0, 1.2], STEEL);
+      s.beam([-0.5, 0, 1.2], [0.6, 0, 1.6], 0.4, BLUE);
+    },
+  },
+  cabin: {
+    solids: (s, dice) => {
+      s.box([-3.6, 3.6], [-2.6, 2.6], [0, 2.7], WOOD, PATTERN.planks);
+      s.gable([-4.1, 4.1], [-3.2, 3.2], [2.7, 4.8], one([[92, 64, 54], [74, 82, 78]], dice));
+      s.box([1.8, 2.6], [0.6, 1.4], [3, 5.8], [120, 110, 118]);
+      s.box([-0.8, 0.4], [2.6, 2.7], [0.8, 1.8], WARM, PATTERN.light);
+      s.box([-3.6, 3.6], [2.6, 4.2], [0, 0.3], WOOD, PATTERN.planks);
+    },
+    glow: [255, 200, 120, 90, 12, 0],
   },
 
   /** An airliner of 38 m, nose in its own direction. */
@@ -172,6 +237,3 @@ export const CITY = {
     glow: [255, 190, 150, 60, 18, 0],
   },
 } satisfies Record<string, Prop>;
-
-/** Lit from inside, for the glass of a tower. */
-export const LAMPLIGHT: Colour = WARM;
