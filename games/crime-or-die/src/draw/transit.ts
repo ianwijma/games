@@ -4,6 +4,7 @@
  */
 import {
   along,
+  DRIVE,
   EXPRESS_HIGH,
   heightAt,
   LEG_STRIDE,
@@ -395,14 +396,6 @@ export function transitGlows(t: Transit): Uint8Array<ArrayBuffer> {
   }
   return out.done();
 }
-
-/** Metres per second between stops, seconds at a stop, and seconds from one to the next. */
-const DRIVE: Record<System, { speed: number; wait: number; every: number }> = {
-  tram: { speed: 11, wait: 9, every: 100 },
-  express: { speed: 18, wait: 12, every: 110 },
-  metro: { speed: 20, wait: 12, every: 110 },
-  bus: { speed: 10, wait: 7, every: 120 },
-};
 
 /**
  * How many cars, how long and wide each is, how high its floor lies and its roof above that, and how

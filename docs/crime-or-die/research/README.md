@@ -35,3 +35,5 @@ Tags mark confidence: V/M = verified or measured, I/G/E = inferred, guessed or e
 | `23-trams-and-buses.md`                | Trams and buses in real cities: lines, stops, streets, stations, with sizes                                |
 | `24-transit-in-games.md`               | Trains, trams and buses you can get into in GTA and other games, and ways to go under the map              |
 | `25-airports.md`                       | Airports: runways, taxiways, terminals, size against city, and five plans with coordinates                 |
+| `26-stations-metro-and-elevated.md`    | Metro and elevated stations all over the world: layouts, levels, exits, looks, and 13 plans to draw        |
+| `27-train-stations-and-tram-stops.md`  | European train stations and tram stops in 18 cities: layouts, sizes, crossings, and 15 plans to draw       |

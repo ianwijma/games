@@ -174,12 +174,15 @@ export function StopBoard({
   island,
   stop,
   onStop,
+  onTrip,
   onClose,
 }: {
   island: Island;
   stop: number;
-  /** Go and look at another stop, or at an exit. */
+  /** Go and look at another stop. */
   onStop: (stop: number) => void;
+  /** Plan a trip that starts or ends here. */
+  onTrip: (end: "from" | "to") => void;
   onClose: () => void;
 }) {
   const board = useMemo(() => boardOf(island.transit, stop), [island, stop]);
@@ -214,6 +217,14 @@ export function StopBoard({
               ))}
             </ul>
           )}
+          <div className="cod-board-ends">
+            <button type="button" onClick={() => onTrip("from")}>
+              Trip from here
+            </button>
+            <button type="button" onClick={() => onTrip("to")}>
+              Trip to here
+            </button>
+          </div>
         </div>
         <div>
           <div className="cod-lines" role="tablist" aria-label="Lines that stop here">

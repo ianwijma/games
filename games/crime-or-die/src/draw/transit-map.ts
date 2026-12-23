@@ -2,7 +2,7 @@
  * The lines over the map, like the map on the wall of a station: a colour per line, a white dot per
  * stop. Always as thick on the screen, however far away you are.
  */
-import type { Transit, TransitLine } from "../map/index";
+import type { Leg, Transit, TransitLine } from "../map/index";
 import type { Colour } from "./solids";
 import { lineColour } from "./transit";
 
@@ -83,6 +83,62 @@ export function drawTransit(
     }
     if (height < 12_000) for (const line of rails) name(c, line, t, to);
   }
+}
+
+/** A planned trip over the map: dots where you walk, the colour of the line where you ride. */
+export function drawJourney(
+  c: CanvasRenderingContext2D,
+  ends: { from: { x: number; y: number } | null; to: { x: number; y: number } | null },
+  legs: Leg[],
+  all: Transit[],
+  to: ToScreen,
+) {
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  const follow = (path: Float32Array) => {
+    c.beginPath();
+    for (let i = 0; i < path.length; i += 2) {
+      const [x, y] = to(path[i] as number, path[i + 1] as number);
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+  };
+  const stroke = (colour: string, wide: number) => {
+    c.strokeStyle = colour;
+    c.lineWidth = wide;
+    c.stroke();
+  };
+  for (const leg of legs) {
+    if (leg.kind === "walk") {
+      follow(leg.path);
+      c.setLineDash([0, 9]);
+      stroke(INK, 8);
+      stroke("#fff", 4.5);
+      c.setLineDash([]);
+      continue;
+    }
+    const lines = all[leg.island]?.lines ?? [];
+    const line = lines[leg.line];
+    for (const path of leg.paths) {
+      follow(path);
+      stroke(INK, 11);
+      stroke("#fff", 9);
+      stroke(line ? css(lineColour(line, lines)) : "#fff", 6);
+    }
+  }
+  const dot = (x: number, y: number, r: number, colour: string) => {
+    c.beginPath();
+    c.arc(...to(x, y), r, 0, 7);
+    c.fillStyle = colour;
+    c.fill();
+    stroke(INK, 2);
+  };
+  for (const leg of legs) {
+    if (leg.kind !== "ride") continue;
+    for (const p of [leg.from, leg.to]) dot(p.x, p.y, 6, "#fff");
+  }
+  if (ends.from) dot(ends.from.x, ends.from.y, 9, EXIT);
+  if (ends.to) dot(ends.to.x, ends.to.y, 9, "#e0445c");
 }
 
 const EXIT = "#1f9d5c";

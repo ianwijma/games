@@ -24,6 +24,16 @@ import {
   type Widths,
 } from "./types";
 
+/**
+ * Metres per second between stops, seconds at a stop, and seconds from one to the next. A bus is the
+ * slowest: it stands in the traffic.
+ */
+export const DRIVE: Record<System, { speed: number; wait: number; every: number }> = {
+  tram: { speed: 11, wait: 9, every: 100 },
+  express: { speed: 18, wait: 12, every: 110 },
+  metro: { speed: 20, wait: 12, every: 110 },
+  bus: { speed: 9, wait: 8, every: 120 },
+};
 /** How long a stop is, in metres. */
 export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro: 110, bus: 14 };
 /** How far a metro tunnel runs on past the middle of the last station. */

@@ -462,6 +462,136 @@
   font-size: 20px;
 }
 
+.cod-designer .cod-zoom button[aria-pressed="true"] {
+  border-color: var(--amber);
+}
+.cod-designer .cod-ends {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.cod-ends > div {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.cod-designer .cod-ends > button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 18px;
+}
+.cod-designer .cod-end {
+  display: grid;
+  grid-template-columns: 14px 42px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  text-align: left;
+}
+.cod-designer .cod-end[aria-pressed="true"] {
+  border-color: var(--amber);
+}
+.cod-end i {
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #1f9d5c;
+}
+.cod-end i[data-end="to"] {
+  background: #e0445c;
+}
+.cod-end span {
+  color: var(--soft);
+}
+.cod-end b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cod-time {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 16px 4px;
+  color: var(--soft);
+}
+.cod-time strong {
+  color: var(--ink);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-legs {
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+}
+.cod-designer .cod-legs button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+.cod-designer .cod-legs button:hover {
+  background: var(--raised);
+}
+.cod-legs i {
+  flex: none;
+  width: 8px;
+  border-radius: 4px;
+}
+/* A walk is a row of footsteps. */
+.cod-legs i[data-kind="walk"] {
+  background: radial-gradient(circle, #cfc4dd 2.5px, transparent 3px) center / 8px 11px repeat-y;
+}
+.cod-legs div {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+}
+.cod-legs strong small {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+.cod-legs span {
+  color: var(--soft);
+}
+.cod-legs span b {
+  color: var(--ink);
+}
+.cod-legs time {
+  font-variant-numeric: tabular-nums;
+}
+.cod-legs b.cod-exit {
+  display: inline-block;
+  min-width: 20px;
+  border-radius: 5px;
+  background: #1f9d5c;
+  color: #fff;
+  text-align: center;
+}
+.cod-lost {
+  padding: 8px 16px 16px;
+}
+.cod-board-ends {
+  display: flex;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+.cod-board-ends button {
+  flex: 1;
+}
+
 /* The information board of a stop: at the side of a big screen, over the lower half of a phone. */
 .cod-board {
   position: absolute;

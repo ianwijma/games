@@ -3,10 +3,11 @@
  * go away: there you see the sign on the roof. The same pictures as on those roofs.
  */
 import { CELL, COLUMNS, cellOf, drawSprites, type Picture } from "../draw/sprites";
-import { drawStopSigns, drawTransit } from "../draw/transit-map";
+import { drawJourney, drawStopSigns, drawTransit } from "../draw/transit-map";
 import type { CityView } from "../draw/view";
 import type { PlaceKind } from "../map/index";
 import type { Tour } from "./scores";
+import type { Trip } from "./trip";
 
 interface Icon {
   picture: Picture;
@@ -36,6 +37,7 @@ export interface Shown {
   /** Names of stops and letters of exits, from close by. */
   signs: boolean;
   tour: Tour | null;
+  trip: Trip | null;
 }
 
 export class Icons {
@@ -43,13 +45,15 @@ export class Icons {
   /** What was drawn last, so nothing is drawn twice. */
   private last = "";
 
-  draw(canvas: HTMLCanvasElement, view: CityView, { places: on, lines, signs, tour }: Shown) {
+  draw(canvas: HTMLCanvasElement, view: CityView, shown: Shown) {
+    const { places: on, lines, signs, tour, trip } = shown;
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const { x, y, height } = view.camera;
     const under = view.look["show-level"] !== "street";
     const counts = [view.places.length, view.transit.length];
-    const parts = [...counts, signs, under, tour?.check.name, tour?.at];
+    const spots = [trip?.from?.x, trip?.from?.y, trip?.to?.x, trip?.to?.y, trip?.journey?.seconds];
+    const parts = [...counts, signs, under, tour?.check.name, tour?.at, ...spots];
     const now = [on, lines, wide, high, sharp, x, y, height, ...parts].join();
     if (now === this.last) return;
     this.last = now;
@@ -61,6 +65,10 @@ export class Icons {
     c.clearRect(0, 0, wide, high);
     if (lines) drawTransit(c, view.transit, (px, py) => view.toScreen(px, py), height);
     if (on) this.places(c, view, height, wide, high);
+    if (trip) {
+      const legs = trip.journey?.legs ?? [];
+      drawJourney(c, trip, legs, view.transit, (px, py) => view.toScreen(px, py));
+    }
     if (signs) {
       drawStopSigns(c, view.transit, (px, py) => view.toScreen(px, py), {
         height,

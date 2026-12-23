@@ -19,6 +19,7 @@ import {
   PRESETS,
   type Preset,
   type Settings,
+  Trips,
   toQuery,
   type Value,
 } from "../map/index";
@@ -44,6 +45,7 @@ import {
 import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
 import { readSpot, spotText } from "./spot";
 import { newSeed, surprise } from "./surprise";
+import { type Trip, TripPanel } from "./trip";
 import { warningFor } from "./weight";
 import type { FromWorker } from "./worker";
 import "./designer.css";
@@ -180,7 +182,11 @@ function Studio({ link }: { link: FromLink }) {
   const [tour, setTour] = useState<Tour | null>(null);
   /** The stop whose information board is open. */
   const [board, setBoard] = useState<Picked | null>(null);
-  const openBoard = useRef<(picked: Picked) => void>(setBoard);
+  const [trip, setTrip] = useState<Trip | null>(null);
+  /** Plans trips over this map. Made when someone plans the first one. */
+  const trips = useRef<Trips | null>(null);
+  /** What a tap on the map does: it opens a board, or fills in a trip. */
+  const tapped = useRef<(x: number, y: number) => void>(() => {});
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLDivElement>(null);
@@ -203,6 +209,8 @@ function Studio({ link }: { link: FromLink }) {
   madeNow.current = made;
   const tourNow = useRef(tour);
   tourNow.current = tour;
+  const tripNow = useRef(trip);
+  tripNow.current = trip;
   const chosenNow = useRef(chosen);
   chosenNow.current = chosen;
   const codeNow = useRef<string | undefined>(undefined);
@@ -273,6 +281,8 @@ function Studio({ link }: { link: FromLink }) {
           setMapScore(null);
           setTour(null);
           setBoard(null);
+          setTrip(null);
+          trips.current = null;
           setBusy({ text: "Laying the roads", part: done / total });
         } else if (step.type === "ground") {
           setLabels(v.labels);
@@ -325,12 +335,7 @@ function Studio({ link }: { link: FromLink }) {
     const height = Number(first["view-height"]);
     if (height > 0) v.camera = { x: Number(first["view-x"]), y: Number(first["view-y"]), height };
     run(first, "keep", height <= 0);
-    const stop = attachHands(el, v, saveSoon, (x, y) => {
-      // Only once the whole map is there: the board shows the island too.
-      if (!city.current) return;
-      const found = stopAt(v, x, y, latest.current["show-transit"] === true);
-      if (found) openBoard.current(found);
-    });
+    const stop = attachHands(el, v, saveSoon, (x, y) => tapped.current(x, y));
     // A phone can take the graphics memory back from a page in the background. The address holds
     // everything, so starting over brings the same map back.
     const lost = (e: Event) => e.preventDefault();
@@ -376,8 +381,13 @@ function Studio({ link }: { link: FromLink }) {
         // Those icons stand for places on the street.
         const places = now["show-places"] !== false && now["show-level"] === "street";
         const lines = now["show-transit"] === true;
-        const signsOn = now["show-names"] !== false;
-        icons.draw(signs.current, v, { places, lines, signs: signsOn, tour: tourNow.current });
+        icons.draw(signs.current, v, {
+          places,
+          lines,
+          signs: now["show-names"] !== false,
+          tour: tourNow.current,
+          trip: tripNow.current,
+        });
       }
       const list = names.current?.children;
       if (list) {
@@ -523,18 +533,72 @@ function Studio({ link }: { link: FromLink }) {
     setTour({ check, at });
     setPanel(null);
   };
+  /** Looks at a piece of the map in the part of the screen that no board covers. */
+  const lookBeside = (x: number, y: number, wide: number, high: number) => {
+    const v = view.current;
+    if (!v) return;
+    const { clientWidth: w, clientHeight: h } = v.canvas;
+    // A phone has the upper part left, a big screen what lies to the right of the board.
+    const [freeW, freeH] = isSmall() ? [w, h * 0.38] : [w - 440, h];
+    const height = limitZoom(v, Math.max((high * h) / (freeH - 70), (wide * h) / (freeW - 60)));
+    const scale = height / h;
+    const [offX, offY] = isSmall() ? [0, (h - freeH) / 2] : [-(w - freeW) / 2, 0];
+    lookAt({ x: x + offX * scale, y: y + offY * scale, height });
+  };
   const goToStop = (picked: Picked) => {
     const v = view.current;
     const s = v?.transit[picked.island]?.stops[picked.stop];
     if (!v || !s) return;
-    // On a phone the board covers the lower part, so the stop goes to the middle of what is left.
-    const low = isSmall() ? 0.31 : 0;
+    // As far away as it is now, but out from under the board.
     const { height } = v.camera;
-    lookAt({ x: s.x, y: s.y + height * low, height });
+    lookAt({ x: s.x, y: s.y + (isSmall() ? height * 0.31 : 0), height });
     setBoard(picked);
   };
-  // On a big screen the board lies beside the stop, so the map stays where it is.
-  openBoard.current = (picked) => (isSmall() ? goToStop(picked) : setBoard(picked));
+  const plan = (next: Trip) => {
+    const c = city.current;
+    if (!c) return;
+    setBoard(null);
+    if (!next.from || !next.to) {
+      setTrip({ ...next, journey: undefined });
+      return;
+    }
+    trips.current ??= new Trips(c);
+    const journey = trips.current.plan(next.from, next.to);
+    setTrip({ ...next, journey });
+    if (!journey) return;
+    const box = [Infinity, -Infinity, Infinity, -Infinity] as [number, number, number, number];
+    for (const leg of journey.legs) {
+      for (const path of leg.kind === "walk" ? [leg.path] : leg.paths) {
+        for (let i = 0; i < path.length; i += 2) {
+          box[0] = Math.min(box[0], path[i] as number);
+          box[1] = Math.max(box[1], path[i] as number);
+          box[2] = Math.min(box[2], path[i + 1] as number);
+          box[3] = Math.max(box[3], path[i + 1] as number);
+        }
+      }
+    }
+    const [x0, x1, y0, y1] = box;
+    lookBeside((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0);
+  };
+  tapped.current = (px, py) => {
+    const v = view.current;
+    // Only once the whole map is there: the board shows the island too.
+    if (!v || !city.current) return;
+    const found = stopAt(v, px, py, latest.current["show-transit"] === true);
+    if (trip) {
+      const s = found && v.transit[found.island]?.stops[found.stop];
+      const [x, y] = v.toMap(px, py);
+      const spot = s ? { x: s.x, y: s.y, name: s.name } : { x, y };
+      const other = trip.next === "from" ? "to" : "from";
+      // With both known, the next tap changes where you want to go.
+      const next = trip[other] ? "to" : other;
+      plan({ ...trip, [trip.next]: spot, next });
+    } else if (found) {
+      // On a big screen the board lies beside the stop, so the map stays where it is.
+      if (isSmall()) goToStop(found);
+      else setBoard(found);
+    }
+  };
   const goToSpot = () => {
     const v = view.current;
     if (!v || !spot.current) return;
@@ -944,6 +1008,18 @@ function Studio({ link }: { link: FromLink }) {
           <button type="button" onClick={() => lookAt(nearestStreet())}>
             Street
           </button>
+          <button
+            type="button"
+            title="Plan a trip by foot, bus, tram, train and metro"
+            aria-pressed={trip !== null}
+            disabled={!info || busy !== null}
+            onClick={() => {
+              setBoard(null);
+              setTrip(trip ? null : { from: null, to: null, next: "from" });
+            }}
+          >
+            Trip
+          </button>
         </div>
         <div className="cod-status">
           {busy ? (
@@ -969,7 +1045,32 @@ function Studio({ link }: { link: FromLink }) {
             island={boardIsland}
             stop={board.stop}
             onStop={(stop) => goToStop({ island: board.island, stop })}
+            onTrip={(end) => {
+              const s = boardIsland.transit.stops[board.stop];
+              if (!s) return;
+              const spot = { x: s.x, y: s.y, name: s.name };
+              const none = { from: null, to: null };
+              plan({ ...none, [end]: spot, next: end === "from" ? "to" : "from" });
+            }}
             onClose={() => setBoard(null)}
+          />
+        )}
+        {trip && city.current && (
+          <TripPanel
+            trip={trip}
+            islands={city.current.islands}
+            onNext={(next) => setTrip({ ...trip, next })}
+            onSwap={() =>
+              plan({ from: trip.to, to: trip.from, next: trip.next === "from" ? "to" : "from" })
+            }
+            onLeg={(leg) => {
+              const { from, to } = leg;
+              const [wide, high] = [Math.abs(from.x - to.x), Math.abs(from.y - to.y)];
+              const least = 260;
+              const [x, y] = [(from.x + to.x) / 2, (from.y + to.y) / 2];
+              lookBeside(x, y, Math.max(wide, least), Math.max(high, least));
+            }}
+            onClose={() => setTrip(null)}
           />
         )}
         {tour && (
