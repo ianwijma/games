@@ -177,6 +177,10 @@ Nothing about a machine is in the head or the snapshot.
 - No recipe yet: the panel opens on the recipe list.
 - Status words: Working, Waiting for motor (the first missing input), Output full, No coal, Pick a recipe.
 
+**Your items** (d341, d342): the 10 bag slots are always 2 rows of 5, under the label "Your items", at the bottom of the panel in the same place as in the inventory sheet, with a line between them and the building. On a low phone on its side the building stands beside them.
+
+**Desktop** (d340, d343): from 1100 x 640 px the panel and the inventory sheet are one wide panel (crafting queue, recipes in three columns, the building as a strip, your items). The query is `DESK_QUERY` in `client/desk.ts`.
+
 **Recipe list** (approved, "Rows"): name, time, inputs with counts, arrow, output with count; the running one says "Current". One tap picks and goes back. Two columns when they fit, else one.
 
 **Small phones.** Both work at 667 x 320 and 844 x 390 landscape and at 390 x 844: the head and the hotbar stay, the part between scrolls, tap targets are 44 px or more, and "Machine kit" and three inputs are never cut off.
