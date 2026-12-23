@@ -172,8 +172,10 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
       return () => clearTimeout(timer);
     });
 
-  /** The music is fading to nothing before the context is put away: since when, and the put away. */
-  let quiet: { since: number; cancel: () => void } | null = null;
+  /** The music is fading to nothing before the context is put away: calls the putting away off. */
+  let quiet: (() => void) | null = null;
+  /** The straight line of the music bus, to know where it is without asking the browser. */
+  let master = { from: 0, to: 0, t0: 0, t1: 0 };
   let on = true;
   let hidden = false;
   let dead = false;
@@ -212,7 +214,19 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
     c.effects.connect(c.limiter);
     c.music = c.ctx.createGain();
     c.music.gain.value = SOUND.musicVolume;
+    master = { from: SOUND.musicVolume, to: SOUND.musicVolume, t0: 0, t1: 0 };
     c.music.connect(c.limiter);
+  }
+
+  /** A straight line from where the music bus is now to `to`, over the short fade. */
+  function rampMusic(c: Chain, to: number, now: number): void {
+    const { from, t0, t1 } = master;
+    const part = now >= t1 ? 1 : Math.max(0, (now - t0) / (t1 - t0));
+    const level = from + (master.to - from) * part;
+    c.music.gain.cancelScheduledValues(now);
+    c.music.gain.setValueAtTime(level, now);
+    c.music.gain.linearRampToValueAtTime(to, now + SOUND.musicQuietSeconds);
+    master = { from: level, to, t0: now, t1: now + SOUND.musicQuietSeconds };
   }
 
   function make(): void {
@@ -269,7 +283,7 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
 
   /** Stops everything that sounds and lets go of the buses; the context itself stays. */
   function teardown(): void {
-    quiet?.cancel();
+    quiet?.();
     quiet = null;
     const c = chain;
     if (!c) return;
@@ -287,26 +301,19 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
     const seconds = SOUND.musicQuietSeconds;
     stopVoices();
     attempt(() => run?.player.schedule(now, now + seconds));
-    c.music.gain.cancelScheduledValues(now);
-    c.music.gain.setValueAtTime(SOUND.musicVolume, now);
-    c.music.gain.linearRampToValueAtTime(0, now + seconds);
-    const cancel = later(() => {
+    rampMusic(c, 0, now);
+    quiet = later(() => {
       quiet = null;
       attempt(then);
     }, seconds * 1000);
-    quiet = { since: now, cancel };
   }
 
   /** Wanted again before the fade was over: the music comes back up from where it is. */
   function unhush(c: Chain): void {
     if (!quiet) return;
-    const now = c.ctx.currentTime;
-    const gone = Math.min(1, Math.max(0, (now - quiet.since) / SOUND.musicQuietSeconds));
-    quiet.cancel();
+    quiet();
     quiet = null;
-    c.music.gain.cancelScheduledValues(now);
-    c.music.gain.setValueAtTime(SOUND.musicVolume * (1 - gone), now);
-    c.music.gain.linearRampToValueAtTime(SOUND.musicVolume, now + SOUND.musicQuietSeconds);
+    rampMusic(c, SOUND.musicVolume, c.ctx.currentTime);
     syncLoops();
   }
 
@@ -354,12 +361,11 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
    * `statechange` does.
    */
   function wake(c: Chain): void {
-    if (quiet) {
-      unhush(c);
-      return;
-    }
+    const fading = quiet !== null;
+    if (fading) unhush(c);
+    // Also during the fade: iOS may have interrupted the audio before the timer ran.
     attempt(() => c.ctx.resume());
-    if (c.ctx.state === "running") revive();
+    if (!fading && c.ctx.state === "running") revive();
   }
 
   function replace(): void {

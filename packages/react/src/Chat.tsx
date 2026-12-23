@@ -78,13 +78,44 @@ const ENTER_TAKERS =
 const OPEN_DIALOGS =
   'dialog[open]:not(.chat), [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
 
-/** True for an Enter that nothing else on the page has a use for. */
-function freeEnter(event: globalThis.KeyboardEvent): boolean {
+/**
+ * Tells which button got its focus from a mouse or a finger: such a button was clicked, not
+ * walked to, so Enter is not meant for it. `:focus-visible` cannot say this, as it turns on with
+ * the next key press. Focus that follows a key (Tab, or Escape giving it back) does not count.
+ */
+function watchPointerFocus(set: (button: Element | null) => void): () => void {
+  let byPointer = false;
+  const pointer = () => {
+    byPointer = true;
+  };
+  const key = () => {
+    byPointer = false;
+  };
+  const focus = (event: FocusEvent) => {
+    const target = event.target;
+    set(byPointer && target instanceof Element && target.matches("button") ? target : null);
+  };
+  window.addEventListener("pointerdown", pointer, true);
+  window.addEventListener("keydown", key, true);
+  window.addEventListener("focusin", focus, true);
+  return () => {
+    window.removeEventListener("pointerdown", pointer, true);
+    window.removeEventListener("keydown", key, true);
+    window.removeEventListener("focusin", focus, true);
+  };
+}
+
+/**
+ * True for an Enter that nothing else on the page has a use for. `clicked` is the button that has
+ * its focus from a pointer, if any.
+ */
+function freeEnter(event: globalThis.KeyboardEvent, clicked: Element | null): boolean {
   if (event.key !== "Enter" || event.repeat || event.isComposing || event.defaultPrevented) {
     return false;
   }
   if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
-  if (event.target instanceof Element && event.target.closest(ENTER_TAKERS)) return false;
+  const taker = event.target instanceof Element ? event.target.closest(ENTER_TAKERS) : null;
+  if (taker && taker !== clicked) return false;
   return !document.querySelector(OPEN_DIALOGS);
 }
 
@@ -281,11 +312,20 @@ export function Chat({
     moved.current = null;
   }, [open]);
 
+  // Watched also while hidden: a button clicked then still has its focus when the chat is back.
+  const clicked = useRef<Element | null>(null);
+  useEffect(() => {
+    if (!enterKey || inline) return;
+    return watchPointerFocus((button) => {
+      clicked.current = button;
+    });
+  }, [enterKey, inline]);
+
   // Hidden (`useHideChat`): Enter is left alone, there is nothing to show it in.
   useEffect(() => {
     if (!enterKey || inline || hidden) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (!freeEnter(event)) return;
+      if (!freeEnter(event, clicked.current)) return;
       // The same press must not go on to send or to type.
       event.preventDefault();
       byKey.current = true;

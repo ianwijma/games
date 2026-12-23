@@ -698,6 +698,33 @@ describe("music", () => {
     );
   });
 
+  it("off, on and off again: each fade starts where the music is, without a jump", async () => {
+    const t = await ready();
+    t.ctx().currentTime = 10;
+    t.player.music(wish());
+    const music = t.ctx().of("gain")[3];
+    t.player.setOn(false);
+    t.ctx().currentTime = 10.5;
+    t.player.setOn(true);
+    t.ctx().currentTime = 10.7;
+    t.player.setOn(false);
+    // Half way down, then a fifth of the way back up.
+    const [set, ramp] = music?.gain.events.slice(-2) ?? [];
+    expect(Number(set?.split(" ")[1])).toBeCloseTo(SOUND.musicVolume * 0.6, 6);
+    expect(ramp).toBe(`ramp 0 ${10.7 + SOUND.musicQuietSeconds}`);
+  });
+
+  it("interrupted during the fade: coming back resumes without another tap", async () => {
+    const t = await ready();
+    t.ctx().currentTime = 10;
+    t.player.music(wish());
+    t.player.setHidden(true);
+    t.ctx().setState("interrupted");
+    t.player.setHidden(false);
+    await settle();
+    expect(t.ctx().state).toBe("running");
+  });
+
   it("leaving fades the music and then closes", async () => {
     const t = await ready();
     t.ctx().currentTime = 10;
