@@ -60,6 +60,8 @@ export interface PlayerOptions {
   makeOffline?: MakeOffline;
   /** Milliseconds, for the rule of two taps. */
   clock?: () => number;
+  /** For tests: runs `fn` after `ms`, and returns how to call it off. Default: a timer. */
+  later?: (fn: () => void, ms: number) => () => void;
 }
 
 /** Seconds of notes handed to the context ahead of time. */
@@ -77,9 +79,6 @@ const TAP_GAP = 500;
 const STEAL_FADE = 0.01;
 /** Others' and place sounds at most, of the effect voices. */
 const OTHER_VOICES = 6;
-const MUSIC_IN = 1;
-const MUSIC_OUT = 0.5;
-const MUSIC_AGAIN = 0.5;
 /** A step of the day clock beyond this many seconds is a jump. */
 const JUMP = 4;
 /** How far a loop's pitch may be off, as a part. */
@@ -166,7 +165,15 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
   const makeOffline: MakeOffline =
     options.makeOffline ?? ((length, rate) => new OfflineAudioContext(1, length, rate));
   const clock = options.clock ?? (() => performance.now());
+  const later =
+    options.later ??
+    ((fn, ms) => {
+      const timer = setTimeout(fn, ms);
+      return () => clearTimeout(timer);
+    });
 
+  /** The music is fading to nothing before the context is put away: since when, and the put away. */
+  let quiet: { since: number; cancel: () => void } | null = null;
   let on = true;
   let hidden = false;
   let dead = false;
@@ -249,10 +256,8 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
     if (ctx.state === "running") attempt(revive);
   }
 
-  /** Stops everything that sounds and lets go of the buses; the context itself stays. */
-  function teardown(): void {
-    const c = chain;
-    if (!c) return;
+  /** Stops the effects and the machines at once. */
+  function stopVoices(): void {
     for (const shot of shots) attempt(() => shot.source.stop());
     shots.length = 0;
     others = 0;
@@ -260,8 +265,60 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
     hums.clear();
     for (const hum of leaving) attempt(() => hum.source.stop());
     leaving.clear();
+  }
+
+  /** Stops everything that sounds and lets go of the buses; the context itself stays. */
+  function teardown(): void {
+    quiet?.cancel();
+    quiet = null;
+    const c = chain;
+    if (!c) return;
+    stopVoices();
     dropMusic();
     release(c.effects, c.music);
+  }
+
+  const musicSounds = (c: Chain): boolean =>
+    c.ctx.state === "running" && (run !== null || fading.length > 0);
+
+  /** Fades all the music out, however far its own fades are, and then runs `then`. */
+  function hush(c: Chain, then: () => void): void {
+    const now = c.ctx.currentTime;
+    const seconds = SOUND.musicQuietSeconds;
+    stopVoices();
+    attempt(() => run?.player.schedule(now, now + seconds));
+    c.music.gain.cancelScheduledValues(now);
+    c.music.gain.setValueAtTime(SOUND.musicVolume, now);
+    c.music.gain.linearRampToValueAtTime(0, now + seconds);
+    const cancel = later(() => {
+      quiet = null;
+      attempt(then);
+    }, seconds * 1000);
+    quiet = { since: now, cancel };
+  }
+
+  /** Wanted again before the fade was over: the music comes back up from where it is. */
+  function unhush(c: Chain): void {
+    if (!quiet) return;
+    const now = c.ctx.currentTime;
+    const gone = Math.min(1, Math.max(0, (now - quiet.since) / SOUND.musicQuietSeconds));
+    quiet.cancel();
+    quiet = null;
+    c.music.gain.cancelScheduledValues(now);
+    c.music.gain.setValueAtTime(SOUND.musicVolume * (1 - gone), now);
+    c.music.gain.linearRampToValueAtTime(SOUND.musicVolume, now + SOUND.musicQuietSeconds);
+    syncLoops();
+  }
+
+  /** Off or hidden: the effects stop at once, the music fades, then the context rests. */
+  function rest(c: Chain): void {
+    if (quiet) return;
+    const away = (): void => {
+      cut();
+      suspend(c);
+    };
+    if (musicSounds(c)) hush(c, away);
+    else away();
   }
 
   /** Cuts it all off at once and starts the buses again. */
@@ -297,6 +354,10 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
    * `statechange` does.
    */
   function wake(c: Chain): void {
+    if (quiet) {
+      unhush(c);
+      return;
+    }
     attempt(() => c.ctx.resume());
     if (c.ctx.state === "running") revive();
   }
@@ -570,7 +631,7 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
     const now = c.ctx.currentTime;
     if (fading.length > 0) sweep(now);
     if (!w) {
-      leaveRun(now, MUSIC_OUT);
+      leaveRun(now, SOUND.musicOutSeconds);
       lastSeconds = null;
       return;
     }
@@ -579,7 +640,7 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
       const before = lastSeconds;
       lastSeconds = w.seconds;
       if (!run) {
-        startRun(c, w, phaseAt(w.dayMinutes, w.seconds), now, MUSIC_IN);
+        startRun(c, w, phaseAt(w.dayMinutes, w.seconds), now, SOUND.musicInSeconds);
       } else {
         const jumped =
           run.day !== w.day ||
@@ -588,8 +649,8 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
         // A gap longer than the lookahead: what was due is late, and a late note is never played.
         const late = now - run.calledAt > LOOKAHEAD;
         if (jumped || late) {
-          leaveRun(now, MUSIC_AGAIN);
-          startRun(c, w, phaseAt(w.dayMinutes, w.seconds), now, MUSIC_AGAIN);
+          leaveRun(now, SOUND.musicAgainSeconds);
+          startRun(c, w, phaseAt(w.dayMinutes, w.seconds), now, SOUND.musicAgainSeconds);
         } else if (w.seconds >= run.end || w.seconds < run.start) {
           const phase = phaseAt(w.dayMinutes, w.seconds);
           if (phase.tune !== run.tune) {
@@ -654,8 +715,7 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
       return;
     }
     if (!next) {
-      cut();
-      suspend(c);
+      rest(c);
     } else if (!hidden) {
       wake(c);
     }
@@ -667,8 +727,7 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
     const c = chain;
     if (!c) return;
     if (next) {
-      cut();
-      suspend(c);
+      rest(c);
     } else if (on) {
       wake(c);
     }
@@ -676,12 +735,18 @@ export function createSoundPlayer(options: PlayerOptions = {}): SoundPlayer {
 
   function destroy(): void {
     if (dead) return;
-    attempt(teardown);
+    const leave = active() && !quiet && chain !== null && musicSounds(chain);
     dead = true;
-    const c = chain;
-    chain = null;
     bakeToken++;
-    if (c) attempt(() => c.ctx.close());
+    const close = (): void => {
+      attempt(teardown);
+      const c = chain;
+      chain = null;
+      if (c) attempt(() => c.ctx.close());
+    };
+    // Leaving the game: the music fades before the context goes.
+    if (leave && chain) hush(chain, close);
+    else close();
   }
 
   /** Every method may fail and says nothing: no sound, never a broken board. */

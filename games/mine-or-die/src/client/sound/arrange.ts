@@ -41,6 +41,51 @@ export interface Block {
   level: number;
 }
 
+/** A corner of a level line: `level` at `at` seconds of the phase. */
+export interface Point {
+  at: number;
+  level: number;
+}
+
+/**
+ * How loud the band (lead, arp, drums) and the bass are over a phase (d321): straight lines
+ * between the points, flat before the first and after the last. A change fades over `fade` seconds
+ * on its louder side: out before a rest begins, in after it ends. It follows from the blocks alone,
+ * so music that starts halfway a fade starts at the right level.
+ */
+export function levelsOf(blocks: readonly Block[], fade: number): { band: Point[]; bass: Point[] } {
+  const line = (of: (block: Block) => number): Point[] => {
+    let level = blocks[0] ? of(blocks[0]) : 0;
+    const points: Point[] = [{ at: 0, level }];
+    for (const block of blocks) {
+      const next = of(block);
+      if (next === level) continue;
+      const start = next < level ? block.at - fade : block.at;
+      points.push({ at: start, level }, { at: start + fade, level: next });
+      level = next;
+    }
+    return points;
+  };
+  return {
+    band: line((b) => (b.parts.some((p) => p !== "bass") ? b.level : 0)),
+    bass: line((b) => (b.parts.includes("bass") ? b.level : 0)),
+  };
+}
+
+/** The level of a line at `at` seconds. */
+export function levelAt(points: readonly Point[], at: number): number {
+  let before = points[0];
+  for (const point of points) {
+    if (point.at > at) {
+      if (!before || point.at === before.at) return point.level;
+      const part = Math.max(0, (at - before.at) / (point.at - before.at));
+      return before.level + (point.level - before.level) * part;
+    }
+    before = point;
+  }
+  return before?.level ?? 0;
+}
+
 const ALL: readonly Part[] = ["lead", "arp", "bass", "drums"];
 /** Who plays in a varied section: half of the time the whole band. */
 const CASTS: readonly (readonly Part[])[] = [

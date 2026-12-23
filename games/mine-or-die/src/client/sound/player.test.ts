@@ -1,7 +1,7 @@
 /** The player on a fake audio context: when anything is made or started, and what it keeps and drops. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SOUND } from "../../tuning";
-import { arrange, phaseAt } from "./arrange";
+import { arrange, levelAt, levelsOf, phaseAt } from "./arrange";
 import { LEVELS, LOOPS } from "./effects";
 import { createSoundPlayer, type LoopVoice, type MusicWish } from "./player";
 import { TUNES } from "./tunes";
@@ -141,7 +141,12 @@ interface Options {
 function setup(options: Options = {}) {
   const made: FakeContext[] = [];
   let ms = 0;
+  const waiting = new Set<() => void>();
   const player = createSoundPlayer({
+    later: (fn) => {
+      waiting.add(fn);
+      return () => void waiting.delete(fn);
+    },
     makeContext: () => {
       if (options.throwOnMake) throw new Error("no audio");
       const ctx = new FakeContext();
@@ -164,6 +169,13 @@ function setup(options: Options = {}) {
     ctx: () => made[made.length - 1] as FakeContext,
     wait: (more: number) => {
       ms += more;
+    },
+    /** The fade before a rest or a close is over. */
+    faded: () => {
+      for (const fn of [...waiting]) {
+        waiting.delete(fn);
+        fn();
+      }
     },
   };
 }
@@ -505,18 +517,23 @@ describe("the context's life", () => {
 });
 
 describe("hidden and the switch", () => {
-  it("hidden cuts off the sound, drops the music and suspends", async () => {
+  it("hidden cuts off the effects, fades the music, then suspends", async () => {
     const t = await ready();
     t.ctx().currentTime = 10;
     t.player.music(wish());
     t.player.loops([voice()]);
     t.player.play("step", 1, 0, true);
-    const [effects, music] = t.ctx().of("gain");
+    // A context that runs at once builds its buses twice: these are the ones in use.
+    const [, , effects, music] = t.ctx().of("gain");
     t.player.setHidden(true);
+    for (const source of t.ctx().of("source")) expect(source.stops.length).toBeGreaterThan(0);
+    expect(music?.gain.events).toContain(`ramp 0 ${10 + SOUND.musicQuietSeconds}`);
+    expect(t.ctx().suspends).toBe(0);
+    expect(music?.disconnects).toBe(0);
+    t.faded();
     expect(t.ctx().suspends).toBe(1);
     expect(effects?.disconnects).toBeGreaterThan(0);
     expect(music?.disconnects).toBeGreaterThan(0);
-    for (const source of t.ctx().of("source")) expect(source.stops.length).toBeGreaterThan(0);
     // Hidden: frames may still come, and nothing starts.
     const delays = t.ctx().of("delay").length;
     t.ctx().currentTime = 11;
@@ -531,6 +548,7 @@ describe("hidden and the switch", () => {
     t.player.music(wish());
     t.player.loops([voice()]);
     t.player.setHidden(true);
+    t.faded();
     await settle();
     const delays = t.ctx().of("delay").length;
     const sources = t.ctx().of("source").length;
@@ -568,6 +586,7 @@ describe("hidden and the switch", () => {
     t.player.music(wish());
     t.player.loops([voice()]);
     t.player.setHidden(true);
+    t.faded();
     await settle();
     const delays = t.ctx().of("delay").length;
     const sources = t.ctx().of("source").length;
@@ -663,7 +682,34 @@ describe("music", () => {
     }
   });
 
-  it("fades to the next tune over 2 s and lets go of the old one after", async () => {
+  it("sound off and on again during the fade: the music comes back up, nothing is cut", async () => {
+    const t = await ready();
+    t.ctx().currentTime = 10;
+    t.player.music(wish());
+    const music = t.ctx().of("gain")[3];
+    t.player.setOn(false);
+    t.ctx().currentTime = 10.5;
+    t.player.setOn(true);
+    t.faded();
+    expect(t.ctx().suspends).toBe(0);
+    expect(music?.disconnects).toBe(0);
+    expect(music?.gain.events.at(-1)).toBe(
+      `ramp ${SOUND.musicVolume} ${10.5 + SOUND.musicQuietSeconds}`,
+    );
+  });
+
+  it("leaving fades the music and then closes", async () => {
+    const t = await ready();
+    t.ctx().currentTime = 10;
+    t.player.music(wish());
+    t.player.destroy();
+    expect(t.ctx().closed).toBe(false);
+    expect(t.ctx().of("gain")[3]?.gain.events).toContain(`ramp 0 ${10 + SOUND.musicQuietSeconds}`);
+    t.faded();
+    expect(t.ctx().closed).toBe(true);
+  });
+
+  it("fades to the next tune and lets go of the old one after", async () => {
     const t = await ready();
     t.ctx().currentTime = 10;
     t.player.music(wish({ seconds: 269.8 }));
@@ -673,7 +719,7 @@ describe("music", () => {
     const old = fadedAt(t.ctx(), 10.4 + SOUND.musicFadeSeconds);
     expect(old).toBeDefined();
     expect(old?.disconnects).toBe(0);
-    for (let i = 1; i <= 4; i++) {
+    for (let i = 1; i <= 8; i++) {
       t.ctx().currentTime = 10.4 + i * 0.55;
       t.player.music(wish({ seconds: 270.2 + i * 0.55 }));
     }
@@ -681,16 +727,24 @@ describe("music", () => {
     expect(t.ctx().of("delay")).toHaveLength(2);
   });
 
-  it("null fades out over 0.5 s and lets go after it; it can start again", async () => {
+  it("null fades out and lets go after it; it can start again", async () => {
     const t = await ready();
     t.ctx().currentTime = 10;
     t.player.music(wish());
     t.ctx().currentTime = 10.2;
     t.player.music(null);
-    const bus = fadedAt(t.ctx(), 10.2 + 0.5);
+    const bus = fadedAt(t.ctx(), 10.2 + SOUND.musicOutSeconds);
     expect(bus).toBeDefined();
     expect(bus?.disconnects).toBe(0);
-    t.ctx().currentTime = 10.9;
+    // The notes go on to the end of the fade, not only as far as they were handed over before.
+    const last = Math.max(
+      ...t
+        .ctx()
+        .of("osc")
+        .map((o) => o.starts[0]?.[0] ?? 0),
+    );
+    expect(last).toBeGreaterThan(10.2 + SOUND.musicOutSeconds - 0.5);
+    t.ctx().currentTime = 10.3 + SOUND.musicOutSeconds;
     t.player.music(null);
     expect(bus?.disconnects).toBeGreaterThan(0);
     t.player.music(wish());
@@ -708,7 +762,7 @@ describe("music", () => {
     t.ctx().currentTime = 10.4;
     t.player.music(wish({ seconds: 110 }));
     expect(delays()).toBe(2);
-    expect(fadedAt(t.ctx(), 10.4 + 0.5)).toBeDefined();
+    expect(fadedAt(t.ctx(), 10.4 + SOUND.musicAgainSeconds)).toBeDefined();
     t.ctx().currentTime = 10.6;
     t.player.music(wish({ seconds: 104 }));
     expect(delays()).toBe(3);
@@ -748,6 +802,27 @@ describe("music", () => {
     t.ctx().currentTime = 12.5;
     t.player.music(wish({ seconds: 102.5 }));
     expect(t.ctx().of("delay")).toHaveLength(2);
+  });
+
+  it("started halfway the fade into a rest, it starts at that level and goes on down", async () => {
+    const busy = phaseAt(30, 1000);
+    const blocks = arrange("busy", 1, busy.end - busy.start + 60);
+    const rest = blocks.find((b) => b.section === null || b.level < 1);
+    const at = (rest?.at ?? 0) - 1;
+    const t = await ready();
+    t.ctx().currentTime = 10;
+    t.player.music(wish({ seconds: busy.start + at }));
+    // It starts at the bar line at or before `at`: the level is that of the bar line.
+    const bar = 240 / TUNES.busy.bpm;
+    const begin = Math.floor(at / bar + 1e-6) * bar;
+    const level = levelAt(levelsOf(blocks, SOUND.musicRestFadeSeconds).band, begin);
+    expect(level).toBeGreaterThan(0);
+    expect(level).toBeLessThan(1);
+    const band = t
+      .ctx()
+      .of("gain")
+      .find((n) => n.gain.events[0] === `set ${level} 10.05`);
+    expect(band?.gain.events[1]).toMatch(/^ramp 0 /);
   });
 
   it("is a different tune for the last minutes", async () => {
