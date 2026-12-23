@@ -159,8 +159,6 @@ export interface Sources {
     x: number,
     y: number,
   ): readonly Source[];
-  /** Forgets the chunk lists and who sounded. */
-  forget(): void;
   /** How many chunks' machine lists are kept: the ones the last look used. */
   remembered(): number;
 }
@@ -283,13 +281,6 @@ export function createSources(): Sources {
       return pickVoices(cands, chosen, out);
     },
     remembered: () => memory.size,
-    forget() {
-      owner = null;
-      memory.clear();
-      chosen.clear();
-      beltTiles.clear();
-      movingAt.clear();
-    },
   };
 }
 

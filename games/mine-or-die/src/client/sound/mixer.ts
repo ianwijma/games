@@ -71,8 +71,6 @@ export interface Mixer {
    * the mixer's own and is used again by the next call.
    */
   mix(wishes: readonly Wish[], now: number): readonly Wish[];
-  /** Forgets the gaps. */
-  reset(): void;
 }
 
 export function createMixer(): Mixer {
@@ -111,10 +109,6 @@ export function createMixer(): Mixer {
         out.push(w);
       }
       return out;
-    },
-    reset() {
-      lastOwn.clear();
-      lastOther.clear();
     },
   };
 }

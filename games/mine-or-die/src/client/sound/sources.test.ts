@@ -178,7 +178,7 @@ describe("machines near a point", () => {
     const sources = createSources();
     expect(sources.voices(one.cache, one.world(), NO_BELTS, 3, 3)).toHaveLength(1);
     expect(sources.voices(two.cache, two.world(), NO_BELTS, 3, 3)).toHaveLength(0);
-    sources.forget();
+    // And back again.
     expect(sources.voices(one.cache, one.world(), NO_BELTS, 3, 3)).toHaveLength(1);
   });
 });

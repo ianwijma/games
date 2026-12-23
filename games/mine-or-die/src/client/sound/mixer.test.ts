@@ -112,12 +112,11 @@ describe("the mixer", () => {
     expect(m.mix([wish("select", true, 0)], 10)).toHaveLength(1);
   });
 
-  it("reset forgets the gaps", () => {
+  it("a new mixer knows no gaps", () => {
     const m = createMixer();
     m.mix([wish("select", true, 0)], 100);
     expect(m.mix([wish("select", true, 0)], 110)).toHaveLength(0);
-    m.reset();
-    expect(m.mix([wish("select", true, 0)], 120)).toHaveLength(1);
+    expect(createMixer().mix([wish("select", true, 0)], 120)).toHaveLength(1);
   });
 
   it("keeps the order of equals (stable)", () => {
