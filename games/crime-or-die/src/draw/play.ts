@@ -22,6 +22,7 @@ const HERO: Look = {
   dice: 0.5,
 };
 
+const YELLOW: Colour = [255, 224, 80];
 const FIRE: Colour[] = [
   [255, 244, 190],
   [255, 200, 80],
@@ -144,7 +145,14 @@ export function drawPlay(life: Life, world: World, clock: number) {
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, { colour: [0, 0, 0], dice: t.dice });
   }
   for (const e of world.effects) e.kind === "blast" ? blast(life, e, world.now) : small(s, e, world.now);
-  if (hero.car) return;
+  if (hero.car) {
+    // An arrow over your own car, or you lose it in traffic.
+    const { car } = hero;
+    const z = car.vehicle.high + 1.2 + Math.sin(clock * 4) * 0.12;
+    const o = s.at(car.x, car.y, Math.cos(car.dir), Math.sin(car.dir));
+    for (const b of [-1, 1]) o.beam([-0.6, b * 0.62, z], [0.5, 0, z], 0.24, YELLOW, PATTERN.light, 0.12);
+    return;
+  }
   const state =
     hero.z > 0 || hero.vz > 0
       ? "fly"

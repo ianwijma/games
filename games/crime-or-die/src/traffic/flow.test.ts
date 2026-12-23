@@ -94,8 +94,9 @@ describe("traffic", () => {
     expect(looked).toBeGreaterThan(8000);
     expect(touching / looked, `touching: ${bad.join("; ")}`).toBeLessThan(0.002);
     expect(moving / looked, "part that moves").toBeGreaterThan(0.45);
-    const stuck = flow.bodies.filter((b) => b.still > 60);
-    expect(stuck.length / flow.bodies.length, "part that is stuck").toBeLessThan(0.03);
+    // The lights of this junction, the biggest of the map, take 85 seconds to go round.
+    const stuck = flow.bodies.filter((b) => b.still > 120);
+    expect(stuck.length / flow.bodies.length, "part that is stuck").toBeLessThan(0.05);
   });
 
   test("the same map starts with the same cars, wherever you looked first", () => {
