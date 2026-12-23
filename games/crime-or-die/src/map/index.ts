@@ -2,14 +2,13 @@
 export { DESIGNS, type Design, type Part } from "./designs";
 export { Assembly, generate, makeCity } from "./generate";
 export { LANDMARK_SPOT } from "./landmarks";
-export { Ways } from "./network";
 export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
+export { Ways } from "./network";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
 export { Stream } from "./stream";
 export { heightAt } from "./terrain";
 export { THEMES, type Theme } from "./themes";
-export { along, EXPRESS_HIGH, STOP_LONG, systemsOf, TRAM_HALF } from "./transit";
 export {
   CAR_WIDTH,
   type Life,
@@ -21,4 +20,5 @@ export {
   thingsOnBlock,
   thingsOnLot,
 } from "./things";
+export { along, EXPRESS_HIGH, STOP_LONG, systemsOf, TRAM_HALF } from "./transit";
 export * from "./types";
