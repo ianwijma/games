@@ -843,7 +843,9 @@ function Studio({ link }: { link: FromLink }) {
           tabIndex={0}
           aria-label="The map. Drag to move, scroll or pinch to zoom."
         />
-        <canvas className="cod-signs" ref={signs} aria-hidden="true" />
+        <div className="cod-signs" aria-hidden="true">
+          <canvas ref={signs} />
+        </div>
         <div
           className="cod-names"
           ref={names}
