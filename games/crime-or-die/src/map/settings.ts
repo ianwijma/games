@@ -362,12 +362,30 @@ export const MAP_SETTINGS: Setting[] = [
   num("River and channel", "river-park-width", "Park on one bank", 34, [7, 120], [0, 600], 1, {
     unit: "m",
   }),
-  num("River and channel", "river-bridge-gap", "Most between two bridges", 460, [200, 900], [100, 9000], 10, {
-    unit: "m",
-  }),
-  num("River and channel", "river-life", "Boats, jetties and benches", 100, [0, 200], [0, 1000], 5, {
-    unit: "%",
-  }),
+  num(
+    "River and channel",
+    "river-bridge-gap",
+    "Most between two bridges",
+    460,
+    [200, 900],
+    [100, 9000],
+    10,
+    {
+      unit: "m",
+    },
+  ),
+  num(
+    "River and channel",
+    "river-life",
+    "Boats, jetties and benches",
+    100,
+    [0, 200],
+    [0, 1000],
+    5,
+    {
+      unit: "%",
+    },
+  ),
   {
     kind: "choice",
     group: "River and channel",
@@ -385,10 +403,19 @@ export const MAP_SETTINGS: Setting[] = [
   num("River and channel", "channel-width", "Storm channel width", 46, [24, 90], [14, 400], 2, {
     unit: "m",
   }),
-  num("River and channel", "channel-ramp-gap", "Between two ramps", 700, [250, 1500], [120, 9000], 10, {
-    unit: "m",
-    hint: "Ramps to drive in and out of the storm channel",
-  }),
+  num(
+    "River and channel",
+    "channel-ramp-gap",
+    "Between two ramps",
+    700,
+    [250, 1500],
+    [120, 9000],
+    10,
+    {
+      unit: "m",
+      hint: "Ramps to drive in and out of the storm channel",
+    },
+  ),
 
   {
     kind: "choice",

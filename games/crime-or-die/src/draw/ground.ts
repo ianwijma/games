@@ -548,9 +548,7 @@ function bankLines(out: Packer, w: Water, crossings: Crossing[], widths: Widths)
       const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
       const open = crossings.some((c) => {
         const r = (widths[c.road] as number) / 2 + 6;
-        return (
-          Math.hypot(c.ax - mx, c.ay - my) < r || Math.hypot(c.bx - mx, c.by - my) < r
-        );
+        return Math.hypot(c.ax - mx, c.ay - my) < r || Math.hypot(c.bx - mx, c.by - my) < r;
       });
       if (!open) {
         const point = (at: number, run: number, across: number) => {

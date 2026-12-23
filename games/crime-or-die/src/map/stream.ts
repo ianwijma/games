@@ -40,10 +40,7 @@ export class Stream {
   spot(at: number, off: number): Point {
     const k = off >= 0 ? 3 : 5;
     const far = Math.abs(off);
-    return [
-      this.mix(at, 0) + this.mix(at, k) * far,
-      this.mix(at, 1) + this.mix(at, k + 1) * far,
-    ];
+    return [this.mix(at, 0) + this.mix(at, k) * far, this.mix(at, 1) + this.mix(at, k + 1) * far];
   }
   /** Metres between point i and the next one. */
   step(i: number): number {

@@ -544,13 +544,7 @@ export function dressShore(
   }
 }
 
-function lampsOnBridges(
-  out: Extras,
-  coast: Coast,
-  bridges: Bridge[],
-  mouths: Taken,
-  rng: Rng,
-) {
+function lampsOnBridges(out: Extras, coast: Coast, bridges: Bridge[], mouths: Taken, rng: Rng) {
   const town = outline(coast.city);
   for (const { line, from, to, kind } of bridges) {
     if (from !== coast.index && to !== coast.index) continue;

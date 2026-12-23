@@ -671,7 +671,10 @@ describe("cutting shapes along a line", () => {
 
   test("a line that ends inside cuts nothing, one that leaves and comes back cuts twice", () => {
     expect(split(box, along([-10, 50], [50, 50]))).toEqual([box]);
-    const twice = split(box, along([-10, 50, 50, 150, 150, 50, 50, -10], [20, 20, 30, 30, 70, 70, 80, 80]));
+    const twice = split(
+      box,
+      along([-10, 50, 50, 150, 150, 50, 50, -10], [20, 20, 30, 30, 70, 70, 80, 80]),
+    );
     expect(twice.length).toBe(3);
     expect(twice.reduce((sum, p) => sum + area(p), 0)).toBeCloseTo(10_000, 3);
   });

@@ -168,10 +168,7 @@ function cost(plan: Plan, line: Line, reach: number, samples: Sample[]): number 
     if (at < 0 || best > room * room) continue;
     const j = Math.min(at + 1, x.length - 1);
     const i = j - 1;
-    const [ex, ey] = [
-      (x[j] as number) - (x[i] as number),
-      (y[j] as number) - (y[i] as number),
-    ];
+    const [ex, ey] = [(x[j] as number) - (x[i] as number), (y[j] as number) - (y[i] as number)];
     const along = Math.abs(ex * s.dx + ey * s.dy) / (Math.sqrt(ex * ex + ey * ey) || 1);
     if (along > 0.45) sum += (along - 0.45) * 2.4;
   }

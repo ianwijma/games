@@ -261,10 +261,7 @@ export function split(p: Poly, line: CutLine): Poly[] {
     const t = at - k;
     const ax = line.x[k] as number;
     const ay = line.y[k] as number;
-    return [
-      ax + ((line.x[k + 1] as number) - ax) * t,
-      ay + ((line.y[k + 1] as number) - ay) * t,
-    ];
+    return [ax + ((line.x[k + 1] as number) - ax) * t, ay + ((line.y[k + 1] as number) - ay) * t];
   };
   for (let h = 0; h + 1 < hits.length; h++) {
     const a = hits[h] as Hit;
