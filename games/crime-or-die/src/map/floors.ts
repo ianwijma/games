@@ -92,8 +92,7 @@ const metroOf = (t: Transit): TransitLine[] => t.lines.filter((l) => l.system ==
  * on the screen for a moment.
  */
 export function storeysAt(all: Transit[], view: Box, now: number): Storeys[] {
-  const inside = (x: number, y: number) =>
-    x > view.x0 && x < view.x1 && y > view.y0 && y < view.y1;
+  const inside = (x: number, y: number) => x > view.x0 && x < view.x1 && y > view.y0 && y < view.y1;
   const over = all.some((t) => t.lines.some((l) => l.system === "express" && passes(l.path, view)));
   const halls = all.some((t) =>
     t.stations.some((s) => s.plan === "hall-below" && inside(s.x, s.y)),

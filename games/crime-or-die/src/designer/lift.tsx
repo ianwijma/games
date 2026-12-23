@@ -55,7 +55,10 @@ export function Lift({
           floors.length > 1 && (
             <span aria-hidden="true">
               {floors.map((f) => (
-                <i key={f.value} data-on={f === floors.find((o) => o.value === value) || undefined} />
+                <i
+                  key={f.value}
+                  data-on={f === floors.find((o) => o.value === value) || undefined}
+                />
               ))}
             </span>
           )

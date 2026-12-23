@@ -1096,12 +1096,7 @@ class Planner {
   }
 
   /** One line under the ground through these junctions, and on to a spot at sea. */
-  private tunnel(
-    name: string,
-    all: number[],
-    layer: number,
-    out?: { spot: Point; to: string },
-  ) {
+  private tunnel(name: string, all: number[], layer: number, out?: { spot: Point; to: string }) {
     // Where nobody can get to the street, no train stops.
     const list = all.filter((k) => {
       const [x, y] = [this.ways.x(k), this.ways.y(k)];
