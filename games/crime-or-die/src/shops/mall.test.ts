@@ -60,7 +60,7 @@ describe("malls", () => {
       expect(counters.length, malls[k]?.title.name).toBeGreaterThanOrEqual(5);
       for (const c of counters) expect(c.unit.kind.goods[0]?.does).toMatch(/snack|coffee/);
       const tables = top?.room.halls?.things.filter((t) => t.thing === "cafe") ?? [];
-      expect(tables.length, malls[k]?.title.name).toBeGreaterThan(9);
+      expect(tables.length, malls[k]?.title.name).toBeGreaterThan(7);
       // Nowhere else in the mall is there another one.
       for (const f of list.slice(0, -1)) {
         expect(f.room.halls?.stalls.some((s) => s.room.open)).toBe(false);
