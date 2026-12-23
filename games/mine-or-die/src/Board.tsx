@@ -631,7 +631,7 @@ export function Board(props: BoardProps) {
       x: b.x,
       y: b.y,
       kind: b.kind,
-      at: { x: x - box.left, y: y - box.top, w: box.width, h: box.height },
+      at: { x: x - box.left, y: y - box.top },
     });
   }, []);
 

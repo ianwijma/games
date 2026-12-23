@@ -7,7 +7,7 @@
  */
 import type { PlayerId } from "@games/game";
 import { useTestTools, useWorldSave } from "@games/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AreaCache } from "../area/guest";
 import type { ItemId } from "../items";
 import { PIT_VALUES } from "../tuning";
@@ -517,21 +517,18 @@ export function BuildBar({
   );
 }
 
-/** Where the options menu opens (px from the board's top left) and how big the board is. */
+/** The point held: where the options menu opens (px from the board's top left). */
 export interface OptionsAnchor {
   x: number;
   y: number;
-  w: number;
-  h: number;
 }
-
-const OPTIONS_W = 200;
-const OPTIONS_ROW = 50;
 
 /**
  * The small menu of a building held (or right-clicked): "Grab all items" for every kind that holds
  * items, "Mine: Iron ore" for a mine (opens the other kinds under it), and "Remove". It opens near the
  * building and closes on a tap outside it or Escape. Remove takes the building with everything in it.
+ * The styles keep it whole between the HUD row and the hotbar (`.mod-opts-area`), also when the
+ * phone is turned or the ore list opens while it is up: no size is measured here.
  */
 export function OptionsMenu({
   kind,
@@ -577,12 +574,10 @@ export function OptionsMenu({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const rows = 1 + (canGrab ? 1 : 0) + (ore ? 1 : 0);
-  const left = Math.max(8, Math.min(at.x - OPTIONS_W / 2, at.w - OPTIONS_W - 8));
-  const top = Math.max(8, Math.min(at.y + 18, at.h - rows * OPTIONS_ROW - 80));
+  const place = { "--opts-x": `${at.x}px`, "--opts-y": `${at.y}px` } as CSSProperties;
   const several = (ore?.options.length ?? 0) > 1;
   return (
-    <>
+    <div className="mod-opts-area" style={place}>
       <button
         type="button"
         className="mod-opts-scrim"
@@ -599,7 +594,6 @@ export function OptionsMenu({
         onPointerDownCapture={press}
         role="menu"
         aria-label={`${kind} options`}
-        style={{ left, top, width: OPTIONS_W, maxHeight: `calc(100% - ${top + 8}px)` }}
       >
         {canGrab && (
           <button
@@ -655,6 +649,6 @@ export function OptionsMenu({
           Remove
         </button>
       </div>
-    </>
+    </div>
   );
 }

@@ -2449,10 +2449,12 @@ describe("Board: selling and removing (1B)", () => {
     holdOn(rig, tile);
     expect(optionLabels()).toEqual(["Grab all items", "Remove"]);
     expect(m.act).not.toHaveBeenCalled();
-    // The menu opens beside the held point and stays on the screen.
-    const menu = $(".mod-opts");
-    expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8);
-    expect(Number.parseFloat(menu.style.left) + 200).toBeLessThanOrEqual(W - 8);
+    // The menu gets the held point; the styles keep it on the screen (no layout in jsdom: checked in
+    // a browser, a building in each corner at the three phone sizes and after a turn).
+    const at = over(rig, tile);
+    const area = $(".mod-opts-area");
+    expect(Number.parseFloat(area.style.getPropertyValue("--opts-x"))).toBeCloseTo(at.x);
+    expect(Number.parseFloat(area.style.getPropertyValue("--opts-y"))).toBeCloseTo(at.y);
     // The chat button would sit over it: hidden while it is up.
     expect(chatHidden()).toBe(true);
     click($(".mod-opts-scrim"));
