@@ -783,6 +783,7 @@ export function buildLots(
     fields: extras.fields.take(),
     spots: extras.spots.take(),
     spotKind: extras.spotKind.take(),
+    airfields: extras.airfields,
     places,
   };
 

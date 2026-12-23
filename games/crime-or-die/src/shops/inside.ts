@@ -89,7 +89,6 @@ export class Inside {
         p.v = 0;
         p.wait -= dt;
         turn(p, p.goal.da, p.goal.db, dt);
-        // Who stands in the way of the hero takes half a step aside.
         if (p.wait > 0) continue;
         const till = room.tills[rng.int(room.tills.length)];
         p.goal = rng.next() < 0.2 && till ? till.pay : this.browse();
@@ -144,9 +143,24 @@ export class Inside {
     for (const q of this.people) {
       const far = Math.hypot(a - q.a, b - q.b);
       if (far > 0.55 || far === 0) continue;
+      this.giveWay(q, (q.a - a) / far, (q.b - b) / far);
       [a, b] = [q.a + ((a - q.a) / far) * 0.55, q.b + ((b - q.b) / far) * 0.55];
     }
     return { a, b };
+  }
+
+  /** Somebody who is walked into steps back, or aside when there is something behind them. */
+  private giveWay(q: Person, da: number, db: number) {
+    if (q.staff) return;
+    const { grid } = this.room;
+    for (const turn of [0, 0.9, -0.9, 1.5, -1.5]) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const [ua, ub] = [da * c - db * s, db * c + da * s];
+      // With a bit of room behind their back, or they end up in a shelf.
+      if (grid.at(grid.col(q.a + ua * 0.4), grid.row(q.b + ub * 0.4)) === 1) continue;
+      [q.a, q.b] = [q.a + ua * 0.07, q.b + ub * 0.07];
+      return;
+    }
   }
 
   /** Doors of a hotel that somebody has the key of, or that were kicked in, by the number of the room. */

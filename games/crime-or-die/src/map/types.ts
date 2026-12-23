@@ -569,9 +569,34 @@ export interface Place {
   deep?: number;
 }
 
+/** A stand that is kept free for planes that come and go, and the way to and from the runway. */
+export interface Gate {
+  x: number;
+  y: number;
+  /** Where the nose points. */
+  dx: number;
+  dy: number;
+  /** x and y of every spot: from the taxiway behind the stand to the start of the runway, and back. */
+  out: Float32Array;
+  into: Float32Array;
+}
+/** The runway in use at an airport, in the direction they take off and land. */
+export interface Airfield {
+  small: boolean;
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  gates: Gate[];
+  /** Bridges to a runway in the sea: x and y of both ends. */
+  bridges: Float32Array[];
+}
+
 export interface Built {
   index: number;
   places: Place[];
+  /** One for every airport with room for planes that move. */
+  airfields: Airfield[];
   /** Kind = zone; a pocket park is a lot of the zone "parks". */
   lots: PolySet;
   /** Per lot: which building stands on it, or -1. */

@@ -35,6 +35,7 @@ import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
 import { animalsAt } from "../traffic/herds";
+import { planesAt } from "../traffic/planes";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
@@ -72,6 +73,7 @@ import {
   type PatchIndex,
   thingPatch,
 } from "./meshes";
+import { drawPlane } from "./planes";
 import { drawPlay, drawTraveller, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
@@ -899,6 +901,19 @@ export class CityView {
         const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
         const hero = this.play && !this.play.inside ? this.play.hero : null;
         for (const a of animalsAt(this.city, this.moment, area, hero)) drawAnimal(this.moving, a);
+      }
+      if (this.city) {
+        // In the air it is drawn further out than it is, so look a bit beyond the edge.
+        const more = 60 + camera.height * 0.2;
+        const [x0, y0] = [view.x0 - more, view.y0 - more];
+        for (const p of planesAt(this.city, this.moment, [
+          x0,
+          y0,
+          view.x1 + more,
+          view.y1 + more,
+        ])) {
+          drawPlane(this.moving, p, this.moment, this.terrain);
+        }
       }
       this.refill(this.movers, moving.done(), SOLID_BYTES);
       solids.push(this.movers);

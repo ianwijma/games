@@ -56,5 +56,6 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `40-missing-shops-and-buildings.md`     | What shops we have and miss per zone, post offices, 53 new shops, hotels and 22 other buildings   |
 | `41-casino-floors.md`                   | How a casino floor is laid out: pits, banks of slots, bar and cage                                |
 | `42-dining-rooms.md`                    | Seats and tables per kind of restaurant, and twelve new ones from soup canteen to palace          |
+| `43-planes-that-move.md`                | How a plane lands, taxis, parks and leaves, and how ours do that                                  |
 | `37-malls-and-food-courts.md`           | Plans of real malls, car parks you can drive up, food courts, and 44 new shops                    |
 | `35-traffic-at-scale.md`                | How other games keep traffic cheap, and what we take from that                                    |

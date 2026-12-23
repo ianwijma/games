@@ -129,6 +129,8 @@ interface Maker {
   ): boolean;
 }
 const CELL = 0.5;
+/** What a cell says that is kept free to walk: see `layout.ts`. */
+const WAY = 2;
 /** The strip inside the door, in cells, and how much of the seats is taken, and by how many at most. */
 const [ENTRY, TAKEN, MOST] = [2, 0.4, 26];
 
@@ -156,6 +158,9 @@ export function dine(f: Maker, plan: Dining, end: number): Stand[] {
       if (guests.length >= MOST || rng.next() > TAKEN) continue;
       const [x, y] = turn % 2 === 0 ? [p, q] : [q, p];
       const far = Math.hypot(x, y) || 1;
+      // Not with their back in the way to the till: two of those, and nobody gets through.
+      const [ba, bb] = [a + x + (x / far) * 0.6, b + y + (y / far) * 0.6];
+      if (grid.at(grid.col(ba), grid.row(bb)) === WAY) continue;
       guests.push({ a: a + x, b: b + y, da: -x / far, db: -y / far });
     }
     return true;

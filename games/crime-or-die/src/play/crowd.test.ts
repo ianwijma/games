@@ -7,6 +7,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { outside } from "../traffic/people";
+import { planesAt } from "../traffic/planes";
 import { testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
@@ -234,6 +235,40 @@ describe("people in cars", () => {
     expect(bike).toBeGreaterThan(car);
     expect(bike - car).toBeLessThan(0.45);
     expect(often("gravelgrin", 32)).toBeGreaterThan(0.8);
+  });
+
+  test("a plane that taxis throws you aside, and one that stands is in the way", () => {
+    const { world, flow, run } = start(0, 0);
+    expect(world.visitAirport()).toBe(true);
+    const all = [-1e6, -1e6, 1e6, 1e6] as const;
+    const [parked] = planesAt(city, flow.time, all).filter((p) => p.what === "parked");
+    if (!parked) throw new Error("Nothing stands there");
+    // Walking at its body from the side.
+    const side = (off: number) => [parked.x - parked.dy * off, parked.y + parked.dx * off] as const;
+    const [x, y] = side(8);
+    Object.assign(world.hero, { x, y, v: 0, down: 0, h: 0, car: null });
+    run(3, { toward: Math.atan2(-parked.dx, parked.dy), push: 0.8 });
+    const off = Math.hypot(world.hero.x - parked.x, world.hero.y - parked.y);
+    expect(off).toBeGreaterThan(2);
+    expect(off).toBeLessThan(4);
+    // In the way of one that comes: found on the clock, because it follows that.
+    let hit = false;
+    for (let k = 0; k < 900 && !hit; k++) {
+      run(0.5, {});
+      const p = planesAt(city, flow.time, all).find((o) => o.v > 8 && o.z < 0.1);
+      if (!p || k % 4 !== 0) continue;
+      Object.assign(world.hero, {
+        x: p.x + p.dx * 21,
+        y: p.y + p.dy * 21,
+        v: 0,
+        down: 0,
+        z: 0,
+        h: 0,
+      });
+      run(1, {});
+      hit = world.hero.down > 0 || world.hero.z > 0;
+    }
+    expect(hit).toBe(true);
   });
 
   test("a pier carries you to the boat", () => {

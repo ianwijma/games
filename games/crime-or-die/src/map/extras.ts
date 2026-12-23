@@ -2,7 +2,7 @@
 import { bytes, floats } from "./grow";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { area, clip, holds, oriented, type Poly, PolyList } from "./poly";
-import { SPOT } from "./types";
+import { type Airfield, SPOT } from "./types";
 
 export type Point = [number, number];
 
@@ -115,6 +115,7 @@ export class Extras {
   readonly fields = floats();
   readonly spots = floats();
   readonly spotKind = bytes();
+  readonly airfields: Airfield[] = [];
   /** Dirt tracks through the fields, from end to end. */
   readonly tracks: [Point, Point][] = [];
   /** x, y and radius of water where `along` puts nothing. */

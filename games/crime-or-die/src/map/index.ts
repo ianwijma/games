@@ -1,4 +1,5 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
+export { deckHigh } from "./airground";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { DESIGNS, type Design, type Part } from "./designs";
 export { type BlockAt, Finder, type House } from "./finder";

@@ -67,6 +67,7 @@ import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { Piers } from "../traffic/piers";
+import { BODY_OF, planesAt } from "../traffic/planes";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { type Dealer, Dealers, type Pad } from "./dealers";
@@ -264,6 +265,11 @@ const TRUNK_SPOT: Partial<Record<number, number>> = {
 const FOUNTAIN = 9.4;
 /** Big things on lots that nobody drives through: how long and how wide they are. */
 const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
+  // Of a plane only the body: you walk and drive below the wings.
+  [SPOT.jet]: BODY_OF.big,
+  [SPOT.propplane]: BODY_OF.small,
+  [SPOT.heli]: [4.4, 2.2],
+  [SPOT.fueltruck]: [8.4, 2.1],
   [SPOT.container]: [12, 2.5],
   [SPOT.dumpster]: [2.2, 1.4],
   [SPOT.wreck]: [4, 2],
@@ -1393,6 +1399,38 @@ export class World {
     }
   }
 
+  /** Puts them on the airport, beside the stand where a plane leaves or lands next. */
+  visitAirport(): boolean {
+    const { x, y } = this.hero;
+    const far = (f: { ax: number; ay: number }) => Math.hypot(f.ax - x, f.ay - y);
+    const [field] = this.city.islands.flatMap((i) => i.airfields).sort((a, b) => far(a) - far(b));
+    const gate = field?.gates[0];
+    if (!field || !gate) return false;
+    if (this.travels) this.travels.now = null;
+    this.inside = null;
+    const [back, aside] = field.small ? [4, 9] : [16, 25];
+    Object.assign(this.hero, {
+      x: gate.x - gate.dx * back - gate.dy * aside,
+      y: gate.y - gate.dy * back + gate.dx * aside,
+      dx: gate.dy,
+      dy: -gate.dx,
+      v: 0,
+      car: null,
+      h: 0,
+    });
+    return true;
+  }
+  /** The bodies of planes on the ground close by that come and go, and how fast they move. */
+  private planes(x: number, y: number): Box[] {
+    return planesAt(this.city, this.flow.time, [x - 40, y - 40, x + 40, y + 40])
+      .filter((p) => p.z < 2)
+      .map((p) => {
+        const [long, wide] = p.small ? BODY_OF.small : BODY_OF.big;
+        const [vx, vy] = [p.dx * p.v, p.dy * p.v];
+        const dir = Math.atan2(p.dy, p.dx);
+        return { x: p.x, y: p.y, dir, long, wide, vx, vy, spin: 0, mass: 0 };
+      });
+  }
   /** Tractors at work close by. */
   private tractors(x: number, y: number): Rounder[] {
     const all = this.flow.rounds.at(this.flow.time, x - 15, y - 15, x + 15, y + 15);
@@ -2051,6 +2089,7 @@ export class World {
     for (const c of this.loose) {
       if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) this.runOver(c, c.vx, c.vy);
     }
+    for (const p of this.planes(x, y)) if (inBox(p, x, y, 0.4)) this.runOver(p, p.vx, p.vy);
     if (!onStreet) return;
     for (const b of this.flow.bodies) {
       if (b.v < HIT || Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 3) continue;
@@ -2211,7 +2250,7 @@ export class World {
     }
     if (!onStreet) return out;
     out.push(...this.near.carts.map(boxOfCart));
-    out.push(...this.trailers, ...this.tractors(x, y).map(boxOfTractor));
+    out.push(...this.trailers, ...this.tractors(x, y).map(boxOfTractor), ...this.planes(x, y));
     for (const b of this.flow.bodies) {
       if (Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 6) continue;
       if (!this.onRampOf(b, x, y, h)) out.push(...boxesOf(b));
@@ -2400,6 +2439,7 @@ export class World {
     for (const r of this.tractors(car.x, car.y)) {
       if (collide({ ...car }, boxOfTractor(r)) > 0) this.offField(r);
     }
+    for (const p of this.planes(car.x, car.y)) hurt(collide(car, p), 0);
     for (const t of this.trailers) {
       if (this.fits(car, t)) continue;
       hurt(collide(car, t), t.mass);

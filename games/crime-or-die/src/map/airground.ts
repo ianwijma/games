@@ -4,11 +4,12 @@
  */
 import type { Box, Parts, Spot } from "./airplans";
 import { onMap, onSite, type Raise, type Site } from "./airport";
+import { type Stand, type Track, waysOf } from "./airroutes";
 import { bendy, circle, type Extras, type Point, rounded } from "./extras";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { holds, inset, type Poly } from "./poly";
 import { numberOf, type Settings } from "./settings";
-import { PARKING, PATH, SPORT, SPOT, type SpotName } from "./types";
+import { type Gate, PARKING, PATH, SPORT, SPOT, type SpotName } from "./types";
 
 /** A building or a car park on the ground: middle, size, and the direction of its front line. */
 interface Placed {
@@ -412,12 +413,64 @@ export function layAirport(
       put(name, pu, pv, rng.next() < 0.5 ? 1 : 0, 1);
     }
   };
+  // A few stands stay free for the planes that come and go: see `traffic/planes.ts`.
+  const stands: Stand[] = groups.flatMap(({ parts, by }) => [
+    ...(parts.stands ?? []).map(([x, y, nose]): Stand => {
+      const a = (nose / 360) * TAU;
+      return { p: onSite(site, [x, y], by), d: [cos(a) * site.mirror, sin(a)] };
+    }),
+    ...(parts.rows ?? []).map(
+      ([y, from, to]): Stand => ({
+        p: onSite(site, [from + Math.floor((to - from) / 28) * 14, y], by),
+        d: [0, 1],
+      }),
+    ),
+  ]);
+  const tracks: Track[] = [
+    ...taxi.flatMap((l) =>
+      l.at.slice(1).map((b, i): Track => ({ a: l.at[i] as Point, b, runway: -1 })),
+    ),
+    ...runways.flatMap((r, i): Track[] => (r.grass ? [] : [{ a: r.a, b: r.b, runway: i }])),
+  ];
+  // Over the water to a runway in the sea.
+  const decks = (plan.strip?.bridges ?? []).map(
+    (l): Track => ({ a: onSite(site, l[0] as Spot), b: onSite(site, l[1] as Spot), runway: -1 }),
+  );
+  tracks.push(...decks);
+  const ways =
+    life > 0
+      ? waysOf(
+          tracks,
+          stands.filter(({ p }) => free(...p, small ? 6 : 18)),
+          BEND,
+        )
+      : [];
+  // Not all next to each other: every third one of the best.
+  const chosen = ways.filter((_, i) => i % 3 === 0).slice(0, small ? 2 : 3);
+  const kept = ({ p }: Stand) => chosen.some((w) => length(minus(w.stand.p, p)) < 4);
+  const strip0 = chosen[0] && runways[chosen[0].runway];
+  if (strip0 && chosen[0]) {
+    const [a, b] = chosen[0].back ? [strip0.b, strip0.a] : [strip0.a, strip0.b];
+    const flat = (points: Point[]) => Float32Array.from(points.flatMap(([u, v]) => at(u, v)));
+    const [[ax, ay], [bx, by]] = [at(...a), at(...b)];
+    const gates = chosen.map(({ stand: { p, d }, out: way, into }): Gate => {
+      const [[x, y], [dx, dy]] = [at(...p), turned(...d)];
+      return { x, y, dx, dy, out: flat(way), into: flat(into) };
+    });
+    const bridges = decks.map((d) => Float32Array.from([...at(...d.a), ...at(...d.b)]));
+    out.airfields.push({ small, ax, ay, bx, by, gates, bridges });
+  }
   for (const { parts, by } of groups) {
     for (const [x, y, nose] of parts.stands ?? []) {
       const [u, v] = onSite(site, [x, y], by);
       const a = (nose / 360) * TAU;
       const [du, dv] = [cos(a) * site.mirror, sin(a)];
       out.field(...at(u, v), ...turned(du, dv), 44, 44, SPORT.stand);
+      if (kept({ p: [u, v], d: [du, dv] })) {
+        // The arm waits for the next one.
+        put("jetbridge", u + du * 23 + dv * 7, v + dv * 23 - du * 7, -du, -dv, 1);
+        continue;
+      }
       if (rng.next() > 0.76 * Math.min(1.25, life)) continue;
       if (!put("jet", u + du, v + dv, du, dv, 18)) continue;
       // From the wall to the door at the front.
@@ -427,6 +480,7 @@ export function layAirport(
     for (const [y, from, to] of parts.rows ?? []) {
       for (let x = from; x <= to; x += 14) {
         const [u, v] = onSite(site, [x, y], by);
+        if (kept({ p: [u, v], d: [0, 1] })) continue;
         // Each a bit crooked.
         if (rng.next() < 0.75 * life) put("propplane", u + rng.range(-0.6, 0.6), v, 0, 1, 6);
       }
@@ -451,8 +505,8 @@ export function layAirport(
       put("jet", b.u + fu * d, b.v + fv * d, -fu, -fv, 20);
     }
   }
-  if (life > 0) {
-    // Someone is always about to leave, and someone on the way there.
+  if (life > 0 && chosen.length === 0) {
+    // Without planes that move one is always about to leave, and one on the way there.
     const plane: SpotName = small ? "propplane" : "jet";
     const last = runways[runways.length - 1] as (typeof runways)[number];
     const [ex, ey] = minus(last.b, last.a);
@@ -654,13 +708,16 @@ export function layAirport(
     const pieces = Math.max(3, Math.ceil(long / 8));
     for (let k = 0; k < pieces; k++) {
       const t = (k + 0.5) / pieces;
-      // Up over the coast road, and down again on the other side.
-      const high = 6 * Math.min(1, (t * long) / 40, ((1 - t) * long) / 40);
+      const high = deckHigh(t, long);
       const [x, y] = at(a[0] + ex * t, a[1] + ey * t);
       out.spot(SPOT.taxideck, x, y, ...turned(du, dv), high + 0.01);
     }
   }
 }
+
+/** How high a bridge for planes lies: up over the coast road, and down again on the other side. */
+export const deckHigh = (t: number, long: number): number =>
+  6 * Math.max(0, Math.min(1, (t * long) / 40, ((1 - t) * long) / 40));
 
 /** From the finished map to u and v. */
 function toSite(s: Site, x: number, y: number): Point {
