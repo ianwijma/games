@@ -42,8 +42,10 @@ export interface TapResult {
 }
 
 export function setOpen(ui: UiState, open: boolean): UiState {
-  // A highlight belongs to the open sheet; the held slot stays.
-  return { ...ui, open, picked: open ? ui.picked : null };
+  // A highlight belongs to the open sheet; the held slot stays. A sheet that opens always shows the
+  // items, never the tab used last (d320).
+  const tab = open && !ui.open ? "items" : ui.tab;
+  return { ...ui, open, tab, picked: open ? ui.picked : null };
 }
 
 export const setTab = (ui: UiState, tab: SheetTab): UiState => ({ ...ui, tab, picked: null });

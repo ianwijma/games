@@ -229,6 +229,14 @@ describe("slots: hotbar and sheet taps (d155)", () => {
     expect(setTab(INITIAL_UI, "craft").tab).toBe("craft");
   });
 
+  it("the sheet opens on the items, whichever tab was used last", () => {
+    let ui = setTab(setOpen(INITIAL_UI, true), "craft");
+    // Asking for open again, while it is open, leaves the tab alone.
+    expect(setOpen(ui, true).tab).toBe("craft");
+    ui = setOpen(ui, false);
+    expect(setOpen(ui, true).tab).toBe("items");
+  });
+
   it("holding is per slot: a swap, a merge or a move out keeps the held index", () => {
     const ui: UiState = { ...INITIAL_UI, held: 0 };
     // The slot now holds another item (a swap), or nothing (moved away).
