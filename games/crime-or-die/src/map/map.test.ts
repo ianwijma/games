@@ -187,7 +187,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"4VAEWR"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"F82F4F"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1472,14 +1472,15 @@ describe("variety", () => {
     for (const { buildingKind: k, buildingZone: zone } of city.islands) {
       for (let b = 2; b < k.length; b++) {
         const same = k[b] === k[b - 1] && k[b] === k[b - 2] && zone[b] === zone[b - 2];
-        // A row of hangars is meant to be a row.
-        if (zone[b] !== AIRPORT) expect(same).toBe(false);
+        // A row of hangars is meant to be a row, and so are the wings of one round school.
+        const wing = DESIGNS[k[b] as number]?.name === "school-wing";
+        if (zone[b] !== AIRPORT && !wing) expect(same).toBe(false);
       }
     }
   });
 
   test("every design is used somewhere, and every island has one landmark", () => {
-    const city = makeCity(withSettings({ "island-count": 5, farmland: "fruit" }));
+    const city = makeCity(withSettings({ "island-count": 5, farmland: "fruit", "wild-share": 0 }));
     const used = new Set(city.islands.flatMap((i) => [...i.buildingKind]));
     DESIGNS.forEach((d, k) => {
       expect(used.has(k), d.name).toBe(true);
@@ -1487,6 +1488,22 @@ describe("variety", () => {
     for (const { buildingKind } of bigOnes(city)) {
       expect(buildingKind.filter((k) => k === LANDMARK).length).toBe(1);
     }
+  });
+
+  test("schools and hospitals have a block of their own, and you can switch them off", () => {
+    const of = (city: City) =>
+      city.islands.flatMap((i) => [...i.buildingKind].map((k) => DESIGNS[k]?.name ?? ""));
+    const normal = makeCity(defaults());
+    const names = of(normal);
+    expect(names.filter((n) => n.startsWith("school-")).length).toBeGreaterThan(8);
+    expect(names.filter((n) => n.startsWith("hospital-")).length).toBeGreaterThan(2);
+    // Whoever looks for a hospital finds one of these, with its own look.
+    const main = normal.islands[0] as City["islands"][0];
+    for (const p of main.places.filter((o) => o.kind === "hospital")) {
+      expect(DESIGNS[main.buildingKind[p.building] as number]?.name).toMatch(/^hospital/);
+    }
+    const none = of(makeCity(withSettings({ schools: 0, "hospital-plots": 0 })));
+    expect(none.some((n) => /^(school|hospital)-/.test(n))).toBe(false);
   });
 
   test("without variety a zone has one design", () => {

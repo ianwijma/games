@@ -109,7 +109,11 @@ export function planOf(
   const court: MallPlan["food"] = food ? { tables: [], counters: [] } : null;
   if (court) {
     // At the right end. Round one hall on both sides of it, in a loop only at the back.
-    const from = wide - (shape === "loop" ? 34 : FOOD);
+    // In a narrow mall it begins where the square ends.
+    const from = Math.max(
+      wide - (shape === "loop" ? 34 : FOOD),
+      shape === "square" ? mid + SQUARE : 0,
+    );
     for (const row of [...rows]) {
       const outer = row.flip ? row.edge === near : row.edge === far;
       if (!outer || row.a1 < wide || (shape === "loop" && row.flip)) continue;

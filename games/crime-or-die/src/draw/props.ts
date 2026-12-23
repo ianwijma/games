@@ -27,6 +27,7 @@ import { CITY } from "./props-city";
 import { FUNFAIR } from "./props-fun";
 import { HARBOUR } from "./props-harbour";
 import { LANDMARKS } from "./props-landmarks";
+import { NATURE } from "./props-nature";
 import { PLACES } from "./props-places";
 import { ROOFS, SHOPS } from "./props-shops";
 import { type Colour, PATTERN } from "./solids";
@@ -167,6 +168,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...ROOFS,
   ...LANDMARKS,
   ...PLACES,
+  ...NATURE,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,
@@ -274,6 +276,8 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   car: CARS_IN[ZONES.indexOf("suburbs")] as Prop,
   tractor: oneOf(["clodhopper"]),
   bus: oneOf(["citybus"]),
+  schoolbus: oneOf(["cheesewagon"]),
+  ambulance: oneOf(["ambulance"]),
   wreck: { sprites: [flat("wreck", 4.4, 4.4, { height: 0.6, vary: 0.1 })] },
   tyres: { sprites: [flat("tyres", 2.2, 2.2, { height: 0.7, vary: 0.2 })] },
   spool: { sprites: [flat("spool", 2.4, 2.4, { height: 1.2, vary: 0.15 })] },

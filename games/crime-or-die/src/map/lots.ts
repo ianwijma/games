@@ -3,6 +3,7 @@ import { layAirport } from "./airground";
 import { fenced, type Raise } from "./airport";
 import { dressWaters } from "./banks";
 import { layStation } from "./busstation";
+import { type CampusStyle, campusRoom, HOSPITALS, isHospital, layCampus, SCHOOLS } from "./campus";
 import { DESIGNS, type Design, LANDMARK, pickDesign, pickThemed } from "./designs";
 import { band, Extras, type Point } from "./extras";
 import { farmRules, layFarm, styleOf } from "./farms";
@@ -10,7 +11,8 @@ import { layHarbour } from "./harbour";
 import { layPeak, wildLot } from "./hilltop";
 import { cityRadiusAt, type Plan } from "./islands";
 import { layLandmark } from "./landmarks";
-import { chooseMalls, layMall, mallSize } from "./malls";
+import { chooseMalls, choosePlots, layMall, mallSize } from "./malls";
+import { chooseNature, layNature, NATURE_PARK } from "./nature";
 import { atan2, clamp, Rng } from "./num";
 import { overheadOf } from "./overhead";
 import { layPark, parkRules } from "./parks";
@@ -112,6 +114,11 @@ export const pavementOf = (tag: number, pavement: number, zone = -1): number => 
 const SHOPPING = [1.75, 1.55, 1.25, 1.35, 1, 1, 1.75, 1, 1, 1];
 /** Zones where shops with a car park in front come up on any lot. */
 const MALLS = [3, 5, 6];
+/** What takes a block of its own, after the malls, and the setting that says how much of it. */
+const CAMPUSES = [
+  [HOSPITALS, "hospital-plots"],
+  [SCHOOLS, "schools"],
+] as const;
 
 /** How much lies about in the alleys of each zone, in the order of `ZONES`. */
 const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0];
@@ -359,11 +366,12 @@ export function buildLots(
   /** Only tries whether it fits: puts nothing down, but remembers where the building would come. */
   const mallDiceOwn = new Rng(seed, 56, plan.index);
   const marks = new Set(ground.districts.map((d) => d.landmark));
+  const plots = Array.from({ length: blocks.kind.length }, (_, block) => {
+    const [x, y] = centroid(polyAt(blocks, block));
+    return { block, zone: ZONES[blocks.kind[block] as number] as ZoneName, x, y };
+  }).filter(({ block }) => !marks.has(block) && ground.station !== block);
   const mallBlocks = chooseMalls(
-    Array.from({ length: blocks.kind.length }, (_, block) => {
-      const [x, y] = centroid(polyAt(blocks, block));
-      return { block, zone: ZONES[blocks.kind[block] as number] as ZoneName, x, y };
-    }).filter(({ block }) => !marks.has(block) && ground.station !== block),
+    plots,
     plan.index === 0,
     variety > 0 ? numberOf(settings, "malls") / 100 : 0,
     mallDiceOwn,
@@ -374,6 +382,38 @@ export function buildLots(
       return size !== null && !overhead.over(...size);
     },
   );
+  /** The same for hospitals, and then for schools. Dice of their own, so the malls stay where they were. */
+  const campusDice = new Rng(seed, 58, plan.index);
+  const campuses = new Map<number, { style: CampusStyle; levels: number }>();
+  for (const [wishes, name] of plan.theme < 0 ? CAMPUSES : []) {
+    const some = choosePlots(
+      wishes,
+      plots.filter(({ block }) => !mallBlocks.has(block) && !campuses.has(block)),
+      plan.index === 0,
+      variety > 0 ? numberOf(settings, name) / 100 : 0,
+      campusDice,
+      (b, style) => {
+        const land = landOf(b);
+        if (land.x.length < 3 || tilted(land)) return false;
+        const room = campusRoom(land, campusDice, style);
+        return room !== null && !overhead.over(...room);
+      },
+    );
+    for (const [b, plan_] of some) campuses.set(b, plan_);
+  }
+  /** Blocks of the countryside that are nature instead of farms. */
+  const wild = chooseNature(
+    settings,
+    plan.theme < 0
+      ? plots
+          .filter(({ zone }) => zone === "countryside")
+          .map(({ block, x, y }) => ({ block, x, y, size: area(polyAt(blocks, block)) }))
+      : [],
+    plan,
+    new Rng(seed, 60, plan.index),
+  );
+  /** The hospitals that have a block of their own. */
+  const wards: Candidate[] = [];
 
   for (let b = 0; b < blocks.kind.length; b++) {
     blockNow = b;
@@ -427,7 +467,7 @@ export function buildLots(
         addLot(land, zone, -1, PARK.green, from);
         continue;
       }
-      if (hilly && district?.landmark !== b && hillDice.next() * 100 < hillWoods) {
+      if (hilly && !wild.has(b) && district?.landmark !== b && hillDice.next() * 100 < hillWoods) {
         extras.land = land;
         const park = layPark(extras, land, false, { ...parks, kinds: [0, 0, 1] }, hillDice);
         extras.land = null;
@@ -454,6 +494,35 @@ export function buildLots(
       const from = extras.pathCount;
       layMall(extras, land, raise, new Rng(seed, 57, plan.index * 1000 + b), mall);
       addLot(land, zone, -1, PARK.landmark, from);
+      continue;
+    }
+    const campus = campuses.get(b);
+    if (campus) {
+      const from = extras.pathCount;
+      const first = kinds.length;
+      layCampus(extras, land, raise, new Rng(seed, 59, plan.index * 1000 + b), campus);
+      addLot(land, zone, -1, PARK.landmark, from);
+      if (isHospital(campus.style) && kinds.length > first) {
+        const at = (k: number) => buildings[first * BUILDING_STRIDE + k] as number;
+        const [x, y] = [at(BUILDING.x), at(BUILDING.y)];
+        wards.push({
+          building: first,
+          x,
+          y,
+          zone,
+          size: at(BUILDING.width) * at(BUILDING.depth),
+          main: true,
+          district: ground.blockDistrict[b] as number,
+        });
+      }
+      continue;
+    }
+    const nature = wild.get(b);
+    if (nature) {
+      const from = extras.pathCount;
+      const own = new Rng(seed, 61, plan.index * 1000 + b);
+      layNature(extras, land, nature, farmland.tracks, own);
+      addLot(land, zone, -1, NATURE_PARK[nature], from);
       continue;
     }
     if (zone === COUNTRY && plan.theme < 0) {
@@ -643,6 +712,7 @@ export function buildLots(
     ground,
     bridges,
     candidates.filter((c) => kinds[c.building] !== LANDMARK),
+    wards,
     extras.tracks,
     [coast.x, coast.y],
     new Rng(seed, 54, plan.index),
@@ -719,7 +789,8 @@ export function buildLots(
   /** Turns a building into a bank, a hospital and so on, with its sign on the roof. */
   function hire(p: Place) {
     const job = JOBS[p.kind];
-    if (!job) return;
+    // A hospital with a block of its own has its sign already.
+    if (!job || wards.some((w) => w.building === p.building)) return;
     const kind = DESIGNS.findIndex((d) => d.name === job.design);
     kinds[p.building] = kind;
     jobs.add(p.building);

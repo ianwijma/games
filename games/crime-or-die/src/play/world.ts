@@ -242,12 +242,17 @@ const ROUND_SPOT: Partial<Record<number, number>> = {
   [SPOT.tyres]: 0.6,
   [SPOT.stall]: 1.2,
   [SPOT.lamp]: 0.14,
+  [SPOT.cactus]: 0.34,
+  [SPOT.deadtree]: 0.2,
 };
 /** The same, but these stop a car too. */
 const TRUNK_SPOT: Partial<Record<number, number>> = {
   [SPOT.tree]: 0.35,
   [SPOT.palm]: 0.3,
   [SPOT.fruittree]: 0.3,
+  [SPOT.acacia]: 0.35,
+  [SPOT.gum]: 0.35,
+  [SPOT.pine]: 0.32,
 };
 /** Metres from one side of the basin of a fountain to the other. */
 const FOUNTAIN = 9.4;
@@ -264,6 +269,12 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.kiosk]: [4.8, 3.2],
   [SPOT.shed]: [3, 2.2],
   [SPOT.lifeguard]: [2.4, 2.4],
+  [SPOT.turbine]: [2.2, 2.2],
+  [SPOT.termite]: [1.5, 1.5],
+  [SPOT.oilpump]: [5.6, 1.4],
+  [SPOT.logs]: [6.8, 3.1],
+  [SPOT.redrock]: [3, 3],
+  [SPOT.column]: [1.5, 1.5],
 };
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
@@ -478,6 +489,8 @@ export class World {
     const names: Partial<Record<number, (dice: number) => string | undefined>> = {
       [SPOT.tractor]: () => "clodhopper",
       [SPOT.bus]: () => "citybus",
+      [SPOT.schoolbus]: () => "cheesewagon",
+      [SPOT.ambulance]: () => "ambulance",
       [SPOT.truck]: truck,
       [SPOT.digger]: () => "moleclaw",
       // An ordinary car, as in the car parks of the suburbs.

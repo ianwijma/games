@@ -17,14 +17,15 @@ export const MALL_FLOOR = 5;
 /** The floors with shops under the flats. The design has this height too. */
 export const FLATS_LEVELS = 3;
 
-interface Wish {
+/** Something that takes a whole block: a mall, a school, a hospital. */
+export interface Wish<S> {
   zone: ZoneName;
-  style: MallStyle;
+  style: S;
   /** On the main island, and on every other one. */
   count: readonly [number, number];
   levels: readonly [number, number];
 }
-const WISHES: Wish[] = [
+const WISHES: Wish<MallStyle>[] = [
   { zone: "downtown", style: "mall-grand", count: [2, 1], levels: [4, 6] },
   { zone: "rich-side", style: "mall-grand", count: [1, 1], levels: [2, 3] },
   { zone: "leisure-coast", style: "mall-grand", count: [1, 0], levels: [2, 3] },
@@ -48,17 +49,28 @@ export interface MallPlan {
   levels: number;
 }
 
-/** Which blocks become a mall. `room` gives the land of a block, or null when it is taken already. */
-export function chooseMalls(
-  blocks: readonly { block: number; zone: ZoneName; x: number; y: number }[],
+type Block = { block: number; zone: ZoneName; x: number; y: number };
+/** Which blocks become a mall. */
+export const chooseMalls = (
+  blocks: readonly Block[],
   main: boolean,
   share: number,
   rng: Rng,
   fits: (block: number, style: MallStyle) => boolean,
-): Map<number, MallPlan> {
-  const out = new Map<number, MallPlan>();
+): Map<number, MallPlan> => choosePlots(WISHES, blocks, main, share, rng, fits);
+
+/** Shares out what takes a whole block. `fits`: whether there is room for this style on it. */
+export function choosePlots<S>(
+  wishes: readonly Wish<S>[],
+  blocks: readonly Block[],
+  main: boolean,
+  share: number,
+  rng: Rng,
+  fits: (block: number, style: S) => boolean,
+): Map<number, { style: S; levels: number }> {
+  const out = new Map<number, { style: S; levels: number }>();
   const chosen: { x: number; y: number }[] = [];
-  for (const wish of WISHES) {
+  for (const wish of wishes) {
     const want = wish.count[main ? 0 : 1] * share;
     let left = Math.floor(want) + (rng.next() < want % 1 ? 1 : 0);
     const list = blocks.filter((b) => b.zone === wish.zone);

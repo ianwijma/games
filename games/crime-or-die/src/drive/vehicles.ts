@@ -677,6 +677,8 @@ export const VEHICLES: Vehicle[] = [
   ),
   make("drippys", "Drippy's", "odd", [4.6, 1.95, 2.6], "van", { pink: 1 }, 1, "mid"),
   make("citybus", "City bus", "coach", [12, 2.55, 3.1], "bus", { orange: 1 }, 0, "mid"),
+  // In a row before every big school.
+  make("cheesewagon", "Cheese Wagon", "coach", [10.6, 2.5, 3], "bus", { yellow: 1 }, 0, "low"),
   // Stands on every building site, and somebody always leaves the key in it.
   make("moleclaw", "Moleclaw", "service", [4.2, 2.9, 3.1], "tracks", { yellow: 1 }, 0, "high"),
 ];

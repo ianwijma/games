@@ -787,6 +787,34 @@ const SHAPES: Record<string, Draw> = {
     s.round(-0.8, 0, 0.12, [3.15, 3.3], [206, 40, 60]);
     lamps(s, v, d, 0.6);
   },
+  cheesewagon: (s, v, d, c) => {
+    // A school bus: a nose before the windscreen, black lines along it, a white roof with hatches.
+    const [l, w] = [v.long / 2 - 0.1, v.wide / 2];
+    s.box([-l, l - 1.5], [-w, w], [0.3, v.high - 0.35], c, PATTERN.windows);
+    s.box(
+      [-l + 0.15, l - 1.7],
+      [-w + 0.14, w - 0.14],
+      [v.high - 0.35, v.high - 0.1],
+      [238, 236, 230],
+    );
+    s.box([l - 1.5, l], [-w + 0.15, w - 0.15], [0.3, 1.6], c);
+    s.box([l - 1.75, l - 1.45], [-w + 0.15, w - 0.15], [1.6, v.high - 0.5], GLASS);
+    if (!d.plain) {
+      for (const b of [-0.55, 0.55]) {
+        s.box(
+          [-l + 0.4, l - 1.9],
+          [b - 0.07, b + 0.07],
+          [v.high - 0.1, v.high - 0.05],
+          [40, 38, 42],
+        );
+      }
+      for (const a of [-2.6, 1.6]) {
+        s.box([a - 0.4, a + 0.4], [-0.4, 0.4], [v.high - 0.1, v.high + 0.08], c);
+      }
+      s.box([l - 1.9, l - 1.7], [-w + 0.3, w - 0.3], [v.high - 0.1, v.high + 0.12], [230, 70, 50]);
+    }
+    lamps(s, v, d, 0.6);
+  },
   citybus: (s, v, d, c) => {
     const [l, w] = [v.long / 2 - 0.1, v.wide / 2];
     s.box([-l, l], [-w, w], [0.3, v.high - 0.35], c, PATTERN.windows);

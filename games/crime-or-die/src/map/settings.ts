@@ -155,8 +155,49 @@ SPORT_SETTINGS.push(
   ),
 );
 
+const wild = (name: string, label: string, value: number, hint?: string) =>
+  num(ZONE_LABELS.countryside, `wild-${name}`, label, value, [0, 100], [0, 100], 5, {
+    hint: hint ?? "How much of it, compared with the others. 0 leaves it out",
+  });
 /** What the countryside is used for. The lots and buildings of the zone are for small farms. */
 const FARM_SETTINGS: Setting[] = [
+  num(ZONE_LABELS.countryside, "wild-share", "Wild land", 45, [0, 100], [0, 100], 5, {
+    unit: "%",
+    hint: "How much of the countryside is nature. The rest is farms. 0% has no nature",
+  }),
+  {
+    kind: "choice",
+    group: ZONE_LABELS.countryside,
+    name: "wild-climate",
+    label: "Climate",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "Another one on every island" },
+      { value: "green", label: "Green: grass, woods and marsh" },
+      { value: "mild", label: "Mild: green, with some savannah and bush" },
+      { value: "dry", label: "Dry: savannah, bush and desert" },
+      { value: "all", label: "Everything, from marsh to desert" },
+    ],
+    hint: "Neighbours always fit: a marsh never lies beside a desert",
+  },
+  wild("grassland", "Grassland", 25),
+  wild("woodland", "Woodland", 25),
+  wild("wetland", "Wetland", 12),
+  wild("savannah", "Savannah", 15),
+  wild("bushland", "Bushland", 18),
+  wild("desert", "Desert", 20),
+  {
+    kind: "choice",
+    group: ZONE_LABELS.countryside,
+    name: "desert-kind",
+    label: "Kind of desert",
+    value: "mixed",
+    options: [
+      { value: "mixed", label: "Another one on every island" },
+      { value: "sandy", label: "Golden dunes" },
+      { value: "red", label: "Red sand and rocks" },
+    ],
+  },
   {
     kind: "choice",
     group: ZONE_LABELS.countryside,
@@ -652,6 +693,14 @@ export const MAP_SETTINGS: Setting[] = [
   num("Buildings", "malls", "Shopping malls", 100, [0, 200], [0, 500], 10, {
     unit: "%",
     hint: "Big ones with many floors downtown, low ones with a car park or under flats elsewhere",
+  }),
+  num("Buildings", "schools", "Schools", 100, [0, 200], [0, 500], 10, {
+    unit: "%",
+    hint: "A block of their own, with a yard, a field and buses",
+  }),
+  num("Buildings", "hospital-plots", "Big hospitals", 100, [0, 200], [0, 500], 10, {
+    unit: "%",
+    hint: "A block of their own, with a helipad, a garden and an ambulance bay",
   }),
   num("Buildings", "roof-terraces", "Roofs with a terrace", 45, [0, 100], [0, 100], 1, {
     unit: "%",

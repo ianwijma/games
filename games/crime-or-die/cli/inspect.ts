@@ -237,6 +237,13 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   const plots = island.districts
     .filter((d) => d.landmark >= 0)
     .map((d) => polyAt(island.blocks, d.landmark));
+  // In wild land they lie about anywhere.
+  const wilds = new Near<Poly>(200);
+  island.lotPark.forEach((park, l) => {
+    if (park < PARK.grassland) return;
+    const p = polyAt(island.lots, l);
+    wilds.add(...boxOf(p), p);
+  });
   // A road is never so wide that you can't see a block from the middle of it.
   const ring = Array.from({ length: 16 }, (_, i): [number, number] => {
     const [a, r] = [(i / 8) * Math.PI * 2, i < 8 ? 20 : 40];
@@ -273,9 +280,14 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     // Lamps stand on the bridges.
     if (name !== "lamp" && wet(x, y)) note(`${name} in a river or a channel`, x, y);
     if (name === "boat" || name === "rock") {
-      if (town.holds(x, y) && !plots.some((p) => holds(p, x, y))) note(`${name} in the city`, x, y);
+      const open = wilds.at(x, y).some((p) => holds(p, x, y));
+      if (!open && town.holds(x, y) && !plots.some((p) => holds(p, x, y))) {
+        note(`${name} in the city`, x, y);
+      }
       continue;
     }
+    // Reeds grow in the water.
+    if (name === "reeds") continue;
     if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
       note(`${name} inside a building`, x, y);
     if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);

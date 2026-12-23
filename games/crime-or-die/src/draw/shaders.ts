@@ -141,6 +141,20 @@ void main() {
   } else if (s == ${S.wood}) {
     // Leaves and moss under the trees.
     n = n * 2.6 + (hash(ivec2(floor(vPos / 9.0)), 6) - 0.5) * 0.4;
+  } else if (s == ${S.prairie} || s == ${S.savanna} || s == ${S.scrub} || s == ${S.marsh}) {
+    // Wild ground runs from one colour into another in loose patches.
+    float lies = drift(vPos / 34.0, 54);
+    vec3 other = s == ${S.prairie} ? vec3(0.37, 0.41, 0.20) : s == ${S.savanna} ? vec3(0.47, 0.42, 0.21) : s == ${S.scrub} ? vec3(0.47, 0.33, 0.20) : vec3(0.15, 0.21, 0.15);
+    c = mix(c, other, smoothstep(0.05, 0.45, lies));
+    n = n * 2.0 + (hash(ivec2(floor(vPos / 7.0)), 55) > 0.8 ? -0.2 : 0.0) * seen(5.0);
+  } else if (s == ${S.dunes} || s == ${S.redsand}) {
+    // Dunes: long bent ridges with a light and a dark side, and ripples from close by.
+    bool gold = s == ${S.dunes};
+    float bent = drift(vPos / 420.0, 56) * 1.1 + drift(vPos / 110.0, 57) * 0.22;
+    float ridge = fract((vPos.x * 0.35 + vPos.y) / (gold ? 105.0 : 190.0) + bent);
+    n += (ridge < 0.62 ? ridge * 0.34 : -0.24) * (gold ? 0.9 : 0.45) * (0.25 + 0.75 * seen(9.0));
+    n += (mod(floor(vPos.y + 2.0 * sin(vPos.x * 0.15)), 3.0) < 1.0 ? -0.06 : 0.02) * seen(1.0);
+    if (!gold) c = mix(c, vec3(0.50, 0.29, 0.16), smoothstep(0.1, 0.5, drift(vPos / 120.0, 58)));
   } else if (s == ${S.meadow} || s == ${S.dirt}) {
     n *= 1.7;
   } else if (s == ${S.flowers}) {

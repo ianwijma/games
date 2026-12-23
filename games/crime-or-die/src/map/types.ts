@@ -189,6 +189,14 @@ export const PARK = {
   green: 4,
   farmland: 5,
   landmark: 6,
+  // Wild land: see `nature.ts`.
+  grassland: 7,
+  woodland: 8,
+  wetland: 9,
+  savannah: 10,
+  bushland: 11,
+  sandy: 12,
+  red: 13,
 } as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
@@ -252,6 +260,9 @@ const SPOT_LIST = {
   places:
     "markbank marksafe markhospital markpolice markchop markspray markstore ramptruck dirtramp waterdoor",
   transit: "bus bushall buscanopy",
+  campus: "schoolbus ambulance",
+  nature:
+    "acacia gum pine deadtree stump logs reeds cactus tuft turbine termite oilpump bones redrock column",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

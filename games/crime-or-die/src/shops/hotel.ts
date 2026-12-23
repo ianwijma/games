@@ -256,14 +256,14 @@ interface FloorPlan {
 }
 
 /** The corridors of a floor: one along the front, one in the middle, or a ring round a dark core. */
-export function hotelPlan(wide: number, deep: number): FloorPlan {
+export function hotelPlan(wide: number, deep: number, motel = false): FloorPlan {
   const [l, r] = [WALL, wide - WALL];
   const core = (wide - 2 * NICHE - CABIN) / 2;
-  if (deep < 13.5) {
+  if (deep < 13.5 || motel) {
     const edge = WALL + HALL;
     return {
       halls: [{ a0: l, a1: r, b0: WALL, b1: edge }],
-      strips: [{ a0: l, a1: r, edge, into: 1, deep: deep - WALL - edge }],
+      strips: [{ a0: l, a1: r, edge, into: 1, deep: Math.min(9.5, deep - WALL - edge) }],
       // Two floors only, so one stairs. It lies at the end.
       core: { a0: wide - WALL - NICHE, edge, into: 1 },
     };
@@ -333,8 +333,8 @@ export function hotelRoom(unit: Unit): Room {
   if (!mall || !site) throw new Error("Not a hotel");
   const { level, levels } = mall;
   const style = STYLES[site.style];
-  const plan = hotelPlan(wide, deep);
   const motel = site.style === "motel";
+  const plan = hotelPlan(wide, deep, motel);
   const lobby = level === 0 && !motel;
   const grid = new Grid(wide, deep);
   const rng = new Rng(seed, 8);
@@ -624,7 +624,8 @@ export function hotelRoom(unit: Unit): Room {
       const [a0, a1] = [WALL, WALL + 7];
       const strip = plan.strips[0] as Strip;
       halls.rugs?.push({ ...band(strip, a0, a1, 0, strip.deep), colour: style.lobby });
-      for (let j = grid.row(front); j <= grid.row(deep - WALL - 0.3); j++) {
+      const back = strip.edge + strip.deep;
+      for (let j = grid.row(front); j <= grid.row(back - 0.3); j++) {
         for (let i = grid.col(a0 + 0.3); i <= grid.col(a1 - 0.5); i++) grid.set(i, j, 0);
       }
       room.walls.push(
@@ -632,8 +633,8 @@ export function hotelRoom(unit: Unit): Room {
         band(strip, a0, a0 + 2.6, 0, THIN),
       );
       desk({ a0: 2.4, a1: 3.2, b0: front + 1.2, b1: front + 4.2 }, 1);
-      put("drinks", a1 - 1.4, deep - WALL - 1.1, 0);
-      put("plant", a0 + 0.2, deep - WALL - 1.2, 0);
+      put("drinks", a1 - 1.4, back - 1.1, 0);
+      put("plant", a0 + 0.2, back - 1.2, 0);
       put("chairs", a1 - 2.4, front + 3, 0);
       room.spots.push({ a: 5, b: front + 2.4, da: 0, db: 1 });
       return;

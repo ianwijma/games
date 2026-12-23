@@ -977,6 +977,76 @@ DESIGNS.push(
   },
 );
 
+// Schools and hospitals with a block of their own: see `campus.ts`.
+DESIGNS.push(
+  {
+    name: "school-comb",
+    zones: {},
+    parts: [
+      box(0, 1, 0.72, 1, { ridge: 3 }),
+      box(0, 0.16, 0, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.28, 0.44, 0.06, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.56, 0.72, 0.06, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.84, 1, 0, 0.72, { z1: 0.86, ridge: 2.4, turned: true }),
+      box(0.45, 0.55, 0.66, 0.74, { up: 5, skin: 4 }),
+    ],
+  },
+  { name: "school-wing", zones: {}, parts: [box(0, 1, 0, 1, { ridge: 2.2 })] },
+  {
+    name: "school-high",
+    zones: {},
+    parts: [
+      box(0, 1, 0.08, 1),
+      box(0.66, 0.97, 0.3, 0.94, { up: 4.4, ridge: 2 }),
+      box(0.34, 0.6, 0, 0.14, { up: 2.4, skin: 4 }),
+      box(0.08, 0.28, 0.4, 0.7, { up: 1.4, skin: 4 }),
+    ],
+  },
+  {
+    name: "school-old",
+    zones: {},
+    parts: [
+      box(0, 0.24, 0, 1, { ridge: 4, turned: true }),
+      box(0.76, 1, 0, 1, { ridge: 4, turned: true }),
+      box(0.24, 0.76, 0.7, 1, { ridge: 4 }),
+      box(0.44, 0.56, 0.6, 0.82, { up: 9, ridge: 3 }),
+    ],
+  },
+  {
+    name: "hospital-tower",
+    zones: {},
+    parts: [
+      box(0, 1, 0, 1, { cap: 11 }),
+      box(0.06, 0.44, 0.26, 0.84, { z1: 0.82 }),
+      box(0.56, 0.94, 0.16, 0.84),
+      box(0.44, 0.56, 0.44, 0.6, { z0: 0.5, z1: 0.62, skin: 4 }),
+      box(0.36, 0.64, -0.1, 0.02, { low: 4.4, cap: 5.4, skin: 4 }),
+    ],
+  },
+  {
+    // From above it is its own sign.
+    name: "hospital-cross",
+    zones: {},
+    parts: [
+      box(0.34, 0.66, 0, 1),
+      box(0, 0.34, 0.34, 0.66),
+      box(0.66, 1, 0.34, 0.66),
+      box(0.38, 0.62, 0.38, 0.62, { up: 3.4 }),
+      box(0.4, 0.6, -0.08, 0.02, { low: 4.4, cap: 5.4, skin: 4 }),
+    ],
+  },
+  {
+    name: "hospital-park",
+    zones: {},
+    parts: [
+      box(0, 1, 0.3, 1, { z1: 0.7 }),
+      box(0.3, 0.7, 0.36, 0.94),
+      box(0.05, 0.25, 0, 0.3, { cap: 5, skin: 1 }),
+      box(0.4, 0.6, 0.12, 0.3, { cap: 5, skin: 4 }),
+    ],
+  },
+);
+
 export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 
 /** The first design of each zone, for a map without variety. */
