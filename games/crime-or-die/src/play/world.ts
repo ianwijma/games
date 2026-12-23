@@ -48,6 +48,7 @@ import type { Goods } from "../shops/kinds";
 import { doorOf, WALL } from "../shops/layout";
 import { floorsOf, LIFT, type Lift, mallOf, roomOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import { Body, type Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
@@ -144,6 +145,11 @@ interface Kerb {
   size?: readonly [number, number] | undefined;
   /** How high it stands: below zero on the floor of a storm drain. */
   h: number;
+}
+/** One panel of a fence. */
+interface Panel extends Box {
+  key: string;
+  kind: FenceKind;
 }
 /** A wall that stands on ground of its own. Without a height it goes for everybody. */
 interface Wall extends Box {
@@ -276,6 +282,7 @@ export class World {
   private readonly spots = new Map<string, Kerb[]>();
   private readonly piers: Piers;
   private readonly floors: Floors;
+  private readonly fences: Fences;
   private readonly shores: { poly: Poly; box: [number, number, number, number] }[];
   private readonly rivers: { stream: Stream; box: [number, number, number, number] }[];
   /** The walls and small things near the hero, looked up again when they moved on. */
@@ -285,6 +292,7 @@ export class World {
     walls: [] as Wall[],
     kerbs: [] as Kerb[],
     carts: [] as Cart[],
+    panels: [] as Panel[],
     rails: [] as Box[],
   };
   private readonly shadow = new Body(-1e9, "car", 4.5, 1.9, 0);
@@ -302,6 +310,7 @@ export class World {
     this.city = flow.city;
     this.piers = new Piers(flow.city);
     this.floors = new Floors(flow.hollows, flow.decks);
+    this.fences = fencesOf(flow.city);
     this.travels = vehicles && new Travels(flow.city, vehicles);
     this.totals = measure(this.city.islands);
     const boxOf = (xy: ArrayLike<number>, stride: number) => {
@@ -514,8 +523,127 @@ export class World {
     const carts = all
       .near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)
       .filter((c) => !all.smashed.has(c.key));
-    this.near = { x, y, walls, kerbs, carts, rails: this.railsNear(x, y) };
+    const [panels, rails] = [this.panelsNear(x, y), this.railsNear(x, y)];
+    this.near = { x, y, walls, kerbs, carts, panels, rails };
   }
+
+  /** The panels of fences close by that still stand. Never before the door of a shop. */
+  private panelsNear(x: number, y: number): Panel[] {
+    const out: Panel[] = [];
+    for (const f of this.fences.near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+      const [step, dir] = [f.long / f.count, Math.atan2(f.dy, f.dx)];
+      for (let k = 0; k < f.count; k++) {
+        const at = (k + 0.5) * step;
+        const [px, py] = [f.x + f.dx * at, f.y + f.dy * at];
+        if (Math.abs(px - x) > CLOSE || Math.abs(py - y) > CLOSE) continue;
+        const key = panelKey(f, k);
+        if (this.taken.has(key)) continue;
+        if (this.inDoorway(px, py)) {
+          this.taken.add(key);
+          this.changed.push({ x: px, y: py });
+          continue;
+        }
+        const size = { long: step, wide: f.kind.half * 2, mass: 0 };
+        out.push({ key, kind: f.kind, x: px, y: py, dir, ...size, vx: 0, vy: 0, spin: 0 });
+      }
+    }
+    return out;
+  }
+
+  /** A car against the fences. Fast enough it goes through, and otherwise it stops there. */
+  private ram(car: Loose, hurt: (hard: number, other: number) => void) {
+    for (const p of [...this.near.panels]) {
+      if (Math.abs(p.x - car.x) + Math.abs(p.y - car.y) > car.long + p.long + 2) continue;
+      // Jumping, it can pass over a low one. Down in a storm drain it passes below.
+      if (car.h > p.kind.high - 0.2 || car.h < -1) continue;
+      const probe = { ...car };
+      collide(probe, p);
+      if (probe.x === car.x && probe.y === car.y) continue;
+      const into = Math.abs(car.vy * Math.cos(p.dir) - car.vx * Math.sin(p.dir));
+      const { breaks, heavy, keeps } = p.kind;
+      const big = car.mass > 5000;
+      if ((heavy && !big) || into < (big ? breaks / 2 : breaks)) {
+        hurt(collide(car, p), 0);
+        continue;
+      }
+      this.taken.add(p.key);
+      this.changed.push({ x: p.x, y: p.y });
+      this.near.panels = this.near.panels.filter((o) => o !== p);
+      const keep = big ? Math.sqrt(keeps) : keeps;
+      [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
+      car.damage = Math.min(84, car.damage + (big ? 0.3 : (1 - keeps) * 8));
+      if (car === this.hero.car) this.hardest = Math.max(this.hardest, (1 - keeps) * 14);
+      this.mess.shatter(p.x, p.y, car.vx, car.vy, p.kind.name);
+      this.shake = Math.min(0.35, this.shake + 0.1);
+    }
+  }
+
+  /** Over a fence on foot: from where to where, and since how long. */
+  private climbing: {
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    kind: FenceKind;
+    t: number;
+  } | null = null;
+  /** Seconds they push against the same fence. */
+  private pushing = 0;
+
+  /** Walks against a fence: it stops them, and who keeps pushing climbs over. */
+  private fenced(x: number, y: number, push: number): [number, number] {
+    const { hero } = this;
+    let [px, py] = [x, y];
+    let met: Panel | null = null;
+    for (const p of this.near.panels) {
+      if (Math.abs(p.x - x) + Math.abs(p.y - y) > p.long + 3 || Math.abs(hero.h) > 1) continue;
+      const [qx, qy] = pushOut(p, px, py, BODY * 0.8);
+      if (qx === px && qy === py) continue;
+      [px, py] = [qx, qy];
+      met = p;
+    }
+    if (!met || push < 0.3 || met.kind.climb === 0) {
+      this.pushing = 0;
+      return [px, py];
+    }
+    // Only when they really walk at it, not along it.
+    const [nx, ny] = [-Math.sin(met.dir), Math.cos(met.dir)];
+    const at = hero.dx * nx + hero.dy * ny;
+    this.pushing = Math.abs(at) > 0.6 ? this.pushing + STEP : 0;
+    if (this.pushing > 0.3) {
+      const way = Math.sign(at);
+      const far = met.wide + BODY * 2 + 0.35;
+      this.pushing = 0;
+      this.climbing = {
+        x: px,
+        y: py,
+        dx: nx * way * far,
+        dy: ny * way * far,
+        kind: met.kind,
+        t: 0,
+      };
+    }
+    return [px, py];
+  }
+
+  private climb() {
+    const { climbing: c, hero } = this;
+    if (!c) return;
+    c.t += STEP / c.kind.climb;
+    const t = Math.min(1, c.t);
+    // Up, over the top, and down on the other side.
+    const on = t < 0.55 ? 0.1 * (t / 0.55) : t < 0.75 ? 0.1 + ((t - 0.55) / 0.2) * 0.8 : 0.9;
+    hero.x = c.x + c.dx * (t >= 1 ? 1 : on);
+    hero.y = c.y + c.dy * (t >= 1 ? 1 : on);
+    hero.v = 0;
+    hero.steps += STEP * 3;
+    this.above = c.kind.high * (t < 0.55 ? t / 0.55 : t < 0.75 ? 1 : (1 - t) * 4);
+    if (t < 1) return;
+    if (c.kind.sharp) this.mess.splash(hero.x, hero.y, hero.dx * 2, hero.dy * 2);
+    [this.climbing, this.above] = [null, 0];
+  }
+  /** How high on a fence they are, in metres. */
+  above = 0;
 
   /** Whether a spot lies on the carpet before the door of a shop. */
   private inDoorway(x: number, y: number): boolean {
@@ -1106,10 +1234,12 @@ export class World {
     if (hero.car || this.travels?.now) this.inside = null;
     // Somebody sent them elsewhere.
     if (!this.inside) this.lifting = null;
+    if (sent || hero.car || hero.z > 0) [this.climbing, this.above] = [null, 0];
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y));
     if (hero.car) {
       this.steer(hero.car, wish);
     } else if (this.lifting) this.carry(wish);
+    else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // On a platform or on board nothing on the street can touch them.
     else if (!this.travel(wish)) this.walk(wish);
@@ -1298,6 +1428,7 @@ export class World {
       else if (!travels.blocks(hero.x, y)) x = hero.x;
       else if (!travels.blocks(hero.x, hero.y)) [x, y] = [hero.x, hero.y];
     }
+    [x, y] = this.fenced(x, y, push);
     const f = this.floors.at(x, y, hero.h);
     // Nobody walks up a wall. On a steep side they climb, slowly.
     if (!f) {
@@ -1420,6 +1551,9 @@ export class World {
       // High in the air they pass over a car, but never over a house.
       const low = hero.z < 1.5 || near.walls.includes(b);
       if (low) [px, py] = pushOut(b, px, py, BODY);
+    }
+    for (const p of near.panels) {
+      if (hero.h + hero.z < p.kind.high && hero.h > -1) [px, py] = pushOut(p, px, py, BODY);
     }
     for (const t of near.kerbs) {
       if (!t.round || Math.abs(t.h - hero.h) > APART) continue;
@@ -1624,6 +1758,7 @@ export class World {
         [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
       }
     }
+    this.ram(car, hurt);
     for (const o of this.loose) if (o !== car) this.meet(car, o, hurt);
     // What follows is all at street level: over it or under it nothing touches.
     if (Math.abs(car.h) > APART) return;

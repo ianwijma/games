@@ -18,7 +18,7 @@ export interface Stain {
 }
 /** Something small that flies, and then lies there. */
 export interface Bit {
-  kind: "blood" | "wreck" | "spark";
+  kind: "blood" | "wreck" | "spark" | "plank" | "mesh" | "leaf";
   x: number;
   y: number;
   z: number;
@@ -161,6 +161,25 @@ export class Mess {
         dy,
         long: Math.min(0.95, gone),
         wide,
+      });
+    }
+  }
+
+  /** A panel of a fence flies apart, on with the car that hit it. */
+  shatter(x: number, y: number, vx: number, vy: number, what: string) {
+    const leaves = what === "hedge" || what === "thick";
+    const count = leaves ? 10 : 6;
+    for (let k = 0; k < count; k++) {
+      const [on, aside] = [0.5 + this.roll() * 0.6, (this.roll() - 0.5) * 6];
+      this.bit({
+        kind: leaves ? "leaf" : what === "picket" || what === "boards" ? "plank" : "mesh",
+        x: x + (this.roll() - 0.5) * 2,
+        y: y + (this.roll() - 0.5) * 2,
+        z: 0.4 + this.roll(),
+        vx: vx * on + aside,
+        vy: vy * on - aside,
+        vz: 2 + this.roll() * 4,
+        size: leaves ? 0.14 + this.roll() * 0.12 : 0.35 + this.roll() * 0.4,
       });
     }
   }

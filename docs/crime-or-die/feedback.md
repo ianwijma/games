@@ -67,7 +67,7 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 56  | open  | The harbour is a void. There should be workers, cranes that really move, and trucks and cars that drive around and in and out, so it belongs to the rest of the world                                                                                                                               |
 | 57  | open  | The same for building sites and other such areas: more that is alive, now it is all static                                                                                                                                                                                                          |
 | 58  | open  | The big crane in the quarry looks as if its roof is transparent. Fix that, and let the machines in the quarry move too                                                                                                                                                                              |
-| 59  | open  | There are far too few fences and walls: round the quarry, building sites, gardens and more. Not all of them stop you: some you drive through with enough speed, some you climb over                                                                                                                 |
+| 59  | done  | There are far too few fences and walls: round the quarry, building sites, gardens and more. Not all of them stop you: some you drive through with enough speed, some you climb over                                                                                                                 |
 | 60  | open  | Tool and building shops: one inspired by Bunnings, and a few by those of England, the Netherlands and America                                                                                                                                                                                       |
 | 61  | open  | The industrial area gives hardly any reason to go there, and the ordinary shops in its warehouses make no sense. Fewer of those, and other reasons to visit. Wants in-depth research first                                                                                                          |
 | 62  | done  | Before 56, 57 and 61: in-depth research into the jobs people do in an industrial area and a harbour. Many such details have to make this low-poly world feel alive                                                                                                                                  |
@@ -79,6 +79,10 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 68  | done  | A storm drain feels flat. It should really lie lower: you drive or jump down into it, and pass under the bridges. Now you crash into the bridge and burn. The drain is drawn lower, but an invisible floor at street level keeps you up                                                             |
 | 69  | done  | The trucks with a ramp are great, but they should be real trucks you can jump off, and drive around instead of standing still out of place                                                                                                                                                          |
 | 70  | open  | More zones, maybe in a later chunk, after in-depth research. See below                                                                                                                                                                                                                              |
+| 71  | open  | More sketchy places: strip clubs and casinos. Casinos come in levels and sizes: shabby ones in the poor area, grand ones downtown and in rich areas. Put the typical tables and several kinds of slot machines in already, so the games can be added later and gambling becomes a way to make money |
+| 72  | open  | Arcades, after in-depth research: a vast range of machines, also those where you win prizes, coin pushers, air hockey tables and more. Not every arcade has every machine, so you explore several to find the one you want. Only the machines now, the games themselves later                       |
+| 73  | open  | Electronics shops, one for each country: a yellow one inspired by JB Hi-Fi, one by MediaMarkt, and one by a big one of America and of England, each with a funny name and an interior like theirs. They share things such as a laptop area. And a game shop                                         |
+| 74  | open  | Pop culture and game shops such as EB Games, under another name, and the like from England, the Netherlands and America. Mostly a bit bigger, because they have so much in stock                                                                                                                    |
 
 ### More zones (70)
 
@@ -101,9 +105,13 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 
 ### For later
 
-| #   | Idea                                                                                                                 | Waits for    |
-| --- | -------------------------------------------------------------------------------------------------------------------- | ------------ |
-| L1  | You become the supplier of a coffee shop, and have to bring the goods without drawing heat                           | missions     |
-| L2  | You can drink what you bought in the alcohol store                                                                   | an inventory |
-| L3  | You can punch people                                                                                                 | fighting     |
-| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd | police       |
+| #   | Idea                                                                                                                 | Waits for              |
+| --- | -------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| L1  | You become the supplier of a coffee shop, and have to bring the goods without drawing heat                           | missions               |
+| L2  | You can drink what you bought in the alcohol store                                                                   | an inventory           |
+| L3  | You can punch people                                                                                                 | fighting               |
+| L5  | Play the games of a casino, and win or lose money                                                                    | casinos (71)           |
+| L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there | arcades (72), fighting |
+| L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                  | industry (61)          |
+| L8  | Sail away with a boat                                                                                                | boats                  |
+| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd | police                 |

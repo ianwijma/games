@@ -21,6 +21,8 @@ import { keyOf } from "../play/world";
 import { doorOf } from "../shops/layout";
 import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { type Fence, fencesOf } from "../traffic/fences";
+import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
 import { SPOT_PROPS, thingProp } from "./props";
@@ -184,6 +186,7 @@ export interface PatchEntry {
   x1: number;
   y1: number;
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
+  fences?: Fence[];
 }
 export type PatchIndex = Map<string, PatchEntry>;
 
@@ -240,6 +243,23 @@ export function indexPatches(city: City): PatchIndex {
       reach(patch, x, y);
     }
   });
+  for (const f of fencesOf(city).all) {
+    const key = `${Math.floor(f.x / THING_PATCH)},${Math.floor(f.y / THING_PATCH)}`;
+    let patch = index.get(key);
+    if (!patch) {
+      patch = { x0: f.x, y0: f.y, x1: f.x, y1: f.y, parts: [] };
+      index.set(key, patch);
+    }
+    patch.fences ??= [];
+    patch.fences.push(f);
+    for (const [x, y] of [
+      [f.x, f.y],
+      [f.x + f.dx * f.long, f.y + f.dy * f.long],
+    ] as const) {
+      [patch.x0, patch.y0] = [Math.min(patch.x0, x), Math.min(patch.y0, y)];
+      [patch.x1, patch.y1] = [Math.max(patch.x1, x), Math.max(patch.y1, y)];
+    }
+  }
   return index;
 }
 
@@ -347,6 +367,7 @@ export function thingPatch(
     if (empty(THINGS[kind]?.life) || taken?.has(keyOf(kind, x, y))) return;
     put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
   };
+  for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, taken);
   for (const e of index.get(key)?.parts ?? []) {
     for (const b of e.blocks) thingsOnBlock(city, totals, e.island, b, emit);
     for (const l of e.lots) thingsOnLot(city, totals, e.island, l, emit);

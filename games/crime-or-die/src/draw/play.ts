@@ -231,6 +231,13 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
       o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
       continue;
     }
+    if (b.kind === "plank" || b.kind === "mesh" || b.kind === "leaf") {
+      const c: Colour =
+        b.kind === "plank" ? [168, 128, 88] : b.kind === "mesh" ? [150, 154, 166] : [70, 120, 62];
+      const w = b.kind === "leaf" ? r : r * 0.2;
+      o.box([-r, r], [-w, w], [b.z + 0.03, b.z + 0.1], c, b.kind === "mesh" ? PATTERN.lattice : 0);
+      continue;
+    }
     if (b.kind === "spark") {
       const hot: Colour = b.dice < 0.5 ? [255, 244, 190] : [255, 190, 80];
       o.box([-r * 2.4, r * 2.4], [-r / 2, r / 2], [b.z, b.z + r], hot, PATTERN.light);
@@ -312,7 +319,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
     return;
   }
   const { h } = hero;
-  const z = h + (hero.swims ? -1.05 : hero.z);
+  const z = h + (hero.swims ? -1.05 : hero.z + world.above);
   drawPerson(life.layer(flow, hero.x, hero.y, h), look, { ...pose, z, clock, state });
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
 }

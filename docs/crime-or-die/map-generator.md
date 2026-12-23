@@ -212,6 +212,8 @@ countryside, settings for everything new.
 - Boats at a pier carry you, but they do not sail.
 - `play/height.ts` lets you and loose cars stand, fall and land. The traffic itself
   always stays at street level: nobody else drives through a storm drain.
+- `traffic/fences.ts` turns the fence strips of the map into seven kinds of fence. The
+  quarry has one all round without a gate. Other people walk through fences.
 - The banks of a river look lower, but you climb out of the water at street level.
 - Under the ground the other people stand still, and a train that hits you leaves
   no blood.
