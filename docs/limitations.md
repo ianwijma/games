@@ -520,8 +520,12 @@ whatever arrives first: once game over is asked for, every capture of that run a
 (a teardown, a Leave, a late answer) is written ended, and no copy is made on top of the old row. A
 capture asked for before the game over is written as it is, so the game-over save (with the last
 seconds and the report) is never refused behind it; only when the game over's own capture is lost
-does every capture of the run carry the end. A Leave asked during the game-over capture waits for
-it. A capture
+does every capture of the run carry the end. When the game over's own capture is lost for good (no
+late answer within another 15 s, or the run or the page ended first), the stored row is marked
+ended, so Continue refuses the lost world. A Leave asked during a day end or game-over capture
+waits for it; after 3 s of "Saving…" (`LEAVE_WAIT_OFFER_MS`) "Leave without saving" is offered
+beside it, while the save goes on. Leave on the loading slip of a reload (no world installed yet)
+leaves at once, with no save error. A capture
 someone waits for (Leave, Back to lobby, the move) keeps the 1 s limit and the save error sheet;
 an answer that comes later while that sheet is open is written and the step goes on, as a Retry
 that worked (not once the page has gone). The page going to the background keeps 1 s too, with no

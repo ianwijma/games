@@ -27,6 +27,7 @@ afterEach(() => {
 const idle: WorldState = {
   writing: false,
   waiting: null,
+  leaveNow: false,
   error: null,
   fenced: false,
   savedAt: null,
@@ -117,6 +118,14 @@ describe("Saving and Fenced", () => {
     await act(async () => root.render(<WorldSlips controller={c} />));
     expect(host.querySelector("[role=status]")?.textContent).toBe("Saving…");
     expect(host.querySelector("button")).toBeNull();
+  });
+
+  test("a long Saving… offers Leave without saving beside it", async () => {
+    const c = controller({ waiting: "leave", leaveNow: true });
+    await act(async () => root.render(<WorldSlips controller={c} />));
+    expect(host.querySelector("[role=status]")?.textContent).toContain("Saving…");
+    await click(button("Leave without saving"));
+    expect(c.leaveWithoutSaving).toHaveBeenCalledTimes(1);
   });
 
   test("nothing shows while idle", async () => {

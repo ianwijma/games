@@ -383,6 +383,7 @@ function loggedStore(inner: SaveStore): SaveStore {
         return failed ? log(failed, result) : result;
       },
       failedCapture: () => writer.failedCapture(),
+      markEnded: () => writer.markEnded(),
       settled: () => writer.settled(),
       discard: () => writer.discard(),
       release: () => writer.release(),

@@ -11,6 +11,7 @@ import {
   AUTOSAVE_EVERY_MS,
   BACKGROUND_CAPTURE_TIMEOUT_MS,
   createWorldController,
+  LEAVE_WAIT_OFFER_MS,
   NOT_SAVED_NOTICE,
   RECOVERY_EVERY_MS,
   RECOVERY_MAX_MS,
@@ -19,6 +20,7 @@ import {
   type WorldControllerOptions,
   type WorldSession,
 } from "./world-controller";
+import { startContinue } from "./world-ops";
 
 /**
  * The controller's recovery copies and autosave (2C, decision 281) against a fake session and
@@ -759,12 +761,18 @@ describe("a worker that needs 3 s for every capture (a slow device): saves still
   });
 
   test("game over whose capture never comes in time: whatever lands next for that run is written ended", async () => {
-    const { controller, session, store, copies, fire } = await setup();
+    const { controller, session, store, copies, timers } = await setup();
     await controller.saveDayEnd();
     session.workMs = 20_000; // past every limit
     expect(await controller.saveDayEnd({ ended: true })).toBeNull();
     // A copy finds nothing to do: the world is lost, no copy may build on the old row.
-    await fire();
+    const copyTimer = timers.filter((t) => t.live && t.ms === RECOVERY_EVERY_MS).at(-1);
+    if (!copyTimer) throw new Error("no copy timer");
+    copyTimer.live = false;
+    copyTimer.fn();
+    await vi.waitFor(() =>
+      expect(timers.filter((t) => t.live && t.ms <= RECOVERY_EVERY_MS)).toHaveLength(1),
+    );
     expect(copies).not.toHaveBeenCalled();
     // The page goes: its teardown capture (taken before, not ended) is written ended.
     session.workMs = 0;
@@ -957,3 +965,115 @@ describe("game over and the captures around it", () => {
 function made(fire: (autosave?: boolean) => Promise<void>): Promise<void> {
   return fire(true);
 }
+
+describe("leaving while a day end is saved on a slow device", () => {
+  const leave = (
+    controller: Awaited<ReturnType<typeof setup>>["controller"],
+    proceed: () => Promise<void>,
+  ) =>
+    controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+  /** The day end's capture waits until the returned function is called. */
+  function holdDayEnd(session: Fake) {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    session.before = async (options) => {
+      if (options.kind === "dayEnd") await gate;
+    };
+    return open;
+  }
+  const offerTimer = (timers: Awaited<ReturnType<typeof setup>>["timers"]) =>
+    timers.filter((t) => t.live && t.ms === LEAVE_WAIT_OFFER_MS).at(-1);
+
+  test("after a few seconds of Saving…, Leave without saving is offered, and leaves at once", async () => {
+    const { controller, session, timers } = await setup();
+    const release = holdDayEnd(session);
+    void controller.saveDayEnd();
+    const proceed = vi.fn(async () => {});
+    const done = leave(controller, proceed);
+    expect(controller.getState().waiting).toBe("leave");
+    expect(controller.getState().leaveNow, "not at once").toBe(false);
+    const timer = offerTimer(timers);
+    expect(timer, "the offer comes after a few seconds").toBeDefined();
+    timer?.fn();
+    expect(controller.getState().leaveNow).toBe(true);
+    await controller.leaveWithoutSaving();
+    expect(await done).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+    release();
+  });
+
+  test("when the save lands first, the offer goes and the leave goes on as normal", async () => {
+    const { controller, session, timers, store } = await setup();
+    const release = holdDayEnd(session);
+    const dayEnd = controller.saveDayEnd();
+    let rowAtLeave: { kind?: string } | null | undefined;
+    const done = leave(controller, async () => {
+      rowAtLeave = await row(store);
+    });
+    release();
+    await dayEnd;
+    expect(await done).toBe("done");
+    expect(rowAtLeave?.kind).toBe("leave");
+    expect(offerTimer(timers), "no offer left armed").toBeUndefined();
+    expect(controller.getState().leaveNow).toBe(false);
+  });
+});
+
+describe("a game over whose capture is lost for good", () => {
+  test("the stored row is marked ended (once the late answer can no longer come), and Continue refuses it", async () => {
+    const { controller, session, store, timers, fire } = await setup();
+    await controller.saveDayEnd();
+    await fire(); // a copy sees play
+    await fire(true); // the autosave lands: an open row, revision 2
+    session.workMs = 20_000; // the game over's capture never comes
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    expect((await row(store))?.ended).toBe(false);
+    const mark = timers.filter((t) => t.live && t.ms === BACKGROUND_CAPTURE_TIMEOUT_MS).at(-1);
+    expect(mark, "a last wait for a late answer").toBeDefined();
+    mark?.fn();
+    await vi.waitFor(async () => expect((await row(store))?.ended).toBe(true));
+    const again = await startContinue(store, toyGame, W, { steal: true });
+    expect(again.ok, "Continue refuses a lost world").toBe(false);
+  });
+
+  test("the page goes before that: the row is marked ended at once", async () => {
+    const { controller, session, store } = await setup();
+    await controller.saveDayEnd();
+    session.workMs = 20_000;
+    expect(await controller.saveDayEnd({ ended: true })).toBeNull();
+    controller.dispose();
+    await vi.waitFor(async () => expect((await row(store))?.ended).toBe(true));
+  });
+});
+
+describe("Leave on the loading slip of a reload", () => {
+  test("no world was loaded yet: no save error, the leave goes on", async () => {
+    const { controller, session } = await setup();
+    session.getSnapshot = () => ({
+      roomMeta: null,
+      status: "connected",
+      phase: "playing",
+      view: { ownerLoading: true },
+    });
+    session.workMs = 20_000; // no run answers: the world is still being read
+    const proceed = vi.fn(async () => {});
+    const done = controller.finalize({
+      phase: "leave",
+      kind: "leave",
+      canDiscard: true,
+      onProceedError: "release",
+      proceed,
+    });
+    expect(await done).toBe("done");
+    expect(proceed).toHaveBeenCalledTimes(1);
+    expect(controller.getState().error).toBeNull();
+  });
+});

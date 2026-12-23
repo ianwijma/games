@@ -16,6 +16,7 @@ const noop = () => () => {};
 const idle: WorldState = {
   writing: false,
   waiting: null,
+  leaveNow: false,
   error: null,
   fenced: false,
   savedAt: null,
@@ -112,6 +113,12 @@ export function WorldSlips({
       <div className="owner-slip save-slip" style={ownerThemeStyle(theme)}>
         <div className="slip-card" role="status" aria-live="polite">
           <h1>{SAVING_TEXT}</h1>
+          {/* A slow save: after a few seconds the owner may go without it (the save goes on). */}
+          {state.leaveNow && (
+            <Button variant="danger" onClick={() => void controller.leaveWithoutSaving()}>
+              Leave without saving
+            </Button>
+          )}
         </div>
       </div>
     );

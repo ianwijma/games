@@ -164,6 +164,12 @@ export interface WorldWriter {
   saveRecovery(envelope: SaveEnvelope): Promise<WriteResult>;
   /** The newest capture whose write ended Failed, for "Export backup". */
   failedCapture(): SaveEnvelope | null;
+  /**
+   * The world is lost but its game-over capture never came (2C): marks the stored row ended
+   * (nothing else changed, the recovery copy dropped), after the writes queued before it, so
+   * Continue refuses it. `final` once marked; from then on nothing that is not ended is written.
+   */
+  markEnded(): Promise<WriteResult>;
   /** Resolves when the running write and the waiting capture have settled. */
   settled(): Promise<void>;
   /** "Leave without saving": empties the queue so no later retry writes the capture. */
@@ -956,8 +962,40 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           if (fenced || released) next = null;
         }
         running = null;
-        finishIdle();
+        if (marking === 0) finishIdle();
       })();
+    }
+
+    /** `markEnded` calls under way: `settled` waits for them too (a page that goes lets them land). */
+    let marking = 0;
+
+    /**
+     * The world is lost but its game-over capture never came (2C): the stored row is marked ended,
+     * nothing else changed, after the writes queued before it. Never throws.
+     */
+    async function markEndedNow(): Promise<WriteResult> {
+      const revision = counter;
+      if (fenced || released) return stopped(revision);
+      marking++;
+      try {
+        while (running) await running;
+        endedSeen = true;
+        const verdict = await withTimeout(markEnded(gameId, worldId, gen), writeTimeoutMs);
+        if (verdict === "fenced") {
+          fence();
+          return stopped(revision);
+        }
+        if (verdict === "marked") {
+          endedDone = true;
+          return { status: "final", revision, markedEnded: true };
+        }
+        return { status: "stale", revision };
+      } catch (error) {
+        return { status: "failed", revision, error: errorText(error) };
+      } finally {
+        marking--;
+        if (marking === 0 && !running) finishIdle();
+      }
     }
 
     function save(
@@ -1119,8 +1157,11 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
         return save(capture, { auto: false });
       },
       failedCapture: () => lastFailed,
+      markEnded: markEndedNow,
       settled: () =>
-        running ? new Promise<void>((resolve) => idleWaiters.push(resolve)) : Promise.resolve(),
+        running || marking > 0
+          ? new Promise<void>((resolve) => idleWaiters.push(resolve))
+          : Promise.resolve(),
       discard() {
         const waiting = pending;
         pending = null;

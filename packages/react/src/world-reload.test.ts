@@ -252,6 +252,7 @@ function loggedStore(inner: SaveStore): SaveStore {
       return this.save(envelope);
     },
     failedCapture: () => held ?? writer.failedCapture(),
+    markEnded: () => writer.markEnded(),
     settled: () => writer.settled(),
     discard: () => writer.discard(),
     release: () => writer.release(),
