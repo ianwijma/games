@@ -39,24 +39,30 @@ const SERVED = 0.93;
 /** How far people walk to a bus, in metres. */
 const WALK = 360;
 
-const MIXES: [systems: System[], often: number][] = [
-  [["tram"], 12],
-  [["express"], 10],
-  [["metro"], 12],
-  [["tram", "express"], 14],
-  [["tram", "metro"], 18],
-  [["express", "metro"], 14],
-  [["tram", "express", "metro"], 20],
+/** How often each mix comes up in a hundred: on the main island, and on the others. */
+const MIXES: [systems: System[], hub: number, other: number][] = [
+  [[], 0, 12],
+  [["tram"], 6, 22],
+  [["express"], 4, 12],
+  [["metro"], 6, 17],
+  [["tram", "express"], 17, 10],
+  [["tram", "metro"], 24, 13],
+  [["express", "metro"], 14, 8],
+  [["tram", "express", "metro"], 29, 6],
 ];
 
-/** Which systems the whole map has. Buses run everywhere. */
-export function systemsOf(settings: Settings, seed: number): System[] {
+/**
+ * Which systems an island has. Not every island has everything: a small one often has one, or only
+ * buses, which run everywhere.
+ */
+export function systemsOf(settings: Settings, seed: number, plan: Plan): System[] {
   const mix = String(settings["transit-mix"]);
-  if (mix === "none") return [];
-  if (mix !== "mixed") return mix.split("-and-") as System[];
-  let roll = new Rng(seed, 90).next() * MIXES.reduce((sum, [, often]) => sum + often, 0);
-  for (const [systems, often] of MIXES) {
-    roll -= often;
+  if (mix === "none" || plan.theme >= 0) return [];
+  if (mix !== "mixed" && mix !== "one-mix") return mix.split("-and-") as System[];
+  const hub = plan.index === 0 || mix === "one-mix";
+  let roll = new Rng(seed, 90, mix === "one-mix" ? 0 : plan.index).next() * 100;
+  for (const [systems, often, other] of MIXES) {
+    roll -= hub ? often : other;
     if (roll < 0) return systems;
   }
   return ["tram"];
@@ -88,8 +94,12 @@ const RIDERS: Partial<Record<(typeof ZONES)[number], number>> = {
 interface Input {
   settings: Settings;
   plan: Plan;
+  /** All islands, for the lines that go on to the next one. */
+  plans: Plan[];
   net: Network;
   districts: District[];
+  /** Per block: its district, or -1. */
+  blockDistrict: ArrayLike<number>;
   blocks: PolySet;
   bridges: Bridge[];
   widths: Widths;
@@ -98,9 +108,11 @@ interface Input {
   middle: Point;
   airport: Point | null;
   station: Point | null;
-  systems: System[];
   seed: number;
 }
+
+/** A piece of pavement before its stop has a name. */
+type Pavement = Omit<Kerbside, "stop" | "exit" | "leads">;
 
 export function layTransit(o: Input): Transit {
   const none: Transit = { lines: [], stops: [], kerbs: [] };
@@ -136,9 +148,11 @@ class Planner {
   private readonly hub: number;
   private readonly open: Uint8Array;
   private readonly size: number;
+  private readonly systems: System[];
 
   constructor(private readonly o: Input) {
     const { plan, net, terrain, districts, middle } = o;
+    this.systems = systemsOf(o.settings, o.seed, plan);
     this.ways = new Ways(net);
     this.kerbs = new Kerbs(o.blocks);
     this.rng = new Rng(o.seed, 91, plan.index);
@@ -187,14 +201,23 @@ class Planner {
   }
 
   run(): Transit {
-    const { systems } = this.o;
+    const { systems } = this;
     if (this.hub < 0) return { lines: [], stops: [], kerbs: [] };
     // The elevated railway takes the widest roads first. Trams stay out from under it.
     if (systems.includes("express")) this.overground("express", "express-stop-gap", 0.5);
     if (systems.includes("tram")) this.overground("tram", "tram-stop-gap", 0.45);
     if (systems.includes("metro")) this.metro();
     this.buses();
+    nameStops(this.stops, this.beside, this.o, this.gate() >= 0 ? this.o.airport : null);
     return { lines: this.lines, stops: this.stops, kerbs: this.beside };
+  }
+
+  /** Adds a stop. Its name comes when all of them are there. */
+  private stopAt(s: Omit<TransitStop, "name" | "zone" | "dice">, pavements: Pavement[]): number {
+    const stop = this.stops.length;
+    this.stops.push({ ...s, name: "", zone: 0, dice: 0 });
+    this.beside.push(...pavements.map((p) => ({ ...p, stop, exit: "", leads: "" })));
+    return stop;
   }
 
   /** How many lines: the setting is for an island of the usual size, a bigger one gets more. */
@@ -249,7 +272,8 @@ class Planner {
   /** Lines from one side of the city, through the middle, to the other side. */
   private overground(system: "tram" | "express", gap: string, wide: number) {
     const count = this.count(`${system}-lines`);
-    const { plan, systems } = this.o;
+    const { plan } = this.o;
+    const { systems } = this;
     const gate = this.gate();
     // The fastest system there is goes to the airport.
     const fast = systems.includes("metro")
@@ -321,10 +345,17 @@ class Planner {
   }
 
   /** Turns a way over the roads into a line with stops. */
-  private add(system: Exclude<System, "metro">, name: string, way: number[], gap: number) {
+  private add(
+    system: Exclude<System, "metro">,
+    name: string,
+    way: number[],
+    gap: number,
+    to?: string,
+  ) {
     const { widths } = this.o;
     const { ways } = this;
     const number = this.lines.length;
+    const before = { stops: this.stops.length, beside: this.beside.length };
     const pieces = way.slice(1).map((k, i) => ways.between(way[i] as number, k));
     const at = [0];
     for (const e of pieces) {
@@ -365,7 +396,7 @@ class Planner {
       const k = way[i] as number;
       return { i, far, x: ways.x(k) + dx * far, y: ways.y(k) + dy * far, dx, dy };
     };
-    const sides = (d: number): Kerbside[] => {
+    const sides = (d: number): Pavement[] => {
       const s = spotAt(d);
       const half = halfOf(pieces[s.i] as number);
       const deep = system === "express" ? 18 : 12;
@@ -422,12 +453,11 @@ class Planner {
       if (d === null) return;
       const s = spotAt(d);
       const e = pieces[s.i] as number;
-      const stop = this.stops.length;
       const half = halfOf(e);
-      fresh.push(stop);
-      this.stops.push({ system, x: s.x, y: s.y, dx: s.dx, dy: s.dy, half, line: number, at: d });
+      const own = { system, x: s.x, y: s.y, dx: s.dx, dy: s.dy, half, line: number, at: d };
       // On a narrow road nobody parks next to a tram stop.
-      if (system !== "tram" || half < 11) this.beside.push(...sides(d));
+      const stop = this.stopAt(own, system !== "tram" || half < 11 ? sides(d) : []);
+      fresh.push(stop);
       const back = this.o.net.edges[e * 3] !== way[s.i];
       const key = `${system} ${e}`;
       const far = back ? (ways.long[e] as number) - s.far : s.far;
@@ -443,6 +473,19 @@ class Planner {
       const [a, b] = [fixed[i] as number, fixed[i + 1] as number];
       const parts = Math.round((b - a) / gap);
       for (let k = 1; k < parts; k++) place(a + ((b - a) * k) / parts, gap * 0.4);
+    }
+
+    // Nobody gets on a line with one stop. What was made for it goes too.
+    if (mine.length < 2) {
+      this.stops.length = before.stops;
+      this.beside.length = before.beside;
+      for (const [key, list] of this.known) {
+        this.known.set(
+          key,
+          list.filter((k) => k.stop < before.stops),
+        );
+      }
+      return;
     }
 
     // --- The line itself, with a bend on every corner ---
@@ -479,6 +522,7 @@ class Planner {
       path,
       stops: mine.map((m) => m.stop),
       parts: Float32Array.from(parts),
+      ...(to === undefined ? {} : { to }),
     };
     if (system === "express") line.legs = this.legs(way, pieces, at, cross);
     this.lines.push(line);
@@ -594,8 +638,9 @@ class Planner {
       for (const k of list) if (!stations.includes(k)) stations.push(k);
       this.tunnel(`M${n + 1}`, list);
     });
-    // Through the sea to the next island. The one there digs the other half.
-    this.straits().forEach(({ head, half }) => {
+    // Through the sea to the next island. The one there digs the other half, if it has a metro.
+    this.straits().forEach(({ head, half, other }) => {
+      if (!systemsOf(settings, this.o.seed, other).includes("metro")) return;
       let [near, least] = [-1, Infinity];
       for (const k of stations) {
         const [dx, dy] = [this.ways.x(k) - head[0], this.ways.y(k) - head[1]];
@@ -606,7 +651,7 @@ class Planner {
       const last = this.junction(head[0], head[1], 420);
       const list = last >= 0 && !stations.includes(last) ? [near, last] : [near];
       if (list.length > 1) stations.push(last);
-      this.tunnel("X", list, half);
+      this.tunnel("X", list, { spot: half, to: other.name });
     });
   }
 
@@ -615,28 +660,21 @@ class Planner {
   }
 
   /** One line under the ground through these junctions, and on to a spot at sea. */
-  private tunnel(name: string, list: number[], out?: Point) {
+  private tunnel(name: string, list: number[], out?: { spot: Point; to: string }) {
     if (list.length + (out ? 1 : 0) < 2) return;
     const number = this.lines.length;
     const spots = list.map((k): Point => [this.ways.x(k), this.ways.y(k)]);
-    const { path, along: at, way } = flowing(out ? [...spots, out] : spots);
+    const { path, along: at, way } = flowing(out ? [...spots, out.spot] : spots);
     const stops = list.map((k, i) => {
       const [x, y] = spots[i] as Point;
       const known = this.stops.findIndex((s) => s.system === "metro" && s.x === x && s.y === y);
       if (known >= 0) return known;
       const [dx, dy] = way[i] as Point;
-      this.stops.push({
-        system: "metro",
-        x,
-        y,
-        dx,
-        dy,
-        half: 10,
-        line: number,
-        at: (at[i] as number) + PAST,
-      });
-      this.entrances(k);
-      return this.stops.length - 1;
+      const far = (at[i] as number) + PAST;
+      return this.stopAt(
+        { system: "metro", x, y, dx, dy, half: 10, line: number, at: far },
+        this.entrances(k),
+      );
     });
     // The tunnel runs on past the last station, so a whole platform fits.
     const past = (i: number, side: number): Point => {
@@ -648,12 +686,19 @@ class Planner {
       ...path,
       ...(out ? [] : past(spots.length - 1, 1)),
     ]);
-    this.lines.push({ system: "metro", name, path: line, stops, parts: new Float32Array(0) });
+    this.lines.push({
+      system: "metro",
+      name,
+      path: line,
+      stops,
+      parts: new Float32Array(0),
+      ...(out ? { to: out.to } : {}),
+    });
   }
 
   /** Stairs down on the pavements round a junction, on both sides of the roads. */
-  private entrances(k: number) {
-    const found: Kerbside[] = [];
+  private entrances(k: number): Pavement[] {
+    const found: Pavement[] = [];
     const roads = [...this.ways.of(k)];
     for (const side of [1, -1]) {
       for (const e of roads) {
@@ -674,12 +719,12 @@ class Planner {
         }
       }
     }
-    this.beside.push(...found);
+    return found;
   }
 
   /** The straits to the next big islands: where the bridge lands here, and the middle of the water. */
-  private straits(): { head: Point; half: Point }[] {
-    const { bridges, plan } = this.o;
+  private straits(): { head: Point; half: Point; other: Plan }[] {
+    const { bridges, plan, plans } = this.o;
     const seen = new Set<number>();
     return bridges.flatMap(({ from, to, line, road }) => {
       if (road !== ROAD.highway || (from !== plan.index && to !== plan.index)) return [];
@@ -688,7 +733,8 @@ class Planner {
       seen.add(other);
       const n = line.length / 3;
       const at = (i: number): Point => [line[i * 3] as number, line[i * 3 + 1] as number];
-      return [{ head: at(from === plan.index ? 0 : n - 1), half: at(Math.floor(n / 2)) }];
+      const head = at(from === plan.index ? 0 : n - 1);
+      return [{ head, half: at(Math.floor(n / 2)), other: plans[other] as Plan }];
     });
   }
 
@@ -732,13 +778,13 @@ class Planner {
     const junctions = Array.from({ length: ways.count }, (_, k) => k).filter(
       (k) => this.open[k] && ways.degree(k) > 2,
     );
-    const lay = (name: string, via: number[]): boolean => {
+    const lay = (name: string, via: number[], to?: string): boolean => {
       const path = this.through("bus", via, (e) => {
         const [a, b] = [this.o.net.edges[e * 3] as number, this.o.net.edges[e * 3 + 1] as number];
         return (people[a] as number) + (people[b] as number) > 0 ? 0.72 : 1;
       });
       if (path.length < 8) return false;
-      this.add("bus", name, path, gap);
+      this.add("bus", name, path, gap, to);
       for (const k of path) {
         around(k, (o) => {
           left -= people[o] as number;
@@ -748,10 +794,15 @@ class Planner {
       return true;
     };
     // Over the bridges first, so you can always get to the next island.
-    this.straits().forEach(({ head }) => {
+    this.straits().forEach(({ head, other }) => {
       const k = closest(this.o.net.nodes, head[0], head[1], 200);
-      if (k >= 0 && this.open[k]) lay("X", [start, k]);
+      if (k >= 0 && this.open[k]) lay("X", [start, k], other.name);
     });
+    // Outside the middle, where you get off a train and onto a bus. Trams only where nothing is faster.
+    const rail = this.stops.filter((s) => s.system === "metro" || s.system === "express");
+    const change = (rail.length > 0 ? rail : this.stops.filter((s) => s.system === "tram"))
+      .map((s) => this.junction(s.x, s.y, 300))
+      .filter((k) => k >= 0 && (this.far[k] as number) > 0.35);
     for (let n = 0; n < count && left > all * (1 - SERVED); n++) {
       const crowd = junctions.map((k) => {
         let sum = 0;
@@ -774,8 +825,25 @@ class Planner {
         const off = turn(this.angle[k] as number, this.angle[a] as number);
         return off < 1.3 ? 0 : c * (0.4 + (this.far[k] as number)) * off;
       });
-      // Most lines call at the bus station. One in three goes round the middle.
-      const via = b < 0 ? [a, start] : n % 3 === 2 ? [a, b] : [a, start, b];
+      // One line runs from side to side through the bus station. The next one goes from a station at
+      // the edge of town into the quiet streets round it, where no train comes.
+      let [near, least] = [-1, this.o.plan.mean * 0.7];
+      for (const k of n % 2 === 1 ? change : []) {
+        const [dx, dy] = [ways.x(k) - ways.x(a), ways.y(k) - ways.y(a)];
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 350 && d < least) [least, near] = [d, k];
+      }
+      const c =
+        near < 0
+          ? -1
+          : pick((k, crowds) => {
+              const [dx, dy] = [ways.x(k) - ways.x(near), ways.y(k) - ways.y(near)];
+              const [ex, ey] = [ways.x(k) - ways.x(a), ways.y(k) - ways.y(a)];
+              const [d, e] = [Math.sqrt(dx * dx + dy * dy), Math.sqrt(ex * ex + ey * ey)];
+              return d < 350 || d > this.o.plan.mean * 0.8 || e < 600 ? 0 : crowds;
+            });
+      const through = b < 0 ? [a, start] : [a, start, b];
+      const via = near < 0 ? through : c < 0 ? [a, near] : [a, near, c];
       if (!lay(String(n + 1), via)) {
         around(a, (o) => {
           left -= people[o] as number;
@@ -784,6 +852,133 @@ class Planner {
       }
     }
   }
+}
+
+/** Which way one spot lies from another: "North". y runs south. */
+function compass(from: { x: number; y: number }, to: { x: number; y: number }): string {
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "East" : "West";
+  return dy > 0 ? "South" : "North";
+}
+
+/** What a stop is named after when its district has one already. */
+const STREETS =
+  "Road Gate Cross Lane Square Bridge Row Street Corner Green Market Hill Walk Place Mill Steps Yard Chapel Arcade Fork".split(
+    " ",
+  );
+/** Metres between two stops where you still call it changing at the same place. */
+const CHANGE = 130;
+
+/**
+ * Gives every stop a name, and every exit a letter and where it leads. A station is named after its
+ * district. A tram or a bus in front of it has the same name, so you know that you can change there.
+ */
+function nameStops(
+  stops: TransitStop[],
+  kerbs: Kerbside[],
+  { districts, blockDistrict, plan, middle, station, seed }: Input,
+  airport: Point | null,
+) {
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+  const rng = new Rng(seed, 92, plan.index);
+  const own = stops.map((s, n): District | null => {
+    // The district on its pavement, or else the closest one.
+    for (const k of kerbs) {
+      if (k.stop !== n) continue;
+      const found = districts[blockDistrict[k.block] as number];
+      if (found) return found;
+    }
+    let [best, least]: [District | null, number] = [null, Infinity];
+    for (const d of districts) if (apart(d, s) < least) [best, least] = [d, apart(d, s)];
+    return best;
+  });
+  stops.forEach((s, n) => {
+    s.zone = own[n]?.zone ?? 0;
+    s.dice = rng.next();
+  });
+  const used = new Set<string>();
+  /** The name of the district, or else a street in it: "Rowan Crescent", then "Rowan Gate". */
+  const give = (s: TransitStop, base: string) => {
+    const trait = base.split(" ").slice(0, -1).join(" ");
+    const start = Math.floor(s.dice * STREETS.length);
+    let name = base;
+    for (let k = 0; used.has(name); k++) {
+      const word = STREETS[(start + k) % STREETS.length] as string;
+      const round = Math.floor(k / STREETS.length);
+      name = `${trait || base} ${word}${round > 0 ? ` ${round + 1}` : ""}`;
+    }
+    used.add(name);
+    s.name = name;
+  };
+  const special: { at: { x: number; y: number }; name: string; reach: number; bus: boolean }[] = [
+    { at: { x: middle[0], y: middle[1] }, name: `${plan.name} Central`, reach: 420, bus: false },
+  ];
+  if (airport) {
+    special.push({ at: { x: airport[0], y: airport[1] }, name: "Airport", reach: 700, bus: false });
+  }
+  if (station) {
+    special.push({ at: { x: station[0], y: station[1] }, name: "Bus station", reach: 170, bus: true });
+  }
+  const order: System[] = ["metro", "express", "tram", "bus"];
+  for (const { at, name, reach, bus } of special) {
+    for (const system of bus ? (["bus"] as const) : order) {
+      const near = stops.filter((s) => s.system === system && apart(s, at) < reach);
+      if (near.length === 0) continue;
+      const best = near.reduce((a, b) => (apart(a, at) <= apart(b, at) ? a : b));
+      if (best.name === "") give(best, name);
+      break;
+    }
+  }
+  for (const system of order) {
+    const todo = [...stops.keys()]
+      .filter((n) => stops[n]?.system === system && stops[n]?.name === "")
+      .sort((a, b) => {
+        const off = (n: number) => apart(own[n] ?? (stops[n] as TransitStop), stops[n] as TransitStop);
+        return off(a) - off(b) || a - b;
+      });
+    for (const n of todo) {
+      const s = stops[n] as TransitStop;
+      const known = stops.find((o) => o.name !== "" && o.system !== system && apart(o, s) < CHANGE);
+      if (known) {
+        s.name = known.name;
+        continue;
+      }
+      give(s, own[n]?.name ?? plan.name);
+    }
+  }
+  // Exits in the order of the clock, from the north.
+  stops.forEach((s, n) => {
+    if (s.system !== "metro" && s.system !== "express") return;
+    const turnOf = (k: Kerbside) => {
+      const a = atan2(k.x - s.x, s.y - k.y);
+      return a < 0 ? a + TAU : a;
+    };
+    const exits = kerbs.filter((k) => k.stop === n).sort((a, b) => turnOf(a) - turnOf(b));
+    const leads = exits.map((k) => {
+      const d = districts[blockDistrict[k.block] as number];
+      return d && d !== own[n] ? d.name : `${compass(s, k)} side`;
+    });
+    exits.forEach((k, i) => {
+      const where = leads[i] as string;
+      const same = exits.filter((_, o) => leads[o] === where);
+      const mean = (at: (o: Kerbside) => number) =>
+        same.reduce((sum, o) => sum + at(o), 0) / same.length;
+      const middleOf = { x: mean((o) => o.x), y: mean((o) => o.y) };
+      k.exit = "ABCDEFGH"[i] ?? "";
+      if (same.length === 1) {
+        k.leads = where;
+        return;
+      }
+      // More than one to the same district: seen from the spot between them.
+      const way = compass(middleOf, k).toLowerCase();
+      const [dx, dy] = [Math.abs(k.x - middleOf.x), Math.abs(k.y - middleOf.y)];
+      const corner = `${k.y < middleOf.y ? "north" : "south"}-${k.x < middleOf.x ? "west" : "east"}`;
+      const words = dx * 2 < dy || dy * 2 < dx ? [way, corner] : [corner, way];
+      const free = [...words, `${way} 2`, `${way} 3`].map((w) => `${where}, ${w}`);
+      k.leads = free.find((w) => exits.every((o) => o.leads !== w)) ?? where;
+    });
+  });
 }
 
 /** About how far two spots lie apart. */

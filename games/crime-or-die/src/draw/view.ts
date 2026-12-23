@@ -561,9 +561,9 @@ export class CityView {
     };
     const mpp = camera.height / this.height;
     const day = lightAt(numberOf(look, "time-of-day"));
-    // Someone in the metro sees the city above only faintly, or not at all.
+    // Under the ground you do not see the street. A trace of it stays, or nothing at all.
     const level = look["show-level"];
-    const faint = level === "metro" ? 0.3 : level === "metro-only" ? 0 : 1;
+    const faint = level === "metro" ? 0.09 : level === "metro-only" ? 0 : 1;
     let { tint, dark } = day;
     if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
     // From far away the dusk is too dark to read a map.

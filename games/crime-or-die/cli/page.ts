@@ -1,6 +1,6 @@
 /** The page the CLI drives: makes a city, takes pictures of it and glues them together. */
 import { type Camera, CityView } from "../src/draw/index";
-import { drawTransit } from "../src/draw/transit-map";
+import { drawStopSigns, drawTransit } from "../src/draw/transit-map";
 import { makeCity, type Settings } from "../src/map/index";
 
 export interface Picture {
@@ -41,8 +41,13 @@ const cod = {
     const c = out.getContext("2d") as CanvasRenderingContext2D;
     c.imageSmoothingEnabled = canvas.width > out.width;
     c.drawImage(canvas, 0, 0, out.width, out.height);
-    if (view.look["show-transit"] === true) {
-      drawTransit(c, view.transit, (x, y) => view.toScreen(x, y), view.camera.height);
+    const to = (x: number, y: number) => view.toScreen(x, y);
+    const { height } = view.camera;
+    if (view.look["show-transit"] === true) drawTransit(c, view.transit, to, height);
+    const under = view.look["show-level"] !== "street";
+    // Pictures of the street stay clean. Under the ground the signs belong to the picture.
+    if (under) {
+      drawStopSigns(c, view.transit, to, { height, wide: out.width, high: out.height, under });
     }
     return out;
   },

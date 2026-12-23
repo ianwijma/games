@@ -1,4 +1,5 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
+export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { DESIGNS, type Design, type Part } from "./designs";
 export { Assembly, generate, makeCity } from "./generate";
 export { LANDMARK_SPOT } from "./landmarks";

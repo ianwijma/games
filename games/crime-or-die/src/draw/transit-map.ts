@@ -85,6 +85,74 @@ export function drawTransit(
   }
 }
 
+const EXIT = "#1f9d5c";
+
+/**
+ * The signs at the stops, always readable: the name of a station, and a green letter at every exit
+ * with where it leads. On the street the same letters stand at the stairs.
+ */
+export function drawStopSigns(
+  c: CanvasRenderingContext2D,
+  all: Transit[],
+  to: ToScreen,
+  at: { height: number; wide: number; high: number; under: boolean },
+) {
+  const { height, wide, high, under } = at;
+  if (height > (under ? 1600 : 340)) return;
+  c.textBaseline = "middle";
+  c.textAlign = "left";
+  /** Boxes with text next to each other, the whole of it in the middle of x, y. */
+  const sign = (x: number, y: number, parts: [text: string, back: string, ink: string][]) => {
+    if (x < -160 || y < -40 || x > wide + 160 || y > high + 40) return;
+    const sizes = parts.map(([text]) => Math.max(19, c.measureText(text).width + 12));
+    let left = x - sizes.reduce((a, b) => a + b, 0) / 2;
+    parts.forEach(([text, back, ink], i) => {
+      const size = sizes[i] as number;
+      c.beginPath();
+      c.roundRect(left, y - 10, size, 20, [
+        i === 0 ? 5 : 0,
+        i === parts.length - 1 ? 5 : 0,
+        i === parts.length - 1 ? 5 : 0,
+        i === 0 ? 5 : 0,
+      ]);
+      c.fillStyle = back;
+      c.fill();
+      c.fillStyle = ink;
+      c.fillText(text, left + (size - c.measureText(text).width) / 2, y + 0.5);
+      left += size;
+    });
+  };
+  for (const t of all) {
+    c.font = "700 12px system-ui, sans-serif";
+    for (const k of t.kerbs) {
+      const s = t.stops[k.stop];
+      if (!s || k.exit === "" || (under && k.system !== "metro")) continue;
+      const parts: [string, string, string][] = [[k.exit, EXIT, "#fff"]];
+      if (under && height < 330) parts.push([k.leads, "rgba(18, 74, 46, 0.94)", "#fff"]);
+      if (!under) {
+        const metro = k.system === "metro";
+        parts.unshift([metro ? "M" : "E", css(lineOf(t, k.stop)), "#170f24"]);
+        if (height < 210) parts.push([s.name, "rgba(20, 13, 32, 0.92)", "#fff"]);
+      }
+      const [x, y] = to(k.x, k.y);
+      sign(x, y - 20, parts);
+    }
+    c.font = "700 13px system-ui, sans-serif";
+    t.stops.forEach((s) => {
+      const metro = s.system === "metro";
+      if (metro !== under || (!under && (s.system === "express" || height > 230))) return;
+      const [x, y] = to(s.x, s.y);
+      sign(x, y, [[s.name, "rgba(20, 54, 95, 0.95)", "#fff"]]);
+    });
+  }
+}
+
+/** The colour of the first line that stops there. */
+const lineOf = (t: Transit, stop: number): Colour => {
+  const line = t.lines.find((l) => l.stops.includes(stop));
+  return line ? lineColour(line, t.lines) : [255, 255, 255];
+};
+
 function trace(c: CanvasRenderingContext2D, { path }: TransitLine, to: ToScreen, off: number) {
   c.beginPath();
   for (let i = 0; i < path.length; i += 2) {

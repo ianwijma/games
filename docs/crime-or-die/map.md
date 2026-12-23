@@ -461,9 +461,12 @@ this deck, no repeats:
 
 ## 7. Transit (decision 86; layouts proposed)
 
-The game supports three systems. Each map picks a random mix: one, two or all
-three (decision 86, parameter in section 12). Buses come on top of that, on every
-map (decision 173, question 136). Every system works as fast travel
+The game supports three systems. Each island picks its own random mix: one, two or
+all three on the hub, often one or none on a small island (decisions 86 and 180,
+parameter in section 12). Buses run on every island. They start at the bus station
+and at the outer train stations, and go into the quiet streets where no train
+comes. They also go where the trains go, but slower, because of the traffic
+(decision 180). Every system works as fast travel
 (decision 8): from any stop, ride to any stop on any network the map has. Heat
 freezes during the ride (decision 84). Riding away from heat 1 or 2 is allowed
 (decision 121); stops refuse players at heat 3 or more (decision 98). A ride
@@ -483,8 +486,10 @@ takes 5–20 s (proposed).
 | A system on its own | Metro: 2 lines across the CBD up to 4 km, 3 up to 6 km, 4 above that. Express: a full ring through the outer nuclei plus one line through the CBD.                                                                                                           |
 | Between islands     | Every island links to the hub by at least one system: buses always, over the bridge, and the metro through a tunnel.                                                                                                                                         |
 | Airport             | The airport always gets a stop on the fastest system in the mix: metro, then express, then trams.                                                                                                                                                            |
-| Metro view          | Underground needs a layer switch: roofs and streets fade and the tunnel shows. It is the same view the building interiors need (decision 28).                                                                                                                |
-| Metro and police    | Tunnels are walkable on foot, and police lose sight there, like the search circle (decision 58). They follow only if they saw you go in. At heat 3 or more the entrances refuse you too (decision 98), so it helps at heat 1–2, or if you are already below. |
+| Boards              | Every stop has an information board: a map with the lines, the stops in order, where you are and where you can change, and the exits (decision 178). |
+| Names and exits     | A station is named after its district, a stop next to it has the same name. Exits have a letter and say where they lead. They are clearly marked at every stop (decision 178). |
+| Metro view          | Going down fades the city to nearly black (decision 177). It is the same view the building interiors need (decision 28).                                                                                                                |
+| Metro and police    | Stations are walkable on foot, tunnels not yet (decision 179). Police lose sight there, like the search circle (decision 58). They follow only if they saw you go in. At heat 3 or more the entrances refuse you too (decision 98), so it helps at heat 1–2, or if you are already below. |
 | Metro risk          | The study's warning: a metro with few stops feels useless. Keep the counts above, never a cutscene ride.                                                                                                                                                     |
 
 ## 8. Places and services (proposed)

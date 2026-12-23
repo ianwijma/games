@@ -58,6 +58,8 @@ class Code {
     for (const l of g.transit.lines) this.eat(l.path);
     this.eat(Float32Array.from(g.transit.stops.flatMap((s) => [s.x, s.y, s.dx, s.dy])));
     this.eat(Float32Array.from(g.transit.kerbs.flatMap((s) => [s.x, s.y, s.block])));
+    const names = [...g.transit.stops.map((s) => s.name), ...g.transit.kerbs.map((k) => k.leads)];
+    this.h = hash(this.h, hashText(names.join()), 4, 4);
   }
   built(b: Built) {
     for (const a of [b.lots.xy, b.lots.kind, b.lotBuilding, b.buildings, b.buildingKind]) {

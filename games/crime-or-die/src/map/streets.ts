@@ -24,7 +24,7 @@ import {
 import { cutAlong, toWater } from "./rivers";
 import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
 import { THEMES } from "./themes";
-import { layTransit, systemsOf } from "./transit";
+import { layTransit } from "./transit";
 import { type District, type Ground, type Label, ROAD, type Widths } from "./types";
 
 const middle = (b: Box, t: number): [number, number] => {
@@ -286,7 +286,7 @@ export function layStreets(
   settings: Settings,
   plan: Plan,
   seeds: { roads: number; zones: number; districts: number; streets: number; transit: number },
-  { warp, bridges, terrain }: Pick<Layout, "warp" | "bridges" | "terrain">,
+  { plans, warp, bridges, terrain }: Pick<Layout, "plans" | "warp" | "bridges" | "terrain">,
   widths: Widths,
 ): Ground {
   const edge = edgeOf(plan);
@@ -398,7 +398,8 @@ export function layStreets(
     middle,
     airport: site ? onMap(site, 0, site.deep) : null,
     station: station < 0 ? null : centroid(polyAt(blocks, station)),
-    systems: systemsOf(settings, seeds.transit),
+    plans,
+    blockDistrict,
     seed: seeds.transit,
   });
   return {

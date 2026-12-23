@@ -23,6 +23,7 @@ import {
   type Value,
 } from "../map/index";
 import { type Check, type Score, scoreMap } from "../score/score";
+import { type Picked, StopBoard, stopAt } from "./board";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
 import { Icons } from "./icons";
@@ -51,6 +52,8 @@ import "./designer.css";
 const BIG_MAP = 40_000;
 
 const isPhone = () => matchMedia("(pointer: coarse)").matches;
+/** The panels slide over the map: the same width as in the style sheet. */
+const isSmall = () => matchMedia("(max-width: 1000px)").matches;
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -175,6 +178,9 @@ function Studio({ link }: { link: FromLink }) {
   const [mapScore, setMapScore] = useState<Score | null>(null);
   /** The weak spots of one rule of the score, while someone looks at them. */
   const [tour, setTour] = useState<Tour | null>(null);
+  /** The stop whose information board is open. */
+  const [board, setBoard] = useState<Picked | null>(null);
+  const openBoard = useRef<(picked: Picked) => void>(setBoard);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const names = useRef<HTMLDivElement>(null);
@@ -266,6 +272,7 @@ function Studio({ link }: { link: FromLink }) {
           setLabels([]);
           setMapScore(null);
           setTour(null);
+          setBoard(null);
           setBusy({ text: "Laying the roads", part: done / total });
         } else if (step.type === "ground") {
           setLabels(v.labels);
@@ -318,7 +325,12 @@ function Studio({ link }: { link: FromLink }) {
     const height = Number(first["view-height"]);
     if (height > 0) v.camera = { x: Number(first["view-x"]), y: Number(first["view-y"]), height };
     run(first, "keep", height <= 0);
-    const stop = attachHands(el, v, saveSoon);
+    const stop = attachHands(el, v, saveSoon, (x, y) => {
+      // Only once the whole map is there: the board shows the island too.
+      if (!city.current) return;
+      const found = stopAt(v, x, y, latest.current["show-transit"] === true);
+      if (found) openBoard.current(found);
+    });
     // A phone can take the graphics memory back from a page in the background. The address holds
     // everything, so starting over brings the same map back.
     const lost = (e: Event) => e.preventDefault();
@@ -364,7 +376,8 @@ function Studio({ link }: { link: FromLink }) {
         // Those icons stand for places on the street.
         const places = now["show-places"] !== false && now["show-level"] === "street";
         const lines = now["show-transit"] === true;
-        icons.draw(signs.current, v, { places, lines, tour: tourNow.current });
+        const signsOn = now["show-names"] !== false;
+        icons.draw(signs.current, v, { places, lines, signs: signsOn, tour: tourNow.current });
       }
       const list = names.current?.children;
       if (list) {
@@ -510,6 +523,18 @@ function Studio({ link }: { link: FromLink }) {
     setTour({ check, at });
     setPanel(null);
   };
+  const goToStop = (picked: Picked) => {
+    const v = view.current;
+    const s = v?.transit[picked.island]?.stops[picked.stop];
+    if (!v || !s) return;
+    // On a phone the board covers the lower part, so the stop goes to the middle of what is left.
+    const low = isSmall() ? 0.31 : 0;
+    const { height } = v.camera;
+    lookAt({ x: s.x, y: s.y + height * low, height });
+    setBoard(picked);
+  };
+  // On a big screen the board lies beside the stop, so the map stays where it is.
+  openBoard.current = (picked) => (isSmall() ? goToStop(picked) : setBoard(picked));
   const goToSpot = () => {
     const v = view.current;
     if (!v || !spot.current) return;
@@ -573,6 +598,7 @@ function Studio({ link }: { link: FromLink }) {
     });
   };
 
+  const boardIsland = board && city.current?.islands[board.island];
   const changes = made ? MAP_SETTINGS.filter((m) => made[m.name] !== values[m.name]).length : 0;
   const all = [...PRESETS, ...mine];
   const current = all.find((p) => p.name === chosen);
@@ -884,7 +910,8 @@ function Studio({ link }: { link: FromLink }) {
         <div
           className="cod-names"
           ref={names}
-          hidden={values["show-names"] !== true}
+          // Under the ground the stations have their own signs.
+          hidden={values["show-names"] !== true || values["show-level"] !== "street"}
           aria-hidden="true"
         >
           {labels.map((l) => (
@@ -935,6 +962,16 @@ function Studio({ link }: { link: FromLink }) {
           )}
         </div>
         <div className="cod-narrow-only cod-bottom">{regenerate}</div>
+        {board && boardIsland && (
+          <StopBoard
+            // A board of its own per stop, so it opens on its first line again.
+            key={`${board.island} ${board.stop}`}
+            island={boardIsland}
+            stop={board.stop}
+            onStop={(stop) => goToStop({ island: board.island, stop })}
+            onClose={() => setBoard(null)}
+          />
+        )}
         {tour && (
           <TourBar
             tour={tour}

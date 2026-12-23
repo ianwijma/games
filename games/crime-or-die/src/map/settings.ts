@@ -558,9 +558,10 @@ export const MAP_SETTINGS: Setting[] = [
     name: "transit-mix",
     label: "Trains and trams",
     value: "mixed",
-    hint: "The same on every island. Buses have a setting of their own",
+    hint: "The last seven are the same on every island. Buses have a setting of their own",
     options: [
-      { value: "mixed", label: "The dice pick one, two or three" },
+      { value: "mixed", label: "Every island its own mix" },
+      { value: "one-mix", label: "One mix for the whole map" },
       { value: "tram-and-express-and-metro", label: "Trams, elevated trains and metro" },
       { value: "tram", label: "Only trams" },
       { value: "express", label: "Only elevated trains" },
@@ -802,8 +803,8 @@ export const LOOK_SETTINGS: Setting[] = [
     hint: "The metro only has something to see on a map that has one",
     options: [
       { value: "street", label: "The street" },
-      { value: "metro", label: "The metro, with the city faded" },
-      { value: "metro-only", label: "The metro on its own" },
+      { value: "metro", label: "The metro, with a trace of the city" },
+      { value: "metro-only", label: "The metro on black" },
     ],
   },
   { kind: "toggle", group: "Show", name: "show-zones", label: "Zone colours", value: false },

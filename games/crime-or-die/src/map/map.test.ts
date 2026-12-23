@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
 import { Track } from "../draw/transit";
 import { undergroundSolids } from "../draw/underground";
+import { boardOf, titleOf } from "./board";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
 import { LANDMARK_SPOT } from "./landmarks";
@@ -186,7 +187,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"GNBRQ8"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"XDNHDK"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1198,14 +1199,83 @@ describe("roads and transit", () => {
 
   test("you choose which systems there are, and the dice give a different mix per map", () => {
     const systems = (settings: Settings) =>
-      [...new Set(linesOf(makeCity({ ...small, ...settings })).map((l) => l.system))].sort().join();
+      // An island of two kilometres is too short for some lines, so this one is bigger.
+      [
+        ...new Set(
+          linesOf(makeCity({ ...small, "hub-size": 4, ...settings })).map((l) => l.system),
+        ),
+      ]
+        .sort()
+        .join();
     expect(systems(ALL)).toBe("bus,express,metro,tram");
     expect(systems({ "transit-mix": "tram", "bus-lines": 0 })).toBe("tram");
     expect(systems({ "transit-mix": "none" })).toBe("bus");
     expect(systems({ "transit-mix": "none", "bus-lines": 0 })).toBe("");
-    const mixes = new Set("abcdefgh".split("").map((seed) => systems({ seed })));
-    expect(mixes.size).toBeGreaterThan(2);
-    for (const mix of mixes) expect(mix.length, mix).toBeGreaterThan("bus,".length);
+    // On one island at a time: every island has its own mix, unless you ask for one for all.
+    const perIsland = (settings: Settings) =>
+      bigOnes(makeCity(withSettings({ "island-count": 4, ...settings }))).map(({ transit }) =>
+        [...new Set(transit.lines.map((l) => l.system))].sort().join(),
+      );
+    const own = ["a", "b", "c"].map((seed) => perIsland({ seed }));
+    expect(new Set(own.flat()).size).toBeGreaterThan(3);
+    expect(own.some((mixes) => new Set(mixes).size > 2)).toBe(true);
+    for (const mixes of own) {
+      for (const mix of mixes) expect(mix).toContain("bus");
+      // The main island always has something on rails.
+      expect(mixes[0]).not.toBe("bus");
+    }
+    for (const seed of ["a", "b"]) {
+      expect(new Set(perIsland({ seed, "transit-mix": "one-mix" })).size, seed).toBe(1);
+    }
+  });
+
+  test("every stop has a name, and you change where two stops have the same one", () => {
+    for (const seed of seeds) {
+      for (const { transit, name: island } of bigOnes(makeCity(withSettings({ ...ALL, seed })))) {
+        const { stops, kerbs } = transit;
+        for (const system of ["metro", "express", "tram", "bus"]) {
+          const names = stops.filter((s) => s.system === system).map((s) => s.name);
+          expect(names.every((n) => n.length > 2)).toBe(true);
+          // Now and then two trams stop at two sides of one station.
+          expect(new Set(names).size / names.length, `${seed}: ${system}`).toBeGreaterThan(0.8);
+        }
+        for (const a of stops) {
+          for (const b of stops) {
+            if (a.name !== b.name) continue;
+            expect(Math.hypot(a.x - b.x, a.y - b.y), `${seed}: ${a.name}`).toBeLessThan(270);
+          }
+        }
+        expect(stops.some((s) => s.name === `${island} Central`)).toBe(true);
+        // The exits of a station are A, B, C, and no two lead to the same place.
+        stops.forEach((s, n) => {
+          if (s.system !== "metro" && s.system !== "express") return;
+          const own = kerbs.filter((k) => k.stop === n);
+          const letters = own.map((k) => k.exit).sort();
+          expect(letters.join("")).toBe("ABCDEFGH".slice(0, own.length));
+          expect(new Set(own.map((k) => k.leads)).size, `${seed}: ${s.name}`).toBe(own.length);
+        });
+      }
+    }
+  });
+
+  test("the board of a stop shows all its lines from end to end, and where you are on them", () => {
+    const city = makeCity(withSettings({ ...ALL, seed: "a" }));
+    for (const { transit, name } of bigOnes(city)) {
+      const central = transit.stops.findIndex((s) => s.name === `${name} Central`);
+      const board = boardOf(transit, central);
+      expect(board.lines.length).toBeGreaterThan(0);
+      expect(board.exits.length).toBeGreaterThan(1);
+      // Somewhere on the island you can change.
+      expect(transit.stops.some((_, n) => boardOf(transit, n).lines.length > 3)).toBe(true);
+      for (const l of board.lines) {
+        expect(l.stops.length).toBeGreaterThan(1);
+        expect(l.stops[l.here]?.name).toBe(board.name);
+        for (const s of l.stops) expect(s.change).not.toContain(l.line);
+      }
+    }
+    // A line over the water says where it goes.
+    const titles = city.islands.flatMap((i) => i.transit.lines.map(titleOf));
+    for (const { name } of bigOnes(city)) expect(titles).toContain(`Bus to ${name}`);
   });
 
   test("what runs on the street stays on the road, with stops that never lie on a crossing", () => {

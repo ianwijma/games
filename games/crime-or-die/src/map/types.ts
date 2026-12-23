@@ -341,11 +341,18 @@ export interface TransitStop {
   /** The first line that stops here, and how many metres along its path. */
   line: number;
   at: number;
+  /** "Quince Plaza". Stops of other systems next to each other have the same name: you change there. */
+  name: string;
+  /** The zone it lies in, and a number of its own from 0 to 1. They decide what a station looks like. */
+  zone: number;
+  dice: number;
 }
 export interface TransitLine {
   system: System;
   /** "T1", "M2". Lines called "X" go on to the next island, which has the other half. */
   name: string;
+  /** For those: the name of that island. */
+  to?: string;
   /** x, y in pairs, from end to end. */
   path: Float32Array;
   /** Numbers in `Transit.stops`, in order. */
@@ -369,6 +376,11 @@ export interface Kerbside {
   dx: number;
   dy: number;
   block: number;
+  /** Which of `Transit.stops` it belongs to. */
+  stop: number;
+  /** The letter of the exit and where it brings you: "B", "Market side". Empty for a tram or a bus. */
+  exit: string;
+  leads: string;
 }
 export interface Transit {
   lines: TransitLine[];

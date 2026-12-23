@@ -60,7 +60,7 @@ export class Kerbs {
     side: number,
     half: number,
     long: number,
-  ): Omit<Kerbside, "system"> | null {
+  ): Pick<Kerbside, "x" | "y" | "dx" | "dy" | "block"> | null {
     const [qx, qy] = [x - dy * side * half, y + dx * side * half];
     let best: Edge | null = null;
     let least = OFF;

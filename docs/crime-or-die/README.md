@@ -518,7 +518,9 @@ The owner chose its scheme C for the first version, not the scheme A it recommen
 | Heat            | Siren lights (row 144).                                                                                         |
 | Weapon and ammo | Small box above the main button, as drawn (row 144).                                                            |
 | Day clock       | Shaped like a phone. Tap it to open the phone menu (rows 139, 144).                                             |
-| Phone menu      | App tiles: hit list, wanted cars, transit map, team, chat, settings (rows 74, 86).                              |
+| Phone menu      | App tiles: hit list, wanted cars, transit, navigation, team, chat, settings (rows 74, 182).                     |
+| Transit app     | Point at where you want to go. It says where to walk, get on, change and get off (row 182).                     |
+| Navigation app  | The way over the road to a point on the map (row 182).                                                          |
 | Combo           | Shown live with the floating +$ (row 18).                                                                       |
 | Minimap         | Islands, streets, transit, bridges, safehouses, banking spots, teammates, the search circle. No fog. (proposed) |
 
