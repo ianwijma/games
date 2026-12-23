@@ -17,6 +17,7 @@ import {
   thingsOnBlock,
   thingsOnLot,
 } from "../map/index";
+import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
 import { doorOf } from "../shops/layout";
 import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
@@ -243,7 +244,8 @@ export function indexPatches(city: City): PatchIndex {
     }
     for (let b = 0; b < island.buildingKind.length; b++) {
       const design = DESIGNS[island.buildingKind[b] as number];
-      if (!design?.parts.some((p) => p.shop) && !design?.name.startsWith("mall-")) continue;
+      const other = design?.name.startsWith("mall-") || design?.name === "parking-garage";
+      if (!design?.parts.some((p) => p.shop) && !other) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
       const { patch, part } = entry(x, y);
@@ -413,6 +415,11 @@ export function thingPatch(
     }
     for (const s of e.shops) {
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
+      if (DESIGNS[island.buildingKind[s] as number]?.name === "parking-garage") {
+        const garage = garagesOf(city).byKey(e.island, s);
+        if (garage) wayIn(garage, solids, glows, signs);
+        continue;
+      }
       const front = DESIGNS[island.buildingKind[s] as number]?.parts[0]?.y0 ?? 0;
       const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const width = at(BUILDING.width);
@@ -530,6 +537,27 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
     glows.f(x, y, -u.uy, u.ux, long + 4, 8, 3.8);
     glows.b(...letters, 70);
   }
+}
+
+/** Where you drive into a car park building: a wide mat with arrows, and its sign beside it. */
+function wayIn(g: Garage, solids: Solids, glows: Packer, signs: Packer) {
+  const [board, letters]: [Colour, Colour] = [
+    [36, 62, 128],
+    [255, 226, 110],
+  ];
+  const { ux, uy } = g.house;
+  const mid = (g.door[0] + g.door[1]) / 2;
+  const o = solids.at(...g.toMap(0, 0), ux, uy);
+  entrance(o, mid, (g.door[1] - g.door[0]) / 2, board, letters);
+  const [from, to] = [g.door[1] + 0.8, g.door[1] + 11];
+  o.box([from, to], [-2.4, 0.05], [3.55, 3.75], board);
+  const at = (a: number, b: number) => g.toMap(a, b);
+  const middle = (from + to) / 2;
+  putSign(signs, "PARKING", ...at(middle, -1.15), [ux, uy], 3.8, 0.34, [9.8, 2.2], letters);
+  glows.f(...at(mid, -3.4), ux, uy, 13, 9, 0);
+  glows.b(255, 226, 170, 200);
+  glows.f(...at(middle, -1.6), ux, uy, 14, 8, 3.8);
+  glows.b(...letters, 60);
 }
 
 /** Every door of a mall, with its name beside the ones at the front and the back. */

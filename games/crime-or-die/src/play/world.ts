@@ -65,6 +65,7 @@ import type { Walker } from "../traffic/people";
 import { Piers } from "../traffic/piers";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
+import { type Garage, type Garages, garagesOf } from "./garages";
 import { APART, EARTH_RAMP, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { lowers, Machines } from "./machines";
 import { Mess } from "./mess";
@@ -203,6 +204,9 @@ interface Panel extends Box {
 /** A wall that stands on ground of its own. Without a height it goes for everybody. */
 interface Wall extends Box {
   h?: number;
+  /** In a car park building: see `GarageWall`. */
+  low?: boolean;
+  bar?: boolean;
 }
 /**
  * Small things you walk round, by the setting that counts them on the street and by their name on a place
@@ -271,6 +275,8 @@ const JUMP = 4;
 const CANNON = 19;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 5.5;
+/** From this speed on, straight at it, a car goes through the wall of an upper floor. */
+const THROUGH = 9;
 const BODY = 0.35;
 /** Metres round the hero where walls and parked cars are looked at. */
 const CLOSE = 34;
@@ -327,11 +333,17 @@ export class World {
   shake = 0;
   private readonly city: City;
   private readonly totals: Totals;
-  private readonly walls = new Map<House, Box[]>();
+  private readonly walls = new Map<House, Wall[]>();
   private readonly kerbs = new Map<string, Kerb[]>();
   private readonly spots = new Map<string, Kerb[]>();
   private readonly piers: Piers;
   private readonly floors: Floors;
+  readonly garages: Garages;
+  /** The car park building they are in now. */
+  get garage(): Garage | null {
+    const { x, y } = this.hero;
+    return this.inside || this.travels?.now ? null : this.garages.at(x, y);
+  }
   private readonly fences: Fences;
   /** Cranes they work themselves, and what a forklift carries. */
   readonly machines: Machines;
@@ -361,7 +373,8 @@ export class World {
   ) {
     this.city = flow.city;
     this.piers = new Piers(flow.city);
-    this.floors = new Floors(flow.hollows, flow.decks);
+    this.garages = garagesOf(flow.city, flow.finder);
+    this.floors = new Floors(flow.hollows, flow.decks, this.garages);
     this.fences = fencesOf(flow.city);
     this.machines = new Machines({
       works: flow.works,
@@ -395,6 +408,7 @@ export class World {
         .map((w) => ({ stream: new Stream(w), box: boxOf(w.line, 7) })),
     );
     this.findVehicles();
+    this.clearWays();
     const spot = this.standing(x, y);
     this.hero = {
       ...spot,
@@ -504,9 +518,15 @@ export class World {
   // --- What stands where ---
 
   /** The walls of a building: every part of it that touches the ground. */
-  private wallsOf(h: House): Box[] {
+  private wallsOf(h: House): Wall[] {
     const old = this.walls.get(h);
     if (old) return old;
+    const garage = this.garages.of(h);
+    if (garage) {
+      const own = garage.walls();
+      this.walls.set(h, own);
+      return own;
+    }
     const { buildingKind } = this.city.islands[h.island] as City["islands"][0];
     const parts = DESIGNS[buildingKind[h.index] as number]?.parts ?? [];
     const dir = Math.atan2(h.uy, h.ux);
@@ -558,7 +578,27 @@ export class World {
       const at = { key: i.key, x: i.x, y: i.y, dx: i.dx, dy: i.dy, dice: i.dice, zone: i.zone };
       out.push({ ...at, what: "loose", round, h: 0, made });
     }
+    for (const g of this.garages.all) {
+      if (Math.hypot(g.house.x - x, g.house.y - y) > g.house.width + CLOSE) continue;
+      out.push(...this.parkedIn(g));
+    }
     return out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
+  }
+
+  /** The cars in a car park building, on all of its floors. */
+  private parkedIn(g: Garage): Kerb[] {
+    let own = this.kerbs.get(g.key);
+    if (!own) {
+      own = g.bays.map((b): Kerb => {
+        const [x, y] = g.toMap(b.a, b.b);
+        const s = b.inward ? 1 : -1;
+        const [dx, dy] = [-g.house.uy * s, g.house.ux * s];
+        const h = b.floor * g.storey;
+        return { key: b.key, x, y, dx, dy, dice: b.dice, zone: g.zone, what: "car", h };
+      });
+      this.kerbs.set(g.key, own);
+    }
+    return own;
   }
 
   private lookRound(x: number, y: number) {
@@ -621,6 +661,48 @@ export class World {
       }
     }
     return out;
+  }
+
+  /** Through the low wall of an upper floor, and down. Only at speed. */
+  private over(car: Loose, w: Wall): boolean {
+    const probe = { ...car };
+    collide(probe, w);
+    if (probe.x === car.x && probe.y === car.y) return false;
+    // A moment later it is still in the wall it broke.
+    if (this.now - this.broke < 0.8) return true;
+    const into = Math.abs(car.vy * Math.cos(w.dir) - car.vx * Math.sin(w.dir));
+    if (into < THROUGH) return false;
+    this.broke = this.now;
+    this.mess.floor = car.h;
+    this.mess.shatter(car.x, car.y, car.vx, car.vy, "wall");
+    this.mess.floor = this.hero.h;
+    [car.vx, car.vy] = [car.vx * 0.82, car.vy * 0.82];
+    car.damage = Math.min(84, car.damage + 9);
+    this.shake = Math.max(this.shake, 0.3);
+    return true;
+  }
+  private broke = -9;
+
+  /** The way into every car park building: nothing may stand on it, or nobody gets in. */
+  private clearWays() {
+    for (const g of this.garages.all) {
+      const [x, y] = g.toMap(g.door[0] + 3, -5);
+      const onWay = (px: number, py: number, more: number) => {
+        const [a, b] = g.toPlan(px, py);
+        return a > g.door[0] - more && a < g.door[1] + more && b > -11 && b < 1;
+      };
+      for (const k of this.kerbsNear(x, y)) {
+        const more = k.what === "car" ? 1.6 : 0.6;
+        if (k.key.startsWith("garage:") || !onWay(k.x, k.y, more)) continue;
+        this.taken.add(k.key);
+        this.changed.push({ x: k.x, y: k.y });
+      }
+      for (const p of this.panelsNear(x, y)) {
+        if (!onWay(p.x, p.y, 1)) continue;
+        this.taken.add(p.key);
+        this.changed.push({ x: p.x, y: p.y });
+      }
+    }
   }
 
   /** A car against the fences. Fast enough it goes through, and otherwise it stops there. */
@@ -1095,7 +1177,7 @@ export class World {
     for (const side of [first, -first]) {
       const off = side * (car.wide / 2 + 0.55);
       const [x, y] = [car.x + c * long - s * off, car.y + s * long + c * off];
-      if (this.near.walls.some((w) => inBox(w, x, y, BODY))) continue;
+      if (this.wallsAt(car.h).some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
       const w = this.flow.people.join(x, y, look);
       if (!w) return null;
       w.low = Math.min(0, car.h);
@@ -1435,7 +1517,7 @@ export class World {
     for (const side of [-1, 1]) {
       const off = side * (car.wide / 2 + 0.6);
       const [x, y] = [car.x - s * off, car.y + c * off];
-      if (this.near.walls.some((w) => inBox(w, x, y, BODY))) continue;
+      if (this.wallsAt(car.h).some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
       Object.assign(hero, { x, y, car: null, dx: c, dy: s, v: 0, h: car.h });
       if (v > JUMP) {
         // Out of a car that drives: over the ground beside it, while the car goes on without them.
@@ -1881,7 +1963,7 @@ export class World {
     const { h } = this.hero;
     const onStreet = Math.abs(h) < APART;
     const out: Box[] = this.wallsAt(h).filter(
-      (w) => Math.abs(w.x - x) + Math.abs(w.y - y) < w.long + w.wide + 2,
+      (w) => !w.bar && Math.abs(w.x - x) + Math.abs(w.y - y) < w.long + w.wide + 2,
     );
     for (const k of this.near.kerbs) {
       if (k.what !== "car" || Math.abs(k.x - x) + Math.abs(k.y - y) > 16) continue;
@@ -2003,6 +2085,8 @@ export class World {
         this.effects.push({ kind: "glass", x: car.x, y: car.y, since: this.now, size: 1 });
     };
     for (const w of this.wallsAt(car.h)) {
+      if (w.bar && car.vehicle.high < 2.75) continue;
+      if (w.low && this.over(car, w)) continue;
       hurt(collide(car, w), 0);
       if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
     }

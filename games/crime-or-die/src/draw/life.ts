@@ -2,6 +2,7 @@
 
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import type { Garage } from "../play/garages";
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
@@ -78,6 +79,10 @@ export class Life {
   /** What is down in a storm drain, and what is below a bridge there: you see that through the deck. */
   readonly low: Solids;
   readonly ghost: Solids;
+  /** The car park building whoever plays is in, and between which heights things are seen there. */
+  garage: Garage | null = null;
+  storey = { low: 0, high: 0 };
+  private readonly unseen = new Solids(() => 0);
   /** What whoever plays took or broke. */
   gone: ReadonlySet<string> | null = null;
   /** How much light the lamps give, from 0 at noon to 1 at night. */
@@ -89,6 +94,11 @@ export class Life {
   }
   /** Where something at this height belongs. */
   layer(flow: Flow | null, x: number, y: number, h: number): Solids {
+    // In a car park building only what is on the floor you see, or on its ramp.
+    if (this.garage?.holds(x, y)) {
+      const { low, high } = this.storey;
+      return h > low - 0.5 && h < high ? this.inner : this.unseen;
+    }
     if (h > -1.2) return this.solids;
     return flow?.decks.over(x, y) ? this.ghost : this.low;
   }
@@ -99,6 +109,7 @@ export class Life {
     this.low.out.clear();
     this.ghost.out.clear();
     this.inner.out.clear();
+    this.unseen.out.clear();
     this.glows.clear();
     const part = flow.part(now);
     const on = (x: number, y: number, more: number) =>

@@ -9,6 +9,7 @@ import {
   type City,
   defaults,
   floorOf,
+  type House,
   heightAt,
   isSeen,
   type Label,
@@ -26,6 +27,7 @@ import {
   type Transit,
   type Widths,
 } from "../map/index";
+import type { Garage } from "../play/garages";
 import { type Wish, World } from "../play/world";
 import { Inside } from "../shops/inside";
 import { roomOf } from "../shops/mall";
@@ -34,6 +36,7 @@ import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
+import { garageSolids, roofOf, shownFloor } from "./garage";
 import {
   type Bounds,
   dropMesh,
@@ -770,9 +773,11 @@ export class CityView {
       sky.tell(gl, p, this.width, this.height);
       // The street gets darker while you are in a shop, and the building over your head is gone.
       gl.uniform1f(p.at("uDim"), dim);
-      const { shop, gone } = this;
-      if (shop) {
-        const { house: h } = shop.unit;
+      const { shop } = this;
+      const garage = this.parking?.garage;
+      const gone = shop ? this.gone : 1;
+      if (shop || garage) {
+        const h = (shop?.unit.house ?? garage?.house) as House;
         gl.uniform4f(p.at("uHole"), h.x, h.y, h.ux, h.uy);
         gl.uniform3f(p.at("uHoleSize"), h.width / 2, h.depth / 2, gone);
       } else gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
@@ -1073,7 +1078,27 @@ export class CityView {
       copies(room, this.box.count);
       copies(this.inner, this.box.count);
     }
-    const dry = shop && this.gone > 0 ? shop.unit : null;
+    if (this.parking && !room) {
+      const { mesh, garage, floor } = this.parking;
+      gl.disable(gl.BLEND);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const p = begin(this.programs.solid);
+      // On the roof the sky does the light. Below it hang lamps, day and night the same.
+      if (floor < garage.floors) {
+        gl.uniform3f(p.at("uTint"), 0.82, 0.8, 0.78);
+        gl.uniform1f(p.at("uDark"), 0.75);
+        gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
+        gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
+        gl.uniform1f(p.at("uCover"), 0);
+      }
+      gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
+      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+      copies(mesh, this.box.count);
+      gl.uniform1f(p.at("uCover"), 0);
+      copies(this.inner, this.box.count);
+    }
+    const covered = this.parking && this.parking.floor < this.parking.garage.floors;
+    const dry = shop && this.gone > 0 ? shop.unit : covered ? roofOf(this.parking?.garage) : null;
     const drops = sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height, dry);
     if (drops > 0) {
       this.stats.calls++;
@@ -1161,6 +1186,7 @@ export class CityView {
   }
   stopPlay() {
     this.play = null;
+    this.park(null);
     this.climb = 0;
     this.peek(null);
     if (this.flow) [this.flow.others, this.flow.blazes] = [[], []];
@@ -1268,6 +1294,34 @@ export class CityView {
     this.rooms.clear();
   }
 
+  /** The floor of a car park building they are on, made again when they go up or a car leaves. */
+  private parking: { garage: Garage; floor: number; key: string; mesh: Mesh } | null = null;
+  private park(play: World | null) {
+    const garage = play?.garage ?? null;
+    const { alive } = this;
+    if (!play || !garage || !alive) {
+      if (this.parking) dropMesh(this.gl, this.parking.mesh);
+      this.parking = null;
+      if (alive) alive.garage = null;
+      return;
+    }
+    const { x, y, h, z } = play.hero;
+    const floor = shownFloor(garage, x, y, h + z);
+    const left = garage.bays.reduce((n, b) => n + (play.taken.has(b.key) ? 1 : 0), 0);
+    const key = `${garage.key}:${floor}:${left}`;
+    const land = heightAt(this.terrain, garage.house.x, garage.house.y);
+    if (this.parking?.key !== key) {
+      if (this.parking) dropMesh(this.gl, this.parking.mesh);
+      const data = garageSolids(garage, floor, land, play.taken).out.done();
+      this.parking = { garage, floor, key, mesh: makeMesh(this.gl, data, SOLID_FIELDS, this.box) };
+    }
+    alive.garage = garage;
+    alive.level = land;
+    const top = floor === garage.floors;
+    const low = (top ? floor - 1 : floor) * garage.storey;
+    alive.storey = { low, high: top ? Infinity : low + garage.storey - 0.1 };
+  }
+
   /** Takes the building over their head away, and has the shops close by ready before they walk in. */
   private enter(play: Pick<World, "inside" | "shops">, passed: number) {
     if (play.inside && this.shop !== play.inside) {
@@ -1311,6 +1365,7 @@ export class CityView {
     alive.dark = this.sky.dark;
     alive.gone = this.play?.taken ?? null;
     flow.advance(this.moment, view);
+    this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
     if (this.play || this.peeked) {
       const { shop } = this;

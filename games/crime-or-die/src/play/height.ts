@@ -6,6 +6,7 @@
 import { STEP } from "../drive/car";
 import type { Decks } from "../traffic/decks";
 import type { Hollows, Surface } from "../traffic/hollows";
+import type { Garages } from "./garages";
 
 /** Metres higher or lower than this, two things do not touch. */
 export const APART = 1.5;
@@ -46,6 +47,7 @@ export class Floors {
   constructor(
     private readonly hollows: Hollows,
     private readonly decks: Decks,
+    private readonly garages: Garages | null = null,
   ) {}
 
   /** What carries you there when you are at height `h`. Null: a wall you cannot get up. */
@@ -60,6 +62,8 @@ export class Floors {
       const rise = (r.z1 - r.z0) / (r.a1 - r.a0);
       all.push({ z: r.z0 + (a - r.a0) * rise, gx: rise * r.dx, gy: rise * r.dy });
     }
+    const garage = this.garages?.at(x, y);
+    if (garage) all.push(...garage.surfaces(x, y));
     let best: Surface | null = null;
     for (const s of all) if (s.z <= h + STEP_UP && (!best || s.z > best.z)) best = s;
     return best;
