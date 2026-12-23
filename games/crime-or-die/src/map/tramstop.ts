@@ -44,7 +44,13 @@ function wayOut(o: Build, s: 1 | -1, { half, clear }: TramSite, [b0, b1]: [numbe
 }
 
 /** What stands on a platform beside the tracks. `back` is where you look away from the tram. */
-function furnish(o: Build, side: 1 | -1, [a0, a1]: readonly [number, number], back: number, z: number) {
+function furnish(
+  o: Build,
+  side: 1 | -1,
+  [a0, a1]: readonly [number, number],
+  back: number,
+  z: number,
+) {
   const middle = (a0 + a1) / 2;
   o.put("shelter", middle - side * 8, side * (back - 0.75), z, 5.2, 1.4);
   o.put("bench", middle - side * 8, side * (back - 0.55), z, 3, 0.45);
@@ -157,12 +163,7 @@ function raised(site: TramSite): Build | null {
     o.floor("platform", [-HALF, HALF], span(b0, b1), 0.14);
     const middle = (b0 + b1) / 2;
     for (const s of SIDES) {
-      o.way(
-        "ramp",
-        [s * HALF, middle, 0.14],
-        [s * (HALF + RAMP), middle, 0.03],
-        Math.abs(b1 - b0),
-      );
+      o.way("ramp", [s * HALF, middle, 0.14], [s * (HALF + RAMP), middle, 0.03], Math.abs(b1 - b0));
     }
     // The shelter stands on the pavement, and the lights before the raised part.
     furnish(o, side, [-HALF, HALF], site.half + 2.6, 0.16);
@@ -176,7 +177,12 @@ function road(site: TramSite): Build | null {
   if (site.half > 11 && !site.old) return null;
   const o = new Build();
   for (const side of SIDES) {
-    o.floor("refuge", [-HALF, HALF], span(side * (site.half + 0.2), side * (site.half + 2.6)), 0.15);
+    o.floor(
+      "refuge",
+      [-HALF, HALF],
+      span(side * (site.half + 0.2), side * (site.half + 2.6)),
+      0.15,
+    );
     furnish(o, side, [-HALF, HALF], site.half + 2.6, 0.15);
   }
   for (const s of SIDES) {

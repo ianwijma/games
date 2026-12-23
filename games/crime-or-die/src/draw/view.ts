@@ -571,7 +571,8 @@ export class CityView {
     const day = lightAt(numberOf(look, "time-of-day"));
     // Under the ground you do not see the street. A trace of it stays, or nothing at all.
     const level = look["show-level"];
-    const faint = level === "metro-only" ? 0 : level === "metro" || level === "platforms" ? 0.09 : 1;
+    const faint =
+      level === "metro-only" ? 0 : level === "metro" || level === "platforms" ? 0.09 : 1;
     let { tint, dark } = day;
     if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
     // From far away the dusk is too dark to read a map.

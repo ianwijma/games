@@ -151,15 +151,29 @@ function station(
     }
     // Behind the tracks, when there is no platform there.
     if (platforms.some((f) => f.b[side > 0 ? 1 : 0] * side > o.apart)) continue;
-    s.box([-HALF, HALF], span(side * outer, side * (outer + 0.5)), [0, WALL], shade(look.wall, 0.8));
-    s.box([-HALF, HALF], span(side * (outer - 0.06), side * outer), [1.6, 2.2], line, PATTERN.light);
+    s.box(
+      [-HALF, HALF],
+      span(side * outer, side * (outer + 0.5)),
+      [0, WALL],
+      shade(look.wall, 0.8),
+    );
+    s.box(
+      [-HALF, HALF],
+      span(side * (outer - 0.06), side * outer),
+      [1.6, 2.2],
+      line,
+      PATTERN.light,
+    );
   }
 
   // --- Floors, and walls where they end ---
   const loud = look.pattern === PATTERN.waves;
   const platform = [look.floor, look.pattern] as const;
   // The floor of a hall is a calmer one, so the signs and the stairs stand out.
-  const hall = [loud ? ([204, 196, 206] as Colour) : shade(look.floor, 0.9), PATTERN.tiles] as const;
+  const hall = [
+    loud ? ([204, 196, 206] as Colour) : shade(look.floor, 0.9),
+    PATTERN.tiles,
+  ] as const;
   for (const f of o.floors) {
     const s = on(f.z);
     slab(s, o, f, f.kind === "platform" ? 1 : 0.35, ...(f.kind === "platform" ? platform : hall));
@@ -227,14 +241,24 @@ function station(
   }
 
   // --- What stands there ---
-  const things = { frame: shade(look.column, 0.8), seat: look.seat, line, wall: shade(look.wall, 0.9) };
+  const things = {
+    frame: shade(look.column, 0.8),
+    seat: look.seat,
+    line,
+    wall: shade(look.wall, 0.9),
+  };
   o.things.forEach((t, n) => {
     const s = on(t.z);
     if (t.kind === "column") column(s, o, t.a, t.b, t.z, look, n);
     else if (t.kind === "pylon") {
       const p = s.at(o.x, o.y, o.dx, o.dy, o.ground + t.z);
       p.box(t.a, t.b, [0, 2.9], shade(look.wall, 0.95));
-      p.box([t.a[0] + 0.3, t.a[1] - 0.3], [t.b[0] + 0.3, t.b[1] - 0.3], [2.9, 3.1], shade(look.wall, 0.7));
+      p.box(
+        [t.a[0] + 0.3, t.a[1] - 0.3],
+        [t.b[0] + 0.3, t.b[1] - 0.3],
+        [2.9, 3.1],
+        shade(look.wall, 0.7),
+      );
     } else thing(s, o, t, things);
   });
   for (const f of platforms) lights(deep, o, f.b, f.z, look);
@@ -286,7 +310,8 @@ function column(
   } else {
     const r = look.shape === "slim" ? half * 0.6 : half;
     p.box([a - r, a + r], [b - r, b + r], [0, high], c);
-    if (look.shape === "slim") p.box([a - r * 1.7, a + r * 1.7], [b - r * 1.7, b + r * 1.7], [0, 0.25], c);
+    if (look.shape === "slim")
+      p.box([a - r * 1.7, a + r * 1.7], [b - r * 1.7, b + r * 1.7], [0, 0.25], c);
   }
 }
 
@@ -304,13 +329,25 @@ function lights(
     // Holes to the sky: patches of light on the floor.
     for (let a = -42; a <= 42; a += 14) {
       if (!isFree(o, a, middle, z, 1)) continue;
-      p.box([a - 2.4, a + 2.4], [middle - 1.5, middle + 1.5], [0, 0.03], [255, 246, 222], PATTERN.light);
+      p.box(
+        [a - 2.4, a + 2.4],
+        [middle - 1.5, middle + 1.5],
+        [0, 0.03],
+        [255, 246, 222],
+        PATTERN.light,
+      );
     }
     return;
   }
   for (let a = -48; a <= 48; a += look.light === "tubes" ? 8 : 12) {
     if (look.light === "tubes") {
-      p.box([a - 1.8, a + 1.8], [middle - 0.14, middle + 0.14], [2.9, 3.05], [250, 246, 236], PATTERN.light);
+      p.box(
+        [a - 1.8, a + 1.8],
+        [middle - 0.14, middle + 0.14],
+        [2.9, 3.05],
+        [250, 246, 236],
+        PATTERN.light,
+      );
     } else if (look.light === "rings" || look.light === "lamps") {
       for (let k = 0; k < 6; k++) {
         const r = look.light === "rings" ? 0.95 : 0.65;
@@ -339,7 +376,8 @@ function special(
   const at = (s: Solids) => s.at(o.x, o.y, o.dx, o.dy, o.ground + z);
   const list = (step: number, room: number) => {
     const out: number[] = [];
-    for (let a = -HALF + 7; a <= HALF - 7; a += step) if (isFree(o, a, middle, z, room)) out.push(a);
+    for (let a = -HALF + 7; a <= HALF - 7; a += step)
+      if (isFree(o, a, middle, z, room)) out.push(a);
     return out;
   };
   if (look.special === "medals" || look.special === "domes") {
@@ -359,13 +397,23 @@ function special(
     }
   } else if (look.special === "statues") {
     for (const a of list(16, 1.2)) {
-      at(deep).box([a - 0.6, a + 0.6], [middle - 0.6, middle + 0.6], [0, 0.8], shade(look.floor, 0.7));
+      at(deep).box(
+        [a - 0.6, a + 0.6],
+        [middle - 0.6, middle + 0.6],
+        [0, 0.8],
+        shade(look.floor, 0.7),
+      );
       at(deep).round(a, middle, 0.34, [0.8, 2.2], BRONZE);
       at(deep).round(a, middle, 0.2, [2.2, 2.6], BRONZE);
     }
   } else if (look.special === "plants") {
     for (const a of list(10, 1.4)) {
-      at(deep).box([a - 1.5, a + 1.5], [middle - 0.7, middle + 0.7], [0, 0.55], shade(look.column, 0.85));
+      at(deep).box(
+        [a - 1.5, a + 1.5],
+        [middle - 0.7, middle + 0.7],
+        [0, 0.55],
+        shade(look.column, 0.85),
+      );
       for (const off of [-0.8, 0.1, 0.9]) at(deep).heap(a + off, middle, 0.8, 1.5, [64, 142, 74]);
     }
   } else if (look.special === "beams") {
@@ -389,7 +437,8 @@ function special(
     for (let a = -50; a <= 46; a += 4) {
       const own = GIANTS[Math.abs(Math.round(a * 1.7)) % GIANTS.length] as Colour;
       const b = wallB - Math.sign(wallB) * 0.12;
-      if (isFree(o, a + 1.8, b, z, 1.7)) at(deep).box([a, a + 3.6], [b - 0.12, b + 0.12], [0.8, 2.6], own);
+      if (isFree(o, a + 1.8, b, z, 1.7))
+        at(deep).box([a, a + 3.6], [b - 0.12, b + 0.12], [0.8, 2.6], own);
     }
     at(deep).box([-HALF, HALF], [wallB - 0.05, wallB + 0.05], [0, 0.3], line);
   }
@@ -406,7 +455,8 @@ export function waiting(t: Transit, terrain: Terrain): Below {
       const pieces = piecesOf(f, holesIn(f, s.ways)).filter((p) => p.b[1] - p.b[0] > 1.4);
       const size = pieces.reduce((sum, p) => sum + (p.a[1] - p.a[0]) * (p.b[1] - p.b[0]), 0);
       for (let k = 0; k < Math.min(26, size / 40); k++) {
-        const dice = Math.abs(Math.sin(s.stop * 12.9 + n * 4.1 + k * 78.2 + s.rails) * 43_758.5) % 1;
+        const dice =
+          Math.abs(Math.sin(s.stop * 12.9 + n * 4.1 + k * 78.2 + s.rails) * 43_758.5) % 1;
         const again = (dice * 37) % 1;
         const p = pieces[Math.floor(dice * 991) % pieces.length];
         if (!p) continue;

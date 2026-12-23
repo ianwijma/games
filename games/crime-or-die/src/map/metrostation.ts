@@ -201,22 +201,28 @@ const always = () => true;
 function twoDoors(exits: Exit[], tunnel: boolean): Plan | null {
   const z = SHALLOW + PLATFORM.metro.high;
   const d = new Digger(exits, z, z);
-  const rooms = SIDES.map((s): Room => ({
-    a: [-9, 9],
-    b: span(s * BACK, s * 17),
-    free: [[-9, 9]],
-    doors: [
-      { a: 9, b: s * 14.6, na: 1, nb: 0 },
-      { a: -9, b: s * 14.6, na: -1, nb: 0 },
-      { a: 4.5, b: s * 17, na: 0, nb: s },
-      { a: -4.5, b: s * 17, na: 0, nb: s },
-    ],
-  }));
+  const rooms = SIDES.map(
+    (s): Room => ({
+      a: [-9, 9],
+      b: span(s * BACK, s * 17),
+      free: [[-9, 9]],
+      doors: [
+        { a: 9, b: s * 14.6, na: 1, nb: 0 },
+        { a: -9, b: s * 14.6, na: -1, nb: 0 },
+        { a: 4.5, b: s * 17, na: 0, nb: s },
+        { a: -4.5, b: s * 17, na: 0, nb: s },
+      ],
+    }),
+  );
   const ways = SIDES.map((s, i) => {
     // Everything of this side stays behind the back wall of its platform.
     const own = exits.filter((e) => (e.mouths[0] as Mouth).b * s > 0);
     const part = new Digger(own, z, z);
-    const count = part.enter([rooms[i] as Room], z, (a, b) => b * s > (Math.abs(a) < 9 ? 14 : 12.6));
+    const count = part.enter(
+      [rooms[i] as Room],
+      z,
+      (a, b) => b * s > (Math.abs(a) < 9 ? 14 : 12.6),
+    );
     d.o.ways.push(...part.o.ways);
     return count;
   });
@@ -310,7 +316,11 @@ function endHalls(exits: Exit[], rails: number, hall: number): Plan | null {
       hall,
       floor,
     );
-    const count = own.enter([rooms[i] as Room], hall, (a, b) => Math.abs(a) > 47 || Math.abs(b) > 11);
+    const count = own.enter(
+      [rooms[i] as Room],
+      hall,
+      (a, b) => Math.abs(a) > 47 || Math.abs(b) > 11,
+    );
     if (count === 0) return;
     halls++;
     o.ways.push(...own.o.ways);
@@ -346,7 +356,10 @@ function threePlatforms(exits: Exit[], rails: number, hall: number): Plan | null
   o.put("kiosk", 0, 0, hall, 14, 4);
   d.furnish(
     [{ b: 0 }, ...SIDES.map((s) => ({ b: s * (wide - 0.3), wall: s }))],
-    [[12, outer[1]], [0, 3.5]],
+    [
+      [12, outer[1]],
+      [0, 3.5],
+    ],
   );
   return { build: o, rails, apart: 5.8 };
 }
@@ -440,7 +453,10 @@ export function digStation(
     things: [],
   };
   const exits = kerbs.map(({ kerb, index }): Exit => {
-    return { kerb: index, mouths: ([1, -1] as const).map((w) => mouthOf(draft, kerb, terrain, 3, w)) };
+    return {
+      kerb: index,
+      mouths: ([1, -1] as const).map((w) => mouthOf(draft, kerb, terrain, 3, w)),
+    };
   });
   const make: Partial<Record<StationPlan, () => Plan | null>> = {
     sides: () => sides(exits, top.depth, hall),

@@ -275,14 +275,16 @@ class Planner {
         (a.x - x) * (a.x - x) + (a.y - y) * (a.y - y);
       // The oldest and proudest one lies in the middle of the main island.
       const palace = looks.indexOf("palace");
-      if (palace >= 0 && plan.index === 0) deck.splice(0, 0, ...deck.splice(deck.indexOf(palace), 1));
+      if (palace >= 0 && plan.index === 0)
+        deck.splice(0, 0, ...deck.splice(deck.indexOf(palace), 1));
       own.sort((a, b) => apart(a, ...middle) - apart(b, ...middle));
       own.forEach((s, n) => {
         // The one that is used furthest away, or not at all.
         let most = -1;
         for (const look of deck) {
           let near = Infinity;
-          for (const o of own.slice(0, n)) if (o.look === look) near = Math.min(near, apart(o, s.x, s.y));
+          for (const o of own.slice(0, n))
+            if (o.look === look) near = Math.min(near, apart(o, s.x, s.y));
           if (near > most) [most, s.look] = [near, look];
         }
       });
@@ -290,13 +292,12 @@ class Planner {
   }
 
   /** Adds a stop. Its name comes when all of them are there. */
-  private stopAt(
-    s: Omit<TransitStop, "name" | "zone" | "dice">,
-    pavements: Exits,
-  ): number {
+  private stopAt(s: Omit<TransitStop, "name" | "zone" | "dice">, pavements: Exits): number {
     const stop = this.stops.length;
     this.stops.push({ ...s, name: "", zone: 0, dice: 0 });
-    this.beside.push(...pavements.map((p) => ({ serves: 0 as const, ...p, stop, exit: "", leads: "" })));
+    this.beside.push(
+      ...pavements.map((p) => ({ serves: 0 as const, ...p, stop, exit: "", leads: "" })),
+    );
     return stop;
   }
 
@@ -1275,7 +1276,7 @@ function lastPlan(
 }
 
 /** About how far two spots lie apart. */
-const near =(a: { x: number; y: number }, b: { x: number; y: number }): number =>
+const near = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 function lengthOf(path: Float32Array): number {

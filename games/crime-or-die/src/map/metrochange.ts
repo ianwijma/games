@@ -22,7 +22,10 @@ const LOWER = { island: 6.8, sides: 2.2, high: 1 };
 const [OVER, UNDER] = [4.2, 2.6];
 
 /** Every half metre of a way: where it is on the map, and how high. */
-export function* stepsOf(from: Station, way: StationWay): Generator<[x: number, y: number, z: number]> {
+export function* stepsOf(
+  from: Station,
+  way: StationWay,
+): Generator<[x: number, y: number, z: number]> {
   const [a0, b0, z0] = way.from;
   const [a1, b1, z1] = way.to;
   const len = Math.sqrt((a1 - a0) * (a1 - a0) + (b1 - b0) * (b1 - b0));
@@ -102,9 +105,7 @@ function across(from: Station, above: Station[], base: Base, depth: number): Cha
         { kind: "passage", from: [a, side * 9.4, top], to: spot(start + 0.4, top), wide: 4 },
         { kind: "shaft", from: spot(start, top), to: spot(start + long, foot), wide: 3.6 },
       ];
-      const blocked = both.some((w) =>
-        above.some((o) => hits(from, w, o, o !== from)),
-      );
+      const blocked = both.some((w) => above.some((o) => hits(from, w, o, o !== from)));
       return blocked ? [] : both;
     });
     // One of the two is enough: they come out on the same platform.

@@ -83,7 +83,13 @@ export function overStation(
     const on = Math.sign(a - w.to[0]);
     const p = at(small, z);
     p.box([a + on * 0.8 - 0.1, a + on * 0.8 + 0.1], [b - 0.1, b + 0.1], [0, 2.6], STEEL);
-    p.box([a + on * 0.8 - 0.4, a + on * 0.8 + 0.4], [b - 0.55, b + 0.55], [2.6, 3.4], line, PATTERN.light);
+    p.box(
+      [a + on * 0.8 - 0.4, a + on * 0.8 + 0.4],
+      [b - 0.55, b + 0.55],
+      [2.6, 3.4],
+      line,
+      PATTERN.light,
+    );
   }
   const things = { frame: look.frame, seat: [150, 108, 70] as Colour, line, wall: look.wall };
   for (const t of o.things) {
@@ -116,7 +122,13 @@ function roof(
     for (let k = a[0]; k <= a[1] + 0.01; k += 3) {
       p.box([k - 0.14, k + 0.14], b, [0.1, 0.35], look.frame);
       if (k + 3 <= a[1] + 0.01 && Math.round((k - a[0]) / 3) % 3 !== 1) {
-        p.box([k + 0.2, k + 2.8], [b[0] + 0.35, b[1] - 0.35], [0.15, 0.22], look.roof, PATTERN.lattice);
+        p.box(
+          [k + 0.2, k + 2.8],
+          [b[0] + 0.35, b[1] - 0.35],
+          [0.15, 0.22],
+          look.roof,
+          PATTERN.lattice,
+        );
       }
     }
   }
@@ -128,8 +140,7 @@ export function tramStop(s: Solids, o: Station, line: Colour, terrain: Terrain) 
   const look: Street = STREET[STATION_LOOKS.tram[o.look] ?? "steel"];
   const up = (x: number, y: number) => heightAt(terrain, x, y);
   const at = (z = 0) => s.at(o.x, o.y, o.dx, o.dy, o.ground + z);
-  const colour: Colour =
-    o.plan === "cape" ? PAVEMENT : o.plan === "raised" ? RAISED : look.floor;
+  const colour: Colour = o.plan === "cape" ? PAVEMENT : o.plan === "raised" ? RAISED : look.floor;
   for (const f of o.floors) {
     if (f.kind !== "platform") continue;
     slab(s, o, f, 0.8, colour, PATTERN.tiles);
@@ -156,7 +167,12 @@ export function tramStop(s: Solids, o: Station, line: Colour, terrain: Terrain) 
       const r = (t.b[1] - t.b[0]) / 2;
       thing(s, o, t, things);
       for (const end of t.a) at(t.z).round(end, b, r, [2.2, 2.42], look.roof);
-      at(t.z).box([a - 1.5, a + 1.5], [b - r * 0.5, b + r * 0.5], [2.4, 2.5], shade(look.roof, 1.2));
+      at(t.z).box(
+        [a - 1.5, a + 1.5],
+        [b - r * 0.5, b + r * 0.5],
+        [2.4, 2.5],
+        shade(look.roof, 1.2),
+      );
     } else thing(s, o, t, things);
   }
 }

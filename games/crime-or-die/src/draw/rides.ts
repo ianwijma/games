@@ -127,8 +127,7 @@ export class Rides {
       const [dx, dy] = [(qx - px) * way, (qy - py) * way];
       const len = Math.hypot(dx, dy) || 1;
       const [x, y] = [(px + qx) / 2, (py + qy) / 2];
-      const rails =
-        system === "bus" || system === "tram" ? s.ground(x, y) : (p.high + q.high) / 2;
+      const rails = system === "bus" || system === "tram" ? s.ground(x, y) : (p.high + q.high) / 2;
       const o = this.out.at(x, y, dx / len, dy / len, rails + floor);
       const half = long / 2 - 0.25;
       const w = wide / 2;

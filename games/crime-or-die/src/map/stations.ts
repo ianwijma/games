@@ -166,7 +166,10 @@ export function holesIn(floor: StationFloor, ways: StationWay[]): { a: Span; b: 
 }
 
 /** A floor without its holes: level pieces that together are all you can stand on. */
-export function piecesOf(floor: StationFloor, holes: { a: Span; b: Span }[]): { a: Span; b: Span }[] {
+export function piecesOf(
+  floor: StationFloor,
+  holes: { a: Span; b: Span }[],
+): { a: Span; b: Span }[] {
   const cuts = [...floor.a, ...holes.flatMap((h) => h.a)]
     .map((a) => clamp(a, ...floor.a))
     .sort((p, q) => p - q);

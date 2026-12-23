@@ -76,7 +76,8 @@ export function areasOf(s: Station): Area[] {
 function heightOn(o: Area, x: number, y: number): number | null {
   const [ex, ey] = [x - o.x, y - o.y];
   const d = ex * o.ux + ey * o.uy;
-  if (d < -0.05 || d > o.long + 0.05 || Math.abs(ey * o.ux - ex * o.uy) > o.half + 0.05) return null;
+  if (d < -0.05 || d > o.long + 0.05 || Math.abs(ey * o.ux - ex * o.uy) > o.half + 0.05)
+    return null;
   return o.z0 + ((o.z1 - o.z0) * Math.min(o.long, Math.max(0, d))) / o.long;
 }
 
@@ -112,14 +113,18 @@ export function edgesOf(own: Area, all: Area[]): Edge[] {
       // The side of the train stays open.
       const b = side === 0 ? floor.b[1] : floor.b[0];
       const on = side === 0 ? 1 : -1;
-      if ([-1, 1].some((t) => t * s.apart * on - b * on > 0 && Math.abs(t * s.apart - b) < 2.6)) return;
+      if ([-1, 1].some((t) => t * s.apart * on - b * on > 0 && Math.abs(t * s.apart - b) < 2.6))
+        return;
     }
     const len = Math.hypot(bx - ax, by - ay);
     const count = Math.max(1, Math.round(len * 2));
     let from = -1;
     for (let k = 0; k <= count; k++) {
       const t = (k + 0.5) / count;
-      const [px, py] = [ax + (bx - ax) * t + nxOf(side) * 0.3, ay + (by - ay) * t + nyOf(side) * 0.3];
+      const [px, py] = [
+        ax + (bx - ax) * t + nxOf(side) * 0.3,
+        ay + (by - ay) * t + nyOf(side) * 0.3,
+      ];
       const open =
         k === count ||
         near.some((o) => {
@@ -229,7 +234,14 @@ export function stairs(s: Solids, o: Station, way: StationWay, look: StairLook) 
     p.beam(at(0, -0.2), at(long, up * way_ - 0.2), wide, DARK, PATTERN.plain, 0.3);
     for (let k = 0; k < lanes; k++) {
       const off = (k - (lanes - 1) / 2) * lane;
-      p.beam(at(0, -0.1, off), at(long, up * way_ - 0.1, off), lane - 0.35, STEEL, PATTERN.ribs, 0.3);
+      p.beam(
+        at(0, -0.1, off),
+        at(long, up * way_ - 0.1, off),
+        lane - 0.35,
+        STEEL,
+        PATTERN.ribs,
+        0.3,
+      );
     }
     for (let k = 1; k < lanes; k++) {
       const off = (k - lanes / 2) * lane;
@@ -237,21 +249,36 @@ export function stairs(s: Solids, o: Station, way: StationWay, look: StairLook) 
     }
   } else {
     const flights = Math.max(1, Math.ceil(up / 3 - 0.05));
-    const landing = flights > 1 ? Math.min(1.6, Math.max(0.6, (long - up * 1.8) / (flights - 1))) : 0;
+    const landing =
+      flights > 1 ? Math.min(1.6, Math.max(0.6, (long - up * 1.8) / (flights - 1))) : 0;
     const run = (long - landing * (flights - 1)) / flights;
     for (let k = 0; k < flights; k++) {
       const d = k * (run + landing);
       const [z0, z1] = [(way_ * up * k) / flights, (way_ * up * (k + 1)) / flights];
       p.beam(at(d, z0 - 0.15), at(d + run, z1 - 0.15), wide, look.step, PATTERN.ribs, 0.3);
       if (k + 1 < flights) {
-        p.beam(at(d + run, z1 - 0.15), at(d + run + landing, z1 - 0.15), wide, shade(look.step, 1.1), PATTERN.plain, 0.3);
+        p.beam(
+          at(d + run, z1 - 0.15),
+          at(d + run + landing, z1 - 0.15),
+          wide,
+          shade(look.step, 1.1),
+          PATTERN.plain,
+          0.3,
+        );
       }
     }
   }
   for (const side of [-1, 1]) {
     const off = side * (wide / 2 + look.thick / 2);
     const z = look.high / 2 - 0.1;
-    p.beam(at(0, z, off), at(long, way_ * up + z, off), look.thick, look.side, PATTERN.plain, look.high);
+    p.beam(
+      at(0, z, off),
+      at(long, way_ * up + z, off),
+      look.thick,
+      look.side,
+      PATTERN.plain,
+      look.high,
+    );
   }
 }
 
@@ -275,7 +302,12 @@ export function plank(
 }
 
 /** A zebra: white bars along the road, one after the other from kerb to kerb. */
-export function zebra(s: Solids, o: Station, way: StationWay, up: (x: number, y: number) => number) {
+export function zebra(
+  s: Solids,
+  o: Station,
+  way: StationWay,
+  up: (x: number, y: number) => number,
+) {
   const [[a0, b0], [a1, b1]] = [way.from, way.to];
   const long = Math.hypot(a1 - a0, b1 - b0);
   const count = Math.floor(long / 1.2);
@@ -324,9 +356,21 @@ export function thing(s: Solids, o: Station, t: StationThing, look: ThingLook) {
     for (let k = 0; k < count; k++) {
       const [a0, a1] = [a[0] + (la * k) / count + 0.1, a[0] + (la * (k + 1)) / count - 0.1];
       p.box([a0, a1], b, [z, z + 2.2], look.wall);
-      p.box([a0 + 0.3, a1 - 0.3], [b[0] - 0.08, b[1] + 0.08], [z + 0.9, z + 1.9], WARM, PATTERN.light);
+      p.box(
+        [a0 + 0.3, a1 - 0.3],
+        [b[0] - 0.08, b[1] + 0.08],
+        [z + 0.9, z + 1.9],
+        WARM,
+        PATTERN.light,
+      );
       const roof = STALLS[Math.abs(Math.round(o.x + o.y) + k * 2) % STALLS.length] as Colour;
-      p.box([a0 - 0.05, a1 + 0.05], [b[0] - 0.3, b[1] + 0.3], [z + 2.2, z + 2.35], roof, PATTERN.stripes);
+      p.box(
+        [a0 - 0.05, a1 + 0.05],
+        [b[0] - 0.3, b[1] + 0.3],
+        [z + 2.2, z + 2.35],
+        roof,
+        PATTERN.stripes,
+      );
     }
   } else if (t.kind === "machine") {
     p.box(a, b, [z, z + 1.9], STEEL);
@@ -342,30 +386,44 @@ export function thing(s: Solids, o: Station, t: StationThing, look: ThingLook) {
   } else if (t.kind === "board") {
     // The map with all stops, lit from behind, with a cap in the colour of the line.
     p.box(a, b, [z + 0.3, z + 2.2], [222, 236, 255], PATTERN.light);
-    p.box([a[0] - 0.06, a[1] + 0.06], [b[0] - 0.06, b[1] + 0.06], [z + 2.2, z + 2.4], look.line, PATTERN.light);
+    p.box(
+      [a[0] - 0.06, a[1] + 0.06],
+      [b[0] - 0.06, b[1] + 0.06],
+      [z + 2.2, z + 2.4],
+      look.line,
+      PATTERN.light,
+    );
   } else if (t.kind === "gates") {
     const across = lb > la;
     const count = Math.max(2, Math.round((across ? lb : la) / 0.92));
     for (let k = 0; k <= count; k++) {
       const q = (across ? b[0] : a[0]) + ((across ? lb : la) * k) / count;
-      const post: [Span, Span] = across
-        ? [a, [q - 0.13, q + 0.13]]
-        : [[q - 0.13, q + 0.13], b];
+      const post: [Span, Span] = across ? [a, [q - 0.13, q + 0.13]] : [[q - 0.13, q + 0.13], b];
       p.box(...post, [z, z + 1.05], STEEL);
       // Green to go in, red on the side where the others come out.
       const light: Colour = k * 2 < count ? [70, 230, 130] : [255, 90, 84];
       if (k === count) continue;
       const half = 0.16;
-      p.box([ma - half, ma + half].map((v) => (across ? v : v - ma + q)) as unknown as Span,
+      p.box(
+        [ma - half, ma + half].map((v) => (across ? v : v - ma + q)) as unknown as Span,
         [mb - half, mb + half].map((v) => (across ? v - mb + q : v)) as unknown as Span,
-        [z + 1.05, z + 1.12], light, PATTERN.light);
+        [z + 1.05, z + 1.12],
+        light,
+        PATTERN.light,
+      );
     }
   } else if (t.kind === "pole") {
     p.box(a, b, [z, z + 3], STEEL);
     p.box([ma - 0.5, ma + 0.5], [mb - 0.5, mb + 0.5], [z + 2.8, z + 3.3], look.line, PATTERN.light);
   } else if (t.kind === "buffer") {
     p.box(a, b, [z, z + 1.1], [176, 52, 48], PATTERN.stripes);
-    p.box([ma - 0.15, ma + 0.15], [mb - 0.2, mb + 0.2], [z + 1.1, z + 1.4], [255, 80, 70], PATTERN.light);
+    p.box(
+      [ma - 0.15, ma + 0.15],
+      [mb - 0.2, mb + 0.2],
+      [z + 1.1, z + 1.4],
+      [255, 80, 70],
+      PATTERN.light,
+    );
   } else if (t.kind === "shelter") {
     // Its back is glass, the side to the tram is open.
     const back = mb > 0 ? b[1] : b[0];

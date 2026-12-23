@@ -201,7 +201,14 @@ function viaduct(
       bar(s, spots, (p) => side * p.apart + rail, [-0.2, 0], 0.18, [178, 170, 182]);
     }
     // Between the tracks it is only there where those lie apart.
-    bar(s, spots, (p) => side * (p.apart - 2), [-1.2, 0.3], (p) => (p.apart > 2.4 ? 0.4 : 0), GIRDER);
+    bar(
+      s,
+      spots,
+      (p) => side * (p.apart - 2),
+      [-1.2, 0.3],
+      (p) => (p.apart > 2.4 ? 0.4 : 0),
+      GIRDER,
+    );
   }
   // Over a hall there is no room for beams that hang down, so there they stand up.
   const halls = stations
@@ -251,11 +258,13 @@ function viaduct(
 /** The stairs into the ground, with a sign at the open end. Every station has its own make. */
 function entrances(s: Solids, o: Station, line: Colour) {
   const kind = o.look % 3;
-  const steel: Colour = ([
-    [58, 112, 108],
-    [120, 124, 142],
-    [146, 84, 66],
-  ] as const)[kind] as Colour;
+  const steel: Colour = (
+    [
+      [58, 112, 108],
+      [120, 124, 142],
+      [146, 84, 66],
+    ] as const
+  )[kind] as Colour;
   for (const w of o.ways) {
     if (w.kerb === undefined) continue;
     const [x, y] = onMap(o, w.from[0], w.from[1]);
@@ -268,14 +277,20 @@ function entrances(s: Solids, o: Station, line: Colour) {
     // Steps down into the dark.
     for (let i = 0; i < 6; i++) {
       const shade = 158 - i * 27;
-      s.box([-1.05 * (i + 1), -1.05 * i], [-half, half], [0, 0.06], [shade, shade * 0.92, shade * 1.02]);
+      s.box(
+        [-1.05 * (i + 1), -1.05 * i],
+        [-half, half],
+        [0, 0.06],
+        [shade, shade * 0.92, shade * 1.02],
+      );
     }
     for (const b of [-half, half]) s.box([-6.4, 0], [b - 0.08, b + 0.08], [0, 1.05], steel);
     s.box([-6.5, -6.3], [-half - 0.08, half + 0.08], [0, 1.05], steel);
     if (kind === 1) {
       // A roof of glass over the deep half.
       for (const b of [-half, half]) s.box([-6.6, -2.4], [b - 0.1, b + 0.1], [2.3, 2.5], steel);
-      for (let a = -6.6; a <= -2.3; a += 1.4) s.box([a - 0.08, a + 0.08], [-half, half], [2.3, 2.5], steel);
+      for (let a = -6.6; a <= -2.3; a += 1.4)
+        s.box([a - 0.08, a + 0.08], [-half, half], [2.3, 2.5], steel);
       s.box([-6.5, -2.5], [-half, half], [2.35, 2.42], [120, 168, 190], PATTERN.lattice);
     } else if (kind === 2) {
       // A small house of stone.

@@ -165,9 +165,7 @@ function middle(r: Raiser): Plan | null {
   if (site.half < WIDE || site.clear < 54) return null;
   const z = EXPRESS_HIGH + PLATFORM.express.high;
   for (const s of SIDES) for (const side of SIDES) r.cross(s, side, 47, 3.4);
-  const ends = SIDES.filter((s) =>
-    o.ways.some((w) => w.kind === "crossing" && w.from[0] * s > 0),
-  );
+  const ends = SIDES.filter((s) => o.ways.some((w) => w.kind === "crossing" && w.from[0] * s > 0));
   if (ends.length === 0) return null;
   o.floor("platform", [-HALF, HALF], [-4, 4], z);
   for (const s of ends) {

@@ -47,16 +47,16 @@ type World = [x: number, y: number, z: number];
 const world = (o: Station, [a, b, z]: StationSpot): World => [...onMap(o, a, b), o.ground + z];
 
 /** A floor or a way of a station, as something to stand on. */
-type Node = { o: Station; f: StationFloor; w?: undefined } | { o: Station; f?: undefined; w: StationWay };
+type Node =
+  | { o: Station; f: StationFloor; w?: undefined }
+  | { o: Station; f?: undefined; w: StationWay };
 
 /** Whether you can step from the end of a way at `p` onto this one. */
 function touches({ o, f, w }: Node, [x, y, z]: World): boolean {
   if (f) {
     const [a, b] = inStation(o, x, y);
     const level = Math.abs(z - o.ground - f.z) < 0.4;
-    return (
-      level && a > f.a[0] - 0.7 && a < f.a[1] + 0.7 && b > f.b[0] - 0.7 && b < f.b[1] + 0.7
-    );
+    return level && a > f.a[0] - 0.7 && a < f.a[1] + 0.7 && b > f.b[0] - 0.7 && b < f.b[1] + 0.7;
   }
   const [[ax, ay, az], [bx, by, bz]] = [world(o, w.from), world(o, w.to)];
   const len = Math.hypot(bx - ax, by - ay);
@@ -175,7 +175,9 @@ describe("stations", () => {
           const own = line.stops.map((n) => stationAt(t, n, l) as Station);
           for (let k = 1; k < own.length; k++) {
             const [p, q] = [own[k - 1] as Station, own[k] as Station];
-            expect(p.plan === q.plan && p.look === q.look, `${seed}: ${line.name}, ${k}`).toBe(false);
+            expect(p.plan === q.plan && p.look === q.look, `${seed}: ${line.name}, ${k}`).toBe(
+              false,
+            );
           }
         });
       }
@@ -189,7 +191,9 @@ describe("stations", () => {
 
   test("nothing stands in the stairs or in the way of a car", () => {
     for (const { s, stop, where } of all) {
-      const solid = s.things.filter((t) => !["roof", "gates", "shelter", "column"].includes(t.kind));
+      const solid = s.things.filter(
+        (t) => !["roof", "gates", "shelter", "column"].includes(t.kind),
+      );
       for (const w of s.ways.filter((v) => v.kind === "stairs" || v.kind === "shaft")) {
         for (const end of [w.from, w.to]) {
           for (const t of solid) {
@@ -203,7 +207,8 @@ describe("stations", () => {
           }
         }
       }
-      if (stop.system !== "tram" || !["boulevard", "thin", "staggered", "end"].includes(s.plan)) continue;
+      if (stop.system !== "tram" || !["boulevard", "thin", "staggered", "end"].includes(s.plan))
+        continue;
       const back = Math.max(...s.floors.flatMap((f) => f.b.map(Math.abs)));
       expect(stop.half - back, `${where}: room for a car`).toBeGreaterThan(2.9);
     }

@@ -81,7 +81,14 @@ export function boardOf(t: Transit, stop: number): Board {
         const last = l.stops[on ? l.stops.length - 1 : 0] as number;
         return (t.stops[last] as TransitStop).name;
       });
-      return { exit, leads, system, x, y, towards: [...new Set(towards)].filter((n) => n !== name) };
+      return {
+        exit,
+        leads,
+        system,
+        x,
+        y,
+        towards: [...new Set(towards)].filter((n) => n !== name),
+      };
     })
     .sort(
       (a, b) => ORDER.indexOf(a.system) - ORDER.indexOf(b.system) || (a.exit < b.exit ? -1 : 1),
