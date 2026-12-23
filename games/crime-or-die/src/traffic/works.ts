@@ -225,6 +225,8 @@ export class Works {
         later(() => this.around(s, seed, ["foreman", "builder"], [7, 10], 0.55, true));
       } else if (s.name === "bucketwheel" || s.name === "conveyor" || s.name === "goliath") {
         this.machine(s, s.name, seed, unit(seed) * SWEEP);
+        const own = city.islands[Number(s.key.split(":")[1])];
+        if (s.name === "bucketwheel" && own) later(() => this.pit(s, seed, own));
       } else if (s.name === "gate") {
         this.machine(s, "gate", seed, 0);
         later(() => this.around(s, seed, ["guard", "guard"], [2.5, 6], 0.9, false));
@@ -264,6 +266,85 @@ export class Works {
     const crew: CrewName[] = ["builder", "builder", "welder", "foreman", "builder"];
     this.around(s, seed, crew, [4, 15], 0.8, true);
     this.around(s, seed + 1, ["guard"], [5, 8], 0.5, false);
+  }
+
+  // --- The quarry ---
+
+  /**
+   * Dumpers go down the ramps to where the stone is dug, and up again full. The way follows from the ground
+   * itself: from ramp to ramp over the middle of each floor, as far down as nothing stands in the way.
+   */
+  private pit(m: Spot, seed: number, island: City["islands"][0]) {
+    const ground = this.hollows;
+    if (!ground) return;
+    const ramps: { top: [number, number]; foot: [number, number]; from: number; to: number }[] = [];
+    const { paths } = island;
+    for (let i = 0; i < paths.kind.length; i++) {
+      if (paths.kind[i] !== PATH.pit) continue;
+      const { x, y } = polyAt(paths, i);
+      if (x.length !== 4) continue;
+      const mid = (a: number, b: number): [number, number] => [
+        ((x[a] as number) + (x[b] as number)) / 2,
+        ((y[a] as number) + (y[b] as number)) / 2,
+      ];
+      const [top, foot] = [mid(0, 1), mid(2, 3)];
+      if (Math.hypot(top[0] - m.x, top[1] - m.y) > 260) continue;
+      const deep = (p: [number, number]) => ground.at(...p)?.z ?? 0;
+      ramps.push({ top, foot, from: deep(top), to: deep(foot) });
+    }
+    ramps.sort((a, b) => b.from - a.from);
+    const [first] = ramps;
+    if (!first) return;
+    const angle = (p: [number, number]) => Math.atan2(p[1] - m.y, p[0] - m.x);
+    const spot = (turn: number, r: number): [number, number] => [
+      m.x + Math.cos(turn) * r,
+      m.y + Math.sin(turn) * r,
+    ];
+    /** The middle of a floor in one direction, between its two walls. */
+    const middle = (turn: number, z: number): [number, number] | null => {
+      const free: number[] = [];
+      for (let r = 20; r < 240; r += 2) {
+        if (Math.abs((ground.at(...spot(turn, r))?.z ?? 0) - z) < 0.2) free.push(r);
+      }
+      return free.length > 6 ? spot(turn, free[free.length >> 1] as number) : null;
+    };
+    // The middle of the road, from the rim down.
+    const road: [number, number][] = [first.top, first.foot];
+    let ends = 2;
+    ramps.forEach((ramp, k) => {
+      if (k > 0) road.push(ramp.top, ramp.foot);
+      const next = ramps[k + 1];
+      const from = angle(ramp.foot);
+      const round = next ? modulo(angle(next.top) - from, Math.PI * 2) : 1.2;
+      for (let t = 0.3; t < round - 0.2; t += 0.22) {
+        const p = middle(from + t, ramp.to);
+        if (p) road.push(p);
+      }
+      ends = road.length;
+    });
+    for (; ends > 4; ends--) {
+      const way = road.slice(0, ends);
+      // Down on the one side, up on the other.
+      const side = (list: [number, number][], off: number) =>
+        list.map((p, i): [number, number] => {
+          const [a, b] = [list[Math.max(0, i - 1)], list[Math.min(list.length - 1, i + 1)]] as [
+            [number, number],
+            [number, number],
+          ];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          return [p[0] - ((b[1] - a[1]) / len) * off, p[1] + ((b[0] - a[0]) / len) * off];
+        });
+      const points = [...side(way, 2.8), ...side([...way].reverse(), 2.8)];
+      const ring = between([...points, points[0] as [number, number]], 3);
+      if (!ring.every(([x, y]) => this.isClear(x, y, 1.6, m))) continue;
+      const stops: HaulStop[] = [
+        { near: points[0] as [number, number], wait: 7, load: false },
+        { near: points[way.length - 1] as [number, number], wait: 12, load: true },
+      ];
+      const haul = haulOf(`pit:${m.key}`, points, 4, 6.5, stops, 4, seed);
+      this.hauls.push({ haul, convoy: null, vehicle: "earthmaw" });
+      return;
+    }
   }
 
   /** A forklift that goes out by one door of a shed and in by the other, and who works there. */
@@ -601,7 +682,9 @@ export class Works {
         const [x, y, dx, dy] = along(haul, s, 1.8);
         if (x < x0 || x > x1 || y < y0 || y > y1) continue;
         const dice = turnBy(convoy?.seed ?? haul.seed, k + 300);
-        const own = { id, vehicle, x, y, dx, dy, v, dice, load, h: haul.floor, trailer: null };
+        // Over a ramp it goes down with the ground.
+        const h = vehicle === "earthmaw" ? (this.hollows?.at(x, y)?.z ?? 0) : haul.floor;
+        const own = { id, vehicle, x, y, dx, dy, v, dice, load, h, trailer: null };
         if (!convoy) out.push(own);
         else {
           const [tx, ty, ex, ey] = along(haul, s - 6.7, 4.2);

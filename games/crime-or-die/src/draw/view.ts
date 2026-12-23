@@ -971,7 +971,7 @@ export class CityView {
       gl.uniform1f(p.at("uClock"), this.moment % 3600);
       for (const t of things) copies(t.signs, this.square.count);
     };
-    if (lively && this.play) {
+    if (lively) {
       const p = begin(this.programs.solid);
       gl.uniform1f(p.at("uCover"), 0);
       gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
@@ -1321,10 +1321,11 @@ export class CityView {
         if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
-      this.refill(this.low, alive.low.out.done(), SOLID_BYTES);
-      this.refill(this.ghost, alive.ghost.out.done(), SOLID_BYTES);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
     }
+    // Down in a quarry or a storm drain there is life without a player too.
+    this.refill(this.low, alive.low.out.done(), SOLID_BYTES);
+    this.refill(this.ghost, alive.ghost.out.done(), SOLID_BYTES);
     this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);
     this.refill(this.beams, alive.glows.done(), GLOW_BYTES);
     this.stats.alive = flow.bodies.length + flow.people.walkers.length;

@@ -99,6 +99,33 @@ describe("the work in the harbour and on building sites", () => {
     }
   });
 
+  it("has dumpers that follow the ramps down into the quarry and up again", () => {
+    const wheel = works.machines.find((m) => m.what === "bucketwheel") as Machine;
+    const at = [wheel.x - 260, wheel.y - 260, wheel.x + 260, wheel.y + 260] as const;
+    works.near(...at);
+    const dumpers = (now: number) =>
+      works.haulers(now, ...at).filter((h) => h.id.startsWith("pit:"));
+    expect(dumpers(0).length).toBe(4);
+    const was = new Map(dumpers(0).map((h) => [h.id, h]));
+    let [least, most] = [0, -99];
+    for (let now = 0.1; now < 400; now += 0.1) {
+      const all = dumpers(now);
+      all.forEach((h, i) => {
+        const o = was.get(h.id) as typeof h;
+        // Along the ground: no fall of a whole floor from one moment to the next.
+        expect(Math.abs(h.h - o.h)).toBeLessThan(0.7);
+        expect(Math.hypot(h.x - o.x, h.y - o.y)).toBeLessThan(1);
+        for (const b of all.slice(i + 1)) {
+          expect(Math.hypot(h.x - b.x, h.y - b.y), `${h.id} at ${now}`).toBeGreaterThan(4);
+        }
+        [least, most] = [Math.min(least, h.h), Math.max(most, h.h)];
+        was.set(h.id, h);
+      });
+    }
+    expect(most).toBeGreaterThan(-0.5);
+    expect(least).toBeLessThan(-9);
+  });
+
   it("has diggers that swing to their heap and back", () => {
     const m = works.machines.find((o) => o.what === "digger") as Machine;
     const turns = Array.from({ length: 180 }, (_, k) => digging(m, k / 10).turn);

@@ -1893,10 +1893,12 @@ export class World {
       if (Math.abs(c.h - h) > APART || this.onRampOf(c, x, y, h)) continue;
       out.push(c, ...(c.trailer ? [c.trailer] : []));
     }
+    for (const r of this.haulers(x, y)) {
+      if (Math.abs(r.h - h) < APART) out.push(...boxesOfHauler(r));
+    }
     if (!onStreet) return out;
     out.push(...this.near.carts.map(boxOfCart));
     out.push(...this.trailers, ...this.tractors(x, y).map(boxOfTractor));
-    out.push(...this.haulers(x, y).flatMap(boxesOfHauler));
     for (const b of this.flow.bodies) {
       if (Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 6) continue;
       if (!this.onRampOf(b, x, y, h)) out.push(...boxesOf(b));
@@ -2058,6 +2060,10 @@ export class World {
     for (const o of [...this.loose]) {
       if (o !== car && !this.machines.has(o)) this.meet(car, o, hurt);
     }
+    for (const r of this.haulers(car.x, car.y)) {
+      if (Math.abs(r.h - car.h) > APART) continue;
+      if (boxesOfHauler(r).some((b) => collide({ ...car }, b) > 0)) this.outOfYard(r);
+    }
     // What follows is all at street level: over it or under it nothing touches.
     if (Math.abs(car.h) > APART) return;
     for (const b of [...this.flow.bodies]) {
@@ -2079,10 +2085,6 @@ export class World {
     }
     for (const r of this.tractors(car.x, car.y)) {
       if (collide({ ...car }, boxOfTractor(r)) > 0) this.offField(r);
-    }
-    for (const r of this.haulers(car.x, car.y)) {
-      if (Math.abs(r.h - car.h) > APART) continue;
-      if (boxesOfHauler(r).some((b) => collide({ ...car }, b) > 0)) this.outOfYard(r);
     }
     for (const t of this.trailers) {
       if (this.fits(car, t)) continue;

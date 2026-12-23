@@ -307,7 +307,9 @@ export function drawHauler(life: Life, h: Hauler, now: number, plain: boolean) {
   }
   at(h.x, h.y, h.dx, h.dy);
   drawVehicle(s, vehicle, dress);
-  if (h.load) {
+  if (h.vehicle === "earthmaw") {
+    if (h.load) for (const a of [-2.7, -1.2, 0.2]) s.heap(a, 0, 1.05, 1.1, [168, 150, 126]);
+  } else if (h.load) {
     s.box([0.95, 2.05], [-0.55, 0.55], [0.2, 0.34], WOOD);
     const c = one(BOXES, h.dice, 11);
     s.box([1, 2], [-0.5, 0.5], [0.34, 1.3], c);
