@@ -15,7 +15,20 @@ export interface Pose {
   /** Metres walked, for the legs, and metres per second. */
   steps: number;
   pace: number;
-  state: "stand" | "walk" | "run" | "fly" | "flail" | "lie" | "hands" | "sit" | "phone" | "kneel";
+  state:
+    | "stand"
+    | "walk"
+    | "run"
+    | "fly"
+    | "flail"
+    | "lie"
+    | "hands"
+    | "sit"
+    | "phone"
+    | "kneel"
+    | "climb";
+  /** For who climbs over a fence: how far they are, from 0 to 1. */
+  part?: number;
   /** Seconds on the clock. */
   clock: number;
   /** Only the main boxes. */
@@ -53,7 +66,61 @@ export function drawPerson(s: Solids, l: Look, p: Pose) {
   if (p.state === "flail") flail(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p.clock);
   else if (p.state === "lie" || p.state === "fly") tumble(s, l, p);
   else if (p.state === "kneel") kneel(s, l, p);
+  else if (p.state === "climb") climb(s, l, p);
   else figure(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
+}
+
+/** Over a fence: hand over hand up, flat on the belly across the top, and down on the other side. */
+function climb(s: Solids, l: Look, p: Pose) {
+  const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
+  const sleeve = dark(l.top, 0.9);
+  const o = s.at(p.x, p.y, p.dx, p.dy, p.z);
+  const w = 0.5 * l.size;
+  const t = p.part ?? 0;
+  const limb = (
+    side: number,
+    from: readonly [number, number, number],
+    to: readonly [number, number, number],
+    thick: number,
+    c: Colour,
+    end: Colour,
+  ) => {
+    o.beam([from[0], side * from[1], from[2]], [to[0], side * to[1], to[2]], thick, c);
+    const [a, b, z] = [to[0], side * to[1], to[2]];
+    o.box([a - 0.09, a + 0.09], [b - 0.09, b + 0.09], [z - 0.05, z + 0.12], end);
+  };
+  if (t > 0.5 && t < 0.78) {
+    // Across the top, one leg after the other swings over.
+    const swing = (t - 0.5) / 0.28;
+    o.box([-0.35, 0.35], [-0.25, 0.25], [0.1, 0.4], top);
+    for (const side of [1, -1]) {
+      limb(side, [0.25, 0.24, 0.3], [0.62, 0.42, 0.08], 0.16, sleeve, skin);
+      const over = side > 0 ? swing : swing * 0.4;
+      limb(
+        side,
+        [-0.3, 0.14, 0.26],
+        [-0.95 + over * 0.9, 0.3 + over * 0.45, 0.2],
+        0.2,
+        legs,
+        BLACK,
+      );
+    }
+    head(s.at(p.x + p.dx * 0.42, p.y + p.dy * 0.42, p.dx, p.dy, p.z - 1.2), l, 0.1, p);
+    return;
+  }
+  const down = t >= 0.78;
+  // Up: hands and knees take turns. Down: they hang on to the top behind them.
+  const beat = Math.sin(t * 34);
+  o.box([-0.2, 0.14], [-w, w], [0.72, 1.34], top);
+  for (const side of [1, -1]) {
+    const turn = beat * side;
+    if (down) limb(side, [-0.05, w, 1.25], [-0.5, w - 0.05, 1.55], 0.16, sleeve, skin);
+    else limb(side, [0.05, w, 1.25], [0.46, w - 0.06, 1.45 + turn * 0.28], 0.16, sleeve, skin);
+    const knee = down ? 0.05 : 0.12 + Math.max(0, turn) * 0.3;
+    const out = down ? 0.2 : 0.26 + Math.max(0, turn) * 0.24;
+    limb(side, [-0.06, 0.13, 0.76], [knee, out, 0.16 + Math.max(0, turn) * 0.3], 0.2, legs, BLACK);
+  }
+  head(s.at(p.x, p.y, p.dx, p.dy, p.z - 0.06), l, down ? -0.1 : 0.04, p);
 }
 
 /** On their knees beside somebody, both hands at work, with a first-aid bag next to them. */

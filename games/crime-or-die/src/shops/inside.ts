@@ -41,6 +41,13 @@ export class Inside {
       this.add(goal, till.of ?? unit);
     }
     for (const c of room.belt?.cooks ?? []) this.add(c, unit);
+    for (const d of room.tables?.dealers ?? []) this.add(d, unit);
+    for (const p of room.tables?.players ?? []) {
+      this.add(p, null);
+      // Who sits at a table plays on for a while.
+      const last = this.people[this.people.length - 1] as Person;
+      last.wait = 30 + rng.next() * 150;
+    }
     for (const { room: own, unit: shop, flip, rect } of room.halls?.stalls ?? []) {
       for (const c of own.belt?.cooks ?? []) {
         const s = flip ? -1 : 1;

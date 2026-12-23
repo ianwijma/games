@@ -109,6 +109,30 @@ describe("the shops", () => {
     }
   });
 
+  it("that are casinos have tables with dealers, many slots, and pits you see as such", () => {
+    const TABLES = ["blackjack", "roulette", "craps", "poker", "sicbo", "baccarat"];
+    const casinos = SHOP_KINDS.filter((k) => k.casino);
+    expect(casinos.length).toBe(12);
+    for (const kind of casinos) {
+      for (const room of rooms(kind, 30)) {
+        const name = `${kind.name}, ${room.wide} by ${room.deep}`;
+        const tables = room.things.filter((t) => TABLES.includes(t.thing));
+        const slots = room.things.filter((t) => t.thing === "slot" || t.thing === "bandit");
+        expect(tables.length, name).toBeGreaterThan(1);
+        expect(slots.length, name).toBeGreaterThan(5);
+        expect(room.tables?.dealers.length, name).toBeGreaterThan(0);
+        for (const d of room.tables?.dealers ?? []) {
+          const on = (t: { a0: number; a1: number; b0: number; b1: number }) =>
+            d.a > t.a0 + 0.1 && d.a < t.a1 - 0.1 && d.b > t.b0 + 0.1 && d.b < t.b1 - 0.1;
+          expect(tables.some(on), `${name}: a dealer on a table`).toBe(false);
+        }
+      }
+      const big = layoutOf(kind, kind.wide[1], kind.deep[1], 5);
+      const many = big.things.filter((t) => TABLES.includes(t.thing)).length;
+      expect(many, kind.name).toBeGreaterThan(kind.only ? 7 : 3);
+    }
+  });
+
   it("with a sushi train come in many shapes, and the belt goes all the way round", () => {
     const shapes = new Set<string>();
     for (const kind of SHOP_KINDS.filter((k) => k.belt)) {

@@ -102,6 +102,11 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 91  | open  | When you enter a shop, a casino, a hotel and so on, show what kind of place it is together with its name. When you leave it, show the name of the area you are in. And show the name of an area when you enter a new one                                                                            |
 | 92  | open  | Hotels are far too rare. In real life they are much more common. Many more of them, but not too many                                                                                                                                                                                                |
 | 93  | open  | A casino had only one table and a couple of slot machines. Research how casinos really look, and make those in the game look much more like that                                                                                                                                                    |
+| 94  | open  | Almost every building has a colourful awning and chairs before it. That makes no sense for a casino, and none at all in the industrial area: no awnings, chairs and flower pots there. Look at examples and decide where it fits |
+| 95  | open  | Cars stand round industrial buildings where they could never have driven to, behind a fence without a gate. Every parked car needs a way out: more space round the building, or a car park beside it with an entrance |
+| 96  | open  | Climbing has no animation of its own, and it should. And you should not climb by yourself: at a wall or fence you are asked, for example with the Run button that turns into Climb |
+| 97  | open  | In the industrial area a fence stands before the doors of shops, so you have to climb it to get in. No fence before a shop. And shops in what looks like a factory or a hangar make little sense: far fewer there |
+| 98  | open  | Many restaurants have no or hardly any tables inside. They need tables that match the kind of place. And there seem to be few real restaurants (check): add about 12, each of another level of wealth. Study every interior: not too empty, not too full, and it has to make sense |
 
 ### More zones (70)
 

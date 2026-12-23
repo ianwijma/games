@@ -218,6 +218,10 @@ function paint(s: Solids, unit: Unit, room: Room) {
   if (split < deep) {
     box({ a0: 0, a1: wide, b0: split, b1: deep }, [-0.4, 0.05], [104, 100, 106]);
   }
+  for (const r of room.tables?.rugs ?? []) {
+    box(r, [0.05, 0.06], by(r.colour, 1.5));
+    box(grow(r, -0.15), [0.06, 0.07], r.colour as Colour);
+  }
   if (room.open) {
     // A counter in its own colour, with a line of light along it, and the menu over the kitchen.
     const [sign, light] = [by(kind.colours[0], 1.2), by(kind.colours[1], 1)];
@@ -285,6 +289,15 @@ function paint(s: Solids, unit: Unit, room: Room) {
   for (const c of room.counters) {
     box(c, [0, 0.95], by(board, 1.1));
     box(grow(c, -0.08), [0.95, 1.02], kind.till === "row" ? [66, 68, 78] : [206, 180, 148]);
+    if (!kind.casino) continue;
+    // The cage: brass bars, with an opening at every till.
+    const mid = (c.b0 + c.b1) / 2;
+    const brass: Colour = [226, 186, 92];
+    for (let a = c.a0 + 0.1; a < c.a1; a += 0.3) {
+      if (room.tills.some((t) => a > t.a0 - 0.1 && a < t.a1 + 0.1)) continue;
+      box({ a0: a - 0.03, a1: a + 0.03, b0: mid - 0.03, b1: mid + 0.03 }, [1.02, 2.1], brass);
+    }
+    box({ ...c, b0: mid - 0.06, b1: mid + 0.06 }, [2.1, 2.2], brass);
   }
   for (const t of room.tills) {
     const [a, b] = [(t.a0 + t.a1) / 2, (t.b0 + t.b1) / 2];

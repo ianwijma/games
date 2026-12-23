@@ -5,6 +5,7 @@
  */
 import { Rng } from "../map/index";
 import { type Belt, beltIn } from "./belt";
+import { casinoFloor, type Tables } from "./casino";
 import type { Fixture, ShopKind } from "./kinds";
 import { THING_SIZE, type ThingName } from "./kinds";
 import type { Halls } from "./mall";
@@ -63,6 +64,8 @@ export interface Room {
   grid: Grid;
   /** For a sushi train. */
   belt?: Belt;
+  /** For a casino: who works and plays at its tables. */
+  tables?: Tables;
   /** For a floor of a mall: its shops, escalators and doors. */
   halls?: Halls;
   /** A counter in a food court: no glass and no door, you stand before it. */
@@ -449,6 +452,15 @@ function attempt(
     );
   } else room.inner = wide / 2;
   shell(room);
+
+  // The tables of a casino come before the way, which goes round them.
+  if (kind.casino && busy > 0) {
+    room.tables = casinoFloor(
+      f,
+      kind.casino,
+      kind.till === "back" ? grid.row(staff.b0 - 1) : salesRows,
+    );
+  }
 
   // 3. The way: from the door to every till and to the back, wide enough for two.
   const keep = (p: Point, r: number) => {

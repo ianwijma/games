@@ -8,7 +8,7 @@ import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
 import { drawDealers, isCube } from "./dealers";
-import { drawPerson } from "./folk";
+import { drawPerson, type Pose } from "./folk";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -395,7 +395,10 @@ export function drawPlay(life: Life, world: World, clock: number) {
   }
   const { h } = hero;
   const z = h + (hero.swims ? -1.05 : hero.z + world.above);
-  drawPerson(life.layer(flow, hero.x, hero.y, h), look, { ...pose, z, clock, state });
+  const part = world.climbPart;
+  const own: Pose = { ...pose, z, clock, state };
+  const how = part === null ? own : { ...own, state: "climb" as const, part };
+  drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
 }
 

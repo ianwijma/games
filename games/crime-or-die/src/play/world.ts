@@ -47,6 +47,7 @@ import {
   THINGS,
   type Totals,
   thingsOnBlock,
+  ZONE_LABELS,
   ZONES,
   type ZoneName,
 } from "../map/index";
@@ -56,6 +57,7 @@ import { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kinds";
 import { doorOf, WALL } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
+import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import type { Blaze, Jet } from "../traffic/brigade";
@@ -72,6 +74,7 @@ import { APART, EARTH_RAMP, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { lowers, Machines } from "./machines";
 import { Mess } from "./mess";
 import { farmer, ridersOf } from "./riders";
+import type { Whereabouts } from "./signpost";
 import { type Choice, type Departure, Travels, type Vehicles } from "./travel";
 
 /** Which car stands on a parking place: the drawer knows, because it painted it there. */
@@ -762,43 +765,60 @@ export class World {
     kind: FenceKind;
     t: number;
   } | null = null;
-  /** Seconds they push against the same fence. */
-  private pushing = 0;
-
-  /** Walks against a fence: it stops them, and who keeps pushing climbs over. */
-  private fenced(x: number, y: number, push: number): [number, number] {
-    const { hero } = this;
+  /** Walks against a fence: it stops them. Over it they only go when they ask for it: `climbOver`. */
+  private fenced(x: number, y: number): [number, number] {
     let [px, py] = [x, y];
-    let met: Panel | null = null;
-    for (const p of this.near.panels) {
-      if (Math.abs(p.x - x) + Math.abs(p.y - y) > p.long + 3 || Math.abs(hero.h) > 1) continue;
-      const [qx, qy] = pushOut(p, px, py, BODY * 0.8);
-      if (qx === px && qy === py) continue;
-      [px, py] = [qx, qy];
-      met = p;
-    }
-    if (!met || push < 0.3 || met.kind.climb === 0) {
-      this.pushing = 0;
-      return [px, py];
-    }
-    // Only when they really walk at it, not along it.
-    const [nx, ny] = [-Math.sin(met.dir), Math.cos(met.dir)];
-    const at = hero.dx * nx + hero.dy * ny;
-    this.pushing = Math.abs(at) > 0.6 ? this.pushing + STEP : 0;
-    if (this.pushing > 0.3) {
-      const way = Math.sign(at);
-      const far = met.wide + BODY * 2 + 0.35;
-      this.pushing = 0;
-      this.climbing = {
-        x: px,
-        y: py,
-        dx: nx * way * far,
-        dy: ny * way * far,
-        kind: met.kind,
-        t: 0,
-      };
-    }
+    for (const p of this.panelsAt(x, y)) [px, py] = pushOut(p, px, py, BODY * 0.8);
     return [px, py];
+  }
+  private panelsAt(x: number, y: number): Panel[] {
+    if (Math.abs(this.hero.h) > 1) return [];
+    return this.near.panels.filter((p) => Math.abs(p.x - x) + Math.abs(p.y - y) <= p.long + 3);
+  }
+  /** The fence right before them that they can climb, and which way over it. */
+  private fenceAhead(): { panel: Panel; nx: number; ny: number } | null {
+    const { hero, inside, climbing, travels } = this;
+    if (hero.car || inside || climbing || travels?.now || hero.swims) return null;
+    if (hero.down > 0 || hero.z > 0 || this.machines.run) return null;
+    for (const panel of this.panelsAt(hero.x, hero.y)) {
+      if (panel.kind.climb === 0) continue;
+      const [qx, qy] = pushOut(panel, hero.x, hero.y, BODY * 0.8 + 0.45);
+      if (qx === hero.x && qy === hero.y) continue;
+      // They have to look at it, not walk along it.
+      const [nx, ny] = [-Math.sin(panel.dir), Math.cos(panel.dir)];
+      const at = hero.dx * nx + hero.dy * ny;
+      const side = (hero.x - panel.x) * nx + (hero.y - panel.y) * ny;
+      if (Math.abs(at) < 0.5 || at * side > 0) continue;
+      return { panel, nx: nx * Math.sign(at), ny: ny * Math.sign(at) };
+    }
+    return null;
+  }
+  canClimb(): boolean {
+    return this.fenceAhead() !== null;
+  }
+  /** Starts to climb over the fence before them. */
+  climbOver(): boolean {
+    const ahead = this.fenceAhead();
+    if (!ahead) return false;
+    const { hero } = this;
+    const { panel, nx, ny } = ahead;
+    const side = Math.abs((hero.x - panel.x) * nx + (hero.y - panel.y) * ny);
+    // Just as far behind it as somebody stands before it.
+    const far = side + panel.wide / 2 + BODY + 0.35;
+    [hero.dx, hero.dy] = [nx, ny];
+    this.climbing = {
+      x: hero.x,
+      y: hero.y,
+      dx: nx * far,
+      dy: ny * far,
+      kind: panel.kind,
+      t: 0,
+    };
+    return true;
+  }
+  /** How far over a fence they are, from 0 to 1, or null when they do not climb. */
+  get climbPart(): number | null {
+    return this.climbing ? Math.min(1, this.climbing.t) : null;
   }
 
   private climb() {
@@ -1056,6 +1076,18 @@ export class World {
     const [x, y] = onMapOf(unit, door.a, door.b - 4);
     Object.assign(hero, { x, y, dx: -unit.uy, dy: unit.ux, v: 0, car: null });
     return true;
+  }
+  /** Where they are, for the label that says so. */
+  whereabouts(): Whereabouts {
+    const { inside, hero } = this;
+    const unit = inside?.shopAt(inside.toRoom(hero.x, hero.y));
+    const place = unit && this.place();
+    const area = this.flow.finder.areaAt(hero.x, hero.y);
+    return {
+      shop: place ? { ...place, sort: sortOf(unit) } : null,
+      area: area && { ...area, zone: ZONE_LABELS[area.zone] },
+      hidden: Boolean(this.travels?.now),
+    };
   }
   /** What the shop or cart is called where they are. */
   place(): { name: string; slogan: string } | null {
@@ -1978,7 +2010,7 @@ export class World {
       else if (!travels.blocks(hero.x, y)) x = hero.x;
       else if (!travels.blocks(hero.x, hero.y)) [x, y] = [hero.x, hero.y];
     }
-    [x, y] = this.fenced(x, y, push);
+    [x, y] = this.fenced(x, y);
     const f = this.floors.at(x, y, hero.h);
     // Nobody walks up a wall. On a steep side they climb, slowly.
     if (!f) {

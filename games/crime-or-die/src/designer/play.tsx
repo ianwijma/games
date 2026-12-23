@@ -4,6 +4,7 @@ import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
 import type { Dealer } from "../play/dealers";
+import { type Sign, Signpost } from "../play/signpost";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { VENDORS } from "../shops/carts";
@@ -41,8 +42,10 @@ interface Seen {
   swims: boolean;
   /** The shop they are in, and what they can buy when they stand at the till. */
   shop: { name: string; slogan: string } | null;
-  /** They are really in it, not at a cart on the street. */
-  indoors: boolean;
+  /** The place or area they came into last. */
+  sign: Sign | null;
+  /** A fence is right before them that they can climb. */
+  fence: boolean;
   goods: readonly Goods[];
   bag: number;
   /** The sign of the stop they stand at, and what they can do there. */
@@ -124,6 +127,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         special: special.current || keys.has("special"),
       };
     };
+    const post = new Signpost();
     const timer = setInterval(() => {
       const { car, swims } = world.hero;
       // Who gets out with the button still down does not come back with it held.
@@ -141,7 +145,8 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         score: world.score,
         swims,
         shop: world.place(),
-        indoors: world.inside !== null,
+        sign: post.look(world.whereabouts(), performance.now() / 1000),
+        fence: world.canClimb(),
         goods: world.offer()?.goods ?? [],
         bag: world.bag.length,
         board: world.board(),
@@ -155,8 +160,10 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = KEYS[e.code];
       const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
-      if (k) keys.add(k);
-      else if ((e.code === "KeyE" || e.code === "Enter") && !e.repeat) world.use();
+      if (k) {
+        keys.add(k);
+        if (k === "hand" && !e.repeat) world.climbOver();
+      } else if ((e.code === "KeyE" || e.code === "Enter") && !e.repeat) world.use();
       else if (e.code === "KeyQ" && !e.repeat) world.drop();
       else if (e.code === "KeyR" && !e.repeat) world.sell();
       else if (number && !e.repeat) world.buy(Number(number) - 1);
@@ -377,12 +384,12 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
           Stop
         </button>
       </header>
-      {seen?.indoors && seen.shop && (
-        // Another shop is another label, so it comes up again.
-        <p className="cod-play-enter" key={seen.shop.name} role="status">
-          <small>Now entering</small>
-          <strong>{seen.shop.name}</strong>
-          <span>{seen.shop.slogan}</span>
+      {seen?.sign && (
+        // Another place is another label, so it comes up again.
+        <p className="cod-play-enter" key={seen.sign.key} role="status">
+          <small>{seen.sign.over}</small>
+          <strong>{seen.sign.name}</strong>
+          <span>{seen.sign.under}</span>
         </p>
       )}
       {seen && seen.goods.length > 0 && (
@@ -473,13 +480,19 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             {inCar ? "Get out" : `Steal ${seen?.near}`}
           </button>
         )}
+        {!fingers && seen?.fence && (
+          <button type="button" onClick={() => world?.climbOver()}>
+            <kbd>Space</kbd> Climb
+          </button>
+        )}
         {fingers && (
           <button
             type="button"
             className="cod-play-main"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
-              hand.current = true;
+              // Before a fence it climbs, and does not run on as well.
+              if (!world?.climbOver()) hand.current = true;
             }}
             onPointerUp={() => {
               hand.current = false;
@@ -489,7 +502,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             }}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {inCar ? "Hand­brake" : seen?.working ? "Lower" : "Run"}
+            {inCar ? "Hand­brake" : seen?.working ? "Lower" : seen?.fence ? "Climb" : "Run"}
           </button>
         )}
       </footer>

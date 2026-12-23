@@ -5,6 +5,7 @@
  */
 import type { ZoneName } from "../map/index";
 import { BACK } from "./back";
+import type { CasinoFloor } from "./casino";
 import { CHAINS } from "./chains";
 import { FAMILY } from "./family";
 import { GADGETS } from "./gadgets";
@@ -179,6 +180,10 @@ export const THING_SIZE = {
   dancefloor: [8, 6, 0.1],
   djbooth: [2, 1.5, 1.2],
   velvet: [2.5, 2.5, 0.9],
+  baccarat: [4, 2, 0.8],
+  podium: [1, 1, 1.2],
+  pitrope: [2, 0.5, 1],
+  roundbar: [6, 6, 1.1],
   // Hotels: see `draw/hotelthings.ts`.
   doublebed: [2, 2, 0.8],
   shower: [1, 1, 2],
@@ -262,6 +267,8 @@ export interface ShopKind {
   goods: readonly Goods[];
   /** Plates ride past on a belt: see `belt.ts`. */
   belt?: boolean;
+  /** Tables in pits, slots in banks and a cage: see `casino.ts`. */
+  casino?: CasinoFloor;
   /** Every one of them has a name of its own, made from this. */
   family?: Family;
 }

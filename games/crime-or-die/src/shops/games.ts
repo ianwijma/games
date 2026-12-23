@@ -4,6 +4,7 @@
  * places are drinks and coins. Sizes, levels and names come from research 39, where every name was looked up.
  * Everybody in a club is an adult and wears clothes.
  */
+import type { CasinoFloor } from "./casino";
 import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kinds";
 import { bag, drink, snack, type Variant } from "./variant";
 
@@ -71,7 +72,10 @@ type Style = Omit<Variant, "id" | "name" | "slogan" | "sign" | "colours" | "thin
   zones: Zones;
 };
 /** Every place gets the style, and leaves out other machines than the one before it. */
-const all = (style: Style, places: readonly (Place & { more?: readonly Short[] })[]): Variant[] =>
+const all = (
+  style: Style,
+  places: readonly (Place & { more?: readonly Short[]; casino?: CasinoFloor })[],
+): Variant[] =>
   places.map(({ more = [], ...p }) => {
     const { list, ...rest } = style;
     const own = new Set(more.map(([thing]) => thing));
@@ -424,13 +428,22 @@ const SEAT: readonly Goods[] = [
   snack("Club sandwich", 14),
 ];
 
+/** You change your money at the back, behind bars, so you pass all the games on the way. */
+const CAGE = { till: "back", staffRoom: 2, back: [3, 5] } as const;
+
 const CASINOS: Variant[] = [
   ...all(
     {
-      // A bare lamp over a table, behind a dull front.
+      // A few tables below bare lamps, behind a dull front.
+      ...CAGE,
+      casino: {
+        tables: ["poker", "blackjack", "poker", "roulette"],
+        machine: "bandit",
+        also: [],
+        rug: [52, 74, 58],
+      },
       list: [
-        ["poker", "counter", [1, 1]],
-        ["bandit", "wall", [0, 3]],
+        ["bandit", "wall", 0.75],
         ["chairs", "wall", FEW],
         ["crates", "back", SOME],
         ["safe", "back", FEW],
@@ -440,9 +453,9 @@ const CASINOS: Variant[] = [
         drink("Beer from a crate", 3),
         bag("Loan, ask Frank", 20),
       ],
-      zones: { "poor-side": 0.5, industry: 2.6, waterfront: 0.3 },
-      wide: [10, 15],
-      deep: [12, 18],
+      zones: { "poor-side": 0.4, industry: 2.6, waterfront: 0.2 },
+      wide: [14, 19],
+      deep: [16, 22],
       floor: { colour: [92, 86, 82], pattern: "plain" },
       wall: [70, 78, 66],
       light: [0.98, 0.8, 0.58],
@@ -460,10 +473,7 @@ const CASINOS: Variant[] = [
           [60, 54, 46],
           [220, 206, 170],
         ),
-        more: [
-          ["blackjack", "counter", [1, 1]],
-          ["books", "wall", FEW],
-        ],
+        more: [["books", "wall", FEW]],
       },
       {
         ...place(
@@ -474,10 +484,7 @@ const CASINOS: Variant[] = [
           [70, 90, 110],
           [240, 236, 220],
         ),
-        more: [
-          ["twoup", "counter", [1, 1]],
-          ["washer", "wall", FEW],
-        ],
+        more: [["washer", "wall", FEW]],
       },
       {
         ...place(
@@ -489,7 +496,6 @@ const CASINOS: Variant[] = [
           [255, 90, 90],
         ),
         more: [
-          ["bandit", "wall", [3, 6]],
           ["taxman", "corner", RARE],
           ["fruit", "wall", FEW],
         ],
@@ -498,25 +504,32 @@ const CASINOS: Variant[] = [
   ),
   ...all(
     {
-      // Slots, a worn carpet, and no clock.
+      // One or two pits, rows of slots, a worn carpet, and no clock.
+      ...CAGE,
+      casino: {
+        tables: ["blackjack", "blackjack", "roulette", "sicbo"],
+        machine: "slot",
+        also: ["ring"],
+        rug: [44, 60, 104],
+      },
       list: [
-        ["robotroulette", "counter", [1, 1]],
         ["atm", "wall", FEW],
-        ["slot", "rows", 0.95],
-        ["slot", "wall", 0.7],
+        ["highbar", "wall", [1, 1]],
+        ["robotroulette", "island", [0, 1]],
+        ["slot", "wall", 0.85],
         ["safe", "back", FEW],
       ],
       goods: [bag("Roll of quarters", 10), drink("Bad coffee, free", 0.1), snack("Toast", 2)],
       zones: { "poor-side": 1, suburbs: 0.8, waterfront: 0.6, "leisure-coast": 0.8 },
       fits: { "strip-mall": 2 },
-      wide: [13, 24],
-      deep: [14, 24],
+      wide: [17, 30],
+      deep: [17, 28],
       floor: { colour: [92, 56, 58], pattern: "check" },
       wall: [110, 60, 90],
       light: [0.98, 0.84, 0.86],
       tones: LOUD,
-      staff: [1, 1],
-      guests: [6, 14],
+      staff: [2, 3],
+      guests: [8, 16],
     },
     [
       place(
@@ -536,10 +549,12 @@ const CASINOS: Variant[] = [
           [60, 70, 130],
           [250, 250, 250],
         ),
-        more: [
-          ["bandit", "rows", 0.9],
-          ["slot", "wall", 0.7],
-        ],
+        casino: {
+          tables: ["blackjack", "poker", "roulette"],
+          machine: "bandit",
+          also: ["ring"],
+          rug: [88, 40, 44],
+        },
       },
       {
         ...place(
@@ -556,17 +571,17 @@ const CASINOS: Variant[] = [
   ),
   ...all(
     {
-      // Green tables in the middle, a ring of slots round them.
+      // Pits in the middle with a bar beside them, and slots all round.
+      ...CAGE,
+      casino: {
+        tables: ["blackjack", "blackjack", "roulette", "craps", "sicbo"],
+        machine: "slot",
+        also: ["bar", "poker", "ring"],
+        rug: [30, 74, 62],
+      },
       list: [
-        ["roulette", "island", [2, 3]],
-        ["blackjack", "island", [3, 6]],
-        ["craps", "island", FEW],
-        ["poker", "island", FEW],
-        ["slotring", "island", [2, 4]],
         ["plant", "corner", SOME],
-        ["highbar", "wall", FEW],
-        ["slot", "wall", 0.75],
-        ["slot", "rows", 0.35],
+        ["slot", "wall", 0.85],
         ["safe", "back", SOME],
       ],
       goods: SEAT,
@@ -611,7 +626,12 @@ const CASINOS: Variant[] = [
           [130, 20, 40],
           [255, 200, 90],
         ),
-        more: [["poker", "island", [3, 5]]],
+        casino: {
+          tables: ["blackjack", "roulette", "craps"],
+          machine: "slot",
+          also: ["poker", "bar", "poker"],
+          rug: [40, 42, 96],
+        },
       },
       {
         ...place(
@@ -622,29 +642,26 @@ const CASINOS: Variant[] = [
           [40, 34, 30],
           [255, 206, 90],
         ),
-        more: [
-          ["sicbo", "island", FEW],
-          ["taxman", "corner", RARE],
-        ],
+        more: [["taxman", "corner", RARE]],
       },
     ],
   ),
   ...all(
     {
       // Marble, a fountain, and more of everything.
+      ...CAGE,
+      casino: {
+        tables: ["blackjack", "roulette", "blackjack", "craps", "sicbo"],
+        machine: "slot",
+        also: ["bar", "salon", "poker", "ring"],
+        rug: [120, 30, 48],
+      },
       list: [
         ["fountain", "island", [1, 1]],
-        ["roulette", "island", [3, 5]],
-        ["blackjack", "island", [6, 10]],
-        ["craps", "island", SOME],
-        ["poker", "island", SOME],
-        ["sicbo", "island", FEW],
-        ["moneywheel", "island", FEW],
-        ["slotring", "island", [4, 7]],
-        ["velvet", "island", SOME],
-        ["plant", "corner", SOME],
+        ["moneywheel", "corner", [1, 1]],
+        ["velvet", "corner", FEW],
+        ["plant", "wall", SOME],
         ["slot", "wall", 0.8],
-        ["slot", "rows", 0.2],
         ["safe", "back", SOME],
       ],
       goods: [
