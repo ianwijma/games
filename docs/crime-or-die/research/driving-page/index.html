@@ -15,7 +15,8 @@
   --body: "Barlow", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-#hand[hidden] { display: none; }
+#hand[hidden], #drop[hidden] { display: none; }
+#drop { position: absolute; right: 16px; bottom: 18px; }
 body { margin: 0; background: var(--night); color: var(--text); font: 17px/1.55 var(--body); }
 main { max-width: 920px; margin: 0 auto; padding-block: 28px 80px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -68,6 +69,7 @@ svg text { font: 600 23px var(--body); fill: var(--text); }
   <div id="read"></div>
   <div id="corner"><button id="again" type="button">Restart</button><button id="big" type="button">Full screen</button></div>
   <button id="hand" type="button">Handbrake</button>
+  <button id="drop" type="button" hidden>Drop trailer</button>
 </div>
 <div class="row" id="cars"></div>
 <p id="say"></p>
@@ -118,7 +120,9 @@ svg text { font: 600 23px var(--body); fill: var(--text); }
   <tr><td>Folding</td><td>The trailer never folds further than 80 degrees, so you never get stuck in a knot.</td></tr>
   <tr><td>Handbrake</td><td>None with a trailer.</td></tr>
   <tr><td>In a crash</td><td>The trailer has its own body. It swings when you hit something with its side.</td></tr>
-  <tr><td>Later</td><td>Drop the trailer and drive on without it, or back up to another one and take it along.</td></tr>
+  <tr><td>Too fast in a bend</td><td>The tail slides out, and comes back by itself.</td></tr>
+  <tr><td>Drop it</td><td>Stand still and press Drop trailer. The truck alone is much quicker.</td></tr>
+  <tr><td>Pick it up</td><td>Back up straight under the front of the trailer. It clicks on.</td></tr>
 </table></div>
 <div class="two">
   <div><h3>Where you find them</h3><ul><li>Industry and the harbour</li><li>The countryside, on the bigger roads</li><li>Highways, also past downtown</li></ul></div>
@@ -166,6 +170,7 @@ const CARS = [
   ["Box truck", 6500, 7.5, 2.4, 4.2, .52, 16.5, 22, 11, 12.5, .4, 4.5, 11, .18, 3.2, 0, "#5d8f73", 19.8, 22, "Plan ahead, then push through."],
   ["Bus", 12000, 12, 2.55, 5.9, .58, 21.5, 21, 9.5, 11, .5, 3.5, 9, .22, 2.6, 0, "#cf6a3c", 25.4, 24, "A ship. Slow to turn, hard to stop."],
   ["Truck with trailer", 26000, 6, 2.5, 3.7, .35, 22, 20, 10, 11.5, 1, 2.3, 6, .2, 2.8, 0, "#a83a34", 23, 33, "A moving wall. Swing wide, or the trailer cuts the corner."],
+  ["Truck alone", 8000, 6, 2.5, 3.7, .35, 14.5, 23, 10, 11.5, .5, 3.5, 9, .2, 2.8, 0, "#a83a34", 19.2, 29, "A short, angry brick. Back up to a trailer to take it along."],
   ["Motorbike", 230, 2.2, .8, 1.45, .5, 6.5, 38, 24, 25, .55, 17, 18, .03, 9, .15, "#e7e2ee", 7.2, 40, "The fastest way through traffic."],
 ].map((r) => {
   const [name, mass, long, wide, L, share, circle, top, gripFront, gripRear, handGrip, launch, brake, bite, steerRate, loose, colour, within, stop, words] = r;
@@ -174,7 +179,8 @@ const CARS = [
     steerRate, loose, colour, within, stop, words, minRadius: sqrt(R * R - L * L), lock: Math.asin(L / R) };
 });
 /* The trailer: from the hitch back to its axle, to its middle, and how far the hitch lies behind the middle of the truck. */
-CARS.find((c) => c.name === "Truck with trailer").trailer = { axle: 7.7, middle: 4.6, hitch: 2.1, long: 13.6, wide: 2.55, mass: 18000 };
+const TOWING = CARS.find((c) => c.name === "Truck with trailer"), ALONE = CARS.find((c) => c.name === "Truck alone");
+TOWING.trailer = { axle: 7.7, middle: 4.6, hitch: 2.1, long: 13.6, wide: 2.55, mass: 18000 };
 CARS.push({ ...CARS[0], name: "Old test car", old: true, colour: "#a06ac0", words: "The car from the earlier test, to compare. It has no handbrake." });
 
 /* The track: streets of 11, 18 and 28 metres, with blocks in between. */
@@ -258,13 +264,48 @@ function start() {
 function follow(fromX, fromY) {
   const t = car.tow, hx = car.x - cos(car.h) * t.hitch, hy = car.y - sin(car.h) * t.hitch;
   const px = t.hx ?? hx, py = t.hy ?? hy, was = t.h;
-  t.h += ((hy - py) * cos(t.h) - (hx - px) * sin(t.h)) / t.axle;
-  t.h = car.h - clamp(turnTo(t.h, car.h), -1.4, 1.4);
+  // Too fast through a bend: the tail slides out, and comes back by itself.
+  const out = t.out ?? 0, u = car.vx * cos(car.h) + car.vy * sin(car.h);
+  let line = t.h - out;
+  line += ((hy - py) * cos(line) - (hx - px) * sin(line)) / t.axle;
+  const turning = (turnTo(t.line ?? line, line) / DT) || 0, pull = abs(u * turning) / (8 * under(t.x ?? car.x, t.y ?? car.y)[0]);
+  const goal = u > 5 ? sign(turning) * clamp((pull - 1) * 1.4, 0, 1) * .44 : 0;
+  t.out = out + (goal - out) * (1 - exp(-DT / (abs(goal) > abs(out) ? .35 : .5)));
+  t.line = line;
+  t.h = car.h - clamp(turnTo(line + t.out, car.h), -1.4, 1.4);
   t.w = clamp(turnTo(was, t.h) / DT, -6, 6);
   t.hx = hx; t.hy = hy;
   t.x = hx - cos(t.h) * t.middle; t.y = hy - sin(t.h) * t.middle;
   t.vx = (car.x - fromX) / DT + t.w * sin(t.h) * t.middle; t.vy = (car.y - fromY) / DT - t.w * cos(t.h) * t.middle;
 }
+/** Leaves the trailer where it stands. */
+function drop() {
+  const t = car.tow; if (!t || hypot(car.vx, car.vy) > 2) return;
+  props.push({ x: t.x, y: t.y, h: t.h, vx: 0, vy: 0, w: 0, long: t.long, wide: t.wide, mass: t.mass, trailer: true, near: true });
+  const { x, y, h } = car; choose(ALONE); Object.assign(car, { x, y, h });
+}
+/** Where a loose trailer lies, seen from the hitch of the truck: how far off, how far to the side, and the angle. */
+function coupling(p) {
+  const t = TOWING.trailer, hx = car.x - cos(car.h) * t.hitch, hy = car.y - sin(car.h) * t.hitch;
+  const dx = hx - (p.x + cos(p.h) * t.middle), dy = hy - (p.y + sin(p.h) * t.middle);
+  return { far: hypot(dx, dy), side: abs(dy * cos(p.h) - dx * sin(p.h)), ahead: dx * cos(p.h) + dy * sin(p.h), angle: abs(turnTo(car.h, p.h)) };
+}
+/** Backing up to a trailer clicks it on. */
+function pickUp() {
+  for (const p of props) {
+    if (!p.trailer) continue;
+    const c = coupling(p);
+    if (c.far > 3) p.near = false;
+    if (spec !== ALONE || p.near || c.far > 1 || c.angle > .44) continue;
+    props.splice(props.indexOf(p), 1);
+    const { x, y, h } = car, t = p.h;
+    choose(TOWING); Object.assign(car, { x, y, h });
+    Object.assign(car.tow, { h: t, line: t, out: 0, hx: x - cos(h) * car.tow.hitch, hy: y - sin(h) * car.tow.hitch });
+    follow(x, y); return;
+  }
+}
+/** The bare back of the truck fits under a trailer. */
+const fits = (p) => { if (!p.trailer || spec !== ALONE) return false; const c = coupling(p); return c.angle < .7 && c.side < 1.4 && c.ahead > -1.5; };
 /** What the trailer hits pushes the truck too. */
 function hitTrailer(o) {
   const t = car.tow, { x, y, vx, vy } = t, f = hit(t, o);
@@ -373,12 +414,13 @@ let shake = 0;
 function world() {
   for (const w of walls) { const f = max(hit(car, w), car.tow ? hitTrailer(w) : 0); if (f > 3) shake = min(.3, f * .02); }
   for (const p of props) {
-    const f = max(hit(car, p), car.tow ? hitTrailer(p) : 0); if (f > 3) shake = min(.3, f * .02);
+    const f = max(fits(p) ? 0 : hit(car, p), car.tow ? hitTrailer(p) : 0); if (f > 3) shake = min(.3, f * .02);
     for (const w of walls) hit(p, w);
     for (const q of props) if (q !== p) hit(p, q);
     const k = exp(-2.2 * DT); p.vx *= k; p.vy *= k; p.w *= k;
     p.x += p.vx * DT; p.y += p.vy * DT; p.h += p.w * DT;
   }
+  pickUp();
   for (const c of cones) {
     const dx = c.x - car.x, dy = c.y - car.y, a = dx * cos(car.h) + dy * sin(car.h), b = dy * cos(car.h) - dx * sin(car.h);
     if (abs(a) < car.long / 2 + .3 && abs(b) < car.wide / 2 + .3) { c.vx = car.vx * 1.2; c.vy = car.vy * 1.2 + b * 3; c.down = true; }
@@ -452,12 +494,12 @@ function draw(dt) {
   for (const [x0, y0, x1, y1, colour] of grounds) { g.fillStyle = colour; g.fillRect(x0, y0, x1 - x0, y1 - y0); }
   g.drawImage(marks, 0, 0, SIZE, SIZE);
   for (const c of cones) { g.fillStyle = "#0006"; g.fillRect(c.x - .3, c.y - .25, .9, .9); g.fillStyle = c.down ? "#b5622a" : "#ff8a3a"; g.fillRect(c.x - .4, c.y - .4, .8, .8); g.fillStyle = "#fff"; g.fillRect(c.x - .15, c.y - .15, .3, .3); }
-  for (const p of props) body(p, p.colour);
+  for (const p of props) if (!p.trailer) body(p, p.colour);
   body(car, spec.colour, car.steer);
-  if (car.tow) {
-    const t = car.tow, l = t.long / 2, w = t.wide / 2;
-    // The cab sits right at the front, with its window near the nose.
-    g.save(); g.translate(car.x, car.y); g.rotate(car.h); g.fillStyle = "#1c1826"; g.fillRect(-car.long / 2, -w, car.long * .52, w * 2); g.restore();
+  if (spec.name.startsWith("Truck")) { g.save(); g.translate(car.x, car.y); g.rotate(car.h); g.fillStyle = "#1c1826"; g.fillRect(-car.long / 2, -1.27, car.long * .52, 2.54); g.fillStyle = "#5b5468"; g.fillRect(-car.long / 2, -.5, car.long * .52, 1); g.restore(); }
+  for (const t of [car.tow, ...props.filter((p) => p.trailer)]) {
+    if (!t) continue;
+    const l = t.long / 2, w = t.wide / 2;
     g.save(); g.translate(t.x, t.y); g.rotate(t.h);
     g.fillStyle = "#0008"; g.fillRect(-l + .4, -w + .5, l * 2, w * 2);
     g.fillStyle = "#cfc8bd"; g.fillRect(-l, -w, l * 2, w * 2);
@@ -499,19 +541,20 @@ function choose(c) {
   const at = car && { x: car.x, y: car.y, h: car.h };
   // A trailer needs room, so that one always starts on the wide road.
   spec = c; start(); if (at && !c.trailer) Object.assign(car, at);
-  $("hand").hidden = Boolean(c.trailer);
+  $("hand").hidden = Boolean(c.trailer); $("drop").hidden = !c.trailer;
   wasRear = null; $("say").textContent = c.words;
   for (const b of $("cars").children) b.setAttribute("aria-pressed", String(b.textContent === c.name));
 }
 for (const c of CARS) { const b = document.createElement("button"); b.type = "button"; b.textContent = c.name; b.onclick = () => { choose(c); b.blur(); }; $("cars").append(b); }
 for (const c of CARS) if (!c.old) { const r = $("list").insertRow(); for (const t of [c.name, `${Math.round(c.top * 3.6)} km/h`, `${c.stop} m`, `${c.within} m`]) r.insertCell().textContent = t; const w = document.createElement("small"); w.textContent = c.words; r.cells[0].append(w); }
+$("drop").onclick = () => { drop(); $("drop").blur(); };
 for (const k of ["slow", "line"]) $(k).onclick = (e) => { help[k] = !help[k]; e.currentTarget.setAttribute("aria-pressed", String(help[k])); e.currentTarget.blur(); };
 $("again").onclick = () => { place(); start(); m.clearRect(0, 0, marks.width, marks.height); view = { x: car.x, y: car.y, short: 60 }; $("again").blur(); };
 $("big").onclick = () => { const on = stage.classList.toggle("full"); $("big").textContent = on ? "Close" : "Full screen"; document.body.style.overflow = on ? "hidden" : ""; $("big").blur(); };
 place(); choose(CARS[0]); view.x = car.x; view.y = car.y;
 requestAnimationFrame(frame);
 /* For the automatic check. */
-window.lab = { CARS, choose, step, world, place, start, help, get car() { return car; }, get spec() { return spec; } };
+window.lab = { drop, get props() { return props; }, CARS, choose, step, world, place, start, help, get car() { return car; }, get spec() { return spec; } };
 </script>
 </body>
 </html>
