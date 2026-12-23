@@ -230,6 +230,24 @@ function strider(s: Solids, m: Machine, h: Hook) {
   if (h.load !== null) boxOf(s, h.out, 0, h.high - 3, h.load);
 }
 
+/** The two bars of a gate. They turn up on their posts. */
+function bars(s: Solids, m: Machine, works: Works) {
+  for (const side of [0, 1]) {
+    const up = (works.bars.get(`${m.key}:${side}`) ?? 0) * 1.4;
+    const b = side === 0 ? -5.5 : 1.1;
+    const [far, high] = [Math.cos(up) * 4.1, Math.sin(up) * 4.1];
+    for (let k = 0; k < 5; k++) {
+      const [p, q] = [k / 5, (k + 1) / 5];
+      s.beam(
+        [3.5, b + far * p, 1.1 + high * p],
+        [3.5, b + far * q, 1.1 + high * q],
+        0.22,
+        k % 2 === 0 ? RED : PAPER,
+      );
+    }
+  }
+}
+
 /** From 0 to 1 how much nobody works on a building site at this hour. */
 export function restAt(hour: number): number {
   const step = (from: number, to: number) => Math.min(1, Math.max(0, (hour - from) / (to - from)));
@@ -251,10 +269,11 @@ export function drawWorks(
   const rest = restAt(hour);
   for (const m of machines) {
     if (gone?.has(m.key)) continue;
-    const small = m.what === "digger" || m.what === "conveyor";
+    const small = m.what === "digger" || m.what === "conveyor" || m.what === "gate";
     if (small && height > SMALL) continue;
     s.at(m.x, m.y, m.dx, m.dy, m.floor);
-    if (m.what === "gantry") gantry(s, m, works.hookOf(m, now));
+    if (m.what === "gate") bars(s, m, works);
+    else if (m.what === "gantry") gantry(s, m, works.hookOf(m, now));
     else if (m.what === "crane") crane(s, works.hookOf(m, now, rest), now);
     else if (m.what === "strider") strider(s, m, works.hookOf(m, now));
     else if (m.what === "digger") digger(s, m, now, rest > 0.5);

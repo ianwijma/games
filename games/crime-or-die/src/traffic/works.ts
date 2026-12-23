@@ -27,6 +27,7 @@ export type MachineName =
   | "conveyor"
   | "bucketwheel"
   | "goliath"
+  | "gate"
   /** The yard crane that takes boxes from the tractors. The map does not know it. */
   | "strider";
 export interface Machine {
@@ -130,7 +131,7 @@ const SIZE: Partial<Record<SpotName, readonly [number, number]>> = {
   barge: [40, 9],
   trawler: [22, 6],
 };
-const GROUNDS = new Set<number>([PATH.quay, PATH.lot, PATH.dirt]);
+const GROUNDS = new Set<number>([PATH.quay, PATH.lot, PATH.dirt, PATH.ballast]);
 const NAMES = Object.keys(SPOT) as SpotName[];
 interface Spot {
   key: string;
@@ -169,6 +170,18 @@ export class Works {
     private readonly finder: Finder,
     private readonly hollows: Hollows | null = null,
   ) {
+    this.coasts = city.islands.map(({ shore }) => {
+      const shape: Poly = { x: [], y: [], tag: [] };
+      const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < shore.length; i += 2) {
+        const [x, y] = [shore[i] as number, shore[i + 1] as number];
+        shape.x.push(x);
+        shape.y.push(y);
+        [box[0], box[1]] = [Math.min(box[0], x), Math.min(box[1], y)];
+        [box[2], box[3]] = [Math.max(box[2], x), Math.max(box[3], y)];
+      }
+      return { shape, box };
+    });
     const all: Spot[] = [];
     city.islands.forEach((island, n) => {
       this.lay(island);
@@ -212,6 +225,9 @@ export class Works {
         later(() => this.around(s, seed, ["foreman", "builder"], [7, 10], 0.55, true));
       } else if (s.name === "bucketwheel" || s.name === "conveyor" || s.name === "goliath") {
         this.machine(s, s.name, seed, unit(seed) * SWEEP);
+      } else if (s.name === "gate") {
+        this.machine(s, "gate", seed, 0);
+        later(() => this.around(s, seed, ["guard", "guard"], [2.5, 6], 0.9, false));
       } else if (s.name === "hall") later(() => this.shed(s, seed));
       else if (s.name === "trawler") {
         later(() => this.around(s, seed, ["docker", "docker"], [4, 9], 0.7, false));
@@ -482,7 +498,7 @@ export class Works {
   private onQuay(x: number, y: number): boolean {
     const list = this.grounds.get(cellOf(x, y));
     if (!list) return false;
-    let dry = false;
+    let dry = this.onLand(x, y);
     for (const { shape, wet } of list) {
       if ((wet || !dry) && holds(shape, x, y)) {
         if (wet) return false;
@@ -491,6 +507,22 @@ export class Works {
     }
     return dry;
   }
+  /** Whether a spot lies inside a coast. A coast has thousands of points, so it is asked once per 4 m. */
+  private onLand(x: number, y: number): boolean {
+    const [i, j] = [Math.round(x / 4), Math.round(y / 4)];
+    const key = `${i},${j}`;
+    let own = this.lands.get(key);
+    if (own === undefined) {
+      own = this.coasts.some(
+        ({ shape, box }) =>
+          x > box[0] && y > box[1] && x < box[2] && y < box[3] && holds(shape, i * 4, j * 4),
+      );
+      this.lands.set(key, own);
+    }
+    return own;
+  }
+  private readonly lands = new Map<string, boolean>();
+  private readonly coasts: { shape: Poly; box: [number, number, number, number] }[];
   private readonly grounds = new Map<string, { shape: Poly; wet: boolean }[]>();
   private lay({ paths }: City["islands"][0]) {
     for (let i = 0; i < paths.kind.length; i++) {
@@ -614,6 +646,8 @@ export class Works {
       load: null,
     };
   }
+  /** Bars of gates that are up, from 0 to 1, by the key of the gate and the side. */
+  readonly bars = new Map<string, number>();
   /** Cranes that somebody works by hand, and since when nobody does any more. */
   readonly mine = new Map<string, { hook: Hook; left: number | null }>();
 
@@ -622,10 +656,11 @@ export class Works {
       const works = craneHook(m, now);
       if (rest <= 0) return works;
       // Loose in the wind, so at night they all look the same way.
-      const sway = 0.7 + 0.06 * Math.sin(now * 0.13 + m.phase);
+      const sway = 0.06 * Math.sin(now * 0.13 + m.phase);
       // Counted from where it begins, or it could suddenly be shorter the other way round.
       const from = m.dice * Math.PI * 2;
-      const far = from + modulo(sway - from + Math.PI, Math.PI * 2) - Math.PI - works.turn;
+      const wind = from + modulo(0.7 - from + Math.PI, Math.PI * 2) - Math.PI;
+      const far = wind + sway - works.turn;
       return {
         turn: works.turn + far * rest,
         out: works.out + (9 - works.out) * rest,

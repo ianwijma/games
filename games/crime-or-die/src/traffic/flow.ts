@@ -24,6 +24,7 @@ import { Carts } from "../shops/carts";
 import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
+import { Freight } from "./freight";
 import { Hollows } from "./hollows";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
 import { type Dot, Line } from "./line";
@@ -137,6 +138,8 @@ export class Body implements Mover {
   turns = 0;
   /** For an ambulance on its way: where it has to be. It keeps to its way and drives through red. */
   stop: number | null = null;
+  /** For a lorry in a yard: where it stands still, without a siren. */
+  halt: number | null = null;
   /** For cars: what it is. */
   vehicle: Vehicle | undefined;
   colour: Rgb = [200, 200, 200];
@@ -207,12 +210,14 @@ export class Flow {
   readonly hollows: Hollows;
   /** Cranes, diggers, yard tractors and who works there. */
   readonly works: Works;
+  /** Lorries that turn in at the gates of the harbour. */
+  readonly freight: Freight;
   /** Cars per kilometre of street, people per kilometre of pavement, and the hour of the day. */
   cars = 25;
   walkers = 0;
   hour = 12;
   others: Obstacle[] = [];
-  private area: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  area: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
   /** What somebody sees: nobody appears or goes in there. */
   view: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private near: Stretch[] = [];
@@ -247,6 +252,7 @@ export class Flow {
     this.decks = new Decks(city);
     this.hollows = new Hollows(city);
     this.works = new Works(city, this.finder, this.hollows);
+    this.freight = new Freight(this);
     this.rounds = new Rounds(city, this.finder, this.decks);
     this.carts = new Carts(city, this.finder);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));
@@ -266,6 +272,7 @@ export class Flow {
     this.people.clear();
     this.rescue.clear();
     this.brigade.clear();
+    this.freight.clear();
     this.crowd.clear();
     this.known.clear();
     this.near = [];
@@ -415,6 +422,7 @@ export class Flow {
     this.people.step();
     this.rescue.step();
     this.brigade.step();
+    this.freight.step();
   }
 
   /** Every lane in the area. */
@@ -450,6 +458,35 @@ export class Flow {
     return b;
   }
   private sent = 0;
+
+  /**
+   * Sends a car off its lane, `at` metres along it, over a way of its own, and back on at `back`. Says where
+   * on its way that begins, or null when it is not in that lane or is there too soon.
+   */
+  detour(b: Body, lane: Lane, at: number, way: Line, back: number): number | null {
+    const i = b.pieces.findIndex(
+      (p, k) => p.start <= b.s && b.s < (b.pieces[k + 1]?.start ?? Infinity),
+    );
+    const own = b.pieces[i];
+    if (own?.lane !== lane) return null;
+    const start = own.start + at - own.skip;
+    if (start - b.s < b.long / 2 + 22) return null;
+    b.pieces.length = i + 1;
+    b.pieces.push({ line: way, start, skip: 0 });
+    b.pieces.push({ line: lane.line, start: start + way.long, skip: back, lane });
+    for (const c of b.crossings) this.junctions.leave(b, c);
+    b.crossings = [];
+    this.extend(b);
+    return start;
+  }
+  /** Whether a piece of a lane is empty, but for one. */
+  isFree(b: Body, line: Line, from: number, to: number): boolean {
+    for (let s = from; s < to; s += 1.6) {
+      line.locate(s, this.spot);
+      if (this.crowd.hit(this.spot.x, this.spot.y, 1.1, (who) => who === b)) return false;
+    }
+    return true;
+  }
 
   /** Puts everybody in the crowd again. */
   private mark() {
@@ -541,8 +578,9 @@ export class Flow {
       const { to } = b.service.phases[b.phase] as Phase;
       limit = Math.min(limit, Math.sqrt(2 * brake * 0.75 * Math.max(0, to - b.s)) + 0.06);
     }
-    if (b.stop !== null) {
-      const left = b.stop - b.s;
+    const stop = b.halt ?? b.stop;
+    if (stop !== null) {
+      const left = stop - b.s;
       limit = left < 0.3 ? 0 : Math.min(limit, Math.sqrt(2 * brake * 0.75 * left) + 0.06);
     }
     if (v > limit) pull = Math.min(pull, (limit - v) / TICK, -0.01);

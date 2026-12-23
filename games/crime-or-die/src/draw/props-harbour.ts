@@ -153,7 +153,7 @@ export const HARBOUR = {
         s.box([1.6, 1.7], [b - 0.5, b + 0.5], [1.2, 2.2], WARM, PATTERN.light);
       }
       s.box([-3, 3], [-9, 9], [4.6, 5.2], STEEL, PATTERN.ribs);
-      for (const b of [-5.4, 1.2]) s.box([3.4, 3.6], [b, b + 4], [1, 1.2], RED, PATTERN.stripes);
+      for (const b of [-5.5, 1.1]) s.box([3.3, 3.7], [b - 0.2, b + 0.2], [0, 1.3], RED);
     },
     glow: [255, 220, 160, 100, 22, 0],
   },
