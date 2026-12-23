@@ -76,9 +76,7 @@ class Plot {
   private clear(a: number, b: number, r: number): boolean {
     return this.taken.every((t) => {
       const [x, y] = [a - t.a, b - t.b];
-      return (
-        Math.abs(x * t.c + y * t.s) > t.w + r || Math.abs(y * t.c - x * t.s) > t.d + r
-      );
+      return Math.abs(x * t.c + y * t.s) > t.w + r || Math.abs(y * t.c - x * t.s) > t.d + r;
     });
   }
 
@@ -88,7 +86,8 @@ class Plot {
   }
   has(a: number, b: number, r = 1): boolean {
     return [-1, 1].every(
-      (s) => holds(this.land, ...this.at(a + s * r, b)) && holds(this.land, ...this.at(a, b + s * r)),
+      (s) =>
+        holds(this.land, ...this.at(a + s * r, b)) && holds(this.land, ...this.at(a, b + s * r)),
     );
   }
   /** `turn` in quarters: 0 looks along `a`, 1 along `b`. */
@@ -162,7 +161,12 @@ class Plot {
       for (let k = 0; k < places; k++) {
         for (const t of [PARKING.place / 2, PARKING.row - PARKING.place / 2]) {
           if (rng.next() < full)
-            this.put("car", a - w / 2 + (k + 0.5) * PARKING.wide, top + t, rng.next() < 0.5 ? 1 : 3);
+            this.put(
+              "car",
+              a - w / 2 + (k + 0.5) * PARKING.wide,
+              top + t,
+              rng.next() < 0.5 ? 1 : 3,
+            );
         }
       }
       if (r % 2 === 0) for (const s of [-0.5, 0.5]) this.put("lamp", a + s * w, top + 8, 1);
@@ -297,7 +301,14 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
   "domed-villa": (p) => {
     p.floor(PATH.grass);
     p.put("domedvilla", 0, p.side * 0.25, 0, 0, 12);
-    p.line([[0, p.side * 0.25 - 10], [0, -p.side]], 7, PATH.paved);
+    p.line(
+      [
+        [0, p.side * 0.25 - 10],
+        [0, -p.side],
+      ],
+      7,
+      PATH.paved,
+    );
     p.disc(0, -p.side * 0.45, Math.min(10, p.side * 0.3), PATH.paved);
     p.put("fountain", 0, -p.side * 0.45);
     for (const s of [-1, 1]) {
@@ -308,15 +319,35 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       p.put("car", s * 5, -p.side * 0.8, 1);
     }
     const edge = inset(p.land, () => 1.4);
-    p.out.stroke(edge.x.map((x, i): Point => [x, edge.y[i] as number]), true, 0.8, PATH.hedge);
+    p.out.stroke(
+      edge.x.map((x, i): Point => [x, edge.y[i] as number]),
+      true,
+      0.8,
+      PATH.hedge,
+    );
   },
   library: (p) => {
     p.floor(PATH.clearing);
     for (const s of [-1, 1]) {
-      p.line([[-p.half, s * p.side], [p.half, -s * p.side]], 4, PATH.paved);
+      p.line(
+        [
+          [-p.half, s * p.side],
+          [p.half, -s * p.side],
+        ],
+        4,
+        PATH.paved,
+      );
       for (const t of [-1, 1]) {
         const [w, d] = [Math.min(40, p.half * 0.62), Math.min(26, p.side * 0.56)];
-        p.build(p.fresh(["courtyard-block", "office-court"]), s * (p.half - w / 2 - 3), t * (p.side - d / 2 - 3), w, d, 14, t > 0 ? 2 : 0);
+        p.build(
+          p.fresh(["courtyard-block", "office-court"]),
+          s * (p.half - w / 2 - 3),
+          t * (p.side - d / 2 - 3),
+          w,
+          d,
+          14,
+          t > 0 ? 2 : 0,
+        );
       }
     }
     const r = Math.min(20, p.side * 0.5);
@@ -344,7 +375,15 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       if (deep <= 11) continue;
       for (const t of [-0.5, 0.5]) {
         const [w, turn] = [p.half * 0.8, s > 0 ? 2 : 0];
-        p.build(p.fresh(["warehouse", "warehouse-row"]), t * p.half, s * (p.side - deep / 2 - 2), w, deep, 7, turn);
+        p.build(
+          p.fresh(["warehouse", "warehouse-row"]),
+          t * p.half,
+          s * (p.side - deep / 2 - 2),
+          w,
+          deep,
+          7,
+          turn,
+        );
       }
     }
     // From one end of the block to the other, as if the rest was torn down long ago.
@@ -353,7 +392,15 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       for (const s of [-1, 1]) {
         const roll = p.rng.next();
         const name: SpotName =
-          roll < 0.3 ? "car" : roll < 0.45 ? "wreck" : roll < 0.6 ? "tyres" : roll < 0.8 ? "pallet" : "barrel";
+          roll < 0.3
+            ? "car"
+            : roll < 0.45
+              ? "wreck"
+              : roll < 0.6
+                ? "tyres"
+                : roll < 0.8
+                  ? "pallet"
+                  : "barrel";
         p.put(name, a + p.rng.range(-3, 3), s * p.rng.range(10, 15), p.rng.int(4));
       }
     }
@@ -366,14 +413,29 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     const a = p.half * 0.55;
     p.rect(a - 13, a + 13, -p.side * 0.75, -p.side * 0.05, PATH.rubber, 4);
     for (const s of [-1, 1]) p.put("playset", a + s * 6, -p.side * 0.4, s > 0 ? 1 : 0);
-    p.line([[0, p.side * 0.35 - 7], [0, -p.side]], 3, PATH.paved);
-    for (let k = 0; k < 9; k++) p.put("tree", p.rng.range(-p.half + 4, p.half - 4), -p.side * p.rng.range(0, 0.2));
+    p.line(
+      [
+        [0, p.side * 0.35 - 7],
+        [0, -p.side],
+      ],
+      3,
+      PATH.paved,
+    );
+    for (let k = 0; k < 9; k++)
+      p.put("tree", p.rng.range(-p.half + 4, p.half - 4), -p.side * p.rng.range(0, 0.2));
   },
   "car-on-a-pole": (p) => {
     p.floor(PATH.lot);
     const a = -p.half * 0.5;
     p.put("carpole", a, -p.side * 0.4, 0, 0, 3);
-    p.build(p.fresh(["warehouse", "distribution-hall"]), p.half * 0.35, p.side * 0.5, p.half * 1.05, Math.min(22, p.side * 0.8), 8);
+    p.build(
+      p.fresh(["warehouse", "distribution-hall"]),
+      p.half * 0.35,
+      p.side * 0.5,
+      p.half * 1.05,
+      Math.min(22, p.side * 0.8),
+      8,
+    );
     for (let k = 0; k < (p.half * p.side) / 60; k++) {
       const roll = p.rng.next();
       p.put(
@@ -384,18 +446,39 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       );
     }
     const wall = inset(p.land, () => 1);
-    p.out.stroke(wall.x.map((x, i): Point => [x, wall.y[i] as number]), true, 0.2, PATH.fence);
+    p.out.stroke(
+      wall.x.map((x, i): Point => [x, wall.y[i] as number]),
+      true,
+      0.2,
+      PATH.fence,
+    );
   },
   bandstand: (p) => {
     p.floor(PATH.clearing);
     p.frame(["terrace", "twin-house"], 8, 44);
     const r = Math.min(p.half, p.side) * 0.82;
-    for (const s of [-1, 1]) p.line([[-p.half, s * p.side], [p.half, -s * p.side]], 3, PATH.paved);
+    for (const s of [-1, 1])
+      p.line(
+        [
+          [-p.half, s * p.side],
+          [p.half, -s * p.side],
+        ],
+        3,
+        PATH.paved,
+      );
     p.disc(0, 0, r, PATH.paved);
     p.disc(0, 0, r - 3.2, PATH.grass);
     p.disc(0, 0, r * 0.55, PATH.flowers);
     p.disc(0, 0, r * 0.4, PATH.paved);
-    for (const s of [-1, 1]) p.line([[0, s * r], [0, 0]], 3, PATH.paved);
+    for (const s of [-1, 1])
+      p.line(
+        [
+          [0, s * r],
+          [0, 0],
+        ],
+        3,
+        PATH.paved,
+      );
     p.put("bandstand", 0, 0, 0, 0, 5);
     p.round("tree", r + 5, 14);
     p.round("bench", r - 4.4, 8, 1, 0.5);
@@ -419,9 +502,18 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       const [b0, b1] = s > 0 ? [gap, end] : [-end, -gap];
       p.cars(-p.half + 11, p.half - 11, b0, b1, 0.55);
       // The garages have a flat roof, high enough to land on from the next one.
-      p.build("parking-garage", s * (w / 2 + (p.half - w / 2) / 2), 0, Math.min(58, p.half - w / 2 - 20), Math.min(70, d * 0.8), 13, 0);
+      p.build(
+        "parking-garage",
+        s * (w / 2 + (p.half - w / 2) / 2),
+        0,
+        Math.min(58, p.half - w / 2 - 20),
+        Math.min(70, d * 0.8),
+        13,
+        0,
+      );
       p.put("billboard", s * (p.half - 14), -end + 1, 2);
-      for (let a = -w / 2; a <= w / 2; a += 12) p.put(p.rng.next() < 0.6 ? "tree" : "lamp", a, s * (d / 2 + 7), 1);
+      for (let a = -w / 2; a <= w / 2; a += 12)
+        p.put(p.rng.next() < 0.6 ? "tree" : "lamp", a, s * (d / 2 + 7), 1);
     }
   },
   "tower-crane": (p) => {
@@ -432,14 +524,29 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     p.rect(-w, w, -0.4, 0.4, PATH.fence);
     p.put("crane", -w - 5, d * 0.4);
     p.put("crane", w * 0.5, -d - 5);
-    for (let k = 0; k < 3; k++) p.put("gravel", p.rng.range(-p.half + 14, p.half - 14), p.side - 9, 0, 0, 7);
+    for (let k = 0; k < 3; k++)
+      p.put("gravel", p.rng.range(-p.half + 14, p.half - 14), p.side - 9, 0, 0, 7);
     for (let k = 0; k < 18; k++) {
       const s = p.rng.next() < 0.5 ? -1 : 1;
-      const name = (["digger", "truck", "pallet", "pipes", "container", "pallet"] as const)[p.rng.int(6)];
-      p.put(name as SpotName, p.rng.range(-p.half + 6, p.half - 6), s * p.rng.range(d + 7, p.side - 4), p.rng.int(4), 0, 3);
+      const name = (["digger", "truck", "pallet", "pipes", "container", "pallet"] as const)[
+        p.rng.int(6)
+      ];
+      p.put(
+        name as SpotName,
+        p.rng.range(-p.half + 6, p.half - 6),
+        s * p.rng.range(d + 7, p.side - 4),
+        p.rng.int(4),
+        0,
+        3,
+      );
     }
     const wall = inset(p.land, () => 0.8);
-    p.out.stroke(wall.x.map((x, i): Point => [x, wall.y[i] as number]), true, 0.25, PATH.fence);
+    p.out.stroke(
+      wall.x.map((x, i): Point => [x, wall.y[i] as number]),
+      true,
+      0.25,
+      PATH.fence,
+    );
   },
   racecourse: (p) => {
     p.floor(PATH.grass);
@@ -472,9 +579,21 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     for (const u of [-34, 34]) p.put("grandstand", u, front, 1, 0, 5);
     for (let u = -a + 30; u < a - 24; u += 24) if (Math.abs(u) > 78) p.put("tree", u, front + 2);
     p.cars(-p.half + 5, p.half * 0.3, -p.side + 2, front - 11, 0.5);
-    for (let k = 0; k < 3; k++) p.build(k === 1 ? "farmhouse" : "barn", p.half * 0.55 + k * 26 - 10, -p.side + 13, 22, 12, 5);
-    for (let k = 0; k < 14; k++) p.put(p.rng.next() < 0.5 ? "bush" : "tree", p.rng.range(-a * 0.5, a * 0.7), shift + p.rng.range(-b * 0.5, b * 0.5));
-    p.out.along(moved(oval(-5)).map(([u, v]) => p.at(u, v)), true, 46, 0, SPOT.lamp);
+    for (let k = 0; k < 3; k++)
+      p.build(k === 1 ? "farmhouse" : "barn", p.half * 0.55 + k * 26 - 10, -p.side + 13, 22, 12, 5);
+    for (let k = 0; k < 14; k++)
+      p.put(
+        p.rng.next() < 0.5 ? "bush" : "tree",
+        p.rng.range(-a * 0.5, a * 0.7),
+        shift + p.rng.range(-b * 0.5, b * 0.5),
+      );
+    p.out.along(
+      moved(oval(-5)).map(([u, v]) => p.at(u, v)),
+      true,
+      46,
+      0,
+      SPOT.lamp,
+    );
   },
   "film-tank": (p) => {
     p.floor(PATH.lot);
@@ -482,12 +601,27 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     const [w, d] = [p.half * 0.72, p.side * 0.78];
     for (const s of [-1, 1]) {
       for (const t of [-1, 1]) {
-        p.build(p.fresh(["distribution-hall", "saw-tooth-hall"]), s * (p.half - w / 2 - 3), t * (p.side - d / 2 - 3), w, d, 13, t > 0 ? 2 : 0);
+        p.build(
+          p.fresh(["distribution-hall", "saw-tooth-hall"]),
+          s * (p.half - w / 2 - 3),
+          t * (p.side - d / 2 - 3),
+          w,
+          d,
+          13,
+          t > 0 ? 2 : 0,
+        );
       }
     }
     for (let k = 0; k < 14; k++) {
       const name = (["truck", "car", "crate", "spool", "car"] as const)[p.rng.int(5)] as SpotName;
-      p.put(name, p.rng.range(-p.half + 5, p.half - 5), p.rng.range(-4, 4) * (p.side / 40), p.rng.int(4), 0, 3);
+      p.put(
+        name,
+        p.rng.range(-p.half + 5, p.half - 5),
+        p.rng.range(-4, 4) * (p.side / 40),
+        p.rng.int(4),
+        0,
+        3,
+      );
     }
   },
   goliath: (p) => {
@@ -527,11 +661,32 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     p.floor(PATH.grass);
     p.out.path(blob(...p.at(0, 0), Math.min(p.side * 0.7, 26), p.rng), PATH.rock);
     p.put("lighthouse", 0, 0);
-    p.line([[0, 0], [0, -p.side]], 3, PATH.planks);
+    p.line(
+      [
+        [0, 0],
+        [0, -p.side],
+      ],
+      3,
+      PATH.planks,
+    );
     for (const s of [-1, 1]) {
-      p.rect(s * p.half * 0.62 - 13, s * p.half * 0.62 + 13, -p.side * 0.8, p.side * 0.8, PATH.quay, 5);
+      p.rect(
+        s * p.half * 0.62 - 13,
+        s * p.half * 0.62 + 13,
+        -p.side * 0.8,
+        p.side * 0.8,
+        PATH.quay,
+        5,
+      );
       for (let b = -p.side * 0.62; b < p.side * 0.7; b += 8) {
-        p.put(p.rng.next() < 0.7 ? "boat" : "cabin", s * p.half * 0.62 + p.rng.range(-4, 4), b, 0, 0, 4);
+        p.put(
+          p.rng.next() < 0.7 ? "boat" : "cabin",
+          s * p.half * 0.62 + p.rng.range(-4, 4),
+          b,
+          0,
+          0,
+          4,
+        );
       }
       for (let k = 0; k < 4; k++) p.put("boulder", s * p.rng.range(9, 24), p.rng.range(-16, 16));
     }
@@ -547,11 +702,24 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       for (const s of [-1, 1]) {
         const [a0, a1] = s < 0 ? [-p.half + 2, -16] : [16, p.half - 2];
         if (a1 - a0 < 12) continue;
-        p.rect(a0, a1, b + 1.5, b + step - 1, kinds[(k + (s > 0 ? 2 : 0)) % kinds.length] as number);
+        p.rect(
+          a0,
+          a1,
+          b + 1.5,
+          b + step - 1,
+          kinds[(k + (s > 0 ? 2 : 0)) % kinds.length] as number,
+        );
         p.rect(a0, a1, b, b + 0.9, PATH.rock);
       }
     }
-    p.line([[0, -p.side], [0, p.side]], 5, PATH.dirt);
+    p.line(
+      [
+        [0, -p.side],
+        [0, p.side],
+      ],
+      5,
+      PATH.dirt,
+    );
     // One mill for every hundred metres.
     const mills = clamp(Math.round(p.side / 50), 1, 4);
     for (let k = 0; k < mills; k++) {
@@ -571,7 +739,9 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     );
     const far = rays.map((_, k) => {
       const near = [-2, -1, 0, 1, 2].map((d) => rays[(k + d + corners) % corners] as number);
-      return Math.min(rays[k] as number, near.reduce((a, b) => a + b, 0) / 5) * p.rng.range(0.94, 1);
+      return (
+        Math.min(rays[k] as number, near.reduce((a, b) => a + b, 0) / 5) * p.rng.range(0.94, 1)
+      );
     });
     const [r, squeeze] = [least - 9, clamp(p.half / p.side, 1, 1.5)];
     // The same uneven edge at every level, smaller each time.
@@ -585,7 +755,10 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     for (let k = 0; k < levels; k++) {
       const [top, foot] = [ring(1 - k * 0.24), ring(1 - k * 0.24 - 0.045)];
       const [d0, d1] = [Math.round(k * deep * 4), Math.round((k + 1) * deep * 4)];
-      p.out.path({ x: foot.map((q) => q[0]), y: foot.map((q) => q[1]), tag: foot.map(() => d1) }, PATH.pit);
+      p.out.path(
+        { x: foot.map((q) => q[0]), y: foot.map((q) => q[1]), tag: foot.map(() => d1) },
+        PATH.pit,
+      );
       top.forEach((q, i) => {
         const j = (i + 1) % top.length;
         const quad = [q, top[j], foot[j], foot[i]] as Point[];
@@ -604,7 +777,10 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       };
       const [from, to] = [1.02 - k * 0.24, 1 - k * 0.24 - 0.17];
       const way = [spot(from, -5), spot(from, 5), spot(to, 5), spot(to, -5)];
-      p.out.path({ x: way.map((c) => c[0]), y: way.map((c) => c[1]), tag: [d0, d0, d1, d1] }, PATH.pit);
+      p.out.path(
+        { x: way.map((c) => c[0]), y: way.map((c) => c[1]), tag: [d0, d0, d1, d1] },
+        PATH.pit,
+      );
     }
     const bottom = -levels * deep;
     p.put("bucketwheel", 0, 0, 1, bottom, 8);
@@ -613,12 +789,18 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       const level = 1 + p.rng.int(levels);
       const part = level === levels ? p.rng.range(0.12, 0.4) : 1 - level * 0.24 + 0.09;
       const roll = p.rng.next();
-      const name: SpotName = roll < 0.34 ? "truck" : roll < 0.6 ? "digger" : roll < 0.8 ? "boulder" : "gravel";
+      const name: SpotName =
+        roll < 0.34 ? "truck" : roll < 0.6 ? "digger" : roll < 0.8 ? "boulder" : "gravel";
       if (level < levels && name === "gravel") continue;
       p.put(name, cos(t) * r * part * squeeze, sin(t) * r * part, p.rng.int(4), -level * deep, 3);
     }
     const wall = inset(p.land, () => 2);
-    p.out.stroke(wall.x.map((x, i): Point => [x, wall.y[i] as number]), true, 0.2, PATH.fence);
+    p.out.stroke(
+      wall.x.map((x, i): Point => [x, wall.y[i] as number]),
+      true,
+      0.2,
+      PATH.fence,
+    );
   },
 };
 

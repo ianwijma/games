@@ -199,11 +199,9 @@ export function layDistricts(
   quarters.forEach((q, k) => {
     const number = plan.index + k * islands;
     const trait = TRAITS[(start + number * STRIDE) % TRAITS.length] as string;
-    const words = (
-      THEMES[q.theme]?.words ??
-      plain[q.zone] ??
-      "Side Cross Corner End Hill"
-    ).split(" ");
+    const words = (THEMES[q.theme]?.words ?? plain[q.zone] ?? "Side Cross Corner End Hill").split(
+      " ",
+    );
     const round = Math.floor(number / TRAITS.length);
     const again = round === 0 ? "" : `${AGAIN[(round - 1) % AGAIN.length]} `;
     q.name = `${again}${trait} ${words[rng.int(words.length)]}`;

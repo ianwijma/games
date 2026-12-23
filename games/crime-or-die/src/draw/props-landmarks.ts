@@ -56,7 +56,8 @@ export const LANDMARKS = {
       const c = one([PINK, SKY, YELLOW] as Colour[], dice);
       const d = one([SKY, PINK, WARM] as Colour[], dice);
       s.box([-3, 3], [-13, 13], [0, 7], DARK);
-      for (const b of [-11, -4, 4, 11]) s.box([-0.8, 0.8], [b - 0.6, b + 0.6], [7, 31], STEEL, PATTERN.lattice);
+      for (const b of [-11, -4, 4, 11])
+        s.box([-0.8, 0.8], [b - 0.6, b + 0.6], [7, 31], STEEL, PATTERN.lattice);
       s.box([-1.2, 1.2], [-13, 13], [10, 20], c, PATTERN.light);
       s.box([-1.3, 1.3], [-10, 10], [12, 18], DARK);
       s.box([-1.4, 1.4], [-8.6, 8.6], [13.4, 16.6], d, PATTERN.light);
@@ -74,7 +75,9 @@ export const LANDMARKS = {
       s.box([-19, 19], [-11, 11], [13, 14], PAPER);
       s.box([-7, 7], [-14, 14], [0, 14], STONE, PATTERN.windows);
       s.gable([-7.4, 7.4], [-14.4, 14.4], [14, 18], ROOF);
-      for (const b of [-13.6, 13.6]) for (const a of [-5, -1.7, 1.7, 5]) s.box([a - 0.6, a + 0.6], [b - 0.6, b + 0.6], [0, 12], PAPER);
+      for (const b of [-13.6, 13.6])
+        for (const a of [-5, -1.7, 1.7, 5])
+          s.box([a - 0.6, a + 0.6], [b - 0.6, b + 0.6], [0, 12], PAPER);
       s.round(0, 0, 8.4, [14, 19], STONE, PATTERN.windows);
       dome(s, 0, 0, 8.6, 19, 9, COPPER);
       s.round(0, 0, 1.6, [28, 31], PAPER);
@@ -96,7 +99,8 @@ export const LANDMARKS = {
         [24, -3.5],
         [20.5, 0],
         [27.5, 0],
-      ] as const) s.box([a - 1.6, a + 1.6], [b - 1.6, b + 1.6], [28, 31], WARM, PATTERN.light);
+      ] as const)
+        s.box([a - 1.6, a + 1.6], [b - 1.6, b + 1.6], [28, 31], WARM, PATTERN.light);
       s.box([21.8, 26.2], [-2.2, 2.2], [32, 36], COPPER);
       s.box([23.4, 24.6], [-0.6, 0.6], [36, 41], COPPER);
     },
@@ -137,7 +141,8 @@ export const LANDMARKS = {
   marketroof: {
     big: true,
     solids: (s) => {
-      for (const a of [-24, -12, 0, 12, 24]) for (const b of [-11, 0, 11]) s.box([a - 0.3, a + 0.3], [b - 0.3, b + 0.3], [0, 8], DARK);
+      for (const a of [-24, -12, 0, 12, 24])
+        for (const b of [-11, 0, 11]) s.box([a - 0.3, a + 0.3], [b - 0.3, b + 0.3], [0, 8], DARK);
       for (let k = -2; k <= 2; k++) {
         const c: Colour = k % 2 === 0 ? [206, 74, 62] : [226, 190, 120];
         s.gable([k * 12 - 6, k * 12 + 6], [-14, 14], [8, 12.6], c, PATTERN.ribs);
@@ -156,7 +161,8 @@ export const LANDMARKS = {
       s.box([-4, 4], [-4.4, 4.4], [6, 7], [98, 54, 46]);
       s.box([-6.05, 6.05], [-4.8, 4.8], [7, 9.4], BRICK);
       s.box([-6.05, 6.05], [-3.6, 3.6], [9.4, 9.6], [104, 92, 96]);
-      for (const b of [-4.6, 4.6]) s.box([-6.05, 6.05], [b - 0.3, b + 0.3], [9.4, 10.6], [172, 104, 84]);
+      for (const b of [-4.6, 4.6])
+        s.box([-6.05, 6.05], [b - 0.3, b + 0.3], [9.4, 10.6], [172, 104, 84]);
       for (const b of [-0.8, 0.8]) s.box([-6.05, 6.05], [b - 0.1, b + 0.1], [9.6, 9.8], STEEL);
     },
   },
@@ -191,7 +197,9 @@ export const LANDMARKS = {
       s.box([-4, 4], [-1.8, 1.8], [17.4, 19], c);
       s.box([-1.9, 1.6], [-1.6, 1.6], [19, 20.4], GLASS);
       s.box([-1.6, 1.3], [-1.6, 1.6], [20.4, 20.6], c);
-      for (const a of [-2.6, 2.6]) for (const b of [-1.9, 1.9]) s.box([a - 0.8, a + 0.8], [b - 0.25, b + 0.25], [16.8, 18.2], DARK);
+      for (const a of [-2.6, 2.6])
+        for (const b of [-1.9, 1.9])
+          s.box([a - 0.8, a + 0.8], [b - 0.25, b + 0.25], [16.8, 18.2], DARK);
     },
     glow: [255, 200, 120, 130, 20, 0],
   },
@@ -204,7 +212,14 @@ export const LANDMARKS = {
         const t = (k / 8) * Math.PI * 2;
         s.round(Math.cos(t) * 4.6, Math.sin(t) * 4.6, 0.2, [1.1, 5], PAPER);
       }
-      for (let k = 0; k < 5; k++) s.round(0, 0, 6 - k * 1.2, [5 + k * 0.8, 5.9 + k * 0.8], k % 2 === 0 ? COPPER : [112, 182, 160]);
+      for (let k = 0; k < 5; k++)
+        s.round(
+          0,
+          0,
+          6 - k * 1.2,
+          [5 + k * 0.8, 5.9 + k * 0.8],
+          k % 2 === 0 ? COPPER : [112, 182, 160],
+        );
       s.box([-0.15, 0.15], [-0.15, 0.15], [9, 11], YELLOW);
     },
     glow: [255, 220, 150, 120, 14, 0],
@@ -213,7 +228,13 @@ export const LANDMARKS = {
   grandstand: {
     big: true,
     solids: (s) => {
-      for (let k = 0; k < 5; k++) s.box([-6 + k * 2.2, 5], [-30, 30], [k * 2, k * 2 + 2], k % 2 === 0 ? CONCRETE : [168, 78, 78]);
+      for (let k = 0; k < 5; k++)
+        s.box(
+          [-6 + k * 2.2, 5],
+          [-30, 30],
+          [k * 2, k * 2 + 2],
+          k % 2 === 0 ? CONCRETE : [168, 78, 78],
+        );
       s.box([5, 8], [-30, 30], [0, 13], PAPER, PATTERN.windows);
       for (let b = -28; b <= 28; b += 14) s.beam([6, b, 13], [-5, b, 15.4], 0.5, STEEL);
       s.box([-7, 8], [-31, 31], [15.4, 16], [206, 74, 62]);
