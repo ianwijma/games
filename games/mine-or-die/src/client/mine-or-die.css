@@ -1578,11 +1578,33 @@ body:has(.mod-menu-joins) .join-banner {
   text-align: center;
 }
 
-/* The options menu of a building: a small dark panel near it, over a scrim that closes it. */
+/*
+ * The options menu of a building: a small dark panel near it, over a scrim that closes it. The area
+ * covers the board and its padding leaves out the HUD row, the hotbar and the safe areas. A spacer as
+ * tall as the held point is deep pushes the menu down; when the menu does not fit, the spacer shrinks
+ * and the menu slides up. So it stays whole at every size, also when the phone is turned.
+ */
+.mod-opts-area {
+  --opts-top: calc(max(8px, env(safe-area-inset-top, 0px)) + 68px);
+  --opts-left: max(8px, env(safe-area-inset-left, 0px));
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  padding: var(--opts-top) max(8px, env(safe-area-inset-right, 0px))
+    calc(var(--mod-hotbar) + env(safe-area-inset-bottom, 0px) + 14px) var(--opts-left);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.mod-opts-area::before {
+  content: "";
+  flex: 0 1 max(0px, calc(var(--opts-y) + 18px - var(--opts-top)));
+}
+
 .mod-opts-scrim {
   position: absolute;
   inset: 0;
-  z-index: 15;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1590,8 +1612,11 @@ body:has(.mod-menu-joins) .join-banner {
 }
 
 .mod-opts {
-  position: absolute;
-  z-index: 16;
+  position: relative;
+  flex: none;
+  width: 200px;
+  max-height: 100%;
+  margin-left: clamp(0px, calc(var(--opts-x) - 100px - var(--opts-left)), calc(100% - 200px));
   display: flex;
   flex-direction: column;
   gap: 6px;
