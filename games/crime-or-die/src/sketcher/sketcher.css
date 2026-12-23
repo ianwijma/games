@@ -204,8 +204,9 @@
   flex: none;
   color: var(--soft);
 }
-.cos-row select {
+.cos .cos-row select {
   flex: none;
+  width: 160px;
   min-height: 36px;
 }
 .cos-gap {

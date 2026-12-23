@@ -347,6 +347,16 @@ describe("drawing", () => {
     expect(erase(cross, 200, 3, 5)?.roads).toEqual([cross.roads[1]]);
     expect(erase(cross, 200, 200, 5)).toBeNull();
   });
+  test("erase takes a landmark or a river too", () => {
+    const more: Sketch = {
+      ...cross,
+      landmarks: [{ kind: "torii", x: 200, y: 200, turn: 0 }],
+      rivers: [{ line: [-300, -400, -300, 400], wide: 20 }],
+    };
+    expect(erase(more, 205, 200, 5)?.landmarks).toEqual([]);
+    expect(erase(more, -292, 200, 5)?.rivers).toEqual([]);
+    expect(erase(more, 200, 300, 5)).toBeNull();
+  });
 });
 
 describe("a real place", () => {
