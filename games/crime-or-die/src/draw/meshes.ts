@@ -456,7 +456,7 @@ function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {
   const mood = (u.seed % 97) / 97;
   putSign(
     signs,
-    u.kind.sign,
+    u.title.sign,
     ...at(mid, -1.05),
     [u.ux, u.uy],
     3.8,

@@ -4,6 +4,7 @@ import { HITCH } from "../drive/vehicles";
 import { heightAt, ROAD, type Terrain } from "../map/index";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
+import { drawCart } from "./carts";
 import { drawPerson } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawLeft, drawRound } from "./rounds";
@@ -17,7 +18,7 @@ const LIGHTS: Record<"green" | "amber" | "red", Colour> = {
 };
 
 /** From higher than this only the main boxes of a car are drawn, and no people. In metres of map on screen. */
-const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK] = [420, 150, 520];
+const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK, NO_CARTS] = [420, 150, 520, 300];
 
 export class Life {
   readonly solids: Solids;
@@ -47,6 +48,12 @@ export class Life {
       drawRound(this, r, now, height > PLAIN_CARS, under);
     }
     for (const r of flow.rounds.left) if (on(r.x, r.y, 12)) drawLeft(this, r);
+    if (height < NO_CARTS) {
+      const { carts } = flow;
+      for (const c of carts.near(view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4)) {
+        drawCart(this, c, carts.smashed.has(c.key), now, people && height < PLAIN_FOLK);
+      }
+    }
     if (height < 700) this.signals(flow, now, on);
     if (!people || height > NO_FOLK) return;
     const plain = height > PLAIN_FOLK;

@@ -3,6 +3,7 @@
  * wall you hardly see anything. All words are on one sheet, so a whole street of neon is one call.
  */
 import { SHOP_KINDS } from "../shops/kinds";
+import { ownSign } from "../shops/names";
 import type { Packer } from "./gl";
 import type { Colour } from "./solids";
 
@@ -101,7 +102,7 @@ interface Cell {
   h: number;
   rows: string[];
 }
-const [WIDE, HIGH] = [256, 512];
+const [WIDE, HIGH] = [512, 512];
 /** Whether the font has every letter of a word. */
 export const canWrite = (word: string): boolean => [...word].every((c) => c in FONT);
 const CELLS = new Map<string, Cell>();
@@ -119,8 +120,10 @@ function rowsOf(word: string): string[] {
     CELLS.set(name, { x, y, w, h, rows });
     x += w + 1;
   };
-  for (const word of new Set([...SHOP_KINDS.map((k) => k.sign), ...WORDS])) put(word, rowsOf(word));
+  const shops = SHOP_KINDS.flatMap((k) => [k.sign, ...(k.family?.owners ?? []).map(ownSign)]);
+  for (const word of new Set([...shops, ...WORDS])) put(word, rowsOf(word));
   for (const [name, rows] of Object.entries(ICONS)) put(`:${name}`, rows.split(" "));
+  if (y + 12 > HIGH) throw new Error("The sheet with signs is full");
 }
 
 /** Red holds the letters, green the edge of light round them. */

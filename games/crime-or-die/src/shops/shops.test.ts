@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { canWrite } from "../draw/signs";
-import { defaults, Finder, makeCity } from "../map/index";
+import { defaults, Finder, makeCity, ZONES } from "../map/index";
 import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
 import { layoutOf, passes, type Room } from "./layout";
+import { titleFor } from "./names";
+import { HIGH_END } from "./special";
 import { unitsOf } from "./units";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -29,6 +31,24 @@ describe("the shops", () => {
       expect(canWrite(k.sign), k.sign).toBe(true);
       expect(k.goods.length, k.name).toBeGreaterThan(1);
       for (const g of k.goods) expect(g.price, g.name).toBeGreaterThan(0);
+    }
+  });
+
+  it("of one family each have a name of their own, that fits on the front", () => {
+    const family = SHOP_KINDS.filter((k) => k.family);
+    expect(family.length).toBeGreaterThanOrEqual(16);
+    for (const kind of family) {
+      const names = new Set<string>();
+      for (let seed = 0; seed < 200; seed++) {
+        const { name, slogan, sign } = titleFor(kind, seed);
+        expect(titleFor(kind, seed).name).toBe(name);
+        expect(name).not.toMatch(/[{}]/);
+        expect(slogan.length, name).toBeGreaterThan(5);
+        expect(sign.length, sign).toBeLessThanOrEqual(11);
+        expect(canWrite(sign), sign).toBe(true);
+        names.add(name);
+      }
+      expect(names.size, kind.name).toBeGreaterThan(11);
     }
   });
 
@@ -123,6 +143,16 @@ describe("the shops", () => {
     }
     expect(open).toBeGreaterThan(3000);
     // A normal city has every kind, or nearly.
-    expect(kinds.size).toBeGreaterThanOrEqual(30);
+    expect(kinds.size / SHOP_KINDS.length).toBeGreaterThan(0.93);
+    // Whoever sells handbags of three thousand does it where the money is.
+    const rich = [...finder.everyHouse()]
+      .flatMap((h) => unitsOf(city, h))
+      .filter((u) => HIGH_END.some((k) => k.id === u.kind.id));
+    expect(new Set(rich.map((u) => u.kind.id)).size).toBeGreaterThanOrEqual(12);
+    const zones = rich.map(
+      (u) => ZONES[city.islands[u.house.island]?.buildingZone[u.house.index] ?? -1],
+    );
+    const good = zones.filter((z) => z === "rich-side" || z === "downtown").length;
+    expect(good / zones.length).toBeGreaterThan(0.85);
   });
 });

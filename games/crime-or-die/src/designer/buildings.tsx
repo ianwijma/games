@@ -97,7 +97,7 @@ export function Buildings({ view, onClose }: { view: CityView; onClose: () => vo
         ))}
       </select>
       <p>
-        <strong>{unit ? unit.kind.name : "No open shop"}</strong>
+        <strong>{unit ? unit.title.name : "No open shop"}</strong>
         <span>
           {Math.round(h.width)} × {Math.round(h.depth)} m, {Math.round(h.height)} m high · {at + 1}{" "}
           of {list.length}

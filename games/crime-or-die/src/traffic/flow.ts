@@ -26,6 +26,7 @@ import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./jun
 import { type Dot, Line } from "./line";
 import { People, type Walker } from "./people";
 import { type Junction, type Lane, Roads, type Stretch, type Turn } from "./roads";
+import { Carts } from "../shops/carts";
 import { Rounds } from "./rounds";
 
 export interface Area {
@@ -189,6 +190,7 @@ export class Flow {
   time = 0;
   /** Tractors at work and boats. */
   readonly rounds: Rounds;
+  readonly carts: Carts;
   /** Where roads go over water. */
   readonly decks: Decks;
   /** Cars per kilometre of street, people per kilometre of pavement, and the hour of the day. */
@@ -228,6 +230,7 @@ export class Flow {
     this.people = new People(this);
     this.decks = new Decks(city);
     this.rounds = new Rounds(city, this.finder, this.decks);
+    this.carts = new Carts(city, this.finder);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));
   }
 

@@ -4,7 +4,11 @@
  * things. The names and the ideas are in docs/crime-or-die/research/31-shops-and-interiors.md.
  */
 import type { ZoneName } from "../map/index";
-import { chainsOf } from "./chains";
+import { CHAINS } from "./chains";
+import { FAMILY } from "./family";
+import type { Family } from "./names";
+import { BOTTLES, GREEN, HIGH_END } from "./special";
+import { made } from "./variant";
 
 export type Rgb = readonly [number, number, number];
 
@@ -156,6 +160,8 @@ export interface ShopKind {
   guests: readonly [number, number];
   things: readonly Fixture[];
   goods: readonly Goods[];
+  /** Every one of them has a name of its own, made from this. */
+  family?: Family;
 }
 
 const WARM: Rgb = [1.06, 0.95, 0.82];
@@ -175,7 +181,7 @@ const MIXED: Rgb[] = [
 ];
 const item = (name: string, price: number, does: Effect = "bag"): Goods => ({ name, price, does });
 
-/** Shops of one owner. The chains in `chains.ts` are made from these. */
+/** The shops all others are made from: `chains.ts`, `family.ts` and `special.ts`. */
 const OWN: ShopKind[] = [
   {
     id: "guns",
@@ -1722,7 +1728,14 @@ const OWN: ShopKind[] = [
   },
 ];
 
-export const SHOP_KINDS: ShopKind[] = [...OWN, ...chainsOf(OWN)];
+export const SHOP_KINDS: ShopKind[] = [
+  ...OWN,
+  ...made(CHAINS, OWN, 1.5),
+  ...made(FAMILY, OWN, 1.2),
+  ...made(HIGH_END, OWN, 1.2),
+  ...made(BOTTLES, OWN, 1),
+  ...made(GREEN, OWN, 0.35),
+];
 
 export const shopKind = (id: string): ShopKind =>
   SHOP_KINDS.find((k) => k.id === id) ?? (SHOP_KINDS[0] as ShopKind);

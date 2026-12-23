@@ -5,6 +5,7 @@ import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
+import { VENDORS } from "../shops/carts";
 import { type Goods, SHOP_KINDS } from "../shops/kinds";
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run"> = {
@@ -106,7 +107,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         damage: car?.damage ?? 0,
         score: world.score,
         swims,
-        shop: world.inside?.unit.kind ?? null,
+        shop: world.inside?.unit.title ?? world.cart()?.vendor ?? null,
         goods: world.offer()?.goods ?? [],
         bag: world.bag.length,
         board: world.board(),
@@ -228,6 +229,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             onChange={(e) => {
               const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
               if (stop) world?.visitStop(stop[0]);
+              else if (e.target.value.startsWith("cart-")) world?.visitCart(e.target.value);
               else world?.visit(e.target.value);
               e.target.blur();
             }}
@@ -237,6 +239,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
               {STOPS.map(([system, label]) => (
                 <option key={system} value={`stop-${system}`}>
                   {label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Food carts">
+              {VENDORS.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
                 </option>
               ))}
             </optgroup>

@@ -24,6 +24,7 @@ import {
   turnTo,
 } from "../drive/car";
 import { colourOf, HITCH, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { type Cart, cartSize } from "../shops/carts";
 import { type Choice, type Departure, Travels, type Vehicles } from "./travel";
 import {
   BUILDING_STRIDE,
@@ -196,6 +197,7 @@ export class World {
     y: Infinity,
     walls: [] as Box[],
     kerbs: [] as Kerb[],
+    carts: [] as Cart[],
     rails: [] as Box[],
   };
   private readonly shadow = new Body(-1e9, "car", 4.5, 1.9, 0);
@@ -388,7 +390,11 @@ export class World {
         });
       }
     }
-    this.near = { x, y, walls, kerbs, rails: this.railsNear(x, y) };
+    const { carts: all } = this.flow;
+    const carts = all
+      .near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)
+      .filter((c) => !all.smashed.has(c.key));
+    this.near = { x, y, walls, kerbs, carts, rails: this.railsNear(x, y) };
   }
 
   /** The railings of the bridges close by. They stop a car, but not somebody in the water below. */
@@ -473,12 +479,40 @@ export class World {
     return unit;
   }
 
+  /** The food cart they stand at. */
+  cart(): Cart | null {
+    const { hero } = this;
+    if (hero.car || hero.down > 0 || hero.swims || this.inside || this.travels?.now) return null;
+    for (const c of this.near.carts) {
+      const [long, wide] = cartSize(c.vendor);
+      const [ex, ey] = [hero.x - c.x, hero.y - c.y];
+      const a = Math.abs(ex * c.dx + ey * c.dy) - long / 2;
+      const b = Math.abs(ey * c.dx - ex * c.dy) - wide / 2;
+      if (Math.max(a, b) < 1.5) return c;
+    }
+    return null;
+  }
+  /** Puts them before the closest cart of a kind. */
+  visitCart(id: string): boolean {
+    const { hero } = this;
+    const c = this.flow.carts.closest(id, hero.x, hero.y);
+    if (!c) return false;
+    if (this.travels) this.travels.now = null;
+    this.inside = null;
+    const off = cartSize(c.vendor)[1] / 2 + 0.9;
+    const [x, y] = [c.x - c.dy * off, c.y + c.dx * off];
+    Object.assign(hero, { x, y, dx: c.dy, dy: -c.dx, v: 0, car: null });
+    return true;
+  }
+
   /** What they can buy from here. */
   offer(): { shop: string; slogan: string; goods: readonly Goods[] } | null {
     const { inside, hero } = this;
+    const { vendor } = this.cart() ?? {};
+    if (vendor) return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods };
     if (!inside?.canPay(inside.toRoom(hero.x, hero.y))) return null;
-    const { name, slogan, goods } = inside.unit.kind;
-    return { shop: name, slogan, goods };
+    const { title, kind } = inside.unit;
+    return { shop: title.name, slogan: title.slogan, goods: kind.goods };
   }
 
   /** Buys number so much of the shop they are in. False when they cannot pay for it. */
@@ -970,6 +1004,7 @@ export class World {
       const v = k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
       out.push(this.boxOfKerb(k, v));
     }
+    out.push(...this.near.carts.map(boxOfCart));
     for (const c of this.loose) out.push(c, ...(c.trailer ? [c.trailer] : []));
     out.push(...this.trailers, ...this.tractors(x, y).map(boxOfTractor));
     for (const b of this.flow.bodies) {
@@ -1007,6 +1042,16 @@ export class World {
     for (const w of [...this.near.walls, ...this.near.rails]) {
       hurt(collide(car, w), 0);
       if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
+    }
+    for (const c of [...this.near.carts]) {
+      if (v < 2 || !inBox(car, c.x, c.y, 0.9)) continue;
+      // Lunch is over.
+      this.flow.carts.smashed.add(c.key);
+      this.near.carts = this.near.carts.filter((o) => o !== c);
+      this.effects.push({ kind: "shout", x: c.x, y: c.y, since: this.now, size: 1 });
+      this.shake = Math.min(0.35, this.shake + 0.12);
+      const keep = car.mass > 5000 ? 0.97 : 0.85;
+      [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
     }
     for (const k of [...this.near.kerbs]) {
       if (Math.abs(k.x - car.x) + Math.abs(k.y - car.y) > car.long + 7) continue;
@@ -1259,5 +1304,11 @@ export function pushOut(b: Box, x: number, y: number, r: number): [number, numbe
   const [ma, md] = oa < od ? [(Math.sign(a) || 1) * oa, 0] : [0, (Math.sign(d) || 1) * od];
   return [x + ma * c - md * s, y + ma * s + md * c];
 }
+
+const boxOfCart = (c: Cart): Box => {
+  const [long, wide] = cartSize(c.vendor);
+  const dir = Math.atan2(c.dy, c.dx);
+  return { x: c.x, y: c.y, dir, long, wide, vx: 0, vy: 0, spin: 0, mass: 0 };
+};
 
 export { BUILDING_STRIDE, ZONES };

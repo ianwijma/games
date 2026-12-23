@@ -16,6 +16,7 @@ import {
   type ZoneName,
 } from "../map/index";
 import { SHOP_KINDS, type ShopKind } from "./kinds";
+import { type Title, titleFor } from "./names";
 
 /** One shop: a rectangle in a building with its front on the street. */
 export interface Unit {
@@ -23,6 +24,8 @@ export interface Unit {
   key: string;
   house: House;
   kind: ShopKind;
+  /** What this one is called, and the word on its front. */
+  title: Title;
   /** The left end of the front, seen from the street. `ux, uy` runs along it, inwards is (-uy, ux). */
   x: number;
   y: number;
@@ -137,7 +140,7 @@ function place(
   ).map(([a, b]) => heightAt(city.terrain, ...at(a, b)));
   if (Math.max(...heights) - Math.min(...heights) > LEVEL) return null;
   const key = `${house.island}:${house.index}:${number}`;
-  return { key, house, kind, x, y, ux, uy, wide, deep, seed };
+  return { key, house, kind, title: titleFor(kind, seed), x, y, ux, uy, wide, deep, seed };
 }
 
 /** A kind that fits. `made`: only one that belongs in this design. Never one the building has already. */

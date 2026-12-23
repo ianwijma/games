@@ -2,43 +2,11 @@
  * The big chains: jokes on real ones, with a room that looks like you expect. Each starts from a shop of
  * `kinds.ts` and says only what is different. Never a real name, and never a real logo.
  */
-import type { Fixture, Goods, Rgb, ShopKind } from "./kinds";
+import type { Fixture, Rgb } from "./kinds";
+import { bag, snack, type Variant, WHITE } from "./variant";
 
-type Look = Partial<
-  Pick<
-    ShopKind,
-    | "floor"
-    | "wall"
-    | "tones"
-    | "light"
-    | "things"
-    | "zones"
-    | "fits"
-    | "only"
-    | "wide"
-    | "deep"
-    | "till"
-    | "staffRoom"
-    | "staff"
-    | "guests"
-  >
->;
-interface Chain extends Look {
-  /** The shop it is made from. */
-  like: string;
-  id: string;
-  name: string;
-  slogan: string;
-  sign: string;
-  colours: readonly [Rgb, Rgb];
-  goods: readonly Goods[];
-}
-
-const snack = (name: string, price: number): Goods => ({ name, price, does: "snack" });
-const bag = (name: string, price: number): Goods => ({ name, price, does: "bag" });
-const WHITE: Rgb = [250, 250, 250];
 const RED: Rgb = [206, 28, 36];
-const CHAINS: Chain[] = [
+export const CHAINS: Variant[] = [
   // --- Food ---
   {
     like: "chicken",
@@ -176,6 +144,7 @@ const CHAINS: Chain[] = [
     floor: { colour: [176, 180, 188], pattern: "tiles" },
     wall: [58, 112, 168],
     tones: [[214, 50, 50], [40, 90, 160], WHITE],
+    zones: { downtown: 4, suburbs: 4, "poor-side": 4, "leisure-coast": 3, waterfront: 2 },
     goods: [snack("Large with everything", 14), snack("Box, no questions", 5)],
   },
   {
@@ -490,6 +459,7 @@ const CHAINS: Chain[] = [
     name: "Nick'd",
     slogan: "Just took it.",
     sign: "NICK'D",
+    zones: { downtown: 4, "rich-side": 4, "leisure-coast": 1.4, suburbs: 1 },
     colours: [[12, 12, 14], WHITE],
     floor: { colour: [70, 70, 76], pattern: "plain" },
     wall: [34, 34, 40],
@@ -613,15 +583,3 @@ const CHAINS: Chain[] = [
     ],
   },
 ];
-
-/** Compared with the shops of one owner: how often a chain opens. */
-const POPULAR = 1.5;
-
-export function chainsOf(own: readonly ShopKind[]): ShopKind[] {
-  return CHAINS.map(({ like, ...chain }) => {
-    const base = own.find((k) => k.id === like) as ShopKind;
-    const kind: ShopKind = { ...base, ...chain };
-    const zones = Object.entries(kind.zones).map(([zone, w]) => [zone, w * POPULAR]);
-    return { ...kind, zones: Object.fromEntries(zones) };
-  });
-}
