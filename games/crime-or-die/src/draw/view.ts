@@ -1171,6 +1171,13 @@ export class CityView {
   private under(): { x: number; y: number; z: number; reach: number } | null {
     const { play } = this;
     if (!play || play.inside) return null;
+    const { run } = play.machines;
+    if (run) {
+      // Their own crane is in the way of everything below its hook.
+      const at = play.focus();
+      const arm = run.machine.what === "crane" ? 38 : 15;
+      return { x: at.x, y: at.y, z: heightAt(this.terrain, at.x, at.y) + arm, reach: 15 };
+    }
     const { x, y, car } = play.hero;
     const z = play.travels?.level?.high ?? heightAt(this.terrain, x, y) + play.hero.h;
     return { x, y, z, reach: car ? 2.5 : 5 };
@@ -1210,7 +1217,8 @@ export class CityView {
     }
     this.enter(play, passed);
     const { hero } = play;
-    const [vx, vy] = hero.car ? [hero.car.vx, hero.car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
+    const at = play.focus();
+    const { vx, vy } = at;
     const short = ((reachOf(play) * numberOf(this.look, "play-distance")) / 100) * this.zoom;
     const goal = short * Math.max(1, 1 / wide);
     const { camera } = this;
@@ -1225,10 +1233,10 @@ export class CityView {
     const ahead = Math.min(short * (hero.car ? 0.38 : 0.12), speed * (hero.car ? 0.75 : 0.3));
     const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
     // To another shop or stop the camera jumps along, instead of flying over the whole city.
-    const jumped = Math.hypot(hero.x - camera.x, hero.y - camera.y) > 120;
+    const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;
     const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
-    camera.x += (hero.x + vx * look - camera.x) * pull;
-    camera.y += (hero.y + vy * look - camera.y) * pull;
+    camera.x += (at.x + vx * look - camera.x) * pull;
+    camera.y += (at.y + vy * look - camera.y) * pull;
     const { level } = play.travels ?? {};
     // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
     const low = Math.min(0, hero.h);

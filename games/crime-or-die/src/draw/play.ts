@@ -45,6 +45,7 @@ function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean)
     clock,
     steer: c.steer,
     damage: c.damage,
+    arm: c.arm,
     rider: mine,
   };
   if (c.trailer) {
@@ -340,6 +341,26 @@ export function drawPlay(life: Life, world: World, clock: number) {
     e.kind === "blast" ? blast(life, flow, e, world.now) : small(s, e, world.now);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
   if (hero.car) return;
+  const { run } = world.machines;
+  if (run) {
+    // They sit in the cab. A round of light on the ground shows where the hook comes down.
+    const { x, y } = world.focus();
+    const o = s.at(x, y, 1, 0);
+    const wide = world.machines.holds ? 2.6 : 1.6;
+    for (let k = 0; k < 8; k++) {
+      const way = (k / 8) * Math.PI * 2 + clock * 0.6;
+      const [a, b] = [Math.cos(way) * wide, Math.sin(way) * wide];
+      o.box(
+        [a - 0.16, a + 0.16],
+        [b - 0.16, b + 0.16],
+        [0.06, 0.12],
+        [255, 214, 90],
+        PATTERN.light,
+      );
+    }
+    life.glow(x, y, wide * 5, [255, 214, 120, 60 + 90 * life.dark]);
+    return;
+  }
   const state = stateOf(hero);
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   // In the water only the head and shoulders stick out.
@@ -418,6 +439,8 @@ export function reachOf(world: World): number {
     if (mall) return 24;
     return Math.min(26, Math.max(18, Math.max(wide, deep) * 1.2));
   }
+  // From the cab of a crane you look out over the whole place.
+  if (world.machines.run) return 48;
   if (!car) return 20;
   const big = car.trailer ? 1.35 : car.long > 6.9 ? 1.15 : 1;
   return (44 + Math.min(1, speedOf(car) / 38) * 14) * big;

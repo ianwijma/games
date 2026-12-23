@@ -29,6 +29,9 @@ interface Seen {
   car: string | null;
   speed: number;
   near: string | null;
+  /** A crane they can climb into, and whether they sit in one now. */
+  crane: string | null;
+  working: boolean;
   /** What their vehicle can do besides driving. */
   special: string | null;
   trailer: boolean;
@@ -120,6 +123,8 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         car: car?.vehicle.label ?? null,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         near: world.within()?.label ?? null,
+        crane: world.crane()?.label ?? null,
+        working: world.machines.run !== null,
         special: world.special(),
         trailer: Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
         damage: car?.damage ?? 0,
@@ -271,13 +276,25 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
               ? `${seen.speed} km/h`
               : (seen?.ride?.title ??
                 seen?.shop?.name ??
-                (seen?.station ? "Station" : seen?.swims ? "Swimming" : "On foot"))}
+                (seen?.working
+                  ? "In the crane"
+                  : seen?.station
+                    ? "Station"
+                    : seen?.swims
+                      ? "Swimming"
+                      : "On foot"))}
           </strong>
           <span>
             {seen?.car ??
               seen?.ride?.next ??
               seen?.shop?.slogan ??
-              (fingers ? "Drag to walk, further to run" : "WASD to walk, Shift to run")}
+              (seen?.working
+                ? fingers
+                  ? "Drag to move the hook"
+                  : "WASD moves the hook, hold Space to lower it"
+                : fingers
+                  ? "Drag to walk, further to run"
+                  : "WASD to walk, Shift to run")}
           </span>
         </p>
         {inCar && seen.damage > 5 && (
@@ -411,6 +428,12 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             {!fingers && <kbd>F</kbd>} {seen.special}
           </button>
         )}
+        {!inCar && !seen?.near && (seen?.working || seen?.crane) && (
+          <button type="button" onClick={() => world?.use()}>
+            {!fingers && !seen.choices.length && <kbd>E</kbd>}{" "}
+            {seen.working ? "Climb down" : `Work the ${seen.crane}`}
+          </button>
+        )}
         {(inCar || seen?.near) && (
           <button type="button" onClick={() => world?.use()}>
             {!fingers && !seen?.choices.length && <kbd>E</kbd>}{" "}
@@ -433,7 +456,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             }}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {inCar ? "Hand­brake" : "Run"}
+            {inCar ? "Hand­brake" : seen?.working ? "Lower" : "Run"}
           </button>
         )}
       </footer>

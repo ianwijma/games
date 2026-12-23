@@ -23,7 +23,15 @@ import {
   type Trailer,
   turnTo,
 } from "../drive/car";
-import { colourOf, HITCH, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import {
+  boxPaint,
+  colourOf,
+  HITCH,
+  type Rgb,
+  TRUCKS,
+  type Vehicle,
+  vehicleOf,
+} from "../drive/vehicles";
 import {
   BUILDING_STRIDE,
   type City,
@@ -58,6 +66,7 @@ import { Piers } from "../traffic/piers";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { APART, EARTH_RAMP, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { lowers, Machines } from "./machines";
 import { Mess } from "./mess";
 import { farmer, ridersOf } from "./riders";
 import { type Choice, type Departure, Travels, type Vehicles } from "./travel";
@@ -86,6 +95,8 @@ export interface Loose extends Car {
   vh: number;
   /** A wreck that was hosed down. */
   doused: boolean;
+  /** For a digger: how far its arm is turned while it swings, in radians. */
+  arm?: number | undefined;
 }
 /** A trailer that nobody pulls. */
 export interface Dropped extends Trailer {
@@ -161,6 +172,8 @@ interface Kerb {
   h: number;
   /** What it is made of, for the pieces that fly when a car drives through it. */
   made?: string | undefined;
+  /** For containers: how many stand on top of each other. */
+  box?: number | undefined;
 }
 /** By the setting that counts them on the street, and by their name on a place of their own. */
 const MADE: Record<string, string> = {
@@ -239,7 +252,6 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.wreck]: [4, 2],
   [SPOT.tank]: [10.5, 10.5],
   [SPOT.silo]: [4.4, 4.4],
-  [SPOT.digger]: [4, 3],
   [SPOT.pump]: [1.4, 1],
   [SPOT.fountain]: [FOUNTAIN, FOUNTAIN / 2],
   [SPOT.statue]: [3.2, 3.2],
@@ -321,6 +333,8 @@ export class World {
   private readonly piers: Piers;
   private readonly floors: Floors;
   private readonly fences: Fences;
+  /** Cranes they work themselves, and what a forklift carries. */
+  readonly machines: Machines;
   private readonly shores: { poly: Poly; box: [number, number, number, number] }[];
   private readonly rivers: { stream: Stream; box: [number, number, number, number] }[];
   /** The walls and small things near the hero, looked up again when they moved on. */
@@ -349,6 +363,13 @@ export class World {
     this.piers = new Piers(flow.city);
     this.floors = new Floors(flow.hollows, flow.decks);
     this.fences = fencesOf(flow.city);
+    this.machines = new Machines({
+      works: flow.works,
+      time: () => flow.time,
+      loose: () => this.loose,
+      free: (px, py, h) => this.liftable(px, py, h),
+      ground: (px, py) => this.floors.at(px, py, 0.5)?.z ?? 0,
+    });
     this.travels = vehicles && new Travels(flow.city, vehicles);
     this.totals = measure(this.city.islands);
     const boxOf = (xy: ArrayLike<number>, stride: number) => {
@@ -436,6 +457,7 @@ export class World {
       [SPOT.tractor]: () => "clodhopper",
       [SPOT.bus]: () => "citybus",
       [SPOT.truck]: truck,
+      [SPOT.digger]: () => "moleclaw",
       // An ordinary car, as in the car parks of the suburbs.
       [SPOT.car]: () => undefined,
     };
@@ -469,6 +491,8 @@ export class World {
           size: block,
           h: Math.min(0, at(4)),
           made: MADE_SPOT[kind],
+          // As many on top of each other as in `draw/props.ts`.
+          box: kind === SPOT.container ? (dice < 0.5 ? 1 : dice < 0.86 ? 2 : 3) : undefined,
         };
         const list = this.spots.get(key);
         if (list) list.push(own);
@@ -1152,12 +1176,180 @@ export class World {
     return car;
   }
 
+  // --- Working a machine ---
+
+  /** What a hook or a fork finds at a spot, `h` metres up: it comes loose there. */
+  private liftable(x: number, y: number, h: number): Loose | null {
+    for (const k of this.near.kerbs) {
+      if (Math.abs(k.x - x) + Math.abs(k.y - y) > 16) continue;
+      if (k.what === "car") {
+        const v = k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
+        if (inBox(this.boxOfKerb(k, v), x, y, 0.3) && touches(k.h + v.high, h)) {
+          return this.unpark(k);
+        }
+      } else if (k.box) {
+        const pile = vehicleOf(`steelbox${k.box}`);
+        if (inBox(this.boxOfKerb(k, pile), x, y, 0.3) && touches(pile.high, h)) {
+          return this.unstack(k);
+        }
+      }
+    }
+    if (h > 4) return null;
+    for (const b of this.flow.bodies) {
+      if (!b.vehicle || b.kind === "tram" || Math.abs(b.x - x) + Math.abs(b.y - y) > 16) continue;
+      if (boxesOf(b).some((box) => inBox(box, x, y, 0.3))) return this.outOfTraffic(b);
+    }
+    return null;
+  }
+  /** Containers that stood still until now. What lies below the top one stays behind. */
+  private unstack(k: Kerb): Loose {
+    this.take(k);
+    this.near.walls = this.near.walls.filter((w) => Math.hypot(w.x - k.x, w.y - k.y) > 0.1);
+    return this.offPile(k.box ?? 1, k.dice, k.x, k.y, Math.atan2(k.dy, k.dx));
+  }
+  private offPile(levels: number, dice: number, x: number, y: number, dir: number): Loose {
+    const add = (n: number, paint: number) => {
+      const box = this.free(vehicleOf(`steelbox${n}`), boxPaint(dice, paint), dice, x, y, dir);
+      box.driven = false;
+      return box;
+    };
+    if (levels > 1) add(levels - 1, 1);
+    const top = add(1, levels);
+    top.h = (levels - 1) * 2.6;
+    return top;
+  }
+
+  /** Something heavy that comes down on whatever is below it. */
+  private crush(car: Loose, hard: number) {
+    const box = { ...car, long: car.long + 0.4, wide: car.wide + 0.4 };
+    for (const w of this.flow.people.walkers) {
+      if (!inBox(box, w.x, w.y, 0.2) || Math.abs(w.low - car.h) > APART) continue;
+      const [dx, dy] = [w.x - car.x, w.y - car.y];
+      const far = Math.hypot(dx, dy) || 1;
+      this.flow.people.hit(w, (dx / far) * 12, (dy / far) * 12);
+      this.mess.splash(w.x, w.y, dx, dy);
+    }
+    for (const b of [...this.flow.bodies]) {
+      if (b.vehicle && b.kind !== "tram" && boxesOf(b).some((o) => overlap(box, o))) {
+        this.outOfTraffic(b);
+      }
+    }
+    for (const k of [...this.near.kerbs]) {
+      if (!inBox(box, k.x, k.y, 0.5)) continue;
+      if (k.what === "car") this.unpark(k);
+      else if (k.what === "loose") {
+        this.take(k);
+        this.mess.shatter(k.x, k.y, 1, 1, k.made ?? "metal");
+      }
+    }
+    for (const o of this.loose) {
+      if (o === car || Math.abs(o.h - car.h) > 4 || !overlap(box, o)) continue;
+      o.damage = Math.min(100, o.damage + (hard * car.mass) / (o.mass * 0.35 + 400));
+    }
+    const { hero } = this;
+    if (!hero.car && !this.inside && inBox(box, hero.x, hero.y, 0.3)) this.runOver(car, 6, 3);
+    this.effects.push({ kind: "glass", x: car.x, y: car.y, since: this.now, size: 1 });
+    this.flow.people.alarm(car.x, car.y, 14);
+    const spot = this.focus();
+    const close = 1 - Math.min(1, Math.hypot(spot.x - car.x, spot.y - car.y) / 60);
+    this.shake = Math.max(this.shake, Math.min(0.6, (hard * car.mass * close) / 90000));
+  }
+
+  /** Where the camera has to look: at who plays, or at the hook of the crane they work. */
+  focus(): { x: number; y: number; vx: number; vy: number } {
+    const { hero, machines } = this;
+    const { run } = machines;
+    if (run) {
+      const [x, y] = machines.spot();
+      return { x, y, vx: run.vx, vy: run.vy };
+    }
+    const { x, y, car, dx, dy, v } = hero;
+    return car ? { x, y, vx: car.vx, vy: car.vy } : { x, y, vx: dx * v, vy: dy * v };
+  }
+
+  private wasSpecial = false;
+  /** The button for what a machine does, once for every push. */
+  private act(wish: Wish) {
+    const { machines, hero } = this;
+    const pushed = wish.special === true && !this.wasSpecial;
+    this.wasSpecial = wish.special === true;
+    if (machines.run) {
+      if (pushed) machines.letGo();
+      return;
+    }
+    if (!hero.car) {
+      machines.letGo();
+      return;
+    }
+    if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
+    machines.follow(hero.car);
+    if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
+  }
+
+  /** The arm of a digger goes round once and takes along whatever stands there. */
+  private swing(car: Loose, pushed: boolean) {
+    if (car.arm === undefined) {
+      if (!pushed || car.damage >= 100) return;
+      car.arm = 0;
+    }
+    const before = car.arm;
+    car.arm += 4.6 * STEP;
+    if (car.arm >= Math.PI * 2) {
+      car.arm = undefined;
+      return;
+    }
+    const spot = (turn: number, out: number) => {
+      const [c, s] = [Math.cos(car.dir + turn), Math.sin(car.dir + turn)];
+      return { x: car.x + c * out, y: car.y + s * out, vx: -s * 13, vy: c * 13 };
+    };
+    // Every tenth of a turn is close enough for something as wide as a bucket.
+    if (Math.floor(before * 5) === Math.floor(car.arm * 5)) return;
+    for (const out of [3.2, 5]) {
+      const { x, y, vx, vy } = spot(car.arm, out);
+      for (const w of this.flow.people.walkers) {
+        if (Math.hypot(w.x - x, w.y - y) > 1.3 || Math.abs(w.low - car.h) > APART) continue;
+        if (this.flow.people.hit(w, vx, vy)) this.mess.splash(w.x, w.y, vx, vy);
+      }
+      for (const k of [...this.near.kerbs]) {
+        const far = Math.hypot(k.x - x, k.y - y);
+        if (far > 3.4 || Math.abs(k.h - car.h) > APART) continue;
+        if (k.what === "car") this.unpark(k);
+        else if (k.what === "loose" && far < 1.5) {
+          this.take(k);
+          if (k.pole) this.mess.topple(k.x, k.y, vx, vy);
+          else this.mess.shatter(k.x, k.y, vx, vy, k.made ?? "metal");
+        }
+      }
+      for (const b of [...this.flow.bodies]) {
+        if (b.vehicle && b.kind !== "tram" && Math.hypot(b.x - x, b.y - y) < b.long / 2 + 1) {
+          this.outOfTraffic(b);
+        }
+      }
+      for (const o of this.loose) {
+        if (o === car || Math.abs(o.h - car.h) > APART || !inBox(o, x, y, 0.8)) continue;
+        const push = Math.min(0.8, 1500 / o.mass);
+        [o.vx, o.vy] = [o.vx + vx * push, o.vy + vy * push];
+        o.spin += push * 2;
+        o.damage = Math.min(100, o.damage + 14 * push);
+        this.effects.push({ kind: "glass", x, y, since: this.now, size: 1 });
+        this.shake = Math.max(this.shake, 0.16);
+      }
+    }
+  }
+
   // --- Getting in and out ---
 
+  /** The crane they can climb into from here. */
+  crane(): ReturnType<Machines["near"]> {
+    const { x, y, car, down, z } = this.hero;
+    if (car || down > 0 || z > 0 || this.inside || this.travels?.now) return null;
+    return this.machines.run ? null : this.machines.near(x, y);
+  }
   /** What they could get into from here. */
   within(): { label: string; get: () => Loose | null } | null {
     const { x, y, car, down, z } = this.hero;
     if (car || down > 0 || z > 0 || this.inside || this.travels?.now) return null;
+    if (this.machines.run) return null;
     let [best, least] = [null as { label: string; get: () => Loose | null } | null, 1.9];
     const try_ = (b: Box, label: string, get: () => Loose | null) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
@@ -1169,6 +1361,7 @@ export class World {
     };
     const { h } = this.hero;
     for (const c of this.loose) {
+      if (Machines.isBox(c)) continue;
       if (c.damage < 100 && Math.abs(c.h - h) < APART) try_(c, c.vehicle.label, () => c);
     }
     for (const r of this.tractors(x, y)) {
@@ -1200,7 +1393,11 @@ export class World {
 
   /** Gets into the car next to them, or out of the one they are in. */
   use(): boolean {
-    const { hero } = this;
+    const { hero, machines } = this;
+    if (machines.run) {
+      machines.stop();
+      return true;
+    }
     if (hero.car) return this.getOut();
     // At a stop the same key gets you on or off.
     const [first] = this.choices();
@@ -1209,6 +1406,12 @@ export class World {
       return true;
     }
     const near = this.within();
+    const crane = near ? null : this.crane();
+    if (crane) {
+      machines.start(crane.machine);
+      [hero.v, hero.dx, hero.dy] = [0, crane.machine.dx, crane.machine.dy];
+      return true;
+    }
     const car = near?.get();
     if (!car) return false;
     // Whoever drove it is pulled out. The others get out by themselves, unless you drive off.
@@ -1294,7 +1497,8 @@ export class World {
     const { hero } = this;
     this.now += STEP;
     this.shake *= Math.exp(-STEP * 12);
-    this.lookRound(hero.car?.x ?? hero.x, hero.car?.y ?? hero.y);
+    const spot = this.focus();
+    this.lookRound(spot.x, spot.y);
     this.floors.ramps = this.rampsNear(hero.x, hero.y);
     // Indoors the floor is that of the street, and who was sent somewhere else begins there again.
     const sent = Math.hypot(hero.x - this.was.x, hero.y - this.was.y) > 6;
@@ -1307,21 +1511,27 @@ export class World {
     if (!this.inside) this.lifting = null;
     if (sent || hero.car || hero.z > 0) [this.climbing, this.above] = [null, 0];
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y));
+    if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
       this.steer(hero.car, wish);
+    } else if (this.machines.run) {
+      const [ax, ay, push] = this.towards(wish);
+      this.machines.step(ax, ay, push, lowers(wish));
     } else if (this.lifting) this.carry(wish);
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // On a platform or on board nothing on the street can touch them.
     else if (!this.travel(wish)) this.walk(wish);
-    for (const c of this.loose) if (c !== hero.car) this.roll(c);
+    this.act(wish);
+    for (const c of [...this.loose]) if (c !== hero.car && !this.machines.has(c)) this.roll(c);
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
       this.empties(c);
     }
     this.jet = null;
-    if (wish.special && hero.car && hero.car.damage < 100 && this.special()) this.spray(hero.car);
+    const cannon = hero.car?.vehicle.name === "fire-engine" ? hero.car : null;
+    if (wish.special && cannon && cannon.damage < 100) this.spray(cannon);
     this.blaze();
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
@@ -1740,7 +1950,10 @@ export class World {
     const hard = this.floors.settle(car, fx, fy);
     if (car.trailer) Object.assign(car.trailer, { h: car.h });
     if (hard < 5) return;
-    car.damage = Math.min(100, car.damage + harm(hard * 0.8, car.mass, 0) * 0.5);
+    if (hard > 6 && car !== this.hero.car) this.crush(car, hard);
+    // From as high as a crane nothing drives on.
+    const deep = hard > 9 ? (hard - 9) ** 1.5 * 5 : 0;
+    car.damage = Math.min(100, car.damage + harm(hard * 0.8, car.mass, 0) * 0.5 + deep);
     if (car === this.hero.car) this.shake = Math.max(this.shake, Math.min(0.5, hard * 0.03));
   }
 
@@ -1842,7 +2055,9 @@ export class World {
       }
     }
     this.ram(car, hurt);
-    for (const o of this.loose) if (o !== car) this.meet(car, o, hurt);
+    for (const o of [...this.loose]) {
+      if (o !== car && !this.machines.has(o)) this.meet(car, o, hurt);
+    }
     // What follows is all at street level: over it or under it nothing touches.
     if (Math.abs(car.h) > APART) return;
     for (const b of [...this.flow.bodies]) {
@@ -1920,13 +2135,15 @@ export class World {
   /** A car nobody sits in: it rolls out, and slides when it was pushed sideways. */
   private roll(car: Loose) {
     car.idle += STEP;
-    const { x: hx, y: hy } = this.hero;
+    const { x: hx, y: hy } = this.focus();
     if (Math.hypot(car.x - hx, car.y - hy) > 260 && car.idle > 20) {
       this.loose.splice(this.loose.indexOf(car), 1);
       return;
     }
     const flies = this.floors.flies(car);
-    if (!flies && speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02) {
+    // What falls straight down stands still too, until it lands.
+    const falls = car.vh < -0.5;
+    if (!flies && !falls && speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02) {
       [car.vx, car.vy, car.spin] = [0, 0, 0];
       return;
     }
@@ -1942,7 +2159,10 @@ export class World {
         car.damage = Math.min(100, car.damage + harm(collide(car, w), car.mass, 0));
       }
       for (const o of this.loose) {
-        if (o !== car && o !== this.hero.car && Math.abs(o.h - car.h) < APART) collide(car, o);
+        if (o === car || o === this.hero.car || this.machines.has(o)) continue;
+        // What comes down from high up lands on it, instead of pushing it aside.
+        if (car.vh < -5 || o.vh < -5) continue;
+        if (Math.abs(o.h - car.h) < APART) collide(car, o);
       }
     }
     if (this.ground(car.x, car.y, car.h < -APART).water) this.sink(car);
@@ -1972,6 +2192,8 @@ export class World {
   }
 
   private burn(car: Loose) {
+    // Steel does not burn.
+    if (Machines.isBox(car)) car.damage = 0;
     if (car.damage < 85) return;
     if (car.fuse === Infinity) {
       car.fuse = car.damage >= 100 ? 2.5 : 6;
@@ -2043,7 +2265,12 @@ export class World {
 
   /** What the vehicle they are in can do besides driving. */
   special(): string | null {
-    return this.hero.car?.vehicle.name === "fire-engine" ? "Water" : null;
+    const { car } = this.hero;
+    if (this.machines.run) return this.machines.holds ? "Let go" : null;
+    if (!car) return null;
+    const { name } = car.vehicle;
+    if (name === "fire-engine") return "Water";
+    return name === "moleclaw" ? "Swing" : this.machines.liftOf(car);
   }
 
   /** Bang. A tank full of fuel reaches three times as far as a car. */
@@ -2135,6 +2362,22 @@ const boxOfTractor = (r: Rounder): Box => ({
   wide: TRACTOR.wide,
   mass: 5000,
 });
+
+/** Whether two boxes lie over each other. Five spots along each are close enough. */
+const overlap = (a: Box, b: Box): boolean =>
+  [
+    [a, b],
+    [b, a],
+  ].some(([p, q]) => {
+    const [o, i] = [p, q] as [Box, Box];
+    const [c, s] = [Math.cos(i.dir), Math.sin(i.dir)];
+    return [-0.45, -0.22, 0, 0.22, 0.45].some((t) =>
+      inBox(o, i.x + c * t * i.long, i.y + s * t * i.long, i.wide * 0.35),
+    );
+  });
+
+/** Whether a hook at a height is about at the top of something. */
+const touches = (top: number, h: number) => h < top + 0.8;
 
 /** A yard vehicle, and its trailer. */
 function boxesOfHauler(h: Hauler): Box[] {

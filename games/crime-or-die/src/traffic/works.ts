@@ -593,6 +593,31 @@ export class Works {
 
   /** The hook of a crane, by the clock. `rest`: from 0 to 1 how much nobody works, so the wind has its arm. */
   hookOf(m: Machine, now: number, rest = 0): Hook {
+    const mine = this.mine.get(m.key);
+    if (!mine) return this.byClock(m, now, rest);
+    if (mine.left === null) return mine.hook;
+    // Whoever worked it is gone. A while later it goes back to its own work, without a jump.
+    const t = (now - mine.left - 6) / 9;
+    if (t <= 0) return { ...mine.hook, load: null };
+    const own = this.byClock(m, now, rest);
+    if (t >= 1) {
+      this.mine.delete(m.key);
+      return own;
+    }
+    const part = t * t * (3 - 2 * t);
+    const { hook } = mine;
+    const far = modulo(own.turn - hook.turn + Math.PI, Math.PI * 2) - Math.PI;
+    return {
+      turn: hook.turn + far * part,
+      out: hook.out + (own.out - hook.out) * part,
+      high: hook.high + (own.high - hook.high) * part,
+      load: null,
+    };
+  }
+  /** Cranes that somebody works by hand, and since when nobody does any more. */
+  readonly mine = new Map<string, { hook: Hook; left: number | null }>();
+
+  private byClock(m: Machine, now: number, rest: number): Hook {
     if (m.what === "crane") {
       const works = craneHook(m, now);
       if (rest <= 0) return works;

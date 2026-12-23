@@ -11,7 +11,6 @@ import {
   STEEL,
   WARM,
   WOOD,
-  YELLOW,
 } from "./palette";
 import { type Colour, PATTERN } from "./solids";
 import type { Picture } from "./sprites";

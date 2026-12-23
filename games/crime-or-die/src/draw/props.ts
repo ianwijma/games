@@ -13,7 +13,6 @@ import {
   CONCRETE,
   DARK,
   flat,
-  GLASS,
   LEAVES,
   legs,
   one,
