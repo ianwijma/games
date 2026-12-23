@@ -86,6 +86,8 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 75  | open  | Steal the big machines of the industrial area, and operate them to some degree, a crane for example. Simple controls that also work on a phone: the action button with a few actions. On a computer they can have keys of their own                                                                 |
 | 76  | done  | The name of a shop is not always clear. When you walk in, a small label at the top or bottom should say "Now entering" with the name                                                                                                                                                                |
 | 77  | done  | The bigger the vehicle, the bigger the blast radius, and the explosion too                                                                                                                                                                                                                          |
+| 78  | open  | A deep analysis of the shops and the categories of shops per place: which do we miss? Certainly a post office, in three versions, inspired by those of the Netherlands, Australia and Britain. More restaurants too                                                                                 |
+| 79  | open  | Research into other buildings you want to enter. Hotels for example: from a roadside motel with doors on a balcony to a big hotel with halls, and everything in between. You go in and to the other floors by stairs or lift. Rooms are locked: later you rent one, or pick the lock and steal      |
 
 ### More zones (70)
 
