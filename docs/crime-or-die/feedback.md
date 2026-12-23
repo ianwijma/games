@@ -95,6 +95,7 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 84  | done  | A tree beside a car that explodes should catch fire. A fire engine comes to burning cars and trees and hoses them down                                                                                                                                                                              |
 | 85  | done  | In a stolen fire engine you can shoot with the water cannon, as in GTA. It blows people away and knocks them over                                                                                                                                                                                   |
 | 86  | done  | Shops are only on one side of a building. They should go on round the other sides. A shop at a corner takes the whole corner. More sizes of shops within one building. And with shallow shops all round, the core can hold something big with a small entrance between them: a hotel or a casino    |
+| 87  | done  | You still teleport into a metro station in some places: walking on the pavement near an entrance (map U596PW, around -2444, -172) puts you in the hall below, without the stairs                                                                                                                    |
 
 ### More zones (70)
 

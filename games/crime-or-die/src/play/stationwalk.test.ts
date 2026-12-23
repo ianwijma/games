@@ -136,4 +136,50 @@ describe("walking through stations", () => {
     }
     expect(count).toBeGreaterThan(20);
   });
+
+  test("on a hillside at the height of a hall below it, only the stairs lead in and out", () => {
+    // Stroud Farms: the street beside it drops as far as its hall lies deep.
+    const city = makeCity(defaults());
+    const wrong = new Set<string>();
+    let level = 0;
+    for (const { transit } of city.islands) {
+      const metros = transit.stations.filter((s) => transit.lines[s.line]?.system === "metro");
+      for (const stop of new Set(metros.map((s) => s.stop))) {
+        const own = metros.filter((s) => s.stop === stop);
+        const high = (x: number, y: number) => heightAt(city.terrain, x, y);
+        const walk = new StationWalk(own, high);
+        const name = transit.stops[stop]?.name;
+        const mouths = own.flatMap((s) =>
+          s.ways
+            .filter((w) => w.kerb !== undefined)
+            .map((w) => ({ spot: onMap(s, w.from[0], w.from[1]), wide: w.wide })),
+        );
+        const [x0, y0, x1, y1] = walk.box;
+        for (let x = x0; x < x1; x += 0.5) {
+          for (let y = y0; y < y1; y += 0.5) {
+            const far = mouths.every(({ spot, wide }) => {
+              return Math.hypot(spot[0] - x, spot[1] - y) > wide / 2 + 3;
+            });
+            if (!far) continue;
+            const street = high(x, y);
+            if (walk.enter(x, y)) wrong.add(`${name}: in`);
+            // Nor does a deep stair stop you up there.
+            const deep = mouths.every(({ spot }) => Math.hypot(spot[0] - x, spot[1] - y) > 10);
+            if (deep && !walk.open(x, y)) wrong.add(`${name}: a wall`);
+            for (const station of own) {
+              station.floors.forEach((f, floor) => {
+                const z = station.ground + f.z;
+                if (Math.abs(z - street) > 0.5) return;
+                level++;
+                const at = walk.under(x, y, { on: { kind: "floor", station, floor }, z });
+                if (at?.on.kind === "street") wrong.add(`${name}: out`);
+              });
+            }
+          }
+        }
+      }
+    }
+    expect([...wrong]).toEqual([]);
+    expect(level).toBeGreaterThan(100);
+  });
 });
