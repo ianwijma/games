@@ -21,7 +21,9 @@ import { keyOf } from "../play/world";
 import { doorOf } from "../shops/layout";
 import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
+import { drawAlleyItem } from "./alleys";
 import { type Bed, bedsOf, drawBed } from "./beds";
 import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
@@ -189,6 +191,7 @@ export interface PatchEntry {
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
   fences?: Fence[];
   beds?: Bed[];
+  alleys?: AlleyItem[];
 }
 export type PatchIndex = Map<string, PatchEntry>;
 
@@ -267,6 +270,11 @@ export function indexPatches(city: City): PatchIndex {
     const patch = patchOf(b.shape.x, b.shape.y);
     patch.beds ??= [];
     patch.beds.push(b);
+  }
+  for (const i of alleysOf(city).items) {
+    const patch = patchOf([i.x], [i.y]);
+    patch.alleys ??= [];
+    patch.alleys.push(i);
   }
   return index;
 }
@@ -377,6 +385,9 @@ export function thingPatch(
   };
   for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, taken);
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
+  for (const i of index.get(key)?.alleys ?? []) {
+    if (!taken?.has(i.key)) drawAlleyItem(solids, glows, i);
+  }
   for (const e of index.get(key)?.parts ?? []) {
     for (const b of e.blocks) thingsOnBlock(city, totals, e.island, b, emit);
     for (const l of e.lots) thingsOnLot(city, totals, e.island, l, emit);

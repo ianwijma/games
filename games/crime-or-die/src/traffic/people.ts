@@ -5,8 +5,9 @@
  * they stay down until an ambulance comes: see `rescue.ts`.
  */
 import { type BlockAt, hash, inset, type Poly, Rng, ROAD, unit, type ZoneName } from "../map/index";
+import { alleysOf } from "./alleys";
 import type { Area, Flow } from "./flow";
-import { type Kind, kindFor, type Look, lookOf } from "./folk";
+import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";
 
@@ -91,6 +92,8 @@ export class Walker implements Mover {
   /** How far below the street they are, as less than zero: in a storm drain. */
   low = 0;
   phoning = false;
+  /** Hangs about in an alley. */
+  hangs = false;
   ring: Ring;
   constructor(
     readonly id: number,
@@ -203,6 +206,15 @@ export class People {
     });
     this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
     for (const b of blocks) this.populate(b, before);
+    // Whoever hangs about in the alleys, late at night too.
+    const { people } = alleysOf(this.flow.city).near(area.x0, area.y0, area.x1, area.y1);
+    for (const p of people) {
+      if (this.out.has(p.id) || holdsSpot(before, p.x, p.y) || !holdsSpot(area, p.x, p.y)) continue;
+      const w = this.join(p.x, p.y, lookOf(ALLEY_FOLK[p.who], hash(this.seed, p.id, 8, 0)), p.id);
+      if (!w) continue;
+      Object.assign(w, { state: "stand", left: Infinity, hangs: true, dx: p.dx, dy: p.dy });
+      this.out.add(p.id);
+    }
   }
 
   /** How many people belong in the area when nobody counts them. */
@@ -331,7 +343,7 @@ export class People {
   }
 
   /** Somebody who was not on the pavement: out of a car, or a medic. Null when no block is close. */
-  join(x: number, y: number, look: Look): Walker | null {
+  join(x: number, y: number, look: Look, id = -1e12 - ++this.guests): Walker | null {
     let [block, least] = [this.flow.finder.blockAt(x, y), Infinity];
     if (!block) {
       for (const b of this.flow.finder.blocksIn(x - 60, y - 60, x + 60, y + 60)) {
@@ -341,15 +353,7 @@ export class People {
     }
     if (!block) return null;
     const lane = Math.floor(look.dice * LANES.length);
-    const w = new Walker(
-      -1e12 - ++this.guests,
-      look,
-      block,
-      lane,
-      null,
-      0,
-      this.ringOf(block, lane),
-    );
+    const w = new Walker(id, look, block, lane, null, 0, this.ringOf(block, lane));
     [w.x, w.y, w.px, w.py] = [x, y, x, y];
     w.s = w.ring.line.nearest(x, y).s;
     w.state = "back";
@@ -394,7 +398,8 @@ export class People {
       this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
       let spare = this.walkers.length - this.expected() * this.thin * 1.15 - 8;
       this.walkers = this.walkers.filter((w) => {
-        const stays = w.leader || w.hurt || w.state === "work" || holdsSpot(view, w.x, w.y, 4);
+        const stays =
+          w.leader || w.hurt || w.hangs || w.state === "work" || holdsSpot(view, w.x, w.y, 4);
         if (spare <= 0 || stays || w.kind.group > 1) return true;
         spare--;
         this.drop(w);

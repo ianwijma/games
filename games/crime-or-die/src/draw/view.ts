@@ -1287,6 +1287,7 @@ export class CityView {
     flow.hour = hour;
     flow.people.wet = this.sky.weather.rain;
     alive.dark = this.sky.dark;
+    alive.gone = this.play?.taken ?? null;
     flow.advance(this.moment, view);
     alive.fill(flow, this.moment, view, camera.height, people);
     if (this.play || this.peeked) {

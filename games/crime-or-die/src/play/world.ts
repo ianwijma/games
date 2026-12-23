@@ -48,6 +48,7 @@ import type { Goods } from "../shops/kinds";
 import { doorOf, WALL } from "../shops/layout";
 import { floorsOf, LIFT, type Lift, mallOf, roomOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import { Body, type Flow } from "../traffic/flow";
@@ -523,6 +524,14 @@ export class World {
       for (let j = Math.floor((y - CLOSE) / 60); j <= Math.floor((y + CLOSE) / 60); j++) {
         out.push(...(this.spots.get(`${i},${j}`) ?? []));
       }
+    }
+    const { items } = alleysOf(this.city).near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE);
+    for (const i of items) {
+      const round = ALLEY_ROUND[i.what];
+      if (!round) continue;
+      const made = i.what === "crates" ? "wood" : i.what === "bins" ? "bags" : "metal";
+      const at = { key: i.key, x: i.x, y: i.y, dx: i.dx, dy: i.dy, dice: i.dice, zone: i.zone };
+      out.push({ ...at, what: "loose", round, h: 0, made });
     }
     return out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
   }

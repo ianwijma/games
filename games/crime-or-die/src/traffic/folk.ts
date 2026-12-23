@@ -558,6 +558,52 @@ export const FOLK: Kind[] = [
   ),
 ];
 
+/** Who hangs about in the alleys. They walk off when something happens, and then they are like anybody. */
+export const ALLEY_FOLK = {
+  dealer: kind(
+    "dealer",
+    "Somebody with a coat",
+    1.5,
+    {},
+    [1, 1, 1, 1],
+    [T.dark],
+    [T.dark],
+    ["hood"],
+  ),
+  smoker: kind(
+    "smoker",
+    "Cook on a break",
+    1.5,
+    {},
+    [1, 1, 1, 1],
+    [T.white],
+    [T.grey],
+    ["chef", "hair"],
+    "cup",
+  ),
+  drunk: kind(
+    "drunk",
+    "Somebody who had enough",
+    0.9,
+    {},
+    [1, 1, 1, 1],
+    [T.brown, T.khaki],
+    [T.denim],
+    ["beanie", "long", "bald"],
+    "cup",
+  ),
+  warmer: kind(
+    "warmer",
+    "Somebody at the fire",
+    1.2,
+    {},
+    [1, 1, 1, 1],
+    [T.brown, T.green, T.navy],
+    [T.dark],
+    ["beanie", "hood"],
+  ),
+} as const;
+
 /** Those who are only there for their work. Nobody meets them just like that on the pavement. */
 export const CREW = {
   medic: kind(

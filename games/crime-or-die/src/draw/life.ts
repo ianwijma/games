@@ -2,8 +2,10 @@
 
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
+import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawPerson } from "./folk";
 import { type Bounds, Packer } from "./gl";
@@ -68,6 +70,8 @@ export class Life {
   /** What is down in a storm drain, and what is below a bridge there: you see that through the deck. */
   readonly low: Solids;
   readonly ghost: Solids;
+  /** What whoever plays took or broke. */
+  gone: ReadonlySet<string> | null = null;
   /** How much light the lamps give, from 0 at noon to 1 at night. */
   dark = 1;
   constructor(terrain: Terrain) {
@@ -105,6 +109,12 @@ export class Life {
       for (const c of carts.near(view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4)) {
         drawCart(this, c, carts.smashed.has(c.key), now, people && height < PLAIN_FOLK);
       }
+      if (height < PLAIN_FOLK) {
+        const { items } = alleysOf(flow.city).near(view.x0, view.y0, view.x1, view.y1);
+        for (const i of items) {
+          if (on(i.x, i.y, 4) && !this.gone?.has(i.key)) drawAlleyLife(this, i, now);
+        }
+      }
     }
     if (height < 700) this.signals(flow, now, on);
     if (!people || height > NO_FOLK) return;
@@ -130,7 +140,10 @@ export class Life {
             ? "run"
             : w.v > 0.1
               ? "walk"
-              : "stand";
+              : // At a fire they hold up their hands.
+                w.hangs && w.state === "stand" && w.kind.name === "warmer"
+                ? "hands"
+                : "stand";
       drawPerson(this.layer(flow, w.x, w.y, w.low), w.look, { ...pose, state });
     }
   }
