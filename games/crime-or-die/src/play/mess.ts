@@ -13,6 +13,8 @@ export interface Stain {
   long: number;
   wide: number;
   since: number;
+  /** How high the ground is there. */
+  h: number;
 }
 /** Something small that flies, and then lies there. */
 export interface Bit {
@@ -28,6 +30,8 @@ export interface Bit {
   turn: number;
   dice: number;
   since: number;
+  /** How high the ground is there. `z` counts from it. */
+  h: number;
 }
 /** A lamp that falls: from where, which way, and since when. */
 export interface Pole {
@@ -45,6 +49,8 @@ interface Spot {
   x: number;
   y: number;
   z?: number;
+  h?: number;
+  low?: number;
 }
 
 /** Seconds a stain stays, a piece lies there, and that piece burns. */
@@ -70,12 +76,15 @@ export class Mess {
     return unit(hash(this.thrown++, 7, 3, 71));
   }
 
-  private stain(s: Omit<Stain, "since">) {
-    this.stains.push({ ...s, since: this.now });
+  /** How high the ground is where it happens now. */
+  floor = 0;
+  private stain(s: Omit<Stain, "since" | "h">, h = this.floor) {
+    this.stains.push({ ...s, h, since: this.now });
     if (this.stains.length > MOST_STAINS) this.stains.shift();
   }
-  private bit(b: Omit<Bit, "since" | "dice" | "turn">) {
-    this.bits.push({ ...b, since: this.now, dice: this.roll(), turn: this.roll() * 6.28 });
+  private bit(b: Omit<Bit, "since" | "dice" | "turn" | "h">) {
+    const own = { since: this.now, dice: this.roll(), turn: this.roll() * 6.28, h: this.floor };
+    this.bits.push({ ...b, ...own });
     if (this.bits.length > MOST_BITS) this.bits.shift();
   }
 
@@ -225,7 +234,8 @@ export class Mess {
       if (b.kind === "blood") {
         const v = Math.hypot(b.vx, b.vy) || 1;
         const long = b.size * (1.6 + v * 0.18);
-        this.stain({ x: b.x, y: b.y, dx: b.vx / v, dy: b.vy / v, long, wide: b.size * 1.3 });
+        const spot = { x: b.x, y: b.y, dx: b.vx / v, dy: b.vy / v };
+        this.stain({ ...spot, long, wide: b.size * 1.3 }, b.h);
         this.bits.splice(k, 1);
       } else if (b.kind === "spark") {
         this.bits.splice(k, 1);

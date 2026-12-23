@@ -210,6 +210,9 @@ countryside, settings for everything new.
 - An ambulance needs a road within 80 m. Without one, or when it cannot get there
   in time, somebody gets up by themselves after almost two minutes.
 - Boats at a pier carry you, but they do not sail.
+- `play/height.ts` lets you and loose cars stand, fall and land. The traffic itself
+  always stays at street level: nobody else drives through a storm drain.
+- The banks of a river look lower, but you climb out of the water at street level.
 - Under the ground the other people stand still, and a train that hits you leaves
   no blood.
 - A floor of a mall takes about 10 ms to furnish on a fast desktop, once, when you

@@ -42,6 +42,8 @@ export type State =
 /** In these states somebody can be in the way of a car. */
 const ON_ROAD = new Set<State>(["cross", "back", "flee", "lie", "work"]);
 
+const OFF_KERB = new Set<State>(["fly", "lie", "flee", "back", "work"]);
+
 export interface Zebra {
   /** From one kerb straight to the other. */
   line: Line;
@@ -86,6 +88,8 @@ export class Walker implements Mover {
   /** Does not get up without help, and since when they lie there. */
   hurt = false;
   since = 0;
+  /** How far below the street they are, as less than zero: in a storm drain. */
+  low = 0;
   phoning = false;
   ring: Ring;
   constructor(
@@ -410,6 +414,13 @@ export class People {
   private move(w: Walker) {
     [w.px, w.py, w.pz] = [w.x, w.y, w.z];
     w.paid = Math.max(0, w.paid - TICK);
+    // Only who left the pavement can end up in a storm drain.
+    if (w.low < 0 || OFF_KERB.has(w.state)) {
+      const under = this.flow.hollows.at(w.x, w.y);
+      const over = w.low > -1.5 && this.flow.decks.over(w.x, w.y);
+      const to = under && !over ? Math.min(0, under.z) : 0;
+      w.low += Math.max(-0.9, Math.min(0.5, to - w.low));
+    }
     switch (w.state) {
       case "fly":
         return this.fly(w);

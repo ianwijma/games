@@ -70,13 +70,26 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 59  | open  | There are far too few fences and walls: round the quarry, building sites, gardens and more. Not all of them stop you: some you drive through with enough speed, some you climb over                                                                                                                 |
 | 60  | open  | Tool and building shops: one inspired by Bunnings, and a few by those of England, the Netherlands and America                                                                                                                                                                                       |
 | 61  | open  | The industrial area gives hardly any reason to go there, and the ordinary shops in its warehouses make no sense. Fewer of those, and other reasons to visit. Wants in-depth research first                                                                                                          |
-| 62  | open  | Before 56, 57 and 61: in-depth research into the jobs people do in an industrial area and a harbour. Many such details have to make this low-poly world feel alive                                                                                                                                  |
+| 62  | done  | Before 56, 57 and 61: in-depth research into the jobs people do in an industrial area and a harbour. Many such details have to make this low-poly world feel alive                                                                                                                                  |
 | 63  | open  | A car park building has no way in or up. You should be able to drive in and up, over several levels, and steal the cars there. They may become bigger and rarer for that                                                                                                                            |
 | 64  | open  | One mall had a disgustingly large car park (map 5CFGC8). With so much room the mall itself may be larger. Malls are now one straight hall: they could be a loop with shops inside and outside of it, or have other shapes, and so could the shops. Investigate malls in Australia and America first |
 | 65  | open  | The same shops come back too often. More kinds, taken from real shops with a name that fits this world                                                                                                                                                                                              |
 | 66  | open  | Food courts in malls, as in Australia: counters where you buy food round a middle full of tables and chairs. Do research first                                                                                                                                                                      |
 | 67  | done  | Invisible things float in the sky and make what is below them transparent, such as a truck in the storm channel. (It was the shadows: they lay at street level and hid everything lower. The roof of the crane of 58 had the same cause)                                                            |
-| 68  | open  | A storm drain feels flat. It should really lie lower: you drive or jump down into it, and pass under the bridges. Now you crash into the bridge and burn. The drain is drawn lower, but an invisible floor at street level keeps you up                                                             |
+| 68  | done  | A storm drain feels flat. It should really lie lower: you drive or jump down into it, and pass under the bridges. Now you crash into the bridge and burn. The drain is drawn lower, but an invisible floor at street level keeps you up                                                             |
+| 69  | done  | The trucks with a ramp are great, but they should be real trucks you can jump off, and drive around instead of standing still out of place                                                                                                                                                          |
+| 70  | open  | More zones, maybe in a later chunk, after in-depth research. See below                                                                                                                                                                                                                              |
+
+### More zones (70)
+
+- Source: the owner's earlier research, https://artifact.wijma.cloud/page/hopi6wso (page "zones"), and the
+  thread that built them (T3 thread 25638df1-2fe6-4fd4-8b80-cc578db50dda). That research is high level: our
+  map needs more variety within each zone.
+- Wanted: more pizzazz downtown, the suburbs of that research, schools, hospitals that look like
+  hospitals, and more open land: simple countryside, grassland, woodland, wetland, savannah, bushland, sandy
+  desert, red desert, and perhaps more beach.
+- Neighbours have to make sense: no wetland beside a desert. Bushland can lie between grassland and desert.
+- Every zone can be switched on or off. Many maps only want a city. The deserts are there for the looks.
 
 ### Malls (14)
 

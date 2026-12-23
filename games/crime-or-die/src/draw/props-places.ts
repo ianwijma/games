@@ -28,21 +28,8 @@ export const PLACES = {
   markchop: sign("markchop"),
   markspray: sign("markspray"),
   markstore: sign("markstore"),
-  /** A car transporter with its ramp down. You drive up from behind and fly over the cab. */
-  ramptruck: {
-    big: true,
-    solids: (s, dice) => {
-      const c = one([RED, [66, 104, 150], [206, 150, 60]] as Colour[], dice);
-      s.box([6.4, 9], [-1.25, 1.25], [0.5, 2.5], c);
-      s.box([7.4, 8.8], [-1.1, 1.1], [1.6, 2.4], GLASS);
-      s.box([-7.5, 6], [-1.7, 1.7], [0.05, 0.3], STEEL, PATTERN.stripes, 2.9);
-      for (const b of [-1.75, 1.75])
-        s.box([-7.5, 6], [b - 0.12, b + 0.12], [0.1, 0.5], YELLOW, PATTERN.plain, 3.1);
-      for (const a of [1, 4.6]) s.box([a - 0.2, a + 0.2], [-1.4, 1.4], [0, 1.6], DARK);
-      for (const a of [2.8, 7])
-        for (const b of [-1.3, 1.3]) s.box([a - 0.5, a + 0.5], [b - 0.2, b + 0.2], [0, 1], DARK);
-    },
-  },
+  /** The map still has a place for it, but these trucks drive around now: see `drive/vehicles.ts`. */
+  ramptruck: {},
   /** A heap of earth that somebody drove smooth, with old tyres along it. */
   dirtramp: {
     big: true,

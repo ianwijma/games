@@ -65,15 +65,27 @@ export class Life {
   /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
   readonly inner = new Solids(() => this.level);
   level = 0;
+  /** What is down in a storm drain, and what is below a bridge there: you see that through the deck. */
+  readonly low: Solids;
+  readonly ghost: Solids;
   /** How much light the lamps give, from 0 at noon to 1 at night. */
   dark = 1;
   constructor(terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
+    this.low = new Solids((x, y) => heightAt(terrain, x, y));
+    this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
+  }
+  /** Where something at this height belongs. */
+  layer(flow: Flow, x: number, y: number, h: number): Solids {
+    if (h > -1.2) return this.solids;
+    return flow.decks.over(x, y) ? this.ghost : this.low;
   }
 
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
     this.solids.out.clear();
+    this.low.out.clear();
+    this.ghost.out.clear();
     this.inner.out.clear();
     this.glows.clear();
     const part = flow.part(now);
@@ -104,7 +116,7 @@ export class Life {
         y: w.py + (w.y - w.py) * part,
         dx: w.dx,
         dy: w.dy,
-        z: w.pz + (w.z - w.pz) * part,
+        z: w.pz + (w.z - w.pz) * part + w.low,
         steps: w.steps + w.v * (part - 1) * 0.1,
         pace: w.v,
         clock: now,
@@ -119,7 +131,7 @@ export class Life {
             : w.v > 0.1
               ? "walk"
               : "stand";
-      drawPerson(this.solids, w.look, { ...pose, state });
+      drawPerson(this.layer(flow, w.x, w.y, w.low), w.look, { ...pose, state });
     }
   }
 
@@ -158,22 +170,28 @@ export class Life {
   }
 
   /** A round pool of light. The last number is how strong it is, up to 255. */
-  glow(x: number, y: number, wide: number, [r, g, b, much]: [number, number, number, number]) {
-    this.glows.f(x, y, 1, 0, wide, wide, 0);
+  glow(
+    x: number,
+    y: number,
+    wide: number,
+    [r, g, b, much]: [number, number, number, number],
+    h = 0,
+  ) {
+    this.glows.f(x, y, 1, 0, wide, wide, h);
     this.glows.b(r, g, b, much);
   }
 
   /** The light in front of a car, and the red behind it. */
-  beams(x: number, y: number, dx: number, dy: number, long: number, braking: boolean) {
+  beams(x: number, y: number, dx: number, dy: number, long: number, braking: boolean, h = 0) {
     const g = this.glows;
     const { dark } = this;
     const a = long / 2 + 8;
     if (dark > 0.05) {
       // A depth below zero makes it a beam that gets wider.
-      g.f(x + dx * a, y + dy * a, dx, dy, 17, -9, 0);
+      g.f(x + dx * a, y + dy * a, dx, dy, 17, -9, h);
       g.b(255, 232, 180, 190 * dark);
     }
-    g.f(x - dx * (long / 2 + 0.8), y - dy * (long / 2 + 0.8), dx, dy, 3.4, 3.4, 0);
+    g.f(x - dx * (long / 2 + 0.8), y - dy * (long / 2 + 0.8), dx, dy, 3.4, 3.4, h);
     g.b(255, 40, 30, (braking ? 170 : 60) * (braking ? 0.3 + 0.7 * dark : dark));
   }
 

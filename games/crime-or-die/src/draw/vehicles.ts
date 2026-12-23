@@ -241,6 +241,24 @@ function wedge(
 }
 
 const SHAPES: Record<string, Draw> = {
+  // `play/height.ts` knows how the ramp runs.
+  ramptruck: (s, v, d, c) => {
+    s.box([-8.25, 5.25], [-1.6, 1.6], [0.05, 0.3], [104, 104, 120], PATTERN.ribs, 2.9);
+    // Arrows that say: this way up.
+    for (const a of [-6, -2.6, 0.8]) {
+      const z = 0.36 + ((a + 8.25) / 13.5) * 2.9;
+      for (const b of [-1, 1])
+        s.beam([a, b, z], [a + 1.1, 0, z + 0.24], 0.3, [236, 190, 60], PATTERN.plain, 0.05);
+    }
+    for (const b of [-1.66, 1.66])
+      s.box([-8.25, 5.25], [b - 0.1, b + 0.1], [0.1, 0.5], [236, 190, 60], PATTERN.plain, 3.1);
+    s.box([-3, 5.6], [-0.45, 0.45], [0.5, 0.85], FRAME);
+    if (!d.plain) {
+      for (const a of [0.4, 4]) s.box([a - 0.2, a + 0.2], [-1.3, 1.3], [0.5, 1.4], TYRE);
+      tyres(s, v, d, [6.6, -0.6, 1], 0.48, 0.34);
+    }
+    cab(s, v, d, c, 5.7, 2.6);
+  },
   rossante: (s, v, d, c) => {
     wedge(s, v, d, c, { cabin: [0.95, -0.75], nose: 0.3 });
     if (d.plain) return;

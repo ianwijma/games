@@ -3,6 +3,7 @@ import { forwards, speedOf } from "../drive/car";
 import { heightAt } from "../map/index";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import type { Effect, Loose, World } from "../play/world";
+import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
 import { drawPerson } from "./folk";
@@ -32,8 +33,9 @@ const FIRE: Colour[] = [
   [214, 66, 30],
 ];
 
-function vehicle(life: Life, c: Loose, clock: number, mine: boolean) {
-  const s = life.solids;
+function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean) {
+  const { h } = c;
+  const s = life.layer(flow, c.x, c.y, h);
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
   const dress = {
     colour: c.damage >= 100 ? ([44, 38, 40] as const) : c.colour,
@@ -46,10 +48,10 @@ function vehicle(life: Life, c: Loose, clock: number, mine: boolean) {
   };
   if (c.trailer) {
     const t = c.trailer;
-    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, dress);
+    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir), h), t.kind, dress);
   }
-  drawVehicle(s.at(c.x, c.y, dx, dy), c.vehicle, dress);
-  if (mine) life.beams(c.x, c.y, dx, dy, c.long, c.braking);
+  drawVehicle(s.at(c.x, c.y, dx, dy, h), c.vehicle, dress);
+  if (mine) life.beams(c.x, c.y, dx, dy, c.long, c.braking, h);
   if (c.damage < 60) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;
@@ -61,18 +63,18 @@ function vehicle(life: Life, c: Loose, clock: number, mine: boolean) {
     const wide = (wreck ? 0.1 : 0.3) + t * 0.9;
     const grey = burning ? 40 : wreck ? 70 + t * 40 : 110 + t * 40;
     const [ox, oy] = wreck ? [0.5 + t * 2.6, 0.3 + t * 1.2] : [t * 1.6, t * 0.7];
-    const o = s.at(c.x + dx * front + ox, c.y + dy * front + oy, 1, 0);
+    const o = s.at(c.x + dx * front + ox, c.y + dy * front + oy, 1, 0, h);
     o.round(0, 0, wide, [1.2 + t * 4, 1.5 + t * 4.4], [grey, grey, grey + 6]);
   }
   if (!burning) {
     if (c.damage < 100) return;
     // What is left of the engine keeps on burning a little.
     const [x, y] = [c.x + dx * front, c.y + dy * front];
-    flames(s.at(x, y, dx, dy), 0.85, 0.85, clock + c.dice * 7);
-    life.glow(x, y, 5 + Math.sin(clock * 9 + c.dice * 6) * 0.4, [255, 140, 50, 120]);
+    flames(s.at(x, y, dx, dy, h), 0.85, 0.85, clock + c.dice * 7);
+    life.glow(x, y, 5 + Math.sin(clock * 9 + c.dice * 6) * 0.4, [255, 140, 50, 120], h);
     return;
   }
-  const o = s.at(c.x, c.y, dx, dy);
+  const o = s.at(c.x, c.y, dx, dy, h);
   for (let k = 0; k < 6; k++) {
     const t = (clock * 2.2 + k * 0.37) % 1;
     const [a, b] = [front - 0.9 + (k % 3) * 0.7, ((k * 7) % 5) * 0.3 - 0.6];
@@ -84,13 +86,14 @@ function vehicle(life: Life, c: Loose, clock: number, mine: boolean) {
       PATTERN.light,
     );
   }
-  life.glow(c.x, c.y, 13, [255, 140, 50, 190]);
+  life.glow(c.x, c.y, 13, [255, 140, 50, 190], h);
 }
 
-function blast(life: Life, e: Effect, now: number) {
-  const s = life.solids;
+function blast(life: Life, flow: Flow, e: Effect, now: number) {
+  const h = e.h ?? 0;
+  const s = life.layer(flow, e.x, e.y, h);
   const t = now - e.since;
-  const o = s.at(e.x, e.y, 1, 0);
+  const o = s.at(e.x, e.y, 1, 0, h);
   // A black star stays on the road for a while.
   if (t < 8) {
     const r = e.size * 0.34;
@@ -190,18 +193,20 @@ function small(s: Solids, e: Effect, now: number) {
 const BLOOD: Colour = [132, 14, 24];
 
 /** Blood on the ground, pieces that fly or lie there, and who is on fire. */
-function drawMess(life: Life, mess: Mess, clock: number) {
-  const s = life.solids;
+function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
+  let s = life.solids;
   for (const t of mess.stains) {
+    s = life.layer(flow, t.x, t.y, t.h);
     // It dries up: smaller and darker.
     const old = (mess.now - t.since) / STAIN_LIFE;
     const k = old > 0.8 ? (1 - old) * 5 : 1;
     const [a, b] = [(t.long / 2) * k, (t.wide / 2) * k];
     const c = by(BLOOD, 1 - old * 0.45);
-    s.at(t.x, t.y, t.dx, t.dy).box([-a, a], [-b, b], [0.03, 0.05], c);
+    s.at(t.x, t.y, t.dx, t.dy, t.h).box([-a, a], [-b, b], [0.03, 0.05], c);
     // Without corners, so it looks like a puddle.
     if (t.wide > 0.5) s.box([-a * 0.7, a * 0.7], [-b * 1.35, b * 1.35], [0.03, 0.05], c);
   }
+  s = life.solids;
   for (const p of mess.poles) {
     const t = mess.now - p.since;
     // Slowly at first, then faster and faster.
@@ -219,7 +224,8 @@ function drawMess(life: Life, mess: Mess, clock: number) {
       life.glow(p.x + p.dx * out, p.y + p.dy * out, 11, [255, 190, 100, 60 + 130 * life.dark]);
   }
   for (const b of mess.bits) {
-    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn));
+    s = life.layer(flow, b.x, b.y, b.h);
+    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), b.h);
     const r = b.size;
     if (b.kind === "blood") {
       o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
@@ -242,8 +248,10 @@ function drawMess(life: Life, mess: Mess, clock: number) {
   }
   for (const who of mess.fires.keys()) {
     const z = who.z ?? 0;
-    flames(s.at(who.x, who.y, 1, 0), z + 0.5, 0.75, clock);
-    life.glow(who.x, who.y, 9, [255, 140, 50, 200]);
+    const h = who.h ?? who.low ?? 0;
+    const own = life.layer(flow, who.x, who.y, h);
+    flames(own.at(who.x, who.y, 1, 0, h), z + 0.5, 0.75, clock);
+    life.glow(who.x, who.y, 9, [255, 140, 50, 200], h);
   }
 }
 
@@ -262,8 +270,9 @@ const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
 export function drawPlay(life: Life, world: World, clock: number) {
   const s = life.solids;
   const { hero } = world;
-  drawMess(life, world.mess, clock);
-  for (const c of world.loose) vehicle(life, c, clock, c === hero.car);
+  const { flow } = world;
+  drawMess(life, flow, world.mess, clock);
+  for (const c of world.loose) vehicle(life, flow, c, clock, c === hero.car);
   for (const t of world.trailers) {
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, {
       colour: [0, 0, 0],
@@ -271,7 +280,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
     });
   }
   for (const e of world.effects)
-    e.kind === "blast" ? blast(life, e, world.now) : small(s, e, world.now);
+    e.kind === "blast" ? blast(life, flow, e, world.now) : small(s, e, world.now);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
   if (hero.car) return;
   const state = stateOf(hero);
@@ -302,8 +311,10 @@ export function drawPlay(life: Life, world: World, clock: number) {
     }
     return;
   }
-  drawPerson(s, look, { ...pose, z: hero.swims ? -1.05 : hero.z, clock, state });
-  life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark]);
+  const { h } = hero;
+  const z = h + (hero.swims ? -1.05 : hero.z);
+  drawPerson(life.layer(flow, hero.x, hero.y, h), look, { ...pose, z, clock, state });
+  life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
 }
 
 /** Somebody on a platform, or an arrow over the train they are in, `up` metres above the ground. */

@@ -545,6 +545,17 @@ export const VEHICLES: Vehicle[] = [
   make("vaultline", "Vaultline", "service", [6.2, 2.2, 2.7], "truck", { silver: 1 }, 0.8, "mid", {
     only: ["downtown", "waterfront", "rich-side"],
   }),
+  // A car transporter that forgot to fold up its ramp. You drive up from behind and fly over the cab.
+  make(
+    "ramptruck",
+    "Leapfrog",
+    "truck",
+    [16.5, 3, 3.3],
+    "lorry",
+    { red: 40, blue: 35, amber: 25 },
+    1,
+    "mid",
+  ),
   make(
     "earthmaw",
     "Earthmaw",

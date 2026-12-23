@@ -23,6 +23,7 @@ import { type City, Finder, hash, Rng, ROAD, unit, type ZoneName } from "../map/
 import { Carts } from "../shops/carts";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
+import { Hollows } from "./hollows";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
 import { type Dot, Line } from "./line";
 import { People, type Walker } from "./people";
@@ -197,6 +198,8 @@ export class Flow {
   readonly carts: Carts;
   /** Where roads go over water. */
   readonly decks: Decks;
+  /** Storm drains and quarries: ground below the street. */
+  readonly hollows: Hollows;
   /** Cars per kilometre of street, people per kilometre of pavement, and the hour of the day. */
   cars = 25;
   walkers = 0;
@@ -234,6 +237,7 @@ export class Flow {
     this.people = new People(this);
     this.rescue = new Rescue(this);
     this.decks = new Decks(city);
+    this.hollows = new Hollows(city);
     this.rounds = new Rounds(city, this.finder, this.decks);
     this.carts = new Carts(city, this.finder);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));

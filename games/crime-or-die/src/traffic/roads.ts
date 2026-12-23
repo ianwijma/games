@@ -133,7 +133,7 @@ class Near<T> {
 /** Everything that stands on the asphalt, so nobody drives through it. */
 function postsOf(city: City): Post[] {
   const out: Post[] = [];
-  for (const { transit, places } of city.islands) {
+  for (const { transit } of city.islands) {
     for (const { legs } of transit.lines) {
       if (!legs) continue;
       for (let i = 0; i < legs.length; i += LEG_STRIDE) {
@@ -165,11 +165,6 @@ function postsOf(city: City): Post[] {
         const a = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
         const b = [Math.min(from[1], to[1]) - wide / 2, Math.max(from[1], to[1]) + wide / 2];
         put(s, a, b);
-      }
-    }
-    for (const p of places) {
-      if (p.kind === "jump") {
-        out.push({ x: p.x, y: p.y, dx: p.dx, dy: p.dy, long: 9.5, wide: 1.9 });
       }
     }
   }

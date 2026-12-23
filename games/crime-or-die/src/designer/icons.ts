@@ -20,7 +20,6 @@ interface Icon {
 /** The ones you need most stay longest. In the order they are drawn: the last one lies on top. */
 const ICONS: [PlaceKind, Icon][] = [
   ["ramp", { picture: "markjump", from: 420, to: 2600, size: 15 }],
-  ["jump", { picture: "markjump", from: 420, to: 2600, size: 15 }],
   ["store", { picture: "markstore", from: 420, to: 3000, size: 16 }],
   ["respray", { picture: "markspray", from: 420, to: 5200, size: 19 }],
   ["chop-shop", { picture: "markchop", from: 420, to: 7000, size: 20 }],

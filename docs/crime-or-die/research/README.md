@@ -50,4 +50,6 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `32-entering-buildings-and-downtown.md` | Walking in without loading, 32 new buildings, neon and signs                                      |
 | `33-weather.md`                         | Rain, snow and fog from above, and where weather does not come                                    |
 | `34-day-and-night.md`                   | A smooth day with an orange morning and evening: light table, shadows, lamps                      |
+| `36-industry-and-harbour.md`            | Jobs, machines and their rhythm in a harbour, factories, building sites and a quarry, and fences  |
+| `37-malls-and-food-courts.md`           | Plans of real malls, car parks you can drive up, food courts, and 44 new shops                    |
 | `35-traffic-at-scale.md`                | How other games keep traffic cheap, and what we take from that                                    |

@@ -295,6 +295,9 @@ export class CityView {
   flow: Flow | null = null;
   private alive: LifeSolids | null = null;
   private readonly living: Mesh;
+  /** What is down in a storm drain, and what is below a bridge there. */
+  private readonly low: Mesh;
+  private readonly ghost: Mesh;
   private readonly beams: Mesh;
   /** Words on awnings and roofs. */
   private readonly signs: WebGLTexture;
@@ -372,6 +375,8 @@ export class CityView {
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.low = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.ghost = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
     this.inner = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
   }
@@ -952,6 +957,25 @@ export class CityView {
       gl.uniform1f(p.at("uClock"), this.moment % 3600);
       for (const t of things) copies(t.signs, this.square.count);
     };
+    if (lively && this.play) {
+      const p = begin(this.programs.solid);
+      gl.uniform1f(p.at("uCover"), 0);
+      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+      copies(this.low, this.box.count);
+      if (this.ghost.count > 0) {
+        // Below a bridge: through its deck, first only the depth so its boxes do not show each other.
+        gl.colorMask(false, false, false, false);
+        copies(this.ghost, this.box.count);
+        gl.colorMask(true, true, true, true);
+        gl.enable(gl.BLEND);
+        gl.blendColor(0, 0, 0, 0.55);
+        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+        gl.depthFunc(gl.LEQUAL);
+        copies(this.ghost, this.box.count);
+        gl.depthFunc(gl.LESS);
+        gl.disable(gl.BLEND);
+      }
+    }
     words();
     if (seer) {
       // A second round for what they look through, over everything else.
@@ -1134,7 +1158,7 @@ export class CityView {
     const { play } = this;
     if (!play || play.inside) return null;
     const { x, y, car } = play.hero;
-    const z = play.travels?.level?.high ?? heightAt(this.terrain, x, y);
+    const z = play.travels?.level?.high ?? heightAt(this.terrain, x, y) + play.hero.h;
     return { x, y, z, reach: car ? 2.5 : 5 };
   }
 
@@ -1192,7 +1216,9 @@ export class CityView {
     camera.x += (hero.x + vx * look - camera.x) * pull;
     camera.y += (hero.y + vy * look - camera.y) * pull;
     const { level } = play.travels ?? {};
-    const high = level ? level.high - heightAt(this.terrain, camera.x, camera.y) : 0;
+    // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
+    const low = Math.min(0, hero.h);
+    const high = level ? level.high - heightAt(this.terrain, camera.x, camera.y) : low;
     this.climb += (high - this.climb) * pull;
   }
 
@@ -1272,6 +1298,8 @@ export class CityView {
         if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
+      this.refill(this.low, alive.low.out.done(), SOLID_BYTES);
+      this.refill(this.ghost, alive.ghost.out.done(), SOLID_BYTES);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
     }
     this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);
