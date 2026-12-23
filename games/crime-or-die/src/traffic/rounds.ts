@@ -92,6 +92,8 @@ const AROUND = [
   [0, -1],
   [0.7, -0.7],
 ] as const;
+/** Metres round an island where its boats can be. */
+const REACH = 700;
 /** One in so many fields has somebody at work. */
 const WORKED = 0.34;
 /** Metres of open water between two boats of one round. */
@@ -115,8 +117,13 @@ export class Rounds {
   readonly left: Rounder[] = [];
 
   private readonly spans: Span[] = [];
+  /** Islands nobody came near yet. Working all of them out at once would take seconds on a big map. */
+  private readonly later: { box: Actor["box"]; make: () => void }[] = [];
 
-  constructor(city: City, finder: Finder) {
+  constructor(
+    private readonly city: City,
+    private readonly finder: Finder,
+  ) {
     for (const { line, road } of city.bridges) {
       for (let i = 0; i + 5 < line.length; i += 3) {
         const at = (k: number) => line[i + k] as number;
@@ -124,38 +131,51 @@ export class Rounds {
         this.spans.push({ ax: at(0), ay: at(1), bx: at(3), by: at(4), half });
       }
     }
-    /** What people built out into the sea: quays, piers and runways. */
-    const built: { poly: Poly; box: Actor["box"] }[] = [];
     const shores = city.islands.map((i) => shoreOf(i.shore));
     city.islands.forEach((island, n) => {
       for (const { ax, ay, bx, by, road } of island.crossings) {
         const half = (city.widths[road] as number) / 2 + 3;
         this.spans.push({ ax, ay, bx, by, half });
       }
-      const { paths } = island;
-      const own = shores[n] as Shore;
-      for (let i = 0; i < paths.kind.length; i++) {
-        if (WET.has(paths.kind[i] as number)) continue;
-        // Most lie on land. Two points are enough to know, and looking at all of them is slow.
-        const poly = polyAt(paths, i);
-        const half = poly.x.length >> 1;
-        const wet = (k: number) => !holds(own.poly, poly.x[k] as number, poly.y[k] as number);
-        if (wet(0) || wet(half)) built.push({ poly, box: boxOf(poly) });
-      }
-      for (let i = 0; i < paths.kind.length; i++) {
-        const tools = TOOLS[paths.kind[i] as number];
-        const seed = hash(city.thingSeed, n, i, 407);
-        if (!tools || unit(seed) > WORKED) continue;
-        const rng = new Rng(seed, 1);
-        const tool = tools[rng.int(tools.length)] as Implement;
-        const field = polyAt(paths, i);
-        // The same bare earth lies under the heaps of the harbour.
-        if (finder.blockAt(...centroid(field))?.zone !== "countryside") continue;
-        this.add(`tractor:${n}:${i}`, rng.next(), boxOf(field), tool, null, WORK[tool][1], () =>
-          rowsOver(field, WORK[tool][0]),
-        );
-      }
+      // A runway in the sea can push the boats a good way out.
+      const { box } = shores[n] as Shore;
+      const wide: Actor["box"] = [box[0] - REACH, box[1] - REACH, box[2] + REACH, box[3] + REACH];
+      this.later.push({ box: wide, make: () => this.island(n, shores) });
     });
+  }
+
+  /** Everybody of one island. */
+  private island(n: number, shores: Shore[]) {
+    const { city, finder } = this;
+    const island = city.islands[n] as City["islands"][0];
+    const shore = shores[n] as Shore;
+    /** What people built out into the sea: quays, piers and runways. */
+    const built: { poly: Poly; box: Actor["box"] }[] = [];
+    const { paths } = island;
+    for (let i = 0; i < paths.kind.length; i++) {
+      if (WET.has(paths.kind[i] as number)) continue;
+      // Most lie on land. Two points are enough to know, and looking at all of them is slow.
+      const poly = polyAt(paths, i);
+      const half = poly.x.length >> 1;
+      const wet = (k: number) => {
+        const [x, y] = [poly.x[k] as number, poly.y[k] as number];
+        return finder.blockAt(x, y) === null && !holds(shore.poly, x, y);
+      };
+      if (wet(0) || wet(half)) built.push({ poly, box: boxOf(poly) });
+    }
+    for (let i = 0; i < paths.kind.length; i++) {
+      const tools = TOOLS[paths.kind[i] as number];
+      const seed = hash(city.thingSeed, n, i, 407);
+      if (!tools || unit(seed) > WORKED) continue;
+      const rng = new Rng(seed, 1);
+      const tool = tools[rng.int(tools.length)] as Implement;
+      const field = polyAt(paths, i);
+      // The same bare earth lies under the heaps of the harbour.
+      if (finder.blockAt(...centroid(field))?.zone !== "countryside") continue;
+      this.add(`tractor:${n}:${i}`, rng.next(), boxOf(field), tool, null, WORK[tool][1], () =>
+        rowsOver(field, WORK[tool][0]),
+      );
+    }
     const solid = (x: number, y: number, room = ROOM) =>
       built.some(
         ({ poly, box }) =>
@@ -165,32 +185,28 @@ export class Rounds {
           y < box[3] + room &&
           AROUND.some(([dx, dy]) => holds(poly, x + dx * room, y + dy * room)),
       );
-    city.islands.forEach((island, n) => {
-      for (const [w, water] of island.waters.entries()) {
-        if (water.kind !== "river") continue;
-        this.fleet(
-          upAndDown(new Stream(water), solid),
-          hash(city.thingSeed, n, w, 408),
-          RIVER_GAP,
-          ["speedboat", "barge", "barge", "tug"],
-        );
-      }
-    });
-    shores.forEach((shore, n) => {
-      const others = shores.filter((s) => s !== shore);
-      this.fleet(roundIsland(shore, others, 95, solid), hash(city.thingSeed, n, 1, 409), SEA_GAP, [
+    for (const [w, water] of island.waters.entries()) {
+      if (water.kind !== "river") continue;
+      this.fleet(upAndDown(new Stream(water), solid), hash(city.thingSeed, n, w, 408), RIVER_GAP, [
         "speedboat",
-        "speedboat",
-        "sailboat",
-        "sailboat",
+        "barge",
+        "barge",
+        "tug",
       ]);
-      this.fleet(
-        roundIsland(shore, others, 210, solid),
-        hash(city.thingSeed, n, 2, 409),
-        SEA_GAP * 2,
-        ["trawler", "ferry", "tug", "sailboat"],
-      );
-    });
+    }
+    const others = shores.filter((s) => s !== shore);
+    this.fleet(roundIsland(shore, others, 95, solid), hash(city.thingSeed, n, 1, 409), SEA_GAP, [
+      "speedboat",
+      "speedboat",
+      "sailboat",
+      "sailboat",
+    ]);
+    this.fleet(
+      roundIsland(shore, others, 210, solid),
+      hash(city.thingSeed, n, 2, 409),
+      SEA_GAP * 2,
+      ["trawler", "ferry", "tug", "sailboat"],
+    );
   }
 
   private add(
@@ -228,6 +244,12 @@ export class Rounds {
   /** Everybody in a rectangle at a moment, in seconds. */
   at(now: number, x0: number, y0: number, x1: number, y1: number): Rounder[] {
     const out: Rounder[] = [];
+    for (let i = this.later.length - 1; i >= 0; i--) {
+      const { box, make } = this.later[i] as Rounds["later"][0];
+      if (box[2] < x0 || box[0] > x1 || box[3] < y0 || box[1] > y1) continue;
+      this.later.splice(i, 1);
+      make();
+    }
     for (const a of this.actors) {
       const { box } = a;
       if (box[2] < x0 || box[0] > x1 || box[3] < y0 || box[1] > y1 || this.taken.has(a.id))
