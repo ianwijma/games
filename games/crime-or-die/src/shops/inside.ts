@@ -39,6 +39,14 @@ export class Inside {
       const goal = k < room.tills.length ? till.serve : this.browse();
       this.add(goal, till.of ?? unit);
     }
+    for (const c of room.belt?.cooks ?? []) this.add(c, unit);
+    for (const { room: own, unit: shop, flip, rect } of room.halls?.stalls ?? []) {
+      for (const c of own.belt?.cooks ?? []) {
+        const s = flip ? -1 : 1;
+        const [a, b] = flip ? [rect.a1, rect.b1] : [rect.a0, rect.b0];
+        this.add({ a: a + s * c.a, b: b + s * c.b, da: s * c.da, db: s * c.db }, shop);
+      }
+    }
     for (let k = count(kind.guests); k > 0; k--) this.add(this.browse(), null);
   }
 
@@ -113,6 +121,7 @@ export class Inside {
     for (let k = 0; k < 3; k++) {
       for (const w of room.halls?.dark ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.walls) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of room.belt?.cells ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.counters) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.things) {
         if (w.a0 > a + 1 || w.a1 < a - 1 || w.b0 > b + 1 || w.b1 < b - 1) continue;

@@ -1,5 +1,6 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. */
 import { DESIGNS } from "../map/index";
+import { type Belt, onBelt } from "../shops/belt";
 import type { Inside } from "../shops/inside";
 import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
 import type { Halls } from "../shops/mall";
@@ -166,7 +167,68 @@ function paint(s: Solids, unit: Unit, room: Room) {
       PATTERN.light,
     );
   }
+  if (room.belt) beltSolids(s, unit, room.belt);
   for (const t of room.things) if (!MOVES.has(t.thing)) thing(s, unit, t, 0);
+}
+
+/** The island of a sushi train: a counter all round with the belt on it, the kitchen in it, and stools. */
+function beltSolids(s: Solids, u: Unit, belt: Belt) {
+  const box = boxesIn(s, u);
+  const board = u.kind.colours[0] as Colour;
+  for (const c of belt.cells) box(c, [0.05, 0.08], [120, 116, 120], PATTERN.tiles);
+  belt.path.forEach((p, k) => {
+    const q = belt.path[(k + 1) % belt.path.length] as typeof p;
+    const line: Rect = {
+      a0: Math.min(p.a, q.a),
+      a1: Math.max(p.a, q.a),
+      b0: Math.min(p.b, q.b),
+      b1: Math.max(p.b, q.b),
+    };
+    box(grow(line, 0.5), [0, 0.9], by(board, 1.05));
+    box(grow(line, 0.46), [0.9, 0.95], [214, 186, 146]);
+    box(grow(line, 0.24), [0.95, 0.98], [52, 52, 60]);
+  });
+  for (const c of belt.stools) {
+    const r = 0.19;
+    const [a, b] = [c.a - c.da * 0.05, c.b - c.db * 0.05];
+    box({ a0: a - r, a1: a + r, b0: b - r, b1: b + r }, [0, 0.55], by(board, 0.8));
+  }
+}
+
+const PLATES: Colour[] = [
+  [214, 50, 50],
+  [240, 200, 80],
+  [70, 130, 200],
+  [240, 240, 240],
+  [90, 170, 110],
+];
+const TOPS: Colour[] = [
+  [250, 140, 90],
+  [230, 70, 70],
+  [250, 220, 90],
+  [250, 200, 180],
+  [40, 60, 50],
+];
+/** The plates that ride along. */
+function plates(s: Solids, u: Unit, belt: Belt, clock: number) {
+  const count = Math.floor(belt.long / 0.72);
+  for (let k = 0; k < count; k++) {
+    // Somebody took some of them already.
+    if ((k * 7 + (u.seed % 5)) % 9 === 0) continue;
+    const p = onBelt(belt, (k / count) * belt.long + clock * 0.38);
+    const [x, y] = onMapOf(u, p.a, p.b);
+    const o = s.at(x, y, p.da * u.ux - p.db * u.uy, p.da * u.uy + p.db * u.ux, 0.98);
+    o.round(0, 0, 0.21, [0, 0.05], PLATES[(k * 3) % PLATES.length] as Colour);
+    for (const b of [-0.08, 0.08]) {
+      o.box([-0.12, 0.12], [b - 0.055, b + 0.055], [0.05, 0.12], [250, 250, 244]);
+      o.box(
+        [-0.12, 0.12],
+        [b - 0.05, b + 0.05],
+        [0.12, 0.17],
+        TOPS[(k * 2) % TOPS.length] as Colour,
+      );
+    }
+  }
 }
 
 const grow = (r: Rect, by_: number): Rect => ({
@@ -239,8 +301,15 @@ export function drawInside(
   };
   if (room.halls) {
     moving(unit, room.halls.things);
-    for (const stall of room.halls.stalls) moving(stall.unit, stall.room.things);
-  } else moving(unit, room.things);
+    for (const { unit: u, room: own } of room.halls.stalls) {
+      moving(u, own.things);
+      const [mid] = own.belt?.cells ?? [];
+      if (own.belt && mid && seen(...onMapOf(u, mid.a0, mid.b0))) plates(s, u, own.belt, clock);
+    }
+  } else {
+    moving(unit, room.things);
+    if (room.belt) plates(s, unit, room.belt, clock);
+  }
   for (const p of inside.people) {
     const [x, y] = inside.toMap(p.a, p.b);
     if (!seen(x, y)) continue;

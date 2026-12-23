@@ -4,6 +4,7 @@
  * Pure, and fast enough to do when somebody walks up to the door.
  */
 import { Rng } from "../map/index";
+import { type Belt, beltIn } from "./belt";
 import type { Fixture, ShopKind } from "./kinds";
 import { THING_SIZE, type ThingName } from "./kinds";
 import type { Halls } from "./mall";
@@ -60,6 +61,8 @@ export interface Room {
   /** Spots where a customer can look at something, all within reach of the door. */
   spots: Stand[];
   grid: Grid;
+  /** For a sushi train. */
+  belt?: Belt;
   /** For a floor of a mall: its shops, escalators and doors. */
   halls?: Halls;
 }
@@ -420,6 +423,17 @@ function attempt(
     }
   }
 
+  // In a sushi train the belt goes in the middle, and everybody walks round it.
+  if (kind.belt) {
+    const end = kind.till === "back" ? staff.b0 - 1 : split;
+    const free = { a0: grid.a0 + 2, a1: wide - grid.a0 - 2, b0: WALL + 3, b1: end - 2.4 };
+    const belt = beltIn({ ...free, a0: snapA(grid, free.a0), b1: snap(free.b1) }, rng);
+    if (belt) {
+      room.belt = belt;
+      for (const c of belt.cells) grid.fill(...cell(c), SOLID);
+    }
+  }
+
   // 2. The wall to the back room, with a door on the side of the staff.
   if (split < deep) {
     const side = kind.till === "back" ? (mirror ? 0.3 : 0.7) : rng.range(0.25, 0.75);
@@ -473,7 +487,8 @@ function attempt(
     if (busy === 0 && thing.rule !== "wall" && thing.rule !== "staff") continue;
     furnish(f, thing, sales, staff, staffTurn, salesRows, cell);
   }
-  room.spots = lookSpots(room);
+  // Whoever comes for the belt sits down at it.
+  room.spots = room.belt ? room.belt.stools : lookSpots(room);
   return room;
 }
 

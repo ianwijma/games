@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { canWrite } from "../draw/signs";
 import { defaults, Finder, makeCity, ZONES } from "../map/index";
+import { onBelt } from "./belt";
 import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
 import { layoutOf, passes, type Room } from "./layout";
 import { titleFor } from "./names";
@@ -102,6 +103,39 @@ describe("the shops", () => {
       const again = () => JSON.stringify(layoutOf(kind, kind.wide[0], kind.deep[1], 77).things);
       expect(again()).toBe(again());
     }
+  });
+
+  it("with a sushi train come in many shapes, and the belt goes all the way round", () => {
+    const shapes = new Set<string>();
+    for (const kind of SHOP_KINDS.filter((k) => k.belt)) {
+      let without = 0;
+      for (const room of rooms(kind, 60)) {
+        const { belt } = room;
+        if (!belt) {
+          without++;
+          continue;
+        }
+        shapes.add(belt.shape);
+        expect(belt.stools.length).toBeGreaterThan(5);
+        const inIsland = (a: number, b: number) =>
+          belt.cells.some((c) => a > c.a0 && a < c.a1 && b > c.b0 && b < c.b1);
+        let last = onBelt(belt, 0);
+        for (let t = 0.1; t <= belt.long + 0.1; t += 0.1) {
+          const p = onBelt(belt, t);
+          expect(Math.hypot(p.a - last.a, p.b - last.b)).toBeLessThan(0.11);
+          // A hair aside, because it can be right between two rectangles.
+          expect(inIsland(p.a + 0.01, p.b + 0.01), belt.shape).toBe(true);
+          last = p;
+        }
+        for (const s of belt.stools) {
+          expect(inIsland(s.a, s.b), `stool of ${belt.shape}`).toBe(false);
+          // The belt is right before their nose.
+          expect(inIsland(s.a + s.da * 0.8, s.b + s.db * 0.8)).toBe(true);
+        }
+      }
+      expect(without, kind.name).toBeLessThan(6);
+    }
+    expect(shapes.size).toBeGreaterThanOrEqual(6);
   });
 
   it("know the size of everything they use", () => {

@@ -7,7 +7,7 @@ import type { ZoneName } from "../map/index";
 import { CHAINS } from "./chains";
 import { FAMILY } from "./family";
 import type { Family } from "./names";
-import { BOTTLES, GREEN, HIGH_END } from "./special";
+import { BOTTLES, GREEN, HIGH_END, TRAINS } from "./special";
 import { made } from "./variant";
 
 export type Rgb = readonly [number, number, number];
@@ -160,6 +160,8 @@ export interface ShopKind {
   guests: readonly [number, number];
   things: readonly Fixture[];
   goods: readonly Goods[];
+  /** Plates ride past on a belt: see `belt.ts`. */
+  belt?: boolean;
   /** Every one of them has a name of its own, made from this. */
   family?: Family;
 }
@@ -1733,6 +1735,7 @@ export const SHOP_KINDS: ShopKind[] = [
   ...made(CHAINS, OWN, 1.5),
   ...made(FAMILY, OWN, 1.2),
   ...made(HIGH_END, OWN, 1.2),
+  ...made(TRAINS, OWN, 1.6),
   ...made(BOTTLES, OWN, 1),
   ...made(GREEN, OWN, 0.35),
 ];

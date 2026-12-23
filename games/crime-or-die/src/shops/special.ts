@@ -314,6 +314,69 @@ export const HIGH_END: Variant[] = [
   },
 ];
 
+// --- Plates on a belt ---
+
+const rail = {
+  like: "noodles",
+  belt: true,
+  wide: [12, 24],
+  deep: [15, 24],
+  back: [2.5, 3.5],
+  till: "back",
+  staffRoom: 2.5,
+  staff: [1, 1],
+  guests: [6, 13],
+  light: [1.02, 0.98, 0.92],
+  things: [
+    { thing: "fryer", rule: "staff", fill: 0.5 },
+    { thing: "worktop", rule: "staff", fill: 0.6 },
+    { thing: "aquarium", rule: "wall", count: [1, 2] },
+    { thing: "drinks", rule: "wall", count: [1, 1] },
+    { thing: "plant", rule: "corner", count: [1, 3] },
+    { thing: "icebox", rule: "back", count: [1, 3] },
+  ],
+} satisfies Partial<Variant>;
+
+export const TRAINS: Variant[] = [
+  {
+    ...rail,
+    id: "sushitrain",
+    name: "Sushi Derailed",
+    slogan: "Everything passes. Except the bill.",
+    sign: "DERAILED",
+    colours: [[190, 30, 40], WHITE],
+    zones: { downtown: 5, "rich-side": 3, waterfront: 3, "leisure-coast": 3, suburbs: 2 },
+    fits: { "shopping-arcade": 2, "food-hall": 2 },
+    floor: { colour: [186, 170, 146], pattern: "planks" },
+    wall: [214, 206, 196],
+    goods: [
+      snack("Red plate", 4),
+      snack("Gold plate", 8),
+      snack("Plate that went round 9 times", 1),
+    ],
+  },
+  {
+    ...rail,
+    id: "roundtrip",
+    name: "What Comes Around",
+    slogan: "Goes around. Then you eat it.",
+    sign: "SUSHI-GO!",
+    colours: [
+      [24, 60, 92],
+      [255, 170, 120],
+    ],
+    zones: { downtown: 3, "poor-side": 2, waterfront: 3, "leisure-coast": 4, suburbs: 2 },
+    fits: { "shopping-arcade": 2 },
+    floor: { colour: [96, 116, 130], pattern: "tiles" },
+    wall: [70, 110, 136],
+    goods: [
+      snack("Salmon, still surprised", 5),
+      snack("Tamago", 3),
+      drink("Green tea, endless", 3),
+    ],
+  },
+];
+
 // --- Bottle shops ---
 
 const CELLAR: Fixture[] = [
