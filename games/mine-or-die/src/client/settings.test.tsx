@@ -245,41 +245,4 @@ describe("lobby settings: the rest", () => {
       ["c3", expect.any(String)],
     ]);
   });
-
-  it("the lobby Settings lists the saved characters from the shell's seats and saved props", () => {
-    const row = (id: string, name: string, lastDevice: string) => ({
-      id,
-      name,
-      lastDevice,
-      x: 20,
-      y: 20,
-      inv: [],
-    });
-    const rows = [row("c1", "Bo", "dev-a"), row("c2", "Cy", "dev-b")];
-    const onChange = vi.fn();
-    act(() =>
-      root.render(
-        <Settings
-          config={{ seed: 5, seedTyped: true }}
-          onChange={onChange}
-          disabled={false}
-          seats={[{ id: "p9", name: "Dana", device: "dev-b" }]}
-          saved={{ characters: rows, priceMode: "fixed" }}
-        />,
-      ),
-    );
-    const seat = host.querySelector<HTMLSelectElement>("[data-seat=p9] select");
-    expect(seat).toBeTruthy();
-    expect(host.textContent).toContain("Dana");
-    // The seat's device played Cy last: the hint offers it.
-    expect(host.textContent).toContain("Play as Cy (last on this device)");
-    act(() => {
-      if (!seat) return;
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(seat, "c1");
-      seat.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ picks: { p9: { c: "c1", device: "dev-b" } } }),
-    );
-  });
 });

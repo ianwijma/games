@@ -1,20 +1,26 @@
 "use client";
 /**
- * The lobby of a room that continues a saved world (2B, d123): each seat and the character it
- * plays, from `Config.picks`. Seats without a pick get a new character. The owner changes a seat's
- * character here; everyone else reads it. The device that played a character last is only a hint.
+ * Who plays which character, in the lobby of a room that continues a saved world (2B, d123): the
+ * slot on each of the shell's seat cards, and the list of characters nobody plays. The owner picks
+ * (`Config.picks`; a seat without a pick gets a new character); everyone else reads it. The device
+ * that played a character last is only a hint.
  */
-import { useId } from "react";
+import type { LobbySeat, LobbySlotProps } from "@games/react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { suggestFor } from "../characters";
-import type { Character, Config, Pick } from "../types";
-import { itemsText } from "./Join";
+import type { Character, Config, Pick, SavedLobby } from "../types";
+import { countText, itemCount } from "./Join";
 
-/** A seat in the lobby. `device` is the peer's `meta.device` when the shell knows it. */
-export interface LobbySeat {
-  id: string;
-  name: string;
-  device?: string | undefined;
-  isOwner?: boolean;
+type Picks = NonNullable<Config["picks"]>;
+
+/** The picks of the seats that are in the lobby: a player who left holds no character. */
+export function presentPicks(picks: Config["picks"], seats: readonly LobbySeat[]): Picks {
+  const out: Picks = {};
+  for (const seat of seats) {
+    const pick = picks?.[seat.id];
+    if (pick) out[seat.id] = pick;
+  }
+  return out;
 }
 
 /**
@@ -25,91 +31,251 @@ export interface LobbySeat {
 export function ownerDefault(
   seats: readonly LobbySeat[],
   saved: readonly Character[],
-  picks: NonNullable<Config["picks"]>,
+  picks: Picks,
 ): { seat: string; pick: Pick } | null {
   const seat = seats.find((s) => s.isOwner);
   if (!seat || picks[seat.id]) return null;
   const c = suggestFor(saved, seat.device) ?? (saved.length === 1 ? (saved[0]?.id ?? null) : null);
-  if (c === null || Object.values(picks).some((p) => p.c === c)) return null;
+  if (c === null || Object.values(presentPicks(picks, seats)).some((p) => p.c === c)) return null;
   return { seat: seat.id, pick: { c, device: seat.device ?? "" } };
 }
 
-export function LobbyCharacters({
-  seats,
-  saved,
-  picks,
-  disabled,
-  onChange,
-}: {
-  seats: readonly LobbySeat[];
-  /** The characters of the saved world (`lobbyOfSave`: the played ones too). */
-  saved: readonly Character[];
-  picks: NonNullable<Config["picks"]>;
-  disabled: boolean;
-  onChange(picks: Record<string, Pick>): void;
-}) {
-  const id = useId();
-  const byId = new Map(saved.map((c) => [c.id, c]));
-  const taken = (except: string): Set<string | null> =>
-    new Set(
-      Object.entries(picks)
-        .filter(([seat]) => seat !== except)
-        .map(([, p]) => p.c),
-    );
+/** What the guests see of the picked characters (`Config.played`): their save is not theirs. */
+export function playedOf(picks: Picks, saved: readonly Character[]): NonNullable<Config["played"]> {
+  const out: NonNullable<Config["played"]> = {};
+  for (const { c } of Object.values(picks)) {
+    const found = saved.find((s) => s.id === c);
+    if (found) out[found.id] = { name: found.name, items: itemCount(found) };
+  }
+  return out;
+}
 
-  const set = (seat: LobbySeat, character: string | null): void => {
-    const next: Record<string, Pick> = {};
-    for (const [key, p] of Object.entries(picks)) if (key !== seat.id) next[key] = p;
-    // The owner's "New character" is kept as a pick, so the default does not come back over it.
-    if (character !== null || seat.isOwner) {
-      next[seat.id] = { c: character, device: seat.device ?? "" };
-    }
-    onChange(next);
+/** The character a seat without a pick is offered: this device's last one, when nobody has it. */
+function suggestion(seat: LobbySeat, saved: readonly Character[], picks: Picks): Character | null {
+  if (picks[seat.id]) return null;
+  const id = suggestFor(saved, seat.device);
+  if (id === null || Object.values(picks).some((p) => p.c === id)) return null;
+  return saved.find((c) => c.id === id) ?? null;
+}
+
+const savedCharacters = (saved: unknown): readonly Character[] =>
+  (saved as SavedLobby | undefined)?.characters ?? [];
+
+/** A seat card's name and second line. */
+function Face({ name, sub }: { name: string; sub: string }) {
+  return (
+    <span className="mod-pick-text">
+      <span className="mod-pick-name">{name}</span>
+      <span className="mod-pick-sub">{sub}</span>
+    </span>
+  );
+}
+
+/** "New character", on one line in a full lobby. */
+function NewFace() {
+  return (
+    <span className="mod-pick-text">
+      <span className="mod-pick-name">New</span> <span className="mod-pick-more">character</span>
+    </span>
+  );
+}
+
+export function LobbySeatSlot({
+  seat,
+  seats,
+  config,
+  onChange,
+  disabled,
+  saved,
+}: LobbySlotProps<Config> & { seat: LobbySeat }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const picks = presentPicks(config.picks, seats);
+  const current = picks[seat.id]?.c ?? null;
+
+  if (disabled) {
+    // Only what the owner published: nothing in a new world's lobby.
+    if (!config.played) return null;
+    const played = current === null ? undefined : config.played[current];
+    return (
+      <div className={`mod-pick fixed${played ? "" : " new"}`}>
+        {played ? <Face name={played.name} sub={countText(played.items)} /> : <NewFace />}
+      </div>
+    );
+  }
+
+  const characters = savedCharacters(saved);
+  if (characters.length === 0) return null;
+  const mine = characters.find((c) => c.id === current);
+  const hinted = suggestion(seat, characters, picks);
+
+  // The owner's "New character" is kept as a pick too, so no default or hint comes back over it.
+  const set = (character: string | null): void =>
+    onChange({
+      ...config,
+      picks: { ...picks, [seat.id]: { c: character, device: seat.device ?? "" } },
+    });
+  const close = (): void => {
+    setOpen(false);
+    trigger.current?.focus();
   };
 
   return (
-    <div className="mod-lobby-chars">
-      <h3>Characters</h3>
-      <ul className="mod-lobby-list">
-        {seats.map((seat) => {
-          const current = picks[seat.id]?.c ?? null;
-          const others = taken(seat.id);
-          const hint = picks[seat.id] ? null : suggestFor(saved, seat.device);
-          const hinted = hint !== null && !others.has(hint) ? byId.get(hint) : undefined;
-          return (
-            <li key={seat.id} className="mod-lobby-seat" data-seat={seat.id}>
-              <label htmlFor={`${id}-${seat.id}`} className="mod-lobby-name">
-                {seat.name}
-              </label>
-              <select
-                id={`${id}-${seat.id}`}
-                className="mod-lobby-select"
-                data-control
-                disabled={disabled}
-                value={current !== null && byId.has(current) ? current : ""}
-                onChange={(e) => set(seat, e.target.value === "" ? null : e.target.value)}
-              >
-                <option value="">New character</option>
-                {saved.map((c) => (
-                  <option key={c.id} value={c.id} disabled={others.has(c.id)}>
-                    {c.name} ({itemsText(c)})
-                  </option>
-                ))}
-              </select>
-              {hinted && !disabled && (
-                <button
-                  type="button"
-                  className="btn mod-lobby-hint"
-                  data-control
-                  onClick={() => set(seat, hinted.id)}
-                >
-                  Play as {hinted.name} (last on this device)
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={`mod-pick${mine ? "" : hinted ? " hint" : " new"}`}
+        data-control
+        aria-haspopup={hinted ? undefined : "dialog"}
+        aria-label={
+          hinted
+            ? `${hinted.name}? Tap: confirm for ${seat.name}`
+            : `${mine ? `${mine.name}, ${countText(itemCount(mine))}` : "New character"}, change for ${seat.name}`
+        }
+        onClick={() => (hinted ? set(hinted.id) : setOpen(true))}
+      >
+        {hinted ? (
+          <Face name={`${hinted.name}?`} sub="Tap: confirm" />
+        ) : mine ? (
+          <Face name={mine.name} sub={countText(itemCount(mine))} />
+        ) : (
+          <>
+            <NewFace />
+            <span aria-hidden="true">▾</span>
+          </>
+        )}
+      </button>
+      {open && (
+        <Picker
+          anchor={trigger.current}
+          seat={seat}
+          seats={seats}
+          characters={characters}
+          picks={picks}
+          onPick={(c) => {
+            set(c);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+    </>
   );
+}
+
+/** A phone, upright or on its side: the picker is a sheet at the bottom. Elsewhere a popover. */
+const SHEET = "(max-width: 559px), (max-height: 520px)";
+
+function Picker({
+  anchor,
+  seat,
+  seats,
+  characters,
+  picks,
+  onPick,
+  onClose,
+}: {
+  anchor: HTMLElement | null;
+  seat: LobbySeat;
+  seats: readonly LobbySeat[];
+  characters: readonly Character[];
+  picks: Picks;
+  onPick(character: string | null): void;
+  onClose(): void;
+}) {
+  const title = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    // A modal dialog keeps the focus inside and the page behind it still.
+    if (typeof el.showModal === "function") el.showModal();
+    else el.setAttribute("open", "");
+    const place = () => {
+      el.style.left = el.style.top = "";
+      if (!anchor || window.matchMedia?.(SHEET).matches) return;
+      const at = anchor.getBoundingClientRect();
+      const { offsetWidth: w, offsetHeight: h } = el;
+      const room = (value: number, max: number) => `${Math.max(8, Math.min(value, max - 8))}px`;
+      el.style.left = room(at.left + at.width / 2 - w / 2, window.innerWidth - w);
+      el.style.top = room(at.bottom + 6, window.innerHeight - h);
+    };
+    place();
+    el.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [anchor]);
+
+  const playedBy = (c: string) => seats.find((s) => s.id !== seat.id && picks[s.id]?.c === c)?.name;
+  const suggestedFor = (c: string) =>
+    seats.find((s) => suggestion(s, characters, picks)?.id === c)?.name;
+  const current = picks[seat.id]?.c ?? null;
+  // Free ones first, the ones somebody plays at the end.
+  const sorted = [...characters].sort(
+    (a, b) => Number(playedBy(a.id) !== undefined) - Number(playedBy(b.id) !== undefined),
+  );
+  const option = (id: string | null, name: string, sub: string, taken: boolean) => (
+    <li key={id ?? ""}>
+      <button
+        type="button"
+        className="mod-picker-option"
+        data-control
+        aria-pressed={current === id}
+        disabled={taken}
+        onClick={() => onPick(id)}
+      >
+        <span className="mod-pick-name">
+          {current === id && <span aria-hidden="true">✓ </span>}
+          {name}
+        </span>
+        <span className="mod-pick-sub">{sub}</span>
+      </button>
+    </li>
+  );
+
+  return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the click is on the backdrop; Escape is handled
+    <dialog
+      ref={dialog}
+      className="mod-picker"
+      aria-labelledby={title}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      <div className="mod-picker-card">
+        <h2 id={title}>{seat.name} plays</h2>
+        <ul className="mod-picker-list">
+          {option(null, "New character", "Starts empty", false)}
+          {sorted.map((c) => {
+            const by = playedBy(c.id);
+            const hint = suggestedFor(c.id);
+            const sub = by
+              ? `played by ${by}`
+              : `${countText(itemCount(c))} · ${hint ? `suggested for ${hint}` : "free"}`;
+            return option(c.id, c.name, current === c.id ? countText(itemCount(c)) : sub, !!by);
+          })}
+        </ul>
+      </div>
+    </dialog>
+  );
+}
+
+/** The players panel's line: the saved characters no seat has picked. The owner's page only. */
+export function LobbyUnplayed({ seats, config, disabled, saved }: LobbySlotProps<Config>) {
+  if (disabled) return null;
+  const picks = Object.values(presentPicks(config.picks, seats));
+  const free = savedCharacters(saved).filter((c) => !picks.some((p) => p.c === c.id));
+  if (free.length === 0) return null;
+  return <p className="mod-unplayed">Not played by anyone: {free.map((c) => c.name).join(", ")}</p>;
 }

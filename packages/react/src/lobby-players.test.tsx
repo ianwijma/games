@@ -21,6 +21,8 @@ afterEach(() => {
   host.remove();
 });
 
+const Board = () => null;
+
 const player = (n: number, over: object = {}) => ({
   id: `p${n}`,
   name: `Player ${n}`,
@@ -62,7 +64,7 @@ async function mount(
     definition: { id: "toy", version: 1, minPlayers: 1, maxPlayers: 20, defaultConfig: { n: 1 } },
     title: "Toy",
     description: "",
-    Board: () => null,
+    Board,
     lobby,
   } as unknown as AnyGameModule;
   await act(async () =>

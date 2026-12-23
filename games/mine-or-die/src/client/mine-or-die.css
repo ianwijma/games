@@ -2201,29 +2201,166 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   width: 100%;
 }
 
-/* The lobby of a continued world: one row per seat, on the shell's paper. */
-.mod-lobby-list {
+/*
+ * The lobby of a continued world: each seat card's character (a button for the owner), its picker
+ * (a popover, or a bottom sheet on a phone) and the characters nobody plays.
+ */
+.mod-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffdf6, var(--paper));
+  border: 2px solid transparent;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--paper-edge);
+}
+
+button.mod-pick {
+  cursor: pointer;
+}
+
+.mod-pick.new {
+  color: #fff;
+  background: rgb(0 0 0 / 0.35);
+  box-shadow: none;
+}
+
+.mod-pick.hint {
+  background: #f8e9c2;
+  border: 2px dashed var(--brass-dark);
+}
+
+.mod-pick.fixed {
+  box-shadow: none;
+}
+
+.mod-pick-text {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  min-width: 0;
+}
+
+.mod-pick-name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.mod-pick-sub,
+.mod-pick-more {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+/* A full lobby: names only. A suggestion keeps its second line, which says what a tap does. */
+.seat-cards.compact .mod-pick:not(.hint) :is(.mod-pick-sub, .mod-pick-more) {
+  display: none;
+}
+
+.mod-picker {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(280px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffaf0, var(--paper));
+  border: 0;
+  border-radius: 12px;
+  box-shadow:
+    0 2px 0 var(--paper-edge),
+    0 12px 28px rgb(0 0 0 / 0.55);
+}
+
+.mod-picker::backdrop {
+  background: transparent;
+}
+
+.mod-picker-card {
+  padding: 12px;
+}
+
+.mod-picker h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.mod-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.mod-lobby-seat {
+.mod-picker-option {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-.mod-lobby-name {
-  font-weight: 800;
-}
-
-.mod-lobby-select,
-.mod-lobby-hint {
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
   min-height: 44px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-align: left;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--paper-edge);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.mod-picker-option[aria-pressed="true"] {
+  border: 3px solid var(--ink);
+}
+
+.mod-picker-option:disabled {
+  opacity: 0.55;
+  background: var(--paper);
+  cursor: default;
+}
+
+@media (max-width: 559px), (max-height: 520px) {
+  .mod-picker {
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: min(100%, 440px);
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 16px 16px 0 0;
+  }
+
+  .mod-picker::backdrop {
+    background: rgb(0 0 0 / 0.55);
+  }
+}
+
+.mod-unplayed {
+  margin: 0;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.35);
+  font-size: 0.875rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 /*

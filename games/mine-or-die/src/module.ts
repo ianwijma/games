@@ -2,6 +2,7 @@ import type { RealtimeGameModule } from "@games/react";
 import { Board } from "./Board";
 import { chatSeatColours } from "./client/chat-colours";
 import { CHAT_THEME } from "./client/chat-theme";
+import { LobbySeatSlot, LobbyUnplayed } from "./client/LobbyCharacters";
 import { CHAT_LIFT } from "./client/layout";
 import { OWNER_THEME } from "./client/owner-theme";
 import { Settings } from "./client/Settings";
@@ -38,6 +39,9 @@ export const mineOrDie: RealtimeGameModule<
   lobby: {
     seats: TUNING.maxSeats,
     minPlayers: () => 1,
+    // Who plays which saved character, on the seat cards.
+    seatSlot: LobbySeatSlot,
+    panelExtra: LobbyUnplayed,
   },
   // 2B: the generator version goes on the saves of a new world; a Continue lobby lists the
   // characters and the price mode of the loaded save (`Settings` gets them as `saved`).
