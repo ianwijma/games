@@ -5,6 +5,7 @@
 import {
   type City,
   floorOfLine,
+  heightAt,
   inStation,
   type Kerbside,
   onMap,
@@ -16,6 +17,7 @@ import {
   type TransitStop,
   titleOf,
 } from "../map/index";
+import { type Footing, type Stand, StationWalk } from "./stationwalk";
 
 /** One tram, train or bus: which line, and which one of that line. */
 export interface VehicleId {
@@ -72,10 +74,11 @@ export interface Vehicles {
   ahead(id: VehicleId, now: number, many: number): { name: string; seconds: number }[];
 }
 
-/** On a platform of a station, or on board. */
+/** Somewhere in a station, from the first stair to the rails, or on board. */
 export type Travel =
-  | { kind: "platform"; island: number; station: Station; line: TransitLine; floor: number }
+  | { kind: "station"; island: number; stop: number; walk: StationWalk; at: Stand }
   | { kind: "ride"; id: VehicleId; title: string; system: System; line: TransitLine };
+type InStation = Extract<Travel, { kind: "station" }>;
 
 export interface Choice {
   label: string;
@@ -92,8 +95,8 @@ export interface Traveller {
 const STREET: System[] = ["tram", "bus"];
 /** Metres to the doors of a tram, the same from a stop beside the road, and to the stairs of a station. */
 const [DOORS, CROSS, STAIRS] = [3.4, 10, 7];
-/** How wide the rails beside a platform are, and how far down they lie. */
-const [TRACK, DROP] = [3.2, 0.9];
+/** From the edge of a platform to the middle of a track beside it, at most. */
+const BESIDE = 2.6;
 const CELL = 100;
 
 interface Near {
@@ -106,8 +109,6 @@ export class Travels {
   now: Travel | null = null;
   /** How high the rails lie under the train they are in. */
   private rails = 0;
-  /** How far below the platform they are: on the rails, or 0. */
-  private down = 0;
   /** A train that ran into them in this step: which way and how fast, and to which side they go. */
   hit: { ux: number; uy: number; v: number; side: number } | null = null;
   private readonly cells = new Map<string, Near[]>();
@@ -130,7 +131,63 @@ export class Travels {
       for (const kerb of transit.kerbs) {
         if (kerb.system !== "tram") put(kerb.x, kerb.y, { island, stop: kerb.stop, kerb });
       }
+      // The stations you can walk into, by the cell their middle is in.
+      for (const s of transit.stations) {
+        const system = transit.lines[s.line]?.system;
+        if (system !== "metro" && system !== "express") continue;
+        const key = `${Math.floor(s.x / CELL)},${Math.floor(s.y / CELL)}`;
+        const list = this.stations.get(key) ?? [];
+        this.stations.set(key, list);
+        if (!list.some((o) => o.island === island && o.stop === s.stop)) {
+          list.push({ island, stop: s.stop });
+        }
+      }
     });
+  }
+  private readonly stations = new Map<string, { island: number; stop: number }[]>();
+  private readonly walks = new Map<string, StationWalk>();
+
+  /** Where you can walk at a stop: all its lines together. Made when somebody comes near. */
+  walkOf(island: number, stop: number): StationWalk {
+    const key = `${island}:${stop}`;
+    let walk = this.walks.get(key);
+    if (!walk) {
+      const { terrain } = this.city;
+      const own = this.transit(island).stations.filter((s) => s.stop === stop);
+      walk = new StationWalk(own, (x, y) => heightAt(terrain, x, y));
+      this.walks.set(key, walk);
+    }
+    return walk;
+  }
+  /** The stations somebody on the street could walk into from here. */
+  private around(x: number, y: number): { island: number; stop: number; walk: StationWalk }[] {
+    const out: ReturnType<Travels["around"]> = [];
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const key = `${Math.floor(x / CELL) + i},${Math.floor(y / CELL) + j}`;
+        for (const s of this.stations.get(key) ?? []) {
+          const walk = this.walkOf(s.island, s.stop);
+          const [x0, y0, x1, y1] = walk.box;
+          if (x > x0 && x < x1 && y > y0 && y < y1) out.push({ ...s, walk });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** On the street: whether the railing of a stairwell, or a low stair, is in the way there. */
+  blocks(x: number, y: number): boolean {
+    return this.around(x, y).some(({ walk }) => !walk.open(x, y));
+  }
+  /** Somebody walks onto the first stair, down or up. From there on they are in the station. */
+  enter(me: Traveller): boolean {
+    for (const s of this.around(me.x, me.y)) {
+      const at = s.walk.enter(me.x, me.y);
+      if (!at) continue;
+      this.now = { kind: "station", ...s, at };
+      return true;
+    }
+    return false;
   }
 
   private transit(island: number): Transit {
@@ -168,17 +225,17 @@ export class Travels {
     const { now } = this;
     if (now?.kind === "ride") return null;
     if (now) {
-      const { stop } = now.station;
       const { stops, stations, lines } = this.transit(now.island);
-      // What stops at the other platforms of a big station is on the signs there.
+      const name = stops[now.stop]?.name ?? "";
+      const on = platformBelow(now.at.on);
+      if (!on) return { name, list: this.vehicles.departures(now.island, [now.stop], time) };
+      // On a platform, or on the stairs to it: only what stops there. The rest is on other signs.
       const others = stations
-        .filter((s) => s.stop === stop && s.line !== now.station.line)
+        .filter((s) => s.stop === now.stop && s.line !== on.station.line)
         .map((s) => titleOf(lines[s.line] as TransitLine));
-      const list = this.vehicles.departures(now.island, [stop], time);
-      return {
-        name: stops[stop]?.name ?? "",
-        list: list.filter((d) => !others.includes(d.title)),
-      };
+      const side = wayAt(on.station, on.floor);
+      const list = this.vehicles.departures(now.island, [now.stop], time, side);
+      return { name, list: list.filter((d) => !others.includes(d.title)) };
     }
     const near = this.at(me.x, me.y);
     if (!near) return null;
@@ -196,7 +253,24 @@ export class Travels {
       const s = stops[k] as TransitStop;
       return s.system === own.system && s.name === own.name;
     });
-    return { name: own.name, list: this.vehicles.departures(near.island, all, time) };
+    const side = own.system === "tram" ? this.tramSide(near, me) : undefined;
+    return { name: own.name, list: this.vehicles.departures(near.island, all, time, side) };
+  }
+
+  /** Which way the trams go on the side of the tracks where somebody stands. */
+  private tramSide({ island, stop }: Near, me: Traveller): Way | undefined {
+    const { stations, stops } = this.transit(island);
+    const own = stations.filter((s) => s.stop === stop);
+    for (const s of own) {
+      const [a, b] = inStation(s, me.x, me.y);
+      const floor = s.floors.findIndex(
+        (f) => f.kind === "platform" && a > f.a[0] && a < f.a[1] && b > f.b[0] && b < f.b[1],
+      );
+      if (floor >= 0) return wayAt(s, floor);
+    }
+    const s = stops[stop] as TransitStop;
+    const b = (me.y - s.y) * s.dx - (me.x - s.x) * s.dy;
+    return b > 0 ? [s.dx, s.dy] : [-s.dx, -s.dy];
   }
 
   /** Everything somebody can do here: get on, get off, go down, go up. */
@@ -213,49 +287,28 @@ export class Travels {
       const s = vehicles.stands(now.id, time);
       return s ? [{ label: "Get off", act: () => this.getOff(me, now, s, time) }] : [];
     }
-    if (now) {
-      const out: Choice[] = [];
-      for (const train of this.beside(me, now, time)) out.push(board(train));
-      const floors = platformsOf(now.station);
-      if (floors.length > 1) {
-        const other = floors[(floors.indexOf(now.floor) + 1) % floors.length] as number;
-        out.push({ label: "Other platform", act: () => this.stand(me, { ...now, floor: other }) });
-      }
-      return [...out, { label: "To the street", act: () => this.goUp(me, now) }];
-    }
-    const out: Choice[] = [];
+    if (now) return this.beside(me, now, time).map(board);
     const near = this.at(me.x, me.y);
     // Trams often stand in the middle of the road. From their stop you cross over to them.
     const reach = near && !near.kerb ? CROSS : DOORS;
     const tram = vehicles.standing(me.x, me.y, reach, time, STREET);
-    if (tram) out.push(board(tram));
-    if (near?.kerb) {
-      const transit = this.transit(near.island);
-      for (const station of transit.stations) {
-        const line = transit.lines[station.line];
-        if (station.stop !== near.stop || !line || STREET.includes(line.system)) continue;
-        const [first] = platformsOf(station);
-        if (first === undefined) continue;
-        out.push({
-          label: `To the platform of ${titleOf(line)}`,
-          act: () => {
-            const { island } = near;
-            this.stand(me, { kind: "platform", island, station, line, floor: first });
-          },
-        });
-      }
+    if (!tram) return [];
+    if (tram.system === "tram" && near && !near.kerb) {
+      // Not the one that goes the other way: for that you go to the other side.
+      const side = this.tramSide(near, me);
+      const at = vehicles.where(tram.id, time);
+      if (side && at && at.dx * side[0] + at.dy * side[1] < 0) return [];
     }
-    return out;
+    return [board(tram)];
   }
 
   /** The trains that stand along the platform somebody is on, one on each side at most. */
-  private beside(
-    me: Traveller,
-    { station, floor, line }: Extract<Travel, { kind: "platform" }>,
-    time: number,
-  ): Standing[] {
+  private beside(me: Traveller, { island, at }: InStation, time: number): Standing[] {
+    if (at.on.kind !== "floor") return [];
+    const { station, floor } = at.on;
     const f = station.floors[floor];
-    if (!f) return [];
+    const line = this.transit(island).lines[station.line];
+    if (f?.kind !== "platform" || !line) return [];
     const [a] = inStation(station, me.x, me.y);
     // A platform is a bit longer than a train.
     const along = Math.max(f.a[0] + 14, Math.min(f.a[1] - 14, a));
@@ -271,79 +324,45 @@ export class Travels {
     return out;
   }
 
-  /** Puts somebody on a platform, as close as they can be to where they were. */
-  private stand(me: Traveller, on: Extract<Travel, { kind: "platform" }>) {
-    this.now = on;
-    this.keepOn(me);
-    me.v = 0;
-  }
-
-  /** Puts them on their own platform when they are not on it. */
-  private keepOn(me: Traveller) {
-    if (this.now?.kind !== "platform") return;
-    const { station, floor } = this.now;
-    const f = station.floors[floor];
-    if (!f) return;
-    const [a, b] = inStation(station, me.x, me.y);
-    const edge = 0.5;
-    const [pa, pb] = [
-      Math.max(f.a[0] + edge, Math.min(f.a[1] - edge, a)),
-      Math.max(f.b[0] + edge, Math.min(f.b[1] - edge, b)),
-    ];
-    [me.x, me.y] = onMap(station, pa, pb);
-    this.down = 0;
-  }
-
-  /** Off the platform lie the rails. You can step onto them, but not out of the station. */
-  keepIn(me: Traveller) {
-    if (this.now?.kind !== "platform") return;
-    const { station } = this.now;
-    const floors = platformsOf(station);
-    const all = floors.map((k) => station.floors[k] as StationFloor);
-    // One platform has rails on both sides, two have them in between.
-    const over = all.length === 1 ? TRACK : -0.5;
-    const [low, top] = [
-      Math.min(...all.map((f) => f.b[0])) - over,
-      Math.max(...all.map((f) => f.b[1])) + over,
-    ];
-    const span = (all[0] as StationFloor).a;
-    const [a, b] = inStation(station, me.x, me.y);
-    const pa = Math.max(span[0] + 0.5, Math.min(span[1] - 0.5, a));
-    const pb = Math.max(low, Math.min(top, b));
-    [me.x, me.y] = onMap(station, pa, pb);
-    const on = floors.find((k) => {
-      const f = station.floors[k] as StationFloor;
-      return pb >= f.b[0] && pb <= f.b[1];
-    });
-    this.down = on === undefined ? DROP : 0;
-    if (on !== undefined && on !== this.now.floor) this.now = { ...this.now, floor: on };
+  /**
+   * Whoever flies through a station lands on something: they stop at walls, and can end up on the rails
+   * or back on the platform. Gives back how much the floor under them went up.
+   */
+  fly(me: Traveller, dx: number, dy: number): number | null {
+    const { now } = this;
+    if (now?.kind !== "station") return null;
+    const at = now.walk.under(me.x + dx, me.y + dy, now.at);
+    if (!at || at.on.kind === "street") return null;
+    const up = at.z - now.at.z;
+    [me.x, me.y] = [me.x + dx, me.y + dy];
+    this.now = { ...now, at };
+    return up;
   }
 
   /** A train and somebody on the rails: one that stands is a wall, one that drives is worse. */
-  private meetTrain(me: Traveller, now: Extract<Travel, { kind: "platform" }>, time: number) {
-    if (this.down === 0) return;
-    const train = this.vehicles.over(me.x, me.y, time, now.line.system);
+  private meetTrain(me: Traveller, now: InStation, time: number) {
+    const { on } = now.at;
+    const line = on.kind === "rails" && this.transit(now.island).lines[on.station.line];
+    if (on.kind !== "rails" || !line) return;
+    const train = this.vehicles.over(me.x, me.y, time, line.system);
     if (!train) return;
+    const { station } = on;
+    const [, b] = inStation(station, me.x, me.y);
+    const floor = closestPlatform(station, b);
     const v = Math.hypot(train.vx, train.vy);
-    if (v < 1.5) return this.keepOn(me);
+    if (v < 1.5) {
+      // Back up, before the doors close.
+      const free = now.walk.onPlatform(station, floor, me.x, me.y);
+      [me.x, me.y] = [free.x, free.y];
+      this.now = { ...now, at: free.at };
+      return;
+    }
     const [ux, uy] = [train.vx / v, train.vy / v];
     // Towards the platform, or the next train is there already.
-    const f = now.station.floors[now.floor] as StationFloor;
-    const [, b] = inStation(now.station, me.x, me.y);
-    const [ax, ay] = onMap(now.station, 0, b);
-    const [bx, by] = onMap(now.station, 0, (f.b[0] + f.b[1]) / 2);
+    const f = station.floors[floor] as StationFloor;
+    const [ax, ay] = onMap(station, 0, b);
+    const [bx, by] = onMap(station, 0, (f.b[0] + f.b[1]) / 2);
     this.hit = { ux, uy, v, side: (by - ay) * ux - (bx - ax) * uy };
-  }
-
-  private goUp(me: Traveller, now: Extract<Travel, { kind: "platform" }>) {
-    const transit = this.transit(now.island);
-    const [kerb] = transit.kerbs
-      .filter((k) => k.stop === now.station.stop)
-      .sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y));
-    this.now = null;
-    if (!kerb) return;
-    // Onto the pavement.
-    Object.assign(me, { x: kerb.x - kerb.dy * 1.6, y: kerb.y + kerb.dx * 1.6, v: 0 });
   }
 
   private getOff(me: Traveller, now: Extract<Travel, { kind: "ride" }>, s: Standing, time: number) {
@@ -351,24 +370,18 @@ export class Travels {
     if (!at) return;
     this.now = null;
     const transit = this.transit(s.island);
-    const line = transit.lines[s.line] as TransitLine;
     if (!STREET.includes(s.system)) {
       const [station] = transit.stations
         .filter((o) => o.line === s.line)
         .sort((p, q) => Math.hypot(p.x - at.x, p.y - at.y) - Math.hypot(q.x - at.x, q.y - at.y));
       if (station) {
         const [, b] = inStation(station, at.x, at.y);
-        // The platform beside this track.
-        const beside = (k: number) => {
-          const f = station.floors[k];
-          return f ? Math.min(Math.abs(f.b[0] - b), Math.abs(f.b[1] - b)) : Infinity;
-        };
-        const [floor] = platformsOf(station).sort((p, q) => beside(p) - beside(q));
-        if (floor !== undefined) {
-          Object.assign(me, { x: at.x, y: at.y });
-          this.stand(me, { kind: "platform", island: s.island, station, line, floor });
-          return;
-        }
+        const walk = this.walkOf(s.island, station.stop);
+        // Out through the doors, onto the platform beside this track.
+        const free = walk.onPlatform(station, closestPlatform(station, b), at.x, at.y);
+        Object.assign(me, { x: free.x, y: free.y, v: 0 });
+        this.now = { kind: "station", island: s.island, stop: station.stop, walk, at: free.at };
+        return;
       }
     }
     // Out on the right, where the pavement or the platform is.
@@ -392,11 +405,20 @@ export class Travels {
       return true;
     }
     me.v = walk.v;
-    if (walk.v > 0) [me.dx, me.dy] = [walk.ax, walk.ay];
-    me.x += walk.ax * walk.v * dt;
-    me.y += walk.ay * walk.v * dt;
-    this.keepIn(me);
-    if (this.now?.kind === "platform") this.meetTrain(me, this.now, time);
+    if (walk.v > 0) {
+      [me.dx, me.dy] = [walk.ax, walk.ay];
+      const to = now.walk.walk(me.x, me.y, now.at, [walk.ax, walk.ay], walk.v * dt);
+      if (to) {
+        [me.x, me.y] = [to.x, to.y];
+        if (to.at.on.kind === "street") {
+          // Up the last stair, and out.
+          this.now = null;
+          return true;
+        }
+        this.now = { ...now, at: to.at };
+      } else me.v = 0;
+    }
+    if (this.now?.kind === "station") this.meetTrain(me, this.now, time);
     return true;
   }
 
@@ -407,11 +429,22 @@ export class Travels {
   get level(): { value: string; high: number } | null {
     const { now } = this;
     if (!now || (now.kind === "ride" && STREET.includes(now.system))) return null;
-    const floor = floorOfLine(now.line);
-    const value = floor < 0 ? `metro-${-1 - floor}` : "trains";
-    if (now.kind === "ride") return { value, high: this.rails };
-    const { ground, floors } = now.station;
-    return { value, high: ground + (floors[now.floor]?.z ?? 0) - this.down };
+    const show = (line: TransitLine) => {
+      const floor = floorOfLine(line);
+      return floor < 0 ? `metro-${-1 - floor}` : "trains";
+    };
+    if (now.kind === "ride") return { value: show(now.line), high: this.rails };
+    const { on, z } = now.at;
+    if (on.kind === "street") return null;
+    const { station } = on;
+    const line = this.transit(now.island).lines[station.line] as TransitLine;
+    const low = station.floors.find((f) => f.kind === "platform")?.z ?? 0;
+    // On the stairs from the street you see what they lead to.
+    const way = on.kind === "way" && on.way.kerb !== undefined ? on.way : null;
+    const up = (way && line.system === "metro" ? way.to[2] : z - station.ground) - low;
+    // The halls lie well above the platforms, and so does the bridge over the trains.
+    if (line.system === "express") return { value: up > 1.9 ? "all" : "trains", high: z };
+    return { value: up > 2.4 ? "metro" : show(line), high: z };
   }
 
   /** Where the closest stop of a system is, for who wants to go there. */
@@ -431,3 +464,48 @@ export class Travels {
 
 const platformsOf = (s: Station): number[] =>
   [...s.floors.keys()].filter((k) => s.floors[k]?.kind === "platform");
+
+/** The platform with an edge closest to a line along the station. */
+const closestPlatform = (s: Station, b: number): number => {
+  const far = (k: number) => Math.min(...(s.floors[k]?.b ?? [1e9]).map((e) => Math.abs(e - b)));
+  return platformsOf(s).sort((p, q) => far(p) - far(q))[0] ?? 0;
+};
+
+/** A direction on the map. */
+type Way = readonly [number, number];
+
+/** Which way the trains go that stop at a platform. Undefined when it has trains on both sides. */
+function wayAt(s: Station, floor: number): Way | undefined {
+  const edges = s.floors[floor]?.b ?? [];
+  // Trains that run along with the line are on the side of the bigger numbers.
+  const sides = ([1, -1] as const).filter((side) =>
+    edges.some((b) => Math.abs(side * s.apart - b) < BESIDE),
+  );
+  const [side] = sides;
+  return sides.length === 1 && side ? [s.dx * side, s.dy * side] : undefined;
+}
+
+/** The platform somebody is on, or the one the stairs under their feet lead to. */
+function platformBelow(on: Footing): { station: Station; floor: number } | null {
+  if (on.kind === "floor") {
+    return on.station.floors[on.floor]?.kind === "platform" ? on : null;
+  }
+  if (on.kind === "rails") {
+    return { station: on.station, floor: closestPlatform(on.station, on.side * on.station.apart) };
+  }
+  if (on.kind === "street" || on.way.kerb !== undefined) return null;
+  const { station, way } = on;
+  for (const [a, b, z] of [way.from, way.to]) {
+    const floor = station.floors.findIndex(
+      (f) =>
+        f.kind === "platform" &&
+        Math.abs(f.z - z) < 0.4 &&
+        a > f.a[0] - 0.8 &&
+        a < f.a[1] + 0.8 &&
+        b > f.b[0] - 0.8 &&
+        b < f.b[1] + 0.8,
+    );
+    if (floor >= 0) return { station, floor };
+  }
+  return null;
+}

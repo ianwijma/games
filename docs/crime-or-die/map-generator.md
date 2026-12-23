@@ -204,8 +204,8 @@ countryside, settings for everything new.
 - In a shop you can only buy. Guns, armour and food do nothing yet, because there
   is no fighting and no health. No holding up, no back door. Only malls have
   upper floors.
-- Under the ground and on platforms the other people cannot be bumped into, and a
-  train that hits you leaves no blood.
+- Under the ground the other people stand still, and a train that hits you leaves
+  no blood.
 - A floor of a mall takes about 10 ms to furnish on a fast desktop, once, when you
   come near. On a phone that can be a short hiccup.
 - In a shop customers walk from shelf to shelf. They never leave, and nobody new

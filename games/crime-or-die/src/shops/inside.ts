@@ -125,7 +125,9 @@ export class Inside {
       for (const w of room.counters) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.things) {
         if (w.a0 > a + 1 || w.a1 < a - 1 || w.b0 > b + 1 || w.b1 < b - 1) continue;
-        [a, b] = outOf(w.a0 + 0.06, w.a1 - 0.06, w.b0 + 0.06, w.b1 - 0.06, a, b, r);
+        // Of a table with chairs only the table is in the way.
+        const less = w.thing === "cafe" ? 0.5 : 0.06;
+        [a, b] = outOf(w.a0 + less, w.a1 - less, w.b0 + less, w.b1 - less, a, b, r);
       }
     }
     for (const q of this.people) {
@@ -153,8 +155,7 @@ export class Inside {
     const lifts = this.room.halls?.lifts ?? [];
     return (
       lifts.find(
-        (l) =>
-          Math.abs(p.a - l.a) < 0.75 && Math.abs(p.b - l.b) < 1.4 && da * l.da + db * l.db > 0.5,
+        (l) => Math.abs(p.a - l.a) < 0.75 && Math.abs(p.b - l.b) < 1 && da * l.da + db * l.db > 0.5,
       ) ?? null
     );
   }

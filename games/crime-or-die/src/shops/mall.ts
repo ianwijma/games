@@ -139,6 +139,8 @@ export interface Stall {
   rect: Rect;
   flip: boolean;
 }
+/** Metres long and wide, from its middle to the middle of each half, and how high the next floor is. */
+export const LIFT = { long: 8, wide: 3.6, lane: 0.9, high: 2.6 } as const;
 /** An escalator: where you step on, and where you come off on the other floor. */
 export interface Lift extends Stand {
   to: number;
@@ -367,13 +369,20 @@ export function mallRoom(unit: Unit): Room {
     }
   }
 
-  // Escalators, up on the right and down on the left. Then what stands in the hall.
-  const put = (thing: Placed["thing"], a: number, b: number, w: number, d: number, turn: Turn) => {
+  // The escalators, and what stands in the hall.
+  const put = (
+    thing: Placed["thing"],
+    a: number,
+    b: number,
+    w: number,
+    d: number,
+    turn: Turn,
+    shown = true,
+  ) => {
     const rect = { a0: a - w / 2, a1: a + w / 2, b0: b - d / 2, b1: b + d / 2 };
-    const high = thing === "escalator" ? 1.6 : 1;
-    const own = { ...rect, thing, turn, high, dice: rng.next(), tone: 1, behind: false };
+    const own = { ...rect, thing, turn, high: 1, dice: rng.next(), tone: 1, behind: false };
     room.things.push(own);
-    halls.things.push(own);
+    if (shown) halls.things.push(own);
     grid.fill(
       grid.col(rect.a0 + 0.01),
       grid.row(rect.b0 + 0.01),
@@ -385,14 +394,20 @@ export function mallRoom(unit: Unit): Room {
   for (const way of [1, -1] as const) {
     const to = level + way;
     if (to < 0 || to >= levels) continue;
-    put("escalator", mid + way * 8, middle, 7, 2.5, way > 0 ? 1 : 3);
+    // Between two floors there is one, at the same spot on both. The next one is on the other side.
+    const side = Math.min(level, to) % 2 === 0 ? 1 : -1;
+    const [low, top] = [mid + side * 4, mid + side * (4 + LIFT.long)];
+    put("escalator", (low + top) / 2, middle, LIFT.long, LIFT.wide, 1, false);
+    // You go up along one half of it, and down along the other.
+    const da = side * way;
+    const [from, end] = way > 0 ? [low, top] : [top, low];
     halls.lifts.push({
-      a: mid + way * 4,
-      b: middle,
-      da: way,
+      a: from - da * 0.5,
+      b: middle + da * LIFT.lane,
+      da,
       db: 0,
       to,
-      out: { a: mid + way * 12.4, b: middle, da: way, db: 0 },
+      out: { a: end + da * 0.7, b: middle + da * LIFT.lane, da, db: 0 },
     });
   }
   if (level === 0) put("fountain", mid, middle, 2, 2, 0);

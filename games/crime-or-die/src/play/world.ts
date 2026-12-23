@@ -46,7 +46,7 @@ import { type Cart, cartSize } from "../shops/carts";
 import { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kinds";
 import { doorOf, WALL } from "../shops/layout";
-import { floorsOf, type Lift, mallOf, roomOf } from "../shops/mall";
+import { floorsOf, LIFT, type Lift, mallOf, roomOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Body, type Flow } from "../traffic/flow";
 import type { Rounder } from "../traffic/rounds";
@@ -113,13 +113,56 @@ interface Kerb {
   dice: number;
   zone: ZoneName;
   what: "car" | "tree" | "loose" | "block";
-  /** A street lamp: thin, but you do not fly through it. */
+  /** A street lamp. */
   pole?: boolean;
+  /** Metres from its middle that you cannot get through on foot. */
+  round?: number | undefined;
   /** For a vehicle on a place of its own: which one. */
   name?: string | undefined;
   /** For a block: how long and how wide. */
   size?: readonly [number, number] | undefined;
 }
+/**
+ * Small things you walk round, by the setting that counts them on the street and by their name on a place
+ * of their own: metres from the middle. A bench or a chair is not here, because you can sit on it. Of a
+ * table with chairs only the table counts.
+ */
+const ROUND: Record<string, number> = {
+  "street-trees": 0.35,
+  "street-lamps": 0.14,
+  bins: 0.32,
+  "fire-hydrants": 0.28,
+  "phone-booths": 0.58,
+  mailboxes: 0.38,
+  planters: 0.8,
+};
+const ROUND_SPOT: Partial<Record<number, number>> = {
+  [SPOT.terrace]: 0.48,
+  [SPOT.table]: 0.6,
+  [SPOT.planter]: 0.8,
+  [SPOT.icecream]: 0.85,
+  [SPOT.rack]: 0.65,
+  [SPOT.fruit]: 0.8,
+  [SPOT.barrel]: 0.42,
+  [SPOT.pallet]: 0.6,
+  [SPOT.crate]: 0.65,
+  [SPOT.wheelie]: 0.4,
+  [SPOT.parasol]: 0.1,
+  [SPOT.bollard]: 0.22,
+  [SPOT.cone]: 0.15,
+  [SPOT.spool]: 0.7,
+  [SPOT.tyres]: 0.6,
+  [SPOT.stall]: 1.2,
+  [SPOT.lamp]: 0.14,
+};
+/** The same, but these stop a car too. */
+const TRUNK_SPOT: Partial<Record<number, number>> = {
+  [SPOT.tree]: 0.35,
+  [SPOT.palm]: 0.3,
+  [SPOT.fruittree]: 0.3,
+};
+/** Metres from one side of the basin of a fountain to the other. */
+const FOUNTAIN = 9.4;
 /** Big things on lots that nobody drives through: how long and how wide they are. */
 const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.container]: [12, 2.5],
@@ -129,9 +172,16 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.silo]: [4.4, 4.4],
   [SPOT.digger]: [4, 3],
   [SPOT.pump]: [1.4, 1],
+  [SPOT.fountain]: [FOUNTAIN, FOUNTAIN / 2],
+  [SPOT.statue]: [3.2, 3.2],
+  [SPOT.kiosk]: [4.8, 3.2],
+  [SPOT.shed]: [3, 2.2],
+  [SPOT.lifeguard]: [2.4, 2.4],
 };
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
+/** A thumb stick pushed all the way runs. A key is always all the way, so there it takes Shift. */
+const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** From this speed on, in metres per second, something that drives throws you away. */
 const HIT = 2.5;
 const BODY = 0.35;
@@ -294,9 +344,11 @@ export class World {
         const kind = island.spotKind[s] as number;
         const name = names[kind];
         const block = BLOCKS[kind];
+        const trunk = TRUNK_SPOT[kind];
+        const round = trunk ?? ROUND_SPOT[kind];
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
         // What stands on a roof is out of reach.
-        if ((!name && !block) || at(4) > 0.5) continue;
+        if ((!name && !block && !round) || at(4) > 0.5) continue;
         const key = `${Math.floor(at(0) / 60)},${Math.floor(at(1) / 60)}`;
         const dice = this.diceOf(s);
         const own: Kerb = {
@@ -307,7 +359,9 @@ export class World {
           dy: at(3),
           dice,
           zone: "suburbs",
-          what: block ? "block" : "car",
+          what: block ? "block" : trunk ? "tree" : round ? "loose" : "car",
+          round,
+          pole: kind === SPOT.lamp,
           name: name?.(dice),
           size: block,
         };
@@ -355,7 +409,7 @@ export class World {
           if (what === "loose" && !BREAKS.has(setting)) return;
           const pole = setting === "street-lamps";
           const at = { key: keyOf(kind, px, py), x: px, y: py, dx, dy };
-          own.push({ ...at, dice, zone: b.zone, what, pole });
+          own.push({ ...at, dice, zone: b.zone, what, pole, round: ROUND[setting] });
         });
         this.kerbs.set(key, list);
       }
@@ -383,18 +437,21 @@ export class World {
       }
       this.doors.push(...units);
     }
-    const kerbs = this.kerbsNear(x, y);
+    const kerbs = this.kerbsNear(x, y).filter((k) => {
+      if (k.what !== "loose" || !this.inDoorway(k.x, k.y)) return true;
+      // Whoever opens this shop puts the table away that stands before the door.
+      this.taken.add(k.key);
+      this.changed.push({ x: k.x, y: k.y });
+      return false;
+    });
     const still = { vx: 0, vy: 0, spin: 0, mass: 0 };
     for (const { x: bx, y: by, dx, dy, size } of kerbs) {
-      if (size) {
-        walls.push({
-          x: bx,
-          y: by,
-          dir: Math.atan2(dy, dx),
-          long: size[0],
-          wide: size[1],
-          ...still,
-        });
+      if (!size) continue;
+      const [long, wide] = size;
+      // A fountain is round: three boxes over each other, turned.
+      for (let k = 0; k < (long === FOUNTAIN ? 3 : 1); k++) {
+        const dir = Math.atan2(dy, dx) + (k * Math.PI) / 3;
+        walls.push({ x: bx, y: by, dir, long, wide, ...still });
       }
     }
     const { carts: all } = this.flow;
@@ -402,6 +459,18 @@ export class World {
       .near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)
       .filter((c) => !all.smashed.has(c.key));
     this.near = { x, y, walls, kerbs, carts, rails: this.railsNear(x, y) };
+  }
+
+  /** Whether a spot lies on the carpet before the door of a shop. */
+  private inDoorway(x: number, y: number): boolean {
+    return this.doors.some((u) => {
+      if (u.mall) return false;
+      const [dx, dy] = [x - u.x, y - u.y];
+      const b = dy * u.ux - dx * u.uy;
+      if (b > 0.5 || b < -3.4) return false;
+      const { door, half } = doorOf(u.kind, u.wide, u.seed);
+      return Math.abs(dx * u.ux + dy * u.uy - door) < half + 0.3;
+    });
   }
 
   /** The railings of the bridges close by. They stop a car, but not somebody in the water below. */
@@ -474,11 +543,50 @@ export class World {
       next = new Inside(unit, roomOf(unit));
       this.shops.set(unit.key, next);
     }
-    const { hero } = this;
-    const { out } = lift;
-    [hero.x, hero.y] = next.toMap(out.a, out.b);
-    [hero.dx, hero.dy] = next.wayOnMap(out.da, out.db);
-    this.inside = next;
+    // From where they are, and from there to the middle of the steps.
+    const p = from.toRoom(this.hero.x, this.hero.y);
+    const d = (p.a - lift.a) * lift.da;
+    this.lifting = { from, next, lift, d, back: d - 0.05, off: p.b - lift.b };
+  }
+  /** On an escalator: how many metres along it, how far from its middle, and between which floors. */
+  private lifting: {
+    from: Inside;
+    next: Inside;
+    lift: Lift;
+    d: number;
+    /** Who walks back to here is off it again. */
+    back: number;
+    off: number;
+  } | null = null;
+
+  /** The steps carry them. They can walk along with it, or back. */
+  private carry(wish: Wish) {
+    const { lifting: on, hero } = this;
+    if (!on) return;
+    const { lift, from, next } = on;
+    const long = Math.abs(lift.out.a - lift.a);
+    const [dx, dy] = from.wayOnMap(lift.da, lift.db);
+    const [ax, ay, push] = this.towards(wish);
+    const own = push * (runs(wish) ? RUN : WALK) * (ax * dx + ay * dy) * 0.6;
+    on.d += (1.5 + own) * STEP;
+    hero.v = Math.abs(own);
+    hero.steps += hero.v * STEP;
+    [hero.dx, hero.dy] = own < -0.5 ? [-dx, -dy] : [dx, dy];
+    // Halfway the one floor makes place for the other.
+    this.inside = on.d < long / 2 ? from : next;
+    const a = lift.a + lift.da * Math.min(long, on.d);
+    on.off *= Math.exp(-STEP * 3);
+    [hero.x, hero.y] = from.toMap(a, lift.b + on.off);
+    if (on.d <= on.back || on.d >= long) this.lifting = null;
+  }
+  /** On an escalator: how high above the floor they are, and how much light is left between two floors. */
+  get between(): { up: number; light: number } | null {
+    const { lifting: on } = this;
+    if (!on) return null;
+    const part = Math.max(0, on.d / Math.abs(on.lift.out.a - on.lift.a));
+    const way = on.lift.to > (on.from.unit.mall?.level ?? 0) ? 1 : -1;
+    const up = way * LIFT.high * (part < 0.5 ? part : part - 1);
+    return { up: Math.max(0, up), light: Math.min(1, 0.12 + Math.abs(part - 0.5) * 3.2) };
   }
   private everyMall: Unit[] | null = null;
   /** The ground floor of every mall of the city. */
@@ -838,10 +946,13 @@ export class World {
     this.lookRound(hero.car?.x ?? hero.x, hero.car?.y ?? hero.y);
     this.openShops();
     if (hero.car || this.travels?.now) this.inside = null;
+    // Somebody sent them elsewhere.
+    if (!this.inside) this.lifting = null;
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y));
     if (hero.car) {
       this.steer(hero.car, wish);
-    } else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
+    } else if (this.lifting) this.carry(wish);
+    else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // On a platform or on board nothing on the street can touch them.
     else if (!this.travel(wish)) this.walk(wish);
     for (const c of this.loose) if (c !== hero.car) this.roll(c);
@@ -926,7 +1037,7 @@ export class World {
     const { travels, hero } = this;
     if (!travels?.now) return false;
     const [ax, ay, push] = this.towards(wish);
-    const v = push * (wish.run || push > 0.97 ? RUN : WALK);
+    const v = push * (runs(wish) ? RUN : WALK);
     hero.steps += v * STEP;
     const goes = travels.step(hero, { ax, ay, v }, STEP, this.time);
     const { hit } = travels;
@@ -961,7 +1072,7 @@ export class World {
     const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y, hero.swims);
     hero.swims = water;
     const quick = this.style.shoes * (this.now < this.style.awake ? 1.12 : 1);
-    const goal = push * (water ? SWIM : wish.run || push > 0.97 ? RUN * quick : WALK);
+    const goal = push * (water ? SWIM : runs(wish) ? RUN * quick : WALK);
     hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
     if (push > 0) {
       const turn = turnTo(Math.atan2(hero.dy, hero.dx), Math.atan2(ay, ax));
@@ -1005,14 +1116,23 @@ export class World {
     for (let k = 0; k < 2; k++) {
       for (const b of this.around(x, y)) [x, y] = pushOut(b, x, y, BODY);
       for (const t of this.near.kerbs) {
-        if (t.what !== "tree") continue;
+        if (!t.round) continue;
         const far = Math.hypot(x - t.x, y - t.y);
-        if (far < 0.7 && far > 0) {
-          [x, y] = [t.x + ((x - t.x) / far) * 0.7, t.y + ((y - t.y) / far) * 0.7];
+        const room = t.round + BODY;
+        if (far < room && far > 0) {
+          [x, y] = [t.x + ((x - t.x) / far) * room, t.y + ((y - t.y) / far) * room];
         }
       }
     }
+    const { travels } = this;
+    // Round the railing of a stairwell, and by the open end down the stairs.
+    if (travels?.blocks(x, y)) {
+      if (!travels.blocks(x, hero.y)) y = hero.y;
+      else if (!travels.blocks(hero.x, y)) x = hero.x;
+      else if (!travels.blocks(hero.x, hero.y)) [x, y] = [hero.x, hero.y];
+    }
     [hero.x, hero.y] = [x, y];
+    if (travels?.enter(hero)) return;
     // Somebody drives into them.
     for (const c of this.loose) if (inBox(c, x, y, 0.4)) this.runOver(c, c.vx, c.vy);
     for (const b of this.flow.bodies) {
@@ -1062,9 +1182,15 @@ export class World {
 
   private tumble() {
     const { hero } = this;
-    [hero.x, hero.y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
-    if (this.travels?.now) this.travels.keepIn(hero);
-    else this.bounce();
+    if (this.travels?.now) {
+      const up = this.travels.fly(hero, hero.vx * STEP, hero.vy * STEP);
+      if (up === null) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
+      // Over a higher floor they are that much closer to it.
+      else hero.z = Math.max(0, hero.z - up);
+    } else {
+      [hero.x, hero.y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
+      this.bounce();
+    }
     if (hero.z > 0 || hero.vz > 0) {
       hero.z = Math.max(0, hero.z + hero.vz * STEP);
       hero.vz -= 9.8 * STEP;
@@ -1091,8 +1217,8 @@ export class World {
       if (low) [px, py] = pushOut(b, px, py, BODY);
     }
     for (const t of near.kerbs) {
-      if (t.what !== "tree" && !t.pole) continue;
-      const room = BODY + (t.pole ? 0.12 : 0.28);
+      if (!t.round) continue;
+      const room = BODY + t.round;
       const far = Math.hypot(px - t.x, py - t.y);
       if (far >= room || far === 0) continue;
       [px, py] = [t.x + ((px - t.x) / far) * room, t.y + ((py - t.y) / far) * room];
@@ -1212,8 +1338,9 @@ export class World {
         };
         hurt(collide(car, trunk), 0);
       } else if (v > 2) {
-        // It breaks, and costs a bit of speed.
+        // It breaks, and costs a bit of speed. A lamp falls over.
         this.take(k);
+        if (k.pole) this.mess.topple(k.x, k.y, car.vx, car.vy);
         const keep = car.mass > 5000 ? 0.985 : 0.93;
         [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
       }
@@ -1359,10 +1486,13 @@ export class World {
     }
     // Parked cars and those in traffic come loose first, then all of them fly.
     for (const k of [...this.near.kerbs]) {
-      const [, , far] = away(k.x, k.y);
+      const [nx, ny, far] = away(k.x, k.y);
       if (far > pushes) continue;
       if (k.what === "car") this.unpark(k);
-      else if (k.what === "loose") this.take(k);
+      else if (k.what === "loose") {
+        this.take(k);
+        if (k.pole) this.mess.topple(k.x, k.y, nx, ny);
+      }
     }
     for (const b of [...this.flow.bodies]) {
       if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);

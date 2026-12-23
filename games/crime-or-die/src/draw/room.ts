@@ -3,7 +3,7 @@ import { DESIGNS } from "../map/index";
 import { type Belt, onBelt } from "../shops/belt";
 import type { Inside } from "../shops/inside";
 import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
-import type { Halls } from "../shops/mall";
+import { type Halls, LIFT, type Lift } from "../shops/mall";
 import { onMapOf, type Unit } from "../shops/units";
 import { drawPerson } from "./folk";
 import { drawThing, MOVES } from "./shopthings";
@@ -71,8 +71,22 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
   for (const l of halls.lifts) {
     const up = l.to > (unit.mall?.level ?? 0);
     const c: Colour = up ? [120, 240, 160] : [255, 170, 90];
-    box({ a0: l.a - 0.9, a1: l.a + 0.9, b0: l.b - 1.3, b1: l.b + 1.3 }, [0.04, 0.06], [46, 42, 56]);
-    arrow(s, unit, l, c);
+    const mat = { a0: l.a - 0.9, a1: l.a + 0.9, b0: l.b - 0.85, b1: l.b + 0.85 };
+    box(mat, [0.04, 0.06], [46, 42, 56]);
+    arrow(s, unit, { ...l, a: l.a - l.da * 0.2 }, c);
+    // The sides of it: up they rise with the steps, down they stand round a pit.
+    const [from, end] = [l.a + l.da * 0.5, l.a + l.da * (0.5 + LIFT.long)];
+    const mid = l.b - l.da * LIFT.lane;
+    const [a0, a1] = [Math.min(from, end), Math.max(from, end)];
+    if (!up)
+      box({ a0, a1, b0: mid - LIFT.wide / 2, b1: mid + LIFT.wide / 2 }, [0.04, 0.05], [16, 14, 22]);
+    const [x, y] = onMapOf(unit, from, mid);
+    for (const b of [-LIFT.wide / 2, 0, LIFT.wide / 2]) {
+      const o = s.at(x, y, l.da * unit.ux, l.da * unit.uy);
+      const rise = up ? LIFT.high : 0;
+      o.beam([0, b, 0.95], [LIFT.long, b, 0.95 + rise], 0.16, [226, 190, 96]);
+      o.beam([0, b, 0.45], [LIFT.long, b, 0.45 + rise], 0.1, [150, 190, 210], PATTERN.plain, 0.9);
+    }
   }
   for (const t of halls.things) if (!MOVES.has(t.thing)) thing(s, unit, t, 0);
 }
@@ -285,6 +299,35 @@ function thing(s: Solids, u: Unit, t: Placed, clock: number) {
   drawThing(t.thing, s.at(x, y, dx, dy, 0.05), size, t.dice, u.kind.tones, t.tone, clock);
 }
 
+/** The moving steps of an escalator, on both halves: one goes up and the other comes down. */
+function steps(s: Solids, u: Unit, l: Lift, clock: number) {
+  const up = l.to > (u.mall?.level ?? 0);
+  const mid = l.b - l.da * LIFT.lane;
+  const [x, y] = onMapOf(u, l.a + l.da * 0.5, mid);
+  const o = s.at(x, y, l.da * u.ux, l.da * u.uy);
+  const each = 0.5;
+  for (const half of [1, -1]) {
+    const go = (((clock * 1.5 * half) % each) + each) % each;
+    // The half you take lies on the side the mat is on.
+    const b = half * LIFT.lane;
+    for (let a = go; a < LIFT.long - 0.05; a += each) {
+      const part = a / LIFT.long;
+      // Up it climbs and stays light. Down it sinks away in the dark.
+      const k = up ? 1 - part * 0.35 : 1 - part * 0.85;
+      const z = up ? part * LIFT.high : 0.05;
+      const c: Colour = [132 * k, 134 * k, 150 * k];
+      const end = Math.min(LIFT.long, a + each * 0.86);
+      o.box([a, end], [b - 0.78, b + 0.78], [Math.max(0, z - 0.3), z + 0.06], c);
+      o.box(
+        [end - 0.07, end],
+        [b - 0.78, b + 0.78],
+        [z + 0.06, z + 0.08],
+        [230 * k, 200 * k, 80 * k],
+      );
+    }
+  }
+}
+
 /** What moves: the people, and things like televisions and a toy train. */
 export function drawInside(
   s: Solids,
@@ -301,6 +344,7 @@ export function drawInside(
   };
   if (room.halls) {
     moving(unit, room.halls.things);
+    for (const l of room.halls.lifts) steps(s, unit, l, clock);
     for (const { unit: u, room: own } of room.halls.stalls) {
       moving(u, own.things);
       const [mid] = own.belt?.cells ?? [];

@@ -40,14 +40,31 @@ function start() {
     }
     throw new Error(`Never saw "${label}"`);
   };
-  return { world, run, choose, clock };
+  /** On a platform at once. How you walk there has a test of its own. */
+  const onPlatform = (system: System, plan?: string, floor?: number) => {
+    const { travels, hero } = world;
+    const island = city.islands.findIndex(({ transit: t }) =>
+      t.stations.some((s) => t.lines[s.line]?.system === system && (!plan || s.plan === plan)),
+    );
+    const t = (city.islands[island] as City["islands"][0]).transit;
+    const station = t.stations.find(
+      (s) => t.lines[s.line]?.system === system && (!plan || s.plan === plan),
+    );
+    if (!travels || !station) throw new Error(`No station of the ${system}`);
+    const walk = travels.walkOf(island, station.stop);
+    const n = floor ?? station.floors.findIndex((f) => f.kind === "platform");
+    const free = walk.onPlatform(station, n, station.x, station.y);
+    [hero.x, hero.y] = [free.x, free.y];
+    travels.now = { kind: "station", island, stop: station.stop, walk, at: free.at };
+    return station;
+  };
+  return { world, run, choose, clock, onPlatform };
 }
 
 describe("public transport", () => {
   test("the board at a platform says when the train really comes", () => {
-    const { world, run, choose } = start();
-    expect(world.visitStop("metro")).toBe(true);
-    choose("To the platform", 1);
+    const { world, run, onPlatform } = start();
+    onPlatform("metro");
     const next = world.board()?.list.find((d) => d.in > 5);
     if (!next) throw new Error("Nothing on the board");
     run(Math.floor(next.in) - 1);
@@ -63,35 +80,81 @@ describe("public transport", () => {
   });
 
   for (const system of ["metro", "express"] as System[]) {
-    test(`down to the ${system}, a ride, and up again somewhere else`, () => {
-      const { world, run, choose } = start();
-      world.visitStop(system);
+    test(`a ride with the ${system}, from one platform to another`, () => {
+      const { world, run, choose, onPlatform } = start();
+      onPlatform(system);
       const from = { ...world.hero };
-      choose("To the platform", 1);
-      expect(world.travels?.level).not.toBeNull();
-      // Whatever way they run, they stay on the platform.
-      for (let k = 0; k < 12; k++) {
-        run(3, { toward: k * 2.4, push: 1, run: true });
-        const now = world.travels?.now;
-        if (now?.kind !== "platform") throw new Error("Not on a platform any more");
-        const { station } = now;
-        const off = Math.hypot(world.hero.x - station.x, world.hero.y - station.y);
-        expect(off).toBeLessThan(90);
-      }
-      // Along a platform there is a train within reach sooner or later.
+      expect(world.choices().every((c) => c.label.startsWith("Get on"))).toBe(true);
       choose("Get on");
       expect(world.travels?.now?.kind).toBe("ride");
-      run(30);
-      choose("Get off");
-      expect(world.travels?.now?.kind).toBe("platform");
-      choose("To the street", 1);
-      expect(world.travels?.now).toBeNull();
+      // At the end of the line it can turn round first.
+      for (let t = 0; t < 400; t++) {
+        run(1);
+        const far = Math.hypot(world.hero.x - from.x, world.hero.y - from.y);
+        if (far > 260 && world.choices().length > 0) break;
+      }
+      choose("Get off", 1);
+      const now = world.travels?.now;
+      if (now?.kind !== "station" || now.at.on.kind !== "floor")
+        throw new Error("Not in a station");
+      expect(now.at.on.station.floors[now.at.on.floor]?.kind).toBe("platform");
       const { x, y } = world.hero;
       expect(Math.hypot(x - from.x, y - from.y)).toBeGreaterThan(150);
-      run(0.5);
-      expect(world.hero.swims).toBe(false);
     });
   }
+
+  test("you walk down the stairs of the metro bit by bit, and up them again", () => {
+    const { world, run } = start();
+    const { hero } = world;
+    const { transit } = hub;
+    let count = 0;
+    for (const s of transit.stations) {
+      if (transit.lines[s.line]?.system !== "metro") continue;
+      for (const w of s.ways) {
+        if (w.kind !== "shaft" || w.kerb === undefined) continue;
+        const [x, y] = onMap(s, w.from[0], w.from[1]);
+        const [ex, ey] = onMap(s, w.to[0], w.to[1]);
+        const long = Math.hypot(ex - x, ey - y);
+        const [ux, uy] = [(ex - x) / long, (ey - y) / long];
+        Object.assign(hero, { x: x - ux * 1.2, y: y - uy * 1.2, v: 0, down: 0, z: 0, vz: 0 });
+        const down = Math.atan2(uy, ux);
+        const deep = () => world.travels?.level?.high ?? s.ground + w.from[2];
+        let [last, most, lx, ly] = [deep(), 0, hero.x, hero.y];
+        const watch = () => {
+          most = Math.max(most, Math.abs(deep() - last));
+          expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.3);
+          [last, lx, ly] = [deep(), hero.x, hero.y];
+        };
+        for (let t = 0; t < (long + 1) / 4 - 0.1; t += STEP) {
+          run(STEP / 2, { toward: down, push: 0.9 });
+          watch();
+        }
+        if (world.travels?.now?.kind !== "station") continue;
+        count++;
+        expect(deep(), "down in the hall").toBeLessThan(s.ground + w.from[2] - 2.5);
+        for (let t = 0; t < (long + 4) / 4 && world.travels.now; t += STEP) {
+          run(STEP / 2, { toward: down + Math.PI, push: 0.9 });
+          watch();
+        }
+        expect(world.travels.now, "out on the street").toBeNull();
+        // Never more than a step at a time.
+        expect(most).toBeLessThan(0.35);
+      }
+    }
+    expect(count).toBeGreaterThan(10);
+  });
+
+  test("on a platform with trains on one side the board shows only those", () => {
+    const { world, onPlatform } = start();
+    const s = onPlatform("metro", "sides");
+    const here = world.board()?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
+    const other = s.floors.map((f) => f.kind).lastIndexOf("platform");
+    onPlatform("metro", "sides", other);
+    const there = world.board()?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
+    expect(here.length).toBeGreaterThan(0);
+    expect(there.length).toBeGreaterThan(0);
+    for (const d of here) expect(there).not.toContain(d);
+  });
 
   test("the board of a bus stop is about its own side of the road, with the stops that follow", () => {
     const { world, run } = start();
@@ -119,18 +182,18 @@ describe("public transport", () => {
   });
 
   test("on the rails a train throws you back onto the platform", () => {
-    const { world, run, choose } = start();
-    world.visitStop("metro");
-    choose("To the platform", 1);
-    const now = world.travels?.now;
-    if (now?.kind !== "platform") throw new Error("Not on a platform");
-    const { station } = now;
+    const { world, run, onPlatform } = start();
+    const station = onPlatform("metro", "sides");
     const high = world.travels?.level?.high ?? 0;
-    // Down onto the rails: from a platform beside them to the middle, or out from one in the middle.
-    const f = station.floors[now.floor];
-    const b = f && f.b[0] > 0 ? f.b[0] - 2 : f && f.b[1] < 0 ? f.b[1] + 2 : (f?.b[1] ?? 0) + 2;
-    [world.hero.x, world.hero.y] = onMap(station, 0, b);
-    run(0.1);
+    // Down onto the rails, straight off the edge.
+    const now = world.travels?.now;
+    if (now?.kind !== "station" || now.at.on.kind !== "floor") throw new Error("Not on a platform");
+    const side = Math.sign(station.floors[now.at.on.floor]?.b[0] ?? 0) || 1;
+    const off = Math.atan2(-station.dx * side, station.dy * side);
+    for (let t = 0; t < 6 && (world.travels?.level?.high ?? 0) > high - 0.5; t += 0.05) {
+      run(0.05, { toward: off, push: 0.8 });
+    }
+    run(0.4, { toward: off, push: 0.8 });
     expect(world.travels?.level?.high).toBeLessThan(high - 0.5);
     let [thrown, highest] = [false, 0];
     for (let t = 0; t < 400 && !(thrown && world.hero.down <= 0); t += 0.05) {
@@ -140,7 +203,8 @@ describe("public transport", () => {
     }
     expect(thrown).toBe(true);
     expect(highest).toBeGreaterThan(0.4);
-    expect(world.travels?.now?.kind).toBe("platform");
+    const after = world.travels?.now;
+    expect(after?.kind === "station" && after.at.on.kind).toBe("floor");
     expect(world.travels?.level?.high).toBeCloseTo(high);
   });
 

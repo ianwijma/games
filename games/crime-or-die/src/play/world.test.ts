@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, hang, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { type Loose, type Wish, World } from "./world";
 
@@ -84,8 +84,9 @@ describe("playing", () => {
   test("you steal a parked car, its place is empty, and you drive off", () => {
     const { world, run } = start(0);
     const car = steal(world, run);
-    expect(world.taken.size).toBe(1);
-    expect(world.loose).toContain(car);
+    // Besides that car only what stood in the doorway of a shop is gone.
+    expect(world.taken.size).toBeGreaterThan(0);
+    expect(world.loose).toEqual([car]);
     const { x, y } = car;
     run(4, { gas: 1 });
     expect(Math.hypot(car.x - x, car.y - y)).toBeGreaterThan(4);
@@ -405,6 +406,107 @@ describe("playing", () => {
     expect(marks[0]?.wide).toBeGreaterThan(marks[marks.length - 1]?.wide ?? 1);
     run(50, {});
     expect(mess.stains.length).toBe(0);
+  });
+
+  test("you ride up an escalator bit by bit, also when you stand still, and can walk back", () => {
+    const { world, run } = start(0, 0);
+    const { hero } = world;
+    const unit = world.malls.find((u) => (u.mall?.levels ?? 0) > 2);
+    if (!unit) throw new Error("No high mall");
+    expect(world.visitMall(unit.key)).toBe(true);
+    run(0.3, {});
+    for (let level = 0; level < 2; level++) {
+      if (level === 0) world.inside = [...world.shops.values()].find((s) => s.unit.mall) ?? null;
+      const here = world.inside;
+      if (!here) throw new Error("Not in the mall");
+      const lift = here.room.halls?.lifts.find((l) => l.to === level + 1);
+      if (!lift) throw new Error("No way up");
+      [hero.x, hero.y] = here.toMap(lift.a - lift.da * 0.6, lift.b);
+      const [dx, dy] = here.wayOnMap(lift.da, 0);
+      const on = { toward: Math.atan2(dy, dx), push: 0.6 };
+      for (let k = 0; k < 40 && !world.between; k++) run(STEP, on);
+      expect(world.between).not.toBeNull();
+      // A bit further, and back off it again.
+      run(0.5, {});
+      for (let k = 0; k < 120 && world.between; k++) {
+        run(STEP, { toward: Math.atan2(-dy, -dx), push: 1 });
+      }
+      expect(world.inside?.unit.mall?.level).toBe(level);
+      [hero.x, hero.y] = here.toMap(lift.a - lift.da * 0.6, lift.b);
+      for (let k = 0; k < 40 && !world.between; k++) run(STEP, on);
+      let [seconds, x, y] = [0, hero.x, hero.y];
+      while (world.between && seconds < 20) {
+        run(STEP, {});
+        seconds += STEP;
+        expect(Math.hypot(hero.x - x, hero.y - y)).toBeLessThan(0.1);
+        [x, y] = [hero.x, hero.y];
+      }
+      expect(seconds).toBeGreaterThan(3);
+      expect(world.inside?.unit.mall?.level).toBe(level + 1);
+      // And off it on the new floor.
+      const at = { x: hero.x, y: hero.y };
+      run(0.6, on);
+      expect(Math.hypot(hero.x - at.x, hero.y - at.y)).toBeGreaterThan(0.8);
+    }
+  });
+
+  test("a lamp that is hit falls over with sparks, and you bump into a fountain", () => {
+    const { world, run } = start(0, 0);
+    world.mess.topple(0, 0, 8, 0);
+    let sparks = 0;
+    run(1, {}, () => {
+      sparks = Math.max(sparks, world.mess.bits.filter((b) => b.kind === "spark").length);
+    });
+    expect(world.mess.poles[0]?.down).toBe(true);
+    expect(sparks).toBeGreaterThan(8);
+
+    const { spots, spotKind } = hub;
+    const n = spotKind.indexOf(SPOT.fountain);
+    const [x, y] = [spots[n * SPOT_STRIDE] as number, spots[n * SPOT_STRIDE + 1] as number];
+    for (let k = 0; k < 6; k++) {
+      const angle = k * 1.05;
+      Object.assign(world.hero, { x: x + Math.cos(angle) * 9, y: y + Math.sin(angle) * 9, v: 0 });
+      run(3, { toward: angle + Math.PI, push: 1 }, () => {
+        expect(Math.hypot(world.hero.x - x, world.hero.y - y)).toBeGreaterThan(4);
+      });
+    }
+  });
+
+  test("you walk round a table and a planter, not through them", () => {
+    const { world, run } = start(0, 0);
+    const { hero } = world;
+    const { spots, spotKind } = hub;
+    for (const kind of [SPOT.terrace, SPOT.planter, SPOT.tree]) {
+      let [tried, through] = [0, 0];
+      for (let n = 0; n < spotKind.length && tried < 12; n++) {
+        if (spotKind[n] !== kind || (spots[n * SPOT_STRIDE + 4] as number) > 0.5) continue;
+        tried++;
+        const [x, y] = [spots[n * SPOT_STRIDE] as number, spots[n * SPOT_STRIDE + 1] as number];
+        Object.assign(hero, { x: x + 2.2, y, v: 0, down: 0 });
+        run(STEP * 2, {});
+        let least = Infinity;
+        run(1.2, { toward: Math.PI, push: 0.8 }, () => {
+          least = Math.min(least, Math.hypot(hero.x - x, hero.y - y));
+        });
+        if (least < 0.65) through++;
+      }
+      expect(tried).toBeGreaterThan(5);
+      // Now and then something else beside it pushes them closer.
+      expect(through).toBeLessThan(3);
+    }
+  });
+
+  test("with keys you walk, and with Shift you run", () => {
+    const speed = (wish: Partial<Wish>) => {
+      const { world, run } = start(0, 0);
+      let most = 0;
+      run(1.5, wish, () => {
+        most = Math.max(most, world.hero.v);
+      });
+      return most;
+    };
+    expect(speed({ gas: 1 })).toBeLessThan(4.1);
+    expect(speed({ gas: 1, run: true })).toBeGreaterThan(6);
   });
 
   test("beside a car that drives nothing happens to you", () => {

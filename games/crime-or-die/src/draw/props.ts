@@ -207,7 +207,33 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   crate: { sprites: [flat("crate", 1.7, 1.7, { height: 0.8 })] },
   hatch: { sprites: [flat("hatch", 2.6, 2.6, { height: 0.1 })], glow: [96, 230, 160, 90, 8, 0] },
   fountain: {
-    sprites: [flat("fountain", 10, 10, { height: 0.6 })],
+    // The water that jumps and the rings on it move: those are in `draw/life.ts`.
+    solids: (s) => {
+      const [stone, light]: Colour[] = [
+        [178, 168, 176],
+        [214, 206, 208],
+      ] as Colour[] as [Colour, Colour];
+      s.round(0, 0, 5.1, [0, 0.18], stone);
+      s.round(0, 0, 4.75, [0.18, 0.62], light);
+      s.round(0, 0, 4.25, [0.62, 0.64], [44, 92, 150]);
+      s.round(0, 0, 3.1, [0.64, 0.65], [58, 116, 176]);
+      s.round(0, 0, 1.15, [0.65, 1.05], stone);
+      s.round(0, 0, 0.62, [1.05, 1.7], light);
+      s.round(0, 0, 1.75, [1.7, 1.95], light);
+      s.round(0, 0, 1.45, [1.95, 1.97], [92, 160, 208]);
+      s.round(0, 0, 0.3, [1.97, 2.7], stone);
+      s.round(0, 0, 0.7, [2.7, 2.86], light);
+      // Four blocks to sit on.
+      for (const [a, b] of [
+        [3.55, 3.55],
+        [-3.55, 3.55],
+        [3.55, -3.55],
+        [-3.55, -3.55],
+      ] as const) {
+        s.round(a, b, 0.62, [0, 0.85], stone);
+        s.round(a, b, 0.44, [0.85, 1.3], [96, 150, 86]);
+      }
+    },
     glow: [130, 180, 255, 70, 17, 0],
   },
 

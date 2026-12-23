@@ -41,7 +41,7 @@ interface Seen {
   choices: Choice[];
   /** The tram or train they are in, and where it stops next. */
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
-  platform: boolean;
+  station: boolean;
 }
 
 /** The stops you can go to at once, to try them. */
@@ -75,6 +75,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
   const held = useRef(new Set<string>());
   const hand = useRef(false);
   const ease = useRef(0);
+  /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
+  const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  /** Two fingers on the map: how far apart they were. */
+  const pinch = useRef<{ points: Map<number, [number, number]>; far: number }>({
+    points: new Map(),
+    far: 0,
+  });
 
   useEffect(() => {
     const world = view.startPlay();
@@ -113,17 +120,22 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         board: world.board(),
         choices: world.choices(),
         ride: rideOf(world, view),
-        platform: world.travels?.now?.kind === "platform",
+        station: world.travels?.now?.kind === "station",
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = KEYS[e.code];
+      const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
       if (k) keys.add(k);
       else if ((e.code === "KeyE" || e.code === "Enter") && !e.repeat) world.use();
       else if (e.code === "KeyQ" && !e.repeat) world.drop();
+      else if (number && !e.repeat) world.buy(Number(number) - 1);
+      else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
+      else if (e.key === "-") view.zoomBy(1 / 0.85);
       else if (e.code === "Escape") onStop();
       else return;
+      setFingers(false);
       e.preventDefault();
       e.stopPropagation();
     };
@@ -136,11 +148,20 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       touch.current = null;
       hand.current = false;
     };
+    const wheel = (e: WheelEvent) => {
+      if ((e.target as Element).closest("select, .cod-play-board")) return;
+      e.preventDefault();
+      // A mouse counts in lines in some browsers, a touchpad always in pixels.
+      const pixels = e.deltaMode === 1 ? e.deltaY * 24 : e.deltaY;
+      view.zoomBy(Math.exp(Math.max(-120, Math.min(120, pixels)) * (e.ctrlKey ? 0.008 : 0.0016)));
+    };
+    window.addEventListener("wheel", wheel, { passive: false });
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up, true);
     window.addEventListener("blur", away);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("wheel", wheel);
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("blur", away);
@@ -175,7 +196,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
     const far = Math.max(1, Math.hypot(t.dx, t.dy) / FULL);
     dot.style.translate = `${t.dx / far}px ${t.dy / far}px`;
   };
+  /** Metres between two fingers on the map, or 0. */
+  const apart = () => {
+    const [p, q] = [...pinch.current.points.values()];
+    return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0;
+  };
   const end = (id: number) => {
+    pinch.current.points.delete(id);
     if (touch.current?.id !== id) return;
     touch.current = null;
     show();
@@ -187,12 +214,31 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       <div
         className="cod-play-pad"
         onPointerDown={(e) => {
-          if (touch.current) return;
+          setFingers(e.pointerType !== "mouse");
+          if (e.pointerType === "mouse") return;
           e.currentTarget.setPointerCapture(e.pointerId);
+          const { points } = pinch.current;
+          points.set(e.pointerId, [e.clientX, e.clientY]);
+          if (points.size === 2) {
+            // A second finger: no more walking, but closer or further away.
+            pinch.current.far = apart();
+            touch.current = null;
+            show();
+            return;
+          }
+          if (touch.current) return;
           touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
           show();
         }}
         onPointerMove={(e) => {
+          const { points } = pinch.current;
+          if (points.has(e.pointerId)) points.set(e.pointerId, [e.clientX, e.clientY]);
+          const far = apart();
+          if (far > 0) {
+            if (pinch.current.far > 0) view.zoomBy(pinch.current.far / far);
+            pinch.current.far = far;
+            return;
+          }
           const t = touch.current;
           if (t?.id !== e.pointerId) return;
           [t.dx, t.dy] = [e.clientX - t.x, e.clientY - t.y];
@@ -212,10 +258,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
               ? `${seen.speed} km/h`
               : (seen?.ride?.title ??
                 seen?.shop?.name ??
-                (seen?.platform ? "Platform" : seen?.swims ? "Swimming" : "On foot"))}
+                (seen?.station ? "Station" : seen?.swims ? "Swimming" : "On foot"))}
           </strong>
           <span>
-            {seen?.car ?? seen?.ride?.next ?? seen?.shop?.slogan ?? "Drag to walk, further to run"}
+            {seen?.car ??
+              seen?.ride?.next ??
+              seen?.shop?.slogan ??
+              (fingers ? "Drag to walk, further to run" : "WASD to walk, Shift to run")}
           </span>
         </p>
         {inCar && seen.damage > 5 && (
@@ -275,7 +324,10 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
           {seen.goods.map((g, i) => (
             <li key={g.name}>
               <button type="button" disabled={g.price > seen.score} onClick={() => world?.buy(i)}>
-                <span>{g.name}</span> <b>${g.price}</b>
+                <span>
+                  {!fingers && <kbd>{i + 1}</kbd>} {g.name}
+                </span>{" "}
+                <b>${g.price}</b>
               </button>
             </li>
           ))}
@@ -310,38 +362,41 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         </section>
       )}
       <footer>
-        {seen?.choices.map((c) => (
+        {seen?.choices.map((c, i) => (
           <button key={c.label} type="button" onClick={c.act}>
-            {c.label}
+            {!fingers && i === 0 && <kbd>E</kbd>} {c.label}
           </button>
         ))}
         {seen?.trailer && (
           <button type="button" onClick={() => world?.drop()}>
-            Drop trailer
+            {!fingers && <kbd>Q</kbd>} Drop trailer
           </button>
         )}
         {(inCar || seen?.near) && (
           <button type="button" onClick={() => world?.use()}>
+            {!fingers && !seen?.choices.length && <kbd>E</kbd>}{" "}
             {inCar ? "Get out" : `Steal ${seen?.near}`}
           </button>
         )}
-        <button
-          type="button"
-          className="cod-play-main"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            hand.current = true;
-          }}
-          onPointerUp={() => {
-            hand.current = false;
-          }}
-          onPointerCancel={() => {
-            hand.current = false;
-          }}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          {inCar ? "Hand­brake" : "Run"}
-        </button>
+        {fingers && (
+          <button
+            type="button"
+            className="cod-play-main"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              hand.current = true;
+            }}
+            onPointerUp={() => {
+              hand.current = false;
+            }}
+            onPointerCancel={() => {
+              hand.current = false;
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {inCar ? "Hand­brake" : "Run"}
+          </button>
+        )}
       </footer>
     </section>
   );

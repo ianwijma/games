@@ -16,7 +16,7 @@ export interface Stain {
 }
 /** Something small that flies, and then lies there. */
 export interface Bit {
-  kind: "blood" | "wreck";
+  kind: "blood" | "wreck" | "spark";
   x: number;
   y: number;
   z: number;
@@ -29,6 +29,18 @@ export interface Bit {
   dice: number;
   since: number;
 }
+/** A lamp that falls: from where, which way, and since when. */
+export interface Pole {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  since: number;
+  down: boolean;
+}
+/** Metres high, seconds until it lies there, and until its light is out. */
+export const POLE = { high: 5.9, falls: 0.85, light: 1.2 } as const;
+const MOST_POLES = 40;
 interface Spot {
   x: number;
   y: number;
@@ -44,6 +56,8 @@ const [TRAIL, EVERY] = [16, 0.55];
 export class Mess {
   readonly stains: Stain[] = [];
   readonly bits: Bit[] = [];
+  /** Street lamps that fell over. They stay there. */
+  readonly poles: Pole[] = [];
   /** Who burns, and until when. */
   readonly fires = new Map<Spot, number>();
   private readonly wet = new Map<object, { left: number; x: number; y: number }>();
@@ -152,6 +166,22 @@ export class Mess {
     }
   }
 
+  /** A street lamp that is hit falls over, away from what hit it. Its light flickers and goes out. */
+  topple(x: number, y: number, vx: number, vy: number) {
+    const v = Math.hypot(vx, vy) || 1;
+    this.poles.push({ x, y, dx: vx / v, dy: vy / v, since: this.now, down: false });
+    if (this.poles.length > MOST_POLES) this.poles.shift();
+    this.sparks(x, y, 0.4, 8);
+  }
+  private sparks(x: number, y: number, z: number, count: number) {
+    for (let k = 0; k < count; k++) {
+      const [angle, v] = [this.roll() * 6.28, 1.5 + this.roll() * 4];
+      const [vx, vy] = [Math.cos(angle) * v, Math.sin(angle) * v];
+      const own = { x, y, z, vx, vy, vz: 1 + this.roll() * 4, size: 0.05 + this.roll() * 0.05 };
+      this.bit({ kind: "spark", ...own });
+    }
+  }
+
   ignite(who: Spot, seconds: number) {
     this.fires.set(who, this.now + seconds);
   }
@@ -161,6 +191,14 @@ export class Mess {
 
   step(dt: number) {
     this.now += dt;
+    for (const p of this.poles) {
+      const t = this.now - p.since;
+      // The wires hang loose for a moment, and once more when the lamp hits the ground.
+      if (t < POLE.falls && this.roll() < dt * 14) this.sparks(p.x, p.y, 0.5, 3);
+      if (p.down || t < POLE.falls) continue;
+      p.down = true;
+      this.sparks(p.x + p.dx * POLE.high, p.y + p.dy * POLE.high, 0.2, 14);
+    }
     for (let k = this.bits.length - 1; k >= 0; k--) {
       const b = this.bits[k] as Bit;
       const flies = b.z > 0 || b.vz > 0;
@@ -179,6 +217,8 @@ export class Mess {
         const v = Math.hypot(b.vx, b.vy) || 1;
         const long = b.size * (1.6 + v * 0.18);
         this.stain({ x: b.x, y: b.y, dx: b.vx / v, dy: b.vy / v, long, wide: b.size * 1.3 });
+        this.bits.splice(k, 1);
+      } else if (b.kind === "spark") {
         this.bits.splice(k, 1);
       } else if (b.vz < -3) {
         // One bounce.

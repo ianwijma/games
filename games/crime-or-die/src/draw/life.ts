@@ -1,7 +1,7 @@
 /** Everything alive on the streets as boxes for the graphics card: cars, people and traffic lights. */
 
 import { HITCH } from "../drive/vehicles";
-import { heightAt, ROAD, type Terrain } from "../map/index";
+import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import { drawCart } from "./carts";
@@ -19,6 +19,45 @@ const LIGHTS: Record<"green" | "amber" | "red", Colour> = {
 
 /** From higher than this only the main boxes of a car are drawn, and no people. In metres of map on screen. */
 const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK, NO_CARTS] = [420, 150, 520, 300];
+
+const FOUNTAINS = new WeakMap<City, [number, number][]>();
+/** Where all the fountains of a city are. */
+function fountainsOf(city: City): [number, number][] {
+  let list = FOUNTAINS.get(city);
+  if (!list) {
+    list = city.islands.flatMap(({ spots, spotKind }) =>
+      Array.from(spotKind).flatMap((kind, s): [number, number][] => {
+        const at = s * SPOT_STRIDE;
+        return kind === SPOT.fountain ? [[spots[at] as number, spots[at + 1] as number]] : [];
+      }),
+    );
+    FOUNTAINS.set(city, list);
+  }
+  return list;
+}
+/** Water that jumps from the bowls of a fountain into the basin, and rings where it lands. */
+function jets(o: Solids, now: number) {
+  const white: Colour = [206, 232, 250];
+  for (let k = 0; k < 10; k++) {
+    const angle = (k / 10) * Math.PI * 2;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    for (let n = 0; n < 5; n++) {
+      const t = (now * 0.95 + n / 5 + (k % 2) * 0.1) % 1;
+      const [far, z] = [0.4 + t * 2.7, 2.75 + t * 2.1 - t * t * 4.2];
+      const r = 0.07 + t * 0.05;
+      o.box([c * far - r, c * far + r], [s * far - r, s * far + r], [z, z + r * 2], white);
+    }
+    const t = (now * 0.95 + (k % 2) * 0.1) % 1;
+    const [a, b, r] = [c * 3.1, s * 3.1, 0.12 + t * 0.3];
+    const pale: Colour = [150 - t * 70, 196 - t * 60, 232 - t * 40];
+    o.box([a - r, a + r], [b - r, b + r], [0.65, 0.66 + (1 - t) * 0.05], pale);
+  }
+  for (let n = 0; n < 4; n++) {
+    const t = (now * 1.6 + n / 4) % 1;
+    const z = 2.86 + t * 1.6 - t * t * 1.5;
+    o.box([-0.09, 0.09], [-0.09, 0.09], [z, z + 0.2], white);
+  }
+}
 
 export class Life {
   readonly solids: Solids;
@@ -49,6 +88,7 @@ export class Life {
     }
     for (const r of flow.rounds.left) if (on(r.x, r.y, 12)) drawLeft(this, r);
     if (height < NO_CARTS) {
+      for (const [x, y] of fountainsOf(flow.city)) if (on(x, y, 6)) jets(this.solids.at(x, y), now);
       const { carts } = flow;
       for (const c of carts.near(view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4)) {
         drawCart(this, c, carts.smashed.has(c.key), now, people && height < PLAIN_FOLK);

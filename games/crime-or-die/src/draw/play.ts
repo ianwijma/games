@@ -1,7 +1,7 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
 import { forwards, speedOf } from "../drive/car";
 import { heightAt } from "../map/index";
-import { type Mess, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
+import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import type { Effect, Loose, World } from "../play/world";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
@@ -56,12 +56,22 @@ function vehicle(life: Life, c: Loose, clock: number, mine: boolean) {
   const front = c.long * 0.32;
   for (let k = 0; k < 5; k++) {
     const t = (clock * 0.9 + k / 5) % 1;
-    const wide = 0.3 + t * 0.9;
-    const grey = burning ? 40 : 110 + t * 40;
-    const o = s.at(c.x + dx * front + t * 1.6, c.y + dy * front + t * 0.7, 1, 0);
+    // Over a wreck it starts thin and drifts off, or it would hide the fire below it.
+    const wreck = c.damage >= 100 && !burning;
+    const wide = (wreck ? 0.1 : 0.3) + t * 0.9;
+    const grey = burning ? 40 : wreck ? 70 + t * 40 : 110 + t * 40;
+    const [ox, oy] = wreck ? [0.5 + t * 2.6, 0.3 + t * 1.2] : [t * 1.6, t * 0.7];
+    const o = s.at(c.x + dx * front + ox, c.y + dy * front + oy, 1, 0);
     o.round(0, 0, wide, [1.2 + t * 4, 1.5 + t * 4.4], [grey, grey, grey + 6]);
   }
-  if (!burning) return;
+  if (!burning) {
+    if (c.damage < 100) return;
+    // What is left of the engine keeps on burning a little.
+    const [x, y] = [c.x + dx * front, c.y + dy * front];
+    flames(s.at(x, y, dx, dy), 0.85, 0.85, clock + c.dice * 7);
+    life.glow(x, y, 5 + Math.sin(clock * 9 + c.dice * 6) * 0.4, [255, 140, 50, 120]);
+    return;
+  }
   const o = s.at(c.x, c.y, dx, dy);
   for (let k = 0; k < 6; k++) {
     const t = (clock * 2.2 + k * 0.37) % 1;
@@ -192,11 +202,33 @@ function drawMess(life: Life, mess: Mess, clock: number) {
     // Without corners, so it looks like a puddle.
     if (t.wide > 0.5) s.box([-a * 0.7, a * 0.7], [-b * 1.35, b * 1.35], [0.03, 0.05], c);
   }
+  for (const p of mess.poles) {
+    const t = mess.now - p.since;
+    // Slowly at first, then faster and faster.
+    const part = Math.min(1, (t / POLE.falls) ** 2.2);
+    const lean = (part * Math.PI) / 2;
+    const [out, z] = [Math.sin(lean) * POLE.high, Math.cos(lean) * POLE.high + 0.12];
+    const o = s.at(p.x, p.y, p.dx, p.dy);
+    o.beam([0, 0, 0.12], [out, 0, z], 0.2, [92, 90, 104]);
+    o.box([-0.2, 0.2], [-0.2, 0.2], [0, 0.35], [70, 68, 82]);
+    // The light stutters while it falls, and then it is out.
+    const on = t < POLE.light && Math.sin(t * 47) + Math.sin(t * 31) > (t / POLE.light) * 2 - 0.7;
+    const head: Colour = on ? [255, 220, 140] : [66, 62, 74];
+    o.box([out - 0.3, out + 0.3], [-0.42, 0.42], [z, z + 0.24], head, on ? PATTERN.light : 0);
+    if (on)
+      life.glow(p.x + p.dx * out, p.y + p.dy * out, 11, [255, 190, 100, 60 + 130 * life.dark]);
+  }
   for (const b of mess.bits) {
     const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn));
     const r = b.size;
     if (b.kind === "blood") {
       o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
+      continue;
+    }
+    if (b.kind === "spark") {
+      const hot: Colour = b.dice < 0.5 ? [255, 244, 190] : [255, 190, 80];
+      o.box([-r * 2.4, r * 2.4], [-r / 2, r / 2], [b.z, b.z + r], hot, PATTERN.light);
+      if (b.dice < 0.2) life.glow(b.x, b.y, 2.4, [255, 220, 140, 90]);
       continue;
     }
     const dark = 26 + b.dice * 40;
@@ -264,7 +296,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
     return;
   }
   if (world.inside) {
-    drawPerson(life.inner, look, { ...pose, z: 0.05, clock, state });
+    const up = world.between?.up ?? 0;
+    drawPerson(life.inner, look, { ...pose, z: 0.05 + up, clock, state });
     return;
   }
   if (hero.swims && world.flow.decks.over(hero.x, hero.y)) {
@@ -316,7 +349,7 @@ export function drawTraveller(life: Life, world: World, clock: number) {
 export function reachOf(world: World): number {
   const { car } = world.hero;
   const going = world.travels?.now;
-  if (going) return going.kind === "ride" ? 46 : 26;
+  if (going) return going.kind === "ride" ? 46 : 22;
   if (world.inside) {
     // Close, but a big shop still shows a few of its aisles.
     const { wide, deep, mall } = world.inside.unit;

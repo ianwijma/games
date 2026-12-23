@@ -200,6 +200,8 @@ const BIG_THINGS = 9000;
 /** The same for tram stops, poles and stairs, and for trams and buses. */
 const STOPS = 2600;
 const RIDES = 1600;
+/** Seconds in which one floor turns into the next while you walk down. */
+const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 const PATCHES_PER_FRAME = 5;
@@ -681,6 +683,7 @@ export class CityView {
     const level = this.play?.travels?.level;
     if (level) this.look = { ...this.look, "show-level": level.value };
     const { look } = this;
+    const fading = this.changeFloor(floorOf(look));
     const with_ = this.follow && this.rides.where(this.follow, this.moment);
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
     const { clientWidth, clientHeight } = this.canvas;
@@ -701,7 +704,12 @@ export class CityView {
     const halfW = halfH * wide;
     const eye = this.eye();
     const { terrain } = this;
-    const ground = heightAt(terrain, camera.x, camera.y);
+    const land = heightAt(terrain, camera.x, camera.y);
+    const own = floorOf(look);
+    // The camera goes up and down with who plays, so they stay as big on every floor. The street keeps
+    // its place while you are under it.
+    const eyes = land + this.climb;
+    let ground = own < 0 || fading.from < 0 ? land : eyes;
     // From a hill you look down on more land than fits on the screen when all is flat.
     let deep = 0;
     for (let k = 0; ground > 0 && k < 24; k++) {
@@ -718,14 +726,18 @@ export class CityView {
     };
     const mpp = camera.height / this.height;
     // Under the ground you do not see the street. A trace of it stays, to know where you are.
-    const floor = floorOf(look);
-    const faint = floor < 0 ? 0.09 : 1;
+    // While somebody walks down, the one fades over into the other: `floor` is what is left of the street.
+    const { from, part } = fading;
+    const floor = own >= 0 ? own : from >= 0 ? from : own;
+    const seen = own < 0 ? (from >= 0 ? 1 - part : 0) : from < 0 ? part : 1;
+    const faint = 0.09 + 0.91 * seen;
     const { sky } = this;
     const above: Eye = { x: camera.x, y: camera.y, height: camera.height, wide, up: eye };
     sky.move(look, this.moment, above, this.seer(), floor < 0);
     let tint = sky.light.light;
     let { dark } = sky;
-    if (faint < 1) [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], 0];
+    if (faint < 1)
+      [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], dark * seen];
     // From far away the dusk is too dark to read a map.
     const bright =
       share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
@@ -922,7 +934,7 @@ export class CityView {
       for (const t of things) copies(t.signs, this.square.count);
     }
     const { shop } = this;
-    const glow = share("lamp-glow") * dim;
+    const glow = share("lamp-glow") * dim * seen;
     if (glow > 0.01 && floor >= 0 && (things.length > 0 || lively)) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
@@ -955,7 +967,8 @@ export class CityView {
       gl.uniform3f(p.at("uTint"), light[0], light[1], light[2]);
       gl.uniform1f(p.at("uDark"), 0.7);
       gl.uniform1f(p.at("uSat"), 1);
-      gl.uniform1f(p.at("uDim"), 1);
+      // On an escalator it gets dark between two floors.
+      gl.uniform1f(p.at("uDim"), this.play?.between?.light ?? 1);
       gl.uniform1f(p.at("uCover"), 0);
       gl.uniform2f(p.at("uWall"), -0.22, -0.14);
       gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
@@ -970,27 +983,36 @@ export class CityView {
       this.stats.calls++;
       this.stats.triangles += drops * 2;
     }
-    if (floor < 0) {
-      // The metro lies over all that, in the light of its own lamps.
+    /** One floor of the metro over all that, in the light of its own lamps. `much`: how far it is there. */
+    const under = (floor: number, much: number) => {
+      ground = eyes;
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.BLEND);
       this.metro();
       const people = on("show-people") && camera.height < numberOf(look, "detail-distance");
+      const melt = () => {
+        if (much >= 1) return gl.disable(gl.BLEND);
+        gl.enable(gl.BLEND);
+        gl.blendColor(0, 0, 0, much);
+        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+      };
       // The floor you are on is lit. What lies deeper is darker, so one is never mistaken for the other.
       for (const lit of [true, false]) {
         const wanted = (own: number) => isSeen(own, floor) && (own === floor) === lit;
         const lamps = lit ? 1 : floor === -1 ? UNDER_HALLS : DEEPER;
         [tint, dark] = [[1.12 * lamps, 1.04 * lamps, lamps], lamps];
         begin(this.programs.solid);
+        melt();
         for (const m of this.below) {
           if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, this.box.count);
         }
         if (riding) copies(ride(wanted), this.box.count);
-        if (lit && this.play && this.alive) {
+        if (lit && this.play && this.alive && floor === own) {
+          gl.disable(gl.BLEND);
           this.alive.inner.out.clear();
           drawTraveller(this.alive, this.play, this.moment);
           this.refill(this.inner, this.alive.inner.out.done(), SOLID_BYTES);
           copies(this.inner, this.box.count);
+          melt();
         }
         if (!people) continue;
         const p = begin(this.programs.sprite);
@@ -1002,8 +1024,28 @@ export class CityView {
           if (wanted(w.floor) && near(w.bounds)) copies(w.mesh, this.square.count);
         }
       }
-    }
+      gl.disable(gl.BLEND);
+    };
+    // Out of the metro it fades away, and from floor to floor the new one comes over the old one.
+    if (from < 0) under(from, own < 0 ? 1 : 1 - part);
+    if (own < 0) under(own, part);
     gl.bindVertexArray(null);
+  }
+
+  /** The floor before this one, and since when they are on this one. */
+  private storey = { now: Number.NaN, from: Number.NaN, since: 0 };
+  /** How far the camera is above the ground, or below it, because of who plays. */
+  private climb = 0;
+  /** From one floor to the other in half a second. `part` goes from 0 to 1. */
+  private changeFloor(floor: number): { from: number; part: number } {
+    const { storey, moment } = this;
+    // Only who walks sees it change. The lift of the page goes at once.
+    if (!this.play || Number.isNaN(storey.now))
+      this.storey = { now: floor, from: floor, since: -9 };
+    else if (floor !== storey.now) this.storey = { now: floor, from: storey.now, since: moment };
+    const part = Math.min(1, Math.max(0, (moment - this.storey.since) / FADE));
+    const { now, from } = this.storey;
+    return { from: part >= 1 ? now : from, part };
   }
 
   /** Somebody who walks and drives around. The camera stays with them. */
@@ -1023,6 +1065,7 @@ export class CityView {
   }
   stopPlay() {
     this.play = null;
+    this.climb = 0;
     this.peek(null);
     if (this.flow) this.flow.others = [];
     this.dropThings();
@@ -1042,6 +1085,14 @@ export class CityView {
     };
   }
 
+  /** How much further or closer than usual somebody wants to look while they play. */
+  private zoom = 1;
+  private zoomed = -9;
+  zoomBy(times: number) {
+    this.zoom = Math.min(2.6, Math.max(0.5, this.zoom * times));
+    this.zoomed = this.moment;
+  }
+
   /** Lets them move up to this moment, and keeps the camera on them. */
   private runPlay(play: World, wide: number) {
     play.grip = gripOf(this.sky.weather);
@@ -1055,11 +1106,13 @@ export class CityView {
     this.enter(play, passed);
     const { hero } = play;
     const [vx, vy] = hero.car ? [hero.car.vx, hero.car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
-    const short = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
+    const short = ((reachOf(play) * numberOf(this.look, "play-distance")) / 100) * this.zoom;
     const goal = short * Math.max(1, 1 / wide);
     const { camera } = this;
     // Out quickly, in slowly, so a short brake does not make the picture jump.
-    const zoom = 1 - Math.exp(-passed / (goal > camera.height ? 0.5 : 1.2));
+    // Who turns the wheel wants to see it at once.
+    const quick = this.moment - this.zoomed < 0.6;
+    const zoom = 1 - Math.exp(-passed / (quick ? 0.09 : goal > camera.height ? 0.5 : 1.2));
     camera.height += (goal - camera.height) * zoom;
     const speed = Math.hypot(vx, vy);
     // In a shop the camera hangs right above you, so no wall leans over the floor.
@@ -1071,6 +1124,9 @@ export class CityView {
     const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
     camera.x += (hero.x + vx * look - camera.x) * pull;
     camera.y += (hero.y + vy * look - camera.y) * pull;
+    const { level } = play.travels ?? {};
+    const high = level ? level.high - heightAt(this.terrain, camera.x, camera.y) : 0;
+    this.climb += (high - this.climb) * pull;
   }
 
   /** How high the floor of a shop lies: that of its door. */
@@ -1200,7 +1256,7 @@ export class CityView {
     if (!city || !totals || camera.height > numberOf(this.look, "detail-distance")) return [];
     const examples: Life[] = [];
     if (this.look["show-cars"] === true) examples.push("cars");
-    if (this.look["show-people"] === true) examples.push("people");
+    // The places for people stay empty: those that walk about are real.
     if (examples.join() !== this.examples) {
       this.examples = examples.join();
       this.dropThings();
