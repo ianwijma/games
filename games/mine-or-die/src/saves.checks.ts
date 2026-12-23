@@ -40,8 +40,8 @@
  *  - G: a full grown planted tree at (89, 106) and a young one at (91, 106), 20 seconds of play
  *    before it is full.
  *
- * Ola carries an axe, a pickaxe, 5 saplings, 10 belts, 2 arms, 1 splitter, 1 mine and 1 chest, with
- * free slots; Gus an axe and 3 saplings. No two stations are more than 12 tiles apart, everything is
+ * Ola has the iron axe and pickaxe and carries 5 saplings, 10 belts, 2 arms, 1 splitter, 1 mine and
+ * 1 chest, with free slots; Gus has the iron axe and 3 saplings. No two stations are more than 12 tiles apart, everything is
  * reachable on foot and nobody is shut in (`saves.checks.test.ts` checks all of it).
  */
 import { createEnvelope, type SaveEnvelope } from "@games/game";
@@ -169,10 +169,10 @@ export function checksRig(): Rig {
   rig.plant(CHECKS.trees.grown[0], CHECKS.trees.grown[1]);
   plantTree(rig.world, CHECKS.trees.young[0], CHECKS.trees.young[1], CHECKS_YOUNG_TICKS);
 
-  // What they carry.
+  // The iron tools they have, and what they carry.
+  Object.assign(rig.head.players[rig.ids[0] as string] as object, { axe: true, pickaxe: true });
+  Object.assign(rig.head.players[rig.ids[1] as string] as object, { axe: true });
   for (const [item, n] of [
-    ["axe", 1],
-    ["pickaxe", 1],
     ["sapling", 5],
     ["belt", 10],
     ["arm", 2],
@@ -182,7 +182,6 @@ export function checksRig(): Rig {
   ] as const) {
     rig.give(0, item, n);
   }
-  rig.give(1, "axe", 1);
   rig.give(1, "sapling", 3);
   return rig;
 }

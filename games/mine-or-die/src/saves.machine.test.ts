@@ -191,6 +191,68 @@ describe("18 to 19: tools become upgrades", () => {
   });
 });
 
+describe("a queued tool and a full bag lose nothing", () => {
+  const stone = { item: "stone", n: 20 };
+  const full = Array.from({ length: 15 }, () => stone);
+  const queued = (tool: "axe" | "pickaxe", left: number, n = 1) => {
+    const plates = tool === "axe" ? 1 : 2;
+    return { recipe: tool, n, left, held: [2 * n, plates * n] };
+  };
+
+  /** The step 3b save (version 18) with Bo's bag and queue replaced, loaded. */
+  function opened(bag: unknown[], craft: unknown[]) {
+    const e = fixture("step3b.json");
+    e.data.world.inv.p0 = [...bag, ...Array(15 - bag.length).fill(null)];
+    e.data.head.players.p0.craft = craft;
+    return loaded(e);
+  }
+  /** Then Continue: the world's characters are taken up again in a new room. */
+  function continued(state: WorldSave<Head>) {
+    const out = must(
+      saves.rejoin?.(state, structuredClone(state.head), {
+        gameVersion: game.version,
+        generatorVersion: GENERATOR_VERSION,
+        mode: "continue",
+        owner: "p0",
+      }),
+    ).state;
+    const world = out.world as unknown as WorldData;
+    return { p: must(out.head.players.p0), inv: must(world.inv.p0) };
+  }
+
+  it("a finished axe or pickaxe that waited for room is the upgrade on load", () => {
+    for (const tool of ["axe", "pickaxe"] as const) {
+      const state = opened(full, [queued(tool, 0)]);
+      expect(state.head.players.p0?.[tool], tool).toBe(true);
+      expect(state.head.players.p0?.craft).toEqual([]);
+      const after = continued(state);
+      expect(after.p[tool]).toBe(true);
+      expect(after.inv).toEqual(full);
+    }
+  });
+
+  it("a tool still queued becomes the upgrade when its ingredients do not fit", () => {
+    const after = continued(opened(full, [queued("axe", 5), queued("pickaxe", 10)]));
+    expect(after.p).toMatchObject({ axe: true, pickaxe: true });
+    expect(after.inv).toEqual(full);
+  });
+
+  it("a tool still queued gives its ingredients back when they fit, and no upgrade", () => {
+    const after = continued(opened([], [queued("axe", 5)]));
+    expect(after.p.axe).toBeUndefined();
+    expect(countItem(after.inv, "plank")).toBe(2);
+    expect(countItem(after.inv, "iron-plate")).toBe(1);
+  });
+
+  it("a second tool of a queue is never both: one upgrade, the rest stays ingredients", () => {
+    // one free slot: an owned axe's spare goes in it
+    const after = continued(opened(full.slice(1), [queued("axe", 0, 2)]));
+    expect(after.p.axe).toBe(true);
+    expect(countItem(after.inv, "axe")).toBe(1);
+    expect(countItem(after.inv, "plank") + countItem(after.inv, "iron-plate")).toBe(0);
+  });
+});
+
 describe("the load checks of a young tree", () => {
   const { stageTwo, stageOne, grown } = STEP3B_TREES;
   const chunk = (e: Doc) => e.data.world.chunks[locate(stageTwo.x, stageTwo.y).key];

@@ -131,6 +131,33 @@ describe("a tool that lies in a building", () => {
   });
 });
 
+describe("leaving with a tool in the queue", () => {
+  const stone: Slot = { item: "stone", n: 20 };
+  /** Seat 1 queues an axe, fills its bag (or not) and leaves; what the character keeps. */
+  function leaves(fill: boolean) {
+    const rig = createRig(2);
+    rig.give(1, "plank", 2);
+    rig.give(1, "iron-plate", 1);
+    rig.act(1, { type: "craft", recipe: "axe", n: 1 });
+    if (fill) inv(rig, 1).fill(stone);
+    leavePlayer(rig.head, rig.world, "p1", rig.ctx());
+    return { ch: must(rig.head.characters.c2), items: must(rig.world.charInv.c2) };
+  }
+
+  it("with a full bag the character gets the upgrade", () => {
+    const { ch, items } = leaves(true);
+    expect(ch.axe).toBe(true);
+    expect(items.every((s) => s?.item === "stone" && s.n === 20)).toBe(true);
+  });
+
+  it("with room the ingredients come back and there is no upgrade", () => {
+    const { ch, items } = leaves(false);
+    expect(ch.axe).toBeUndefined();
+    expect(countItem(items, "plank")).toBe(2);
+    expect(countItem(items, "axe")).toBe(0);
+  });
+});
+
 describe("a tool is the character's", () => {
   it("stays with the character on leaving, and comes back with it", () => {
     const rig = createRig(2);

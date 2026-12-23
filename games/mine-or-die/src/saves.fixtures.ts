@@ -242,7 +242,7 @@ export interface DemoChest {
  *    two (the kind is the tile's: `H(x, y, 10) > 0.35` is a conifer). Both are on the screen of
  *    a phone from Ola's spot and shut nobody in.
  *  - Row 67 from x 67 to 75 is open ground, the room to plant in for the video.
- *  - Ola carries an axe, a pickaxe and 5 saplings; Gus an axe and 3 saplings.
+ *  - Ola has the iron axe and pickaxe and carries 5 saplings; Gus has the iron axe and 3 saplings.
  */
 export const DEMO_MACHINES: readonly DemoMachine[] = [
   { name: "iron", kind: "smelter", x: 72, y: 60, recipe: "iron-plate", in: [20], f: 20, out: 16 },
@@ -445,11 +445,11 @@ export function demoRig(): Rig {
           slots[j] = { item, n };
         });
       }
-      // 3B: tools and saplings in the hotbars, and the two young trees, after the warm-up.
-      rig.give(0, "axe", 1);
-      rig.give(0, "pickaxe", 1);
+      // 3B: the iron tools (upgrades), saplings in the hotbars and the two young trees, after the
+      // warm-up.
+      Object.assign(rig.head.players[rig.ids[0] as string] as object, { axe: true, pickaxe: true });
       rig.give(0, "sapling", 5);
-      rig.give(1, "axe", 1);
+      Object.assign(rig.head.players[rig.ids[1] as string] as object, { axe: true });
       rig.give(1, "sapling", 3);
       for (const t of DEMO_TREES) plantTree(rig.world, t.x, t.y, t.grow);
       return rig;

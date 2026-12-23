@@ -87,7 +87,7 @@ const WINDOW_TILES = 4;
 
 const FOUR: BuildingKind[] = ["smelter", "crafter-1", "crafter-2", "crafter-3"];
 /** All the two players carry in the demo world (3B). */
-const TOOLS_AND_SAPLINGS: string[] = ["axe", "pickaxe", "sapling"];
+const SAPLINGS: string[] = ["sapling"];
 
 /** The save as the designer's script reads it (printed text, parsed again), through `loadSave`. */
 function load(): Rig {
@@ -238,7 +238,7 @@ const ran = (): Run => {
 };
 
 describe("the demo world, as loaded", () => {
-  it("is a 30 minute day, half over, fixed prices, with Ola and Gus near the pit carrying only tools and saplings", () => {
+  it("is a 30 minute day, half over, fixed prices, with Ola and Gus near the pit carrying only saplings", () => {
     const rig = load();
     const head = rig.head;
     expect(head.phase).toBe("day");
@@ -256,31 +256,28 @@ describe("the demo world, as loaded", () => {
       // near the pit (its middle is 64.5, 64.5), and not inside a building
       expect(Math.hypot((p?.x ?? 0) - 64.5, (p?.y ?? 0) - 64.5)).toBeLessThan(8);
       expect(buildingAt(rig.world, Math.floor(p?.x ?? 0), Math.floor(p?.y ?? 0))).toBeUndefined();
-      // only tools and saplings in the inventory, so no building ghost shows
+      // only saplings in the inventory, so no building ghost shows
       expect(
-        invOf(rig.world, id).every(
-          (slot) => slot === null || TOOLS_AND_SAPLINGS.includes(slot.item),
-        ),
+        invOf(rig.world, id).every((slot) => slot === null || SAPLINGS.includes(slot.item)),
       ).toBe(true);
       expect(p?.job).toBeNull();
       expect(p?.ghost).toBeUndefined();
     });
   });
 
-  it("gives Ola an axe, a pickaxe and 5 saplings with free slots left, and Gus an axe and 3 saplings", () => {
+  it("gives Ola the iron tools and 5 saplings with free slots left, and Gus the iron axe and 3", () => {
     const rig = load();
     const carried = (seat: number): Record<string, number> => {
       const inv = invOf(rig.world, rig.ids[seat] as string);
       const items: Record<string, number> = {};
       for (const s of inv) if (s) items[s.item] = (items[s.item] ?? 0) + s.n;
       expect(inv.some((s) => s === null)).toBe(true);
-      expect(
-        inv.filter((s) => s?.item === "axe" || s?.item === "pickaxe").every((s) => s?.n === 1),
-      ).toBe(true);
       return items;
     };
-    expect(carried(0)).toEqual({ axe: 1, pickaxe: 1, sapling: 5 });
-    expect(carried(1)).toEqual({ axe: 1, sapling: 3 });
+    expect(carried(0)).toEqual({ sapling: 5 });
+    expect(carried(1)).toEqual({ sapling: 3 });
+    expect(rig.head.players[rig.ids[0] as string]).toMatchObject({ axe: true, pickaxe: true });
+    expect(rig.head.players[rig.ids[1] as string]).toMatchObject({ axe: true });
   });
 
   it("has two young trees on open ground on the phone's screen: a leafy one early in stage one, a conifer early in stage two", () => {

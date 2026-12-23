@@ -71,7 +71,7 @@ import type {
   WorldData,
 } from "./types";
 import { unstick } from "./unstick";
-import { isTool, TOOLS, upgradesOf } from "./upgrades";
+import { isTool, TOOLS, takeFinished, upgradesOf } from "./upgrades";
 import { GAME_VERSION } from "./version";
 import { locate } from "./world";
 import { dataOf } from "./worldstate";
@@ -1006,6 +1006,7 @@ function upgradeTools(who: Upgrades & { craft?: CraftGroup[] }, inv: Slot[]): vo
     }
   }
   if (!who.craft) return;
+  takeFinished(who as Upgrades & { craft: CraftGroup[] });
   const queued = new Set<string>();
   const queue: CraftGroup[] = [];
   for (const g of who.craft) {

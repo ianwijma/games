@@ -418,6 +418,20 @@ html.mod-noscroll body {
   text-align: center;
 }
 
+/*
+ * With a panel open the note stands right under the HUD row, over whatever is there: on top of a
+ * tall panel it would end up behind the quota bar.
+ */
+.mod-dock:has(.mod-desk, .mod-sheet, .mod-machine, .mod-others) .mod-note {
+  position: fixed;
+  z-index: 15;
+  top: calc(max(8px, env(safe-area-inset-top, 0px)) + 64px);
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+}
+
 .mod-note span {
   display: inline-block;
   padding: 8px 14px;
@@ -585,12 +599,12 @@ html.mod-noscroll body {
 }
 
 .mod-toolrow {
+  position: relative;
   display: flex;
   gap: 8px;
 }
 
 .mod-tool {
-  position: relative;
   width: 76px;
   padding: 0;
   display: flex;
@@ -640,9 +654,11 @@ html.mod-noscroll body {
   opacity: 0.72;
 }
 
+/* Centred over the pair of tools, not over one: beside one it ran off a phone's edge. */
 .mod-tooltip {
   position: absolute;
-  right: 0;
+  left: 50%;
+  translate: -50% 0;
   bottom: calc(100% + 4px);
   z-index: 3;
   width: max-content;
@@ -2613,7 +2629,8 @@ button.mod-pick {
   background: #181a1e;
   font-size: 16px;
   font-weight: 800;
-  white-space: nowrap;
+  /* Where it is narrow the words take a second line; they are never cut off. */
+  line-height: 18px;
 }
 
 .mod-status[data-st="idle"] {

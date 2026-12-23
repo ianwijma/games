@@ -84,21 +84,20 @@ describe("the checks world", () => {
     expect(rig.ids).toHaveLength(2);
     const ola = invOf(rig.world, rig.ids[0] as string);
     const counts = (item: Parameters<typeof countItem>[1]): number => countItem(ola, item);
+    expect(rig.head.players.p0).toMatchObject({ axe: true, pickaxe: true });
+    expect(rig.head.players.p1).toMatchObject({ axe: true });
     expect([
-      counts("axe"),
-      counts("pickaxe"),
       counts("sapling"),
       counts("belt"),
       counts("arm"),
       counts("splitter"),
       counts("mine"),
       counts("chest"),
-    ]).toEqual([1, 1, 5, 10, 2, 1, 1, 1]);
+    ]).toEqual([5, 10, 2, 1, 1, 1]);
     expect(ola.filter((s) => s === null).length).toBeGreaterThanOrEqual(5);
     const gus = invOf(rig.world, rig.ids[1] as string);
-    expect(countItem(gus, "axe")).toBe(1);
     expect(countItem(gus, "sapling")).toBe(3);
-    expect(gus.filter((s) => s !== null)).toHaveLength(2);
+    expect(gus.filter((s) => s !== null)).toHaveLength(1);
   });
 
   it("keeps every station within 12 tiles of every other, reachable on foot, nobody shut in", () => {
