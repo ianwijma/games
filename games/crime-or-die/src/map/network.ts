@@ -189,7 +189,11 @@ export class Ways {
    * The cost to get everywhere from one point, and the piece you arrive by. `cost` weighs a piece;
    * `Infinity` closes it.
    */
-  from(start: number, cost: (e: number) => number, until = -1): { far: Float64Array; by: Int32Array } {
+  from(
+    start: number,
+    cost: (e: number) => number,
+    until = -1,
+  ): { far: Float64Array; by: Int32Array } {
     const far = new Float64Array(this.count).fill(Infinity);
     const by = new Int32Array(this.count).fill(-1);
     far[start] = 0;

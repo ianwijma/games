@@ -93,10 +93,7 @@ export class Track {
     }
     const [a, b] = [at[lo] as number, at[lo + 1] as number];
     const t = Math.min(1, Math.max(0, (d - a) / (b - a || 1)));
-    const [ex, ey] = [
-      this.px(lo * 2 + 2) - this.px(lo * 2),
-      this.py(lo * 2 + 2) - this.py(lo * 2),
-    ];
+    const [ex, ey] = [this.px(lo * 2 + 2) - this.px(lo * 2), this.py(lo * 2 + 2) - this.py(lo * 2)];
     const len = Math.hypot(ex, ey) || 1;
     return {
       x: this.px(lo * 2) + ex * t,
@@ -159,7 +156,11 @@ export function trackMesh(t: Transit): Uint8Array<ArrayBuffer> {
     for (const line of trams) {
       const track = new Track(line.path);
       for (let i = 0; i < line.parts.length; i += PART_STRIDE) {
-        const [from, to, half] = line.parts.subarray(i, i + 3) as unknown as [number, number, number];
+        const [from, to, half] = line.parts.subarray(i, i + 3) as unknown as [
+          number,
+          number,
+          number,
+        ];
         const ground = half === 0 ? BARE : half > 12 ? GRASS : PAVED;
         if (to - from < 0.5 || (rails === 0 && ground === BARE)) continue;
         strip(track.part(from, to, 12), from, TRAM_HALF, [TRACK, ground, rails]);
@@ -225,7 +226,8 @@ export function transitSolids(
       run(big, spots, 0, [z - 0.5, z - 0.2], 7.4, RUST, PATTERN.ties);
       for (const side of [-1, 1]) {
         run(big, spots, side * 3.9, [z - 1.6, z + 0.5], 0.5, GIRDER);
-        for (const rail of [1.2, 2.6]) run(big, spots, side * rail, [z - 0.2, z], 0.18, [178, 170, 182]);
+        for (const rail of [1.2, 2.6])
+          run(big, spots, side * rail, [z - 0.2, z], 0.18, [178, 170, 182]);
       }
       const legs = line.legs ?? new Float32Array(0);
       for (let i = 0; i < legs.length; i += LEG_STRIDE) {
@@ -242,7 +244,11 @@ export function transitSolids(
     if (line.system === "tram") {
       // Poles between the tracks with an arm to both sides. The wires are too thin to see.
       for (let i = 0; i < line.parts.length; i += PART_STRIDE) {
-        const [from, to, half] = line.parts.subarray(i, i + 3) as unknown as [number, number, number];
+        const [from, to, half] = line.parts.subarray(i, i + 3) as unknown as [
+          number,
+          number,
+          number,
+        ];
         if (half === 0 || to - from < 12) continue;
         const parts = Math.max(1, Math.round((to - from) / 32));
         for (let k = 0; k <= parts; k++) {
@@ -278,9 +284,25 @@ export function transitSolids(
     if (stop.system === "express") {
       const z = EXPRESS_HIGH;
       for (const side of [-1, 1]) {
-        run(big, at(-long, long), side * 5.5, [z - 0.4, z + 0.8], 3.8, [146, 134, 150], PATTERN.planks);
+        run(
+          big,
+          at(-long, long),
+          side * 5.5,
+          [z - 0.4, z + 0.8],
+          3.8,
+          [146, 134, 150],
+          PATTERN.planks,
+        );
         run(big, at(-long, long), side * 3.75, [z + 0.79, z + 0.85], 0.35, YELLOW);
-        run(big, at(-long * 0.72, long * 0.72), side * 5.9, [z + 4, z + 4.3], 3.2, [92, 112, 118], PATTERN.ribs);
+        run(
+          big,
+          at(-long * 0.72, long * 0.72),
+          side * 5.9,
+          [z + 4, z + 4.3],
+          3.2,
+          [92, 112, 118],
+          PATTERN.ribs,
+        );
         run(big, at(-long, long), side * 7.3, [z + 0.8, z + 1.8], 0.15, GIRDER);
         for (let k = -3; k <= 3; k++) {
           const p = track.spot(stop.at + (k * long) / 3.4);
@@ -288,7 +310,8 @@ export function transitSolids(
           const s = big.at(x, y, p.dx, p.dy, up(p.x, p.y));
           if (Math.abs(k) < 3) s.box([-0.12, 0.12], [-0.12, 0.12], [z + 0.8, z + 4], STEEL);
           if (k % 2 === 0) s.box([-0.35, 0.35], [-0.35, 0.35], [0, z - 0.4], GIRDER);
-          if (Math.abs(k) === 1) s.box([-1.6, 1.6], [-0.5, 0.5], [z + 3.4, z + 3.6], WARM, PATTERN.light);
+          if (Math.abs(k) === 1)
+            s.box([-1.6, 1.6], [-0.5, 0.5], [z + 3.4, z + 3.6], WARM, PATTERN.light);
         }
       }
     }
@@ -353,7 +376,8 @@ export function transitGlows(t: Transit): Uint8Array<ArrayBuffer> {
     const [x, y] = [k.x - k.dy, k.y + k.dx];
     if (k.system === "metro") light(x + k.dx * 3, y + k.dy * 3, LINES.metro[0] as Colour, 130, 14);
     if (k.system === "bus") light(x, y, [190, 214, 255], 80, 9);
-    if (k.system === "express") light(x - k.dx * 9, y - k.dy * 9, LINES.express[0] as Colour, 110, 14);
+    if (k.system === "express")
+      light(x - k.dx * 9, y - k.dy * 9, LINES.express[0] as Colour, 110, 14);
   }
   for (const s of t.stops) {
     if (s.system === "tram") light(s.x, s.y, WARM, 90, 26);

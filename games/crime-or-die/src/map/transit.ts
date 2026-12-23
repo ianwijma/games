@@ -165,8 +165,7 @@ class Planner {
       }
       const [dx, dy] = [x - middle[0], y - middle[1]];
       this.angle[k] = atan2(dy, dx);
-      this.far[k] =
-        Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, this.angle[k] as number);
+      this.far[k] = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, this.angle[k] as number);
     }
     this.open = new Uint8Array(count).fill(1);
     this.hub = this.junction(middle[0], middle[1], Infinity);
@@ -251,7 +250,11 @@ class Planner {
     const { plan, systems } = this.o;
     const gate = this.gate();
     // The fastest system there is goes to the airport.
-    const fast = systems.includes("metro") ? "metro" : systems.includes("express") ? "express" : "tram";
+    const fast = systems.includes("metro")
+      ? "metro"
+      : systems.includes("express")
+        ? "express"
+        : "tram";
     const out = gate >= 0 && fast === system ? (this.angle[gate] as number) : null;
     const base = out ?? (system === "express" ? plan.working : this.rng.range(0, TAU / 2));
     const ends: number[] = [];
@@ -265,7 +268,12 @@ class Planner {
       const path = this.through(system, via);
       if (path.length < 6) continue;
       ends.push(a, b);
-      this.add(system, `${system === "tram" ? "T" : "E"}${n + 1}`, path, numberOf(this.o.settings, gap));
+      this.add(
+        system,
+        `${system === "tram" ? "T" : "E"}${n + 1}`,
+        path,
+        numberOf(this.o.settings, gap),
+      );
     }
   }
 
@@ -562,7 +570,9 @@ class Planner {
       const first = this.end(angle + TAU / 2, wide, taken);
       const last = n === 0 && gate >= 0 ? this.junctionNear(gate) : this.end(angle, wide, taken);
       taken.push(first, last);
-      return [first, ...inner.map((i) => i.k), last].filter((k, i, all) => k >= 0 && k !== all[i - 1]);
+      return [first, ...inner.map((i) => i.k), last].filter(
+        (k, i, all) => k >= 0 && k !== all[i - 1],
+      );
     });
     ways.forEach((fixed, n) => {
       const list: number[] = [];
@@ -613,7 +623,16 @@ class Planner {
       const known = this.stops.findIndex((s) => s.system === "metro" && s.x === x && s.y === y);
       if (known >= 0) return known;
       const [dx, dy] = way[i] as Point;
-      this.stops.push({ system: "metro", x, y, dx, dy, half: 10, line: number, at: at[i] as number });
+      this.stops.push({
+        system: "metro",
+        x,
+        y,
+        dx,
+        dy,
+        half: 10,
+        line: number,
+        at: at[i] as number,
+      });
       this.entrances(k);
       return this.stops.length - 1;
     });

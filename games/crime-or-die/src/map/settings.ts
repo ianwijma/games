@@ -582,9 +582,18 @@ export const MAP_SETTINGS: Setting[] = [
     num("Transit", `${name}-lines`, `${label} lines`, lines, [0, high], [0, 200], 1, {
       hint: `On an island of 5.5 km. A bigger one gets more${hint && `. ${hint}`}`,
     }),
-    num("Transit", `${name}-stop-gap`, `${label}: between two stops`, gap, [low, far], [80, 9000], 10, {
-      unit: "m",
-    }),
+    num(
+      "Transit",
+      `${name}-stop-gap`,
+      `${label}: between two stops`,
+      gap,
+      [low, far],
+      [80, 9000],
+      10,
+      {
+        unit: "m",
+      },
+    ),
   ]),
 
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),

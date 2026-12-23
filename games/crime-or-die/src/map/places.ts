@@ -212,7 +212,9 @@ export function choosePlaces(
   const land = (Math.PI * plan.mean * plan.mean) / 1e6;
   const wanted = small ? 1 : Math.round(land * numberOf(settings, "jumps"));
   if (numberOf(settings, "jumps") > 0) {
-    const trucks = straights(ground).filter(calmLanding(ground, settings)).filter(offPlatform(ground));
+    const trucks = straights(ground)
+      .filter(calmLanding(ground, settings))
+      .filter(offPlatform(ground));
     const ramps = tracks.flatMap(([a, b]) => track(a, b));
     const inTown = spread(trucks, Math.ceil(wanted * 0.78), 190, rng);
     out.push(...inTown, ...spread(ramps, wanted - inTown.length, 170, rng));

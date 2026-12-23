@@ -74,7 +74,14 @@ export const PLACES = {
   /** 12 m long, with its nose in its own direction. */
   bus: {
     solids: (s, dice) => {
-      const c = one([[214, 164, 72], [96, 142, 176], [186, 84, 74]] as Colour[], dice);
+      const c = one(
+        [
+          [214, 164, 72],
+          [96, 142, 176],
+          [186, 84, 74],
+        ] as Colour[],
+        dice,
+      );
       s.box([-6, 6], [-1.27, 1.27], [0.3, 2.9], c, PATTERN.windows);
       s.box([-5.8, 5.8], [-1.15, 1.15], [2.9, 3.15], c);
       s.box([-3.4, 2], [-0.6, 0.6], [3.15, 3.4], PAPER);
