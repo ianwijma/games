@@ -85,10 +85,7 @@ function curve(rows: number[][]): (hour: number) => number[] {
     return Array.from({ length: columns - 1 }, (_, c) => {
       const k = c + 1;
       const own = slopes[k] as number[];
-      const [m0, m1] = [
-        (own[i] as number) * long,
-        (own[(i + 1) % rows.length] as number) * long,
-      ];
+      const [m0, m1] = [(own[i] as number) * long, (own[(i + 1) % rows.length] as number) * long];
       return (
         (a[k] as number) * (2 * t3 - 3 * t2 + 1) +
         m0 * (t3 - 2 * t2 + t) +

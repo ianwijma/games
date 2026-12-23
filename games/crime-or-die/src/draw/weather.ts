@@ -202,7 +202,13 @@ export class Sky {
     // Seen from above a real streak is a dot, so it is drawn much longer than it is.
     const long = 4.5 * Math.max(0.7, eye.up / 60) * (0.7 + this.weather.rain * 0.6);
     const thick = Math.max(1, height / 520);
-    gl.uniform4f(p.at("uFall"), this.fell, snows ? 0.1 : long, snows ? 2 * thick : thick, snows ? 1 : 0);
+    gl.uniform4f(
+      p.at("uFall"),
+      this.fell,
+      snows ? 0.1 : long,
+      snows ? 2 * thick : thick,
+      snows ? 1 : 0,
+    );
     const { light } = this.light;
     const pale = 0.55 + 0.3 * (light[1] / 1.41);
     const faint = Math.min(1, (DROPS - eye.height) / (DROPS - FAINT_DROPS));

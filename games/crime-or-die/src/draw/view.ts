@@ -942,7 +942,12 @@ export class CityView {
     if (!play) return null;
     const { x, y, car } = play.hero;
     if (!car) return { x, y, speed: 0, beam: null };
-    return { x, y, speed: Math.hypot(car.vx, car.vy), beam: [Math.cos(car.dir), Math.sin(car.dir)] };
+    return {
+      x,
+      y,
+      speed: Math.hypot(car.vx, car.vy),
+      beam: [Math.cos(car.dir), Math.sin(car.dir)],
+    };
   }
 
   /** Lets them move up to this moment, and keeps the camera on them. */

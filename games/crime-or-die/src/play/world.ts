@@ -327,8 +327,7 @@ export class World {
       }
     }
     const land = this.shores.some(
-      ({ poly, box }) =>
-        x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
+      ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
     );
     // Between the city and the sea it is mostly sand and grass.
     return land ? { grip: 0.55, drag: 2.5, water: false } : { grip: 1, drag: 0, water: true };
@@ -399,14 +398,7 @@ export class World {
     this.flow.take(b);
     const dir = Math.atan2(b.dy, b.dx);
     const back = b.trailer ? b.long / 2 - vehicle.long / 2 : 0;
-    const car = this.free(
-      vehicle,
-      b.colour,
-      b.dice,
-      b.x + b.dx * back,
-      b.y + b.dy * back,
-      dir,
-    );
+    const car = this.free(vehicle, b.colour, b.dice, b.x + b.dx * back, b.y + b.dy * back, dir);
     [car.vx, car.vy] = [b.dx * b.v, b.dy * b.v];
     if (b.trailer) hang(car, b.trailer, dir);
     return car;
@@ -508,7 +500,9 @@ export class World {
     if (car.trailer || car.vehicle !== TOW) return false;
     const [dx, dy] = [car.x - t.x, car.y - t.y];
     const side = Math.abs(dy * Math.cos(t.dir) - dx * Math.sin(t.dir));
-    return Math.abs(turnTo(car.dir, t.dir)) < 0.7 && side < 1.6 && this.trailers.includes(t as Dropped);
+    return (
+      Math.abs(turnTo(car.dir, t.dir)) < 0.7 && side < 1.6 && this.trailers.includes(t as Dropped)
+    );
   }
 
   // --- Every step ---
@@ -619,7 +613,13 @@ export class World {
     const { hero } = this;
     const v = Math.hypot(vx, vy);
     const keep = Math.min(0.8, 14 / v);
-    Object.assign(hero, { vx: vx * keep, vy: vy * keep, vz: Math.min(6, v * 0.3), z: 0.05, down: 1.4 });
+    Object.assign(hero, {
+      vx: vx * keep,
+      vy: vy * keep,
+      vz: Math.min(6, v * 0.3),
+      z: 0.05,
+      down: 1.4,
+    });
   }
 
   private tumble() {
@@ -682,7 +682,8 @@ export class World {
       if (hard < 2) return;
       car.damage = Math.min(100, car.damage + harm(hard, car.mass, other));
       if (car === this.hero.car) this.shake = Math.min(0.35, this.shake + hard * 0.018);
-      if (hard > 6) this.effects.push({ kind: "glass", x: car.x, y: car.y, since: this.now, size: 1 });
+      if (hard > 6)
+        this.effects.push({ kind: "glass", x: car.x, y: car.y, since: this.now, size: 1 });
     };
     for (const w of this.near.walls) {
       hurt(collide(car, w), 0);
@@ -701,7 +702,17 @@ export class World {
       }
       if (!inBox(car, k.x, k.y, k.what === "tree" ? 0.3 : 0.15)) continue;
       if (k.what === "tree") {
-        const trunk = { x: k.x, y: k.y, dir: 0, vx: 0, vy: 0, spin: 0, long: 0.7, wide: 0.7, mass: 0 };
+        const trunk = {
+          x: k.x,
+          y: k.y,
+          dir: 0,
+          vx: 0,
+          vy: 0,
+          spin: 0,
+          long: 0.7,
+          wide: 0.7,
+          mass: 0,
+        };
         hurt(collide(car, trunk), 0);
       } else if (v > 2) {
         // It breaks, and costs a bit of speed.
@@ -837,7 +848,8 @@ export class World {
     if (hero.car === car) Object.assign(hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
     if (!hero.car) {
       const [nx, ny, far] = away(hero.x, hero.y);
-      if (far < pushes) this.knock(nx * (18 - (far / pushes) * 10), ny * (18 - (far / pushes) * 10));
+      if (far < pushes)
+        this.knock(nx * (18 - (far / pushes) * 10), ny * (18 - (far / pushes) * 10));
     }
     // Parked cars and those in traffic come loose first, then all of them fly.
     for (const k of [...this.near.kerbs]) {

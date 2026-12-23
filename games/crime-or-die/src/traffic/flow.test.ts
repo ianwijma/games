@@ -190,17 +190,15 @@ describe("traffic", () => {
       flow.advance(100 + k * 0.1, view);
       if (k < 50) continue;
       // Per kilometre of road, because the roads differ from place to place.
-      const road = flow.roads
-        .stretchesIn(view.x0, view.y0, view.x1, view.y1)
-        .reduce((sum, s) => {
-          let long = 0;
-          const spot = { x: 0, y: 0 };
-          for (let d = 0; d < s.line.long; d += 5) {
-            s.line.locate(d, spot);
-            if (Math.abs(spot.x - x) < wide.x && Math.abs(spot.y - busy.y) < wide.y) long += 5;
-          }
-          return sum + (long / 1000) * ([0, 2.6, 2.4, 2, 1][s.road] as number);
-        }, 0);
+      const road = flow.roads.stretchesIn(view.x0, view.y0, view.x1, view.y1).reduce((sum, s) => {
+        let long = 0;
+        const spot = { x: 0, y: 0 };
+        for (let d = 0; d < s.line.long; d += 5) {
+          s.line.locate(d, spot);
+          if (Math.abs(spot.x - x) < wide.x && Math.abs(spot.y - busy.y) < wide.y) long += 5;
+        }
+        return sum + (long / 1000) * ([0, 2.6, 2.4, 2, 1][s.road] as number);
+      }, 0);
       count += road * 30;
       seen += flow.bodies.filter(
         (b) => b.car && Math.abs(b.x - x) < wide.x && Math.abs(b.y - busy.y) < wide.y,

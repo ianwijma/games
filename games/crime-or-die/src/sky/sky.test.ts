@@ -66,7 +66,9 @@ describe("the weather", () => {
       expect(Math.abs(now.rain - last.rain)).toBeLessThan(0.06);
       expect(Math.abs(now.fog - last.fog)).toBeLessThan(0.06);
       expect(Math.abs(now.wet - last.wet)).toBeLessThan(0.09);
-      seen.add(now.rain > 0.5 ? "rain" : now.fog > 0.5 ? "fog" : now.clouds > 0.5 ? "cloudy" : "clear");
+      seen.add(
+        now.rain > 0.5 ? "rain" : now.fog > 0.5 ? "fog" : now.clouds > 0.5 ? "cloudy" : "clear",
+      );
       last = now;
     }
     expect(seen.size).toBeGreaterThan(2);

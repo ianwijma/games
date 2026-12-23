@@ -528,7 +528,8 @@
   grid-template-areas: "map";
 }
 .cod-designer:has(.cod-play) > :not(.cod-map),
-.cod-map:has(.cod-play) > :is(.cod-zoom, .cod-lift, .cod-status, .cod-bottom, .cod-names, .cod-follow) {
+.cod-map:has(.cod-play)
+  > :is(.cod-zoom, .cod-lift, .cod-status, .cod-bottom, .cod-names, .cod-follow) {
   display: none;
 }
 /* Walking and driving around yourself. */

@@ -35,9 +35,14 @@ type Run = (seconds: number, wish: Partial<Wish>, each?: () => void) => void;
 function steal(world: World, run: Run): Loose {
   for (let k = 0; k < 600 && !world.within(); k++) {
     const { hero } = world;
-    const cars = [...(world as unknown as { near: { kerbs: { what: string; x: number; y: number }[] } }).near.kerbs]
+    const cars = [
+      ...(world as unknown as { near: { kerbs: { what: string; x: number; y: number }[] } }).near
+        .kerbs,
+    ]
       .filter((o) => o.what === "car")
-      .sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y));
+      .sort(
+        (a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y),
+      );
     const to = cars[0] ?? { x: hero.x + 10, y: hero.y };
     run(0.1, { toward: Math.atan2(to.y - hero.y, to.x - hero.x), push: 0.7 });
   }
@@ -56,7 +61,11 @@ describe("playing", () => {
       const { x, y } = world.hero;
       run(0.7, { toward: (dice / 2147483647) * 6.28, push: 1 }, () => {
         const { hero } = world;
-        const walls = (world as unknown as { near: { walls: { x: number; y: number; dir: number; long: number; wide: number }[] } }).near.walls;
+        const walls = (
+          world as unknown as {
+            near: { walls: { x: number; y: number; dir: number; long: number; wide: number }[] };
+          }
+        ).near.walls;
         for (const w of walls) {
           const [dx, dy] = [hero.x - w.x, hero.y - w.y];
           const [c, s] = [Math.cos(w.dir), Math.sin(w.dir)];
@@ -93,7 +102,10 @@ describe("playing", () => {
     const b = flow.bodies.find((o) => o.car && o.vehicle);
     if (!b) throw new Error("No traffic");
     b.v = 0;
-    Object.assign(world.hero, { x: b.x - b.dy * (b.wide / 2 + 0.5), y: b.y + b.dx * (b.wide / 2 + 0.5) });
+    Object.assign(world.hero, {
+      x: b.x - b.dy * (b.wide / 2 + 0.5),
+      y: b.y + b.dx * (b.wide / 2 + 0.5),
+    });
     expect(world.within()?.label).toBeTruthy();
     world.use();
     expect(world.hero.car?.vehicle).toBe(b.vehicle);

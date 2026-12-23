@@ -64,7 +64,13 @@ function vehicle(life: Life, c: Loose, clock: number, mine: boolean) {
   for (let k = 0; k < 6; k++) {
     const t = (clock * 2.2 + k * 0.37) % 1;
     const [a, b] = [front - 0.9 + (k % 3) * 0.7, ((k * 7) % 5) * 0.3 - 0.6];
-    o.box([a, a + 0.5], [b, b + 0.45], [0.8, 1.2 + (1 - t) * 1.6], FIRE[k % 3] as Colour, PATTERN.light);
+    o.box(
+      [a, a + 0.5],
+      [b, b + 0.45],
+      [0.8, 1.2 + (1 - t) * 1.6],
+      FIRE[k % 3] as Colour,
+      PATTERN.light,
+    );
   }
   life.glow(c.x, c.y, 13, [255, 140, 50, 190]);
 }
@@ -78,7 +84,14 @@ function blast(life: Life, e: Effect, now: number) {
     const r = e.size * 0.34;
     for (let k = 0; k < 4; k++) {
       const [c, n] = [Math.cos(k * 0.785), Math.sin(k * 0.785)];
-      o.beam([-c * r, -n * r, 0.04], [c * r, n * r, 0.04], r * 0.34, [22, 18, 26], PATTERN.plain, 0.05);
+      o.beam(
+        [-c * r, -n * r, 0.04],
+        [c * r, n * r, 0.04],
+        r * 0.34,
+        [22, 18, 26],
+        PATTERN.plain,
+        0.05,
+      );
     }
   }
   if (t < 0.75) {
@@ -87,14 +100,27 @@ function blast(life: Life, e: Effect, now: number) {
     const pale = Math.min(3, Math.floor(t * 6));
     for (let k = 0; k < 3; k++) {
       const own = FIRE[Math.min(3, pale + k)] as Colour;
-      o.round(0, 0, r * (1 - k * 0.24), [0.2 + k * r * 0.22, 0.4 + r * (0.3 + k * 0.24)], own, PATTERN.light);
+      o.round(
+        0,
+        0,
+        r * (1 - k * 0.24),
+        [0.2 + k * r * 0.22, 0.4 + r * (0.3 + k * 0.24)],
+        own,
+        PATTERN.light,
+      );
     }
     for (let k = 0; k < 14; k++) {
       const angle = k * 0.449 + e.x;
       const far = e.size * grow * (0.7 + ((k * 37) % 10) * 0.045);
       const z = Math.sin((t / 0.75) * 3) * (2 + (k % 4));
       const [a, b] = [Math.cos(angle) * far, Math.sin(angle) * far];
-      o.box([a - 0.3, a + 0.3], [b - 0.3, b + 0.3], [z, z + 0.5], FIRE[1 + (k % 3)] as Colour, PATTERN.light);
+      o.box(
+        [a - 0.3, a + 0.3],
+        [b - 0.3, b + 0.3],
+        [z, z + 0.5],
+        FIRE[1 + (k % 3)] as Colour,
+        PATTERN.light,
+      );
     }
   }
   if (t > 0.25 && t < 4.5) {
@@ -107,7 +133,13 @@ function blast(life: Life, e: Effect, now: number) {
       const r = e.size * 0.2 * (1 - own) + 0.3;
       const tone = 34 + own * 60;
       const z = 1 + own * 12 + (k % 3);
-      o.round(Math.cos(angle) * far + own * 3, Math.sin(angle) * far + own, r, [z, z + r], [tone, tone, tone + 8]);
+      o.round(
+        Math.cos(angle) * far + own * 3,
+        Math.sin(angle) * far + own,
+        r,
+        [z, z + r],
+        [tone, tone, tone + 8],
+      );
     }
   }
   if (t < 1.4) life.glow(e.x, e.y, e.size * 3.4, [255, 170, 80, Math.round(255 * (1 - t / 1.4))]);
@@ -129,7 +161,13 @@ function small(s: Solids, e: Effect, now: number) {
       const angle = k * 0.785 + e.x;
       const far = 1 + t * 5 * (0.5 + (k % 3) * 0.3);
       const [a, b] = [Math.cos(angle) * far, Math.sin(angle) * far];
-      o.box([a - 0.08, a + 0.08], [b - 0.08, b + 0.08], [0.1, 0.8 - t], [206, 230, 246], PATTERN.light);
+      o.box(
+        [a - 0.08, a + 0.08],
+        [b - 0.08, b + 0.08],
+        [0.1, 0.8 - t],
+        [206, 230, 246],
+        PATTERN.light,
+      );
     }
   } else if (e.kind === "shout" && t < 0.8) {
     o.box([-0.1, 0.1], [-0.9, -0.35], [2.4, 2.5], [255, 226, 90], PATTERN.light);
@@ -142,15 +180,20 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const { hero } = world;
   for (const c of world.loose) vehicle(life, c, clock, c === hero.car);
   for (const t of world.trailers) {
-    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, { colour: [0, 0, 0], dice: t.dice });
+    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, {
+      colour: [0, 0, 0],
+      dice: t.dice,
+    });
   }
-  for (const e of world.effects) e.kind === "blast" ? blast(life, e, world.now) : small(s, e, world.now);
+  for (const e of world.effects)
+    e.kind === "blast" ? blast(life, e, world.now) : small(s, e, world.now);
   if (hero.car) {
     // An arrow over your own car, or you lose it in traffic.
     const { car } = hero;
     const z = car.vehicle.high + 1.2 + Math.sin(clock * 4) * 0.12;
     const o = s.at(car.x, car.y, Math.cos(car.dir), Math.sin(car.dir));
-    for (const b of [-1, 1]) o.beam([-0.6, b * 0.62, z], [0.5, 0, z], 0.24, YELLOW, PATTERN.light, 0.12);
+    for (const b of [-1, 1])
+      o.beam([-0.6, b * 0.62, z], [0.5, 0, z], 0.24, YELLOW, PATTERN.light, 0.12);
     return;
   }
   const state =

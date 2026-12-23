@@ -625,12 +625,7 @@ export class Flow {
    * The car of one place in a lane, when there is one. `hidden`: only where nobody sees it appear.
    * `before`: the part that took part already, where nobody comes new.
    */
-  private enter(
-    lane: Lane,
-    place: number,
-    hidden: boolean,
-    before: Area | null = null,
-  ): boolean {
+  private enter(lane: Lane, place: number, hidden: boolean, before: Area | null = null): boolean {
     const { stretch, line } = lane;
     if (line.long < 14 || this.bodies.length >= MOST_CARS) return false;
     const id = ((stretch.id * 2 + (lane.way > 0 ? 0 : 1)) * 8 + lane.index) * 64 + (place & 63);
