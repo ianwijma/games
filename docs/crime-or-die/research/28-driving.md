@@ -384,6 +384,10 @@ trailerAxle = hitch - D * (cos t, sin t);
 | **Attach**            | Reverse to within 1 m and 25 degrees. It clicks on.                                                                          | I   |
 | **Implement**         | Same code with D = 2.5 m, or simply a longer box.                                                                            | I   |
 
+**Tried on the test track afterwards** (`driving-page/`), M: turn the countersteer help of section 4 off with a trailer.
+With it the tightest circle was 13.9 m instead of 9.5 m. Without it a U-turn takes 23 m: a boulevard, not an avenue. The
+reverse help works: from a bend of 20 degrees it backs up straight. The swing out, dropping and attaching are not built.
+
 ## 9. Tests
 
 **Automatic checks**, in Node, on every change. Sedan unless named.

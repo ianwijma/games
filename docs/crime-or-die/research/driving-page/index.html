@@ -15,6 +15,7 @@
   --body: "Barlow", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+#hand[hidden] { display: none; }
 body { margin: 0; background: var(--night); color: var(--text); font: 17px/1.55 var(--body); }
 main { max-width: 920px; margin: 0 auto; padding-block: 28px 80px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -105,7 +106,25 @@ svg text { font: 600 23px var(--body); fill: var(--text); }
 
 <h2>Every vehicle is different</h2>
 <div class="wide"><table id="list"><tr><th>Vehicle</th><th>Top speed</th><th>Full stop</th><th>Turns within</th></tr></table></div>
-<p class="soft">The full note has 18 vehicles, also a tractor, a police car, a fire engine and trucks with trailers. "Turns within" is the width of street it needs to turn round.</p>
+<p class="soft">The full note has 18 vehicles, also a tractor, a police car, a fire engine and a fuel tanker. "Turns within" is the width of street it needs to turn round.</p>
+
+<h2>Trucks with a trailer</h2>
+<p>Pick "Truck with trailer" on the track. The truck drives like the other cars. The trailer has no engine and no steering: it only follows the point where it hangs on the truck.</p>
+<div class="wide"><table>
+  <tr><th>Moment</th><th>What happens</th></tr>
+  <tr><td>In a corner</td><td>The trailer cuts the corner. Go straight on a bit longer, then turn.</td></tr>
+  <tr><td>Turning round</td><td>Needs 23 metres. That fits on the widest roads (28 metres) and nowhere else.</td></tr>
+  <tr><td>Backwards</td><td>By hand this is nearly impossible. So you point where the tail must go, and the truck steers for you.</td></tr>
+  <tr><td>Folding</td><td>The trailer never folds further than 80 degrees, so you never get stuck in a knot.</td></tr>
+  <tr><td>Handbrake</td><td>None with a trailer.</td></tr>
+  <tr><td>In a crash</td><td>The trailer has its own body. It swings when you hit something with its side.</td></tr>
+  <tr><td>Later</td><td>Drop the trailer and drive on without it, or back up to another one and take it along.</td></tr>
+</table></div>
+<div class="two">
+  <div><h3>Where you find them</h3><ul><li>Industry and the harbour</li><li>The countryside, on the bigger roads</li><li>Highways, also past downtown</li></ul></div>
+  <div><h3>Where you don't</h3><ul><li>Downtown streets</li><li>The rich side, suburbs and parks</li><li>Any corner that is too tight: traffic checks that before it goes</li></ul></div>
+</div>
+<p>There are seven trailers in the plan: box, container, fuel tank, car carrier, low loader, logs and livestock. You can still steal one and take it downtown yourself. That is your problem then.</p>
 
 <h2>Hitting a wall</h2>
 <p>How much speed you keep at 72 km/h.</p>
@@ -127,7 +146,7 @@ svg text { font: 600 23px var(--body); fill: var(--text); }
 <ul>
   <li>The handbrake turn is still a bit slow. A family car needs 2.7 seconds to turn round, and we want 2.5.</li>
   <li>The numbers are a first guess. They change after people drive.</li>
-  <li>This track has no traffic, people, hills or trailers.</li>
+  <li>This track has no traffic, people or hills.</li>
 </ul>
 </main>
 <script>
@@ -146,6 +165,7 @@ const CARS = [
   ["Van", 2400, 5.8, 2.05, 3.5, .47, 13, 25, 14, 15.5, .28, 6.5, 14, .14, 4.5, 0, "#d6d2cc", 15.4, 22, "Slow to answer, but carries the crew."],
   ["Box truck", 6500, 7.5, 2.4, 4.2, .52, 16.5, 22, 11, 12.5, .4, 4.5, 11, .18, 3.2, 0, "#5d8f73", 19.8, 22, "Plan ahead, then push through."],
   ["Bus", 12000, 12, 2.55, 5.9, .58, 21.5, 21, 9.5, 11, .5, 3.5, 9, .22, 2.6, 0, "#cf6a3c", 25.4, 24, "A ship. Slow to turn, hard to stop."],
+  ["Truck with trailer", 26000, 6, 2.5, 3.7, .35, 22, 20, 10, 11.5, 1, 2.3, 6, .2, 2.8, 0, "#a83a34", 23, 33, "A moving wall. Swing wide, or the trailer cuts the corner."],
   ["Motorbike", 230, 2.2, .8, 1.45, .5, 6.5, 38, 24, 25, .55, 17, 18, .03, 9, .15, "#e7e2ee", 7.2, 40, "The fastest way through traffic."],
 ].map((r) => {
   const [name, mass, long, wide, L, share, circle, top, gripFront, gripRear, handGrip, launch, brake, bite, steerRate, loose, colour, within, stop, words] = r;
@@ -153,6 +173,8 @@ const CARS = [
   return { name, mass, long, wide, L, a: L * share, b: L * (1 - share), top, gripFront, gripRear, handGrip, launch, brake, bite,
     steerRate, loose, colour, within, stop, words, minRadius: sqrt(R * R - L * L), lock: Math.asin(L / R) };
 });
+/* The trailer: from the hitch back to its axle, to its middle, and how far the hitch lies behind the middle of the truck. */
+CARS.find((c) => c.name === "Truck with trailer").trailer = { axle: 7.7, middle: 4.6, hitch: 2.1, long: 13.6, wide: 2.55, mass: 18000 };
 CARS.push({ ...CARS[0], name: "Old test car", old: true, colour: "#a06ac0", words: "The car from the earlier test, to compare. It has no handbrake." });
 
 /* The track: streets of 11, 18 and 28 metres, with blocks in between. */
@@ -229,7 +251,32 @@ const help = { slow: true, line: true };
 let spec = CARS[0], car;
 function start() {
   car = { x: roads[2][0] + 20, y: 40, h: PI / 2, vx: 0, vy: 0, w: 0, steer: 0, back: false, stuck: 0, free: 0, side: 1, slide: 0,
-    long: spec.long, wide: spec.wide, mass: spec.mass };
+    long: spec.long, wide: spec.wide, mass: spec.mass, tow: spec.trailer ? { ...spec.trailer, h: PI / 2, w: 0 } : null };
+  if (car.tow) follow(car.x, car.y);
+}
+/** The trailer goes where its hitch pulls it. It can never fold further than 80 degrees. */
+function follow(fromX, fromY) {
+  const t = car.tow, hx = car.x - cos(car.h) * t.hitch, hy = car.y - sin(car.h) * t.hitch;
+  const px = t.hx ?? hx, py = t.hy ?? hy, was = t.h;
+  t.h += ((hy - py) * cos(t.h) - (hx - px) * sin(t.h)) / t.axle;
+  t.h = car.h - clamp(turnTo(t.h, car.h), -1.4, 1.4);
+  t.w = clamp(turnTo(was, t.h) / DT, -6, 6);
+  t.hx = hx; t.hy = hy;
+  t.x = hx - cos(t.h) * t.middle; t.y = hy - sin(t.h) * t.middle;
+  t.vx = (car.x - fromX) / DT + t.w * sin(t.h) * t.middle; t.vy = (car.y - fromY) / DT - t.w * cos(t.h) * t.middle;
+}
+/** What the trailer hits pushes the truck too. */
+function hitTrailer(o) {
+  const t = car.tow, { x, y, vx, vy } = t, f = hit(t, o);
+  if (t.x === x && t.y === y) return f;
+  const [dx, dy] = [t.x - x, t.y - y], side = dy * cos(t.h) - dx * sin(t.h), along = dx * cos(t.h) + dy * sin(t.h);
+  // Sideways it mostly swings round its hitch, lengthwise it moves the whole truck.
+  t.h -= side * .7 / t.middle;
+  const [mx, my] = [cos(t.h) * along - sin(t.h) * side * .3, sin(t.h) * along + cos(t.h) * side * .3];
+  car.x += mx; car.y += my; t.hx += mx; t.hy += my;
+  car.vx += (t.vx - vx) * .7; car.vy += (t.vy - vy) * .7;
+  t.x = t.hx - cos(t.h) * t.middle; t.y = t.hy - sin(t.h) * t.middle;
+  return f;
 }
 function under(x, y) {
   for (const [x0, y0, x1, y1, , grip, name] of grounds) if (x > x0 && x < x1 && y > y0 && y < y1) return [grip, name];
@@ -244,12 +291,13 @@ function step(input) {
   let gas = input.gas, brake = input.brake;
   let off = thumb ? turnTo(car.h, input.direction) : 0;
   if (p.old) { old(input, u, v, GRIP, off); return ground; }
+  if (car.tow) input = { ...input, hand: false };
   // Backwards: from standing still only, and until you let go or point forwards again.
   if (thumb) {
     if (car.free > 0) car.free -= DT;
     else if (!car.back && speed < 1.5 && abs(off) > 2.1) car.back = true;
     else if (car.back && abs(off) < 1.05) car.back = false;
-    car.stuck = !car.back && car.free <= 0 && speed < .5 && abs(off) > .6 ? car.stuck + DT : 0;
+    car.stuck = !car.tow && !car.back && car.free <= 0 && speed < .5 && abs(off) > .6 ? car.stuck + DT : 0;
     if (car.stuck > .4) { car.free = .9; car.stuck = 0; }
   } else { car.back = brake > 0 && u < .5; car.free = 0; }
   const back = car.back || car.free > 0;
@@ -266,14 +314,21 @@ function step(input) {
   const au = max(abs(u), 1), grip = min(p.gripFront, p.gripRear) * GRIP;
   let most = min(au / p.minRadius, .95 * grip / au);
   if (input.hand) most = min(au / p.minRadius, max(most, p.steerRate * .5));
-  const spin = clamp(input.key ? input.key * most : p.steerRate * off, -most, most), sharp = abs(off);
+  // In reverse the nose turns the other way than the wheels.
+  const spin = clamp(input.key ? input.key * (back ? -most : most) : p.steerRate * off, -most, most), sharp = abs(off);
   if (thumb && help.slow && !input.hand && !back && sharp > .35) {
     const corner = sqrt(.9 * grip * p.minRadius * 1.6);
     const allowed = p.top + (corner - p.top) * sqrt(clamp((sharp - .35) / .9, 0, 1));
     if (u > allowed) { gas = 0; brake = max(brake, clamp((u - allowed) / 2, 0, .8)); } else gas = min(gas, clamp((allowed - u) / 2, 0, 1));
   }
-  const want = back ? clamp(-atan2(p.L * spin, au), -p.lock, p.lock)
-    : clamp(.9 * atan2(v + p.a * spin, au) + .1 * atan2(p.L * spin, au), -p.lock, p.lock);
+  /** Backwards with a trailer you choose where its tail goes, and the truck steers for that. */
+  const reverse = () => {
+    const bend = turnTo(car.tow.h, car.h), aim = clamp(thumb ? -1.2 * turnTo(car.tow.h + PI, input.direction) : input.key * .5, -.6, .6);
+    return clamp(atan2(p.L * (sin(bend) / car.tow.axle + bend - aim), 1), -p.lock, p.lock);
+  };
+  const want = back && car.tow ? reverse() : back ? clamp(-atan2(p.L * spin, au), -p.lock, p.lock)
+    // A truck with a trailer never slides, so it needs no help to countersteer.
+    : clamp(car.tow ? atan2(p.L * spin, au) : .9 * atan2(v + p.a * spin, au) + .1 * atan2(p.L * spin, au), -p.lock, p.lock);
   car.steer += clamp(want - car.steer, -p.steerRate * DT, p.steerRate * DT);
   let vf = v + p.a * car.w, vr = v - p.b * car.w;
   const bite = 1 - exp(-DT / p.bite), curve = (s) => 1 - .2 * clamp((abs(s) / max(speed, 3) - .12) / .35, 0, 1);
@@ -288,7 +343,7 @@ function step(input) {
   const after = u * u + v * v;
   if (gas > 0 && before > after && speed > 1) { const k = sqrt((after + before) / 2 / after); u *= k; v *= k; }
   if (back) {
-    const goal = -min(8, p.top * .3) * (thumb ? input.push : 1);
+    const goal = -(car.tow ? 3 : min(8, p.top * .3)) * (thumb ? input.push : 1);
     if (u > goal) u -= min(u - goal, (u > 0 ? p.brake : p.launch * .7) * DT);
   } else {
     const goal = p.top * (thumb ? input.push : 1), pull = p.launch * gas * max(0, 1 - (max(u, 0) / (1.02 * p.top)) ** 2);
@@ -298,7 +353,9 @@ function step(input) {
   }
   if (ground === "Grass") u = toward0(u, 2.5 * DT);
   car.vx = cos(H) * u - sin(H) * v; car.vy = sin(H) * u + cos(H) * v;
+  const [fromX, fromY] = [car.x, car.y];
   car.h += car.w * DT; car.x += car.vx * DT; car.y += car.vy * DT;
+  if (car.tow) follow(fromX, fromY);
   return ground;
 }
 /** The car of the earlier test: sideways speed simply fades. */
@@ -314,9 +371,9 @@ function old(input, u, v, GRIP, off) {
 }
 let shake = 0;
 function world() {
-  for (const w of walls) { const f = hit(car, w); if (f > 3) shake = min(.3, f * .02); }
+  for (const w of walls) { const f = max(hit(car, w), car.tow ? hitTrailer(w) : 0); if (f > 3) shake = min(.3, f * .02); }
   for (const p of props) {
-    const f = hit(car, p); if (f > 3) shake = min(.3, f * .02);
+    const f = max(hit(car, p), car.tow ? hitTrailer(p) : 0); if (f > 3) shake = min(.3, f * .02);
     for (const w of walls) hit(p, w);
     for (const q of props) if (q !== p) hit(p, q);
     const k = exp(-2.2 * DT); p.vx *= k; p.vy *= k; p.w *= k;
@@ -380,7 +437,7 @@ let last = { brake: 0, hand: false }, ground = "Dry road";
 function draw(dt) {
   const ratio = min(2, devicePixelRatio || 1), W = Math.round(stage.clientWidth * ratio), H = Math.round(stage.clientHeight * ratio);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-  const speed = hypot(car.vx, car.vy), want = 60 + min(1, speed / 38) * 80;
+  const speed = hypot(car.vx, car.vy), want = (60 + min(1, speed / 38) * 80) * (car.tow ? 1.2 : 1);
   view.short += (want - view.short) * (1 - exp(-dt / (want > view.short ? .5 : 1.2)));
   const scale = min(W, H) / view.short, room = view.short * .3, look = min(room, speed * .6) / max(speed, .1), k = 1 - exp(-dt * 5);
   view.x += (car.x + car.vx * look - view.x) * k; view.y += (car.y + car.vy * look - view.y) * k;
@@ -397,6 +454,18 @@ function draw(dt) {
   for (const c of cones) { g.fillStyle = "#0006"; g.fillRect(c.x - .3, c.y - .25, .9, .9); g.fillStyle = c.down ? "#b5622a" : "#ff8a3a"; g.fillRect(c.x - .4, c.y - .4, .8, .8); g.fillStyle = "#fff"; g.fillRect(c.x - .15, c.y - .15, .3, .3); }
   for (const p of props) body(p, p.colour);
   body(car, spec.colour, car.steer);
+  if (car.tow) {
+    const t = car.tow, l = t.long / 2, w = t.wide / 2;
+    // The cab sits right at the front, with its window near the nose.
+    g.save(); g.translate(car.x, car.y); g.rotate(car.h); g.fillStyle = "#1c1826"; g.fillRect(-car.long / 2, -w, car.long * .52, w * 2); g.restore();
+    g.save(); g.translate(t.x, t.y); g.rotate(t.h);
+    g.fillStyle = "#0008"; g.fillRect(-l + .4, -w + .5, l * 2, w * 2);
+    g.fillStyle = "#cfc8bd"; g.fillRect(-l, -w, l * 2, w * 2);
+    g.fillStyle = "#a83a34"; g.fillRect(-l + 1, -.35, l * 2 - 2, .7);
+    g.fillStyle = "#0000001c"; for (let a = -l + .8; a < l; a += 1.6) g.fillRect(a, -w, .14, w * 2);
+    g.fillStyle = last.brake ? "#ff4a3a" : "#7c2320"; for (const s of [.7, -.95]) g.fillRect(-l, s * w, .22, w * .25);
+    g.restore();
+  }
   for (const w of walls) if (!w.edge) {
     // Buildings lean out from the middle, as in the game.
     const [dx, dy] = [(w.x - view.x) * .07, (w.y - view.y) * .07], [l, d] = [w.long / 2, w.wide / 2];
@@ -428,7 +497,9 @@ function frame(t) {
 /* Buttons and the table */
 function choose(c) {
   const at = car && { x: car.x, y: car.y, h: car.h };
-  spec = c; start(); if (at) Object.assign(car, at);
+  // A trailer needs room, so that one always starts on the wide road.
+  spec = c; start(); if (at && !c.trailer) Object.assign(car, at);
+  $("hand").hidden = Boolean(c.trailer);
   wasRear = null; $("say").textContent = c.words;
   for (const b of $("cars").children) b.setAttribute("aria-pressed", String(b.textContent === c.name));
 }
