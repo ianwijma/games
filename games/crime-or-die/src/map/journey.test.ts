@@ -17,7 +17,12 @@ const at = (island: Island, n: number) => {
 const rides = (j: Journey) => j.legs.filter((l): l is Leg & { kind: "ride" } => l.kind === "ride");
 
 /** Whether someone could really do this: every step begins where the one before it ended. */
-function follow(city: City, j: Journey, from: { x: number; y: number }, to: { x: number; y: number }) {
+function follow(
+  city: City,
+  j: Journey,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+) {
   const [first, last] = [j.legs[0] as Leg, j.legs[j.legs.length - 1] as Leg];
   expect(Math.hypot(first.from.x - from.x, first.from.y - from.y)).toBeLessThan(30);
   expect(Math.hypot(last.to.x - to.x, last.to.y - to.y)).toBeLessThan(30);

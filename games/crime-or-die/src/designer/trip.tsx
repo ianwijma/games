@@ -28,7 +28,12 @@ const metres = (m: number): string =>
   m >= 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.max(10, Math.round(m / 10) * 10)} m`;
 const css = ([r, g, b]: readonly [number, number, number]) => `rgb(${r}, ${g}, ${b})`;
 
-const WORDS = { metro: "the metro", express: "the elevated train", tram: "the tram", bus: "the bus" };
+const WORDS = {
+  metro: "the metro",
+  express: "the elevated train",
+  tram: "the tram",
+  bus: "the bus",
+};
 
 function Walk({ leg, islands }: { leg: Leg & { kind: "walk" }; islands: Island[] }) {
   const { from, to } = leg;
@@ -153,7 +158,11 @@ export function TripPanel({
                         style={line ? { background: css(lineColour(line, lines)) } : undefined}
                       />
                       <div>
-                        {leg.kind === "walk" ? <Walk leg={leg} islands={islands} /> : <Ride leg={leg} />}
+                        {leg.kind === "walk" ? (
+                          <Walk leg={leg} islands={islands} />
+                        ) : (
+                          <Ride leg={leg} />
+                        )}
                       </div>
                       <time>{clock(leg.seconds + (leg.kind === "ride" ? leg.wait : 0))}</time>
                     </button>
@@ -161,7 +170,9 @@ export function TripPanel({
                 );
               })}
             </ol>
-            <p className="cod-note cod-lost">Waiting is in it: about half of the time between two.</p>
+            <p className="cod-note cod-lost">
+              Waiting is in it: about half of the time between two.
+            </p>
           </>
         )}
       </div>

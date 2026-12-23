@@ -133,9 +133,7 @@ export class Trips {
     };
     this.lands.forEach(({ island, along: at }, i) => {
       const { stops, lines } = island.transit;
-      this.platform.push(
-        stops.map((_, stop) => add({ island: i, stop, line: -1, at: 0, way: 0 })),
-      );
+      this.platform.push(stops.map((_, stop) => add({ island: i, stop, line: -1, at: 0, way: 0 })));
       // Changing at the same place, or a stop round the corner.
       stops.forEach((a, n) => {
         stops.forEach((b, m) => {
@@ -469,7 +467,10 @@ class Heap {
     for (let i = 0; ; ) {
       let m = i;
       for (const c of [i * 2 + 1, i * 2 + 2]) {
-        if (c < items.length && (items[c] as [number, number])[1] < (items[m] as [number, number])[1])
+        if (
+          c < items.length &&
+          (items[c] as [number, number])[1] < (items[m] as [number, number])[1]
+        )
           m = c;
       }
       if (m === i) return top;
