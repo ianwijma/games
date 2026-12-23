@@ -3,6 +3,7 @@ import { parkedIn } from "../draw/props";
 import { HANDS_OFF, hang, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
+import { isOutOfPlace } from "../shops/fronts";
 import { Flow } from "../traffic/flow";
 import { testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
@@ -523,6 +524,8 @@ describe("playing", () => {
       for (let n = 0; n < spotKind.length && tried < 24; n++) {
         if (spotKind[n] !== kind || (spots[n * SPOT_STRIDE + 4] as number) > 0.5) continue;
         const [x, y] = [spots[n * SPOT_STRIDE] as number, spots[n * SPOT_STRIDE + 1] as number];
+        // Before a shop that has no use for tables there are none.
+        if (isOutOfPlace(city, kind, x, y)) continue;
         Object.assign(hero, { x: x + 2.2, y, v: 0, down: 0 });
         run(STEP * 2, {});
         // From inside a shop it is out of reach, and a shop puts away what stands in its doorway.

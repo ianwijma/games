@@ -6,15 +6,23 @@ import {
   FADES,
   type Ground,
   heightAt,
+  type Kerb,
+  kerbsOf,
+  type Pair,
   PARK,
   PATH,
+  pairsOf,
   ROAD,
   ROWS,
   Stream,
   SUNK,
+  shiftsOf,
   type Terrain,
   type Water,
   type Widths,
+  ZONE,
+  type Zone,
+  zonesOf,
 } from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
@@ -525,106 +533,21 @@ function rowsOf(p: Poly): number {
   return 200 + (Math.round(turn * ROW_WAYS) % ROW_WAYS);
 }
 
-/** One side of a block, with the half of the road that lies along it. */
-interface Kerb {
-  road: number;
-  half: number;
-  ax: number;
-  ay: number;
-  ux: number;
-  uy: number;
-  len: number;
-  /** 1 when the road ends in a corner there. */
-  start: number;
-  end: number;
-  /** Metres of the same road before this side, so the dashes run on through a bend. */
-  before: number;
-}
-
-function kerbsOf(g: Ground, widths: Widths): Kerb[] {
-  const out: Kerb[] = [];
-  for (let b = 0; b < g.blocks.kind.length; b++) {
-    const p = polyAt(g.blocks, b);
-    const n = p.x.length;
-    const dir = (i: number): [number, number, number] => {
-      const j = (i + 1) % n;
-      const dx = (p.x[j] as number) - (p.x[i] as number);
-      const dy = (p.y[j] as number) - (p.y[i] as number);
-      const len = Math.hypot(dx, dy) || 1;
-      return [dx / len, dy / len, len];
-    };
-    let before = 0;
-    for (let i = 0; i < n; i++) {
-      const road = p.tag[i] as number;
-      const [ux, uy, len] = dir(i);
-      const [px, py] = dir((i - 1 + n) % n);
-      const [qx, qy] = dir((i + 1) % n);
-      const start = px * ux + py * uy < 0.85 ? 1 : 0;
-      const end = qx * ux + qy * uy < 0.85 ? 1 : 0;
-      if (start === 1) before = 0;
-      const [ax, ay] = [p.x[i] as number, p.y[i] as number];
-      const half = (widths[road] ?? 0) / 2;
-      if (half > 0) out.push({ road, half, ax, ay, ux, uy, len, start, end, before });
-      before += len;
-    }
-  }
-  return out;
-}
-
 /**
  * The parts of every side where it draws the middle line. The side across the road covers the same
  * middle, so only one of the two may draw it: the first one in the list.
  */
-function middles(kerbs: Kerb[]): [number, number][][] {
-  const CELL = 60;
-  const cells = new Map<number, number[]>();
-  const mid = (k: Kerb, t: number): [number, number] => [
-    k.ax + k.ux * t + k.uy * k.half,
-    k.ay + k.uy * t - k.ux * k.half,
-  ];
-  const cellsOf = (k: Kerb): Set<number> => {
-    const keys = new Set<number>();
-    const steps = Math.ceil(k.len / (CELL / 2));
-    for (let s = 0; s <= steps; s++) {
-      const [x, y] = mid(k, (k.len * s) / steps);
-      for (const dx of [-3, 3]) {
-        for (const dy of [-3, 3]) {
-          keys.add(Math.floor((x + dx) / CELL) * 1e6 + Math.floor((y + dy) / CELL));
-        }
-      }
-    }
-    return keys;
-  };
-  return kerbs.map((k, i) => {
-    const keys = cellsOf(k);
-    const others = new Set<number>();
-    for (const key of keys) for (const o of cells.get(key) ?? []) others.add(o);
-    for (const key of keys) {
-      const list = cells.get(key);
-      if (list) list.push(i);
-      else cells.set(key, [i]);
-    }
-    let own: [number, number][] = [[0, k.len]];
-    for (const o of others) {
-      const q = kerbs[o] as Kerb;
-      if (q.road !== k.road || q.ux * k.ux + q.uy * k.uy > -0.9) continue;
-      const along = (t: number) => {
-        const [x, y] = mid(q, t);
-        const [dx, dy] = [x - k.ax, y - k.ay];
-        return [dx * k.ux + dy * k.uy, dx * k.uy - dy * k.ux - k.half] as const;
-      };
-      const [from, offA] = along(q.len);
-      const [to, offB] = along(0);
-      if (Math.min(Math.abs(offA), Math.abs(offB)) > 3 || Math.abs(offA + offB) > 8) continue;
-      own = own.flatMap(([s, t]): [number, number][] => {
-        const parts: [number, number][] = [];
-        if (from > s + 0.3) parts.push([s, Math.min(t, from)]);
-        if (to < t - 0.3) parts.push([Math.max(s, to), t]);
-        return parts;
-      });
-    }
-    return own;
-  });
+function middles(kerbs: readonly Kerb[], pairs: readonly Pair[]): [number, number][][] {
+  const out = kerbs.map((k): [number, number][] => [[0, k.len]]);
+  for (const [i, , from, to] of pairs) {
+    out[i] = (out[i] as [number, number][]).flatMap(([s, t]): [number, number][] => {
+      const parts: [number, number][] = [];
+      if (from > s + 0.3) parts.push([s, Math.min(t, from)]);
+      if (to < t - 0.3) parts.push([Math.max(s, to), t]);
+      return parts;
+    });
+  }
+  return out;
 }
 
 /** How far a side reaches over the middle, so it can draw the whole middle line. */
@@ -635,14 +558,26 @@ export const OVER = 0.5;
  * main roads last, as one piece: where two meet, the bigger one keeps its lines.
  */
 export function* roadTiles(g: Ground, widths: Widths, side: number): Generator<Tile> {
-  const kerbs = kerbsOf(g, widths);
-  const own = middles(kerbs);
-  const strip = (out: Packer, k: Kerb, from: number, to: number, middle: number) => {
+  const kerbs = kerbsOf(g.blocks, widths);
+  const pairs = pairsOf(kerbs);
+  const own = middles(kerbs, pairs);
+  const shifts = shiftsOf(kerbs, pairs);
+  const zones = zonesOf(kerbs, pairs);
+  /** For the shader: 0 without a corner, and otherwise 1 and how far the zebra lies from it. */
+  const corner = (is: number, shift: number) => (is ? 1 + Math.round(shift * 8) : 0);
+  const strip = (out: Packer, i: number, from: number, to: number, middle: number, z?: Zone) => {
+    const k = kerbs[i] as Kerb;
+    const [first, last] = shifts[i] as [number, number];
     const wide = k.half + OVER * middle;
+    const ends = z
+      ? [z.way > 0 ? 1 : 0, z.way < 0 ? 1 : 0]
+      : [corner(k.start, first), corner(k.end, last)];
+    // The half of a zebra whose corner is across the road: as if there was a corner here too.
+    const move = z ? (z.way > 0 ? -z.at : 1000 - z.at) : 0;
     const point = (along: number, across: number) => {
       out.f(k.ax + k.ux * along + k.uy * across, k.ay + k.uy * along - k.ux * across);
-      out.f(along, across, k.len, k.half, k.before + along);
-      out.b(k.road, k.start, k.end, middle);
+      out.f(along + move, across, z ? 1000 : k.len, k.half, k.before + along);
+      out.b(k.road, ends[0] as number, ends[1] as number, middle);
     };
     point(from, 0);
     point(to, 0);
@@ -653,13 +588,28 @@ export function* roadTiles(g: Ground, widths: Widths, side: number): Generator<T
   };
   const lines = (out: Packer, i: number) => {
     const k = kerbs[i] as Kerb;
+    const parts = (zones[i] as Zone[])
+      .map((z) => ({ z, a: z.way > 0 ? z.at : z.at - ZONE, b: z.way > 0 ? z.at + ZONE : z.at }))
+      .sort((p, q) => p.a - q.a);
+    /** A piece of the road, cut where a zebra from across the road comes in. */
+    const piece = (from: number, to: number, middle: number) => {
+      let at = from;
+      for (const { z, a, b } of parts) {
+        const [s, t] = [Math.max(at, a), Math.min(to, b)];
+        if (t <= s) continue;
+        if (s > at) strip(out, i, at, s, middle);
+        strip(out, i, s, t, middle, z);
+        at = t;
+      }
+      if (at < to) strip(out, i, at, to, middle);
+    };
     let at = 0;
     for (const [from, to] of own[i] as [number, number][]) {
-      if (from > at) strip(out, k, at, from, 0);
-      strip(out, k, from, to, 1);
+      if (from > at) piece(at, from, 0);
+      piece(from, to, 1);
       at = to;
     }
-    if (at < k.len) strip(out, k, at, k.len, 0);
+    if (at < k.len) piece(at, k.len, 0);
   };
   const ofClass = (road: number) => [...kerbs.keys()].filter((i) => kerbs[i]?.road === road);
   const streets = ofClass(ROAD.street);

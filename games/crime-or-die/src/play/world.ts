@@ -53,6 +53,7 @@ import {
 } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import { doorsOf, levelsOf, roomOf, towerOf } from "../shops/floors";
+import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
 import { Inside } from "../shops/inside";
 import type { Goods } from "../shops/kinds";
 import { doorOf, WALL } from "../shops/layout";
@@ -180,6 +181,8 @@ interface Kerb {
   made?: string | undefined;
   /** For containers: how many stand on top of each other. */
   box?: number | undefined;
+  /** For what can stand before a shop it does not fit: its number in `SPOT`. */
+  front?: number | undefined;
 }
 /** By the setting that counts them on the street, and by their name on a place of their own. */
 const MADE: Record<string, string> = {
@@ -356,6 +359,8 @@ export class World {
   private readonly walls = new Map<House, Wall[]>();
   private readonly kerbs = new Map<string, Kerb[]>();
   private readonly spots = new Map<string, Kerb[]>();
+  /** Where somebody looked already whether the things before the shops fit those. */
+  private readonly sorted = new Set<string>();
   private readonly piers: Piers;
   private readonly floors: Floors;
   readonly garages: Garages;
@@ -529,6 +534,7 @@ export class World {
           size: block,
           h: Math.min(0, at(4)),
           made: MADE_SPOT[kind],
+          front: mayBeOutOfPlace(kind) ? kind : undefined,
           // As many on top of each other as in `draw/props.ts`.
           box: kind === SPOT.container ? (dice < 0.5 ? 1 : dice < 0.86 ? 2 : 3) : undefined,
         };
@@ -591,7 +597,16 @@ export class World {
     }
     for (let i = Math.floor((x - CLOSE) / 60); i <= Math.floor((x + CLOSE) / 60); i++) {
       for (let j = Math.floor((y - CLOSE) / 60); j <= Math.floor((y + CLOSE) / 60); j++) {
-        out.push(...(this.spots.get(`${i},${j}`) ?? []));
+        const key = `${i},${j}`;
+        let list = this.spots.get(key);
+        if (!list) continue;
+        if (!this.sorted.has(key)) {
+          // Tables before a shop that sells none are not there.
+          list = list.filter((k) => !k.front || !isOutOfPlace(this.city, k.front, k.x, k.y));
+          this.spots.set(key, list);
+          this.sorted.add(key);
+        }
+        out.push(...list);
       }
     }
     const { items } = alleysOf(this.city).near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE);

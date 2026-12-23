@@ -5,6 +5,7 @@ import {
   type Built,
   type City,
   DESIGNS,
+  hasAwning,
   heightAt,
   type Life,
   SPOT,
@@ -16,9 +17,12 @@ import {
   type Totals,
   thingsOnBlock,
   thingsOnLot,
+  ZONES,
+  type ZoneName,
 } from "../map/index";
 import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
+import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
 import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
@@ -91,7 +95,8 @@ function building(out: Packer, b: Built, i: number) {
       (part.shop ? 1 + at(BUILDING.corner) : 0) + (part.turned ? 8 : 0) + 16 * zone,
     );
   }
-  for (const part of parts) {
+  const cloth = hasAwning(DESIGNS[kind]?.name ?? "", ZONES[zone] as ZoneName, at(BUILDING.dice));
+  for (const part of cloth ? parts : []) {
     if (!part.shop) continue;
     // The awning over the shop windows, hanging out over the pavement.
     const v = (part.y0 - 0.5) * depth - AWNING / 2;
@@ -412,6 +417,7 @@ export function thingPatch(
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
       const kind = island.spotKind[s] as number;
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
+      if (isOutOfPlace(city, kind, at(0), at(1))) continue;
       put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
     }
     for (const s of e.shops) {

@@ -142,7 +142,6 @@ function trees(p: Plot, every = 11) {
 function school(p: Plot, style: CampusStyle, high: number) {
   const { half, side, rng } = p;
   p.floor(PATH.clearing);
-  fence(p, [0]);
   // The way in from the street, wide enough to drop somebody off.
   p.keep(0, -side + 6, 9, 14);
   if (style === "school-high") {
@@ -151,10 +150,14 @@ function school(p: Plot, style: CampusStyle, high: number) {
     const w = Math.min(74, half * 0.9);
     const d = Math.min(48, side * 2 - 34);
     const a = flip * (half - w / 2 - 6);
+    // Cars come in between the buses and the first row.
+    const gate = a - w / 2 + 12;
+    fence(p, Math.abs(gate) < 10 ? [gate] : [0, gate].sort((m, n) => m - n));
+    p.rect(gate - 3.4, gate + 3.4, -side, -side + 4, PATH.lot);
     p.build("school-high", a, side - d / 2 - 6, w, d, high);
     const front = side - d - 10;
     p.rect(a - w / 2, a + w / 2, -side + 3, front, PATH.lot);
-    p.cars(a - w / 2 + 14, a + w / 2, -side + 4, front - 4, 0.55);
+    p.cars(a - w / 2 + 15.5, a + w / 2, -side + 4, front - 4, 0.55);
     for (let k = 0; k < 4; k++) {
       p.put(
         "schoolbus",
@@ -177,6 +180,7 @@ function school(p: Plot, style: CampusStyle, high: number) {
     trees(p, 13);
     return;
   }
+  fence(p, [0]);
   if (style === "school-old") {
     // A closed U of brick with the yard in it, and a tower with a clock.
     const [w, d] = [Math.min(62, half * 2 - 8), Math.min(44, side * 2 - 8)];

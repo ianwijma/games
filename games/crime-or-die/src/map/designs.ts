@@ -358,13 +358,14 @@ export const DESIGNS: Design[] = [
   // Leisure coast
   {
     name: "hotel",
-    zones: { "leisure-coast": 22 },
+    zones: { "leisure-coast": 22, downtown: 18, waterfront: 20, "rich-side": 10, "poor-side": 9 },
+    room: [31, 20],
     deck: deck(0.04, 0.96, 0.46, 0.96),
     parts: [box(0, 1, 0, 1, { shop: true }), roof(0.4, 0.6, 0.1, 0.4, 4)],
   },
   {
     name: "hotel-court",
-    zones: { "leisure-coast": 20 },
+    zones: { "leisure-coast": 20, "rich-side": 5, waterfront: 3 },
     room: [30, 22],
     deck: deck(0.27, 0.73, 0.63, 0.99, 2),
     parts: [
@@ -386,7 +387,7 @@ export const DESIGNS: Design[] = [
   },
   {
     name: "motel",
-    zones: { "leisure-coast": 13, suburbs: 1, industry: 3 },
+    zones: { "leisure-coast": 13, suburbs: 2.4, industry: 6, "poor-side": 5, countryside: 5 },
     room: [30, 22],
     most: 2,
     parts: [box(0, 1, 0.68, 1), box(0, 0.24, 0, 0.68), box(0.8, 1, 0, 0.24, { cap: 4 })],
@@ -724,7 +725,7 @@ DESIGNS.push(
   },
   {
     name: "grand-hotel",
-    zones: { downtown: 8, "leisure-coast": 5 },
+    zones: { downtown: 18, "leisure-coast": 5, "rich-side": 5 },
     room: [34, 28],
     deck: deck(0.38, 0.62, 0.06, 0.48),
     parts: [
@@ -806,7 +807,8 @@ DESIGNS.push(
   },
   {
     name: "capsule-hotel",
-    zones: { downtown: 11 },
+    zones: { downtown: 13 },
+    room: [37, 18],
     most: 12,
     parts: [
       box(0.08, 0.92, 0.08, 0.92, shop),

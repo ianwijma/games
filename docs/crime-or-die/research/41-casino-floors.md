@@ -32,9 +32,9 @@ From the door to the back: banks of slots, a band with pits, more slots when it 
 with brass bars. Slots stand along both walls. A pit is two rows of tables back to back on a carpet of its
 own, with dealers and a podium inside and a rope at both ends.
 
-| Level         | Metres             | Tables   | Machines | Also                            |
-| ------------- | ------------------ | -------- | -------- | ------------------------------- |
-| Backroom      | 14–19 by 16–22     | 2 to 6   | 6 to 20  | -                               |
-| Slot hall     | 17–30 by 17–28     | 4 to 10  | 8 to 65  | A bar at the wall               |
-| Casino        | 32–52 by 24–34     | 10 to 20 | 70 to 130 | A round bar, a poker corner     |
-| Grand casino  | 40–64 by 28–48     | 11 to 35 | 120 to 190 | Salon for high stakes, fountain |
+| Level        | Metres         | Tables   | Machines   | Also                            |
+| ------------ | -------------- | -------- | ---------- | ------------------------------- |
+| Backroom     | 14–19 by 16–22 | 2 to 6   | 6 to 20    | -                               |
+| Slot hall    | 17–30 by 17–28 | 4 to 10  | 8 to 65    | A bar at the wall               |
+| Casino       | 32–52 by 24–34 | 10 to 20 | 70 to 130  | A round bar, a poker corner     |
+| Grand casino | 40–64 by 28–48 | 11 to 35 | 120 to 190 | Salon for high stakes, fountain |

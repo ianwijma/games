@@ -42,6 +42,7 @@ export {
   stationAt,
   TRAIN,
 } from "./stations";
+export { hasAwning } from "./shops";
 export { Stream } from "./stream";
 export { heightAt } from "./terrain";
 export { THEMES, type Theme } from "./themes";
@@ -59,3 +60,14 @@ export {
 export { TRAM_HALF } from "./tramstop";
 export { along, DRIVE, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";
+export {
+  type Kerb,
+  kerbsOf,
+  type Pair,
+  pairsOf,
+  shiftsOf,
+  ZONE,
+  type Zone,
+  zebraShift,
+  zonesOf,
+} from "./zebras";

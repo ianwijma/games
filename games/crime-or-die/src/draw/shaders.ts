@@ -503,7 +503,9 @@ void main() {
   float mid = vInfo.w == 1 ? abs(half_ - across) : max(half_ - across, 1.0);
   float a = 0.0;
   vec3 c = vec3(0.62, 0.55, 0.60);
-  float fromCorner = min(vInfo.y == 1 ? along : 1e6, vInfo.z == 1 ? len - along : 1e6);
+  // A corner is 1, and more when the zebra moves away from it to meet the half across the road.
+  float fromCorner = min(vInfo.y > 0 ? along - float(vInfo.y - 1) / 8.0 : 1e6,
+    vInfo.z > 0 ? len - along - float(vInfo.z - 1) / 8.0 : 1e6);
   bool open_ = fromCorner > 6.0;
   float dash = step(mod(vRun, 9.0), 4.0);
   if (vInfo.x == 5) {

@@ -66,7 +66,7 @@ export const onMapOf = (
 /** How many of the places for a shop have one that is open. */
 const OPEN = 0.88;
 /** How many buildings of the industrial area have a shop, and how much a kind has to belong there. */
-const [WORKS_OPEN, WORKS_LEAST] = [0.5, 2.5];
+const [WORKS_OPEN, WORKS_LEAST] = [0.25, 2.5];
 /** Buildings next to each other take turns: each has another part of the list to choose from first. */
 const [TURNS, NOT_MY_TURN] = [5, 0.04];
 const turnOf = SHOP_KINDS.map((k) => hash(hashText(k.id), 5, 5, 5) % TURNS);

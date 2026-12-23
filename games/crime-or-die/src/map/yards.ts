@@ -113,10 +113,19 @@ export class Yard {
   }
 
   /** A fence along the edges of the lot. Without `front` the street side stays open. */
-  fence(kind: number, half: number, front: "open" | "gate" | "shut", gateAt = 0, gate = 4) {
+  fence(
+    kind: number,
+    half: number,
+    front: "open" | "gate" | "shut",
+    gateAt = 0,
+    gate = 4,
+    /** Also along the other streets it lies at. Not where there are shops all round. */
+    streets = true,
+  ) {
     const { lot, e } = this;
     const n = lot.x.length;
     for (let i = 0; i < n; i++) {
+      if (!streets && lot.tag[i] !== ROAD.none) continue;
       const j = (i + 1) % n;
       const a: Point = [lot.x[i] as number, lot.y[i] as number];
       const b: Point = [lot.x[j] as number, lot.y[j] as number];
@@ -158,7 +167,8 @@ export class Yard {
 export function dressYard(y: Yard, zone: number, design: Design) {
   if (design.name === "church") return churchyard(y);
   if (design.park) return shopPark(y);
-  if (design.parts[0]?.shop && ZONES[zone] === "rich-side") return shopFront(y);
+  const shops = design.parts.some((p) => p.shop && p.z0 === 0);
+  if (shops && ["rich-side", "suburbs"].includes(ZONES[zone] as string)) return shopFront(y);
   switch (ZONES[zone]) {
     case "suburbs":
       return home(y);
@@ -169,7 +179,7 @@ export function dressYard(y: Yard, zone: number, design: Design) {
     case "waterfront":
       return stores(y);
     case "industry":
-      return works(y);
+      return works(y, design);
     case "leisure-coast":
       return resort(y);
     case "countryside":
@@ -332,7 +342,8 @@ function backyard(y: Yard) {
   const { rng } = y;
   const back = y.back;
   if (back[3] - back[2] < 4) return;
-  if (rng.next() < 0.45) y.fence(PATH.fence, 0.15, "open");
+  // At a corner there are shops round the side too, so no fence along that street.
+  if (rng.next() < 0.45) y.fence(PATH.fence, 0.15, "open", 0, 0, false);
   const things: [SpotName, number, number][] = [
     ["dumpster", 1.8, 0.5],
     ["trash", 1, 0.75],
@@ -367,26 +378,100 @@ function stores(y: Yard) {
   for (const [name, r, chance] of things) if (y.rng.next() < chance) y.drop(name, r, back);
 }
 
-function works(y: Yard) {
+/** Metres a car needs to turn out of its place, and the least a truck needs beside a building. */
+const [AISLE, LANE] = [6, 4.6];
+
+/** Bays along the front of a hall, away from the door in the middle. Gives back how many cars stand there. */
+function bays(y: Yard, v: number, door: number) {
+  const { rng } = y;
+  const w = y.walls as Walls;
+  const full = rng.range(0.2, 0.8);
+  for (const s of [-1, 1]) {
+    const count = Math.floor((w.width / 2 - door - 1) / PARKING.wide);
+    if (count < 1) continue;
+    const long = count * PARKING.wide;
+    const middle = w.u + s * (door + long / 2);
+    if (!y.inside(middle - long / 2, v, 1) || !y.inside(middle + long / 2, v, 1)) continue;
+    y.out.field(...y.at(middle, v), y.ux, y.uy, long, PARKING.place, SPORT.parking);
+    for (let k = 0; k < count; k++) {
+      const u = middle - long / 2 + (k + 0.5) * PARKING.wide;
+      y.keep(u, v, 1.35);
+      if (rng.next() < full) y.put("car", u, v, rng.next() < 0.5 ? 1 : 3);
+    }
+  }
+}
+
+/** Shops among the factories: open to the street, with places to park before the doors. */
+function tradePark(y: Yard) {
+  const { e, rng } = y;
+  const w = y.walls as Walls;
+  const front = w.v - w.depth / 2;
+  y.ground([e.u0, e.u1, e.v0, front + 0.5], PATH.lot);
+  y.ground([w.u - w.width / 2, w.u + w.width / 2, front - 3.6, front + 0.2], PATH.paved);
+  // Only what lies behind it is closed off, and never a side with a street.
+  y.fence(PATH.fence, 0.2, "open", 0, 0, false);
+  if (front - e.v0 > 3.6 + PARKING.place + 2) bays(y, front - 3.8 - PARKING.place / 2, 1.5);
+  if (rng.next() < 0.5) y.drop("dumpster", 1.8, y.back, 0);
+  for (let i = rng.int(4); i > 0; i--) y.drop("pallet", 1.3, y.back);
+}
+
+function works(y: Yard, design: Design) {
+  if (design.parts.some((p) => p.shop)) return tradePark(y);
   const { rng, e } = y;
   const w = y.walls as Walls;
   y.fence(PATH.fence, 0.2, "gate", w.u, 6);
-  drive(y, w.u, 5, PATH.lot, w.v - w.depth / 2 + 0.5);
+  const front = w.v - w.depth / 2;
+  const rear = w.v + w.depth / 2;
+  // From the gate over the yard before the hall, and beside it where that is wide enough. All of it stays
+  // free, so whatever is parked can drive out again.
+  const deep = front - e.v0;
+  y.ground([e.u0 + 0.6, e.u1 - 0.6, e.v0 + 0.6, front + 0.5], PATH.lot);
+  drive(y, w.u, 5, PATH.lot, e.v0 + 1);
+  const lane = (u0: number, u1: number, v0: number, v1: number) => {
+    const long = Math.max(u1 - u0, v1 - v0);
+    const count = Math.ceil(long / 3);
+    for (let k = 0; k <= count; k++) {
+      y.keep(u0 + ((u1 - u0) * k) / count, v0 + ((v1 - v0) * k) / count, LANE / 2);
+    }
+  };
+  // Staff park in a row before the hall when a car can turn there.
+  const parks = deep > PARKING.place + 1 + AISLE;
+  if (parks) bays(y, front - 0.8 - PARKING.place / 2, 6.5);
+  const way = parks ? front - 1.4 - PARKING.place - LANE / 2 : (e.v0 + front) / 2;
+  lane(e.u0 + 4, e.u1 - 4, way, way);
+  lane(w.u, w.u, e.v0 + 1, front - 2);
+  for (const s of [-1, 1]) {
+    const edge = s < 0 ? e.u0 : e.u1;
+    const side = Math.abs(edge - w.u) - w.width / 2;
+    if (side < LANE + 4 || deep < LANE + 1) continue;
+    // Along the fence they stand, along the wall they drive.
+    const [stand, drives] = [edge - s * 2.4, w.u + s * (w.width / 2 + 0.4 + LANE / 2)];
+    lane(drives, drives, way, rear);
+    y.ground([Math.min(stand, drives) - 2.4, Math.max(stand, drives) + 2.4, front, rear], PATH.lot);
+    if (side > PARKING.place + AISLE + 1.5 && rng.next() < 0.55) {
+      const [mid, count] = [edge - s * 3.3, Math.floor((w.depth - 4) / PARKING.wide)];
+      const full = rng.range(0.2, 0.8);
+      if (!y.inside(mid, front + 2, 2.6) || !y.inside(mid, rear - 2, 2.6)) continue;
+      const long = count * PARKING.wide;
+      y.out.field(...y.at(mid, w.v), -y.uy, y.ux, long, PARKING.place, SPORT.parking);
+      for (let k = 0; k < count; k++) {
+        const v = w.v - long / 2 + (k + 0.5) * PARKING.wide;
+        y.keep(mid, v, 1.35);
+        if (rng.next() < full) y.put("car", mid, v, rng.next() < 0.5 ? 0 : 2);
+      }
+      continue;
+    }
+    for (let v = front + 6; v < rear - 5; v += 12) {
+      if (rng.next() < 0.45 || !y.inside(stand, v - 4.5, 1.6) || !y.inside(stand, v + 4.5, 1.6))
+        continue;
+      y.put("truck", stand, v, 1);
+      for (const d of [-3.6, 0, 3.6]) y.keep(stand, v + d, 1.7);
+    }
+  }
   const yard = y.whole;
   const place = (name: SpotName, r: number, times: number, turn?: number) => {
     for (let i = 0; i < times; i++) y.drop(name, r, yard, turn);
   };
-  // Staff park in a row in front of the hall.
-  const front = w.v - w.depth / 2;
-  if (front - e.v0 > 6.5) {
-    const full = rng.range(0.1, 0.8);
-    for (let u = w.u - w.width / 2 + 2; u < w.u + w.width / 2 - 2; u += 3) {
-      if (Math.abs(u - w.u) < 7 || rng.next() > full || !y.free(u, front - 3, 1.4)) continue;
-      y.put("car", u, front - 3, rng.next() < 0.5 ? 1 : 3);
-      y.keep(u, front - 3, 1.4);
-    }
-  }
-  place("truck", 5.4, rng.int(4), 1);
   if (rng.next() < 0.35) place("tank", 7.5, 1 + rng.int(3), 0);
   if (rng.next() < 0.25) place("silo", 4, 2 + rng.int(3), 0);
   if (rng.next() < 0.6) containers(y, [e.u0 + 2, e.u1 - 2, w.v + w.depth / 2 + 3, e.v1 - 2]);

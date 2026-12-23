@@ -4,7 +4,17 @@
  * danger, and fly through the air when they are hit. After a soft hit they get up again. After a hard one
  * they stay down until an ambulance comes: see `rescue.ts`.
  */
-import { type BlockAt, hash, inset, type Poly, Rng, ROAD, unit, type ZoneName } from "../map/index";
+import {
+  type BlockAt,
+  hash,
+  inset,
+  type Poly,
+  Rng,
+  ROAD,
+  unit,
+  type ZoneName,
+  zebraShift,
+} from "../map/index";
 import { alleysOf } from "./alleys";
 import type { Area, Flow } from "./flow";
 import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
@@ -330,8 +340,11 @@ export class People {
       const [qx, qy] = edge((i + 1) % n);
       const wide = this.flow.city.widths[road] as number;
       const spots: number[] = [];
-      if (px * ux + py * uy < 0.85) spots.push(2.8);
-      if (qx * ux + qy * uy < 0.85) spots.push(len - 2.8);
+      const { city } = this.flow;
+      const ground = city.islands[b.island] as (typeof city.islands)[0];
+      const [first, last] = zebraShift(ground.blocks, city.widths, b.block, i);
+      if (px * ux + py * uy < 0.85) spots.push(2.8 + first);
+      if (qx * ux + qy * uy < 0.85) spots.push(len - 2.8 - last);
       for (const d of spots) {
         const [kx, ky] = [(x[i] as number) + ux * d, (y[i] as number) + uy * d];
         // Over the road is to the other side of the edge than the block.
