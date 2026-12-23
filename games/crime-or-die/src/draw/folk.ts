@@ -22,7 +22,11 @@ export interface Pose {
   plain?: boolean;
 }
 
-const dark = (c: readonly [number, number, number], by = 0.75): Colour => [c[0] * by, c[1] * by, c[2] * by];
+const dark = (c: readonly [number, number, number], by = 0.75): Colour => [
+  c[0] * by,
+  c[1] * by,
+  c[2] * by,
+];
 const TAN: Colour = [150, 108, 70];
 const BLACK: Colour = [32, 28, 38];
 const STEEL: Colour = [150, 152, 164];
@@ -85,7 +89,12 @@ export function figure(
       const holds = (l.item === "phone" || p.state === "phone") && side > 0;
       const a = holds ? 0.24 : -arm * side;
       o.box([a - 0.13, a + 0.15], [b0, b1], [0.85, 1.36], dark(l.top, 0.9));
-      o.box([a + (holds ? 0.1 : -0.05), a + (holds ? 0.28 : 0.13)], [b0, b1], [holds ? 1.1 : 0.74, holds ? 1.25 : 0.88], l.skin as Colour);
+      o.box(
+        [a + (holds ? 0.1 : -0.05), a + (holds ? 0.28 : 0.13)],
+        [b0, b1],
+        [holds ? 1.1 : 0.74, holds ? 1.25 : 0.88],
+        l.skin as Colour,
+      );
     }
   }
   head(o, l, 0.02, p);
@@ -164,7 +173,12 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
   const c = l.thing as Colour;
   switch (l.item) {
     case "case":
-      o.box([-0.24 + swing * 0.15, 0.24 + swing * 0.15], [w + 0.1, w + 0.24], [0.3, 0.68], [92, 62, 46]);
+      o.box(
+        [-0.24 + swing * 0.15, 0.24 + swing * 0.15],
+        [w + 0.1, w + 0.24],
+        [0.3, 0.68],
+        [92, 62, 46],
+      );
       break;
     case "phone":
       o.box([0.36, 0.5], [w - 0.02, w + 0.1], [1.14, 1.3], [170, 214, 255], PATTERN.light);
@@ -192,7 +206,8 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       break;
     }
     case "wheelchair":
-      for (const b of [-0.42, 0.42]) o.box([-0.32, 0.32], [b - 0.05, b + 0.05], [0, 0.68], BLACK as Colour);
+      for (const b of [-0.42, 0.42])
+        o.box([-0.32, 0.32], [b - 0.05, b + 0.05], [0, 0.68], BLACK as Colour);
       o.box([-0.32, 0.3], [-0.34, 0.34], [0.4, 0.52], STEEL as Colour);
       o.box([-0.42, -0.3], [-0.34, 0.34], [0.5, 1.2], BLACK as Colour);
       break;
@@ -215,7 +230,9 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       o.box([0.4, 0.8], [-0.27, 0.27], [0.85, 1.12], dark(l.thing, 0.8));
       // Somebody small and furry looks out.
       o.box([0.85, 1.02], [-0.08, 0.08], [0.85, 0.98], TAN as Colour);
-      for (const a of [0.5, 1.05]) for (const b of [-0.27, 0.27]) o.box([a - 0.12, a + 0.12], [b - 0.03, b + 0.03], [0, 0.24], BLACK as Colour);
+      for (const a of [0.5, 1.05])
+        for (const b of [-0.27, 0.27])
+          o.box([a - 0.12, a + 0.12], [b - 0.03, b + 0.03], [0, 0.24], BLACK as Colour);
       break;
     case "cup":
       o.box([0.26, 0.38], [-w - 0.06, -w + 0.06], [1.1, 1.3], WHITE as Colour);
@@ -239,7 +256,16 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       break;
     case "tray":
       o.round(0.45, w * 0.8, 0.26, [1.4, 1.44], STEEL as Colour);
-      for (const [a, b] of [[0.38, 0.08], [0.55, -0.06]] as const) o.box([a - 0.05, a + 0.05], [w * 0.8 + b - 0.05, w * 0.8 + b + 0.05], [1.44, 1.62], [240, 190, 90]);
+      for (const [a, b] of [
+        [0.38, 0.08],
+        [0.55, -0.06],
+      ] as const)
+        o.box(
+          [a - 0.05, a + 0.05],
+          [w * 0.8 + b - 0.05, w * 0.8 + b + 0.05],
+          [1.44, 1.62],
+          [240, 190, 90],
+        );
       break;
     case "rope":
       o.round(-0.05, w * 0.7, 0.24, [1.42, 1.52], [206, 178, 120]);

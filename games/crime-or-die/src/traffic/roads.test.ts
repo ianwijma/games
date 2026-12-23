@@ -73,7 +73,8 @@ test.each(["The default map", ...PRESETS.slice(1, 6).map((p) => p.name)])(
       const own = onLand(t.line, land);
       off += own;
       long += t.line.long;
-      if (own > 6) worst.push(`turn ${own} m at ${t.line.x[0]?.toFixed()}, ${t.line.y[0]?.toFixed()}`);
+      if (own > 6)
+        worst.push(`turn ${own} m at ${t.line.x[0]?.toFixed()}, ${t.line.y[0]?.toFixed()}`);
     }
     expect(bad / all, `lanes on land: ${worst.slice(0, 9).join("; ")}`).toBeLessThan(0.004);
     expect(off / long, `turns on land: ${worst.slice(0, 9).join("; ")}`).toBeLessThan(0.01);

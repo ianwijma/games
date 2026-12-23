@@ -3,7 +3,17 @@
  * then, and crosses at a zebra when there is time. They jump away from a car that comes at them, run from
  * danger, and fly through the air when they are hit. They always get up again.
  */
-import { type BlockAt, hash, inset, type Poly, ROAD, Rng, THINGS, unit, type ZoneName } from "../map/index";
+import {
+  type BlockAt,
+  hash,
+  inset,
+  type Poly,
+  Rng,
+  ROAD,
+  THINGS,
+  unit,
+  type ZoneName,
+} from "../map/index";
 import type { Area, Flow } from "./flow";
 import { type Kind, kindFor, type Look, lookOf } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
@@ -545,7 +555,12 @@ export class People {
   }
 
   /** Pushes somebody on foot out of the people around them, and them a bit aside. */
-  bump(x: number, y: number, r: number, run: boolean): { x: number; y: number; bumped: Walker | null } {
+  bump(
+    x: number,
+    y: number,
+    r: number,
+    run: boolean,
+  ): { x: number; y: number; bumped: Walker | null } {
     let bumped: Walker | null = null;
     for (const w of this.walkers) {
       if (w.state === "fly" || w.state === "lie") continue;

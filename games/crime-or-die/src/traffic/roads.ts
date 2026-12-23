@@ -163,10 +163,7 @@ function postsOf(city: City): Post[] {
       for (const { kind, from, to, wide } of s.ways) {
         if (kind !== "stairs" || Math.min(from[2], to[2]) > 0.6) continue;
         const a = [Math.min(from[0], to[0]), Math.max(from[0], to[0])];
-        const b = [
-          Math.min(from[1], to[1]) - wide / 2,
-          Math.max(from[1], to[1]) + wide / 2,
-        ];
+        const b = [Math.min(from[1], to[1]) - wide / 2, Math.max(from[1], to[1]) + wide / 2];
         put(s, a, b);
       }
     }
@@ -470,7 +467,12 @@ export class Roads {
     const spot: Dot = { x: 0, y: 0 };
 
     // What stands in this half of the road: how far along, and how far from the middle.
-    const box = [Math.min(...line.x), Math.min(...line.y), Math.max(...line.x), Math.max(...line.y)];
+    const box = [
+      Math.min(...line.x),
+      Math.min(...line.y),
+      Math.max(...line.x),
+      Math.max(...line.y),
+    ];
     const [x0, y0, x1, y1] = box as [number, number, number, number];
     const posts: { from: number; to: number; in: number; out: number; leg: boolean }[] = [];
     for (const p of this.posts.at(x0 - half, y0 - half, x1 + half, y1 + half)) {

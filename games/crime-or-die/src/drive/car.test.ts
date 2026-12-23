@@ -1,6 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { ZONES } from "../map/index";
-import { type Car, collide, couples, drive, forwards, HANDS_OFF, hang, parked, STEP, speedOf, type Steering, turnTo } from "./car";
+import {
+  type Car,
+  collide,
+  couples,
+  drive,
+  forwards,
+  HANDS_OFF,
+  hang,
+  parked,
+  STEP,
+  type Steering,
+  speedOf,
+  turnTo,
+} from "./car";
 import { FAMILIES, trafficIn, VEHICLES, vehicleOf } from "./vehicles";
 
 const go = (car: Car, seconds: number, input: Partial<Steering>, grip = 1) => {
@@ -183,6 +196,10 @@ describe("what drives where", () => {
   test("every vehicle has its own name, and every family has one", () => {
     expect(new Set(VEHICLES.map((v) => v.label)).size).toBe(VEHICLES.length);
     expect(VEHICLES.length).toBeGreaterThan(45);
-    for (const f of FAMILIES) expect(VEHICLES.some((v) => v.family === f), f).toBe(true);
+    for (const f of FAMILIES)
+      expect(
+        VEHICLES.some((v) => v.family === f),
+        f,
+      ).toBe(true);
   });
 });

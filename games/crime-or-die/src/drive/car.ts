@@ -3,7 +3,7 @@
  * docs/crime-or-die/research/28-driving.md, section 4. Always the same steps, no screen and no dice, so a
  * host and a phone get the same answer.
  */
-import { type Drive, DRIVES, HITCH, TRAILERS, type TrailerName, type Vehicle } from "./vehicles";
+import { DRIVES, type Drive, HITCH, TRAILERS, type TrailerName, type Vehicle } from "./vehicles";
 
 /** Seconds per step. Never mix it with another one: the car would drive differently. */
 export const STEP = 1 / 60;
@@ -108,7 +108,8 @@ function shapeOf(p: Drive, wide: number): Shape {
   return made;
 }
 
-export const driveOf = (car: Car): Drive => (car.trailer ? DRIVES.towing : DRIVES[car.vehicle.drive]);
+export const driveOf = (car: Car): Drive =>
+  car.trailer ? DRIVES.towing : DRIVES[car.vehicle.drive];
 export const speedOf = (b: Box): number => hypot(b.vx, b.vy);
 /** Metres per second forwards. Less than zero is backwards. */
 export const forwards = (b: Box): number => b.vx * cos(b.dir) + b.vy * sin(b.dir);
@@ -249,7 +250,8 @@ export function drive(car: Car, input: Steering, grip: number, drag = 0, help?: 
   const useF = (back ? 0 : brake) * 0.5;
   const useR = max(useF, p.loose * gas * clamp(1 - u / p.top, 0, 1));
   const capF = p.gripFront * grip * dt * slip(sideways) * sqrt(1 - useF * useF);
-  const capR = p.gripRear * grip * dt * slip(vr) * sqrt(1 - useR * useR) * (1 + (p.hand - 1) * hand);
+  const capR =
+    p.gripRear * grip * dt * slip(vr) * sqrt(1 - useR * useR) * (1 + (p.hand - 1) * hand);
   const jf = clamp(-sideways * bite, -capF, capF);
   const jr = clamp(-vr * bite, -capR, capR);
   car.marks = speed > 4 && (abs(jr) > capR * 0.98 || (hand > 0 && speed > 5));
@@ -317,7 +319,8 @@ function follow(car: Car, t: Trailer, fromX: number, fromY: number, grip: number
 
 const inertia = (b: Box) => (b.long * b.long + b.wide * b.wide) / 12;
 const reach = (b: Box, x: number, y: number) =>
-  (abs(cos(b.dir) * x + sin(b.dir) * y) * b.long + abs(cos(b.dir) * y - sin(b.dir) * x) * b.wide) / 2;
+  (abs(cos(b.dir) * x + sin(b.dir) * y) * b.long + abs(cos(b.dir) * y - sin(b.dir) * x) * b.wide) /
+  2;
 export const inBox = (b: Box, x: number, y: number, more = 0): boolean => {
   const [dx, dy, c, s] = [x - b.x, y - b.y, cos(b.dir), sin(b.dir)];
   return abs(dx * c + dy * s) <= b.long / 2 + more && abs(dy * c - dx * s) <= b.wide / 2 + more;

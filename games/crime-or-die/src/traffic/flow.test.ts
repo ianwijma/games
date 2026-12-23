@@ -83,7 +83,9 @@ describe("traffic", () => {
           if (!own.some((p) => o.own.some((q) => overlap(p, q)))) continue;
           touching++;
           if (bad.length < 12) {
-            bad.push(`${b.kind} and ${o.b.kind} at ${b.x.toFixed()}, ${b.y.toFixed()} after ${(k * step).toFixed(1)} s`);
+            bad.push(
+              `${b.kind} and ${o.b.kind} at ${b.x.toFixed()}, ${b.y.toFixed()} after ${(k * step).toFixed(1)} s`,
+            );
           }
         }
       }

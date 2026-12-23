@@ -28,9 +28,16 @@ const TYRE: Colour = [24, 21, 30];
 const FRAME: Colour = [48, 44, 58];
 const CHROME: Colour = [176, 176, 188];
 const LAMP: Colour = [255, 236, 186];
-const [BRAKE, TAIL]: [Colour, Colour] = [[255, 62, 46], [128, 34, 34]];
+const [BRAKE, TAIL]: [Colour, Colour] = [
+  [255, 62, 46],
+  [128, 34, 34],
+];
 const AMBER: Colour = [255, 176, 48];
-const [WHITE, WOOD, SKIN]: [Colour, Colour, Colour] = [[232, 228, 220], [138, 100, 66], [208, 158, 118]];
+const [WHITE, WOOD, SKIN]: [Colour, Colour, Colour] = [
+  [232, 228, 220],
+  [138, 100, 66],
+  [208, 158, 118],
+];
 const dark = (c: Rgb, by = 0.72): Colour => [c[0] * by, c[1] * by, c[2] * by];
 const pale = (c: Rgb, by = 0.3): Colour => [
   c[0] + (255 - c[0]) * by,
@@ -59,7 +66,8 @@ function tyres(s: Solids, v: Vehicle, d: Dress, at: number[], r = 0.33, wide = 0
     const turn = i === 0 ? Math.tan(d.steer ?? 0) * r : 0;
     for (const side of [1, -1]) {
       const b = side * (w - wide * 0.3);
-      if (Math.abs(turn) < 0.02) s.box([a - r, a + r], [b - wide / 2, b + wide / 2], [0, r * 2], TYRE);
+      if (Math.abs(turn) < 0.02)
+        s.box([a - r, a + r], [b - wide / 2, b + wide / 2], [0, r * 2], TYRE);
       else s.beam([a - r, b - turn, r], [a + r, b + turn, r], wide, TYRE, PATTERN.plain, r * 2);
     }
   });
@@ -98,8 +106,19 @@ function saloon(s: Solids, v: Vehicle, d: Dress, c: Colour, o: Car) {
     s.box([back, front - 0.35], [-w + 0.2, w - 0.2], [belt, belt + 0.02], [58, 40, 40]);
     s.box([front - 0.35, front - 0.1], [-w + 0.16, w - 0.16], [belt, v.high], GLASS);
     for (const side of [0.36, -0.36]) {
-      s.box([back + 0.2, back + 0.75], [side - 0.24, side + 0.24], [belt, belt + 0.25], [122, 84, 62]);
-      if (d.clock !== undefined && side > 0) s.box([back + 0.65, back + 0.95], [side - 0.14, side + 0.14], [belt + 0.1, belt + 0.45], SKIN);
+      s.box(
+        [back + 0.2, back + 0.75],
+        [side - 0.24, side + 0.24],
+        [belt, belt + 0.25],
+        [122, 84, 62],
+      );
+      if (d.clock !== undefined && side > 0)
+        s.box(
+          [back + 0.65, back + 0.95],
+          [side - 0.14, side + 0.14],
+          [belt + 0.1, belt + 0.45],
+          SKIN,
+        );
     }
   } else {
     s.box([back, front], [-w + 0.12, w - 0.12], [belt, v.high - 0.14], GLASS);
@@ -118,7 +137,12 @@ function cab(s: Solids, v: Vehicle, d: Dress, c: Colour, back: number, high: num
   s.box([l - 0.72, l - 0.5], [-w + 0.2, w - 0.2], [high, high + 0.05], dark(c, 0.8));
   s.box([back + 0.25, l - 0.95], [-w + 0.3, w - 0.3], [high, high + 0.07], pale(c, 0.16));
   for (const side of [1, -1]) {
-    s.box([l - 0.55, l - 0.3], [side * w - 0.02, side * w + side * 0.26].sort((p, q) => p - q) as [number, number], [high * 0.55, high * 0.8], TYRE);
+    s.box(
+      [l - 0.55, l - 0.3],
+      [side * w - 0.02, side * w + side * 0.26].sort((p, q) => p - q) as [number, number],
+      [high * 0.55, high * 0.8],
+      TYRE,
+    );
   }
   lamps(s, v, d, 0.6);
 }
@@ -130,7 +154,15 @@ function frame(s: Solids, v: Vehicle, d: Dress, to: number, axles: number[]) {
 }
 
 /** Lights on a roof that go round. Red and blue unless you say so. */
-function beacon(s: Solids, d: Dress, a: number, w: number, z: number, one: Colour = [255, 50, 60], two: Colour = [70, 110, 255]) {
+function beacon(
+  s: Solids,
+  d: Dress,
+  a: number,
+  w: number,
+  z: number,
+  one: Colour = [255, 50, 60],
+  two: Colour = [70, 110, 255],
+) {
   s.box([a - 0.16, a + 0.16], [-w, w], [z, z + 0.1], FRAME);
   const on = d.clock === undefined ? -1 : Math.floor(d.clock * 5) % 2;
   s.box([a - 0.14, a + 0.14], [-w, -0.08], [z + 0.1, z + 0.24], one, on === 0 ? PATTERN.light : 0);
@@ -153,7 +185,8 @@ function rider(s: Solids, d: Dress, a: number, c: Colour) {
 }
 
 const SHAPES: Record<string, Draw> = {
-  pipkin: (s, v, d, c) => saloon(s, v, d, c, { cabin: [0.75, -1.65], slope: [0.6, 0.25], belt: 0.85 }),
+  pipkin: (s, v, d, c) =>
+    saloon(s, v, d, c, { cabin: [0.75, -1.65], slope: [0.6, 0.25], belt: 0.85 }),
   nubbin: (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [0.8, -1], slope: [0.5, 0.5], belt: 0.8 });
     if (!d.plain) s.round(-0.15, 0, 0.4, [v.high, v.high + 0.05], GLASS);
@@ -163,28 +196,39 @@ const SHAPES: Record<string, Draw> = {
   "merrow-long": (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [0.85, -2.2], slope: [0.8, 0.25] });
     if (d.plain) return;
-    for (const b of [-0.6, 0.6]) s.box([-1.9, 0], [b - 0.03, b + 0.03], [v.high, v.high + 0.1], CHROME);
+    for (const b of [-0.6, 0.6])
+      s.box([-1.9, 0], [b - 0.03, b + 0.03], [v.high, v.high + 0.1], CHROME);
     if (d.dice < 0.3) s.box([-1.5, -0.4], [-0.5, 0.4], [v.high + 0.05, v.high + 0.42], WOOD);
-    else if (d.dice < 0.5) s.box([-2.1, 0.6], [-0.3, 0.3], [v.high + 0.08, v.high + 0.16], [240, 214, 120]);
+    else if (d.dice < 0.5)
+      s.box([-2.1, 0.6], [-0.3, 0.3], [v.high + 0.08, v.high + 0.16], [240, 214, 120]);
   },
   oxbow: (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [0.75, -2.15], slope: [0.6, 0.2], belt: 1.05 });
     if (d.plain) return;
     s.box([-v.long / 2 - 0.22, -v.long / 2], [-0.36, 0.36], [0.6, 1.3], TYRE);
-    for (const b of [-0.66, 0.66]) s.box([-1.8, -0.1], [b - 0.04, b + 0.04], [v.high, v.high + 0.08], FRAME);
+    for (const b of [-0.66, 0.66])
+      s.box([-1.8, -0.1], [b - 0.04, b + 0.04], [v.high, v.high + 0.08], FRAME);
   },
   cab: (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [0.85, -1.5], slope: [0.8, 0.6] });
     if (d.plain) return;
     s.box([-1.9, 1.9], [-v.wide / 2 - 0.01, v.wide / 2 + 0.01], [0.5, 0.64], TYRE);
     s.box([-0.35, -0.1], [-0.4, 0.4], [v.high, v.high + 0.22], [255, 240, 190], PATTERN.light);
-    for (let k = 0; k < 4; k++) s.box([-0.95 + k * 0.24, -0.84 + k * 0.24], [k % 2 ? 0.1 : -0.3, k % 2 ? 0.3 : -0.1], [v.high, v.high + 0.02], TYRE);
+    for (let k = 0; k < 4; k++)
+      s.box(
+        [-0.95 + k * 0.24, -0.84 + k * 0.24],
+        [k % 2 ? 0.1 : -0.3, k % 2 ? 0.3 : -0.1],
+        [v.high, v.high + 0.02],
+        TYRE,
+      );
   },
-  skarn: (s, v, d, c) => saloon(s, v, d, c, { cabin: [0.35, -1.6], slope: [0.85, 0.75], belt: 0.75 }),
+  skarn: (s, v, d, c) =>
+    saloon(s, v, d, c, { cabin: [0.35, -1.6], slope: [0.85, 0.75], belt: 0.75 }),
   zephrel: (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [0.9, -1.05], slope: [1, 0.5], belt: 0.7 });
     if (d.plain) return;
-    for (let k = 0; k < 4; k++) s.box([-1.85 + k * 0.2, -1.75 + k * 0.2], [-0.55, 0.55], [0.72, 0.78], TYRE);
+    for (let k = 0; k < 4; k++)
+      s.box([-1.85 + k * 0.2, -1.75 + k * 0.2], [-0.55, 0.55], [0.72, 0.78], TYRE);
     s.box([-2.25, -1.98], [-0.95, 0.95], [1.0, 1.06], dark(c, 0.5));
   },
   thrumm: (s, v, d, c) => {
@@ -197,7 +241,12 @@ const SHAPES: Record<string, Draw> = {
     }
     s.box([1, 1.5], [-0.22, 0.22], [0.9, 1.05], TYRE);
   },
-  aldermere: (s, v, d, c) => saloon(s, v, d, c, { cabin: [0.95, -1.7], slope: [0.85, 0.7], roof: d.dice < 0.5 ? "glass" : undefined }),
+  aldermere: (s, v, d, c) =>
+    saloon(s, v, d, c, {
+      cabin: [0.95, -1.7],
+      slope: [0.85, 0.7],
+      roof: d.dice < 0.5 ? "glass" : undefined,
+    }),
   stretch: (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [2.6, -3.1], slope: [0.8, 0.6] });
     if (!d.plain) s.box([-1.6, -0.6], [-0.45, 0.45], [v.high, v.high + 0.03], GLASS);
@@ -206,7 +255,8 @@ const SHAPES: Record<string, Draw> = {
   marquessa: (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [0.8, -1.4], slope: [0.75, 0.7], roof: WHITE, belt: 0.85 });
     if (d.plain) return;
-    for (const b of [-0.88, 0.88]) s.box([-2.8, -1.3], [b - 0.07, b + 0.07], [0.85, 1.12], pale(c, 0.15), 0, 0.88);
+    for (const b of [-0.88, 0.88])
+      s.box([-2.8, -1.3], [b - 0.07, b + 0.07], [0.85, 1.12], pale(c, 0.15), 0, 0.88);
     for (const a of [2.68, -2.85]) s.box([a, a + 0.17], [-0.95, 0.95], [0.4, 0.62], CHROME);
   },
   tinrod: (s, v, d, c) => {
@@ -217,15 +267,18 @@ const SHAPES: Record<string, Draw> = {
     s.box([-0.12, 0.02], [-0.5, 0.5], [1, v.high - 0.1], GLASS);
     s.box([0.2, l], [-0.34, 0.34], [0.35, 0.75], c);
     s.box([0.45, 1.25], [-0.24, 0.24], [0.75, 1.1], CHROME);
-    if (!d.plain) for (const b of [-0.45, 0.45]) s.box([0.3, 1.3], [b - 0.06, b + 0.06], [0.55, 0.68], AMBER);
+    if (!d.plain)
+      for (const b of [-0.45, 0.45]) s.box([0.3, 1.3], [b - 0.06, b + 0.06], [0.55, 0.68], AMBER);
   },
   tinker: (s, v, d, c) => {
     saloon(s, v, d, c, { cabin: [0.95, 0.1], slope: [0.6, 0], belt: 0.95 });
     s.box([-v.long / 2, 0.3], [-0.86, 0.86], [0.3, v.high], c);
     if (d.plain) return;
     if (d.dice < 0.6) {
-      for (const b of [-0.3, 0.1]) s.box([-2.1, 0.3], [b - 0.04, b + 0.04], [v.high + 0.05, v.high + 0.13], CHROME);
-      for (let k = 0; k < 6; k++) s.box([-2 + k * 0.4, -1.93 + k * 0.4], [-0.3, 0.1], [v.high + 0.05, v.high + 0.11], CHROME);
+      for (const b of [-0.3, 0.1])
+        s.box([-2.1, 0.3], [b - 0.04, b + 0.04], [v.high + 0.05, v.high + 0.13], CHROME);
+      for (let k = 0; k < 6; k++)
+        s.box([-2 + k * 0.4, -1.93 + k * 0.4], [-0.3, 0.1], [v.high + 0.05, v.high + 0.11], CHROME);
     }
   },
   packhorse: (s, v, d, c) => {
@@ -235,7 +288,9 @@ const SHAPES: Record<string, Draw> = {
     s.box([l - 1.5, l], [-0.96, 0.96], [0.3, 1.25], c);
     s.box([l - 1.45, l - 0.5], [-0.88, 0.88], [1.25, 2.1], GLASS);
     s.box([l - 1.5, l - 1.0], [-0.84, 0.84], [2.1, v.high - 0.1], c);
-    if (!d.plain) for (let a = -l + 0.4; a < l - 1.6; a += 0.7) s.box([a, a + 0.1], [-0.8, 0.8], [v.high, v.high + 0.04], dark(c, 0.86));
+    if (!d.plain)
+      for (let a = -l + 0.4; a < l - 1.6; a += 0.7)
+        s.box([a, a + 0.1], [-0.8, 0.8], [v.high, v.high + 0.04], dark(c, 0.86));
     lamps(s, v, d, 0.6);
   },
   breadbox: (s, v, d, c) => {
@@ -253,7 +308,9 @@ const SHAPES: Record<string, Draw> = {
   mulligan: (s, v, d, c) => {
     pickup(s, v, d, c);
     if (d.plain) return;
-    if (d.dice < 0.25) for (let k = 0; k < 3; k++) s.box([-2.2 + k * 0.6, -1.75 + k * 0.6], [-0.5, 0.1], [0.75, 1.2], WOOD);
+    if (d.dice < 0.25)
+      for (let k = 0; k < 3; k++)
+        s.box([-2.2 + k * 0.6, -1.75 + k * 0.6], [-0.5, 0.1], [0.75, 1.2], WOOD);
     else if (d.dice < 0.45) s.heap(-1.5, 0, 0.75, 0.6, [150, 128, 94]);
     else if (d.dice < 0.6) s.box([-2.3, -0.8], [-0.7, 0.7], [0.75, 1.05], [70, 90, 110]);
   },
@@ -261,7 +318,9 @@ const SHAPES: Record<string, Draw> = {
     pickup(s, v, d, c);
     if (d.plain) return;
     s.box([0.05, 0.75], [0.86, 0.96], [0.4, 1.0], [178, 170, 150]);
-    if (d.dice < 0.6) for (const b of [-0.4, 0.4]) s.box([-2.2, -1], [b - 0.34, b + 0.34], [0.75, 1.35], [214, 182, 96]);
+    if (d.dice < 0.6)
+      for (const b of [-0.4, 0.4])
+        s.box([-2.2, -1], [b - 0.34, b + 0.34], [0.75, 1.35], [214, 182, 96]);
     else {
       s.box([-1.7, -1.1], [-0.16, 0.16], [0.75, 1.15], [120, 84, 54]);
       s.box([-1.15, -0.85], [-0.12, 0.12], [1.05, 1.35], [120, 84, 54]);
@@ -285,8 +344,12 @@ const SHAPES: Record<string, Draw> = {
     box(s, v, d, c);
     s.box([-l, l - 2.1], [-1.14, 1.14], [0.9, 1.1], WOOD, PATTERN.planks);
     if (d.plain) return;
-    if (d.dice < 0.4) for (let k = 0; k < 5; k++) s.box([-l + 0.2, l - 2.3], [-0.9 + k * 0.4, -0.6 + k * 0.4], [1.1, 1.4], [128, 134, 150]);
-    else if (d.dice < 0.75) for (const a of [-2.8, -1.3, 0.2]) s.box([a, a + 1.1], [-0.7, 0.7], [1.1, 1.9], a < -2 ? [168, 92, 62] : WOOD);
+    if (d.dice < 0.4)
+      for (let k = 0; k < 5; k++)
+        s.box([-l + 0.2, l - 2.3], [-0.9 + k * 0.4, -0.6 + k * 0.4], [1.1, 1.4], [128, 134, 150]);
+    else if (d.dice < 0.75)
+      for (const a of [-2.8, -1.3, 0.2])
+        s.box([a, a + 1.1], [-0.7, 0.7], [1.1, 1.9], a < -2 ? [168, 92, 62] : WOOD);
   },
   goliard: (s, v, d, c) => {
     const l = v.long / 2;
@@ -346,8 +409,11 @@ const SHAPES: Record<string, Draw> = {
     s.box([-l, l], [-1.2, 1.2], [0.45, 2.7], c);
     s.box([l - 0.6, l + 0.03], [-1.08, 1.08], [1.5, 2.4], GLASS);
     s.box([-l + 0.02, l - 2.6], [-1.22, 1.22], [1.1, 1.5], CHROME);
-    for (const b of [-0.42, 0.42]) s.box([-l - 0.4, l - 1.4], [b - 0.07, b + 0.07], [2.95, 3.12], CHROME);
-    if (!d.plain) for (let a = -l; a < l - 1.6; a += 0.7) s.box([a, a + 0.1], [-0.42, 0.42], [2.97, 3.08], CHROME);
+    for (const b of [-0.42, 0.42])
+      s.box([-l - 0.4, l - 1.4], [b - 0.07, b + 0.07], [2.95, 3.12], CHROME);
+    if (!d.plain)
+      for (let a = -l; a < l - 1.6; a += 0.7)
+        s.box([a, a + 0.1], [-0.42, 0.42], [2.97, 3.08], CHROME);
     beacon(s, d, l - 0.9, 0.95, 2.7);
     lamps(s, v, d, 0.7);
   },
@@ -358,7 +424,9 @@ const SHAPES: Record<string, Draw> = {
     s.box([-l + 1.5, l - 1.9], [-1.22, 1.22], [0.95, v.high], c, PATTERN.ribs);
     s.box([-l, -l + 1.5], [-1.2, 1.2], [0.8, 2.6], dark(c), 0, v.high);
     s.box([-l - 0.02, -l + 0.5], [-0.95, 0.95], [1, 1.9], TYRE);
-    if (!d.plain) for (let a = -l + 1.9; a < l - 2.2; a += 0.9) s.box([a, a + 0.14], [-1.2, 1.2], [v.high, v.high + 0.08], dark(c, 0.85));
+    if (!d.plain)
+      for (let a = -l + 1.9; a < l - 2.2; a += 0.9)
+        s.box([a, a + 0.14], [-1.2, 1.2], [v.high, v.high + 0.08], dark(c, 0.85));
     beacon(s, d, l - 0.9, 0.7, 2.75, AMBER, AMBER);
   },
   whiskers: (s, v, d, c) => {
@@ -370,7 +438,12 @@ const SHAPES: Record<string, Draw> = {
     const turn = (d.clock ?? 0) * 7;
     for (const b of [-0.85, 0.85]) {
       s.round(l + 0.05, b, 0.42, [0.05, 0.3], [84, 84, 96]);
-      s.beam([l + 0.05 - Math.cos(turn) * 0.5, b - Math.sin(turn) * 0.5, 0.25], [l + 0.05 + Math.cos(turn) * 0.5, b + Math.sin(turn) * 0.5, 0.25], 0.12, AMBER);
+      s.beam(
+        [l + 0.05 - Math.cos(turn) * 0.5, b - Math.sin(turn) * 0.5, 0.25],
+        [l + 0.05 + Math.cos(turn) * 0.5, b + Math.sin(turn) * 0.5, 0.25],
+        0.12,
+        AMBER,
+      );
     }
     beacon(s, d, 0.6, 0.3, v.high + 0.05, AMBER, AMBER);
   },
@@ -378,10 +451,24 @@ const SHAPES: Record<string, Draw> = {
     const l = v.long / 2;
     box(s, v, d, c);
     s.box([-l, l - 2], [-1.1, 1.1], [0.9, 1.2], FRAME);
-    for (let k = 0; k < 5; k++) s.box([-2.2 + k * 0.55, -1.85 + k * 0.55], [-0.8, -0.45], [1.2, 1.8], [240, 116, 44], PATTERN.stripes);
+    for (let k = 0; k < 5; k++)
+      s.box(
+        [-2.2 + k * 0.55, -1.85 + k * 0.55],
+        [-0.8, -0.45],
+        [1.2, 1.8],
+        [240, 116, 44],
+        PATTERN.stripes,
+      );
     s.box([-l, -l + 0.2], [-1.05, 1.05], [1.2, 2.8], TYRE);
     const on = d.clock !== undefined && d.clock % 1.2 < 0.8;
-    for (let k = -3; k <= 3; k++) s.box([-l - 0.06, -l + 0.24], [k * 0.27 - 0.08, k * 0.27 + 0.08], [2 - Math.abs(k) * 0.12, 2.2 - Math.abs(k) * 0.12], AMBER, on ? PATTERN.light : 0);
+    for (let k = -3; k <= 3; k++)
+      s.box(
+        [-l - 0.06, -l + 0.24],
+        [k * 0.27 - 0.08, k * 0.27 + 0.08],
+        [2 - Math.abs(k) * 0.12, 2.2 - Math.abs(k) * 0.12],
+        AMBER,
+        on ? PATTERN.light : 0,
+      );
     beacon(s, d, l - 1, 0.8, 2.6, AMBER, AMBER);
   },
   vaultline: (s, v, d, c) => {
@@ -389,7 +476,9 @@ const SHAPES: Record<string, Draw> = {
     s.box([-3.1, 1.3], [-1.08, 1.08], [0.6, v.high], c);
     if (!d.plain) {
       s.box([-2.7, 0.9], [-0.9, 0.9], [v.high, v.high + 0.06], dark(c, 0.85));
-      for (const a of [-2.5, -0.9, 0.7]) for (const b of [-0.75, 0.75]) s.box([a - 0.07, a + 0.07], [b - 0.07, b + 0.07], [v.high + 0.06, v.high + 0.14], FRAME);
+      for (const a of [-2.5, -0.9, 0.7])
+        for (const b of [-0.75, 0.75])
+          s.box([a - 0.07, a + 0.07], [b - 0.07, b + 0.07], [v.high + 0.06, v.high + 0.14], FRAME);
       s.box([-1.5, -0.3], [-0.22, 0.22], [v.high + 0.06, v.high + 0.09], [92, 156, 96]);
     }
   },
@@ -411,7 +500,12 @@ const SHAPES: Record<string, Draw> = {
       const a = l - 2.5 - k * 1.25;
       s.box([a - 1.25, a], [-r, r], [2.4 - r, 2.4 + r * 0.8], WHITE);
       const b = ((k * 0.25 + turn) % 1) * 2 - 1;
-      s.box([a - 1.25, a], [b * r * 0.8 - 0.14, b * r * 0.8 + 0.14], [2.4 + r * 0.8, 2.46 + r * 0.8], c);
+      s.box(
+        [a - 1.25, a],
+        [b * r * 0.8 - 0.14, b * r * 0.8 + 0.14],
+        [2.4 + r * 0.8, 2.46 + r * 0.8],
+        c,
+      );
     });
     s.box([-l, -l + 0.9], [-0.4, 0.4], [1.2, 2.6], FRAME);
   },
@@ -469,7 +563,11 @@ const SHAPES: Record<string, Draw> = {
   wingfeeder: (s, v, d, c) => {
     const l = v.long / 2;
     box(s, v, d, c);
-    for (const [w, z] of [[1.15, 0], [0.8, 0.28]] as const) s.box([-l, l - 2.2], [-w, w], [1, 2.6 + z], WHITE);
+    for (const [w, z] of [
+      [1.15, 0],
+      [0.8, 0.28],
+    ] as const)
+      s.box([-l, l - 2.2], [-w, w], [1, 2.6 + z], WHITE);
     s.round(-l + 0.7, 0, 0.35, [2.88, 3.2], FRAME);
   },
   clodhopper: (s, v, d, c) => {
@@ -494,7 +592,13 @@ const SHAPES: Record<string, Draw> = {
     s.box([1.6, 3], [-0.85, 0.85], [1.4, v.high], GLASS);
     s.box([3.2, 4.3], [-3, 3], [0.2, 1.1], dark(c));
     const turn = ((d.clock ?? 0) * 1.5) % 1;
-    for (let k = 0; k < 4; k++) s.box([3.4 + ((k / 4 + turn) % 1) * 0.9, 3.5 + ((k / 4 + turn) % 1) * 0.9], [-2.9, 2.9], [1.1, 1.3], AMBER);
+    for (let k = 0; k < 4; k++)
+      s.box(
+        [3.4 + ((k / 4 + turn) % 1) * 0.9, 3.5 + ((k / 4 + turn) % 1) * 0.9],
+        [-2.9, 2.9],
+        [1.1, 1.3],
+        AMBER,
+      );
     s.beam([-0.5, 1.5, 3.5], [-4.6, 1.7, 3.6], 0.35, c);
   },
   zizzer: (s, _v, d, c) => {
@@ -536,7 +640,8 @@ const SHAPES: Record<string, Draw> = {
     s.box([-l, l], [-w, w], [0.3, v.high - 0.35], c, PATTERN.windows);
     s.box([-l + 0.2, l - 0.2], [-w + 0.12, w - 0.12], [v.high - 0.35, v.high - 0.05], c);
     if (!d.plain) {
-      for (const a of [-3.6, 0.2, 3.4]) s.box([a - 0.9, a + 0.9], [-0.6, 0.6], [v.high - 0.05, v.high + 0.2], [214, 206, 198]);
+      for (const a of [-3.6, 0.2, 3.4])
+        s.box([a - 0.9, a + 0.9], [-0.6, 0.6], [v.high - 0.05, v.high + 0.2], [214, 206, 198]);
     }
     s.box([l - 0.9, l + 0.05], [-w + 0.1, w - 0.1], [1.1, v.high - 0.6], GLASS);
     lamps(s, v, d, 0.6);
@@ -545,7 +650,13 @@ const SHAPES: Record<string, Draw> = {
 
 function lampBike(s: Solids, d: Dress, a: number) {
   s.box([a - 0.1, a + 0.05], [-0.1, 0.1], [0.7, 0.9], LAMP, PATTERN.light);
-  s.box([-a - 0.05, -a + 0.1], [-0.1, 0.1], [0.6, 0.75], d.braking ? BRAKE : TAIL, d.braking ? PATTERN.light : 0);
+  s.box(
+    [-a - 0.05, -a + 0.1],
+    [-0.1, 0.1],
+    [0.6, 0.75],
+    d.braking ? BRAKE : TAIL,
+    d.braking ? PATTERN.light : 0,
+  );
 }
 
 function pickup(s: Solids, v: Vehicle, d: Dress, c: Colour) {
@@ -574,13 +685,22 @@ const LOADS: Colour[] = [
 /** A trailer, measured from its own middle. */
 export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
   const c = LOADS[Math.floor(d.dice * LOADS.length)] as Colour;
-  const long = { box: 13.6, container: 12.2, tank: 11.5, cars: 13.6, low: 13.5, logs: 12.5, livestock: 12 }[kind];
+  const long = {
+    box: 13.6,
+    container: 12.2,
+    tank: 11.5,
+    cars: 13.6,
+    low: 13.5,
+    logs: 12.5,
+    livestock: 12,
+  }[kind];
   // The hitch lies on the same spot for all of them, so shorter ones end earlier.
   const front = 6.8;
   const back = front - long;
   if (!d.plain) {
     for (const a of [-2.3, -3.4, -4.5]) {
-      for (const b of [-1.05, 1.05]) s.box([a - 0.48, a + 0.48], [b - 0.2, b + 0.2], [0, 0.96], TYRE);
+      for (const b of [-1.05, 1.05])
+        s.box([a - 0.48, a + 0.48], [b - 0.2, b + 0.2], [0, 0.96], TYRE);
     }
   }
   const deck = (z = 1.25) => s.box([back, front], [-1.25, 1.25], [z - 0.2, z], FRAME);
@@ -594,24 +714,36 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
       break;
     case "container":
       deck();
-      if (d.dice * 7 % 1 < 0.4) {
+      if ((d.dice * 7) % 1 < 0.4) {
         s.box([back, back + 6], [-1.22, 1.22], [1.25, 3.85], c, PATTERN.ribs);
-        s.box([back + 6.15, front], [-1.22, 1.22], [1.25, 3.85], LOADS[Math.floor(d.dice * 31) % 5] as Colour, PATTERN.ribs);
+        s.box(
+          [back + 6.15, front],
+          [-1.22, 1.22],
+          [1.25, 3.85],
+          LOADS[Math.floor(d.dice * 31) % 5] as Colour,
+          PATTERN.ribs,
+        );
       } else s.box([back, front], [-1.22, 1.22], [1.25, 3.85], c, PATTERN.ribs);
       break;
     case "tank":
       deck();
-      for (const [w, z0, z1] of [[1.22, 1.7, 2.9], [0.95, 1.35, 3.25], [0.55, 1.25, 3.45]] as const) {
+      for (const [w, z0, z1] of [
+        [1.22, 1.7, 2.9],
+        [0.95, 1.35, 3.25],
+        [0.55, 1.25, 3.45],
+      ] as const) {
         s.box([back + 0.2, front - 0.1], [-w, w], [z0, z1], [190, 194, 206]);
       }
       if (!d.plain) {
         for (let k = 0; k < 5; k++) s.round(back + 1.5 + k * 2.1, 0, 0.3, [3.45, 3.6], FRAME);
-        for (const a of [back + 0.7, front - 1.1]) s.box([a, a + 0.5], [-0.5, 0.5], [3.46, 3.5], [214, 44, 44]);
+        for (const a of [back + 0.7, front - 1.1])
+          s.box([a, a + 0.5], [-0.5, 0.5], [3.46, 3.5], [214, 44, 44]);
         s.box([back + 0.2, front - 0.1], [-1.23, 1.23], [2.2, 2.36], [214, 44, 44]);
       }
       break;
     case "cars":
-      for (const z of [1.1, 2.9]) s.box([back, front], [-1.25, 1.25], [z - 0.15, z], FRAME, PATTERN.planks);
+      for (const z of [1.1, 2.9])
+        s.box([back, front], [-1.25, 1.25], [z - 0.15, z], FRAME, PATTERN.planks);
       for (let k = 0; k < 3; k++) {
         const a = back + 0.3 + k * 4.45;
         const paint = LOADS[(Math.floor(d.dice * 50) + k * 2) % 5] as Colour;
@@ -642,8 +774,14 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
         [-0.3, 2.75],
         [0.32, 2.75],
       ].forEach(([b, z], k) => {
-        const paint: Colour = k % 3 === 0 ? [128, 88, 58] : k % 3 === 1 ? [110, 76, 52] : [144, 102, 66];
-        s.box([back + 0.2 + (k % 2) * 0.4, front - 0.3], [(b as number) - 0.29, (b as number) + 0.29], [(z as number) - 0.3, (z as number) + 0.28], paint);
+        const paint: Colour =
+          k % 3 === 0 ? [128, 88, 58] : k % 3 === 1 ? [110, 76, 52] : [144, 102, 66];
+        s.box(
+          [back + 0.2 + (k % 2) * 0.4, front - 0.3],
+          [(b as number) - 0.29, (b as number) + 0.29],
+          [(z as number) - 0.3, (z as number) + 0.28],
+          paint,
+        );
       });
       break;
     case "livestock":
@@ -653,12 +791,25 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
         for (let k = 0; k < 9; k++) {
           const a = back + 0.9 + k * 1.25;
           const b = ((k * 7 + Math.floor(d.dice * 9)) % 5) * 0.38 - 0.76;
-          s.box([a - 0.45, a + 0.45], [b - 0.24, b + 0.24], [3.62, 3.7], d.dice < 0.5 ? [236, 168, 168] : [236, 230, 218]);
+          s.box(
+            [a - 0.45, a + 0.45],
+            [b - 0.24, b + 0.24],
+            [3.62, 3.7],
+            d.dice < 0.5 ? [236, 168, 168] : [236, 230, 218],
+          );
         }
-        for (let a = back + 0.6; a < front; a += 1.2) s.box([a, a + 0.12], [-1.27, 1.27], [3.7, 3.8], [150, 148, 152]);
+        for (let a = back + 0.6; a < front; a += 1.2)
+          s.box([a, a + 0.12], [-1.27, 1.27], [3.7, 3.8], [150, 148, 152]);
       }
       break;
   }
   const on = d.braking === true;
-  for (const b of [-1.05, 1.05]) s.box([back - 0.04, back + 0.1], [b - 0.18, b + 0.18], [0.8, 1.05], on ? BRAKE : TAIL, on ? PATTERN.light : 0);
+  for (const b of [-1.05, 1.05])
+    s.box(
+      [back - 0.04, back + 0.1],
+      [b - 0.18, b + 0.18],
+      [0.8, 1.05],
+      on ? BRAKE : TAIL,
+      on ? PATTERN.light : 0,
+    );
 }

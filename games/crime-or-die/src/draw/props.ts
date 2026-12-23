@@ -3,7 +3,7 @@
  * gives. A solid is described from its own place, looking along its own direction.
  */
 import { colourOf, type Rgb, trafficIn, type Vehicle, vehicleOf } from "../drive/vehicles";
-import { type SpotName, THINGS, type ThingKind, type ZoneName, ZONES } from "../map/index";
+import { type SpotName, THINGS, type ThingKind, ZONES, type ZoneName } from "../map/index";
 import { kindFor, type Look, lookOf } from "../traffic/folk";
 import { figure } from "./folk";
 import {

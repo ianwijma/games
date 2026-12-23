@@ -36,7 +36,10 @@ export class Line {
 
   /** Which way it runs at a distance, as a direction. */
   way(s: number): [number, number] {
-    const [p, q] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+    const [p, q] = [
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ];
     this.locate(Math.max(0, s - 0.5), p);
     this.locate(Math.min(this.long, s + 0.5), q);
     const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;

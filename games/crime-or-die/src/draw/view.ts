@@ -25,6 +25,7 @@ import {
   type Transit,
   type Widths,
 } from "../map/index";
+import { Flow } from "../traffic/flow";
 import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import {
@@ -50,6 +51,7 @@ import {
   pathTiles,
   roadTiles,
 } from "./ground";
+import { Life as LifeSolids } from "./life";
 import {
   bigSolids,
   boxShape,
@@ -58,8 +60,6 @@ import {
   type PatchIndex,
   thingPatch,
 } from "./meshes";
-import { Flow } from "../traffic/flow";
-import { Life as LifeSolids } from "./life";
 import { type RideId, Rides } from "./rides";
 import {
   BUILDING_FRAGMENT,

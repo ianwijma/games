@@ -19,7 +19,7 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { type City, Finder, hash, ROAD, Rng, unit, type ZoneName } from "../map/index";
+import { type City, Finder, hash, Rng, ROAD, unit, type ZoneName } from "../map/index";
 import { Crowd } from "./crowd";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
 import { type Dot, Line } from "./line";
@@ -422,9 +422,10 @@ export class Flow {
     const { junction } = c;
     if (b.v < 0.4 && far < 6 && c.since === Infinity) c.since = this.now;
     // A tram has a light of its own: it goes as soon as the junction is free for it.
-    const { light, left } = junction.lit && b.kind !== "tram"
-      ? lightOf(junction, c.arm.group, this.now)
-      : { light: "green" as Light, left: 60 };
+    const { light, left } =
+      junction.lit && b.kind !== "tram"
+        ? lightOf(junction, c.arm.group, this.now)
+        : { light: "green" as Light, left: 60 };
     if (c.granted) {
       // It got green, but never came to it.
       const late = far > 0 && ((light !== "green" && stop < far - 0.5) || b.still > 3);
@@ -567,7 +568,8 @@ export class Flow {
     const top = this.topOf(vehicle, stretch.road, dice);
     // Everything in a lane has moved on alike since the clock began, so nobody stands on somebody else.
     const free = line.long - 10;
-    const at = (place * PLACE + 6 + roll(208) * 12 + (SPEED[stretch.road] as number) * this.now) % free;
+    const at =
+      (place * PLACE + 6 + roll(208) * 12 + (SPEED[stretch.road] as number) * this.now) % free;
     const s = 5 + at;
     const { spot } = this;
     line.locate(s, spot);

@@ -1,8 +1,9 @@
 /** Everything alive on the streets as boxes for the graphics card: cars, people and traffic lights. */
+
+import { HITCH } from "../drive/vehicles";
+import { heightAt, ROAD, type Terrain } from "../map/index";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
-import { ROAD, type Terrain, heightAt } from "../map/index";
-import { HITCH } from "../drive/vehicles";
 import { drawPerson } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -124,7 +125,13 @@ export class Life {
           (["red", "amber", "green"] as const).forEach((c, k) => {
             const lit = c === light;
             const at = b - 0.36 + k * 0.36;
-            o.box([-0.15, 0.15], [at - 0.15, at + 0.15], [5.62, 5.7], lit ? LIGHTS[c] : [54, 48, 60], lit ? PATTERN.light : 0);
+            o.box(
+              [-0.15, 0.15],
+              [at - 0.15, at + 0.15],
+              [5.62, 5.7],
+              lit ? LIGHTS[c] : [54, 48, 60],
+              lit ? PATTERN.light : 0,
+            );
           });
         }
         const [r, g, b] = LIGHTS[light];
