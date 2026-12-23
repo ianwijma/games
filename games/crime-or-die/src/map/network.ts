@@ -48,7 +48,13 @@ class Points {
   }
 }
 
-export function makeNetwork(cells: Poly[], crossings: Crossing[], warp: Warp): Network {
+/** `small`: with the small streets in it. A bridge then looks for a road of its own class. */
+export function makeNetwork(
+  cells: Poly[],
+  crossings: Crossing[],
+  warp: Warp,
+  small = false,
+): Network {
   const points = new Points(60);
   const corners = cells.map((p) => p.x.map((x, i) => points.at(x, p.y[i] as number)));
   const known = new Set<number>();
@@ -103,18 +109,33 @@ export function makeNetwork(cells: Poly[], crossings: Crossing[], warp: Warp): N
     [nodes[k * 2], nodes[k * 2 + 1]] = warp(x, points.y[k] as number);
   });
   // Bridges over the river and the storm channel join the roads on both banks.
+  const main = new Set<number>();
+  if (small && crossings.length > 0) {
+    for (let e = 0; e < edges.length; e += 3) {
+      if (edges[e + 2] === ROAD.street) continue;
+      main.add(edges[e] as number).add(edges[e + 1] as number);
+    }
+  }
+  const only = small ? main : undefined;
   for (const c of crossings) {
-    const [a, b] = [closest(nodes, c.ax, c.ay, 90), closest(nodes, c.bx, c.by, 90)];
+    const [a, b] = [closest(nodes, c.ax, c.ay, 90, only), closest(nodes, c.bx, c.by, 90, only)];
     if (a >= 0 && b >= 0) join(a, b, c.road);
   }
   return { nodes, edges: Uint32Array.from(edges) };
 }
 
-/** The point closest to a spot, or -1 when none lies within `most` metres. */
-export function closest(nodes: Float32Array, x: number, y: number, most = Infinity): number {
+/** The point closest to a spot, or -1 when none lies within `most` metres. `only`: one of these. */
+export function closest(
+  nodes: Float32Array,
+  x: number,
+  y: number,
+  most = Infinity,
+  only?: Set<number>,
+): number {
   let best = -1;
   let least = most * most;
   for (let k = 0; k * 2 < nodes.length; k++) {
+    if (only && !only.has(k)) continue;
     const [dx, dy] = [(nodes[k * 2] as number) - x, (nodes[k * 2 + 1] as number) - y];
     const d = dx * dx + dy * dy;
     if (d < least) [least, best] = [d, k];

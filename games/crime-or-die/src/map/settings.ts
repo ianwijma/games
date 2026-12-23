@@ -610,6 +610,10 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "100% is a strict grid inside each big block",
   }),
+  num("Streets", "traffic-lights", "Traffic lights", 85, [0, 100], [0, 100], 5, {
+    unit: "%",
+    hint: "Of the junctions where two main roads meet. On the others, who comes first goes first",
+  }),
   num("Streets", "alley-width", "Alley width", 4, [1, 10], [0.5, 60], 0.5, { unit: "m" }),
   num("Streets", "pocket-parks", "Blocks that are a small park", 3, [0, 30], [0, 100], 1, {
     unit: "%",

@@ -521,6 +521,8 @@ export interface Ground {
   /** Per block: which of `districts` it belongs to, or -1. */
   blockDistrict: Int16Array;
   roads: Network;
+  /** The same with every small street in it, for what drives there. */
+  streets: Network;
   transit: Transit;
   /** The block with the bus station, or -1. */
   station: number;
@@ -625,6 +627,8 @@ export interface City {
   pavement: number;
   /** How many metres of a parked car stand on the pavement. */
   parkedOver: number;
+  /** Of the junctions where two main roads meet, how many in a hundred have traffic lights. */
+  trafficLights: number;
   /** For street things: the seed of that step and how many of each kind. */
   thingSeed: number;
   thingCounts: number[];
