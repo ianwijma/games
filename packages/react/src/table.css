@@ -480,58 +480,129 @@ input.code {
   filter: grayscale(0.6);
 }
 
-/* Many seats (more than 8): a tight grid, name under the token, list scrolls instead of growing. */
-.seats.compact {
+/* ---- the lobby's players panel: a card per seat (LobbyPlayers.tsx) ---- */
+.lobby-players {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
-  align-items: start;
-  justify-items: center;
-  gap: 10px 4px;
-  max-height: min(42vh, 22rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
-.seats.compact .seat {
-  min-width: 0;
-  max-width: 100%;
-  gap: 3px;
-  font-size: 0.8125rem;
+.lobby-players-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.seats.compact .token {
-  width: 40px;
-  height: 40px;
-  font-size: 1.05rem;
+.lobby-players-head h2 {
+  font-family: var(--font-ui);
 }
-.seats.compact .token.filler {
-  font-size: 1.2rem;
+.lobby-count {
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 0.35);
+  font-size: 0.875rem;
+  font-weight: 800;
 }
-/* The real name, one line, ellipsized; "you" / "away" go on a small second line. */
-.seats.compact .seat .tag {
+.seat-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seat-card {
+  display: flex;
   flex-direction: column;
   align-items: center;
-  box-sizing: border-box;
-  max-width: 100%;
+  gap: 2px;
   min-width: 0;
-  padding: 1px 5px;
-  border-radius: 10px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.2);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
 }
-.seats.compact .seat .tag .name {
-  max-width: 100%;
+.seat-card .token {
+  width: 36px;
+  height: 36px;
+  font-size: 1rem;
+  margin-bottom: 4px;
 }
-.seats.compact .seat .tag .suffix {
+/* Only the name may shorten; " · you" must always show. */
+.seat-name {
   display: flex;
-  gap: 4px;
-  font-size: 0.6875rem;
-  line-height: 1.1;
-  opacity: 0.85;
+  justify-content: center;
+  max-width: 100%;
+  white-space: nowrap;
 }
-.seats.compact .seat .tag .sep {
-  display: none;
+.seat-name .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.seats.compact .seat .state {
-  padding: 0 5px;
-  font-size: 0.75rem;
+.seat-name .you {
+  flex: none;
+  white-space: pre;
+}
+.seat-state {
+  color: #d3f0df;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.seat-state.host {
+  color: var(--brass);
+}
+.seat-state.wait {
+  color: #f2d9a0;
+}
+/* What a game draws on a seat: it sits at the card's foot, as wide as the card. */
+.seat-slot {
+  align-self: stretch;
+  margin-top: auto;
+  padding-top: 2px;
+  min-width: 0;
+}
+.seat-card.open {
+  justify-content: center;
+  background: none;
+  border: 2px dashed var(--felt-line);
+}
+.lobby-extra {
+  min-width: 0;
+}
+.lobby-hint {
+  margin: 0;
+}
+@media (min-width: 560px) {
+  .seat-cards {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  }
+  /* The game's panel area moves up beside the title. */
+  .lobby-players {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .lobby-players > * {
+    grid-column: 1 / -1;
+  }
+  .lobby-players > .lobby-players-head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .lobby-players > .lobby-extra {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+/* The invite code and its copy buttons share a row. */
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 
 /* ---- overview: games are boxes lying on the table ---- */
@@ -1058,9 +1129,59 @@ fieldset.paper {
   grid-template-columns: 1fr;
   align-items: start;
 }
+.lobby > .lobby-players {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.lobby-side {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 3vw, 24px);
+  min-width: 0;
+}
 @media (min-width: 820px) {
   .lobby {
-    grid-template-columns: 1.3fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* A game without settings: the other slips take the row. */
+  .lobby > .lobby-side:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+}
+/*
+ * Start and Leave stay in reach where the lobby scrolls: many seats, or a screen that is not tall.
+ * (A narrow screen has its own strip below.) The room on the right is the chat button's.
+ */
+@media (min-width: 560px) {
+  .actions.sticky-bar.crowded {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--felt-dark);
+    box-shadow: 0 -6px 12px rgb(0 0 0 / 0.35);
+  }
+}
+@media (min-width: 560px) and (max-height: 520px) {
+  .actions.sticky-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--felt-dark);
+    box-shadow: 0 -6px 12px rgb(0 0 0 / 0.35);
+  }
+}
+@media (min-width: 560px) {
+  .actions.sticky-bar.crowded:has(.chat-fab) {
+    padding-right: 72px;
+  }
+}
+@media (min-width: 560px) and (max-height: 520px) {
+  .actions.sticky-bar:has(.chat-fab) {
+    padding-right: 72px;
   }
 }
 /* On a phone the main action is a full-width button at the bottom. */
@@ -1190,7 +1311,19 @@ fieldset.paper {
 
 @media (max-width: 559px) {
   .plaque {
-    padding: 6px 16px;
+    padding: 6px 12px;
+  }
+  .plaque small {
+    font-size: 0.75rem;
+  }
+  .plaque strong {
+    font-size: 1.25rem;
+    letter-spacing: 0.16em;
+    margin-right: -0.16em;
+  }
+  .invite .btn {
+    padding: 8px 10px;
+    font-size: 0.875rem;
   }
   .felt {
     gap: 12px;

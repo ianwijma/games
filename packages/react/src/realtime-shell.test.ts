@@ -91,27 +91,16 @@ test("a game's lobby hook sets the minimum and the Start label", () => {
   expect(startLabel(0, 2)).toBe("Start");
 });
 
-test("a game that states its seats gets that many, compact above eight, never past maxPlayers", () => {
-  expect(seatLayout(20, 3, { seats: 20 })).toEqual({ open: 17, compact: true });
-  expect(seatLayout(20, 3, { seats: 10 })).toEqual({ open: 7, compact: true });
-  expect(seatLayout(8, 3, { seats: 8 })).toEqual({ open: 5, compact: false });
-  expect(seatLayout(4, 2, { seats: 20 })).toEqual({ open: 2, compact: false });
-  expect(seatLayout(4, 6, { seats: 4 })).toEqual({ open: 0, compact: false });
-});
-
-test("a game that does not ask keeps the lobby it always had: at most six seats, never compact", () => {
-  // The rule every lobby had before any game could change it.
-  const before = (max: number, seated: number) => Math.max(0, Math.min(max, 6) - seated);
+test("the lobby counts the game's seats or maxPlayers, compact above eight seated", () => {
+  expect(seatLayout(20, 3, { seats: 20 })).toEqual({ total: 20, open: 17, compact: false });
+  expect(seatLayout(20, 9, { seats: 10 })).toEqual({ total: 10, open: 1, compact: true });
+  expect(seatLayout(4, 2, { seats: 20 })).toEqual({ total: 4, open: 2, compact: false });
+  // A game that does not ask: every seat it can fill.
   for (const lobby of [undefined, {}]) {
-    for (const max of [2, 4, 6, 8, 12, 20]) {
-      for (let seated = 1; seated <= max; seated++) {
-        expect(seatLayout(max, seated, lobby)).toEqual({
-          open: before(max, seated),
-          compact: false,
-        });
-      }
-    }
+    expect(seatLayout(12, 3, lobby)).toEqual({ total: 12, open: 9, compact: false });
   }
+  // More seated than the game counts: nobody is left out, nothing is open.
+  expect(seatLayout(20, 12, { seats: 10 })).toEqual({ total: 12, open: 0, compact: true });
 });
 
 test("a seat that is not in the running round waits; at results everyone sees the board", () => {

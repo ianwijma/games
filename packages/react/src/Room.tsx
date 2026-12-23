@@ -1,10 +1,11 @@
 "use client";
 import { GameError, type Session } from "@games/game";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
+import { LobbyPlayers } from "./LobbyPlayers";
 import type { LobbySave } from "./lobby-save";
 import { OwnerSlip } from "./OwnerSlips";
 import { ownerClosed, ownerClosedText, ownerClosedTitle, ownerScreen } from "./owner";
@@ -346,7 +347,26 @@ export function Room({
   } else {
     lobbyStatus = `Waiting for ${ownerName} to start`;
   }
-  const { open: openSeats, compact } = seatLayout(maxPlayers, snap.players.length, game.lobby);
+  const seats = snap.players.map((p) => ({
+    id: p.id,
+    name: p.name,
+    ...(p.device !== undefined && { device: p.device }),
+    ...(p.isOwner && { isOwner: true }),
+    ...(p.isYou && { isYou: true }),
+  }));
+  const configure = (config: unknown) => quiet(session.configure(config));
+  const slot =
+    snap.config === null
+      ? null
+      : {
+          config: snap.config,
+          onChange: configure,
+          disabled: !snap.isOwner,
+          seats,
+          ...(saved !== undefined && { saved }),
+        };
+  const worldSlip = (roomMeta !== null && "saveBytes" in roomMeta) || world;
+  const crowded = seatLayout(maxPlayers, snap.players.length, game.lobby).compact;
 
   return (
     <div className="with-chat">
@@ -363,11 +383,11 @@ export function Room({
           <>
             <div className="flex flex-col items-center gap-2 text-center">
               <h1 className="felt-label nowrap">{game.title} · lobby</h1>
-              <div className="plaque">
-                <small>Invite code</small>
-                <strong>{snap.code}</strong>
-              </div>
-              <div className="row center">
+              <div className="invite">
+                <div className="plaque">
+                  <small>Invite code</small>
+                  <strong>{snap.code}</strong>
+                </div>
                 <CopyButton label="Copy code" text={snap.code} />
                 <CopyButton
                   label="Copy link"
@@ -381,77 +401,14 @@ export function Room({
             </div>
 
             <div className="lobby">
-              <section className="printed">
-                <div className="felt-label mb-3">Players</div>
-                <ul
-                  className={`seats${compact ? " compact" : ""}`}
-                  // biome-ignore lint/a11y/noRedundantRoles: Safari drops list semantics when list-style is none
-                  role="list"
-                  aria-label="Players"
-                >
-                  {snap.players.map((p, i) => (
-                    <li key={p.id} className="seat">
-                      <div
-                        className={`token${p.connected ? "" : " away"}`}
-                        style={{ "--c": `var(--p${(i % 4) + 1})` } as CSSProperties}
-                        aria-hidden="true"
-                      >
-                        {Array.from(p.name)[0]?.toUpperCase() ?? "?"}
-                      </div>
-                      <span
-                        className="sr-only"
-                        role="img"
-                        aria-label={p.connected ? "connected" : "disconnected"}
-                      />
-                      <span className="tag">
-                        <span className="name">{p.name}</span>
-                        {(p.isYou || !p.connected) && (
-                          <span className="suffix">
-                            {p.isYou && (
-                              <span>
-                                <span className="sep"> · </span>you
-                              </span>
-                            )}
-                            {!p.connected && (
-                              <span>
-                                <span className="sep"> · </span>away
-                              </span>
-                            )}
-                          </span>
-                        )}
-                      </span>
-                      {p.isOwner ? (
-                        <span className="state host">Host</span>
-                      ) : (
-                        <span className={`state${p.ready ? "" : " wait"}`}>
-                          {p.ready ? "✓ Ready" : "Not ready"}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                  {Array.from({ length: openSeats }, (_, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: open seats are interchangeable
-                    <li key={`open-${i}`} className="seat" aria-hidden="true">
-                      {openSeat ? (
-                        <>
-                          <div className="token filler">{"\u{1F916}"}</div>
-                          <span className="tag">
-                            <span className="name">{openSeat.label}</span>
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <div className="token empty">+</div>
-                          <span className="tag">Open</span>
-                        </>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                {openSeat?.hint && openSeats > 0 && openSeat.hint !== lobbyStatus && (
-                  <p className="muted mt-3">{openSeat.hint}</p>
-                )}
-              </section>
+              <LobbyPlayers
+                players={snap.players}
+                maxPlayers={maxPlayers}
+                lobby={game.lobby}
+                openSeat={openSeat}
+                status={lobbyStatus}
+                slot={slot}
+              />
 
               {game.Settings && snap.config !== null && (
                 <section className="paper slip">
@@ -460,65 +417,59 @@ export function Room({
                     <game.Settings
                       config={snap.config}
                       disabled={!snap.isOwner}
-                      onChange={(config: unknown) => quiet(session.configure(config))}
+                      onChange={configure}
                       roomMeta={roomMeta}
                       onBlock={setSettingsBlock}
                       {...(isRealtimeModule(game) &&
-                        game.savedLobby && {
-                          seats: snap.players.map((p) => ({
-                            id: p.id,
-                            name: p.name,
-                            ...(p.device !== undefined && { device: p.device }),
-                            ...(p.isOwner && { isOwner: true }),
-                          })),
-                          ...(saved !== undefined && { saved }),
-                        })}
+                        game.savedLobby && { seats, ...(saved !== undefined && { saved }) })}
                     />
                     {!snap.isOwner && <p className="muted">Only {ownerName} can change these.</p>}
                   </fieldset>
                 </section>
               )}
 
-              {(roomMeta !== null && "saveBytes" in roomMeta) || world ? (
+              <div className="lobby-side">
+                {worldSlip ? (
+                  <section className="paper slip">
+                    <fieldset className="flex flex-col gap-2">
+                      <legend>World</legend>
+                      {roomMeta !== null && "saveBytes" in roomMeta && (
+                        <p role="status" data-testid="world-save-size">
+                          Save size: {formatSize(roomMeta.saveBytes)}
+                        </p>
+                      )}
+                      {world && snap.isOwner && (
+                        <div className="row">
+                          <Button onClick={() => void world.saveAndLeave().catch(() => {})}>
+                            Save and leave
+                          </Button>
+                          <Button
+                            disabled={typeof roomMeta?.saveBytes !== "number"}
+                            onClick={() => void world.newRoomFromLastSave().catch(() => {})}
+                          >
+                            New room from last save
+                          </Button>
+                        </div>
+                      )}
+                    </fieldset>
+                  </section>
+                ) : null}
+
                 <section className="paper slip">
                   <fieldset className="flex flex-col gap-2">
-                    <legend>World</legend>
-                    {roomMeta !== null && "saveBytes" in roomMeta && (
-                      <p role="status" data-testid="world-save-size">
-                        Save size: {formatSize(roomMeta.saveBytes)}
-                      </p>
-                    )}
-                    {world && snap.isOwner && (
-                      <div className="row">
-                        <Button onClick={() => void world.saveAndLeave().catch(() => {})}>
-                          Save and leave
-                        </Button>
-                        <Button
-                          disabled={typeof roomMeta?.saveBytes !== "number"}
-                          onClick={() => void world.newRoomFromLastSave().catch(() => {})}
-                        >
-                          New room from last save
-                        </Button>
-                      </div>
-                    )}
+                    <legend>On this device</legend>
+                    <SoundToggle />
+                    {game.Preferences && <game.Preferences />}
                   </fieldset>
                 </section>
-              ) : null}
-
-              <section className="paper slip">
-                <fieldset className="flex flex-col gap-2">
-                  <legend>On this device</legend>
-                  <SoundToggle />
-                  {game.Preferences && <game.Preferences />}
-                </fieldset>
-              </section>
+              </div>
             </div>
 
             <p className="pill self-center" role="status">
               {lobbyStatus}
             </p>
 
-            <div className="row actions sticky-bar mt-auto">
+            <div className={`row actions sticky-bar mt-auto${crowded ? " crowded" : ""}`}>
               <Button variant="danger" onClick={leave}>
                 {realtime ? leaveLabel(snap.status) : "Leave"}
               </Button>
