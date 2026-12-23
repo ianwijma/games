@@ -124,7 +124,7 @@
     </div></details>
 </main>
 <script>
-(function () {
+(() => {
   // Each cell: [text, ...]. A number in brackets is a decision row. "(p)" means proposed.
   var ROLES = ["on foot", "a driver", "a passenger", "a boat driver", "downed or arrested"];
   var PHONE = [
@@ -152,14 +152,12 @@
   ];
   function fmt(t) {
     return t.replace(/\(p\)/g, '<span class="b b-prop">proposed</span>')
-      .replace(/\((\d+(?:, \d+)*)\)/g, function (m, n) {
-        return '<span class="refs">' + n.split(", ").map(function (x) { return '<a href="decisions.html#d' + x + '">' + x + "</a>"; }).join(", ") + "</span>";
-      });
+      .replace(/\((\d+(?:, \d+)*)\)/g, (m, n) => '<span class="refs">' + n.split(", ").map((x) => '<a href="decisions.html#d' + x + '">' + x + "</a>").join(", ") + "</span>");
   }
   var role = document.getElementById("role"), solo = document.getElementById("solo");
   function fill(id, data) {
     var r = +role.value, h = "";
-    data.forEach(function (row) {
+    data.forEach((row) => {
       var t = row[1][r];
       if (/^(Not shown|Nothing)/.test(t)) return;
       if (/Solo play only/.test(t) && !solo.checked && (r === 1 || r === 3)) t = (row[0] === "Small shoot button" ? "Not shown in co-op " : "No shooting in co-op ") + (r === 3 ? "(p)" : "(150)");

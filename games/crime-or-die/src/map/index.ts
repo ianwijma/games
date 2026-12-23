@@ -31,6 +31,7 @@ export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
+export { hasAwning } from "./shops";
 export {
   HALF_METRO,
   holesIn,
@@ -42,7 +43,6 @@ export {
   stationAt,
   TRAIN,
 } from "./stations";
-export { hasAwning } from "./shops";
 export { Stream } from "./stream";
 export { heightAt } from "./terrain";
 export { THEMES, type Theme } from "./themes";

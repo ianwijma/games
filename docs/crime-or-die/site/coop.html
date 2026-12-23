@@ -107,18 +107,18 @@
   </div>
 </main>
 <script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
+(() => {
+  var $ = (id) => document.getElementById(id);
   function fmt(n) { return "$" + Math.round(n).toLocaleString("en-US"); }
   function go() {
     var p = +$("pl").value, g = +$("df").value / 100, d = +$("dy").value, stack = $("gm").value === "stack";
     $("plv").textContent = p; $("dyv").textContent = d;
     var day1 = 5000 * (1 + 0.25 * (p - 1));
-    var q = stack ? day1 * Math.pow(1 + g, d - 1) : day1 * (1 + g * (d - 1));
+    var q = stack ? day1 * (1 + g) ** (d - 1) : day1 * (1 + g * (d - 1));
     $("q").textContent = fmt(q);
     $("perp").textContent = "About " + fmt(q / p) + " per player. Day 1 is " + fmt(day1) + ".";
   }
-  ["pl", "df", "gm", "dy"].forEach(function (id) { $(id).addEventListener("input", go); });
+  ["pl", "df", "gm", "dy"].forEach((id) => { $(id).addEventListener("input", go); });
   go();
 })();
 </script>

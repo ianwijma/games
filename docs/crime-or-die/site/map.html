@@ -422,7 +422,7 @@
   </div>
 </main>
 <script>
-(function () {
+(() => {
   var SK = {
     A: { note: "Sketch A: normal island, hill wedge, twin riverside roads. The hub lies to the north.", rows: [
       "~ ~ ~ ~ # ~ ~ ~ ~ ~ ~ # ~ ~ ~ ~",
@@ -482,12 +482,12 @@
     cur = k; sel = null;
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     cells = [];
-    var rows = SK[k].rows.map(function (r) { return r.split(/\s+/); });
-    var w = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+    var rows = SK[k].rows.map((r) => r.split(/\s+/));
+    var w = Math.max.apply(null, rows.map((r) => r.length));
     svg.setAttribute("viewBox", "0 0 " + (w * CS) + " " + (rows.length * CS));
     svg.classList.remove("sel");
-    rows.forEach(function (row, y) {
-      row.forEach(function (ch, x) {
+    rows.forEach((row, y) => {
+      row.forEach((ch, x) => {
         var z = Z[ch]; if (!z) return;
         var r = document.createElementNS(NS, "rect");
         r.setAttribute("x", x * CS); r.setAttribute("y", y * CS); r.setAttribute("width", CS); r.setAttribute("height", CS);
@@ -498,22 +498,22 @@
     skinfo.textContent = SK[k].note;
     pick(null);
   }
-  order.forEach(function (ch) {
+  order.forEach((ch) => {
     var b = document.createElement("button");
     b.type = "button"; b.className = "chip"; b.setAttribute("aria-pressed", "false");
     b.innerHTML = '<span class="sw" style="background:' + Z[ch][1] + '"></span>' + Z[ch][0];
-    b.addEventListener("click", function () { pick(sel === ch ? null : ch); });
+    b.addEventListener("click", () => { pick(sel === ch ? null : ch); });
     key.appendChild(b); chips[ch] = b;
   });
-  svg.addEventListener("click", function (e) {
+  svg.addEventListener("click", (e) => {
     var z = e.target.getAttribute && e.target.getAttribute("data-z");
     if (z) pick(sel === z ? null : z);
   });
   function pick(ch) {
     sel = ch;
     svg.classList.toggle("sel", !!ch);
-    cells.forEach(function (c) { c.classList.toggle("hit", c.getAttribute("data-z") === ch); });
-    order.forEach(function (k) { chips[k].setAttribute("aria-pressed", k === ch ? "true" : "false"); });
+    cells.forEach((c) => { c.classList.toggle("hit", c.getAttribute("data-z") === ch); });
+    order.forEach((k) => { chips[k].setAttribute("aria-pressed", k === ch ? "true" : "false"); });
     if (!ch) { info.innerHTML = "<h3>Pick a zone</h3><p>Tap a key button or a spot on the map. The facts show here.</p>"; return; }
     var z = Z[ch];
     info.innerHTML = "<h3>" + z[0] + "</h3><div class='kv' style='margin:0'>" +
@@ -523,9 +523,9 @@
       "<div><dt>Height</dt><dd>" + z[5] + "</dd></div></div>";
   }
   var tabBtns = document.querySelectorAll("[data-sk]");
-  tabBtns.forEach(function (b) {
-    b.addEventListener("click", function () {
-      tabBtns.forEach(function (o) { var on = o === b; o.classList.toggle("on", on); o.setAttribute("aria-selected", on ? "true" : "false"); });
+  tabBtns.forEach((b) => {
+    b.addEventListener("click", () => {
+      tabBtns.forEach((o) => { var on = o === b; o.classList.toggle("on", on); o.setAttribute("aria-selected", on ? "true" : "false"); });
       draw(b.getAttribute("data-sk"));
     });
   });
@@ -545,7 +545,7 @@
   }
   function shares() {
     var T = it.value === "n" ? NORMAL : HUB, c = +hl.value, sum = 0, h = "";
-    T.forEach(function (row, i) {
+    T.forEach((row, i) => {
       var v = row[c]; sum += v;
       if (it.value === "n" && i === 9) return;
       h += '<div class="bar"><div class="lab"><b>' + NAMES[i] + "</b><span>" + v + '%</span></div><div class="track"><div class="fill" style="width:' + (v * 2) + '%"></div></div></div>';
@@ -553,7 +553,7 @@
     box.innerHTML = h;
     tot.textContent = "Total: " + sum + "%. Bars are drawn at double scale so small shares stay visible.";
   }
-  it.addEventListener("input", function () { fillHill(); shares(); });
+  it.addEventListener("input", () => { fillHill(); shares(); });
   hl.addEventListener("input", shares);
   fillHill(); shares();
 })();

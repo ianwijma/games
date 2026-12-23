@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import {
-  defaults,
   DESIGNS,
+  defaults,
   Finder,
   hasAwning,
   makeCity,

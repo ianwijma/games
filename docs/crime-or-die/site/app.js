@@ -1,5 +1,5 @@
 /* Shared behaviour: nav, text size, theme, decision links, fold controls, image zoom. */
-(function () {
+(() => {
   var root = document.documentElement;
   function get(k) {
     try {
@@ -39,9 +39,7 @@
     q = new URLSearchParams(location.search);
   } catch (e) {
     q = {
-      get: function () {
-        return null;
-      },
+      get: () => null,
     };
   }
   var size = q.get("ts") || get("cod-size");
@@ -68,7 +66,7 @@
   }
   document.addEventListener(
     "click",
-    function (e) {
+    (e) => {
       var a = e.target.closest && e.target.closest("a[href]");
       if (!a) return;
       var h = a.getAttribute("href"),
@@ -85,7 +83,7 @@
     return n;
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", () => {
     var page = document.body.getAttribute("data-page") || "index";
     var main = document.querySelector("main");
     main.id = "main";
@@ -120,21 +118,21 @@
         /* sandbox */
       }
     }
-    sizeBtn.addEventListener("click", function () {
+    sizeBtn.addEventListener("click", () => {
       size = String((+size + 1) % 3);
       put("cod-size", size);
       apply();
       labels();
       remember();
     });
-    themeBtn.addEventListener("click", function () {
+    themeBtn.addEventListener("click", () => {
       theme = THEMES[(THEMES.indexOf(theme) + 1) % 3];
       put("cod-theme", theme);
       apply();
       labels();
       remember();
     });
-    menuBtn.addEventListener("click", function () {
+    menuBtn.addEventListener("click", () => {
       var open = document.body.classList.toggle("menu-open");
       menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
     });
@@ -145,7 +143,7 @@
 
     var nav = el("nav", { id: "nav", "aria-label": "Pages" });
     var ul = el("ul");
-    PAGES.forEach(function (p) {
+    PAGES.forEach((p) => {
       var a = el("a", { href: p[0] + ".html" }, p[1]);
       if (p[0] === page) a.setAttribute("aria-current", "page");
       var li = el("li");
@@ -162,9 +160,7 @@
     document.body.insertBefore(skip, top);
 
     // Prev / next
-    var idx = PAGES.map(function (p) {
-      return p[0];
-    }).indexOf(page);
+    var idx = PAGES.map((p) => p[0]).indexOf(page);
     var pager = el("div", { class: "pager" });
     if (idx > 0)
       pager.appendChild(
@@ -185,13 +181,13 @@
     main.appendChild(pager);
 
     // Decision references: <span data-d="18,31"></span>
-    Array.prototype.forEach.call(document.querySelectorAll("[data-d]"), function (s) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-d]"), (s) => {
       var nums = s.getAttribute("data-d").split(",");
       s.className = "refs";
       s.innerHTML =
         (nums.length > 1 ? "Decisions " : "Decision ") +
         nums
-          .map(function (n) {
+          .map((n) => {
             n = n.trim();
             return '<a href="decisions.html#d' + n + '">' + n + "</a>";
           })
@@ -204,13 +200,13 @@
       const bar = el("div", { class: "foldbar" });
       const o = el("button", { class: "btn", type: "button" }, "Open all sections");
       const c = el("button", { class: "btn", type: "button" }, "Close all sections");
-      o.addEventListener("click", function () {
-        folds.forEach(function (d) {
+      o.addEventListener("click", () => {
+        folds.forEach((d) => {
           d.open = true;
         });
       });
-      c.addEventListener("click", function () {
-        folds.forEach(function (d) {
+      c.addEventListener("click", () => {
+        folds.forEach((d) => {
           d.open = false;
         });
       });
@@ -225,13 +221,13 @@
     dlg.innerHTML =
       '<button class="btn" type="button">Close</button><img alt=""><p class="small muted" style="margin:.5rem 0 0"></p>';
     document.body.appendChild(dlg);
-    dlg.querySelector("button").addEventListener("click", function () {
+    dlg.querySelector("button").addEventListener("click", () => {
       dlg.close();
     });
-    dlg.addEventListener("click", function (e) {
+    dlg.addEventListener("click", (e) => {
       if (e.target === dlg) dlg.close();
     });
-    document.addEventListener("click", function (e) {
+    document.addEventListener("click", (e) => {
       var img = e.target.closest && e.target.closest("figure img");
       if (!img || !dlg.showModal) return;
       var i = dlg.querySelector("img");
@@ -246,7 +242,7 @@
   // Missing image fallback (error does not bubble, so capture)
   document.addEventListener(
     "error",
-    function (e) {
+    (e) => {
       var t = e.target;
       if (t && t.tagName === "IMG" && !t.getAttribute("data-failed")) {
         const box = document.createElement("div");

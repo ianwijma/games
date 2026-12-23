@@ -112,7 +112,7 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 101 | open  | Downtown is always in the middle of the map, with farmland round it. That makes no sense. Let it lie elsewhere on an island: bottom, top, left, right or centre, and let the areas and the roads follow, the way cities really grow                                                                 |
 | 102 | open  | Highways are missed very much. In-depth research into how they are laid out, then more variation: round a whole island, on to another island, with interchanges, and at different heights                                                                                                           |
 | 103 | open  | Towns. A big enough island can have several towns, or even several cities with a downtown of their own, suburbs round it, a poor area and maybe a small industrial area, joined by a highway with interchanges. A possibility, not a must. In-depth research first                                  |
-| 104 | busy  | The parking garage is loved. Its one ramp has to be wide enough for two cars, one up and one down. And the change to the next level should be smooth: halfway up the ramp one floor fades into the other. Now you only see the next level when you are at the top |
+| 104 | busy  | The parking garage is loved. Its one ramp has to be wide enough for two cars, one up and one down. And the change to the next level should be smooth: halfway up the ramp one floor fades into the other. Now you only see the next level when you are at the top                                   |
 
 ### More zones (70)
 
