@@ -1,7 +1,7 @@
 # Crime or Die: map generator
 
 Status: chunk 1, the variety step, the shores step and chunk 2 are built (rows
-155 to 176 in [decisions.md](decisions.md)).
+155 to 183 in [decisions.md](decisions.md)).
 What a map must contain is in [map.md](map.md). This page is about the tool that
 makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/).
 
@@ -135,6 +135,7 @@ places are our own (row 170).
 | 1c  | Shores and shops  | A natural coast in seven kinds, real harbours, funfair piers, marinas, islets, shop terraces, life on roofs, sports parks with one plan, 24 presets of which 14 follow a GTA map, three more CLI commands                                                                                              | Built |
 | 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, five kinds of airport, farmland, transit with a metro you can look into, jumps, banking spots, safehouses, landmarks, 20 district themes. The map score, with weak spots shown on the map                         | Built |
 | 3   | Life and art      | Cars that drive, people that walk, trams, boats, more buildings per zone, a page to look at one building up close, walk or drive around yourself                                                                                                                                                       | Later |
+| 3b  | Railway           | A real railway between the islands: low bridges, small stops, one main station with many tracks and a tunnel under them (row 183). Six station plans are ready in [research 27](research/27-train-stations-and-tram-stops.md), part C | Later |
 | 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                                                              | Later |
 
 ## Ideas (proposed)
@@ -166,9 +167,8 @@ countryside, settings for everything new.
 - No spits, dunes or gardens with a jetty yet.
 - Transit has no depots, and trams and elevated trains stay on their island. The
   metro and buses go to the next one.
-- No railway between cities yet, so no big train stations with many tracks. The
-  plans for those are ready in
-  [research 27](research/27-train-stations-and-tram-stops.md), part C.
+- No railway between the islands yet, so no big train stations with many tracks.
+  That is chunk 3b.
 - No lifts in the stations (row 181 says later), and no elevated station with a
   house beside it: that needs a lot of its own.
 - The score does not measure three things of section 11 yet: chase loops, dead
