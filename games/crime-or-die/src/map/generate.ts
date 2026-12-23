@@ -60,7 +60,13 @@ class Code {
     this.eat(Float32Array.from(g.transit.kerbs.flatMap((s) => [s.x, s.y, s.block])));
     const names = [...g.transit.stops.map((s) => s.name), ...g.transit.kerbs.map((k) => k.leads)];
     this.h = hash(this.h, hashText(names.join()), 4, 4);
-    for (const l of g.transit.lines) this.eat(l.rails);
+    for (const l of g.transit.lines) {
+      this.eat(l.rails);
+      for (const end of l.ends) {
+        if (end.kind === "loop") this.eat(end.path);
+        if (end.kind === "switch") this.eat(Float32Array.of(end.from, end.to));
+      }
+    }
     for (const s of g.transit.stations) {
       this.h = hash(this.h, hashText(s.plan), s.look, s.things.length);
       const floors = s.floors.flatMap((f) => [...f.a, ...f.b, f.z]);

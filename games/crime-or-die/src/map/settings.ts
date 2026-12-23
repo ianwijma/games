@@ -759,6 +759,37 @@ export const MAP_SETTINGS: Setting[] = [
   ),
 ];
 
+/**
+ * The floors you can look at, from the top down. Everything above the one you are on is taken off, so
+ * you can see what lies below it. In the game that is the floor you stand on.
+ */
+export const LEVELS = [
+  { value: "all", floor: 3, name: "Roofs", label: "Everything, with the roofs on" },
+  { value: "trains", floor: 2, name: "Trains", label: "The elevated platforms" },
+  { value: "halls", floor: 1, name: "Halls", label: "The halls above the street" },
+  { value: "street", floor: 0, name: "Street", label: "The street, with nothing above it" },
+  { value: "metro", floor: -1, name: "Metro halls", label: "The halls of the metro" },
+  { value: "platforms", floor: -2, name: "Metro 1", label: "The first metro line" },
+  { value: "platforms-2", floor: -3, name: "Metro 2", label: "The metro line below that" },
+  { value: "platforms-3", floor: -4, name: "Metro 3", label: "The third one down" },
+  { value: "platforms-4", floor: -5, name: "Metro 4", label: "The fourth one down" },
+  { value: "platforms-5", floor: -6, name: "Metro 5", label: "Everything below that" },
+] as const;
+/** The deepest of them. Lines below it count as that one. */
+export const DEEPEST = -6;
+
+/** The floor you look at. */
+export const floorOf = (look: Settings): number =>
+  LEVELS.find((l) => l.value === look["show-level"])?.floor ?? 3;
+
+/** Whether you see something of one floor when you look at another. */
+export function isSeen(own: number, floor: number): boolean {
+  if (own >= 0) return floor >= own;
+  // The halls of the metro lie over its platforms.
+  if (own === -1) return floor === -1;
+  return floor < 0 && own <= Math.min(floor, -2);
+}
+
 /** Everything that decides how you LOOK at the map. Applies at once. */
 export const LOOK_SETTINGS: Setting[] = [
   { kind: "toggle", group: "Show", name: "show-buildings", label: "Buildings", value: true },
@@ -803,14 +834,9 @@ export const LOOK_SETTINGS: Setting[] = [
     group: "Show",
     name: "show-level",
     label: "Look at",
-    value: "street",
-    hint: "The metro only has something to see on a map that has one",
-    options: [
-      { value: "street", label: "The street" },
-      { value: "metro", label: "The metro, with a trace of the city" },
-      { value: "platforms", label: "Only the platforms, without the halls" },
-      { value: "metro-only", label: "The metro on black" },
-    ],
+    value: "all",
+    hint: "Takes off everything above it. The arrows on the map do the same",
+    options: LEVELS.map(({ value, label }) => ({ value, label })),
   },
   { kind: "toggle", group: "Show", name: "show-zones", label: "Zone colours", value: false },
   num("Light", "time-of-day", "Time of day", 19.5, [0, 24], [0, 24], 0.25, { unit: "h" }),

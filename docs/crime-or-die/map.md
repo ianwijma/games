@@ -526,6 +526,17 @@ place decide which plans fit. Two in a row are never the same.
   bend or in the split of a Y. From the end of the stop to any crossing, small streets
   too, there are 24 m for a tram (15 at least) and 18 m for a bus (10 at least).
 - **How often (decision 185):** a bus every 6 minutes per line, the rest every 2.
+- **Passages (decision 189):** straight out of the wall of the hall, only square corners,
+  never through a wall or a train, and a small landing where the stairs begin.
+- **End of the line (decision 188):** a turning loop to the other side of the station.
+  The metro has it in the ground, the elevated railway over the next block, on single
+  legs that never stand in a street. No house or tree stands under it. A tram, or an
+  elevated train without room for a loop, changes track before its last stop. A bus
+  turns on the junction.
+- **Bends:** part of a circle. Trams at least 10 m, elevated trains 14 m, metro tunnels
+  45 m where that fits. Two corners close to each other become one bend.
+- **Driving (decisions 186, 187):** everything speeds up and brakes slowly, about 1 metre
+  per second faster every second. A bus pulls in to the kerb at its stop.
 
 ## 8. Places and services (proposed)
 

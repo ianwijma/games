@@ -3,6 +3,15 @@
  * and gates. You always pass the same steps: the street, stairs, a hall, gates, stairs, a platform.
  * Plans M1 to M8 of docs/crime-or-die/research/26-stations-metro-and-elevated.md, section 10.
  */
+import {
+  type Box,
+  digPassage,
+  findPassage,
+  type Passage,
+  type Stairs,
+  type Wall,
+  wallsOf,
+} from "./corridors";
 import { clearFor, findChange } from "./metrochange";
 import type { Rng } from "./num";
 import { Build, HALF_METRO, mouthOf, onMap, PLATFORM, SIDES, span, stairLong } from "./stations";
@@ -12,8 +21,6 @@ import type { Kerbside, Span, Station, StationPlan, Terrain } from "./types";
 const HALF = HALF_METRO;
 /** The floor of a hall, right below the street. */
 const HALL = -5;
-/** From the middle of a track to the edge of the platform. */
-const EDGE = 1.8;
 /** The back wall of a platform at the side. */
 const BACK = 10.5;
 /** Rails this deep have no room for a hall above them. */
@@ -37,21 +44,11 @@ type Mouth = ReturnType<typeof mouthOf>;
 interface Exit {
   kerb: number;
   mouths: Mouth[];
+  /** Which side of which road. One stair there is enough. */
+  road: string;
 }
-/** A gap in the wall of a hall for a passage, and which way it looks. */
-interface Door {
-  a: number;
-  b: number;
-  na: number;
-  nb: number;
-}
-interface Room {
-  a: Span;
-  b: Span;
-  /** Metres along it where you are still in front of the gates. */
-  free: Span[];
-  doors: Door[];
-}
+/** A station has no more ways in than this, and two are never closer than so many metres. */
+const [MOST, APART] = [4, 18];
 
 const within = ([from, to]: Span, v: number, more = 0): boolean => v > from - more && v < to + more;
 
@@ -62,14 +59,13 @@ function gates(o: Build, a: number, b: Span, z: number, out: 1 | -1) {
   o.thing("gates", [a - 0.7, a + 0.7], [middle - half, middle + half], z);
   o.thing("fence", [a - 0.1, a + 0.1], [b[0], middle - half], z);
   o.thing("fence", [a - 0.1, a + 0.1], [middle + half, b[1]], z);
-  // In front of them, along the wall: where you buy a ticket, and where you see where to go.
-  o.put("machine", a + out * 2.6, b[0] + 0.7, z, 2.4, 0.9);
-  o.put("board", a + out * 2.6, b[1] - 0.3, z, 2.6, 0.3);
+  // Against that fence, so the walls are free for doors: where you buy a ticket, and where to go.
+  o.put("machine", a + out * 0.8, (b[0] + middle - half) / 2, z, 0.9, 2.4);
+  o.put("board", a + out * 0.5, (b[1] + middle + half) / 2, z, 0.3, 2.6);
 }
 
 class Digger {
   readonly o = new Build();
-  private readonly used = new Map<Door, number>();
   constructor(
     private readonly exits: Exit[],
     /** The floor of the hall, and of the platforms. */
@@ -88,69 +84,52 @@ class Digger {
     return span(start, foot);
   }
 
-  /** From the street into one of these rooms: stairs along the kerb, a corner, and a passage. */
-  enter(rooms: Room[], z: number, keep: (a: number, b: number) => boolean): number {
-    let count = 0;
-    for (const e of this.exits) if (this.exit(e, rooms, z, keep)) count++;
-    return count;
-  }
-
-  private exit(
-    e: Exit,
-    rooms: Room[],
-    z: number,
-    keep: (a: number, b: number) => boolean,
-  ): boolean {
-    let best: { m: Mouth; long: number; door: Door | null } | null = null;
-    let least = 150;
-    e.mouths.forEach((m, turned) => {
-      const deep = m.z - z;
-      if (deep < 2.8 || deep > 15) return;
-      const long = stairLong(deep);
-      const at = (d: number): [number, number] => [m.a + m.da * d, m.b + m.db * d];
-      const [foot, turn] = [at(long), at(long + 1.5)];
-      if (![at(long * 0.5), at(long * 0.75), foot, turn].every(([a, b]) => keep(a, b))) return;
-      const inside = rooms.find((r) => within(r.a, turn[0], 1) && within(r.b, turn[1], 1));
-      if (inside) {
-        // Right in the hall, in front of the gates. Or behind them, and that will not do.
-        const fits = inside.free.some((f) => within(f, turn[0], -1.4) && within(f, foot[0], 0.5));
-        if (fits && turned * 8 < least) [least, best] = [turned * 8, { m, long, door: null }];
-        return;
+  /**
+   * From the street into a hall, by one of these walls: stairs along the kerb, a small room, and a
+   * passage. `boxes` are where no passage may come. Says which walls got a door.
+   */
+  enter(walls: Wall[], boxes: Box[], z: number): Wall[] {
+    const used: Wall[] = [];
+    const roads = new Set<string>();
+    const open: Mouth[] = [];
+    for (const { kerb, mouths, road } of this.exits) {
+      const [first] = mouths as [Mouth, ...Mouth[]];
+      if (used.length >= MOST || roads.has(road)) continue;
+      if (open.some((o) => Math.abs(o.a - first.a) + Math.abs(o.b - first.b) < APART)) continue;
+      let best: { m: Mouth; stairs: Stairs; passage: Passage } | null = null;
+      let least = Infinity;
+      for (const [turned, m] of mouths.entries()) {
+        const deep = m.z - z;
+        if (deep < 2.8 || deep > 15) continue;
+        const long = stairLong(deep);
+        // A level bit after the stairs brings the room to a better spot.
+        for (const more of [0, 4, 8, 13]) {
+          const stairs: Stairs = {
+            at: [m.a + m.da * (long + more), m.b + m.db * (long + more)],
+            ua: -m.da,
+            ub: -m.db,
+            long: long + more,
+            up: deep,
+          };
+          const passage = findPassage(stairs, walls, boxes, this.o.ways, z);
+          if (!passage) continue;
+          const cost = passage.cost + turned * 8 + more * 1.3;
+          if (cost < least) [least, best] = [cost, { m, stairs, passage }];
+          break;
+        }
       }
-      for (const door of rooms.flatMap((r) => r.doors)) {
-        const [ea, eb] = [turn[0] - door.a, turn[1] - door.b];
-        const far = Math.sqrt(ea * ea + eb * eb);
-        const ahead = ea * door.na + eb * door.nb;
-        if (ahead < 1.4 || far > 105) continue;
-        // On without a sharp corner, straight at a door, and a door of your own: that is best.
-        const back = (ea * m.da + eb * m.db) / far;
-        const cost =
-          far +
-          (1 - ahead / far) * 24 +
-          (this.used.get(door) ?? 0) * 12 +
-          Math.max(0, back + 0.2) * 16 +
-          turned * 8;
-        if (cost < least) [least, best] = [cost, { m, long, door }];
-      }
-    });
-    // The assignments above happen in a callback, which the compiler does not follow.
-    const found = best as { m: Mouth; long: number; door: Door | null } | null;
-    if (!found) return false;
-    const { m, long, door } = found;
-    const at = (d: number): [number, number] => [m.a + m.da * d, m.b + m.db * d];
-    this.o.way("shaft", [...at(0), m.z], [...at(long), z], 1.8, e.kerb);
-    this.o.way("passage", [...at(long), z], [...at(long + 3.2), z], 3.2);
-    if (door) {
-      this.used.set(door, (this.used.get(door) ?? 0) + 1);
-      this.o.ways.push({
-        kind: "passage",
-        from: [...at(long + 1.5), z],
-        to: [door.a - door.na * 0.8, door.b - door.nb * 0.8, z],
-        wide: 3.4,
-        leads: e.kerb,
-      });
+      if (!best) continue;
+      roads.add(road);
+      open.push(best.m);
+      const { m, stairs, passage } = best;
+      const long = stairLong(m.z - z);
+      const foot = [m.a + m.da * long, m.b + m.db * long] as const;
+      this.o.way("shaft", [m.a, m.b, m.z], [...foot, z], 1.8, kerb);
+      if (stairs.long > long) this.o.way("passage", [...foot, z], [...stairs.at, z], 2.2);
+      digPassage(this.o, stairs, passage, z, kerb);
+      used.push(passage.wall);
     }
-    return true;
+    return used;
   }
 
   /** What stands on every platform: columns are up to the plan. */
@@ -169,22 +148,20 @@ class Digger {
   }
 }
 
-/** A hall in the middle of the station, open at both ends, with doors in its walls there. */
-function hallRoom(half: number, wide: number, gate: number): Room {
-  const middle = (gate + half) / 2;
-  return {
-    a: [-half, half],
-    b: [-wide, wide],
-    free: [
-      [gate, half],
-      [-half, -gate],
-    ],
-    doors: SIDES.flatMap((s): Door[] => [
-      { a: s * half, b: 0, na: s, nb: 0 },
-      { a: s * middle, b: wide, na: 0, nb: 1 },
-      { a: s * middle, b: -wide, na: 0, nb: -1 },
-    ]),
-  };
+/** Room for a passage from the gates to the first door, and from the last door to the corner. */
+const DOOR = 2.6;
+
+/**
+ * A hall in the middle of the station, with doors in front of the gates at both ends. Null when nobody
+ * can get in.
+ */
+function middleHall(d: Digger, half: number, wide: number, gate: number): Box | null {
+  const box: Box = { a: [-half, half], b: [-wide, wide] };
+  const sides = SIDES.map((s) => span(s * (gate + DOOR), s * (half - DOOR)));
+  if (d.enter(wallsOf(box, sides), [box], d.hall).length === 0) return null;
+  d.o.floor("hall", box.a, box.b, d.hall);
+  for (const s of SIDES) gates(d.o, s * gate, box.b, d.hall, s);
+  return box;
 }
 
 interface Plan {
@@ -195,46 +172,34 @@ interface Plan {
   split?: boolean;
 }
 
-const always = () => true;
-
 /** M1: no hall. A room with gates for each direction, on its own side of the road. */
 function twoDoors(exits: Exit[], tunnel: boolean): Plan | null {
   const z = SHALLOW + PLATFORM.metro.high;
   const d = new Digger(exits, z, z);
-  const rooms = SIDES.map(
-    (s): Room => ({
-      a: [-9, 9],
-      b: span(s * BACK, s * 17),
-      free: [[-9, 9]],
-      doors: [
-        { a: 9, b: s * 14.6, na: 1, nb: 0 },
-        { a: -9, b: s * 14.6, na: -1, nb: 0 },
-        { a: 4.5, b: s * 17, na: 0, nb: s },
-        { a: -4.5, b: s * 17, na: 0, nb: s },
-      ],
-    }),
-  );
-  const ways = SIDES.map((s, i) => {
+  const tracks: Box = { a: [-HALF - 4, HALF + 4], b: [-BACK, BACK] };
+  for (const s of SIDES) {
     // Everything of this side stays behind the back wall of its platform.
-    const own = exits.filter((e) => (e.mouths[0] as Mouth).b * s > 0);
-    const part = new Digger(own, z, z);
-    const count = part.enter(
-      [rooms[i] as Room],
+    const part = new Digger(
+      exits.filter((e) => (e.mouths[0] as Mouth).b * s > 0),
       z,
-      (a, b) => b * s > (Math.abs(a) < 9 ? 14 : 12.6),
+      z,
     );
+    const room: Box = { a: [-9, 9], b: span(s * BACK, s * 17) };
+    const walls = wallsOf(room, [[-6.4, 6.4]]).filter((w) => w.nb !== -s);
+    // At its ends the doors keep away from the platform.
+    for (const w of walls) if (w.nb === 0) w.b = span(s * 13.4, s * 14.8);
+    if (part.enter(walls, [room, tracks], z).length === 0) return null;
     d.o.ways.push(...part.o.ways);
-    return count;
-  });
-  if (ways.some((n) => n === 0)) return null;
+    d.o.floors.push(...part.o.floors);
+  }
   const { o } = d;
   for (const s of SIDES) {
     o.floor("platform", [-HALF, HALF], span(s * 4, s * BACK), z);
     o.floor("hall", [-9, 9], span(s * (BACK - 0.02), s * 17), z);
     o.thing("gates", [-2.75, 2.75], span(s * 11.4, s * 12.8), z);
     for (const t of SIDES) o.thing("fence", span(t * 2.75, t * 9), span(s * 12, s * 12.2), z);
-    o.put("machine", 6.4, s * 16.3, z, 2.4, 0.9);
-    o.put("board", -6.4, s * 16.7, z, 2.6, 0.3);
+    o.put("machine", 5.8, s * 12.8, z, 2.4, 0.9);
+    o.put("board", -5.8, s * 12.5, z, 2.6, 0.3);
     if (tunnel) {
       o.way("stairs", [30, s * 8.9, z], [39.2, s * 8.9, z - 4.4], 2);
     }
@@ -255,13 +220,11 @@ function sides(exits: Exit[], rails: number, hall: number): Plan | null {
   const d = new Digger(exits, hall, rails + PLATFORM.metro.high);
   const { o, floor } = d;
   const stairs = SIDES.map((s) => d.down(14, s * 8.4, 2.6))[0];
-  if (!stairs || d.enter([hallRoom(34, BACK, 26)], hall, always) === 0) return null;
+  if (!stairs || !middleHall(d, 38, BACK, 26)) return null;
   for (const s of SIDES) {
     o.floor("platform", [-HALF, HALF], span(s * 4, s * BACK), floor);
     o.row("column", s * 5.6, [-HALF + 4, HALF - 4], 6, floor, [0.6, 0.6]);
-    gates(o, s * 26, [-BACK, BACK], hall, s);
   }
-  o.floor("hall", [-34, 34], [-BACK, BACK], hall);
   o.put("kiosk", 0, -BACK + 1.6, hall, 12, 2.6);
   d.furnish(
     SIDES.map((s) => ({ b: s * (BACK - 0.3), wall: s })),
@@ -275,12 +238,10 @@ function island(exits: Exit[], rails: number, hall: number): Plan | null {
   const d = new Digger(exits, hall, rails + PLATFORM.metro.high);
   const { o, floor } = d;
   const stairs = d.down(11, 0, 4);
-  if (!stairs || d.enter([hallRoom(32, 9.2, 24)], hall, always) === 0) return null;
+  if (!stairs || !middleHall(d, 36, 9.2, 24)) return null;
   o.floor("platform", [-HALF, HALF], [-5, 5], floor);
-  o.floor("hall", [-32, 32], [-9.2, 9.2], hall);
   for (const s of SIDES) {
     o.row("column", s * 3, [-HALF + 4, HALF - 4], 6, floor, [0.6, 0.6]);
-    gates(o, s * 24, [-9.2, 9.2], hall, s);
     o.put("board", s * (HALF - 1.2), 0, floor, 0.3, 2.6);
   }
   o.put("kiosk", 0, 0, floor, 6, 2.6);
@@ -291,44 +252,26 @@ function island(exits: Exit[], rails: number, hall: number): Plan | null {
 
 /** M4: a high open vault over the platform, and a hall at one end or at both. */
 function endHalls(exits: Exit[], rails: number, hall: number): Plan | null {
-  const rooms = SIDES.map(
-    (s): Room => ({
-      a: span(s * 45, s * 62),
-      b: [-9.2, 9.2],
-      free: [span(s * 50, s * 62)],
-      doors: [
-        { a: s * 62, b: 0, na: s, nb: 0 },
-        { a: s * 57, b: 9.2, na: 0, nb: 1 },
-        { a: s * 57, b: -9.2, na: 0, nb: -1 },
-      ],
-    }),
-  );
   const long = stairLong(hall - rails - PLATFORM.metro.high);
   if (45 - long < 6) return null;
   const d = new Digger(exits, hall, rails + PLATFORM.metro.high);
   const { o, floor } = d;
   const taken: Span = [45 - long, 45];
-  let halls = 0;
+  const boxes = SIDES.map((s): Box => ({ a: span(s * 45, s * 64), b: [-9.2, 9.2] }));
+  const walls = SIDES.flatMap((s, i) =>
+    wallsOf(boxes[i] as Box, [span(s * (49 + DOOR), s * (64 - DOOR))], [s]),
+  );
+  // The high vault between the two halls is in the way too.
+  const used = d.enter(walls, [{ a: [-64, 64], b: [-9.2, 9.2] }], hall);
+  if (used.length === 0) return null;
   SIDES.forEach((s, i) => {
-    // Every exit goes to the hall on its own half.
-    const own = new Digger(
-      exits.filter((e) => (e.mouths[0] as Mouth).a * s > 0),
-      hall,
-      floor,
-    );
-    const count = own.enter(
-      [rooms[i] as Room],
-      hall,
-      (a, b) => Math.abs(a) > 47 || Math.abs(b) > 11,
-    );
-    if (count === 0) return;
-    halls++;
-    o.ways.push(...own.o.ways);
-    o.floor("hall", span(s * 45, s * 62), [-9.2, 9.2], hall);
+    // Without an exit there is no hall at that end.
+    if (!used.some((w) => w.a[0] * s > 0)) return;
+    const box = boxes[i] as Box;
+    o.floor("hall", box.a, box.b, hall);
     o.way("stairs", [s * 45, 0, hall], [s * (45 - long), 0, floor], 4);
-    gates(o, s * 49, [-9.2, 9.2], hall, s);
+    gates(o, s * 49, box.b, hall, s);
   });
-  if (halls === 0) return null;
   o.floor("platform", [-HALF, HALF], [-5, 5], floor);
   for (const s of SIDES) o.row("column", s * 3.2, [-HALF + 3.5, HALF - 3.5], 4, floor, [0.5, 0.5]);
   o.put("kiosk", 0, 0, floor, 6, 2.6);
@@ -344,14 +287,12 @@ function threePlatforms(exits: Exit[], rails: number, hall: number): Plan | null
   const middle = d.down(12, 0, 3);
   const outer = SIDES.map((s) => d.down(14, s * 10.5, 2.4))[0];
   if (!middle || !outer) return null;
-  if (d.enter([hallRoom(34, wide, 26)], hall, always) === 0) return null;
+  if (!middleHall(d, 38, wide, 26)) return null;
   o.floor("platform", [-HALF, HALF], [-4, 4], floor);
-  o.floor("hall", [-34, 34], [-wide, wide], hall);
   for (const s of SIDES) {
     o.floor("platform", [-HALF, HALF], span(s * 7.6, s * wide), floor);
     o.row("column", s * 2.4, [-HALF + 4, HALF - 4], 6, floor, [0.6, 0.6]);
     o.row("column", s * 8.8, [-HALF + 4, HALF - 4], 6, floor, [0.6, 0.6]);
-    gates(o, s * 26, [-wide, wide], hall, s);
   }
   o.put("kiosk", 0, 0, hall, 14, 4);
   d.furnish(
@@ -369,12 +310,10 @@ function pylons(exits: Exit[], rails: number, hall: number): Plan | null {
   const d = new Digger(exits, hall, rails + PLATFORM.metro.high);
   const { o, floor } = d;
   const stairs = d.down(8, 0, 5);
-  if (!stairs || d.enter([hallRoom(30, 8, 22)], hall, always) === 0) return null;
+  if (!stairs || !middleHall(d, 34, 8, 22)) return null;
   o.floor("platform", [-HALF, HALF], [-10, 10], floor);
-  o.floor("hall", [-30, 30], [-8, 8], hall);
   for (const s of SIDES) {
     o.row("pylon", s * 5.4, [-HALF + 2.5, HALF - 2.5], 6.25, floor, [3.2, 2.8]);
-    gates(o, s * 22, [-8, 8], hall, s);
     o.put("board", s * (HALF - 1.2), 0, floor, 0.3, 2.6);
   }
   d.furnish([{ b: 0 }], [stairs, [0, 4]]);
@@ -456,6 +395,7 @@ export function digStation(
     return {
       kerb: index,
       mouths: ([1, -1] as const).map((w) => mouthOf(draft, kerb, terrain, 3, w)),
+      road: `${kerb.block} ${Math.round(kerb.dx * 4)} ${Math.round(kerb.dy * 4)}`,
     };
   });
   const make: Partial<Record<StationPlan, () => Plan | null>> = {
@@ -504,15 +444,22 @@ export function digStation(
     used.set(w.kerb, made.split ? (w.from[1] > 0 ? 1 : -1) : 0);
   }
   const all = [upper];
-  for (const site of rest) all.push(lower(all, site));
+  for (const site of rest) {
+    const station = lower(all, site);
+    if (station) all.push(station);
+  }
   return all;
 }
 
-/** A line below others, with stairs down to it from one of those. */
-function lower(above: Station[], { base, depth }: Site): Station {
+/**
+ * A line below others, with stairs down to it from one of those. Null when no stairs fit between the
+ * trains: then this line does not stop here.
+ */
+function lower(above: Station[], { base, depth }: Site): Station | null {
   const change = findChange(above, base, depth);
-  const island = change?.island ?? false;
-  const made = below(depth, !island, change?.taken ?? []);
+  if (!change) return null;
+  const { island } = change;
+  const made = below(depth, !island, change.taken);
   const station: Station = {
     ...base,
     plan: island ? "below" : "below-sides",
@@ -523,9 +470,8 @@ function lower(above: Station[], { base, depth }: Site): Station {
     ways: made.build.ways,
     things: made.build.things,
   };
-  if (change) {
-    change.from.ways.push(...change.ways);
-    for (const s of [change.from, station]) clearFor(s, change.from, change.ways);
-  }
+  change.from.ways.push(...change.ways);
+  change.from.floors.push(...change.floors);
+  for (const s of [change.from, station]) clearFor(s, change.from, change.ways);
   return station;
 }

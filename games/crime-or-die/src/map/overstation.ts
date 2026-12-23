@@ -73,14 +73,15 @@ class Raiser {
     return true;
   }
 
-  /** A zebra from the pavement to the middle of the road. */
-  cross(s: 1 | -1, side: 1 | -1, a: number, to: number): boolean {
+  /** A zebra from the pavement to the middle of the road, up to a floor there or just to the street. */
+  cross(s: 1 | -1, side: 1 | -1, a: number, to: number, level?: number): boolean {
     const p = this.site.find(s * a, side);
     const b = side * (this.site.half + 1.2);
     if (!p || Math.abs(this.street(s * a, b)) > 1.2) return false;
     const kerb = this.exits.length;
     this.exits.push({ pavement: p, serves: 0 });
-    this.o.way("crossing", [s * a, b, this.street(s * a, b)], [s * a, side * to, 0.1], 4, kerb);
+    const z = level ?? this.street(s * a, 0) + 0.15;
+    this.o.way("crossing", [s * a, b, this.street(s * a, b)], [s * a, side * to, z], 4, kerb);
     return true;
   }
 
@@ -141,7 +142,7 @@ function streetHall(r: Raiser): Plan | null {
   if (Math.abs(r.street(22, 0) - r.street(-22, 0)) > 0.8) return null;
   const z = EXPRESS_HIGH + PLATFORM.express.high;
   const long = stairLong(z);
-  for (const s of SIDES) for (const side of SIDES) r.cross(s, side, 24.4, BACK - 1);
+  for (const s of SIDES) for (const side of SIDES) r.cross(s, side, 24.4, BACK - 1, 0.1);
   if (r.exits.length < 2) return null;
   o.floor("hall", [-22, 22], [-BACK, BACK], 0.1);
   for (const s of SIDES) {
@@ -169,7 +170,7 @@ function middle(r: Raiser): Plan | null {
   if (ends.length === 0) return null;
   o.floor("platform", [-HALF, HALF], [-4, 4], z);
   for (const s of ends) {
-    const low = r.street(s * 40, 0) + 0.15;
+    const low = r.street(s * 47, 0) + 0.15;
     const long = stairLong(z - low);
     o.floor("refuge", span(s * 39.98, s * 50), [-4, 4], low);
     o.way("stairs", [s * 40, 0, low], [s * (40 - long), 0, z], 3);

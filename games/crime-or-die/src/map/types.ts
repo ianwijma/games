@@ -357,7 +357,8 @@ export type Span = readonly [from: number, to: number];
 export type StationSpot = readonly [a: number, b: number, z: number];
 /** A level floor you can walk on. */
 export interface StationFloor {
-  kind: "platform" | "hall" | "refuge";
+  /** A landing is the small room between stairs and a passage. */
+  kind: "platform" | "hall" | "refuge" | "landing";
   a: Span;
   b: Span;
   z: number;
@@ -454,7 +455,24 @@ export interface TransitLine {
    * from the middle to each of the two tracks. In between it goes in a straight line. Empty for a bus.
    */
   rails: Float32Array;
+  /** How it turns round at the start of its path, and at the end. */
+  ends: readonly [LineEnd, LineEnd];
 }
+/**
+ * What happens where a line ends. Both directions have a track or a side of the road of their own, so
+ * everything has to get over to the other one.
+ * - `loop`: round to the other platform, below the ground or over the next block: x, y in pairs from the
+ *   track where it comes in to the track where it goes out, and how high the rails are. Over the ground
+ *   it stands on legs: x, y and its direction there, four numbers each.
+ * - `switch`: it leaves by the track it came in on, and changes over between these two distances.
+ * - `road`: it turns round on the junction. For a bus.
+ * - `sea`: it goes on to the next island.
+ */
+export type LineEnd =
+  | { kind: "loop"; path: Float32Array; high: number; legs: Float32Array }
+  | { kind: "switch"; from: number; to: number }
+  | { kind: "road" }
+  | { kind: "sea" };
 export const PART_STRIDE = 3;
 export const LEG_STRIDE = 5;
 export const RAIL_STRIDE = 3;

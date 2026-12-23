@@ -5,6 +5,7 @@
  */
 import {
   along,
+  floorOfLine,
   HALF_METRO as HALF,
   heightAt,
   holesIn,
@@ -19,6 +20,7 @@ import {
 import { Packer } from "./gl";
 import { WARM } from "./palette";
 import { SPOT_PROPS } from "./props";
+import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { type Inside, insideOf, shade } from "./stationlooks";
 import {
@@ -48,20 +50,29 @@ const CONCRETE: Colour = [104, 94, 118];
 const ROCK: Colour = [52, 46, 62];
 const BRONZE: Colour = [186, 138, 84];
 
+/** One floor below the street: -1 the halls and their passages, below that a floor per line. */
 export interface Below {
-  /** Tunnels and platforms. */
-  deep: Uint8Array<ArrayBuffer>;
-  /** Halls and the passages to the street. */
-  halls: Uint8Array<ArrayBuffer>;
+  floor: number;
+  data: Uint8Array<ArrayBuffer>;
 }
 
-export function undergroundSolids(t: Transit): Below {
-  const [deep, halls] = [new Solids(), new Solids()];
+export function undergroundSolids(t: Transit): Below[] {
+  const halls = new Solids();
+  const floors = new Map<number, Solids>();
+  /** The floor of a line: its tunnels and its platforms. */
+  const deepOf = (line: TransitLine): Solids => {
+    const floor = floorOfLine(line, t.lines);
+    const own = floors.get(floor) ?? new Solids();
+    floors.set(floor, own);
+    return own;
+  };
   t.lines.forEach((line, n) => {
     if (line.system !== "metro") return;
     const track = new Track(line);
     const stops = t.stations.filter((s) => s.line === n).map((s) => along(line.path, s.x, s.y));
-    tunnels(deep, track, stops, line.name === "X");
+    const deep = deepOf(line);
+    tunnels(deep, track, stops, line);
+    for (const end of line.ends) if (end.kind === "loop") loop(deep, end.path, end.high);
   });
   const metro = t.stations.filter((s) => t.lines[s.line]?.system === "metro");
   const stops = new Map<number, Station[]>();
@@ -72,14 +83,55 @@ export function undergroundSolids(t: Transit): Below {
     for (const s of group) {
       const colour = lineColour(t.lines[s.line] as TransitLine, t.lines);
       const look = insideOf(STATION_LOOKS.metro[s.look] ?? "clean", colour);
-      station(deep, halls, s, look, colour, areas);
+      const deep = deepOf(t.lines[s.line] as TransitLine);
+      /** Stairs to a line below this one belong to that line. */
+      const to = (z: number): Solids => {
+        const lower = group.find(
+          (o) => o !== s && Math.abs(o.ground + (o.floors[0]?.z ?? 0) - z) < 0.5,
+        );
+        return lower ? deepOf(t.lines[lower.line] as TransitLine) : deep;
+      };
+      station(deep, halls, s, look, colour, areas, to);
     }
   }
-  return { deep: deep.out.done(), halls: halls.out.done() };
+  return [
+    { floor: -1, data: halls.out.done() },
+    ...[...floors].map(([floor, s]) => ({ floor, data: s.out.done() })),
+  ];
+}
+
+/** The tunnel at the end of a line, round to the other platform. It has one track. */
+function loop(s: Solids, path: Float32Array, high: number) {
+  const track = new Track({ path, rails: Float32Array.of(0, high, 0, 1e5, high, 0) });
+  const spots = track.part(0, track.long);
+  /** Close to the station the two ends lie side by side, without a wall between them. */
+  const open = new Set(
+    spots.filter((p) =>
+      spots.some(
+        (o) => Math.abs(o.d - p.d) > 60 && Math.hypot(o.x - p.x, o.y - p.y) < ROOM * 2 + 0.6,
+      ),
+    ),
+  );
+  bar(s, spots, 0, [-0.3, 0], ROOM * 2, TRACK);
+  bar(s, spots, 0, [0, 0.12], 3.2, shade(TRACK, 0.72), PATTERN.ties);
+  for (const rail of [-0.7, 0.7]) bar(s, spots, rail, [0.12, 0.3], 0.2, RAIL);
+  // It leaves the station on the left and turns to the right, so the right wall is the inner one.
+  bar(s, spots, ROOM + 0.4, [0, WALL], 0.8, shade(CONCRETE, 0.8));
+  bar(s, spots, -ROOM - 0.4, [0, WALL], (p) => (open.has(p) ? 0 : 0.8), shade(CONCRETE, 0.8));
+  for (let d = 12; d < track.long; d += 24) {
+    const p = track.spot(d);
+    s.at(p.x, p.y, p.dx, p.dy, p.high).box(
+      [-0.5, 0.5],
+      [ROOM - 0.3, ROOM],
+      [2.2, 2.6],
+      WARM,
+      PATTERN.light,
+    );
+  }
 }
 
 /** The tunnels between the stations of a line. Before an island platform they spread. */
-function tunnels(s: Solids, track: Track, stops: number[], open: boolean) {
+function tunnels(s: Solids, track: Track, stops: number[], line: TransitLine) {
   const sorted = [...stops].sort((a, b) => a - b);
   let from = 0;
   for (const at of [...sorted, track.long + HALF]) {
@@ -112,9 +164,17 @@ function tunnels(s: Solids, track: Track, stops: number[], open: boolean) {
     }
     from = Math.max(from, at + HALF);
   }
-  // A wall where the line ends. The one to the next island goes on in the tunnel of that island.
-  for (const d of open ? [0] : [0, track.long]) {
-    const p = track.spot(d);
+  line.ends.forEach((end, n) => {
+    if (end.kind === "switch") {
+      const way = n === 0 ? 1 : -1;
+      const spots = track.part(end.from, end.to, 4);
+      const off = (p: Spot) => way * p.apart * overSwitch(line, p.d, way);
+      bar(s, spots, off, [0.01, 0.13], 3.2, shade(TRACK, 0.72), PATTERN.ties);
+      for (const rail of [-0.7, 0.7]) bar(s, spots, (p) => off(p) + rail, [0.12, 0.3], 0.2, RAIL);
+    }
+    // A wall where the line ends. A loop goes on from there, and so does the one to the next island.
+    if (end.kind !== "switch") return;
+    const p = track.spot(n === 0 ? 0 : track.long);
     const wide = p.apart + ROOM + 0.8;
     s.at(p.x, p.y, p.dx, p.dy, p.high).box(
       [-0.5, 0.5],
@@ -122,7 +182,7 @@ function tunnels(s: Solids, track: Track, stops: number[], open: boolean) {
       [0, WALL],
       shade(CONCRETE, 0.7),
     );
-  }
+  });
 }
 
 function station(
@@ -132,6 +192,8 @@ function station(
   look: Inside,
   line: Colour,
   areas: Area[],
+  /** Where stairs down to a height belong. */
+  to: (z: number) => Solids,
 ) {
   const platforms = o.floors.filter((f) => f.kind === "platform");
   const low = platforms[0]?.z ?? 0;
@@ -209,10 +271,11 @@ function station(
   }
   for (const w of o.ways) {
     if (w.kind !== "stairs" && w.kind !== "shaft") continue;
-    const top = Math.max(w.from[2], w.to[2]);
     const shaft = w.kind === "shaft";
-    // The stairs of a platform stay when you take the hall off.
-    stairs(shaft ? on(top - 0.1) : deep, o, w, {
+    // The stairs of a platform stay when you take the hall off. Those from the street go with it.
+    const foot = Math.min(w.from[2], w.to[2]);
+    const s = w.kerb !== undefined ? halls : to(o.ground + foot);
+    stairs(s, o, w, {
       step: shade(look.floor, 0.82),
       side: shaft ? shade(look.wall, 0.75) : line,
       high: shaft ? 1.7 : 1.05,
@@ -445,11 +508,12 @@ function special(
 }
 
 /** People on the platforms and in the halls, as pictures. Examples only, like those on the street. */
-export function waiting(t: Transit, terrain: Terrain): Below {
-  const out = { deep: new Packer(), halls: new Packer() };
+export function waiting(t: Transit, terrain: Terrain): Below[] {
+  const floors = new Map<number, Packer>();
   const look = SPOT_PROPS.person.sprites?.[0];
   for (const s of look ? t.stations : []) {
-    if (t.lines[s.line]?.system !== "metro") continue;
+    const line = t.lines[s.line];
+    if (line?.system !== "metro") continue;
     const low = s.floors.find((f) => f.kind === "platform")?.z ?? 0;
     s.floors.forEach((f, n) => {
       const pieces = piecesOf(f, holesIn(f, s.ways)).filter((p) => p.b[1] - p.b[0] > 1.4);
@@ -467,7 +531,9 @@ export function waiting(t: Transit, terrain: Terrain): Below {
         const [x, y] = onMap(s, a, b);
         const { colours, width, depth, cell } = look as NonNullable<typeof look>;
         const colour = colours[Math.floor(dice * 997) % colours.length] as Colour;
-        const to = f.z > low + 2.4 ? out.halls : out.deep;
+        const floor = f.z > low + 2.4 ? -1 : floorOfLine(line, t.lines);
+        const to = floors.get(floor) ?? new Packer();
+        floors.set(floor, to);
         // A picture stands on the ground where it is, a station on that of its middle.
         const high = s.ground + f.z + 1 - heightAt(terrain, x, y);
         to.f(x, y, Math.cos(angle), Math.sin(angle), width, depth, high, 0);
@@ -475,5 +541,5 @@ export function waiting(t: Transit, terrain: Terrain): Below {
       }
     });
   }
-  return { deep: out.deep.done(), halls: out.halls.done() };
+  return [...floors].map(([floor, p]) => ({ floor, data: p.done() }));
 }

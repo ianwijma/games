@@ -9,6 +9,7 @@ export { Ways } from "./network";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
 export {
+  floorOfLine,
   HALF_METRO,
   holesIn,
   inStation,
@@ -34,5 +35,5 @@ export {
   thingsOnLot,
 } from "./things";
 export { TRAM_HALF } from "./tramstop";
-export { along, DRIVE, STOP_LONG, systemsOf } from "./transit";
+export { along, DRIVE, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";

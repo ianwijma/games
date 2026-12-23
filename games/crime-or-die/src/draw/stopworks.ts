@@ -4,16 +4,16 @@ import { CONCRETE, STEEL, WARM } from "./palette";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { OVER, type Over, STREET, type Street, shade } from "./stationlooks";
 import { areasOf, edgesOf, plank, rims, slab, stairs, thing, wall, zebra } from "./stationparts";
+import type { Floor } from "./transit";
 
 const YELLOW: Colour = [236, 186, 70];
 /** The pavement, and a road that is raised for a tram: the same as the ground, a bit lighter. */
 const PAVEMENT: Colour = [104, 88, 116];
 const RAISED: Colour = [128, 88, 92];
 
-/** `big` you see from far away, `small` only from close by. */
+/** An elevated station. Everything goes to the floor it is on, so you can take off what lies above. */
 export function overStation(
-  big: Solids,
-  small: Solids,
+  floors: [Floor, Floor, Floor, Floor],
   o: Station,
   line: Colour,
   terrain: Terrain,
@@ -22,8 +22,12 @@ export function overStation(
   const up = (x: number, y: number) => heightAt(terrain, x, y);
   const at = (s: Solids, z = 0) => s.at(o.x, o.y, o.dx, o.dy, o.ground + z);
   const areas = areasOf(o);
+  const deck = Math.max(...o.floors.filter((f) => f.kind === "platform").map((f) => f.z));
+  /** The street, a hall above it, the platforms, or the roofs and the bridge over the trains. */
+  const on = (z: number): Floor => floors[z > deck + 1.9 ? 3 : z > deck - 1.2 ? 2 : z > 2.5 ? 1 : 0];
 
   for (const f of o.floors) {
+    const { big, small } = on(f.z);
     if (f.kind === "refuge") {
       slab(small, o, f, 0.6, shade(CONCRETE, 0.95), PATTERN.tiles);
       continue;
@@ -47,12 +51,14 @@ export function overStation(
       const b = Math.sign(middle) * 6.4;
       const [x, y] = onMap(o, a, b);
       const foot = up(x, y) - o.ground;
-      at(big).box([a - 0.35, a + 0.35], [b - 0.35, b + 0.35], [foot, f.z - 0.4], look.frame);
+      const post = at(floors[0].big);
+      post.box([a - 0.35, a + 0.35], [b - 0.35, b + 0.35], [foot, f.z - 0.4], look.frame);
     }
   }
   for (const a of areas) {
     if (Math.abs(a.z0 - a.z1) > 0.1 || a.floor?.kind === "refuge") continue;
     const high = a.z0 - o.ground;
+    const { big, small } = on(high);
     if (a.way) {
       plank(big, o, a.way, shade(look.floor, 0.95), look.pattern, 0.4);
       // A post under the end of the bridge, on the pavement.
@@ -60,7 +66,8 @@ export function overStation(
       const [x, y] = onMap(o, pa, pb);
       if (a.way.wide > 2.5 && Math.abs(pb) > 8) {
         const foot = up(x, y) - o.ground;
-        at(big).box([pa - 0.35, pa + 0.35], [pb - 0.35, pb + 0.35], [foot, high - 0.4], look.frame);
+        const post = at(floors[0].big);
+        post.box([pa - 0.35, pa + 0.35], [pb - 0.35, pb + 0.35], [foot, high - 0.4], look.frame);
       }
     }
     const hall = a.floor?.kind === "hall";
@@ -74,17 +81,20 @@ export function overStation(
     }
   }
   for (const w of o.ways) {
+    const small = floors[0].small;
     if (w.kind === "crossing") zebra(small, o, w, up);
     if (w.kind !== "stairs") continue;
-    stairs(big, o, w, { step: look.stair, side: look.frame, high: 1.1, thick: 0.14 });
+    // Stairs belong to the floor they start on. Those to the bridge over the trains go with it.
+    const [foot, top] = [Math.min(w.from[2], w.to[2]), Math.max(w.from[2], w.to[2])];
+    stairs(on(top > deck + 1.9 ? top : foot).big, o, w, { step: look.stair, side: look.frame, high: 1.1, thick: 0.14 });
     if (w.kerb === undefined) continue;
     // The sign at the foot of the stairs, in the colour of the line.
     const [a, b, z] = w.from;
-    const on = Math.sign(a - w.to[0]);
+    const sign = a + Math.sign(a - w.to[0]) * 0.8;
     const p = at(small, z);
-    p.box([a + on * 0.8 - 0.1, a + on * 0.8 + 0.1], [b - 0.1, b + 0.1], [0, 2.6], STEEL);
+    p.box([sign - 0.1, sign + 0.1], [b - 0.1, b + 0.1], [0, 2.6], STEEL);
     p.box(
-      [a + on * 0.8 - 0.4, a + on * 0.8 + 0.4],
+      [sign - 0.4, sign + 0.4],
       [b - 0.55, b + 0.55],
       [2.6, 3.4],
       line,
@@ -93,6 +103,7 @@ export function overStation(
   }
   const things = { frame: look.frame, seat: [150, 108, 70] as Colour, line, wall: look.wall };
   for (const t of o.things) {
+    const { big, small } = on(t.z);
     if (t.kind === "roof") roof(big, o, [t.a, t.b], t.z, look, line);
     else if (t.kind === "column") {
       at(small, t.z).box(t.a, t.b, [0, 3.2], look.frame);

@@ -4,6 +4,7 @@
  */
 import { polyAt } from "./lots";
 import { cos, hash, noise, sin, TAU, unit } from "./num";
+import { overheadOf } from "./overhead";
 import { area, areaIn, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
 import {
@@ -208,8 +209,8 @@ function each(
   }
 }
 
-/** How many metres of kerb stay free to each side of the middle of a stop. */
-const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 12 };
+/** How many metres of kerb stay free to each side of the middle of a stop. A bus has to pull in. */
+const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 17 };
 
 /** The length of a parking place along the kerb, and how wide a car is, in metres. */
 const PLACE = 6;
@@ -284,7 +285,11 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
           dx = cos(angle);
           dy = sin(angle);
         }
-        emit(kind, ax + ux * along - uy * off, ay + uy * along + ux * off, dx, dy, dice, zone);
+        const [x, y] = [ax + ux * along - uy * off, ay + uy * along + ux * off];
+        // A car fits below the railway, a tree does not.
+        const tree = thing.setting === "street-trees";
+        if (tree && overheadOf(transit).over(x, y, 1, 0, thing.size, thing.size)) return;
+        emit(kind, x, y, dx, dy, dice, zone);
         return;
       }
     });
@@ -340,6 +345,7 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
   const oy = p.y[0] as number;
   const paths = pathsOf(island, lot);
   const dented = !isRound(p);
+  const overhead = overheadOf(island.transit);
   for (const kind of kinds) {
     // A tree keeps its crown off the path too, or a forest would hide its own trails.
     const thing = THINGS[kind] as ThingKind;
@@ -370,6 +376,8 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
         const y = oy + ((p.y[t] as number) - oy) * u + ((p.y[t + 1] as number) - oy) * v;
         // Where a lot has a dent, a triangle can lie partly outside it.
         if (dented && !holds(p, x, y)) continue;
+        // Nor does a tree grow through the railway.
+        if (thing.size > 4 && overhead.over(x, y, 1, 0, thing.size, thing.size)) continue;
         if (b >= 0) {
           const dx = x - at(BUILDING.x);
           const dy = y - at(BUILDING.y);

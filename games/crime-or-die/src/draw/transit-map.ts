@@ -151,12 +151,12 @@ export function drawStopSigns(
   c: CanvasRenderingContext2D,
   all: Transit[],
   to: ToScreen,
-  /** `level`: the setting "Look at". Without the halls there are no exits to see. */
-  at: { height: number; wide: number; high: number; level: string },
+  /** `floor`: the one you look at. On the platforms of the metro there are no exits to see. */
+  at: { height: number; wide: number; high: number; floor: number },
 ) {
-  const { height, wide, high, level } = at;
-  const under = level !== "street";
-  const exits = level !== "platforms";
+  const { height, wide, high, floor } = at;
+  const under = floor < 0;
+  const exits = floor > -2;
   if (height > (under ? 1600 : 340)) return;
   c.textBaseline = "middle";
   c.textAlign = "left";

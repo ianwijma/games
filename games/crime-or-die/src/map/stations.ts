@@ -4,19 +4,20 @@
  * `overstation.ts` and `tramstop.ts`. They come from docs/crime-or-die/research/26 and 27.
  */
 import { clamp } from "./num";
+import { DEEPEST } from "./settings";
 import { heightAt } from "./terrain";
-import {
-  type Kerbside,
-  type Span,
-  type Station,
-  type StationFloor,
-  type StationSpot,
-  type StationThing,
-  type StationWay,
-  type System,
-  type Terrain,
-  type Transit,
-  type TransitLine,
+import type {
+  Kerbside,
+  Span,
+  Station,
+  StationFloor,
+  StationSpot,
+  StationThing,
+  StationWay,
+  System,
+  Terrain,
+  Transit,
+  TransitLine,
 } from "./types";
 
 /** Half the length of a platform, and how high it lies above the rails. */
@@ -271,11 +272,21 @@ export const stationAt = (t: Transit, stop: number, line: number): Station | und
   t.stations.find((s) => s.stop === stop && s.line === line) ??
   (t.lines[line]?.system === "metro" ? undefined : t.stations.find((s) => s.stop === stop));
 
-/** Metro lines each lie at a depth of their own, so they pass over and under each other. */
-export function depthOf(line: TransitLine, lines: TransitLine[]): number {
+/** How many metro lines lie above this one. Each has a depth of its own, so they never meet. */
+function layerOf(line: TransitLine, lines: TransitLine[]): number {
   const metros = lines.filter((l) => l.system === "metro");
   const own = metros.filter((l) => l.name !== "X").indexOf(line);
   const sea = metros.some((l) => l.name === "X") ? 1 : 0;
   // The line to the next island lies as deep on both sides of the water, right below the first one.
-  return -11 - 5 * (line.name === "X" ? 1 : own <= 0 ? 0 : sea + own);
+  return line.name === "X" ? 1 : own <= 0 ? 0 : sea + own;
+}
+
+/** How deep the rails of a metro line lie below the street. */
+export const depthOf = (line: TransitLine, lines: TransitLine[]): number =>
+  -11 - 5 * layerOf(line, lines);
+
+/** On which floor you see what drives on a line. See `LEVELS`. */
+export function floorOfLine(line: TransitLine, lines: TransitLine[]): number {
+  if (line.system === "metro") return Math.max(DEEPEST, -2 - layerOf(line, lines));
+  return line.system === "express" ? 2 : 0;
 }

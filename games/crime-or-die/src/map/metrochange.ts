@@ -2,20 +2,32 @@
  * Where metro lines meet: the stairs from one line to the one below it. Every way is tried and checked
  * against the trains and the platforms of all lines there, because they pass over and under each other.
  */
+import {
+  type Box,
+  digPassage,
+  findPassage,
+  LEAST,
+  type Stairs,
+  TO_ROOM,
+  wallsOf,
+} from "./corridors";
 import { HALF_METRO, inStation, onMap, SIDES, stairLong, TRAIN } from "./stations";
-import type { Span, Station, StationSpot, StationWay } from "./types";
+import type { Span, Station, StationFloor, StationSpot, StationWay } from "./types";
 
 type Base = Pick<Station, "x" | "y" | "dx" | "dy" | "ground">;
 export interface Change {
   /** The station the stairs start in. `ways` are in its own metres. */
   from: Station;
   ways: StationWay[];
+  floors: StationFloor[];
   /** The lower line has one platform between its tracks, instead of one on both sides. */
   island: boolean;
   /** Metres along the lower platform, from its middle, where the stairs are. */
   taken: Span[];
 }
 
+/** The back wall of a platform beside the tracks. */
+const WALL = 10.5;
 /** Tracks of the lower line for an island and for two platforms, and the height of the platform. */
 const LOWER = { island: 6.8, sides: 2.2, high: 1 };
 /** Room over a train for the stairs themselves, and below the tracks for someone who walks there. */
@@ -94,23 +106,54 @@ function across(from: Station, above: Station[], base: Base, depth: number): Cha
   if (steep < 0.36) return null;
   const top = from.rails + LOWER.high;
   const foot = depth + LOWER.high;
-  const start = 12.5 / steep;
+  const platforms: Box = { a: [-HALF_METRO - 4, HALF_METRO + 4], b: [-WALL, WALL] };
+  // Doors in the back wall, but not behind the stairs that come down from the hall.
+  const stairs = from.ways.flatMap((w) =>
+    w.kind === "stairs" && w.to[2] === top ? [Math.abs(w.from[0]), Math.abs(w.to[0])] : [],
+  );
+  const [first, last] = [Math.min(...stairs, 14), Math.max(...stairs, 14)];
+  const free: Span[] = [
+    [-first + 3.4, first - 3.4],
+    [last + 3.4, HALF_METRO - 5],
+    [5 - HALF_METRO, -last - 3.4],
+  ];
+  const walls = wallsOf(platforms, free.filter(([p, q]) => q > p), []);
   for (const long of [stairLong(top - foot), (top - foot) * 1.75]) {
-    if (start + long > HALF_METRO - 3) continue;
-    const ways = SIDES.flatMap((side): StationWay[] => {
-      const way = s * side > 0 ? 1 : -1;
-      const spot = (d: number, z: number): StationSpot => [c * way * d, s * way * d, z];
-      const a = Math.max(-9, Math.min(9, spot(9.4 / steep, top)[0]));
-      const both: StationWay[] = [
-        { kind: "passage", from: [a, side * 9.4, top], to: spot(start + 0.4, top), wide: 4 },
-        { kind: "shaft", from: spot(start, top), to: spot(start + long, foot), wide: 3.6 },
-      ];
-      const blocked = both.some((w) => above.some((o) => hits(from, w, o, o !== from)));
-      return blocked ? [] : both;
-    });
-    // One of the two is enough: they come out on the same platform.
-    if (ways.length === 0) continue;
-    return { from, ways, island: true, taken: [[start, start + long]] };
+    // As close as a passage and its room fit, or a bit further along the lower platform.
+    const least = (WALL + LEAST) / steep + TO_ROOM;
+    for (const start of [least, least + 3, least + 6, least + 10]) {
+      if (start + long > HALF_METRO - 3) continue;
+      const change: Change = { from, ways: [], floors: [], island: true, taken: [] };
+      for (const side of SIDES) {
+        const way = s * side > 0 ? 1 : -1;
+        const spot = (d: number, z: number): StationSpot => [c * way * d, s * way * d, z];
+        const shaft: StationWay = {
+          kind: "shaft",
+          from: spot(start, top),
+          to: spot(start + long, foot),
+          wide: 3.6,
+        };
+        const down: Stairs = {
+          at: [shaft.from[0], shaft.from[1]],
+          ua: c * way,
+          ub: s * way,
+          long,
+          up: top - foot,
+        };
+        const own = walls.filter((w) => w.nb === side);
+        const built = [...from.ways, ...change.ways];
+        const passage = findPassage(down, own, [platforms], built, top);
+        if (!passage) continue;
+        const dug = { floors: [], ways: [shaft] } as Pick<Change, "floors" | "ways">;
+        digPassage(dug, down, passage, top);
+        if (dug.ways.some((w) => above.some((o) => hits(from, w, o, o !== from)))) continue;
+        change.ways.push(...dug.ways);
+        change.floors.push(...dug.floors);
+        change.taken.push([start, start + long]);
+      }
+      // One of the two is enough: they come out on the same platform.
+      if (change.ways.length > 0) return change;
+    }
   }
   return null;
 }
@@ -153,7 +196,7 @@ function inside(from: Station, above: Station[], base: Base, depth: number): Cha
           );
           if (free.length < (island ? 1 : 2)) continue;
           least = cost;
-          best = { from, ways: free, island, taken: [[0, 16]] };
+          best = { from, ways: free, floors: [], island, taken: [[0, 16]] };
         }
       }
     }

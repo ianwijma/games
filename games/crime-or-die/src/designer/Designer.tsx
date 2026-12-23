@@ -11,6 +11,7 @@ import {
   BUILDING_STRIDE,
   type City,
   type FromLink,
+  floorOf,
   fromQuery,
   GENERATOR_VERSION,
   type Label,
@@ -28,6 +29,7 @@ import { type Picked, StopBoard, stopAt } from "./board";
 import { Groups } from "./controls";
 import { attachHands, limitZoom, zoomAt } from "./hands";
 import { Icons } from "./icons";
+import { FollowBar, type Followed, Lift, levelsOf } from "./lift";
 import { Menu, NamePopup, SurePopup } from "./popups";
 import { Scores, type Tour, TourBar } from "./scores";
 import {
@@ -183,6 +185,8 @@ function Studio({ link }: { link: FromLink }) {
   /** The stop whose information board is open. */
   const [board, setBoard] = useState<Picked | null>(null);
   const [trip, setTrip] = useState<Trip | null>(null);
+  /** What the camera stays with. */
+  const [followed, setFollowed] = useState<Followed | null>(null);
   /** Plans trips over this map. Made when someone plans the first one. */
   const trips = useRef<Trips | null>(null);
   /** What a tap on the map does: it opens a board, or fills in a trip. */
@@ -245,6 +249,22 @@ function Studio({ link }: { link: FromLink }) {
     saveTimer.current = setTimeout(() => window.history.replaceState(null, "", linkFor()), 350);
   }, [linkFor]);
 
+  /** Stops following. Says whether there was something to let go of. */
+  const letGo = useCallback((): boolean => {
+    const v = view.current;
+    if (!v?.follow) return false;
+    v.follow = null;
+    setFollowed(null);
+    saveSoon();
+    return true;
+  }, [saveSoon]);
+
+  /** The floors of this map. The city only changes together with `info`. */
+  const levels = useMemo(
+    () => levelsOf(info ? (city.current?.islands.map((i) => i.transit) ?? []) : []),
+    [info],
+  );
+
   const run = useCallback(
     (settings: Settings, history: "push" | "keep", fit: boolean, sure = false) => {
       const v = view.current;
@@ -254,6 +274,7 @@ function Studio({ link }: { link: FromLink }) {
         setHeavy({ settings, history, fit, warning });
         return;
       }
+      letGo();
       worker.current?.terminate();
       const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
       worker.current = w;
@@ -313,7 +334,7 @@ function Studio({ link }: { link: FromLink }) {
       };
       w.postMessage(settings);
     },
-    [linkFor, saveSoon],
+    [linkFor, saveSoon, letGo],
   );
 
   // The canvas, the first map and the drawing loop. Runs once.
@@ -335,7 +356,7 @@ function Studio({ link }: { link: FromLink }) {
     const height = Number(first["view-height"]);
     if (height > 0) v.camera = { x: Number(first["view-x"]), y: Number(first["view-y"]), height };
     run(first, "keep", height <= 0);
-    const stop = attachHands(el, v, saveSoon, (x, y) => tapped.current(x, y));
+    const stop = attachHands(el, v, saveSoon, (x, y) => tapped.current(x, y), letGo);
     // A phone can take the graphics memory back from a page in the background. The address holds
     // everything, so starting over brings the same map back.
     const lost = (e: Event) => e.preventDefault();
@@ -379,7 +400,7 @@ function Studio({ link }: { link: FromLink }) {
       if (signs.current) {
         const now = latest.current;
         // Those icons stand for places on the street.
-        const places = now["show-places"] !== false && now["show-level"] === "street";
+        const places = now["show-places"] !== false && floorOf(now) >= 0;
         const lines = now["show-transit"] === true;
         icons.draw(signs.current, v, {
           places,
@@ -424,7 +445,7 @@ function Studio({ link }: { link: FromLink }) {
       v.clear();
       view.current = null;
     };
-  }, [first, run, saveSoon]);
+  }, [first, run, saveSoon, letGo]);
 
   // Back and forward in the browser are undo and redo.
   useEffect(() => {
@@ -522,6 +543,7 @@ function Studio({ link }: { link: FromLink }) {
     return camera;
   };
   const lookAt = (camera: Camera | null) => {
+    letGo();
     if (camera && view.current) view.current.camera = camera;
     saveSoon();
   };
@@ -584,6 +606,16 @@ function Studio({ link }: { link: FromLink }) {
     const v = view.current;
     // Only once the whole map is there: the board shows the island too.
     if (!v || !city.current) return;
+    // On something that moves: the camera goes with it. Up close a finger can be anywhere on it.
+    const reach = Math.max(18, (6 * v.canvas.clientHeight) / v.camera.height);
+    const ride = trip ? null : v.rideUnder(px, py, reach);
+    if (ride) {
+      v.follow = ride;
+      setBoard(null);
+      setTour(null);
+      setFollowed(v.rideTitle(ride));
+      return;
+    }
     const found = stopAt(v, px, py, latest.current["show-transit"] === true);
     if (trip) {
       const s = found && v.transit[found.island]?.stops[found.stop];
@@ -617,6 +649,7 @@ function Studio({ link }: { link: FromLink }) {
     saveSoon();
   };
   const showAll = () => {
+    letGo();
     view.current?.showAll();
     saveSoon();
   };
@@ -624,6 +657,7 @@ function Studio({ link }: { link: FromLink }) {
   const startTest = () => {
     const v = view.current;
     if (!v) return;
+    letGo();
     const back = { ...v.camera };
     v.showAll();
     const all = { ...v.camera, height: limitZoom(v, v.camera.height) };
@@ -975,7 +1009,7 @@ function Studio({ link }: { link: FromLink }) {
           className="cod-names"
           ref={names}
           // Under the ground the stations have their own signs.
-          hidden={values["show-names"] !== true || values["show-level"] !== "street"}
+          hidden={values["show-names"] !== true || floorOf(values) < 0}
           aria-hidden="true"
         >
           {labels.map((l) => (
@@ -1011,11 +1045,9 @@ function Studio({ link }: { link: FromLink }) {
           <button
             type="button"
             title="Look below the street, at the stations of the metro"
-            aria-pressed={values["show-level"] !== "street"}
+            aria-pressed={floorOf(values) < 0}
             disabled={!info}
-            onClick={() =>
-              change("show-level", values["show-level"] === "street" ? "metro" : "street")
-            }
+            onClick={() => change("show-level", floorOf(values) < 0 ? "all" : "metro")}
           >
             Metro
           </button>
@@ -1032,6 +1064,14 @@ function Studio({ link }: { link: FromLink }) {
             Trip
           </button>
         </div>
+        {info && (
+          <Lift
+            levels={levels}
+            value={String(values["show-level"])}
+            onChange={(value) => change("show-level", value)}
+          />
+        )}
+        {followed && <FollowBar ride={followed} onStop={letGo} />}
         <div className="cod-status">
           {busy ? (
             <>

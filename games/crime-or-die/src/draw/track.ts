@@ -4,6 +4,8 @@ import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** A spot on a line: where, which way it runs, how high the rails are and how far apart the tracks. */
 export interface Spot {
+  /** Metres from the start of the line. */
+  d: number;
   x: number;
   y: number;
   dx: number;
@@ -66,6 +68,7 @@ export class Track {
     const len = Math.hypot(ex, ey) || 1;
     const [high, apart] = this.lie(d);
     return {
+      d,
       x: this.px(lo * 2) + ex * t,
       y: this.py(lo * 2) + ey * t,
       dx: ex / len,

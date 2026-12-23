@@ -5,7 +5,14 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import { lineColour } from "../draw/transit";
 import type { CityView } from "../draw/view";
-import { type BoardLine, boardOf, type Island, type System, type TransitLine } from "../map/index";
+import {
+  type BoardLine,
+  boardOf,
+  floorOf,
+  type Island,
+  type System,
+  type TransitLine,
+} from "../map/index";
 
 /** A stop on the map of the page: which island, and which of its stops. */
 export interface Picked {
@@ -27,7 +34,7 @@ const WORDS: Record<System, string> = {
 /** The stop under a finger, when it is one you can see there. */
 export function stopAt(view: CityView, px: number, py: number, lines: boolean): Picked | null {
   const { height } = view.camera;
-  const under = view.look["show-level"] !== "street";
+  const under = floorOf(view.look) < 0;
   let best: Picked | null = null;
   let least = 26;
   view.transit.forEach((t, island) => {

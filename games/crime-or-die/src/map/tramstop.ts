@@ -61,7 +61,7 @@ function furnish(
 }
 
 /** Two platforms outside the tracks. On a wide road the cars pass behind them. */
-function besideTracks(site: TramSite, wide: number, shelter: boolean): Build {
+function besideTracks(wide: number, shelter: boolean): Build {
   const o = new Build();
   const back = TRAM_HALF + wide;
   for (const side of SIDES) {
@@ -79,7 +79,7 @@ function besideTracks(site: TramSite, wide: number, shelter: boolean): Build {
 
 function boulevard(site: TramSite): Build | null {
   if (site.half < 12) return null;
-  const o = besideTracks(site, 3.3, true);
+  const o = besideTracks(3.3, true);
   for (const s of SIDES) wayOut(o, s, site, [TRAM_HALF, TRAM_HALF + 3.3]);
   // Nobody runs across the rails between two trams.
   o.thing("fence", [-HALF, HALF], [-0.06, 0.06], 0);
@@ -89,7 +89,7 @@ function boulevard(site: TramSite): Build | null {
 function thin(site: TramSite): Build | null {
   if (site.half < 8) return null;
   const wide = Math.min(2.3, site.half - TRAM_HALF - 3);
-  const o = besideTracks(site, wide, false);
+  const o = besideTracks(wide, false);
   for (const s of SIDES) wayOut(o, s, site, [TRAM_HALF, TRAM_HALF + wide]);
   return o;
 }
@@ -199,7 +199,7 @@ function lineEnd(site: TramSite): Build | null {
   if (s === 0 || (site.clear[s < 0 ? 0 : 1] as number) < HALF + RAMP + ZEBRA + 1) return null;
   const wide = site.half < 12 ? Math.min(2.3, site.half - TRAM_HALF - 3) : 3.3;
   if (wide < 1.5) return null;
-  const o = besideTracks(site, wide, site.half >= 12);
+  const o = besideTracks(wide, site.half >= 12);
   wayOut(o, s, site, [TRAM_HALF, TRAM_HALF + wide]);
   for (const side of SIDES) o.put("buffer", s * (HALF + 3.4), side * APART.tram, 0, 0.8, 2.2);
   return o;

@@ -7,7 +7,7 @@ import { titleOf } from "./board";
 import type { Point } from "./extras";
 import { Ways } from "./network";
 import { holds, type Poly } from "./poly";
-import { along, DRIVE, facing, pieceOf } from "./transit";
+import { along, DRIVE, facing, pieceOf, rideTime } from "./transit";
 import type { City, Island, TransitLine, TransitStop } from "./types";
 
 /** Metres per second on foot, from map.md section 9. */
@@ -145,7 +145,7 @@ export class Trips {
         });
       });
       lines.forEach((line, l) => {
-        const { speed, wait } = DRIVE[line.system];
+        const { wait } = DRIVE[line.system];
         const every = island.transit.every[line.system];
         for (const way of [1, -1]) {
           const ride = line.stops.map((stop, k) => {
@@ -160,7 +160,7 @@ export class Trips {
           for (let k = 0; k + 1 < ride.length; k++) {
             const metres = Math.abs((at[l]?.[k + 1] as number) - (at[l]?.[k] as number));
             const [a, b] = way > 0 ? [ride[k], ride[k + 1]] : [ride[k + 1], ride[k]];
-            this.join(a, b, metres / speed + wait);
+            this.join(a, b, rideTime(line.system, metres) + wait);
           }
         }
       });
@@ -179,7 +179,7 @@ export class Trips {
         const [ax, ay] = line.path.slice(-2) as unknown as Point;
         const [bx, by] = other.path.slice(-2) as unknown as Point;
         const metres = rest + between({ x: ax, y: ay }, { x: bx, y: by });
-        const cost = metres / DRIVE[line.system].speed + DRIVE[line.system].wait;
+        const cost = rideTime(line.system, metres) + DRIVE[line.system].wait;
         this.join(
           inside.get(key(i, l, last, 1)),
           inside.get(key(o, m, other.stops.length - 1, -1)),
@@ -413,12 +413,12 @@ export class Trips {
         const [lo, hi] = [Math.min(from, to), i === now.island && i === off.island ? 0 : Infinity];
         paths.push(pieceOf(path, lo, Math.max(from, to, hi)));
       }
-      const { speed, wait } = DRIVE[line.system];
+      const { wait } = DRIVE[line.system];
       const every = land(now.island).island.transit.every[line.system];
       let seconds = 0;
       for (let n = k; n < e; n++) {
         const edge = this.edges[chain[n] as number]?.find((o) => o.to === chain[n + 1]);
-        seconds += edge?.cost ?? wait + 300 / speed;
+        seconds += edge?.cost ?? wait + rideTime(line.system, 300);
       }
       out.push({
         kind: "ride",

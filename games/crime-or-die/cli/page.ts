@@ -1,7 +1,7 @@
 /** The page the CLI drives: makes a city, takes pictures of it and glues them together. */
 import { type Camera, CityView } from "../src/draw/index";
 import { drawStopSigns, drawTransit } from "../src/draw/transit-map";
-import { makeCity, type Settings } from "../src/map/index";
+import { floorOf, makeCity, type Settings } from "../src/map/index";
 
 export interface Picture {
   label: string;
@@ -44,10 +44,10 @@ const cod = {
     const to = (x: number, y: number) => view.toScreen(x, y);
     const { height } = view.camera;
     if (view.look["show-transit"] === true) drawTransit(c, view.transit, to, height);
-    const level = String(view.look["show-level"]);
+    const floor = floorOf(view.look);
     // Pictures of the street stay clean. Under the ground the signs belong to the picture.
-    if (level !== "street") {
-      drawStopSigns(c, view.transit, to, { height, wide: out.width, high: out.height, level });
+    if (floor < 0) {
+      drawStopSigns(c, view.transit, to, { height, wide: out.width, high: out.height, floor });
     }
     return out;
   },

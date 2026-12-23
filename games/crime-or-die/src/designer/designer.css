@@ -465,6 +465,94 @@
 .cod-designer .cod-zoom button[aria-pressed="true"] {
   border-color: var(--amber);
 }
+/* The lift: up and down through the floors of the map. */
+.cod-lift {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  width: 72px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(29 22 41 / 0.92);
+  translate: 0 -50%;
+}
+.cod-lift p {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.cod-lift span {
+  display: grid;
+  gap: 3px;
+}
+.cod-lift i {
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: #6d6084;
+}
+.cod-lift i[data-below] {
+  background: #44395a;
+}
+.cod-lift i[data-on] {
+  background: var(--amber);
+}
+.cod-designer .cod-lift button {
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 16px;
+}
+.cod-designer .cod-lift button:disabled {
+  opacity: 0.3;
+}
+/* Which vehicle the camera stays with. */
+.cod-follow {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  translate: -50% 0;
+}
+.cod-follow b {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #170f24;
+}
+.cod-follow p {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.25;
+}
+.cod-follow span {
+  color: var(--soft);
+  font-size: 13px;
+}
+.cod-designer .cod-follow button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
 .cod-designer .cod-ends {
   display: flex;
   align-items: center;
@@ -1070,13 +1158,17 @@
     max-height: 190px;
   }
   /* Below All and Street, over the full width. */
-  .cod-tour {
+  .cod-tour,
+  .cod-follow {
     top: 66px;
     right: 12px;
     left: 12px;
+    width: auto;
+    max-width: none;
     translate: none;
   }
-  .cod-tour p {
+  .cod-tour p,
+  .cod-follow p {
     flex: 1;
   }
 }

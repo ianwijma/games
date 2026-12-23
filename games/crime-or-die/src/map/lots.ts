@@ -11,6 +11,7 @@ import { layPeak, wildLot } from "./hilltop";
 import { cityRadiusAt, type Plan } from "./islands";
 import { layLandmark } from "./landmarks";
 import { atan2, clamp, Rng } from "./num";
+import { overheadOf } from "./overhead";
 import { layPark, parkRules } from "./parks";
 import { type Candidate, choosePlaces, JOBS } from "./places";
 import {
@@ -237,6 +238,7 @@ export function buildLots(
   const coast = coasts[plan.index] as Coast;
   const sea = new Land(coasts, plan.index);
   const { blocks, waters } = ground;
+  const overhead = overheadOf(ground.transit);
   const shoreDice = new Rng(seed, 43, plan.index);
   dressShore(extras, settings, coast, bridges, waters, sea, plan.airport, shoreDice);
   layHarbour(extras, settings, coast, bridges, waters, sea, new Rng(seed, 44, plan.index));
@@ -288,6 +290,8 @@ export function buildLots(
     }
     const x = u * ux - v * uy;
     const y = u * uy + v * ux;
+    // The railway turns round over this lot. It stays open, like the ones under a real viaduct.
+    if (overhead.over(x, y, ux, uy, width, deep)) return false;
     const dx = x - plan.x;
     const dy = y - plan.y;
     const far = Math.sqrt(dx * dx + dy * dy) / cityRadiusAt(plan, atan2(dy, dx)) / middle;
@@ -355,6 +359,7 @@ export function buildLots(
     if (land.x.length < 3) continue;
     verge(kerb, zone);
     const raise: Raise = (x, y, ux, uy, width, depth, height, design) => {
+      if (overhead.over(x, y, ux, uy, width, depth)) return;
       buildings.push(x, y, ux, uy, width, depth, height, dress.next(), 0);
       const kind = DESIGNS.findIndex((d) => d.name === design);
       kinds.push(kind);

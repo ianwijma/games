@@ -2,9 +2,11 @@
  * Step 5c: trams, elevated trains, the metro and buses. All but the metro run over the main roads.
  * The numbers come from docs/crime-or-die/research/22 and 23, the rules from map.md section 7.
  */
-import { bendy, type Point } from "./extras";
+import { type Drive, drivable } from "./bends";
+import type { Point } from "./extras";
 import { cityRadiusAt, type Plan } from "./islands";
 import { Kerbs } from "./kerbs";
+import { layEnds, toPath } from "./lineends";
 import { digStation, type Site } from "./metrostation";
 import { closest, Ways } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
@@ -31,14 +33,53 @@ import {
 } from "./types";
 
 /**
- * Metres per second between stops, and seconds at a stop. A bus is the slowest: it stands in the
- * traffic. How often one comes is a setting: see `Transit.every`.
+ * Metres per second between stops, how much faster it gets in every second, and seconds at a stop. A
+ * bus is the slowest: it stands in the traffic. How often one comes is a setting: see `Transit.every`.
  */
-export const DRIVE: Record<System, { speed: number; wait: number }> = {
-  tram: { speed: 11, wait: 9 },
-  express: { speed: 18, wait: 12 },
-  metro: { speed: 20, wait: 12 },
-  bus: { speed: 9, wait: 8 },
+export const DRIVE: Record<System, { speed: number; gain: number; wait: number }> = {
+  tram: { speed: 11, gain: 1, wait: 9 },
+  express: { speed: 18, gain: 1, wait: 12 },
+  metro: { speed: 20, gain: 1.1, wait: 12 },
+  bus: { speed: 9, gain: 1, wait: 8 },
+};
+
+/** How fast it gets on a ride of this length, and how many seconds it takes to get there. */
+function topOf(system: System, metres: number): [speed: number, ramp: number] {
+  const { speed, gain } = DRIVE[system];
+  // Between two stops close to each other it has to brake before it is at full speed.
+  const top = Math.min(speed, Math.sqrt(Math.max(0, metres) * gain));
+  return [top, top / gain];
+}
+
+/** Seconds from standing still at one stop to standing still at the next. */
+export function rideTime(system: System, metres: number): number {
+  const [top, ramp] = topOf(system, metres);
+  return top > 0 ? metres / top + ramp : 0;
+}
+
+/**
+ * How far it is after so many seconds. Heavy things start slowly, get up to speed, and brake just as
+ * gently before the next stop.
+ */
+export function rideAt(system: System, metres: number, seconds: number): number {
+  const [top, ramp] = topOf(system, metres);
+  if (top <= 0) return 0;
+  const all = metres / top + ramp;
+  const t = clamp(seconds, 0, all);
+  /** Metres in the first seconds, when the speed goes up like an S. */
+  const start = (s: number) => {
+    const u = s / ramp;
+    return top * ramp * (u * u * u - (u * u * u * u) / 2);
+  };
+  if (t < ramp) return start(t);
+  if (t > all - ramp) return metres - start(all - t);
+  return start(ramp) + top * (t - ramp);
+}
+/** How wide a bend is. Trams get round tight street corners, an elevated train needs more room. */
+const BENDS: Record<Exclude<System, "metro">, Drive> = {
+  tram: { spare: TRAM_HALF + 0.2, least: 10, most: 26 },
+  express: { spare: 1, least: 14, most: 34 },
+  bus: { spare: 1, least: 8, most: 11 },
 };
 /** How long a stop is, in metres. */
 export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro: 110, bus: 14 };
@@ -273,6 +314,9 @@ class Planner {
       const long = lengthOf(line.path);
       line.rails = railsOf(line.path, long, halts, line.system, high, this.o.terrain);
     });
+    const stationsOf = (n: number) =>
+      (lines[n] as TransitLine).stops.flatMap((stop) => stationAt(transit, stop, n) ?? []);
+    layEnds(lines, stationsOf, this.o.blocks, this.o.terrain);
     return transit;
   }
 
@@ -702,14 +746,12 @@ class Planner {
     }
 
     // --- The line itself, with a bend on every corner ---
-    const reach = system === "tram" ? 24 : system === "express" ? 30 : 12;
-    const spare = system === "tram" ? TRAM_HALF + 0.2 : 1;
-    const points = bendy(
-      way.map((k): Point => [ways.x(k), ways.y(k)]),
-      (i) => {
-        const half = Math.min(halfOf(pieces[i - 1] as number), halfOf(pieces[i] as number));
-        return clamp((1.414 * half - spare) / 0.414, 9, reach);
-      },
+    const points = drivable(
+      way.map((k, i) => ({
+        at: [ways.x(k), ways.y(k)],
+        half: Math.min(...[pieces[i - 1], pieces[i]].map((e) => (e === undefined ? 99 : halfOf(e)))),
+      })),
+      BENDS[system],
     );
     const whole = Float32Array.from(points.flat());
     // The rails stop at the buffers of the first and the last stop.
@@ -732,12 +774,23 @@ class Planner {
       const [p, q] = [Math.max(a, start) - start, Math.min(b, stopAt) - start];
       if (q > p) parts.push(p, q, half);
     };
+    // The line cuts the corners off, so it is a bit shorter than the roads.
+    const shorter = lengthOf(whole) / Math.max(1, total);
     let from = 0;
     way.forEach((k, i) => {
       const wide = cross[i] as number;
-      if (wide === 0) return;
-      const d = along(whole, ways.x(k), ways.y(k));
-      part(from, d - wide, halfOf(pieces[Math.max(0, i - 1)] as number));
+      const half = halfOf(pieces[Math.max(0, i - 1)] as number);
+      if (wide === 0) {
+        // No crossing, but the road can get wider or narrower here.
+        const next = pieces[i];
+        if (next === undefined || halfOf(next) === half) return;
+        const d = along(whole, ways.x(k), ways.y(k), (at[i] as number) * shorter);
+        part(from, d, half);
+        from = Math.max(from, d);
+        return;
+      }
+      const d = along(whole, ways.x(k), ways.y(k), (at[i] as number) * shorter);
+      part(from, d - wide, half);
       part(Math.max(from, d - wide), d + wide, 0);
       from = d + wide;
     });
@@ -749,9 +802,10 @@ class Planner {
       stops: mine.map((m) => m.stop),
       parts: Float32Array.from(parts),
       rails: new Float32Array(0),
+      ends: [{ kind: "road" }, { kind: "road" }],
       ...(to === undefined ? {} : { to }),
     };
-    if (system === "express") line.legs = this.legs(way, pieces, at, cross);
+    if (system === "express") line.legs = this.legs(path, way, pieces, at, cross);
     // A tram that was here before stops at the new stops on the track they share.
     for (const o of system === "bus" ? [] : this.shared) {
       if (o.line.system !== system) continue;
@@ -782,8 +836,17 @@ class Planner {
     return false;
   }
 
-  /** Where the legs under an elevated railway stand: every 28 m or so, never on a crossing. */
-  private legs(way: number[], pieces: number[], at: number[], cross: number[]): Float32Array {
+  /**
+   * Where the legs under an elevated railway stand: every 28 m or so, never on a crossing, and not where
+   * the railway cuts a corner.
+   */
+  private legs(
+    path: Float32Array,
+    way: number[],
+    pieces: number[],
+    at: number[],
+    cross: number[],
+  ): Float32Array {
     const out: number[] = [];
     const total = at[at.length - 1] as number;
     const free: [number, number][] = [];
@@ -822,7 +885,7 @@ class Planner {
           found = own;
           break;
         }
-        out.push(...found);
+        if (toPath(path, found[0], found[1]).off < found[4] - 0.5) out.push(...found);
       }
     }
     return Float32Array.from(out);
@@ -980,7 +1043,13 @@ class Planner {
       const kerbs = this.beside.flatMap((kerb, index) =>
         kerb.stop === stop ? [{ kerb, index }] : [],
       );
-      this.stations.push(...digStation(sites, kerbs, terrain, this.art, before, used));
+      const dug = digStation(sites, kerbs, terrain, this.art, before, used);
+      this.stations.push(...dug);
+      // A line for which there is no room goes through without stopping.
+      this.lines.forEach((line, l) => {
+        if (line.system !== "metro" || dug.some((o) => o.line === l)) return;
+        line.stops = line.stops.filter((n) => n !== stop);
+      });
     }
     // Only where there are stairs, there is a sign on the pavement.
     const moved = new Map<number, number>();
@@ -1044,17 +1113,20 @@ class Planner {
       stops,
       parts: new Float32Array(0),
       rails: new Float32Array(0),
+      ends: [{ kind: "road" }, { kind: "road" }],
       ...(out ? { to: out.to } : {}),
     });
   }
 
-  /** Stairs down on the pavements round a junction, on both sides of the roads. */
+  /**
+   * Where stairs down can come on the pavements round a junction, on both sides of the roads. More
+   * than there will be: the station takes those it can reach with a decent passage.
+   */
   private entrances(k: number): Pavement[] {
     const found: Pavement[] = [];
     const roads = [...this.ways.of(k)];
     for (const side of [1, -1]) {
       for (const e of roads) {
-        if (found.length >= 4) break;
         const o = this.ways.other(e, k);
         const len = (this.ways.long[e] as number) || 1;
         const [dx, dy] = [
@@ -1062,12 +1134,11 @@ class Planner {
           (this.ways.y(o) - this.ways.y(k)) / len,
         ];
         const half = (this.o.widths[this.ways.road(e)] as number) / 2;
-        for (const d of [26, 34, 44, 58]) {
+        for (const d of [26, 34, 44, 58, 72]) {
           const [x, y] = [this.ways.x(k) + dx * d, this.ways.y(k) + dy * d];
           const kerb = this.kerbs.beside(x, y, dx, dy, side, half, 9);
-          if (!kerb || [...found, ...this.beside].some((f) => near(f, kerb) < 16)) continue;
+          if (!kerb || this.beside.some((f) => near(f, kerb) < 16)) continue;
           found.push({ system: "metro", ...kerb });
-          break;
         }
       }
     }
@@ -1403,14 +1474,21 @@ export function pieceOf(path: Float32Array, from: number, to: number): Float32Ar
   return Float32Array.from(out);
 }
 
-/** How far along a line the spot on it closest to x, y lies, in metres. */
-export function along(path: Float32Array, x: number, y: number): number {
-  let [best, least, run] = [0, Infinity, 0];
+/**
+ * How far along a line the spot on it closest to x, y lies, in metres. A line can pass the same spot
+ * twice: with `about` it is the time it does so around that distance.
+ */
+export function along(path: Float32Array, x: number, y: number, about?: number): number {
+  let [best, least, run] = [about ?? 0, Infinity, 0];
   for (let i = 0; i + 3 < path.length; i += 2) {
     const [ax, ay] = [path[i] as number, path[i + 1] as number];
     const [ex, ey] = [(path[i + 2] as number) - ax, (path[i + 3] as number) - ay];
     const len = Math.sqrt(ex * ex + ey * ey);
     if (len === 0) continue;
+    if (about !== undefined && (run + len < about - 150 || run > about + 150)) {
+      run += len;
+      continue;
+    }
     const t = clamp(((x - ax) * ex + (y - ay) * ey) / (len * len), 0, 1);
     const [dx, dy] = [ax + ex * t - x, ay + ey * t - y];
     const d = dx * dx + dy * dy;
@@ -1422,6 +1500,22 @@ export function along(path: Float32Array, x: number, y: number): number {
 
 /** Half of the straight piece at every station: a platform never lies in a bend. */
 const STRAIGHT = 62;
+
+/** A bend in a tunnel should be at least this wide, in metres. */
+const WIDE = 45;
+
+/** The radius of the tightest bend in a line of spots. */
+function tightest(points: Point[]): number {
+  let least = Infinity;
+  for (let i = 1; i + 1 < points.length; i++) {
+    const [[px, py], [x, y], [qx, qy]] = points.slice(i - 1, i + 2) as [Point, Point, Point];
+    const [ax, ay, bx, by] = [x - px, y - py, qx - x, qy - y];
+    const long = Math.sqrt(ax * ax + ay * ay) + Math.sqrt(bx * bx + by * by);
+    const angle = Math.abs(atan2(ax * by - ay * bx, ax * bx + ay * by));
+    if (long > 0.1 && angle > 0.001) least = Math.min(least, long / 2 / angle);
+  }
+  return least;
+}
 
 /**
  * A smooth line through all these spots, straight at each of them but the last `loose` ones. Also: how
@@ -1448,7 +1542,27 @@ function flowing(
     const last = i + 1 >= n - loose ? 0 : flat;
     const [bx, by] = [ex - qx * last, ey - qy * last];
     const long = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-    const steps = Math.max(2, Math.round(long / 30));
+    const steps = Math.max(4, Math.round(long / 16));
+    /** The way between the two straight ends. With more swing it leaves wider and comes in wider. */
+    const curve = (swing: number): Point[] =>
+      Array.from({ length: steps }, (_, k): Point => {
+        const t = (k + 1) / steps;
+        const [t2, t3] = [t * t, t * t * t];
+        const [h0, h1, h2, h3] = [2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, 3 * t2 - 2 * t3, t3 - t2];
+        const pull = long * swing;
+        return [
+          ax * h0 + px * pull * h1 + bx * h2 + qx * pull * h3,
+          ay * h0 + py * pull * h1 + by * h2 + qy * pull * h3,
+        ];
+      });
+    // Between two stations that look away from each other the train needs a wide turn.
+    let best = { points: [] as Point[], round: -1 };
+    for (const swing of [1, 1.35, 1.7, 2.1, 2.6]) {
+      const points = curve(swing);
+      const round = tightest([[sx, sy], [ax, ay], ...points, [ex, ey]]);
+      if (round > best.round) best = { points, round };
+      if (round >= WIDE) break;
+    }
     let run = at[i] as number;
     const to = (x: number, y: number) => {
       const [lx, ly] = [path[path.length - 2] as number, path[path.length - 1] as number];
@@ -1458,15 +1572,7 @@ function flowing(
       path.push(x, y);
     };
     to(ax, ay);
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      const [t2, t3] = [t * t, t * t * t];
-      const [h0, h1, h2, h3] = [2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, 3 * t2 - 2 * t3, t3 - t2];
-      to(
-        ax * h0 + px * long * h1 + bx * h2 + qx * long * h3,
-        ay * h0 + py * long * h1 + by * h2 + qy * long * h3,
-      );
-    }
+    for (const p of best.points) to(...p);
     to(ex, ey);
     at.push(run);
   }

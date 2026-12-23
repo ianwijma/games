@@ -187,7 +187,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"VA5DWA"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"J3DXQB"`);
   });
 
   test("every zone is there, close to its share", () => {
@@ -1350,7 +1350,7 @@ describe("roads and transit", () => {
 
   test("under the ground every metro station has room for its platforms, and a map without has none", () => {
     const solids = (city: City) =>
-      city.islands.flatMap((i) => Object.values(undergroundSolids(i.transit)));
+      city.islands.flatMap((i) => undergroundSolids(i.transit).map((f) => f.data));
     const city = makeCity({ ...small, ...ALL });
     for (const { transit } of bigOnes(city)) {
       for (const line of transit.lines.filter((l) => l.system === "metro")) {

@@ -17,6 +17,7 @@ import {
 } from "../map/index";
 import { Packer } from "./gl";
 import { CONCRETE, GLASS, PAPER, STEEL, WARM } from "./palette";
+import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { overStation, tramStop } from "./stopworks";
 import { bar, beside, type Spot, Track } from "./track";
@@ -65,6 +66,8 @@ const [TRACK, BAY] = [5, 6];
 const [PAVED, GRASS, BARE] = [0, 1, 2];
 /** Metres from the middle to each track, on a street where the two lie next to each other. */
 const APART = 1.68;
+/** A bed of its own for the tram is at least this long, in metres. */
+const SHORT = 30;
 
 /** Tracks and bus places, flat on the road: first the strips, then all rails on top of them. */
 export function trackMesh(t: Transit): Uint8Array<ArrayBuffer> {
@@ -103,7 +106,8 @@ export function trackMesh(t: Transit): Uint8Array<ArrayBuffer> {
       const track = new Track(line);
       for (let i = 0; i < line.parts.length; i += PART_STRIDE) {
         const [from, to, half] = partOf(line, i);
-        const ground = half === 0 ? BARE : half > 12 ? GRASS : PAVED;
+        // Between two crossings close to each other the rails just lie in the road.
+        const ground = half === 0 || to - from < SHORT ? BARE : half > 12 ? GRASS : PAVED;
         if (to - from < 0.5 || (rails === 0 && ground === BARE)) continue;
         const spots = track.part(from, to, 12);
         if (rails === 0) {
@@ -117,12 +121,20 @@ export function trackMesh(t: Transit): Uint8Array<ArrayBuffer> {
           strip(spots, from, 1.3, [TRACK, ground, rails], (p) => side * p.apart, APART);
         }
       }
+      if (rails === 0) continue;
+      line.ends.forEach((e, n) => {
+        if (e.kind !== "switch") return;
+        const way = n === 0 ? 1 : -1;
+        const over = (p: Spot) => way * p.apart * overSwitch(line, p.d, way);
+        strip(track.part(e.from, e.to, 3), e.from, 1.3, [TRACK, PAVED, rails], over, APART);
+      });
     }
   }
   for (const k of t.kerbs) {
     if (k.system !== "bus") continue;
     // Next to the kerb, so half of it lies to the right of the kerb.
     const at = (a: number): Spot => ({
+      d: a,
       x: k.x + k.dx * a + k.dy * 1.75,
       y: k.y + k.dy * a - k.dx * 1.75,
       dx: k.dx,
@@ -141,15 +153,23 @@ const partOf = (line: TransitLine, i: number) =>
 const RUST: Colour = [96, 74, 84];
 const GIRDER: Colour = [74, 92, 104];
 
-/** `big` you see from far away: the elevated railway. `small` is the rest. */
+/** What stands on one floor. `big` you see from far away: the elevated railway. `small` is the rest. */
+export class Floor {
+  readonly big = new Solids();
+  readonly small = new Solids();
+  constructor(readonly floor: number) {}
+}
+
+/** Everything you see from the street up, per floor: 0 the street, 1 halls, 2 trains, 3 roofs. */
 export function transitSolids(
   t: Transit,
   terrain: Terrain,
-): Record<"big" | "small", Uint8Array<ArrayBuffer>> {
+): { floor: number; big: Uint8Array<ArrayBuffer>; small: Uint8Array<ArrayBuffer> }[] {
   const up = (x: number, y: number) => heightAt(terrain, x, y);
-  const [big, small] = [new Solids(), new Solids()];
+  const floors = [0, 1, 2, 3].map((n) => new Floor(n)) as [Floor, Floor, Floor, Floor];
+  const { small } = floors[0];
   t.lines.forEach((line, n) => {
-    if (line.system === "express") viaduct(big, line, t.stations, up);
+    if (line.system === "express") viaduct(floors[2].big, floors[0].big, line, t.stations, up);
     if (line.system !== "tram") return;
     // Poles between the tracks with an arm to both sides. The wires are too thin to see.
     const track = new Track(line);
@@ -161,6 +181,8 @@ export function transitSolids(
       for (let k = 0; k <= parts; k++) {
         const p = track.spot(from + 2 + ((to - from - 4) * k) / parts);
         if (stops.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 30)) continue;
+        // Nor in the switch, or a tram would drive through it.
+        if (line.ends.some((e) => e.kind === "switch" && p.d > e.from && p.d < e.to)) continue;
         const s = small.at(p.x, p.y, p.dx, p.dy, up(p.x, p.y));
         s.box([-0.14, 0.14], [-0.14, 0.14], [0, 6.2], STEEL);
         s.box([-0.09, 0.09], [-p.apart - 0.95, p.apart + 0.95], [5.7, 5.9], STEEL);
@@ -170,7 +192,7 @@ export function transitSolids(
   for (const o of t.stations) {
     const line = t.lines[o.line] as TransitLine;
     const colour = lineColour(line, t.lines);
-    if (line.system === "express") overStation(big, small, o, colour, terrain);
+    if (line.system === "express") overStation(floors, o, colour, terrain);
     else if (line.system === "tram") tramStop(small, o, colour, terrain);
     else entrances(small, o, colour);
   }
@@ -184,12 +206,50 @@ export function transitSolids(
     s.box([-2.2, 2.2], [-0.7, 0.85], [2.4, 2.6], [84, 92, 122]);
     s.box([-2.05, 2.05], [-0.55, 0.7], [2.6, 2.66], [116, 134, 168]);
   }
-  return { big: big.out.done(), small: small.out.done() };
+  return floors.map((f) => ({ floor: f.floor, big: f.big.out.done(), small: f.small.out.done() }));
+}
+
+/** The rails of a switch, from one track to the other. */
+function switches(s: Solids, line: TransitLine, track: Track, z: readonly [number, number]) {
+  line.ends.forEach((e, n) => {
+    if (e.kind !== "switch") return;
+    const way = n === 0 ? 1 : -1;
+    const spots = track.part(e.from, e.to, 4);
+    for (const rail of [-0.7, 0.7]) {
+      const off = (p: Spot) => way * p.apart * overSwitch(line, p.d, way) + rail;
+      bar(s, spots, off, z, 0.18, [178, 170, 182]);
+    }
+  });
+}
+
+/** The loop at the end of an elevated line: one track on single legs, over the next block. */
+function overLoop(
+  s: Solids,
+  below: Solids,
+  { path, high, legs }: { path: Float32Array; high: number; legs: Float32Array },
+  up: (x: number, y: number) => number,
+) {
+  const track = new Track({ path, rails: Float32Array.of(0, high, 0, 1e5, high, 0) });
+  const spots = track.part(0, track.long);
+  bar(s, spots, 0, [-0.5, -0.2], 3.7, RUST, PATTERN.ties);
+  for (const rail of [-0.7, 0.7]) bar(s, spots, rail, [-0.2, 0], 0.18, [178, 170, 182]);
+  for (const side of [-2, 2]) bar(s, spots, side, [-1.2, 0.5], 0.4, GIRDER);
+  for (let i = 0; i < legs.length; i += 4) {
+    const [x, y, dx, dy] = legs.subarray(i, i + 4) as unknown as [number, number, number, number];
+    const ground = up(x, y);
+    const top = high - ground - 1.2;
+    below.at(x, y, dx, dy, ground);
+    below.box([-0.5, 0.5], [-0.5, 0.5], [0, top], GIRDER);
+    below.box([-0.9, 0.9], [-0.9, 0.9], [0, 0.7], CONCRETE);
+    s.at(x, y, dx, dy, ground).box([-0.45, 0.45], [-2.4, 2.4], [top - 0.7, top + 0.1], GIRDER);
+  }
 }
 
 /** The steel railway over the road. Before an island platform its two tracks part. */
 function viaduct(
   s: Solids,
+  /** Its legs stand on the street. */
+  below: Solids,
   line: TransitLine,
   stations: Station[],
   up: (x: number, y: number) => number,
@@ -211,6 +271,8 @@ function viaduct(
       GIRDER,
     );
   }
+  switches(s, line, track, [-0.2, 0]);
+  for (const end of line.ends) if (end.kind === "loop") overLoop(s, below, end, up);
   // Over a hall there is no room for beams that hang down, so there they stand up.
   const halls = stations
     .filter((o) => o.plan === "hall-below")
@@ -246,13 +308,18 @@ function viaduct(
     const p = track.spot(along(line.path, x, y));
     const ground = up(x, y);
     const top = p.high - ground - 1.6;
-    s.at(x, y, dx, dy, ground);
+    below.at(x, y, dx, dy, ground);
     for (const b of [-half, half]) {
-      s.box([-0.45, 0.45], [b - 0.45, b + 0.45], [0, top], GIRDER);
-      s.box([-0.8, 0.8], [b - 0.8, b + 0.8], [0, 0.7], CONCRETE);
+      below.box([-0.45, 0.45], [b - 0.45, b + 0.45], [0, top], GIRDER);
+      below.box([-0.8, 0.8], [b - 0.8, b + 0.8], [0, 0.7], CONCRETE);
     }
-    const wide = Math.max(half, p.apart + 2.1) + 0.5;
-    s.box([-0.5, 0.5], [-wide, wide], [top - 0.9, top + 0.1], GIRDER);
+    // Close to a bend the tracks do not lie in the middle of the road.
+    const off = (p.y - y) * dx - (p.x - x) * dy;
+    const beam: [number, number] = [
+      Math.min(-half, off - p.apart - 2.1) - 0.5,
+      Math.max(half, off + p.apart + 2.1) + 0.5,
+    ];
+    s.at(x, y, dx, dy, ground).box([-0.5, 0.5], beam, [top - 0.9, top + 0.1], GIRDER);
   }
 }
 

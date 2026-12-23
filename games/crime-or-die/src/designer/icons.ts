@@ -5,7 +5,7 @@
 import { CELL, COLUMNS, cellOf, drawSprites, type Picture } from "../draw/sprites";
 import { drawJourney, drawStopSigns, drawTransit } from "../draw/transit-map";
 import type { CityView } from "../draw/view";
-import type { PlaceKind } from "../map/index";
+import { floorOf, type PlaceKind } from "../map/index";
 import type { Tour } from "./scores";
 import type { Trip } from "./trip";
 
@@ -50,10 +50,10 @@ export class Icons {
     const [wide, high] = [canvas.clientWidth, canvas.clientHeight];
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const { x, y, height } = view.camera;
-    const level = String(view.look["show-level"]);
+    const floor = floorOf(view.look);
     const counts = [view.places.length, view.transit.length];
     const spots = [trip?.from?.x, trip?.from?.y, trip?.to?.x, trip?.to?.y, trip?.journey?.seconds];
-    const parts = [...counts, signs, level, tour?.check.name, tour?.at, ...spots];
+    const parts = [...counts, signs, floor, tour?.check.name, tour?.at, ...spots];
     const now = [on, lines, wide, high, sharp, x, y, height, ...parts].join();
     if (now === this.last) return;
     this.last = now;
@@ -74,7 +74,7 @@ export class Icons {
         height,
         wide,
         high,
-        level,
+        floor,
       });
     }
     // The spots of a rule of the score: rings, and a bigger one round where you are.

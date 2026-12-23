@@ -34,13 +34,15 @@ const TAP = 7;
 
 /**
  * Starts listening. `moved` is called after every change of the camera, `tapped` when someone points
- * at a spot on the screen without dragging. Returns how to stop.
+ * at a spot on the screen without dragging. `grabbed` comes first of all, as soon as the map is touched:
+ * when it says true, that touch was only to let go of something. Returns how to stop.
  */
 export function attachHands(
   canvas: HTMLCanvasElement,
   view: CityView,
   moved: () => void,
   tapped: (x: number, y: number) => void,
+  grabbed: () => boolean,
 ): () => void {
   const fingers = new Map<number, { x: number; y: number }>();
   /** Where the only finger went down, until it drags or a second one comes. */
@@ -52,7 +54,8 @@ export function attachHands(
   const down = (e: PointerEvent) => {
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, spot(e));
-    touch = fingers.size === 1 && e.button === 0 ? spot(e) : null;
+    const letGo = grabbed();
+    touch = fingers.size === 1 && e.button === 0 && !letGo ? spot(e) : null;
   };
   const move = (e: PointerEvent) => {
     const before = fingers.get(e.pointerId);
@@ -98,6 +101,7 @@ export function attachHands(
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const go = KEYS[e.key];
     if (go) {
+      grabbed();
       view.camera.x += go[0] * view.camera.height * 0.08;
       view.camera.y += go[1] * view.camera.height * 0.08;
     } else if (e.key === "+" || e.key === "=" || e.key === "-") {
