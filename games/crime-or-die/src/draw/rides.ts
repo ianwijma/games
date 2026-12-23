@@ -223,7 +223,7 @@ export class Rides implements Timetable {
       };
       const timeOf = (number: number, now: number) => this.timeOf(s, number, now);
       const own = { id, kind: system, long: cars * long, wide, count: s.count, round: s.round };
-      return [{ ...own, legs, phases: s.phases, timeOf, place }];
+      return [{ ...own, colour: s.colour, legs, phases: s.phases, timeOf, place }];
     });
   }
 
@@ -233,7 +233,9 @@ export class Rides implements Timetable {
 
   /** On which leg one is at this moment, and how far along it. Null when it is on the other island. */
   private state(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
-    const real = this.live?.riding(this.services.indexOf(s), number, now);
+    const id = this.services.indexOf(s);
+    if (this.live?.missing(id, number)) return null;
+    const real = this.live?.riding(id, number, now);
     if (real) return [s.legs[real.leg] as Leg, real.at];
     return this.planned(s, number, now);
   }

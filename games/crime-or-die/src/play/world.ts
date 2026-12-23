@@ -1,0 +1,908 @@
+/**
+ * Somebody who walks and drives through a finished city: what they bump into, which car they take, and
+ * what happens when it goes wrong. No screen and no dice of its own, so a host could run it. It works on
+ * top of the traffic: a car that is hit or taken leaves the traffic and becomes a real one with weight.
+ */
+import {
+  type Box,
+  type Car,
+  collide,
+  collideTrailer,
+  couples,
+  drive,
+  driveOf,
+  HANDS_OFF,
+  hang,
+  harm,
+  type Help,
+  inBox,
+  parked,
+  speedOf,
+  STEP,
+  type Steering,
+  type Trailer,
+  turnTo,
+} from "../drive/car";
+import { colourOf, HITCH, type Rgb, type Vehicle, vehicleOf } from "../drive/vehicles";
+import {
+  BUILDING_STRIDE,
+  type City,
+  DESIGNS,
+  holds,
+  type House,
+  measure,
+  type Poly,
+  SPOT,
+  SPOT_STRIDE,
+  Stream,
+  THINGS,
+  type Totals,
+  thingsOnBlock,
+  ZONES,
+  type ZoneName,
+} from "../map/index";
+import { Body, type Flow } from "../traffic/flow";
+
+/** Which car stands on a parking place: the drawer knows, because it painted it there. */
+export type ParkedLook = (zone: ZoneName, dice: number) => { vehicle: Vehicle; colour: Rgb };
+
+export interface Loose extends Car {
+  colour: Rgb;
+  dice: number;
+  /** Seconds until it explodes, once it burns. */
+  fuse: number;
+  /** Seconds since somebody sat in it. */
+  idle: number;
+}
+/** A trailer that nobody pulls. */
+export interface Dropped extends Trailer {
+  dice: number;
+  /** The lorry that dropped it is still close by, so it does not click on again at once. */
+  near: boolean;
+}
+
+export interface Hero {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  /** Metres per second, and metres walked. */
+  v: number;
+  steps: number;
+  car: Loose | null;
+  swims: boolean;
+  /** Seconds they still lie on the ground. */
+  down: number;
+  /** Above the ground, when something threw them. */
+  z: number;
+  vz: number;
+  vx: number;
+  vy: number;
+}
+
+export interface Wish extends Steering {
+  run: boolean;
+}
+
+export interface Effect {
+  kind: "blast" | "smoke" | "money" | "glass" | "shout";
+  x: number;
+  y: number;
+  /** When it began, in seconds. */
+  since: number;
+  size: number;
+}
+
+/** A small thing on the kerb: a parked car, a tree or something that breaks. */
+interface Kerb {
+  key: string;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  dice: number;
+  zone: ZoneName;
+  what: "car" | "tree" | "loose";
+  /** For a vehicle on a place of its own: which one. */
+  name?: string;
+}
+
+const [WALK, RUN, SWIM] = [4, 7, 1.7];
+const BODY = 0.35;
+/** Metres round the hero where walls and parked cars are looked at. */
+const CLOSE = 34;
+const MOST_LOOSE = 24;
+/** What gives way when a car hits it, by its setting. */
+const BREAKS = new Set([
+  "street-lamps",
+  "bins",
+  "benches",
+  "fire-hydrants",
+  "phone-booths",
+  "mailboxes",
+  "planters",
+  "trash-bags",
+]);
+const TOW = vehicleOf("goliard");
+
+export class World {
+  readonly hero: Hero;
+  readonly loose: Loose[] = [];
+  readonly trailers: Dropped[] = [];
+  readonly effects: Effect[] = [];
+  /** Small things that are gone: the drawer leaves them out. Grows with every hit. */
+  readonly taken = new Set<string>();
+  /** Spots where something was taken since the drawer last looked. */
+  readonly changed: { x: number; y: number }[] = [];
+  readonly help: Help = { corners: true, street: null };
+  /** How much grip the weather leaves: 1 when it is dry. */
+  grip = 1;
+  now = 0;
+  score = 0;
+  shake = 0;
+  private readonly city: City;
+  private readonly totals: Totals;
+  private readonly walls = new Map<House, Box[]>();
+  private readonly kerbs = new Map<string, Kerb[]>();
+  private readonly spots = new Map<string, Kerb[]>();
+  private readonly shores: { poly: Poly; box: [number, number, number, number] }[];
+  private readonly rivers: { stream: Stream; box: [number, number, number, number] }[];
+  /** The walls and small things near the hero, looked up again when they moved on. */
+  private near = { x: Infinity, y: Infinity, walls: [] as Box[], kerbs: [] as Kerb[] };
+  private readonly shadow = new Body(-1e9, "car", 4.5, 1.9, 0);
+
+  constructor(
+    readonly flow: Flow,
+    x: number,
+    y: number,
+    private readonly look: ParkedLook,
+    /** The dice of a thing with a place of its own, by its number. */
+    private readonly diceOf: (spot: number) => number = () => 0.5,
+  ) {
+    this.city = flow.city;
+    this.totals = measure(this.city.islands);
+    const boxOf = (xy: ArrayLike<number>, stride: number) => {
+      const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let i = 0; i + 1 < xy.length; i += stride) {
+        const [px, py] = [xy[i] as number, xy[i + 1] as number];
+        [b[0], b[1]] = [Math.min(b[0], px), Math.min(b[1], py)];
+        [b[2], b[3]] = [Math.max(b[2], px), Math.max(b[3], py)];
+      }
+      return b;
+    };
+    this.shores = this.city.islands.map(({ shore }) => {
+      const poly: Poly = { x: [], y: [], tag: [] };
+      for (let i = 0; i < shore.length; i += 2) {
+        poly.x.push(shore[i] as number);
+        poly.y.push(shore[i + 1] as number);
+      }
+      return { poly, box: boxOf(shore, 2) };
+    });
+    this.rivers = this.city.islands.flatMap(({ waters }) =>
+      waters
+        .filter((w) => w.kind === "river")
+        .map((w) => ({ stream: new Stream(w), box: boxOf(w.line, 7) })),
+    );
+    this.findVehicles();
+    const spot = this.standing(x, y);
+    this.hero = {
+      ...spot,
+      dx: 1,
+      dy: 0,
+      v: 0,
+      steps: 0,
+      car: null,
+      swims: false,
+      down: 0,
+      z: 0,
+      vz: 0,
+      vx: 0,
+      vy: 0,
+    };
+  }
+
+  /** A free spot on the pavement close to where somebody looks. */
+  private standing(x: number, y: number): { x: number; y: number } {
+    let [best, least] = [{ x, y }, Infinity];
+    for (const b of this.flow.finder.blocksIn(x - 90, y - 90, x + 90, y + 90)) {
+      const { x: px, y: py } = b.shape;
+      for (let i = 0; i < px.length; i++) {
+        const j = (i + 1) % px.length;
+        const [ax, ay] = [px[i] as number, py[i] as number];
+        const [ex, ey] = [(px[j] as number) - ax, (py[j] as number) - ay];
+        const len = Math.hypot(ex, ey) || 1;
+        const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (len * len)));
+        const [qx, qy] = [ax + ex * t - (ey / len) * 1.3, ay + ey * t + (ex / len) * 1.3];
+        const d = Math.hypot(qx - x, qy - y);
+        if (d < least) [best, least] = [{ x: qx, y: qy }, d];
+      }
+    }
+    return best;
+  }
+
+  /** Trucks, tractors and buses that stand on places of their own. */
+  private findVehicles() {
+    const names: Partial<Record<number, [string, ...string[]]>> = {
+      [SPOT.tractor]: ["clodhopper"],
+      [SPOT.bus]: ["citybus"],
+    };
+    this.city.islands.forEach((island, n) => {
+      for (let s = 0; s < island.spotKind.length; s++) {
+        const kind = island.spotKind[s] as number;
+        const name = names[kind];
+        if (!name) continue;
+        const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
+        const key = `${Math.floor(at(0) / 60)},${Math.floor(at(1) / 60)}`;
+        const own: Kerb = {
+          key: `spot:${n}:${s}`,
+          x: at(0),
+          y: at(1),
+          dx: at(2),
+          dy: at(3),
+          dice: this.diceOf(s),
+          zone: "countryside",
+          what: "car",
+          name: name[0],
+        };
+        const list = this.spots.get(key);
+        if (list) list.push(own);
+        else this.spots.set(key, [own]);
+      }
+    });
+  }
+
+  // --- What stands where ---
+
+  /** The walls of a building: every part of it that touches the ground. */
+  private wallsOf(h: House): Box[] {
+    const old = this.walls.get(h);
+    if (old) return old;
+    const { buildingKind } = this.city.islands[h.island] as City["islands"][0];
+    const parts = DESIGNS[buildingKind[h.index] as number]?.parts ?? [];
+    const dir = Math.atan2(h.uy, h.ux);
+    const made = parts.flatMap((p): Box[] => {
+      if (p.z0 > 0.01 || (p.from && h.height < p.from)) return [];
+      const u = ((p.x0 + p.x1) / 2 - 0.5) * h.width;
+      const v = ((p.y0 + p.y1) / 2 - 0.5) * h.depth;
+      const [x, y] = [h.x + u * h.ux - v * h.uy, h.y + u * h.uy + v * h.ux];
+      const [long, wide] = [(p.x1 - p.x0) * h.width, (p.y1 - p.y0) * h.depth];
+      return [{ x, y, dir, vx: 0, vy: 0, spin: 0, long, wide, mass: 0 }];
+    });
+    this.walls.set(h, made);
+    return made;
+  }
+
+  /** Parked cars, trees and small things along the kerb of the blocks around. */
+  private kerbsNear(x: number, y: number): Kerb[] {
+    const out: Kerb[] = [];
+    for (const b of this.flow.finder.blocksIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+      const key = `${b.island}:${b.block}`;
+      let list = this.kerbs.get(key);
+      if (!list) {
+        list = [];
+        const own = list;
+        thingsOnBlock(this.city, this.totals, b.island, b.block, (kind, px, py, dx, dy, dice) => {
+          const setting = THINGS[kind]?.setting ?? "";
+          const what =
+            setting === "parked-cars" ? "car" : setting === "street-trees" ? "tree" : "loose";
+          if (what === "loose" && !BREAKS.has(setting)) return;
+          own.push({ key: keyOf(kind, px, py), x: px, y: py, dx, dy, dice, zone: b.zone, what });
+        });
+        this.kerbs.set(key, list);
+      }
+      out.push(...list);
+    }
+    for (let i = Math.floor((x - CLOSE) / 60); i <= Math.floor((x + CLOSE) / 60); i++) {
+      for (let j = Math.floor((y - CLOSE) / 60); j <= Math.floor((y + CLOSE) / 60); j++) {
+        out.push(...(this.spots.get(`${i},${j}`) ?? []));
+      }
+    }
+    return out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
+  }
+
+  private lookRound(x: number, y: number) {
+    if (Math.hypot(x - this.near.x, y - this.near.y) < 9) return;
+    const walls: Box[] = [];
+    for (const h of this.flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+      walls.push(...this.wallsOf(h));
+    }
+    this.near = { x, y, walls, kerbs: this.kerbsNear(x, y) };
+  }
+
+  /** What lies under a spot: how much grip it gives, how much it slows down, and whether it is water. */
+  ground(x: number, y: number): { grip: number; drag: number; water: boolean } {
+    const road = { grip: 1, drag: 0, water: false };
+    const block = this.flow.finder.blockAt(x, y);
+    if (block) {
+      const soft = block.zone === "parks" || block.zone === "countryside";
+      return soft ? { grip: 0.6, drag: 1.6, water: false } : road;
+    }
+    if (this.onRoad(x, y)) return road;
+    for (const { stream, box } of this.rivers) {
+      if (x < box[0] - 90 || x > box[2] + 90 || y < box[1] - 90 || y > box[3] + 90) continue;
+      const { line } = stream.water;
+      for (let i = 0; i + 6 < line.length; i += 7) {
+        const d = Math.hypot((line[i] as number) - x, (line[i + 1] as number) - y);
+        if (d < (line[i + 2] as number)) return { grip: 1, drag: 0, water: true };
+      }
+    }
+    const land = this.shores.some(
+      ({ poly, box }) =>
+        x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
+    );
+    // Between the city and the sea it is mostly sand and grass.
+    return land ? { grip: 0.55, drag: 2.5, water: false } : { grip: 1, drag: 0, water: true };
+  }
+
+  private onRoad(x: number, y: number): boolean {
+    const near = this.flow.roads.stretchesIn(x - 60, y - 60, x + 60, y + 60);
+    return near.some((s) => s.line.nearest(x, y).off < s.half + 1.5);
+  }
+
+  /** The way the street runs, to line a car up with. */
+  private street(car: Car): number | null {
+    let [best, least] = [null as number | null, 14];
+    for (const s of this.flow.roads.stretchesIn(car.x - 40, car.y - 40, car.x + 40, car.y + 40)) {
+      const { s: at, off } = s.line.nearest(car.x, car.y);
+      if (off > Math.min(least, s.half) || at < 14 || at > s.line.long - 14) continue;
+      const [dx, dy] = s.line.way(at);
+      const dir = Math.atan2(dy, dx);
+      least = off;
+      best = Math.cos(car.dir - dir) >= 0 ? dir : dir + Math.PI;
+    }
+    return best;
+  }
+
+  // --- Cars that come loose ---
+
+  private free(vehicle: Vehicle, colour: Rgb, dice: number, x: number, y: number, dir: number) {
+    const car: Loose = Object.assign(parked(vehicle, x, y, dir), {
+      colour,
+      dice,
+      fuse: Infinity,
+      idle: 0,
+    });
+    this.loose.push(car);
+    if (this.loose.length > MOST_LOOSE) {
+      const { x: hx, y: hy, car: own } = this.hero;
+      const far = this.loose
+        .filter((c) => c !== own && Math.hypot(c.x - hx, c.y - hy) > 70)
+        .sort((a, b) => b.idle - a.idle)[0];
+      if (far) this.loose.splice(this.loose.indexOf(far), 1);
+    }
+    return car;
+  }
+
+  /** A parked car that is hit or taken. */
+  private unpark(k: Kerb): Loose {
+    this.take(k);
+    const { vehicle, colour } = k.name
+      ? {
+          vehicle: vehicleOf(k.name),
+          // The same throw as in `draw/props.ts`.
+          colour: colourOf(vehicleOf(k.name), (k.dice * 613 * 7) % 1),
+        }
+      : this.look(k.zone, k.dice);
+    return this.free(vehicle, colour, k.dice, k.x, k.y, Math.atan2(k.dy, k.dx));
+  }
+
+  private take(k: Kerb) {
+    this.taken.add(k.key);
+    this.changed.push({ x: k.x, y: k.y });
+    this.near.kerbs = this.near.kerbs.filter((o) => o !== k);
+  }
+
+  /** A car or a bus out of the traffic. */
+  private outOfTraffic(b: Body): Loose | null {
+    const { vehicle } = b;
+    if (!vehicle) return null;
+    this.flow.take(b);
+    const dir = Math.atan2(b.dy, b.dx);
+    const back = b.trailer ? b.long / 2 - vehicle.long / 2 : 0;
+    const car = this.free(
+      vehicle,
+      b.colour,
+      b.dice,
+      b.x + b.dx * back,
+      b.y + b.dy * back,
+      dir,
+    );
+    [car.vx, car.vy] = [b.dx * b.v, b.dy * b.v];
+    if (b.trailer) hang(car, b.trailer, dir);
+    return car;
+  }
+
+  // --- Getting in and out ---
+
+  /** What they could get into from here. */
+  within(): { label: string; get: () => Loose | null } | null {
+    const { x, y, car, down, z } = this.hero;
+    if (car || down > 0 || z > 0) return null;
+    let [best, least] = [null as { label: string; get: () => Loose | null } | null, 1.9];
+    const try_ = (b: Box, label: string, get: () => Loose | null) => {
+      const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
+      const out = Math.hypot(
+        Math.max(0, Math.abs(dx * c + dy * s) - b.long / 2),
+        Math.max(0, Math.abs(dy * c - dx * s) - b.wide / 2),
+      );
+      if (out < least) [best, least] = [{ label, get }, out];
+    };
+    for (const c of this.loose) if (c.damage < 100) try_(c, c.vehicle.label, () => c);
+    for (const k of this.near.kerbs) {
+      if (k.what !== "car") continue;
+      const v = k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
+      try_(this.boxOfKerb(k, v), v.label, () => this.unpark(k));
+    }
+    for (const b of this.flow.bodies) {
+      if (!b.vehicle || b.v > 5 || Math.abs(b.x - x) + Math.abs(b.y - y) > 30) continue;
+      const v = b.vehicle;
+      for (const box of boxesOf(b)) try_(box, v.label, () => this.outOfTraffic(b));
+    }
+    return best;
+  }
+
+  private boxOfKerb(k: Kerb, v: Vehicle): Box {
+    const dir = Math.atan2(k.dy, k.dx);
+    const still = { vx: 0, vy: 0, spin: 0, mass: 1500 };
+    return { x: k.x, y: k.y, dir, long: v.long, wide: v.wide, ...still };
+  }
+
+  /** Gets into the car next to them, or out of the one they are in. */
+  use(): boolean {
+    const { hero } = this;
+    if (hero.car) return this.getOut();
+    const near = this.within();
+    const car = near?.get();
+    if (!car) return false;
+    hero.car = car;
+    car.idle = 0;
+    // Who sees that runs off.
+    this.flow.people.alarm(car.x, car.y, 7);
+    return true;
+  }
+
+  private getOut(): boolean {
+    const { hero } = this;
+    const { car } = hero;
+    if (!car || speedOf(car) > 7) return false;
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    // On the side of the driver, or the other side when there is a wall.
+    for (const side of [-1, 1]) {
+      const off = side * (car.wide / 2 + 0.6);
+      const [x, y] = [car.x - s * off, car.y + c * off];
+      if (this.near.walls.some((w) => inBox(w, x, y, BODY))) continue;
+      Object.assign(hero, { x, y, car: null, dx: c, dy: s, v: 0 });
+      return true;
+    }
+    return false;
+  }
+
+  // --- Trailers ---
+
+  /** Leaves the trailer behind. Only when they stand still. */
+  drop(): boolean {
+    const { car } = this.hero;
+    if (!car?.trailer || speedOf(car) > 2) return false;
+    this.trailers.push({ ...car.trailer, vx: 0, vy: 0, spin: 0, dice: car.dice, near: true });
+    car.trailer = null;
+    return true;
+  }
+
+  private pickUp(car: Loose) {
+    if (car.trailer || car.vehicle !== TOW) return;
+    for (const t of this.trailers) {
+      const far = Math.hypot(
+        car.x - Math.cos(car.dir) * HITCH.behind - t.x - Math.cos(t.dir) * HITCH.middle,
+        car.y - Math.sin(car.dir) * HITCH.behind - t.y - Math.sin(t.dir) * HITCH.middle,
+      );
+      if (far > 3) t.near = false;
+      if (t.near || !couples(car, t)) continue;
+      this.trailers.splice(this.trailers.indexOf(t), 1);
+      hang(car, t.kind, t.dir);
+      return;
+    }
+  }
+
+  /** The bare back of a lorry fits under the front of a trailer. */
+  private fits(car: Loose, t: Box): boolean {
+    if (car.trailer || car.vehicle !== TOW) return false;
+    const [dx, dy] = [car.x - t.x, car.y - t.y];
+    const side = Math.abs(dy * Math.cos(t.dir) - dx * Math.sin(t.dir));
+    return Math.abs(turnTo(car.dir, t.dir)) < 0.7 && side < 1.6 && this.trailers.includes(t as Dropped);
+  }
+
+  // --- Every step ---
+
+  /** One step of `STEP` seconds. */
+  step(wish: Wish) {
+    const { hero } = this;
+    this.now += STEP;
+    this.shake *= Math.exp(-STEP * 12);
+    this.lookRound(hero.car?.x ?? hero.x, hero.car?.y ?? hero.y);
+    if (hero.car) {
+      this.steer(hero.car, wish);
+    } else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
+    else this.walk(wish);
+    for (const c of this.loose) if (c !== hero.car) this.roll(c);
+    for (const t of this.trailers) this.slide(t, 5);
+    for (const c of [...this.loose]) this.burn(c);
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i] as Effect;
+      if (this.now - e.since > (e.kind === "blast" ? 9 : 1.6)) this.effects.splice(i, 1);
+    }
+    this.tell();
+  }
+
+  /** Lets the traffic and the people see what they have to stay away from. */
+  private tell() {
+    const { flow, shadow, hero } = this;
+    const list: Flow["others"] = [];
+    const put = (b: Box, who: Body) => {
+      const r = b.wide / 2;
+      const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
+      const parts = Math.max(1, Math.ceil((b.long - 2 * r) / 1.8));
+      for (let k = 0; k <= parts; k++) {
+        const a = -b.long / 2 + r + ((b.long - 2 * r) * k) / parts;
+        list.push({ x: b.x + c * a, y: b.y + s * a, r, who });
+      }
+    };
+    for (const c of this.loose) {
+      const who = c === hero.car ? shadow : new Body(-2e9, "car", c.long, c.wide, 0);
+      const v = speedOf(c);
+      who.v = v;
+      [who.dx, who.dy] = v > 1 ? [c.vx / v, c.vy / v] : [Math.cos(c.dir), Math.sin(c.dir)];
+      put(c, who);
+      if (c.trailer) put(c.trailer, who);
+    }
+    for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
+    if (!hero.car && hero.down <= 0) {
+      const who = new Body(-2e9, "car", 0.7, 0.7, 0);
+      [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
+      list.push({ x: hero.x, y: hero.y, r: 0.4, who });
+    }
+    flow.others = list;
+  }
+
+  private walk(wish: Wish) {
+    const { hero } = this;
+    let [ax, ay, push] = [0, 0, 0];
+    if (wish.push > 0) {
+      [ax, ay, push] = [Math.cos(wish.toward), Math.sin(wish.toward), wish.push];
+    } else {
+      // On foot the keys go up, down, left and right on the screen.
+      [ax, ay] = [wish.turn, wish.brake - wish.gas];
+      const len = Math.hypot(ax, ay);
+      if (len > 0) [ax, ay, push] = [ax / len, ay / len, Math.min(1, len)];
+    }
+    const { water } = this.ground(hero.x, hero.y);
+    hero.swims = water;
+    const goal = push * (water ? SWIM : wish.run || push > 0.97 ? RUN : WALK);
+    hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
+    if (push > 0) {
+      const turn = turnTo(Math.atan2(hero.dy, hero.dx), Math.atan2(ay, ax));
+      const dir = Math.atan2(hero.dy, hero.dx) + turn * (1 - Math.exp(-STEP * 16));
+      [hero.dx, hero.dy] = [Math.cos(dir), Math.sin(dir)];
+    }
+    let [x, y] = [
+      hero.x + (push > 0 ? ax : hero.dx) * hero.v * STEP,
+      hero.y + (push > 0 ? ay : hero.dy) * hero.v * STEP,
+    ];
+    hero.steps += hero.v * STEP;
+    const met = this.flow.people.bump(x, y, BODY, hero.v > 5.5);
+    [x, y] = [met.x, met.y];
+    if (met.bumped && hero.v > 5.5) {
+      hero.v = 3;
+      if (!this.effects.some((e) => e.kind === "shout" && this.now - e.since < 1)) {
+        this.effects.push({ kind: "shout", x, y, since: this.now, size: 1 });
+      }
+    }
+    // Out of every wall and every car, twice for corners.
+    for (let k = 0; k < 2; k++) {
+      for (const b of this.around(x, y)) [x, y] = pushOut(b, x, y, BODY);
+      for (const t of this.near.kerbs) {
+        if (t.what !== "tree") continue;
+        const far = Math.hypot(x - t.x, y - t.y);
+        if (far < 0.7 && far > 0) {
+          [x, y] = [t.x + ((x - t.x) / far) * 0.7, t.y + ((y - t.y) / far) * 0.7];
+        }
+      }
+    }
+    [hero.x, hero.y] = [x, y];
+    // Somebody drives into them.
+    for (const c of this.loose) {
+      const v = speedOf(c);
+      if (v > 5 && inBox(c, x, y, 0.4)) this.knock(c.vx, c.vy);
+    }
+  }
+
+  private knock(vx: number, vy: number) {
+    const { hero } = this;
+    const v = Math.hypot(vx, vy);
+    const keep = Math.min(0.8, 14 / v);
+    Object.assign(hero, { vx: vx * keep, vy: vy * keep, vz: Math.min(6, v * 0.3), z: 0.05, down: 1.4 });
+  }
+
+  private tumble() {
+    const { hero } = this;
+    const [x, y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
+    const blocked = this.near.walls.some((w) => inBox(w, x, y, BODY));
+    if (blocked) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
+    else [hero.x, hero.y] = [x, y];
+    if (hero.z > 0 || hero.vz > 0) {
+      hero.z = Math.max(0, hero.z + hero.vz * STEP);
+      hero.vz -= 9.8 * STEP;
+      return;
+    }
+    hero.vz = 0;
+    const v = Math.hypot(hero.vx, hero.vy);
+    const next = Math.max(0, v - 7 * STEP);
+    if (v > 0) [hero.vx, hero.vy] = [(hero.vx * next) / v, (hero.vy * next) / v];
+    if (next === 0) hero.down -= STEP;
+    hero.v = 0;
+  }
+
+  /** Every box somebody on foot can stand against. */
+  private around(x: number, y: number): Box[] {
+    const out = this.near.walls.filter(
+      (w) => Math.abs(w.x - x) + Math.abs(w.y - y) < w.long + w.wide + 2,
+    );
+    for (const k of this.near.kerbs) {
+      if (k.what !== "car" || Math.abs(k.x - x) + Math.abs(k.y - y) > 16) continue;
+      const v = k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
+      out.push(this.boxOfKerb(k, v));
+    }
+    for (const c of this.loose) out.push(c, ...(c.trailer ? [c.trailer] : []));
+    out.push(...this.trailers);
+    for (const b of this.flow.bodies) {
+      if (Math.abs(b.x - x) + Math.abs(b.y - y) < b.long + 6) out.push(...boxesOf(b));
+    }
+    return out;
+  }
+
+  private steer(car: Loose, wish: Wish) {
+    const wreck = car.damage >= 100;
+    const under = this.ground(car.x, car.y);
+    if (under.water) return this.sink(car);
+    this.help.street = this.street(car);
+    const rough = driveOf(car) && ["offroad", "pickup", "tractor"].includes(car.vehicle.drive);
+    const grip = under.grip * this.grip;
+    const drag = under.drag * (rough ? 0.4 : 1);
+    drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help);
+    car.idle = 0;
+    [this.hero.x, this.hero.y] = [car.x, car.y];
+    [this.hero.dx, this.hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
+    this.crash(car);
+    this.pickUp(car);
+  }
+
+  /** Everything one moving car runs into. */
+  private crash(car: Loose) {
+    const v = speedOf(car);
+    const hurt = (hard: number, other: number) => {
+      if (hard < 2) return;
+      car.damage = Math.min(100, car.damage + harm(hard, car.mass, other));
+      if (car === this.hero.car) this.shake = Math.min(0.35, this.shake + hard * 0.018);
+      if (hard > 6) this.effects.push({ kind: "glass", x: car.x, y: car.y, since: this.now, size: 1 });
+    };
+    for (const w of this.near.walls) {
+      hurt(collide(car, w), 0);
+      if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
+    }
+    for (const k of [...this.near.kerbs]) {
+      if (Math.abs(k.x - car.x) + Math.abs(k.y - car.y) > car.long + 7) continue;
+      if (k.what === "car") {
+        const vehicle = k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
+        const box = this.boxOfKerb(k, vehicle);
+        const probe = { ...car };
+        if (collide(probe, box) === 0) continue;
+        const other = this.unpark(k);
+        this.meet(car, other, hurt);
+        continue;
+      }
+      if (!inBox(car, k.x, k.y, k.what === "tree" ? 0.3 : 0.15)) continue;
+      if (k.what === "tree") {
+        const trunk = { x: k.x, y: k.y, dir: 0, vx: 0, vy: 0, spin: 0, long: 0.7, wide: 0.7, mass: 0 };
+        hurt(collide(car, trunk), 0);
+      } else if (v > 2) {
+        // It breaks, and costs a bit of speed.
+        this.take(k);
+        const keep = car.mass > 5000 ? 0.985 : 0.93;
+        [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
+      }
+    }
+    for (const b of [...this.flow.bodies]) {
+      if (Math.abs(b.x - car.x) + Math.abs(b.y - car.y) > (b.long + car.long) * 0.8 + 4) continue;
+      const boxes = boxesOf(b);
+      const touches = boxes.some((box) => {
+        const own = { ...car };
+        return collide(own, { ...box }) > 0 || (own.x !== car.x && b.kind !== "tram");
+      });
+      if (!touches) continue;
+      if (b.kind === "tram") {
+        // A tram never gives way: it pushes you along.
+        for (const box of boxes) hurt(collide(car, { ...box, mass: 0 }), 0);
+        continue;
+      }
+      const other = this.outOfTraffic(b);
+      if (other) this.meet(car, other, hurt);
+    }
+    for (const o of this.loose) if (o !== car) this.meet(car, o, hurt);
+    for (const t of this.trailers) {
+      if (this.fits(car, t)) continue;
+      hurt(collide(car, t), t.mass);
+      if (car.trailer) collideTrailer(car, t);
+    }
+    if (v < 3) return;
+    for (const w of this.flow.people.walkers) {
+      if (Math.abs(w.x - car.x) + Math.abs(w.y - car.y) > car.long + 2) continue;
+      const boxes = car.trailer ? [car, car.trailer] : [car];
+      if (!boxes.some((b) => inBox(b, w.x, w.y, 0.3))) continue;
+      if (!this.flow.people.hit(w, car.vx, car.vy)) continue;
+      const keep = car.mass / (car.mass + 75);
+      [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
+      this.earn(25, w.x, w.y);
+    }
+  }
+
+  private earn(much: number, x: number, y: number) {
+    this.score += much;
+    this.effects.push({ kind: "money", x, y, since: this.now, size: much });
+  }
+
+  private meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
+    let hard = collide(a, b);
+    if (a.trailer) hard = Math.max(hard, collideTrailer(a, b));
+    if (b.trailer) hard = Math.max(hard, collide(a, b.trailer));
+    if (hard <= 0) return;
+    hurt(hard, b.mass);
+    const before = b.damage;
+    b.damage = Math.min(100, b.damage + harm(hard, b.mass, a.mass));
+    if (a === this.hero.car && b.damage - before > 4) {
+      this.earn(Math.round((b.damage - before) * 3), b.x, b.y);
+    }
+  }
+
+  /** A car nobody sits in: it rolls out, and slides when it was pushed sideways. */
+  private roll(car: Loose) {
+    car.idle += STEP;
+    const { x: hx, y: hy } = this.hero;
+    if (Math.hypot(car.x - hx, car.y - hy) > 260 && car.idle > 20) {
+      this.loose.splice(this.loose.indexOf(car), 1);
+      return;
+    }
+    if (speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02) {
+      [car.vx, car.vy, car.spin] = [0, 0, 0];
+      return;
+    }
+    this.slide(car, 7);
+    if (car.trailer) drive(car, HANDS_OFF, 1);
+    if (Math.hypot(car.x - hx, car.y - hy) < CLOSE) {
+      for (const w of this.near.walls) {
+        car.damage = Math.min(100, car.damage + harm(collide(car, w), car.mass, 0));
+      }
+      for (const o of this.loose) if (o !== car && o !== this.hero.car) collide(car, o);
+    }
+    if (this.ground(car.x, car.y).water) this.sink(car);
+  }
+
+  /** Friction of something that lies or stands on its tyres. */
+  private slide(b: Box, slow: number) {
+    const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
+    let [u, v] = [b.vx * c + b.vy * s, b.vy * c - b.vx * s];
+    const less = (much: number, by: number) =>
+      Math.abs(much) < by ? 0 : much - Math.sign(much) * by;
+    u = less(u, slow * 0.5 * STEP);
+    v = less(v, slow * 2 * this.grip * STEP);
+    [b.vx, b.vy] = [u * c - v * s, u * s + v * c];
+    b.spin = less(b.spin * Math.exp(-1.6 * STEP), 1.5 * STEP);
+    b.x += b.vx * STEP;
+    b.y += b.vy * STEP;
+    b.dir += b.spin * STEP;
+  }
+
+  private sink(car: Loose) {
+    if (car === this.hero.car) {
+      Object.assign(this.hero, { car: null, x: car.x, y: car.y, v: 1, swims: true });
+    }
+    const i = this.loose.indexOf(car);
+    if (i >= 0) this.loose.splice(i, 1);
+  }
+
+  private burn(car: Loose) {
+    if (car.damage < 85) return;
+    if (car.fuse === Infinity) car.fuse = car.damage >= 100 ? 2.5 : 6;
+    if (car.fuse < -1) return;
+    car.fuse -= STEP;
+    if (car.damage >= 100 && car.fuse > 2.5) car.fuse = 2.5;
+    if (car.fuse <= 0) this.explode(car);
+  }
+
+  /** Bang. A tank full of fuel reaches three times as far as a car. */
+  private explode(car: Loose) {
+    const tank = car.trailer?.kind === "tank" || car.vehicle.name === "wingfeeder";
+    const big = car.long > 6.9;
+    const [wrecks, pushes] = tank ? [18, 26] : big ? [7, 12] : [5, 9];
+    car.damage = 100;
+    car.fuse = -2;
+    const at = car.trailer && tank ? car.trailer : car;
+    const { x, y } = at;
+    this.effects.push({ kind: "blast", x, y, since: this.now, size: pushes });
+    if (tank) car.trailer = null;
+    const { hero } = this;
+    const away = (px: number, py: number): [number, number, number] => {
+      const [dx, dy] = [px - x, py - y];
+      const far = Math.hypot(dx, dy) || 1;
+      return [dx / far, dy / far, far];
+    };
+    if (hero.car === car) Object.assign(hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
+    if (!hero.car) {
+      const [nx, ny, far] = away(hero.x, hero.y);
+      if (far < pushes) this.knock(nx * (18 - (far / pushes) * 10), ny * (18 - (far / pushes) * 10));
+    }
+    // Parked cars and those in traffic come loose first, then all of them fly.
+    for (const k of [...this.near.kerbs]) {
+      const [, , far] = away(k.x, k.y);
+      if (far > pushes) continue;
+      if (k.what === "car") this.unpark(k);
+      else if (k.what === "loose") this.take(k);
+    }
+    for (const b of [...this.flow.bodies]) {
+      if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);
+    }
+    for (const c of this.loose) {
+      if (c === car) continue;
+      const [nx, ny, far] = away(c.x, c.y);
+      if (far > pushes) continue;
+      const force = ((1 - far / pushes) * 16 * 1500) / c.mass + 1;
+      c.vx += nx * force;
+      c.vy += ny * force;
+      c.spin += (c.dice - 0.5) * 6;
+      if (far < wrecks) {
+        c.damage = 100;
+        // One after the other, so you see it roll on.
+        c.fuse = Math.min(c.fuse, 0.4 + far / 40 + c.dice * 0.6);
+      } else c.damage = Math.min(84, c.damage + 30);
+    }
+    for (const w of this.flow.people.walkers) {
+      const [nx, ny, far] = away(w.x, w.y);
+      if (far < pushes) this.flow.people.hit(w, nx * 16, ny * 16);
+    }
+    this.flow.people.alarm(x, y, pushes * 2.4);
+    this.shake = Math.min(0.9, this.shake + pushes / 24);
+    this.earn(tank ? 1000 : 350, x, y);
+  }
+}
+
+/** The name of a small thing, the same for the drawer. */
+export const keyOf = (kind: number, x: number, y: number): string =>
+  `${kind}:${x.toFixed(1)}:${y.toFixed(1)}`;
+
+/** One body of the traffic as boxes, one per car of a tram. */
+export function boxesOf(b: Body): Box[] {
+  const parts = b.kind === "tram" ? 3 : b.trailer ? 2 : 1;
+  const spot = { x: 0, y: 0 };
+  return Array.from({ length: parts }, (_, k): Box => {
+    const long = b.long / parts;
+    const s = b.s - b.long / 2 + (k + 0.5) * long;
+    b.locate(s - long * 0.3, spot);
+    const [px, py] = [spot.x, spot.y];
+    b.locate(s + long * 0.3, spot);
+    const dir = Math.atan2(spot.y - py, spot.x - px);
+    const [vx, vy] = [Math.cos(dir) * b.v, Math.sin(dir) * b.v];
+    const [x, y] = [(px + spot.x) / 2, (py + spot.y) / 2];
+    return { x, y, dir, vx, vy, spin: 0, long, wide: b.wide, mass: 1500 * parts };
+  });
+}
+
+/** Somebody on foot out of a box, the shortest way. */
+export function pushOut(b: Box, x: number, y: number, r: number): [number, number] {
+  const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
+  const [dx, dy] = [x - b.x, y - b.y];
+  const [a, d] = [dx * c + dy * s, dy * c - dx * s];
+  const [oa, od] = [b.long / 2 + r - Math.abs(a), b.wide / 2 + r - Math.abs(d)];
+  if (oa <= 0 || od <= 0) return [x, y];
+  const [ma, md] = oa < od ? [(Math.sign(a) || 1) * oa, 0] : [0, (Math.sign(d) || 1) * od];
+  return [x + ma * c - md * s, y + ma * s + md * c];
+}
+
+export { BUILDING_STRIDE, ZONES };

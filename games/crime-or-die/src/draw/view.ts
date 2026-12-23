@@ -25,7 +25,11 @@ import {
   type Transit,
   type Widths,
 } from "../map/index";
+import { HANDS_OFF, STEP } from "../drive/car";
+import { type Wish, World } from "../play/world";
 import { Flow } from "../traffic/flow";
+import { drawPlay, reachOf } from "./play";
+import { parkedIn } from "./props";
 import { LOOK_COLUMNS, lightAt, looksTexture } from "./art";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import {
@@ -56,6 +60,7 @@ import {
   bigSolids,
   boxShape,
   buildingTiles,
+  diceOf,
   indexPatches,
   type PatchIndex,
   thingPatch,
@@ -374,6 +379,7 @@ export class CityView {
     this.dug = 0;
     this.rides.clear();
     this.rides.live = null;
+    this.play = null;
     this.flow = null;
     this.alive = null;
     this.follow = null;
@@ -627,6 +633,8 @@ export class CityView {
     this.moment = now / 1000;
     const with_ = this.follow && this.rides.where(this.follow, this.moment);
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
+    const { clientWidth, clientHeight } = this.canvas;
+    if (this.play) this.runPlay(this.play, clientWidth / clientHeight);
     this.resize();
     this.frame++;
     this.stats = { ...NO_STATS };
@@ -870,12 +878,56 @@ export class CityView {
     gl.bindVertexArray(null);
   }
 
+  /** Somebody who walks and drives around. The camera stays with them. */
+  play: World | null = null;
+  /** What they want now, asked again in every step. */
+  wish: () => Wish = () => ({ ...HANDS_OFF, run: false });
+  private played = 0;
+
+  /** Puts somebody on the street in the middle of the screen. */
+  startPlay(): World | null {
+    if (!this.flow) return null;
+    this.follow = null;
+    this.play = new World(this.flow, this.camera.x, this.camera.y, parkedIn, diceOf);
+    this.camera.height = Math.min(this.camera.height, 90);
+    this.played = this.moment;
+    return this.play;
+  }
+  stopPlay() {
+    this.play = null;
+    if (this.flow) this.flow.others = [];
+    this.dropThings();
+  }
+
+  /** Lets them move up to this moment, and keeps the camera on them. */
+  private runPlay(play: World, wide: number) {
+    const passed = Math.min(0.1, this.moment - this.played);
+    this.played = Math.max(this.played, this.moment - 0.1);
+    while (this.played + STEP <= this.moment) {
+      this.played += STEP;
+      play.step(this.wish());
+    }
+    const { hero } = play;
+    const [vx, vy] = hero.car ? [hero.car.vx, hero.car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
+    const short = reachOf(play);
+    const goal = short * Math.max(1, 1 / wide);
+    const { camera } = this;
+    // Out quickly, in slowly, so a short brake does not make the picture jump.
+    const zoom = 1 - Math.exp(-passed / (goal > camera.height ? 0.5 : 1.2));
+    camera.height += (goal - camera.height) * zoom;
+    const speed = Math.hypot(vx, vy);
+    const look = Math.min(short * 0.3, speed * 0.6) / Math.max(0.1, speed);
+    const pull = 1 - Math.exp(-passed * 6);
+    camera.x += (hero.x + vx * look - camera.x) * pull;
+    camera.y += (hero.y + vy * look - camera.y) * pull;
+  }
+
   /** Lets the streets live up to this moment, and hands them to the graphics card. */
   private enliven(view: Bounds, floor: number): boolean {
     const { flow, alive, camera, look } = this;
     if (!flow || !alive || camera.height > RIDES || floor < 0) return false;
     const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
-    if (!cars && !people) return false;
+    if (!cars && !people && !this.play) return false;
     const start = performance.now();
     const hour = numberOf(look, "time-of-day");
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
@@ -885,6 +937,7 @@ export class CityView {
     flow.hour = hour;
     flow.advance(this.moment, view);
     alive.fill(flow, this.moment, view, camera.height, people);
+    if (this.play) drawPlay(alive, this.play, this.moment);
     this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);
     this.refill(this.beams, alive.glows.done(), GLOW_BYTES);
     this.stats.alive = flow.bodies.length + flow.people.walkers.length;
@@ -939,6 +992,18 @@ export class CityView {
       this.examples = examples.join();
       this.dropThings();
     }
+    // Where something was taken or broken, the patch is made again.
+    const again = new Set<string>();
+    for (const c of this.play?.changed.splice(0) ?? []) {
+      for (const [key, p] of this.index) {
+        if (c.x < p.x0 - 3 || c.x > p.x1 + 3 || c.y < p.y0 - 3 || c.y > p.y1 + 3) continue;
+        const t = this.things.get(key);
+        if (!t) continue;
+        this.dropPatch(t);
+        this.things.delete(key);
+        again.add(key);
+      }
+    }
     const out: Things[] = [];
     let made = 0;
     const wanted: { key: string; far: number }[] = [];
@@ -953,9 +1018,9 @@ export class CityView {
     wanted.sort((a, b) => a.far - b.far);
     for (const { key } of wanted) {
       let t = this.things.get(key);
-      if (!t && made < PATCHES_PER_FRAME) {
+      if (!t && (made < PATCHES_PER_FRAME || again.has(key))) {
         made++;
-        const p = thingPatch(city, totals, this.index, key, examples);
+        const p = thingPatch(city, totals, this.index, key, examples, this.play?.taken);
         t = {
           sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.square),
           upTo: p.upTo,
@@ -963,7 +1028,7 @@ export class CityView {
           glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.square),
           solids: makeMesh(this.gl, p.solids, SOLID_FIELDS, this.box),
           used: 0,
-          born: now,
+          born: again.has(key) ? Number.NEGATIVE_INFINITY : now,
         };
         this.things.set(key, t);
       }

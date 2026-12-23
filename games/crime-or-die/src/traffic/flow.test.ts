@@ -178,6 +178,47 @@ describe("traffic", () => {
     expect(["fly", "lie"]).not.toContain(w.state);
   });
 
+  test("roads are as full when you race through the city as when you stand still", () => {
+    const { flow } = start(30, 0);
+    const [from, to] = [-900, 900];
+    let [seen, count] = [0, 0];
+    const wide = { x: 90, y: 60 };
+    for (let k = 0; k < 600; k++) {
+      const x = busy.x + from + ((to - from) * k) / 600;
+      const view = { x0: x - wide.x, y0: busy.y - wide.y, x1: x + wide.x, y1: busy.y + wide.y };
+      flow.advance(100 + k * 0.1, view);
+      if (k < 50) continue;
+      // Per kilometre of road, because the roads differ from place to place.
+      const road = flow.roads
+        .stretchesIn(view.x0, view.y0, view.x1, view.y1)
+        .reduce((sum, s) => {
+          let long = 0;
+          const spot = { x: 0, y: 0 };
+          for (let d = 0; d < s.line.long; d += 5) {
+            s.line.locate(d, spot);
+            if (Math.abs(spot.x - x) < wide.x && Math.abs(spot.y - busy.y) < wide.y) long += 5;
+          }
+          return sum + (long / 1000) * ([0, 2.6, 2.4, 2, 1][s.road] as number);
+        }, 0);
+      count += road * 30;
+      seen += flow.bodies.filter(
+        (b) => b.car && Math.abs(b.x - x) < wide.x && Math.abs(b.y - busy.y) < wide.y,
+      ).length;
+    }
+    expect(seen / count, "part of the cars there should be").toBeGreaterThan(0.62);
+  });
+
+  test("a car that drove out of sight is still there when you turn round", () => {
+    const { flow } = start(30, 0);
+    const [here, there] = [around(busy.x, busy.y, 60), around(busy.x + 420, busy.y, 60)];
+    for (let k = 0; k < 60; k++) flow.advance(100 + k * 0.1, here);
+    const before = new Set(flow.bodies.filter((b) => b.car).map((b) => b.id));
+    for (let k = 60; k < 110; k++) flow.advance(100 + k * 0.1, there);
+    flow.advance(111.1, here);
+    const back = flow.bodies.filter((b) => b.car && before.has(b.id)).length;
+    expect(back / before.size).toBeGreaterThan(0.5);
+  });
+
   test("a car that was taken leaves an empty place for a while", () => {
     const { flow } = start(40, 0);
     const view = around(busy.x, busy.y);

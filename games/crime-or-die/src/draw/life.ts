@@ -93,6 +93,12 @@ export class Life {
     this.beams(x, y, dx, dy, long, b.braking);
   }
 
+  /** A round pool of light. The last number is how strong it is, up to 255. */
+  glow(x: number, y: number, wide: number, [r, g, b, much]: [number, number, number, number]) {
+    this.glows.f(x, y, 1, 0, wide, wide, 0);
+    this.glows.b(r, g, b, much);
+  }
+
   /** The light in front of a car, and the red behind it. */
   beams(x: number, y: number, dx: number, dy: number, long: number, braking: boolean) {
     const g = this.glows;

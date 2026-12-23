@@ -522,6 +522,105 @@
 .cod-designer .cod-lift button:disabled {
   opacity: 0.3;
 }
+/* While somebody plays, the map takes the whole screen and everything else makes room. */
+.cod-designer:has(.cod-play) {
+  grid-template: 1fr / 1fr;
+  grid-template-areas: "map";
+}
+.cod-designer:has(.cod-play) > :not(.cod-map),
+.cod-map:has(.cod-play) > :is(.cod-zoom, .cod-lift, .cod-status, .cod-bottom, .cod-names, .cod-follow) {
+  display: none;
+}
+/* Walking and driving around yourself. */
+.cod-play {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cod-play-pad {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  pointer-events: auto;
+}
+.cod-play-stick {
+  position: absolute;
+  top: -62px;
+  left: -62px;
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+  border: 3px solid rgb(255 255 255 / 0.35);
+  border-radius: 50%;
+}
+.cod-play-stick[hidden] {
+  display: none;
+}
+.cod-play-stick i {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgb(242 176 76 / 0.8);
+}
+.cod-play header,
+.cod-play footer {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+}
+.cod-play header {
+  align-items: center;
+}
+.cod-play footer {
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: end;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+.cod-play p {
+  display: grid;
+  flex: 1;
+  margin: 0;
+  text-shadow: 0 1px 4px #000;
+}
+.cod-play strong {
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.cod-play output {
+  font-size: 20px;
+  font-weight: 700;
+  color: #8fe09a;
+  text-shadow: 0 1px 4px #000;
+}
+.cod-play meter {
+  width: 76px;
+}
+.cod-designer .cod-play button {
+  min-height: 48px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.cod-designer .cod-play .cod-play-main {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  touch-action: none;
+}
+.cod-designer .cod-play .cod-play-main:active {
+  background: var(--amber);
+  color: #241a08;
+}
 /* Which vehicle the camera stays with. */
 .cod-follow {
   position: absolute;

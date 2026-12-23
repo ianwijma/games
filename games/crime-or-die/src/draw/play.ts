@@ -1,0 +1,174 @@
+/** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
+import { forwards, speedOf } from "../drive/car";
+import type { Effect, Loose, World } from "../play/world";
+import type { Look } from "../traffic/folk";
+import { FOLK } from "../traffic/folk";
+import { drawPerson } from "./folk";
+import type { Life } from "./life";
+import { type Colour, PATTERN, type Solids } from "./solids";
+import { drawTrailer, drawVehicle } from "./vehicles";
+
+/** The character you walk around with. Bright, so you find yourself in a crowd. */
+const HERO: Look = {
+  kind: FOLK.find((k) => k.name === "walker") as Look["kind"],
+  skin: [208, 158, 118],
+  hair: [40, 30, 30],
+  top: [240, 196, 60],
+  legs: [48, 52, 76],
+  head: "beanie",
+  item: "none",
+  thing: [214, 64, 58],
+  size: 1.05,
+  dice: 0.5,
+};
+
+const FIRE: Colour[] = [
+  [255, 244, 190],
+  [255, 200, 80],
+  [255, 130, 40],
+  [214, 66, 30],
+];
+
+function vehicle(life: Life, c: Loose, clock: number, mine: boolean) {
+  const s = life.solids;
+  const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
+  const dress = {
+    colour: c.damage >= 100 ? ([44, 38, 40] as const) : c.colour,
+    dice: c.dice,
+    braking: mine && c.braking,
+    clock,
+    steer: c.steer,
+    damage: c.damage,
+    rider: mine,
+  };
+  if (c.trailer) {
+    const t = c.trailer;
+    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, dress);
+  }
+  drawVehicle(s.at(c.x, c.y, dx, dy), c.vehicle, dress);
+  if (mine) life.beams(c.x, c.y, dx, dy, c.long, c.braking);
+  if (c.damage < 60) return;
+  // It smokes, first grey and then black, and burns before it goes.
+  const burning = c.damage >= 85 && c.fuse > -1.5;
+  const front = c.long * 0.32;
+  for (let k = 0; k < 5; k++) {
+    const t = (clock * 0.9 + k / 5) % 1;
+    const wide = 0.3 + t * 0.9;
+    const grey = burning ? 40 : 110 + t * 40;
+    const o = s.at(c.x + dx * front + t * 1.6, c.y + dy * front + t * 0.7, 1, 0);
+    o.round(0, 0, wide, [1.2 + t * 4, 1.5 + t * 4.4], [grey, grey, grey + 6]);
+  }
+  if (!burning) return;
+  const o = s.at(c.x, c.y, dx, dy);
+  for (let k = 0; k < 6; k++) {
+    const t = (clock * 2.2 + k * 0.37) % 1;
+    const [a, b] = [front - 0.9 + (k % 3) * 0.7, ((k * 7) % 5) * 0.3 - 0.6];
+    o.box([a, a + 0.5], [b, b + 0.45], [0.8, 1.2 + (1 - t) * 1.6], FIRE[k % 3] as Colour, PATTERN.light);
+  }
+  life.glow(c.x, c.y, 13, [255, 140, 50, 190]);
+}
+
+function blast(life: Life, e: Effect, now: number) {
+  const s = life.solids;
+  const t = now - e.since;
+  const o = s.at(e.x, e.y, 1, 0);
+  // A black star stays on the road for a while.
+  if (t < 8) {
+    const r = e.size * 0.34;
+    for (let k = 0; k < 4; k++) {
+      const [c, n] = [Math.cos(k * 0.785), Math.sin(k * 0.785)];
+      o.beam([-c * r, -n * r, 0.04], [c * r, n * r, 0.04], r * 0.34, [22, 18, 26], PATTERN.plain, 0.05);
+    }
+  }
+  if (t < 0.75) {
+    const grow = 1 - (1 - t / 0.75) ** 3;
+    const r = e.size * 0.62 * grow;
+    const pale = Math.min(3, Math.floor(t * 6));
+    for (let k = 0; k < 3; k++) {
+      const own = FIRE[Math.min(3, pale + k)] as Colour;
+      o.round(0, 0, r * (1 - k * 0.24), [0.2 + k * r * 0.22, 0.4 + r * (0.3 + k * 0.24)], own, PATTERN.light);
+    }
+    for (let k = 0; k < 14; k++) {
+      const angle = k * 0.449 + e.x;
+      const far = e.size * grow * (0.7 + ((k * 37) % 10) * 0.045);
+      const z = Math.sin((t / 0.75) * 3) * (2 + (k % 4));
+      const [a, b] = [Math.cos(angle) * far, Math.sin(angle) * far];
+      o.box([a - 0.3, a + 0.3], [b - 0.3, b + 0.3], [z, z + 0.5], FIRE[1 + (k % 3)] as Colour, PATTERN.light);
+    }
+  }
+  if (t > 0.25 && t < 4.5) {
+    // Then smoke that rises and drifts away.
+    for (let k = 0; k < 9; k++) {
+      const own = Math.min(1, (t - 0.25 - k * 0.05) / 4);
+      if (own <= 0 || own >= 1) continue;
+      const angle = k * 2.4;
+      const far = e.size * (0.12 + own * 0.3);
+      const r = e.size * 0.2 * (1 - own) + 0.3;
+      const tone = 34 + own * 60;
+      const z = 1 + own * 12 + (k % 3);
+      o.round(Math.cos(angle) * far + own * 3, Math.sin(angle) * far + own, r, [z, z + r], [tone, tone, tone + 8]);
+    }
+  }
+  if (t < 1.4) life.glow(e.x, e.y, e.size * 3.4, [255, 170, 80, Math.round(255 * (1 - t / 1.4))]);
+}
+
+function small(s: Solids, e: Effect, now: number) {
+  const t = (now - e.since) / 1.6;
+  const o = s.at(e.x, e.y, 1, 0);
+  if (e.kind === "money") {
+    for (let k = 0; k < 6; k++) {
+      const angle = k * 1.05 + e.y;
+      const far = Math.min(1, t * 3) * (0.8 + (k % 3) * 0.4);
+      const z = Math.max(0.05, 1.6 * Math.sin(Math.min(1, t * 2.4) * Math.PI));
+      const [a, b] = [Math.cos(angle) * far, Math.sin(angle) * far];
+      o.box([a - 0.22, a + 0.22], [b - 0.12, b + 0.12], [z, z + 0.05], [116, 206, 122]);
+    }
+  } else if (e.kind === "glass" && t < 0.5) {
+    for (let k = 0; k < 8; k++) {
+      const angle = k * 0.785 + e.x;
+      const far = 1 + t * 5 * (0.5 + (k % 3) * 0.3);
+      const [a, b] = [Math.cos(angle) * far, Math.sin(angle) * far];
+      o.box([a - 0.08, a + 0.08], [b - 0.08, b + 0.08], [0.1, 0.8 - t], [206, 230, 246], PATTERN.light);
+    }
+  } else if (e.kind === "shout" && t < 0.8) {
+    o.box([-0.1, 0.1], [-0.9, -0.35], [2.4, 2.5], [255, 226, 90], PATTERN.light);
+    o.box([-0.1, 0.1], [-0.22, -0.02], [2.4, 2.5], [255, 226, 90], PATTERN.light);
+  }
+}
+
+export function drawPlay(life: Life, world: World, clock: number) {
+  const s = life.solids;
+  const { hero } = world;
+  for (const c of world.loose) vehicle(life, c, clock, c === hero.car);
+  for (const t of world.trailers) {
+    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, { colour: [0, 0, 0], dice: t.dice });
+  }
+  for (const e of world.effects) e.kind === "blast" ? blast(life, e, world.now) : small(s, e, world.now);
+  if (hero.car) return;
+  const state =
+    hero.z > 0 || hero.vz > 0
+      ? "fly"
+      : hero.down > 0
+        ? "lie"
+        : hero.v > 5.5
+          ? "run"
+          : hero.v > 0.2
+            ? "walk"
+            : "stand";
+  const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
+  // In the water only the head and shoulders stick out.
+  drawPerson(s, HERO, { ...pose, z: hero.swims ? -1.05 : hero.z, clock, state });
+  life.glow(hero.x, hero.y, 5, [255, 214, 120, 70]);
+}
+
+/** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
+export function reachOf(world: World): number {
+  const { car } = world.hero;
+  if (!car) return 46;
+  const big = car.trailer ? 1.3 : car.long > 6.9 ? 1.15 : 1;
+  return (58 + Math.min(1, speedOf(car) / 38) * 78) * big;
+}
+export const isBack = (world: World): boolean => {
+  const { car } = world.hero;
+  return car !== null && forwards(car) < -0.5;
+};

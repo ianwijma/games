@@ -17,6 +17,7 @@ import {
   thingsOnBlock,
   thingsOnLot,
 } from "../map/index";
+import { keyOf } from "../play/world";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
 import { SPOT_PROPS, thingProp } from "./props";
@@ -168,7 +169,7 @@ export function boxShape(): Float32Array {
 /** What each spot looks like, in the order of `SPOT`. */
 const SPOTS = (Object.keys(SPOT) as SpotName[]).map((name): Prop => SPOT_PROPS[name]);
 /** Always the same throw for the same spot. */
-const diceOf = (spot: number): number => ((spot * 37) % 101) / 101;
+export const diceOf = (spot: number): number => ((spot * 37) % 101) / 101;
 
 /** What starts in which patch, so a patch can be worked out on its own. */
 export interface PatchEntry {
@@ -271,6 +272,8 @@ export function thingPatch(
   index: PatchIndex,
   key: string,
   examples: Life[] = [],
+  /** What somebody took or broke: see `keyOf`. */
+  taken?: Set<string>,
 ): ThingPatch {
   const empty = (life: Life | undefined) => life !== undefined && !examples.includes(life);
   const perKind = THINGS.map(() => new Packer());
@@ -333,7 +336,7 @@ export function thingPatch(
     dice: number,
     zone: number,
   ) => {
-    if (empty(THINGS[kind]?.life)) return;
+    if (empty(THINGS[kind]?.life) || taken?.has(keyOf(kind, x, y))) return;
     put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
   };
   for (const e of index.get(key)?.parts ?? []) {
@@ -344,7 +347,7 @@ export function thingPatch(
     for (const s of e.spots) {
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
       const kind = island.spotKind[s] as number;
-      if (empty(SPOT_LIFE[kind])) continue;
+      if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
       put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
     }
     for (const s of e.shops) {

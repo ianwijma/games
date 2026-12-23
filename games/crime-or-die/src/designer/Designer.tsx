@@ -49,6 +49,7 @@ import {
 } from "./shelf";
 import { FLIGHT_MS, flight, type SpeedResult, score } from "./speed";
 import { readSpot, spotText } from "./spot";
+import { Play } from "./play";
 import { newSeed, surprise } from "./surprise";
 import { type Trip, TripPanel } from "./trip";
 import { warningFor } from "./weight";
@@ -199,6 +200,9 @@ function Studio({ link }: { link: FromLink }) {
   const [followed, setFollowed] = useState<Followed | null>(null);
   /** The floors of what is on the screen. Changes when you move over the map. */
   const [storeys, setStoreys] = useState<Storeys[]>([]);
+  /** Somebody walks and drives around in the map. */
+  const [playing, setPlaying] = useState(false);
+  const stopPlaying = useCallback(() => setPlaying(false), []);
   /** Plans trips over this map. Made when someone plans the first one. */
   const trips = useRef<Trips | null>(null);
   /** What a tap on the map does: it opens a board, or fills in a trip. */
@@ -281,6 +285,7 @@ function Studio({ link }: { link: FromLink }) {
         return;
       }
       letGo();
+      setPlaying(false);
       worker.current?.terminate();
       const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
       worker.current = w;
@@ -571,6 +576,19 @@ function Studio({ link }: { link: FromLink }) {
       }
     }
     return camera;
+  };
+  /** On the street in the middle of the screen, or in downtown when you look from far away. */
+  const startPlaying = () => {
+    const v = view.current;
+    if (!v) return;
+    letGo();
+    if (v.camera.height > 700) v.camera = nearestStreet() ?? v.camera;
+    // From below the ground there is no street to walk on.
+    if (floorOf(values) < 0) change("show-level", "all");
+    [setBoard, setTrip, setTour, setPanel].forEach((close) => {
+      close(null);
+    });
+    setPlaying(true);
   };
   const lookAt = (camera: Camera | null) => {
     letGo();
@@ -1093,7 +1111,16 @@ function Studio({ link }: { link: FromLink }) {
           >
             Trip
           </button>
+          <button
+            type="button"
+            title="Walk around, steal a car and drive it"
+            disabled={!info || busy !== null}
+            onClick={startPlaying}
+          >
+            Play
+          </button>
         </div>
+        {playing && view.current && <Play view={view.current} onStop={stopPlaying} />}
         {info && (
           <Lift
             storeys={storeys}

@@ -1,0 +1,176 @@
+import { describe, expect, test, vi } from "vitest";
+import { parkedIn } from "../draw/props";
+import { HANDS_OFF, hang, speedOf, STEP } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { Flow } from "../traffic/flow";
+import { type Loose, type Wish, World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const city: City = makeCity(defaults());
+const hub = city.islands[0] as City["islands"][0];
+const HERE = { x: hub.x + 40, y: hub.y + 200 };
+
+function start(cars = 25, walkers = 40): { world: World; flow: Flow; run: Run } {
+  const flow = new Flow(city);
+  Object.assign(flow, { cars, walkers, hour: 14 });
+  const look = (x: number, y: number) => ({ x0: x - 80, y0: y - 60, x1: x + 80, y1: y + 60 });
+  flow.advance(100, look(HERE.x, HERE.y));
+  const world = new World(flow, HERE.x, HERE.y, parkedIn);
+  let now = 100;
+  const run: Run = (seconds, wish, each) => {
+    for (let t = 0; t < seconds; t += STEP) {
+      now += STEP;
+      flow.advance(now, look(world.hero.x, world.hero.y));
+      world.step({ ...HANDS_OFF, run: false, ...wish });
+      each?.();
+    }
+  };
+  return { world, flow, run };
+}
+type Run = (seconds: number, wish: Partial<Wish>, each?: () => void) => void;
+
+/** Walks to the closest car that can be taken, and gets in. */
+function steal(world: World, run: Run): Loose {
+  for (let k = 0; k < 600 && !world.within(); k++) {
+    const { hero } = world;
+    const cars = [...(world as unknown as { near: { kerbs: { what: string; x: number; y: number }[] } }).near.kerbs]
+      .filter((o) => o.what === "car")
+      .sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y));
+    const to = cars[0] ?? { x: hero.x + 10, y: hero.y };
+    run(0.1, { toward: Math.atan2(to.y - hero.y, to.x - hero.x), push: 0.7 });
+  }
+  expect(world.within(), "a car close by").not.toBeNull();
+  expect(world.use()).toBe(true);
+  return world.hero.car as Loose;
+}
+
+describe("playing", () => {
+  test("you walk on the pavement, and never through a wall or a car", () => {
+    const { world, run } = start();
+    let dice = 11;
+    let walked = 0;
+    for (let k = 0; k < 90; k++) {
+      dice = (dice * 16807) % 2147483647;
+      const { x, y } = world.hero;
+      run(0.7, { toward: (dice / 2147483647) * 6.28, push: 1 }, () => {
+        const { hero } = world;
+        const walls = (world as unknown as { near: { walls: { x: number; y: number; dir: number; long: number; wide: number }[] } }).near.walls;
+        for (const w of walls) {
+          const [dx, dy] = [hero.x - w.x, hero.y - w.y];
+          const [c, s] = [Math.cos(w.dir), Math.sin(w.dir)];
+          const deep = Math.min(
+            w.long / 2 - Math.abs(dx * c + dy * s),
+            w.wide / 2 - Math.abs(dy * c - dx * s),
+          );
+          expect(deep, `inside a wall at ${hero.x}, ${hero.y}`).toBeLessThan(0.3);
+        }
+      });
+      walked += Math.hypot(world.hero.x - x, world.hero.y - y);
+    }
+    expect(walked).toBeGreaterThan(120);
+  });
+
+  test("you steal a parked car, its place is empty, and you drive off", () => {
+    const { world, run } = start(0);
+    const car = steal(world, run);
+    expect(world.taken.size).toBe(1);
+    expect(world.loose).toContain(car);
+    const { x, y } = car;
+    run(4, { gas: 1 });
+    expect(Math.hypot(car.x - x, car.y - y)).toBeGreaterThan(4);
+    expect(world.hero.x).toBeCloseTo(car.x, 5);
+    run(6, { brake: speedOf(car) > 0.5 ? 1 : 0 }, () => {});
+    if (speedOf(car) > 6) run(3, {});
+    Object.assign(car, { vx: 0, vy: 0 });
+    expect(world.use()).toBe(true);
+    expect(world.hero.car).toBeNull();
+  });
+
+  test("you can take a car out of the traffic, and a truck with its trailer", () => {
+    const { world, flow } = start(60, 0);
+    const b = flow.bodies.find((o) => o.car && o.vehicle);
+    if (!b) throw new Error("No traffic");
+    b.v = 0;
+    Object.assign(world.hero, { x: b.x - b.dy * (b.wide / 2 + 0.5), y: b.y + b.dx * (b.wide / 2 + 0.5) });
+    expect(world.within()?.label).toBeTruthy();
+    world.use();
+    expect(world.hero.car?.vehicle).toBe(b.vehicle);
+    expect(flow.bodies).not.toContain(b);
+  });
+
+  test("a hit with a car throws somebody and pays, but not twice", () => {
+    const { world, flow, run } = start(0, 120);
+    const car = steal(world, run);
+    const w = flow.people.walkers.find((o) => o.state === "walk");
+    if (!w) throw new Error("Nobody walks");
+    const before = world.score;
+    // Right in front of the car, on the road.
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    Object.assign(car, { vx: c * 12, vy: s * 12 });
+    Object.assign(w, { x: car.x + c * (car.long / 2), y: car.y + s * (car.long / 2) });
+    world.step({ ...HANDS_OFF, run: false, gas: 1 });
+    expect(w.state, `${w.x - car.x}, ${w.y - car.y} from the car at ${speedOf(car)}`).toBe("fly");
+    expect(world.score).toBeGreaterThan(before);
+    expect(speedOf(car)).toBeGreaterThan(9);
+  });
+
+  test("a wreck burns, explodes, and sets off what stands close by", () => {
+    const { world, run } = start(0, 60);
+    const car = steal(world, run);
+    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    // Side by side, and one far away.
+    const [close, far] = [3.4, 60].map((d) =>
+      make(
+        vehicleOf("tamsin"),
+        [200, 60, 60],
+        0.4,
+        car.x - Math.sin(car.dir) * d,
+        car.y + Math.cos(car.dir) * d,
+        car.dir,
+      ),
+    ) as [Loose, Loose];
+    car.damage = 100;
+    let blasts = 0;
+    let most = 0;
+    run(1, {});
+    expect(car.fuse, "you get time to get out").toBeGreaterThan(1);
+    run(6, {}, () => {
+      const now = world.effects.filter((e) => e.kind === "blast").length;
+      blasts = Math.max(blasts, now);
+      most = Math.max(most, world.shake);
+    });
+    expect(blasts).toBeGreaterThanOrEqual(2);
+    expect(most).toBeGreaterThan(0.1);
+    expect(close.damage).toBe(100);
+    expect(far.damage).toBeLessThan(30);
+    expect(world.hero.car).toBeNull();
+    expect(world.loose.length).toBeLessThan(26);
+  });
+
+  test("a fuel tank reaches three times as far", () => {
+    const { world } = start(0, 0);
+    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    const lorry = make(vehicleOf("goliard"), [200, 60, 60], 0.4, HERE.x, HERE.y, 0);
+    hang(lorry, "tank", 0);
+    lorry.damage = 100;
+    for (let k = 0; k < 240; k++) world.step({ ...HANDS_OFF, run: false });
+    const blast = world.effects.find((e) => e.kind === "blast");
+    expect(blast?.size).toBe(26);
+  });
+
+  test("water: you swim, a car sinks", () => {
+    const { world, run } = start(0, 0);
+    const [x, y] = [(hub.shore[0] as number) + 400, hub.shore[1] as number];
+    expect(world.ground(x, y).water).toBe(true);
+    expect(world.ground(HERE.x, HERE.y).water).toBe(false);
+    const car = steal(world, run);
+    Object.assign(car, { x, y });
+    run(0.1, {});
+    expect(world.hero.car).toBeNull();
+    run(1, { toward: 0, push: 1 });
+    expect(world.hero.swims).toBe(true);
+    expect(world.hero.v).toBeLessThan(2);
+  });
+});
