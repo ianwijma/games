@@ -98,7 +98,8 @@ export function LobbySeatSlot({
     if (!config.played) return null;
     const played = current === null ? undefined : config.played[current];
     return (
-      <div className={`mod-pick fixed${played ? "" : " new"}`}>
+      // Not "fixed" or "static": the site's Tailwind would position it.
+      <div className={`mod-pick readonly${played ? "" : " new"}`}>
         {played ? <Face name={played.name} sub={countText(played.items)} /> : <NewFace />}
       </div>
     );
@@ -115,10 +116,7 @@ export function LobbySeatSlot({
       ...config,
       picks: { ...picks, [seat.id]: { c: character, device: seat.device ?? "" } },
     });
-  const close = (): void => {
-    setOpen(false);
-    trigger.current?.focus();
-  };
+  const close = (): void => setOpen(false);
 
   return (
     <>
@@ -205,7 +203,12 @@ function Picker({
     place();
     el.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return () => {
+      window.removeEventListener("resize", place);
+      // The page behind a modal dialog takes no focus: close it first, then go back.
+      if (typeof el.close === "function") el.close();
+      anchor?.focus();
+    };
   }, [anchor]);
 
   const playedBy = (c: string) => seats.find((s) => s.id !== seat.id && picks[s.id]?.c === c)?.name;

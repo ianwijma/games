@@ -47,6 +47,27 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
 - Assets: SVG, WebP, Opus or WOFF2 only, at most 500 KB per file (see `docs/limitations.md`).
 - Tailwind classes work in games; the web app scans everything under `games/`.
 
+## The lobby
+
+The shell draws it: invite code, a card per seated player (avatar, name, "you", Host, ready or
+away), one card for all open seats, then Settings and the other slips. A game changes it through
+the module's optional `lobby`, turn-based and real-time alike:
+
+| `lobby`      | What                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `seats`      | How many seats the lobby counts ("5 of 20"), never more than `maxPlayers`. Default: `maxPlayers`.                 |
+| `minPlayers` | `(config)`: Start's minimum.                                                                                      |
+| `openSeat`   | `(config)`: `{ label, hint? }` for what open seats become (bots), or null.                                        |
+| `seatSlot`   | A component at the foot of each seated player's card. Props: `LobbySlotProps<Config>` and `seat`.                 |
+| `panelExtra` | A component in the players panel, beside its title (under the cards on a phone). Props: `LobbySlotProps<Config>`. |
+
+`LobbySlotProps`: `config`, `onChange(config)`, `disabled` (true for all but the owner), `seats`
+(`LobbySeat`: `id`, `name`, `device`, `isOwner`, `isYou`) and, for a game with `savedLobby`,
+`saved` on the owner's page. Slots are drawn once the settings are known. A card is narrow (about
+100 px on a phone): keep a slot short, its controls at least 44 px high, and open anything longer
+in a `<dialog>`. With more than eight seated the list has the class `compact`. Mine or Die's
+`client/LobbyCharacters.tsx` is the example.
+
 ## Required tests
 
 All through `createTable(game, { players: n })`: `await table.start()`, `await table.act(i, action)`,
@@ -80,7 +101,7 @@ The worked example is `games/boxed-in`. Start from `games/tic-tac-toe` for the p
 | `src/game.ts`   | One `defineRealtimeGame` export. Pure rules. Keep `exports["./game"]` in `package.json`.                                                                                                                                                                                                                                                                  |
 | `src/worker.ts` | Two lines: `import { game } from "./game"; runRealtimeWorker(game);` (`runRealtimeWorker` is from `@games/realtime`).                                                                                                                                                                                                                                     |
 | `src/Board.tsx` | `"use client"`. The canvas board. Props `RealtimeBoardProps<...>` from `@games/realtime`.                                                                                                                                                                                                                                                                 |
-| `src/module.ts` | The `RealtimeGameModule` the site mounts: `kind: "realtime"`, `definition`, `title`, `description`, `Board`, `createWorker`, optional `Settings`, `Preferences` and `lobby` (`seats`: how many seats the lobby draws, six when left out; `minPlayers(config)`, `openSeat(config)`: lower Start's minimum and label open seats, e.g. when bots fill them). |
+| `src/module.ts` | The `RealtimeGameModule` the site mounts: `kind: "realtime"`, `definition`, `title`, `description`, `Board`, `createWorker`, optional `Settings`, `Preferences` and `lobby` (see "The lobby"). |
 | `src/index.ts`  | Exports the module (and `game`).                                                                                                                                                                                                                                                                                                                          |
 
 `createWorker` must be written exactly like this, in a file next to `worker.ts`, so the
