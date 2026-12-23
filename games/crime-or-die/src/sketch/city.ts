@@ -65,6 +65,7 @@ import {
   clearSea,
   decksOf,
   levelRoads,
+  nearFall,
   onLand,
   sharpenFalls,
   winding,
@@ -462,7 +463,7 @@ export function* generateSketch(
       return [x, y, Math.sqrt(a * a + b * b) * 0.92];
     }),
   );
-  const terrain = { ...before, heights: before.heights.slice() };
+  const terrain = { ...before, heights: before.heights.slice(), zones: before.zones.slice() };
   // Water takes no sharp corners.
   const bent = (drawn.rivers ?? [])
     .filter((r) => r.line.length >= 4)
@@ -475,8 +476,8 @@ export function* generateSketch(
     });
   const rivers = onLand(bent, lake);
   clearSea(terrain, lake);
-  sharpenFalls(terrain, lake);
   const falls = (drawn.falls ?? []).map((f) => ({ ...f, high: f.high * options.mountains }));
+  sharpenFalls(terrain, lake, falls);
   const drops = carveRivers(terrain, rivers, falls);
   yield { type: "coast", coasts: [coast], bridges: [], widths, pavement, terrain };
 
@@ -565,7 +566,7 @@ export function* generateSketch(
   const addWild = (paths: Paths) => {
     const pieces = sizeOf(paths) > 70_000 ? tiles(paths, 250) : solid(paths);
     for (const p of pieces) {
-      if (area(p) >= 12) blocks.push({ p: tagged(p), zone: wildAt(terrain, ...centroid(p)) });
+      if (area(p) >= 12) blocks.push({ p: tagged(p), zone: wildAt(before, ...centroid(p)) });
     }
   };
   const addBlock = (paths: Paths, zone: number) => {
@@ -693,7 +694,9 @@ export function* generateSketch(
 
   const extras = new Extras();
   const waterOnly = minus(still, asphalt);
-  for (const p of tiles(waterOnly, 300)) extras.path(p, PATH.basin);
+  for (const p of tiles(waterOnly, 300)) {
+    extras.path(p, nearFall(falls, ...centroid(p)) ? PATH.rapids : PATH.basin);
+  }
   // The river is there under the bridges too: they lie high above it.
   for (const p of tiles(running, 300)) extras.path(p, PATH.river);
   layBeach(extras, minus(beach, asphalt), new Rng(seed, 61));

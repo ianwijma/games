@@ -119,9 +119,11 @@ export const PATH = {
   river: 27,
   /** White water at the foot of a waterfall. */
   foam: 28,
+  /** Wide water round a waterfall: like a basin, but white where it is steep. */
+  rapids: 29,
 } as const;
 /** Where you swim. */
-export const WATER: number[] = [PATH.water, PATH.basin, PATH.river];
+export const WATER: number[] = [PATH.water, PATH.basin, PATH.river, PATH.rapids];
 
 /** What kind of green a lot is. `none` for every lot that is not a park. */
 export const PARK = { none: 0, sports: 1, walking: 2, forest: 3, green: 4 } as const;

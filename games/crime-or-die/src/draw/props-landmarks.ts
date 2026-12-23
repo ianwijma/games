@@ -266,15 +266,20 @@ export const LANDMARK_PROPS: Record<LandmarkName, Prop> = {
   opera: big((s) => {
     s.box([-90, 90], [-56, 56], [0, 6], [190, 150, 128], PATTERN.planks);
     s.box([-74, 78], [-44, 44], [6, 12], [200, 160, 136], PATTERN.planks);
-    // Shells: pairs of slabs against each other, the highest in the middle.
+    // Shells: a high pointed mouth, and behind it a back that curves down to the ground like a sail.
     const shell = (a: number, b: number, long: number, half: number, high: number, way: number) => {
-      for (let k = 0; k < 5; k++) {
-        const t = k / 5;
+      const slices = 12;
+      for (let k = 0; k < slices; k++) {
+        const t = k / slices;
+        const round = Math.sqrt(1 - t * t);
         const at = a + way * long * (t - 0.5);
-        const wide = half * (1 - t * 0.55);
-        const top = 12 + high * (0.35 + 0.65 * (1 - t) * (1 - t * 0.35));
-        const ends = [at, at + way * (long / 5) * 1.35].sort((p, q) => p - q) as [number, number];
-        s.gable(ends, [b - wide, b + wide], [12, top], shade(MARBLE, 0.9 + (k % 2) * 0.1));
+        const ends = [at, at + way * (long / slices) * 1.2].sort((p, q) => p - q) as [
+          number,
+          number,
+        ];
+        const wide = half * (0.35 + 0.65 * round);
+        const c = shade(MARBLE, k === 0 ? 0.72 : 0.94 + (k % 2) * 0.05);
+        s.gable(ends, [b - wide, b + wide], [12, 12 + high * round], c);
       }
     };
     for (const [b, size] of [

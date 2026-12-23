@@ -306,8 +306,11 @@ export function carveRivers(terrain: Terrain, rivers: River[], falls: Fall[]): D
  * A fall in a river as wide as a lake, such as Niagara. The heights of the real world show it as a slope
  * of a hundred metres, because water is hard to measure. Here the water stays level as long as it can
  * and then goes over the edge at once. It follows the shape the edge really has.
+ *
+ * Far from a known fall the same wobble is a mistake: a quay or a tower beside the water. There the
+ * water is pressed flat.
  */
-export function sharpenFalls(terrain: Terrain, lake: Mask) {
+export function sharpenFalls(terrain: Terrain, lake: Mask, falls: Fall[]) {
   const { cell, across, down, heights } = terrain;
   const wet = new Uint8Array(heights.length);
   for (let k = 0; k < heights.length; k++) {
@@ -328,12 +331,20 @@ export function sharpenFalls(terrain: Terrain, lake: Mask) {
         top = Math.max(top, from[n] as number);
       }
     }
+    if (!nearFall(falls, terrain.x + i * cell, terrain.y + j * cell)) {
+      heights[k] = low;
+      continue;
+    }
     // Rapids stay rapids.
     if (top - low < 12) continue;
     const t = ((from[k] as number) - low) / (top - low);
     heights[k] = low + (top - low) * ease(clamp((t - 0.36) / 0.28, 0, 1));
   }
 }
+
+/** Falls can be a kilometre wide, and the map has only a point for them. */
+export const nearFall = (falls: Fall[], x: number, y: number): boolean =>
+  falls.some((f) => lengthOf(f.x - x, f.y - y) < 650);
 
 /** The parts of rivers that are not already on the map as a lake, a sea or a wide canal. */
 export function onLand(rivers: River[], lake: Mask): River[] {
@@ -356,19 +367,26 @@ export function onLand(rivers: River[], lake: Mask): River[] {
 const NOWHERE = 255;
 /** Far out at sea nothing grows, so there is no weather of its own either. */
 export function clearSea(terrain: Terrain, sea: Mask) {
-  const r = 170;
-  const { across, zones, cell } = terrain;
+  const { across, down, zones, cell } = terrain;
+  // Up to this many points from land it still counts as the coast. Also from the smallest island.
+  const reach = Math.ceil(170 / cell);
+  const near = new Uint8Array(zones.length);
   for (let k = 0; k < zones.length; k++) {
-    const x = terrain.x + (k % across) * cell;
-    const y = terrain.y + Math.floor(k / across) * cell;
-    let wet = sea.has(x, y);
-    for (let a = 0; wet && a < 8; a++) {
-      const [px, py] = [x + cos((a / 8) * TAU) * r, y + sin((a / 8) * TAU) * r];
-      const out = px < terrain.x || py < terrain.y || px > -terrain.x || py > -terrain.y;
-      wet = out || sea.has(px, py);
+    const [i, j] = [k % across, Math.floor(k / across)];
+    let dry = false;
+    for (let a = 0; !dry && a < 9; a++) {
+      const x = terrain.x + (i + ((a % 3) - 1) / 3) * cell;
+      const y = terrain.y + (j + (Math.floor(a / 3) - 1) / 3) * cell;
+      const inside = x > terrain.x && y > terrain.y && x < -terrain.x && y < -terrain.y;
+      dry = inside && !sea.has(x, y);
     }
-    if (wet) zones[k] = NOWHERE;
+    if (!dry) continue;
+    for (let b = Math.max(0, j - reach); b <= Math.min(down - 1, j + reach); b++) {
+      const row = b * across;
+      near.fill(1, row + Math.max(0, i - reach), row + Math.min(across - 1, i + reach) + 1);
+    }
   }
+  for (let k = 0; k < zones.length; k++) if (near[k] === 0) zones[k] = NOWHERE;
 }
 
 /**

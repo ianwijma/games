@@ -175,7 +175,14 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
   // On a map made from a sketch the water, the beach and the ground under a landmark lie inside the
   // city, between the blocks.
   const shore = new Near<Poly>(100);
-  const between: number[] = [PATH.basin, PATH.river, PATH.sand, PATH.paved, PATH.clearing];
+  const between: number[] = [
+    PATH.basin,
+    PATH.rapids,
+    PATH.river,
+    PATH.sand,
+    PATH.paved,
+    PATH.clearing,
+  ];
   for (let i = 0; island.edge && i < island.paths.kind.length; i++) {
     if (!between.includes(island.paths.kind[i] as number)) continue;
     const p = polyAt(island.paths, i);

@@ -70,6 +70,44 @@ describe("a city from a sketch", () => {
     for (const v of own.blocks.xy) expect(Math.abs(v)).toBeLessThan(300.5);
   });
 
+  test("wide water only falls where a real waterfall is known; elsewhere it lies flat", () => {
+    // A slope of 30 metres in the heights, right across a wide river.
+    const heights = Array.from({ length: 41 * 41 }, (_, i) =>
+      Math.min(30, Math.max(0, ((i % 41) - 18) * 7)),
+    );
+    const river: Sketch = {
+      ...emptySketch(1000, 1000),
+      wild: ZONES.indexOf("jungle"),
+      relief: { cell: 25, across: 41, heights },
+      cuts: [[[-500, -200, 500, -200, 500, 200, -500, 200]]],
+    };
+    const look = (falls: Sketch["falls"]) => {
+      const { city } = makeSketchCity({ ...river, falls }, settings(), plain);
+      const kinds = city.islands[0]?.paths.kind;
+      let steepest = 0;
+      for (let x = -300; x < 300; x += 12) {
+        const drop = heightAt(city.terrain, x + 12, 0) - heightAt(city.terrain, x, 0);
+        steepest = Math.max(steepest, drop);
+      }
+      return { white: kinds?.includes(PATH.rapids), steepest };
+    };
+    const real = look([{ x: 0, y: 0, high: 30 }]);
+    expect(real.white).toBe(true);
+    expect(real.steepest).toBeGreaterThan(8);
+    expect(look([]).white).toBe(false);
+  });
+
+  test("a tiny island far out at sea keeps its nature, and the open sea has none", () => {
+    const wild = ZONES.indexOf("jungle");
+    const islet = [[250, 250, 264, 250, 264, 264, 250, 264]];
+    const base = { ...emptySketch(2000, 2000, "water"), wild, cuts: [islet] };
+    const { city } = makeSketchCity(base, settings(), plain);
+    const own = city.islands[0] as (typeof city.islands)[0];
+    expect([...own.blocks.kind]).toEqual([wild]);
+    expect(ZONES[wildAt(city.terrain, 257, 257)]).toBe("jungle");
+    expect(ZONES[wildAt(city.terrain, -800, -800)]).toBeUndefined();
+  });
+
   test("no jungle tree hangs over a road, also not in a bend", () => {
     const bend = { road: ROAD.avenue, line: [-500, -200, 0, -150, 60, 40, 20, 300, 500, 350] };
     const wild = ZONES.indexOf("jungle");

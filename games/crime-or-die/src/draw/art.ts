@@ -823,6 +823,8 @@ const SURFACES = {
   paddy: [0.27, 0.42, 0.2],
   rows: [0.2, 0.32, 0.15],
   river: [0.1, 0.22, 0.33],
+  /** The same as `basin`, or you would see where one becomes the other. */
+  rapids: [0.085, 0.14, 0.27],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -921,6 +923,7 @@ export const PATH_SURFACE = surfaces(
   "track",
   "river",
   "foam",
+  "rapids",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

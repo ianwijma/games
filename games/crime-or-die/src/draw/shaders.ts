@@ -227,7 +227,7 @@ void main() {
     // Rows of the same plant, with red earth between them.
     if (fract((vPos.x * 0.9 + vPos.y * 0.42) / 8.0) < 0.3) c = mix(c, vec3(0.34, 0.20, 0.13), 0.8 * seen(4.0));
     n = n * 1.8 + (hash(ivec2(floor(vPos / 4.0)), 70) - 0.5) * 0.3 * seen(3.0);
-  } else if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin}) {
+  } else if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.rapids}) {
     ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
     n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
   } else if (s == ${S.river}) {
@@ -293,8 +293,8 @@ void main() {
   }
   c *= 1.0 + n;
   // Water lies level, whatever the land under it does.
-  bool water = s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.shade} || s == ${S.river} || s == ${S.foam};
-  if (uLandAt.w > 0.5 && (s == ${S.river} || ((s == ${S.basin} || s == ${S.shallow}) && steep > 0.45))) {
+  bool water = s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.shade} || s == ${S.river} || s == ${S.foam} || s == ${S.rapids};
+  if (uLandAt.w > 0.5 && (s == ${S.river} || (s == ${S.rapids} && steep > 0.45))) {
     // It runs down the slope: flecks where it is gentle, white streaks where it falls.
     vec2 cell = floor(vPos / 16.0) * 16.0 + 8.0;
     vec2 g = slopeOf(cell);
