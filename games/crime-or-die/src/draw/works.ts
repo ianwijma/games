@@ -53,8 +53,19 @@ function boxOf(s: Solids, a: number, b: number, z: number, dice: number, across 
 }
 
 /** The trolley with its cab, the ropes, and what hangs on them. */
-function gantry(s: Solids, m: Machine, h: Hook) {
+function gantry(s: Solids, m: Machine, h: Hook, open: boolean) {
   const { out } = h;
+  if (open) {
+    // Right over what somebody watches: only a frame, or you would not see what it lifts.
+    for (const b of [-4, 4]) s.beam([out - 1.4, b, 24.4], [out + 1.4, b, 24.4], 0.4, DARK);
+    for (const a of [-1.4, 1.4]) s.beam([out + a, -4, 24.4], [out + a, 4, 24.4], 0.3, DARK);
+    for (const b of [-4, 4]) s.beam([out, b, h.high], [out, b, 24], 0.2, DARK);
+    for (const b of [-3.4, 3.4]) {
+      s.box([out - 1.1, out + 1.1], [b - 0.25, b + 0.25], [h.high - 0.4, h.high], YELLOW);
+    }
+    s.box([out - 0.15, out + 0.15], [-3.4, 3.4], [h.high - 0.3, h.high], YELLOW);
+    return;
+  }
   s.box([out - 2, out + 2], [-1.6, 1.6], [24, 25.2], DARK);
   s.box([out - 1.1, out + 0.9], [2, 3.8], [22, 24.4], GLASS);
   s.box([out - 1.1, out + 0.9], [2, 3.8], [24.4, 24.6], PAPER);
@@ -273,8 +284,9 @@ export function drawWorks(
     if (small && height > SMALL) continue;
     s.at(m.x, m.y, m.dx, m.dy, m.floor);
     if (m.what === "gate") bars(s, m, works);
-    else if (m.what === "gantry") gantry(s, m, works.hookOf(m, now));
-    else if (m.what === "crane") crane(s, works.hookOf(m, now, rest), now);
+    else if (m.what === "gantry") {
+      gantry(s, m, works.hookOf(m, now), works.mine.get(m.key)?.left === null);
+    } else if (m.what === "crane") crane(s, works.hookOf(m, now, rest), now);
     else if (m.what === "strider") strider(s, m, works.hookOf(m, now));
     else if (m.what === "digger") digger(s, m, now, rest > 0.5);
     else if (m.what === "conveyor") conveyor(s, m, now);

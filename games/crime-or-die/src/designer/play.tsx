@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
+import type { Dealer } from "../play/dealers";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { VENDORS } from "../shops/carts";
@@ -47,11 +48,19 @@ interface Seen {
   /** The sign of the stop they stand at, and what they can do there. */
   board: { name: string; list: Departure[] } | null;
   choices: Choice[];
+  /** What the buyer pays on whose mat they stand, or why nothing. */
+  sale: { label: string; open: boolean } | null;
   /** The tram or train they are in, and where it stops next. */
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
   station: boolean;
 }
 
+/** Who buys stolen things in the harbour. */
+const BUYERS: [Dealer, string][] = [
+  ["export", "Export crane, for cars"],
+  ["press", "Car press, for wrecks"],
+  ["loads", "Shed for lorries and machines"],
+];
 /** The stops you can go to at once, to try them. */
 const STOPS: [System, string][] = [
   ["bus", "Bus"],
@@ -119,6 +128,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       const { car, swims } = world.hero;
       // Who gets out with the button still down does not come back with it held.
       if (!world.special()) special.current = false;
+      const sale = world.sale();
       setSeen({
         car: car?.vehicle.label ?? null,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
@@ -136,6 +146,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
         bag: world.bag.length,
         board: world.board(),
         choices: world.choices(),
+        sale: sale && { label: sale.label, open: sale.price !== null },
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
       });
@@ -147,6 +158,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       if (k) keys.add(k);
       else if ((e.code === "KeyE" || e.code === "Enter") && !e.repeat) world.use();
       else if (e.code === "KeyQ" && !e.repeat) world.drop();
+      else if (e.code === "KeyR" && !e.repeat) world.sell();
       else if (number && !e.repeat) world.buy(Number(number) - 1);
       else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
       else if (e.key === "-") view.zoomBy(1 / 0.85);
@@ -307,7 +319,9 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             value=""
             onChange={(e) => {
               const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
+              const buyer = BUYERS.find(([what]) => `buyer-${what}` === e.target.value);
               if (stop) world?.visitStop(stop[0]);
+              else if (buyer) world?.visitDealer(buyer[0]);
               else if (e.target.value.startsWith("cart-")) world?.visitCart(e.target.value);
               else if (e.target.value.startsWith("mall:")) world?.visitMall(e.target.value);
               else world?.visit(e.target.value);
@@ -318,6 +332,13 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             <optgroup label="Closest stop">
               {STOPS.map(([system, label]) => (
                 <option key={system} value={`stop-${system}`}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Sell what you stole">
+              {BUYERS.map(([what, label]) => (
+                <option key={what} value={`buyer-${what}`}>
                   {label}
                 </option>
               ))}
@@ -412,6 +433,11 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
             {!fingers && i === 0 && <kbd>E</kbd>} {c.label}
           </button>
         ))}
+        {seen?.sale && (
+          <button type="button" disabled={!seen.sale.open} onClick={() => world?.sell()}>
+            {!fingers && seen.sale.open && <kbd>R</kbd>} {seen.sale.label}
+          </button>
+        )}
         {seen?.trailer && (
           <button type="button" onClick={() => world?.drop()}>
             {!fingers && <kbd>Q</kbd>} Drop trailer

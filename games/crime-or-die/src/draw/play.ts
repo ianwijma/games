@@ -7,6 +7,7 @@ import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
+import { drawDealers, isCube } from "./dealers";
 import { drawPerson } from "./folk";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -328,7 +329,10 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const { hero } = world;
   const { flow } = world;
   drawMess(life, flow, world.mess, clock);
-  for (const c of world.loose) vehicle(life, flow, c, clock, c === hero.car);
+  drawDealers(life, world, clock);
+  for (const c of world.loose) {
+    if (!isCube(world, c)) vehicle(life, flow, c, clock, c === hero.car);
+  }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
   for (const t of world.trailers) {

@@ -66,6 +66,7 @@ import type { Walker } from "../traffic/people";
 import { Piers } from "../traffic/piers";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
+import { type Dealer, Dealers, type Pad } from "./dealers";
 import { type Garage, type Garages, garagesOf } from "./garages";
 import { APART, EARTH_RAMP, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { lowers, Machines } from "./machines";
@@ -352,6 +353,7 @@ export class World {
   private readonly fences: Fences;
   /** Cranes they work themselves, and what a forklift carries. */
   readonly machines: Machines;
+  readonly dealers: Dealers;
   private readonly shores: { poly: Poly; box: [number, number, number, number] }[];
   private readonly rivers: { stream: Stream; box: [number, number, number, number] }[];
   /** The walls and small things near the hero, looked up again when they moved on. */
@@ -388,6 +390,7 @@ export class World {
       free: (px, py, h) => this.liftable(px, py, h),
       ground: (px, py) => this.floors.at(px, py, 0.5)?.z ?? 0,
     });
+    this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.travels = vehicles && new Travels(flow.city, vehicles);
     this.totals = measure(this.city.islands);
     const boxOf = (xy: ArrayLike<number>, stride: number) => {
@@ -1550,7 +1553,7 @@ export class World {
     };
     const { h } = this.hero;
     for (const c of this.loose) {
-      if (Machines.isBox(c)) continue;
+      if (Machines.isBox(c) || this.dealers.has(c)) continue;
       if (c.damage < 100 && Math.abs(c.h - h) < APART) try_(c, c.vehicle.label, () => c);
     }
     for (const r of this.tractors(x, y)) {
@@ -1641,6 +1644,61 @@ export class World {
     return false;
   }
 
+  // --- Buyers in the harbour ---
+
+  private isHeld = (c: Loose): boolean => this.machines.has(c) || this.dealers.has(c);
+
+  /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
+  sale(): { pad: Pad; price: number | null; label: string } | null {
+    const { car } = this.hero;
+    if (!car || speedOf(car) > 1 || this.dealers.now) return null;
+    const pad = this.dealers.at(car);
+    if (!pad) return null;
+    const offer = this.dealers.offer(pad, car);
+    if ("no" in offer) return { pad, price: null, label: offer.no };
+    const verb = pad.what === "press" ? "Crush it" : pad.what === "export" ? "Ship it" : "Sell it";
+    return { pad, price: offer.price, label: `${verb} for $${offer.price.toLocaleString("en")}` };
+  }
+  sell(): boolean {
+    const { hero } = this;
+    const { car } = hero;
+    const sale = this.sale();
+    if (!car || !sale || sale.price === null) return false;
+    if (!this.getOut()) return false;
+    // Who still sat in it gets out too.
+    while (car.aboard.length > 0) this.letOut(car, true);
+    this.dealers.start(sale.pad, car);
+    this.score += sale.price;
+    this.effects.push({ kind: "money", x: hero.x, y: hero.y, since: this.now, size: 2 });
+    return true;
+  }
+  private trade() {
+    const { now: deal } = this.dealers;
+    if (!deal || !this.dealers.step(STEP)) return;
+    const n = this.loose.indexOf(deal.car);
+    if (n >= 0) this.loose.splice(n, 1);
+    if (this.last === deal.car) this.last = null;
+    if (deal.pad.what === "press") {
+      const { x, y } = deal.pad;
+      this.effects.push({ kind: "glass", x, y, since: this.now, size: 2 });
+      if (Math.hypot(this.hero.x - x, this.hero.y - y) < 25) this.shake = 0.4;
+    }
+  }
+  /** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
+  visitDealer(what: Dealer): boolean {
+    const { hero } = this;
+    const far = (p: Pad) => Math.hypot(p.x - hero.x, p.y - hero.y);
+    const [pad] = this.dealers.all
+      .filter((p) => p.what === what && far(p) > 25)
+      .sort((p, q) => far(p) - far(q));
+    if (!pad) return false;
+    if (this.travels) this.travels.now = null;
+    this.inside = null;
+    const [x, y] = [pad.x - pad.dx * 9, pad.y - pad.dy * 9];
+    Object.assign(hero, { x, y, dx: pad.dx, dy: pad.dy, v: 0, car: null });
+    return true;
+  }
+
   // --- Trailers ---
 
   /** Leaves the trailer behind. Only when they stand still. */
@@ -1713,7 +1771,8 @@ export class World {
     // On a platform or on board nothing on the street can touch them.
     else if (!this.travel(wish)) this.walk(wish);
     this.act(wish);
-    for (const c of [...this.loose]) if (c !== hero.car && !this.machines.has(c)) this.roll(c);
+    this.trade();
+    for (const c of [...this.loose]) if (c !== hero.car && !this.isHeld(c)) this.roll(c);
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
@@ -2252,7 +2311,7 @@ export class World {
     }
     this.ram(car, hurt);
     for (const o of [...this.loose]) {
-      if (o !== car && !this.machines.has(o)) this.meet(car, o, hurt);
+      if (o !== car && !this.isHeld(o)) this.meet(car, o, hurt);
     }
     for (const r of this.haulers(car.x, car.y)) {
       if (Math.abs(r.h - car.h) > APART) continue;
@@ -2355,7 +2414,7 @@ export class World {
         car.damage = Math.min(100, car.damage + harm(collide(car, w), car.mass, 0));
       }
       for (const o of this.loose) {
-        if (o === car || o === this.hero.car || this.machines.has(o)) continue;
+        if (o === car || o === this.hero.car || this.isHeld(o)) continue;
         // What comes down from high up lands on it, instead of pushing it aside.
         if (car.vh < -5 || o.vh < -5) continue;
         if (Math.abs(o.h - car.h) < APART) collide(car, o);
