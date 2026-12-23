@@ -604,6 +604,20 @@ export const ALLEY_FOLK = {
   ),
 } as const;
 
+/** Those who work in the harbour and on building sites: bright vests and helmets. */
+const yard = (name: string, label: string, tops: Rgb[], head: Head, item: Item = "none") =>
+  kind(name, label, 1.5, {}, [1, 1, 1, 1], tops, [T.denim, T.dark, T.navy], [head], item);
+export const YARD_FOLK = {
+  lasher: yard("lasher", "Lasher", [T.orange], "hardhat"),
+  docker: yard("docker", "Dock worker", [T.orange, T.navy], "beanie", "rope"),
+  checker: yard("checker", "Checker", [T.yellow], "hardhat", "phone"),
+  foreman: yard("foreman", "Foreman", [T.yellow, T.orange], "hardhat"),
+  welder: yard("welder", "Welder", [T.dark, T.navy], "cap"),
+  builder: yard("builder", "Builder", [T.orange, T.yellow], "hardhat", "plank"),
+  sweeper: yard("sweeper", "Sweeper", [T.orange], "cap"),
+  guard: yard("guard", "Night guard", [T.navy], "cap"),
+} as const;
+
 /** Those who are only there for their work. Nobody meets them just like that on the pavement. */
 export const CREW = {
   medic: kind(

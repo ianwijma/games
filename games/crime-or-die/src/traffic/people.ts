@@ -7,7 +7,7 @@
 import { type BlockAt, hash, inset, type Poly, Rng, ROAD, unit, type ZoneName } from "../map/index";
 import { alleysOf } from "./alleys";
 import type { Area, Flow } from "./flow";
-import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf } from "./folk";
+import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";
 
@@ -92,8 +92,18 @@ export class Walker implements Mover {
   /** How far below the street they are, as less than zero: in a storm drain. */
   low = 0;
   phoning = false;
-  /** Hangs about in an alley. */
+  /** Hangs about in an alley, or works somewhere. */
   hangs = false;
+  /** Where they belong and look, and the spot close by they walk to now. `roams`: they walk about there. */
+  home: {
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    tx: number;
+    ty: number;
+    roams: boolean;
+  } | null = null;
   ring: Ring;
   constructor(
     readonly id: number,
@@ -210,11 +220,55 @@ export class People {
     const { people } = alleysOf(this.flow.city).near(area.x0, area.y0, area.x1, area.y1);
     for (const p of people) {
       if (this.out.has(p.id) || holdsSpot(before, p.x, p.y) || !holdsSpot(area, p.x, p.y)) continue;
-      const w = this.join(p.x, p.y, lookOf(ALLEY_FOLK[p.who], hash(this.seed, p.id, 8, 0)), p.id);
-      if (!w) continue;
-      Object.assign(w, { state: "stand", left: Infinity, hangs: true, dx: p.dx, dy: p.dy });
-      this.out.add(p.id);
+      this.settle(p, ALLEY_FOLK[p.who], false);
     }
+    const { hour } = this.flow;
+    const { crew } = this.flow.works.near(area.x0, area.y0, area.x1, area.y1);
+    for (const p of crew) {
+      if (this.out.has(p.id) || holdsSpot(before, p.x, p.y)) continue;
+      if (p.day !== (hour >= 7 && hour < 19) && (p.day || p.who === "guard")) continue;
+      const w = this.settle(p, YARD_FOLK[p.who], p.who !== "lasher" && p.who !== "welder");
+      if (w) w.low = p.floor;
+    }
+  }
+  /** Whether somebody with this number stands at their work now. */
+  at(id: number): boolean {
+    const w = this.walkers.find((o) => o.id === id);
+    return w?.state === "stand";
+  }
+  /** Puts somebody where they belong. */
+  private settle(
+    p: { id: number; x: number; y: number; dx: number; dy: number },
+    kind: Kind,
+    roams: boolean,
+  ): Walker | null {
+    const { id, x, y, dx, dy } = p;
+    const w = this.join(x, y, lookOf(kind, hash(this.seed, id, 8, 0)), id, 600);
+    if (!w) return null;
+    const home = { x, y, dx, dy, tx: x, ty: y, roams };
+    const left = roams ? this.rng.next() * 8 : Infinity;
+    Object.assign(w, { state: "stand", left, hangs: true, dx, dy, home });
+    this.out.add(id);
+    return w;
+  }
+  /** Another spot a few steps away, for who walks about at their work. */
+  private stroll(w: Walker) {
+    const { home, look, low } = w;
+    if (!home?.roams) return;
+    const far = look.item === "none" ? 2.5 : 6;
+    const [x, y] = [
+      home.x + (this.rng.next() * 2 - 1) * far,
+      home.y + (this.rng.next() * 2 - 1) * far,
+    ];
+    w.left = 2 + this.rng.next() * 7;
+    const { works } = this.flow;
+    // Both the spot and the way there have to be free.
+    const free = [0.25, 0.5, 0.75, 1].every((t) =>
+      works.isClear(w.x + (x - w.x) * t, w.y + (y - w.y) * t, 0.6),
+    );
+    if (!free || Math.abs((this.flow.hollows.at(x, y)?.z ?? 0) - low) > 0.5) return;
+    [home.tx, home.ty] = [x, y];
+    w.state = "back";
   }
 
   /** How many people belong in the area when nobody counts them. */
@@ -343,10 +397,10 @@ export class People {
   }
 
   /** Somebody who was not on the pavement: out of a car, or a medic. Null when no block is close. */
-  join(x: number, y: number, look: Look, id = -1e12 - ++this.guests): Walker | null {
+  join(x: number, y: number, look: Look, id = -1e12 - ++this.guests, far = 60): Walker | null {
     let [block, least] = [this.flow.finder.blockAt(x, y), Infinity];
     if (!block) {
-      for (const b of this.flow.finder.blocksIn(x - 60, y - 60, x + 60, y + 60)) {
+      for (const b of this.flow.finder.blocksIn(x - far, y - far, x + far, y + far)) {
         const { off } = this.ringOf(b, 0).line.nearest(x, y);
         if (off < least) [block, least] = [b, off];
       }
@@ -444,7 +498,9 @@ export class People {
       case "stand":
         w.v = 0;
         w.left -= TICK;
-        if (w.kind.pace > 0 && w.left <= 0) w.state = "walk";
+        if (w.left > 0) return;
+        if (w.home) this.stroll(w);
+        else if (w.kind.pace > 0) w.state = "walk";
         return;
       case "wait":
         return this.wait(w);
@@ -596,6 +652,21 @@ export class People {
 
   /** Straight to the pavement, and on. */
   private goBack(w: Walker) {
+    const { home } = w;
+    if (home) {
+      const [dx, dy] = [home.tx - w.x, home.ty - w.y];
+      const far = Math.hypot(dx, dy);
+      w.v = far > 12 ? 2.4 : w.kind.pace * 0.75;
+      if (far < 0.25) {
+        [w.state, w.v, w.dx, w.dy] = ["stand", 0, home.dx, home.dy];
+        w.left = home.roams ? 3 + this.rng.next() * 9 : Infinity;
+        return;
+      }
+      const go = Math.min(1, (w.v * TICK) / far);
+      w.steps += w.v * TICK;
+      this.head(w, w.x + dx * go, w.y + dy * go);
+      return;
+    }
     const { s, off } = w.ring.line.nearest(w.x, w.y);
     const spot = { x: 0, y: 0 };
     w.ring.line.locate(s, spot);
@@ -683,6 +754,11 @@ export class People {
         continue;
       }
       const fast = 4.2 + w.look.dice * 0.8;
+      if (w.home) {
+        // No pavement here: straight away from it, and back when it is over.
+        this.away(w, dx / (d || 1), dy / (d || 1), 1.6 + w.look.dice * 1.2);
+        continue;
+      }
       // Along the pavement, the way that leads away from it.
       const { s } = w.ring.line.nearest(w.x, w.y);
       const [tx, ty] = w.ring.line.way(s);

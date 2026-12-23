@@ -52,10 +52,11 @@ import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import { Body, type Flow } from "../traffic/flow";
-import type { Look } from "../traffic/folk";
+import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { Piers } from "../traffic/piers";
 import type { Rounder } from "../traffic/rounds";
+import type { Hauler } from "../traffic/works";
 import { APART, EARTH_RAMP, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { Mess } from "./mess";
 import { farmer, ridersOf } from "./riders";
@@ -1135,6 +1136,22 @@ export class World {
     return car;
   }
 
+  /** Tractors and forklifts that go round in a yard close by. */
+  private haulers(x: number, y: number): Hauler[] {
+    const { works, time } = this.flow;
+    return works.haulers(time, x - 22, y - 22, x + 22, y + 22);
+  }
+  private outOfYard(h: Hauler): Loose {
+    this.flow.works.taken.set(h.id, this.flow.time);
+    const v = vehicleOf(h.vehicle);
+    const dir = Math.atan2(h.dy, h.dx);
+    const car = this.free(v, colourOf(v, h.dice), h.dice, h.x, h.y, dir);
+    [car.vx, car.vy, car.h] = [h.dx * h.v, h.dy * h.v, h.h];
+    if (h.trailer?.load != null) hang(car, "container", Math.atan2(h.trailer.dy, h.trailer.dx));
+    car.aboard = [lookOf(YARD_FOLK.checker, Math.floor(h.dice * 1e6))];
+    return car;
+  }
+
   // --- Getting in and out ---
 
   /** What they could get into from here. */
@@ -1156,6 +1173,10 @@ export class World {
     }
     for (const r of this.tractors(x, y)) {
       try_(boxOfTractor(r), TRACTOR.label, () => this.offField(r));
+    }
+    for (const r of this.haulers(x, y)) {
+      if (Math.abs(r.h - h) > APART) continue;
+      try_(boxesOfHauler(r)[0] as Box, vehicleOf(r.vehicle).label, () => this.outOfYard(r));
     }
     for (const k of this.near.kerbs) {
       if (k.what !== "car" || Math.abs(k.h - h) > APART) continue;
@@ -1665,6 +1686,7 @@ export class World {
     if (!onStreet) return out;
     out.push(...this.near.carts.map(boxOfCart));
     out.push(...this.trailers, ...this.tractors(x, y).map(boxOfTractor));
+    out.push(...this.haulers(x, y).flatMap(boxesOfHauler));
     for (const b of this.flow.bodies) {
       if (Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 6) continue;
       if (!this.onRampOf(b, x, y, h)) out.push(...boxesOf(b));
@@ -1842,6 +1864,10 @@ export class World {
     }
     for (const r of this.tractors(car.x, car.y)) {
       if (collide({ ...car }, boxOfTractor(r)) > 0) this.offField(r);
+    }
+    for (const r of this.haulers(car.x, car.y)) {
+      if (Math.abs(r.h - car.h) > APART) continue;
+      if (boxesOfHauler(r).some((b) => collide({ ...car }, b) > 0)) this.outOfYard(r);
     }
     for (const t of this.trailers) {
       if (this.fits(car, t)) continue;
@@ -2109,6 +2135,17 @@ const boxOfTractor = (r: Rounder): Box => ({
   wide: TRACTOR.wide,
   mass: 5000,
 });
+
+/** A yard vehicle, and its trailer. */
+function boxesOfHauler(h: Hauler): Box[] {
+  const { long, wide } = vehicleOf(h.vehicle);
+  const still = { vx: 0, vy: 0, spin: 0 };
+  const own = { x: h.x, y: h.y, dir: Math.atan2(h.dy, h.dx), ...still, long, wide, mass: 6000 };
+  const t = h.trailer;
+  if (!t) return [own];
+  const dir = Math.atan2(t.dy, t.dx);
+  return [own, { x: t.x, y: t.y, dir, ...still, long: 12.2, wide: 2.5, mass: 9000 }];
+}
 
 /** Metres from a spot to the front of a shop. */
 function doorTo(u: Unit, x: number, y: number): number {

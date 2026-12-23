@@ -258,25 +258,13 @@ export const LANDMARKS = {
       s.box([-0.3, 0.3], [-0.3, 0.3], [38.4, 41], BEACON, PATTERN.light);
     },
   },
-  /** An excavator with a wheel of buckets on a long arm. */
+  /** An excavator with a wheel of buckets on a long arm. The arm moves: see `works.ts`. */
   bucketwheel: {
     big: true,
     solids: (s) => {
       for (const b of [-6, 6]) s.box([-8, 8], [b - 1.8, b + 1.8], [0, 2.4], DARK);
       s.box([-6, 6], [-5, 5], [2.4, 6], YELLOW);
-      s.box([-5, 1], [-3.6, 3.6], [6, 10], [206, 150, 60], PATTERN.windows);
-      s.beam([0, 0, 9], [30, 0, 7], 2.4, YELLOW, PATTERN.lattice, 2.6);
-      s.beam([0, 0, 10], [-24, 0, 14], 2.4, YELLOW, PATTERN.lattice, 2.4);
-      s.box([-27, -22], [-3, 3], [11, 15], CONCRETE);
       s.box([-0.6, 0.6], [-0.6, 0.6], [10, 24], YELLOW, PATTERN.lattice);
-      s.beam([0, 0, 24], [28, 0, 8.4], 0.3, DARK);
-      s.beam([0, 0, 24], [-23, 0, 15], 0.3, DARK);
-      for (let k = 0; k < 8; k++) {
-        const t = (k / 8) * Math.PI * 2;
-        const [a, z] = [32 + Math.cos(t) * 5, 6.4 + Math.sin(t) * 5];
-        s.beam([32, 0, 6.4], [a, 0, z], 0.5, STEEL, PATTERN.plain, 0.6);
-        s.box([a - 0.9, a + 0.9], [-1.4, 1.4], [z - 0.9, z + 0.9], RED);
-      }
     },
   },
 } satisfies Record<string, Prop>;

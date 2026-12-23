@@ -94,11 +94,12 @@ import {
 } from "./shaders";
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
-import { SOLID_BYTES } from "./solids";
+import { SOLID_BYTES, Solids } from "./solids";
 import { drawSprites } from "./sprites";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { type Eye, type Seer, Sky } from "./weather";
+import { drawWorks } from "./works";
 
 export interface Camera {
   x: number;
@@ -296,6 +297,9 @@ export class CityView {
   private alive: LifeSolids | null = null;
   private readonly living: Mesh;
   /** What is down in a storm drain, and what is below a bridge there. */
+  /** The arms and hooks of cranes, and diggers. */
+  private readonly movers: Mesh;
+  private readonly moving = new Solids((x, y) => (this.terrain ? heightAt(this.terrain, x, y) : 0));
   private readonly low: Mesh;
   private readonly ghost: Mesh;
   private readonly beams: Mesh;
@@ -375,6 +379,7 @@ export class CityView {
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.movers = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.low = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.ghost = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
@@ -875,6 +880,15 @@ export class CityView {
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
       return this.riding;
     };
+    if (on("show-things") && camera.height < BIG_THINGS && this.flow) {
+      const { works } = this.flow;
+      const moving = this.moving.out;
+      moving.clear();
+      const gone = this.play?.taken ?? null;
+      drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
+      this.refill(this.movers, moving.done(), SOLID_BYTES);
+      solids.push(this.movers);
+    }
     const riding = on("show-cars") && camera.height < RIDES;
     const lively = this.enliven(view, floor);
     if (riding && floor >= 0) solids.push(ride((own) => isSeen(own, floor)));

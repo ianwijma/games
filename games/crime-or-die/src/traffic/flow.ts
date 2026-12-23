@@ -31,6 +31,7 @@ import { People, type Walker } from "./people";
 import { Rescue, type Route } from "./rescue";
 import { type Junction, type Lane, Roads, type Stretch, type Turn } from "./roads";
 import { Rounds } from "./rounds";
+import { Works } from "./works";
 
 export interface Area {
   x0: number;
@@ -204,6 +205,8 @@ export class Flow {
   readonly decks: Decks;
   /** Storm drains and quarries: ground below the street. */
   readonly hollows: Hollows;
+  /** Cranes, diggers, yard tractors and who works there. */
+  readonly works: Works;
   /** Cars per kilometre of street, people per kilometre of pavement, and the hour of the day. */
   cars = 25;
   walkers = 0;
@@ -243,6 +246,7 @@ export class Flow {
     this.brigade = new Brigade(this);
     this.decks = new Decks(city);
     this.hollows = new Hollows(city);
+    this.works = new Works(city, this.finder, this.hollows);
     this.rounds = new Rounds(city, this.finder, this.decks);
     this.carts = new Carts(city, this.finder);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));

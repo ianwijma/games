@@ -5,6 +5,7 @@ import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../m
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
+import type { Walker } from "../traffic/people";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawPerson } from "./folk";
@@ -12,6 +13,7 @@ import { type Bounds, Packer } from "./gl";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
+import { drawHauler, drawWelding } from "./works";
 
 const LIGHTS: Record<"green" | "amber" | "red", Colour> = {
   green: [70, 255, 140],
@@ -61,6 +63,12 @@ function jets(o: Solids, now: number) {
   }
 }
 
+/** A foreman waves a machine in now and then, and so does who waits for a box. */
+const waves = (w: Walker, now: number) =>
+  (w.kind.name === "foreman" || w.kind.name === "lasher") &&
+  (now * 0.11 + w.look.dice) % 1 < 0.4 &&
+  (now * 1.3) % 1 < 0.6;
+
 export class Life {
   readonly solids: Solids;
   readonly glows = new Packer();
@@ -80,9 +88,9 @@ export class Life {
     this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
   }
   /** Where something at this height belongs. */
-  layer(flow: Flow, x: number, y: number, h: number): Solids {
+  layer(flow: Flow | null, x: number, y: number, h: number): Solids {
     if (h > -1.2) return this.solids;
-    return flow.decks.over(x, y) ? this.ghost : this.low;
+    return flow?.decks.over(x, y) ? this.ghost : this.low;
   }
 
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
@@ -103,6 +111,16 @@ export class Life {
       drawRound(this, r, now, height > PLAIN_CARS, under);
     }
     for (const r of flow.rounds.left) if (on(r.x, r.y, 12)) drawLeft(this, r);
+    const { works } = flow;
+    for (const h of works.haulers(now, view.x0 - 20, view.y0 - 20, view.x1 + 20, view.y1 + 20)) {
+      drawHauler(this, h, now, height > PLAIN_FOLK * 1.6);
+    }
+    if (people && height < PLAIN_FOLK * 1.6) {
+      const at = [view.x0 - 5, view.y0 - 5, view.x1 + 5, view.y1 + 5] as const;
+      for (const c of works.near(...at).crew) {
+        if (c.who === "welder" && flow.people.at(c.id)) drawWelding(this, c, now);
+      }
+    }
     if (height < NO_CARTS) {
       for (const [x, y] of fountainsOf(flow.city)) if (on(x, y, 6)) jets(this.solids.at(x, y), now);
       const { carts } = flow;
@@ -141,7 +159,7 @@ export class Life {
             : w.v > 0.1
               ? "walk"
               : // At a fire they hold up their hands.
-                w.hangs && w.state === "stand" && w.kind.name === "warmer"
+                w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
                 ? "hands"
                 : "stand";
       drawPerson(this.layer(flow, w.x, w.y, w.low), w.look, { ...pose, state });

@@ -62,7 +62,7 @@ export const HARBOUR = {
     },
     glow: [255, 224, 176, 110, 46, 0],
   },
-  /** The portal crane of a shipyard, over the whole dock. */
+  /** The portal crane of a shipyard, over the whole dock. Its hoist moves: see `works.ts`. */
   goliath: {
     big: true,
     solids: (s) => {
@@ -72,8 +72,6 @@ export const HARBOUR = {
         s.box([-9, 9], [b - 1.2, b + 1.2], [0, 2], DARK);
       }
       s.box([-2.4, 2.4], [-30, 30], [38, 42], BLUE, PATTERN.ribs);
-      s.box([-3, 3], [-8, -2], [42, 45], PAPER);
-      s.beam([0, -5, 16], [0, -5, 38], 0.3, DARK);
       for (const b of [-29, 29])
         s.box([-0.5, 0.5], [b - 0.5, b + 0.5], [42, 42.9], BEACON, PATTERN.light);
     },
