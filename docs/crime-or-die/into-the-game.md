@@ -121,7 +121,7 @@ to show whether that is right.
 The hitch was measured in `next dev`, where React is slower than on the site. Work on one picture, without the
 buttons, is 1.4 to 1.7 ms of the 16 ms there are.
 
-Three rules came out of it:
+What came out of it:
 
 - **No mesh for a whole island.** What stands goes in tiles (`solidTiles`), what lies flat in runs that keep
   their order (`runsOf`). `draw/tiles.test.ts` checks that nothing you can see is left out.
@@ -129,6 +129,10 @@ Three rules came out of it:
   be the same for everybody, whoever came first: see `traffic/alleys.ts`.
 - **Nothing big inside the controls.** `Play` is drawn again every 0.12 seconds. A long list in it needs a
   component of its own with `memo`.
+
+A browser can take the graphics memory back at any moment. Then `CityView.revive` puts the city on the card
+again, and the game or a half made map goes on. Whatever you put on the card has to come back there: what is
+the same for every city in `setUp`, what belongs to a city in `build`.
 
 ## Not there yet
 

@@ -423,10 +423,17 @@ function Studio({ link }: { link: FromLink }) {
     if (height > 0) v.camera = { x: Number(first["view-x"]), y: Number(first["view-y"]), height };
     run(first, "keep", height <= 0);
     const stop = attachHands(el, v, saveSoon, (x, y) => tapped.current(x, y), letGo);
-    // A phone can take the graphics memory back from a page in the background. The address holds
-    // everything, so starting over brings the same map back.
+    // The browser can take the graphics memory back at any moment. The map is still here, also one that is
+    // only half made, so it goes on. If that fails: the address holds everything, and starting over
+    // brings the same map back.
     const lost = (e: Event) => e.preventDefault();
-    const restored = () => window.location.reload();
+    const restored = () => {
+      try {
+        v.revive();
+      } catch {
+        window.location.reload();
+      }
+    };
     el.addEventListener("webglcontextlost", lost);
     el.addEventListener("webglcontextrestored", restored);
     const icons = new Icons();

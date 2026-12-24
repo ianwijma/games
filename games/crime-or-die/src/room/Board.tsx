@@ -47,10 +47,16 @@ export function Board(props: Props) {
       return;
     }
     setPage(own);
-    // A phone can take the graphics memory back from a page in the background. The room is still there
-    // after a reload, and so is this player.
+    // The browser can take the graphics memory back at any moment. The city is still here, so the game goes
+    // on. If that fails: the room is still there after a reload, and so is this player.
     const lost = (e: Event) => e.preventDefault();
-    const restored = () => window.location.reload();
+    const restored = () => {
+      try {
+        own.view.revive();
+      } catch {
+        window.location.reload();
+      }
+    };
     el.addEventListener("webglcontextlost", lost);
     el.addEventListener("webglcontextrestored", restored);
     return () => {

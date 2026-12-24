@@ -222,6 +222,8 @@ const STOPS = 2600;
 const RIDES = 1600;
 /** The same for animals. */
 const HERDS = 700;
+/** Seconds a zoom has to stay on one side of a border before the picture gets sharper or chunkier. */
+const RESTS = 0.15;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -252,7 +254,7 @@ export class CityView {
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
 
   private readonly gl: WebGL2RenderingContext;
-  private readonly programs: Record<
+  private programs!: Record<
     | "ground"
     | "road"
     | "field"
@@ -266,15 +268,15 @@ export class CityView {
     | "fall",
     Program
   >;
-  private readonly box: Shape;
-  private readonly square: Shape;
+  private box!: Shape;
+  private square!: Shape;
   /** One drop of rain or flake of snow. Its copies work out their own place. */
-  private readonly drop: Mesh;
+  private drop!: Mesh;
   /** The clock, the light and the weather. */
   readonly sky = new Sky();
-  private readonly sheet: WebGLTexture;
-  private readonly looks: WebGLTexture;
-  private readonly landSheet: WebGLTexture;
+  private sheet!: WebGLTexture;
+  private looks!: WebGLTexture;
+  private landSheet!: WebGLTexture;
   private terrain: Terrain = {
     x: 0,
     y: 0,
@@ -285,7 +287,7 @@ export class CityView {
   };
   /** Asphalt under the hills. */
   private hills: Layer[] = [];
-  private readonly sea: Mesh;
+  private sea!: Mesh;
   private coasts: Layer[] = [];
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
@@ -312,23 +314,23 @@ export class CityView {
   /** When the last picture was made, for who taps on something that moves. */
   private moment = 0;
   /** What drives at this moment. Filled again in every frame. */
-  private readonly riding: Mesh;
+  private riding!: Mesh;
   /** Cars, people and traffic lights near the camera. There once the city is complete. */
   flow: Flow | null = null;
   private alive: LifeSolids | null = null;
-  private readonly living: Mesh;
-  /** What is down in a storm drain, and what is below a bridge there. */
+  private living!: Mesh;
   /** The arms and hooks of cranes, and diggers. */
-  private readonly movers: Mesh;
+  private movers!: Mesh;
   private readonly moving = new Solids((x, y) => (this.terrain ? heightAt(this.terrain, x, y) : 0));
-  private readonly low: Mesh;
-  private readonly ghost: Mesh;
-  private readonly beams: Mesh;
+  /** What is down in a storm drain, and what is below a bridge there. */
+  private low!: Mesh;
+  private ghost!: Mesh;
+  private beams!: Mesh;
   /** Words on awnings and roofs. */
-  private readonly signs: WebGLTexture;
+  private signs!: WebGLTexture;
   /** The shops close to who plays, and who and what moves in the one they are in. */
   private readonly rooms = new Map<string, Mesh>();
-  private readonly inner: Mesh;
+  private inner!: Mesh;
   /** The shop they are in or just left, and how far its building is gone, from 0 to 1. */
   private shop: Inside | null = null;
   private gone = 0;
@@ -341,6 +343,8 @@ export class CityView {
   /** The city, once it is complete, and the parts of it that came in so far. */
   city: City | null = null;
   private parts = new Assembly();
+  /** The same parts as they came in, for `revive`. They share their lists with the city. */
+  private steps: Step[] = [];
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
   private widths: Widths = [];
@@ -356,6 +360,26 @@ export class CityView {
     });
     if (!gl) throw new Error("This browser cannot draw the map: it has no WebGL 2.");
     this.gl = gl;
+    this.setUp();
+  }
+
+  /**
+   * The browser took the graphics memory back, and now there is some again, but it is empty. The city itself
+   * is still here, so it goes over once more. Nobody has to make a map or load a page again.
+   */
+  revive() {
+    // What these point at is gone already.
+    for (const list of this.layers()) list.length = 0;
+    for (const kept of [this.things, this.rooms, this.parkParts]) kept.clear();
+    [this.bridges, this.parking, this.dug] = [null, null, 0];
+    this.setUp();
+    for (const step of this.steps) this.build(step);
+    this.settle();
+  }
+
+  /** Everything on the graphics card that is the same for every city. */
+  private setUp() {
+    const { gl } = this;
     this.programs = {
       ground: makeProgram(gl, GROUND_VERTEX, GROUND_FRAGMENT),
       road: makeProgram(gl, ROAD_VERTEX, ROAD_FRAGMENT),
@@ -415,10 +439,9 @@ export class CityView {
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   }
 
-  /** Forgets the city, for a new one. */
-  clear() {
-    const { gl } = this;
-    for (const list of [
+  /** Every list of things of this city that are on the graphics card. */
+  private layers(): Layer[][] {
+    return [
       this.coasts,
       this.hills,
       this.blocks,
@@ -436,7 +459,13 @@ export class CityView {
       this.waiting,
       this.bigs,
       this.buildings,
-    ]) {
+    ];
+  }
+
+  /** Forgets the city, for a new one. */
+  clear() {
+    const { gl } = this;
+    for (const list of this.layers()) {
       for (const l of list) dropMesh(gl, l.mesh);
       list.length = 0;
     }
@@ -445,6 +474,7 @@ export class CityView {
     this.bridges = null;
     this.city = null;
     this.parts = new Assembly();
+    this.steps = [];
     this.totals = null;
     this.index = new Map();
     this.labels = [];
@@ -470,12 +500,13 @@ export class CityView {
 
   /** Adds a part of the city as the map maker hands it out. */
   add(step: Step) {
-    const { gl } = this;
     if (step.type === "coast") this.clear();
     this.city = this.parts.add(step);
+    this.steps.push(step);
     switch (step.type) {
       case "coast": {
         this.widths = step.widths;
+        this.terrain = step.terrain;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const coast of step.coasts) {
           const own = boundsOf(coast.shore, 0);
@@ -483,10 +514,37 @@ export class CityView {
           all.y0 = Math.min(all.y0, own.y0);
           all.x1 = Math.max(all.x1, own.x1);
           all.y1 = Math.max(all.y1, own.y1);
-          this.coasts.push(this.flat(coastMesh(coast), GROUND_FIELDS));
         }
         this.bounds = all;
-        this.terrain = step.terrain;
+        break;
+      }
+      case "ground":
+        this.transit = [...this.transit, step.ground.transit];
+        this.rides.add(step.ground.transit, this.terrain);
+        this.labels = [...this.labels, ...step.ground.labels];
+        break;
+      case "built":
+        this.places = [...this.places, ...step.built.places];
+        break;
+      case "done": {
+        const { city } = this;
+        if (!city) return;
+        this.totals = measure(city.islands);
+        this.index = indexPatches(city);
+        this.flow = this.trafficOf(city, this.rides);
+        this.rides.live = this.flow;
+        this.alive = new LifeSolids(city.terrain);
+      }
+    }
+    this.build(step);
+  }
+
+  /** Puts a part of the city on the graphics card. */
+  private build(step: Step) {
+    const { gl } = this;
+    switch (step.type) {
+      case "coast": {
+        for (const c of step.coasts) this.coasts.push(this.flat(coastMesh(c), GROUND_FIELDS));
         this.fillLand();
         if (step.terrain.wide > 0) {
           this.hills.push(this.flat(hillMesh(step.terrain), GROUND_FIELDS));
@@ -495,7 +553,7 @@ export class CityView {
         this.bridges = {
           decks: this.flat(decks, GROUND_FIELDS),
           lines: this.flat(lines, ROAD_FIELDS),
-          solids: this.boxes(solids, all),
+          solids: this.boxes(solids, this.bounds),
           coastRoads: this.flat(coastRoadMesh(step.coasts, step.widths), ROAD_FIELDS),
         };
         return;
@@ -519,14 +577,10 @@ export class CityView {
         this.stopGlows.push({ mesh: makeMesh(gl, high.glows, GLOW_FIELDS, this.square), bounds });
         const light = transitGlows(transit);
         this.stopGlows.push({ mesh: makeMesh(gl, light, GLOW_FIELDS, this.square), bounds });
-        this.transit = [...this.transit, transit];
-        this.rides.add(transit, this.terrain);
-        this.labels = [...this.labels, ...step.ground.labels];
         return;
       }
       case "built": {
         const { built } = step;
-        this.places = [...this.places, ...built.places];
         // Piers and ships lie outside every lot.
         const wide = boundsOf(built.paths.xy, 150);
         const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
@@ -549,17 +603,6 @@ export class CityView {
             born: now + (this.buildings.length % 40) * 25,
           });
         }
-        return;
-      }
-      case "done": {
-        const { city } = this;
-        if (!city) return;
-        this.totals = measure(city.islands);
-        this.index = indexPatches(city);
-        this.flow = this.trafficOf(city, this.rides);
-        this.rides.live = this.flow;
-        this.alive = new LifeSolids(city.terrain);
-        return;
       }
     }
   }
@@ -692,13 +735,21 @@ export class CityView {
     ];
   }
 
+  /** How big a pixel of the picture is now, in those of the page, and what it should be since when. */
+  private pixel = { now: 0, wish: 0, since: 0 };
   private resize() {
-    const { canvas, camera } = this;
+    const { canvas, camera, moment } = this;
     const near = numberOf(this.look, "pixel-size");
     const sharp = 1 / Math.min(2, window.devicePixelRatio || 1);
     // Chunky pixels up close, a sharp map from far away.
-    const pixel =
+    const wish =
       camera.height < 450 ? near : camera.height < 1400 ? Math.max(sharp, near / 2) : sharp;
+    // Another size is a whole new screen in the graphics memory. Who zooms in and out quickly passes these
+    // borders many times a second, so it waits until the zoom stays on one side.
+    if (wish !== this.pixel.wish) Object.assign(this.pixel, { wish, since: moment });
+    const rests = Math.abs(moment - this.pixel.since) >= RESTS;
+    if (this.pixel.now === 0 || rests) this.pixel.now = wish;
+    const pixel = this.pixel.now;
     const w = Math.max(1, Math.round(canvas.clientWidth / pixel));
     const h = Math.max(1, Math.round(canvas.clientHeight / pixel));
     if (canvas.width !== w || canvas.height !== h) {
