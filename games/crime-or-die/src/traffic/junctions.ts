@@ -10,6 +10,20 @@ export interface Mover {
   s: number;
   v: number;
   long: number;
+  /** Who is right in front of it. */
+  behind?: object | null;
+}
+/** The longest queue that is looked through, and after how many seconds before the line that is worth it. */
+const [QUEUE, STUCK] = [12, 12];
+/** Whether one stands still because, somewhere in front of it in the queue, the other one does. */
+function waitsFor(one: Mover, other: Mover): boolean {
+  if (one.v > 0.3) return false;
+  let next: Mover["behind"] = one.behind;
+  for (let k = 0; k < QUEUE && next; k++) {
+    if (next === other) return true;
+    next = (next as Partial<Mover>).behind;
+  }
+  return false;
 }
 
 /** One way over one junction, on the way of whoever drives it. */
@@ -113,20 +127,22 @@ export class Junctions {
     return this.on.get(j.id) ?? [];
   }
 
-  /** Nobody is in the way of this one. */
-  private free(who: Mover, c: Crossing): boolean {
+  /** Nobody is in the way of this one. `stuck`: it waits for so long that something must be wrong. */
+  private free(who: Mover, c: Crossing, stuck: boolean): boolean {
     for (const h of this.on.get(c.junction.id) ?? []) {
       if (h.who === who) continue;
       if (follows(h.crossing, c)) continue;
       const until = clash(h.crossing.line, c.line);
       // Past the spot where they meet it is out of the way, even when it is still on the junction.
-      if (until >= 0 && h.who.s - h.who.long / 2 < h.crossing.from + until) return false;
+      if (until < 0 || h.who.s - h.who.long / 2 >= h.crossing.from + until) continue;
+      // Who stands on it in the queue behind this one can only leave after it. Or both would wait forever.
+      if (!stuck || !waitsFor(h.who, who)) return false;
     }
     return true;
   }
 
   ask(who: Mover, c: Crossing, now: number): boolean {
-    if (!this.free(who, c)) return this.wait(who, c, now);
+    if (!this.free(who, c, now - c.since > STUCK)) return this.wait(who, c, now);
     for (const h of this.late.get(c.junction.id) ?? []) {
       // Whoever has red now does not ask, and so does not count.
       if (now - (h.asked ?? 0) > 0.35) continue;

@@ -61,7 +61,7 @@ export {
   thingsOnLot,
 } from "./things";
 export { TRAM_HALF } from "./tramstop";
-export { along, DRIVE, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
+export { along, DRIVE, pieceOf, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";
 export { DECK_HIGH, Highline, RAISED, RAMP_HALF } from "./viaducts";
 export {
