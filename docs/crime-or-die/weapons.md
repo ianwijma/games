@@ -66,6 +66,24 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 - The cash that falls where a friend knocked you down (rows 93, 108) comes with the pickups in 5C. Until then it
   goes with you to the hospital, and is gone.
 
+## Right after this chunk: the screen
+
+The final look of what is on the screen while you play (rows 278 and 279). The drawings are in
+[mockups/](mockups/README.md), and what the weapons need of it is built in its final look here already: the bar,
+the aim stick, the weapon wheel and the box with ammo.
+
+| Part              | What                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| Top of the screen | Cash, the minimap, the clock as a phone, and the police lights, which stay off until there are police     |
+| Phone menu        | Tap the clock. Tiles for team, chat, settings and transit. "Go to" and "Menu" of now go away              |
+| Made to grow      | An app is one entry in a list: a name, a picture, a screen, and when it is there. The tiles make room     |
+| Cheat menu        | An app that only previews and `next dev` have, on the shared test tools (`testTools`) as in Mine or Die   |
+| No made-up things | The clock shows the time in the city, and the quota is not there until it works                           |
+| Not yet           | Day end, night shop, game over and the morning vote come with the day. Hit list and wanted cars with jobs |
+
+For the cheat menu (proposed): go to any place, health and armour, cash, every weapon and ammo, a car out of
+thin air, the time of day and the weather.
+
 ## Waits for later chunks
 
 - **The day:** ammo that comes back every morning, free rockets, and the night shop (rows 64, 103).

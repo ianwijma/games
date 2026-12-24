@@ -22,7 +22,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
-| Next                       | Chunk 5, [weapons and health](weapons.md). Then the day with its bank and quota, the police, and a railway (row 183).                                         |
+| Next                       | Chunk 5, [weapons and health](weapons.md), and then the final screen (row 278). After that the day, bank and quota, the police, and a railway (row 183).      |
 
 ## Player journey
 
@@ -519,7 +519,7 @@ The owner chose its scheme C for the first version, not the scheme A it recommen
 | Heat            | Siren lights (row 144).                                                                                         |
 | Weapon and ammo | Small box above the main button, as drawn (row 144).                                                            |
 | Day clock       | Shaped like a phone. Tap it to open the phone menu (rows 139, 144).                                             |
-| Phone menu      | App tiles: hit list, wanted cars, transit, navigation, team, chat, settings (rows 74, 182).                     |
+| Phone menu      | App tiles: hit list, wanted cars, transit, navigation, team, chat, settings. It can grow (rows 74, 182, 279).   |
 | Transit app     | Point at where you want to go. It says where to walk, get on, change and get off (row 182).                     |
 | Navigation app  | The way over the road to a point on the map (row 182).                                                          |
 | Combo           | Shown live with the floating +$ (row 18).                                                                       |
