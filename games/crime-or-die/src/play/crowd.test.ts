@@ -36,11 +36,12 @@ function start(cars = 25, walkers = 40, at = HERE, hour = 14) {
   };
   return { world, flow, run };
 }
-type Hidden = {
-  outOfTraffic: (b: Body) => Loose;
-  free: (...a: unknown[]) => Loose;
-};
-const hidden = (world: World) => world as unknown as Hidden;
+/** A car out of the traffic, whoever is in it. */
+function pull(world: World, b: Body): Loose {
+  const car = world.town.outOfTraffic(b);
+  if (!car) throw new Error("Not a car");
+  return car;
+}
 /** Stands beside something in the traffic and gets in. */
 function take(world: World, b: Body): Loose {
   b.v = 0;
@@ -98,7 +99,7 @@ describe("people on the street", () => {
     for (let t = 0; t < 40 && !there(van() as Body); t += STEP) run(STEP, {});
     const b = van() as Body;
     expect(flow.rescue.isOut(b)).toBe(false);
-    const car = hidden(world).outOfTraffic(b);
+    const car = pull(world, b);
     Object.assign(car, { vx: 0, vy: 0, scared: true });
     const medics = () => flow.people.walkers.filter((w) => w.kind.name === "medic");
     const helped = new Set<(typeof near)[0]>();
@@ -176,13 +177,13 @@ describe("people in cars", () => {
       run(1, {});
       const b = flow.bodies.find((o) => o.vehicle?.family === "family");
       if (!b) continue;
-      const car = hidden(world).outOfTraffic(b);
+      const car = pull(world, b);
       Object.assign(car, { vx: 0, vy: 0, damage: 90 });
       const riders = car.aboard.length;
       expect(riders).toBeGreaterThan(0);
       run(3, {});
       if (car.aboard.length < riders) ran++;
-      car.aboard = [...car.aboard, ...hidden(world).outOfTraffic(b).aboard].slice(0, 2);
+      car.aboard = [...car.aboard, ...pull(world, b).aboard].slice(0, 2);
       const inside = car.aboard.length;
       car.dice = 0.1;
       car.fuse = STEP / 2;
@@ -195,7 +196,7 @@ describe("people in cars", () => {
 
   test("you jump out of a car that drives, roll on, and the car goes on without you", () => {
     const { world, run } = start(0, 0);
-    const car = hidden(world).free(vehicleOf("merrow"), [9, 9, 9], 0.5, HERE.x, HERE.y, 0);
+    const car = world.town.free(vehicleOf("merrow"), [9, 9, 9], 0.5, HERE.x, HERE.y, 0);
     Object.assign(car, { vx: 14, vy: 0 });
     world.hero.car = car;
     expect(world.use()).toBe(true);
@@ -212,7 +213,7 @@ describe("people in cars", () => {
   test("a hard crash can throw you out, and off a bike only a bit sooner", () => {
     const { world } = start(0, 0);
     const crash = (name: string, v: number, dice: number) => {
-      const car = hidden(world).free(vehicleOf(name), [9, 9, 9], dice, HERE.x, HERE.y, 0);
+      const car = world.town.free(vehicleOf(name), [9, 9, 9], dice, HERE.x, HERE.y, 0);
       Object.assign(world.hero, { car, down: 0, z: 0 });
       world.step({ ...HANDS_OFF, run: false });
       Object.assign(car, { x: HERE.x, y: HERE.y, vx: v, vy: 0, dir: 0, damage: 0 });

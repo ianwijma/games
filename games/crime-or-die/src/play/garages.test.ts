@@ -39,8 +39,7 @@ function start(g: Garage) {
   };
   const drive = (name: string, a: number, b: number, h: number, dir: number): Loose => {
     const [px, py] = g.toMap(a, b);
-    const secret = world as unknown as { free: (...o: unknown[]) => Loose };
-    const car = secret.free(vehicleOf(name), [200, 60, 60], 0.4, px, py, dir);
+    const car = world.town.free(vehicleOf(name), [200, 60, 60], 0.4, px, py, dir);
     Object.assign(car, { h, driven: false, aboard: [] });
     world.hero.car = car;
     return car;

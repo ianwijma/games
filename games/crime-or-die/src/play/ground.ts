@@ -1,0 +1,126 @@
+/** What lies under a spot of the city: road, grass, sand or water, and which way the street runs there. */
+import type { Car } from "../drive/car";
+import { type City, holds, type Poly, Stream } from "../map/index";
+import type { Flow } from "../traffic/flow";
+import { Piers } from "../traffic/piers";
+
+type Bounds = readonly [x0: number, y0: number, x1: number, y1: number];
+/** How much grip it gives, how much it slows down, and whether it is water. */
+export interface Under {
+  grip: number;
+  drag: number;
+  water: boolean;
+}
+const ROAD: Under = { grip: 1, drag: 0, water: false };
+const SEA: Under = { grip: 1, drag: 0, water: true };
+
+/** Round the points of a list with so many numbers per point. */
+function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {
+  const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i + 1 < xy.length; i += stride) {
+    const [px, py] = [xy[i] as number, xy[i + 1] as number];
+    [b[0], b[1]] = [Math.min(b[0], px), Math.min(b[1], py)];
+    [b[2], b[3]] = [Math.max(b[2], px), Math.max(b[3], py)];
+  }
+  return b;
+}
+
+export class Ground {
+  private readonly piers: Piers;
+  private readonly shores: { poly: Poly; box: Bounds }[];
+  private readonly rivers: { stream: Stream; box: Bounds }[];
+
+  constructor(private readonly flow: Flow) {
+    const { city }: { city: City } = flow;
+    this.piers = new Piers(city);
+    this.shores = city.islands.map(({ shore }) => {
+      const poly: Poly = { x: [], y: [], tag: [] };
+      for (let i = 0; i < shore.length; i += 2) {
+        poly.x.push(shore[i] as number);
+        poly.y.push(shore[i + 1] as number);
+      }
+      return { poly, box: boundsOf(shore, 2) };
+    });
+    this.rivers = city.islands.flatMap(({ waters }) =>
+      waters
+        .filter((w) => w.kind === "river")
+        .map((w) => ({ stream: new Stream(w), box: boundsOf(w.line, 7) })),
+    );
+  }
+
+  at(
+    x: number,
+    y: number,
+    /** Somebody who swims is below the bridges. Everybody else is on them. */
+    below = false,
+    h = 0,
+  ): Under {
+    if (h > 0.1 && this.flow.highways.carries(x, y, h)) return ROAD;
+    const block = this.flow.finder.blockAt(x, y);
+    if (block) {
+      const soft = block.zone === "parks" || block.zone === "countryside";
+      return soft ? { grip: 0.6, drag: 1.6, water: false } : ROAD;
+    }
+    const deck = this.flow.decks.over(x, y) !== null;
+    if (deck && !below) return ROAD;
+    const built = deck ? null : this.piers.at(x, y);
+    if (built !== null) return built ? ROAD : SEA;
+    if (!deck && this.onRoad(x, y)) return ROAD;
+    if (this.flow.hollows.at(x, y)) return { grip: 0.9, drag: 0.4, water: false };
+    for (const { stream, box } of this.rivers) {
+      if (x < box[0] - 90 || x > box[2] + 90 || y < box[1] - 90 || y > box[3] + 90) continue;
+      const { line } = stream.water;
+      for (let i = 0; i + 6 < line.length; i += 7) {
+        const d = Math.hypot((line[i] as number) - x, (line[i + 1] as number) - y);
+        if (d < (line[i + 2] as number)) return SEA;
+      }
+    }
+    const land = this.shores.some(
+      ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
+    );
+    // Between the city and the sea it is mostly sand and grass.
+    return land ? { grip: 0.55, drag: 2.5, water: false } : SEA;
+  }
+
+  private onRoad(x: number, y: number): boolean {
+    const near = this.flow.roads.stretchesIn(x - 60, y - 60, x + 60, y + 60);
+    return near.some((s) => s.line.nearest(x, y).off < s.half + 1.5);
+  }
+
+  /** The way the street runs, to line a car up with. */
+  street(car: Car & { h: number }): number | null {
+    let [best, least] = [null as number | null, 14];
+    const high = car.h > 0.1 ? this.flow.highways.way(car.x, car.y, car.h) : null;
+    if (high !== null) return Math.cos(car.dir - high) >= 0 ? high : high + Math.PI;
+    if (Math.abs(car.h) >= 1) return null;
+    for (const s of this.flow.roads.stretchesIn(car.x - 40, car.y - 40, car.x + 40, car.y + 40)) {
+      if (s.deck) continue;
+      const { s: at, off } = s.line.nearest(car.x, car.y);
+      if (off > Math.min(least, s.half) || at < 14 || at > s.line.long - 14) continue;
+      const [dx, dy] = s.line.way(at);
+      const dir = Math.atan2(dy, dx);
+      least = off;
+      best = Math.cos(car.dir - dir) >= 0 ? dir : dir + Math.PI;
+    }
+    return best;
+  }
+
+  /** A free spot on the pavement close to where somebody looks. */
+  pavement(x: number, y: number): { x: number; y: number } {
+    let [best, least] = [{ x, y }, Infinity];
+    for (const b of this.flow.finder.blocksIn(x - 90, y - 90, x + 90, y + 90)) {
+      const { x: px, y: py } = b.shape;
+      for (let i = 0; i < px.length; i++) {
+        const j = (i + 1) % px.length;
+        const [ax, ay] = [px[i] as number, py[i] as number];
+        const [ex, ey] = [(px[j] as number) - ax, (py[j] as number) - ay];
+        const len = Math.hypot(ex, ey) || 1;
+        const t = Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / (len * len)));
+        const [qx, qy] = [ax + ex * t - (ey / len) * 1.3, ay + ey * t + (ex / len) * 1.3];
+        const d = Math.hypot(qx - x, qy - y);
+        if (d < least) [best, least] = [{ x: qx, y: qy }, d];
+      }
+    }
+    return best;
+  }
+}

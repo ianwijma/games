@@ -1,0 +1,550 @@
+/**
+ * What stands in the city: walls, parked cars, trees, small things on the street, fences and railings.
+ * `Stands` knows it for the whole city and remembers what is gone. `Nearby` is what stands round one spot,
+ * looked up again when that spot moves on. Everybody who plays has one. No screen.
+ */
+import type { Box } from "../drive/car";
+import { type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import {
+  type City,
+  DESIGNS,
+  type House,
+  measure,
+  SPOT,
+  SPOT_STRIDE,
+  THINGS,
+  type Totals,
+  thingsOnBlock,
+  type ZoneName,
+} from "../map/index";
+import type { Cart } from "../shops/carts";
+import { doorsOf } from "../shops/floors";
+import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
+import { doorOf } from "../shops/layout";
+import type { Unit } from "../shops/units";
+import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
+import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
+import type { Flow } from "../traffic/flow";
+import { BODY_OF } from "../traffic/planes";
+import { type Garage, type Garages, garagesOf } from "./garages";
+import { APART, EARTH_RAMP, type Ramp } from "./height";
+
+/** Which car stands on a parking place: the drawer knows, because it painted it there. */
+export type ParkedLook = (zone: ZoneName, dice: number) => { vehicle: Vehicle; colour: Rgb };
+
+/** A small thing on the kerb: a parked car, a tree or something that breaks. */
+export interface Kerb {
+  key: string;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  dice: number;
+  zone: ZoneName;
+  what: "car" | "tree" | "loose" | "block";
+  /** A street lamp. */
+  pole?: boolean;
+  /** Metres from its middle that you cannot get through on foot. */
+  round?: number | undefined;
+  /** For a vehicle on a place of its own: which one. */
+  name?: string | undefined;
+  /** For a block: how long and how wide. */
+  size?: readonly [number, number] | undefined;
+  /** How high it stands: below zero on the floor of a storm drain. */
+  h: number;
+  /** What it is made of, for the pieces that fly when a car drives through it. */
+  made?: string | undefined;
+  /** For containers: how many stand on top of each other. */
+  box?: number | undefined;
+  /** For what can stand before a shop it does not fit: its number in `SPOT`. */
+  front?: number | undefined;
+}
+/** By the setting that counts them on the street, and by their name on a place of their own. */
+const MADE: Record<string, string> = {
+  benches: "wood",
+  planters: "plants",
+  "trash-bags": "bags",
+};
+const MADE_SPOT: Partial<Record<number, string>> = {
+  [SPOT.terrace]: "wood",
+  [SPOT.table]: "wood",
+  [SPOT.bench]: "wood",
+  [SPOT.pallet]: "wood",
+  [SPOT.crate]: "wood",
+  [SPOT.spool]: "wood",
+  [SPOT.stall]: "wood",
+  [SPOT.fruit]: "plants",
+  [SPOT.planter]: "plants",
+  [SPOT.rack]: "bags",
+  [SPOT.wheelie]: "bags",
+  [SPOT.trash]: "bags",
+};
+/** One panel of a fence. */
+export interface Panel extends Box {
+  key: string;
+  kind: FenceKind;
+}
+/** A wall that stands on ground of its own. Without a height it goes for everybody. */
+export interface Wall extends Box {
+  h?: number;
+  /** In a car park building: see `GarageWall`. */
+  low?: boolean;
+  bar?: boolean;
+}
+/**
+ * Small things you walk round, by the setting that counts them on the street and by their name on a place
+ * of their own: metres from the middle. A bench or a chair is not here, because you can sit on it. Of a
+ * table with chairs only the table counts.
+ */
+const ROUND: Record<string, number> = {
+  "street-trees": 0.35,
+  "street-lamps": 0.14,
+  bins: 0.32,
+  "fire-hydrants": 0.28,
+  "phone-booths": 0.58,
+  mailboxes: 0.38,
+  planters: 0.8,
+};
+const ROUND_SPOT: Partial<Record<number, number>> = {
+  [SPOT.terrace]: 0.48,
+  [SPOT.table]: 0.6,
+  [SPOT.planter]: 0.8,
+  [SPOT.icecream]: 0.85,
+  [SPOT.rack]: 0.65,
+  [SPOT.fruit]: 0.8,
+  [SPOT.barrel]: 0.42,
+  [SPOT.pallet]: 0.6,
+  [SPOT.crate]: 0.65,
+  [SPOT.wheelie]: 0.4,
+  [SPOT.parasol]: 0.1,
+  [SPOT.bollard]: 0.22,
+  [SPOT.cone]: 0.15,
+  [SPOT.spool]: 0.7,
+  [SPOT.tyres]: 0.6,
+  [SPOT.stall]: 1.2,
+  [SPOT.lamp]: 0.14,
+  [SPOT.cactus]: 0.34,
+  [SPOT.deadtree]: 0.2,
+};
+/** The same, but these stop a car too. */
+const TRUNK_SPOT: Partial<Record<number, number>> = {
+  [SPOT.tree]: 0.35,
+  [SPOT.palm]: 0.3,
+  [SPOT.fruittree]: 0.3,
+  [SPOT.acacia]: 0.35,
+  [SPOT.gum]: 0.35,
+  [SPOT.pine]: 0.32,
+};
+/** Metres from one side of the basin of a fountain to the other. */
+const FOUNTAIN = 9.4;
+/** Big things on lots that nobody drives through: how long and how wide they are. */
+const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
+  // Of a plane only the body: you walk and drive below the wings.
+  [SPOT.jet]: BODY_OF.big,
+  [SPOT.propplane]: BODY_OF.small,
+  [SPOT.heli]: [4.4, 2.2],
+  [SPOT.fueltruck]: [8.4, 2.1],
+  [SPOT.container]: [12, 2.5],
+  [SPOT.dumpster]: [2.2, 1.4],
+  [SPOT.wreck]: [4, 2],
+  [SPOT.tank]: [10.5, 10.5],
+  [SPOT.silo]: [4.4, 4.4],
+  [SPOT.pump]: [1.4, 1],
+  [SPOT.fountain]: [FOUNTAIN, FOUNTAIN / 2],
+  [SPOT.statue]: [3.2, 3.2],
+  [SPOT.kiosk]: [4.8, 3.2],
+  [SPOT.shed]: [3, 2.2],
+  [SPOT.lifeguard]: [2.4, 2.4],
+  [SPOT.turbine]: [2.2, 2.2],
+  [SPOT.termite]: [1.5, 1.5],
+  [SPOT.oilpump]: [5.6, 1.4],
+  [SPOT.logs]: [6.8, 3.1],
+  [SPOT.redrock]: [3, 3],
+  [SPOT.column]: [1.5, 1.5],
+};
+/** What gives way when a car hits it, by its setting. */
+const BREAKS = new Set([
+  "street-lamps",
+  "bins",
+  "benches",
+  "fire-hydrants",
+  "phone-booths",
+  "mailboxes",
+  "planters",
+  "trash-bags",
+]);
+/** Metres round a spot where walls and parked cars are looked at. */
+export const CLOSE = 34;
+const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
+
+/** The name of a small thing, the same for the drawer. */
+export const keyOf = (kind: number, x: number, y: number): string =>
+  `${kind}:${x.toFixed(1)}:${y.toFixed(1)}`;
+
+/** A parked car as a box. */
+export function boxOfKerb(k: Kerb, v: Vehicle): Box {
+  const dir = Math.atan2(k.dy, k.dx);
+  return { x: k.x, y: k.y, dir, long: v.long, wide: v.wide, vx: 0, vy: 0, spin: 0, mass: 1500 };
+}
+
+export class Stands {
+  /** Small things that are gone: the drawer leaves them out. Grows with every hit. */
+  readonly taken = new Set<string>();
+  /** Spots where something was taken since the drawer last looked. */
+  readonly changed: { x: number; y: number }[] = [];
+  /** Hears of everything that goes. */
+  took: ((key: string) => void) | null = null;
+  readonly garages: Garages;
+  readonly fences: Fences;
+  /** Heaps of earth to jump off. */
+  readonly heaps: Ramp[] = [];
+  /** What has a place of its own, by the square of 60 metres it stands in. */
+  readonly spots = new Map<string, Kerb[]>();
+  private readonly city: City;
+  private readonly totals: Totals;
+  private readonly walls = new Map<House, Wall[]>();
+  private readonly kerbs = new Map<string, Kerb[]>();
+  private readonly units = new Map<House, Unit[]>();
+  /** Where somebody looked already whether the things before the shops fit those. */
+  private readonly sorted = new Set<string>();
+  private readonly watched = new Set<Nearby>();
+
+  constructor(
+    readonly flow: Flow,
+    readonly look: ParkedLook,
+    /** The dice of a thing with a place of its own, by its number. */
+    private readonly diceOf: (spot: number) => number = () => 0.5,
+  ) {
+    this.city = flow.city;
+    this.garages = garagesOf(flow.city, flow.finder);
+    this.fences = fencesOf(flow.city);
+    this.totals = measure(this.city.islands);
+    this.findVehicles();
+    this.clearWays();
+  }
+
+  /** What stands round a spot that moves. `leave` when nobody needs it any more. */
+  watch(): Nearby {
+    const near = new Nearby(this);
+    this.watched.add(near);
+    return near;
+  }
+  leave(near: Nearby) {
+    this.watched.delete(near);
+  }
+
+  /** Something is gone: hit, taken or burned down. */
+  take(key: string, x: number, y: number) {
+    if (this.taken.has(key)) return;
+    this.taken.add(key);
+    this.changed.push({ x, y });
+    for (const near of this.watched) near.drop(key);
+    this.took?.(key);
+  }
+  /** Somebody drove through a food cart. What is left of it stays there. */
+  smashCart(key: string) {
+    const { smashed } = this.flow.carts;
+    if (smashed.has(key)) return;
+    smashed.add(key);
+    for (const near of this.watched) near.carts = near.carts.filter((c) => c.key !== key);
+    this.took?.(key);
+  }
+
+  /** Which car a parked one is. */
+  vehicleAt(k: Kerb): Vehicle {
+    return k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
+  }
+
+  /** Trucks, tractors and buses that stand on places of their own. */
+  private findVehicles() {
+    /** The same throw as in `draw/props.ts`. */
+    const truck = (dice: number) => TRUCKS[Math.floor(((dice * 613 * 5) % 1) * TRUCKS.length)];
+    const names: Partial<Record<number, (dice: number) => string | undefined>> = {
+      [SPOT.tractor]: () => "clodhopper",
+      [SPOT.bus]: () => "citybus",
+      [SPOT.schoolbus]: () => "cheesewagon",
+      [SPOT.ambulance]: () => "ambulance",
+      [SPOT.truck]: truck,
+      [SPOT.digger]: () => "moleclaw",
+      // An ordinary car, as in the car parks of the suburbs.
+      [SPOT.car]: () => undefined,
+    };
+    this.city.islands.forEach((island, n) => {
+      for (let s = 0; s < island.spotKind.length; s++) {
+        const kind = island.spotKind[s] as number;
+        const name = names[kind];
+        const block = BLOCKS[kind];
+        const trunk = TRUNK_SPOT[kind];
+        const round = trunk ?? ROUND_SPOT[kind];
+        const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
+        if (kind === SPOT.dirtramp) {
+          this.heaps.push({ x: at(0), y: at(1), dx: at(2), dy: at(3), ...EARTH_RAMP });
+        }
+        // What stands on a roof is out of reach.
+        if ((!name && !block && !round) || at(4) > 0.5) continue;
+        const key = `${Math.floor(at(0) / 60)},${Math.floor(at(1) / 60)}`;
+        const dice = this.diceOf(s);
+        const own: Kerb = {
+          key: `spot:${n}:${s}`,
+          x: at(0),
+          y: at(1),
+          dx: at(2),
+          dy: at(3),
+          dice,
+          zone: "suburbs",
+          what: block ? "block" : trunk ? "tree" : round ? "loose" : "car",
+          round,
+          pole: kind === SPOT.lamp,
+          name: name?.(dice),
+          size: block,
+          h: Math.min(0, at(4)),
+          made: MADE_SPOT[kind],
+          front: mayBeOutOfPlace(kind) ? kind : undefined,
+          // As many on top of each other as in `draw/props.ts`.
+          box: kind === SPOT.container ? (dice < 0.5 ? 1 : dice < 0.86 ? 2 : 3) : undefined,
+        };
+        const list = this.spots.get(key);
+        if (list) list.push(own);
+        else this.spots.set(key, [own]);
+      }
+    });
+  }
+
+  /** The way into every car park building: nothing may stand on it, or nobody gets in. */
+  private clearWays() {
+    for (const g of this.garages.all) {
+      const [x, y] = g.toMap(g.door[0] + 3, -5);
+      const onWay = (px: number, py: number, more: number) => {
+        const [a, b] = g.toPlan(px, py);
+        return a > g.door[0] - more && a < g.door[1] + more && b > -11 && b < 1;
+      };
+      for (const k of this.kerbsNear(x, y)) {
+        const more = k.what === "car" ? 1.6 : 0.6;
+        if (k.key.startsWith("garage:") || !onWay(k.x, k.y, more)) continue;
+        this.take(k.key, k.x, k.y);
+      }
+      for (const p of this.panelsNear(x, y, [])) {
+        if (onWay(p.x, p.y, 1)) this.take(p.key, p.x, p.y);
+      }
+    }
+  }
+
+  /** The walls of a building: every part of it that touches the ground. */
+  wallsOf(h: House): Wall[] {
+    const old = this.walls.get(h);
+    if (old) return old;
+    const garage = this.garages.of(h);
+    if (garage) {
+      const own = garage.walls();
+      this.walls.set(h, own);
+      return own;
+    }
+    const { buildingKind } = this.city.islands[h.island] as City["islands"][0];
+    const parts = DESIGNS[buildingKind[h.index] as number]?.parts ?? [];
+    const dir = Math.atan2(h.uy, h.ux);
+    const made = parts.flatMap((p): Box[] => {
+      if (p.z0 > 0.01 || p.low || (p.from && h.height < p.from)) return [];
+      const u = ((p.x0 + p.x1) / 2 - 0.5) * h.width;
+      const v = ((p.y0 + p.y1) / 2 - 0.5) * h.depth;
+      const [x, y] = [h.x + u * h.ux - v * h.uy, h.y + u * h.uy + v * h.ux];
+      const [long, wide] = [(p.x1 - p.x0) * h.width, (p.y1 - p.y0) * h.depth];
+      return [{ x, y, dir, vx: 0, vy: 0, spin: 0, long, wide, mass: 0 }];
+    });
+    this.walls.set(h, made);
+    return made;
+  }
+  /** The shops of a building with a door on the street. */
+  unitsOf(h: House): Unit[] {
+    let units = this.units.get(h);
+    if (units === undefined) {
+      units = doorsOf(this.city, h);
+      this.units.set(h, units);
+    }
+    return units;
+  }
+
+  /** Parked cars, trees and small things along the kerb of the blocks around. */
+  kerbsNear(x: number, y: number): Kerb[] {
+    const out: Kerb[] = [];
+    for (const b of this.flow.finder.blocksIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+      const key = `${b.island}:${b.block}`;
+      let list = this.kerbs.get(key);
+      if (!list) {
+        list = [];
+        const own = list;
+        thingsOnBlock(this.city, this.totals, b.island, b.block, (kind, px, py, dx, dy, dice) => {
+          const setting = THINGS[kind]?.setting ?? "";
+          const what =
+            setting === "parked-cars" ? "car" : setting === "street-trees" ? "tree" : "loose";
+          if (what === "loose" && !BREAKS.has(setting)) return;
+          const pole = setting === "street-lamps";
+          const at = { key: keyOf(kind, px, py), x: px, y: py, dx, dy };
+          const more = { round: ROUND[setting], h: 0, made: MADE[setting] };
+          own.push({ ...at, dice, zone: b.zone, what, pole, ...more });
+        });
+        this.kerbs.set(key, list);
+      }
+      out.push(...list);
+    }
+    for (let i = Math.floor((x - CLOSE) / 60); i <= Math.floor((x + CLOSE) / 60); i++) {
+      for (let j = Math.floor((y - CLOSE) / 60); j <= Math.floor((y + CLOSE) / 60); j++) {
+        const key = `${i},${j}`;
+        let list = this.spots.get(key);
+        if (!list) continue;
+        if (!this.sorted.has(key)) {
+          // Tables before a shop that sells none are not there.
+          list = list.filter((k) => !k.front || !isOutOfPlace(this.city, k.front, k.x, k.y));
+          this.spots.set(key, list);
+          this.sorted.add(key);
+        }
+        out.push(...list);
+      }
+    }
+    const { items } = alleysOf(this.city).near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE);
+    for (const i of items) {
+      const round = ALLEY_ROUND[i.what];
+      if (!round) continue;
+      const made = i.what === "crates" ? "wood" : i.what === "bins" ? "bags" : "metal";
+      const at = { key: i.key, x: i.x, y: i.y, dx: i.dx, dy: i.dy, dice: i.dice, zone: i.zone };
+      out.push({ ...at, what: "loose", round, h: 0, made });
+    }
+    for (const g of this.garages.all) {
+      if (Math.hypot(g.house.x - x, g.house.y - y) > g.house.width + CLOSE) continue;
+      out.push(...this.parkedIn(g));
+    }
+    return out.filter((k) => !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < CLOSE);
+  }
+
+  /** The cars in a car park building, on all of its floors. */
+  private parkedIn(g: Garage): Kerb[] {
+    let own = this.kerbs.get(g.key);
+    if (!own) {
+      own = g.bays.map((b): Kerb => {
+        const [x, y] = g.toMap(b.a, b.b);
+        const s = b.inward ? 1 : -1;
+        const [dx, dy] = [-g.house.uy * s, g.house.ux * s];
+        const h = b.floor * g.storey;
+        return { key: b.key, x, y, dx, dy, dice: b.dice, zone: g.zone, what: "car", h };
+      });
+      this.kerbs.set(g.key, own);
+    }
+    return own;
+  }
+
+  /** The panels of fences close by that still stand. Never before the door of a shop. */
+  panelsNear(x: number, y: number, doors: readonly Unit[]): Panel[] {
+    const out: Panel[] = [];
+    for (const f of this.fences.near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+      const [step, dir] = [f.long / f.count, Math.atan2(f.dy, f.dx)];
+      for (let k = 0; k < f.count; k++) {
+        const at = (k + 0.5) * step;
+        const [px, py] = [f.x + f.dx * at, f.y + f.dy * at];
+        if (Math.abs(px - x) > CLOSE || Math.abs(py - y) > CLOSE) continue;
+        const key = panelKey(f, k);
+        if (this.taken.has(key)) continue;
+        if (inDoorway(doors, px, py)) {
+          this.take(key, px, py);
+          continue;
+        }
+        const size = { long: step, wide: f.kind.half * 2 };
+        out.push({ key, kind: f.kind, x: px, y: py, dir, ...size, ...STILL });
+      }
+    }
+    return out;
+  }
+}
+
+/** Whether a spot lies on the carpet before the door of a shop. */
+function inDoorway(doors: readonly Unit[], x: number, y: number): boolean {
+  return doors.some((u) => {
+    if (u.mall) return false;
+    const [dx, dy] = [x - u.x, y - u.y];
+    const b = dy * u.ux - dx * u.uy;
+    if (b > 0.5 || b < -3.4) return false;
+    const { door, half } = doorOf(u.kind, u.wide, u.seed);
+    return Math.abs(dx * u.ux + dy * u.uy - door) < half + 0.3;
+  });
+}
+
+export class Nearby {
+  x = Infinity;
+  y = Infinity;
+  walls: Wall[] = [];
+  kerbs: Kerb[] = [];
+  carts: Cart[] = [];
+  panels: Panel[] = [];
+  /** The railings of the bridges close by. They stop a car, but not somebody in the water below. */
+  rails: Box[] = [];
+  /** The shops with a door close by. */
+  doors: Unit[] = [];
+  constructor(private readonly stands: Stands) {}
+
+  /** Looks round again when the spot moved on. */
+  look(x: number, y: number) {
+    if (Math.hypot(x - this.x, y - this.y) < 9) return;
+    const { stands } = this;
+    const { flow } = stands;
+    const walls: Wall[] = [];
+    this.doors = [];
+    for (const h of flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+      walls.push(...stands.wallsOf(h));
+      this.doors.push(...stands.unitsOf(h));
+    }
+    const kerbs = stands.kerbsNear(x, y).filter((k) => {
+      if (k.what !== "loose" || !inDoorway(this.doors, k.x, k.y)) return true;
+      // Whoever opens this shop puts the table away that stands before the door.
+      stands.take(k.key, k.x, k.y);
+      return false;
+    });
+    for (const { x: bx, y: by, dx, dy, size, h } of kerbs) {
+      if (!size) continue;
+      const [long, wide] = size;
+      // A fountain is round: three boxes over each other, turned.
+      for (let k = 0; k < (long === FOUNTAIN ? 3 : 1); k++) {
+        const dir = Math.atan2(dy, dx) + (k * Math.PI) / 3;
+        walls.push({ x: bx, y: by, dir, long, wide, ...STILL, h });
+      }
+    }
+    for (const w of flow.highways.wallsNear(x, y, CLOSE)) walls.push({ ...w, ...STILL });
+    this.carts = flow.carts
+      .near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)
+      .filter((c) => !flow.carts.smashed.has(c.key));
+    this.panels = stands.panelsNear(x, y, this.doors);
+    this.rails = this.railsNear(x, y);
+    [this.x, this.y, this.walls, this.kerbs] = [x, y, walls, kerbs];
+  }
+
+  /** Something here is gone. */
+  drop(key: string) {
+    const gone = this.kerbs.find((k) => k.key === key);
+    if (gone) this.kerbs = this.kerbs.filter((k) => k !== gone);
+    // Containers are walls too.
+    if (gone?.size) {
+      this.walls = this.walls.filter((w) => Math.hypot(w.x - gone.x, w.y - gone.y) > 0.1);
+    }
+    if (this.panels.some((p) => p.key === key)) {
+      this.panels = this.panels.filter((p) => p.key !== key);
+    }
+  }
+
+  /** The walls that stand at this height, and the railings of bridges for who is on them. */
+  wallsAt(h: number): Wall[] {
+    const own = this.walls.filter((w) => w.h === undefined || Math.abs(w.h - h) < APART);
+    return Math.abs(h) < 1 ? [...own, ...this.rails] : own;
+  }
+
+  private railsNear(x: number, y: number): Box[] {
+    const thick = 1.4;
+    return this.stands.flow.decks.near(x, y, CLOSE).flatMap((d) => {
+      const [from, to] = d.rail;
+      if (to - from < 0.5) return [];
+      const dir = Math.atan2(d.dy, d.dx);
+      return [-1, 1].map((side): Box => {
+        const off = side * (d.half + thick / 2);
+        const along = (from + to) / 2 + off * d.skew;
+        const [bx, by] = [d.x + d.dx * along - d.dy * off, d.y + d.dy * along + d.dx * off];
+        return { x: bx, y: by, dir, long: to - from, wide: thick, ...STILL };
+      });
+    });
+  }
+}

@@ -32,8 +32,7 @@ function enter(x: number, y: number) {
   Object.assign(world.hero, { x, y });
 }
 function spawn(name: string, x: number, y: number): Loose {
-  const secret = world as unknown as { free: (...a: unknown[]) => Loose };
-  const own = secret.free(vehicleOf(name), [200, 60, 60], 0.4, x, y, 0);
+  const own = world.town.free(vehicleOf(name), [200, 60, 60], 0.4, x, y, 0);
   own.driven = false;
   return own;
 }

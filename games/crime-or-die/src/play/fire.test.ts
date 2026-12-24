@@ -28,23 +28,19 @@ function start(cars: number, walkers: number) {
       each?.();
     }
   };
-  const secret = world as unknown as {
-    free: (...a: unknown[]) => Loose;
-    near: { kerbs: { what: string; key: string; x: number; y: number }[] };
-  };
   const make = (name: string, x: number, y: number, dir = 0): Loose => {
-    const car = secret.free(vehicleOf(name), [200, 60, 60], 0.4, x, y, dir);
+    const car = world.town.free(vehicleOf(name), [200, 60, 60], 0.4, x, y, dir);
     car.aboard = [];
     return car;
   };
-  return { world, flow, run, make, secret };
+  return { world, flow, run, make };
 }
 
 describe("fire", () => {
   test("a tree beside an explosion burns, and an engine comes to put it out", () => {
-    const { world, flow, run, make, secret } = start(15, 0);
+    const { world, flow, run, make } = start(15, 0);
     run(0.1);
-    const tree = secret.near.kerbs.find((k) => k.what === "tree");
+    const tree = world.near.kerbs.find((k) => k.what === "tree");
     if (!tree) throw new Error("No tree");
     const car = make("merrow", tree.x + 2, tree.y);
     Object.assign(world.hero, { x: tree.x + 16, y: tree.y });
@@ -68,9 +64,9 @@ describe("fire", () => {
   });
 
   test("a tree nobody comes for burns down", () => {
-    const { world, run, make, secret } = start(0, 0);
+    const { world, run, make } = start(0, 0);
     run(0.1);
-    const tree = secret.near.kerbs.find((k) => k.what === "tree");
+    const tree = world.near.kerbs.find((k) => k.what === "tree");
     if (!tree) throw new Error("No tree");
     const car = make("merrow", tree.x + 2, tree.y);
     Object.assign(car, { damage: 100, fuse: STEP });
