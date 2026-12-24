@@ -21,7 +21,7 @@ import { WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
-import { ARMS, type Gear } from "./arms";
+import { ARMS, type Gear, threatOf } from "./arms";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
 import type { Garage, Garages } from "./garages";
@@ -252,6 +252,9 @@ export class World extends Indoors implements Guest {
   }
   /** Only the town has to know: see `LiveCity`. */
   harmed() {}
+  get threat(): number {
+    return threatOf(this.fight.armed);
+  }
   get fair(): boolean {
     const { hero, vitals } = this;
     if (carOf(hero) || this.away || hero.swims || this.machines.run) return false;

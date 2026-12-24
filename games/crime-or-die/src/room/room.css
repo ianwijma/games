@@ -6,14 +6,6 @@
   grid-template: 1fr / 1fr;
   grid-template-areas: "map";
 }
-/* The chat of the shell sits under the minimap and the police lights. */
-.rt-board:has(.cod-room) {
-  --chat-fab-top: calc(max(8px, env(safe-area-inset-top)) + 116px);
-}
-/* While the phone is out the chat is an app on it. */
-.rt-board:has(.cod-phone) .chat-fab {
-  display: none;
-}
 .cod-room .cod-map > canvas {
   display: block;
   width: 100%;

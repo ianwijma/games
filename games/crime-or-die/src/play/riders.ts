@@ -17,6 +17,13 @@ function seats(v: Vehicle, dice: number): number {
   return dice < 0.5 ? 1 : dice < 0.8 || two ? 2 : dice < 0.93 ? 3 : 4;
 }
 
+/** Who works in it, each in clothes of their own. */
+function crewOf({ name, family }: Vehicle): Kind {
+  if (family !== "emergency") return CREW.driver;
+  if (name === "ambulance") return CREW.medic;
+  return name === "fire-engine" ? CREW.firefighter : CREW.officer;
+}
+
 /** `part`: which car of a tram. Its driver sits in the first one. */
 export function ridersOf(
   b: Body,
@@ -28,7 +35,7 @@ export function ridersOf(
   if (!vehicle) return [];
   const seed = hash(Math.abs(Math.round(b.id)), Math.floor(b.dice * 1e6), 31 + part, 7);
   const count = seats(vehicle, unit(hash(seed, 1, 0, 0)));
-  const crew = vehicle.family === "emergency" ? CREW.medic : CREW.driver;
+  const crew = crewOf(vehicle);
   const uniform = vehicle.name === "citybus" || ["emergency", "coach"].includes(vehicle.family);
   return Array.from({ length: count }, (_, k) => {
     const own = hash(seed, 2, k, 0);

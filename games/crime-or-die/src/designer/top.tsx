@@ -3,11 +3,13 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { Minimap as MapOf, type Mark } from "../draw/minimap";
+import { drawMinimap, type Mark } from "../draw/minimap";
 import type { Other } from "../draw/play";
+import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
+import { News } from "./phone";
 
 /** Metres from left to right on the minimap, on foot and in a fast car. */
 const [CLOSE, WIDE] = [230, 520];
@@ -23,12 +25,11 @@ const markOf = ({ x, y, colour, state }: Other): Mark =>
   state === "down" ? { x, y, colour: [255, 84, 76], kind: "cross" } : { x, y, colour, kind: "dot" };
 
 /** Streets, water and friends round whoever plays. It draws itself, apart from the rest of the controls. */
-const Minimap = memo(function Minimap({ world }: { world: World }) {
+const Minimap = memo(function Minimap({ world, squares }: { world: World; squares: Squares }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = canvas.current?.getContext("2d");
     if (!c) return;
-    const map = new MapOf(world.flow.city);
     let metres = CLOSE;
     const draw = () => {
       const { hero } = world;
@@ -37,22 +38,14 @@ const Minimap = memo(function Minimap({ world }: { world: World }) {
       const goal = CLOSE + (WIDE - CLOSE) * Math.min(1, (car ? 8 + speedOf(car) : 0) / 32);
       metres += (goal - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
-      map.draw(c, SIZE, { x, y, dir }, metres, (world.friends as Other[]).map(markOf));
+      const marks = (world.friends as Other[]).map(markOf);
+      drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks);
     };
     draw();
     const timer = setInterval(draw, EVERY);
     return () => clearInterval(timer);
-  }, [world]);
-  return (
-    <canvas
-      ref={canvas}
-      className="cod-minimap"
-      width={SIZE[0]}
-      height={SIZE[1]}
-      role="img"
-      aria-label="Map of the streets around you"
-    />
-  );
+  }, [world, squares]);
+  return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
 });
 
 const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
@@ -66,22 +59,29 @@ export const clockOf = (hour: number): string => {
 
 export function Top({
   world,
+  squares,
   cash,
   hour,
   health,
   line,
+  news,
   open,
+  openMap,
   keys,
 }: {
   world: World;
+  squares: Squares;
   cash: number;
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
   /** What they are in or doing, such as how fast they drive. On foot there is nothing to say. */
   line: { title: string; about: string; whole: number | null } | null;
-  /** Takes the phone out of their pocket. */
+  /** How many new things there are on the phone. It shakes for every one that comes in. */
+  news: number;
+  /** Takes the phone out of their pocket, and that with the map on it. */
   open: () => void;
+  openMap: () => void;
   keys: boolean;
 }) {
   const clock = clockOf(hour);
@@ -109,15 +109,27 @@ export function Top({
         )}
       </div>
       <div className="cod-hud-city">
-        <Minimap world={world} />
+        <button
+          type="button"
+          className="cod-minimap"
+          aria-label="Map of the streets around you. Opens the big map"
+          onClick={openMap}
+        >
+          <Minimap world={world} squares={squares} />
+          {keys && <kbd>M</kbd>}
+        </button>
         <button
           type="button"
           className="cod-clock"
-          aria-label={`Phone. It is ${clock}`}
+          // Another number is another one, so it shakes again.
+          key={news}
+          data-news={news > 0 || undefined}
+          aria-label={`Phone. It is ${clock}${news > 0 ? `. ${news} new` : ""}`}
           onClick={open}
         >
           <time>{clock}</time>
           {keys && <kbd>Tab</kbd>}
+          <News n={news} />
         </button>
         <div className="cod-heat" role="img" aria-label="No police after you">
           {LIGHTS.map((n) => (

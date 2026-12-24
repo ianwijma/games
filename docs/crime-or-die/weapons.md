@@ -162,6 +162,11 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
 | A shotgun | 1%                 | 22 a hit  | 1.7 s     |
 | The cane  | Everybody blind    | 3         | 0.7 s     |
 
+- **They weigh what you hold against what they have** (row 285). With something as good as yours, or better, the odds
+  stay as above. With something less only 30% of the fighters still dare (fists against a bat, a bat against a gun),
+  and with only their fists against a gun 6%. The rest runs. Take out a gun in the middle of a fight, and they think
+  again. Somebody blind does not see what it is.
+- **Medics** run from a shot too, and come back to their patient when it is quiet.
 - **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a car, in a shop or down.
 - **Knocked out with fists** they get up again, and some then come at you.
 - **With a gun** they stay where they are, and miss almost half the time.
@@ -174,9 +179,10 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
 All eight work in malls, shops and hotels too (row 280). One switch turns that off: `ARMS_INSIDE` in
 `play/arms.ts`. A test proves that the switch does it.
 
-- **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, after
-  something worse in 16, and then they run. No ambulance comes in.
-- **Whoever hears a shot runs**, as far away as the shop goes. Staff stays behind the counter.
+- **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, and run. After
+  something worse they stay down. No ambulance comes in, so after five minutes somebody else comes in through the door
+  instead.
+- **Whoever hears a shot runs**, as far away as the shop goes. Staff runs too, and goes back to work when it is quiet.
 - **A bullet** stops at walls and tall shelves, and flies over a counter.
 - **A rocket** reaches 7 metres between the walls. Nobody outside or on another floor feels it.
 - **Money:** somebody inside pays once every 20 seconds at most.

@@ -13,7 +13,16 @@ import { Rides } from "../draw/rides";
 import { type Box, hang, STEP, speedOf } from "../drive/car";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
-import { ARMS, ARMS_INSIDE, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
+import {
+  ARMS,
+  ARMS_INSIDE,
+  armOf,
+  type Gear,
+  NONE,
+  numberOfArm,
+  START,
+  threatOf,
+} from "../play/arms";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
@@ -165,6 +174,9 @@ class Visitor implements Guest {
   }
   get shop(): number {
     return this.pose?.shop ?? 0;
+  }
+  get threat(): number {
+    return threatOf(this.pose?.arm ?? 0);
   }
   get fair(): boolean {
     const { hero, away, health, rig, pose } = this;

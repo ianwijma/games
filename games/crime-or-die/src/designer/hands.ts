@@ -4,13 +4,16 @@ import type { CityView } from "../draw/index";
 /** The closest and the furthest you can look, in metres from top to bottom. */
 const CLOSEST = 16;
 
-export function limitZoom(view: CityView, height: number): number {
+/** A map you can move over: the city itself, or the street map on the phone. */
+export type Movable = Pick<CityView, "camera" | "bounds" | "toMap">;
+
+export function limitZoom(view: Movable, height: number): number {
   const { x0, y0, x1, y1 } = view.bounds;
   return Math.min(Math.max(x1 - x0, y1 - y0) * 4, Math.max(CLOSEST, height));
 }
 
 /** Zooms while the spot under the finger or the mouse stays where it is. */
-export function zoomAt(view: CityView, factor: number, px: number, py: number) {
+export function zoomAt(view: Movable, factor: number, px: number, py: number) {
   const [x, y] = view.toMap(px, py);
   view.camera.height = limitZoom(view, view.camera.height * factor);
   const [nx, ny] = view.toMap(px, py);
@@ -39,7 +42,7 @@ const TAP = 7;
  */
 export function attachHands(
   canvas: HTMLCanvasElement,
-  view: CityView,
+  view: Movable,
   moved: () => void,
   tapped: (x: number, y: number) => void,
   grabbed: () => boolean,

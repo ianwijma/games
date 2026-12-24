@@ -1,8 +1,10 @@
 /** The apps on the phone that need a room: who plays along, the chat, and the settings with the way out. */
 import type { RealtimeBoardProps } from "@games/realtime";
+import { useEffect } from "react";
 import { APP_ICONS, type App } from "../designer/phone";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
+import type { useUnread } from "./news";
 import { COLOURS } from "./page";
 import type { Controls, Snapshot, TownEvent } from "./wire";
 
@@ -123,8 +125,17 @@ interface Flashes {
   setFlashes: (on: boolean) => void;
 }
 
+/** The chat of the room. As long as it is open nothing in it is news. */
+function Talk({ chat, news }: { chat: NonNullable<Props["chat"]>; news: News }) {
+  const { read } = news;
+  // Also for every message that comes in while they look at it: then `read` is another one.
+  useEffect(() => read(), [read]);
+  return chat.inline();
+}
+type News = ReturnType<typeof useUnread>;
+
 /** In the order of the drawing. A new app is one more entry here. */
-export function roomApps(props: Props, own: Flashes): App[] {
+export function roomApps(props: Props, own: Flashes, news: News): App[] {
   const { chat } = props;
   return [
     {
@@ -135,7 +146,8 @@ export function roomApps(props: Props, own: Flashes): App[] {
       ? [
           {
             ...{ id: "chat", name: "Chat", colour: "#4fdcff", icon: APP_ICONS.chat },
-            screen: () => chat.inline(),
+            news: news.unread,
+            screen: () => <Talk chat={chat} news={news} />,
           },
         ]
       : []),

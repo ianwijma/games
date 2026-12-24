@@ -5,7 +5,7 @@
  */
 import "../designer/designer.css";
 import "./room.css";
-import { GameOver } from "@games/react";
+import { GameOver, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play } from "../designer/play";
@@ -16,6 +16,7 @@ import { roomApps } from "./apps";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
 import { isOld, keepLevel, keptLevel } from "./levels";
+import { useUnread } from "./news";
 import { RoomPage } from "./page";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
 
@@ -225,14 +226,19 @@ export function Board(props: Props) {
 
   const begin = useCallback(() => page?.world ?? null, [page]);
   const [flashes, setFlashes] = useState<boolean | null>(null);
-  const apps = roomApps(props, {
+  const news = useUnread(props.chat, me, props.serverNow);
+  // The chat is an app on the phone, and the phone says when there is news. So no button of its own, except as long
+  // as the city is not there yet.
+  useHideChat(inside && !busy);
+  const own = {
     flashes: flashes ?? page?.flashes ?? true,
-    setFlashes: (on) => {
+    setFlashes: (on: boolean) => {
       setFlashes(on);
       if (page) page.flashes = on;
       keepFlashes(on);
     },
-  });
+  };
+  const apps = roomApps(props, own, news);
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
   const seats = round.game?.seats ?? [];
 

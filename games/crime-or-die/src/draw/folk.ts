@@ -416,6 +416,20 @@ function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
       o.box([a + r - 0.02, a + r + 0.16], [-r, r], [1.7, 1.75], BLACK);
       o.box([a + 0.16, a + 0.26], [-0.06, 0.06], [1.86, 1.92], [250, 206, 70]);
       break;
+    case "firehelmet":
+      // Red, with a wide brim that runs out over the neck, and a yellow ridge from front to back.
+      o.round(a - 0.05, 0, 0.35, [1.7, 1.76], [176, 34, 30]);
+      o.round(a, 0, 0.26, [1.76, 1.94], [214, 44, 38]);
+      o.box([a - 0.24, a + 0.24], [-0.05, 0.05], [1.94, 1.99], [250, 206, 70]);
+      o.box([a + 0.2, a + 0.29], [-0.09, 0.09], [1.78, 1.92], [250, 206, 70]);
+      break;
+    case "patrolcap":
+      // White on top, so you see from far away who that is.
+      o.round(a, 0, 0.29, [1.74, 1.8], [22, 26, 46]);
+      o.round(a, 0, 0.27, [1.8, 1.89], [238, 240, 246]);
+      o.box([a + r - 0.02, a + r + 0.17], [-r, r], [1.7, 1.75], BLACK);
+      o.box([a + 0.16, a + 0.27], [-0.07, 0.07], [1.8, 1.92], [250, 206, 70]);
+      break;
     case "hood":
       cap(dark(l.top, 0.9), 0, 0.04);
       break;
@@ -554,6 +568,22 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       o.box([-0.22, 0.22], [w + 0.1, w + 0.38], [0.4, 0.8], WHITE);
       o.box([-0.13, 0.13], [w + 0.2, w + 0.28], [0.8, 0.83], [214, 40, 44]);
       o.box([-0.04, 0.04], [w + 0.12, w + 0.36], [0.8, 0.83], [214, 40, 44]);
+      break;
+    case "airtank":
+      // Bands that light up right across the shoulders, and a bottle of air on the back.
+      for (const at of [-w * 0.72, w * 0.72]) {
+        o.box([-0.2, 0.2], [at - 0.05, at + 0.05], [1.42, 1.45], [232, 255, 120], PATTERN.light);
+      }
+      o.round(-0.36, 0, 0.17, [0.72, 1.5], [250, 206, 70]);
+      o.box([-0.44, -0.28], [-0.05, 0.05], [1.5, 1.6], STEEL as Colour);
+      break;
+    case "badge":
+      // White bars on the shoulders, a badge on the chest, and a radio.
+      for (const at of [-w * 0.74, w * 0.74]) {
+        o.box([-0.17, 0.17], [at - 0.07, at + 0.07], [1.42, 1.45], [238, 240, 246]);
+      }
+      o.box([0.18, 0.22], [w * 0.2, w * 0.5], [1.18, 1.32], [250, 206, 70]);
+      o.box([0.02, 0.16], [-w * 0.62, -w * 0.36], [1.42, 1.52], BLACK);
       break;
     case "umbrella":
       o.round(0.05, 0, 0.72, [2, 2.08], c);

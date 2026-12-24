@@ -6,10 +6,12 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import type { CityView } from "../draw/index";
+import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
 import { armOf, type Gear } from "../play/arms";
 import { type Sign, Signpost } from "../play/signpost";
@@ -18,6 +20,7 @@ import { carOf } from "../play/town";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
+import { CityMap } from "./citymap";
 import { HitButton, type Strike } from "./hit";
 import { APP_ICONS, type App, Phone } from "./phone";
 import { clockOf, Top } from "./top";
@@ -158,11 +161,11 @@ export function Play({
   begin?: () => World | null;
 }) {
   const [seen, setSeen] = useState<Seen | null>(null);
-  /** The phone is out. The keys are for the phone then. */
-  const [phone, setPhone] = useState(false);
+  /** The phone is out, with this app open or the list of all of them. The keys are for the phone then. */
+  const [phone, setPhone] = useState<"apps" | "map" | null>(null);
   const busy = useRef(false);
-  busy.current = phone;
-  const putAway = useCallback(() => setPhone(false), []);
+  busy.current = phone !== null;
+  const putAway = useCallback(() => setPhone(null), []);
   const stick = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLElement>(null);
   const touch = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
@@ -293,9 +296,9 @@ export function Play({
         else world.fight.take(Number(number) - 1);
       } else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
       else if (e.key === "-") view.zoomBy(1 / 0.85);
-      else if (e.code === "Tab" || (e.code === "Escape" && !onStop)) {
+      else if (e.code === "Tab" || e.code === "KeyM" || (e.code === "Escape" && !onStop)) {
         away();
-        setPhone(true);
+        setPhone(e.code === "KeyM" ? "map" : "apps");
       } else if (e.code === "Escape") onStop?.();
       else return;
       setFingers(false);
@@ -388,7 +391,18 @@ export function Play({
   const inCar = seen?.car !== null && seen !== null;
   const { vitals } = seen ?? {};
   const patient = vitals?.patient ?? null;
-  const all: App[] = [...apps];
+  // The minimap and the big map draw on the same squares of the city.
+  const city = world?.flow.city;
+  const squares = useMemo(() => (city ? new Squares(city) : null), [city]);
+  const all: App[] = [];
+  if (world && squares) {
+    all.push({
+      ...{ id: "map", name: "Map", colour: "#f0c33c", icon: APP_ICONS.map, wide: true },
+      screen: () => <CityMap world={world} squares={squares} />,
+    });
+  }
+  all.push(...apps);
+  const news = all.reduce((sum, a) => sum + (a.news ?? 0), 0);
   if (CHEATS && world) {
     const Screen = CHEATS;
     all.push({
@@ -480,18 +494,28 @@ export function Play({
           <i ref={knob} />
         </div>
       </div>
-      {world && (
+      {world && squares && (
         <Top
           world={world}
+          squares={squares}
           cash={seen?.score ?? 0}
           hour={seen?.hour ?? view.sky.hour}
           health={vitals && <HealthBar v={vitals} />}
           line={lineOf(seen, fingers)}
-          open={() => setPhone(true)}
+          news={news}
+          open={() => setPhone("apps")}
+          openMap={() => setPhone("map")}
           keys={!fingers}
         />
       )}
-      {phone && <Phone apps={all} clock={clockOf(seen?.hour ?? 0)} close={putAway} />}
+      {phone && (
+        <Phone
+          apps={all}
+          first={phone === "map" ? "map" : null}
+          clock={clockOf(seen?.hour ?? 0)}
+          close={putAway}
+        />
+      )}
       {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}
       {seen?.sign && (
         // Another place is another label, so it comes up again.

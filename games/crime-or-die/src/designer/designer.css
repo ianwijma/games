@@ -710,11 +710,90 @@ body:has(.cod-play) * {
   grid-template-columns: auto auto;
   gap: 5px;
 }
-.cod-play .cod-hud .cod-minimap {
-  display: block;
+.cod-designer .cod-play .cod-minimap {
+  position: relative;
   width: 112px;
   height: 71px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.cod-play .cod-minimap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
+}
+.cod-play .cod-minimap kbd {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  margin: 0;
+  background: rgb(18 12 28 / 0.8);
+  font-size: 11px;
+  line-height: 14px;
+}
+/* A red number: there is something new. */
+.cod-news {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border: 2px solid #17101f;
+  border-radius: 12px;
+  background: #e0443e;
+  color: #fff;
+  font:
+    800 14px / 20px system-ui,
+    sans-serif;
+  text-align: center;
+}
+.cod-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* It buzzes for every new thing. */
+.cod-clock[data-news] {
+  animation: cod-buzz 0.9s linear;
+}
+@keyframes cod-buzz {
+  0%,
+  45%,
+  55%,
+  100% {
+    transform: none;
+  }
+  5%,
+  15%,
+  25%,
+  35%,
+  60%,
+  70%,
+  80%,
+  90% {
+    transform: translateX(-3px) rotate(-7deg);
+  }
+  10%,
+  20%,
+  30%,
+  40%,
+  65%,
+  75%,
+  85%,
+  95% {
+    transform: translateX(3px) rotate(7deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-clock[data-news] {
+    animation: none;
+  }
 }
 .cod-designer .cod-play .cod-clock {
   position: relative;
@@ -793,6 +872,21 @@ body:has(.cod-play) * {
   outline: 0;
   background: linear-gradient(#0d0912 0 0) 50% 9px / 44px 7px no-repeat #423e52;
 }
+/* On its side, for an app that needs the room. On a phone that is held upright it stays upright. */
+@media (orientation: landscape) {
+  .cod-phone[data-wide] {
+    width: min(960px, 100%);
+    height: min(600px, calc(100dvh - 20px));
+    padding: 9px 18px 9px 26px;
+    background: linear-gradient(#0d0912 0 0) 9px 50% / 7px 44px no-repeat #423e52;
+  }
+}
+@media (orientation: portrait) {
+  .cod-phone[data-wide] {
+    width: min(480px, 100%);
+    height: calc(100dvh - 20px);
+  }
+}
 .cod-phone-screen {
   display: flex;
   flex-direction: column;
@@ -860,6 +954,7 @@ body:has(.cod-play) * {
   font-weight: 700;
 }
 .cod-apps i {
+  position: relative;
   display: grid;
   place-items: center;
   width: 76px;
@@ -900,6 +995,45 @@ body:has(.cod-play) * {
 .cod-app[data-app="chat"] {
   padding: 0;
   overflow: hidden;
+}
+.cod-app[data-app="map"] {
+  padding: 0;
+  overflow: hidden;
+}
+.cod-citymap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.cod-play .cod-citymap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0 0 6px 6px;
+  cursor: grab;
+  touch-action: none;
+}
+.cod-citymap canvas:active {
+  cursor: grabbing;
+}
+.cod-citymap-keys {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  gap: 6px;
+}
+.cod-designer .cod-play .cod-citymap-keys button {
+  min-width: 54px;
+  padding: 0 8px;
+  background: rgb(38 32 54 / 0.94);
+  font-size: 15px;
+  font-weight: 700;
+}
+.cod-designer .cod-play .cod-citymap-keys button[aria-pressed="true"] {
+  border-color: #ffd34d;
+  color: #ffd76a;
 }
 /* The phone says already what this is. */
 .cod-app[data-app="chat"] h2 {

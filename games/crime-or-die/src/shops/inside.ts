@@ -14,6 +14,10 @@ export interface Person extends Point {
   steps: number;
   look: Look;
   staff: boolean;
+  /** For who works here: where they belong when nothing is wrong. */
+  post: Stand | null;
+  /** They lie there for good: see `HURT`. */
+  hurt: boolean;
   /** Where they go now, and how long they still stand still. */
   path: Point[];
   goal: Stand;
@@ -30,8 +34,11 @@ export interface Person extends Point {
 const [PACE, SPACE] = [1.25, 0.72];
 /** Metres per second of who runs for their life, and for how many seconds. */
 const [FLEES, RUSH] = [4.2, 6];
-/** Seconds on the floor after a punch, and after something worse. */
-const [DAZED, HURT] = [5, 16];
+/**
+ * Seconds on the floor after a punch. After something worse they stay there (feedback 136): no ambulance comes in here,
+ * so after five minutes they are gone, and somebody else comes in through the door.
+ */
+const [DAZED, HURT] = [5, 300];
 
 export class Inside {
   /** They never come or go, so on every device number so much is the same person. */
@@ -86,8 +93,9 @@ export class Inside {
       look.legs = [52, 50, 66];
     }
     const wait = staff ? Number.POSITIVE_INFINITY : 1 + rng.next() * 8;
-    const well = { down: 0, va: 0, vb: 0, rush: 0, burns: 0 };
-    this.people.push({ ...goal, v: 0, steps: 0, look, staff, path: [], goal, wait, ...well });
+    const well = { down: 0, va: 0, vb: 0, rush: 0, burns: 0, hurt: false };
+    const job = { staff, post: staff ? goal : null };
+    this.people.push({ ...goal, v: 0, steps: 0, look, path: [], goal, wait, ...job, ...well });
   }
 
   // --- When somebody gets violent ---
@@ -99,7 +107,8 @@ export class Inside {
     const { ux, uy } = this.unit;
     // They slide as far as on the street, but nobody flies through a shop.
     const [va, vb] = [(vx * ux + vy * uy) * 0.8, (vy * ux - vx * uy) * 0.8];
-    Object.assign(p, { down: hurts ? HURT : DAZED, va, vb, v: 0, path: [], rush: 0 });
+    const down = hurts ? HURT : DAZED;
+    Object.assign(p, { down, hurt: hurts, va, vb, v: 0, path: [], rush: 0 });
     if (burns) p.burns = 5;
   }
   /** A blow that leaves them standing: they turn to who did it, and after a moment they run. */
@@ -111,12 +120,14 @@ export class Inside {
     [p.da, p.db] = [-(vx * ux + vy * uy) / v, -(vy * ux - vx * uy) / v];
     Object.assign(p, { v: 0, path: [], wait: 0.5, rush: RUSH });
   }
-  /** Something bangs, or burns. Whoever can walk runs, as far from it as the shop goes. Staff ducks. */
+  /** Something bangs, or burns. Whoever can walk runs, as far from it as the shop goes. Also who works there. */
   panic(at: Point) {
     const { spots } = this.room;
     for (const p of this.people) {
-      if (p.down > 0 || p.staff || p.rush > RUSH - 1) continue;
+      if (p.down > 0 || p.rush > RUSH - 1) continue;
       p.rush = RUSH;
+      // Who works here would stand there for ever.
+      p.wait = 0;
       const tries = Array.from({ length: 4 }, () => spots[this.rng.int(Math.max(1, spots.length))]);
       const [away] = tries
         .flatMap((s) => (s ? [s] : []))
@@ -140,9 +151,14 @@ export class Inside {
       [p.va, p.vb] = [p.va * keep, p.vb * keep];
     }
     if (p.down > 0) return;
-    // Up again, and gone as fast as they can. Whoever works there goes back to the till.
-    Object.assign(p, { va: 0, vb: 0, wait: 0, rush: p.staff ? 0 : RUSH });
-    if (p.staff) p.path = this.room.grid.path(p, p.goal) ?? [];
+    if (p.hurt) {
+      // Not the same one: somebody else comes in, and has not seen a thing.
+      const door = { a: this.room.door, b: 2 };
+      Object.assign(p, { ...door, da: 0, db: 1, hurt: false, va: 0, vb: 0, wait: 0, rush: 0 });
+      return;
+    }
+    // Up again, and gone as fast as they can.
+    Object.assign(p, { va: 0, vb: 0, wait: 0, rush: RUSH });
   }
 
   private browse(): Stand {
@@ -161,13 +177,25 @@ export class Inside {
         this.lies(p, dt);
         continue;
       }
+      const scared = p.rush > 0;
       p.rush = Math.max(0, p.rush - dt);
+      // Who works here stops running when it is quiet, looks round for a moment, and goes back.
+      if (scared && p.rush === 0 && p.post) [p.path, p.wait] = [[], 1.5];
       if (p.path.length === 0) {
         p.v = 0;
         p.wait -= dt;
         // Whoever was just hit keeps looking at who did it.
         if (p.rush === 0) turn(p, p.goal.da, p.goal.db, dt);
         if (p.wait > 0) continue;
+        if (p.post && p.rush === 0) {
+          // It is quiet again: back to work, and there they stay.
+          const there = Math.hypot(p.a - p.post.a, p.b - p.post.b) < 0.4;
+          p.goal = p.post;
+          // A way ends in front of a counter. The last bit goes round it, to their own place.
+          p.path = there ? [] : [...(room.grid.path(p, p.post) ?? []), p.post];
+          p.wait = there ? Number.POSITIVE_INFINITY : 3;
+          continue;
+        }
         const till = room.tills[rng.int(room.tills.length)];
         p.goal = rng.next() < 0.2 && till ? till.pay : this.browse();
         p.path = room.grid.path(p, p.goal) ?? [];

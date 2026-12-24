@@ -10,10 +10,25 @@ export interface App {
   /** Of its tile, and what is drawn on it in 24 by 24. */
   colour: string;
   icon: ReactElement;
+  /** How many new things there are in it. The phone says so before anybody takes it out. */
+  news?: number;
+  /** It needs room: on a wide screen the phone is on its side for it. */
+  wide?: boolean;
   /** What it shows. `close` puts the phone away. */
   screen?: (close: () => void) => ReactNode;
   /** Instead of a screen: what it does at once. */
   act?: () => void;
+}
+
+/** A red number on an app, and on the phone itself. */
+export function News({ n = 0 }: { n?: number | undefined }) {
+  if (n <= 0) return null;
+  return (
+    <b className="cod-news">
+      {n > 9 ? "9+" : n}
+      <span className="cod-unseen"> new</span>
+    </b>
+  );
 }
 
 export function Phone({
@@ -63,6 +78,7 @@ export function Phone({
       />
       <div
         className="cod-phone"
+        data-wide={app?.wide || undefined}
         role="dialog"
         aria-modal="true"
         aria-label={app ? app.name : "Phone"}
@@ -95,11 +111,16 @@ export function Phone({
             <ul className="cod-apps">
               {apps.map((a) => (
                 <li key={a.id}>
-                  <button type="button" onClick={() => (a.act ? a.act() : setId(a.id))}>
+                  <button
+                    type="button"
+                    aria-label={a.news ? `${a.name}, ${a.news} new` : a.name}
+                    onClick={() => (a.act ? a.act() : setId(a.id))}
+                  >
                     <i style={{ background: a.colour }}>
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         {a.icon}
                       </svg>
+                      <News n={a.news} />
                     </i>
                     {a.name}
                   </button>
@@ -115,6 +136,12 @@ export function Phone({
 
 /** The pictures on the tiles: flat and black, as in the drawing. */
 export const APP_ICONS = {
+  map: (
+    <path
+      fillRule="evenodd"
+      d="M8.500 2.500 15.500 5l6-2.500v16.500l-6 2.500-7-2.500-6 2.500V5zm.8 3.200v11.200l5.400 1.900V7.600z"
+    />
+  ),
   team: (
     <path d="M7.5 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm9 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 20v-4.5C2 13 4 11.500 7.500 11.500c1.800 0 3.400.500 4.500 1.400 1.100-.900 2.700-1.400 4.500-1.400 3.500 0 5.500 1.500 5.500 4V20z" />
   ),

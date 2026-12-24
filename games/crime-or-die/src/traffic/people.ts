@@ -20,7 +20,7 @@ import { type Area, type Flow, together, wider, within } from "./flow";
 import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";
-import { BRAWLS, temperOf, toolOf } from "./temper";
+import { BRAWLS, dares, temperOf, toolOf } from "./temper";
 
 /** Metres of kerb from one place for a person to the next. */
 const PLACE = 11;
@@ -72,6 +72,8 @@ export interface Foe {
   readonly hero: { x: number; y: number; h: number };
   /** On their feet and in reach: nobody hits who lies there, or sits in a car or in a shop. */
   readonly fair: boolean;
+  /** What they have in their hands: 0 fists, 1 something to hit with, 2 a gun or worse. */
+  readonly threat: number;
 }
 
 /** In these states somebody can be in the way of a car. */
@@ -780,7 +782,8 @@ export class People {
     const { foe } = w;
     const temper = temperOf(w.look);
     const near = foe?.fair && Math.hypot(foe.hero.x - w.x, foe.hero.y - w.y) < LOSES;
-    if (!foe || !near || temper === "runs") {
+    const runs = temper === "runs" || (temper === "fights" && foe && !dares(w.look, foe.threat));
+    if (!foe || !near || runs) {
       w.foe = null;
       return false;
     }
@@ -804,6 +807,13 @@ export class People {
     if (!foe?.fair || !level || w.rage <= 0 || far > LOSES) {
       w.foe = null;
       this.calm(w);
+      return;
+    }
+    // You took something better in your hands: most of them think again.
+    if (!dares(w.look, foe.threat)) {
+      const { x, y } = foe.hero;
+      w.foe = null;
+      this.scare(w, w.x - x, w.y - y, far);
       return;
     }
     const { reach, every } = BRAWLS[toolOf(w.look)];
@@ -873,7 +883,7 @@ export class People {
 
   /** A blow that does not knock them over: they stand there for a moment, and then they run. */
   stagger(w: Walker, dx: number, dy: number, seconds: number) {
-    if (w.state === "fly" || w.state === "lie" || w.state === "work") return;
+    if (w.state === "fly" || w.state === "lie") return;
     if (w.crossing) this.flow.junctions.leave(w, w.crossing);
     [w.crossing, w.zebra] = [null, null];
     Object.assign(w, { state: "stand", left: seconds, v: 0, dazed: true });
@@ -900,11 +910,12 @@ export class People {
   alarm(x: number, y: number, far: number) {
     for (const w of this.walkers) {
       if (w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
-      if (w.state === "work") continue;
-      // Too angry, or still finding out what happened to them.
-      if (w.state === "fight" || w.foe) continue;
       const [dx, dy] = [w.x - x, w.y - y];
       const d = Math.hypot(dx, dy);
+      // A medic goes on with their work, until it is right beside them. When it is quiet they come back for it.
+      if (w.state === "work" && d > far) continue;
+      // Too angry, or still finding out what happened to them.
+      if (w.state === "fight" || w.foe) continue;
       if (d > far * 1.6 || w.kind.name === "statue") continue;
       if (d > far) {
         if (w.state !== "walk") continue;

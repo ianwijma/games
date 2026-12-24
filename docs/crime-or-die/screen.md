@@ -26,24 +26,41 @@ that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone]
 | Clock         | Shaped like a phone. It says how late it is in the city, and opens the phone (row 139)                     |
 | Police lights | Five, and all dark until there are police (row 79)                                                         |
 
-- **The minimap** is drawn from the city itself, in squares of 512 metres that stay (`draw/minimap.ts`). It makes one
-  square at most in a picture, so a phone does not wait for it. It draws itself 11 times a second, apart from the rest
-  of the controls.
+- **The minimap** is drawn from the city itself, in squares that stay (`draw/squares.ts`). It makes one square at most in
+  a picture, so a phone does not wait for it. It draws itself 11 times a second, apart from the rest of the controls.
 
 ## The phone
 
 | App      | What is in it                                                           | Who has it                  |
 | -------- | ----------------------------------------------------------------------- | --------------------------- |
+| Map      | The whole city: see below                                               | Everybody                   |
 | Team     | Everybody in the city, in their own colour, and who is away             | Everybody                   |
-| Chat     | The chat of the room. The round button for it is still there too        | Everybody                   |
+| Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
 | Settings | Flashes on or off, friendly fire, "End this round" and "Leave the city" | The owner changes the rules |
 | Cheats   | See below                                                               | Previews and `next dev`     |
 
 - **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.
+- **News** (row 287): the clock shakes and shows a red number, and so does the app that has it. An app says so with
+  `news` in its entry. Now that is only the chat, for messages of others. Whoever wants less movement gets no shaking.
 - **The city goes on** while you look at it. You stand still, and a car rolls out.
 - **A new app** is one entry in a list: an id, a name, a colour, a picture and a screen. For a room that is
   `roomApps` in `room/apps.tsx`. The tiles make room by themselves.
 - **Flashes** is for this device, and it stays. Who told their device that they want less movement has it off.
+
+## The big map
+
+Tap the minimap, or press M (row 286). On a wide screen the phone lies on its side for it, on a phone that you hold
+upright it stays upright. An app asks for that with `wide` in its entry.
+
+- **Move it** as on the page of the map maker: drag, scroll, pinch, the arrow keys, + and -. From 90 metres high up to
+  the whole city.
+- **What is on it:** streets, water, parks, from close by the buildings, the lines of trams and trains, names, hospitals,
+  and everybody who plays.
+- **Buttons:** closer, further away, back to me, the whole city, and lines on or off. It stays with you until you drag it
+  away.
+- **How:** the same squares as the minimap, in eight sizes (`draw/squares.ts`). As long as a sharp one is not there yet
+  you see the blurred one from further away.
+- **Later:** pick a spot on it to go to. That comes with Navigate.
 
 ## Cheats
 

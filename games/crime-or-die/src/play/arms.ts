@@ -122,6 +122,11 @@ export const ARMS: readonly Arm[] = [
 export const FISTS = ARMS[0] as Arm;
 export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
 export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);
+/** How it looks to somebody who thinks about hitting back: 0 fists, 1 something to hit with, 2 a gun or worse. */
+export function threatOf(number: number): number {
+  const { id, gun } = armOf(number);
+  return gun ? 2 : id === "fists" ? 0 : 1;
+}
 /** What you have from the start (row 54). */
 export const OWN = [0, 1] as const;
 /** Seconds after a blow in which the next one still counts with it. */
