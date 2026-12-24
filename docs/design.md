@@ -143,7 +143,7 @@ The vocabulary every game shares. Names match the classes in `table.css`.
 | `printed` and `felt-label`             | Pale lines and capitals on the cloth        | Grouping and labelling areas of the table                                      |
 | `box` (overview only)                  | A game box seen from above                  | One game in the catalogue                                                      |
 | `chat` and `chat-fab`                  | A notepad, and a round cream piece          | The room's chat. Brass only on its unread count. The shell places it.          |
-| `toast` and `update-notice`            | A dark slip, brass edge, at the top         | "A new version is out" with a time left. **Dismiss**, or swipe up. Shell only. |
+| `toast` and `update-notice`            | A dark slip, brass edge, at the top         | "A new version is out": time left in a room, or **Reload** on a page in use.   |
 
 Before inventing a new component, check whether one of these is the right
 physical object.

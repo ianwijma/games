@@ -156,3 +156,14 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | -                      |
 | L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |
 | L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | police                 |
+
+## 2026-12-24, playing in a room on an iPhone
+
+| #   | State | Feedback                                                                                                                                                                 |
+| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 106 | busy  | Entrances of shops, garages and buildings in general are often blocked by a fence right in front of them. That makes no sense: an entrance is there to get in            |
+| 107 | done  | With every new city: "This device made another city than the owner's". The page and the town threw the seed with dice of their own, in every browser                     |
+| 108 | done  | It runs smoothly on the phone                                                                                                                                            |
+| 109 | done  | The chat and its button do not have the look of the game                                                                                                                 |
+| 110 | done  | Making a map sometimes starts over, on Mac, Linux and phone, it seems after an update. The site loaded its new version while you were busy with the old one. Now it asks |
+| 111 | done  | Hit a car in the traffic and it is there two or three times for a moment                                                                                                 |

@@ -303,10 +303,24 @@ function controllerVersion(controller: ServiceWorker): Promise<string> {
 }
 
 /**
- * Brings the worker for `latest` into control and reloads. Resolves without reloading when that
- * is not possible (no new worker, timeout): the page just stays as it is.
+ * Whether the page may go away for an update now. Fetching the new version takes seconds, and by then
+ * somebody can be busy with the page they just opened: making a map, typing a name. Only a page nobody
+ * touched yet goes by itself; the others get a slip with a button (`onReady`).
  */
-async function switchTo(registration: ServiceWorkerRegistration, latest: string): Promise<void> {
+export const mayLeave = ({ asked, touched }: { asked: boolean; touched: boolean }): boolean =>
+  asked || !touched;
+
+/**
+ * Brings the worker for `latest` into control and reloads. Resolves without reloading when that
+ * is not possible (no new worker, timeout): the page just stays as it is. `free` is asked at the last
+ * moment that nothing changed yet: when it says no, the new worker keeps waiting, this page keeps the files
+ * it was made with, and the answer is "held".
+ */
+async function switchTo(
+  registration: ServiceWorkerRegistration,
+  latest: string,
+  free: () => boolean,
+): Promise<"held" | undefined> {
   const container = navigator.serviceWorker;
   const reload = () => {
     rememberReload(latest);
@@ -326,8 +340,10 @@ async function switchTo(registration: ServiceWorkerRegistration, latest: string)
     hasPending: !!(registration.waiting ?? registration.installing),
   });
   if (plan === "reload") {
+    if (!free()) return "held";
     await removePin();
-    return reload();
+    reload();
+    return;
   }
 
   // A worker that is already waiting or installing needs no update check. Skipping it matters:
@@ -336,9 +352,11 @@ async function switchTo(registration: ServiceWorkerRegistration, latest: string)
   // registers a worker again. The caches stay, so other tabs still find their files through the
   // old worker, which keeps running until they close.
   const fallback = async () => {
+    if (!free()) return "held" as const;
     await registration.unregister().catch(() => undefined);
     await removePin();
     reload();
+    return undefined;
   };
   if (plan === "check") {
     await waitFor(registration.update(), WORKER_TIMEOUT_MS).catch(() => undefined);
@@ -357,6 +375,8 @@ async function switchTo(registration: ServiceWorkerRegistration, latest: string)
     return fallback();
   }
   const worker = registration.waiting ?? pending;
+  // From here on the new worker answers for this page too, and it does not have the old files.
+  if (!free()) return "held";
   // The worker is in control once the page's controller changes. Also accept the worker
   // reaching "activated", in case the browser activated it by itself (no tab was open).
   const taken = new Promise<void>((resolve) => {
@@ -401,17 +421,35 @@ export async function moveSite(): Promise<MovePlan> {
   return plan;
 }
 
+/** The Reload button of the slip: takes the page to the newest version, whatever it is busy with. */
+export async function updateNow(latest: string): Promise<void> {
+  if (switcher) await switcher(latest);
+  else location.reload();
+}
+
+/** What counts as busy with the page. A mouse that only passes over it does not. */
+const TOUCHES = ["pointerdown", "keydown", "wheel"] as const;
+
 /**
  * Registers the worker and keeps the page up to date. Returns a function that stops it.
- * Does nothing outside a production build or without service worker support.
+ * Does nothing outside a production build or without service worker support. `onReady`: there is a newer
+ * version, but the page is in use, so it is for its user to say when.
  */
-export function startUpdater(): () => void {
+export function startUpdater(onReady: (latest: string) => void = () => {}): () => void {
   if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return () => {};
 
   let registration: ServiceWorkerRegistration | undefined;
   let lastCheck = 0;
   let busy = false;
   let stopped = false;
+  let touched = false;
+  const touch = () => {
+    touched = true;
+    for (const name of TOUCHES) window.removeEventListener(name, touch, true);
+  };
+  for (const name of TOUCHES) {
+    window.addEventListener(name, touch, { capture: true, passive: true });
+  }
 
   switcher = async (latest) => {
     // Two switches never overlap: wait for a running check (bounded, then go on).
@@ -425,7 +463,7 @@ export function startUpdater(): () => void {
         return;
       }
       await removePin();
-      await switchTo(registration, latest);
+      await switchTo(registration, latest, () => mayLeave({ asked: true, touched }));
     } finally {
       busy = false;
     }
@@ -464,7 +502,9 @@ export function startUpdater(): () => void {
       // A tab that has been open is never taken away from a room; it updates after the room.
       if (kind === "later" && (room || document.visibilityState !== "visible")) return;
       if (hasReloadedFor(latest.version)) return;
-      await switchTo(registration, latest.version);
+      const free = () => mayLeave({ asked: false, touched });
+      const held = await switchTo(registration, latest.version, free);
+      if (held && !stopped) onReady(latest.version);
     } catch {
       // A failed update leaves the page as it is; the next check tries again.
     } finally {
@@ -502,5 +542,6 @@ export function startUpdater(): () => void {
     switcher = null;
     clearInterval(timer);
     document.removeEventListener("visibilitychange", onVisible);
+    for (const name of TOUCHES) window.removeEventListener(name, touch, true);
   };
 }

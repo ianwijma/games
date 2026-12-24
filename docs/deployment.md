@@ -333,6 +333,14 @@ runs. With a pin the worker serves pages from that version's cache, also after
 a newer worker took over. Without a room there is no pin, and a page that finds
 a newer version in `version.json` reloads into it.
 
+**A page in use never goes away by itself.** Fetching a new version takes
+seconds, and by then somebody can be busy with the page they opened. As soon as
+there was a touch, a key or a scroll wheel, the page keeps the files it has and
+shows a slip: "A new version is out", with **Reload** and **Later**
+(`SiteUpdater.tsx`). The new worker waits meanwhile. The next page load takes the
+new version at once. This also goes for a PR preview, where a room does not hold
+the version.
+
 **The 75-minute hold.** A browser with a room stays on its version until 75
 minutes after **this browser first saw** the newer version. It keeps that time
 in `localStorage` (`games:update-seen`). The 75 minutes are the hour the old
@@ -349,7 +357,8 @@ tab comes back to the front after more than a minute, and every 5 minutes.
 Shipping a new build is the way out:
 
 - A browser without a room moves to the new build on its next check. A tab that
-  is showing reloads itself; a hidden one when it comes back to the front.
+  is showing and was not touched reloads itself; one in use shows the slip. A
+  hidden tab does that when it comes back to the front.
 - A browser with a room moves on the first page load more than 75 minutes after
   it first saw the new version.
 - The **Reload** button on the "New version" screen forgets the remembered room

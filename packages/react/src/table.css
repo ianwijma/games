@@ -1821,6 +1821,9 @@ fieldset.paper {
   flex: 1;
   min-width: 12ch;
 }
+/* Brass again: `.toast .btn` took the background away, and left dark text on the dark slip. */
 .update-notice .btn.primary {
   color: var(--ink);
+  background: linear-gradient(180deg, #f3c768, var(--brass));
+  border-color: transparent;
 }

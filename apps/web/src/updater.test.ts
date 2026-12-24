@@ -3,6 +3,7 @@ import {
   addReloaded,
   HOLD_MS,
   isPreviewVersion,
+  mayLeave,
   movePlan,
   moveSite,
   parseReloaded,
@@ -38,6 +39,17 @@ describe("reloaded versions", () => {
     expect(parseReloaded('["v1",2,null,"v3"]')).toEqual(["v1", "v3"]);
     // An old single-version value is not JSON: ignored, at worst one more reload.
     expect(parseReloaded("0.2.4")).toEqual([]);
+  });
+});
+
+describe("mayLeave", () => {
+  it("takes a page along that nobody touched yet, never one that is in use", () => {
+    expect(mayLeave({ asked: false, touched: false })).toBe(true);
+    expect(mayLeave({ asked: false, touched: true })).toBe(false);
+  });
+
+  it("goes at once when somebody asks for it", () => {
+    expect(mayLeave({ asked: true, touched: true })).toBe(true);
   });
 });
 
