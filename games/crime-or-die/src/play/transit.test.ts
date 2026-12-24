@@ -161,6 +161,33 @@ function onBoard() {
   throw new Error("No such trip");
 }
 
+test("whoever waits at the stop is told to wait, until it is there", () => {
+  let seen = 0;
+  for (const to of districts) {
+    const { transit, pass, obey } = start();
+    transit.go(to);
+    pass(1);
+    if (transit.journey?.legs[1]?.kind !== "ride") continue;
+    for (let t = 0; t < 5 && transit.step.do !== "wait"; t++) obey(1);
+    // Once more, so they stand on the right side.
+    obey(1);
+    const { journey, step } = transit;
+    if (step.do !== "wait" || step.over) continue;
+    seen++;
+    let least = Infinity;
+    for (let t = 0; t < step.ride.every + 5; t += 0.5) {
+      pass(0.5);
+      expect(transit.journey, `${to.name}, after ${t} s`).toBe(journey);
+      expect(transit.step.do, `${to.name}, after ${t} s`).toBe("wait");
+      if (transit.step.do === "wait") least = Math.min(least, transit.step.seconds);
+    }
+    // And it says so when it comes.
+    expect(least, to.name).toBe(0);
+    if (seen >= 6) break;
+  }
+  expect(seen).toBeGreaterThan(3);
+});
+
 describe("whoever does something else", () => {
   test("rides on past their stop, and gets another plan from the next one", () => {
     const { transit, travels, pass, obey, to, ride } = onBoard();
