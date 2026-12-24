@@ -184,6 +184,40 @@ describe("save triggers", () => {
     expect(session.calls).toEqual([]);
   });
 
+  test("an older save that lands later does not take away the error of a newer one; a newer save does", async () => {
+    const { controller, session, writer } = await setup();
+    let land = () => {};
+    const held = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    const save = writer.save.bind(writer);
+    vi.spyOn(writer, "save").mockImplementationOnce(async (...args) => {
+      await held;
+      return save(...args);
+    });
+    const older = controller.saveNow({ kind: "background", pause: false });
+    await flush();
+    // The game's own `toSave` throws: this one never reaches the writer, so it fails at once.
+    const capture = session.capture.getMockImplementation() as FakeSession["capture"];
+    session.capture.mockImplementationOnce(async (options) => {
+      const taken = await capture(options);
+      if (!taken) return null;
+      const toEnvelope = () => {
+        throw new Error("toSave failed");
+      };
+      return { ...taken, toEnvelope };
+    });
+    await controller.saveNow({ kind: "background", pause: false });
+    expect(controller.getState().error).not.toBeNull();
+    land();
+    expect((await older)?.status).toBe("written");
+    expect(controller.getState().error, "the newest save is still not there").not.toBeNull();
+    expect((await controller.saveNow({ kind: "background", pause: false }))?.status).toBe(
+      "written",
+    );
+    expect(controller.getState().error).toBeNull();
+  });
+
   test("a drain captures once without pausing; a changed time adds nothing; called off, a new drain captures again", async () => {
     const { controller, session, store } = await setup();
     controller.onDrain(1000);
