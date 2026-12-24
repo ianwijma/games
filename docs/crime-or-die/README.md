@@ -22,7 +22,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
-| Next                       | Chunk 5, [weapons and health](weapons.md), and then the final screen (row 278). After that the day, bank and quota, the police, and a railway (row 183).      |
+| Next                       | Chunk 5, [weapons and health](weapons.md), and chunk 6, [the screen and the phone](screen.md). After that the day, bank and quota, the police, and a railway. |
 
 ## Player journey
 

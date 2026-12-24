@@ -243,7 +243,6 @@ city from the same settings. So the city itself is kept too, as a [level file](#
 - A save file opens on another device only while the map maker is still the same. The city is not in the file.
 - A map made from a level file cannot be picked in the lobby.
 - A save remembers the last 50,000 small things that are gone. What went before those is back after a load.
-- "Go to" at the top is only for trying things out.
 
 ## Level file
 

@@ -6,11 +6,15 @@
   grid-template: 1fr / 1fr;
   grid-template-areas: "map";
 }
-/* The chat of the shell sits under the bar at the top, clear of the menu button. */
+/* The chat of the shell sits under the minimap and the police lights. */
 .rt-board:has(.cod-room) {
-  --chat-fab-top: calc(max(8px, env(safe-area-inset-top)) + 64px);
+  --chat-fab-top: calc(max(8px, env(safe-area-inset-top)) + 116px);
 }
-.cod-room .cod-map canvas {
+/* While the phone is out the chat is an app on it. */
+.rt-board:has(.cod-phone) .chat-fab {
+  display: none;
+}
+.cod-room .cod-map > canvas {
   display: block;
   width: 100%;
   height: 100%;
@@ -41,8 +45,7 @@
   border: 2px solid #ff6a5e;
   background: #7a1f22;
 }
-.cod-room-wait,
-.cod-room-menu {
+.cod-room-wait {
   position: absolute;
   z-index: 12;
   inset: 0;
@@ -57,7 +60,7 @@
   background: var(--panel);
 }
 /* While somebody plays, the map page hides everything beside the map. Not these. */
-.cod-designer.cod-room:has(.cod-play) > :is(.cod-room-wait, .cod-room-menu, .result) {
+.cod-designer.cod-room:has(.cod-play) > :is(.cod-room-wait, .result) {
   display: grid;
 }
 .cod-room-wait progress {
@@ -65,48 +68,6 @@
   height: 8px;
 }
 .cod-room-wait small {
-  color: var(--soft);
-  font-size: 14px;
-}
-.cod-room-menu h2 {
-  margin: 0;
-  font-size: 18px;
-}
-.cod-room-menu ul {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cod-room-menu li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 16px;
-}
-.cod-room-menu li i {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-}
-/* The switch of the lobby, on a dark panel. */
-.cod-room-menu .switch-track {
-  background: #5d5a78;
-}
-.cod-room-menu .switch input:checked + .switch-track {
-  background: var(--amber);
-}
-.cod-room-menu .switch input:focus-visible + .switch-track {
-  outline-color: #fff;
-}
-.cod-room-menu .switch-name {
-  font-size: 16px;
-}
-.cod-room-menu .switch-text > span + span,
-.cod-room-menu p {
-  margin: 0;
   color: var(--soft);
   font-size: 14px;
 }
@@ -134,14 +95,7 @@
   color: #ffd76a;
   font-size: 18px;
 }
-.cod-designer.cod-room .cod-room-menu button,
 .cod-designer.cod-room .cod-room-wait button {
   min-height: 46px;
   font-size: 16px;
-}
-.cod-designer.cod-room .cod-room-menu .cod-room-main {
-  border-color: var(--amber);
-  background: var(--amber);
-  color: #1d1629;
-  font-weight: 700;
 }

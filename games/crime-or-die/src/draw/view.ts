@@ -871,7 +871,7 @@ export class CityView {
     const onScreen = ({ x, y, reach }: Flare) =>
       x + reach > view.x0 && x - reach < view.x1 && y + reach > view.y0 && y - reach < view.y1;
     // Explosions light up the street and the walls, but not a shop or a station you are in.
-    const calm = look.lightning !== true || this.still;
+    const calm = look.lightning !== true || !this.flashes;
     let flares =
       play && floor >= 0 ? flaresOf(play.effects, play.now, calm, sky.dark).filter(onScreen) : [];
     const begin = (p: Program): Program => {
@@ -1364,8 +1364,8 @@ export class CityView {
   trafficOf = (city: City, rides: Rides): Flow => new Flow(city, rides.street());
   /** The other players in a room. */
   others: readonly Other[] = [];
-  /** Somebody told their device that they want less movement: then no flashes either. */
-  private readonly still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  /** Flashes of guns and explosions. Not for who told their device that they want less movement. */
+  flashes = !(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
   /** Somebody walks around from here on: a new one in the middle of the screen, or one that is there already. */
   startPlay(own?: (flow: Flow, rides: Rides) => World | null): World | null {
@@ -1623,7 +1623,7 @@ export class CityView {
     flow.hour = hour;
     flow.people.wet = this.sky.weather.rain;
     alive.dark = this.sky.dark;
-    alive.calm = look.lightning !== true || this.still;
+    alive.calm = look.lightning !== true || !this.flashes;
     alive.gone = this.play?.taken ?? null;
     alive.mess = this.play?.mess ?? null;
     alive.shop = this.play?.inside ?? null;

@@ -78,6 +78,24 @@ export function placesOf(world: Pick<World, "malls" | "hotels">): PlaceGroup[] {
   ].filter((g) => g.places.length > 0);
 }
 
+/** Only capitals and accents apart they are the same. */
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/**
+ * What is left of that list for who types something. Every word has to be in the name, in what it is, or in the name
+ * of its group, so "gun" finds the gun shops as well as a shop that is only called that.
+ */
+export function search(groups: readonly PlaceGroup[], words: string): PlaceGroup[] {
+  const all = plain(words).split(/\s+/).filter(Boolean);
+  if (all.length === 0) return [...groups];
+  return groups.flatMap(({ name, places }) => {
+    const fits = places.filter((p) => {
+      const text = plain(`${p.name} ${p.sort ?? ""} ${name}`);
+      return all.every((w) => text.includes(w));
+    });
+    return fits.length > 0 ? [{ name, places: fits }] : [];
+  });
+}
+
 /** Puts them at a place of that list. */
 export function teleport(world: World, id: string): boolean {
   const stop = STOPS.find(([system]) => `stop-${system}` === id);

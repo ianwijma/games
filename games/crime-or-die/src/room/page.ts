@@ -71,7 +71,16 @@ export class RoomPage {
   use(map: string): Settings {
     this.settings = { ...defaults(), ...fromQuery(map).settings };
     this.view.look = { ...this.settings, "day-length": 0 };
+    this.flashes = this.view.flashes;
     return this.settings;
+  }
+  /** Whether this screen shows lightning, and the light of guns and explosions. */
+  get flashes(): boolean {
+    return this.view.flashes;
+  }
+  set flashes(on: boolean) {
+    this.view.flashes = on;
+    this.view.look.lightning = on && this.settings.lightning === true;
   }
   /** One part of the map is made. True when the city is whole. */
   add(step: Step): boolean {

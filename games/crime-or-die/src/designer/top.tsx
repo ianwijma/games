@@ -1,0 +1,133 @@
+/**
+ * The top of the screen while somebody plays, as drawn in `mockups/screen-hud-driving.webp`: cash and health on the
+ * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
+ */
+import { memo, type ReactNode, useEffect, useRef } from "react";
+import { Minimap as MapOf, type Mark } from "../draw/minimap";
+import type { Other } from "../draw/play";
+import { speedOf } from "../drive/car";
+import { carOf } from "../play/town";
+import type { World } from "../play/world";
+
+/** Metres from left to right on the minimap, on foot and in a fast car. */
+const [CLOSE, WIDE] = [230, 520];
+/** Pixels of the drawing. The screen makes them bigger, so it looks as coarse as the city. */
+const SIZE = [132, 84] as const;
+/** Milliseconds between two pictures of it. */
+const EVERY = 90;
+/** Heat has five levels (row 79). Until there are police all lights are off. */
+const LIGHTS = [0, 1, 2, 3, 4];
+
+/** Where a friend is, for the minimap. In the metro they are somewhere below it. */
+const markOf = ({ x, y, colour, state }: Other): Mark =>
+  state === "down" ? { x, y, colour: [255, 84, 76], kind: "cross" } : { x, y, colour, kind: "dot" };
+
+/** Streets, water and friends round whoever plays. It draws itself, apart from the rest of the controls. */
+const Minimap = memo(function Minimap({ world }: { world: World }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = canvas.current?.getContext("2d");
+    if (!c) return;
+    const map = new MapOf(world.flow.city);
+    let metres = CLOSE;
+    const draw = () => {
+      const { hero } = world;
+      const { x, y } = world.focus();
+      const car = carOf(hero);
+      const goal = CLOSE + (WIDE - CLOSE) * Math.min(1, (car ? 8 + speedOf(car) : 0) / 32);
+      metres += (goal - metres) * 0.08;
+      const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
+      map.draw(c, SIZE, { x, y, dir }, metres, (world.friends as Other[]).map(markOf));
+    };
+    draw();
+    const timer = setInterval(draw, EVERY);
+    return () => clearInterval(timer);
+  }, [world]);
+  return (
+    <canvas
+      ref={canvas}
+      className="cod-minimap"
+      width={SIZE[0]}
+      height={SIZE[1]}
+      role="img"
+      aria-label="Map of the streets around you"
+    />
+  );
+});
+
+const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
+/** An hour of the day as a clock says it: 14.5 is "14:30". */
+export const clockOf = (hour: number): string => {
+  const h = ((hour % 24) + 24) % 24;
+  // In whole minutes, or it can say 13:60.
+  const minutes = Math.floor(h * 60 + 1e-6);
+  return `${two(minutes / 60)}:${two(minutes % 60)}`;
+};
+
+export function Top({
+  world,
+  cash,
+  hour,
+  health,
+  line,
+  open,
+  keys,
+}: {
+  world: World;
+  cash: number;
+  hour: number;
+  /** The bar with health and armour. */
+  health: ReactNode;
+  /** What they are in or doing, such as how fast they drive. On foot there is nothing to say. */
+  line: { title: string; about: string; whole: number | null } | null;
+  /** Takes the phone out of their pocket. */
+  open: () => void;
+  keys: boolean;
+}) {
+  const clock = clockOf(hour);
+  return (
+    <header className="cod-hud">
+      <div className="cod-hud-own">
+        <output className="cod-cash" aria-label={`$${cash.toLocaleString("en")} on you`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 2.5h8l-1.6 4.2c4 1.7 6.6 5.6 6.6 9.4 0 3.7-3.2 5.4-9 5.4s-9-1.7-9-5.4c0-3.8 2.6-7.7 6.6-9.4z" />
+            <text x="12" y="18.2">
+              $
+            </text>
+          </svg>
+          <b>${cash.toLocaleString("en")}</b>
+        </output>
+        {health}
+        {line && (
+          <p className="cod-hud-line">
+            <strong>{line.title}</strong>
+            <span>{line.about}</span>
+            {line.whole !== null && (
+              <meter min={0} max={100} value={line.whole} aria-label="How whole the car is" />
+            )}
+          </p>
+        )}
+      </div>
+      <div className="cod-hud-city">
+        <Minimap world={world} />
+        <button
+          type="button"
+          className="cod-clock"
+          aria-label={`Phone. It is ${clock}`}
+          onClick={open}
+        >
+          <time>{clock}</time>
+          {keys && <kbd>Tab</kbd>}
+        </button>
+        <div className="cod-heat" role="img" aria-label="No police after you">
+          {LIGHTS.map((n) => (
+            <svg key={n} viewBox="0 0 24 16" aria-hidden="true">
+              <path d="M5 12a7 7 0 0 1 14 0z" />
+              <path d="M3 12h18v3H3z" />
+            </svg>
+          ))}
+        </div>
+      </div>
+    </header>
+  );
+}

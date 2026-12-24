@@ -20,6 +20,10 @@ export const MARKERS = [
     what: "the Crime or Die map generator (games/crime-or-die/src/designer)",
   },
   { text: "cod-room", what: "Crime or Die in a room (games/crime-or-die/src/room)" },
+  {
+    text: "Cheats are only in test versions",
+    what: "Crime or Die's cheat app (designer/cheats.tsx)",
+  },
 ];
 
 const EXTENSIONS = new Set([".js", ".css", ".html"]);
