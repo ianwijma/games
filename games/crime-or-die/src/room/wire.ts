@@ -140,7 +140,8 @@ export type Report =
   | ["out", ...Moving, h: number, damage: number, wild: boolean]
   | ["along", string]
   | ["off"]
-  | ["hit", string, ...Moving]
+  /** Their own car, when that was on the clock of the city, and the other one as they saw it then. */
+  | ["hit", string, ...Moving, when: number, ...Moving]
   | ["pull", string]
   | ["shove", string, vx: number, vy: number]
   /** Ran into a tram, and what that did to it. */
@@ -298,7 +299,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   out: [...MOVING, (v) => num(v, 200), (v) => num(v, 100) && v >= 0, flag],
   along: [text],
   off: [],
-  hit: [text, ...MOVING],
+  hit: [text, ...MOVING, (v) => num(v, 1e9), ...MOVING],
   pull: [text],
   shove: [text, speed, speed],
   batter: [text, (v) => num(v, 100) && v >= 0],

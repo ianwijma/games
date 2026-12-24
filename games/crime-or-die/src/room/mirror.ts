@@ -1020,6 +1020,7 @@ export class Mirror extends Town {
   }
   override meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
     const { x, y, dir, vx, vy, spin } = a;
+    const other = { x: b.x, y: b.y, dir: b.dir, vx: b.vx, vy: b.vy, spin: b.spin };
     let hard = 0;
     super.meet(a, b, (much, other) => {
       hard = much;
@@ -1031,7 +1032,14 @@ export class Mirror extends Town {
     const again = this.now - f.pushed;
     if (again < PUSH && hard < 3) return;
     f.pushed = this.now;
-    this.send(["hit", this.refTo(b), x, y, dir % (Math.PI * 200), vx, vy, spin]);
+    const turned = (d: number) => d % (Math.PI * 200);
+    const { x: ox, y: oy, vx: ovx, vy: ovy, spin: ospin } = other;
+    this.send([
+      ...(["hit", this.refTo(b), x, y, turned(dir), vx, vy, spin] as const),
+      // This page is a bit behind the town, so there the other one is further on already. The town does it over
+      // with both where they were here, at that moment.
+      ...([this.shownAt, ox, oy, turned(other.dir), ovx, ovy, ospin] as const),
+    ]);
   }
   override runDown(
     w: Walker,

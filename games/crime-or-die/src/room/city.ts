@@ -74,6 +74,8 @@ const SEAT = 6;
 const SILENT = 1;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
+/** Metres that a car somebody hits can be somewhere else on their page, and the most seconds that takes back. */
+const [BELIEVED, MOST_LATE] = [14, 0.6];
 /** Metres from somebody to a shop window they break: as far as a rocket goes, and the blast after it. */
 const PANES = 55;
 /** Seconds that news from a slow phone can be on its way. */
@@ -218,6 +220,11 @@ class OpenTown extends Town {
   }
   protected override refOf(b: Body): string {
     return `b:${this.handle(b)}`;
+  }
+  /** Lets one car move on by itself for the time that the news about it took to get here. */
+  catchUp(car: Loose, seconds: number) {
+    const steps = Math.round(Math.min(MOST_LATE, Math.max(0, seconds)) / STEP);
+    for (let k = 0; k < steps && this.loose.includes(car); k++) this.roll(car);
   }
   /** The shop they are in, or 0. */
   where = 0;
@@ -604,10 +611,17 @@ export class LiveCity {
         if (!car || !target || target === car) return;
         // For a moment their car is where it was when they hit it.
         const { x, y, dir, vx, vy, spin, damage } = car;
-        const [, , ax, ay, adir, avx, avy, aspin] = r;
+        const [, , ax, ay, adir, avx, avy, aspin, when, ...other] = r;
         Object.assign(car, { x: ax, y: ay, dir: adir, vx: avx, vy: avy, spin: aspin });
+        // And so is the other one: where they saw it. Nobody else drives it, so whoever hits it decides. What
+        // cannot be true, such as a car from another street, counts as it is here.
+        const [ox, oy, odir, ovx, ovy, ospin] = other;
+        const free = !town.driverOf(target) && !town.isHeld(target);
+        const seen = free && Math.hypot(ox - target.x, oy - target.y) < BELIEVED;
+        if (seen) Object.assign(target, { x: ox, y: oy, dir: odir, vx: ovx, vy: ovy, spin: ospin });
         town.meet(car, target, () => {});
         Object.assign(car, { x, y, dir, vx, vy, spin, damage });
+        if (seen) town.catchUp(target, this.time - when);
         return;
       }
       case "pull":

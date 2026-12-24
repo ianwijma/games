@@ -75,6 +75,9 @@ So the work is split.
 - **Reports.** What you did to the town: hit a car, knocked somebody over, broke a lamp, got in, got out,
   bought something. They have numbers and go along with every pose until the owner's device has said which
   number it has. So nothing is lost, and nothing happens twice.
+- **Who hits a car decides how that goes** (2026-12-25). A page is 0.14 seconds behind the town, so there the other
+  car is metres further on. The report of a hit says where both were on the page, and when. The town does that crash
+  over, and lets the car catch up. Before, it came back through you, also when you played alone.
 - **Near.** What is close to you, the closest first, at most about 2 KB. Cars and people you did not see
   before come with their looks in three messages, and again every few seconds. Only so many looks go in one
   message, and what did not fit counts as not told.
