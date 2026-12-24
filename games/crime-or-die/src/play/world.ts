@@ -364,7 +364,9 @@ export class World extends Indoors implements Guest {
     if (vitals.condition === "up") {
       if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP);
       const walks = !carOf(hero) && !this.travels?.now && hero.z < 0.5;
-      if (walks && this.town.shells.holds(hero.x, hero.y, hero.h, this.shop)) {
+      const { shells, friendlyFire } = this.town;
+      const whose = friendlyFire ? null : this;
+      if (walks && shells.holds(hero.x, hero.y, hero.h, this.shop, whose)) {
         this.mess.ignite(hero, 2.5);
         this.hurt(POOL_HURTS * STEP);
       }
@@ -1028,7 +1030,9 @@ export class World extends Indoors implements Guest {
     if (travels?.enter(hero)) return;
     // Somebody drives into them.
     for (const c of this.loose) {
-      if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) this.runOver(c, c.vx, c.vy);
+      if (Math.abs(c.h - hero.h) >= APART || !inBox(c, x, y, 0.4)) continue;
+      // Without friendly fire a friend still throws them over, but it costs nothing.
+      this.runOver(c, c.vx, c.vy, !town.friendlyFire && town.driverOf(c) !== null);
     }
     for (const p of town.planes(x, y)) if (inBox(p, x, y, 0.4)) this.runOver(p, p.vx, p.vy);
     for (const b of this.flow.bodies) {
@@ -1040,7 +1044,7 @@ export class World extends Indoors implements Guest {
   }
 
   /** Something that drives touches them. Along its side nothing happens, in front of it they fly. */
-  private runOver(b: Box, vx: number, vy: number) {
+  private runOver(b: Box, vx: number, vy: number, gently = false) {
     const { hero } = this;
     const v = Math.hypot(vx, vy);
     if (v < HIT || hero.down > 0) return;
@@ -1048,11 +1052,11 @@ export class World extends Indoors implements Guest {
     const [ux, uy] = [vx / v, vy / v];
     const [ahead, side] = [dx * ux + dy * uy, dy * ux - dx * uy];
     if (ahead < b.long / 2 - 0.6) return;
-    this.fling(ux, uy, v, side);
+    this.fling(ux, uy, v, side, gently);
   }
 
-  /** Over the ground and out of the way, further when it came faster. */
-  private fling(ux: number, uy: number, v: number, side: number) {
+  /** Over the ground and out of the way, further when it came faster. `gently`: it does not hurt. */
+  private fling(ux: number, uy: number, v: number, side: number, gently = false) {
     const { hero } = this;
     const push = Math.min(22, 5 + v * 0.75);
     const off = (Math.sign(side) || 1) * push * 0.35;
@@ -1061,7 +1065,7 @@ export class World extends Indoors implements Guest {
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
     this.town.flash("shout", hero.x, hero.y);
-    this.hurt(painOf("hit", v));
+    if (!gently) this.hurt(painOf("hit", v));
   }
 
   knock(vx: number, vy: number, most = 14) {

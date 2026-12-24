@@ -11,6 +11,7 @@ import type { Kerb, ParkedLook } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
 import {
   BOOM,
+  carOf,
   type Guest,
   type Hero,
   type Loose,
@@ -720,7 +721,8 @@ export class Mirror extends Town {
     if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy);
     if (e.k === "burn" && e.to === myself) this.me?.fight.scalded(e.much);
     if (e.k === "shell" && e.by !== myself && this.me) {
-      this.shells.launch(null, e.arm, e, e.far, this.me.near, e.shop);
+      const car = this.byId.get(e.car) ?? null;
+      this.shells.launch(null, e.arm, e, e.far, this.me.near, e.shop, car);
     }
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k === "inside") this.within(e, myself);
@@ -728,7 +730,7 @@ export class Mirror extends Town {
     if (e.k === "boom" && this.me?.shop === e.shop) {
       this.shells.over(e.x, e.y, 5);
       super.show({ kind: "blast", x: e.x, y: e.y, h: 0, size: BOOM });
-      this.me.blasted(e.x, e.y, BOOM, null, e.shop);
+      if (this.friendlyFire || e.by === myself) this.me.blasted(e.x, e.y, BOOM, null, e.shop);
       if (e.by === myself) this.me.quake(e.x, e.y, BOOM);
     }
     if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
@@ -742,6 +744,8 @@ export class Mirror extends Town {
     if (car) Object.assign(car, { damage: 100, fuse: -2 });
     if (car && me.hero.car === car) this.wheel = null;
     this.shells.over(x, y, 8);
+    // The rocket of a friend, while friendly fire is off.
+    if (e.of !== undefined && e.of !== myself && !this.friendlyFire) return;
     me.blasted(x, y, size, car ?? null);
   }
 
@@ -906,7 +910,7 @@ export class Mirror extends Town {
     return { id: 0, track, own, since, off, was: 0, pushed: -9, made, ...nobody };
   }
   /** The loose car with this number in the town. */
-  numbered(id: number): Loose | null {
+  override numbered(id: number): Loose | null {
     return this.byId.get(id) ?? null;
   }
   /** What a loose car was before, as a hash of its name in the town. 0: nothing, or not known. */
@@ -945,6 +949,11 @@ export class Mirror extends Town {
   override hasSeat(car: Loose): boolean {
     const { driver = null, along = 0 } = this.cars.get(car) ?? {};
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
+  }
+  protected override holdsOthers(car: Loose, than: Guest): boolean {
+    if (carOf(than.hero) === car) return false;
+    const { driver = null, along = 0 } = this.cars.get(car) ?? {};
+    return driver !== null || along > 0;
   }
   override rideAlong(who: Guest, car: Loose) {
     this.returns = false;
@@ -1057,6 +1066,7 @@ export class Mirror extends Town {
     return false;
   }
   override dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
+    if (this.spares(car, by)) return;
     super.dent(car, much, vx, vy, by);
     this.send(["dent", this.refTo(car), much, vx, vy]);
   }

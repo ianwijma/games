@@ -54,7 +54,18 @@ export interface Strike {
   tapped: boolean;
 }
 
-export function HitButton({ arm, idle, strike }: { arm: Arm; idle: boolean; strike: Strike }) {
+/** `small`: beside the handbrake, for who drives (row 148). */
+export function HitButton({
+  arm,
+  idle,
+  strike,
+  small = false,
+}: {
+  arm: Arm;
+  idle: boolean;
+  strike: Strike;
+  small?: boolean;
+}) {
   const knob = useRef<HTMLElement>(null);
   const from = useRef<{ id: number; x: number; y: number; at: number; aimed: boolean } | null>(
     null,
@@ -74,6 +85,7 @@ export function HitButton({ arm, idle, strike }: { arm: Arm; idle: boolean; stri
       type="button"
       className="cod-play-main cod-play-hit"
       data-idle={idle || undefined}
+      data-small={small || undefined}
       style={{ background: RED }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);

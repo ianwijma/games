@@ -145,7 +145,7 @@ describe("a save of an older map maker", () => {
   const world = must(game.world);
   /** As a save of that version has it. */
   const saveOf = (live: LiveCity, code = live.city.code) => {
-    const data = written({ map: "", code: "", start: 0, players: {} }, live);
+    const data = written({ map: "", code: "", start: 0, friendly: true, players: {} }, live);
     const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
     return { head: { ...data.head, map, code }, world: data.world };
   };
@@ -160,7 +160,7 @@ describe("a save of an older map maker", () => {
     const save = saveOf(live);
     await keepLevel(city.code, file);
     await oldCityOf(load(save));
-    const config = { map: "One island", seed: "" };
+    const config = { map: "One island", seed: "", friendly: true };
     const again = world.create({ config, seed: 1, save: save as never });
     expect(again.city.code).toBe(city.code);
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
@@ -173,7 +173,7 @@ describe("a save of an older map maker", () => {
   test("without its file it says why it does not open", async () => {
     const other = saveOf(new LiveCity(city, settings, 100), "QQQQQQ");
     await oldCityOf(load(other));
-    const config = { map: "One island", seed: "" };
+    const config = { map: "One island", seed: "", friendly: true };
     const make = () => world.create({ config, seed: 1, save: other as never });
     // Only the text of a GameError reaches the owner's screen.
     expect(make).toThrow(GameError);

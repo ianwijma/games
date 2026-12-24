@@ -1446,7 +1446,9 @@ export class CityView {
     const { vx, vy } = at;
     // Who aims a gun sees where it goes: a bit from further away, and more of that side.
     const watch = play.inside ? null : play.fight.watch;
-    const further = watch ? 1 + Math.min(0.25, watch.reach / 130) : 1;
+    // From a car they see far enough already.
+    const drives = carOf(hero) !== null;
+    const further = watch && !drives ? 1 + Math.min(0.25, watch.reach / 130) : 1;
     const usual = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
     const short = usual * this.zoom * further;
     const goal = short * Math.max(1, 1 / wide);
@@ -1458,7 +1460,7 @@ export class CityView {
         goal / 2 / Math.max(0.01, Math.abs(s)),
         (goal * wide) / 2 / Math.max(0.01, Math.abs(c)),
       );
-      const lead = Math.min(edge * 0.5, Math.max(0, watch.reach - edge * 0.8));
+      const lead = Math.min(edge * (drives ? 0.28 : 0.5), Math.max(0, watch.reach - edge * 0.8));
       [ax, ay] = [c * lead, s * lead];
     }
     const { camera } = this;
@@ -1470,7 +1472,8 @@ export class CityView {
     const speed = Math.hypot(vx, vy);
     // In a shop the camera hangs right above you, so no wall leans over the floor.
     // In a fast car you see mostly what comes.
-    const [most, more] = carOf(hero) ? [0.38, 0.75] : [0.12, 0.3];
+    // Both together, looking ahead and to where they shoot, may never push the car off the screen.
+    const [most, more] = drives ? [watch ? 0.24 : 0.38, 0.75] : [0.12, 0.3];
     const ahead = Math.min(short * most, speed * more);
     const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
     // To another shop or stop the camera jumps along, instead of flying over the whole city.

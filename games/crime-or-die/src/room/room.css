@@ -91,6 +91,49 @@
   height: 14px;
   border-radius: 50%;
 }
+/* The switch of the lobby, on a dark panel. */
+.cod-room-menu .switch-track {
+  background: #5d5a78;
+}
+.cod-room-menu .switch input:checked + .switch-track {
+  background: var(--amber);
+}
+.cod-room-menu .switch input:focus-visible + .switch-track {
+  outline-color: #fff;
+}
+.cod-room-menu .switch-name {
+  font-size: 16px;
+}
+.cod-room-menu .switch-text > span + span,
+.cod-room-menu p {
+  margin: 0;
+  color: var(--soft);
+  font-size: 14px;
+}
+/* The owner changed a rule. */
+.cod-room-rule {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 128px);
+  left: 50%;
+  z-index: 11;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(24 18 36 / 0.92);
+  font-size: 15px;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: cod-enter 3.4s ease-out both;
+}
+.cod-room-rule strong {
+  color: #ffd76a;
+  font-size: 18px;
+}
 .cod-designer.cod-room .cod-room-menu button,
 .cod-designer.cod-room .cod-room-wait button {
   min-height: 46px;

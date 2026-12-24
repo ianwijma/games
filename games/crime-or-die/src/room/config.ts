@@ -6,6 +6,8 @@ export interface Config {
   map: string;
   /** Empty: another city every time. */
   seed: string;
+  /** Friendly fire: what players do to each other hurts. During the round the owner can still change it. */
+  friendly: boolean;
 }
 const LONGEST_SEED = 24;
 /** Not everything that is fun to look at is a map to play on. */
@@ -17,7 +19,7 @@ export function tidyConfig(raw: unknown): Config {
   const from = typeof raw === "object" && raw !== null ? (raw as Partial<Config>) : {};
   const map = MAPS.find((p) => p.name === from.map) ?? (MAPS[0] as Preset);
   const seed = typeof from.seed === "string" ? from.seed.trim().slice(0, LONGEST_SEED) : "";
-  return { map: map.name, seed };
+  return { map: map.name, seed, friendly: from.friendly !== false };
 }
 
 /** All settings of the map. `random` gives a number when the owner left the seed empty. */

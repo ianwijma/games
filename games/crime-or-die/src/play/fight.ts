@@ -23,8 +23,8 @@ import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb } from "./nearby";
 import { SPEED } from "./shells";
-import { type Muzzle, type Stop, trace, traceInside } from "./shots";
-import { boxesOf, carOf, type Shove } from "./town";
+import { endOf, type Muzzle, outOf, type Stop, trace, traceInside } from "./shots";
+import { boxesOf, carOf, type Loose, type Shove } from "./town";
 import type { Wish, World } from "./world";
 
 /** How another player has to be for a blow to land on them. "inside" is on their feet in a shop. */
@@ -46,9 +46,14 @@ const LINGERS = 0.35;
 /** The light of a shot, for so many seconds, and how many of those are kept. */
 export const [FLASH, MOST_TRACES] = [0.09, 24];
 
+/** In a car: which gun comes out by itself, the first of these that they have bullets for. */
+const OUT_FIRST: readonly ArmId[] = ["smg", "pistol", "shotgun", "flamer", "molotov", "rocket"];
+
 /** The way a bullet went, for who shows it. */
 export interface Trace extends Muzzle {
   far: number;
+  /** The car it came out of. It drives on, and the window with it: see `outOf`. */
+  car: Loose | null;
   hard: boolean;
   /** The first bullet of a shot: only that one gives light. */
   first: boolean;
@@ -110,18 +115,54 @@ export class Fight {
     this.bullets = ARMS.map((_, n) => gear[n] ?? NONE);
     if (!this.has(this.armed)) this.armed = 0;
   }
+  /**
+   * Whether they can shoot from the car they sit in: whoever rides along can, and whoever drives only when they
+   * play alone (row 150).
+   */
+  get fromCar(): boolean {
+    const { hero, friends } = this.me;
+    return hero.rides !== null || (hero.car !== null && friends.length === 0);
+  }
+  /** Which way somebody in a car leans out of the window with a gun, or null. */
+  get leans(): number | null {
+    if (!carOf(this.me.hero) || !this.ready) return null;
+    return this.blow?.dir ?? this.aims ?? this.watch?.dir ?? null;
+  }
+  /** What they had in their hands before a gun came out by itself. */
+  private kept: number | null = null;
+  /** Fists and a bat are of no use in a car, so there a gun comes out. On their feet again they have the bat back. */
+  private changes() {
+    const { hero } = this.me;
+    if (!carOf(hero)) {
+      if (this.kept !== null && this.has(this.kept)) [this.armed, this.blow] = [this.kept, null];
+      this.kept = null;
+      return;
+    }
+    if (this.arm.gun || !this.fromCar) return;
+    const loaded = (n: number) => armOf(n).gun !== undefined && (this.bullets[n] ?? NONE) > 0;
+    const out = [this.before, ...OUT_FIRST.map(numberOfArm)].find(loaded);
+    if (out === undefined) return;
+    [this.kept, this.armed, this.blow] = [this.armed, out, null];
+  }
   /** Whether they could hit something from here. */
   get ready(): boolean {
     const { hero, vitals, machines, tending, climbPart, inside, travels, between } = this.me;
-    if (carOf(hero) || hero.down > 0 || hero.z > 0 || hero.swims || travels?.now) return false;
+    const car = carOf(hero);
+    if (car) {
+      const shoots = this.fromCar && this.arm.gun !== undefined;
+      return shoots && car.damage < 100 && vitals.condition === "up";
+    }
+    if (hero.down > 0 || hero.z > 0 || hero.swims || travels?.now) return false;
     // Not in a lift or on an escalator: there they are on no floor at all.
     if (inside && (!ARMS_INSIDE || between)) return false;
     return vitals.condition === "up" && climbPart === null && !machines.run && !tending;
   }
   /** Takes something else in their hands. */
   take(number: number): boolean {
-    if (!this.has(number) || number === this.armed || carOf(this.me.hero)) return false;
-    [this.before, this.armed, this.blow] = [this.armed, number, null];
+    if (!this.has(number) || number === this.armed) return false;
+    // Out of a window they only shoot.
+    if (carOf(this.me.hero) && !(this.fromCar && armOf(number).gun)) return false;
+    [this.before, this.armed, this.blow, this.kept] = [this.armed, number, null, null];
     // Nobody shoots sooner by changing.
     this.rests = Math.max(this.rests, 0.2);
     return true;
@@ -160,6 +201,7 @@ export class Fight {
 
   /** One step of `STEP` seconds. */
   step(wish: Wish) {
+    this.changes();
     const { arm } = this;
     const { hero } = this.me;
     this.rests = Math.max(0, this.rests - STEP);
@@ -174,9 +216,12 @@ export class Fight {
     if (arm.gun) this.aims = aim;
     if (this.aims !== null) this.look(this.aims, LINGERS);
     this.points = wish.exact && wish.far !== undefined ? wish.far : Number.POSITIVE_INFINITY;
-    if (wish.fire && this.rests === 0) this.begin(aim ?? this.facing());
+    // One thumb cannot do both: whoever drives does not shoot with the handbrake on (row 151).
+    const busy = hero.car !== null && wish.hand;
+    if (wish.fire && !busy && this.rests === 0) this.begin(aim ?? this.facing());
     const { blow } = this;
-    const dir = blow?.dir ?? aim;
+    // In a car they go on looking that way for a moment, so the others see it too.
+    const dir = blow?.dir ?? aim ?? this.leans;
     if (dir !== null) [hero.dx, hero.dy] = [Math.cos(dir), Math.sin(dir)];
     if (!blow) return;
     if (!blow.landed && blow.t >= arm.lands) {
@@ -204,10 +249,16 @@ export class Fight {
     this.rests = arm.every;
   }
 
-  /** The other players that something can land on. */
+  /** The other players that something can land on. Never who sits in the same car: that counts as one (row 99). */
   private get mates(): Friend[] {
-    const { friends, shop } = this.me;
+    const { friends, shop, town } = this.me;
+    if (!town.friendlyFire) return [];
     return friends.filter((f) => STANDS.has(f.state) && f.shop === shop);
+  }
+  /** Metres from their middle to where their own car ends that way. On their feet: none. */
+  private rim(dir: number): number {
+    const car = carOf(this.me.hero);
+    return car ? endOf(car, dir) : 0;
   }
   /** Everybody on their feet who does not play: on the street, or in the shop they are in. */
   private get folk(): Somebody[] {
@@ -235,10 +286,11 @@ export class Fight {
       town.punch(walker, much, blow.vx, blow.vy, me, blow.hurts);
     } else if (inside && person !== undefined) town.brawl(inside, person, much, blow, me);
   }
-  /** The first thing on the way of a bullet, wherever they are. */
-  private way(from: Muzzle, reach: number, mates: readonly Friend[]): Stop {
+  /** The first thing on the way of a bullet, wherever they are. `car`: the one it comes out of. */
+  private way(from: Muzzle, reach: number, mates: readonly Friend[], car: Loose | null): Stop {
     const { me } = this;
-    return me.inside ? traceInside(me.inside, from, reach, mates) : trace(me, from, reach, mates);
+    if (me.inside) return traceInside(me.inside, from, reach, mates);
+    return trace(me, from, reach, mates, car);
   }
   /** Everybody who stands on this floor, and how far away and which way that is. */
   private targets(reach: number): { far: number; to: number }[] {
@@ -246,8 +298,8 @@ export class Fight {
     const all = [...this.folk, ...this.mates];
     return all.flatMap(({ x, y, h }) => {
       const [dx, dy] = [x - hero.x, y - hero.y];
-      const far = Math.hypot(dx, dy);
-      return far < reach && Math.abs(h - hero.h) <= APART ? [{ far, to: Math.atan2(dy, dx) }] : [];
+      const [far, to] = [Math.hypot(dx, dy), Math.atan2(dy, dx)];
+      return far < reach + this.rim(to) && Math.abs(h - hero.h) <= APART ? [{ far, to }] : [];
     });
   }
   /** Which way a blow goes when they do not aim: at who stands closest in front of them, or straight on. */
@@ -255,9 +307,11 @@ export class Fight {
     const { hero } = this.me;
     const { gun, reach } = this.arm;
     const ahead = Math.atan2(hero.dy, hero.dx);
+    // Out of a car they shoot to every side.
+    const wide = carOf(hero) ? Math.PI : gun ? AHEAD / 2 : AHEAD;
     // Whoever is just out of reach for a fist is worth turning to as well.
     const [best] = this.targets(gun ? reach : reach + 0.7)
-      .filter((t) => Math.abs(turnTo(ahead, t.to)) < (gun ? AHEAD / 2 : AHEAD))
+      .filter((t) => Math.abs(turnTo(ahead, t.to)) <= wide)
       .sort((a, b) => a.far - b.far);
     return best?.to ?? ahead;
   }
@@ -275,22 +329,27 @@ export class Fight {
 
   /** Where a bullet of theirs would stop now, or where a bottle would land. */
   sight(dir: number): Stop {
-    const { x, y, h } = this.me.hero;
-    const { reach, gun } = this.arm;
+    const { hero } = this.me;
+    const { x, y, h } = hero;
+    const { gun } = this.arm;
+    const rim = this.rim(dir);
+    const reach = this.arm.reach + rim;
     // A bottle comes down where the mouse is. Everything else goes on.
-    const far = gun?.shot === "molotov" ? Math.max(2, Math.min(reach, this.points)) : reach;
-    return this.way({ x, y, h, dir }, far, this.mates);
+    const far = gun?.shot === "molotov" ? Math.max(2 + rim, Math.min(reach, this.points)) : reach;
+    return this.way({ x, y, h, dir }, far, this.mates, carOf(hero));
   }
   /** How far the fire of a flamethrower goes from there. For who shows it. */
-  flame(from: Muzzle, reach: number): number {
-    return this.way(from, reach, []).far;
+  flame(from: Muzzle, reach: number, car: Loose | null): number {
+    return this.way(from, reach + (car ? endOf(car, from.dir) : 0), [], car).far;
   }
-  /** Shows a bullet that somebody else shot, on this page. */
-  seen(from: Muzzle, number: number) {
+  /** Shows a bullet that somebody else shot, on this page. `car`: the one they shot it out of. */
+  seen(from: Muzzle, number: number, car: Loose | null = null) {
     const { gun, reach } = armOf(number);
     if (gun?.shot !== "bullets") return;
     this.ways(from.dir, gun).forEach((dir, k) => {
-      this.trail({ ...from, dir }, this.way({ ...from, dir }, reach, []), k === 0);
+      const own = { ...from, dir };
+      const goes = reach + (car ? endOf(car, dir) : 0);
+      this.trail(own, this.way(own, goes, [], car), k === 0, car);
     });
   }
   /** Which way every bullet of one shot goes. */
@@ -302,8 +361,13 @@ export class Fight {
       return dir + (own * 0.7 + roll * (pellets > 1 ? 0.3 : 1)) * spread;
     });
   }
-  private trail(from: Muzzle, { far, hard = false }: Stop, first: boolean) {
-    this.traces.push({ ...from, far, hard, first, since: this.me.now });
+  private trail(
+    from: Muzzle,
+    { far, hard = false }: Stop,
+    first: boolean,
+    car: Loose | null = null,
+  ) {
+    this.traces.push({ ...from, far, hard, first, car, since: this.me.now });
     if (this.traces.length > MOST_TRACES) this.traces.shift();
     const [x, y] = [from.x + Math.cos(from.dir) * far, from.y + Math.sin(from.dir) * far];
     if (hard) this.me.mess.ping(x, y, from.h);
@@ -312,11 +376,13 @@ export class Fight {
     const { me } = this;
     const { hero, town } = me;
     const { x, y, h } = hero;
+    const own = carOf(hero);
     /** What every one of them has to take, together. Two bullets in one are one blow. */
     const hits = new Map<unknown, { n: number; dir: number; stop: Stop }>();
     this.ways(dir, gun).forEach((way, k) => {
-      const stop = this.way({ x, y, h, dir: way }, arm.reach, this.mates);
-      this.trail({ x, y, h, dir: way }, stop, k === 0);
+      const from = { x, y, h, dir: way };
+      const stop = this.way(from, arm.reach + this.rim(way), this.mates, own);
+      this.trail(from, stop, k === 0, own);
       const who = stop.walker ?? stop.friend ?? stop.person;
       const what = who ?? stop.thing ?? stop.cart ?? stop.car?.();
       if (what === undefined || what === null) return;
@@ -355,7 +421,8 @@ export class Fight {
     // A rocket finds its own way: what drives there now can be gone when it comes. In a shop only this page
     // knows what is in the way.
     const rocket = arm.gun?.shot === "rocket";
-    me.town.launch(me, armed, { x, y, h, dir }, rocket && !me.inside ? arm.reach : far);
+    const from = outOf(carOf(me.hero), { x, y, h, dir }, far);
+    me.town.launch(me, armed, from, rocket && !me.inside ? arm.reach : from.far);
     if (rocket) this.bang();
     // Until it came down, and long enough to see what it did.
     this.look(dir, far / SPEED[rocket ? "rocket" : "molotov"] + 1.1);
@@ -367,7 +434,7 @@ export class Fight {
     const { hero, town, near, inside } = me;
     const stop = this.sight(dir);
     // Not through a wall, but well around a lamp post.
-    const among = this.among(dir, Math.min(arm.reach, stop.far + 0.8));
+    const among = this.among(dir, Math.min(arm.reach + this.rim(dir), stop.far + 0.8));
     const [vx, vy] = [Math.cos(dir) * arm.push, Math.sin(dir) * arm.push];
     for (const who of among(this.folk, (o) => o.h)) {
       const { walker } = who;

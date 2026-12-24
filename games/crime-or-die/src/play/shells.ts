@@ -6,7 +6,7 @@ import { inBox, STEP } from "../drive/car";
 import { armOf } from "./arms";
 import type { Nearby } from "./nearby";
 import { type Muzzle, trace } from "./shots";
-import type { Guest, Town } from "./town";
+import type { Guest, Loose, Town } from "./town";
 
 /** Metres per second. */
 export const SPEED: Record<Shell["what"], number> = { rocket: 27, molotov: 13 };
@@ -24,6 +24,9 @@ export interface Shell extends Muzzle {
   rests: number;
   /** The shop it flies through, or 0. There `far` is already where it stops: only that page knows the room. */
   shop: number;
+  /** The car it came out of, which it does not hit, and how much faster it goes because of that car. */
+  out: Loose | null;
+  rush: number;
 }
 /** Where it is now, and how high above the ground it began. */
 export function spotOf(s: Shell): { x: number; y: number; z: number } {
@@ -60,11 +63,22 @@ export class Shells {
   private ticks = 0;
   constructor(private readonly town: Town) {}
 
-  launch(by: Guest | null, arm: number, from: Muzzle, far: number, near: Nearby, shop: number) {
+  launch(
+    by: Guest | null,
+    arm: number,
+    from: Muzzle,
+    far: number,
+    near: Nearby,
+    shop: number,
+    out: Loose | null = null,
+  ) {
     const { gun } = armOf(arm);
     if (gun?.shot !== "rocket" && gun?.shot !== "molotov") return;
     const { x, y, h, dir } = from;
-    this.all.push({ what: gun.shot, by, x, y, h, dir, far, gone: 0, near, rests: 0, shop });
+    // Nobody drives into their own rocket.
+    const rush = out ? Math.max(0, out.vx * Math.cos(dir) + out.vy * Math.sin(dir)) : 0;
+    const flies = { x, y, h, dir, far, gone: 0, rests: 0, rush };
+    this.all.push({ what: gun.shot, by, near, shop, out, ...flies });
   }
 
   /** One step of `STEP` seconds. `real`: this is the town itself, and not a page that only shows it. */
@@ -76,7 +90,7 @@ export class Shells {
         continue;
       }
       const from = s.gone;
-      s.gone = Math.min(s.far, from + SPEED[s.what] * STEP);
+      s.gone = Math.min(s.far, from + (SPEED[s.what] + s.rush) * STEP);
       const stop = this.stops(s, from);
       if (stop !== null) s.gone = stop;
       if (stop === null && s.gone < s.far) continue;
@@ -106,10 +120,12 @@ export class Shells {
     const [x, y] = [s.x + Math.cos(s.dir) * from, s.y + Math.sin(s.dir) * from];
     const around = { near: s.near, flow: town.flow, loose: town.loose, town };
     // Whoever shot it is right behind it in the beginning.
-    const others = town.guests.filter((g) => g !== s.by && !g.away && !g.hero.car && !g.hero.rides);
+    const others = town.friendlyFire
+      ? town.guests.filter((g) => g !== s.by && !g.away && !g.hero.car && !g.hero.rides)
+      : [];
     const folk = others.map(({ hero }) => ({ id: "", x: hero.x, y: hero.y, h: hero.h }));
     const goes = s.gone - from;
-    const { far } = trace(around, { x, y, h: s.h, dir: s.dir }, goes, folk);
+    const { far } = trace(around, { x, y, h: s.h, dir: s.dir }, goes, folk, s.out);
     return far < goes ? from + far : null;
   }
   private lands(s: Shell) {
@@ -128,10 +144,10 @@ export class Shells {
     this.scorch(this.pools[this.pools.length - 1] as Pool);
   }
 
-  /** Whether somebody stands in the fire here. */
-  holds(x: number, y: number, h: number, shop: number): boolean {
+  /** Whether somebody stands in the fire here. `by`: only the fire of this one counts. */
+  holds(x: number, y: number, h: number, shop: number, by: Guest | null = null): boolean {
     const near = (p: Pool) => Math.abs(p.h - h) < 1 && Math.hypot(p.x - x, p.y - y) < POOL;
-    return this.pools.some((p) => p.shop === shop && near(p));
+    return this.pools.some((p) => p.shop === shop && (!by || p.by === by) && near(p));
   }
   private burn() {
     const now = ++this.ticks % Math.round(EVERY / STEP) === 0;
@@ -149,7 +165,7 @@ export class Shells {
     for (const g of town.guests) {
       const { hero } = g;
       const there = g.shop === p.shop && near(hero) && Math.abs(hero.h - p.h) < 1;
-      if (p.by && g !== p.by && there) g.harmed();
+      if (town.friendlyFire && p.by && g !== p.by && there) g.harmed();
     }
     // The people in a shop burn on the page of who threw it: see `World`.
     if (p.shop !== 0) return;

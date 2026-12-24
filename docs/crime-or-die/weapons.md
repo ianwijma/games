@@ -12,7 +12,7 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | 5B  | Fists and a bat  | The aim stick on a phone and the mouse on a desktop. People, cars and fences take the blows                     | Built |
 | 5C  | Guns             | Pistol, SMG and shotgun, the weapon wheel, ammo, buying them in the gun shop, and things to pick up             | Built |
 | 5D  | Fire and rockets | Molotov and grenade, flamethrower and rocket launcher, with the explosions and fire that are there already      | Built |
-| 5E  | From the car     | Who rides along shoots out of the window, the driver only when alone. Friendly fire, on or off during the round | Next  |
+| 5E  | From the car     | Who rides along shoots out of the window, the driver only when alone. Friendly fire, on or off during the round | Built |
 
 ## What is decided already
 
@@ -182,6 +182,36 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 - **Your cash** lies in the shop when a friend's weapon got you down there.
 - **Not yet:** shelves, glass and counters do not break. On platforms, in trams and trains, in a lift and on an
   escalator nobody can use a weapon.
+
+## Out of the car, as built
+
+| Who                                   | Shoots | On a phone                                            |
+| ------------------------------------- | ------ | ----------------------------------------------------- |
+| Rides along                           | Yes    | The big red button, as on foot (row 148)              |
+| Drives, and plays alone               | Yes    | A smaller red button beside the handbrake (row 148)   |
+| Drives, while a friend is in the city | No     | Only the handbrake, also when they are far away (150) |
+
+- **Everything that shoots** works: guns, molotovs, the flamethrower and rockets. Fists and a bat do not.
+- **A gun comes out by itself** when you get in with a bat in your hands: the first one that has bullets. You have
+  the bat back when you get out.
+- **You lean out of the window** on the side where you aim, and everybody sees that. On a motorbike you stay on it.
+- **Your own car** and who sits in it are never hit. A rocket goes as fast as your car on top of its own speed.
+- **A tap** shoots at who is closest, on every side of the car.
+- **The driver** cannot shoot with the handbrake on (row 151). On a desktop they aim with the mouse button down.
+- **The camera** looks a bit to where you shoot, but the car always stays on the screen.
+
+## Friendly fire, as built
+
+On by default. The owner switches it in the lobby, and in the menu during the round (row 48). Everybody gets a
+notice, and it is in a save.
+
+| While it is off               | What happens                                                              |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| Blows, bullets and fire       | Go past your friends, and nothing helps you aim at them                   |
+| A friend's rocket or molotov  | Does nothing to you. Your own still does                                  |
+| The car of a friend           | Takes no damage from your weapons while somebody who plays sits in it     |
+| A friend drives into you      | You fly, but the blow itself costs no health                              |
+| A car that explodes beside it | Hurts everybody, whoever began it. The same for a fall and for the street |
 
 ## Things to pick up, as built
 

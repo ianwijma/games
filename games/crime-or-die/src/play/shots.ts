@@ -75,6 +75,32 @@ export interface Muzzle {
   dir: number;
 }
 
+/** Metres from the middle of a box to where it ends on that side. */
+export function endOf(b: Pick<Box, "dir" | "long" | "wide">, dir: number): number {
+  const [c, s] = [Math.abs(Math.cos(dir - b.dir)), Math.abs(Math.sin(dir - b.dir))];
+  return Math.min(b.long / 2 / Math.max(1e-6, c), b.wide / 2 / Math.max(1e-6, s));
+}
+/** The window that somebody in a car leans out of to shoot that way. On a bike they stay in the saddle. */
+export function windowOf(car: Loose, dir: number): { x: number; y: number } {
+  const bike = car.vehicle.family === "bike";
+  // In something long the seats are at the front.
+  const a = bike ? -0.2 : car.long > 6 ? car.long / 2 - 1.7 : 0.1;
+  const b = bike ? 0 : (Math.sin(dir - car.dir) < 0 ? -1 : 1) * (car.wide / 2 + 0.12);
+  const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+  return { x: car.x + c * a - s * b, y: car.y + s * a + c * b };
+}
+/**
+ * A shot counts from the middle of a car, or whoever aims would miss by as much as the window is off. It looks
+ * like this: out of the window, and to the same spot. Without a car it stays as it is.
+ */
+export function outOf(car: Loose | null, from: Muzzle, far: number): Muzzle & { far: number } {
+  const { x, y, h, dir } = from;
+  if (!car) return { x, y, h, dir, far };
+  const w = windowOf(car, dir);
+  const [dx, dy] = [x + Math.cos(dir) * far - w.x, y + Math.sin(dir) * far - w.y];
+  return { ...w, h, dir: Math.atan2(dy, dx), far: Math.hypot(dx, dy) };
+}
+
 /** Metres: something in a shop that is lower than this, such as a counter, a bullet goes over. */
 const TALL = 1.15;
 /** The same in a shop, on a floor of a mall or in a hotel. */
@@ -112,12 +138,16 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   return best;
 }
 
-/** The first thing on the way of a bullet. `friends`: the other players it can hit. */
+/**
+ * The first thing on the way of a bullet. `friends`: the other players it can hit. `own`: the car it comes out
+ * of, which it never hits.
+ */
 export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   around: Pick<World, "near" | "flow" | "loose" | "town">,
   { x, y, h, dir }: Muzzle,
   reach: number,
   friends: readonly F[],
+  own: Loose | null = null,
 ): Stop<F> {
   const { near, flow, loose, town } = around;
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
@@ -154,15 +184,15 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
     if (Math.abs(h) < 1) meet(boxAhead(boxOfCart(cart), x, y, c, s), { cart });
   }
   for (const car of loose) {
-    if (level(car.h) && about(car, car.long)) {
+    if (car !== own && level(car.h) && about(car, car.long)) {
       meet(boxAhead(car, x, y, c, s), { car: () => car, hard: true });
     }
   }
   for (const b of flow.bodies) {
     if (!b.vehicle || !level(b.h) || !about(b, b.long)) continue;
     // A tram does not mind.
-    const own = b.kind === "tram" ? {} : { car: () => town.outOfTraffic(b) };
-    for (const box of boxesOf(b)) meet(boxAhead(box, x, y, c, s), { ...own, hard: true });
+    const it = b.kind === "tram" ? {} : { car: () => town.outOfTraffic(b) };
+    for (const box of boxesOf(b)) meet(boxAhead(box, x, y, c, s), { ...it, hard: true });
   }
   for (const walker of flow.people.walkers) {
     if (walker.state === "fly" || walker.state === "lie" || !level(walker.low)) continue;
