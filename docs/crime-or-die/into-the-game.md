@@ -25,7 +25,7 @@ So the work is split.
 
 | Who                   | Works out                                                                                               |
 | --------------------- | ------------------------------------------------------------------------------------------------------- |
-| Every player's device | Their own character and the car they drive, against walls and against what they see                      |
+| Every player's device | Their own character and the car they drive, against walls and against what they see                     |
 | The owner's device    | The town: traffic, people, loose cars, fire, explosions, money. In a worker, apart from the picture     |
 | Nobody, it is known   | What follows from the map and the clock: lights, trams far away, boats, tractors, cranes, planes, shops |
 
@@ -42,18 +42,18 @@ So the work is split.
 
 ## The parts
 
-| Part                  | Job                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `play/nearby.ts`      | What stands round one spot: walls, parked cars, small things, fences, railings                         |
-| `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys           |
-| `play/player.ts`      | One character: walk, climb, swim, fall, drive, get in and out                                          |
-| `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                                  |
-| `play/world.ts`       | A town and one player together, for the map page and the tests                                         |
-| `room/wire.ts`        | Poses, reports and what is near, as small as possible                                                  |
-| `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches        |
-| `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                             |
-| `level/`              | The level file                                                                                         |
-| `near` in the runtime | CORE. One message of its own for every seat with each snapshot, because nobody needs the whole city    |
+| Part                  | Job                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `play/nearby.ts`      | What stands round one spot: walls, parked cars, small things, fences, railings                      |
+| `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys        |
+| `play/player.ts`      | One character: walk, climb, swim, fall, drive, get in and out                                       |
+| `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
+| `play/world.ts`       | A town and one player together, for the map page and the tests                                      |
+| `room/wire.ts`        | Poses, reports and what is near, as small as possible                                               |
+| `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
+| `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
+| `level/`              | The level file                                                                                      |
+| `near` in the runtime | CORE. One message of its own for every seat with each snapshot, because nobody needs the whole city |
 
 ## Rules of the wire
 
