@@ -12,6 +12,18 @@ export function lootRotation(id: number): number {
   return (((id * 37) % 17) / 17) * 0.5 - 0.25;
 }
 
+/** A revealed (flipped) card is drawn upright and this much larger (render.ts `drawFlipped`). */
+export const REVEALED_SCALE = 1.15;
+
+/** How a card is drawn: the scale (pixels per world unit) and turn, for a revealed card or not. */
+export function cardPose(
+  id: number,
+  revealed: boolean,
+  scale: number,
+): { scale: number; rot: number } {
+  return revealed ? { scale: scale * REVEALED_SCALE, rot: 0 } : { scale, rot: lootRotation(id) };
+}
+
 /**
  * True when the screen point `(px, py)` is on the card centred at `(cx, cy)` (screen pixels) drawn at
  * `scale` pixels per world unit and turned by `rot`. `pad` grows the rectangle on every side (pixels).

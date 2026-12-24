@@ -723,11 +723,17 @@
   font-weight: 800;
   text-align: right;
 }
+/* the name gives way (ellipsis); the BOT pill beside it stays whole */
 .bx-place-name {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bx-place-name .bx-nm {
+  flex: 0 1 auto;
   white-space: nowrap;
 }
 .bx-you {
@@ -736,7 +742,6 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-
 /* bots: the BOT pill beside every name */
 .bx-bot {
   flex: none;
@@ -750,6 +755,71 @@
   letter-spacing: 0.08em;
   vertical-align: middle;
 }
+/*
+ * results columns: KO, AST, DMG, TIME. Right aligned, fixed pixel widths (so the header, which has
+ * a smaller font, lines up with the rows); only the name gives way. The header is the first row of
+ * the list and sticks to its top.
+ */
+/* more room for the names where there is some (a phone is already full width) */
+.bx-result .slip:has(.has-stats),
+.bx-result:has(.has-stats) .bx-leave-all {
+  width: min(100%, 460px);
+}
+.bx-result .slip:has(.has-stats) {
+  padding-inline: 10px;
+}
+.bx-places.has-stats li {
+  gap: 4px;
+  padding-inline: 6px;
+}
+.bx-places.has-stats .bx-place {
+  width: 1.3em;
+}
+.bx-places.has-stats .bx-place-name {
+  font-size: 14px;
+}
+.bx-places.has-stats .bx-bot {
+  margin-left: 3px;
+  padding: 2px 4px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.bx-places li.bx-stats-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 2px;
+  border-radius: 0;
+  background: #fcf6e9;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+.bx-stat {
+  flex: none;
+  box-sizing: border-box;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* header and values share these widths and right alignment, so they line up to the pixel */
+.bx-stat.ko {
+  width: 22px;
+}
+.bx-stat.ast {
+  width: 30px;
+}
+.bx-stat.dmg {
+  width: 36px;
+}
+.bx-stat.time {
+  width: 38px;
+}
+.bx-places.has-stats .bx-you {
+  font-size: 11px;
+}
+
 .bx-places li.me .bx-bot,
 .bx-note .bx-bot {
   box-shadow: 0 0 0 1.5px #fffaf0;

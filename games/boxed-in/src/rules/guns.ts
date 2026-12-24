@@ -45,6 +45,7 @@ export function sweepBullet(
   fromAge: number,
   toAge: number,
   targets: readonly Target[],
+  tick: number,
 ): boolean {
   const spec = GUNS[b[4]];
   if (!spec) return true;
@@ -70,7 +71,7 @@ export function sweepBullet(
     }
   }
   if (victim >= 0) {
-    dealDamage(state, victim, spec.damage, b[5]);
+    dealDamage(state, victim, spec.damage, b[5], tick);
     return true;
   }
   if (wallT !== null) return true;
@@ -83,7 +84,7 @@ export function stepBullets(state: State, tick: number, targets: readonly Target
   const keep: BulletRec[] = [];
   for (const b of state.bullets) {
     const age = tick - b[3];
-    if (age < 1 || !sweepBullet(state, b, age - 1, age, targets)) keep.push(b);
+    if (age < 1 || !sweepBullet(state, b, age - 1, age, targets, tick)) keep.push(b);
   }
   state.bullets = keep;
 }
@@ -112,7 +113,7 @@ export function fireGun(
     const b: BulletRec = [q3(from.x), q3(from.y), angle, tick, gun, seat];
     fired.push(b);
     // Age -1 .. 0 is the muzzle segment: from the centre (d = 0) to the muzzle (d = MUZZLE).
-    if (sweepMuzzle(state, b, targets)) continue;
+    if (sweepMuzzle(state, b, targets, tick)) continue;
     // Lag compensation: it was born `age` ticks ago (fractional); fly it through the targets of
     // that time.
     let spent = false;
@@ -121,7 +122,7 @@ export function fireGun(
       // One tick of flight at a time; the last piece ends exactly at now (live targets).
       for (let from = 0; !spent && from < rewind.age; ) {
         const to = Math.min(from + 1, rewind.age);
-        spent = sweepBullet(state, b, from, to, rewind.targetsAtAge(to));
+        spent = sweepBullet(state, b, from, to, rewind.targetsAtAge(to), tick);
         from = to;
       }
     }
@@ -131,7 +132,12 @@ export function fireGun(
   return fired;
 }
 
-function sweepMuzzle(state: State, b: BulletRec, targets: readonly Target[]): boolean {
+function sweepMuzzle(
+  state: State,
+  b: BulletRec,
+  targets: readonly Target[],
+  tick: number,
+): boolean {
   const spec = GUNS[b[4]];
   if (!spec) return true;
   const [ux, uy] = dirOf(b[2]);
@@ -149,7 +155,7 @@ function sweepMuzzle(state: State, b: BulletRec, targets: readonly Target[]): bo
     }
   }
   if (victim >= 0) {
-    dealDamage(state, victim, spec.damage, b[5]);
+    dealDamage(state, victim, spec.damage, b[5], tick);
     return true;
   }
   return wallT !== null;

@@ -46,6 +46,7 @@ export function planGround(state: State, random: Random): void {
     spot ??= freeSpot(state, last[0], last[1], seat);
     [p.x, p.y] = spot;
     p.gliding = false;
+    p.landedAt = 1;
     p.aim = q3(Math.atan2(map.height / 2 - p.y, map.width / 2 - p.x));
     placed.push(spot);
   }
@@ -100,6 +101,7 @@ function landingSpot(state: State, seat: number, x: number, y: number): [number,
 function land(state: State, ctx: Ctx, seat: number, x: number, y: number): void {
   const p = pl(state, seat);
   p.gliding = false;
+  p.landedAt = Math.max(1, ctx.tick);
   const [lx, ly] = landingSpot(state, seat, x, y);
   p.x = lx;
   p.y = ly;

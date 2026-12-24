@@ -17,7 +17,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadSprites } from "./art/sprites";
 import { gameMaxHp, gameTutorial, newSeatRow, readRow } from "./client/accessors";
 import {
-  CARD_IDLE_MS,
   type Card,
   type CardPress,
   cardOf,
@@ -27,6 +26,7 @@ import {
   koSlipText,
   nearestInReach,
   needsSlot,
+  pruneRevealed,
   refusalText,
   type Selected,
   slotHint,
@@ -65,7 +65,7 @@ import {
   Toast,
   TopHud,
 } from "./client/Hud";
-import { hitCard, lootRotation } from "./client/hit";
+import { cardPose, hitCard } from "./client/hit";
 import { Inventory, itemName } from "./client/Inventory";
 import { createDesktopInput, type InputHost } from "./client/input-desktop";
 import { createTouchInput } from "./client/input-touch";
@@ -306,14 +306,19 @@ export function Board(props: BoardProps) {
       );
     };
 
-    /** The frame clock, which `Selected.since` and the idle timeout use. */
+    /** The frame clock, which `Selected.since` and the flip animation use. */
     const clockNow = (): number => last.frame?.now ?? 0;
+    /** Cards this player flipped that still lie there (id to flip time); they stay face up. */
+    const revealed = new Map<number, number>();
     let lastFireAt = Number.NEGATIVE_INFINITY;
 
     /** Does what `cardPress` decided for `card`. */
     const applyPress = (press: CardPress, card: Card | null): void => {
-      if (press.type === "select" && card) select({ ...card, since: clockNow() });
-      else if (press.type === "take" && card) {
+      if (press.type === "select" && card) {
+        revealed.set(card.id, clockNow());
+        select({ ...card, since: clockNow() });
+      } else if (press.type === "take" && card) {
+        // Stays revealed until it is gone from the ground (a refused take leaves it face up).
         select(null);
         run({ type: "pickUp", loot: card.id, slot: press.slot });
       } else select(null);
@@ -325,8 +330,8 @@ export function Board(props: BoardProps) {
       const loot = last.frame?.game?.game.loot ?? [];
       const nearest = last.pos ? nearestInReach(loot, last.pos.x, last.pos.y, UI_REACH) : null;
       if (id === "pickUpNearest") {
-        // First press flips the nearest card, a second within 4 s takes it.
-        if (nearest) applyPress(cardPress(selectedRef.current, nearest, k, clockNow()), nearest);
+        // First press flips the nearest card face up (it stays), a second takes it.
+        if (nearest) applyPress(cardPress(revealed, nearest, k), nearest);
         return;
       }
       const action = commandAction(id, k, nearest, selectedRef.current);
@@ -365,10 +370,9 @@ export function Board(props: BoardProps) {
         const s = renderer.worldToScreen(l[2], l[3]);
         const d = Math.hypot(s.x - x, s.y - y);
         if (precise) {
-          // A flipped card is drawn upright and larger: hit-test it as drawn.
-          const flipped = selectedRef.current?.id === l[0];
-          const sc = renderer.camera.scale * (flipped ? 1.15 : 1);
-          if (d < bestD && hitCard(x, y, s.x, s.y, sc, flipped ? 0 : lootRotation(l[0]))) {
+          // Every revealed card is drawn upright and larger: hit-test it as drawn.
+          const pose = cardPose(l[0], revealed.has(l[0]), renderer.camera.scale);
+          if (d < bestD && hitCard(x, y, s.x, s.y, pose.scale, pose.rot)) {
             bestD = d;
             best = cardOf(l);
           }
@@ -393,7 +397,7 @@ export function Board(props: BoardProps) {
         select(null);
         return false;
       }
-      applyPress(cardPress(selectedRef.current, card, k, clockNow()), card);
+      applyPress(cardPress(revealed, card, k), card);
       return true;
     };
 
@@ -581,7 +585,7 @@ export function Board(props: BoardProps) {
       const coach = createCoach();
       let coachShown = "";
 
-      const updateMarks = (frame: Frame, scene: Scene, on: boolean): void => {
+      const updateMarks = (frame: Frame, _scene: Scene, on: boolean): void => {
         let n = 0;
         const sel = selectedRef.current;
         let selSeen = false;
@@ -613,8 +617,8 @@ export function Board(props: BoardProps) {
         }
         for (let i = n; i < markEls.length; i++)
           (markEls[i] as HTMLDivElement).style.display = "none";
-        // Out of reach, or nothing pressed for a while: look away.
-        if (sel && (!selSeen || scene.now - sel.since > CARD_IDLE_MS)) select(null);
+        // Out of reach: look away. The card itself stays face up where it lies.
+        if (sel && !selSeen) select(null);
       };
 
       const loop = (): void => {
@@ -627,7 +631,10 @@ export function Board(props: BoardProps) {
         // before any early return: `frame.restored` is true for one frame only, and the runtime
         // has already cleared its held controls.
         if (frame.restored || p.view.round !== roundSeen) {
-          if (p.view.round !== roundSeen) coach.reset();
+          if (p.view.round !== roundSeen) {
+            coach.reset();
+            revealed.clear();
+          }
           roundSeen = p.view.round;
           sent = null;
           if (frame.restored) {
@@ -640,7 +647,10 @@ export function Board(props: BoardProps) {
         if (!frame.restored) {
           // Kinds of the cards seen so far: a "take" event only names the card by id.
           const seenLoot = frame.game?.game.loot;
-          if (seenLoot) for (const l of seenLoot) cardKinds.set(l[0], l[1]);
+          if (seenLoot) {
+            for (const l of seenLoot) cardKinds.set(l[0], l[1]);
+            pruneRevealed(revealed, seenLoot);
+          }
           for (const fe of frame.events) {
             if (fe.event.t === "spawn") cardKinds.set(fe.event.loot[0], fe.event.loot[1]);
           }
@@ -772,6 +782,7 @@ export function Board(props: BoardProps) {
           selectedLoot: selectedRef.current
             ? { id: selectedRef.current.id, since: selectedRef.current.since }
             : null,
+          revealedLoot: revealed,
         });
         last.scene = scene;
 

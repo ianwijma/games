@@ -14,7 +14,7 @@ import {
 } from "../types";
 import { angleDiff } from "../vision";
 import { LID_PHASES } from "../zone";
-import { driftStart } from "./brain";
+import { BOT_TAKE_WAIT_TICKS, driftStart, THINK } from "./brain";
 import { clearRoutes } from "./nav";
 import { HEAR, type LidView } from "./perceive";
 import { LEVELS, P, PERSONAS } from "./personality";
@@ -399,6 +399,44 @@ describe("hearing", () => {
       hit = r.scratch.heard.find((h) => h[3] === SOUND.hit && h[4] === 1);
     }
     expect(hit).toBeDefined();
+  });
+});
+
+describe("taking a card", () => {
+  it("waits about a person's second E press before it takes a card it wants", () => {
+    const a = arena(P.scavenger);
+    const p = a.r.state.players[a.bot] as Player;
+    p.guns = [null, null];
+    a.r.place(a.bot, 8, 8, 0);
+    a.r.putLoot(3, 8.2, 8);
+    // Nothing is taken until the wait is over (a think may fall a little after it).
+    a.r.run(BOT_TAKE_WAIT_TICKS - 1);
+    expect(p.guns[0]).toBeNull();
+    expect(a.r.state.loot).toHaveLength(1);
+    a.r.run(BOT_TAKE_WAIT_TICKS + THINK + 2);
+    expect(p.guns[0]?.[0]).toBe(3);
+    expect(a.r.state.loot).toHaveLength(0);
+  });
+
+  it("commits to the card it waits on when others lie close by", () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const a = arena(P.scavenger, {}, seed);
+      const p = a.r.state.players[a.bot] as Player;
+      p.guns = [null, null];
+      a.r.place(a.bot, 11.5, 8, 0);
+      // Like the pile a knocked-out player drops.
+      a.r.putLoot(3, 12, 8);
+      a.r.putLoot(3, 13.5, 8);
+      a.r.putLoot(3, 12.75, 9.3);
+      let first = -1;
+      for (let t = 1; t <= 120 && first < 0; t++) {
+        a.r.run(1);
+        if (a.r.state.loot.length < 3) first = t;
+      }
+      // The wait, a think, and a short walk: not a wait that starts over on every neighbour.
+      expect(first, `seed ${seed}`).toBeGreaterThan(0);
+      expect(first, `seed ${seed}`).toBeLessThanOrEqual(BOT_TAKE_WAIT_TICKS + 2 * THINK + 15);
+    }
   });
 });
 

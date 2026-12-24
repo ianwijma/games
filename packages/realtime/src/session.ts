@@ -140,7 +140,26 @@ export function roundViewOf<State>(
   play: RoundState<State>,
 ): Json | null {
   const result = definition.result(play.game);
-  return result ? json({ winner: result.winner, placements: result.placements }) : null;
+  if (!result) return null;
+  const view: Record<string, unknown> = { winner: result.winner, placements: result.placements };
+  if (result.stats !== undefined) view.stats = result.stats;
+  return json(view);
+}
+
+/** Most keys one player's stats may carry. */
+const MAX_STAT_KEYS = 8;
+
+/** The shared `stats` when well formed, else undefined (the rest of the result stays valid). */
+function validStats(value: unknown, placements: readonly string[]): RealtimeResult["stats"] {
+  if (!isRec(value) || Array.isArray(value)) return undefined;
+  const ids = new Set(placements);
+  for (const [id, row] of Object.entries(value)) {
+    if (!ids.has(id) || !isRec(row) || Array.isArray(row)) return undefined;
+    const entries = Object.values(row);
+    if (entries.length > MAX_STAT_KEYS) return undefined;
+    if (!entries.every((n) => typeof n === "number" && Number.isFinite(n))) return undefined;
+  }
+  return value as RealtimeResult["stats"];
 }
 
 /** One simulation run on this device (a host term). */
@@ -3407,7 +3426,13 @@ export function createRealtimeSession<
       )
         return null;
       if (v.winner !== null && typeof v.winner !== "string") return null;
-      return { winner: v.winner as PlayerId | null, placements: v.placements as PlayerId[] };
+      const result: RealtimeResult = {
+        winner: v.winner as PlayerId | null,
+        placements: v.placements as PlayerId[],
+      };
+      const stats = validStats(v.stats, result.placements);
+      if (stats) result.stats = stats;
+      return result;
     }
 
     function buildView(): RealtimeView<State> {
