@@ -68,7 +68,7 @@ export const ARMS: readonly Arm[] = [
   {
     ...{ id: "bat", label: "Bat", verb: "Swing" },
     ...{ every: 0.6, lands: 0.2, reach: 1.9, wide: 1.25, most: 3 },
-    ...{ people: 100, player: 20, car: 7, push: 3.3, hurts: true, breaks: true },
+    ...{ people: 100, player: 20, car: 7, push: 4.3, hurts: true, breaks: true },
   },
   {
     ...{ id: "pistol", label: "Pistol", verb: "Shoot" },

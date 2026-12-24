@@ -83,7 +83,7 @@ In the real game in Chrome, with walls, cars and blood, per step of 1/60 second:
 | By          | What happens                                                              |
 | ----------- | ------------------------------------------------------------------------- |
 | A fist      | Twice the head snaps back and the arms swing. The third time the knees go |
-| The bat     | Down at once, over backwards                                              |
+| The bat     | Lifted, turned round, and down                                            |
 | A bullet    | One shoulder is thrown back                                               |
 | A car       | The bumper takes the legs, the head comes down on the bonnet              |
 | A blast     | Head over heels, all ways                                                 |

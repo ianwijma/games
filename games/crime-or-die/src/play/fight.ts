@@ -229,7 +229,9 @@ export class Fight {
     const { town, inside } = me;
     if (walker) {
       // Their ragdoll wants to know what hit them.
-      town.dolls.because(walker, this.arm.gun?.shot === "bullets" ? "shot" : "blow");
+      const { gun, id } = this.arm;
+      const cause = gun?.shot === "bullets" ? "shot" : id === "bat" ? "swing" : "blow";
+      town.dolls.because(walker, cause);
       town.punch(walker, much, blow.vx, blow.vy, me, blow.hurts);
     } else if (inside && person !== undefined) town.brawl(inside, person, much, blow, me);
   }
@@ -442,7 +444,7 @@ export class Fight {
       for (const cart of carts) town.trample(cart, vx, vy);
       hits += things.length + boards.length + carts.length;
     }
-    if (hits > 0) me.shake = Math.max(me.shake, arm.breaks ? 0.14 : 0.07);
+    if (hits > 0) me.shake = Math.max(me.shake, arm.breaks ? 0.22 : 0.07);
   }
 
   /** Beats the car right in front of them. How many: one, or none. */

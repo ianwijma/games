@@ -13,7 +13,7 @@ import { solidsNear } from "./solid";
 import { carOf, type Guest, type Town } from "./town";
 
 /** What threw them. It says where the push lands: a car takes the legs away, a fist the head. */
-export type Cause = "car" | "blow" | "shot" | "blast";
+export type Cause = "car" | "blow" | "swing" | "shot" | "blast";
 /** The most that move at once. Who comes after that falls the simple way, as in `draw/folk.ts`. */
 export const MOST_AWAKE = 24;
 /** The most there are, also those that lie still. */
@@ -271,6 +271,11 @@ export class Dolls {
       doll.push(PART.head, ux * 4, uy * 4, 1.2);
       // The knees give way.
       for (const i of [PART.kneeL, PART.kneeR]) doll.push(i, ux * 1.4, uy * 1.4, 0);
+    } else if (cause === "swing") {
+      // A bat comes round from the side: it lifts them, and turns them like a top.
+      doll.spin(ux, uy, 2.4, 5 + this.roll() * 2);
+      doll.push(PART.head, ux * 6, uy * 6, 2);
+      for (let i = 0; i < PARTS; i++) doll.push(i, 0, 0, 0.7);
     } else if (cause === "shot") {
       const side = this.roll() < 0.5 ? PART.shoulderL : PART.shoulderR;
       doll.push(side, ux * 5, uy * 5, 0.5);
