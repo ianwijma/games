@@ -18,6 +18,12 @@ const at = (island: Island, n: number) => {
   return { x: d.x, y: d.y };
 };
 const rides = (j: Journey) => j.legs.filter((l): l is Ride => l.kind === "ride");
+const pathLong = (path: Float32Array): number => {
+  let sum = 0;
+  const v = (i: number) => path[i] as number;
+  for (let i = 2; i < path.length; i += 2) sum += Math.hypot(v(i) - v(i - 2), v(i + 1) - v(i - 1));
+  return sum;
+};
 
 /** Whether someone could really do this: every step begins where the one before it ended. */
 function follow(
@@ -115,8 +121,6 @@ describe("planning a trip", () => {
           expect(mine.length, what).toBeGreaterThan(0);
           systems.add(line?.system as string);
           time += leg.seconds;
-          // A bus over a bridge is only in the plan yet.
-          if (leg.paths.length > 1 && line?.system === "bus") continue;
           if (leg.paths.length > 1) over++;
           const off = Math.min(...mine.map((number) => near(leg.to, number, time + 0.2)));
           expect(off, `${what} to ${leg.to.name}`).toBeLessThan(30);
@@ -151,7 +155,7 @@ describe("planning a trip", () => {
     expect(seen).toBeGreaterThan(2);
   });
 
-  test("you get to every island, by bus or through the tunnel", () => {
+  test("you get to every island, through the tunnel or on foot over the bridge", () => {
     for (const settings of [ALL, { "transit-mix": "none" }]) {
       const city = cityOf({ ...settings, seed: "b" });
       const trips = tripsOf(city);
@@ -164,7 +168,18 @@ describe("planning a trip", () => {
           if (!j) throw new Error(`no way from ${a.name} to ${b.name}`);
           follow(city, j, from, to);
           expect(j.onFoot).toBeNull();
-          expect(rides(j).some((r) => r.paths.length > 1)).toBe(true);
+          // A bus turns round before the bridge, so nobody sits in one until the other side.
+          const through = rides(j).filter((r) => r.paths.length > 1);
+          for (const r of through) {
+            expect(city.islands[r.island]?.transit.lines[r.line]?.system).not.toBe("bus");
+          }
+          const bridges = j.legs.filter((l) => l.kind === "walk" && l.from.island !== l.to.island);
+          expect(through.length + bridges.length).toBeGreaterThan(0);
+          for (const l of bridges) {
+            const { path, metres } = l as Walk;
+            const long = pathLong(path);
+            expect(Math.abs(long - metres) / metres).toBeLessThan(0.25);
+          }
         }
       }
     }
