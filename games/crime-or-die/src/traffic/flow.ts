@@ -736,7 +736,10 @@ export class Flow {
       if (b.car && b.stop === null && b.still > 5 && far < 3) this.elsewhere(b, c);
       return false;
     }
-    return this.junctions.ask(b, c, this.now);
+    if (!this.junctions.ask(b, c, this.now)) return false;
+    // From now on it has to go. How long it waited for this does not count: a bus does not get away in one step.
+    b.still = 0;
+    return true;
   }
 
   /** The road it wants is full. It takes one with room instead, or cars would block each other in a circle. */
