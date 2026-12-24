@@ -108,8 +108,14 @@
   display: flex;
   gap: 4px;
 }
+/* On a narrow screen the list of presets gives way, so the last button of the bar stays in sight. */
+.cod-preset,
+.cod-preset :is(label, select) {
+  min-width: 0;
+}
 .cod-designer .cod-dots {
   display: grid;
+  flex: none;
   place-items: center;
   width: 36px;
   padding: 0;
@@ -1241,6 +1247,19 @@ body:has(.cod-play) * {
 }
 .cod-status:empty {
   display: none;
+}
+/* The name of the level that is open, on a line of its own above the numbers. */
+.cod-status:has(p) {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--amber);
+}
+.cod-status p {
+  margin: 0;
+  font-size: 14px;
+}
+.cod-status strong {
+  color: var(--amber);
 }
 .cod-message {
   position: absolute;
