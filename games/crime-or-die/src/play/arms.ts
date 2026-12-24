@@ -1,0 +1,142 @@
+/**
+ * What somebody hits or shoots with, as data: how fast, how far, and what it does. The first guess of every
+ * number, to be tuned by playing. See docs/crime-or-die/weapons.md. No screen.
+ */
+export type ArmId =
+  | "fists"
+  | "bat"
+  | "pistol"
+  | "smg"
+  | "shotgun"
+  | "molotov"
+  | "rocket"
+  | "flamer";
+
+/** What only something that shoots has. */
+export interface Gun {
+  /** Bullets are there at once, a flame is a cone in front of you, and the others fly: see `shells.ts`. */
+  shot: "bullets" | "flame" | "molotov" | "rocket";
+  /** Bullets that one shot sends off, and how far to each side they can go, in radians. */
+  pellets: number;
+  spread: number;
+  /** Bullets that come with it and out of a box, and the most somebody can carry. */
+  box: number;
+  most: number;
+  /** What the gun shop sells to who has it already. Without this a box of bullets does it. */
+  again?: { name: string; price: number };
+}
+export interface Arm {
+  id: ArmId;
+  label: string;
+  /** What the button says. */
+  verb: string;
+  /** Seconds from one blow to the next, and from the button until it lands. */
+  every: number;
+  lands: number;
+  /**
+   * Metres from the middle of who hits, and how far to each side, in radians. For a gun that is how far a thumb
+   * can be off and still hit somebody.
+   */
+  reach: number;
+  wide: number;
+  /** How many people one blow takes. */
+  most: number;
+  /** What it does to somebody on the street, who goes down at 100. For a gun: every bullet. */
+  people: number;
+  /** To another player, of the 100 they have, and to a car, of 100 too. */
+  player: number;
+  car: number;
+  /**
+   * Metres per second whoever goes down flies off with. At 2 they fall over where they stand, at 3 they lie a
+   * bit more than a metre further on, and at 9 almost nine metres: that is for cars, not for a bat (row 125).
+   */
+  push: number;
+  /** Whoever goes down needs an ambulance. */
+  hurts: boolean;
+  /** Things on the street, wooden fences and food carts break. */
+  breaks: boolean;
+  gun?: Gun;
+}
+
+/** A new one goes at the end: they go over the wire by their number. */
+export const ARMS: readonly Arm[] = [
+  {
+    ...{ id: "fists", label: "Fists", verb: "Punch" },
+    ...{ every: 0.36, lands: 0.09, reach: 1.3, wide: 0.9, most: 1 },
+    ...{ people: 34, player: 7, car: 1, push: 2.2, hurts: false, breaks: false },
+  },
+  {
+    ...{ id: "bat", label: "Bat", verb: "Swing" },
+    ...{ every: 0.6, lands: 0.2, reach: 1.9, wide: 1.25, most: 3 },
+    ...{ people: 100, player: 20, car: 7, push: 3.3, hurts: true, breaks: true },
+  },
+  {
+    ...{ id: "pistol", label: "Pistol", verb: "Shoot" },
+    ...{ every: 0.28, lands: 0, reach: 26, wide: 0.14, most: 1 },
+    ...{ people: 50, player: 14, car: 6, push: 2.8, hurts: true, breaks: true },
+    gun: { shot: "bullets", pellets: 1, spread: 0.02, box: 48, most: 240 },
+  },
+  {
+    ...{ id: "smg", label: "SMG", verb: "Shoot" },
+    ...{ every: 0.09, lands: 0, reach: 22, wide: 0.14, most: 1 },
+    ...{ people: 34, player: 6, car: 2.5, push: 2.6, hurts: true, breaks: true },
+    gun: { shot: "bullets", pellets: 1, spread: 0.08, box: 90, most: 450 },
+  },
+  {
+    ...{ id: "shotgun", label: "Shotgun", verb: "Shoot" },
+    ...{ every: 0.85, lands: 0, reach: 13, wide: 0.1, most: 1 },
+    ...{ people: 40, player: 9, car: 5, push: 5, hurts: true, breaks: true },
+    gun: { shot: "bullets", pellets: 7, spread: 0.17, box: 16, most: 80 },
+  },
+  {
+    // What it does where it lands is in `shells.ts`.
+    ...{ id: "molotov", label: "Molotov", verb: "Throw" },
+    ...{ every: 0.9, lands: 0.14, reach: 15, wide: 0.2, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
+    gun: {
+      ...{ shot: "molotov", pellets: 1, spread: 0, box: 3, most: 12 },
+      again: { name: "3 molotovs", price: 90 },
+    },
+  },
+  {
+    // No further than walls are known: see `CLOSE` in `nearby.ts`.
+    ...{ id: "rocket", label: "Rocket", verb: "Fire" },
+    ...{ every: 1.2, lands: 0, reach: 32, wide: 0.08, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
+    gun: {
+      ...{ shot: "rocket", pellets: 1, spread: 0, box: 2, most: 8 },
+      again: { name: "2 rockets", price: 400 },
+    },
+  },
+  {
+    // A can of fuel is ten seconds of fire.
+    ...{ id: "flamer", label: "Flamer", verb: "Burn" },
+    ...{ every: 0.1, lands: 0, reach: 7.5, wide: 0.24, most: 6 },
+    ...{ people: 100, player: 2, car: 2.5, push: 3.4, hurts: true, breaks: false },
+    gun: {
+      ...{ shot: "flame", pellets: 1, spread: 0, box: 100, most: 300 },
+      again: { name: "Can of fuel", price: 80 },
+    },
+  },
+];
+export const FISTS = ARMS[0] as Arm;
+export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
+export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);
+/** What you have from the start (row 54). */
+export const OWN = [0, 1] as const;
+/** Seconds after a blow in which the next one still counts with it. */
+export const DAZED = 0.5;
+/** From this much on another player falls over. */
+export const FLOORS = 15;
+/** Metres round a shot in which people run away. */
+export const LOUD = 16;
+/**
+ * Weapons work in malls, shops and hotels (row 280). A game built on top of this one that does not want that
+ * puts it off here, and nothing else has to change.
+ */
+export const ARMS_INSIDE: boolean = true;
+
+/** Everything somebody has: for every weapon its bullets, and `NONE` when it is not theirs. */
+export type Gear = readonly number[];
+export const NONE = -1;
+export const START: Gear = ARMS.map((_, n) => ((OWN as readonly number[]).includes(n) ? 0 : NONE));

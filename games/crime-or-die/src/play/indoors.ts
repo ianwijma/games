@@ -8,13 +8,16 @@ import { ZONE_LABELS } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import type { Goods } from "../shops/kinds";
+import type { Effect, Goods } from "../shops/kinds";
 import { doorOf } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { armOf, numberOfArm } from "./arms";
+import { cureOf, Health, mealOf } from "./health";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
+import { type Find, isWeapon } from "./supplies";
 import { carOf, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
 
@@ -28,12 +31,20 @@ const POCKET = 250;
 const AWAKE = 60;
 /** The building of a floor, without the number of the floor. */
 const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
+/** What a gun shop sells that also lies on the street. */
+type Arms = Extract<Effect, Find>;
+const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
   /** Going by public transport. `travels.now` says where, when they do. */
   abstract readonly travels: Travels | null;
+  /** They get something of the street or of a gun shop. False when they have no use for it. */
+  abstract finds(what: Find): boolean;
+  /** Whether this gun is theirs. */
+  abstract has(what: Find): boolean;
   readonly near: Nearby;
+  readonly vitals = new Health();
   score = POCKET;
   /** How much the picture shakes. */
   shake = 0;
@@ -266,25 +277,34 @@ export abstract class Indoors {
     const { inside, hero } = this;
     const { vendor } = this.cart() ?? {};
     if (vendor) return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods };
-    if (this.hoist) return null;
+    if (this.hoist || hero.down > 0) return null;
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
       return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
     }
     const shop = inside?.tillAt(inside.toRoom(hero.x, hero.y));
     if (!shop) return null;
     const { title, kind } = shop;
-    return { shop: title.name, slogan: title.slogan, goods: kind.goods };
+    const goods = kind.goods.map((g) => this.forThem(g));
+    return { shop: title.name, slogan: title.slogan, goods };
+  }
+  /** Who has a weapon already gets what goes in it instead, or nothing. */
+  private forThem(g: Goods): Goods {
+    if (!isWeapon(g.does) || !this.has(g.does)) return g;
+    const { again } = armOf(numberOfArm(g.does)).gun ?? {};
+    return again ? { ...again, does: g.does } : { ...g, theirs: true };
   }
 
   /** Buys number so much of the shop they are in. False when they cannot pay for it. */
   buy(index: number): boolean {
     const wanted = this.offer()?.goods[index];
-    if (!wanted || wanted.price > this.score) return false;
+    if (!wanted || wanted.theirs || wanted.price > this.score) return false;
     if (wanted.does === "floor") {
       this.goTo(wanted.name);
       return true;
     }
     if (wanted.does === "room" && !this.rent()) return false;
+    // Nobody pays for bullets they cannot carry.
+    if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
     this.score -= wanted.price;
     this.town.pay(wanted.price);
     const { style, hero } = this;
@@ -297,8 +317,11 @@ export abstract class Indoors {
     else if (wanted.does === "shoes") style.shoes = 1.12;
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
     else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
+    else if (wanted.does === "snack") this.vitals.heal(mealOf(wanted.price));
+    else if (wanted.does === "cure") this.vitals.heal(cureOf(wanted.price));
+    else if (wanted.does === "vest") this.vitals.protect();
     if (wanted.does === "clothes" || wanted.does === "hair") this.town.dress(style.top, style.hair);
-    if (wanted.does === "bag" || wanted.does === "snack") this.bag.push(wanted.name);
+    if (wanted.does === "bag") this.bag.push(wanted.name);
     this.town.flash("money", hero.x, hero.y);
     return true;
   }

@@ -9,6 +9,7 @@ import type { Other } from "../draw/play";
 import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
+import { armOf } from "../play/arms";
 import { World } from "../play/world";
 import { hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
@@ -36,9 +37,15 @@ export const COLOURS: readonly Colour[] = [
   [255, 158, 200],
 ];
 
+/** Seconds after a shot that somebody still leans out of the window of their car. */
+const LEANS = 0.7;
+
 interface Mate {
   track: Track<Sample & Seen>;
   steps: number;
+  /** The last blow that was seen here, and when. */
+  blows: number;
+  since: number;
   shown: Other;
 }
 export type Frame = RealtimeFrame<Head, Snapshot, TownEvent>;
@@ -95,6 +102,7 @@ export class RoomPage {
     if (!mirror || !head || head.code === "") return;
     if (f.restored) this.forget();
     mirror.epoch = f.game?.worldEpoch ?? 0;
+    mirror.friendlyFire = head.friendly;
     const at = (tick: number) => head.start + tick * TICK;
     const { latest } = f;
     if (latest && latest.tick !== this.lastTick) {
@@ -154,13 +162,16 @@ export class RoomPage {
       if (!m) {
         const shown = {
           ...s,
+          id,
           name: "",
           colour: COLOURS[0] as Colour,
           top: null,
           hair: null,
           steps: 0,
+          blow: null,
+          leans: false,
         };
-        m = { track: new Track(), steps: 0, shown };
+        m = { track: new Track(), steps: 0, blows: s.blows, since: -9, shown };
         this.mates.set(id, m);
       }
       const p = head.players[id];
@@ -192,11 +203,33 @@ export class RoomPage {
       m.steps += b.v * passed;
       const own = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), dir: mixTurn(a.dir, b.dir, inside) };
       const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside) };
-      const { state, burns, shop, v, car } = b;
-      const now_ = { state, burns, shop, v, car, steps: m.steps };
+      const { state, burns, shop, v, car, health, left, arm, blows } = b;
+      // The message only says that there was one. From there it runs here.
+      if (blows !== m.blows) {
+        [m.blows, m.since] = [blows, now];
+        const { world } = this;
+        // Out of a car it comes from where that car is here. Which way: as it is now, not halfway there.
+        const ride = this.mirror?.numbered(car) ?? null;
+        const { x, y, h } = ride ?? { ...own, h: high.h };
+        if (shop === world.shop) world.fight.seen({ x, y, h, dir: b.dir }, arm, ride);
+        const { gun } = armOf(arm);
+        // In a shop every page lets its own people run.
+        const { inside } = world;
+        const loud = gun !== undefined && gun.shot !== "molotov";
+        if (inside && shop === inside.id && loud) inside.panic(inside.toRoom(own.x, own.y));
+      }
+      // A flame goes on between two messages.
+      const { every, gun } = armOf(arm);
+      const part = (now - m.since) / (gun?.shot === "flame" ? 0.22 : every);
+      const blow: Other["blow"] = part < 1 ? { part, side: blows % 2 === 1 ? 1 : -1 } : null;
+      // Fire hurts bit by bit, and a blow all at once.
+      if (m.shown.health - health >= 3) this.world.mess.flinch(m.shown);
+      const leans = car > 0 && now - m.since < LEANS;
+      const now_ = { state, burns, shop, v, car, health, left, arm, blow, leans, steps: m.steps };
       others.push(Object.assign(m.shown, own, high, now_));
     }
     this.view.others = others;
+    this.world.friends = others;
     this.view.draw(now * 1000);
   }
 

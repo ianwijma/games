@@ -49,7 +49,8 @@ function tracked() {
 async function open(players: number) {
   const { own, city } = tracked();
   const t = (await createRealtimeTable(own, { players })) as Table;
-  await t.run(must(t.sessions[0]).configure({ map: "One island", seed: "h" }));
+  const config = { map: "One island", seed: "h", friendly: true };
+  await t.run(must(t.sessions[0]).configure(config));
   await t.start();
   await t.advance(400);
   return { t, city };
@@ -57,7 +58,8 @@ async function open(players: number) {
 const idOf = (t: Table, i: number) => must(t.sessions[i]?.getSnapshot().me);
 const pose = (x: number, y: number, more: Partial<Pose> = {}): Pose => {
   const still = { h: 0, z: 0, dir: 0, v: 0, shop: 0, burns: false, sprays: false };
-  return { x, y, state: "walk", ...still, ...more };
+  const vitals = { health: 100, armour: 0, left: 0, arm: 0, blows: 0 };
+  return { x, y, state: "walk", ...still, ...vitals, ...more };
 };
 const says = (p: Pose, n = 1, r: Report[] = []): Controls => ({ ...NEUTRAL, p, n, r });
 
@@ -85,7 +87,8 @@ describe("the runtime", () => {
     for (const players of [1, 2]) {
       const { own, city } = tracked();
       const t = (await createRealtimeTable(own, { players, seed: players })) as Table;
-      await t.run(must(t.sessions[0]).configure({ map: "One island", seed: "" }));
+      const config = { map: "One island", seed: "", friendly: true };
+      await t.run(must(t.sessions[0]).configure(config));
       await t.start();
       await t.advance(400);
       const head = must(t.game(players - 1)).game;
@@ -166,6 +169,20 @@ describe("the runtime", () => {
     expect(before.time).toBeLessThan(time + 3);
   });
 
+  test("only the owner puts friendly fire off, and everybody hears it", async () => {
+    const { t, city } = await open(2);
+    const [ann, bo] = [0, 1].map((i) => must(t.sessions[i]).attach() as Handle);
+    expect(city().town.friendlyFire).toBe(true);
+    const answer = await t.run(must(bo).act({ type: "friendly", on: false }));
+    expect(answer.outcome).toBe("refused");
+    await t.advance(300);
+    expect(city().town.friendlyFire).toBe(true);
+    await t.run(must(ann).act({ type: "friendly", on: false }));
+    await t.advance(500);
+    expect(city().town.friendlyFire).toBe(false);
+    for (const i of [0, 1]) expect(must(t.game(i)).game.friendly, `player ${i}`).toBe(false);
+  });
+
   test("the head stays small, also with eight players", async () => {
     const { t } = await open(8);
     await t.advance(1000);
@@ -199,7 +216,7 @@ describe("a save", () => {
     };
     const { state, refused } = must(world.rejoin)(saved, fresh, { ...(ctx as object) } as never);
     expect(refused).toEqual([]);
-    const config = { map: "Old town", seed: "something else" };
+    const config = { map: "Old town", seed: "something else", friendly: true };
     const again = world.create({ config, seed: 5, save: state.world });
     expect(again.city.code).toBe(live.city.code);
     expect(again.time).toBeCloseTo(live.time, 5);
@@ -221,6 +238,10 @@ describe("a save", () => {
     const ctx = {} as never;
     // Also one from before cars were in it.
     expect(world.fromSave(good as never, ctx).head.code).toBe("ABCDEF");
+    // And from before friendly fire was a choice: then it was on.
+    expect(world.fromSave(good as never, ctx).head.friendly).toBe(true);
+    const off = { ...good, head: { ...head, friendly: false } };
+    expect(world.fromSave(off as never, ctx).head.friendly).toBe(false);
     const spot = { x: 1, y: 2, dir: 0, h: 0 };
     const state = { damage: 5, mends: 0, fuse: null, doused: false, trailer: null };
     const looks = { name: "merrow", colour: [1, 2, 3], dice: 0.5, from: "" };
@@ -248,6 +269,7 @@ describe("a save", () => {
       [],
       { head },
       { ...good, head: { ...head, start: "soon" } },
+      { ...good, head: { ...head, friendly: "maybe" } },
       { ...good, head: { ...head, players: { a: { name: 3 } } } },
       { ...good, world: { time: null, log: [], kept: {} } },
       { ...good, world: { time: 1, log: [["x"]], kept: {} } },

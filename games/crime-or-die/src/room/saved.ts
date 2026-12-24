@@ -4,6 +4,8 @@
  * (`LiveCity.load`), because that is no reason to lose a city.
  */
 import type { Rgb } from "../drive/vehicles";
+import { type Gear, START } from "../play/arms";
+import { isGear } from "./wire";
 
 /** Something small that is gone: its name, and where it stood. */
 export type Took = readonly [name: string, x: number, y: number];
@@ -15,6 +17,20 @@ export interface Kept {
   /** The number of the car they drove, or 0. And of the one they sat in while somebody else drove. */
   car: number;
   along: number;
+  /** From 0 to 100. Without health they were down. */
+  health: number;
+  armour: number;
+  /** What they have to hit and shoot with, and how many bullets. */
+  gear: Gear;
+}
+/** Money that somebody dropped. All the rest that lies on the street is there again by itself. */
+export interface SavedCash {
+  x: number;
+  y: number;
+  h: number;
+  much: number;
+  /** The shop it lies in, or 0. */
+  shop: number;
 }
 /** A loose car. It stands still: whoever drove it says where it is as soon as they are back. */
 export interface SavedCar {
@@ -55,6 +71,9 @@ export interface SavedWorld {
   traffic: [id: number, until: number][];
   /** Vehicles taken from a yard, and when. */
   yards: [name: string, when: number][];
+  cash: SavedCash[];
+  /** Where somebody picked something up, and in how many seconds there is something new. */
+  found: [part: string, seconds: number][];
 }
 
 /** The most small things, loose cars and taken vehicles that are believed. A town never has that many. */
@@ -81,6 +100,12 @@ export const paint = (v: unknown): Rgb => {
 const flag = (v: unknown): boolean => {
   if (typeof v !== "boolean") throw new Error("not a yes or no");
   return v;
+};
+/** Of a hundred. */
+const part = (v: unknown): number => {
+  const n = num(v, 100);
+  if (n < 0) throw new Error("less than nothing");
+  return n;
 };
 /** Two bytes on the wire. `least`: 0 when there can be none. */
 const handle = (v: unknown, least = 1): number => {
@@ -139,8 +164,19 @@ export function readWorld(raw: unknown): SavedWorld {
     const k = bag(one);
     // The first saves of the previews know nothing about cars, or only about who drove them.
     const [car, along] = [handle(k.car ?? 0, 0), handle(k.along ?? 0, 0)];
-    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car, along };
+    // Nor about health.
+    const [health, armour] = [part(k.health ?? 100), part(k.armour ?? 0)];
+    // Nor about weapons.
+    const gear = k.gear ?? START;
+    if (!isGear(gear)) throw new Error("bad gear");
+    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car, along, health, armour, gear };
   }
+  const cash = (v: unknown): SavedCash => {
+    const c = bag(v);
+    const much = num(c.much);
+    if (much < 0) throw new Error("less than nothing");
+    return { ...spot(c), h: num(c.h, HIGH), much, shop: num(c.shop ?? 0, 0xffffffff) };
+  };
   const taken = (v: unknown): [number, number] => {
     const [id, until] = pair(v);
     return [num(id, Number.MAX_SAFE_INTEGER), num(until)];
@@ -157,5 +193,7 @@ export function readWorld(raw: unknown): SavedWorld {
     trailers: list(raw.trailers ?? [], MOST_CARS, readTrailer),
     traffic: list(raw.traffic ?? [], MOST_TAKEN, taken),
     yards: list(raw.yards ?? [], MOST_TAKEN, yard),
+    cash: list(raw.cash ?? [], MOST_CARS, cash),
+    found: list(raw.found ?? [], MOST_TAKEN, yard),
   };
 }

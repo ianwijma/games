@@ -1444,8 +1444,25 @@ export class CityView {
     const { hero } = play;
     const at = play.focus();
     const { vx, vy } = at;
-    const short = ((reachOf(play) * numberOf(this.look, "play-distance")) / 100) * this.zoom;
+    // Who aims a gun sees where it goes: a bit from further away, and more of that side.
+    const watch = play.inside ? null : play.fight.watch;
+    // From a car they see far enough already.
+    const drives = carOf(hero) !== null;
+    const further = watch && !drives ? 1 + Math.min(0.25, watch.reach / 130) : 1;
+    const usual = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
+    const short = usual * this.zoom * further;
     const goal = short * Math.max(1, 1 / wide);
+    let [ax, ay] = [0, 0];
+    if (watch) {
+      const [c, s] = [Math.cos(watch.dir), Math.sin(watch.dir)];
+      // Metres to the edge of the screen on that side.
+      const edge = Math.min(
+        goal / 2 / Math.max(0.01, Math.abs(s)),
+        (goal * wide) / 2 / Math.max(0.01, Math.abs(c)),
+      );
+      const lead = Math.min(edge * (drives ? 0.28 : 0.5), Math.max(0, watch.reach - edge * 0.8));
+      [ax, ay] = [c * lead, s * lead];
+    }
     const { camera } = this;
     // Out quickly, in slowly, so a short brake does not make the picture jump.
     // Who turns the wheel wants to see it at once.
@@ -1455,14 +1472,15 @@ export class CityView {
     const speed = Math.hypot(vx, vy);
     // In a shop the camera hangs right above you, so no wall leans over the floor.
     // In a fast car you see mostly what comes.
-    const [most, more] = carOf(hero) ? [0.38, 0.75] : [0.12, 0.3];
+    // Both together, looking ahead and to where they shoot, may never push the car off the screen.
+    const [most, more] = drives ? [watch ? 0.24 : 0.38, 0.75] : [0.12, 0.3];
     const ahead = Math.min(short * most, speed * more);
     const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
     // To another shop or stop the camera jumps along, instead of flying over the whole city.
     const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;
     const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
-    camera.x += (at.x + vx * look - camera.x) * pull;
-    camera.y += (at.y + vy * look - camera.y) * pull;
+    camera.x += (at.x + vx * look + ax - camera.x) * pull;
+    camera.y += (at.y + vy * look + ay - camera.y) * pull;
     const { level } = play.travels ?? {};
     // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
     const low = Math.min(0, hero.h);
@@ -1605,7 +1623,10 @@ export class CityView {
     flow.hour = hour;
     flow.people.wet = this.sky.weather.rain;
     alive.dark = this.sky.dark;
+    alive.calm = look.lightning !== true || this.still;
     alive.gone = this.play?.taken ?? null;
+    alive.mess = this.play?.mess ?? null;
+    alive.shop = this.play?.inside ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
@@ -1615,7 +1636,7 @@ export class CityView {
         alive.level = this.levelOf(shop);
         const seen = (x: number, y: number) =>
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
-        if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
+        if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen, alive.mess);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

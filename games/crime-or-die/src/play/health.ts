@@ -1,0 +1,140 @@
+/**
+ * How somebody who plays is doing: their health and armour, what hurts how much, and what happens at zero.
+ * Every device knows this about its own player (docs/crime-or-die/weapons.md, "How it fits in"). No screen.
+ */
+
+/** As much as there can be, of health and of armour. */
+export const FULL = 100;
+/** Seconds a friend has to help them up, how long that takes, and how much health they get up with. */
+export const [HELP_WINDOW, HELP_TIME, HELPED] = [45, 3, 40];
+/** Seconds between giving up and waking up in the hospital. */
+export const HOSPITAL = 5;
+/** Seconds without a scratch before it gets better by itself, how much a second, and up to how much. */
+const [CALM, MENDS, MENDS_TO] = [8, 5, 50];
+/** Health a second for who burns. */
+export const BURNS = 5;
+
+/** Metres per second above which something begins to hurt, and what every one above that costs. */
+interface Pain {
+  from: number;
+  each: number;
+}
+export const PAIN = {
+  /** Something that drives hits them. At 50 km/h that is almost half of all they have. */
+  hit: { from: 2.5, each: 4 },
+  /** Thrown out of a car, or off a bike. */
+  thrown: { from: 3, each: 1.6 },
+  /** They jumped out of it themselves. */
+  jumped: { from: 4, each: 1.6 },
+  /** Down from somewhere: 7 metres per second is two and a half metres high. */
+  fall: { from: 7, each: 11 },
+  /** In flight against a wall or a car. */
+  wall: { from: 5, each: 2.5 },
+  /** Their own car runs into something. */
+  crash: { from: 9, each: 2.5 },
+} satisfies Record<string, Pain>;
+export const painOf = (what: keyof typeof PAIN, speed: number): number =>
+  Math.max(0, speed - PAIN[what].from) * PAIN[what].each;
+
+/** An explosion: right beside it nobody stands up again, at the edge it only throws them over. */
+export const painOfBlast = (far: number, reach: number): number =>
+  far >= reach ? 0 : 5 + 95 * (1 - far / reach);
+/** Their own car explodes with them in it. Only armour gets you through that. */
+export const OWN_BLAST = 120;
+/** Barbed wire. */
+export const BARBED = 4;
+
+/** How much a snack does, and something from the chemist. The expensive ones are bigger. */
+export const mealOf = (price: number): number => Math.min(60, 8 + price * 4);
+export const cureOf = (price: number): number => Math.min(FULL, 30 + price * 1.5);
+
+/**
+ * - up: on their feet, or at least able to get there.
+ * - down: cannot get up without help.
+ * - gone: on the way to the hospital.
+ */
+export type Condition = "up" | "down" | "gone";
+
+export class Health {
+  health = FULL;
+  armour = 0;
+  condition: Condition = "up";
+  /** Seconds left for help, or until they wake up. */
+  left = 0;
+  /** What it was the last time they got hurt, for who shows it: a number that only grows. */
+  blows = 0;
+  private calm = Number.POSITIVE_INFINITY;
+
+  /** Something hurts them. True when that was the last bit. */
+  hurt(much: number): boolean {
+    if (this.condition !== "up" || this.health <= 0 || much <= 0) return false;
+    this.calm = 0;
+    if (much >= 1) this.blows++;
+    // Armour goes first.
+    const caught = Math.min(this.armour, much);
+    this.armour -= caught;
+    this.health = Math.max(0, this.health - (much - caught));
+    return this.health <= 0;
+  }
+  /** Better, but never more than whole. False when they were whole already. */
+  heal(much: number): boolean {
+    if (this.condition !== "up" || this.health >= FULL) return false;
+    this.health = Math.min(FULL, this.health + much);
+    return true;
+  }
+  protect() {
+    this.armour = FULL;
+  }
+  /** They were here before. Coming back does not make anybody better, nor sooner. */
+  resume(health: number, armour: number) {
+    Object.assign(this, { health, armour, calm: 0 });
+    if (health <= 0) this.drop();
+  }
+
+  /** They cannot get up any more. `left`: seconds somebody has to help them. */
+  drop(left = HELP_WINDOW) {
+    Object.assign(this, { health: 0, condition: "down", left });
+  }
+  /** Nobody came, or they did not want to wait. */
+  leave() {
+    Object.assign(this, { health: 0, condition: "gone", left: HOSPITAL });
+  }
+  /** Somebody helped them up. */
+  rise() {
+    Object.assign(this, { health: HELPED, condition: "up", left: 0, calm: 0 });
+  }
+  /** They wake up in the hospital, as good as new. */
+  wake() {
+    Object.assign(this, { health: FULL, armour: 0, condition: "up", left: 0 });
+    this.calm = Number.POSITIVE_INFINITY;
+  }
+
+  /** Lets time pass. True at the moment that somebody's time is up. */
+  step(dt: number): boolean {
+    if (this.condition !== "up") {
+      const before = this.left;
+      this.left = Math.max(0, before - dt);
+      return before > 0 && this.left === 0;
+    }
+    this.calm += dt;
+    if (this.calm > CALM && this.health < MENDS_TO) {
+      this.health = Math.min(MENDS_TO, this.health + MENDS * dt);
+    }
+    return false;
+  }
+}
+
+/** Another player, for who could help them. */
+export interface Friend {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  h: number;
+  /** The shop they are in, as a number, or 0. */
+  shop: number;
+  /** "down" when they need help: see `PoseState`. */
+  state: string;
+}
+/** Metres from somebody who needs help to who can give it. */
+export const BESIDE = 1.8;

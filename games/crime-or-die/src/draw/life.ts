@@ -3,13 +3,16 @@
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
 import type { Garage } from "../play/garages";
+import type { Mess } from "../play/mess";
+import type { Inside } from "../shops/inside";
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import type { Walker } from "../traffic/people";
+import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
-import { drawPerson } from "./folk";
+import { drawPerson, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -88,13 +91,24 @@ export class Life {
   gone: ReadonlySet<string> | null = null;
   /** How much light the lamps give, from 0 at noon to 1 at night. */
   dark = 1;
+  /** Whoever looks does not want flashes. */
+  calm = false;
+  /** What crashes and blows leave behind, for who flinches now. */
+  mess: Mess | null = null;
   constructor(terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
     this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
   }
+  /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
+  shop: Pick<Inside, "covers"> | null = null;
+  /** How far the floor there lies above the ground: the tiles of a shop would hide what lies flat on it. */
+  floor(x: number, y: number): number {
+    return this.shop?.covers(x, y) ? 0.05 : 0;
+  }
   /** Where something at this height belongs. */
   layer(flow: Flow | null, x: number, y: number, h: number): Solids {
+    if (this.shop?.covers(x, y)) return this.inner;
     // In a car park building only what is on the floor you see, or on its ramp.
     if (this.garage?.holds(x, y)) {
       const { low, high } = this.storey;
@@ -162,7 +176,18 @@ export class Life {
         clock: now,
         plain,
         out: w.hurt,
+        flinch: this.mess?.flinching(w) ?? 0,
       };
+      if (w.state === "fight") {
+        const tool = toolOf(w.look);
+        // As fast as a player hits, however long they wait for the next one.
+        const at = (now - w.swungAt) / 0.4;
+        const blow = at >= 0 && at < 1 ? { part: at, side: w.swings % 2 ? 1 : -1 } : null;
+        const state = w.v > 0.4 ? "run" : "stand";
+        const layer = this.layer(flow, w.x, w.y, w.low);
+        drawPerson(layer, w.look, { ...pose, out: false, state, tool, blow } as Pose);
+        continue;
+      }
       const state =
         w.state === "fly" || w.state === "lie"
           ? w.state

@@ -95,6 +95,8 @@ describe("beside somebody who drives", () => {
     const names = { name: "", colour: [1, 2, 3], top: null, hair: null, steps: 0 } as const;
     const list = [0, 1].map((n) => ({
       ...names,
+      id: `p${n}`,
+      blow: null,
       ...((pages[0] as Page).others[n] as NonNullable<typeof seen>),
     }));
     expect(list.map((o) => rowOf(list, o, at(0)))).toEqual([0, 1]);

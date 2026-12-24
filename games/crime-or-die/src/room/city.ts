@@ -10,11 +10,16 @@
 import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type Box, hang, STEP } from "../drive/car";
+import { type Box, hang, STEP, speedOf } from "../drive/car";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
+import { ARMS, ARMS_INSIDE, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
+import { needsBullets } from "../play/fight";
+import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
-import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
+import type { Muzzle } from "../play/shots";
+import { type Drop, isWeapon } from "../play/supplies";
+import { BOOM, carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -57,6 +62,16 @@ export const POCKET = 250;
 const SEAT = 6;
 /** Seconds without a word from who drives, before somebody beside them can take the wheel. */
 const SILENT = 1;
+/** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
+const LUNGE = 8;
+/** Seconds that news from a slow phone can be on its way. */
+const LATE = 0.5;
+/** Seconds after a blow of a friend in which it is their fault that somebody goes down. */
+const BLAMED = 4;
+/** How many things that lie on the street somebody hears of. */
+const MOST_DROPS = 12;
+/** Somebody like this lies on the ground, or will in a moment. */
+const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
 const MOST_GONE = 50_000;
 
@@ -105,14 +120,23 @@ class Visitor implements Guest {
   load: Loose | null = null;
   /** Seconds since their device said something. */
   silent = 0;
+  /** How they are, as their device last said, and how often somebody helped them up. */
+  health: number;
+  armour: number;
+  helped = 0;
+  /** What they have to hit and shoot with, as their device last said. */
+  gear: Gear;
+  /** When a friend hit them last, on the clock of the town. */
+  beaten = Number.NEGATIVE_INFINITY;
 
   constructor(
     readonly id: string,
-    town: Town,
+    private readonly town: OpenTown,
     at: Kept,
   ) {
     this.near = town.stands.watch();
-    this.money = at.money;
+    [this.money, this.health, this.armour] = [at.money, at.health, at.armour];
+    this.gear = at.gear;
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
     const free = { car: null, rides: null, flails: false };
     this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
@@ -128,11 +152,44 @@ class Visitor implements Guest {
   // What touches them they find out themselves: their own device knows best where they are.
   struck(_b: Box, _vx: number, _vy: number) {}
   bumped(_hard: number) {}
-  blasted(_x: number, _y: number, _reach: number, car: Loose) {
-    if (carOf(this.hero) === car) Object.assign(this.hero, { car: null, rides: null });
+  blasted(_x: number, _y: number, _reach: number, car: Loose | null) {
+    const { hero } = this;
+    if (car && carOf(hero) === car) Object.assign(hero, { car: null, rides: null });
   }
+  harmed() {
+    this.beaten = this.town.now;
+  }
+  get shop(): number {
+    return this.pose?.shop ?? 0;
+  }
+  get fair(): boolean {
+    const { hero, away, health, rig, pose } = this;
+    if (!pose || carOf(hero) || away || hero.swims || rig?.crane) return false;
+    return hero.down <= 0 && health > 0;
+  }
+  mugged(much: number, vx: number, vy: number) {
+    // By nobody who plays, so no cash falls when this gets them down.
+    this.town.events.push({ k: "blow", to: this.id, by: "", much, vx: cm(vx), vy: cm(vy) });
+  }
+  glimpse(_from: Muzzle, _arm: number) {}
+  // Who stands in a shop only the pages know.
+  quake(_x: number, _y: number, _reach: number) {}
   earned(much: number) {
     this.money += much;
+  }
+  /** Two can walk over it at once, so the town says who has it. What it does is for their own device. */
+  takes({ what }: Drop): boolean {
+    const { health, armour, gear, pose, town, id } = this;
+    if (!pose || health <= 0) return false;
+    if (what === "health" && health >= FULL) return false;
+    if (what === "armour" && armour >= FULL) return false;
+    if (what === "bullets" && !needsBullets(gear)) return false;
+    if (isWeapon(what)) {
+      const number = numberOfArm(what);
+      if ((gear[number] ?? NONE) >= (armOf(number).gun?.most ?? 0)) return false;
+    }
+    town.events.push({ k: "got", to: id, what });
+    return true;
   }
 }
 
@@ -150,9 +207,24 @@ class OpenTown extends Town {
   protected override refOf(b: Body): string {
     return `b:${this.handle(b)}`;
   }
-  override show(s: Sight, car?: Loose) {
-    const own = { ...(this.by !== null && { by: this.by }), ...(car && { car: car.id }) };
-    this.events.push({ k: "see", s: rounded(s), ...own });
+  /** The shop they are in, or 0. */
+  where = 0;
+  override show(s: Sight, car?: Loose, of?: Guest) {
+    const whose = of instanceof Visitor && { of: of.id };
+    const own = { ...(this.by !== null && { by: this.by }), ...(car && { car: car.id }), ...whose };
+    const { where: shop } = this;
+    this.events.push({ k: "see", s: rounded(s), ...own, ...(shop !== 0 && { shop }) });
+  }
+  protected override crack({ x, y, h, dir }: Muzzle, arm: number) {
+    this.events.push({ k: "shot", x: cm(x), y: cm(y), h: cm(h), dir: turned(dir), arm });
+  }
+  override boom(x: number, y: number, shop: number, by: Guest | null) {
+    for (const g of this.guests) {
+      const near = g.shop === shop && Math.hypot(g.hero.x - x, g.hero.y - y) < BOOM;
+      if (by && g !== by && near) g.harmed();
+    }
+    const id = by instanceof Visitor ? by.id : "";
+    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y) });
   }
   /** Nobody looks here. Only who burns counts. */
   protected override dirty() {
@@ -196,6 +268,7 @@ export class LiveCity {
     this.town = new OpenTown(this.flow, (o) => this.handleOf(o));
     this.town.stands.took = (name, x, y) => this.log.push([name, x, y]);
     this.home = this.start();
+    this.town.supplies.home = this.home;
   }
 
   /** A number for something that moves, the same for as long as it is there. */
@@ -229,7 +302,8 @@ export class LiveCity {
     const n = this.guests.size;
     const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
     const spot = this.town.ground.pavement(this.home.x + beside, this.home.y + beside);
-    const fresh = { ...spot, money: POCKET, car: 0, along: 0 };
+    const whole = { health: FULL, armour: 0, gear: START };
+    const fresh = { ...spot, money: POCKET, car: 0, along: 0, ...whole };
     const visitor = new Visitor(id, this.town, kept ?? fresh);
     this.guests.set(id, visitor);
     this.town.guests.push(visitor);
@@ -261,7 +335,9 @@ export class LiveCity {
   keep(v: Visitor): Kept {
     const { car, rides } = v.hero;
     const { x, y } = rides ?? v.hero;
-    return { x: cm(x), y: cm(y), money: v.money, car: car?.id ?? 0, along: rides?.id ?? 0 };
+    const { money, health, armour, gear } = v;
+    const own = { money, health: cm(health), armour: cm(armour), gear };
+    return { x: cm(x), y: cm(y), ...own, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
   // --- A save ---
@@ -281,11 +357,17 @@ export class LiveCity {
       }),
       traffic: this.flow.away(),
       yards: [...this.flow.works.taken],
+      cash: town.supplies.all
+        .filter((d) => d.what === "cash")
+        .map(({ x, y, h, much, shop }) => ({ x: cm(x), y: cm(y), h: cm(h), much, shop })),
+      found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
     };
   }
   /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards }: SavedWorld) {
+  load({ log, kept, cars, trailers, traffic, yards, cash, found }: SavedWorld) {
     const { town, flow } = this;
+    town.supplies.keepAway(found);
+    for (const { x, y, h, much, shop } of cash) town.supplies.drop("cash", x, y, h, much, shop);
     for (const [name, x, y] of log) town.stands.gone(name, x, y);
     // Now they count as taken at this moment. When it really was says when a new one comes.
     for (const [name, when] of yards) flow.works.taken.set(name, when);
@@ -362,17 +444,30 @@ export class LiveCity {
       const number = c.n + i;
       if (number <= v.done) return;
       v.done = number;
-      this.town.by = v.id;
+      [this.town.by, this.town.where] = [v.id, v.shop];
       this.hear(v, r);
-      this.town.by = null;
+      [this.town.by, this.town.where] = [null, 0];
     });
-    const { p, w } = c;
+    const { p, w, g } = c;
+    if (g) v.gear = g;
     if (!p) return;
+    // A bottle makes no sound until it breaks.
+    const { gun } = armOf(p.arm);
+    const loud = gun !== undefined && gun.shot !== "molotov";
+    // Nor does anybody on the street hear what goes on in a shop.
+    if (loud && v.pose && v.pose.blows !== p.blows && p.shop === 0) this.town.bang(p.x, p.y);
+    const fell = p.state === "down" && v.pose?.state !== "down";
     v.pose = p;
-    v.away = p.state === "inside" || p.state === "ride" || p.state === "station";
+    // A friend did it, so what they had on them lies there, for anybody (rows 93 and 108).
+    if (fell && v.money > 0 && this.town.now - v.beaten < BLAMED) {
+      this.town.supplies.drop("cash", p.x, p.y, p.h, v.money, p.shop);
+      v.money = 0;
+    }
+    v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
+    [v.health, v.armour] = [p.health, p.armour];
     const { hero } = v;
     const [dx, dy] = [Math.cos(p.dir), Math.sin(p.dir)];
-    const lies = p.state === "lie" || p.state === "fly" || p.state === "flail";
+    const lies = LYING.has(p.state);
     Object.assign(hero, { x: p.x, y: p.y, h: p.h, z: p.z, dx, dy, v: p.v });
     Object.assign(hero, { down: lies ? 1 : 0, swims: p.state === "swim" });
     if (hero.rides) {
@@ -519,7 +614,7 @@ export class LiveCity {
       case "push": {
         const w = this.walker(v, r[1]);
         if (!w) return;
-        if (r[0] === "run") town.runDown(w, r[2], r[3], v);
+        if (r[0] === "run") town.runDown(w, r[2], r[3], v, r[4]);
         else town.knockDown(w, r[2], r[3], r[4]);
         return;
       }
@@ -576,7 +671,88 @@ export class LiveCity {
       }
       case "look":
         this.dressed?.(v.id, r[1], r[2]);
+        return;
+      case "help": {
+        const o = this.guests.get(r[1]);
+        // Two can help at once. For the second one there is nothing left to do.
+        if (!o || o === v || o.pose?.state !== "down") return;
+        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > BESIDE * 2) return;
+        o.helped = (o.helped + 1) & 255;
+        return;
+      }
+      case "punch": {
+        const w = this.walker(v, r[1]);
+        if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > this.reachOf(v)) return;
+        town.punch(w, r[2], r[3], r[4], v, r[5]);
+        return;
+      }
+      case "dent": {
+        const car = this.find(v, r[1]);
+        if (car) town.dent(car, r[2], r[3], r[4], v);
+        return;
+      }
+      case "strike": {
+        const [, to, much, vx, vy] = r;
+        const o = this.guests.get(to);
+        if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
+        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
+        o.beaten = town.now;
+        town.events.push({ k: "blow", to, by: v.id, much, vx, vy });
+        town.flash("shout", o.hero.x, o.hero.y);
+        return;
+      }
+      case "launch": {
+        const [, arm, x, y, h, dir, far] = r;
+        const own = armOf(arm);
+        // Only what they have, from where they are, and no further than it goes.
+        if ((v.gear[arm] ?? NONE) < 0) return;
+        if (Math.hypot(x - hero.x, y - hero.y) > this.armOf(v)) return;
+        const from = { x, y, h, dir };
+        const car = carOf(hero);
+        const goes = Math.min(far, own.reach + (car ? car.long / 2 : 0));
+        town.launch(v, arm, from, goes);
+        const what = { arm, far: goes, shop: v.shop, car: car?.id ?? 0 };
+        town.events.push({ k: "shell", by: v.id, ...what, ...from });
+        return;
+      }
+      case "inside": {
+        const [, shop, n, much, vx, vy, hurts, burns] = r;
+        // Who is there only the pages know, but it has to be the shop they are in.
+        if (!ARMS_INSIDE || shop === 0 || shop !== v.shop) return;
+        const down = town.tally(shop, n, much, v);
+        town.events.push({ k: "inside", by: v.id, shop, n, down, vx, vy, hurts, burns });
+        return;
+      }
+      case "torch": {
+        const w = this.walker(v, r[1]);
+        if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > this.reachOf(v)) return;
+        town.torch(w, r[2], r[3], v);
+        return;
+      }
+      case "light": {
+        const k = v.near.kerbs.find((o) => o.key === r[1] && o.what === "tree");
+        if (k) town.light(k);
+        return;
+      }
+      case "scald": {
+        const [, to, much] = r;
+        const o = this.guests.get(to);
+        if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
+        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
+        o.beaten = town.now;
+        town.events.push({ k: "burn", to, by: v.id, much });
+      }
     }
+  }
+  /** Metres from where somebody is here to where they were when they hit. In a fast car that is a lot more. */
+  private armOf({ hero }: Visitor): number {
+    const car = carOf(hero);
+    return LUNGE + (car ? car.long / 2 + speedOf(car) * LATE : 0);
+  }
+  /** Metres from somebody to what they can hit. They can have changed hands since, so the furthest counts. */
+  private reachOf(v: Visitor): number {
+    const own = ARMS.filter((_, n) => (v.gear[n] ?? NONE) >= 0);
+    return this.armOf(v) + Math.max(0, ...own.map((a) => a.reach));
   }
   /** Hears who changed their clothes. */
   dressed:
@@ -593,7 +769,8 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v?.pose) return null;
     const { rides } = v.hero;
-    const at = rides && { x: rides.x, y: rides.y, h: rides.h, dir: rides.dir };
+    // Which way they look stays: they can shoot out of the window.
+    const at = rides && { x: rides.x, y: rides.y, h: rides.h };
     return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0 };
   }
 
@@ -670,7 +847,9 @@ export class LiveCity {
       const at = this.handleOf(p);
       const state = p.state === "work" && flow.rescue.kneels(p) ? "kneel" : p.state;
       const look = looks("walkers", i, at) ? { look: p.look, hangs: p.hangs } : null;
-      const { low, z, v: speed, hurt } = p;
+      const { low, z, v: speed } = p;
+      // For who fights it is another one with every blow, so every page sees them swing.
+      const hurt = p.state === "fight" ? p.swings % 2 === 1 : p.hurt;
       const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
       return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
     });
@@ -683,9 +862,15 @@ export class LiveCity {
       for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
     }
     const trees = town.fires.filter((f) => f.tree && inside(f, 20));
+    /** On the street they hear of the street, and in a shop of that shop. */
+    const here = (o: { shop: number }) => o.shop === v.shop;
     return {
       ack: v.done,
       money: v.money,
+      health: v.health,
+      armour: v.armour,
+      helped: v.helped,
+      gear: v.gear,
       car: car?.id ?? 0,
       along: rides?.id ?? 0,
       load: load?.id ?? 0,
@@ -704,6 +889,10 @@ export class LiveCity {
         return [{ key, mine: rig === v.rig, turn, out, high }];
       }),
       missing: flow.stolen(),
+      drops: closest(town.supplies.all.filter(here), 4, MOST_DROPS),
+      pools: closest(town.shells.pools.filter(here), 6, MOST_DROPS).map((p) => {
+        return { x: p.x, y: p.y, h: p.h, left: p.left, mine: p.by === v };
+      }),
     };
   }
 

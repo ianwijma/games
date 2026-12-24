@@ -23,12 +23,13 @@ export function made(list: readonly Variant[], own: readonly ShopKind[], often: 
 const sell =
   (does: Effect) =>
   (name: string, price: number): Goods => ({ name, price, does });
-export const [snack, bag, drink, wear, shoes] = [
+export const [snack, bag, drink, wear, shoes, cure] = [
   sell("snack"),
   sell("bag"),
   sell("coffee"),
   sell("clothes"),
   sell("shoes"),
+  sell("cure"),
 ];
 export const WHITE: Rgb = [250, 250, 250];
 export const BLACK: Rgb = [20, 20, 24];

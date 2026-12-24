@@ -49,6 +49,12 @@ So the work is split.
 | `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys        |
 | `play/world.ts`       | One character in a town: walk, climb, swim, fall, drive, get in and out                             |
 | `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
+| `play/health.ts`      | Health and armour, what hurts how much, and being down                                              |
+| `play/arms.ts`        | Every weapon as data: how fast, how far, and what it does                                           |
+| `play/fight.ts`       | What somebody has in their hands, and on whom or what a blow lands                                  |
+| `play/shots.ts`       | The way of a bullet: straight on, until something stops it                                          |
+| `play/shells.ts`      | Rockets and burning bottles on their way, and the fire they leave                                   |
+| `play/supplies.ts`    | What lies on the street to pick up, and who has it                                                  |
 | `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
 | `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
 | `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
@@ -91,6 +97,35 @@ So the work is split.
 - **Riding along.** Walk up to a car that a friend drives, and you can get in: 4 in a car, 2 on a motorbike,
   nobody beside who drives a tractor. The owner's device says who fits, and where you are follows from the car.
   When the driver gets out, or their device is silent for a second, you can take the wheel.
+- **Health.** Your own device knows what hit you, so it keeps count and says it with every pose. Who helped a
+  friend up says that in a report. The owner's device checks that the friend was down and close by, and counts
+  how often somebody was helped. When that count goes up, their own device lets them stand. See
+  [weapons.md](weapons.md).
+- **Blows.** Who hits decides what they hit, on what they see, and reports it. The owner's device checks that it
+  was close by. It counts the blows somebody on the street took, and passes one on another player on as an event:
+  the device of who was hit takes the health. A pose says what is in your hands and counts your blows, so
+  everybody sees you swing.
+- **Shots** are the same reports as blows. What several bullets of one shot do to one target is one report. The
+  others draw the way of a bullet themselves, and the owner's device lets people run when the count goes up.
+- **What flies.** A rocket or a bottle is one report, and then one event for everybody. Every page lets it fly by
+  itself. The owner's device lets it fly too, and only that one says where it goes off and what it does. Fire on
+  the street comes with what is near, and each device burns its own player in it.
+- **Out of a car.** A shot counts from the middle of the car, or whoever aims would miss by as much as the window is
+  off. The picture lets it begin at the window. News from a fast car is old when it comes, so the owner's device
+  then believes hits from further away.
+- **Friendly fire** is in the head, so everybody and every save has it. The owner changes it with the only action
+  this game has. While it is off a page does not send blows on friends, and the owner's device refuses them too.
+- **People who hit back.** The owner's device moves them and says when a blow lands. Your own device takes the
+  health. What they fight with follows from their look, so it costs nothing on the wire. One bit that changes with
+  every blow lets each page show it.
+- **In a shop.** The people in a shop live on every page by themselves, because the owner's device knows no rooms.
+  But they never come or go, so number so much is the same person everywhere. Who hits one reports the shop and
+  the number, the owner's device counts and pays, and an event lets the same person fall on every page. A shop
+  is a number too. Blows, fire, bangs, sights and dropped cash go only to who is in the same one.
+- **Weapons and bullets.** Your own device counts them and says it with every pose. The town only remembers it,
+  for a reload and a save.
+- **Things to pick up.** The owner's device says what lies where and who walked over it, so two never get the
+  same one. It tells that player's device in an event, and that does what it is for. Money it counts itself.
 - **Cranes and forklifts.** Along with every pose goes where the hook hangs and what is on it. Your device
   moves both, the owner's device puts them there for everybody else. No reports, so nothing can get lost:
   what is not on the hook in the next pose is let go of, and falls. The owner's device says what it breaks.
@@ -158,7 +193,16 @@ is a phone of some years old. Nearly all of the hitch was working things out, no
 | Slowest 1%, 4 times slower                  | 166 ms | 27 ms |
 | Mean, 4 times slower                        | 9.3 ms | 5 ms  |
 
-The numbers of the iPhone with this version are still to come.
+And on the same iPhone, with the test that counts everything between two pictures:
+
+| Speed test on the iPhone    | Before, twice  | Now   |
+| --------------------------- | -------------- | ----- |
+| Average, frames a second    | 58 and 56      | 60    |
+| Slowest 1%, frames a second | 18 and 19      | 34    |
+| Longest picture             | 132 and 121 ms | 49 ms |
+
+"Heaps better and smoother", says the owner. What is left there (49 ms, against 15 on the desktop) is probably
+drawing and the browser: that is not looked into yet.
 
 What came out of it:
 
@@ -197,7 +241,6 @@ city from the same settings. So the city itself is kept too, as a [level file](#
 
 - After the owner reloads, people who still sat in a car that was hit are gone.
 - A save file opens on another device only while the map maker is still the same. The city is not in the file.
-- Who rides along cannot do anything yet. Shooting out of the window comes with the weapons (row 150).
 - A map made from a level file cannot be picked in the lobby.
 - A save remembers the last 50,000 small things that are gone. What went before those is back after a load.
 - "Go to" at the top is only for trying things out.

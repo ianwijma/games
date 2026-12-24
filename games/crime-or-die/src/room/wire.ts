@@ -7,7 +7,11 @@
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
  */
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
-import type { Sight } from "../play/town";
+import { type Gear, NONE } from "../play/arms";
+import type { Pool } from "../play/shells";
+import type { Muzzle } from "../play/shots";
+import { type Drop, FINDS, type Find } from "../play/supplies";
+import type { Shove, Sight } from "../play/town";
 import {
   ALLEY_FOLK,
   CREW,
@@ -42,6 +46,9 @@ export const POSES = [
   "station",
   // In a car that somebody else drives.
   "along",
+  // Cannot get up without help, and helps somebody up.
+  "down",
+  "help",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -59,6 +66,13 @@ export interface Pose {
   burns: boolean;
   /** The cannon of their fire engine is on. */
   sprays: boolean;
+  /** From 0 to 100, and seconds left for who is down. */
+  health: number;
+  armour: number;
+  left: number;
+  /** What is in their hands, by its number in `ARMS`, and a count that goes up with every blow. */
+  arm: number;
+  blows: number;
 }
 /** The car somebody drives, as their own device has it. */
 export interface Wheels {
@@ -113,6 +127,10 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
  * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
+ * - help: they helped this player up.
+ * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
+ * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
+ * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
  */
 export type Report =
   | ["in", string]
@@ -124,7 +142,7 @@ export type Report =
   | ["shove", string, vx: number, vy: number]
   /** Ran into a tram, and what that did to it. */
   | ["batter", string, much: number]
-  | ["run", number, vx: number, vy: number]
+  | ["run", number, vx: number, vy: number, blow: boolean | null]
   | ["push", number, vx: number, vy: number, soft: boolean]
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
   | ["gone"]
@@ -133,7 +151,18 @@ export type Report =
   | ["sell"]
   | ["pay", number]
   | ["mend", string]
-  | ["look", Rgb | null, Rgb | null];
+  | ["look", Rgb | null, Rgb | null]
+  | ["help", string]
+  | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
+  | ["dent" | "strike", string, much: number, vx: number, vy: number]
+  | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
+  | ["torch", number, dx: number, dy: number]
+  | ["light", string]
+  | ["scald", string, much: number]
+  | [
+      ...["inside", shop: number, n: number, much: number],
+      ...[vx: number, vy: number, hurts: boolean, burns: boolean],
+    ];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -141,6 +170,8 @@ export interface Controls {
   w: Wheels | null;
   /** Null: they work no crane, and nothing is on their forks. */
   k: Rig | null;
+  /** What they have to hit and shoot with, and how many bullets. Null: this device does not know yet. */
+  g: Gear | null;
   /** This device needs the file of the city: see `levels.ts`. */
   want: boolean;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
@@ -150,7 +181,7 @@ export interface Controls {
   r: Report[];
 }
 export const NEUTRAL: Controls = {
-  ...{ p: null, w: null, k: null, want: false },
+  ...{ p: null, w: null, k: null, g: null, want: false },
   ...{ see: [60, 40], n: 1, r: [] },
 };
 /** More than this is never waiting: older ones would be about a town that moved on. */
@@ -168,6 +199,7 @@ export function packControls(c: Controls): Controls {
     p: p && slim(p),
     w: w && { ...slim(w), trailer: w.trailer && slim(w.trailer) },
     k: k && { ...slim(k), load: k.load && slim(k.load) },
+    g: c.g,
     want: c.want,
     see: [Math.round(see[0]), Math.round(see[1])],
     n,
@@ -183,6 +215,14 @@ const num = (v: unknown, most: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most;
 const word = (v: unknown, most = 64): v is string => typeof v === "string" && v.length <= most;
 const flag = (v: unknown): v is boolean => typeof v === "boolean";
+/** Of a hundred. */
+const part = (v: unknown): v is number => num(v, 100) && v >= 0;
+const byte = (v: unknown): v is number => num(v, 255) && Number.isInteger(v) && v >= 0;
+/** A newer page can know more weapons than this one, but not hundreds. */
+export const isGear = (v: unknown): v is Gear =>
+  Array.isArray(v) &&
+  v.length <= 16 &&
+  v.every((n) => num(n, 9999) && Number.isInteger(n) && n >= NONE);
 const isRgb = (v: unknown): v is Rgb =>
   Array.isArray(v) && v.length === 3 && v.every((c) => num(c, 255) && c >= 0);
 
@@ -192,7 +232,11 @@ function readPose(v: unknown): Pose | null {
   if (!num(x, FAR) || !num(y, FAR) || !num(h, 200) || !num(z, 200)) return null;
   if (!num(dir, 1000) || !num(speed, FAST) || !num(shop, 0xffffffff)) return null;
   if (!POSES.includes(state as PoseState) || !flag(burns) || !flag(sprays)) return null;
-  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, burns, sprays };
+  const { health, armour, left, arm, blows } = v;
+  if (!part(health) || !part(armour) || !part(left)) return null;
+  if (!byte(arm) || !byte(blows)) return null;
+  const vitals = { health, armour, left, arm, blows };
+  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, burns, sprays, ...vitals };
 }
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
@@ -243,7 +287,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   pull: [text],
   shove: [text, speed, speed],
   batter: [text, (v) => num(v, 100) && v >= 0],
-  run: [handle, speed, speed],
+  run: [handle, speed, speed, (v) => v === null || flag(v)],
   push: [handle, speed, speed, flag],
   smash: [text, speed, speed],
   cart: [text, speed, speed],
@@ -255,6 +299,15 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   pay: [money],
   mend: [text],
   look: [paint, paint],
+  help: [(v) => word(v, 80)],
+  punch: [handle, part, speed, speed, flag],
+  dent: [text, part, speed, speed],
+  strike: [(v) => word(v, 80), part, speed, speed],
+  launch: [byte, at, at, (v) => num(v, 200), turn, part],
+  torch: [handle, speed, speed],
+  light: [text],
+  scald: [(v) => word(v, 80), part],
+  inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
 function isReport(v: unknown): v is Report {
   if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
@@ -277,7 +330,9 @@ export function parseControls(raw: unknown): Controls | null {
   }
   if (!num(n, 1e9) || !Number.isInteger(n) || n < 1) return null;
   if (!Array.isArray(r) || r.length > MOST_REPORTS || !r.every(isReport)) return null;
-  const own = { p: pose, w: wheels, k: rig, want: raw.want === true };
+  const g = raw.g ?? null;
+  if (g !== null && !isGear(g)) return null;
+  const own = { p: pose, w: wheels, k: rig, g, want: raw.want === true };
   return { ...own, see: [see[0] as number, see[1] as number], n, r };
 }
 
@@ -306,6 +361,12 @@ export function packSeats(list: readonly (Seen | null)[]): string {
     w.u8(s.v * 4);
     w.u16(s.car);
     w.u32(s.shop);
+    // Never 0 for somebody who still stands.
+    w.u8(Math.ceil(s.health));
+    w.u8(Math.ceil(s.armour));
+    w.u8(Math.ceil(s.left));
+    w.u8(s.arm);
+    w.u8(s.blows);
   }
   return w.text();
 }
@@ -321,8 +382,9 @@ export function readSeats(text: string): (Seen | null)[] {
     const flags = r.u8();
     const [x, y, h, z] = [r.i32() / 100, r.i32() / 100, r.i16() / 100, r.i16() / 100];
     const [dir, v, car, shop] = [r.turn16(), r.u8() / 4, r.u16(), r.u32()];
-    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0 };
-    out.push({ x, y, h, z, dir, v, state, car, shop, ...own });
+    const [health, armour, left, arm, blows] = [r.u8(), r.u8(), r.u8(), r.u8(), r.u8()];
+    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, health, armour, left };
+    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, arm, blows });
   }
   return out;
 }
@@ -346,7 +408,7 @@ const HEADS: Head[] = [
 /** A medic who kneels is one that works, but looks different. */
 const STATES = [
   ...(["walk", "stand", "wait", "cross", "dodge", "flee", "fly", "lie", "back", "work"] as const),
-  "kneel",
+  ...(["kneel", "fight"] as const),
 ] as const;
 export type FolkState = State | "kneel";
 
@@ -380,6 +442,7 @@ export interface NearWalker {
   dir: number;
   v: number;
   state: FolkState;
+  /** They stay down. For who fights: another one than before means another blow. */
   hurt: boolean;
   burns: boolean;
   look: { look: Look; hangs: boolean } | null;
@@ -430,6 +493,13 @@ export interface Near {
   /** The last report of this player that the town handled. */
   ack: number;
   money: number;
+  /** How they were when the town last heard. Only a page that just came in needs it. */
+  health: number;
+  armour: number;
+  /** How often somebody helped them up, up to 255 and then from 0 again. */
+  helped: number;
+  /** What they had to hit and shoot with. Also only for a page that just came in. */
+  gear: Gear;
   /**
    * The car the town has them in, or 0: at the wheel, or beside who drives. And what the town has on their
    * hook or their forks.
@@ -449,6 +519,10 @@ export interface Near {
   cranes: NearCrane[];
   /** Buses somebody drove off with, so their timetable does not count. */
   missing: { service: number; number: number }[];
+  /** What lies on the street to pick up. */
+  drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
+  /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
+  pools: (Pick<Pool, "x" | "y" | "h" | "left"> & { mine: boolean })[];
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -467,6 +541,11 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   const w = new Writer();
   w.u32(near.ack);
   w.i32(near.money);
+  w.u8(Math.ceil(near.health));
+  w.u8(Math.ceil(near.armour));
+  w.u8(near.helped);
+  w.u8(near.gear.length);
+  for (const n of near.gear) w.i16(n);
   w.u16(near.car);
   w.u16(near.along);
   w.u16(near.load);
@@ -555,6 +634,18 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   list(near.missing, most * 0.61, (m) => {
     w.u8(m.service);
     w.u8(m.number);
+  });
+  list(near.drops, most * 0.65, (d) => {
+    w.u16(d.id);
+    w.u8(FINDS.indexOf(d.what));
+    spot(d.x, d.y);
+    w.i8(d.h * 10);
+  });
+  list(near.pools, most * 0.69, (p) => {
+    spot(p.x, p.y);
+    w.i8(p.h * 10);
+    // Seven bits are enough for 7 seconds.
+    w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
   });
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
@@ -663,7 +754,10 @@ function readFolkLook(r: Reader): { look: Look; hangs: boolean } {
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {
   const r = new Reader(text);
-  const [ack, cash, car, along, load] = [r.u32(), r.i32(), r.u16(), r.u16(), r.u16()];
+  const [ack, cash] = [r.u32(), r.i32()];
+  const [health, armour, helped] = [r.u8(), r.u8(), r.u8()];
+  const gear: Gear = Array.from({ length: r.u8() }, () => r.i16());
+  const [car, along, load] = [r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
@@ -706,6 +800,16 @@ export function readNear(text: string): Near {
     return { key, mine: (bits & 128) > 0, turn: turn_, out, high };
   });
   const missing = list(() => ({ service: r.u8(), number: r.u8() }));
+  const drops = list(() => {
+    const [id, what] = [r.u16(), FINDS[r.u8()] ?? "crate"];
+    const [dx, dy] = spot();
+    return { id, what, x: dx, y: dy, h: r.i8() / 10 };
+  });
+  const pools = list(() => {
+    const [px, py] = spot();
+    const [h, bits] = [r.i8() / 10, r.u8()];
+    return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127 };
+  });
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
     const has = (bit: number) => (bits & bit) > 0;
@@ -729,8 +833,9 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
-  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing };
-  return { ack, money: cash, car, along, load, x, y, ...things };
+  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
+  const own = { ack, money: cash, health, armour, helped, gear, car, along, load };
+  return { ...own, x, y, ...things };
 }
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
@@ -744,14 +849,32 @@ export interface PlayerLook {
   hair: Rgb | null;
 }
 /**
- * - see: something to look at. `by`: who made it, and saw it already.
+ * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.
  * - took: small things that are gone. `at`: how many went before the first of these.
+ * - blow: `by` hit another player, and what that does is for the device of who was hit.
+ * - burn: `by` set another player on fire. The same.
+ * - shell: a rocket or a bottle is on its way. Every page lets it fly by itself. `car`: the one they shot it
+ *   out of, or 0.
+ * - inside: what a blow did to somebody in a shop, by their number there. boom: a rocket goes off in a shop.
+ * - shot: somebody who does not play shoots. Only to look at.
+ * - got: somebody picked something up. What it does is for their own device.
+ *
+ * `shop`: only for who is in there too.
  * - who: somebody joined, or looks different now. left: somebody is gone.
+ * - rules: the owner put friendly fire on or off.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
-  | { k: "see"; s: Sight; by?: string; car?: number }
+  | { k: "see"; s: Sight; by?: string; car?: number; of?: string; shop?: number }
   | { k: "took"; at: number; keys: string[] }
+  | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
+  | { k: "burn"; to: string; by: string; much: number }
+  | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
+  | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
+  | { k: "boom"; by: string; shop: number; x: number; y: number }
+  | ({ k: "shot"; arm: number } & Muzzle)
+  | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
+  | { k: "rules"; friendly: boolean }
   | { k: "city"; map: string; code: string; start: number };

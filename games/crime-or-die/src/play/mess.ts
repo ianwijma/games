@@ -56,6 +56,8 @@ interface Spot {
 /** Seconds a stain stays, a piece lies there, and that piece burns. */
 export const [STAIN_LIFE, WRECK_LIFE, WRECK_BURNS] = [45, 16, 7];
 const [MOST_STAINS, MOST_BITS] = [260, 110];
+/** Seconds somebody flinches after a blow. */
+export const FLINCH = 0.34;
 /** Metres of trail wheels leave once they are wet, and metres between two marks. */
 const [TRAIL, EVERY] = [16, 0.55];
 
@@ -105,6 +107,32 @@ export class Mess {
         size: 0.1 + this.roll() * 0.1,
       });
     }
+  }
+
+  /** A few drops, from a blow that does not knock them over. Just enough to see that it landed. */
+  nick(x: number, y: number, vx: number, vy: number) {
+    const v = Math.hypot(vx, vy) || 1;
+    for (let k = 0; k < 4; k++) {
+      const [on, aside] = [0.6 + this.roll() * 1.4, (this.roll() - 0.5) * 2.4];
+      const [ux, uy] = [vx / v, vy / v];
+      this.bit({
+        ...{ kind: "blood" as const, x, y, z: 1.35 },
+        ...{ vx: ux * on - uy * aside, vy: uy * on + ux * aside, vz: 0.8 + this.roll() * 1.2 },
+        size: 0.06 + this.roll() * 0.05,
+      });
+    }
+  }
+  /** Who was hit just now, and when. */
+  private readonly winces = new Map<object, number>();
+  /** Somebody flinches: for people on the street, in a shop, and whoever plays. */
+  flinch(who: object) {
+    if (this.winces.size > 60) this.winces.clear();
+    this.winces.set(who, this.now);
+  }
+  /** How much they flinch now: from 1 right after the blow to 0. */
+  flinching(who: object): number {
+    const t = this.now - (this.winces.get(who) ?? Number.NEGATIVE_INFINITY);
+    return t < FLINCH ? 1 - t / FLINCH : 0;
   }
 
   /** Somebody comes to rest: a small pool under them, once. */
@@ -210,6 +238,13 @@ export class Mess {
     this.poles.push({ x, y, dx: vx / v, dy: vy / v, since: this.now, down: false });
     if (this.poles.length > MOST_POLES) this.poles.shift();
     this.sparks(x, y, 0.4, 8);
+  }
+  /** A bullet hits something hard. */
+  ping(x: number, y: number, h: number) {
+    const before = this.floor;
+    this.floor = h;
+    this.sparks(x, y, 0.9, 3);
+    this.floor = before;
   }
   private sparks(x: number, y: number, z: number, count: number) {
     for (let k = 0; k < count; k++) {

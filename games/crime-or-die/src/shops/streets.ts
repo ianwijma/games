@@ -5,7 +5,7 @@
  * colours of its own.
  */
 import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kinds";
-import { bag, drink, snack, type Variant, wear } from "./variant";
+import { bag, cure, drink, snack, type Variant, wear } from "./variant";
 
 type Zones = ShopKind["zones"];
 /** Thing, rule, and either from-to or how full. Then the tone. */
@@ -165,7 +165,7 @@ const DAILY: Variant[] = [
       ["pills", "wall", [2, 4]],
       ["crates", "back", [2, 4]],
     ],
-    [bag("Bandage", 12), bag("Painkillers", 8), { name: "Hair dye", price: 10, does: "hair" }],
+    [cure("Bandage", 12), cure("Painkillers", 8), { name: "Hair dye", price: 10, does: "hair" }],
     tiles([222, 226, 232]),
   ),
   shop(
@@ -185,7 +185,7 @@ const DAILY: Variant[] = [
       ["aquarium", "wall", [1, 1]],
       ["plant", "corner", FEW],
     ],
-    [snack("Stitches", 80), bag("Sick note", 20), drink("Flu jab", 15)],
+    [cure("Stitches", 80), bag("Sick note", 20), drink("Flu jab", 15)],
     { ...tiles([210, 222, 218]), tones: [WHITE, [90, 160, 150], [190, 200, 210]] },
   ),
   shop(

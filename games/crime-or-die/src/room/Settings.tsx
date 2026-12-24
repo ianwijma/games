@@ -1,5 +1,5 @@
 "use client";
-/** The lobby: which kind of city, and its seed. */
+/** The lobby: which kind of city, its seed, and whether players can hurt each other. */
 import { useId } from "react";
 import { type Config, MAPS } from "./config";
 
@@ -49,6 +49,27 @@ export function Settings({
           The same seed gives the same city again.
         </span>
       </div>
+      <label className="switch" htmlFor={`${id}-friendly`}>
+        <input
+          id={`${id}-friendly`}
+          type="checkbox"
+          role="switch"
+          checked={config.friendly}
+          aria-checked={config.friendly}
+          aria-describedby={`${id}-friendly-hint`}
+          disabled={disabled}
+          onChange={(e) => onChange({ ...config, friendly: e.target.checked })}
+        />
+        <span className="switch-track" aria-hidden="true">
+          <span className="switch-knob" />
+        </span>
+        <span className="switch-text">
+          <span className="switch-name">Friendly fire</span>
+          <span id={`${id}-friendly-hint`} className="muted">
+            Players can hurt each other. You can still change it in the city.
+          </span>
+        </span>
+      </label>
     </div>
   );
 }

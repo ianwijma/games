@@ -33,6 +33,8 @@ export interface Head {
   code: string;
   /** Seconds on the clock of the city when the round began. */
   start: number;
+  /** Friendly fire: what players do to each other hurts. */
+  friendly: boolean;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
@@ -46,7 +48,8 @@ export interface Gone {
   /** The file of an old city, for a device that does not have it. */
   file: Incoming | null;
 }
-export type Action = { type: "none" };
+/** The owner puts friendly fire on or off during the round (row 48). */
+export type Action = { type: "friendly"; on: boolean };
 
 /** The hour a round begins. */
 const MORNING = 9;
@@ -62,7 +65,11 @@ function readHead(raw: unknown): Head {
     const looks = { top: maybe(p.top), hair: maybe(p.hair) };
     players[text(id, 80)] = { name: text(p.name, 64), money: num(p.money), ...looks };
   }
-  return { map: text(raw.map, 20_000), code: text(raw.code, 12), start: num(raw.start), players };
+  // A save of before there was a choice: it was on.
+  const { friendly = true } = raw;
+  if (typeof friendly !== "boolean") throw new Error("bad rule");
+  const map = { map: text(raw.map, 20_000), code: text(raw.code, 12), start: num(raw.start) };
+  return { ...map, friendly, players };
 }
 
 /** The map of a city, for every other device. */
@@ -98,8 +105,11 @@ export const game = defineRealtimeGame<
   approveJoiners: () => true,
   neutralControls: NEUTRAL,
   parseControls,
-  parseAction() {
-    throw new GameError("Nothing to do");
+  parseAction(raw) {
+    if (!isBag(raw) || raw.type !== "friendly" || typeof raw.on !== "boolean") {
+      throw new GameError("Nothing to do");
+    }
+    return { type: "friendly", on: raw.on };
   },
 
   setup({ players, config, random }) {
@@ -110,6 +120,7 @@ export const game = defineRealtimeGame<
       code: "",
       // In the morning, and a bit later every time, so the traffic is not the same in every round.
       start: momentAt(settings, MORNING) + random.int(60),
+      friendly: config.friendly,
       players: {},
     };
     for (const p of players) {
@@ -137,6 +148,7 @@ export const game = defineRealtimeGame<
       };
     }
     const from = city.log.length;
+    city.town.friendlyFire = head.friendly;
     for (const id of ctx.seats) city.join(id);
     city.step(
       inputs.map(({ player, controls, fresh }) => ({
@@ -157,8 +169,11 @@ export const game = defineRealtimeGame<
     city.seats = ctx.seats;
     scratch.seats = packSeats(ctx.seats.map((id) => city.seen(id)));
   },
-  action() {
-    throw new GameError("Nothing to do");
+  action(head, _scratch, actor, { on }, ctx) {
+    if (actor !== ctx.owner) throw new GameError("Only the owner can change this");
+    if (head.friendly === on) return;
+    head.friendly = on;
+    ctx.emit({ k: "rules", friendly: on });
   },
   playerJoined(head, _scratch, { id, name }, ctx) {
     const old = head.players[id];
@@ -178,6 +193,7 @@ export const game = defineRealtimeGame<
   snapshot: (_head, scratch) => ({ p: scratch.seats }),
   applyEvent(head, e) {
     if (e.k === "city") Object.assign(head, { map: e.map, code: e.code, start: e.start });
+    else if (e.k === "rules") head.friendly = e.friendly;
     else if (e.k === "who") {
       head.players[e.id] = { money: POCKET, ...head.players[e.id], ...e.p };
     }

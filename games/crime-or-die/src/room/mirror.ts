@@ -8,9 +8,21 @@ import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import type { Pad } from "../play/dealers";
 import type { Kerb, ParkedLook } from "../play/nearby";
-import { type Guest, type Hero, type Loose, lastsFor, standing, Town } from "../play/town";
+import type { Muzzle } from "../play/shots";
+import {
+  BOOM,
+  carOf,
+  type Guest,
+  type Hero,
+  type Loose,
+  lastsFor,
+  type Shove,
+  standing,
+  Town,
+} from "../play/town";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
+import type { Inside } from "../shops/inside";
 import type { Jet } from "../traffic/brigade";
 import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
 import { Line } from "../traffic/line";
@@ -185,8 +197,15 @@ const STRANGER: Guest = {
   holds: () => false,
   struck() {},
   blasted() {},
+  harmed() {},
+  quake() {},
+  mugged() {},
+  glimpse() {},
+  fair: false,
+  shop: 0,
   bumped() {},
   earned() {},
+  takes: () => false,
 };
 
 export class Mirror extends Town {
@@ -210,6 +229,8 @@ export class Mirror extends Town {
   private paid = 0;
   /** The last report about a seat beside somebody who drives. */
   private joined = 0;
+  /** How often somebody helped them up, as far as this page knows. */
+  private helped = 0;
   /** The car they drove after the last step, and the one they sat in beside the driver. */
   private wheel: Loose | null = null;
   private beside: Loose | null = null;
@@ -271,7 +292,7 @@ export class Mirror extends Town {
   controls(see: [number, number]): Controls {
     const { me } = this;
     if (!me) return { ...NEUTRAL, see, n: this.first, r: [...this.reports] };
-    const { hero, inside } = me;
+    const { hero, shop } = me;
     const { car } = hero;
     const state = poseOf(me);
     const level = me.travels?.level;
@@ -285,9 +306,14 @@ export class Mirror extends Town {
       dir: Math.atan2(hero.dy, hero.dx),
       v: hero.v,
       state,
-      shop: inside ? hashText(inside.unit.key) : 0,
+      shop,
       burns: this.mess.burns(hero),
       sprays: me.jet !== null,
+      health: me.vitals.health,
+      armour: me.vitals.armour,
+      left: me.vitals.left,
+      arm: me.fight.armed,
+      blows: me.fight.blows,
     };
     const t = car?.trailer;
     const wheels = car && {
@@ -309,7 +335,9 @@ export class Mirror extends Town {
     };
     // As long as it is not known which town listens, the numbers can be wrong. Then they wait here.
     const r = this.fresh ? [] : this.reports;
-    const own = { p: pose, w: wheels, k: this.rig(me), want: false };
+    // Before the town said what they had, this page would only take it away from them.
+    const g = this.arrives ? null : me.fight.gear;
+    const own = { p: pose, w: wheels, k: this.rig(me), g, want: false };
     return packControls({ ...own, see, n: this.first, r });
   }
   /** The crane they work, and what they lifted. */
@@ -351,8 +379,15 @@ export class Mirror extends Town {
         const own = me?.hero.car;
         if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
       }
+      // A reload does not make anybody better.
+      if (this.arrives) me?.comeBack(near.health, near.armour, near.gear);
       this.returns = this.arrives;
       this.arrives = false;
+      this.helped = near.helped;
+    }
+    if (near.helped !== this.helped) {
+      this.helped = near.helped;
+      me?.getUp();
     }
     this.renumber(near.ack);
     if (near.car === 0 && near.along === 0) this.returns = false;
@@ -386,6 +421,14 @@ export class Mirror extends Town {
     this.lifted(t, near);
     this.hangers(near.trailers);
     this.burning(near.fires);
+    const { all } = this.supplies;
+    // It only comes with what is on the street, or in the shop they are in.
+    const shop = me?.shop ?? 0;
+    all.splice(0, all.length, ...near.drops.map((d) => ({ ...d, much: 0, from: "", shop })));
+    const { pools } = this.shells;
+    const burns = near.pools.map(({ mine, ...p }) => ({ ...p, by: mine ? me : null, shop }));
+    pools.splice(0, pools.length, ...burns);
+    for (const p of pools) this.shells.over(p.x, p.y, 2);
     this.whose(near);
     this.seated(near);
   }
@@ -675,7 +718,24 @@ export class Mirror extends Town {
       }
       return;
     }
+    if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy);
+    if (e.k === "burn" && e.to === myself) this.me?.fight.scalded(e.much);
+    if (e.k === "shell" && e.by !== myself && this.me) {
+      const car = this.byId.get(e.car) ?? null;
+      this.shells.launch(null, e.arm, e, e.far, this.me.near, e.shop, car);
+    }
+    if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
+    if (e.k === "inside") this.within(e, myself);
+    if (e.k === "shot") this.me?.glimpse(e, e.arm);
+    if (e.k === "boom" && this.me?.shop === e.shop) {
+      this.shells.over(e.x, e.y, 5);
+      super.show({ kind: "blast", x: e.x, y: e.y, h: 0, size: BOOM });
+      if (this.friendlyFire || e.by === myself) this.me.blasted(e.x, e.y, BOOM, null, e.shop);
+      if (e.by === myself) this.me.quake(e.x, e.y, BOOM);
+    }
     if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
+    // Through the walls of a shop nobody sees anything.
+    if (e.shop !== undefined && e.shop !== this.me?.shop) return;
     const { me } = this;
     super.show(e.s);
     if (e.s.kind !== "blast" || !me) return;
@@ -683,7 +743,21 @@ export class Mirror extends Town {
     const car = e.car === undefined ? undefined : this.byId.get(e.car);
     if (car) Object.assign(car, { damage: 100, fuse: -2 });
     if (car && me.hero.car === car) this.wheel = null;
-    me.blasted(x, y, size, car ?? ({} as Loose));
+    this.shells.over(x, y, 8);
+    // The rocket of a friend, while friendly fire is off.
+    if (e.of !== undefined && e.of !== myself && !this.friendlyFire) return;
+    me.blasted(x, y, size, car ?? null);
+  }
+
+  /** Somebody in a shop was hit. Who did it saw it already, but not when several blows count as one. */
+  private within(e: Extract<TownEvent, { k: "inside" }>, myself: string | null) {
+    if (e.by === myself && !e.down) return;
+    // Also for a shop they only walk past: when they come in, the same people lie there.
+    for (const shop of this.me?.shops.values() ?? []) {
+      if (shop.id !== e.shop) continue;
+      if (shop === this.me?.inside) this.brawled(shop, e.n, e.down, e);
+      else if (e.down) shop.floor(e.n, e.vx, e.vy, e.hurts, false);
+    }
   }
 
   // --- Where everything is, for one picture ---
@@ -777,6 +851,11 @@ export class Mirror extends Town {
     [w.dx, w.dy, w.v] = [Math.cos(dir), Math.sin(dir), b.v];
     [w.z, w.low, w.hurt] = [mix(a.z, b.z, inside), mix(a.low, b.low, inside), b.hurt];
     [w.px, w.py, w.pz] = [w.x, w.y, w.z];
+    if (b.state === "fight" && b.hurt !== (w.swings % 2 === 1)) {
+      // Not the first time they are seen like that: only another one is a blow.
+      if (w.state === "fight") w.swungAt = now;
+      w.swings++;
+    }
     w.kneels = b.state === "kneel";
     w.state = b.state === "kneel" ? "work" : b.state;
     w.steps += b.v * passed;
@@ -829,7 +908,7 @@ export class Mirror extends Town {
     return { id: 0, track, own, since, off, was: 0, pushed: -9, made, ...nobody };
   }
   /** The loose car with this number in the town. */
-  numbered(id: number): Loose | null {
+  override numbered(id: number): Loose | null {
     return this.byId.get(id) ?? null;
   }
   /** What a loose car was before, as a hash of its name in the town. 0: nothing, or not known. */
@@ -868,6 +947,11 @@ export class Mirror extends Town {
   override hasSeat(car: Loose): boolean {
     const { driver = null, along = 0 } = this.cars.get(car) ?? {};
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
+  }
+  protected override holdsOthers(car: Loose, than: Guest): boolean {
+    if (carOf(than.hero) === car) return false;
+    const { driver = null, along = 0 } = this.cars.get(car) ?? {};
+    return driver !== null || along > 0;
   }
   override rideAlong(who: Guest, car: Loose) {
     this.returns = false;
@@ -939,10 +1023,16 @@ export class Mirror extends Town {
     f.pushed = this.now;
     this.send(["hit", this.refTo(b), x, y, dir % (Math.PI * 200), vx, vy, spin]);
   }
-  override runDown(w: Walker, vx: number, vy: number, by: Guest | null): boolean {
-    const counts = super.runDown(w, vx, vy, by);
+  override runDown(
+    w: Walker,
+    vx: number,
+    vy: number,
+    by: Guest | null,
+    blow: boolean | null = null,
+  ): boolean {
+    const counts = super.runDown(w, vx, vy, by, blow);
     if (w.state === "fly" && w instanceof Shown && w.own < this.shownAt) {
-      this.send(["run", w.id, vx, vy]);
+      this.send(["run", w.id, vx, vy, blow]);
       w.own = this.shownAt + 1;
     }
     return counts;
@@ -954,6 +1044,67 @@ export class Mirror extends Town {
       w.own = this.shownAt + 1;
     }
     return fell;
+  }
+  /** One that knocks somebody over does so at once. How many smaller ones they had, only the town knows. */
+  override punch(
+    w: Walker,
+    much: number,
+    vx: number,
+    vy: number,
+    by: Guest | null,
+    hurts: boolean,
+  ): boolean {
+    if (w.state === "fly" || w.state === "lie") return false;
+    if (much >= 100) {
+      this.runDown(w, vx, vy, by, hurts);
+      return true;
+    }
+    this.send(["punch", w.id, much, vx, vy, hurts]);
+    this.nick(w.x, w.y, vx, vy, w.low);
+    return false;
+  }
+  override dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
+    if (this.spares(car, by)) return;
+    super.dent(car, much, vx, vy, by);
+    this.send(["dent", this.refTo(car), much, vx, vy]);
+  }
+  /** The town counts the shots of everybody, and lets people run. */
+  override bang(_x: number, _y: number) {}
+  /** Here it only flies. What it does comes from the owner's device. */
+  override launch(by: Guest, arm: number, from: Muzzle, far: number) {
+    super.launch(by, arm, from, far);
+    const { x, y, h, dir } = from;
+    this.send(["launch", arm, x, y, h, dir, far]);
+  }
+  /** One that floors them does so at once. How many smaller ones they had, only the town knows. */
+  override brawl(inside: Inside, n: number, much: number, blow: Shove, _by: Guest) {
+    const p = inside.people[n];
+    if (!p || p.down > 0) return;
+    const { vx, vy, hurts, burns } = blow;
+    this.send(["inside", inside.id, n, much, vx, vy, hurts, burns]);
+    this.brawled(inside, n, much >= 100, blow);
+  }
+  /** What this page set on fire a moment ago. Once is enough for the town. */
+  private readonly lit = new Map<unknown, number>();
+  private once(what: unknown): boolean {
+    if ((this.lit.get(what) ?? Number.NEGATIVE_INFINITY) > this.now - 2) return false;
+    if (this.lit.size > 60) this.lit.clear();
+    this.lit.set(what, this.now);
+    return true;
+  }
+  override torch(w: Walker, dx: number, dy: number, _by: Guest | null) {
+    if (!this.once(w)) return;
+    this.mess.ignite(w, 0.6);
+    this.send(["torch", w.id, dx, dy]);
+  }
+  override light(tree: Kerb) {
+    if (this.once(tree.key)) this.send(["light", tree.key]);
+  }
+  override scald(friend: string, much: number) {
+    this.send(["scald", friend, much]);
+  }
+  override strike(friend: string, much: number, vx: number, vy: number) {
+    this.send(["strike", friend, much, vx, vy]);
   }
   override shove(car: Loose, vx: number, vy: number, by: Guest | null) {
     super.shove(car, vx, vy, by);
@@ -997,7 +1148,10 @@ export class Mirror extends Town {
     this.send(["mend", this.refTo(car)]);
   }
   override pay(price: number) {
-    this.paid = this.send(["pay", Math.round(price)]);
+    this.paid = this.send(["pay", Math.min(1e7, Math.round(price))]);
+  }
+  override helpUp(friend: string) {
+    this.send(["help", friend]);
   }
   override dress(top: Loose["colour"] | null, hair: Loose["colour"] | null) {
     this.send(["look", top, hair]);
@@ -1032,6 +1186,7 @@ export class Mirror extends Town {
     for (const [c, f] of [...this.cars]) {
       if (c !== car && f.own > this.shownAt && !this.isHeld(c)) this.roll(c);
     }
+    this.shells.step(false);
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];
@@ -1062,7 +1217,11 @@ export function poseOf(w: World): Pose["state"] {
   if (hero.car) return "drive";
   if (hero.rides) return "along";
   if (w.machines.run) return "crane";
+  // While they still fly they cannot be helped.
+  const moves = hero.z > 0 || hero.vz > 0 || Math.hypot(hero.vx, hero.vy) > 2;
+  if (w.vitals.condition === "down" && !moves) return "down";
   if (travels?.now) return travels.now.kind;
+  if (w.tending) return "help";
   if (w.inside) return "inside";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;

@@ -217,9 +217,21 @@ export interface Fixture {
   tone?: number;
 }
 
-/** `room`: the key of a hotel room. `floor`: the lift goes there. */
+/**
+ * `snack` and `cure`: better health, see `play/health.ts`. `vest`: armour. `room`: the key of a hotel room.
+ * `floor`: the lift goes there. `bullets` and every weapon by its name: see `play/arms.ts`.
+ */
 export type Effect =
   | "snack"
+  | "cure"
+  | "vest"
+  | "pistol"
+  | "smg"
+  | "shotgun"
+  | "molotov"
+  | "rocket"
+  | "flamer"
+  | "bullets"
   | "hair"
   | "clothes"
   | "shoes"
@@ -233,6 +245,8 @@ export interface Goods {
   price: number;
   /** What it does now. `bag`: you carry it, for when there is something to do with it. */
   does: Effect;
+  /** Whoever stands at the till has it already, and one is enough. */
+  theirs?: boolean;
 }
 
 export interface ShopKind {
@@ -334,10 +348,14 @@ const OWN: ShopKind[] = [
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
     goods: [
-      item("Pistol", 400),
-      item("Shotgun", 900),
-      item("Box of bullets", 60),
-      item("Vest", 350),
+      item("Pistol", 400, "pistol"),
+      item("Shotgun", 900, "shotgun"),
+      item("SMG", 1200, "smg"),
+      item("3 molotovs", 90, "molotov"),
+      item("Flamethrower", 1800, "flamer"),
+      item("Rocket launcher", 3500, "rocket"),
+      item("Box of bullets", 60, "bullets"),
+      item("Vest", 350, "vest"),
     ],
   },
   {
@@ -1408,7 +1426,11 @@ const OWN: ShopKind[] = [
       { thing: "crates", rule: "back", count: [2, 5] },
       { thing: "safe", rule: "back", count: [0, 1] },
     ],
-    goods: [item("First aid kit", 55), item("Painkillers", 9), item("Hair dye", 11, "hair")],
+    goods: [
+      item("First aid kit", 55, "cure"),
+      item("Painkillers", 9, "cure"),
+      item("Hair dye", 11, "hair"),
+    ],
   },
   {
     id: "liquor",

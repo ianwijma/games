@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SHOP_KINDS } from "../shops/kinds";
-import { SORTED, sortOf } from "../shops/sorts";
+import { GROUPS, SORTED, sortOf, WORDS } from "../shops/sorts";
+import type { Unit } from "../shops/units";
+import { placesOf } from "./places";
 import { Signpost } from "./signpost";
 
 const area = (name: string) => ({ name, zone: "Downtown", island: "Amber Sound" });
@@ -39,5 +41,20 @@ describe("the label that says where you are", () => {
     expect(SHOP_KINDS.filter((kind) => !sortOf({ kind })).map((k) => k.id)).toEqual([]);
     const ids = new Set(SHOP_KINDS.map((k) => k.id));
     expect([...SORTED].filter((id) => !ids.has(id))).toEqual([]);
+  });
+
+  test("in a list of places every shop is in one group, and what you visit most is at the top", () => {
+    const words = GROUPS.flatMap(([, sorts]) => sorts);
+    expect([...WORDS].filter((w) => !words.includes(w))).toEqual([]);
+    expect(words.filter((w) => !WORDS.has(w))).toEqual([]);
+    expect(new Set(words).size).toBe(words.length);
+    const one = { key: "mall:1", title: { name: "Loot", slogan: "" }, mall: { levels: 2 } } as Unit;
+    const groups = placesOf({ malls: [one], hotels: [{ ...one, key: "mall:2" }] });
+    expect(groups.slice(0, 3).map((g) => g.name)).toEqual(["Malls", "Closest hotels", "Guns"]);
+    expect(groups[0]?.places).toEqual([{ id: "mall:1", name: "Loot", sort: "2 floors" }]);
+    const places = groups.flatMap((g) => g.places.map((p) => p.id));
+    expect(new Set(places).size).toBe(places.length);
+    expect(SHOP_KINDS.filter((k) => !places.includes(k.id)).map((k) => k.id)).toEqual([]);
+    expect(groups.every((g) => g.places.length > 0)).toBe(true);
   });
 });

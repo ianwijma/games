@@ -3,7 +3,7 @@
  * open on a street, so whoever keeps to the pavement does not know them.
  */
 import type { Fixture, ShopKind } from "./kinds";
-import { bag, drink, snack, type Variant, WHITE } from "./variant";
+import { bag, cure, drink, snack, type Variant, WHITE } from "./variant";
 
 export const BACK: Variant[] = [
   {
@@ -114,7 +114,7 @@ export const BACK: Variant[] = [
       { thing: "freezer", rule: "back", count: [1, 2] },
     ] satisfies Fixture[],
     goods: [
-      snack("Six stitches, mostly straight", 40),
+      cure("Six stitches, mostly straight", 40),
       drink("Vitamin shot, unlabelled", 25),
       bag("Spare kidney, not yours", 2000),
     ],

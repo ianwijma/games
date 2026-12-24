@@ -594,7 +594,6 @@ body:has(.cod-play) * {
   z-index: 6;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -682,7 +681,12 @@ body:has(.cod-play) * {
   flex-wrap: wrap;
   align-items: end;
   justify-content: end;
+  margin-top: auto;
   padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+/* What is for sale lies right above it. */
+.cod-play:has(.cod-play-goods) footer {
+  margin-top: 0;
 }
 .cod-play p {
   display: grid;
@@ -720,7 +724,7 @@ body:has(.cod-play) * {
   position: relative;
   align-self: start;
   width: min(300px, calc(100% - 24px));
-  margin: 0 12px auto;
+  margin: 10px 12px 0;
   padding: 10px 12px;
   border-radius: 10px;
   background: rgb(18 20 26 / 0.86);
@@ -776,9 +780,20 @@ body:has(.cod-play) * {
   gap: 8px;
   align-self: start;
   width: min(270px, calc(100% - 140px));
+  /* A gun shop sells more than fits on a phone on its side. */
+  max-height: calc(100dvh - 270px);
   margin: auto 12px 0;
   padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
+}
+@media (max-height: 520px) {
+  .cod-play-goods {
+    grid-template-columns: 1fr 1fr;
+    width: min(480px, calc(100% - 260px));
+    max-height: calc(100dvh - 130px);
+  }
 }
 .cod-designer .cod-play-goods button {
   display: flex;
@@ -804,12 +819,382 @@ body:has(.cod-play) * {
 .cod-designer .cod-play .cod-play-main {
   width: 100px;
   height: 100px;
+  /* "Handbrake" only just fits. */
+  padding: 0;
   border-radius: 50%;
   touch-action: none;
 }
 .cod-designer .cod-play .cod-play-main:active {
   background: var(--amber);
   color: #241a08;
+}
+/* The button to hit with, and a stick to aim. The ring says how far it goes. */
+.cod-designer .cod-play .cod-play-hit {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  margin: 10px;
+  border: 3px solid #17101f;
+  color: #fff;
+  font-weight: 700;
+  outline: 3px dashed rgb(240 173 74 / 0.75);
+  outline-offset: 9px;
+}
+.cod-designer .cod-play .cod-play-hit:active {
+  color: #fff;
+}
+/* For who drives: the big one is the handbrake then. */
+.cod-designer .cod-play .cod-play-hit[data-small] {
+  width: 74px;
+  height: 74px;
+  margin: 8px;
+  font-size: 14px;
+  outline-offset: 5px;
+}
+.cod-play-hit[data-small] .cod-arm {
+  width: 28px;
+  height: 28px;
+}
+/* In a shop or on a platform there is nobody to hit. */
+.cod-play-hit[data-idle] {
+  opacity: 0.45;
+}
+.cod-play .cod-play-hit i {
+  inset: 50% auto auto 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgb(255 214 150 / 0.55);
+  opacity: 0;
+  transition: none;
+}
+.cod-play .cod-play-hit:active i {
+  opacity: 1;
+}
+.cod-arm {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  fill: #f0c9a0;
+  stroke: #17101f;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.cod-play-thumb {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: end;
+}
+/* While you choose, nothing else is in the middle of the screen. */
+.cod-play:has(.cod-wheel) :is(.cod-play-enter, .cod-play-found) {
+  visibility: hidden;
+}
+/* What is in your hands, above the button for something else. */
+.cod-play-hands {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.cod-ammo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border: 2px solid #5d5a78;
+  border-radius: 9px;
+  background: rgb(38 32 54 / 0.92);
+}
+.cod-ammo .cod-arm {
+  width: 28px;
+  height: 28px;
+}
+.cod-ammo b {
+  min-width: 3ch;
+  color: #fff2a8;
+  font-size: 22px;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cod-ammo[data-empty] {
+  border-color: #ff6a5e;
+}
+.cod-ammo[data-empty] b {
+  color: #ff8a7e;
+}
+.cod-ammo[data-empty][data-click] {
+  animation: cod-click 0.22s ease-out;
+}
+@keyframes cod-click {
+  25% {
+    translate: -5px 0;
+  }
+  75% {
+    translate: 5px 0;
+  }
+}
+.cod-designer .cod-play .cod-play-wheel {
+  display: grid;
+  place-items: center;
+  grid-auto-flow: column;
+  gap: 4px;
+  min-width: 60px;
+  min-height: 60px;
+  padding: 0 14px;
+  border-radius: 30px;
+  touch-action: none;
+}
+.cod-play-wheel svg {
+  width: 30px;
+  height: 30px;
+  fill: currentcolor;
+}
+/* Anywhere beside the wheel closes it. */
+.cod-designer .cod-play .cod-wheel-away {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  border-radius: 0;
+  background: rgb(10 6 18 / 0.35);
+}
+.cod-wheel {
+  position: fixed;
+  /* The thumb comes from the button below it, straight up. */
+  bottom: calc(188px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 314px;
+  height: 314px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(14 9 24 / 0.84);
+  translate: -50% 0;
+}
+@media (max-height: 520px) {
+  .cod-wheel {
+    top: 50%;
+    bottom: auto;
+    translate: -50% -50%;
+  }
+}
+.cod-wheel > * {
+  grid-area: 1 / 1;
+}
+.cod-play .cod-wheel strong {
+  color: #ffd76a;
+  font-size: 19px;
+}
+.cod-designer .cod-play .cod-wheel button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border: 3px solid #8d89a6;
+  border-radius: 50%;
+  background: #3a354c;
+}
+.cod-designer .cod-play .cod-wheel button[data-on] {
+  border-color: #ffd34d;
+  background: #5c4b14;
+}
+.cod-designer .cod-play .cod-wheel button:disabled {
+  border-color: #4a4660;
+  background: #1d1828;
+  opacity: 1;
+}
+.cod-wheel button:disabled .cod-arm {
+  opacity: 0.35;
+}
+.cod-wheel small {
+  position: absolute;
+  top: calc(100% + 1px);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px #000;
+}
+.cod-wheel button:disabled small {
+  color: #a7a1bb;
+}
+.cod-wheel button > b {
+  position: absolute;
+  top: -8px;
+  right: -10px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  color: #2a1c04;
+  background: #ffd76a;
+  font-size: 13px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.cod-lock {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  width: 22px;
+  height: 22px;
+  fill: #d9d3c6;
+  stroke: #17101f;
+  stroke-width: 1;
+}
+/* What you picked up, right below you. */
+.cod-play .cod-play-found {
+  position: absolute;
+  top: calc(50% + 34px);
+  left: 50%;
+  width: max-content;
+  padding: 4px 12px;
+  border-radius: 10px;
+  color: #fff2a8;
+  background: rgb(24 18 36 / 0.88);
+  font-size: 17px;
+  font-weight: 700;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: cod-enter 1.8s ease-out both;
+}
+/* Held to help somebody up: it fills as long as you hold it. */
+.cod-designer .cod-play :is(.cod-play-help, .cod-play-main[data-help]) {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  border-color: #ff6a5e;
+  background: #7a1f22;
+  color: #fff;
+  white-space: normal;
+}
+.cod-play :is(.cod-play-help, .cod-play-main) i {
+  position: absolute;
+  inset: 0;
+  background: #e0443e;
+  transform-origin: left bottom;
+  transition: scale 0.12s linear;
+}
+.cod-play :is(.cod-play-help, .cod-play-main) :is(span, kbd) {
+  position: relative;
+}
+/* Blue armour over red health in one bar. */
+.cod-vitals {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  align-self: start;
+  width: 190px;
+  margin: 0 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgb(24 18 36 / 0.82);
+}
+.cod-vitals meter {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cod-vitals svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: #f0544c;
+  stroke: #170f24;
+  stroke-width: 1.5;
+}
+.cod-vitals svg + svg {
+  fill: #5a5266;
+}
+.cod-vitals svg[data-armour] {
+  fill: #4c9bff;
+}
+.cod-vitals > span {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  border: 2px solid #0c0714;
+  border-radius: 3px;
+  background: #0c0714;
+}
+.cod-vitals :is(i, b) {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transition: scale 0.15s ease-out;
+}
+.cod-vitals i {
+  background: linear-gradient(#f0665c 35%, #cf3a36 35%);
+}
+.cod-vitals b {
+  background: linear-gradient(#83bcff 35%, #3f86e8 35%);
+  box-shadow: 2px 0 0 #dcecff;
+}
+/* The edge of the screen, for a moment after a blow, and for as long as little is left. */
+.cod-hurt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 48%, rgb(214 26 30 / 0.78) 115%);
+  opacity: 0;
+  animation: cod-hurt 0.6s ease-out;
+}
+.cod-hurt[data-low] {
+  opacity: 0.6;
+  animation: none;
+}
+@keyframes cod-hurt {
+  from {
+    opacity: 1;
+  }
+}
+/* You lie there, and this says for how long. */
+.cod-down {
+  position: absolute;
+  right: 0;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  align-items: center;
+  width: min(340px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 14px 18px;
+  border: 1px solid #ff6a5e;
+  border-radius: 14px;
+  background: rgb(38 14 24 / 0.92);
+}
+.cod-down time {
+  min-width: 2ch;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cod-down strong {
+  font-size: 21px;
+}
+.cod-down button {
+  grid-column: 1 / -1;
+}
+/* The name of the street would lie right over you. */
+.cod-play:has(.cod-down) .cod-play-enter {
+  display: none;
 }
 /* Which vehicle the camera stays with. */
 .cod-follow {

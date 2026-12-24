@@ -207,9 +207,9 @@ countryside, settings for everything new.
 - Nothing of chunk 3 is measured on a phone yet. Traffic takes about 0.2 ms a step
   on a fast desktop.
 - Boats cannot be stolen yet, and nobody drives in the harbour or on the airport.
-- In a shop you can only buy. Guns, armour and food do nothing yet, because there
-  is no fighting and no health. No holding up, no back door. Only malls have
-  upper floors.
+- In a shop you can only buy. Food, medicine and a vest work
+  ([weapons and health](weapons.md)), guns do nothing yet. No holding up. Only
+  malls have upper floors.
 - Where two wide roads fork at a small angle their lanes lie over each other. Cars
   that meet there squeeze past each other. Round the busiest junction that is about
   0.6% of all moments a car is looked at.
@@ -244,6 +244,7 @@ countryside, settings for everything new.
   study, so they are close to each game and not measured copies.
 - Speed tests on one iPhone: 59 fps on average, 23 fps in the slowest 1% and a
   longest frame of 90 ms (2026-12-23, map A7Y9W6), and 58, 18 and 132 ms a day
-  later with more in the city (map WR25MU). What caused those hiccups is found and
-  fixed: see [into the game](into-the-game.md#the-second-round-after-a-real-phone).
+  later with more in the city (map WR25MU). After the hiccups were found and fixed
+  it is 60, 34 and 49 ms on that same map: see
+  [into the game](into-the-game.md#the-second-round-after-a-real-phone).
   No Android phone and no older phone measured.
