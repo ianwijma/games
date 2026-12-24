@@ -43,7 +43,7 @@ import { Indoors } from "./indoors";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook } from "./nearby";
-import { POOL_HURTS } from "./shells";
+import { POOL, POOL_HURTS } from "./shells";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
 import {
   BODY,
@@ -210,6 +210,9 @@ export class World extends Indoors implements Guest {
   get away(): boolean {
     return this.inside !== null || Boolean(this.travels?.now);
   }
+  get shop(): number {
+    return this.inside?.id ?? 0;
+  }
   holds(car: Loose): boolean {
     return this.machines.has(car);
   }
@@ -248,16 +251,48 @@ export class World extends Indoors implements Guest {
   }
   /** Only the town has to know: see `LiveCity`. */
   harmed() {}
-  blasted(x: number, y: number, reach: number, car: Loose | null) {
+  quake(x: number, y: number, reach: number) {
+    const { inside, town } = this;
+    inside?.people.forEach((p, n) => {
+      const [px, py] = inside.toMap(p.a, p.b);
+      const [dx, dy] = [px - x, py - y];
+      const far = Math.hypot(dx, dy) || 1;
+      if (far >= reach || p.down > 0) return;
+      const push = 5 * (1 - far / reach) + 1.5;
+      const blow = { vx: (dx / far) * push, vy: (dy / far) * push, hurts: true };
+      town.brawl(inside, n, 100, { ...blow, burns: far < reach / 2 }, this);
+    });
+  }
+  /** Their own fire on the floor of the shop they are in: whoever stands in it burns. */
+  private smoulder() {
+    const { inside, town } = this;
+    if (!inside) return;
+    for (const p of town.shells.pools) {
+      if (p.shop !== inside.id) continue;
+      inside.panic(inside.toRoom(p.x, p.y));
+      if (p.by !== this) continue;
+      inside.people.forEach((q, n) => {
+        const [x, y] = inside.toMap(q.a, q.b);
+        const [dx, dy] = [x - p.x, y - p.y];
+        const far = Math.hypot(dx, dy) || 1;
+        if (far >= POOL || q.down > 0) return;
+        const blow = { vx: (dx / far) * 3, vy: (dy / far) * 3, hurts: true, burns: true };
+        town.brawl(inside, n, 100, blow, this);
+      });
+    }
+  }
+  blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0) {
     const { hero } = this;
     const own = car !== null && carOf(hero) === car;
     if (own) Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
-    if (carOf(hero) || this.away) return;
+    if (carOf(hero) || this.shop !== shop || this.travels?.now) return;
     const [dx, dy] = [hero.x - x, hero.y - y];
     const far = Math.hypot(dx, dy) || 1;
     if (far >= reach) return;
     const push = 18 - (far / reach) * 10;
-    this.knock((dx / far) * push, (dy / far) * push);
+    // Nobody flies through the wall of a shop.
+    if (shop !== 0) hero.down = Math.max(hero.down, 1.4);
+    else this.knock((dx / far) * push, (dy / far) * push);
     this.mess.ignite(hero, 5);
     this.hurt(own ? OWN_BLAST : painOfBlast(far, reach));
   }
@@ -310,8 +345,8 @@ export class World extends Indoors implements Guest {
     const { vitals, hero } = this;
     if (vitals.condition === "up") {
       if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP);
-      const walks = !carOf(hero) && !this.away && hero.z < 0.5;
-      if (walks && this.town.shells.holds(hero.x, hero.y, hero.h)) {
+      const walks = !carOf(hero) && !this.travels?.now && hero.z < 0.5;
+      if (walks && this.town.shells.holds(hero.x, hero.y, hero.h, this.shop)) {
         this.mess.ignite(hero, 2.5);
         this.hurt(POOL_HURTS * STEP);
       }
@@ -341,10 +376,9 @@ export class World extends Indoors implements Guest {
 
   /** The friend beside them who cannot get up alone. */
   patient(): Friend | null {
-    const { hero, vitals, inside, machines } = this;
+    const { hero, vitals, shop, machines } = this;
     if (carOf(hero) || hero.down > 0 || hero.z > 0 || hero.swims || machines.run) return null;
     if (vitals.condition !== "up" || this.travels?.now) return null;
-    const shop = inside ? hashText(inside.unit.key) : 0;
     let [best, least] = [null as Friend | null, BESIDE];
     for (const f of this.friends) {
       if (f.state !== "down" || f.shop !== shop || Math.abs(f.h - hero.h) > APART) continue;
@@ -822,6 +856,7 @@ export class World extends Indoors implements Guest {
     // On a platform or on board nothing on the street can touch them.
     else if (!this.tend(wish) && !this.travel(wish)) this.walk(wish);
     this.fight.step(wish);
+    this.smoulder();
     this.act(wish);
     this.bleed();
     this.mess.floor = 0;

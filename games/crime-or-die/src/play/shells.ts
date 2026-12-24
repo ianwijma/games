@@ -22,6 +22,8 @@ export interface Shell extends Muzzle {
   near: Nearby;
   /** Seconds since it came down. */
   rests: number;
+  /** The shop it flies through, or 0. There `far` is already where it stops: only that page knows the room. */
+  shop: number;
 }
 /** Where it is now, and how high above the ground it began. */
 export function spotOf(s: Shell): { x: number; y: number; z: number } {
@@ -39,6 +41,8 @@ export interface Pool {
   /** Seconds it still burns. */
   left: number;
   by: Guest | null;
+  /** The shop it burns in, or 0. */
+  shop: number;
 }
 /** Metres from its middle to its side, and seconds that it burns. */
 export const [POOL, POOL_BURNS] = [2.6, 7];
@@ -56,11 +60,11 @@ export class Shells {
   private ticks = 0;
   constructor(private readonly town: Town) {}
 
-  launch(by: Guest | null, arm: number, from: Muzzle, far: number, near: Nearby) {
+  launch(by: Guest | null, arm: number, from: Muzzle, far: number, near: Nearby, shop: number) {
     const { gun } = armOf(arm);
     if (gun?.shot !== "rocket" && gun?.shot !== "molotov") return;
     const { x, y, h, dir } = from;
-    this.all.push({ what: gun.shot, by, x, y, h, dir, far, gone: 0, near, rests: 0 });
+    this.all.push({ what: gun.shot, by, x, y, h, dir, far, gone: 0, near, rests: 0, shop });
   }
 
   /** One step of `STEP` seconds. `real`: this is the town itself, and not a page that only shows it. */
@@ -97,6 +101,7 @@ export class Shells {
 
   /** How far it has gone when something stops it in this step, or null. */
   private stops(s: Shell, from: number): number | null {
+    if (s.shop !== 0) return null;
     const { town } = this;
     const [x, y] = [s.x + Math.cos(s.dir) * from, s.y + Math.sin(s.dir) * from];
     const around = { near: s.near, flow: town.flow, loose: town.loose, town };
@@ -111,19 +116,22 @@ export class Shells {
     const { town } = this;
     const { x, y } = spotOf(s);
     if (s.what === "rocket") {
-      town.burst({ x, y, h: s.h }, ROCKET, s.by, null);
+      if (s.shop === 0) town.burst({ x, y, h: s.h }, ROCKET, s.by, null);
+      else town.boom(x, y, s.shop, s.by);
       return;
     }
-    this.pools.push({ x, y, h: s.h, left: POOL_BURNS, by: s.by });
+    this.pools.push({ x, y, h: s.h, left: POOL_BURNS, by: s.by, shop: s.shop });
     if (this.pools.length > MOST_POOLS) this.pools.shift();
+    if (s.shop !== 0) return;
     town.flash("glass", x, y);
     town.flow.people.alarm(x, y, 12);
     this.scorch(this.pools[this.pools.length - 1] as Pool);
   }
 
   /** Whether somebody stands in the fire here. */
-  holds(x: number, y: number, h: number): boolean {
-    return this.pools.some((p) => Math.abs(p.h - h) < 1 && Math.hypot(p.x - x, p.y - y) < POOL);
+  holds(x: number, y: number, h: number, shop: number): boolean {
+    const near = (p: Pool) => Math.abs(p.h - h) < 1 && Math.hypot(p.x - x, p.y - y) < POOL;
+    return this.pools.some((p) => p.shop === shop && near(p));
   }
   private burn() {
     const now = ++this.ticks % Math.round(EVERY / STEP) === 0;
@@ -138,12 +146,15 @@ export class Shells {
     const { town } = this;
     const near = (o: { x: number; y: number }, more = 0) =>
       Math.hypot(o.x - p.x, o.y - p.y) < POOL + more;
+    for (const g of town.guests) {
+      const { hero } = g;
+      const there = g.shop === p.shop && near(hero) && Math.abs(hero.h - p.h) < 1;
+      if (p.by && g !== p.by && there) g.harmed();
+    }
+    // The people in a shop burn on the page of who threw it: see `World`.
+    if (p.shop !== 0) return;
     for (const w of town.flow.people.walkers) {
       if (near(w) && Math.abs(w.low - p.h) < 1) town.torch(w, w.x - p.x, w.y - p.y, p.by);
-    }
-    for (const g of town.guests) {
-      const { hero, away } = g;
-      if (p.by && g !== p.by && !away && near(hero) && Math.abs(hero.h - p.h) < 1) g.harmed();
     }
     const kerbs = town.closest(p.x, p.y)?.guest.near.kerbs ?? [];
     for (const k of [...kerbs]) {

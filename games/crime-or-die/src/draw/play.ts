@@ -140,7 +140,7 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
     const k = old > 0.8 ? (1 - old) * 5 : 1;
     const [a, b] = [(t.long / 2) * k, (t.wide / 2) * k];
     const c = by(BLOOD, 1 - old * 0.45);
-    s.at(t.x, t.y, t.dx, t.dy, t.h).box([-a, a], [-b, b], [0.03, 0.05], c);
+    s.at(t.x, t.y, t.dx, t.dy, t.h + life.floor(t.x, t.y)).box([-a, a], [-b, b], [0.03, 0.05], c);
     // Without corners, so it looks like a puddle.
     if (t.wide > 0.5) s.box([-a * 0.7, a * 0.7], [-b * 1.35, b * 1.35], [0.03, 0.05], c);
   }
@@ -163,7 +163,7 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
   }
   for (const b of mess.bits) {
     s = life.layer(flow, b.x, b.y, b.h);
-    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), b.h);
+    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), b.h + life.floor(b.x, b.y));
     const r = b.size;
     if (b.kind === "blood") {
       o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
@@ -267,7 +267,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const share = Math.min(1, 7 / Math.max(1, young));
   for (const e of world.effects) {
     if (e.kind === "blast") drawBlast(life, flow, e, world.now, share, hero);
-    else small(s, e, world.now);
+    else small(life.shop?.covers(e.x, e.y) ? life.inner : s, e, world.now);
   }
   drawFinds(life, flow, world, clock);
   drawPools(life, flow, world, clock);
@@ -309,9 +309,20 @@ export function drawPlay(life: Life, world: World, clock: number) {
     traveller(life.solids, world, look, clock, up);
     return;
   }
+  const { armed, blow, arm } = world.fight;
+  const hits = blow && { part: blow.t / arm.every, side: blow.side };
+  const flinch = world.mess.flinching(hero);
+  /** What they do with their hands: where it goes, and the fire that comes out. */
+  const acts = (h: number) => {
+    drawAim(life, flow, world);
+    const from = blow && { x: hero.x, y: hero.y, h, dir: blow.dir };
+    if (from) drawFlame(life, flow, world, from, armed, clock);
+  };
   if (world.inside) {
     const up = world.between?.up ?? 0;
-    drawPerson(life.inner, look, { ...pose, z: 0.05 + up, clock, state });
+    const hands = { arm: armed, blow: hits, flinch };
+    drawPerson(life.inner, look, { ...pose, z: 0.05 + up, clock, state, ...hands });
+    acts(0);
     return;
   }
   if (hero.swims && world.flow.decks.over(hero.x, hero.y)) {
@@ -326,16 +337,11 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const { h } = hero;
   const z = h + (hero.swims ? -1.05 : hero.z + world.above);
   const part = world.climbPart;
-  const { armed, blow, arm } = world.fight;
-  const hits = blow && { part: blow.t / arm.every, side: blow.side };
-  const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch: world.mess.flinching(hero) };
+  const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch };
   const own: Pose = { ...pose, z, clock, state, ...hands };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
-  drawAim(life, flow, world);
-  if (blow) {
-    drawFlame(life, flow, world, { x: hero.x, y: hero.y, h, dir: blow.dir }, armed, clock);
-  }
+  acts(h);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
 }
 
@@ -379,7 +385,7 @@ const highOf = (world: World, o: Other) => o.h + heightAt(world.flow.city.terrai
 
 /** Whether whoever plays can see another player, or what they are in, from where they are. */
 export function sees(world: World, o: Other): boolean {
-  const shop = world.inside ? hashText(world.inside.unit.key) : 0;
+  const { shop } = world;
   if (o.shop !== 0 || shop !== 0) return o.shop === shop;
   const own = metroOf(world);
   const deep = (o.state === "station" || o.state === "ride") && o.h < DEEP;
@@ -472,6 +478,8 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     const over = 2.3 + Math.sin(clock * 3) * 0.12;
     if (o.shop !== 0) {
       drawPerson(life.inner, look, { ...pose, z: 0.05, state });
+      if (o.blow) drawFlame(life, flow, world, { ...o, h: 0 }, o.arm, clock);
+      if (o.burns) flames(life.inner.at(o.x, o.y, 1, 0), 0.5, 0.75, clock);
       if (o.state === "down") cross(life.inner.at(o.x, o.y), over);
       continue;
     }

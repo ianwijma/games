@@ -34,6 +34,7 @@ import {
   vehicleOf,
 } from "../drive/vehicles";
 import { type Cart, cartSize } from "../shops/carts";
+import type { Inside } from "../shops/inside";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
@@ -145,6 +146,8 @@ export interface Guest {
   readonly near: Nearby;
   /** In a shop or on a train: nothing on the street touches them. */
   readonly away: boolean;
+  /** The shop or the floor they are in, as a number (`Inside.id`), or 0 for the street. */
+  readonly shop: number;
   /** How much their picture shakes. */
   shake: number;
   /** Where they look: at themselves, or at the hook of the crane they work. */
@@ -153,10 +156,12 @@ export interface Guest {
   holds(car: Loose): boolean;
   /** Something that drives or falls touches them, with this speed. */
   struck(b: Box, vx: number, vy: number): void;
-  /** Something explodes here. `car` is what it was, or null. */
-  blasted(x: number, y: number, reach: number, car: Loose | null): void;
+  /** Something explodes here. `car` is what it was, or null. `shop`: where, 0 is the street. */
+  blasted(x: number, y: number, reach: number, car: Loose | null, shop?: number): void;
   /** The rocket or the fire of another player gets them. Not everything that explodes because of it. */
   harmed(): void;
+  /** Their own rocket goes off in the shop they are in. Only their page knows who stands there. */
+  quake(x: number, y: number, reach: number): void;
   /** Their own car hits something, so hard in metres per second. */
   bumped(hard: number): void;
   earned(much: number): void;
@@ -205,8 +210,17 @@ export const HIT = 2.5;
 const CANNON = 19;
 /** From this speed on, straight at it, a car goes through the wall of an upper floor. */
 const THROUGH = 9;
-/** Seconds after which somebody on the street feels a blow no more. */
-const FORGETS = 6;
+/** Seconds after which somebody feels a blow no more, and until the same person in a shop pays again. */
+const [FORGETS, PAYS_AGAIN] = [6, 20];
+/** Metres a rocket reaches between the walls of a shop. */
+export const BOOM = 7;
+/** Which way and how hard something hits somebody, whether they stay down for long, and whether they burn. */
+export interface Shove {
+  vx: number;
+  vy: number;
+  hurts: boolean;
+  burns: boolean;
+}
 export const BODY = 0.35;
 /** Loose cars for every player: the ones that stood still longest go, when nobody is close. */
 const MOST_LOOSE = 24;
@@ -1047,7 +1061,57 @@ export class Town {
   }
   /** Sends off a rocket or a burning bottle, `far` metres. */
   launch(by: Guest, arm: number, from: Muzzle, far: number) {
-    this.shells.launch(by, arm, from, far, by.near);
+    this.shells.launch(by, arm, from, far, by.near, by.shop);
+  }
+
+  // --- In a shop, on a floor of a mall, in a hotel ---
+
+  /** What people in shops took already, and when somebody was paid for them last. By the shop and their number. */
+  private readonly brawls = new Map<string, { bruises: number; struck: number; paid: number }>();
+  /** Counts a blow on somebody in a shop. True when they go down. The same one does not pay twice in a row. */
+  tally(shop: number, n: number, much: number, by: Guest): boolean {
+    const { now } = this;
+    if (this.brawls.size > 600) this.brawls.clear();
+    const key = `${shop}:${n}`;
+    const never = Number.NEGATIVE_INFINITY;
+    const own = this.brawls.get(key) ?? { bruises: 0, struck: never, paid: never };
+    this.brawls.set(key, own);
+    if (now - own.struck > FORGETS) own.bruises = 0;
+    [own.bruises, own.struck] = [own.bruises + much, now];
+    if (own.bruises < 100) return false;
+    own.bruises = 0;
+    if (now - own.paid > PAYS_AGAIN) {
+      own.paid = now;
+      this.earn(by, 25, by.hero.x, by.hero.y);
+    }
+    return true;
+  }
+  /** A blow, a bullet or fire on somebody in a shop. The people there live on every page by themselves. */
+  brawl(inside: Inside, n: number, much: number, blow: Shove, by: Guest) {
+    this.brawled(inside, n, this.tally(inside.id, n, much, by), blow);
+  }
+  /** Shows what it did to them. */
+  brawled(inside: Inside, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
+    const p = inside.people[n];
+    if (!p || p.down > 0) return;
+    const [x, y] = inside.toMap(p.a, p.b);
+    if (down) {
+      inside.floor(n, vx, vy, hurts, burns);
+      this.splash(x, y, vx, vy, 0);
+      // A pool under them, also when it is not the first time.
+      this.mess.gotUp(p);
+      if (hurts) this.mess.rests(p, x + vx * 0.2, y + vy * 0.2);
+      return;
+    }
+    inside.stagger(n, vx, vy);
+    this.nick(x, y, vx, vy, 0);
+    this.mess.flinch(p);
+  }
+  /** A rocket goes off in a shop. It stays between those walls. */
+  boom(x: number, y: number, shop: number, by: Guest | null) {
+    this.show({ kind: "blast", x, y, h: 0, size: BOOM });
+    for (const g of this.guests) if (g.shop === shop) g.blasted(x, y, BOOM, null, shop);
+    by?.quake(x, y, BOOM);
   }
   /** Who runs around on fire, until when, and who did it. */
   private readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
@@ -1366,7 +1430,8 @@ export class Town {
     };
     for (const g of this.guests) {
       g.blasted(x, y, pushes, car);
-      if (!car && by && g !== by && away(g.hero.x, g.hero.y)[2] < pushes) g.harmed();
+      const hit = !car && by && g !== by && !g.away;
+      if (hit && away(g.hero.x, g.hero.y)[2] < pushes) g.harmed();
     }
     // Parked cars and those in traffic come loose first, then all of them fly.
     for (const k of this.nearTo(x, y)?.kerbs ?? []) {

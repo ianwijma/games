@@ -11,7 +11,7 @@ import { type Gear, NONE } from "../play/arms";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
-import type { Sight } from "../play/town";
+import type { Shove, Sight } from "../play/town";
 import {
   ALLEY_FOLK,
   CREW,
@@ -130,6 +130,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - help: they helped this player up.
  * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
  * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
+ * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
  */
 export type Report =
   | ["in", string]
@@ -157,7 +158,11 @@ export type Report =
   | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
   | ["torch", number, dx: number, dy: number]
   | ["light", string]
-  | ["scald", string, much: number];
+  | ["scald", string, much: number]
+  | [
+      ...["inside", shop: number, n: number, much: number],
+      ...[vx: number, vy: number, hurts: boolean, burns: boolean],
+    ];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -302,6 +307,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   torch: [handle, speed, speed],
   light: [text],
   scald: [(v) => word(v, 80), part],
+  inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
 function isReport(v: unknown): v is Report {
   if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
@@ -514,8 +520,8 @@ export interface Near {
   missing: { service: number; number: number }[];
   /** What lies on the street to pick up. */
   drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
-  /** Fire on the street. */
-  pools: Pick<Pool, "x" | "y" | "h" | "left">[];
+  /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
+  pools: (Pick<Pool, "x" | "y" | "h" | "left"> & { mine: boolean })[];
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -637,7 +643,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   list(near.pools, most * 0.69, (p) => {
     spot(p.x, p.y);
     w.i8(p.h * 10);
-    w.u8(p.left * 20);
+    // Seven bits are enough for 7 seconds.
+    w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
   });
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
@@ -799,7 +806,8 @@ export function readNear(text: string): Near {
   });
   const pools = list(() => {
     const [px, py] = spot();
-    return { x: px, y: py, h: r.i8() / 10, left: r.u8() / 20 };
+    const [h, bits] = [r.i8() / 10, r.u8()];
+    return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127 };
   });
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
@@ -845,16 +853,21 @@ export interface PlayerLook {
  * - blow: `by` hit another player, and what that does is for the device of who was hit.
  * - burn: `by` set another player on fire. The same.
  * - shell: a rocket or a bottle is on its way. Every page lets it fly by itself.
+ * - inside: what a blow did to somebody in a shop, by their number there. boom: a rocket goes off in a shop.
  * - got: somebody picked something up. What it does is for their own device.
+ *
+ * `shop`: only for who is in there too.
  * - who: somebody joined, or looks different now. left: somebody is gone.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
-  | { k: "see"; s: Sight; by?: string; car?: number }
+  | { k: "see"; s: Sight; by?: string; car?: number; shop?: number }
   | { k: "took"; at: number; keys: string[] }
   | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
   | { k: "burn"; to: string; by: string; much: number }
-  | ({ k: "shell"; by: string; arm: number; far: number } & Muzzle)
+  | ({ k: "shell"; by: string; arm: number; far: number; shop: number } & Muzzle)
+  | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
+  | { k: "boom"; by: string; shop: number; x: number; y: number }
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }

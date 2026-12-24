@@ -244,8 +244,8 @@ describe("playing", () => {
         expect(world.buy(pistol)).toBe(false);
         expect(world.score).toBe(1000 - (goods[pistol]?.price ?? 0));
         expect(world.fight.arm.id).toBe("pistol");
-        // In a shop nobody shoots.
-        expect(world.fight.ready).toBe(false);
+        // It works right there (row 280).
+        expect(world.fight.ready).toBe(true);
       }
       const money = world.score;
       const cheap = world.offer()?.goods.findIndex((g) => g.price < 100) ?? 0;

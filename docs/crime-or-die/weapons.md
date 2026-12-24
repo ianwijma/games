@@ -141,6 +141,21 @@ What flies and what burns on the street is in `play/shells.ts`.
 - **Water** from a fire engine puts the fire on the street out.
 - **Grenades** are not there: a molotov and a grenade are one weapon in the design (row 65), and this one burns.
 
+## Weapons inside, as built
+
+All eight work in malls, shops and hotels too (row 280). One switch turns that off: `ARMS_INSIDE` in
+`play/arms.ts`. A test proves that the switch does it.
+
+- **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, after
+  something worse in 16, and then they run. No ambulance comes in.
+- **Whoever hears a shot runs**, as far away as the shop goes. Staff stays behind the counter.
+- **A bullet** stops at walls and tall shelves, and flies over a counter.
+- **A rocket** reaches 7 metres between the walls. Nobody outside or on another floor feels it.
+- **Money:** somebody inside pays once every 20 seconds at most.
+- **Your cash** lies in the shop when a friend's weapon got you down there.
+- **Not yet:** shelves, glass and counters do not break. On platforms, in trams and trains, in a lift and on an
+  escalator nobody can use a weapon.
+
 ## Things to pick up, as built
 
 They lie on the pavement, in about half of all parts of 80 by 80 metres, and always in the same places. Three
