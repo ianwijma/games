@@ -47,7 +47,7 @@ export interface Field {
   bytes?: boolean;
 }
 
-const strideOf = (fields: Field[]) =>
+export const strideOf = (fields: Field[]) =>
   fields.reduce((n, f) => n + (f.bytes ? f.size : f.size * 4), 0);
 
 function describe(gl: WebGL2RenderingContext, fields: Field[], perInstance: boolean) {
@@ -131,6 +131,8 @@ export interface Tile {
 
 /** The side of a tile in metres. A very big island gets bigger ones, not thousands of them. */
 export const tileSide = (size: number): number => Math.max(1000, size / 8);
+/** The same for what stands on the ground: that has many more triangles, so smaller tiles pay off. */
+export const boxSide = (size: number): number => Math.max(400, size / 16);
 
 /**
  * Sorts `count` things into tiles by where they are and works out one tile at a time. Every point
@@ -157,6 +159,39 @@ export function* tilesOf(
     for (const i of list) draw(out, i);
     if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), stride) };
   }
+}
+
+/** So many points of a mesh in a row, and the rectangle they lie in. */
+export interface Run {
+  first: number;
+  count: number;
+  bounds: Bounds;
+}
+/** Points in one run. More of them skips less, fewer costs more calls. */
+const RUN = 3 * 256;
+
+/**
+ * Cuts a mesh of triangles into runs, for flat things that lie over each other in the order they are drawn.
+ * Sorted into tiles that order would change. `deep`: at which byte of a point stands how many quarter metres
+ * it lies below the city. The shader pulls those towards the middle of the screen.
+ */
+export function runsOf(data: Uint8Array<ArrayBuffer>, stride: number, deep?: number): Run[] {
+  const out: Run[] = [];
+  const points = data.byteLength / stride;
+  for (let first = 0; first < points; first += RUN) {
+    const count = Math.min(RUN, points - first);
+    const part = data.subarray(first * stride, (first + count) * stride);
+    const b = boundsIn(part, stride);
+    let low = 0;
+    for (let i = deep ?? part.length; i < part.length; i += stride) {
+      low = Math.max(low, (part[i] as number) / 4);
+    }
+    // At most 0.7 times as deep, times how wide the lens is at its widest: 2.1. And a bit.
+    const more = 2 + low * 2.5;
+    const bounds = { x0: b.x0 - more, y0: b.y0 - more, x1: b.x1 + more, y1: b.y1 + more };
+    out.push({ first, count, bounds });
+  }
+  return out;
 }
 
 /** The rectangle round all points of a mesh. */

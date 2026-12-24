@@ -2,7 +2,7 @@
  * Coloured boxes and beams with a real height: cranes, containers, ships, the towers and cables of a
  * bridge. Everything is one box, stretched between two ends that may differ in height.
  */
-import { Packer } from "./gl";
+import { Packer, type Tile } from "./gl";
 
 export type Colour = readonly [number, number, number];
 
@@ -164,3 +164,37 @@ export class Solids {
 }
 
 export const SOLID_BYTES = 44;
+
+/** Metres that a shadow reaches at most, at any hour: see `lightAt`. It can fall onto the screen from outside. */
+const SHADOW = 45;
+
+/**
+ * Cuts boxes into square tiles, so those off the screen are not drawn. Each box goes to the tile of its
+ * middle, and in a tile they keep their order.
+ */
+export function* solidTiles(data: Uint8Array<ArrayBuffer>, side: number): Generator<Tile> {
+  const step = SOLID_BYTES / 4;
+  const all = new Float32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+  const tiles = new Map<number, number[]>();
+  for (let i = 0; i < all.length; i += step) {
+    const [x0, y0, x1, y1] = all.subarray(i, i + 4) as unknown as [number, number, number, number];
+    const key = Math.floor((x0 + x1) / 2 / side) * 65_536 + Math.floor((y0 + y1) / 2 / side);
+    const list = tiles.get(key);
+    if (list) list.push(i);
+    else tiles.set(key, [i]);
+  }
+  for (const list of tiles.values()) {
+    const own = new Uint8Array(list.length * SOLID_BYTES);
+    const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    list.forEach((i, k) => {
+      own.set(data.subarray(i * 4, i * 4 + SOLID_BYTES), k * SOLID_BYTES);
+      const more = (all[i + 8] as number) / 2 + SHADOW;
+      for (const at of [i, i + 2]) {
+        const [x, y] = [all[at] as number, all[at + 1] as number];
+        [b.x0, b.y0] = [Math.min(b.x0, x - more), Math.min(b.y0, y - more)];
+        [b.x1, b.y1] = [Math.max(b.x1, x + more), Math.max(b.y1, y + more)];
+      }
+    });
+    yield { data: own, bounds: b };
+  }
+}

@@ -40,8 +40,11 @@ import { putSign } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { cellOf } from "./sprites";
 
-/** Side of a square patch of small things, in metres. Patches off the screen are not drawn. */
-export const THING_PATCH = 250;
+/**
+ * Side of a square patch of small things, in metres. Patches off the screen are not drawn, and one where
+ * something breaks is made again: while somebody plays they see 45 to 105 m, so big ones cost much for nothing.
+ */
+export const THING_PATCH = 125;
 /** How far a shop awning hangs out, in metres. */
 const AWNING = 2;
 /** The skin of an awning. The others are in `Part`. */
