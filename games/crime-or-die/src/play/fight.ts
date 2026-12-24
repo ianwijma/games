@@ -220,6 +220,8 @@ export class Fight {
     const busy = hero.car !== null && wish.hand;
     if (wish.fire && !busy && this.rests === 0) this.begin(aim ?? this.facing());
     const { blow } = this;
+    // They turn on while they hit or shoot, and it goes where they aim when it lands (feedback 142).
+    if (blow && aim !== null) blow.dir = aim;
     // In a car they go on looking that way for a moment, so the others see it too.
     const dir = blow?.dir ?? aim ?? this.leans;
     if (dir !== null) [hero.dx, hero.dy] = [Math.cos(dir), Math.sin(dir)];

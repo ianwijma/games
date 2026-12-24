@@ -112,7 +112,8 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
 
 - **On a phone** pushing the red button aims, with dots on the street that turn red on somebody. Past the ring it
   shoots (row 147). A tap is one shot at whoever is in front of you. A thumb that is a little off still hits.
-- **On a desktop** you look at the mouse with a gun in your hands, and nothing helps you aim.
+- **On a desktop** you always look at the mouse when you are on foot, also while you hold the button, and nothing helps
+  you aim (feedback 142).
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
 - **Whoever hears a shot runs**, up to 16 metres away.
 - **The weapon wheel** opens when you swipe up on the button with the dots. Slide on to a weapon and lift your

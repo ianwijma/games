@@ -211,9 +211,8 @@ export function Play({
       const fire = s.held || s.tapped || m.down;
       s.tapped = false;
       let { aim } = s;
-      // With a gun they always look at the mouse, otherwise only when they hit. Who drives looks at the road.
-      const looks = world.fight.arm.gun !== undefined && !world.hero.car;
-      const exact = m.here && (m.down || looks || performance.now() < m.until);
+      // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot.
+      const exact = m.here && (m.down || !world.hero.car || performance.now() < m.until);
       let far = Number.POSITIVE_INFINITY;
       if (exact) {
         const { x: hx, y: hy } = world.hero;

@@ -476,11 +476,13 @@ export class World extends Indoors implements Guest {
       if (panel.kind.climb === 0) continue;
       const [qx, qy] = pushOut(panel, hero.x, hero.y, BODY * 0.8 + 0.45);
       if (qx === hero.x && qy === hero.y) continue;
-      // They have to look at it, not walk along it.
+      // They have to look at it or walk against it, not along it. With a mouse those are two different things.
       const [nx, ny] = [-Math.sin(panel.dir), Math.cos(panel.dir)];
-      const at = hero.dx * nx + hero.dy * ny;
       const side = (hero.x - panel.x) * nx + (hero.y - panel.y) * ny;
-      if (Math.abs(at) < 0.5 || at * side > 0) continue;
+      const at = [this.goes, [hero.dx, hero.dy] as const]
+        .map(([dx, dy]) => dx * nx + dy * ny)
+        .find((d) => Math.abs(d) >= 0.5 && d * side <= 0);
+      if (at === undefined) continue;
       return { panel, nx: nx * Math.sign(at), ny: ny * Math.sign(at) };
     }
     return null;
@@ -1035,8 +1037,8 @@ export class World extends Indoors implements Guest {
     const drop = hero.h - f.z;
     hero.h = f.z;
     if (drop > 0.6) {
-      // Over the edge.
-      const [vx, vy] = [hero.dx * hero.v, hero.dy * hero.v];
+      // Over the edge, the way they walk.
+      const [vx, vy] = [this.goes[0] * hero.v, this.goes[1] * hero.v];
       Object.assign(hero, { z: drop, vz: 0, vx, vy, down: 0 });
       return;
     }
