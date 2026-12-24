@@ -80,6 +80,26 @@ describe("lobby settings: the seed (d160)", () => {
     expect(onChange).toHaveBeenCalledWith({ seed: 1111, seedTyped: false });
   });
 
+  it("beside a World part the seed belongs to the world: opening it again draws no other one", () => {
+    const onChange = vi.fn();
+    const show = (config: Config) =>
+      act(() =>
+        root.render(
+          <Settings
+            config={config}
+            onChange={onChange}
+            disabled={false}
+            roomMeta={{ saveBytes: null }}
+          />,
+        ),
+      );
+    show({ seed: 5 });
+    expect(onChange).not.toHaveBeenCalled();
+    // A new world has none yet.
+    show({});
+    expect(onChange).toHaveBeenCalledWith({ seed: 1111 });
+  });
+
   it("a guest who becomes the owner keeps the seed everyone saw; with none it draws", () => {
     const onChange = vi.fn();
     const render = (c: Config, disabled: boolean) =>

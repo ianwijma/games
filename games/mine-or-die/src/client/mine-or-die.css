@@ -2237,6 +2237,32 @@ body:has(.mod-joinbar) .join-banner:not(.mod-joinbar) {
   cursor: default;
 }
 
+/* The small map in the lobby. While another one is made the old one stays, but paler. */
+.mod-lobby-map {
+  position: relative;
+  width: min(100%, 360px);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 2px solid var(--paper-edge);
+  border-radius: 12px;
+  background: #17181c;
+}
+.mod-lobby-map canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+.mod-lobby-map[data-old] canvas {
+  opacity: 0.35;
+}
+.mod-lobby-map figcaption {
+  position: absolute;
+  inset: auto 10px 10px;
+  width: fit-content;
+  margin: 0 auto;
+}
+
 /* The characters to choose from: a short list that scrolls inside itself. */
 .mod-pick-list {
   display: flex;
