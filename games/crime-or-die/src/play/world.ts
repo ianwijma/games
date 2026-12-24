@@ -21,7 +21,7 @@ import { WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
-import { ARMS, type Gear } from "./arms";
+import { ARMS, type Gear, threatOf } from "./arms";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
 import type { Garage, Garages } from "./garages";
@@ -39,7 +39,7 @@ import {
   painOfBlast,
 } from "./health";
 import { APART } from "./height";
-import { Indoors } from "./indoors";
+import { type Before, Indoors } from "./indoors";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
@@ -252,6 +252,9 @@ export class World extends Indoors implements Guest {
   }
   /** Only the town has to know: see `LiveCity`. */
   harmed() {}
+  get threat(): number {
+    return threatOf(this.fight.armed);
+  }
   get fair(): boolean {
     const { hero, vitals } = this;
     if (carOf(hero) || this.away || hero.swims || this.machines.run) return false;
@@ -473,11 +476,13 @@ export class World extends Indoors implements Guest {
       if (panel.kind.climb === 0) continue;
       const [qx, qy] = pushOut(panel, hero.x, hero.y, BODY * 0.8 + 0.45);
       if (qx === hero.x && qy === hero.y) continue;
-      // They have to look at it, not walk along it.
+      // They have to look at it or walk against it, not along it. With a mouse those are two different things.
       const [nx, ny] = [-Math.sin(panel.dir), Math.cos(panel.dir)];
-      const at = hero.dx * nx + hero.dy * ny;
       const side = (hero.x - panel.x) * nx + (hero.y - panel.y) * ny;
-      if (Math.abs(at) < 0.5 || at * side > 0) continue;
+      const at = [this.goes, [hero.dx, hero.dy] as const]
+        .map(([dx, dy]) => dx * nx + dy * ny)
+        .find((d) => Math.abs(d) >= 0.5 && d * side <= 0);
+      if (at === undefined) continue;
       return { panel, nx: nx * Math.sign(at), ny: ny * Math.sign(at) };
     }
     return null;
@@ -527,23 +532,32 @@ export class World extends Indoors implements Guest {
 
   // --- Straight to a place, to try it ---
 
-  /** Puts them on the airport, beside the stand where a plane leaves or lands next. */
-  visitAirport(): boolean {
+  /** Puts them on the pavement that is the closest to a spot. */
+  visitPavement(x: number, y: number): boolean {
+    this.send({ ...this.town.ground.pavement(x, y), h: 0, z: 0 });
+    return true;
+  }
+  /** On the closest airport, beside the stand where a plane leaves or lands next. */
+  airportSpot(): Before | null {
     const { x, y } = this.hero;
     const far = (f: { ax: number; ay: number }) => Math.hypot(f.ax - x, f.ay - y);
     const { islands } = this.flow.city;
     const [field] = islands.flatMap((i) => i.airfields).sort((a, b) => far(a) - far(b));
     const gate = field?.gates[0];
-    if (!field || !gate) return false;
+    if (!field || !gate) return null;
     const [back, aside] = field.small ? [4, 9] : [16, 25];
-    this.send({
+    return {
       x: gate.x - gate.dx * back - gate.dy * aside,
       y: gate.y - gate.dy * back + gate.dx * aside,
       dx: gate.dy,
       dy: -gate.dx,
-      h: 0,
-    });
-    return true;
+    };
+  }
+  /** Puts them there. */
+  visitAirport(): boolean {
+    const to = this.airportSpot();
+    if (to) this.send({ ...to, h: 0 });
+    return to !== null;
   }
   /** Puts them in a car at the foot of the closest way up to a highway on legs. */
   visitHighway(): boolean {
@@ -572,13 +586,18 @@ export class World extends Indoors implements Guest {
     this.send({ x: foot.x, y: foot.y, dx, dy, car, h: 0, z: 0 });
     return true;
   }
-  /** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
-  visitDealer(what: Dealer): boolean {
+  /** The mat of the closest buyer of a kind, more than `beyond` metres away. */
+  closestDealer(what: Dealer, beyond = -1): Pad | null {
     const { hero } = this;
     const far = (p: Pad) => Math.hypot(p.x - hero.x, p.y - hero.y);
     const [pad] = this.dealers.all
-      .filter((p) => p.what === what && far(p) > 25)
+      .filter((p) => p.what === what && far(p) > beyond)
       .sort((p, q) => far(p) - far(q));
+    return pad ?? null;
+  }
+  /** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
+  visitDealer(what: Dealer): boolean {
+    const pad = this.closestDealer(what, 25);
     if (!pad) return false;
     this.send({ x: pad.x - pad.dx * 9, y: pad.y - pad.dy * 9, dx: pad.dx, dy: pad.dy });
     return true;
@@ -1018,8 +1037,8 @@ export class World extends Indoors implements Guest {
     const drop = hero.h - f.z;
     hero.h = f.z;
     if (drop > 0.6) {
-      // Over the edge.
-      const [vx, vy] = [hero.dx * hero.v, hero.dy * hero.v];
+      // Over the edge, the way they walk.
+      const [vx, vy] = [this.goes[0] * hero.v, this.goes[1] * hero.v];
       Object.assign(hero, { z: drop, vz: 0, vx, vy, down: 0 });
       return;
     }

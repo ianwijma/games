@@ -1,0 +1,130 @@
+/**
+ * Leads somebody along the streets to a place, a spot of their own on the map, or a friend who moves (rows 281, 282).
+ * It is for their own device alone. Whoever shows the world asks it a few times a second where to go: `look`.
+ */
+import type { Spot } from "./places";
+import { Streets } from "./streets";
+import { carOf } from "./town";
+import type { World } from "./world";
+
+export interface Goal extends Spot {
+  name: string;
+}
+/** What it says after the last step. */
+export type News = { name: string; why: "there" | "gone" };
+
+/** Metres from the way before it looks for another one. The widest road is a bit wider than that. */
+const LOST = 30;
+/** Metres from the goal that count as there: on foot and in a car. */
+const [FEET, WHEELS] = [8, 18];
+/** A friend has to go so many metres, and so many seconds pass, before the way to them is worked out again. */
+const [MOVED, AGAIN] = [35, 2.5];
+
+type Knows = Pick<World, "hero" | "friends" | "travels" | "flow">;
+
+export class Guide {
+  goal: Goal | null = null;
+  /** The way from here, as x and y in pairs. Empty when no road goes there: then there is only the direction. */
+  way: number[] = [];
+  /** How many metres that is, or straight on when there is no way. */
+  metres = 0;
+  /** Why it stopped by itself, until the next goal. */
+  news: News | null = null;
+  private streets: Streets | null = null;
+  private lead: ReturnType<Streets["to"]> = null;
+  /** When the way to this goal was worked out, on the clock of `look`. */
+  private since = Number.NEGATIVE_INFINITY;
+
+  constructor(private readonly world: Knows) {}
+
+  go(goal: Goal) {
+    this.stop();
+    this.goal = { ...goal };
+  }
+  stop() {
+    [this.goal, this.lead, this.news] = [null, null, null];
+    [this.way, this.metres, this.since] = [[], 0, Number.NEGATIVE_INFINITY];
+  }
+  private end(why: News["why"]) {
+    const name = this.goal?.name ?? "";
+    this.stop();
+    this.news = { name, why };
+  }
+
+  /** Where they are now, and so what is left of the way. `now` in seconds. */
+  look(now: number) {
+    const { goal, world } = this;
+    if (!goal) return;
+    const { hero } = world;
+    if (goal.friend !== undefined) {
+      const friend = world.friends.find((f) => f.id === goal.friend);
+      if (!friend) return this.end("gone");
+      Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
+    }
+    const straight = Math.hypot(goal.x - hero.x, goal.y - hero.y);
+    const drives = carOf(hero) !== null;
+    // In a train or a station the streets do not matter: it goes on where they come out.
+    if (world.travels?.now) {
+      [this.way, this.metres] = [[], straight];
+      return;
+    }
+    this.plan(goal, drives, now);
+    const near = drives ? WHEELS : FEET;
+    // A spot in the middle of a block, or in a park: there is as far as the street goes.
+    const off = this.lead?.door.off ?? 0;
+    const at = this.lead?.door ?? goal;
+    const there = straight < near || (off < 80 && Math.hypot(at.x - hero.x, at.y - hero.y) < near);
+    if (there) {
+      if (goal.friend === undefined) return this.end("there");
+      [this.way, this.metres] = [[], straight];
+      return;
+    }
+    if (!this.follow(hero.x, hero.y)) {
+      this.way = this.lead?.from(hero.x, hero.y) ?? [];
+      this.follow(hero.x, hero.y);
+    }
+    this.metres = this.way.length > 0 ? longOf(this.way) : straight;
+  }
+
+  /** Works out the way there, when it has to be another one than before. */
+  private plan(goal: Goal, drives: boolean, now: number) {
+    const { lead } = this;
+    if (lead?.drives === drives) {
+      const moved = Math.hypot(goal.x - lead.goal.x, goal.y - lead.goal.y);
+      if (moved < MOVED || now - this.since < AGAIN) return;
+    } else if (!lead && now - this.since < AGAIN) return;
+    this.streets ??= new Streets(this.world.flow.city);
+    this.lead = this.streets.to(goal.x, goal.y, drives);
+    [this.way, this.since] = [[], now];
+  }
+
+  /** Takes off what they did already. False when they are not on the way any more. */
+  private follow(x: number, y: number): boolean {
+    const { way } = this;
+    let [best, least, px, py] = [-1, LOST, 0, 0];
+    for (let i = 0; i + 3 < way.length; i += 2) {
+      const [ax, ay, bx, by] = way.slice(i, i + 4) as [number, number, number, number];
+      const [ex, ey] = [bx - ax, by - ay];
+      const on = ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1);
+      const t = Math.min(1, Math.max(0, on));
+      const off = Math.hypot(ax + ex * t - x, ay + ey * t - y);
+      // On a corner both streets are as close. Then it is the one they still have to take.
+      if (off < least + 0.01) [best, least, px, py] = [i, off, ax + ex * t, ay + ey * t];
+    }
+    if (best < 0) return false;
+    this.way = [px, py, ...way.slice(best + 2)];
+    return true;
+  }
+}
+
+/** How long a way is, in metres. */
+function longOf(way: readonly number[]): number {
+  let sum = 0;
+  for (let i = 2; i + 1 < way.length; i += 2) {
+    sum += Math.hypot(
+      (way[i] as number) - (way[i - 2] as number),
+      (way[i + 1] as number) - (way[i - 1] as number),
+    );
+  }
+  return sum;
+}

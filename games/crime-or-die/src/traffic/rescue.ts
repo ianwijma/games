@@ -183,8 +183,10 @@ export class Rescue {
     if (r.medics) {
       r.medics = r.medics.filter((m) => flow.people.walkers.includes(m.w));
       for (const m of [...r.medics]) {
-        // Back on their feet, or done running from something: on with the work.
-        if (["back", "walk", "stand"].includes(m.w.state)) m.w.state = "work";
+        // Back on their feet, or done running from something: on with the work. Not while they still find out
+        // what hit them.
+        const free = !m.w.dazed && !m.w.foe;
+        if (free && ["back", "walk", "stand"].includes(m.w.state)) m.w.state = "work";
         if (m.w.state === "work") this.help(r, m, hurt);
       }
       if (r.medics.length === 0) this.end(r);

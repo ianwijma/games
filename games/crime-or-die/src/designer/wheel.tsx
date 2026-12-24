@@ -3,12 +3,19 @@
  * the weapon, and lift your thumb. A tap leaves the wheel open, so it also works without swiping. A swipe to the
  * right takes the last one again. As drawn in `mockups/screen-weapon-wheel.webp`.
  */
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ARMS, armOf, type Gear, NONE } from "../play/arms";
 import { ArmIcon } from "./hit";
 
 /** Pixels before it counts as a swipe, and from the middle of the wheel to where a weapon begins. */
 const [SWIPE, MIDDLE] = [16, 34];
+/** Milliseconds: a key that is up again sooner was a tap. */
+const TAP = 350;
+/** The key of the wheel, for who listens to the keyboard. */
+export interface WheelKey {
+  press: () => void;
+  release: () => void;
+}
 /** Pixels from the middle of the wheel to the middle of a weapon. */
 const ROUND = 112;
 const wayOf = (n: number) => (n / ARMS.length) * Math.PI * 2 - Math.PI / 2;
@@ -46,6 +53,7 @@ export function WeaponWheel({
   guns = false,
   take,
   last,
+  handle,
 }: {
   armed: number;
   gear: Gear;
@@ -54,17 +62,51 @@ export function WeaponWheel({
   guns?: boolean;
   take: (number: number) => void;
   last: () => void;
+  /** For who has the keyboard: its key goes down, and up again. */
+  handle?: RefObject<WheelKey | null>;
 }) {
-  /** Open while the thumb is down, or until they choose. */
-  const [open, setOpen] = useState<"held" | "stays" | null>(null);
+  /** Open while the thumb or the key is down, or until they choose. */
+  const [open, setOpen] = useState<"held" | "key" | "stays" | null>(null);
   const [pick, setPick] = useState<number | null>(null);
   const ring = useRef<HTMLFieldSetElement>(null);
   const from = useRef<{ id: number; x: number; y: number; swiped: boolean } | null>(null);
+  /** Since when the key is down, and where the mouse was when it moved first after that. */
+  const key = useRef<{ at: number; x: number; y: number } | null>(null);
   const has = (n: number) => (gear[n] ?? NONE) >= 0;
   const works = (n: number) => has(n) && (!guns || armOf(n).gun !== undefined);
 
+  // Hold it, point the mouse at a weapon and let go. A tap leaves it open, and another one closes it.
+  useImperativeHandle(handle, () => ({
+    press() {
+      setPick(null);
+      key.current = open === null ? { at: performance.now(), x: Number.NaN, y: 0 } : null;
+      setOpen(open === null ? "key" : null);
+    },
+    release() {
+      const { current: k } = key;
+      key.current = null;
+      if (!k || open !== "key") return;
+      if (pick !== null) take(pick);
+      const tapped = pick === null && performance.now() - k.at < TAP;
+      setOpen(tapped ? "stays" : null);
+      setPick(null);
+    },
+  }));
   useEffect(() => {
-    if (open !== "stays") return;
+    if (open !== "key") return;
+    const move = (e: globalThis.PointerEvent) => {
+      const { current: k } = key;
+      if (!k) return;
+      if (Number.isNaN(k.x)) [k.x, k.y] = [e.clientX, e.clientY];
+      // A hand that rests on the mouse does not choose.
+      if (Math.hypot(e.clientX - k.x, e.clientY - k.y) > SWIPE) setPick(under(e, false));
+    };
+    window.addEventListener("pointermove", move);
+    return () => window.removeEventListener("pointermove", move);
+  });
+
+  useEffect(() => {
+    if (open !== "stays" && open !== "key") return;
     const close = (e: KeyboardEvent) => {
       if (e.code !== "Escape") return;
       e.stopPropagation();
@@ -75,14 +117,14 @@ export function WeaponWheel({
     return () => window.removeEventListener("keydown", close, true);
   }, [open]);
 
-  /** The weapon a thumb points at. In the middle: none. */
-  const under = (e: PointerEvent): number | null => {
+  /** The weapon a thumb points at. In the middle: none. `near`: only on the wheel itself, and not beyond it. */
+  const under = (e: { clientX: number; clientY: number }, near = true): number | null => {
     const r = ring.current?.getBoundingClientRect();
     if (!r) return null;
     const [dx, dy] = [e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)];
     const far = Math.hypot(dx, dy);
     // On the way up from the button it is still outside.
-    if (far < MIDDLE || far > ROUND + 44) return null;
+    if (far < MIDDLE || (near && far > ROUND + 44)) return null;
     const turn = Math.PI * 2;
     const part = (((Math.atan2(dy, dx) - wayOf(0)) % turn) + turn) % turn;
     const n = Math.round((part / turn) * ARMS.length) % ARMS.length;
@@ -139,7 +181,7 @@ export function WeaponWheel({
         </svg>
         {keys && <kbd>Q</kbd>}
       </button>
-      {open === "stays" && (
+      {(open === "stays" || open === "key") && (
         <button
           type="button"
           className="cod-wheel-away"

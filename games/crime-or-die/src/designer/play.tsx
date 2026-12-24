@@ -1,18 +1,41 @@
 /** Walking and driving through the map yourself: the thumb stick, the keys, the buttons and what you see. */
-import { type MouseEvent, memo, type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  type MouseEvent,
+  type PointerEvent,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { CityView } from "../draw/index";
+import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
 import { armOf, type Gear } from "../play/arms";
-import { placesOf, teleport } from "../play/places";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
 import { carOf } from "../play/town";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
+import { CityMap } from "./citymap";
 import { HitButton, type Strike } from "./hit";
+import { Navigate, useGuide } from "./navigate";
+import { APP_ICONS, type App, Phone } from "./phone";
+import { clockOf, Top } from "./top";
+import { TransitApp } from "./transit";
 import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
-import { Ammo, WeaponWheel } from "./wheel";
+import { Ammo, WeaponWheel, type WheelKey } from "./wheel";
+
+/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
+declare const process: { env: Record<string, string | undefined> };
+/** The cheat app. The literal check folds to nothing in a release, and then its code is not there at all. */
+const CHEATS =
+  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
+    ? lazy(() => import("./cheats").then(({ Cheats }) => ({ default: Cheats })))
+    : null;
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "special"> = {
   KeyF: "special",
@@ -30,6 +53,11 @@ const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "
 };
 /** The keys to get in, get out, get on, and help somebody up. */
 const USE = new Set(["KeyE", "Enter"]);
+/** The keys that take out the phone, and with which app. */
+type Opened = "apps" | "map" | "navigate" | "transit";
+const OPENS: Partial<Record<string, Opened>> = {
+  ...{ Tab: "apps", KeyM: "map", KeyN: "navigate", KeyT: "transit" },
+};
 /** Milliseconds they go on looking at the mouse after a blow. */
 const LOOKS = 500;
 /** Pixels: nothing happens below the first, and the second is as far as it goes. */
@@ -52,6 +80,8 @@ interface Seen {
   trailer: boolean;
   damage: number;
   score: number;
+  /** How late it is in the city. */
+  hour: number;
   swims: boolean;
   /** The shop they are in, and what they can buy when they stand at the till. */
   shop: { name: string; slogan: string } | null;
@@ -97,21 +127,20 @@ const waitText = (seconds: number) =>
       ? `${Math.ceil(seconds)} s`
       : `${Math.round(seconds / 60)} min`;
 
-/** What it says at the top: what they are doing, and something about it. */
-function headOf(s: Seen | null, fingers: boolean): [title: string, hint: string] {
-  const walk = fingers ? "Drag to walk, further to run" : "WASD to walk, Shift runs, click hits";
-  if (!s) return ["On foot", walk];
-  if (s.vitals.condition !== "up") return ["On the ground", ""];
+/** What it says under the health: what they are in, and something about it. On foot there is nothing to say. */
+function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["line"] {
+  const says = (title: string, about: string, whole: number | null = null) => {
+    return { title, about, whole };
+  };
+  if (!s || s.vitals.condition !== "up") return null;
   if (s.car !== null) {
-    return [`${s.speed} km/h`, s.along ? `Riding along in the ${s.car}` : s.car];
+    const about = s.along ? `Riding along in the ${s.car}` : s.car;
+    return says(`${s.speed} km/h`, about, s.damage > 5 ? 100 - s.damage : null);
   }
-  if (s.ride) return [s.ride.title, s.ride.next];
-  if (s.shop) return [s.shop.name, s.shop.slogan];
-  if (s.working) {
-    const how = fingers ? "Drag to move the hook" : "WASD moves the hook, hold Space to lower it";
-    return ["In the crane", how];
-  }
-  return [s.station ? "Station" : s.swims ? "Swimming" : "On foot", walk];
+  if (s.ride) return says(s.ride.title, s.ride.next);
+  if (!s.working) return null;
+  const how = fingers ? "Drag to move the hook" : "WASD moves the hook, hold Space to lower it";
+  return says("In the crane", how);
 }
 
 function rideOf(world: World, view: CityView): Seen["ride"] {
@@ -121,58 +150,35 @@ function rideOf(world: World, view: CityView): Seen["ride"] {
   return { title: now.title, next: stops[0] ? `Next: ${stops[0].name}` : "", stops };
 }
 
-/**
- * The menu to try things out. It has hundreds of choices, and the controls around it are drawn again eight
- * times a second: on a phone that was a hitch every time. So this one is drawn once.
- */
-const GoTo = memo(function GoTo({ world }: { world: World }) {
-  // Which hotel is the closest changes while they walk.
-  const [groups, setGroups] = useState(() => placesOf(world));
-  const look = () => setGroups(placesOf(world));
-  return (
-    <select
-      aria-label="Go to a place"
-      value=""
-      onPointerDown={look}
-      onFocus={look}
-      onChange={(e) => {
-        teleport(world, e.target.value);
-        e.target.blur();
-      }}
-    >
-      <option value="">Go to</option>
-      {groups.map(({ name, places }) => (
-        <optgroup key={name} label={name}>
-          {places.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-              {p.sort && ` (${p.sort})`}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
-  );
-});
+/** No apps of its own. One list, or the phone would be drawn again every time. */
+const NONE: readonly App[] = [];
 
 export function Play({
   view,
   onStop,
-  stop = "Stop",
+  apps = NONE,
   begin,
 }: {
   view: CityView;
-  onStop: () => void;
-  /** What the button at the top says. */
-  stop?: string;
+  /** On the map page: back to the map. A room has its own way out, in its apps. */
+  onStop?: () => void;
+  /** What is on the phone here. The cheats come by themselves. */
+  apps?: readonly App[];
   /** In a room somebody walks around already. Then this gives who, and it goes on when this closes. */
   begin?: () => World | null;
 }) {
   const [seen, setSeen] = useState<Seen | null>(null);
+  /** The phone is out, with this app open or the list of all of them. The keys are for the phone then. */
+  const [phone, setPhone] = useState<Opened | null>(null);
+  const busy = useRef(false);
+  busy.current = phone !== null;
+  const putAway = useCallback(() => setPhone(null), []);
   const stick = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLElement>(null);
   const touch = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
   const held = useRef(new Set<string>());
+  /** The key of the weapon wheel, while there is one. */
+  const arms = useRef<WheelKey | null>(null);
   const hand = useRef(false);
   /** The button for what a vehicle can do besides driving is held. */
   const special = useRef(false);
@@ -205,9 +211,8 @@ export function Play({
       const fire = s.held || s.tapped || m.down;
       s.tapped = false;
       let { aim } = s;
-      // With a gun they always look at the mouse, otherwise only when they hit. Who drives looks at the road.
-      const looks = world.fight.arm.gun !== undefined && !world.hero.car;
-      const exact = m.here && (m.down || looks || performance.now() < m.until);
+      // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot.
+      const exact = m.here && (m.down || !world.hero.car || performance.now() < m.until);
       let far = Number.POSITIVE_INFINITY;
       if (exact) {
         const { x: hx, y: hy } = world.hero;
@@ -253,6 +258,7 @@ export function Play({
         trailer: !rides && Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
         damage: car?.damage ?? 0,
         score: world.score,
+        hour: view.sky.hour,
         swims,
         shop: world.place(),
         sign: post.look(world.whereabouts(), performance.now() / 1000),
@@ -275,7 +281,7 @@ export function Play({
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || busy.current) return;
       const k = KEYS[e.code];
       const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
       if (k) {
@@ -287,7 +293,8 @@ export function Play({
         else world.use();
       } else if (e.code === "KeyX" && !e.repeat) world.giveUp();
       else if (e.code === "KeyQ" && !e.repeat) {
-        world.takeWheel() || world.drop() || world.fight.take(world.fight.last);
+        // In a car it first does what is on the screen there. Otherwise it opens the weapon wheel.
+        if (!world.takeWheel() && !world.drop()) arms.current?.press();
       } else if (e.code === "KeyR" && !e.repeat) world.sell();
       else if (number && !e.repeat) {
         // At a till they buy, anywhere else they take something in their hands.
@@ -295,7 +302,10 @@ export function Play({
         else world.fight.take(Number(number) - 1);
       } else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
       else if (e.key === "-") view.zoomBy(1 / 0.85);
-      else if (e.code === "Escape") onStop();
+      else if (OPENS[e.code] || (e.code === "Escape" && !onStop)) {
+        away();
+        setPhone(OPENS[e.code] ?? "apps");
+      } else if (e.code === "Escape") onStop?.();
       else return;
       setFingers(false);
       e.preventDefault();
@@ -305,6 +315,7 @@ export function Play({
       const k = KEYS[e.code];
       if (k) keys.delete(k);
       if (USE.has(e.code)) keys.delete("help");
+      if (e.code === "KeyQ") arms.current?.release();
     };
     const away = () => {
       keys.clear();
@@ -314,7 +325,7 @@ export function Play({
       mouse.current.down = false;
     };
     const wheel = (e: WheelEvent) => {
-      if ((e.target as Element).closest("select, .cod-play-board")) return;
+      if ((e.target as Element).closest(".cod-play-board, .cod-phone-back")) return;
       e.preventDefault();
       // A mouse counts in lines in some browsers, a touchpad always in pixels.
       const pixels = e.deltaMode === 1 ? e.deltaY * 24 : e.deltaY;
@@ -343,6 +354,7 @@ export function Play({
     const stop = (e: TouchEvent) => {
       const on = e.target as Element;
       const main = on.closest(".cod-play-main") !== null;
+      if (on.closest(".cod-phone-back")) return;
       if (e.cancelable && (main || !on.closest("button, select"))) e.preventDefault();
     };
     el.addEventListener("touchstart", stop, { passive: false });
@@ -385,7 +397,45 @@ export function Play({
   const inCar = seen?.car !== null && seen !== null;
   const { vitals } = seen ?? {};
   const patient = vitals?.patient ?? null;
-  const [title, hint] = headOf(seen, fingers);
+  // The minimap and the big map draw on the same squares of the city.
+  const city = world?.flow.city;
+  const squares = useMemo(() => (city ? new Squares(city) : null), [city]);
+  const leads = useGuide(world);
+  const all: App[] = [];
+  if (world && squares && leads) {
+    const own = { world, leads };
+    all.push(
+      {
+        ...{ id: "map", name: "Map", colour: "#f0c33c", icon: APP_ICONS.map, wide: true },
+        screen: () => <CityMap {...own} squares={squares} />,
+      },
+      {
+        ...{ id: "navigate", name: "Navigate", colour: "#ff5cc8", icon: APP_ICONS.navigate },
+        screen: (close, open) => <Navigate {...own} close={close} openMap={() => open("map")} />,
+      },
+      {
+        ...{ id: "transit", name: "Transit", colour: "#ff9f43", icon: APP_ICONS.transit },
+        screen: (_, open) => <TransitApp {...own} openMap={() => open("map")} />,
+      },
+    );
+  }
+  all.push(...apps);
+  const news = all.reduce((sum, a) => sum + (a.news ?? 0), 0);
+  if (CHEATS && world) {
+    const Screen = CHEATS;
+    all.push({
+      ...{ id: "cheats", name: "Cheats", colour: "#c98bff", icon: APP_ICONS.cheats },
+      screen: (close) => (
+        <Suspense fallback={<p>One moment</p>}>
+          <Screen world={world} close={close} />
+        </Suspense>
+      ),
+    });
+  }
+  if (onStop) {
+    const icon = APP_ICONS.leave;
+    all.push({ id: "stop", name: "To the map", colour: "#ff8a6a", icon, act: onStop });
+  }
   /** On their own feet, with their hands free. */
   const walks = seen !== null && !inCar && !seen.working && vitals?.condition === "up";
   /** In a car the button to shoot is there with a gun, and small for who drives. */
@@ -462,21 +512,31 @@ export function Play({
           <i ref={knob} />
         </div>
       </div>
-      <header>
-        <p>
-          <strong>{title}</strong>
-          <span>{hint}</span>
-        </p>
-        {inCar && seen.damage > 5 && (
-          <meter min={0} max={100} value={100 - seen.damage} aria-label="How whole the car is" />
-        )}
-        <output>${(seen?.score ?? 0).toLocaleString("en")}</output>
-        {!inCar && world && <GoTo world={world} />}
-        <button type="button" onClick={onStop}>
-          {stop}
-        </button>
-      </header>
-      {vitals && <HealthBar v={vitals} />}
+      {world && squares && (
+        <Top
+          world={world}
+          squares={squares}
+          cash={seen?.score ?? 0}
+          hour={seen?.hour ?? view.sky.hour}
+          health={vitals && <HealthBar v={vitals} />}
+          line={lineOf(seen, fingers)}
+          news={news}
+          guide={leads?.guide ?? null}
+          going={leads?.going ?? null}
+          open={() => setPhone("apps")}
+          openMap={() => setPhone("map")}
+          openGuide={setPhone}
+          keys={!fingers}
+        />
+      )}
+      {phone && (
+        <Phone
+          apps={all}
+          first={phone === "apps" ? null : phone}
+          clock={clockOf(seen?.hour ?? 0)}
+          close={putAway}
+        />
+      )}
       {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}
       {seen?.sign && (
         // Another place is another label, so it comes up again.
@@ -512,8 +572,9 @@ export function Play({
       {seen?.ride && (
         <section className="cod-play-board" aria-label="Next stops">
           <ol>
-            {seen.ride.stops.map((s) => (
-              <li key={s.name}>
+            {seen.ride.stops.map((s, i, all) => (
+              // At the end of its line it turns round, and then the same stop comes twice.
+              <li key={`${s.name} ${all.slice(0, i).filter((o) => o.name === s.name).length}`}>
                 <span>{s.name}</span>
                 <time>{waitText(s.seconds)}</time>
               </li>
@@ -598,6 +659,7 @@ export function Play({
                 gear={seen.gear}
                 keys={!fingers}
                 guns={leans}
+                handle={arms}
                 take={(n) => world?.fight.take(n)}
                 last={() => world?.fight.take(world.fight.last)}
               />

@@ -97,7 +97,7 @@ export interface Service {
 }
 
 /** Metres per second by class of road: nothing, highway, boulevard, avenue, street. */
-const SPEED = [0, 21, 14, 12.5, 9];
+export const SPEED = [0, 21, 14, 12.5, 9];
 /** How many cars there are, compared with a street. */
 const BUSY = [0, 2.6, 2.4, 2, 1];
 /** The longest that may drive there on its own. */

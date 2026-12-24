@@ -41,6 +41,9 @@ const CARS: Record<
  */
 const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.45 };
 
+/** Seconds before its time that one already stands at a stop, at most. */
+const ARRIVES = 1;
+
 /** What it does from one moment on: stand at a stop, or ride to the next one. */
 interface Phase {
   /** Seconds since the start of its round. */
@@ -217,6 +220,11 @@ export class Rides implements Timetable, Vehicles {
     return { every, round: s.round, comes, leaves: comes.map((time) => time + wait) };
   }
 
+  /** Only trains go on to the next island. A bus turns round at its last stop before the bridge. */
+  crosses(island: number, line: number): boolean {
+    return this.services.some((s) => s.island === island && s.index === line && s.other);
+  }
+
   /** Trams and buses near the camera drive for real: then this knows better than the timetable. */
   live: Flow | null = null;
 
@@ -384,6 +392,11 @@ export class Rides implements Timetable, Vehicles {
       const name = this.names[s.island]?.[s.line.stops[c.stop] as number] ?? "";
       if (name !== out[out.length - 1]) out.push(name);
     }
+    // Through the tunnel it goes on, from the last stop of the line over there to its first one.
+    const there = call.way > 0 ? s.other : undefined;
+    for (const stop of [...(there?.line.stops ?? [])].reverse()) {
+      if (there && out.length < many) out.push(this.names[there.island]?.[stop] ?? "");
+    }
     return out;
   }
 
@@ -459,14 +472,15 @@ export class Rides implements Timetable, Vehicles {
   private asStanding(s: Service, number: number, now: number): Standing {
     const { system } = s.line;
     const id = { service: this.services.indexOf(s), number };
-    // The last call it made says which way it goes.
-    const time = this.really(s, number, now) + 0.01;
+    // The call it makes now says which way it goes. It stands a moment before the timetable says so.
+    const time = this.really(s, number, now) + ARRIVES;
     let last = s.calls[s.calls.length - 1];
     for (const c of s.calls) if (c.time <= time) last = c;
     let towards = last ? this.endOf(s, last.way) : "";
-    // At the end of its line it goes back.
+    // At the end of its line it goes back. So does a bus to another island: it does not go over the bridge.
     const here = last && this.names[s.island]?.[s.line.stops[last.stop] as number];
-    if (last && towards === here) towards = this.endOf(s, last.way > 0 ? -1 : 1);
+    const ends = last && last.way > 0 && last.stop === s.line.stops.length - 1 && !s.other;
+    if (last && (ends || towards === here)) towards = this.endOf(s, last.way > 0 ? -1 : 1);
     return { id, title: titleOf(s.line), towards, system, island: s.island, line: s.index };
   }
 

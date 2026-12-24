@@ -1,0 +1,117 @@
+# Crime or Die: the screen and the phone (chunk 6)
+
+What is at the top of the screen while you play, and the phone with its apps (rows 278, 279, 281 to 283). The look is
+that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone](mockups/screen-phone.webp).
+
+## Slices
+
+| #   | Slice             | What you get                                                                                     | State |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------ | ----- |
+| 6A  | Top of the screen | Cash, health, the minimap, the clock and the police lights                                       | Built |
+| 6B  | The phone         | Tap the clock. Team, chat and settings. The old "Menu" is gone                                   | Built |
+| 6C  | Cheats            | Teleport with a search, health, armour and every weapon. The old "Go to" is gone                 | Built |
+| 6D  | More cheats       | Cash, the time, the weather, and a car out of thin air. These need the owner's device            | Built |
+| 6E  | Navigate          | The way along the streets to a place, a point of your own, or a friend who moves (rows 281, 282) | Built |
+| 6F  | Transit           | What to take and where to walk, to the same places. For a friend: to the area they are in        | Built |
+
+## The top of the screen
+
+| Part          | What it does                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| Cash          | What you have on you. What is in the bank, and the quota, come when they work                              |
+| Health        | Blue armour over red health, as in [weapons.md](weapons.md)                                                |
+| Under it      | How fast you drive, in what, and how whole it is. Or the tram you are in, and the next stop                |
+| Minimap       | North is up. Streets, water, parks, bridges and highways on legs. 230 m wide on foot, up to 520 m in a car |
+| Friends       | A dot in their own colour. Out of sight they stay at the edge, on their side. A red cross needs help       |
+| Clock         | Shaped like a phone. It says how late it is in the city, and opens the phone (row 139)                     |
+| Police lights | Five, and all dark until there are police (row 79)                                                         |
+
+- **The minimap** is drawn from the city itself, in squares that stay (`draw/squares.ts`). It makes one square at most in
+  a picture, so a phone does not wait for it. It draws itself 11 times a second, apart from the rest of the controls.
+
+## The phone
+
+| App      | What is in it                                                           | Who has it                  |
+| -------- | ----------------------------------------------------------------------- | --------------------------- |
+| Map      | The whole city: see below                                               | Everybody                   |
+| Navigate | The way along the streets to a place, a friend or a spot: see below     | Everybody                   |
+| Transit  | What to take to the same places, and where to get off: see below        | Everybody                   |
+| Team     | Everybody in the city, in their own colour, and who is away             | Everybody                   |
+| Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
+| Settings | Flashes on or off, friendly fire, "End this round" and "Leave the city" | The owner changes the rules |
+| Cheats   | See below                                                               | Previews and `next dev`     |
+
+- **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.
+- **News** (row 287): the clock shakes and shows a red number, and so does the app that has it. An app says so with
+  `news` in its entry. Now that is only the chat, for messages of others. Whoever wants less movement gets no shaking.
+- **The city goes on** while you look at it. You stand still, and a car rolls out.
+- **A new app** is one entry in a list: an id, a name, a colour, a picture and a screen. For a room that is
+  `roomApps` in `room/apps.tsx`. The tiles make room by themselves.
+- **Flashes** is for this device, and it stays. Who told their device that they want less movement has it off.
+
+## The big map
+
+Tap the minimap, or press M (row 286). On a wide screen the phone lies on its side for it, on a phone that you hold
+upright it stays upright. An app asks for that with `wide` in its entry.
+
+- **Move it** as on the page of the map maker: drag, scroll, pinch, the arrow keys, + and -. From 90 metres high up to
+  the whole city.
+- **What is on it:** streets, water, parks, from close by the buildings, the lines of trams and trains, names, hospitals,
+  and everybody who plays.
+- **Buttons:** closer, further away, back to me, the whole city, and lines on or off. It stays with you until you drag it
+  away.
+- **How:** the same squares as the minimap, in eight sizes (`draw/squares.ts`). As long as a sharp one is not there yet
+  you see the blurred one from further away.
+- **To go somewhere:** tap a spot, a friend or a hospital, then "Navigate" or "Transit".
+
+## Navigate
+
+Open the app, or press N. Pick a place or a friend from the list, or a spot on the big map (rows 281 to 283).
+
+- **The way** is a pink line on the minimap and on the big map, with a pin at its end. Under the minimap it says how far
+  it still is. Tap that to stop or to go somewhere else.
+- **On foot** it is the shortest way, **in a car** the quickest one, so more over big roads. It changes when you get in
+  or out.
+- **Another way than the line?** Then there is a new line at once. It only knows the streets: it does not see fences,
+  one-way ramps or traffic.
+- **There** is within 8 metres on foot and 18 in a car. A spot in the middle of a block ends in the street beside it.
+- **A friend** stays the goal while they move, until you stop it or they leave the city.
+- **In a train or a station** there is no line, only the pin. It goes on in the street where you come out.
+- **How:** `play/streets.ts` works out once how far every corner of the city is from the goal. After that the way from
+  anywhere is known. `play/guide.ts` keeps it up to date, on your own device alone.
+- **Closest shop:** it looks further and further away. The shops of the whole city are worked out a few houses at a time
+  while you play, because all at once takes seconds on a phone.
+
+## Transit
+
+Open the app, or press T. The same list and the same map as Navigate. Only one of the two leads you at a time.
+
+- **It says one thing at a time** under the minimap, in the colour of the line: "220 m, to Low Rock Central, exit A",
+  "M2 in 0:50", "Get on M2", "Off in 2 stops", "Get off here". In the app you see the whole trip, and on the big map its
+  lines.
+- **The walks** go by Navigate, with the pink line. When walking is quicker than anything that drives, it says so.
+- **It goes by the real timetable** (`map/journey.ts`), and at a stop by the board there. "On the other side" means the
+  other side of the road, or the other platform.
+- **Do something else** and it thinks again. Missed your stop? Then it says the best thing from the next one, because
+  you cannot turn a train round (row 282). On a walk it looks every 8 seconds whether there is something better.
+- **A friend:** it brings you to the part of the city they are in. When they go somewhere else it is another trip.
+- **How:** `play/transit.ts` keeps an eye on what you do. The test has a robot that only does what the phone says, and
+  has to arrive.
+- **Not yet:** a bus to another island turns round before the bridge. So Transit lets you walk over it, and take the bus
+  there. Trains do go through the tunnel.
+
+## Cheats
+
+Only in PR previews and `next dev`. The app is a piece of code of its own that a release does not have:
+`scripts/check-test-tools.mjs` looks for it after every build.
+
+- **Teleport** has all friends, malls, hotels, shops, stops and buyers: the one list of `play/places.ts` that Navigate
+  and Transit have too (row 283). The search looks at the name, at what a shop is, and at its group: "gun" also finds
+  gun shops with another name.
+- **Health, armour and weapons** are for you alone: your own device keeps count of those.
+- **Cash, the time, the weather and a car** go through the owner's device, because everybody has to agree on them. The
+  chat says who asked. They are host tools (`tools/host.ts`), as in Mine or Die. A new one is a case there, and an entry
+  in `tools/page.ts` and in the app.
+- **The time** only puts the clock ahead. Trams and traffic go on as they were. A save keeps the clock and the weather,
+  and a release puts them back.
+- **Speed and ping** opens the shared panel of the test tools, with a frame counter and a speed recorder.

@@ -112,11 +112,13 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
 
 - **On a phone** pushing the red button aims, with dots on the street that turn red on somebody. Past the ring it
   shoots (row 147). A tap is one shot at whoever is in front of you. A thumb that is a little off still hits.
-- **On a desktop** you look at the mouse with a gun in your hands, and nothing helps you aim.
+- **On a desktop** you always look at the mouse when you are on foot, also while you hold the button, and nothing helps
+  you aim (feedback 142).
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
 - **Whoever hears a shot runs**, up to 16 metres away.
 - **The weapon wheel** opens when you swipe up on the button with the dots. Slide on to a weapon and lift your
-  thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142).
+  thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142). On a desktop Q does it: tap
+  it and click a weapon, or hold it, point with the mouse and let go.
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.
 - **The camera looks ahead** while you aim, so you see what you hit.
@@ -161,6 +163,11 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
 | A shotgun | 1%                 | 22 a hit  | 1.7 s     |
 | The cane  | Everybody blind    | 3         | 0.7 s     |
 
+- **They weigh what you hold against what they have** (row 285). With something as good as yours, or better, the odds
+  stay as above. With something less only 30% of the fighters still dare (fists against a bat, a bat against a gun),
+  and with only their fists against a gun 6%. The rest runs. Take out a gun in the middle of a fight, and they think
+  again. Somebody blind does not see what it is.
+- **Medics** run from a shot too, and come back to their patient when it is quiet.
 - **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a car, in a shop or down.
 - **Knocked out with fists** they get up again, and some then come at you.
 - **With a gun** they stay where they are, and miss almost half the time.
@@ -173,9 +180,10 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
 All eight work in malls, shops and hotels too (row 280). One switch turns that off: `ARMS_INSIDE` in
 `play/arms.ts`. A test proves that the switch does it.
 
-- **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, after
-  something worse in 16, and then they run. No ambulance comes in.
-- **Whoever hears a shot runs**, as far away as the shop goes. Staff stays behind the counter.
+- **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, and run. After
+  something worse they stay down. No ambulance comes in, so after five minutes somebody else comes in through the door
+  instead.
+- **Whoever hears a shot runs**, as far away as the shop goes. Staff runs too, and goes back to work when it is quiet.
 - **A bullet** stops at walls and tall shelves, and flies over a counter.
 - **A rocket** reaches 7 metres between the walls. Nobody outside or on another floor feels it.
 - **Money:** somebody inside pays once every 20 seconds at most.
@@ -238,21 +246,9 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 
 ## Right after this chunk: the screen
 
-The final look of what is on the screen while you play (rows 278 and 279). The drawings are in
-[mockups/](mockups/README.md), and what the weapons need of it is built in its final look here already: the bar,
-the aim stick, the weapon wheel and the box with ammo.
-
-| Part              | What                                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------- |
-| Top of the screen | Cash, the minimap, the clock as a phone, and the police lights, which stay off until there are police     |
-| Phone menu        | Tap the clock. Tiles for team, chat, settings and transit. "Go to" and "Menu" of now go away              |
-| Made to grow      | An app is one entry in a list: a name, a picture, a screen, and when it is there. The tiles make room     |
-| Cheat menu        | An app that only previews and `next dev` have, on the shared test tools (`testTools`) as in Mine or Die   |
-| No made-up things | The clock shows the time in the city, and the quota is not there until it works                           |
-| Not yet           | Day end, night shop, game over and the morning vote come with the day. Hit list and wanted cars with jobs |
-
-For the cheat menu (proposed): go to any place, health and armour, cash, every weapon and ammo, a car out of
-thin air, the time of day and the weather.
+The final look of what is on the screen while you play, and the phone with its apps (rows 278 and 279):
+[screen.md](screen.md). What the weapons need of it is built in its final look here already: the bar, the aim stick,
+the weapon wheel and the box with ammo.
 
 ## Waits for later chunks
 

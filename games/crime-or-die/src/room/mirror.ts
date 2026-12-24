@@ -202,6 +202,7 @@ const STRANGER: Guest = {
   mugged() {},
   glimpse() {},
   fair: false,
+  threat: 0,
   shop: 0,
   bumped() {},
   earned() {},

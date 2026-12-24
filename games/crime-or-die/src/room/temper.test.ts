@@ -6,7 +6,7 @@ import { FULL } from "../play/health";
 import { testSpot } from "../play/testspot";
 import { FOLK, type Kind, type Look, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
-import { BRAWLS, type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
+import { BRAWLS, dares, type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -19,10 +19,11 @@ const settings = {
 const city: City = makeCity(settings);
 const HERE = testSpot(city);
 const kindOf = (name: string) => FOLK.find((k) => k.name === name) as Kind;
-/** Somebody of this kind who has this temper, and fights with this. */
-function sort(name: string, temper: Temper, tool: Tool | null = null): Look {
+/** Somebody of this kind who has this temper, and fights with this. `fears`: but not against that. */
+function sort(name: string, temper: Temper, tool: Tool | null = null, fears?: number): Look {
   for (let k = 0; k < 256; k++) {
     const look = { ...lookOf(kindOf(name), 7919), dice: k / 255 };
+    if (fears !== undefined && dares(look, fears)) continue;
     if (temperOf(look) === temper && (tool === null || toolOf(look) === tool)) return look;
   }
   throw new Error(`Nobody like that: ${name}, ${temper}, ${tool}`);
@@ -89,6 +90,27 @@ describe("who does what", () => {
     expect(BRAWLS.cane.hurts).toBeLessThan(BRAWLS.fists.hurts);
   });
 
+  test("they weigh what you hold against what they have", () => {
+    const fighters = [...all("walker"), ...all("office"), ...all("phone")].filter(
+      (l) => temperOf(l) === "fights",
+    );
+    const brave = (tools: Tool[], threat: number) => {
+      const own = fighters.filter((l) => tools.includes(toolOf(l)));
+      return own.filter((l) => dares(l, threat)).length / own.length;
+    };
+    // As good as yours, or better: the odds stay as they were.
+    expect(brave(["fists"], 0)).toBe(1);
+    expect(brave(["bat", "knife"], 1)).toBe(1);
+    expect(brave(["pistol", "shotgun"], 2)).toBe(1);
+    // Fists against a bat, a bat against a gun, and fists against a gun.
+    expect(brave(["fists"], 1)).toBeGreaterThan(0.1);
+    expect(brave(["fists"], 1)).toBeLessThan(0.5);
+    expect(brave(["bat", "knife"], 2)).toBeLessThan(0.6);
+    expect(brave(["fists"], 2)).toBeLessThan(0.15);
+    // Nobody blind sees what it is.
+    expect(all("cane").every((l) => dares(l, 2))).toBe(true);
+  });
+
   test("the throw survives the wire, so every page knows the same", () => {
     for (let k = 0; k < 400; k++) {
       const look = { kind: kindOf("walker"), dice: k / 400 };
@@ -152,6 +174,19 @@ describe("after a punch", () => {
     room.run(0.6);
     expect(w.state).not.toBe("fight");
     expect(w.foe).toBeNull();
+  });
+
+  test("you take out a gun: somebody with only their fists thinks again, and runs", () => {
+    const w = bystander(sort("walker", "fights", "fists", 2));
+    punch();
+    room.run(0.8);
+    expect(w.state).toBe("fight");
+    at(0).fight.wear(ARMS.map((a) => (a.gun ? (a.id === "pistol" ? 48 : NONE) : 0)));
+    at(0).fight.take(numberOfArm("pistol"));
+    room.run(0.7);
+    expect(w.state).not.toBe("fight");
+    room.run(1);
+    expect(far(w)).toBeGreaterThan(3);
   });
 
   test("nobody goes on hitting who lies there, or sits in a car", () => {

@@ -1,6 +1,6 @@
 /** Guns and what lies on the street: the way of a bullet, what it does, and who picks up what. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { Box } from "../drive/car";
+import { type Box, turnTo } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, armOf, NONE, numberOfArm } from "../play/arms";
@@ -151,6 +151,32 @@ describe("shooting", () => {
     shoot(0, 0.1, 0.11);
     room.run(0.2);
     expect(w.bruises).toBeGreaterThan(0);
+  });
+
+  test("whoever holds the button turns along with the mouse, also between two shots", () => {
+    for (const [weapon, shots] of [
+      ["shotgun", 2],
+      [null, 5],
+    ] as const) {
+      if (weapon) at(0).finds(weapon);
+      else at(0).fight.take(0);
+      room.run(0.4);
+      const { fight, hero } = at(0);
+      const before = fight.blows;
+      const page = pages[0] as Page;
+      let most = 0;
+      for (let k = 0; k <= 30; k++) {
+        const aim = k * 0.1;
+        page.wish = { fire: true, aim, exact: true };
+        room.run(0.05);
+        most = Math.max(most, Math.abs(turnTo(Math.atan2(hero.dy, hero.dx), aim)));
+      }
+      page.wish = {};
+      expect(most, weapon ?? "fists").toBeLessThan(0.01);
+      // Turning does not make them any faster or slower.
+      expect(Math.abs(fight.blows - before - shots), weapon ?? "fists").toBeLessThanOrEqual(1);
+      room.run(1);
+    }
   });
 
   test("whoever hears it runs, also when nobody is hit", () => {

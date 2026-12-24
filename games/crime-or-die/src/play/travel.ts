@@ -12,9 +12,11 @@ import {
   type Station,
   type StationFloor,
   type System,
+  type Timetable,
   type Transit,
   type TransitLine,
   type TransitStop,
+  Trips,
   titleOf,
 } from "../map/index";
 import { type Footing, type Stand, StationWalk } from "./stationwalk";
@@ -46,7 +48,7 @@ export interface Standing {
   /** A place in `Transit.lines`. */
   line: number;
 }
-export interface Vehicles {
+export interface Vehicles extends Timetable {
   /** What calls at these stops of an island, the first one first. `side`: only what drives that way. */
   departures(
     island: number,
@@ -84,6 +86,9 @@ export interface Choice {
   label: string;
   act: () => void;
 }
+/** What the choice to get on something says. */
+export const getOn = (title: string, towards: string): string =>
+  towards ? `Get on ${title} to ${towards}` : `Get on ${title}`;
 export interface Traveller {
   x: number;
   y: number;
@@ -277,7 +282,7 @@ export class Travels {
   choices(me: Traveller, time: number): Choice[] {
     const { now, vehicles } = this;
     const board = (s: Standing): Choice => ({
-      label: s.towards ? `Get on ${s.title} to ${s.towards}` : `Get on ${s.title}`,
+      label: getOn(s.title, s.towards),
       act: () => {
         const line = this.transit(s.island).lines[s.line] as TransitLine;
         this.now = { kind: "ride", id: s.id, title: s.title, system: s.system, line };
@@ -445,6 +450,17 @@ export class Travels {
     // The halls lie well above the platforms, and so does the bridge over the trains.
     if (line.system === "express") return { value: up > 1.9 ? "all" : "trains", high: z };
     return { value: up > 2.4 ? "metro" : show(line), high: z };
+  }
+
+  /** Plans trips with the timetable of what really drives here. Made when somebody asks for the first time. */
+  private planner: Trips | null = null;
+  get trips(): Trips {
+    this.planner ??= new Trips(this.city, this.vehicles);
+    return this.planner;
+  }
+  /** The stops the one they are in still comes to, the next one first. Empty when they ride nothing. */
+  ahead(time: number, many = 40): { name: string; seconds: number }[] {
+    return this.now?.kind === "ride" ? this.vehicles.ahead(this.now.id, time, many) : [];
   }
 
   /** Where the closest stop of a system is, for who wants to go there. */

@@ -20,7 +20,9 @@ export type Head =
   | "party"
   | "band"
   | "hood"
-  | "drivercap";
+  | "drivercap"
+  | "firehelmet"
+  | "patrolcap";
 export type Item =
   | "none"
   | "case"
@@ -52,7 +54,9 @@ export type Item =
   | "flag"
   | "camera"
   | "skates"
-  | "medkit";
+  | "medkit"
+  | "airtank"
+  | "badge";
 
 export interface Kind {
   name: string;
@@ -644,6 +648,29 @@ export const CREW = {
     [[34, 58, 128]],
     [T.dark],
     ["drivercap"],
+  ),
+  // A new crew goes at the end: they go over the wire by their number.
+  firefighter: kind(
+    "firefighter",
+    "Firefighter",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[196, 160, 92]],
+    [[150, 118, 64]],
+    ["firehelmet"],
+    "airtank",
+  ),
+  officer: kind(
+    "officer",
+    "Patrol officer",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[34, 42, 78]],
+    [[22, 24, 38]],
+    ["patrolcap"],
+    "badge",
   ),
 } as const;
 

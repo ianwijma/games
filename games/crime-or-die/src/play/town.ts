@@ -165,6 +165,8 @@ export interface Guest {
   harmed(): void;
   /** On their feet on the street, so somebody they hurt can hit back. */
   readonly fair: boolean;
+  /** What is in their hands, as `threatOf` counts it. */
+  readonly threat: number;
   /** Somebody they hurt hits back. */
   mugged(much: number, vx: number, vy: number): void;
   /** Somebody who does not play shoots: only to look at. */

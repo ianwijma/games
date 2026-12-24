@@ -1,0 +1,183 @@
+/**
+ * The top of the screen while somebody plays, as drawn in `mockups/screen-hud-driving.webp`: cash and health on the
+ * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
+ */
+import { memo, type ReactNode, useEffect, useRef } from "react";
+import { drawMinimap, type Mark, WAY } from "../draw/minimap";
+import type { Other } from "../draw/play";
+import type { Squares } from "../draw/squares";
+import { speedOf } from "../drive/car";
+import type { Guide } from "../play/guide";
+import { carOf } from "../play/town";
+import type { World } from "../play/world";
+import type { Going } from "./navigate";
+import { APP_ICONS, News } from "./phone";
+
+/** Metres from left to right on the minimap, on foot and in a fast car. */
+const [CLOSE, WIDE] = [230, 520];
+/** Pixels of the drawing. The screen makes them bigger, so it looks as coarse as the city. */
+const SIZE = [132, 84] as const;
+/** Milliseconds between two pictures of it. */
+const EVERY = 90;
+/** Heat has five levels (row 79). Until there are police all lights are off. */
+const LIGHTS = [0, 1, 2, 3, 4];
+
+/** Where a friend is, for the minimap. In the metro they are somewhere below it. */
+const markOf = ({ x, y, colour, state }: Other): Mark =>
+  state === "down" ? { x, y, colour: [255, 84, 76], kind: "cross" } : { x, y, colour, kind: "dot" };
+
+/** Streets, water, friends and the way to go. It draws itself, apart from the rest of the controls. */
+const Minimap = memo(function Minimap({
+  world,
+  squares,
+  guide,
+}: {
+  world: World;
+  squares: Squares;
+  guide: Guide | null;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = canvas.current?.getContext("2d");
+    if (!c) return;
+    let metres = CLOSE;
+    const draw = () => {
+      const { hero } = world;
+      const { x, y } = world.focus();
+      const car = carOf(hero);
+      const goal = CLOSE + (WIDE - CLOSE) * Math.min(1, (car ? 8 + speedOf(car) : 0) / 32);
+      metres += (goal - metres) * 0.08;
+      const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
+      const to = guide?.goal;
+      const marks: Mark[] = to ? [{ x: to.x, y: to.y, colour: WAY, kind: "goal" }] : [];
+      // Friends on top: one of them can be the goal.
+      marks.push(...(world.friends as Other[]).map(markOf));
+      drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way);
+    };
+    draw();
+    const timer = setInterval(draw, EVERY);
+    return () => clearInterval(timer);
+  }, [world, squares, guide]);
+  return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
+});
+
+const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
+/** An hour of the day as a clock says it: 14.5 is "14:30". */
+export const clockOf = (hour: number): string => {
+  const h = ((hour % 24) + 24) % 24;
+  // In whole minutes, or it can say 13:60.
+  const minutes = Math.floor(h * 60 + 1e-6);
+  return `${two(minutes / 60)}:${two(minutes % 60)}`;
+};
+
+export function Top({
+  world,
+  squares,
+  cash,
+  hour,
+  health,
+  line,
+  news,
+  guide,
+  going,
+  open,
+  openMap,
+  openGuide,
+  keys,
+}: {
+  world: World;
+  squares: Squares;
+  cash: number;
+  hour: number;
+  /** The bar with health and armour. */
+  health: ReactNode;
+  /** What they are in or doing, such as how fast they drive. On foot there is nothing to say. */
+  line: { title: string; about: string; whole: number | null } | null;
+  /** How many new things there are on the phone. It shakes for every one that comes in. */
+  news: number;
+  /** Where the phone leads them, and what there is to say about it. */
+  guide: Guide | null;
+  going: Going | null;
+  /** Takes the phone out of their pocket, and that with the map or with what leads them on it. */
+  open: () => void;
+  openMap: () => void;
+  openGuide: (app: Going["by"]) => void;
+  keys: boolean;
+}) {
+  const clock = clockOf(hour);
+  return (
+    <header className="cod-hud">
+      <div className="cod-hud-own">
+        <output className="cod-cash" aria-label={`$${cash.toLocaleString("en")} on you`}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 2.5h8l-1.6 4.2c4 1.7 6.6 5.6 6.6 9.4 0 3.7-3.2 5.4-9 5.4s-9-1.7-9-5.4c0-3.8 2.6-7.7 6.6-9.4z" />
+            <text x="12" y="18.2">
+              $
+            </text>
+          </svg>
+          <b>${cash.toLocaleString("en")}</b>
+        </output>
+        {health}
+        {line && (
+          <p className="cod-hud-line">
+            <strong>{line.title}</strong>
+            <span>{line.about}</span>
+            {line.whole !== null && (
+              <meter min={0} max={100} value={line.whole} aria-label="How whole the car is" />
+            )}
+          </p>
+        )}
+      </div>
+      <div className="cod-hud-city">
+        <button
+          type="button"
+          className="cod-minimap"
+          aria-label="Map of the streets around you. Opens the big map"
+          onClick={openMap}
+        >
+          <Minimap world={world} squares={squares} guide={guide} />
+          {keys && <kbd>M</kbd>}
+        </button>
+        <button
+          type="button"
+          className="cod-clock"
+          // Another number is another one, so it shakes again.
+          key={news}
+          data-news={news > 0 || undefined}
+          aria-label={`Phone. It is ${clock}${news > 0 ? `. ${news} new` : ""}`}
+          onClick={open}
+        >
+          <time>{clock}</time>
+          {keys && <kbd>Tab</kbd>}
+          <News n={news} />
+        </button>
+        <div className="cod-heat" role="img" aria-label="No police after you">
+          {LIGHTS.map((n) => (
+            <svg key={n} viewBox="0 0 24 16" aria-hidden="true">
+              <path d="M5 12a7 7 0 0 1 14 0z" />
+              <path d="M3 12h18v3H3z" />
+            </svg>
+          ))}
+        </div>
+        {going && (
+          <button
+            type="button"
+            className="cod-going"
+            data-end={going.end ?? undefined}
+            style={going.colour && !going.end ? { borderColor: going.colour } : undefined}
+            aria-label={`${going.title}. ${going.about}. Opens the app`}
+            onClick={() => openGuide(going.by)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" style={{ fill: going.colour }}>
+              {APP_ICONS[going.by]}
+            </svg>
+            <span>
+              <b>{going.title}</b>
+              <small>{going.about}</small>
+            </span>
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}

@@ -13,7 +13,16 @@ import { Rides } from "../draw/rides";
 import { type Box, hang, STEP, speedOf } from "../drive/car";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
-import { ARMS, ARMS_INSIDE, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
+import {
+  ARMS,
+  ARMS_INSIDE,
+  armOf,
+  type Gear,
+  NONE,
+  numberOfArm,
+  START,
+  threatOf,
+} from "../play/arms";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
@@ -29,6 +38,7 @@ import {
   FLEET,
   fleetAt,
   isNewer,
+  type Mood,
   type Near,
   type NearBody,
   type NearCar,
@@ -75,11 +85,11 @@ const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
 const MOST_GONE = 50_000;
 
-/** The hour of the day at a moment, the same on every device. */
-export function hourAt(settings: Settings, time: number): number {
+/** The hour of the day at a moment, the same on every device. `later`: hours that a cheat put the clock ahead. */
+export function hourAt(settings: Settings, time: number, later = 0): number {
   const day = numberOf(settings, "day-length");
-  const start = numberOf(settings, "time-of-day");
-  return day > 0 ? (start + (time * 24) / (day * 60)) % 24 : start;
+  const start = numberOf(settings, "time-of-day") + later;
+  return (day > 0 ? start + (time * 24) / (day * 60) : start) % 24;
 }
 /** Seconds on the clock of a city when it is this late there for the first time. */
 export function momentAt(settings: Settings, hour: number): number {
@@ -87,10 +97,13 @@ export function momentAt(settings: Settings, hour: number): number {
   const later = (hour - numberOf(settings, "time-of-day") + 48) % 24;
   return day > 0 ? (later / 24) * day : 0;
 }
-/** The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). */
-export const weatherIn = (settings: Settings, time: number) =>
+/**
+ * The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). `sky`: the kind
+ * that a cheat asked for.
+ */
+export const weatherIn = (settings: Settings, time: number, sky: string | null = null) =>
   weatherAt(
-    String(settings.weather),
+    sky ?? String(settings.weather),
     hash(hashText(String(settings.seed)), 9, 0, 0),
     time,
     numberOf(settings, "weather-strength") / 100,
@@ -161,6 +174,9 @@ class Visitor implements Guest {
   }
   get shop(): number {
     return this.pose?.shop ?? 0;
+  }
+  get threat(): number {
+    return threatOf(this.pose?.arm ?? 0);
   }
   get fair(): boolean {
     const { hero, away, health, rig, pose } = this;
@@ -249,6 +265,8 @@ export class LiveCity {
   readonly gone = new Map<string, Kept>();
   /** Where everybody begins. */
   readonly home: { x: number; y: number };
+  /** What a cheat did to the clock and the weather: see `Head`. */
+  mood: Mood = { later: 0, sky: null };
   private readonly handles = new WeakMap<object, number>();
   private last = 0;
   private ticks = 0;
@@ -395,8 +413,8 @@ export class LiveCity {
       // Their connection is gone for a moment. They stand still, and so does what they drive.
       else if (v.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
     }
-    const hour = hourAt(settings, this.time);
-    const weather = weatherIn(settings, this.time);
+    const hour = hourAt(settings, this.time, this.mood.later);
+    const weather = weatherIn(settings, this.time, this.mood.sky);
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
     flow.cars = numberOf(settings, "traffic") * day;
     flow.walkers = numberOf(settings, "walkers");

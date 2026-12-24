@@ -56,6 +56,20 @@ export function temperOf(look: Pick<Look, "dice" | "kind">): Temper {
   if (name === "cane") return r < BLIND_FIGHTS ? "fights" : "stares";
   return r < FIGHTS ? "fights" : r < FIGHTS + STARES ? "stares" : "runs";
 }
+/** How much each of them is worth in a fight, as `Foe.threat` counts what you have in your hands. */
+const WORTH: Record<Tool, number> = { fists: 0, cane: 0, knife: 1, bat: 1, pistol: 2, shotgun: 2 };
+/** How many of those who would fight still do when you have something better, by how much better it is. */
+const NERVE = [1, 0.3, 0.06];
+/**
+ * Whether they dare to go after somebody with that in their hands: 0 fists, 1 something to hit with, 2 a gun or worse
+ * (row 285). Somebody blind does not see what it is.
+ */
+export function dares(look: Pick<Look, "dice" | "kind">, threat: number): boolean {
+  const tool = toolOf(look);
+  if (tool === "cane") return true;
+  const less = Math.max(0, Math.min(NERVE.length - 1, threat - WORTH[tool]));
+  return roll(look, 3) < (NERVE[less] as number);
+}
 /** What they fight with. */
 export function toolOf(look: Pick<Look, "dice" | "kind">): Tool {
   if (look.kind.name === "cane") return "cane";

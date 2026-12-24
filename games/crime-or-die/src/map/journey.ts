@@ -95,6 +95,8 @@ export interface Run {
 export interface Timetable {
   /** A place in `City.islands` and in the lines there. `way`: 1 along its path, -1 back. */
   run(island: number, line: number, way: 1 | -1): Run | undefined;
+  /** Whether a line to another island really drives on there. Otherwise it turns round on this side. */
+  crosses(island: number, line: number): boolean;
 }
 
 /** What is left of `a` after as many times `b` as fit in it. Never below zero. */
@@ -143,6 +145,15 @@ interface Moment {
 
 const between = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
   Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+
+/** A path from its end to its start. */
+function pairsBack(path: Float32Array): number[] {
+  const out: number[] = [];
+  for (let i = path.length - 2; i >= 0; i -= 2) {
+    out.push(path[i] as number, path[i + 1] as number);
+  }
+  return out;
+}
 
 /** Everything about one island that a trip needs. Worked out once. */
 class Land {
@@ -249,23 +260,38 @@ export class Trips {
         const [out, home] = [timetable.run(i, l, 1), timetable.run(o, m, -1)];
         if (o < 0 || m < 0 || !out || !home) return;
         const other = there[m] as TransitLine;
-        let time = 0;
-        if (line.ends[1].kind === "sea") {
+        if (timetable.crosses(i, l)) {
           // The same train drives on, so its timetable says how long it takes.
           const [leaves, comes] = [
             out.leaves[line.stops.length - 1],
             home.comes[other.stops.length - 1],
           ];
-          time = rest((comes as number) - (leaves as number), out.round);
-        } else {
-          const [ax, ay] = line.path.slice(-2) as unknown as Point;
-          const [bx, by] = other.path.slice(-2) as unknown as Point;
-          const water = between({ x: ax, y: ay }, { x: bx, y: by });
-          time = rideTime(line.system, this.beyond(i, l) + water + this.beyond(o, m));
+          const time = rest((comes as number) - (leaves as number), out.round);
+          this.join(over.get(`${i} ${l}`), back.get(`${o} ${m}`), time);
+          return;
         }
-        this.join(over.get(`${i} ${l}`), back.get(`${o} ${m}`), time);
+        // The bus turns round before the bridge. From its last stop it is a walk to that of the bus there.
+        const [ax, ay] = line.path.slice(-2) as unknown as Point;
+        const [bx, by] = other.path.slice(-2) as unknown as Point;
+        const water = between({ x: ax, y: ay }, { x: bx, y: by });
+        const metres = this.beyond(i, l) + water + this.beyond(o, m);
+        const [a, b] = [line.stops[line.stops.length - 1], other.stops[other.stops.length - 1]];
+        const path = [...this.tail(i, l), ...pairsBack(this.tail(o, m))];
+        this.bridges.set(`${i} ${a} ${o} ${b}`, { metres, path: Float32Array.from(path) });
+        const cost = metres / WALK + 2 * STAIRS[line.system];
+        this.join(this.platform[i]?.[a as number], this.platform[o]?.[b as number], cost);
       });
     });
+  }
+  /** The walks over a bridge, from the last stop on one side to that on the other. */
+  private readonly bridges = new Map<string, { metres: number; path: Float32Array }>();
+
+  /** The way of a line from its last stop to where it leaves the island. */
+  private tail(island: number, line: number): Float32Array {
+    const land = this.lands[island] as Land;
+    const { path } = land.island.transit.lines[line] as TransitLine;
+    const stops = land.along[line] as number[];
+    return pieceOf(path, stops[stops.length - 1] ?? 0, Infinity);
   }
 
   private join(
@@ -461,8 +487,11 @@ export class Trips {
       metres: number,
       seconds: number,
       doors: [number, number],
+      over?: Float32Array,
     ) => {
-      const path = this.walkPath(from.island, ...doors, from, to);
+      const path = over
+        ? Float32Array.from([from.x, from.y, ...over, to.x, to.y])
+        : this.walkPath(from.island, ...doors, from, to);
       if (way) {
         way.to = to;
         way.metres += metres;
@@ -490,12 +519,16 @@ export class Trips {
           land(before.island).door[before.stop] as number,
           land(now.island).door[now.stop] as number,
         ];
+        const bridge = this.bridges.get(
+          `${before.island} ${before.stop} ${now.island} ${now.stop}`,
+        );
         walk(
           this.placeAt(before.island, before.stop, b, nodes[k - 2]),
           this.placeAt(now.island, now.stop, a, nodes[k + 1]),
-          between(a, b) * 1.25,
+          bridge?.metres ?? between(a, b) * 1.25,
           steps + timeAt(k) - timeAt(k - 1),
           doors,
+          bridge?.path,
         );
         steps = 0;
         continue;

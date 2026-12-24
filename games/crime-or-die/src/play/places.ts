@@ -1,7 +1,7 @@
 /**
  * Every place of the city you can pick from a list: malls, hotels, shops by what they sell, stops. One list for
- * all that does something with a place (row 283): now it puts you there, and later the phone leads you there or
- * says which tram to take. No screen.
+ * all that does something with a place (row 283): the phone leads you there, and the cheat app puts you there. Later
+ * it also says which tram to take. No screen.
  */
 import type { System } from "../map/index";
 import { VENDORS } from "../shops/carts";
@@ -20,6 +20,12 @@ export interface Place {
 export interface PlaceGroup {
   name: string;
   places: Place[];
+}
+export interface Spot {
+  x: number;
+  y: number;
+  /** Who is there, when it is a friend: then it moves. */
+  friend?: string;
 }
 
 /** Who buys stolen things in the harbour. */
@@ -47,7 +53,22 @@ const SHOPS: readonly PlaceGroup[] = GROUPS.map(([name, sorts]) => ({
   ),
 }));
 
-/** All of them, what you visit most at the top. Which hotels are the closest changes while they walk. */
+/** "80 m", "1.2 km". */
+export const farText = (metres: number): string =>
+  metres < 995 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
+
+/** Who plays along, and how far away they are now. */
+export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): PlaceGroup {
+  const places = friends.map((f) => {
+    const sort = farText(Math.hypot(f.x - hero.x, f.y - hero.y));
+    return { id: `friend-${f.id}`, name: f.name, sort };
+  });
+  return { name: "Friends", places };
+}
+
+/**
+ * All places but the friends, what you visit most at the top. Which hotels are the closest changes while they walk.
+ */
 export function placesOf(world: Pick<World, "malls" | "hotels">): PlaceGroup[] {
   const [guns, ...shops] = SHOPS as [PlaceGroup, ...PlaceGroup[]];
   const list = (name: string, places: Place[]): PlaceGroup => ({ name, places });
@@ -78,8 +99,44 @@ export function placesOf(world: Pick<World, "malls" | "hotels">): PlaceGroup[] {
   ].filter((g) => g.places.length > 0);
 }
 
+/** Only capitals and accents apart they are the same. */
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/**
+ * What is left of that list for who types something. Every word has to be in the name, in what it is, or in the name
+ * of its group, so "gun" finds the gun shops as well as a shop that is only called that.
+ */
+export function search(groups: readonly PlaceGroup[], words: string): PlaceGroup[] {
+  const all = plain(words).split(/\s+/).filter(Boolean);
+  if (all.length === 0) return [...groups];
+  return groups.flatMap(({ name, places }) => {
+    const fits = places.filter((p) => {
+      const text = plain(`${p.name} ${p.sort ?? ""} ${name}`);
+      return all.every((w) => text.includes(w));
+    });
+    return fits.length > 0 ? [{ name, places: fits }] : [];
+  });
+}
+
+const friendOf = (world: World, id: string) => world.friends.find((f) => `friend-${f.id}` === id);
+
+/** Where a place of that list is. Of what there is more than one of it is the closest one. */
+export function spotOf(world: World, id: string): Spot | null {
+  const { x, y } = world.hero;
+  const friend = friendOf(world, id);
+  if (friend) return { x: friend.x, y: friend.y, friend: friend.id };
+  const stop = STOPS.find(([system]) => `stop-${system}` === id);
+  if (stop) return world.travels?.closest(stop[0], x, y) ?? null;
+  const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
+  if (buyer) return world.closestDealer(buyer[0]);
+  if (id === "airport") return world.airportSpot();
+  if (id.startsWith("cart-")) return world.cartSpot(id);
+  return id.startsWith("mall:") ? world.mallDoor(id) : world.shopDoor(id);
+}
+
 /** Puts them at a place of that list. */
 export function teleport(world: World, id: string): boolean {
+  const friend = friendOf(world, id);
+  if (friend) return world.visitPavement(friend.x, friend.y);
   const stop = STOPS.find(([system]) => `stop-${system}` === id);
   if (stop) return world.visitStop(stop[0]);
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);

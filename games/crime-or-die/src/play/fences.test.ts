@@ -128,6 +128,14 @@ describe("fences", () => {
     }
   });
 
+  test("with a mouse you climb the fence you walk against, wherever you look", () => {
+    const { world, run, way } = setUp("picket", 1.2, 5);
+    run(3, { toward: way, push: 0.7, aim: way + Math.PI, exact: true });
+    expect(Math.cos(Math.atan2(world.hero.dy, world.hero.dx) - way)).toBeCloseTo(-1);
+    expect(world.canClimb()).toBe(true);
+    expect(world.climbOver()).toBe(true);
+  });
+
   test("walking along it you are not asked to climb", () => {
     const { world, run, past, way } = setUp("boards", 0.6, 5);
     run(0.5, { toward: way + Math.PI / 2, push: 0.7 });

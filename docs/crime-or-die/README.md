@@ -22,7 +22,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
-| Next                       | Chunk 5, [weapons and health](weapons.md), and then the final screen (row 278). After that the day, bank and quota, the police, and a railway (row 183).      |
+| Next                       | Chunk 5, [weapons and health](weapons.md), and chunk 6, [the screen and the phone](screen.md). After that the day, bank and quota, the police, and a railway. |
 
 ## Player journey
 
@@ -488,7 +488,7 @@ What each control does. A dash means nothing.
 | E                      | Enter (row 84). Also Pick up, and hold for Help (proposed) | Exit (proposed)                        | Exit (proposed)             | Exit (proposed)                         | - (proposed)          |
 | Shift                  | Sprint (proposed)                                          | Nitro (proposed)                       | - (proposed)                | - (proposed)                            | - (proposed)          |
 | 1 to 8, or mouse wheel | Pick a weapon (proposed)                                   | Pick a weapon (proposed)               | Pick a weapon (proposed)    | Pick a weapon (proposed)                | - (proposed)          |
-| Q                      | Last weapon (proposed)                                     | Last weapon (proposed)                 | Last weapon (proposed)      | Last weapon (proposed)                  | - (proposed)          |
+| Q                      | Weapon wheel: tap, or hold and point (feedback 133)        | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
 | F                      | Hand over (proposed)                                       | - Get out first (row 151)              | Hand over (proposed)        | - Get out first (proposed)              | - (proposed)          |
 | H                      | - (proposed)                                               | Horn (proposed)                        | - (proposed)                | Horn (proposed)                         | - (proposed)          |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |

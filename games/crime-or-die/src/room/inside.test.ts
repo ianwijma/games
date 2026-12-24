@@ -143,6 +143,41 @@ describe("people in a mall", () => {
     expect(room.live.flow.people.walkers.every((w) => w.state !== "flee")).toBe(true);
   });
 
+  test("who is shot stays down, and does not get up a moment later", () => {
+    enter(1, -1.2);
+    const k = victim(0, 5);
+    arm(0, "pistol");
+    use(0, 0.6);
+    room.run(0.4);
+    for (const n of [0, 1]) expect(place(n).people[k]?.hurt, `page ${n}`).toBe(true);
+    const { a, b } = place(0).people[k] ?? { a: 0, b: 0 };
+    room.run(40);
+    for (const n of [0, 1]) expect(place(n).people[k]?.down, `page ${n}`).toBeGreaterThan(0);
+    // Much later somebody else comes in through the door.
+    const shop = place(0);
+    Object.assign(shop.people[k] ?? {}, { down: 0.05 });
+    room.run(0.3);
+    const next = shop.people[k];
+    expect(next?.down).toBe(0);
+    expect(Math.hypot((next?.a ?? 0) - a, (next?.b ?? 0) - b)).toBeGreaterThan(1);
+  });
+
+  test("who works there runs from a shot too, and goes back to work when it is quiet", () => {
+    const shop = place(0);
+    const staff = shop.people.filter((p) => p.staff);
+    expect(staff.length).toBeGreaterThan(3);
+    const from = staff.map(({ a, b }) => ({ a, b }));
+    shop.panic(shop.toRoom(at(0).hero.x, at(0).hero.y));
+    expect(staff.every((p) => p.rush > 0)).toBe(true);
+    const far = () =>
+      staff.map((p, i) => Math.hypot(p.a - (from[i]?.a ?? 0), p.b - (from[i]?.b ?? 0)));
+    room.run(3);
+    // Not everybody can get out from behind their counter.
+    expect(far().filter((d) => d > 2).length).toBeGreaterThan(staff.length / 3);
+    room.run(45);
+    expect(far().filter((d) => d < 0.6).length).toBeGreaterThan(staff.length * 0.8);
+  });
+
   test("a bullet stops at a wall, and flies over a counter", () => {
     const shop = place(0);
     const { x, y } = at(0).hero;

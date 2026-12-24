@@ -5,17 +5,19 @@
  */
 import "../designer/designer.css";
 import "./room.css";
-import { GameOver } from "@games/react";
+import { GameOver, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
 import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
+import { roomApps } from "./apps";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
 import { isOld, keepLevel, keptLevel } from "./levels";
-import { COLOURS, RoomPage } from "./page";
+import { useUnread } from "./news";
+import { RoomPage } from "./page";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
 
 type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
@@ -25,7 +27,23 @@ const KEEP_AFTER_MS = 12_000;
 const newWorker = () =>
   new Worker(new URL("../designer/worker.ts", import.meta.url), { type: "module" });
 
-const css = (i: number) => `rgb(${(COLOURS[i % COLOURS.length] ?? [255, 255, 255]).join(" ")})`;
+/** Where this browser keeps whether it shows flashes. Without it: what the device says about movement. */
+const FLASHES = "crime-or-die:flashes";
+const keepFlashes = (on: boolean) => {
+  try {
+    localStorage.setItem(FLASHES, on ? "on" : "off");
+  } catch {
+    // A private window. Then it is for this visit only.
+  }
+};
+const keptFlashes = (): boolean | null => {
+  try {
+    const kept = localStorage.getItem(FLASHES);
+    return kept === null ? null : kept === "on";
+  } catch {
+    return null;
+  }
+};
 
 export function Board(props: Props) {
   const { handle, view: round, me, players, isOwner, phase, areaCache, areaVersion } = props;
@@ -38,7 +56,6 @@ export function Board(props: Props) {
     part: 0,
   });
   const [inside, setInside] = useState(false);
-  const [menu, setMenu] = useState(false);
   const names = useRef<HTMLDivElement>(null);
 
   const head = round.game?.game ?? null;
@@ -56,6 +73,7 @@ export function Board(props: Props) {
       setProblem(error instanceof Error ? error.message : String(error));
       return;
     }
+    own.flashes = keptFlashes() ?? own.flashes;
     setPage(own);
     // The browser can take the graphics memory back at any moment. The city is still here, so the game goes
     // on. If that fails: the room is still there after a reload, and so is this player.
@@ -207,7 +225,20 @@ export function Board(props: Props) {
   }, [inside, friendly]);
 
   const begin = useCallback(() => page?.world ?? null, [page]);
-  const openMenu = useCallback(() => setMenu(true), []);
+  const [flashes, setFlashes] = useState<boolean | null>(null);
+  const news = useUnread(props.chat, me, props.serverNow);
+  // The chat is an app on the phone, and the phone says when there is news. So no button of its own, except as long
+  // as the city is not there yet.
+  useHideChat(inside && !busy);
+  const own = {
+    flashes: flashes ?? page?.flashes ?? true,
+    setFlashes: (on: boolean) => {
+      setFlashes(on);
+      if (page) page.flashes = on;
+      keepFlashes(on);
+    },
+  };
+  const apps = roomApps(props, own, news);
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
   const seats = round.game?.seats ?? [];
 
@@ -224,9 +255,7 @@ export function Board(props: Props) {
             ),
           )}
         </div>
-        {page && inside && !busy && (
-          <Play view={page.view} onStop={openMenu} stop="Menu" begin={begin} />
-        )}
+        {page && inside && !busy && <Play view={page.view} apps={apps} begin={begin} />}
         {rule && (
           // Another time is another label, so it comes up again.
           <p className="cod-room-rule" key={rule.times} role="status">
@@ -248,62 +277,6 @@ export function Board(props: Props) {
             {problem ??
               "This device made another city than the owner's. Reload, or use another browser."}
           </strong>
-          <button type="button" onClick={() => props.leave()}>
-            Leave
-          </button>
-        </div>
-      )}
-      {menu && (
-        <div className="cod-room-menu" role="dialog" aria-modal="true" aria-label="Menu">
-          <h2>In the city</h2>
-          <ul>
-            {seats.map((id, i) => {
-              const away = players.find((p) => p.id === id)?.connected === false;
-              return (
-                <li key={id}>
-                  <i style={{ background: css(i) }} />
-                  <span>
-                    {head?.players[id]?.name ?? "?"}
-                    {id === me ? " (you)" : away ? " (away)" : ""}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {isOwner ? (
-            <label className="switch" htmlFor="cod-friendly">
-              <input
-                id="cod-friendly"
-                type="checkbox"
-                role="switch"
-                checked={friendly}
-                aria-checked={friendly}
-                onChange={(e) =>
-                  // Refused only when they are not the owner any more. Then the switch stays as it was.
-                  handle.act({ type: "friendly", on: e.target.checked }).catch(() => {})
-                }
-              />
-              <span className="switch-track" aria-hidden="true">
-                <span className="switch-knob" />
-              </span>
-              <span className="switch-text">
-                <span className="switch-name">Friendly fire</span>
-                <span>{friendly ? "You can hurt each other" : "You cannot hurt each other"}</span>
-              </span>
-            </label>
-          ) : (
-            <p>
-              Friendly fire is <strong>{friendly ? "on" : "off"}</strong>
-            </p>
-          )}
-          <button type="button" className="cod-room-main" onClick={() => setMenu(false)}>
-            Back to the city
-          </button>
-          {isOwner && (
-            <button type="button" onClick={() => props.backToLobby()}>
-              End this round
-            </button>
-          )}
           <button type="button" onClick={() => props.leave()}>
             Leave
           </button>

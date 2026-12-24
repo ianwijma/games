@@ -184,8 +184,25 @@ there yet.
 | 125 | done  | Somebody you hit with the bat flies away much too far. A little is fine                                                                                                  |
 | 126 | done  | The same for a punch: they fly quite a bit further than you would expect                                                                                                 |
 | 127 | done  | "Go to" has all shops in one long list. Group them by kind, with what you visit most at the top: malls, hotels, gun shops, and then what makes sense                     |
-| 128 | later | Search in that list. Comes with the phone menu                                                                                                                           |
-| 129 | later | The phone gets two apps for finding your way, not one: Navigate for when you go yourself, Transit for public transport. Both list and search places, and friends         |
-| 130 | later | "Go to" becomes Teleport in the cheat menu, with the same list of places as those two apps                                                                               |
+| 128 | done  | Search in that list. Comes with the phone menu                                                                                                                           |
+| 129 | done  | The phone gets two apps for finding your way, not one: Navigate for when you go yourself, Transit for public transport. Both list and search places, and friends         |
+| 130 | done  | "Go to" becomes Teleport in the cheat menu, with the same list of places as those two apps                                                                               |
 | 131 | done  | People you hit should not all do the same. Most run away, some stand there stunned, and some fight back: with fists, sometimes a bat or a knife, and rarely a gun        |
 | 132 | done  | Somebody blind you hit is very likely to swing their cane around and hit you. Not much damage, and for now it does not stun you                                          |
+
+## 2026-12-25, on a desktop
+
+All of this is about playing with a keyboard and a mouse.
+
+| #   | State | Feedback                                                                                                                                                                                    |
+| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 133 | done  | Q stands on the button of the weapon wheel, but does not open it. You have to click the button. The key should do it                                                                        |
+| 134 | done  | Click on the minimap for a bigger map. It opens on the phone in the game: sideways on a desktop, upright on a phone. You can zoom out until you see the whole city, as in the map generator |
+| 135 | done  | The round chat button can go. When a message comes in, the phone at the top right shakes and shows a number. On the phone the app that has news shows it too: now chat, later maybe others  |
+| 136 | done  | In a mall people get up again after you shot them, even several times                                                                                                                       |
+| 137 | done  | Medics, and everybody else who is at work, do not care when you shoot at them. They should run away too                                                                                     |
+| 138 | done  | The crews of a fire engine and a police car look the same as that of an ambulance. Each should have clothes of its own                                                                      |
+| 139 | done  | Fighting back is good, and the odds can stay. But people should weigh what you hold against what they have: hardly anybody goes at a bat with their fists, or at a gun with a bat           |
+| 140 | done  | The Cheese Wagon, the school bus, should have a giant wheel of cheese on the back. Upright, like a display piece for who sees it drive by                                                   |
+| 141 | done  | When the Cheese Wagon is on fire or wrecked, the cheese should be molten. It sags and drips in the fire, and on the wreck all of it ran down the sides                                      |
+| 142 | done  | Hold the button to shoot and turn round: you only turn at the moment of a shot. You should always look at the cursor, and shoot as soon as you can                                          |

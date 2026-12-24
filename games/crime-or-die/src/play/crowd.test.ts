@@ -6,8 +6,10 @@ import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
+import { CREW } from "../traffic/folk";
 import { outside } from "../traffic/people";
 import { planesAt } from "../traffic/planes";
+import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
@@ -111,6 +113,45 @@ describe("people on the street", () => {
       }
     });
     expect(helped.size).toBe(3);
+  });
+
+  test("a medic runs from a shot, and comes back to help when it is quiet", () => {
+    const { flow, run } = start(20, 40);
+    const [hurt] = flow.people.walkers.filter((w) => w.state === "walk" && !w.leader);
+    if (!hurt) throw new Error("Nobody here");
+    flow.people.hit(hurt, 14, 0);
+    const kneeling = () => flow.people.walkers.find((w) => flow.rescue.kneels(w));
+    for (let t = 0; t < 100 && !kneeling(); t += 0.25) run(0.25, {});
+    const medic = kneeling();
+    if (!medic) throw new Error("No medic came");
+    const { x, y } = medic;
+    flow.people.alarm(x + 2, y, 16);
+    let far = 0;
+    run(1.5, {}, () => {
+      far = Math.max(far, Math.hypot(medic.x - x, medic.y - y));
+    });
+    expect(far).toBeGreaterThan(3);
+    expect(hurt.hurt).toBe(true);
+    for (let t = 0; t < 40 && hurt.hurt; t += 0.5) run(0.5, {});
+    expect(hurt.hurt).toBe(false);
+  });
+
+  test("every crew has clothes of its own", () => {
+    const { flow } = start(20, 0);
+    const [b] = flow.bodies.filter((o) => o.vehicle);
+    if (!b) throw new Error("No car here");
+    const crew = (name: string) => {
+      const looks = ridersOf(b, "downtown", 14, vehicleOf(name));
+      expect(looks.length, name).toBe(2);
+      return new Set(looks.map((l) => l.kind.name));
+    };
+    expect([...crew("ambulance")]).toEqual(["medic"]);
+    expect([...crew("fire-engine")]).toEqual(["firefighter"]);
+    for (const name of ["patrol", "patrol-van", "patrol-riot"]) {
+      expect([...crew(name)], name).toEqual(["officer"]);
+    }
+    const tops = [CREW.medic, CREW.firefighter, CREW.officer].map((k) => k.tops.join());
+    expect(new Set(tops).size).toBe(3);
   });
 
   test("downtown is much busier than a suburb, and the night is quiet", () => {
