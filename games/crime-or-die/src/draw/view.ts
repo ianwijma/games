@@ -41,6 +41,7 @@ import { animalsAt } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
+import { fieldsOf } from "./bays";
 import { type Flare, flaresOf } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
@@ -310,7 +311,9 @@ export class CityView {
   private marks: Layer[] = [];
   private fields: Layer[] = [];
   private roads: Layer[] = [];
-  private bridges: { decks: Layer; lines: Layer; solids: Layer[]; coastRoads: Layer } | null = null;
+  private bridges:
+    | (Record<"banks" | "decks" | "lines" | "coastRoads", Layer> & { solids: Layer[] })
+    | null = null;
   /** What stands on the low bridges over rivers, per island. */
   private crossings: Layer[] = [];
   /** Per island: tram tracks, the elevated railway, stops and stairs, and their light. */
@@ -596,8 +599,9 @@ export class CityView {
         if (step.terrain.wide > 0) {
           this.hills.push(this.flat(hillMesh(step.terrain), GROUND_FIELDS));
         }
-        const { decks, lines, solids } = bridgesMesh(step.bridges, step.widths);
+        const { banks, decks, lines, solids } = bridgesMesh(step.bridges, step.widths, step.coasts);
         this.bridges = {
+          banks: this.flat(banks, GROUND_FIELDS),
           decks: this.flat(decks, GROUND_FIELDS),
           lines: this.flat(lines, ROAD_FIELDS),
           solids: this.boxes(solids, this.bounds),
@@ -636,7 +640,7 @@ export class CityView {
         this.pile(this.fences, fenceTiles(built, this.terrain, side), GROUND_FIELDS);
         this.pile(this.marks, markTiles(built, this.terrain, side), GROUND_FIELDS);
         this.fields.push({
-          mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
+          mesh: makeMesh(gl, fieldsOf(built), SPORT_FIELDS, this.square),
           bounds: wide,
         });
         this.bigs.push(...this.boxes(bigSolids(built, this.terrain), wide));
@@ -982,6 +986,8 @@ export class CityView {
     begin(this.programs.ground);
     this.fillSea(view);
     triangles(this.sea);
+    // What a bridge has in the water lies under the land, so it never comes over a street.
+    if (this.bridges && faint > 0) layer([this.bridges.banks]);
     layer(this.coasts);
     layer(this.hills);
     layer(this.blocks);
