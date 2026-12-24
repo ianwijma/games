@@ -301,6 +301,19 @@ export class Alleys {
     return cell;
   }
 
+  /** Gives the alleys in a rectangle their things, one alley at a time. After that `near` is quick there. */
+  *work(x0: number, y0: number, x1: number, y1: number): Generator<void> {
+    for (let i = cellOf(x0); i <= cellOf(x1); i++) {
+      for (let j = cellOf(y0); j <= cellOf(y1); j++) {
+        for (const s of this.cells.get(cellKey(i, j))?.strips ?? []) {
+          if (s.dressed) continue;
+          this.dress(s);
+          yield;
+        }
+      }
+    }
+  }
+
   near(x0: number, y0: number, x1: number, y1: number) {
     const [items, people]: [AlleyItem[], AlleyPerson[]] = [[], []];
     for (let i = cellOf(x0); i <= cellOf(x1); i++) {

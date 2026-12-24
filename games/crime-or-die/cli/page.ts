@@ -11,6 +11,8 @@ export interface Picture {
 
 const canvas = document.querySelector("canvas") as HTMLCanvasElement;
 const view = new CityView(canvas);
+// Nobody waits for the next picture here: everything has to be in this one.
+view.spare = Number.POSITIVE_INFINITY;
 
 function show(city: City, look: Settings, width: number, height: number): string {
   canvas.style.width = `${width}px`;

@@ -5,6 +5,7 @@ import {
   type Built,
   type City,
   DESIGNS,
+  finish,
   hasAwning,
   heightAt,
   type Life,
@@ -310,9 +311,11 @@ export function indexPatches(city: City): PatchIndex {
 }
 
 /** What stands in the alleys of one patch. */
-function alleyItems(city: City, [i, j]: readonly [number, number]): AlleyItem[] {
+function* alleyItems(city: City, [i, j]: readonly [number, number]): Generator<void, AlleyItem[]> {
   const [x, y] = [i * THING_PATCH, j * THING_PATCH];
-  const { items } = alleysOf(city).near(x, y, x + THING_PATCH, y + THING_PATCH);
+  const area = [x, y, x + THING_PATCH, y + THING_PATCH] as const;
+  yield* alleysOf(city).work(...area);
+  const { items } = alleysOf(city).near(...area);
   return items.filter(
     (o) => Math.floor(o.x / THING_PATCH) === i && Math.floor(o.y / THING_PATCH) === j,
   );
@@ -346,9 +349,9 @@ const SHADOW = cellOf("shadow");
 
 /**
  * Trees and lamps of one patch, and the light they and the shops give. `examples`: which places for
- * a car or a person get one to look at (see `Life`).
+ * a car or a person get one to look at (see `Life`). In bites, for a picture that has to be ready in time.
  */
-export function thingPatch(
+export function* layPatch(
   city: City,
   totals: Totals,
   index: PatchIndex,
@@ -356,7 +359,7 @@ export function thingPatch(
   examples: Life[] = [],
   /** What somebody took or broke: see `keyOf`. */
   taken?: Set<string>,
-): ThingPatch {
+): Generator<void, ThingPatch> {
   const empty = (life: Life | undefined) => life !== undefined && !examples.includes(life);
   const perKind = THINGS.map(() => new Packer());
   const shades = new Packer();
@@ -423,15 +426,23 @@ export function thingPatch(
     put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
   };
   const fences = fencesOf(city);
-  for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, fences.open(f), taken);
+  for (const f of index.get(key)?.fences ?? []) {
+    drawFence(solids, f, fences.open(f), taken);
+    yield;
+  }
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
+  yield;
   const alleys = index.get(key)?.alleys;
-  for (const i of alleys ? alleyItems(city, alleys) : []) {
+  for (const i of alleys ? yield* alleyItems(city, alleys) : []) {
     if (!taken?.has(i.key)) drawAlleyItem(solids, glows, i);
   }
+  yield;
   for (const e of index.get(key)?.parts ?? []) {
-    for (const b of e.blocks) thingsOnBlock(city, totals, e.island, b, emit);
-    for (const l of e.lots) thingsOnLot(city, totals, e.island, l, emit);
+    for (const b of e.blocks) {
+      thingsOnBlock(city, totals, e.island, b, emit);
+      yield;
+    }
+    for (const l of e.lots) yield* thingsOnLot(city, totals, e.island, l, emit);
     const island = city.islands[e.island];
     if (!island) continue;
     for (const s of e.spots) {
@@ -440,8 +451,11 @@ export function thingPatch(
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
       if (isOutOfPlace(city, kind, at(0), at(1))) continue;
       put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
+      if (s % 50 === 0) yield;
     }
+    yield;
     for (const s of e.shops) {
+      yield;
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
       if (DESIGNS[island.buildingKind[s] as number]?.name === "parking-garage") {
         const garage = garagesOf(city).byKey(e.island, s);
@@ -506,6 +520,9 @@ export function thingPatch(
     signs: signs.done(),
   };
 }
+/** The same in one go. */
+export const thingPatch = (...of: Parameters<typeof layPatch>): ThingPatch =>
+  finish(layPatch(...of));
 
 /** What you see of an open shop from the street: its name on the awning, and light at the door. */
 function shopFront(u: Unit, solids: Solids, glows: Packer, signs: Packer) {

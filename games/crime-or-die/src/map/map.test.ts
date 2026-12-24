@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
 import { Track } from "../draw/track";
 import { undergroundSolids } from "../draw/underground";
+import { finish } from "./bites";
 import { boardOf, titleOf } from "./board";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
@@ -1500,10 +1501,11 @@ describe("loose trees", () => {
       for (let l = 0; l < island.lots.kind.length; l++) {
         if (island.lotPark[l] === PARK.none) continue;
         const p = polyAt(island.lots, l);
-        thingsOnLot(city, totals, n, l, (_, x, y) => {
+        const plant = thingsOnLot(city, totals, n, l, (_, x, y) => {
           seen++;
           expect(holds(p, x, y), `a tree at ${x}, ${y}`).toBe(true);
         });
+        finish(plant);
       }
     });
     expect(seen).toBeGreaterThan(1000);
@@ -1686,7 +1688,9 @@ describe("street things", () => {
     city.islands.forEach((island, n) => {
       const emit = (kind: number) => count[kind]++;
       for (let b = 0; b < island.blocks.kind.length; b++) thingsOnBlock(city, totals, n, b, emit);
-      for (let l = 0; l < island.lots.kind.length; l++) thingsOnLot(city, totals, n, l, emit);
+      for (let l = 0; l < island.lots.kind.length; l++) {
+        finish(thingsOnLot(city, totals, n, l, emit));
+      }
     });
     const of = (name: string) => count[THINGS.findIndex((t) => t.setting === name)];
     // A few fall away in front of a stop.

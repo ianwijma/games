@@ -14,6 +14,7 @@ import {
   pairsOf,
   ROAD,
   ROWS,
+  rememberShifts,
   Stream,
   SUNK,
   shiftsOf,
@@ -572,6 +573,7 @@ export function* roadTiles(g: Ground, widths: Widths, side: number): Generator<T
   const pairs = pairsOf(kerbs);
   const own = middles(kerbs, pairs);
   const shifts = shiftsOf(kerbs, pairs);
+  rememberShifts(g.blocks, kerbs, shifts);
   const zones = zonesOf(kerbs, pairs);
   /** For the shader: 0 without a corner, and otherwise 1 and how far the zebra lies from it. */
   const corner = (is: number, shift: number) => (is ? 1 + Math.round(shift * 8) : 0);

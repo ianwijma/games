@@ -78,9 +78,9 @@ import {
   buildingTiles,
   diceOf,
   indexPatches,
+  layPatch,
   type PatchEntry,
   type PatchIndex,
-  thingPatch,
 } from "./meshes";
 import { drawPlane } from "./planes";
 import { drawOthers, drawPlay, drawTraveller, type Other, reachOf } from "./play";
@@ -231,8 +231,9 @@ const RESTS = 0.15;
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
-const PATCHES_PER_FRAME = 12;
 const KEEP_PATCHES = 700;
+/** From lower than this small things are made ahead, and how far from the middle of the screen, in metres. */
+const [SOON, CLOSE] = [2600, 260];
 
 function boundsOf(points: Float32Array, margin: number): Bounds {
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -343,6 +344,10 @@ export class CityView {
   private bigs: Layer[] = [];
   private buildings: Patch[] = [];
   private things = new Map<string, Things>();
+  /** Patches where something was taken or broken. The old one stays on the screen until the new one is there. */
+  private readonly stale = new Set<string>();
+  /** The patch that was not ready in time for the last picture. */
+  private half: { key: string; work: ReturnType<typeof layPatch> } | null = null;
   /** Which examples the patches above were made with. */
   private examples = "";
   /** The city, once it is complete, and the parts of it that came in so far. */
@@ -356,6 +361,14 @@ export class CityView {
   private frame = 0;
   private width = 0;
   private height = 0;
+  /**
+   * Milliseconds of one picture for what can also wait for the next: small things that come on the screen,
+   * and cars far down the street. A phone draws 60 a second, so a whole one has 16. `Infinity` has all of it
+   * there at once, for a photo.
+   */
+  spare = 4;
+  /** The moment this picture has used those. */
+  private until = 0;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", {
@@ -375,8 +388,8 @@ export class CityView {
   revive() {
     // What these point at is gone already.
     for (const list of this.layers()) list.length = 0;
-    for (const kept of [this.things, this.rooms, this.parkParts]) kept.clear();
-    [this.bridges, this.parking, this.dug] = [null, null, 0];
+    for (const kept of [this.things, this.stale, this.rooms, this.parkParts]) kept.clear();
+    [this.bridges, this.parking, this.dug, this.half] = [null, null, 0, null];
     this.setUp();
     for (const step of this.steps) this.build(step);
     this.settle();
@@ -490,7 +503,7 @@ export class CityView {
     this.rides.clear();
     this.rides.live = null;
     this.stopPlay();
-    this.flow = null;
+    [this.flow, this.ready] = [null, null];
     this.alive = null;
     this.follow = null;
   }
@@ -499,9 +512,18 @@ export class CityView {
     for (const mesh of [t.sprites, t.shades, t.glows, t.solids, t.signs]) dropMesh(this.gl, mesh);
   }
 
+  private dropThing(key: string) {
+    const t = this.things.get(key);
+    if (t) this.dropPatch(t);
+    this.things.delete(key);
+    this.stale.delete(key);
+  }
+
   private dropThings() {
     for (const t of this.things.values()) this.dropPatch(t);
     this.things.clear();
+    this.stale.clear();
+    this.half = null;
   }
 
   /** Adds a part of the city as the map maker hands it out. */
@@ -538,6 +560,7 @@ export class CityView {
         this.totals = measure(city.islands);
         this.index = indexPatches(city);
         this.flow = this.trafficOf(city, this.rides);
+        this.flow.enough = () => performance.now() > this.until;
         this.rides.live = this.flow;
         this.alive = new LifeSolids(city.terrain);
       }
@@ -735,11 +758,18 @@ export class CityView {
   }
 
   toScreen(x: number, y: number): [number, number] {
-    const scale = this.canvas.clientHeight / this.camera.height;
-    return [
-      (x - this.camera.x) * scale + this.canvas.clientWidth / 2,
-      (y - this.camera.y) * scale + this.canvas.clientHeight / 2,
-    ];
+    const { wide, high } = this.screen.high > 0 ? this.screen : this.measured();
+    const scale = high / this.camera.height;
+    return [(x - this.camera.x) * scale + wide / 2, (y - this.camera.y) * scale + high / 2];
+  }
+  /**
+   * How big the canvas is on the page, since the last picture. Whoever moves a name and then asks the browser
+   * again has it lay out the whole page, for every name.
+   */
+  private screen = { wide: 0, high: 0 };
+  private measured() {
+    this.screen = { wide: this.canvas.clientWidth, high: this.canvas.clientHeight };
+    return this.screen;
   }
 
   /** How big a pixel of the picture is now, in those of the page, and what it should be since when. */
@@ -770,6 +800,7 @@ export class CityView {
   draw(now: number) {
     const { gl, camera } = this;
     if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
+    const begun = performance.now();
     this.moment = now / 1000;
     // Who takes the metro sees the floor they are on.
     const level = this.play?.travels?.level;
@@ -778,8 +809,8 @@ export class CityView {
     const fading = this.changeFloor(floorOf(look));
     const with_ = this.follow && this.rides.where(this.follow, this.moment);
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
-    const { clientWidth, clientHeight } = this.canvas;
-    if (this.play) this.runPlay(this.play, clientWidth / clientHeight);
+    const { wide: across, high: down } = this.measured();
+    if (this.play) this.runPlay(this.play, across / down);
     else if (this.peeked) {
       const passed = Math.min(0.1, Math.max(0, this.moment - this.peekedAt));
       this.peekedAt = this.moment;
@@ -1289,7 +1320,23 @@ export class CityView {
     if (from < 0) under(from, own < 0 ? 1 : 1 - part);
     if (own < 0) under(own, part);
     gl.bindVertexArray(null);
+    this.lookAhead(begun);
   }
+
+  /** A picture that was ready early works out a bit of what somebody needs when they come closer. */
+  private lookAhead(begun: number) {
+    const { flow } = this;
+    if (!flow || this.ready === flow) return;
+    // At least a little, or a slow phone would never get there.
+    const until = Math.max(begun + this.spare, performance.now() + 1);
+    while (performance.now() < until) {
+      if (flow.ahead()) continue;
+      this.ready = flow;
+      return;
+    }
+  }
+  /** The traffic with nothing left to work out ahead. */
+  private ready: Flow | null = null;
 
   /** The floor before this one, and since when they are on this one. */
   private storey = { now: Number.NaN, from: Number.NaN, since: 0 };
@@ -1549,6 +1596,7 @@ export class CityView {
     const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
     if (!cars && !people && !this.play && !this.peeked) return false;
     const start = performance.now();
+    this.until = start + this.spare;
     const { hour } = this.sky;
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
     flow.cars = cars ? numberOf(look, "traffic") * day : 0;
@@ -1622,7 +1670,9 @@ export class CityView {
   /** The patches of small things on the screen. New ones are worked out a few per frame. */
   private visibleThings(view: Bounds, now: number): Things[] {
     const { city, totals, camera } = this;
-    if (!city || !totals || camera.height > numberOf(this.look, "detail-distance")) return [];
+    // Not close enough to see any yet: those in the middle of the screen are made ahead.
+    const early = camera.height > numberOf(this.look, "detail-distance");
+    if (!city || !totals || (early && camera.height > SOON)) return [];
     const examples: Life[] = [];
     if (this.look["show-cars"] === true) examples.push("cars");
     // The places for people stay empty: those that walk about are real.
@@ -1631,57 +1681,75 @@ export class CityView {
       this.dropThings();
     }
     // Where something was taken or broken, the patch is made again.
-    const again = new Set<string>();
     for (const c of this.play?.changed.splice(0) ?? []) {
       for (const [key, p] of this.index) {
         if (c.x < p.x0 - 3 || c.x > p.x1 + 3 || c.y < p.y0 - 3 || c.y > p.y1 + 3) continue;
-        const t = this.things.get(key);
-        if (!t) continue;
-        this.dropPatch(t);
-        this.things.delete(key);
-        again.add(key);
+        if (this.things.has(key)) this.stale.add(key);
+        if (this.half?.key === key) this.half = null;
       }
     }
-    const out: Things[] = [];
-    let made = 0;
     const wanted: { key: string; far: number; p: PatchEntry }[] = [];
+    // A bit of room for glows and tree tops that reach past the edge.
+    const at = (v: number, edge: number, way: number) =>
+      early ? v + CLOSE * way : edge + 20 * way;
+    const [x0, x1] = [at(camera.x, view.x0, -1), at(camera.x, view.x1, 1)];
+    const [y0, y1] = [at(camera.y, view.y0, -1), at(camera.y, view.y1, 1)];
     for (const [key, p] of this.index) {
-      // A bit of room for glows and tree tops that reach past the edge.
-      if (p.x1 < view.x0 - 20 || p.x0 > view.x1 + 20) continue;
-      if (p.y1 < view.y0 - 20 || p.y0 > view.y1 + 20) continue;
+      if (p.x1 < x0 || p.x0 > x1 || p.y1 < y0 || p.y0 > y1) continue;
       const dx = (p.x0 + p.x1) / 2 - camera.x;
       const dy = (p.y0 + p.y1) / 2 - camera.y;
       wanted.push({ key, far: dx * dx + dy * dy, p });
     }
     wanted.sort((a, b) => a.far - b.far);
-    for (const { key, p: at } of wanted) {
-      let t = this.things.get(key);
-      if (!t && (made < PATCHES_PER_FRAME || again.has(key))) {
-        made++;
-        const p = thingPatch(city, totals, this.index, key, examples, this.play?.taken);
-        t = {
-          sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.square),
-          upTo: p.upTo,
-          shades: makeMesh(this.gl, p.shades, SPRITE_FIELDS, this.square),
-          glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.square),
-          solids: makeMesh(this.gl, p.solids, SOLID_FIELDS, this.box),
-          signs: makeMesh(this.gl, p.signs, SIGN_FIELDS, this.square),
-          bounds: { x0: at.x0 - 20, y0: at.y0 - 20, x1: at.x1 + 20, y1: at.y1 + 20 },
-          used: 0,
-          born: again.has(key) ? Number.NEGATIVE_INFINITY : now,
-        };
-        this.things.set(key, t);
-      }
+    // What nobody sees is made again when somebody comes back.
+    const seen = new Set(wanted.map((w) => w.key));
+    for (const key of this.stale) if (!seen.has(key)) this.dropThing(key);
+    if (this.half && !seen.has(this.half.key)) this.half = null;
+    // First the one that is half done, then where something broke, then what is closest.
+    const rank = (key: string) => (this.half?.key === key ? 0 : this.stale.has(key) ? 1 : 2);
+    const missing = wanted.filter(({ key }) => !this.things.has(key) || this.stale.has(key));
+    missing.sort((a, b) => rank(a.key) - rank(b.key));
+    const until = performance.now() + this.spare;
+    for (const { key, p: at } of missing) {
+      this.half ??= {
+        key,
+        work: layPatch(city, totals, this.index, key, examples, this.play?.taken),
+      };
+      // At least one bite in every picture, so it always gets there.
+      let step = this.half.work.next();
+      while (!step.done && performance.now() < until) step = this.half.work.next();
+      if (!step.done) break;
+      this.half = null;
+      const p = step.value;
+      const again = this.things.has(key);
+      this.dropThing(key);
+      this.things.set(key, {
+        sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.square),
+        upTo: p.upTo,
+        shades: makeMesh(this.gl, p.shades, SPRITE_FIELDS, this.square),
+        glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.square),
+        solids: makeMesh(this.gl, p.solids, SOLID_FIELDS, this.box),
+        signs: makeMesh(this.gl, p.signs, SIGN_FIELDS, this.square),
+        bounds: { x0: at.x0 - 20, y0: at.y0 - 20, x1: at.x1 + 20, y1: at.y1 + 20 },
+        used: 0,
+        born: again ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+      });
+      if (performance.now() >= until) break;
+    }
+    const out: Things[] = [];
+    for (const { key } of wanted) {
+      const t = this.things.get(key);
+      if (t) t.used = this.frame;
+      if (early) continue;
       if (t) {
-        t.used = this.frame;
+        // They grow from the moment somebody sees them.
+        if (t.born === Number.POSITIVE_INFINITY) t.born = now;
         out.push(t);
       } else this.stats.waiting++;
     }
     if (this.things.size > Math.max(KEEP_PATCHES, wanted.length * 2)) {
       for (const [key, t] of this.things) {
-        if (t.used > this.frame - 120) continue;
-        this.dropPatch(t);
-        this.things.delete(key);
+        if (t.used <= this.frame - 120) this.dropThing(key);
       }
     }
     return out;

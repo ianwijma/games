@@ -23,6 +23,7 @@ import {
   type City,
   type Finder,
   finderOf,
+  finish,
   hash,
   Rng,
   ROAD,
@@ -206,6 +207,12 @@ export class Body implements Mover {
   }
 }
 
+/** One leg of a tram or bus line, with the junctions it comes over. */
+interface Way {
+  line: Line;
+  crossings: Crossing[];
+}
+
 /** Below zero, so it is never the number of a car. */
 const busId = (service: number, number: number) => -(service * 1000 + number + 1);
 
@@ -272,11 +279,21 @@ export class Flow {
   private readonly out = new Set<number>();
   private readonly gone = new Map<number, number>();
   private readonly memory = new Map<number, { b: Body; until: number }>();
+  /**
+   * Says that this picture had enough work. Then the cars of roads that just came near, and the trams and
+   * buses there, come a moment later. Who draws sets it. Without it everything comes at once: the town of a
+   * room runs in a worker, with no picture to hold up.
+   */
+  enough: () => boolean = () => false;
+  /** Roads that came near and have no cars yet, with the part of the area that took part already. */
+  private due = new Map<Stretch, readonly Area[] | null>();
   /** What is worked out bit by bit before somebody needs it. */
   private soon: Stretch[] = [];
-  private readonly lines: [Service, number][];
+  private chores: Generator<void> | null = null;
+  /** Trams and buses whose way over the junctions is not worked out yet. */
+  protected readonly lines: [Service, number][];
   private readonly zones = new Map<number, ZoneName | "highway">();
-  private readonly ways = new Map<string, { line: Line; crossings: Crossing[] }>();
+  private readonly ways = new Map<string, Way>();
   private readonly spot: Dot = { x: 0, y: 0 };
   private ticks = 0;
 
@@ -318,6 +335,7 @@ export class Flow {
     this.freight.clear();
     this.crowd.clear();
     this.known.clear();
+    this.due.clear();
     this.near = [];
     this.memory.clear();
     this.area = [];
@@ -329,8 +347,24 @@ export class Flow {
     if (!(now - this.now < GAP && now >= this.now - TICK)) this.reset(now);
     this.view = "x0" in view ? [view] : view;
     this.look();
+    this.bringCars();
+    this.people.bring();
     this.prepare();
     while (this.now + TICK <= now) this.step();
+  }
+
+  /**
+   * Does one bit of what somebody needs later: the ways of trams and buses, the rounds of boats and tractors,
+   * and the work in the yards. What comes out is the same whenever it happens. False when nothing is left.
+   */
+  ahead(): boolean {
+    this.chores ??= this.work();
+    return this.chores.next().done !== true;
+  }
+  private *work(): Generator<void> {
+    for (let line = this.lines.pop(); line; line = this.lines.pop()) yield* this.layWay(...line);
+    yield* this.rounds.work();
+    yield* this.works.work();
   }
 
   /** From 0 to 1: how far the moment you look at lies between the last two steps. */
@@ -402,14 +436,27 @@ export class Flow {
     this.wanted = 0;
     // In a fixed order, so it does not matter from where you came.
     this.near.sort((p, q) => p.id - q.id);
+    const due: Flow["due"] = new Map();
     for (const s of this.near) {
       this.wanted += (s.line.long / 1000) * this.cars * (BUSY[s.road] as number);
       // Of a long road only a part lay in the area. The rest gets its cars when you come there.
-      this.populate(s, this.known.has(s.id) ? before : null);
+      const waits = this.due.get(s);
+      due.set(s, waits === undefined ? (this.known.has(s.id) ? before : null) : waits);
     }
+    this.due = due;
     this.known = known;
+    this.bringCars();
     this.people.look();
     this.soon = roadsIn(wider(want, AHEAD)).filter((s) => !known.has(s.id));
+  }
+
+  /** The roads that came near get their cars: all of them, or as many as there is time for now. */
+  private bringCars() {
+    for (const [s, before] of this.due) {
+      this.due.delete(s);
+      this.populate(s, before);
+      if (this.enough()) return;
+    }
   }
 
   /**
@@ -417,6 +464,7 @@ export class Flow {
    * just outside the area. Otherwise it would all come at once, and you would feel a hiccup.
    */
   private prepare() {
+    if (this.enough()) return;
     const line = this.lines.pop();
     if (line) this.wayOf(...line);
     for (let k = 0; k < 2; k++) {
@@ -953,6 +1001,8 @@ export class Flow {
         const spot = place && service.legs[place.leg]?.spot(place.at);
         if (!spot || !within(this.area, spot[0] as number, spot[1] as number)) continue;
         this.launch(service, number, place);
+        // The others go on by the timetable, and come next time.
+        if (this.enough()) return;
       }
     }
   }
@@ -998,11 +1048,13 @@ export class Flow {
     this.put(b);
   }
 
-  /** The junctions of a leg, in order. For a ring they go on after the end. */
-  private wayOf(service: Service, leg: number): { line: Line; crossings: Crossing[] } {
+  private wayOf(service: Service, leg: number): Way {
+    return this.ways.get(`${service.id}:${leg}`) ?? finish(this.layWay(service, leg));
+  }
+
+  /** The junctions of a leg, in order. For a ring they go on after the end. In small bites: it is a lot. */
+  private *layWay(service: Service, leg: number): Generator<void, Way> {
     const key = `${service.id}:${leg}`;
-    const old = this.ways.get(key);
-    if (old) return old;
     const { long, ring, spot } = service.legs[leg] as Service["legs"][number];
     const more = ring ? 160 : 0;
     const [x, y, at]: [number[], number[], number[]] = [[], [], []];
@@ -1028,6 +1080,7 @@ export class Flow {
       crossings.push({ junction, arm, line, ...own, granted: false, since: Infinity });
     };
     for (let i = 0; i < x.length; i++) {
+      if (i % 50 === 49) yield;
       const [px, py] = [x[i] as number, y[i] as number];
       let here: Junction | null = null;
       for (const j of this.roads.junctionsIn(px - 70, py - 70, px + 70, py + 70)) {
@@ -1043,7 +1096,8 @@ export class Flow {
       if (here && !open) open = { junction: here, first: i };
     }
     if (open) close(open, x.length - 1);
-    const made = { line: new Line(x, y, at), crossings };
+    // One that came near in the meantime worked it out already.
+    const made = this.ways.get(key) ?? { line: new Line(x, y, at), crossings };
     this.ways.set(key, made);
     return made;
   }

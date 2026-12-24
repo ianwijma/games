@@ -10,7 +10,7 @@ built, how they work. The chunk is one of those in [map-generator.md](map-genera
 | 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built            |
 | 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | Built            |
 | 4C  | Keep the city | Loose cars come back from a save, and an old city still opens after the map maker changed                       | Built            |
-| 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | First round done |
+| 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | Two rounds built |
 
 After this chunk come the rules of the [design](README.md): the day, banking and the quota, police,
 weapons. They need a city you can be in together first.
@@ -142,6 +142,35 @@ What came out of it:
   be the same for everybody, whoever came first: see `traffic/alleys.ts`.
 - **Nothing big inside the controls.** `Play` is drawn again every 0.12 seconds. A long list in it needs a
   component of its own with `memo`.
+
+### The second round, after a real phone
+
+The owner ran the speed test of the map page on an iPhone (2026-12-24, map `WR25MU`): 58 frames a second on
+average, but only 18 in the slowest 1%, and one picture of 132 ms. The same test in Chrome on the fast desktop,
+at full speed, gave 154 ms for that picture. So that iPhone is about as fast as the desktop, and "4 times slower"
+is a phone of some years old. Nearly all of the hitch was working things out, not drawing.
+
+| The same flight, only the work on a picture | Before | Now   |
+| ------------------------------------------- | ------ | ----- |
+| Longest picture, full speed                 | 154 ms | 18 ms |
+| Slowest 1%, full speed                      | 39 ms  | 10 ms |
+| Longest picture, 4 times slower             | 593 ms | 54 ms |
+| Slowest 1%, 4 times slower                  | 166 ms | 27 ms |
+| Mean, 4 times slower                        | 9.3 ms | 5 ms  |
+
+The numbers of the iPhone with this version are still to come.
+
+What came out of it:
+
+- **Long work goes in bites.** It is a generator that stops every now and then (`map/bites.ts`). A picture has
+  4 ms for it (`CityView.spare`), and goes on with it in the next one: small things, the cars and people of
+  streets that come near. `traffic/bites.test.ts` checks that the result is the same as in one go.
+- **A picture that is ready early works ahead** (`Flow.ahead`): bus and tram lines, boats, tractors and yards.
+  Coming down over the city, the small things in the middle of the screen are made before you can see them.
+- **An old patch stays until the new one is there.** Where something breaks, nothing blinks.
+- **Never ask the browser how big something is while you move things.** Every name on the map did, and each
+  time the browser laid out the whole page again.
+- The town of a room does not do this: it runs in a worker, with no picture to hold up.
 
 A browser can take the graphics memory back at any moment. Then `CityView.revive` puts the city on the card
 again, and the game or a half made map goes on. Whatever you put on the card has to come back there: what is

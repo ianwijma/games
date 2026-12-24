@@ -191,6 +191,8 @@ export class People {
   wet = 0;
   private readonly rings = new Map<string, Ring>();
   private near: BlockAt[] = [];
+  /** Blocks that came near and have no people yet, with the area that had them already. See `Flow.enough`. */
+  private due = new Map<BlockAt, readonly Area[]>();
   private area: readonly Area[] = [];
   /** Which part of everybody there is room for. */
   private thin = 1;
@@ -209,13 +211,14 @@ export class People {
     this.walkers = [];
     this.area = [];
     this.out.clear();
+    this.due.clear();
     this.near = [];
   }
 
   /** Somebody looks at another part of the city now. */
   look() {
     if (this.flow.walkers <= 0) {
-      if (this.walkers.length > 0) this.clear();
+      if (this.walkers.length > 0 || this.due.size > 0) this.clear();
       return;
     }
     const { finder, view } = this.flow;
@@ -231,7 +234,8 @@ export class People {
       return false;
     });
     this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
-    for (const b of blocks) this.populate(b, before);
+    this.due = new Map(blocks.map((b) => [b, this.due.get(b) ?? before]));
+    this.bring();
     // Whoever hangs about in the alleys, late at night too.
     const alleys = alleysOf(this.flow.city);
     for (const p of together(area, (a) => alleys.near(a.x0, a.y0, a.x1, a.y1).people)) {
@@ -244,6 +248,16 @@ export class People {
       if (p.day !== (hour >= 7 && hour < 19) && (p.day || p.who === "guard")) continue;
       const w = this.settle(p, YARD_FOLK[p.who], p.who !== "lasher" && p.who !== "welder");
       if (w) w.low = p.floor;
+    }
+  }
+  /** The blocks that came near get their people: all of them, or as many as there is time for now. */
+  bring() {
+    // From high up there are none. Who comes down again finds the blocks that still wait.
+    if (this.flow.walkers <= 0) return;
+    for (const [b, before] of this.due) {
+      this.due.delete(b);
+      this.populate(b, before);
+      if (this.flow.enough()) return;
     }
   }
   /** Whether somebody with this number stands at their work now. */

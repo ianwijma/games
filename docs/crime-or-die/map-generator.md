@@ -242,7 +242,8 @@ countryside, settings for everything new.
   ends and alleys that are open at both ends. No island has a special of its own.
 - The preset names are ours, but the land shares come from estimates in the map
   study, so they are close to each game and not measured copies.
-- Speed test on one iPhone (2026-12-23, map A7Y9W6, 7,231 buildings): 59 fps on
-  average, 23 fps in the slowest 1%, longest frame 90 ms, map made in 0.47 s. The
-  owner saw one short hiccup; its cause is not known yet. No Android phone and no
-  older phone measured.
+- Speed tests on one iPhone: 59 fps on average, 23 fps in the slowest 1% and a
+  longest frame of 90 ms (2026-12-23, map A7Y9W6), and 58, 18 and 132 ms a day
+  later with more in the city (map WR25MU). What caused those hiccups is found and
+  fixed: see [into the game](into-the-game.md#the-second-round-after-a-real-phone).
+  No Android phone and no older phone measured.

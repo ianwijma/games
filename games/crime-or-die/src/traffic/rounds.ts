@@ -8,7 +8,9 @@ import {
   centroid,
   extent,
   type Finder,
+  finish,
   hash,
+  holder,
   holds,
   PATH,
   type Poly,
@@ -90,6 +92,8 @@ const AROUND = [
 const REACH = 700;
 /** One in so many fields has somebody at work. */
 const WORKED = 0.34;
+/** How many paths of an island are looked at in one go. */
+const BITE = 100;
 /** Metres of open water between two boats of one round. */
 const [SEA_GAP, RIVER_GAP] = [420, 380];
 
@@ -111,7 +115,7 @@ export class Rounds {
   readonly left: Rounder[] = [];
 
   /** Islands nobody came near yet. Working all of them out at once would take seconds on a big map. */
-  private readonly later: { box: Actor["box"]; make: () => void }[] = [];
+  private readonly later: { box: Actor["box"]; work: Generator<void> }[] = [];
 
   constructor(
     private readonly city: City,
@@ -123,30 +127,42 @@ export class Rounds {
       // A runway in the sea can push the boats a good way out.
       const { box } = shores[n] as Shore;
       const wide: Actor["box"] = [box[0] - REACH, box[1] - REACH, box[2] + REACH, box[3] + REACH];
-      this.later.push({ box: wide, make: () => this.island(n, shores) });
+      this.later.push({ box: wide, work: this.island(n, shores) });
     });
   }
 
+  /** All that is left to work out, in small bites for who has a moment to spare. */
+  *work(): Generator<void> {
+    for (let next = this.later[0]; next; next = this.later[0]) {
+      yield* next.work;
+      // Somebody can have come near in between, and then it is gone already.
+      if (this.later[0] === next) this.later.shift();
+    }
+  }
+
   /** Everybody of one island. */
-  private island(n: number, shores: Shore[]) {
+  private *island(n: number, shores: Shore[]): Generator<void> {
     const { city, finder } = this;
     const island = city.islands[n] as City["islands"][0];
     const shore = shores[n] as Shore;
+    const onLand = holder(shore.poly);
     /** What people built out into the sea: quays, piers and runways. */
     const built: { poly: Poly; box: Actor["box"] }[] = [];
     const { paths } = island;
     for (let i = 0; i < paths.kind.length; i++) {
+      if (i % BITE === 0) yield;
       if (WET.has(paths.kind[i] as number)) continue;
       // Most lie on land. Two points are enough to know, and looking at all of them is slow.
       const poly = polyAt(paths, i);
       const half = poly.x.length >> 1;
       const wet = (k: number) => {
         const [x, y] = [poly.x[k] as number, poly.y[k] as number];
-        return finder.blockAt(x, y) === null && !holds(shore.poly, x, y);
+        return finder.blockAt(x, y) === null && !onLand(x, y);
       };
       if (wet(0) || wet(half)) built.push({ poly, box: boxOf(poly) });
     }
     for (let i = 0; i < paths.kind.length; i++) {
+      if (i % BITE === 0) yield;
       const tools = TOOLS[paths.kind[i] as number];
       const seed = hash(city.thingSeed, n, i, 407);
       if (!tools || unit(seed) > WORKED) continue;
@@ -176,6 +192,7 @@ export class Rounds {
         "barge",
         "tug",
       ]);
+      yield;
     }
     const others = shores.filter((s) => s !== shore);
     this.fleet(roundIsland(shore, others, 95, solid), hash(city.thingSeed, n, 1, 409), SEA_GAP, [
@@ -184,6 +201,7 @@ export class Rounds {
       "sailboat",
       "sailboat",
     ]);
+    yield;
     this.fleet(
       roundIsland(shore, others, 210, solid),
       hash(city.thingSeed, n, 2, 409),
@@ -228,10 +246,10 @@ export class Rounds {
   at(now: number, x0: number, y0: number, x1: number, y1: number): Rounder[] {
     const out: Rounder[] = [];
     for (let i = this.later.length - 1; i >= 0; i--) {
-      const { box, make } = this.later[i] as Rounds["later"][0];
+      const { box, work } = this.later[i] as Rounds["later"][0];
       if (box[2] < x0 || box[0] > x1 || box[3] < y0 || box[1] > y1) continue;
       this.later.splice(i, 1);
-      make();
+      finish(work);
     }
     for (const a of this.actors) {
       const { box } = a;

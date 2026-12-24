@@ -125,6 +125,8 @@ export class MirrorFlow extends Flow {
   constructor(city: City, services: Service[]) {
     super(city, services);
     this.timetable = new Map(services.map((s) => [s.id, s]));
+    // Which junctions they come over is for who lets them drive, and that is the owner's device.
+    this.lines.length = 0;
     this.rescue.kneels = (w) => w instanceof Shown && w.kneels;
   }
   override advance(now: number, view: Area | readonly Area[]) {
