@@ -204,3 +204,4 @@ All of this is about playing with a keyboard and a mouse.
 | 138 | done  | The crews of a fire engine and a police car look the same as that of an ambulance. Each should have clothes of its own                                                                      |
 | 139 | done  | Fighting back is good, and the odds can stay. But people should weigh what you hold against what they have: hardly anybody goes at a bat with their fists, or at a gun with a bat           |
 | 140 | done  | The Cheese Wagon, the school bus, should have a giant wheel of cheese on the back. Upright, like a display piece for who sees it drive by                                                   |
+| 141 | done  | When the Cheese Wagon is on fire or wrecked, the cheese should be molten. It sags and drips in the fire, and on the wreck all of it ran down the sides                                      |
