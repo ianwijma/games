@@ -231,6 +231,7 @@ export type Effect =
   | "molotov"
   | "rocket"
   | "flamer"
+  | "grenade"
   | "bullets"
   | "hair"
   | "clothes"
@@ -352,6 +353,7 @@ const OWN: ShopKind[] = [
       item("Shotgun", 900, "shotgun"),
       item("SMG", 1200, "smg"),
       item("3 molotovs", 90, "molotov"),
+      item("3 grenades", 150, "grenade"),
       item("Flamethrower", 1800, "flamer"),
       item("Rocket launcher", 3500, "rocket"),
       item("Box of bullets", 60, "bullets"),

@@ -22,6 +22,16 @@ import {
   turnTo,
 } from "../drive/car";
 import {
+  blast,
+  crashTips,
+  giveHeft,
+  type Heft,
+  hasHeft,
+  heave,
+  isSettled,
+  lies,
+} from "../drive/heft";
+import {
   boxPaint,
   colourOf,
   HITCH,
@@ -46,7 +56,9 @@ import { BRAWLS, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { DAZED, LOUD, numberOfArm } from "./arms";
 import { Dealers, type Pad } from "./dealers";
+import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
+import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
@@ -63,6 +75,7 @@ import {
 import { farmer, ridersOf } from "./riders";
 import { Shells } from "./shells";
 import { type Muzzle, trace } from "./shots";
+import { glide } from "./solid";
 import { type Drop, Supplies } from "./supplies";
 
 export interface Loose extends Car {
@@ -98,6 +111,8 @@ export interface Loose extends Car {
   broke: number;
   /** How often it got better. Damage only grows in between, so who hears both sides knows which is newer. */
   mends: number;
+  /** Its springs, and how it leans or lies. Null: it stands flat on its wheels, and that costs nothing. */
+  heft: Heft | null;
 }
 /** A trailer that nobody pulls. */
 export interface Dropped extends Trailer {
@@ -149,8 +164,14 @@ export interface Guest {
   readonly near: Nearby;
   /** In a shop or on a train: nothing on the street touches them. */
   readonly away: boolean;
+  /** The other players they see on this page. */
+  readonly friends?: readonly Friend[];
   /** The shop or the floor they are in, as a number (`Inside.id`), or 0 for the street. */
   readonly shop: number;
+  /** That shop itself. Only the page of who plays there knows who is in it. */
+  readonly inside?: Inside | null;
+  /** Breaks the shop windows round a spot. Only a page knows where those are. */
+  cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
   /** How much their picture shakes. */
   shake: number;
   /** Where they look: at themselves, or at the hook of the crane they work. */
@@ -277,6 +298,8 @@ export class Town {
   readonly supplies: Supplies;
   /** Rockets and burning bottles in the air, and the fire they leave. */
   readonly shells = new Shells(this);
+  /** The arms and legs of who was thrown over, on a page that somebody looks at. */
+  readonly dolls = new Dolls(this);
   readonly guests: Guest[] = [];
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
@@ -298,6 +321,8 @@ export class Town {
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.supplies = new Supplies(this);
+    flow.people.glide = (w, dt) => glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
+    flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
     flow.people.keepOut = (w) => this.keepOut(w);
@@ -384,7 +409,14 @@ export class Town {
       this.effects.push({ kind: s.kind, x, y, h, since: this.now, size: s.size });
       if (s.kind === "blast") {
         mess.wreckage(x, y, s.size);
-        for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
+        this.dolls.blast(x, y, s.size);
+        for (const w of this.flow.people.walkers) {
+          if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
+        }
+        for (const g of this.guests) {
+          g.shake = Math.min(0.9, g.shake + s.size / 24);
+          g.cracks?.(x, y, s.size * 0.75, 0, 0);
+        }
       }
     } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
     else if (s.kind === "splash") mess.splash(x, y, s.vx, s.vy);
@@ -396,7 +428,10 @@ export class Town {
         const far = Math.hypot(w.x - x, w.y - y);
         if (far < least && Math.abs(w.low - h) < 1) [who, least] = [w, far];
       }
-      if (who) mess.flinch(who);
+      if (who) {
+        mess.flinch(who);
+        this.dolls.flinch(who, who.x, who.y, who.low, who.dx, who.dy, s.vx, s.vy);
+      }
     } else mess.topple(x, y, s.vx, s.vy);
     mess.floor = before;
   }
@@ -484,6 +519,7 @@ export class Town {
       by: null,
       broke: -9,
       mends: 0,
+      heft: null,
     });
     this.loose.push(car);
     if (from) this.known.set(from, car);
@@ -817,7 +853,11 @@ export class Town {
     this.supplies.step();
     this.shells.step(true);
     this.fall();
-    for (const c of [...this.loose]) if (!this.driverOf(c) && !this.isHeld(c)) this.roll(c);
+    for (const c of [...this.loose]) {
+      // On a hook it hangs straight.
+      if (this.isHeld(c)) c.heft = null;
+      else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
+    }
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
@@ -850,10 +890,13 @@ export class Town {
   protected dirty() {
     const { mess, flow } = this;
     mess.step(STEP);
+    this.dolls.step();
     for (const w of flow.people.walkers) {
       mess.floor = w.low;
-      if (w.state === "lie") mess.rests(w, w.x, w.y);
-      else if (w.state !== "fly") mess.gotUp(w);
+      if (w.state === "lie") {
+        const { x, y, size } = this.dolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
+        mess.rests(w, x, y, size);
+      } else if (w.state !== "fly") mess.gotUp(w);
     }
     if (mess.stains.length === 0) return;
     for (const c of this.loose) {
@@ -921,6 +964,30 @@ export class Town {
   land(car: Loose, fx: number, fy: number) {
     const hard = this.floors.settle(car, fx, fy);
     if (car.trailer) Object.assign(car.trailer, { h: car.h });
+    this.landed(car, hard);
+  }
+  /**
+   * One step of a car that has weight: over the ground as `go` says, and otherwise through the air or over its
+   * roof. `steers`: which way whoever sits in it rolls it back.
+   */
+  heave(car: Loose, go: () => void, steers = 0) {
+    const f = car.heft ?? giveHeft(car);
+    const { landed, hit } = heave(car, f, (x, y, h) => this.floors.at(x, y, h), go, steers);
+    this.landed(car, landed);
+    if (hit < 3) return;
+    // Its roof, its side or a bumper on the street.
+    const driver = this.driverOf(car);
+    driver?.bumped(hit);
+    car.damage = Math.min(100, car.damage + harm(hit * 0.8, car.mass, 0) * 0.5);
+    if (driver) driver.shake = Math.max(driver.shake, Math.min(0.5, hit * 0.05));
+    if (hit > 5) this.flash("glass", car.x, car.y);
+    this.grinds(car);
+  }
+  /** Sparks where it scrapes. Only for who looks. */
+  protected grinds(car: Loose) {
+    this.mess.ping(car.x, car.y, car.h);
+  }
+  private landed(car: Loose, hard: number) {
     if (hard < 5) return;
     const driver = this.driverOf(car);
     if (hard > 6 && !driver) this.crush(car, hard);
@@ -946,7 +1013,16 @@ export class Town {
     for (const w of near.wallsAt(car.h)) {
       if (w.bar && car.vehicle.high < 2.75) continue;
       if (w.low && this.over(car, w, driver)) continue;
-      hurt(collide(car, w), 0);
+      const { vx, vy } = car;
+      const hard = collide(car, w);
+      hurt(hard, 0);
+      if (hard > 4 && driver?.cracks) {
+        // Whichever end of it hits the shop window.
+        const end = (Math.sign(vx * Math.cos(car.dir) + vy * Math.sin(car.dir)) * car.long) / 2;
+        const [ex, ey] = [car.x + Math.cos(car.dir) * end, car.y + Math.sin(car.dir) * end];
+        driver.cracks(ex, ey, 1.3, vx * 0.5, vy * 0.5);
+      }
+      crashTips(car, car.vx - vx, car.vy - vy);
       if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
     }
     for (const c of near.carts) {
@@ -1050,6 +1126,8 @@ export class Town {
     const before = w.state;
     this.flow.people.hit(w, vx, vy, soft);
     if (w.state === before) return false;
+    // Who gets up again still feels it, so less is needed for the next time.
+    [w.bruises, w.struck] = [Math.min(90, w.bruises + Math.hypot(vx, vy) * 8), this.now];
     this.splash(w.x, w.y, vx, vy, w.low);
     return true;
   }
@@ -1184,6 +1262,8 @@ export class Town {
     inside.stagger(n, vx, vy);
     this.nick(x, y, vx, vy, 0);
     this.mess.flinch(p);
+    const [dx, dy] = inside.wayOnMap(p.da, p.db);
+    this.dolls.flinch(p, x, y, SHOP_FLOOR, dx, dy, vx, vy, inside);
   }
   /** Whether a weapon of this one does something to that one. */
   private reaches(by: Guest | null, to: Guest): boolean {
@@ -1298,17 +1378,38 @@ export class Town {
       if (driver) driver.shake = Math.min(0.35, driver.shake + 0.1);
     }
   }
-  /** One panel of a fence goes. */
+  /** One panel of a fence goes, or a pane of a shop window: then it is made of "glass". */
   tearDown(key: string, x: number, y: number, vx: number, vy: number, made: string) {
     this.stands.take(key, x, y);
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
   }
 
+  /**
+   * One that was just pushed can stand against a wall. Then it cannot give way any more, and whatever pushed it
+   * stops as if it hit that wall. Otherwise a lorry would drive right into it. Gives back how hard that was.
+   */
+  private pins(a: Loose, b: Loose): number {
+    const near = this.driverOf(a)?.near ?? this.nearTo(b.x, b.y);
+    if (!near || this.driverOf(b)) return 0;
+    let stuck = false;
+    for (const w of near.wallsAt(b.h)) {
+      if (w.bar || w.low) continue;
+      const { x, y } = b;
+      collide(b, w);
+      stuck ||= b.x !== x || b.y !== y;
+    }
+    return stuck ? collide(a, { ...b, vx: 0, vy: 0, spin: 0, mass: 0 }) : 0;
+  }
   /** Two that can both move run into each other. */
   meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
     if (Math.abs(a.h - b.h) > APART) return;
     if (onRampOf(b, a.x, a.y, a.h) || onRampOf(a, b.x, b.y, b.h)) return;
+    const [ax, ay, bx, by] = [a.vx, a.vy, b.vx, b.vy];
+    const [px, py] = [b.x, b.y];
     let hard = collide(a, b);
+    if (b.x !== px || b.y !== py) hard = Math.max(hard, this.pins(a, b));
+    crashTips(a, a.vx - ax, a.vy - ay);
+    crashTips(b, b.vx - bx, b.vy - by);
     if (a.trailer) hard = Math.max(hard, collideTrailer(a, b));
     if (b.trailer) hard = Math.max(hard, collide(a, b.trailer));
     if (hard <= 0) return;
@@ -1330,6 +1431,10 @@ export class Town {
     }
   }
 
+  /** Somebody else drives it, but it was hit a moment ago and moves by itself on this page. */
+  protected reels(_car: Loose): boolean {
+    return false;
+  }
   /** A car nobody sits in: it rolls out, and slides when it was pushed sideways. */
   protected roll(car: Loose) {
     car.idle += STEP;
@@ -1341,14 +1446,20 @@ export class Town {
     const flies = this.floors.flies(car);
     // What falls straight down stands still too, until it lands.
     const falls = car.vh < -0.5;
-    if (!flies && !falls && speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02) {
+    const quiet = speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02;
+    if (quiet && isSettled(car)) car.heft = null;
+    // On its roof it has no wheels on the ground, but it does lie still.
+    if (quiet && (car.heft ? car.heft.still > 0.6 : !flies && !falls)) {
       [car.vx, car.vy, car.spin] = [0, 0, 0];
       return;
     }
-    const from = { x: car.x, y: car.y };
-    this.slide(car, flies ? 0 : 7);
-    if (car.trailer) drive(car, HANDS_OFF, 1);
-    this.land(car, from.x, from.y);
+    if (car.heft || (flies && hasHeft(car))) this.heave(car, () => this.slide(car, 7));
+    else {
+      const from = { x: car.x, y: car.y };
+      this.slide(car, flies ? 0 : 7);
+      if (car.trailer) drive(car, HANDS_OFF, 1);
+      this.land(car, from.x, from.y);
+    }
     if (car.wild && speedOf(car) < 3) car.wild = false;
     if (guest && far < CLOSE) {
       // With nobody at the wheel it runs into everything.
@@ -1546,10 +1657,14 @@ export class Town {
       // Of something long the end can be close by.
       const far = Math.max(0, middle - Math.max(0, c.long / 2 - 2.5));
       if (far > pushes) continue;
-      const force = ((1 - far / pushes) * 16 * 1500) / c.mass + 1;
-      c.vx += nx * force;
-      c.vy += ny * force;
-      c.spin += (c.dice - 0.5) * 6;
+      // What has springs goes up on the side of the blast, and over when it is close.
+      if (hasHeft(c)) blast(c, x, y, pushes);
+      else {
+        const force = Math.min(12, ((1 - far / pushes) * 16 * 1500) / c.mass + 1);
+        c.vx += nx * force;
+        c.vy += ny * force;
+        c.spin += (c.dice - 0.5) * 6;
+      }
       if (!car && this.spares(c, by)) continue;
       if (far < wrecks) {
         c.by = by ?? c.by;

@@ -2,6 +2,7 @@
 
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
 import type { Mess } from "../play/mess";
 import type { Inside } from "../shops/inside";
@@ -12,6 +13,7 @@ import type { Walker } from "../traffic/people";
 import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
+import { drawDoll } from "./doll";
 import { drawPerson, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawLeft, drawRound } from "./rounds";
@@ -93,6 +95,8 @@ export class Life {
   dark = 1;
   /** Whoever looks does not want flashes. */
   calm = false;
+  /** Who is a ragdoll now. */
+  dolls: Dolls | null = null;
   /** What crashes and blows leave behind, for who flinches now. */
   mess: Mess | null = null;
   constructor(terrain: Terrain) {
@@ -120,11 +124,10 @@ export class Life {
 
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
-    this.solids.out.clear();
-    this.low.out.clear();
-    this.ghost.out.clear();
-    this.inner.out.clear();
-    this.unseen.out.clear();
+    for (const s of [this.solids, this.low, this.ghost, this.inner, this.unseen]) {
+      s.out.clear();
+      s.tips.clear();
+    }
     this.glows.clear();
     const part = flow.part(now);
     const on = (x: number, y: number, more: number) =>
@@ -165,6 +168,14 @@ export class Life {
     const plain = height > PLAIN_FOLK;
     for (const w of flow.people.walkers) {
       if (!on(w.x, w.y, 3)) continue;
+      const doll = this.dolls?.of(w);
+      // Who hits back while they flinch has to show what is in their hands, and a ragdoll has nothing there.
+      if (doll && !(w.state === "fight" && doll.mode === "flinch")) {
+        const dizzy = w.state === "lie" && !w.hurt && doll.asleep ? now : null;
+        const own = this.layer(flow, doll.x, doll.y, doll.floor.z);
+        drawDoll(own, w.look, doll, plain, dizzy);
+        continue;
+      }
       const pose = {
         x: w.px + (w.x - w.px) * part,
         y: w.py + (w.y - w.py) * part,

@@ -125,6 +125,19 @@ function building(out: Packer, b: Built, i: number) {
 }
 
 /** The corners of the one box that every building is made of: four walls, a roof, two gables. */
+/** The same box with a bottom, for what can lie on its roof. */
+export function wholeBoxShape(): Float32Array {
+  const [h, box] = [0.5, boxShape()];
+  const corners = [
+    [-h, -h],
+    [h, -h],
+    [h, h],
+    [-h, -h],
+    [h, h],
+    [-h, h],
+  ] as const;
+  return Float32Array.from([...box, ...corners.flatMap(([x, y]) => [x, y, 0, 0, 0, -1])]);
+}
 export function boxShape(): Float32Array {
   const v: number[] = [];
   const face = (points: number[][], fx: number, fy: number, roof: number) => {

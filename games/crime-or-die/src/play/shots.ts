@@ -26,6 +26,8 @@ export interface Stop<F = Friend> {
   person?: number;
   /** It hit something hard, so there are sparks. */
   hard?: boolean;
+  /** The wall of a building: on the street a shop window can be there. In a shop: it is a window. */
+  glass?: boolean;
 }
 
 /** Metres from the middle of somebody that a bullet still hits. A bit more than they are wide. */
@@ -124,7 +126,12 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
     const box = { x: (a0 + a1) / 2, y: (b0 + b1) / 2, dir: 0, ...size };
     meet(boxAhead(box, from.a, from.b, c, s), { hard: true });
   };
-  for (const r of room.walls) block(r);
+  for (const r of room.walls) {
+    if (inside.isBroken(r)) continue;
+    const before = best;
+    block(r);
+    if (best !== before && r.glass) best.glass = true;
+  }
   for (const r of room.halls?.dark ?? []) block(r);
   for (const l of room.halls?.locks ?? []) if (!inside.isOpen(l)) block(l);
   for (const t of room.things) if (t.high >= TALL) block(t);
@@ -163,7 +170,7 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   for (const w of near.wallsAt(h)) {
     // Over the low wall of a car park they shoot into the street.
     if (!w.low && !w.bar && about(w, w.long + w.wide)) {
-      meet(boxAhead(w, x, y, c, s), { hard: true });
+      meet(boxAhead(w, x, y, c, s), { hard: true, glass: true });
     }
   }
   for (const p of near.panels) {

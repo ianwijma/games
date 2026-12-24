@@ -1,7 +1,7 @@
 /** Several players in one city: what one of them does is true for the others. */
 import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
-import { hang, speedOf } from "../drive/car";
+import { collide, hang, speedOf } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
 import { PLAIN, testSpot } from "../play/testspot";
@@ -172,6 +172,45 @@ describe("a room", () => {
     expect(other.damage).toBeGreaterThan(3);
     expect(room.live.guests.get("p1")?.money).toBeGreaterThan(250);
     expect(b.me.score).toBe(room.live.guests.get("p1")?.money);
+  });
+
+  test("a car you hit head-on never comes back through you", () => {
+    // The town is ahead of the page: there the other one is metres further on when the news gets in.
+    for (const n of [0, 1]) {
+      const room = open(2, 0.08, true);
+      const page = room.pages[n] as Page;
+      const own = put(room, "merrow", HERE.x + 2, HERE.y);
+      const other = put(room, "patrol", HERE.x + 45, HERE.y, Math.PI);
+      room.run(0.6);
+      const mine = steal(room, page, own);
+      room.run(0.3);
+      page.me.vitals.protect();
+      Object.assign(other, { x: HERE.x + 45, y: HERE.y, dir: Math.PI, vx: -20, vy: 0, idle: 0 });
+      room.run(0.4);
+      const theirs = there(page, other);
+      Object.assign(mine, { x: theirs.x - 9, y: theirs.y - 0.5, dir: 0, vx: 20, vy: 0, spin: 0 });
+      page.wish = { gas: 1 };
+      let [touched, deepest, apart] = [Number.POSITIVE_INFINITY, 0, 0];
+      const step = page.me.step.bind(page.me);
+      // Before the game pushes the two apart again: that is where the messages put it.
+      page.me.step = (wish) => {
+        const [p, q] = [
+          { ...mine, mass: 1 },
+          { ...theirs, mass: 0 },
+        ];
+        collide(p, q);
+        const deep = at(p, mine);
+        // Until then it comes at them.
+        if (theirs.vx > -8 && touched === Number.POSITIVE_INFINITY) touched = room.local;
+        if (room.local > touched + 0.1) deepest = Math.max(deepest, deep);
+        step(wish);
+      };
+      room.run(1.2);
+      apart = at(theirs, other);
+      expect(touched, `p${n}: they hit`).toBeLessThan(room.local);
+      expect(deepest, `p${n}: in each other`).toBeLessThan(0.3);
+      expect(apart, `p${n}: from the one in the town`).toBeLessThan(3);
+    }
   });
 
   test("a car out of the traffic that you hit is there once, on every page and at every moment", () => {
