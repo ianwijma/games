@@ -57,6 +57,8 @@ import {
   type Wall,
 } from "./nearby";
 import { farmer, ridersOf } from "./riders";
+import { Shells } from "./shells";
+import type { Muzzle } from "./shots";
 import { type Drop, Supplies } from "./supplies";
 
 export interface Loose extends Car {
@@ -151,8 +153,10 @@ export interface Guest {
   holds(car: Loose): boolean;
   /** Something that drives or falls touches them, with this speed. */
   struck(b: Box, vx: number, vy: number): void;
-  /** Something explodes here. `car` is what it was. */
-  blasted(x: number, y: number, reach: number, car: Loose): void;
+  /** Something explodes here. `car` is what it was, or null. */
+  blasted(x: number, y: number, reach: number, car: Loose | null): void;
+  /** The rocket or the fire of another player gets them. Not everything that explodes because of it. */
+  harmed(): void;
   /** Their own car hits something, so hard in metres per second. */
   bumped(hard: number): void;
   earned(much: number): void;
@@ -245,6 +249,8 @@ export class Town {
   readonly dealers: Dealers;
   /** What lies on the street to pick up. */
   readonly supplies: Supplies;
+  /** Rockets and burning bottles in the air, and the fire they leave. */
+  readonly shells = new Shells(this);
   readonly guests: Guest[] = [];
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
@@ -753,6 +759,8 @@ export class Town {
   step() {
     this.trade();
     this.supplies.step();
+    this.shells.step(true);
+    this.fall();
     for (const c of [...this.loose]) if (!this.driverOf(c) && !this.isHeld(c)) this.roll(c);
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
@@ -1019,6 +1027,37 @@ export class Town {
     this.banged = this.now;
     this.flow.people.alarm(x, y, LOUD);
   }
+  /** Sends off a rocket or a burning bottle, `far` metres. */
+  launch(by: Guest, arm: number, from: Muzzle, far: number) {
+    this.shells.launch(by, arm, from, far, by.near);
+  }
+  /** Who runs around on fire, until when, and who did it. */
+  private readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
+  /** Sets somebody on fire. They run away from it, and fall a moment later. */
+  torch(w: Walker, dx: number, dy: number, by: Guest | null) {
+    if (this.torched.has(w) || w.state === "fly" || w.state === "lie") return;
+    this.mess.ignite(w, 5);
+    this.torched.set(w, { until: this.now + 1.1 + w.look.dice * 0.9, by });
+    this.flow.people.panic(w, dx, dy);
+  }
+  /** Whoever burned long enough goes down. */
+  private fall() {
+    for (const [w, { until, by }] of this.torched) {
+      if (until > this.now) continue;
+      this.torched.delete(w);
+      if (!this.mess.burns(w) || !this.flow.people.walkers.includes(w)) continue;
+      // On the way they were going, hard enough for an ambulance.
+      const v = Math.hypot(w.vx, w.vy);
+      const [ux, uy] = v > 0.2 ? [w.vx / v, w.vy / v] : [w.dx, w.dy];
+      this.runDown(w, ux * 6, uy * 6, by);
+    }
+  }
+  /** A tree begins to burn. */
+  light(tree: Kerb) {
+    this.kindle(tree, null);
+  }
+  /** Fire on another player. Their own device knows what that does to them. */
+  scald(_friend: string, _much: number) {}
   /** A blow hits another player. Their own device knows what that does to them. */
   strike(_friend: string, _much: number, _vx: number, _vy: number) {}
   /** Pushes a loose car aside, as the arm of a digger does. */
@@ -1282,26 +1321,35 @@ export class Town {
       if (o.damage < 100 && o.fuse !== Infinity) this.heal(o, 80);
     }
     for (const f of this.fires) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
+    for (const p of this.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
     return from;
   }
 
   /** Bang. How big, that says `bangOf`. Who caused it also gets the money for all that follows from it. */
   private explode(car: Loose) {
-    const { wrecks, pushes, spreads, pays } = bangOf(car);
+    const bang = bangOf(car);
     const tank = car.trailer?.kind === "tank";
     car.damage = 100;
     car.fuse = -2;
     this.kindle(null, car);
-    const at = car.trailer && tank ? car.trailer : car;
-    const { x, y } = at;
-    this.show({ kind: "blast", x, y, h: car.h, size: pushes }, car);
+    const { x, y } = car.trailer && tank ? car.trailer : car;
     if (tank) car.trailer = null;
+    this.burst({ x, y, h: car.h }, bang, car.by, car);
+  }
+  /** An explosion at a spot. `car`: what exploded there, or null for a rocket. */
+  burst(at: { x: number; y: number; h: number }, bang: Bang, by: Guest | null, car: Loose | null) {
+    const { wrecks, pushes, spreads, pays } = bang;
+    const { x, y, h } = at;
+    this.show({ kind: "blast", x, y, h, size: pushes }, car ?? undefined);
     const away = (px: number, py: number): [number, number, number] => {
       const [dx, dy] = [px - x, py - y];
       const far = Math.hypot(dx, dy) || 1;
       return [dx / far, dy / far, far];
     };
-    for (const g of this.guests) g.blasted(x, y, pushes, car);
+    for (const g of this.guests) {
+      g.blasted(x, y, pushes, car);
+      if (!car && by && g !== by && away(g.hero.x, g.hero.y)[2] < pushes) g.harmed();
+    }
     // Parked cars and those in traffic come loose first, then all of them fly.
     for (const k of this.nearTo(x, y)?.kerbs ?? []) {
       const [nx, ny, far] = away(k.x, k.y);
@@ -1315,11 +1363,11 @@ export class Town {
       }
     }
     for (const b of [...this.flow.bodies]) {
-      if (Math.abs(b.h - car.h) > 4) continue;
+      if (Math.abs(b.h - h) > 4) continue;
       if (b.kind === "tram") {
         // It is heavy: only fire right beside it, or a big one, throws it off its rails.
         const near = spreads ? pushes * 0.8 : wrecks;
-        if (boxesOf(b).some((o) => inBox(o, x, y, near))) this.derail(b, car.by);
+        if (boxesOf(b).some((o) => inBox(o, x, y, near))) this.derail(b, by);
       } else if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);
     }
     for (const c of this.loose) {
@@ -1333,26 +1381,28 @@ export class Town {
       c.vy += ny * force;
       c.spin += (c.dice - 0.5) * 6;
       if (far < wrecks) {
-        c.by = car.by ?? c.by;
+        c.by = by ?? c.by;
         c.damage = 100;
         // One after the other, so you see it roll on.
         c.fuse = Math.min(c.fuse, 0.4 + far / 40 + c.dice * 0.6);
       } else if (spreads && !this.driverOf(c) && !Machines.isBox(c)) {
         // It flies away on fire. A moment later it goes too, somewhere else.
-        c.by = car.by ?? c.by;
+        c.by = by ?? c.by;
         c.damage = Math.max(c.damage, 92);
         c.fuse = Math.min(c.fuse, 1 + 1.6 * (far / pushes) + c.dice * 1.3);
       } else {
-        c.by ??= car.by;
+        c.by ??= by;
         c.damage = Math.min(Math.max(84, c.damage), c.damage + 30);
       }
     }
     // Whoever was still in there comes out burning, each to another side.
-    const stayed = car.aboard.splice(0).slice(0, 7);
-    stayed.forEach((look, k) => {
-      const turn = car.dir + 1.2 + (k * 6.28) / stayed.length;
-      this.flow.people.join(car.x + Math.cos(turn) * 1.4, car.y + Math.sin(turn) * 1.4, look);
-    });
+    if (car) {
+      const stayed = car.aboard.splice(0).slice(0, 7);
+      stayed.forEach((look, k) => {
+        const turn = car.dir + 1.2 + (k * 6.28) / stayed.length;
+        this.flow.people.join(car.x + Math.cos(turn) * 1.4, car.y + Math.sin(turn) * 1.4, look);
+      });
+    }
     for (const w of this.flow.people.walkers) {
       const [nx, ny, far] = away(w.x, w.y);
       if (far >= pushes) continue;
@@ -1360,7 +1410,7 @@ export class Town {
       if (w.state === "fly") this.mess.ignite(w, 5.5);
     }
     this.flow.people.alarm(x, y, pushes * 2.4);
-    this.earn(car.by, pays, x, y);
+    if (pays > 0) this.earn(by, pays, x, y);
   }
 }
 

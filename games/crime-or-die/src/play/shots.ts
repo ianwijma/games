@@ -12,10 +12,10 @@ import { boxesOf, boxOfCart, type Loose } from "./town";
 import type { World } from "./world";
 
 /** What stopped it, and after how many metres. Nothing of all that: it flew on, or hit a wall. */
-export interface Stop {
+export interface Stop<F = Friend> {
   far: number;
   walker?: Walker;
-  friend?: Friend;
+  friend?: F;
   /** The car, which comes loose when it was parked or in the traffic. */
   car?: () => Loose | null;
   thing?: Kerb;
@@ -72,17 +72,17 @@ export interface Muzzle {
 }
 
 /** The first thing on the way of a bullet. `friends`: the other players it can hit. */
-export function trace(
-  me: World,
+export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
+  around: Pick<World, "near" | "flow" | "loose" | "town">,
   { x, y, h, dir }: Muzzle,
   reach: number,
-  friends: readonly Friend[],
-): Stop {
-  const { near, flow, loose, town } = me;
+  friends: readonly F[],
+): Stop<F> {
+  const { near, flow, loose, town } = around;
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
-  let best: Stop = { far: reach };
+  let best: Stop<F> = { far: reach };
   const level = (other: number) => Math.abs(other - h) <= APART;
-  const meet = (far: number | null, what: Omit<Stop, "far">) => {
+  const meet = (far: number | null, what: Omit<Stop<F>, "far">) => {
     if (far !== null && far < best.far) best = { far, ...what };
   };
   /** Close enough to look at. */

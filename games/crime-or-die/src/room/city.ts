@@ -17,7 +17,7 @@ import { ARMS, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
-import type { Drop } from "../play/supplies";
+import { type Drop, isWeapon } from "../play/supplies";
 import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
@@ -149,8 +149,12 @@ class Visitor implements Guest {
   // What touches them they find out themselves: their own device knows best where they are.
   struck(_b: Box, _vx: number, _vy: number) {}
   bumped(_hard: number) {}
-  blasted(_x: number, _y: number, _reach: number, car: Loose) {
-    if (carOf(this.hero) === car) Object.assign(this.hero, { car: null, rides: null });
+  blasted(_x: number, _y: number, _reach: number, car: Loose | null) {
+    const { hero } = this;
+    if (car && carOf(hero) === car) Object.assign(hero, { car: null, rides: null });
+  }
+  harmed() {
+    this.beaten = this.town.now;
   }
   earned(much: number) {
     this.money += much;
@@ -162,7 +166,7 @@ class Visitor implements Guest {
     if (what === "health" && health >= FULL) return false;
     if (what === "armour" && armour >= FULL) return false;
     if (what === "bullets" && !needsBullets(gear)) return false;
-    if (what === "pistol" || what === "smg" || what === "shotgun") {
+    if (isWeapon(what)) {
       const number = numberOfArm(what);
       if ((gear[number] ?? NONE) >= (armOf(number).gun?.most ?? 0)) return false;
     }
@@ -414,7 +418,10 @@ export class LiveCity {
     const { p, w, g } = c;
     if (g) v.gear = g;
     if (!p) return;
-    if (v.pose && v.pose.blows !== p.blows && armOf(p.arm).gun) this.town.bang(p.x, p.y);
+    // A bottle makes no sound until it breaks.
+    const { gun } = armOf(p.arm);
+    const loud = gun !== undefined && gun.shot !== "molotov";
+    if (loud && v.pose && v.pose.blows !== p.blows) this.town.bang(p.x, p.y);
     const fell = p.state === "down" && v.pose?.state !== "down";
     v.pose = p;
     // A friend did it, so what they had on them lies there, for anybody (rows 93 and 108).
@@ -658,6 +665,37 @@ export class LiveCity {
         o.beaten = town.now;
         town.events.push({ k: "blow", to, by: v.id, much, vx, vy });
         town.flash("shout", o.hero.x, o.hero.y);
+        return;
+      }
+      case "launch": {
+        const [, arm, x, y, h, dir, far] = r;
+        const own = armOf(arm);
+        // Only what they have, from where they are, and no further than it goes.
+        if ((v.gear[arm] ?? NONE) < 0 || Math.hypot(x - hero.x, y - hero.y) > LUNGE) return;
+        const from = { x, y, h, dir };
+        const goes = Math.min(far, own.reach);
+        town.launch(v, arm, from, goes);
+        town.events.push({ k: "shell", by: v.id, arm, far: goes, ...from });
+        return;
+      }
+      case "torch": {
+        const w = this.walker(v, r[1]);
+        if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > this.reachOf(v)) return;
+        town.torch(w, r[2], r[3], v);
+        return;
+      }
+      case "light": {
+        const k = v.near.kerbs.find((o) => o.key === r[1] && o.what === "tree");
+        if (k) town.light(k);
+        return;
+      }
+      case "scald": {
+        const [, to, much] = r;
+        const o = this.guests.get(to);
+        if (!o || o === v) return;
+        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
+        o.beaten = town.now;
+        town.events.push({ k: "burn", to, by: v.id, much });
       }
     }
   }
@@ -797,6 +835,7 @@ export class LiveCity {
       }),
       missing: flow.stolen(),
       drops: closest(town.supplies.all, 4, MOST_DROPS),
+      pools: closest(town.shells.pools, 6, MOST_DROPS),
     };
   }
 

@@ -27,6 +27,15 @@ const ICONS: Record<ArmId, ReactElement> = {
   shotgun: (
     <path d="M22.4 7.6H9.4L7.6 8.8 1.6 13.4 3 17.2l6-3.8h3V15h6v-2.6h4.4zM12 13.4v-2.6h10" />
   ),
+  molotov: (
+    <path d="M10 10V7h4v3c2.2 1 3 2.4 3 4.4V21a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-6.6c0-2 .8-3.4 3-4.4zM12 6.4C9.8 5 10.8 3 12 1.4c1.2 1.6 2.2 3.6 0 5zM7 16h10" />
+  ),
+  rocket: (
+    <path d="M1.6 9.6 4 8h12l1.6-1.4c2.4 0 4 1.4 5 3.9-1 2.5-2.6 3.9-5 3.9L16 13H4l-2.4-1.6zM8 13h3l1 5H9zM16 8v5" />
+  ),
+  flamer: (
+    <path d="M1.8 9H13V7.6h2V9c2.6-.4 4.6-2 7.4-1.4-1.2 1-1 1.6 0 2.6-1.4.2-1.6 1-.8 2.4-2.8.2-4.4-.8-6.6-1h-2V13H9l-1 5H5l1-5H1.8zM10 13v4h3v-4" />
+  ),
 };
 export function ArmIcon({ id }: { id: ArmId }) {
   return (

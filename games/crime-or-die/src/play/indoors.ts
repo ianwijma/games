@@ -13,10 +13,11 @@ import { doorOf } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { armOf, numberOfArm } from "./arms";
 import { cureOf, Health, mealOf } from "./health";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
-import type { Find } from "./supplies";
+import { type Find, isWeapon } from "./supplies";
 import { carOf, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
 
@@ -32,8 +33,7 @@ const AWAKE = 60;
 const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 /** What a gun shop sells that also lies on the street. */
 type Arms = Extract<Effect, Find>;
-const isArms = (does: Effect): does is Arms =>
-  does === "pistol" || does === "smg" || does === "shotgun" || does === "bullets";
+const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
@@ -284,20 +284,27 @@ export abstract class Indoors {
     const shop = inside?.tillAt(inside.toRoom(hero.x, hero.y));
     if (!shop) return null;
     const { title, kind } = shop;
-    return { shop: title.name, slogan: title.slogan, goods: kind.goods };
+    const goods = kind.goods.map((g) => this.forThem(g));
+    return { shop: title.name, slogan: title.slogan, goods };
+  }
+  /** Who has a weapon already gets what goes in it instead, or nothing. */
+  private forThem(g: Goods): Goods {
+    if (!isWeapon(g.does) || !this.has(g.does)) return g;
+    const { again } = armOf(numberOfArm(g.does)).gun ?? {};
+    return again ? { ...again, does: g.does } : { ...g, theirs: true };
   }
 
   /** Buys number so much of the shop they are in. False when they cannot pay for it. */
   buy(index: number): boolean {
     const wanted = this.offer()?.goods[index];
-    if (!wanted || wanted.price > this.score) return false;
+    if (!wanted || wanted.theirs || wanted.price > this.score) return false;
     if (wanted.does === "floor") {
       this.goTo(wanted.name);
       return true;
     }
     if (wanted.does === "room" && !this.rent()) return false;
-    // Nobody pays for bullets they cannot carry, or for a gun they have already.
-    if (isArms(wanted.does) && (this.has(wanted.does) || !this.finds(wanted.does))) return false;
+    // Nobody pays for bullets they cannot carry.
+    if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
     this.score -= wanted.price;
     this.town.pay(wanted.price);
     const { style, hero } = this;

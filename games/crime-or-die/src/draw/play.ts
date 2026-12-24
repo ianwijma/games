@@ -8,8 +8,8 @@ import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
-import { drawAim, drawFinds, drawShots } from "./arms";
-import { drawBlast, FIRE } from "./blast";
+import { drawAim, drawFinds, drawFlame, drawPools, drawShells, drawShots } from "./arms";
+import { drawBlast, FIRE, flames } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { type Blow, drawPerson, type Pose } from "./folk";
 import type { Life } from "./life";
@@ -240,16 +240,6 @@ function water(life: Life, j: Jet, clock: number) {
   }
 }
 
-function flames(o: Solids, z: number, size: number, clock: number) {
-  for (let k = 0; k < 5; k++) {
-    const t = (clock * 2.4 + k * 0.41) % 1;
-    const [a, b] = [Math.sin(k * 2.4) * size * 0.45, Math.cos(k * 2.4) * size * 0.45];
-    const r = size * 0.34 * (1.1 - t);
-    const high = z + t * size * 1.7;
-    o.box([a - r, a + r], [b - r, b + r], [high, high + r], FIRE[k % 3] as Colour, PATTERN.light);
-  }
-}
-
 const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
 
 export function drawPlay(life: Life, world: World, clock: number) {
@@ -280,6 +270,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
     else small(s, e, world.now);
   }
   drawFinds(life, flow, world, clock);
+  drawPools(life, flow, world, clock);
+  drawShells(life, flow, world, clock);
   drawShots(life, flow, world);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
   if (carOf(hero)) return;
@@ -340,6 +332,9 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
   drawAim(life, flow, world);
+  if (blow) {
+    drawFlame(life, flow, world, { x: hero.x, y: hero.y, h, dir: blow.dir }, armed, clock);
+  }
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
 }
 
@@ -483,6 +478,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     if (swims && flow.decks.over(o.x, o.y)) continue;
     const layer = life.layer(flow, o.x, o.y, o.h);
     drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
+    if (o.blow) drawFlame(life, flow, world, o, o.arm, clock);
     if (o.state === "down") {
       cross(layer.at(o.x, o.y, 1, 0, o.h), over);
       life.glow(o.x, o.y, 9, [255, 60, 56, 110 + 50 * Math.sin(clock * 3)], o.h);

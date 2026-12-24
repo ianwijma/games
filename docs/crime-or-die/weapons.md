@@ -11,8 +11,8 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | 5A  | Health           | A bar. What throws you now also hurts. Downed, a friend helps you up, or you come back at the hospital          | Built |
 | 5B  | Fists and a bat  | The aim stick on a phone and the mouse on a desktop. People, cars and fences take the blows                     | Built |
 | 5C  | Guns             | Pistol, SMG and shotgun, the weapon wheel, ammo, buying them in the gun shop, and things to pick up             | Built |
-| 5D  | Fire and rockets | Molotov and grenade, flamethrower and rocket launcher, with the explosions and fire that are there already      | Next  |
-| 5E  | From the car     | Who rides along shoots out of the window, the driver only when alone. Friendly fire, on or off during the round |       |
+| 5D  | Fire and rockets | Molotov and grenade, flamethrower and rocket launcher, with the explosions and fire that are there already      | Built |
+| 5E  | From the car     | Who rides along shoots out of the window, the driver only when alone. Friendly fire, on or off during the round | Next  |
 
 ## What is decided already
 
@@ -63,9 +63,9 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
   are and how far.
 - **Two who help at once** both count, and you get up once.
 - **A reload** makes nobody better: the town remembers how you were, and a save does too.
-- **A friend knocked you down** with a blow or a bullet: your cash lies there at once, for anybody (rows 93, 108).
-  You can grab it back when you are up again in time. Anything else that gets you down only costs you the cash
-  when you go to the hospital.
+- **A friend's weapon got you down:** your cash lies there at once, for anybody (rows 93, 108). You can grab it back
+  when you are up again in time. Anything else, such as a car that explodes because of them, only costs you the
+  cash when you go to the hospital.
 
 ## Fists and the bat, as built
 
@@ -84,7 +84,7 @@ The numbers are a first guess too, together in `play/arms.ts`. What a blow does 
 | On        | Hit                                            | Aim                    | Take the other one     |
 | --------- | ---------------------------------------------- | ---------------------- | ---------------------- |
 | A phone   | Tap the red button, or hold it to keep hitting | Push the button a way  | The small button by it |
-| A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 5           |
+| A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 8           |
 
 - **Without aiming** a blow goes to who stands closest in front of you.
 - **Who takes a blow** and stays up is dazed for half a second, and then runs. Who is close runs too. Left alone
@@ -117,6 +117,27 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
   thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142).
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.
+- **The camera looks ahead** while you aim, so you see what you hit.
+
+## Fire and rockets, as built
+
+What flies and what burns on the street is in `play/shells.ts`.
+
+|                    | Molotov                        | Flamethrower              | Rocket launcher           |
+| ------------------ | ------------------------------ | ------------------------- | ------------------------- |
+| In the gun shop    | $90 for 3                      | $1800                     | $3500, with 2 rockets     |
+| More of it         | The same                       | $80 for a can of fuel     | $400 for 2 rockets        |
+| The most you carry | 12                             | 3 cans, of 10 s each      | 8                         |
+| Reaches            | 15 m                           | 7.5 m                     | 32 m                      |
+| What it does       | Burns 7 s on the street, 2.6 m | Everything in front of it | Blows up all within 5.5 m |
+
+- **People on fire** run, and go down a second or two later. They need an ambulance.
+- **Cars** in a fire burn after about 3 seconds, and then explode. Trees burn too.
+- **You burn as well**, also in your own fire: 14 a second in it, on top of the 5 of burning.
+- **A rocket right beside you** takes 95 of 100. It pays nothing itself, only for the cars that explode after it.
+- **On a desktop** a molotov lands where the mouse is. On a phone it lands on who you aim at, or at the end.
+- **Water** from a fire engine puts the fire on the street out.
+- **Grenades** are not there: a molotov and a grenade are one weapon in the design (row 65), and this one burns.
 
 ## Things to pick up, as built
 
@@ -125,13 +146,16 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 
 | What            | How often | What it does                 |
 | --------------- | --------- | ---------------------------- |
-| Bullets         | 30%       | A box for every gun you have |
-| First aid       | 26%       | 40 health                    |
-| A crate of cash | 16%       | $50 to $200                  |
-| Armour          | 12%       | Full armour                  |
-| A pistol        | 8%        | Yours, with a box of bullets |
-| A shotgun       | 4%        | The same                     |
-| An SMG          | 4%        | The same                     |
+| Bullets         | 28%       | A box for every gun you have |
+| First aid       | 24%       | 40 health                    |
+| A crate of cash | 15%       | $50 to $200                  |
+| Armour          | 11%       | Full armour                  |
+| A pistol        | 7%        | Yours, with a box of bullets |
+| Molotovs        | 6%        | Three of them                |
+| A shotgun       | 4%        | The same as a pistol         |
+| An SMG          | 3%        | The same as a pistol         |
+| A flamethrower  | 1%        | With a can of fuel           |
+| A launcher      | 1%        | With 2 rockets               |
 
 - **Walk over it** and it is yours. What you cannot use stays there.
 - **No guns within 200 metres of where everybody begins**, or nobody would ever buy one.

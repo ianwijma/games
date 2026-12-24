@@ -1,9 +1,12 @@
-/** Guns, the shots that come out of them, and what lies on the street to pick up. */
-import { ARMS, type ArmId, numberOfArm } from "../play/arms";
+/** Guns, what comes out of them, fire on the street, and what lies there to pick up. */
+import { ARMS, type ArmId, armOf, numberOfArm } from "../play/arms";
 import { FLASH, MUZZLE } from "../play/fight";
+import { POOL, spotOf } from "../play/shells";
+import { type Muzzle, trace } from "../play/shots";
 import type { Find } from "../play/supplies";
 import type { World } from "../play/world";
 import type { Flow } from "../traffic/flow";
+import { flames, puff } from "./blast";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
@@ -11,27 +14,54 @@ const STEEL: Colour = [186, 190, 204];
 const DARK: Colour = [44, 42, 54];
 const WOOD: Colour = [150, 96, 56];
 const BRASS: Colour = [255, 206, 90];
+const OLIVE: Colour = [98, 110, 66];
+const GLASS: Colour = [70, 150, 92];
+const RED: Colour = [214, 58, 48];
 /** How long a gun is, and how wide. */
 const SIZE: Partial<Record<ArmId, readonly [long: number, wide: number]>> = {
   pistol: [0.36, 0.1],
   smg: [0.58, 0.13],
   shotgun: [0.95, 0.12],
+  molotov: [0.34, 0.15],
+  rocket: [1.35, 0.22],
+  flamer: [0.8, 0.13],
 };
+const BODY: Partial<Record<ArmId, Colour>> = { pistol: STEEL, molotov: GLASS, rocket: OLIVE };
 
 /** A gun from `a` metres ahead on, `b` to the side and `z` high. */
 export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k = 1) {
   const size = SIZE[id];
   if (!size) return;
   const [long, half] = [size[0] * k, (size[1] * k) / 2];
-  o.box([a, a + long], [b - half, b + half], [z, z + 0.12 * k], id === "pistol" ? STEEL : DARK);
+  /** A piece of it: from where to where along it, how wide compared with all of it, and how high. */
+  const part = (from: number, to: number, wide: number, high: number, c: Colour, light = false) =>
+    o.box(
+      [a + from * k, a + to * k],
+      [b - half * wide, b + half * wide],
+      [z, z + high * k],
+      c,
+      light ? PATTERN.light : 0,
+    );
+  o.box([a, a + long], [b - half, b + half], [z, z + 0.12 * k], BODY[id] ?? DARK);
   if (id === "smg") {
     // Its magazine sticks out to the side, so you can tell it from above.
     o.box([a + 0.2 * k, a + 0.3 * k], [b, b + 0.26 * k], [z, z + 0.08 * k], STEEL);
-    o.box([a + long, a + long + 0.1 * k], [b - half / 2, b + half / 2], [z, z + 0.08 * k], STEEL);
-  }
-  if (id === "shotgun") {
-    o.box([a - 0.12 * k, a + 0.26 * k], [b - half, b + half], [z, z + 0.14 * k], WOOD);
-    o.box([a + 0.45 * k, a + 0.7 * k], [b - half * 1.4, b + half * 1.4], [z, z + 0.13 * k], WOOD);
+    part(0.58, 0.68, 0.5, 0.08, STEEL);
+  } else if (id === "shotgun") {
+    part(-0.12, 0.26, 1, 0.14, WOOD);
+    part(0.45, 0.7, 1.4, 0.13, WOOD);
+  } else if (id === "molotov") {
+    // The neck, and a rag that burns.
+    part(0.34, 0.46, 0.5, 0.1, GLASS);
+    part(0.46, 0.56, 0.7, 0.13, [255, 176, 70], true);
+  } else if (id === "rocket") {
+    // A wide mouth behind, and the red nose of what is in it.
+    part(-0.1, 0.12, 1.5, 0.16, DARK);
+    part(0.6, 0.72, 1.2, 0.2, DARK);
+    part(1.35, 1.56, 0.7, 0.14, RED);
+  } else if (id === "flamer") {
+    part(0.1, 0.4, 1.6, 0.15, RED);
+    part(0.8, 0.9, 0.6, 0.13, [120, 190, 255], true);
   }
 }
 
@@ -55,6 +85,83 @@ export function drawShots(life: Life, flow: Flow, world: World) {
   }
 }
 
+/** The cone of fire of who has a flamethrower on. For any other weapon: nothing. */
+export function drawFlame(
+  life: Life,
+  flow: Flow,
+  world: World,
+  from: Muzzle,
+  arm: number,
+  clock: number,
+) {
+  const { gun, reach } = armOf(arm);
+  if (gun?.shot !== "flame") return;
+  const { x, y, h, dir } = from;
+  const { far } = trace(world, { x, y, h, dir }, reach, []);
+  const [c, s] = [Math.cos(dir), Math.sin(dir)];
+  const o = life.layer(flow, x, y, h).at(x, y, c, s, h);
+  const goes = Math.max(0.6, far + 0.4 - 1.2);
+  for (let k = 0; k < 18; k++) {
+    const t = (clock * 2.7 + k / 18) % 1;
+    // It widens on its way, and the end of it is only smoke.
+    const side = Math.sin(k * 7.3 + clock * 11) * t * goes * 0.17;
+    const r = 0.14 + t * 0.85;
+    puff(o, 1.15 + t * goes, side, 1 + t * 0.5, r, 1.25 - t * 0.85, 1 - t ** 3 * 0.75, 0.12);
+  }
+  const on = 1.2 + goes * 0.55;
+  life.glow(x + c * on, y + s * on, 7 + goes * 0.8, [255, 150, 60, 150], h);
+}
+
+/** Rockets and burning bottles on their way. */
+export function drawShells(life: Life, flow: Flow, world: World, clock: number) {
+  for (const shell of world.town.shells.all) {
+    const { h, dir, what, gone } = shell;
+    const { x, y, z } = spotOf(shell);
+    const [c, s] = [Math.cos(dir), Math.sin(dir)];
+    if (what === "molotov") {
+      // Head over heels.
+      const turn = dir + clock * 14;
+      const o = life.layer(flow, x, y, h).at(x, y, Math.cos(turn), Math.sin(turn), h);
+      drawGun(o, "molotov", -0.24, 0, z, 1.5);
+      flames(o, z + 0.1, 0.4, clock);
+      life.glow(x, y, 4.5, [255, 160, 70, 160], h);
+      continue;
+    }
+    const o = life.layer(flow, x, y, h).at(x, y, c, s, h);
+    o.box([-0.5, 0.35], [-0.1, 0.1], [z, z + 0.2], STEEL);
+    o.box([0.35, 0.6], [-0.07, 0.07], [z + 0.02, z + 0.18], RED);
+    o.box([-0.55, -0.3], [-0.24, 0.24], [z + 0.07, z + 0.12], DARK);
+    for (let k = 0; k < 12; k++) {
+      const back = 0.7 + k * 0.62;
+      if (back > gone) break;
+      const side = Math.sin(k * 2.7 + gone * 1.3) * 0.05 * k;
+      // Fire right behind it, and then a line of smoke that spreads.
+      const heat = k < 2 ? 1.25 - k * 0.45 : 0;
+      puff(o, -back, side, z + k * 0.03, 0.2 + k * 0.05, heat, 0.95 - k * 0.075, 0.5);
+    }
+    life.glow(x - c * 0.8, y - s * 0.8, 8, [255, 180, 90, 190], h);
+  }
+}
+
+/** Fire on the street, where a bottle broke. */
+export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
+  for (const { x, y, h, left } of world.town.shells.pools) {
+    const o = life.layer(flow, x, y, h).at(x, y, 1, 0, h);
+    // The last second it goes out.
+    const size = Math.min(1, 0.3 + left * 0.7);
+    puff(o, 0, 0, 0.05, POOL * 1.1, 0.5, 0.9 * size, 0.05);
+    for (let k = 0; k < 9; k++) {
+      const out = Math.sqrt((k + 0.4) / 9) * POOL * 0.86;
+      const way = k * 2.4 + x;
+      const own = life.layer(flow, x, y, h);
+      const [fx, fy] = [x + Math.cos(way) * out, y + Math.sin(way) * out];
+      flames(own.at(fx, fy, 1, 0, h), 0.05, (0.75 + (k % 3) * 0.22) * size, clock + k * 1.3);
+    }
+    const beat = Math.sin(clock * 9 + x) * 0.5;
+    life.glow(x, y, 9 + beat, [255, 140, 50, 190 * size], h);
+  }
+}
+
 /** Where they would hit now: dots over the ground, and a mark at the end. */
 export function drawAim(life: Life, flow: Flow, world: World) {
   const { hero, fight } = world;
@@ -66,6 +173,15 @@ export function drawAim(life: Life, flow: Flow, world: World) {
   const colour: Colour = hot ? [255, 96, 84] : [255, 236, 170];
   for (let a = MUZZLE + 0.5; a < far - 0.4; a += 0.9) {
     o.box([a, a + 0.34], [-0.05, 0.05], [1, 1.04], colour, PATTERN.light);
+  }
+  if (fight.arm.gun?.shot === "molotov") {
+    // As big as the fire will be.
+    for (let k = 0; k < 20; k++) {
+      const way = (k / 20) * Math.PI * 2;
+      const [a, b] = [far + Math.cos(way) * POOL, Math.sin(way) * POOL];
+      o.box([a - 0.12, a + 0.12], [b - 0.12, b + 0.12], [0.06, 0.1], colour, PATTERN.light);
+    }
+    return;
   }
   for (const [da, db] of [
     [0.3, 0],
@@ -79,15 +195,11 @@ export function drawAim(life: Life, flow: Flow, world: World) {
 }
 
 const GREEN: Colour = [112, 206, 120];
-const RING: Record<Find, Colour> = {
+const RING: Partial<Record<Find, Colour>> = {
   cash: GREEN,
   crate: GREEN,
   health: [255, 92, 84],
   armour: [84, 160, 255],
-  bullets: BRASS,
-  pistol: BRASS,
-  smg: BRASS,
-  shotgun: BRASS,
 };
 /** Bigger than it really is, turning round over a ring of light: you look at it from far above. */
 function drawFind(o: Solids, what: Find, z: number) {
@@ -108,7 +220,7 @@ function drawFind(o: Solids, what: Find, z: number) {
       box(0.2, 0.26, 0.2, 0.26, [124, 178, 255], true);
       return;
     case "bullets":
-      box(0.36, 0.26, 0, 0.3, [92, 104, 62]);
+      box(0.36, 0.26, 0, 0.3, OLIVE);
       for (const a of [-0.2, 0, 0.2]) {
         o.box([a - 0.06, a + 0.06], [-0.17, 0.17], [z + 0.3, z + 0.36], BRASS, PATTERN.light);
       }
@@ -125,8 +237,12 @@ function drawFind(o: Solids, what: Find, z: number) {
       o.box([-0.44, 0.28], [-0.32, 0.08], [z + 0.2, z + 0.28], [134, 222, 140]);
       box(0.1, 0.1, 0.28, 0.32, [226, 246, 214], true);
       return;
-    default:
-      drawGun(o, what, -0.7 * (SIZE[what]?.[0] ?? 0.5) * 0.9, 0, z + 0.1, 1.9);
+    default: {
+      const long = SIZE[what]?.[0] ?? 0.5;
+      // The long ones are big enough already.
+      const k = Math.min(1.9, 1.7 / long);
+      drawGun(o, what, (-long * k) / 2, 0, z + 0.1, k);
+    }
   }
 }
 
@@ -137,12 +253,13 @@ export function drawFinds(life: Life, flow: Flow, world: World, clock: number) {
     const z = 0.3 + Math.sin(clock * 2.6 + id) * 0.09;
     drawFind(layer.at(x, y, Math.cos(turn), Math.sin(turn), h), what, z);
     const o = layer.at(x, y, 1, 0, h);
+    const ring = RING[what] ?? BRASS;
     for (let k = 0; k < 8; k++) {
       const way = (k / 8) * Math.PI * 2;
       const [a, b] = [Math.cos(way) * 0.86, Math.sin(way) * 0.86];
-      o.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [0.04, 0.08], RING[what], PATTERN.light);
+      o.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [0.04, 0.08], ring, PATTERN.light);
     }
-    const [r, g, b] = RING[what];
+    const [r, g, b] = ring;
     life.glow(x, y, 5, [r, g, b, 70 + 60 * life.dark], h);
   }
 }

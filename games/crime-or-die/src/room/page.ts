@@ -204,7 +204,9 @@ export class RoomPage {
         [m.blows, m.since] = [blows, now];
         if (shop === 0) this.world.fight.seen({ x: own.x, y: own.y, h: high.h, dir: own.dir }, arm);
       }
-      const part = (now - m.since) / armOf(arm).every;
+      // A flame goes on between two messages.
+      const { every, gun } = armOf(arm);
+      const part = (now - m.since) / (gun?.shot === "flame" ? 0.22 : every);
       const blow: Other["blow"] = part < 1 ? { part, side: blows % 2 === 1 ? 1 : -1 } : null;
       const now_ = { state, burns, shop, v, car, health, left, arm, blow, steps: m.steps };
       others.push(Object.assign(m.shown, own, high, now_));

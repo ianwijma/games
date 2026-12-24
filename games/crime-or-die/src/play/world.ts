@@ -43,7 +43,8 @@ import { Indoors } from "./indoors";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook } from "./nearby";
-import { type Drop, FIRST_AID, type Find } from "./supplies";
+import { POOL_HURTS } from "./shells";
+import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
 import {
   BODY,
   boxesOf,
@@ -76,8 +77,9 @@ export interface Wish extends Steering {
   /** Hits with what they have in their hands, and which way. Null: at whatever is in front of them. */
   fire?: boolean;
   aim?: number | null;
-  /** They aim with a mouse, so nothing has to help them. */
+  /** They aim with a mouse, so nothing has to help them, and how many metres away it points. */
   exact?: boolean;
+  far?: number;
 }
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
@@ -235,7 +237,7 @@ export class World extends Indoors implements Guest {
       if (what === "cash" || what === "crate") return true;
       if (what === "health") return vitals.heal(FIRST_AID);
       if (what === "bullets") return fight.refill();
-      if (what !== "armour") return fight.give(what);
+      if (isWeapon(what)) return fight.give(what);
       if (vitals.armour >= FULL || vitals.condition !== "up") return false;
       vitals.protect();
       return true;
@@ -244,9 +246,11 @@ export class World extends Indoors implements Guest {
     this.found = { what, times: (this.found?.times ?? 0) + 1 };
     return true;
   }
-  blasted(x: number, y: number, reach: number, car: Loose) {
+  /** Only the town has to know: see `LiveCity`. */
+  harmed() {}
+  blasted(x: number, y: number, reach: number, car: Loose | null) {
     const { hero } = this;
-    const own = carOf(hero) === car;
+    const own = car !== null && carOf(hero) === car;
     if (own) Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
     if (carOf(hero) || this.away) return;
     const [dx, dy] = [hero.x - x, hero.y - y];
@@ -306,6 +310,11 @@ export class World extends Indoors implements Guest {
     const { vitals, hero } = this;
     if (vitals.condition === "up") {
       if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP);
+      const walks = !carOf(hero) && !this.away && hero.z < 0.5;
+      if (walks && this.town.shells.holds(hero.x, hero.y, hero.h)) {
+        this.mess.ignite(hero, 2.5);
+        this.hurt(POOL_HURTS * STEP);
+      }
     } else hero.down = Math.max(hero.down, 0.5);
     // Everybody else left. Who just came in does not know yet who is here.
     const alone = this.friends.length === 0 && vitals.left < HELP_WINDOW - 2;

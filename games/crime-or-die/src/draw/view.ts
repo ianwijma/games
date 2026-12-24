@@ -1444,8 +1444,23 @@ export class CityView {
     const { hero } = play;
     const at = play.focus();
     const { vx, vy } = at;
-    const short = ((reachOf(play) * numberOf(this.look, "play-distance")) / 100) * this.zoom;
+    // Who aims a gun sees where it goes: a bit from further away, and more of that side.
+    const { watch } = play.fight;
+    const further = watch ? 1 + Math.min(0.25, watch.reach / 130) : 1;
+    const usual = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
+    const short = usual * this.zoom * further;
     const goal = short * Math.max(1, 1 / wide);
+    let [ax, ay] = [0, 0];
+    if (watch) {
+      const [c, s] = [Math.cos(watch.dir), Math.sin(watch.dir)];
+      // Metres to the edge of the screen on that side.
+      const edge = Math.min(
+        goal / 2 / Math.max(0.01, Math.abs(s)),
+        (goal * wide) / 2 / Math.max(0.01, Math.abs(c)),
+      );
+      const lead = Math.min(edge * 0.5, Math.max(0, watch.reach - edge * 0.8));
+      [ax, ay] = [c * lead, s * lead];
+    }
     const { camera } = this;
     // Out quickly, in slowly, so a short brake does not make the picture jump.
     // Who turns the wheel wants to see it at once.
@@ -1461,8 +1476,8 @@ export class CityView {
     // To another shop or stop the camera jumps along, instead of flying over the whole city.
     const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;
     const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
-    camera.x += (at.x + vx * look - camera.x) * pull;
-    camera.y += (at.y + vy * look - camera.y) * pull;
+    camera.x += (at.x + vx * look + ax - camera.x) * pull;
+    camera.y += (at.y + vy * look + ay - camera.y) * pull;
     const { level } = play.travels ?? {};
     // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
     const low = Math.min(0, hero.h);

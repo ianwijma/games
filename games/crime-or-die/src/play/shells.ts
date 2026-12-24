@@ -1,0 +1,165 @@
+/**
+ * What flies for a while before it does something: a rocket and a bottle that burns. And the fire that a bottle
+ * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
+ */
+import { inBox, STEP } from "../drive/car";
+import { armOf } from "./arms";
+import type { Nearby } from "./nearby";
+import { type Muzzle, trace } from "./shots";
+import type { Guest, Town } from "./town";
+
+/** Metres per second. */
+export const SPEED: Record<Shell["what"], number> = { rocket: 27, molotov: 13 };
+/** Seconds it stays where it came down on a page, until the news of the bang is there. */
+const WAITS = 0.45;
+export interface Shell extends Muzzle {
+  what: "rocket" | "molotov";
+  by: Guest | null;
+  /** Metres it goes, and has gone. */
+  far: number;
+  gone: number;
+  /** What stands round who shot it. */
+  near: Nearby;
+  /** Seconds since it came down. */
+  rests: number;
+}
+/** Where it is now, and how high above the ground it began. */
+export function spotOf(s: Shell): { x: number; y: number; z: number } {
+  const part = s.far > 0 ? s.gone / s.far : 1;
+  const arc = s.what === "molotov" ? Math.sin(part * Math.PI) * (0.5 + s.far * 0.15) : 0;
+  const z = s.what === "molotov" ? 1.3 * (1 - part) + arc : 1.15;
+  return { x: s.x + Math.cos(s.dir) * s.gone, y: s.y + Math.sin(s.dir) * s.gone, z };
+}
+
+/** Fire on the street. */
+export interface Pool {
+  x: number;
+  y: number;
+  h: number;
+  /** Seconds it still burns. */
+  left: number;
+  by: Guest | null;
+}
+/** Metres from its middle to its side, and seconds that it burns. */
+export const [POOL, POOL_BURNS] = [2.6, 7];
+/** Health a second for who stands in it, on top of what burning does. */
+export const POOL_HURTS = 14;
+/** Seconds between two times that it does something, and what it does to a car, a second. */
+const [EVERY, CAR] = [0.1, 26];
+const MOST_POOLS = 24;
+/** What a rocket does: see `Bang` in `town.ts`. It pays nothing itself, only for what explodes after it. */
+export const ROCKET = { wrecks: 5.5, pushes: 10.5, spreads: false, pays: 0 };
+
+export class Shells {
+  readonly all: Shell[] = [];
+  readonly pools: Pool[] = [];
+  private ticks = 0;
+  constructor(private readonly town: Town) {}
+
+  launch(by: Guest | null, arm: number, from: Muzzle, far: number, near: Nearby) {
+    const { gun } = armOf(arm);
+    if (gun?.shot !== "rocket" && gun?.shot !== "molotov") return;
+    const { x, y, h, dir } = from;
+    this.all.push({ what: gun.shot, by, x, y, h, dir, far, gone: 0, near, rests: 0 });
+  }
+
+  /** One step of `STEP` seconds. `real`: this is the town itself, and not a page that only shows it. */
+  step(real: boolean) {
+    for (const s of [...this.all]) {
+      if (s.rests > 0) {
+        s.rests += STEP;
+        if (s.rests > WAITS) this.remove(s);
+        continue;
+      }
+      const from = s.gone;
+      s.gone = Math.min(s.far, from + SPEED[s.what] * STEP);
+      const stop = this.stops(s, from);
+      if (stop !== null) s.gone = stop;
+      if (stop === null && s.gone < s.far) continue;
+      if (real) {
+        this.remove(s);
+        this.lands(s);
+      } else s.rests = STEP;
+    }
+    if (real) this.burn();
+  }
+  private remove(s: Shell) {
+    this.all.splice(this.all.indexOf(s), 1);
+  }
+  /** A page heard the bang, or sees the fire: what came down there is gone. */
+  over(x: number, y: number, far: number) {
+    // A page can be a bit behind, so a rocket can still be on its way there.
+    for (const s of this.all.filter((o) => o.rests > 0 || o.what === "rocket")) {
+      const at = spotOf(s);
+      if (Math.hypot(at.x - x, at.y - y) < far) this.remove(s);
+    }
+  }
+
+  /** How far it has gone when something stops it in this step, or null. */
+  private stops(s: Shell, from: number): number | null {
+    const { town } = this;
+    const [x, y] = [s.x + Math.cos(s.dir) * from, s.y + Math.sin(s.dir) * from];
+    const around = { near: s.near, flow: town.flow, loose: town.loose, town };
+    // Whoever shot it is right behind it in the beginning.
+    const others = town.guests.filter((g) => g !== s.by && !g.away && !g.hero.car && !g.hero.rides);
+    const folk = others.map(({ hero }) => ({ id: "", x: hero.x, y: hero.y, h: hero.h }));
+    const goes = s.gone - from;
+    const { far } = trace(around, { x, y, h: s.h, dir: s.dir }, goes, folk);
+    return far < goes ? from + far : null;
+  }
+  private lands(s: Shell) {
+    const { town } = this;
+    const { x, y } = spotOf(s);
+    if (s.what === "rocket") {
+      town.burst({ x, y, h: s.h }, ROCKET, s.by, null);
+      return;
+    }
+    this.pools.push({ x, y, h: s.h, left: POOL_BURNS, by: s.by });
+    if (this.pools.length > MOST_POOLS) this.pools.shift();
+    town.flash("glass", x, y);
+    town.flow.people.alarm(x, y, 12);
+    this.scorch(this.pools[this.pools.length - 1] as Pool);
+  }
+
+  /** Whether somebody stands in the fire here. */
+  holds(x: number, y: number, h: number): boolean {
+    return this.pools.some((p) => Math.abs(p.h - h) < 1 && Math.hypot(p.x - x, p.y - y) < POOL);
+  }
+  private burn() {
+    const now = ++this.ticks % Math.round(EVERY / STEP) === 0;
+    for (const p of [...this.pools]) {
+      p.left -= STEP;
+      if (p.left <= 0) this.pools.splice(this.pools.indexOf(p), 1);
+      else if (now) this.scorch(p);
+    }
+  }
+  /** Everything that is in it burns. */
+  private scorch(p: Pool) {
+    const { town } = this;
+    const near = (o: { x: number; y: number }, more = 0) =>
+      Math.hypot(o.x - p.x, o.y - p.y) < POOL + more;
+    for (const w of town.flow.people.walkers) {
+      if (near(w) && Math.abs(w.low - p.h) < 1) town.torch(w, w.x - p.x, w.y - p.y, p.by);
+    }
+    for (const g of town.guests) {
+      const { hero, away } = g;
+      if (p.by && g !== p.by && !away && near(hero) && Math.abs(hero.h - p.h) < 1) g.harmed();
+    }
+    const kerbs = town.closest(p.x, p.y)?.guest.near.kerbs ?? [];
+    for (const k of [...kerbs]) {
+      if (Math.abs(k.h - p.h) > 1) continue;
+      if (k.what === "tree" && near(k, 0.5)) town.light(k);
+      else if (k.what === "car" && near(k, 0.6)) town.unpark(k);
+    }
+    for (const b of [...town.flow.bodies]) {
+      if (b.vehicle && b.kind !== "tram" && Math.abs(b.h - p.h) < 1 && near(b, 0.6)) {
+        town.outOfTraffic(b);
+      }
+    }
+    for (const c of town.loose) {
+      if (c.damage < 100 && Math.abs(c.h - p.h) < 1 && inBox(c, p.x, p.y, POOL * 0.8)) {
+        town.dent(c, CAR * EVERY, 0, 0, p.by);
+      }
+    }
+  }
+}

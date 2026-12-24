@@ -8,6 +8,7 @@ import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import type { Pad } from "../play/dealers";
 import type { Kerb, ParkedLook } from "../play/nearby";
+import type { Muzzle } from "../play/shots";
 import { type Guest, type Hero, type Loose, lastsFor, standing, Town } from "../play/town";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
@@ -185,6 +186,7 @@ const STRANGER: Guest = {
   holds: () => false,
   struck() {},
   blasted() {},
+  harmed() {},
   bumped() {},
   earned() {},
   takes: () => false,
@@ -405,6 +407,9 @@ export class Mirror extends Town {
     this.burning(near.fires);
     const { all } = this.supplies;
     all.splice(0, all.length, ...near.drops.map((d) => ({ ...d, much: 0, from: "" })));
+    const { pools } = this.shells;
+    pools.splice(0, pools.length, ...near.pools.map((p) => ({ ...p, by: null })));
+    for (const p of pools) this.shells.over(p.x, p.y, 2);
     this.whose(near);
     this.seated(near);
   }
@@ -695,6 +700,10 @@ export class Mirror extends Town {
       return;
     }
     if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy);
+    if (e.k === "burn" && e.to === myself) this.me?.fight.scalded(e.much);
+    if (e.k === "shell" && e.by !== myself && this.me) {
+      this.shells.launch(null, e.arm, e, e.far, this.me.near);
+    }
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
     const { me } = this;
@@ -704,7 +713,8 @@ export class Mirror extends Town {
     const car = e.car === undefined ? undefined : this.byId.get(e.car);
     if (car) Object.assign(car, { damage: 100, fuse: -2 });
     if (car && me.hero.car === car) this.wheel = null;
-    me.blasted(x, y, size, car ?? ({} as Loose));
+    this.shells.over(x, y, 8);
+    me.blasted(x, y, size, car ?? null);
   }
 
   // --- Where everything is, for one picture ---
@@ -993,6 +1003,31 @@ export class Mirror extends Town {
   }
   /** The town counts the shots of everybody, and lets people run. */
   override bang(_x: number, _y: number) {}
+  /** Here it only flies. What it does comes from the owner's device. */
+  override launch(by: Guest, arm: number, from: Muzzle, far: number) {
+    super.launch(by, arm, from, far);
+    const { x, y, h, dir } = from;
+    this.send(["launch", arm, x, y, h, dir, far]);
+  }
+  /** What this page set on fire a moment ago. Once is enough for the town. */
+  private readonly lit = new Map<unknown, number>();
+  private once(what: unknown): boolean {
+    if ((this.lit.get(what) ?? Number.NEGATIVE_INFINITY) > this.now - 2) return false;
+    if (this.lit.size > 60) this.lit.clear();
+    this.lit.set(what, this.now);
+    return true;
+  }
+  override torch(w: Walker, dx: number, dy: number, _by: Guest | null) {
+    if (!this.once(w)) return;
+    this.mess.ignite(w, 0.6);
+    this.send(["torch", w.id, dx, dy]);
+  }
+  override light(tree: Kerb) {
+    if (this.once(tree.key)) this.send(["light", tree.key]);
+  }
+  override scald(friend: string, much: number) {
+    this.send(["scald", friend, much]);
+  }
   override strike(friend: string, much: number, vx: number, vy: number) {
     this.send(["strike", friend, much, vx, vy]);
   }
@@ -1076,6 +1111,7 @@ export class Mirror extends Town {
     for (const [c, f] of [...this.cars]) {
       if (c !== car && f.own > this.shownAt && !this.isHeld(c)) this.roll(c);
     }
+    this.shells.step(false);
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];

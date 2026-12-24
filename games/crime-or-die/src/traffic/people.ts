@@ -807,6 +807,14 @@ export class People {
     }
   }
 
+  /** They are on fire and run, away from where it came from. */
+  panic(w: Walker, dx: number, dy: number) {
+    if (w.state === "fly" || w.state === "lie") return;
+    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
+    [w.crossing, w.zebra] = [null, null];
+    this.scare(w, dx, dy, Math.hypot(dx, dy));
+  }
+
   /** Something bad happens here: whoever is close runs away, further off they look. */
   alarm(x: number, y: number, far: number) {
     for (const w of this.walkers) {

@@ -63,7 +63,7 @@ const WIND = [1.1, 0.5] as const;
  * One puff of fire or smoke, seen from above. `heat`: 1.2 is white, 0.6 orange, 0 only smoke. `left`: how much
  * of it is still there. `tone`: how light its smoke is, 0 is black.
  */
-function puff(
+export function puff(
   o: Solids,
   a: number,
   b: number,
@@ -81,6 +81,17 @@ function puff(
   ];
   const w = r * PUFF_ROOM;
   o.box([a - w, a + w], [b - w, b + w], [z, z + 0.05], c, PATTERN.blaze);
+}
+
+/** A small fire that dances: on somebody, a wreck, a tree. */
+export function flames(o: Solids, z: number, size: number, clock: number) {
+  for (let k = 0; k < 5; k++) {
+    const t = (clock * 2.4 + k * 0.41) % 1;
+    const [a, b] = [sin(k * 2.4) * size * 0.45, cos(k * 2.4) * size * 0.45];
+    const r = size * 0.34 * (1.1 - t);
+    const high = z + t * size * 1.7;
+    o.box([a - r, a + r], [b - r, b + r], [high, high + r], FIRE[k % 3] as Colour, PATTERN.light);
+  }
 }
 
 /** Burned ground. It still glows a bit in the beginning. */

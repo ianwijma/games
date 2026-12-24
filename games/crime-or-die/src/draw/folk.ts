@@ -221,7 +221,31 @@ function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
 function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
-  const back = blow ? 0.13 * Math.max(0, 1 - blow.part * 2.2) : 0;
+  if (id === "molotov") {
+    // One arm back over the shoulder, and then forwards. The bottle is gone from there.
+    const swing = blow ? Math.min(1, blow.part * 5) : 0;
+    const hand: [number, number, number] = blow
+      ? [-0.3 + swing * 0.95, w * 0.7, 1.7 - swing * 0.35]
+      : [0.26, w * 0.85, 1.16];
+    o.beam([0, -w, 1.2], [0.06, -w - 0.04, 0.85], 0.17, sleeve);
+    o.beam([0, w * 0.95, 1.24], hand, 0.17, sleeve);
+    const [a, b, z] = hand;
+    o.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [z - 0.06, z + 0.12], skin);
+    if (!blow || swing < 0.6) drawGun(o, id, a, b, z + 0.04);
+    return;
+  }
+  const back = blow && id !== "flamer" ? 0.13 * Math.max(0, 1 - blow.part * 2.2) : 0;
+  if (id === "rocket") {
+    // It lies on the shoulder, with both hands under it.
+    for (const s of [1, -1]) o.beam([0, s * w * 0.95, 1.24], [0.42 - back, 0.2, 1.3], 0.17, sleeve);
+    o.box([0.32 - back, 0.52 - back], [0.1, 0.32], [1.2, 1.36], skin);
+    drawGun(o, id, -0.5 - back * 2, 0.24, 1.44);
+    return;
+  }
+  if (id === "flamer") {
+    // Two bottles on the back.
+    for (const s of [0.16, -0.16]) o.round(-0.34, s, 0.15, [0.8, 1.5], [206, 66, 52]);
+  }
   const long = id !== "pistol";
   // A long one lies against the shoulder, with one hand further along it.
   const [near, far] = long ? [0.22 - back, 0.56 - back] : [0.46 - back, 0.46 - back];

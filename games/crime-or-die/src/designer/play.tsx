@@ -3,7 +3,7 @@ import { type MouseEvent, memo, type PointerEvent, useEffect, useRef, useState }
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
-import { armOf, type Gear, NONE, numberOfArm } from "../play/arms";
+import { armOf, type Gear } from "../play/arms";
 import type { Dealer } from "../play/dealers";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
@@ -86,11 +86,8 @@ interface Seen {
 const FOUND: Record<Find, string> = {
   ...{ cash: "Cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
   ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
+  ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
 };
-/** Whether they have this gun already. Then the shop has nothing for them but bullets. */
-const isTheirs = (g: Goods, gear: Gear): boolean =>
-  (g.does === "pistol" || g.does === "smg" || g.does === "shotgun") &&
-  (gear[numberOfArm(g.does)] ?? NONE) >= 0;
 
 /** Who buys stolen things in the harbour. */
 const BUYERS: [Dealer, string][] = [
@@ -265,14 +262,19 @@ export function Play({
       // With a gun they always look at the mouse, otherwise only when they hit.
       const exact =
         m.here && (m.down || Boolean(world.fight.arm.gun) || performance.now() < m.until);
+      let far = Number.POSITIVE_INFINITY;
       if (exact) {
-        const [x, y] = view.toScreen(world.hero.x, world.hero.y);
+        const { x: hx, y: hy } = world.hero;
+        const [[x, y], [x1]] = [view.toScreen(hx, hy), view.toScreen(hx + 1, hy)];
         aim = Math.atan2(m.y - y, m.x - x);
+        // As many metres as there are pixels in one.
+        far = Math.hypot(m.x - x, m.y - y) / Math.max(1, x1 - x);
       }
       return {
         fire,
         aim,
         exact,
+        far,
         toward: t ? Math.atan2(t.dy, t.dx) : 0,
         push,
         gas: keys.has("up") ? 1 : 0,
@@ -545,13 +547,13 @@ export function Play({
             <li key={g.name}>
               <button
                 type="button"
-                disabled={g.price > seen.score || isTheirs(g, seen.gear)}
+                disabled={g.price > seen.score || g.theirs}
                 onClick={() => world?.buy(i)}
               >
                 <span>
                   {!fingers && <kbd>{i + 1}</kbd>} {g.name}
                 </span>{" "}
-                {g.does !== "floor" && <b>{isTheirs(g, seen.gear) ? "Yours" : `$${g.price}`}</b>}
+                {g.does !== "floor" && <b>{g.theirs ? "Yours" : `$${g.price}`}</b>}
               </button>
             </li>
           ))}

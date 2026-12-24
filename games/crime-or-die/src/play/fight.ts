@@ -20,6 +20,7 @@ import {
 import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb } from "./nearby";
+import { SPEED } from "./shells";
 import { type Muzzle, type Stop, trace } from "./shots";
 import { boxesOf, carOf } from "./town";
 import type { Wish, World } from "./world";
@@ -30,6 +31,8 @@ const STANDS = new Set(["stand", "walk", "run", "climb", "help"]);
 const AHEAD = 1.5;
 /** Metres from the middle of somebody to the end of what they shoot with. */
 export const MUZZLE = 0.95;
+/** Seconds the camera still looks where they aimed. */
+const LINGERS = 0.35;
 /** The light of a shot, for so many seconds, and how many of those are kept. */
 export const [FLASH, MOST_TRACES] = [0.09, 24];
 
@@ -55,6 +58,18 @@ export class Fight {
   blows = 0;
   /** Which way they aim now, without shooting yet. */
   aims: number | null = null;
+  /** Until when the camera looks that way, and which way. */
+  private looks = { dir: 0, until: Number.NEGATIVE_INFINITY };
+  /** Where the camera has to look: at what they aim at, or at the rocket they just sent off. */
+  get watch(): { dir: number; reach: number } | null {
+    const { looks, arm } = this;
+    return looks.until > this.me.now ? { dir: looks.dir, reach: arm.reach } : null;
+  }
+  private look(dir: number, seconds: number) {
+    this.looks = { dir, until: Math.max(this.looks.until, this.me.now + seconds) };
+  }
+  /** How many metres away the mouse points. Without a mouse there is no end to it. */
+  private points = Number.POSITIVE_INFINITY;
   /** The last bullets that anybody shot here. */
   readonly traces: Trace[] = [];
   /** Goes up when they pull the trigger and nothing comes out. */
@@ -125,7 +140,7 @@ export class Fight {
   }
   /** A box of bullets: some for every gun they have. */
   refill(): boolean {
-    const own = ARMS.flatMap((a, n) => (a.gun && this.has(n) ? [n] : []));
+    const own = ARMS.flatMap((a, n) => (a.gun?.shot === "bullets" && this.has(n) ? [n] : []));
     return own.map((n) => this.load(n)).some((done) => done);
   }
 
@@ -145,6 +160,8 @@ export class Fight {
     // A thumb is not a mouse: close by somebody is good enough.
     const aim = wanted !== null && arm.gun && !wish.exact ? this.helped(wanted) : wanted;
     if (arm.gun) this.aims = aim;
+    if (this.aims !== null) this.look(this.aims, LINGERS);
+    this.points = wish.exact && wish.far !== undefined ? wish.far : Number.POSITIVE_INFINITY;
     if (wish.fire && this.rests === 0) this.begin(aim ?? this.facing());
     const { blow } = this;
     const dir = blow?.dir ?? aim;
@@ -152,8 +169,10 @@ export class Fight {
     if (!blow) return;
     if (!blow.landed && blow.t >= arm.lands) {
       blow.landed = true;
-      if (arm.gun) this.shoot(arm, arm.gun, blow.dir);
-      else this.land(blow.dir);
+      if (!arm.gun) this.land(blow.dir);
+      else if (arm.gun.shot === "bullets") this.shoot(arm, arm.gun, blow.dir);
+      else if (arm.gun.shot === "flame") this.spew(blow.dir);
+      else this.send(blow.dir);
     }
     blow.t += STEP;
     if (blow.t >= Math.max(arm.every, 0.12)) this.blow = null;
@@ -220,15 +239,18 @@ export class Fight {
 
   // --- Shooting ---
 
-  /** Where a bullet of theirs would stop now. */
+  /** Where a bullet of theirs would stop now, or where a bottle would land. */
   sight(dir: number): Stop {
     const { x, y, h } = this.me.hero;
-    return trace(this.me, { x, y, h, dir }, this.arm.reach, this.mates);
+    const { reach, gun } = this.arm;
+    // A bottle comes down where the mouse is. Everything else goes on.
+    const far = gun?.shot === "molotov" ? Math.max(2, Math.min(reach, this.points)) : reach;
+    return trace(this.me, { x, y, h, dir }, far, this.mates);
   }
   /** Shows a bullet that somebody else shot, on this page. */
   seen(from: Muzzle, number: number) {
     const { gun, reach } = armOf(number);
-    if (!gun) return;
+    if (gun?.shot !== "bullets") return;
     this.ways(from.dir, gun).forEach((dir, k) => {
       const stop = trace(this.me, { ...from, dir }, reach, []);
       this.trail({ ...from, dir }, stop, k === 0);
@@ -279,25 +301,51 @@ export class Fight {
     me.shake = Math.max(me.shake, 0.05 + arm.push * 0.008);
   }
 
-  // --- Fists and a bat ---
-
-  /** The blow lands on whatever is there. */
-  private land(dir: number) {
-    const { arm, me } = this;
+  /** A rocket or a bottle leaves their hands. */
+  private send(dir: number) {
+    const { me, armed, arm } = this;
+    const { x, y, h } = me.hero;
+    const { far } = this.sight(dir);
+    // A rocket finds its own way: what drives there now can be gone when it comes.
+    const rocket = arm.gun?.shot === "rocket";
+    me.town.launch(me, armed, { x, y, h, dir }, rocket ? arm.reach : far);
+    if (rocket) me.town.bang(x, y);
+    // Until it came down, and long enough to see what it did.
+    this.look(dir, far / SPEED[rocket ? "rocket" : "molotov"] + 1.1);
+    me.shake = Math.max(me.shake, rocket ? 0.3 : 0.06);
+  }
+  /** Everything in the cone of a flamethrower burns. */
+  private spew(dir: number) {
+    const { me, arm } = this;
     const { hero, town, near, flow } = me;
-    const [c, s] = [Math.cos(dir), Math.sin(dir)];
-    const [vx, vy] = [c * arm.push, s * arm.push];
+    const stop = this.sight(dir);
+    // Not through a wall, but well around a lamp post.
+    const among = this.among(dir, Math.min(arm.reach, stop.far + 0.8));
+    const standing = flow.people.walkers.filter((w) => w.state !== "fly" && w.state !== "lie");
+    for (const w of among(standing, (o) => o.low)) town.torch(w, w.x - hero.x, w.y - hero.y, me);
+    for (const f of among(this.mates, (o) => o.h)) town.scald(f.id, arm.player);
+    const trees = near.kerbs.filter((k) => k.what === "tree");
+    for (const k of among(trees, (o) => o.h, 0.5)) town.light(k);
+    const car = stop.car?.();
+    if (car) town.dent(car, arm.car, 0, 0, me);
+    town.bang(hero.x, hero.y);
+    me.shake = Math.max(me.shake, 0.04);
+  }
+
+  /** Those that something in this direction reaches, the closest first, and no more than it can take. */
+  private among(dir: number, reach: number) {
+    const { arm, me } = this;
+    const { hero } = me;
     /** Metres to it when the blow goes there, or null. `size`: metres from its own middle to its side. */
     const reached = (o: { x: number; y: number }, h: number, size: number): number | null => {
       if (Math.abs(h - hero.h) > APART) return null;
       const [dx, dy] = [o.x - hero.x, o.y - hero.y];
       const far = Math.hypot(dx, dy);
-      if (far - size >= arm.reach) return null;
+      if (far - size >= reach) return null;
       const wide = arm.wide + Math.atan2(size, Math.max(0.3, far));
       return Math.abs(turnTo(dir, Math.atan2(dy, dx))) < wide ? far : null;
     };
-    /** Those it reaches, the closest first, and no more than it can take. */
-    const among = <T extends { x: number; y: number }>(
+    return <T extends { x: number; y: number }>(
       all: readonly T[],
       h: (o: T) => number,
       size = 0.3,
@@ -309,6 +357,17 @@ export class Fight {
         .sort((a, b) => a.far - b.far)
         .slice(0, most)
         .map(({ o }) => o);
+  }
+
+  // --- Fists and a bat ---
+
+  /** The blow lands on whatever is there. */
+  private land(dir: number) {
+    const { arm, me } = this;
+    const { town, near, flow } = me;
+    const [c, s] = [Math.cos(dir), Math.sin(dir)];
+    const [vx, vy] = [c * arm.push, s * arm.push];
+    const among = this.among(dir, arm.reach);
 
     const standing = flow.people.walkers.filter((w) => w.state !== "fly" && w.state !== "lie");
     const folk = among(standing, (w) => w.low);
@@ -367,6 +426,13 @@ export class Fight {
     return 1;
   }
 
+  /** Another player sets them on fire. */
+  scalded(much: number) {
+    const { me } = this;
+    if (me.away || carOf(me.hero) || me.vitals.condition !== "up") return;
+    me.mess.ignite(me.hero, 3);
+    me.hurt(much);
+  }
   /** Another player hits them. */
   beaten(much: number, vx: number, vy: number) {
     const { me } = this;
@@ -385,5 +451,5 @@ export class Fight {
 /** Whether somebody with this has a gun with room for more bullets. */
 export const needsBullets = (gear: Gear): boolean =>
   ARMS.some(
-    ({ gun }, n) => gun !== undefined && (gear[n] ?? NONE) >= 0 && (gear[n] ?? 0) < gun.most,
+    ({ gun }, n) => gun?.shot === "bullets" && (gear[n] ?? NONE) >= 0 && (gear[n] ?? 0) < gun.most,
   );

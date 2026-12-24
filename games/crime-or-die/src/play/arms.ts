@@ -2,16 +2,28 @@
  * What somebody hits or shoots with, as data: how fast, how far, and what it does. The first guess of every
  * number, to be tuned by playing. See docs/crime-or-die/weapons.md. No screen.
  */
-export type ArmId = "fists" | "bat" | "pistol" | "smg" | "shotgun";
+export type ArmId =
+  | "fists"
+  | "bat"
+  | "pistol"
+  | "smg"
+  | "shotgun"
+  | "molotov"
+  | "rocket"
+  | "flamer";
 
 /** What only something that shoots has. */
 export interface Gun {
+  /** Bullets are there at once, a flame is a cone in front of you, and the others fly: see `shells.ts`. */
+  shot: "bullets" | "flame" | "molotov" | "rocket";
   /** Bullets that one shot sends off, and how far to each side they can go, in radians. */
   pellets: number;
   spread: number;
   /** Bullets that come with it and out of a box, and the most somebody can carry. */
   box: number;
   most: number;
+  /** What the gun shop sells to who has it already. Without this a box of bullets does it. */
+  again?: { name: string; price: number };
 }
 export interface Arm {
   id: ArmId;
@@ -58,19 +70,49 @@ export const ARMS: readonly Arm[] = [
     ...{ id: "pistol", label: "Pistol", verb: "Shoot" },
     ...{ every: 0.28, lands: 0, reach: 26, wide: 0.14, most: 1 },
     ...{ people: 50, player: 14, car: 6, push: 6, breaks: true },
-    gun: { pellets: 1, spread: 0.02, box: 48, most: 240 },
+    gun: { shot: "bullets", pellets: 1, spread: 0.02, box: 48, most: 240 },
   },
   {
     ...{ id: "smg", label: "SMG", verb: "Shoot" },
     ...{ every: 0.09, lands: 0, reach: 22, wide: 0.14, most: 1 },
     ...{ people: 34, player: 6, car: 2.5, push: 5.5, breaks: true },
-    gun: { pellets: 1, spread: 0.08, box: 90, most: 450 },
+    gun: { shot: "bullets", pellets: 1, spread: 0.08, box: 90, most: 450 },
   },
   {
     ...{ id: "shotgun", label: "Shotgun", verb: "Shoot" },
     ...{ every: 0.85, lands: 0, reach: 13, wide: 0.1, most: 1 },
     ...{ people: 40, player: 9, car: 5, push: 11, breaks: true },
-    gun: { pellets: 7, spread: 0.17, box: 16, most: 80 },
+    gun: { shot: "bullets", pellets: 7, spread: 0.17, box: 16, most: 80 },
+  },
+  {
+    // What it does where it lands is in `shells.ts`.
+    ...{ id: "molotov", label: "Molotov", verb: "Throw" },
+    ...{ every: 0.9, lands: 0.14, reach: 15, wide: 0.2, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, breaks: true },
+    gun: {
+      ...{ shot: "molotov", pellets: 1, spread: 0, box: 3, most: 12 },
+      again: { name: "3 molotovs", price: 90 },
+    },
+  },
+  {
+    // No further than walls are known: see `CLOSE` in `nearby.ts`.
+    ...{ id: "rocket", label: "Rocket", verb: "Fire" },
+    ...{ every: 1.2, lands: 0, reach: 32, wide: 0.08, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, breaks: true },
+    gun: {
+      ...{ shot: "rocket", pellets: 1, spread: 0, box: 2, most: 8 },
+      again: { name: "2 rockets", price: 400 },
+    },
+  },
+  {
+    // A can of fuel is ten seconds of fire.
+    ...{ id: "flamer", label: "Flamer", verb: "Burn" },
+    ...{ every: 0.1, lands: 0, reach: 7.5, wide: 0.24, most: 6 },
+    ...{ people: 100, player: 2, car: 2.5, push: 6, breaks: false },
+    gun: {
+      ...{ shot: "flame", pellets: 1, spread: 0, box: 100, most: 300 },
+      again: { name: "Can of fuel", price: 80 },
+    },
   },
 ];
 export const FISTS = ARMS[0] as Arm;

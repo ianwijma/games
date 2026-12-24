@@ -3,6 +3,7 @@
  * who was knocked down by a friend (rows 93 and 108). The town says where it lies and who has it. No screen.
  */
 import { hash, hashText, unit } from "../map/index";
+import { ARMS, type ArmId } from "./arms";
 import type { Guest, Town } from "./town";
 
 /** A new one goes at the end: they go over the wire by their number. */
@@ -15,8 +16,15 @@ export const FINDS = [
   "pistol",
   "smg",
   "shotgun",
+  "molotov",
+  "rocket",
+  "flamer",
 ] as const;
 export type Find = (typeof FINDS)[number];
+/** All the others are not something you hold. */
+export type Weapon = Extract<Find, ArmId>;
+export const isWeapon = (what: string): what is Weapon =>
+  ARMS.some((a) => a.id === what && a.gun !== undefined);
 export interface Drop {
   /** Two bytes on the wire. */
   id: number;
@@ -32,13 +40,16 @@ export interface Drop {
 
 /** How often each of them lies somewhere, compared with the others. */
 const OFTEN: readonly [Find, number][] = [
-  ["bullets", 30],
-  ["health", 26],
-  ["crate", 16],
-  ["armour", 12],
-  ["pistol", 8],
+  ["bullets", 28],
+  ["health", 24],
+  ["crate", 15],
+  ["armour", 11],
+  ["pistol", 7],
+  ["molotov", 6],
   ["shotgun", 4],
-  ["smg", 4],
+  ["smg", 3],
+  ["flamer", 1],
+  ["rocket", 1],
 ];
 /** Metres of one part of the city, and in how many of those something lies. */
 const [PART, SHARE] = [80, 0.5];
@@ -112,7 +123,7 @@ export class Supplies {
       }) ?? ["bullets" as const];
       const { home } = this;
       const early = home && Math.hypot(spot.x - home.x, spot.y - home.y) < EARLY;
-      if (early && (what === "pistol" || what === "smg" || what === "shotgun")) what = "health";
+      if (early && isWeapon(what)) what = "health";
       const much = what === "crate" ? 50 + Math.round(roll(4) * 15) * 10 : 0;
       // No street here: then it would lie in a field or in the sea.
       if (spot.x !== x || spot.y !== y) own = { what, ...spot, h: 0, much, from };

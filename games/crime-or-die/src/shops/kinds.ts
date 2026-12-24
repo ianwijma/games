@@ -219,7 +219,7 @@ export interface Fixture {
 
 /**
  * `snack` and `cure`: better health, see `play/health.ts`. `vest`: armour. `room`: the key of a hotel room.
- * `floor`: the lift goes there. `pistol`, `smg`, `shotgun` and `bullets`: see `play/arms.ts`.
+ * `floor`: the lift goes there. `bullets` and every weapon by its name: see `play/arms.ts`.
  */
 export type Effect =
   | "snack"
@@ -228,6 +228,9 @@ export type Effect =
   | "pistol"
   | "smg"
   | "shotgun"
+  | "molotov"
+  | "rocket"
+  | "flamer"
   | "bullets"
   | "hair"
   | "clothes"
@@ -242,6 +245,8 @@ export interface Goods {
   price: number;
   /** What it does now. `bag`: you carry it, for when there is something to do with it. */
   does: Effect;
+  /** Whoever stands at the till has it already, and one is enough. */
+  theirs?: boolean;
 }
 
 export interface ShopKind {
@@ -346,6 +351,9 @@ const OWN: ShopKind[] = [
       item("Pistol", 400, "pistol"),
       item("Shotgun", 900, "shotgun"),
       item("SMG", 1200, "smg"),
+      item("3 molotovs", 90, "molotov"),
+      item("Flamethrower", 1800, "flamer"),
+      item("Rocket launcher", 3500, "rocket"),
       item("Box of bullets", 60, "bullets"),
       item("Vest", 350, "vest"),
     ],

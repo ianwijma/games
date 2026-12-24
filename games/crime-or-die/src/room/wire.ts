@@ -8,6 +8,8 @@
  */
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
+import type { Pool } from "../play/shells";
+import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
 import type { Sight } from "../play/town";
 import {
@@ -127,6 +129,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
  * - help: they helped this player up.
  * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
+ * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
  */
 export type Report =
   | ["in", string]
@@ -150,7 +153,11 @@ export type Report =
   | ["look", Rgb | null, Rgb | null]
   | ["help", string]
   | ["punch", number, much: number, vx: number, vy: number]
-  | ["dent" | "strike", string, much: number, vx: number, vy: number];
+  | ["dent" | "strike", string, much: number, vx: number, vy: number]
+  | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
+  | ["torch", number, dx: number, dy: number]
+  | ["light", string]
+  | ["scald", string, much: number];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -291,6 +298,10 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   punch: [handle, part, speed, speed],
   dent: [text, part, speed, speed],
   strike: [(v) => word(v, 80), part, speed, speed],
+  launch: [byte, at, at, (v) => num(v, 200), turn, part],
+  torch: [handle, speed, speed],
+  light: [text],
+  scald: [(v) => word(v, 80), part],
 };
 function isReport(v: unknown): v is Report {
   if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
@@ -503,6 +514,8 @@ export interface Near {
   missing: { service: number; number: number }[];
   /** What lies on the street to pick up. */
   drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
+  /** Fire on the street. */
+  pools: Pick<Pool, "x" | "y" | "h" | "left">[];
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -620,6 +633,11 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u8(FINDS.indexOf(d.what));
     spot(d.x, d.y);
     w.i8(d.h * 10);
+  });
+  list(near.pools, most * 0.69, (p) => {
+    spot(p.x, p.y);
+    w.i8(p.h * 10);
+    w.u8(p.left * 20);
   });
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
@@ -779,6 +797,10 @@ export function readNear(text: string): Near {
     const [dx, dy] = spot();
     return { id, what, x: dx, y: dy, h: r.i8() / 10 };
   });
+  const pools = list(() => {
+    const [px, py] = spot();
+    return { x: px, y: py, h: r.i8() / 10, left: r.u8() / 20 };
+  });
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
     const has = (bit: number) => (bits & bit) > 0;
@@ -802,7 +824,7 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
-  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops };
+  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
   const own = { ack, money: cash, health, armour, helped, gear, car, along, load };
   return { ...own, x, y, ...things };
 }
@@ -821,6 +843,8 @@ export interface PlayerLook {
  * - see: something to look at. `by`: who made it, and saw it already.
  * - took: small things that are gone. `at`: how many went before the first of these.
  * - blow: `by` hit another player, and what that does is for the device of who was hit.
+ * - burn: `by` set another player on fire. The same.
+ * - shell: a rocket or a bottle is on its way. Every page lets it fly by itself.
  * - got: somebody picked something up. What it does is for their own device.
  * - who: somebody joined, or looks different now. left: somebody is gone.
  * - city: the map as the owner's device made it, and when its clock began.
@@ -829,6 +853,8 @@ export type TownEvent =
   | { k: "see"; s: Sight; by?: string; car?: number }
   | { k: "took"; at: number; keys: string[] }
   | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
+  | { k: "burn"; to: string; by: string; much: number }
+  | ({ k: "shell"; by: string; arm: number; far: number } & Muzzle)
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }

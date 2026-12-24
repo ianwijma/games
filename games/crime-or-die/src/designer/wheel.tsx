@@ -10,7 +10,7 @@ import { ArmIcon } from "./hit";
 /** Pixels before it counts as a swipe, and from the middle of the wheel to where a weapon begins. */
 const [SWIPE, MIDDLE] = [16, 34];
 /** Pixels from the middle of the wheel to the middle of a weapon. */
-const ROUND = 94;
+const ROUND = 112;
 const wayOf = (n: number) => (n / ARMS.length) * Math.PI * 2 - Math.PI / 2;
 
 /** What they hold, with its bullets. */
@@ -128,14 +128,10 @@ export function WeaponWheel({
         onContextMenu={(e) => e.preventDefault()}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          {ARMS.concat(ARMS)
-            .slice(0, 8)
-            .map((_, k) => {
-              const way = (k / 8) * Math.PI * 2;
-              const [x, y] = [12 + Math.cos(way) * 7.5, 12 + Math.sin(way) * 7.5];
-              // biome-ignore lint/suspicious/noArrayIndexKey: eight dots that never change
-              return <circle key={k} cx={x.toFixed(2)} cy={y.toFixed(2)} r="1.7" />;
-            })}
+          {ARMS.map((a, n) => {
+            const [x, y] = [12 + Math.cos(wayOf(n)) * 7.5, 12 + Math.sin(wayOf(n)) * 7.5];
+            return <circle key={a.id} cx={x.toFixed(2)} cy={y.toFixed(2)} r="1.7" />;
+          })}
         </svg>
         {keys && <kbd>Q</kbd>}
       </button>

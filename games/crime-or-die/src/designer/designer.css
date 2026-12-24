@@ -780,9 +780,20 @@ body:has(.cod-play) * {
   gap: 8px;
   align-self: start;
   width: min(270px, calc(100% - 140px));
+  /* A gun shop sells more than fits on a phone on its side. */
+  max-height: calc(100dvh - 270px);
   margin: auto 12px 0;
   padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
+}
+@media (max-height: 520px) {
+  .cod-play-goods {
+    grid-template-columns: 1fr 1fr;
+    width: min(480px, calc(100% - 260px));
+    max-height: calc(100dvh - 130px);
+  }
 }
 .cod-designer .cod-play-goods button {
   display: flex;
@@ -945,8 +956,8 @@ body:has(.cod-play) * {
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 272px;
-  height: 272px;
+  width: 314px;
+  height: 314px;
   margin: 0;
   padding: 0;
   border: 0;
