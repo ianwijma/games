@@ -28,10 +28,11 @@ import {
   worldsErrorText,
 } from "./worlds";
 
+/** `more` is left out on a phone. */
 const TABS = [
-  { id: "new", label: "New world" },
-  { id: "mine", label: "My worlds" },
-  { id: "import", label: "Import" },
+  { id: "new", label: "New", more: " world" },
+  { id: "mine", label: "My worlds", more: null },
+  { id: "import", label: "Import", more: null },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -86,6 +87,7 @@ function Tabs({
           onClick={() => t.id !== tab && onPick(t.id)}
         >
           {t.label}
+          {t.more && <span className="more">{t.more}</span>}
         </button>
       ))}
     </div>

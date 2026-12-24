@@ -290,7 +290,7 @@ describe("save triggers", () => {
     });
     expect(await controller.exportBackup()).toBe(true);
     expect(downloads).toHaveLength(1);
-    expect(downloads[0]?.fileName).toBe("My world.mod.json.gz");
+    expect(downloads[0]?.fileName).toBe("My world.toy.json.gz");
     await controller.retry();
     expect(controller.getState().error).toBeNull();
     expect(session.setRoomMeta.mock.calls.length).toBe(before + 1);

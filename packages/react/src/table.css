@@ -1175,12 +1175,12 @@ fieldset.paper {
   }
 }
 @media (min-width: 560px) {
-  .actions.sticky-bar.crowded:has(.chat-fab) {
+  .actions.sticky-bar.crowded:has(.chat-slot:not(.in-bar) .chat-fab) {
     padding-right: 72px;
   }
 }
 @media (min-width: 560px) and (max-height: 520px) {
-  .actions.sticky-bar:has(.chat-fab) {
+  .actions.sticky-bar:has(.chat-slot:not(.in-bar) .chat-fab) {
     padding-right: 72px;
   }
 }
@@ -1604,6 +1604,20 @@ fieldset.paper {
     height: 48px;
   }
 }
+/* Beside a World part it is one of the row on every screen: the chat is closed there at first. */
+.chat-slot.in-bar .chat-fab {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+/* With the height for it, the open chat stays clear of that row, so the owner can still press Start. */
+@media (min-width: 560px) and (min-height: 700px) {
+  .with-chat:has(.chat-slot.in-bar) > .chat.sheet {
+    bottom: 124px;
+  }
+}
 /* Unread messages: brass, the thing to notice. */
 .chat-badge {
   position: absolute;
@@ -1784,6 +1798,16 @@ fieldset.paper {
   outline: 3px solid var(--brass);
   outline-offset: -5px;
 }
+/* On a phone "New" says enough, and stays on one line. */
+@media (max-width: 559px) {
+  .world-tabs .more {
+    display: none;
+  }
+  .world-tabs button {
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+}
 .world-body {
   display: grid;
   gap: 16px;
@@ -1793,6 +1817,25 @@ fieldset.paper {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+/* What a saved world was made with (`Facts`): to read, not to change. */
+.facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--paper-edge);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 /* On a phone the map comes first: it says at once which city it is. */
 .world-map {

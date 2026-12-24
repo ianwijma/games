@@ -25,6 +25,20 @@ export function Button({
   );
 }
 
+/** What something is, line by line: "Difficulty" and "Hard". For settings nobody can change any more. */
+export function Facts({ facts }: { facts: readonly (readonly [what: string, value: string])[] }) {
+  return (
+    <dl className="facts">
+      {facts.map(([what, value]) => (
+        <div key={what}>
+          <dt>{what}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Inputs and selects are styled by element in table.css, so this adds nothing. */
 export const inputClass = "";
 
