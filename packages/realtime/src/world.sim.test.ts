@@ -2,11 +2,11 @@
  * The worker's side of a `world` game, with no page and no relay: the world is built from `load`,
  * `area` runs at save ticks for the seats asked for, the world hears the cache's news and the stream
  * resets, a capture serialises the world at the tick boundary, and the last accepted controls
- * outlive the held input.
+ * outlive the held input. `near` runs with every snapshot for the seats that are there.
  */
 import { createFakeClock } from "@games/relay-core";
 import { describe, expect, it } from "vitest";
-import { SAVE_EVERY, TICK_MS } from "./types";
+import { SAVE_EVERY, SNAPSHOT_EVERY, TICK_MS } from "./types";
 import type { PageToSim, SimToPage } from "./worker";
 import { inProcessSimulation } from "./worker";
 import { createWorldGame, type Head, type WConfig } from "./world.fixture";
@@ -182,5 +182,84 @@ describe("a world in the worker", () => {
     expect(a.of("captured")).toEqual([]);
     a.run(SAVE_EVERY);
     expect(a.of("save").length).toBeGreaterThan(0);
+  });
+});
+
+describe("near in the worker", () => {
+  it("runs once for every seat with each snapshot, with the seat's last accepted controls", () => {
+    const a = make({ near: true });
+    a.load();
+    a.run(SNAPSHOT_EVERY);
+    expect(a.fx.world().nearCalls).toEqual([
+      { seat: "a", tick: 2, controls: null },
+      { seat: "b", tick: 2, controls: null },
+    ]);
+    expect(a.of("snapshot")[0]?.near).toEqual([
+      ["a", { for: "a", t: 2 }],
+      ["b", { for: "b", t: 2 }],
+    ]);
+    a.port.post({ t: "controls", player: "b", n: 1, at: 5_070, controls: { dx: 3 } });
+    a.port.post({
+      t: "controls",
+      player: "b",
+      n: 2,
+      at: 5_071,
+      controls: { dx: 0 },
+      standIn: true,
+    });
+    a.run(SNAPSHOT_EVERY);
+    expect(a.fx.world().nearCalls.slice(2)).toEqual([
+      { seat: "a", tick: 4, controls: null },
+      { seat: "b", tick: 4, controls: { dx: 3 } }, // the stand-in is not a sample, as for `area`
+    ]);
+  });
+
+  it("skips a seat that dropped until it is back, and one that is gone for good", () => {
+    const a = make({ near: true });
+    a.load();
+    const seats = () => {
+      a.run(SNAPSHOT_EVERY);
+      return a
+        .of("snapshot")
+        .at(-1)
+        ?.near?.map(([seat]) => seat);
+    };
+    a.port.post({ t: "connected", player: "b", connected: false });
+    expect(seats()).toEqual(["a"]);
+    a.port.post({ t: "connected", player: "b", connected: true });
+    expect(seats()).toEqual(["a", "b"]);
+    a.port.post({ t: "gone", player: "b" });
+    expect(seats()).toEqual(["a"]);
+    expect(a.fx.world().nearCalls.filter((c) => c.seat === "b")).toHaveLength(1);
+  });
+
+  it("the last snapshot of a round has it too", () => {
+    const a = make({ near: true });
+    a.load();
+    a.run(3); // an odd tick: no snapshot is due
+    a.fx.ending.when = true;
+    a.run(1);
+    expect(a.out.slice(-2).map((m) => m.t)).toEqual(["snapshot", "over"]);
+    expect(a.of("snapshot").at(-1)).toMatchObject({
+      tick: 4,
+      near: [
+        ["a", { for: "a", t: 4 }],
+        ["b", { for: "b", t: 4 }],
+      ],
+    });
+  });
+
+  it("is left out of the message when nobody gets anything, and in a game without it", () => {
+    const a = make({ near: true });
+    a.load();
+    a.fx.world().nearOverride = () => null;
+    const b = make();
+    b.load();
+    for (const x of [a, b]) {
+      x.run(SNAPSHOT_EVERY);
+      expect(x.of("snapshot")).toHaveLength(1);
+      expect(Object.keys(x.of("snapshot")[0] as object)).not.toContain("near");
+    }
+    expect(b.fx.world().nearCalls).toEqual([]);
   });
 });

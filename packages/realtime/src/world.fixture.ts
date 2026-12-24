@@ -26,6 +26,8 @@ export interface WConfig {
   headPad: number;
   /** Characters of one repeated letter added after `headPad` (they pack to almost nothing). */
   headFlat?: number;
+  /** Opt-in: the world has a `near`, which gives every seat `{ for: seat, t: ticks }`. */
+  near?: true;
 }
 
 export const DEFAULT_CONFIG: WConfig = {
@@ -69,6 +71,9 @@ export class TestWorld {
   have = new Map<string, Set<string>>();
   /** A test takes over what `area` returns (null: the normal items). */
   override: ((seat: string, budget: number) => Json[] | null) | null = null;
+  nearCalls: { seat: string; tick: number; controls: unknown }[] = [];
+  /** A test takes over what `near` returns (undefined: the normal value). */
+  nearOverride: ((seat: string) => Json | null | undefined) | null = null;
   /** A test sets a length: from the next tick the head's pad is this long (an incompressible head). */
   growHead: number | null = null;
   constructor(
@@ -199,6 +204,13 @@ export function createWorldGame(
         }
         return out;
       },
+      ...(full.near && {
+        near(world: TestWorld, head: Head, seat: string, controls: WControls | null): Json | null {
+          world.nearCalls.push({ seat, tick: head.ticks, controls });
+          const over = world.nearOverride?.(seat);
+          return over === undefined ? { for: seat, t: head.ticks } : over;
+        },
+      }),
       areaAck(world, seat, news) {
         world.acks.push({ seat, news });
         const installed = (news as { installed?: string[] } | null)?.installed ?? [];

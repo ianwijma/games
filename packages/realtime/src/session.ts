@@ -1482,10 +1482,22 @@ export function createRealtimeSession<
             ...(message.sg !== undefined && { sg: message.sg }),
             d: message.snapshot as Snapshot,
           };
+          // A seat with a `near` value gets a message of its own, the others share one: either way
+          // one `s` per tick for every seat.
+          const near = new Map(message.near);
+          const own = (id: PlayerId): SnapshotMessage<Snapshot> => {
+            const n = near.get(id);
+            return n === undefined ? m : { ...m, n };
+          };
           const to = playAudience(r);
-          if (to !== null) ctx.send(to, json(m), "volatile");
+          if (to !== null) {
+            const shared = to.filter((id) => !near.has(id));
+            if (shared.length > 0) ctx.send(shared, json(m), "volatile");
+            for (const id of to) if (near.has(id)) ctx.send(id, json(own(id)), "volatile");
+          }
           if (stats) keep(stats.snapshots, [message.tick, wall()]);
-          guestSnapshot(m);
+          const id = me();
+          guestSnapshot(id === null ? m : own(id));
           return;
         }
         case "batch": {
@@ -3412,7 +3424,7 @@ export function createRealtimeSession<
     // -- the board's handle ----------------------------------------------------------------
 
     const attach = (): Handle => {
-      const sink: FrameSink = { events: [], restored: false };
+      const sink: FrameSink = { events: [], near: [], restored: false };
       let attached = true;
       /** The snapshot pair of the frame this board was last given: what its player saw. */
       let shownLast: Shown<Snapshot> | null = null;
@@ -3451,6 +3463,7 @@ export function createRealtimeSession<
           if (mySeat() === null) {
             // Waits for the next lobby: no positions, no round copy, no effects.
             sink.events = [];
+            sink.near = [];
             sink.restored = false;
             return {
               now: now(),
@@ -3458,6 +3471,7 @@ export function createRealtimeSession<
               shown: null,
               predicted: null,
               events: [],
+              near: [],
               restored: false,
               game: null,
             };

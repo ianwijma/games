@@ -168,6 +168,11 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
       snapshot: Snapshot;
       /** `lateJoin` only: the seat generation the snapshot was built under. */
       sg?: number;
+      /**
+       * Additive, `world` games with a `near`: what `WorldDef.near` gave each seat, each at most
+       * `NEAR_BYTES`. A seat it gave nothing is not in it; absent when no seat is.
+       */
+      near?: [seat: PlayerId, d: Json][];
     }
   /** Events and verdicts since the previous batch; only sent when there is something. */
   | {

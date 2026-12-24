@@ -117,6 +117,11 @@ export const WORLD_LOAD_TRIES = 5;
 export const WORLD_LOAD_RETRY_MS = 1_000;
 /** Target size of one snapshot for 20 players, bytes. Not enforced; checked in P2. */
 export const SNAPSHOT_TARGET_BYTES = 1_500;
+/**
+ * One seat's `near` value (`WorldDef.near`), encoded, in UTF-8 bytes. A larger one is a game bug:
+ * reported once per run, and that seat's snapshot goes out without it.
+ */
+export const NEAR_BYTES = 4_096;
 
 // -- the saved round ---------------------------------------------------------
 
@@ -336,6 +341,14 @@ export interface WorldDef<Head, World, Controls, Config, Cache> {
    * pass `budget` (bytes the core can take for the seat now) only by its last item.
    */
   area(world: World, head: Head, seat: PlayerId, controls: Controls | null, budget: number): Json[];
+  /**
+   * Opt-in: what this one seat gets with the snapshot, next to the shared part, for a world nobody
+   * needs whole. Runs in the worker each time a snapshot is made (also the last one of a round),
+   * once for every seat that is connected and not gone. `controls` as for `area`. Null: nothing for
+   * this seat now. Volatile like the snapshot: a lost one is not sent again, so a value must not
+   * build on the one before it. At most `NEAR_BYTES`. The board reads it from `RealtimeFrame.near`.
+   */
+  near?(world: World, head: Head, seat: PlayerId, controls: Controls | null): Json | null;
   /**
    * Runs in the worker when a loaded run starts in a build without tool code (`own`, no tools):
    * puts what the test tools changed (cheat flags, time rate, bots) back to normal, in `head` and

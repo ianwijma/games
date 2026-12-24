@@ -219,13 +219,13 @@ refused; a save from a newer version is refused.
 `RealtimeBoardProps`: `handle`, `view`, `me`, `players`, `config`, `phase`, `isOwner`,
 `backToLobby()`, `leave()`, `serverNow()`.
 
-| Call                           | Use                                                                                                                                                                                        |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `handle.setControls(c, shot?)` | Whenever input changes. Pass the muzzle `{ x, y, aim }` on firing samples. Send neutral controls on blur and pointer cancel.                                                               |
-| `handle.act(action, shot?)`    | A one-off action. Resolves `{ outcome: "accepted" \| "refused" \| "cancelled", message? }`. Pass `shot` for a melee swing.                                                                 |
-| `handle.frame()`               | Call once per animation frame. Gives `latest`, `shown` (draw others from `shown.from` to `shown.to` at `shown.frac`), `predicted` (your token), `events` (drained), `restored` and `game`. |
-| `handle.follow(target)`        | Spectate: a player id or `"next"`.                                                                                                                                                         |
-| `view`                         | Low rate: round, your seat, result, `overlay`, `inputEnabled`, `spectate`. Use it for HUD and overlays, never per frame.                                                                   |
+| Call                           | Use                                                                                                                                                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `handle.setControls(c, shot?)` | Whenever input changes. Pass the muzzle `{ x, y, aim }` on firing samples. Send neutral controls on blur and pointer cancel.                                                                          |
+| `handle.act(action, shot?)`    | A one-off action. Resolves `{ outcome: "accepted" \| "refused" \| "cancelled", message? }`. Pass `shot` for a melee swing.                                                                            |
+| `handle.frame()`               | Call once per animation frame. Gives `latest`, `shown` (draw others from `shown.from` to `shown.to` at `shown.frac`), `predicted` (your token), `events` and `near` (drained), `restored` and `game`. |
+| `handle.follow(target)`        | Spectate: a player id or `"next"`.                                                                                                                                                                    |
+| `view`                         | Low rate: round, your seat, result, `overlay`, `inputEnabled`, `spectate`. Use it for HUD and overlays, never per frame.                                                                              |
 
 When `frame.restored` is true, clear every effect, smoothing and animation. Never put frames
 in React state. The shell mounts the board with its own handle and ends it on unmount; do not

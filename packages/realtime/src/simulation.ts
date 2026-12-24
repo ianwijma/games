@@ -15,6 +15,7 @@ import {
   CONTROL_HOLD_MS,
   MAX_AHEAD_TICKS,
   MAX_CATCHUP_TICKS,
+  NEAR_BYTES,
   type RealtimeResult,
   type RoundState,
   SAVE_EVERY,
@@ -951,6 +952,35 @@ export class RealtimeSimulation {
     return answers;
   }
 
+  /**
+   * `world` games with a `near`: what each connected seat gets with this snapshot, or undefined when
+   * nobody gets anything. Measured here, not on the page: the owner's page also has to draw.
+   */
+  private nearFor(state: RoundState<unknown>): [PlayerId, Json][] | undefined {
+    const world = this.definition.world;
+    if (!world?.near) return undefined;
+    const list: [PlayerId, Json][] = [];
+    for (const seat of this.seats) {
+      if (!seat.connected || this.gone.has(seat.id)) continue;
+      try {
+        const controls = (seat.lastControls ?? null) as never;
+        const made = world.near(this.world, state.game, seat.id, controls) ?? null;
+        if (made === null) continue;
+        const bytes = utf8Length(JSON.stringify(made));
+        if (bytes <= NEAR_BYTES) list.push([seat.id, made]);
+        else {
+          this.report(
+            `a near value is over the limit of ${NEAR_BYTES} bytes and was left out`,
+            `${bytes} bytes for ${seat.id}`,
+          );
+        }
+      } catch (error) {
+        this.report("near threw", error);
+      }
+    }
+    return list.length > 0 ? list : undefined;
+  }
+
   /** A `full` or `save` message: a copy of the round and its encoded size. */
   private emitState(
     t: "full" | "save",
@@ -1010,13 +1040,16 @@ export class RealtimeSimulation {
 
   private flushSnapshot(): void {
     const state = this.state as RoundState<unknown>;
+    const snapshot = this.definition.snapshot(state.game, this.scratch);
+    const near = this.nearFor(state);
     this.emit({
       t: "snapshot",
       sim: this.sim,
       tick: state.tick,
       acks: this.seats.map((s) => s.lastN),
-      snapshot: this.definition.snapshot(state.game, this.scratch),
+      snapshot,
       ...(this.late && { sg: state.seatGen ?? 0 }),
+      ...(near && { near }),
     });
     this.flushBatch();
   }
