@@ -1,0 +1,135 @@
+# Crime or Die: ragdolls and blood (proof of concept)
+
+Whoever is punched, shot, blown up or driven into goes limp and falls by real physics. This page has the
+analysis, what was picked and why, how it works, and what is still open. The state is **proof of concept**: the
+owner plays it first (2026-12-25).
+
+## In short
+
+| Question                      | Answer                                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| Which physics                 | Our own: 13 points and 16 sticks per body (Verlet). No engine, no download                      |
+| What it costs                 | About 2 µs per body per step for the body alone, 16 times less than the fastest engine measured |
+| On a slow device              | 24 bodies at once with everything round them: 0.9 ms of the 16.7 ms a picture has (6x slower PC) |
+| Over the wire                 | Nothing extra                                                                                   |
+| Who decides where they end up | The owner's device, as before. The arms and legs are every page's own                           |
+
+## How games do ragdolls
+
+| Way                              | How                                                       | Good                                     | Bad                                                         |
+| -------------------------------- | --------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------- |
+| Rigid bodies and joints          | About 11 blocks, 10 joints with limits, in a physics engine | Exact limits, twist, stacks of bodies  | Slow, big download, can shake itself apart                  |
+| **Points and sticks** (Verlet)   | Points that remember their last spot, sticks between them | Very fast, never explodes, small         | A limb has no twist, joint limits are only roughly there    |
+| Played animation                 | A few recorded falls                                      | Cheapest                                 | Always the same, goes through walls. This is what we had    |
+
+Points and sticks come from [Jakobsen's paper](https://www.cs.cmu.edu/afs/cs/academic/class/15462-s13/www/lec_slides/Jakobsen.pdf)
+about the first Hitman (2001). From straight above, with people of about 60 pixels, nobody sees that a forearm
+does not twist.
+
+Four more things that others found out, and we use:
+
+- **Small steps beat many rounds.** For the same work, more and smaller steps keep sticks stiffer than solving
+  one big step longer ([Macklin 2019](https://mmacklin.com/smallsteps.pdf)). We do 2 small steps of 2 rounds.
+- **Only the middle of the body is shared.** Most games with several players send one spot, and let every screen
+  work out the limbs ([example](https://github.com/deadgamestudio/manif/issues/2)).
+- **A blow on who stays up** is the same body with muscles: springs that pull it back to standing
+  ([active ragdolls](https://peyman-mass.blogspot.com/2018/01/how-to-implement-active-ragdoll.html)).
+- **A cap and sleep.** Only so many move at once, and who lies still costs nothing.
+
+## Measured
+
+The same scene for all: bodies thrown over a flat floor, never asleep, 60 steps a second. Milliseconds per step
+on a desktop (Ryzen 9 5950X, Node 26). The engines had 11 blocks and 10 ball joints per body.
+
+| Bodies | Ours  | Rapier 0.21 (WebAssembly) | cannon-es 0.20 |
+| ------ | ----- | ------------------------- | -------------- |
+| 1      | 0.010 | 0.070                     | 0.078          |
+| 10     | 0.021 | 0.36                      | 0.50           |
+| 25     | 0.047 | 0.82                      | 1.62           |
+| 50     | 0.093 | 1.74                      | 3.58           |
+
+| Download, gzipped | Ours | Rapier | cannon-es |
+| ----------------- | ---- | ------ | --------- |
+|                   | 5 KB | 1.6 MB | 75 KB     |
+
+It is not quite a fair race: the engines also do boxes that turn, and bodies on top of each other. We do not need
+those.
+
+In the real game in Chrome, with walls, cars and blood, per step of 1/60 second:
+
+| Moving bodies | Desktop | The same, slowed down 6 times |
+| ------------- | ------- | ----------------------------- |
+| 1             | 0.06 ms | 0.1 ms                        |
+| 8             | 0.14 ms | 0.3 ms                        |
+| 24, the most  | 0.18 ms | 0.9 ms, at worst 3.5 ms       |
+
+**Not measured yet: a real phone.** Slowing down a desktop is only a stand-in for one.
+
+## How it works
+
+| File              | What                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `play/ragdoll.ts` | One body: points, sticks, floor, boxes, muscles, getting up. Knows nothing of the game |
+| `play/dolls.ts`   | Who has one, what threw them, driving over them, and the blood                     |
+| `play/solid.ts`   | What stands in the way, and how the shared spot bounces off it                     |
+| `draw/doll.ts`    | A bar for every limb                                                               |
+
+1. **The spot.** The owner's device lets somebody fly as before. New: they bounce off walls, fences, trees and
+   parked cars, where they used to go through. Fast into a wall means an ambulance.
+2. **The body.** Every page makes a ragdoll there that is steered to that spot as a whole, so no limb is ever
+   pulled. It feels walls and cars itself.
+3. **What threw them** decides how they turn:
+
+| By        | What happens                                                              |
+| --------- | ------------------------------------------------------------------------- |
+| A fist    | Twice the head snaps back and the arms swing. The third time the knees go |
+| The bat   | Down at once, over backwards                                              |
+| A bullet  | One shoulder is thrown back                                               |
+| A car     | The bumper takes the legs, the head comes down on the bonnet              |
+| A blast   | Head over heels, all ways                                                 |
+| Lying there | A car that drives over them drags them along a bit                      |
+
+4. **Asleep.** Once nothing moves it costs nothing, until a car comes or they get up.
+5. **Getting up** goes from how they really lay to standing, in half a second.
+
+What keeps it fast on a phone:
+
+- Flat arrays, and the bodies are used again. The physics makes no garbage.
+- At most 24 move at once and 60 lie there. Who comes after that falls the old way.
+- Further than 48 metres away nobody gets one.
+- Each looks round for walls once in 5 steps, and not all in the same step.
+
+## Blood
+
+It comes from what the body really touches, so the amount follows from what happened. Before, everybody got the
+same 7 drops and the same pool.
+
+| What happens               | What you see                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| A punch they stay up from  | 4 small drops that fly on                                                             |
+| They fall over             | A few spots where a limb lands, and a small one under the head                        |
+| A fast car                 | Up to 12 drops, a mark at every bounce, a broken trail where they slide               |
+| Into a wall                | A splat on the wall that runs down, drops back, and some on the street below it       |
+| Driven over while they lie | One big mark, and wheels that leave tracks                                            |
+| They need an ambulance     | A pool that grows for 6 to 9 seconds. The more they bled on the way, the bigger it is |
+| In water                   | Nothing stays                                                                         |
+
+## Not in this proof of concept
+
+- **Knees and elbows** can bend the wrong way.
+- **Bodies do not feel each other.** They can lie through one another.
+- **Hats, bags and dogs** disappear while somebody is limp, as they did before.
+- **In shops and on platforms** people still fall the old way.
+- **Players keep the old flinch**, because it shows what is in their hands.
+- **Two pages** can show an arm or a drop of blood in another place. The spot is the same.
+
+## Numbers to tune by playing
+
+| What                              | Where                                       |
+| --------------------------------- | ------------------------------------------- |
+| How far a blow throws             | `push` in `play/arms.ts`                    |
+| How far a car throws              | `hit` in `traffic/people.ts`                |
+| How much they turn                | `fling` in `play/dolls.ts`                  |
+| How rough the street is, bouncing | `ROUGH` and `BOUNCE` in `play/ragdoll.ts`   |
+| How fast it starts to bleed       | `LANDS` and `SMACKS` in `play/dolls.ts`     |
+| How long blood stays              | `STAIN_LIFE` in `play/mess.ts`, 45 seconds  |

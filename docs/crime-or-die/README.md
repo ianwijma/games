@@ -22,6 +22,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
+| Proof of concept           | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. Waits for the playtest.                                                              |
 | Next                       | Chunk 5, [weapons and health](weapons.md), and then the final screen (row 278). After that the day, bank and quota, the police, and a railway (row 183).      |
 
 ## Player journey

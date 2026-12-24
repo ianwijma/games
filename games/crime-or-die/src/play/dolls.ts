@@ -409,7 +409,7 @@ export class Dolls {
   /** Where the blood of somebody who lies there runs to, and how big that pool gets. */
   pool(who: object): { x: number; y: number; size: number } | null {
     const b = this.all.get(who);
-    if (!b || b.doll.mode !== "limp") return null;
+    if (b?.doll.mode !== "limp") return null;
     const { p, x, y } = b.doll;
     // Who only fell over has a bump on the head. Who is hurt lies in it.
     if (!b.hurt) return { x: p[0] as number, y: p[1] as number, size: 0.16 + b.open * 0.3 };
