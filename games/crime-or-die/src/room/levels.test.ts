@@ -145,7 +145,8 @@ describe("a save of an older map maker", () => {
   const world = must(game.world);
   /** As a save of that version has it. */
   const saveOf = (live: LiveCity, code = live.city.code) => {
-    const data = written({ map: "", code: "", start: 0, friendly: true, players: {} }, live);
+    const rules = { friendly: true, later: 0, sky: null };
+    const data = written({ map: "", code: "", start: 0, ...rules, players: {} }, live);
     const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
     return { head: { ...data.head, map, code }, world: data.world };
   };

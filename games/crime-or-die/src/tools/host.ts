@@ -1,0 +1,68 @@
+/**
+ * The cheats that need the owner's device: money, the clock, the weather, and a car out of thin air. Loaded only by a
+ * test build's worker (`room/worker.ts` guards the import). As pure as the rules: no dice and no clock of their own.
+ */
+import { GameError } from "@games/game";
+import { defineHostTools } from "@games/realtime";
+import { hourAt, type LiveCity } from "../room/city";
+import type { Head, Scratch } from "../room/game";
+import { isBag } from "../room/saved";
+import type { TownEvent } from "../room/wire";
+import { CARS, MOST_CASH, SKIES } from "./lists";
+
+/** Metres from the middle of somebody to the middle of the car they get. */
+const BESIDE = 3.2;
+
+export const tools = defineHostTools<Head, TownEvent, Scratch>({
+  apply(head, _scratch, actor, id, args, ctx) {
+    const city = ctx.world as LiveCity;
+    const who = head.players[actor]?.name ?? "Somebody";
+    const v = city.guests.get(actor);
+    if (!v || !isBag(args)) throw new GameError("Not now");
+    const mood = (note: string) => {
+      ctx.emit({ k: "mood", later: head.later, sky: head.sky });
+      return { note };
+    };
+    switch (id) {
+      case "cash": {
+        const { n } = args;
+        if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MOST_CASH) {
+          throw new GameError("That is no amount of money");
+        }
+        v.earned(n);
+        return { note: `${who} gave themselves $${n.toLocaleString("en")}` };
+      }
+      case "hour": {
+        const hour = Number(args.hour);
+        if (args.hour === "" || !Number.isInteger(hour) || hour < 0 || hour > 23) {
+          throw new GameError("There is no such hour");
+        }
+        // Only the clock goes ahead. Trams and traffic go on as they were.
+        head.later = (hour - hourAt(city.settings, city.time) + 24) % 24;
+        return mood(`${who} made it ${hour}:00`);
+      }
+      case "weather": {
+        const sky = SKIES.find((s) => s.value === args.sky);
+        if (!sky) throw new GameError("There is no such weather");
+        head.sky = sky.value;
+        return mood(`${who} changed the weather: ${sky.label.toLowerCase()}`);
+      }
+      case "car": {
+        const kind = CARS.find((c) => c.name === args.car);
+        if (!kind) throw new GameError("There is no such car");
+        const { hero } = v;
+        if (v.away) throw new GameError("Not in here. Go outside first");
+        const { x, y, dx, dy } = hero;
+        // Beside them, looking the way they look, so it never lands on top of them.
+        const off = BESIDE + kind.wide / 2 - 1;
+        const spot = [x - dy * off, y + dx * off] as const;
+        const paint = kind.colours[0]?.[0] ?? [200, 200, 200];
+        const car = city.town.free(kind, paint, 0.5, ...spot, Math.atan2(dy, dx));
+        Object.assign(car, { driven: false, h: hero.h });
+        return { note: `${who} got a ${kind.label} out of thin air` };
+      }
+      default:
+        throw new GameError("There is no such cheat");
+    }
+  },
+});

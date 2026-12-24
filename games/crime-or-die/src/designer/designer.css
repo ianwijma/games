@@ -969,9 +969,18 @@ body:has(.cod-play) * {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.cod-designer .cod-play .cod-gifts button {
+.cod-designer .cod-play .cod-gifts :is(button, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
   padding: 4px 8px;
+  /* Below 16 pixels an iPhone zooms in on a list. */
+  font-size: 16px;
   white-space: normal;
+}
+.cod-gifts select {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cod-app input[type="search"] {
   flex: none;

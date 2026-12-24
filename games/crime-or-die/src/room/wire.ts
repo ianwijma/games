@@ -842,6 +842,11 @@ export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
 
 // --- Down: what happened ---
 
+/** The clock and the weather, when a cheat changed them: hours ahead, and the kind of weather or null. */
+export interface Mood {
+  later: number;
+  sky: string | null;
+}
 /** What everybody has to know about one player. */
 export interface PlayerLook {
   name: string;
@@ -861,7 +866,7 @@ export interface PlayerLook {
  *
  * `shop`: only for who is in there too.
  * - who: somebody joined, or looks different now. left: somebody is gone.
- * - rules: the owner put friendly fire on or off.
+ * - rules: the owner put friendly fire on or off. mood: a cheat changed the clock or the weather.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
@@ -877,4 +882,5 @@ export type TownEvent =
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
   | { k: "rules"; friendly: boolean }
+  | ({ k: "mood" } & Mood)
   | { k: "city"; map: string; code: string; start: number };

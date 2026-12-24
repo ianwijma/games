@@ -57,6 +57,8 @@ export class RoomPage {
   private readonly tempo = new Tempo();
   private readonly mates = new Map<string, Mate>();
   private settings: Settings = defaults();
+  /** Hours that a cheat put the clock ahead. */
+  private later = 0;
   private lastTick = -1;
   private drawn = Number.NaN;
   /** Which player this is. */
@@ -112,6 +114,8 @@ export class RoomPage {
     if (f.restored) this.forget();
     mirror.epoch = f.game?.worldEpoch ?? 0;
     mirror.friendlyFire = head.friendly;
+    this.later = head.later;
+    this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
     const { latest } = f;
     if (latest && latest.tick !== this.lastTick) {
@@ -201,7 +205,7 @@ export class RoomPage {
     if (Number.isNaN(now) || !this.world) return;
     const passed = Number.isNaN(this.drawn) ? 0 : Math.min(0.1, Math.max(0, now - this.drawn));
     this.drawn = now;
-    this.view.look["time-of-day"] = hourAt(this.settings, now);
+    this.view.look["time-of-day"] = hourAt(this.settings, now, this.later);
     const others: Other[] = [];
     for (const m of this.mates.values()) {
       const at = m.track.at(now);

@@ -10,8 +10,8 @@ that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone]
 | 6A  | Top of the screen | Cash, health, the minimap, the clock and the police lights                                       | Built |
 | 6B  | The phone         | Tap the clock. Team, chat and settings. The old "Menu" is gone                                   | Built |
 | 6C  | Cheats            | Teleport with a search, health, armour and every weapon. The old "Go to" is gone                 | Built |
-| 6D  | More cheats       | Cash, the time, the weather, and a car out of thin air. These need the owner's device            | Next  |
-| 6E  | Navigate          | The way along the streets to a place, a point of your own, or a friend who moves (rows 281, 282) | Later |
+| 6D  | More cheats       | Cash, the time, the weather, and a car out of thin air. These need the owner's device            | Built |
+| 6E  | Navigate          | The way along the streets to a place, a point of your own, or a friend who moves (rows 281, 282) | Next  |
 | 6F  | Transit           | What to take and where to walk, to the same places. For a friend: to the area they are in        | Later |
 
 ## The top of the screen
@@ -54,3 +54,9 @@ Only in PR previews and `next dev`. The app is a piece of code of its own that a
   Transit will use too (row 283). The search looks at the name, at what a shop is, and at its group: "gun" also finds
   gun shops with another name.
 - **Health, armour and weapons** are for you alone: your own device keeps count of those.
+- **Cash, the time, the weather and a car** go through the owner's device, because everybody has to agree on them. The
+  chat says who asked. They are host tools (`tools/host.ts`), as in Mine or Die. A new one is a case there, and an entry
+  in `tools/page.ts` and in the app.
+- **The time** only puts the clock ahead. Trams and traffic go on as they were. A save keeps the clock and the weather,
+  and a release puts them back.
+- **Speed and ping** opens the shared panel of the test tools, with a frame counter and a speed recorder.

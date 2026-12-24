@@ -72,6 +72,11 @@ export interface TestToolsApi {
   label: "Cheats";
   /** Opens the panel. */
   open(): void;
+  /**
+   * Sends a host tool call, as a button of the panel does, for a game with cheats in a menu of its own. A
+   * refusal shows as a toast.
+   */
+  run(id: string, args?: unknown): void;
   /** The state of a page-only toggle or overlay (`overlay:<id>`). */
   flag(id: string): boolean;
   /** The tile tool waiting for a map tap, or null. */

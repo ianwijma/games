@@ -22,7 +22,7 @@ import { HitButton, type Strike } from "./hit";
 import { APP_ICONS, type App, Phone } from "./phone";
 import { clockOf, Top } from "./top";
 import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
-import { Ammo, WeaponWheel } from "./wheel";
+import { Ammo, WeaponWheel, type WheelKey } from "./wheel";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: Record<string, string | undefined> };
@@ -167,6 +167,8 @@ export function Play({
   const knob = useRef<HTMLElement>(null);
   const touch = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
   const held = useRef(new Set<string>());
+  /** The key of the weapon wheel, while there is one. */
+  const arms = useRef<WheelKey | null>(null);
   const hand = useRef(false);
   /** The button for what a vehicle can do besides driving is held. */
   const special = useRef(false);
@@ -282,7 +284,8 @@ export function Play({
         else world.use();
       } else if (e.code === "KeyX" && !e.repeat) world.giveUp();
       else if (e.code === "KeyQ" && !e.repeat) {
-        world.takeWheel() || world.drop() || world.fight.take(world.fight.last);
+        // In a car it first does what is on the screen there. Otherwise it opens the weapon wheel.
+        if (!world.takeWheel() && !world.drop()) arms.current?.press();
       } else if (e.code === "KeyR" && !e.repeat) world.sell();
       else if (number && !e.repeat) {
         // At a till they buy, anywhere else they take something in their hands.
@@ -303,6 +306,7 @@ export function Play({
       const k = KEYS[e.code];
       if (k) keys.delete(k);
       if (USE.has(e.code)) keys.delete("help");
+      if (e.code === "KeyQ") arms.current?.release();
     };
     const away = () => {
       keys.clear();
@@ -609,6 +613,7 @@ export function Play({
                 gear={seen.gear}
                 keys={!fingers}
                 guns={leans}
+                handle={arms}
                 take={(n) => world?.fight.take(n)}
                 last={() => world?.fight.take(world.fight.last)}
               />

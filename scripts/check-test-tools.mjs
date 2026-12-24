@@ -24,6 +24,7 @@ export const MARKERS = [
     text: "Cheats are only in test versions",
     what: "Crime or Die's cheat app (designer/cheats.tsx)",
   },
+  { text: "out of thin air", what: "Crime or Die's host tools (the worker chunk)" },
 ];
 
 const EXTENSIONS = new Set([".js", ".css", ".html"]);

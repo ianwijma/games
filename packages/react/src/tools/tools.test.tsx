@@ -80,6 +80,9 @@ function Menu() {
           {tools.label}
         </button>
       )}
+      <button type="button" data-testid="own" onClick={() => tools?.run("give", { n: 5 })}>
+        A cheat in a menu of the game itself
+      </button>
     </div>
   );
 }
@@ -172,6 +175,22 @@ test("useTestTools() is a handle with the env on; the panel starts closed", asyn
   expect(state()).toBe("on");
   expect(host.querySelector('[data-testid="menu"]')?.textContent).toBe("Cheats");
   expect(panel()).toBeNull();
+});
+
+test("a menu of the game itself can send a host tool call, and a refusal shows as a toast", async () => {
+  process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
+  let outcome: "accepted" | "refused" = "accepted";
+  const tool = vi.fn(async () => ({ outcome, message: "Not now" }) as never);
+  await mountTools(tool);
+  const own = host.querySelector('[data-testid="own"]');
+  await click(own);
+  expect(tool).toHaveBeenCalledWith("give", { n: 5 });
+  expect(panel()).toBeNull();
+  expect(document.querySelector(".tt-toast")).toBeNull();
+  outcome = "refused";
+  await click(own);
+  await settle(() => document.querySelector(".tt-toast") !== null);
+  expect(document.querySelector(".tt-toast")?.textContent).toBe("Not now");
 });
 
 test("the panel shows the groups as tabs and the tools of the chosen group", async () => {

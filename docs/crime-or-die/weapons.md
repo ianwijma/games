@@ -116,7 +116,8 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
 - **Whoever hears a shot runs**, up to 16 metres away.
 - **The weapon wheel** opens when you swipe up on the button with the dots. Slide on to a weapon and lift your
-  thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142).
+  thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142). On a desktop Q does it: tap
+  it and click a weapon, or hold it, point with the mouse and let go.
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.
 - **The camera looks ahead** while you aim, so you see what you hit.

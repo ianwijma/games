@@ -189,3 +189,13 @@ there yet.
 | 130 | done  | "Go to" becomes Teleport in the cheat menu, with the same list of places as those two apps                                                                               |
 | 131 | done  | People you hit should not all do the same. Most run away, some stand there stunned, and some fight back: with fists, sometimes a bat or a knife, and rarely a gun        |
 | 132 | done  | Somebody blind you hit is very likely to swing their cane around and hit you. Not much damage, and for now it does not stun you                                          |
+
+## 2026-12-25, on a desktop
+
+All of this is about playing with a keyboard and a mouse.
+
+| #   | State | Feedback                                                                                                                                                                                    |
+| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 133 | done  | Q stands on the button of the weapon wheel, but does not open it. You have to click the button. The key should do it                                                                        |
+| 134 | busy  | Click on the minimap for a bigger map. It opens on the phone in the game: sideways on a desktop, upright on a phone. You can zoom out until you see the whole city, as in the map generator |
+| 135 | busy  | The round chat button can go. When a message comes in, the phone at the top right shakes and shows a number. On the phone the app that has news shows it too: now chat, later maybe others  |

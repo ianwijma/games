@@ -11,6 +11,7 @@ import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import { isBag, num, paint, readWorld, type SavedWorld, type Took, text } from "./saved";
 import {
   type Controls,
+  type Mood,
   NEUTRAL,
   type PlayerLook,
   packSeats,
@@ -23,7 +24,7 @@ export const MOST_PLAYERS = 8;
 type Json = WorldSave<unknown>["world"];
 
 /** What every device knows, and what the relay keeps: small, because it goes out four times a second. */
-export interface Head {
+export interface Head extends Mood {
   /**
    * The map as a link of the map page: all its settings, so every device makes the same one. Empty until the
    * owner's device made it: only there the seed is thrown.
@@ -68,8 +69,10 @@ function readHead(raw: unknown): Head {
   // A save of before there was a choice: it was on.
   const { friendly = true } = raw;
   if (typeof friendly !== "boolean") throw new Error("bad rule");
+  const { later = 0, sky = null } = raw;
+  const mood = { later: num(later), sky: sky === null ? null : text(sky, 24) };
   const map = { map: text(raw.map, 20_000), code: text(raw.code, 12), start: num(raw.start) };
-  return { ...map, friendly, players };
+  return { ...map, ...mood, friendly, players };
 }
 
 /** The map of a city, for every other device. */
@@ -121,6 +124,8 @@ export const game = defineRealtimeGame<
       // In the morning, and a bit later every time, so the traffic is not the same in every round.
       start: momentAt(settings, MORNING) + random.int(60),
       friendly: config.friendly,
+      later: 0,
+      sky: null,
       players: {},
     };
     for (const p of players) {
@@ -149,6 +154,7 @@ export const game = defineRealtimeGame<
     }
     const from = city.log.length;
     city.town.friendlyFire = head.friendly;
+    city.mood = head;
     for (const id of ctx.seats) city.join(id);
     city.step(
       inputs.map(({ player, controls, fresh }) => ({
@@ -194,6 +200,7 @@ export const game = defineRealtimeGame<
   applyEvent(head, e) {
     if (e.k === "city") Object.assign(head, { map: e.map, code: e.code, start: e.start });
     else if (e.k === "rules") head.friendly = e.friendly;
+    else if (e.k === "mood") Object.assign(head, { later: e.later, sky: e.sky });
     else if (e.k === "who") {
       head.players[e.id] = { money: POCKET, ...head.players[e.id], ...e.p };
     }
@@ -251,6 +258,10 @@ export const game = defineRealtimeGame<
         room -= bytes;
       }
       return out;
+    },
+    // A release has no cheats, so there a save goes on without what they did to the sky.
+    withoutTools(head) {
+      Object.assign(head, { later: 0, sky: null });
     },
     areaAck() {},
     areaReset(city, id) {

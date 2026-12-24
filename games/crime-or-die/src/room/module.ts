@@ -8,6 +8,9 @@ import { COLOURS } from "./page";
 import { Settings } from "./Settings";
 import type { Controls, Snapshot, TownEvent } from "./wire";
 
+/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
+
 /** The colours of `designer.css`, for what the shell draws over this game. */
 const LOOK = {
   ink: "#f3ecf7",
@@ -60,5 +63,10 @@ export const crimeOrDie: RealtimeGameModule<
     accent: LOOK.amber,
     screen: "#0c0a14",
   },
+  // Cheats and debug tools: a test build only. The literal check folds to false in a release.
+  testTools:
+    process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
+      ? () => import("../tools/page").then((m) => m.pageTools)
+      : undefined,
   createWorker: () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
 };

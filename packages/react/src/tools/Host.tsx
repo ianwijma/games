@@ -102,6 +102,7 @@ export function TestToolsHost({ page, session, me, world, tick, onApi }: HostPro
     () => ({
       label: "Cheats",
       open: () => setOpen(true),
+      run: (id, args = {}) => send(id, args),
       flag: (id) => flags[id] === true,
       tile: tile ? { id: tile.tool.id } : null,
       tapTile(x, y) {
