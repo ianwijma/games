@@ -244,6 +244,7 @@ countryside, settings for everything new.
   study, so they are close to each game and not measured copies.
 - Speed tests on one iPhone: 59 fps on average, 23 fps in the slowest 1% and a
   longest frame of 90 ms (2026-12-23, map A7Y9W6), and 58, 18 and 132 ms a day
-  later with more in the city (map WR25MU). What caused those hiccups is found and
-  fixed: see [into the game](into-the-game.md#the-second-round-after-a-real-phone).
+  later with more in the city (map WR25MU). After the hiccups were found and fixed
+  it is 60, 34 and 49 ms on that same map: see
+  [into the game](into-the-game.md#the-second-round-after-a-real-phone).
   No Android phone and no older phone measured.

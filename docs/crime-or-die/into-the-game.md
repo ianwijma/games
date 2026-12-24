@@ -158,7 +158,16 @@ is a phone of some years old. Nearly all of the hitch was working things out, no
 | Slowest 1%, 4 times slower                  | 166 ms | 27 ms |
 | Mean, 4 times slower                        | 9.3 ms | 5 ms  |
 
-The numbers of the iPhone with this version are still to come.
+And on the same iPhone, with the test that counts everything between two pictures:
+
+| Speed test on the iPhone    | Before, twice  | Now   |
+| --------------------------- | -------------- | ----- |
+| Average, frames a second    | 58 and 56      | 60    |
+| Slowest 1%, frames a second | 18 and 19      | 34    |
+| Longest picture             | 132 and 121 ms | 49 ms |
+
+"Heaps better and smoother", says the owner. What is left there (49 ms, against 15 on the desktop) is probably
+drawing and the browser: that is not looked into yet.
 
 What came out of it:
 
