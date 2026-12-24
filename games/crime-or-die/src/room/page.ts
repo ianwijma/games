@@ -204,7 +204,13 @@ export class RoomPage {
       // The message only says that there was one. From there it runs here.
       if (blows !== m.blows) {
         [m.blows, m.since] = [blows, now];
-        if (shop === 0) this.world.fight.seen({ x: own.x, y: own.y, h: high.h, dir: own.dir }, arm);
+        const { world } = this;
+        if (shop === world.shop) world.fight.seen({ ...own, h: high.h }, arm);
+        const { gun } = armOf(arm);
+        // In a shop every page lets its own people run.
+        const { inside } = world;
+        const loud = gun !== undefined && gun.shot !== "molotov";
+        if (inside && shop === inside.id && loud) inside.panic(inside.toRoom(own.x, own.y));
       }
       // A flame goes on between two messages.
       const { every, gun } = armOf(arm);

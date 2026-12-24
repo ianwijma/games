@@ -29,6 +29,8 @@ export interface SavedCash {
   y: number;
   h: number;
   much: number;
+  /** The shop it lies in, or 0. */
+  shop: number;
 }
 /** A loose car. It stands still: whoever drove it says where it is as soon as they are back. */
 export interface SavedCar {
@@ -173,7 +175,7 @@ export function readWorld(raw: unknown): SavedWorld {
     const c = bag(v);
     const much = num(c.much);
     if (much < 0) throw new Error("less than nothing");
-    return { ...spot(c), h: num(c.h, HIGH), much };
+    return { ...spot(c), h: num(c.h, HIGH), much, shop: num(c.shop ?? 0, 0xffffffff) };
   };
   const taken = (v: unknown): [number, number] => {
     const [id, until] = pair(v);

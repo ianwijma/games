@@ -1445,7 +1445,7 @@ export class CityView {
     const at = play.focus();
     const { vx, vy } = at;
     // Who aims a gun sees where it goes: a bit from further away, and more of that side.
-    const { watch } = play.fight;
+    const watch = play.inside ? null : play.fight.watch;
     const further = watch ? 1 + Math.min(0.25, watch.reach / 130) : 1;
     const usual = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
     const short = usual * this.zoom * further;
@@ -1624,6 +1624,7 @@ export class CityView {
     alive.gone = this.play?.taken ?? null;
     alive.dolls = this.play?.town.dolls ?? null;
     alive.mess = this.play?.mess ?? null;
+    alive.shop = this.play?.inside ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
@@ -1633,7 +1634,7 @@ export class CityView {
         alive.level = this.levelOf(shop);
         const seen = (x: number, y: number) =>
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
-        if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
+        if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen, alive.mess);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

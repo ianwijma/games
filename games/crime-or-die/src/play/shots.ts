@@ -4,6 +4,8 @@
  */
 import type { Box } from "../drive/car";
 import type { Cart } from "../shops/carts";
+import type { Inside } from "../shops/inside";
+import type { Rect } from "../shops/layout";
 import type { Walker } from "../traffic/people";
 import type { Friend } from "./health";
 import { APART } from "./height";
@@ -20,6 +22,8 @@ export interface Stop<F = Friend> {
   car?: () => Loose | null;
   thing?: Kerb;
   cart?: Cart;
+  /** Somebody in a shop, by their number. */
+  person?: number;
   /** It hit something hard, so there are sparks. */
   hard?: boolean;
 }
@@ -69,6 +73,43 @@ export interface Muzzle {
   y: number;
   h: number;
   dir: number;
+}
+
+/** Metres: something in a shop that is lower than this, such as a counter, a bullet goes over. */
+const TALL = 1.15;
+/** The same in a shop, on a floor of a mall or in a hotel. */
+export function traceInside<F extends Pick<Friend, "x" | "y">>(
+  inside: Inside,
+  { x, y, dir }: Muzzle,
+  reach: number,
+  friends: readonly F[],
+): Stop<F> {
+  const { room, unit, people } = inside;
+  const from = inside.toRoom(x, y);
+  const [mx, my] = [Math.cos(dir), Math.sin(dir)];
+  // Which way it goes, seen from the shop.
+  const [c, s] = [mx * unit.ux + my * unit.uy, my * unit.ux - mx * unit.uy];
+  let best: Stop<F> = { far: reach };
+  const meet = (far: number | null, what: Omit<Stop<F>, "far">) => {
+    if (far !== null && far < best.far) best = { far, ...what };
+  };
+  const block = ({ a0, a1, b0, b1 }: Rect) => {
+    const size = { long: a1 - a0, wide: b1 - b0, vx: 0, vy: 0, spin: 0, mass: 0 };
+    const box = { x: (a0 + a1) / 2, y: (b0 + b1) / 2, dir: 0, ...size };
+    meet(boxAhead(box, from.a, from.b, c, s), { hard: true });
+  };
+  for (const r of room.walls) block(r);
+  for (const r of room.halls?.dark ?? []) block(r);
+  for (const l of room.halls?.locks ?? []) if (!inside.isOpen(l)) block(l);
+  for (const t of room.things) if (t.high >= TALL) block(t);
+  people.forEach((p, person) => {
+    if (p.down <= 0) meet(roundAhead({ x: p.a, y: p.b }, BROAD, from.a, from.b, c, s), { person });
+  });
+  for (const friend of friends) {
+    const { a, b } = inside.toRoom(friend.x, friend.y);
+    meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { friend });
+  }
+  return best;
 }
 
 /** The first thing on the way of a bullet. `friends`: the other players it can hit. */

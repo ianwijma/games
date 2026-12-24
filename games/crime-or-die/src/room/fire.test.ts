@@ -180,7 +180,7 @@ describe("a molotov", () => {
     // Somebody else's fire hurts as much as your own.
     put(1, -30);
     const { shells } = room.live.town;
-    shells.pools.push({ x: HERE.x - 30, y: HERE.y, h: 0, left: 5, by: null });
+    shells.pools.push({ x: HERE.x - 30, y: HERE.y, h: 0, left: 5, by: null, shop: 0 });
     room.run(1);
     const { health } = at(1).vitals;
     expect(health).toBeLessThan(FULL - 10);
@@ -193,7 +193,7 @@ describe("a molotov", () => {
 
   test("a friend who goes down in it drops their cash. In your own fire nobody is to blame", () => {
     const burn = (by: number) => {
-      const spot = { x: HERE.x - 20, y: HERE.y, h: 0 };
+      const spot = { x: HERE.x - 20, y: HERE.y, h: 0, shop: 0 };
       put(1, -20);
       Object.assign(at(1).vitals, { health: 15 });
       room.live.town.shells.pools.push({ ...spot, left: 6, by: inTown(by) });
@@ -212,7 +212,7 @@ describe("a molotov", () => {
 
   test("the water of a fire engine puts it out", () => {
     const { town } = room.live;
-    town.shells.pools.push({ x: HERE.x + 10, y: HERE.y, h: 0, left: 5, by: null });
+    town.shells.pools.push({ x: HERE.x + 10, y: HERE.y, h: 0, left: 5, by: null, shop: 0 });
     const engine = town.free(vehicleOf("fire-engine"), [200, 40, 40], 0.4, HERE.x, HERE.y, 0);
     for (let k = 0; k < 70; k++) town.spray(engine);
     expect(town.shells.pools[0]?.left).toBeLessThan(0);

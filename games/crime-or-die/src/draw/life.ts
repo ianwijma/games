@@ -5,6 +5,7 @@ import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../m
 import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
 import type { Mess } from "../play/mess";
+import type { Inside } from "../shops/inside";
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
@@ -102,8 +103,15 @@ export class Life {
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
     this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
   }
+  /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
+  shop: Pick<Inside, "covers"> | null = null;
+  /** How far the floor there lies above the ground: the tiles of a shop would hide what lies flat on it. */
+  floor(x: number, y: number): number {
+    return this.shop?.covers(x, y) ? 0.05 : 0;
+  }
   /** Where something at this height belongs. */
   layer(flow: Flow | null, x: number, y: number, h: number): Solids {
+    if (this.shop?.covers(x, y)) return this.inner;
     // In a car park building only what is on the floor you see, or on its ramp.
     if (this.garage?.holds(x, y)) {
       const { low, high } = this.storey;

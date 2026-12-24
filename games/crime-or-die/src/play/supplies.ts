@@ -36,6 +36,8 @@ export interface Drop {
   much: number;
   /** The part of the city that it belongs to. Empty: somebody dropped it. */
   from: string;
+  /** The shop it lies in, or 0. */
+  shop: number;
 }
 
 /** How often each of them lies somewhere, compared with the others. */
@@ -86,8 +88,8 @@ export class Supplies {
   }
 
   /** Something falls on the ground. */
-  drop(what: Find, x: number, y: number, h: number, much = 0) {
-    this.all.push({ id: this.number(), what, x, y, h, much, from: "" });
+  drop(what: Find, x: number, y: number, h: number, much = 0, shop = 0) {
+    this.all.push({ id: this.number(), what, x, y, h, much, from: "", shop });
     const own = this.all.filter((d) => d.from === "");
     if (own.length > MOST_DROPPED) this.remove(own[0] as Drop);
   }
@@ -126,7 +128,7 @@ export class Supplies {
       if (early && isWeapon(what)) what = "health";
       const much = what === "crate" ? 50 + Math.round(roll(4) * 15) * 10 : 0;
       // No street here: then it would lie in a field or in the sea.
-      if (spot.x !== x || spot.y !== y) own = { what, ...spot, h: 0, much, from };
+      if (spot.x !== x || spot.y !== y) own = { what, ...spot, h: 0, much, from, shop: 0 };
     }
     this.parts.set(from, own);
     return own;
@@ -167,8 +169,9 @@ export class Supplies {
       if (d.much > 0) town.earn(who, d.much, d.x, d.y);
     }
   }
-  private reaches({ hero, away }: Guest, d: Drop): boolean {
-    if (hero.car || hero.rides || hero.down > 0 || hero.z > 0.5 || away) return false;
+  private reaches({ hero, away, shop }: Guest, d: Drop): boolean {
+    if (hero.car || hero.rides || hero.down > 0 || hero.z > 0.5) return false;
+    if (d.shop !== shop || (away && shop === 0)) return false;
     return Math.abs(hero.h - d.h) < 1 && Math.hypot(hero.x - d.x, hero.y - d.y) < GRASP;
   }
 }

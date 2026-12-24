@@ -178,7 +178,7 @@ there yet.
 | 119 | done  | Not everybody jumps away equally fast. Blind people, people in a wheelchair and people who carry a beam are slower. The blind and wheelchairs also move too fast         |
 | 120 | done  | The mixed explosion is the one. The others go, and so does the choice in the menu                                                                                        |
 | 121 | done  | Speed test on the iPhone: 58 fps on average, 18 in the slowest 1%, longest frame 132 ms. The hiccups were work that all came at once. Now it is spread out               |
-| 122 | open  | No weapon works in a mall. In this game they should. Keep it easy to switch off: a later game built on this one may not want it                                          |
+| 122 | done  | No weapon works in a mall. In this game they should. Keep it easy to switch off: a later game built on this one may not want it                                          |
 | 123 | done  | Punching somebody should show a tiny bit of blood on them. Now you hardly see that you hit anybody                                                                       |
 | 124 | done  | Whoever you hit should flinch a bit. The same flinch can be used later for when you get hit yourself                                                                     |
 | 125 | done  | Somebody you hit with the bat flies away much too far. A little is fine                                                                                                  |

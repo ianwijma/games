@@ -2,7 +2,7 @@
 import { ARMS, type ArmId, armOf, numberOfArm } from "../play/arms";
 import { FLASH, MUZZLE } from "../play/fight";
 import { POOL, spotOf } from "../play/shells";
-import { type Muzzle, trace } from "../play/shots";
+import type { Muzzle } from "../play/shots";
 import type { Find } from "../play/supplies";
 import type { World } from "../play/world";
 import type { Flow } from "../traffic/flow";
@@ -97,7 +97,7 @@ export function drawFlame(
   const { gun, reach } = armOf(arm);
   if (gun?.shot !== "flame") return;
   const { x, y, h, dir } = from;
-  const { far } = trace(world, { x, y, h, dir }, reach, []);
+  const far = world.fight.flame({ x, y, h, dir }, reach);
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
   const o = life.layer(flow, x, y, h).at(x, y, c, s, h);
   const goes = Math.max(0.6, far + 0.4 - 1.2);
@@ -116,6 +116,7 @@ export function drawFlame(
 export function drawShells(life: Life, flow: Flow, world: World, clock: number) {
   for (const shell of world.town.shells.all) {
     const { h, dir, what, gone } = shell;
+    if (shell.shop !== world.shop) continue;
     const { x, y, z } = spotOf(shell);
     const [c, s] = [Math.cos(dir), Math.sin(dir)];
     if (what === "molotov") {
@@ -145,8 +146,9 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
 
 /** Fire on the street, where a bottle broke. */
 export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
-  for (const { x, y, h, left } of world.town.shells.pools) {
-    const o = life.layer(flow, x, y, h).at(x, y, 1, 0, h);
+  for (const { x, y, h, left, shop } of world.town.shells.pools) {
+    if (shop !== world.shop) continue;
+    const o = life.layer(flow, x, y, h).at(x, y, 1, 0, h + life.floor(x, y));
     // The last second it goes out.
     const size = Math.min(1, 0.3 + left * 0.7);
     puff(o, 0, 0, 0.05, POOL * 1.1, 0.5, 0.9 * size, 0.05);
@@ -247,12 +249,13 @@ function drawFind(o: Solids, what: Find, z: number) {
 }
 
 export function drawFinds(life: Life, flow: Flow, world: World, clock: number) {
-  for (const { id, what, x, y, h } of world.town.supplies.all) {
+  for (const { id, what, x, y, h, shop } of world.town.supplies.all) {
+    if (shop !== world.shop) continue;
     const turn = clock * 1.4 + id;
     const layer = life.layer(flow, x, y, h);
     const z = 0.3 + Math.sin(clock * 2.6 + id) * 0.09;
     drawFind(layer.at(x, y, Math.cos(turn), Math.sin(turn), h), what, z);
-    const o = layer.at(x, y, 1, 0, h);
+    const o = layer.at(x, y, 1, 0, h + life.floor(x, y));
     const ring = RING[what] ?? BRASS;
     for (let k = 0; k < 8; k++) {
       const way = (k / 8) * Math.PI * 2;

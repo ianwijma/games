@@ -110,6 +110,10 @@ So the work is split.
 - **What flies.** A rocket or a bottle is one report, and then one event for everybody. Every page lets it fly by
   itself. The owner's device lets it fly too, and only that one says where it goes off and what it does. Fire on
   the street comes with what is near, and each device burns its own player in it.
+- **In a shop.** The people in a shop live on every page by themselves, because the owner's device knows no rooms.
+  But they never come or go, so number so much is the same person everywhere. Who hits one reports the shop and
+  the number, the owner's device counts and pays, and an event lets the same person fall on every page. A shop
+  is a number too. Blows, fire, bangs, sights and dropped cash go only to who is in the same one.
 - **Weapons and bullets.** Your own device counts them and says it with every pose. The town only remembers it,
   for a reload and a save.
 - **Things to pick up.** The owner's device says what lies where and who walked over it, so two never get the

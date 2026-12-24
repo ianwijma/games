@@ -1,0 +1,250 @@
+/** Weapons in malls and shops: the same people go down for everybody, and it stays between those walls. */
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { type City, defaults, makeCity } from "../map/index";
+import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { FULL } from "../play/health";
+import { traceInside } from "../play/shots";
+import type { World } from "../play/world";
+import type { Inside } from "../shops/inside";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+const settings = {
+  ...defaults(),
+  ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
+};
+const city: City = makeCity(settings);
+let room: TestRoom;
+let pages: Page[];
+const at = (n: number) => (pages[n] as Page).me;
+const inTown = (n: number) => {
+  const v = room.live.guests.get(`p${n}`);
+  if (!v) throw new Error(`p${n} is not here`);
+  return v;
+};
+const place = (n: number): Inside => {
+  const { inside } = at(n);
+  if (!inside) throw new Error(`p${n} is not inside`);
+  return inside;
+};
+/** Puts somebody in the biggest mall that has more than one floor, `a` metres beside the middle of the hall. */
+function enter(n: number, spot = 0) {
+  const me = at(n);
+  const key = me.malls.find((u) => (u.mall?.levels ?? 0) > 1)?.key;
+  if (!key || !me.visitMall(key)) throw new Error("No mall here");
+  room.run(1.2);
+  const shop = [...me.shops.values()].find((s) => s.unit.key === key);
+  if (!shop) throw new Error("The mall is not ready");
+  me.inside = shop;
+  stand(me, shop, spot);
+  room.run(0.4);
+}
+/** A spot in the hall with room around it, and the same one on every page. */
+function middle(shop: Inside): { a: number; b: number } {
+  const { grid, wide, deep } = shop.room;
+  const free = (a: number, b: number) => grid.at(grid.col(a), grid.row(b)) !== 1;
+  for (let far = 0; far < 30; far += 0.5) {
+    for (let k = 0; k < 16; k++) {
+      const [a, b] = [wide / 2 + Math.cos(k * 0.39) * far, deep / 2 + Math.sin(k * 0.39) * far];
+      let open = true;
+      for (let da = -1.5; da <= 6; da += 0.5) {
+        for (const db of [-0.8, 0, 0.8]) open &&= free(a + da, b + db);
+      }
+      if (open) return { a, b };
+    }
+  }
+  throw new Error("No open floor in this mall");
+}
+/** So many metres further into the hall, looking that way. */
+function stand(me: World, shop: Inside, more = 0) {
+  const { a, b } = middle(shop);
+  const [x, y] = shop.toMap(a + more, b);
+  const [dx, dy] = shop.wayOnMap(1, 0);
+  Object.assign(me.hero, { x, y, dx, dy, v: 0, h: 0, z: 0, down: 0 });
+}
+/** Everybody out of the way on this page, and number so much right in front, so many metres. */
+function victim(n: number, ahead: number): number {
+  const shop = place(n);
+  const { a, b } = middle(shop);
+  const k = shop.people.findIndex((p) => !p.staff);
+  shop.people.forEach((p, i) => {
+    const spot = i === k ? { a: a + ahead, b } : { a: 1, b: 1 };
+    Object.assign(p, { ...spot, path: [], wait: 60, rush: 0, down: 0, va: 0, vb: 0 });
+  });
+  return k;
+}
+const aim = (n: number) => Math.atan2(...(place(n).wayOnMap(1, 0).reverse() as [number, number]));
+function use(n: number, seconds: number) {
+  (pages[n] as Page).wish = { fire: true, aim: aim(n) };
+  room.run(seconds);
+  (pages[n] as Page).wish = {};
+}
+function arm(n: number, id: (typeof ARMS)[number]["id"]) {
+  at(n).fight.wear(ARMS.map((a) => (a.id === id && a.gun ? a.gun.box : a.gun ? NONE : 0)));
+  at(n).fight.take(numberOfArm(id));
+  room.run(0.3);
+}
+
+beforeEach(() => {
+  room = new TestRoom(city, settings, 2);
+  pages = room.pages as Page[];
+  room.run(1);
+  enter(0);
+});
+
+describe("people in a mall", () => {
+  test("three punches floor somebody, for everybody who is there, and it pays once", () => {
+    enter(1, -1.2);
+    expect(at(1).shop).toBe(at(0).shop);
+    expect(at(0).fight.ready).toBe(true);
+    const k = victim(0, 1);
+    const before = inTown(0).money;
+    use(0, 0.2);
+    room.run(0.1);
+    expect(place(0).people[k]?.down).toBe(0);
+    expect(inTown(0).money).toBe(before);
+    victim(0, 1);
+    use(0, 0.9);
+    room.run(0.4);
+    // The same person on both pages, wherever they walked on the other one.
+    expect(place(0).people[k]?.down).toBeGreaterThan(0);
+    expect(place(1).people[k]?.down).toBeGreaterThan(0);
+    expect(place(0).people.filter((p) => p.down > 0)).toHaveLength(1);
+    expect(place(1).people.filter((p) => p.down > 0)).toHaveLength(1);
+    const paid = inTown(0).money;
+    expect(paid).toBeGreaterThan(before);
+    // After a punch they get up again, and run.
+    room.run(5.5);
+    expect(place(0).people[k]?.down).toBe(0);
+    victim(0, 1);
+    use(0, 1.1);
+    room.run(0.3);
+    expect(place(0).people[k]?.down).toBeGreaterThan(0);
+    expect(inTown(0).money).toBe(paid);
+  });
+
+  test("a bat does it at once, and a bullet from across the hall. The others run", () => {
+    const k = victim(0, 1.4);
+    arm(0, "bat");
+    use(0, 0.3);
+    expect(place(0).people[k]?.down).toBeGreaterThan(10);
+    arm(0, "pistol");
+    victim(0, 5);
+    const others = place(0).people.filter((p, i) => i !== k && !p.staff);
+    use(0, 0.05);
+    room.run(0.3);
+    expect(others.filter((p) => p.rush > 0).length).toBe(others.length);
+    victim(0, 5);
+    use(0, 0.05);
+    room.run(0.2);
+    expect(place(0).people[k]?.down).toBeGreaterThan(0);
+    // Nobody on the street heard a thing.
+    expect(room.live.flow.people.walkers.every((w) => w.state !== "flee")).toBe(true);
+  });
+
+  test("a bullet stops at a wall, and flies over a counter", () => {
+    const shop = place(0);
+    const { x, y } = at(0).hero;
+    for (let k = 0; k < 12; k++) {
+      const { far, hard } = traceInside(shop, { x, y, h: 0, dir: (k * Math.PI) / 6 }, 400, []);
+      const p = shop.toRoom(
+        x + Math.cos((k * Math.PI) / 6) * far,
+        y + Math.sin((k * Math.PI) / 6) * far,
+      );
+      if (hard !== true) continue;
+      expect(p.a).toBeGreaterThan(-0.5);
+      expect(p.a).toBeLessThan(shop.room.wide + 0.5);
+      expect(p.b).toBeGreaterThan(-0.5);
+      expect(p.b).toBeLessThan(shop.room.deep + 0.5);
+    }
+    const low = { a0: 10, a1: 12, b0: 4, b1: 6, high: 0.9 };
+    const wall = { a0: 20, a1: 21, b0: 0, b1: 10 };
+    const stage = (high: number) => {
+      const things = [{ ...low, high }];
+      const own = { walls: [wall], things, halls: undefined };
+      const empty = { ...shop, room: own, people: [], toRoom: () => ({ a: 5, b: 5 }) };
+      return empty as unknown as Inside;
+    };
+    const { ux, uy } = shop.unit;
+    const from = { x: 0, y: 0, h: 0, dir: Math.atan2(uy, ux) };
+    expect(traceInside(stage(0.9), from, 50, []).far).toBeCloseTo(15);
+    expect(traceInside(stage(2), from, 50, []).far).toBeCloseTo(5);
+  });
+});
+
+describe("fire and rockets inside", () => {
+  test("a rocket goes off where it hits, for who is in there, and not for the street", () => {
+    // The second one stands on the street, right outside.
+    const k = victim(0, 5);
+    arm(0, "rocket");
+    use(0, 0.05);
+    room.run(1);
+    expect(at(0).effects.some((e) => e.kind === "blast")).toBe(true);
+    expect(place(0).people[k]?.down).toBeGreaterThan(0);
+    expect(at(1).effects.some((e) => e.kind === "blast")).toBe(false);
+    expect(at(1).vitals.health).toBe(FULL);
+    // Close by it hurts you too, and nobody ends up outside the building.
+    expect(at(0).vitals.health).toBeLessThan(FULL);
+    expect(at(0).inside).not.toBeNull();
+    expect(place(0).covers(at(0).hero.x, at(0).hero.y)).toBe(true);
+  });
+
+  test("a molotov burns on the floor there, and only there", () => {
+    const k = victim(0, 4);
+    arm(0, "molotov");
+    use(0, 0.2);
+    room.run(1);
+    expect(at(0).town.shells.pools).toHaveLength(1);
+    expect(at(1).town.shells.pools).toHaveLength(0);
+    expect(place(0).people[k]?.down).toBeGreaterThan(0);
+    enter(1, -1.2);
+    expect(at(1).town.shells.pools).toHaveLength(1);
+    expect(at(1).vitals.health).toBe(FULL);
+  });
+
+  test("the flamethrower sets on fire who is close", () => {
+    const k = victim(0, 3);
+    arm(0, "flamer");
+    use(0, 0.3);
+    expect(place(0).people[k]?.burns).toBeGreaterThan(0);
+    expect(place(0).people[k]?.down).toBeGreaterThan(0);
+  });
+});
+
+describe("a friend inside", () => {
+  test("in the same hall you can hit them, and their cash lies there", () => {
+    enter(1, 3);
+    victim(0, -1);
+    arm(0, "pistol");
+    use(0, 0.05);
+    room.run(0.3);
+    expect(at(1).vitals.health).toBe(FULL - (ARMS[numberOfArm("pistol")]?.player ?? 0));
+    const { money } = inTown(1);
+    expect(money).toBeGreaterThan(0);
+    Object.assign(at(1).vitals, { health: 5 });
+    use(0, 0.05);
+    room.run(0.8);
+    expect(at(1).vitals.condition).toBe("down");
+    const cash = room.live.town.supplies.all.find((d) => d.what === "cash");
+    expect(cash).toMatchObject({ much: money, shop: at(0).shop });
+    const before = inTown(0).money;
+    Object.assign(at(0).hero, { x: cash?.x, y: cash?.y });
+    room.run(0.5);
+    expect(inTown(0).money).toBe(before + money);
+  });
+
+  test("on the street right above or beside it nobody feels a thing", () => {
+    victim(0, -1);
+    arm(0, "smg");
+    // The same spot on the map, but not in the mall.
+    const { x, y } = at(0).hero;
+    const [dx, dy] = place(0).wayOnMap(1, 0);
+    room.live.guests.forEach((v, id) => {
+      if (id === "p1") Object.assign(v.hero, { x: x + dx * 3, y: y + dy * 3 });
+    });
+    use(0, 0.5);
+    room.run(0.3);
+    expect(at(1).vitals.health).toBe(FULL);
+  });
+});

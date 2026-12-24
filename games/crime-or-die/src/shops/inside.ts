@@ -1,5 +1,5 @@
 /** Who is in a shop: they look at things, queue up, pay and make room for you. No screen. */
-import { Rng } from "../map/index";
+import { hashText, Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Lock } from "./hotel";
 import { type Point, type Room, type Stand, WALL } from "./layout";
@@ -18,17 +18,32 @@ export interface Person extends Point {
   path: Point[];
   goal: Stand;
   wait: number;
+  /** Seconds they still lie on the floor, and how fast they slide over it. */
+  down: number;
+  va: number;
+  vb: number;
+  /** Seconds they still run, and seconds they still burn. */
+  rush: number;
+  burns: number;
 }
 
 const [PACE, SPACE] = [1.25, 0.72];
+/** Metres per second of who runs for their life, and for how many seconds. */
+const [FLEES, RUSH] = [4.2, 6];
+/** Seconds on the floor after a punch, and after something worse. */
+const [DAZED, HURT] = [5, 16];
 
 export class Inside {
+  /** They never come or go, so on every device number so much is the same person. */
   readonly people: Person[] = [];
+  /** This shop, or this floor, as a number: the same on every device. Never 0, because that is the street. */
+  readonly id: number;
   private readonly rng: Rng;
   constructor(
     readonly unit: Unit,
     readonly room: Room,
   ) {
+    this.id = hashText(unit.key);
     this.rng = new Rng(unit.seed, 5);
     const { kind } = unit;
     const { rng } = this;
@@ -71,7 +86,63 @@ export class Inside {
       look.legs = [52, 50, 66];
     }
     const wait = staff ? Number.POSITIVE_INFINITY : 1 + rng.next() * 8;
-    this.people.push({ ...goal, v: 0, steps: 0, look, staff, path: [], goal, wait });
+    const well = { down: 0, va: 0, vb: 0, rush: 0, burns: 0 };
+    this.people.push({ ...goal, v: 0, steps: 0, look, staff, path: [], goal, wait, ...well });
+  }
+
+  // --- When somebody gets violent ---
+
+  /** Number so much goes down, pushed this way. `hurts`: for longer. */
+  floor(n: number, vx: number, vy: number, hurts: boolean, burns: boolean) {
+    const p = this.people[n];
+    if (!p || p.down > 0) return;
+    const { ux, uy } = this.unit;
+    // They slide as far as on the street, but nobody flies through a shop.
+    const [va, vb] = [(vx * ux + vy * uy) * 0.8, (vy * ux - vx * uy) * 0.8];
+    Object.assign(p, { down: hurts ? HURT : DAZED, va, vb, v: 0, path: [], rush: 0 });
+    if (burns) p.burns = 5;
+  }
+  /** A blow that leaves them standing: they turn to who did it, and after a moment they run. */
+  stagger(n: number, vx: number, vy: number) {
+    const p = this.people[n];
+    if (!p || p.down > 0) return;
+    const { ux, uy } = this.unit;
+    const v = Math.hypot(vx, vy) || 1;
+    [p.da, p.db] = [-(vx * ux + vy * uy) / v, -(vy * ux - vx * uy) / v];
+    Object.assign(p, { v: 0, path: [], wait: 0.5, rush: RUSH });
+  }
+  /** Something bangs, or burns. Whoever can walk runs, as far from it as the shop goes. Staff ducks. */
+  panic(at: Point) {
+    const { spots } = this.room;
+    for (const p of this.people) {
+      if (p.down > 0 || p.staff || p.rush > RUSH - 1) continue;
+      p.rush = RUSH;
+      const tries = Array.from({ length: 4 }, () => spots[this.rng.int(Math.max(1, spots.length))]);
+      const [away] = tries
+        .flatMap((s) => (s ? [s] : []))
+        .sort((s, t) => Math.hypot(t.a - at.a, t.b - at.b) - Math.hypot(s.a - at.a, s.b - at.b));
+      if (!away) continue;
+      p.goal = away;
+      p.path = this.room.grid.path(p, away) ?? [];
+    }
+  }
+  /** Whoever lies there slides on a bit, and gets up when it is time. */
+  private lies(p: Person, dt: number) {
+    p.down = Math.max(0, p.down - dt);
+    const v = Math.hypot(p.va, p.vb);
+    if (v > 0) {
+      const next = Math.max(0, v - 7 * dt);
+      const { grid } = this.room;
+      const [a, b] = [p.a + p.va * dt, p.b + p.vb * dt];
+      const free = grid.at(grid.col(a), grid.row(b)) !== 1;
+      if (free) [p.a, p.b] = [a, b];
+      const keep = free ? next / v : 0;
+      [p.va, p.vb] = [p.va * keep, p.vb * keep];
+    }
+    if (p.down > 0) return;
+    // Up again, and gone as fast as they can. Whoever works there goes back to the till.
+    Object.assign(p, { va: 0, vb: 0, wait: 0, rush: p.staff ? 0 : RUSH });
+    if (p.staff) p.path = this.room.grid.path(p, p.goal) ?? [];
   }
 
   private browse(): Stand {
@@ -85,10 +156,17 @@ export class Inside {
   step(dt: number, hero: Point | null) {
     const { rng, room } = this;
     for (const p of this.people) {
+      p.burns = Math.max(0, p.burns - dt);
+      if (p.down > 0) {
+        this.lies(p, dt);
+        continue;
+      }
+      p.rush = Math.max(0, p.rush - dt);
       if (p.path.length === 0) {
         p.v = 0;
         p.wait -= dt;
-        turn(p, p.goal.da, p.goal.db, dt);
+        // Whoever was just hit keeps looking at who did it.
+        if (p.rush === 0) turn(p, p.goal.da, p.goal.db, dt);
         if (p.wait > 0) continue;
         const till = room.tills[rng.int(room.tills.length)];
         p.goal = rng.next() < 0.2 && till ? till.pay : this.browse();
@@ -108,11 +186,13 @@ export class Inside {
         const near = Math.hypot(ea, eb);
         return near < SPACE && ea * da + eb * db > 0.4 * near * far;
       };
-      const blocked = this.people.some((q) => q !== p && ahead(q)) || (hero && ahead(hero));
+      const runs = p.rush > 0;
+      const inWay = (q: Person) => q !== p && q.down <= 0 && ahead(q);
+      const blocked = !runs && (this.people.some(inWay) || (hero && ahead(hero)));
       // Nobody waits for ever: after a moment they squeeze past.
       p.wait = blocked ? p.wait - dt : Math.max(3, p.wait);
-      const goal = blocked && p.wait > 0 ? 0 : PACE;
-      p.v += Math.max(-6 * dt, Math.min(4 * dt, goal - p.v));
+      const goal = blocked && p.wait > 0 ? 0 : runs ? FLEES : PACE;
+      p.v += Math.max(-6 * dt, Math.min((runs ? 14 : 4) * dt, goal - p.v));
       const move = Math.min(far, p.v * dt);
       p.a += (da / far) * move;
       p.b += (db / far) * move;
@@ -142,7 +222,8 @@ export class Inside {
     }
     for (const q of this.people) {
       const far = Math.hypot(a - q.a, b - q.b);
-      if (far > 0.55 || far === 0) continue;
+      // You step over who lies there.
+      if (far > 0.55 || far === 0 || q.down > 0) continue;
       this.giveWay(q, (q.a - a) / far, (q.b - b) / far);
       [a, b] = [q.a + ((a - q.a) / far) * 0.55, q.b + ((b - q.b) / far) * 0.55];
     }
@@ -214,6 +295,12 @@ export class Inside {
   }
   toMap(a: number, b: number): [number, number] {
     return onMapOf(this.unit, a, b);
+  }
+  /** Whether a spot on the map lies in this shop or on this floor. */
+  covers(x: number, y: number): boolean {
+    const { a, b } = this.toRoom(x, y);
+    const { wide, deep } = this.room;
+    return a > 0 && a < wide && b > 0 && b < deep;
   }
   /** A direction in the shop, on the map. */
   wayOnMap(da: number, db: number): [number, number] {

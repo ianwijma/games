@@ -130,6 +130,11 @@ export const DAZED = 0.5;
 export const FLOORS = 15;
 /** Metres round a shot in which people run away. */
 export const LOUD = 16;
+/**
+ * Weapons work in malls, shops and hotels (row 280). A game built on top of this one that does not want that
+ * puts it off here, and nothing else has to change.
+ */
+export const ARMS_INSIDE: boolean = true;
 
 /** Everything somebody has: for every weapon its bullets, and `NONE` when it is not theirs. */
 export type Gear = readonly number[];
