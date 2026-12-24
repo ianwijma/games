@@ -1,6 +1,7 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
 export { deckHigh } from "./airground";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
+export { codeOf } from "./code";
 export { DESIGNS, type Design, type Part } from "./designs";
 export { type BlockAt, Finder, type House } from "./finder";
 export {
@@ -12,7 +13,7 @@ export {
   type Storeys,
   storeysAt,
 } from "./floors";
-export { Assembly, generate, makeCity } from "./generate";
+export { Assembly, generate, makeCity, stepsOf } from "./generate";
 export {
   type Journey,
   type Leg,

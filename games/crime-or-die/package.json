@@ -9,6 +9,7 @@
   "exports": {
     "./map": "./src/map/index.ts",
     "./draw": "./src/draw/index.ts",
+    "./level": "./src/level/index.ts",
     "./designer": "./src/designer/Designer.tsx",
     "./game": "./src/room/game.ts",
     "./room": "./src/room/module.ts"

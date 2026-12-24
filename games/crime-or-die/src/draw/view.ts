@@ -20,6 +20,7 @@ import {
   type Settings,
   type Step,
   type Storeys,
+  stepsOf,
   storeysAt,
   type Terrain,
   type Timetable,
@@ -602,14 +603,8 @@ export class CityView {
   }
 
   /** A finished city in one go. */
-  addCity({ islands, ...city }: City) {
-    const { bridges, terrain, widths, pavement } = city;
-    this.add({ type: "coast", coasts: islands, bridges, terrain, widths, pavement });
-    for (const island of islands) {
-      this.add({ type: "ground", ground: island });
-      this.add({ type: "built", built: island });
-    }
-    this.add({ type: "done", city });
+  addCity(city: City) {
+    for (const step of stepsOf(city)) this.add(step);
   }
 
   /** The whole map fits on the screen. */
