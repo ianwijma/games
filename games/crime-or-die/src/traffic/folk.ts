@@ -74,6 +74,8 @@ export interface Kind {
   stops?: readonly [seconds: number, often: number];
   /** Always gets away from a car. */
   nimble?: boolean;
+  /** How fast they notice a car, jump aside and run, compared with most people. */
+  quick?: number;
   /** Only comes out in the rain. */
   rain?: boolean;
 }
@@ -131,7 +133,7 @@ const kind = (
   legs: Rgb[],
   heads: Head[],
   item: Item = "none",
-  more: Partial<Pick<Kind, "group" | "runs" | "stops" | "nimble" | "rain">> = {},
+  more: Partial<Pick<Kind, "group" | "runs" | "stops" | "nimble" | "quick" | "rain">> = {},
 ): Kind => ({ name, label, pace, zones, hours, tops, legs, heads, item, group: 1, ...more });
 
 const HAIR: Head[] = ["hair", "hair", "long", "bun", "bald", "cap"];
@@ -216,12 +218,12 @@ export const FOLK: Kind[] = [
     PLAIN,
     ["hair", "bald", "cap"],
     "stick",
-    { stops: [8, 1] },
+    { stops: [8, 1], quick: 0.5 },
   ),
-  kind("wheelchair", "Wheelchair user", 1.5, TOWN, [2, 2, 2, 1], ANY, PLAIN, HAIR, "wheelchair", {
-    nimble: true,
+  kind("wheelchair", "Wheelchair user", 1.05, TOWN, [2, 2, 2, 1], ANY, PLAIN, HAIR, "wheelchair", {
+    quick: 0.45,
   }),
-  kind("cane", "White cane", 1.3, TOWN, [2, 2, 1, 0], ANY, PLAIN, HAIR, "cane", { nimble: true }),
+  kind("cane", "White cane", 0.85, TOWN, [2, 2, 1, 0], ANY, PLAIN, HAIR, "cane", { quick: 0.35 }),
   kind(
     "dog",
     "Dog walker",
@@ -314,6 +316,7 @@ export const FOLK: Kind[] = [
     [T.denim, T.dark],
     ["hardhat"],
     "plank",
+    { quick: 0.5 },
   ),
   kind(
     "cleaner",
@@ -337,6 +340,7 @@ export const FOLK: Kind[] = [
     [T.dark],
     ["cap"],
     "boxes",
+    { quick: 0.7 },
   ),
   kind(
     "rider",

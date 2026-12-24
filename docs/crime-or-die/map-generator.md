@@ -27,6 +27,7 @@ makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/)
 | Sky        | `games/crime-or-die/src/sky`      | The light of the day and the weather                   |
 | Shops      | `games/crime-or-die/src/shops`    | 113 kinds of shops, malls, food carts, and each room   |
 | Play       | `games/crime-or-die/src/play`     | Somebody who walks, steals, drives, crashes and buys   |
+| Levels     | `games/crime-or-die/src/level`    | A finished map as a file that never changes, and back  |
 | Score      | `games/crime-or-die/src/score`    | How good a map is to play on, rule by rule             |
 | Page       | `games/crime-or-die/src/designer` | Panels, Regenerate, Share. The game won't need it      |
 | CLI        | `games/crime-or-die/cli`          | Pictures, comparisons and checks from the command line |
@@ -54,10 +55,14 @@ page by its full name, a preset, or a link from the page. Pictures land in
 | `presets`                            | Every preset as a whole map, glued into sheets                                          |
 | `crowd`                              | How full every preset is, compared with the first one                                   |
 | `link`                               | The same map as a link for the page and as a command. Works both ways                   |
+| `level save city`, `level info city` | Keeps this map as a level file that never changes, and tells what is in such a file     |
 | `guide`                              | A web page about this tool, with a builder that turns links into commands and back      |
 
 After a change that moves the whole map, `compare before --by kind` puts the same
 kind of place next to each other instead of the same spot.
+
+`--level city.codmap` is another way to say which map, for `shot`, `tour`, `places`,
+`info` and `score`. Settings of the look still count, such as `--time-of-day 12`.
 
 The page of `guide` comes from `cli/guide.html`, with the real settings, presets
 and pictures filled in. Make it again after a new setting.
@@ -76,7 +81,8 @@ loose word, in quotes.
 | Link         | Every setting by its full name, also the unchanged ones, so a new default never changes an old link. Also where you look. The QR code leaves the defaults out, to stay small.                                                                                                                                                                                                                              |
 | Limits       | The slider covers the normal range. The number box takes far more. Stop ends a run that takes too long.                                                                                                                                                                                                                                                                                                    |
 | Same map     | Only maths that is the same in every browser, and a test that guards it. The page shows a map code: same code = same map. Checked on 2026-12-22 in Chromium, Firefox and WebKit.                                                                                                                                                                                                                           |
-| Old links    | When the map maker changes, an old link can give another map. Raise `GENERATOR_VERSION` in `link.ts`: the page then warns. Until chunk 4 there is no way to keep a map for good.                                                                                                                                                                                                                           |
+| Old links    | When the map maker changes, an old link can give another map. Raise `GENERATOR_VERSION` in `link.ts`: the page then warns. To keep a map for good, save it as a level.                                                                                                                                                                                                                                     |
+| Levels       | `level/` puts a finished map in a `.codmap` file and gets exactly the same map out of it: see [into-the-game.md](into-the-game.md). On the page that is in the menu "Share or save". An open level does not follow the settings. Regenerate, a preset or going back leaves it.                                                                                                                             |
 | Map code     | A link also carries the map code. Open it after a change to the generator, and the page says so when the map is no longer the same.                                                                                                                                                                                                                                                                        |
 | Presets      | Own presets live in the browser, and go in and out as a JSON file (`designer/shelf.ts`). A preset holds the map settings, not the look.                                                                                                                                                                                                                                                                    |
 | Road plans   | Loop and spokes, shore ring, cross, trunk along the coast, highways along the river, main street, or none. Roads cross in the centre; a loop always goes round the whole downtown (row 165). In the map study no game has a small roundabout there: they use a loop round downtown, a ring near the coast, or two crossing roads.                                                                          |
@@ -84,7 +90,7 @@ loose word, in quotes.
 | Sports parks | One plan: a main path with a square, fields in rows along it, courts of one kind inside one fence, a loop round it all (row 168). It tries 25 places for the square and keeps the best. Per sport you set how many parks have it, and the least and the most in one park.                                                                                                                                  |
 | Blocks       | Main roads cut the island in big blocks, each big block gets a zone, streets cut it in blocks, blocks become lots. Whatever is city and not a block is road.                                                                                                                                                                                                                                               |
 | Curves       | The whole map is bent a little at the end, everywhere in the same way, so roads and blocks keep fitting.                                                                                                                                                                                                                                                                                                   |
-| Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 250 m works out its own from the seed when you look at it.                                                                                                                                                                                                                                                                         |
+| Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 125 m works out its own from the seed when you look at it.                                                                                                                                                                                                                                                                         |
 | Drawing      | Plain WebGL 2 in a few small files. The camera looks straight down, so tall buildings lean outward by themselves (row 12). No drawing library: less to download on a phone.                                                                                                                                                                                                                                |
 | Cars, people | Never part of a map. A map has places where one can stand, and the page shows examples there. The game turns `show-cars` and `show-people` off and fills the same places itself (row 171): `SPOT_LIFE` and `Life` in `things.ts`.                                                                                                                                                                          |
 | Designs      | `map/designs.ts` lists 88 buildings as boxes, with how often each stands in which zone. Never three the same in a row, and one landmark tower per island. `draw/art.ts` gives them their colours, windows and roof under the same name. A new building is one entry in each.                                                                                                                               |
@@ -168,7 +174,7 @@ places are our own (row 170).
 | 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, five kinds of airport, farmland, transit with a metro you can look into, jumps, banking spots, safehouses, landmarks, 20 district themes. The map score, with weak spots shown on the map                          | Built               |
 | 3   | Life and art      | Cars that drive, people that walk, boats, buses and trams that wait for each other and for the rest of the traffic instead of driving through it (row 185), more buildings per zone, a page to look at one building up close, walk or drive around yourself, day and night, weather, shops to walk into | First version built |
 | 3b  | Railway           | A real railway between the islands: low bridges, small stops, one main station with many tracks and a tunnel under them (row 183). Six station plans are ready in [research 27](research/27-train-stations-and-tram-stops.md), part C                                                                   | Later               |
-| 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                                                               | Later               |
+| 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                                                               | First version built |
 
 ## Ideas (proposed)
 
@@ -212,8 +218,9 @@ countryside, settings for everything new.
 - Boats at a pier carry you, but they do not sail.
 - `play/height.ts` lets you and loose cars stand, fall and land. The traffic itself
   always stays at street level: nobody else drives through a storm drain.
-- `traffic/fences.ts` turns the fence strips of the map into seven kinds of fence. The
-  quarry has one all round without a gate. Other people walk through fences.
+- `traffic/fences.ts` turns the fence strips of the map into seven kinds of fence. Where
+  they stand follows decision 269, and a fence round a whole plot has a gate
+  (`map/ringfence.ts`). Other people walk through fences.
 - The banks of a river look lower, but you climb out of the water at street level.
 - Under the ground the other people stand still, and a train that hits you leaves
   no blood.
@@ -235,7 +242,8 @@ countryside, settings for everything new.
   ends and alleys that are open at both ends. No island has a special of its own.
 - The preset names are ours, but the land shares come from estimates in the map
   study, so they are close to each game and not measured copies.
-- Speed test on one iPhone (2026-12-23, map A7Y9W6, 7,231 buildings): 59 fps on
-  average, 23 fps in the slowest 1%, longest frame 90 ms, map made in 0.47 s. The
-  owner saw one short hiccup; its cause is not known yet. No Android phone and no
-  older phone measured.
+- Speed tests on one iPhone: 59 fps on average, 23 fps in the slowest 1% and a
+  longest frame of 90 ms (2026-12-23, map A7Y9W6), and 58, 18 and 132 ms a day
+  later with more in the city (map WR25MU). What caused those hiccups is found and
+  fixed: see [into the game](into-the-game.md#the-second-round-after-a-real-phone).
+  No Android phone and no older phone measured.

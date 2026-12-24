@@ -1,6 +1,12 @@
 /**
  * What stands around the buildings: fences, driveways and pools in the suburbs, dumpsters in alleys,
  * containers in industry, crops on the land. And what an open lot is used for.
+ *
+ * A fence needs a reason, or the town is full of them:
+ * - it keeps people out: factories, building sites, junk and container yards.
+ * - it keeps something in: courts, playgrounds, farms, a churchyard.
+ * - it gives privacy: behind a house, one between two neighbours, and not at every house.
+ * Never at a shop, along a pavement or round a car park. Only behind the houses of the poor side it may.
  */
 import type { Design } from "./designs";
 import { band, type Extras, type Point } from "./extras";
@@ -128,13 +134,48 @@ export class Yard {
     front: "open" | "gate" | "shut",
     gateAt = 0,
     gate = 4,
-    /** Also along the other streets it lies at. Not where there are shops all round. */
-    streets = true,
+    /**
+     * Where it stands towards the neighbours. "all": round the whole lot, for what has to be shut off.
+     * "shared": one fence between two lots, put up by one of them. "none": only at the front.
+     */
+    sides: "all" | "shared" | "none" = "all",
   ) {
+    for (const { a, along, len, street, isFront, mine, piece } of this.edges(kind, half)) {
+      if (!isFront) {
+        if (sides === "all" || (sides === "shared" && (street || mine))) piece(0, len);
+      } else if (front === "shut") piece(0, len);
+      else if (front === "gate") {
+        const ua = a[0] * this.ux + a[1] * this.uy;
+        const middle = (gateAt - ua) / along;
+        piece(0, clamp(middle - gate, 0, len));
+        piece(clamp(middle + gate, 0, len), len);
+      }
+    }
+  }
+
+  /**
+   * A fence round the garden behind a building, for some privacy. What lies before its front stays open to the
+   * street, so there is never a fence before a shop next door. `streets`: also along a street at its side.
+   */
+  garden(kind: number, half: number, streets = true) {
+    const { walls: w } = this;
+    if (!w) return;
+    const from = w.v - w.depth / 2 + 1;
+    for (const { a, b, len, street, isFront, mine, piece } of this.edges(kind, half)) {
+      if (isFront || (street ? !streets : !mine)) continue;
+      const [va, vb] = [a, b].map(([x, y]) => y * this.ux - x * this.uy) as [number, number];
+      if (Math.max(va, vb) <= from) continue;
+      const at = va === vb ? 0 : clamp((from - va) / (vb - va), 0, 1) * len;
+      if (vb > va) piece(at, len);
+      else piece(0, va <= from ? 0 : vb >= from ? len : at);
+    }
+  }
+
+  /** The edges of the lot, each with a way to put up a piece of fence along it. */
+  private *edges(kind: number, half: number) {
     const { lot, e } = this;
     const n = lot.x.length;
     for (let i = 0; i < n; i++) {
-      if (!streets && lot.tag[i] !== ROAD.none) continue;
       const j = (i + 1) % n;
       const a: Point = [lot.x[i] as number, lot.y[i] as number];
       const b: Point = [lot.x[j] as number, lot.y[j] as number];
@@ -143,7 +184,7 @@ export class Yard {
       const ey = b[1] - a[1];
       const len = Math.sqrt(ex * ex + ey * ey);
       if (len < 1) continue;
-      // A bit inside the lot, so neighbours do not share a fence.
+      // A bit inside the lot, or it would stand on the pavement.
       const inX = (-ey / len) * (half + 0.15);
       const inY = (ex / len) * (half + 0.15);
       const piece = (s: number, t: number) => {
@@ -160,14 +201,9 @@ export class Yard {
       };
       const along = (ex * this.ux + ey * this.uy) / len;
       const isFront = v < e.v0 + (e.v1 - e.v0) * 0.12 && Math.abs(along) > 0.8;
-      if (!isFront) piece(0, len);
-      else if (front === "shut") piece(0, len);
-      else if (front === "gate") {
-        const ua = a[0] * this.ux + a[1] * this.uy;
-        const middle = (gateAt - ua) / along;
-        piece(0, clamp(middle - gate, 0, len));
-        piece(clamp(middle + gate, 0, len), len);
-      }
+      // The neighbour has the same edge the other way round, so of the two exactly one says yes.
+      const mine = Math.abs(ey) > len * 0.001 ? ey > 0 : ex < 0;
+      yield { a, b, len, along, isFront, mine, street: lot.tag[i] !== ROAD.none, piece };
     }
   }
 }
@@ -285,10 +321,10 @@ function home(y: Yard) {
   }
   const style = rng.next();
   // A thick hedge against the noise of the highway.
-  if (closed) y.fence(PATH.hedge, 0.9, "shut");
-  else if (style < 0.42) y.fence(PATH.fence, 0.18, "open");
-  else if (style < 0.68) y.fence(PATH.hedge, 0.55, "open");
-  else if (style < 0.86) y.fence(PATH.picket, 0.16, "gate", garage, 3.2);
+  if (closed) y.fence(PATH.hedge, 0.9, "shut", 0, 0, "none");
+  else if (style < 0.28) y.garden(PATH.boards, 0.18);
+  else if (style < 0.46) y.garden(PATH.hedge, 0.55);
+  else if (style < 0.54) y.fence(PATH.picket, 0.16, "gate", garage, 3.2, "shared");
   const back = y.back;
   const room = back[3] - back[2];
   if (room < 6) return;
@@ -332,10 +368,13 @@ function estate(y: Yard) {
   const { rng, e } = y;
   const w = y.walls as Walls;
   const front = w.v - w.depth / 2;
-  if (y.closed) y.fence(PATH.hedge, 0.9, "shut");
+  if (y.closed) y.fence(PATH.hedge, 0.9, "shut", 0, 0, "none");
   else {
     drive(y, w.u, 2.6, PATH.paved, front + 0.3);
-    y.fence(rng.next() < 0.75 ? PATH.hedge : PATH.fence, 0.7, "gate", w.u, 3.6);
+    const style = rng.next();
+    if (style < 0.42) y.fence(PATH.hedge, 0.7, "gate", w.u, 3.6, "shared");
+    else if (style < 0.62) y.garden(PATH.hedge, 0.55);
+    else if (style < 0.72) y.garden(PATH.boards, 0.18);
     for (const s of [-4, 4]) {
       if (y.inside(w.u + s, front - 1.6, 1)) y.put("planter", w.u + s, front - 1.6);
     }
@@ -352,7 +391,7 @@ function backyard(y: Yard) {
   const back = y.back;
   if (back[3] - back[2] < 4) return;
   // At a corner there are shops round the side too, so no fence along that street.
-  if (rng.next() < 0.45) y.fence(PATH.fence, 0.15, "open", 0, 0, false);
+  if (rng.next() < 0.3) y.garden(PATH.fence, 0.15, false);
   const things: [SpotName, number, number][] = [
     ["dumpster", 1.8, 0.5],
     ["trash", 1, 0.75],
@@ -417,8 +456,6 @@ function tradePark(y: Yard) {
   const front = w.v - w.depth / 2;
   y.ground([e.u0, e.u1, e.v0, front + 0.5], PATH.lot);
   y.ground([w.u - w.width / 2, w.u + w.width / 2, front - 3.6, front + 0.2], PATH.paved);
-  // Only what lies behind it is closed off, and never a side with a street.
-  y.fence(PATH.fence, 0.2, "open", 0, 0, false);
   if (front - e.v0 > 3.6 + PARKING.place + 2) bays(y, front - 3.8 - PARKING.place / 2, 1.5);
   if (rng.next() < 0.5) y.drop("dumpster", 1.8, y.back, 0);
   for (let i = rng.int(4); i > 0; i--) y.drop("pallet", 1.3, y.back);
@@ -441,7 +478,7 @@ function works(y: Yard, design: Design) {
   if (design.parts.some((p) => p.shop)) return tradePark(y);
   const { rng, e } = y;
   const w = y.walls as Walls;
-  y.fence(PATH.fence, 0.2, "gate", w.u, 6);
+  y.fence(PATH.fence, 0.2, "gate", w.u, 6, "shared");
   const front = w.v - w.depth / 2;
   const rear = w.v + w.depth / 2;
   // From the gate over the yard before the hall, and beside it where that is wide enough. All of it stays
@@ -651,7 +688,6 @@ function carPark(y: Yard, room: Walls | null) {
     y.put("lamp", r.u - width / 2 - 0.8, v0 + PARKING.row / 2, 1);
     y.put("lamp", r.u + width / 2 + 0.8, v0 + PARKING.row / 2, 3);
   }
-  y.fence(PATH.hedge, 0.5, "gate", r.u, 4);
 }
 
 function buildingSite(y: Yard, room: Walls | null) {
@@ -664,9 +700,9 @@ function buildingSite(y: Yard, room: Walls | null) {
   const v = r.v + r.depth * 0.12;
   y.ground([r.u - w, r.u + w, v - d, v + d], PATH.lot);
   for (const s of [-1, 0, 1]) {
-    y.ground([r.u + s * w - 0.3, r.u + s * w + 0.3, v - d, v + d], PATH.fence);
+    y.ground([r.u + s * w - 0.3, r.u + s * w + 0.3, v - d, v + d], PATH.paved);
   }
-  y.ground([r.u - w, r.u + w, v - 0.3, v + 0.3], PATH.fence);
+  y.ground([r.u - w, r.u + w, v - 0.3, v + 0.3], PATH.paved);
   for (const s of [-0.6, 0, 0.6]) y.keep(r.u + s * w, v, d + 1);
   y.put("crane", r.u - w - 2.5, v - d);
   y.keep(r.u - w - 2.5, v - d, 2.5);
@@ -858,6 +894,8 @@ function filling(y: Yard, room: Walls | null) {
   y.put("canopy", r.u, r.v);
   y.keep(r.u, r.v, 9);
   y.drop("kiosk", 3, [r.u - r.width / 2, r.u + r.width / 2, r.v + 6, r.v + r.depth / 2], 0);
+  // It brings new petrol, more often than anybody can be thirsty.
+  if (y.rng.next() < 0.7) y.drop("petroltruck", 4.6, areaOf(r));
   y.drop("car", 2.8, areaOf(r));
   y.drop("wheelie", 0.8, areaOf(r));
   y.drop("tyres", 1.2, areaOf(r));
@@ -872,7 +910,7 @@ function cropField(y: Yard) {
     const u = e.u0 + 4 + i * long;
     y.ground([u, u + long - 3, e.v0 + 4, e.v1 - 4], kinds[rng.int(3)] as number);
   }
-  if (rng.next() < 0.6) y.fence(PATH.picket, 0.14, "gate", (e.u0 + e.u1) / 2, 4);
+  if (rng.next() < 0.25) y.fence(PATH.picket, 0.14, "gate", (e.u0 + e.u1) / 2, 4, "shared");
   for (let i = rng.int(7); i > 0; i--) y.drop("bales", 1.6, y.whole);
   if (rng.next() < 0.3) y.drop("tractor", 2.6, y.whole);
 }

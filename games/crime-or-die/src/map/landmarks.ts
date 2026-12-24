@@ -6,6 +6,7 @@ import type { Raise } from "./airport";
 import { blob, circle, type Extras, type Point, rounded } from "./extras";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { type Box, extent, holds, inset, type Poly, tightBox } from "./poly";
+import { edgePoint, type RingLook, ringFence } from "./ringfence";
 import type { LandmarkName } from "./themes";
 import { PARKING, PATH, SPORT, SPOT, type SpotName } from "./types";
 
@@ -223,6 +224,15 @@ export class Plot {
       this.put(name, cos(angle) * r, sin(angle) * r, (angle / TAU) * 4 + turn);
     }
   }
+  /** Where the block ends when you go from the middle in this direction. */
+  way(a: number, b: number): Point {
+    const [x, y] = this.at(a, b);
+    return edgePoint(this.land, this.x, this.y, x - this.x, y - this.y);
+  }
+  /** A fence round the whole block, with one gate: in the direction of (a, b) from the middle. */
+  enclose(look: RingLook, a: number, b: number, gap: number) {
+    ringFence(this.out, this.land, [this.way(a, b)], gap, look);
+  }
   /** Lamps, benches and trees along the edge of a paved plot. */
   edge(trees = 0.6) {
     const line = inset(this.land, () => 3.5);
@@ -245,6 +255,9 @@ export class Plot {
     }
   }
 }
+
+/** Which corner of the quarry its first ramp starts at. */
+const FIRST_RAMP = 4;
 
 type Layout = (p: Plot) => void;
 const LAYOUTS: Record<LandmarkName, Layout> = {
@@ -354,13 +367,9 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       for (let b = -p.side + 6; b < p.side - 4; b += 8) p.put("tree", s * (p.half - 5), b);
       p.put("car", s * 5, -p.side * 0.8, 1);
     }
-    const edge = inset(p.land, () => 1.4);
-    p.out.stroke(
-      edge.x.map((x, i): Point => [x, edge.y[i] as number]),
-      true,
-      0.8,
-      PATH.hedge,
-    );
+    // The drive goes on to the street, through the only gap in the hedge.
+    p.out.stroke([p.at(0, 2 - p.side), p.way(0, -1)], false, 3.5, PATH.paved);
+    p.enclose({ kind: PATH.hedge, half: 0.8, off: 1.4 }, 0, -1, 5);
   },
   library: (p) => {
     p.floor(PATH.clearing);
@@ -472,6 +481,8 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       Math.min(22, p.side * 0.8),
       8,
     );
+    // Nothing lies behind the gate.
+    p.keep(0, -p.side * 0.6, 8, p.side * 0.8);
     for (let k = 0; k < (p.half * p.side) / 60; k++) {
       const roll = p.rng.next();
       p.put(
@@ -481,13 +492,7 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
         p.rng.int(4),
       );
     }
-    const wall = inset(p.land, () => 1);
-    p.out.stroke(
-      wall.x.map((x, i): Point => [x, wall.y[i] as number]),
-      true,
-      0.2,
-      PATH.fence,
-    );
+    p.enclose({ kind: PATH.fence, half: 0.2, off: 1 }, 0, -1, 5);
   },
   bandstand: (p) => {
     p.floor(PATH.clearing);
@@ -556,10 +561,13 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
     p.floor(PATH.dirt);
     const [w, d] = [p.half * 0.7, p.side * 0.5];
     p.rect(-w, w, -d, d, PATH.lot);
-    for (let a = -w; a <= w; a += w / 3) p.rect(a - 0.4, a + 0.4, -d, d, PATH.fence);
-    p.rect(-w, w, -0.4, 0.4, PATH.fence);
+    // The foundation: strips of concrete to drive over, not fences.
+    for (let a = -w; a <= w; a += w / 3) p.rect(a - 0.4, a + 0.4, -d, d, PATH.paved);
+    p.rect(-w, w, -0.4, 0.4, PATH.paved);
     p.put("crane", -w - 5, d * 0.4);
     p.put("crane", w * 0.5, -d - 5);
+    // Nothing lies behind the gate.
+    p.keep(0, -(p.side + d) / 2, 8, p.side - d);
     for (let k = 0; k < 3; k++)
       p.put("gravel", p.rng.range(-p.half + 14, p.half - 14), p.side - 9, 0, 0, 7);
     for (let k = 0; k < 18; k++) {
@@ -576,13 +584,7 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
         3,
       );
     }
-    const wall = inset(p.land, () => 0.8);
-    p.out.stroke(
-      wall.x.map((x, i): Point => [x, wall.y[i] as number]),
-      true,
-      0.25,
-      PATH.fence,
-    );
+    p.enclose({ kind: PATH.fence, half: 0.25, off: 0.8 }, 0, -1, 5);
   },
   racecourse: (p) => {
     p.floor(PATH.grass);
@@ -804,7 +806,7 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
         );
       });
       // A ramp down for trucks, each time a bit further round.
-      const turn = 4 + k * 7;
+      const turn = FIRST_RAMP + k * 7;
       const t = (turn / corners) * TAU;
       const spot = (part: number, off: number): Point => {
         const [c, s] = [cos(t), sin(t)];
@@ -830,13 +832,9 @@ const LAYOUTS: Record<LandmarkName, Layout> = {
       if (level < levels && name === "gravel") continue;
       p.put(name, cos(t) * r * part * squeeze, sin(t) * r * part, p.rng.int(4), -level * deep, 3);
     }
-    const wall = inset(p.land, () => 2);
-    p.out.stroke(
-      wall.x.map((x, i): Point => [x, wall.y[i] as number]),
-      true,
-      0.2,
-      PATH.fence,
-    );
+    // Open where the first ramp goes down.
+    const gate = (FIRST_RAMP / corners) * TAU;
+    p.enclose({ kind: PATH.fence, half: 0.2, off: 2 }, cos(gate), sin(gate), 8);
   },
 };
 

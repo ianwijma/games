@@ -2,7 +2,7 @@
 // Run `npm run map -w @games/crime-or-die -- help`.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
@@ -23,6 +23,8 @@ Commands
   link                 The same map as a link for the page, and as a command. Works both ways.
   check                Looks for mistakes on many maps: overlaps, things inside walls, empty land.
   browsers             Is the map the same in Chromium, Firefox and WebKit?
+  level save <file>    Keeps this map as a level file, that never changes. --name: what it is called.
+  level info <file>    What is in a level file, and whether its settings still give the same map.
   settings [words]     Every setting with its range.
   guide                A web page about this tool, with a builder for commands and links.
 
@@ -35,6 +37,7 @@ Which map
   --preset <name>      A built-in preset, or --preset-file <file> for an exported one.
   --link <link>        A link from the page, whole or from the "?". Its spot is used when you name
                        no place. You can also paste the link as a loose word.
+  --level <file>       The map in a level file: for shot, tour, places, info and score.
   --<setting> <value>  Any setting by its full name, the same name as in the link:
                        ?island-count=4&time-of-day=12 is --island-count 4 --time-of-day 12.
 
@@ -72,9 +75,12 @@ for (let i = 0; i < args.length; i++) {
   else flags[args[i].slice(2)] = args[++i];
 }
 const [command = "help", ...rest] = words;
-const OWN = "as height size columns each only by out seeds from site preset preset-file link".split(
-  " ",
-);
+const OWN =
+  "as height size columns each only by out seeds from site preset preset-file link level name".split(
+    " ",
+  );
+/** The commands that can look at a level. The others make maps of their own. */
+const WITH_LEVEL = ["shot", "tour", "places", "info", "score"];
 
 function fail(why) {
   console.error(why);
@@ -125,6 +131,36 @@ function readSettings() {
 }
 
 const { settings, spot } = readSettings();
+/** A path as it was typed: npm starts this script in the folder of the game. */
+const fromHere = (path) => resolve(process.env.INIT_CWD ?? process.cwd(), String(path));
+/** Only what decides the map. */
+const mapPart = (all) => Object.fromEntries(cod.MAP_SETTINGS.map((s) => [s.name, all[s.name]]));
+
+async function readLevel(file) {
+  const path = fromHere(file);
+  if (!existsSync(path)) fail(`There is no file ${path}`);
+  const bytes = readFileSync(path);
+  try {
+    return { ...(await cod.openLevel(bytes)), bytes };
+  } catch (error) {
+    return fail(`${path}\n${error.message}`);
+  }
+}
+async function givenLevel() {
+  if (flags.level === undefined) return null;
+  if (!WITH_LEVEL.includes(command)) {
+    fail(`"${command}" does not take a level. These do: ${WITH_LEVEL.join(", ")}.`);
+  }
+  if (flags.level === true) fail("Which file? --level my-city.codmap");
+  const map = cod.MAP_SETTINGS.map((s) => s.name);
+  const other = [...map, "preset", "preset-file", "link", "seeds"].filter((name) => name in flags);
+  if (other.length > 0) fail(`A level is one finished map. Leave out --${other.join(", --")}.`);
+  return readLevel(flags.level);
+}
+const level = await givenLevel();
+if (level) Object.assign(settings, mapPart(level.settings));
+/** The map that all of this is about. */
+const theCity = () => level?.city ?? cod.makeCity(settings);
 const [width, height] = String(flags.size ?? "640x400")
   .split("x")
   .map(Number);
@@ -133,8 +169,7 @@ const outDir = join(homedir(), ".cache", "crime-map");
 
 function outFile(name) {
   const wanted = flags.out && String(flags.out);
-  const path = wanted?.endsWith(".png") ? wanted : join(wanted ?? outDir, `${name}.png`);
-  const file = isAbsolute(path) ? path : resolve(process.env.INIT_CWD ?? process.cwd(), path);
+  const file = fromHere(wanted?.endsWith(".png") ? wanted : join(wanted ?? outDir, `${name}.png`));
   mkdirSync(dirname(file), { recursive: true });
   return file;
 }
@@ -153,6 +188,14 @@ const linkTo = (c) =>
     },
     { changedOnly: true },
   );
+/** What differs from the normal settings, the way you type it. */
+function asOptions(all) {
+  const quote = (v) => (/^[\w.-]+$/.test(String(v)) ? v : `"${v}"`);
+  return Object.entries(all)
+    .filter(([name, v]) => v !== cod.findSetting(name).value)
+    .map(([name, v]) => `--${name} ${v === true ? "yes" : v === false ? "no" : quote(v)}`)
+    .join(" ");
+}
 const label = (kind, c) =>
   `${kind}   ${Math.round(c.x)}, ${Math.round(c.y)}, ${Math.round(c.height)}`;
 
@@ -187,7 +230,12 @@ async function openPage(name = "chromium") {
   return { browser, page };
 }
 const load = (page) =>
-  page.evaluate(([s, w, h]) => window.cod.load(s, w, h), [settings, width, height]);
+  level
+    ? page.evaluate(
+        ([file, s, w, h]) => window.cod.open(file, s, w, h),
+        [level.bytes.toString("base64"), settings, width, height],
+      )
+    : page.evaluate(([s, w, h]) => window.cod.load(s, w, h), [settings, width, height]);
 
 /** "street:downtown#2", "300,-200,180" or "all" as a camera with a label. */
 function whereIs(text, places) {
@@ -238,10 +286,11 @@ const commands = {
 
   info() {
     const start = performance.now();
-    const city = cod.makeCity(settings);
+    const city = theCity();
     const ms = performance.now() - start;
     const sum = (pick) => city.islands.reduce((n, i) => n + pick(i), 0);
-    console.log(`code ${city.code}, made in ${ms.toFixed(0)} ms`);
+    const from = level ? `from the level ${level.name}` : `made in ${ms.toFixed(0)} ms`;
+    console.log(`code ${city.code}, ${from}`);
     console.log(`${city.islands.length} islands, ${city.bridges.length} bridges`);
     console.log(
       `${sum((i) => i.blocks.kind.length)} blocks, ${sum((i) => i.lots.kind.length)} lots`,
@@ -267,7 +316,8 @@ const commands = {
       const n = sum((i) => i.spotKind.filter((k) => k === kind).length);
       if (n > 0) console.log(`  ${name.padEnd(14)} ${n}`);
     }
-    console.log(linkTo({ x: 0, y: 0, height: 0 }));
+    // A link makes a map from settings, and a level does not follow those.
+    if (!level) console.log(linkTo({ x: 0, y: 0, height: 0 }));
   },
 
   score() {
@@ -277,7 +327,7 @@ const commands = {
     let slowest = 0;
     for (let i = from; i < from + count; i++) {
       const s = count > 1 ? { ...settings, seed: `score-${i}` } : settings;
-      const city = cod.makeCity(s);
+      const city = count > 1 ? cod.makeCity(s) : theCity();
       const start = performance.now();
       all.push(cod.scoreMap(city, s));
       slowest = Math.max(slowest, performance.now() - start);
@@ -347,18 +397,39 @@ const commands = {
   },
 
   link() {
-    const changed = Object.entries(settings).filter(([k, v]) => v !== cod.findSetting(k).value);
     const c = spot ?? { x: 0, y: 0, height: 0 };
     console.log(`Page      /crime-or-die/map/${linkTo(c)}`);
-    const quote = (v) => (/^[\w.-]+$/.test(String(v)) ? v : `"${v}"`);
-    const words = changed.map(
-      ([k, v]) => `--${k} ${v === true ? "yes" : v === false ? "no" : quote(v)}`,
-    );
-    console.log(`Command   npm run map -w @games/crime-or-die -- tour ${words.join(" ")}`);
+    console.log(`Command   npm run map -w @games/crime-or-die -- tour ${asOptions(settings)}`);
+  },
+
+  async level() {
+    const [what, file] = rest;
+    if (!["save", "info"].includes(what) || !file) fail("level save <file>, or level info <file>");
+    const size = (bytes) => `${(bytes.length / 1e6).toFixed(2)} MB`;
+    if (what === "save") {
+      const path = fromHere(file.endsWith(".codmap") ? file : `${file}.codmap`);
+      const name = String(flags.name ?? basename(path, ".codmap"));
+      const city = cod.makeCity(settings);
+      const bytes = await cod.packLevel(city, { name, settings: mapPart(settings) });
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, bytes);
+      console.log(`${name}, code ${city.code}, ${size(bytes)}\n${path}`);
+      return;
+    }
+    const start = performance.now();
+    const { name, code, generator, city, bytes, ...saved } = await readLevel(file);
+    const ms = performance.now() - start;
+    const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
+    const now = cod.makeCity({ ...cod.defaults(), ...saved.settings }).code;
+    console.log(`${name}, code ${code}, ${size(bytes)}, opened in ${ms.toFixed(0)} ms`);
+    console.log(`${city.islands.length} islands, ${buildings} buildings`);
+    console.log(`Made by generator ${generator}. This is generator ${cod.GENERATOR_VERSION}.`);
+    console.log(`Its settings ${now === code ? "still give the same map" : `now give ${now}`}.`);
+    console.log(`Settings  ${asOptions(saved.settings) || "all as normal"}`);
   },
 
   places() {
-    const places = cod.allPlaces(cod.makeCity(settings));
+    const places = cod.allPlaces(theCity());
     if (rest.length === 0) {
       const count = new Map();
       for (const p of places) count.set(p.kind, (count.get(p.kind) ?? 0) + 1);
@@ -370,14 +441,13 @@ const commands = {
       .slice(0, Number(flags.each ?? 5))
       .forEach((p, i) => {
         const c = { x: p.x, y: p.y, height: p.height ?? eyes };
-        console.log(
-          `${rest[0]}#${i + 1}  ${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.height)}  ${linkTo(c)}`,
-        );
+        const where = `${Math.round(c.x)},${Math.round(c.y)},${Math.round(c.height)}`;
+        console.log(`${rest[0]}#${i + 1}  ${where}${level ? "" : `  ${linkTo(c)}`}`);
       });
   },
 
   async shot() {
-    const places = cod.allPlaces(cod.makeCity(settings));
+    const places = cod.allPlaces(theCity());
     const wanted = rest.length > 0 ? rest.map((w) => whereIs(w, places)) : [];
     if (wanted.length === 0) {
       wanted.push(spot ? { label: "spot", camera: spot } : whereIs("all", places));
@@ -393,7 +463,7 @@ const commands = {
   },
 
   async tour() {
-    const pictures = tourPictures(cod.allPlaces(cod.makeCity(settings)));
+    const pictures = tourPictures(cod.allPlaces(theCity()));
     const { browser, page } = await openPage();
     const code = await load(page);
     const columns = Number(flags.columns ?? 3);

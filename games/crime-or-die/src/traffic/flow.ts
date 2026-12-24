@@ -19,7 +19,17 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { type City, Finder, hash, Rng, ROAD, unit, type ZoneName } from "../map/index";
+import {
+  type City,
+  type Finder,
+  finderOf,
+  finish,
+  hash,
+  Rng,
+  ROAD,
+  unit,
+  type ZoneName,
+} from "../map/index";
 import { Carts } from "../shops/carts";
 import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
@@ -40,6 +50,23 @@ export interface Area {
   y0: number;
   x1: number;
   y1: number;
+}
+/** Whether a spot lies in one of these, or so many metres beside it. */
+export const within = (list: readonly Area[], x: number, y: number, more = 0): boolean =>
+  list.some((a) => x > a.x0 - more && x < a.x1 + more && y > a.y0 - more && y < a.y1 + more);
+/** The same areas, so many metres bigger on every side. */
+export const wider = (list: readonly Area[], more: number): Area[] =>
+  list.map(({ x0, y0, x1, y1 }) => ({
+    x0: x0 - more,
+    y0: y0 - more,
+    x1: x1 + more,
+    y1: y1 + more,
+  }));
+/** What a search gives for all of them together, everything once. */
+export function together<T>(list: readonly Area[], find: (a: Area) => Iterable<T>): T[] {
+  const [first] = list;
+  if (first && list.length === 1) return [...find(first)];
+  return [...new Set(list.flatMap((a) => [...find(a)]))];
 }
 
 interface Phase {
@@ -180,6 +207,12 @@ export class Body implements Mover {
   }
 }
 
+/** One leg of a tram or bus line, with the junctions it comes over. */
+interface Way {
+  line: Line;
+  crossings: Crossing[];
+}
+
 /** Below zero, so it is never the number of a car. */
 const busId = (service: number, number: number) => -(service * 1000 + number + 1);
 
@@ -232,9 +265,10 @@ export class Flow {
   walkers = 0;
   hour = 12;
   others: Obstacle[] = [];
-  area: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
-  /** What somebody sees: nobody appears or goes in there. */
-  view: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  /** Where everything drives: round everybody who plays. */
+  area: readonly Area[] = [];
+  /** What they see: nobody appears or goes in there. */
+  view: readonly Area[] = [];
   private near: Stretch[] = [];
   private known = new Set<number>();
   private wanted = 0;
@@ -245,11 +279,21 @@ export class Flow {
   private readonly out = new Set<number>();
   private readonly gone = new Map<number, number>();
   private readonly memory = new Map<number, { b: Body; until: number }>();
+  /**
+   * Says that this picture had enough work. Then the cars of roads that just came near, and the trams and
+   * buses there, come a moment later. Who draws sets it. Without it everything comes at once: the town of a
+   * room runs in a worker, with no picture to hold up.
+   */
+  enough: () => boolean = () => false;
+  /** Roads that came near and have no cars yet, with the part of the area that took part already. */
+  private due = new Map<Stretch, readonly Area[] | null>();
   /** What is worked out bit by bit before somebody needs it. */
   private soon: Stretch[] = [];
-  private readonly lines: [Service, number][];
+  private chores: Generator<void> | null = null;
+  /** Trams and buses whose way over the junctions is not worked out yet. */
+  protected readonly lines: [Service, number][];
   private readonly zones = new Map<number, ZoneName | "highway">();
-  private readonly ways = new Map<string, { line: Line; crossings: Crossing[] }>();
+  private readonly ways = new Map<string, Way>();
   private readonly spot: Dot = { x: 0, y: 0 };
   private ticks = 0;
 
@@ -258,7 +302,7 @@ export class Flow {
     private readonly services: Service[] = [],
   ) {
     this.roads = new Roads(city);
-    this.finder = new Finder(city);
+    this.finder = finderOf(city);
     this.seed = hash(city.thingSeed, 90, 1, 1);
     this.rng = new Rng(this.seed, 91);
     this.people = new People(this);
@@ -291,19 +335,36 @@ export class Flow {
     this.freight.clear();
     this.crowd.clear();
     this.known.clear();
+    this.due.clear();
     this.near = [];
     this.memory.clear();
-    this.area = { x0: 0, y0: 0, x1: 0, y1: 0 };
+    this.area = [];
   }
 
-  /** Brings everything to this moment, for what lies in and round `view`. */
-  advance(now: number, view: Area) {
+  /** Brings everything to this moment, for what lies in and round `view`: one for everybody who plays. */
+  advance(now: number, view: Area | readonly Area[]) {
     this.time = now;
     if (!(now - this.now < GAP && now >= this.now - TICK)) this.reset(now);
-    this.view = view;
+    this.view = "x0" in view ? [view] : view;
     this.look();
+    this.bringCars();
+    this.people.bring();
     this.prepare();
     while (this.now + TICK <= now) this.step();
+  }
+
+  /**
+   * Does one bit of what somebody needs later: the ways of trams and buses, the rounds of boats and tractors,
+   * and the work in the yards. What comes out is the same whenever it happens. False when nothing is left.
+   */
+  ahead(): boolean {
+    this.chores ??= this.work();
+    return this.chores.next().done !== true;
+  }
+  private *work(): Generator<void> {
+    for (let line = this.lines.pop(); line; line = this.lines.pop()) yield* this.layWay(...line);
+    yield* this.rounds.work();
+    yield* this.works.work();
   }
 
   /** From 0 to 1: how far the moment you look at lies between the last two steps. */
@@ -325,6 +386,25 @@ export class Flow {
     this.bodies = this.bodies.filter((o) => o !== b);
   }
 
+  /** Everything that was taken and does not drive again yet, with until when: for a save. */
+  away(): [id: number, until: number][] {
+    return [...this.gone].filter(([, until]) => until > this.now);
+  }
+  /** The same from a save, or each of them would be there twice. */
+  keepAway(list: readonly (readonly [id: number, until: number])[]) {
+    for (const [id, until] of list) this.gone.set(id, until);
+  }
+
+  /** The buses of the timetable that are not there now. */
+  stolen(): { service: number; number: number }[] {
+    const out: { service: number; number: number }[] = [];
+    for (const [id, until] of this.gone) {
+      // Below zero are only buses, and what was sent out with a siren: that has no timetable.
+      if (id >= 0 || id < -1e8 || until <= this.now) continue;
+      out.push({ service: Math.floor((-id - 1) / 1000), number: (-id - 1) % 1000 });
+    }
+    return out;
+  }
   /** Whether a bus of the timetable is not there, because somebody drove off with it. */
   missing(service: number, number: number): boolean {
     return (this.gone.get(busId(service, number)) ?? 0) > this.now;
@@ -332,18 +412,22 @@ export class Flow {
 
   /** Which roads take part now. New ones get their cars at once. */
   private look() {
-    const { view: v, area: a } = this;
-    const want = { x0: v.x0 - ROUND, y0: v.y0 - ROUND, x1: v.x1 + ROUND, y1: v.y1 + ROUND };
-    const off = Math.max(
-      Math.abs(want.x0 - a.x0),
-      Math.abs(want.y0 - a.y0),
-      Math.abs(want.x1 - a.x1),
-      Math.abs(want.y1 - a.y1),
-    );
-    if (off < ROUND / 3) return;
-    const before = a;
+    const before = this.area;
+    const want = wider(this.view, ROUND);
+    const stays = want.every((w, i) => {
+      const a = before[i];
+      if (!a) return false;
+      const [across, down] = [
+        Math.max(Math.abs(w.x0 - a.x0), Math.abs(w.x1 - a.x1)),
+        Math.max(Math.abs(w.y0 - a.y0), Math.abs(w.y1 - a.y1)),
+      ];
+      return Math.max(across, down) < ROUND / 3;
+    });
+    if (stays && want.length === before.length) return;
     this.area = want;
-    this.near = this.roads.stretchesIn(want.x0, want.y0, want.x1, want.y1);
+    const roadsIn = (list: readonly Area[]) =>
+      together(list, (a) => this.roads.stretchesIn(a.x0, a.y0, a.x1, a.y1));
+    this.near = roadsIn(want);
     const known = new Set(this.near.map((s) => s.id));
     this.bodies = this.bodies.filter((b) => this.keep(b));
     this.mark();
@@ -352,17 +436,27 @@ export class Flow {
     this.wanted = 0;
     // In a fixed order, so it does not matter from where you came.
     this.near.sort((p, q) => p.id - q.id);
+    const due: Flow["due"] = new Map();
     for (const s of this.near) {
       this.wanted += (s.line.long / 1000) * this.cars * (BUSY[s.road] as number);
       // Of a long road only a part lay in the area. The rest gets its cars when you come there.
-      this.populate(s, this.known.has(s.id) ? before : null);
+      const waits = this.due.get(s);
+      due.set(s, waits === undefined ? (this.known.has(s.id) ? before : null) : waits);
     }
+    this.due = due;
     this.known = known;
+    this.bringCars();
     this.people.look();
-    const more = AHEAD;
-    this.soon = this.roads
-      .stretchesIn(want.x0 - more, want.y0 - more, want.x1 + more, want.y1 + more)
-      .filter((s) => !known.has(s.id));
+    this.soon = roadsIn(wider(want, AHEAD)).filter((s) => !known.has(s.id));
+  }
+
+  /** The roads that came near get their cars: all of them, or as many as there is time for now. */
+  private bringCars() {
+    for (const [s, before] of this.due) {
+      this.due.delete(s);
+      this.populate(s, before);
+      if (this.enough()) return;
+    }
   }
 
   /**
@@ -370,6 +464,7 @@ export class Flow {
    * just outside the area. Otherwise it would all come at once, and you would feel a hiccup.
    */
   private prepare() {
+    if (this.enough()) return;
     const line = this.lines.pop();
     if (line) this.wayOf(...line);
     for (let k = 0; k < 2; k++) {
@@ -385,11 +480,11 @@ export class Flow {
   private recall() {
     for (const [id, m] of this.memory) {
       if (m.until < this.now) this.memory.delete(id);
-      else if (this.inside(m.b.x, m.b.y, this.area) && !this.out.has(id)) {
+      else if (within(this.area, m.b.x, m.b.y) && !this.out.has(id)) {
         this.memory.delete(id);
         const { b } = m;
         const { spot } = this;
-        let free = !this.inside(b.x, b.y, this.view, 4);
+        let free = !within(this.view, b.x, b.y, 4);
         for (let d = -b.long / 2; d <= b.long / 2 && free; d += 1.5) {
           b.locate(b.s + d, spot);
           if (this.crowd.hit(spot.x, spot.y, 1.1, () => false, b.h)) free = false;
@@ -406,12 +501,8 @@ export class Flow {
     }
   }
 
-  private inside(x: number, y: number, a: Area, more = 0): boolean {
-    return x > a.x0 - more && x < a.x1 + more && y > a.y0 - more && y < a.y1 + more;
-  }
-
   private keep(b: Body): boolean {
-    if (this.inside(b.x, b.y, this.area, 40)) return true;
+    if (within(this.area, b.x, b.y, 40)) return true;
     if (b.car && b.id >= 0) this.memory.set(b.id, { b, until: this.now + REMEMBER });
     this.drop(b);
     return false;
@@ -432,7 +523,7 @@ export class Flow {
       this.fill();
     }
     for (const b of this.bodies) this.drive(b);
-    if (this.bodies.some((b) => !this.inside(b.x, b.y, this.area, 40))) {
+    if (this.bodies.some((b) => !within(this.area, b.x, b.y, 40))) {
       this.bodies = this.bodies.filter((b) => this.keep(b));
     }
     this.people.step();
@@ -451,9 +542,7 @@ export class Flow {
   unseen(lane: Lane, s: number, long: number): boolean {
     const { spot } = this;
     lane.line.locate(s, spot);
-    if (!this.inside(spot.x, spot.y, this.area) || this.inside(spot.x, spot.y, this.view, 12)) {
-      return false;
-    }
+    if (!within(this.area, spot.x, spot.y) || within(this.view, spot.x, spot.y, 12)) return false;
     for (let d = -long / 2 - 3; d <= long / 2 + 5; d += 1.5) {
       lane.line.locate(s + d, spot);
       if (this.crowd.hit(spot.x, spot.y, 1.2, () => false)) return false;
@@ -580,7 +669,7 @@ export class Flow {
     const reach = Math.min(90, Math.max(9, v * 1.6 + (v * v) / (2 * brake) + 7));
     // Looking far ahead is most of the work, so it does not happen in every step: less often out of
     // sight, but always when somebody is close.
-    const often = this.inside(b.x, b.y, this.view, 10) ? 2 : 4;
+    const often = within(this.view, b.x, b.y, 10) ? 2 : 4;
     const again = b.gap < 14 || (this.ticks + b.id) % often === 0 || !b.car;
     const ahead = again
       ? this.scan(b, nose, nose + reach)
@@ -750,7 +839,7 @@ export class Flow {
   }
 
   /** All cars that belong on a stretch, where they are at this moment. */
-  private populate(s: Stretch, before: Area | null) {
+  private populate(s: Stretch, before: readonly Area[] | null) {
     for (const way of [1, -1] as const) {
       for (const lane of this.roads.lanesOf(s, way)) {
         const places = Math.floor((lane.line.long + PLACE / 2) / PLACE);
@@ -763,7 +852,12 @@ export class Flow {
    * The car of one place in a lane, when there is one. `hidden`: only where nobody sees it appear.
    * `before`: the part that took part already, where nobody comes new.
    */
-  private enter(lane: Lane, place: number, hidden: boolean, before: Area | null = null): boolean {
+  private enter(
+    lane: Lane,
+    place: number,
+    hidden: boolean,
+    before: readonly Area[] | null = null,
+  ): boolean {
     const { stretch, line } = lane;
     if (line.long < 14 || this.bodies.length >= MOST_CARS) return false;
     const id = ((stretch.id * 2 + (lane.way > 0 ? 0 : 1)) * 8 + lane.index) * 64 + (place & 63);
@@ -787,9 +881,9 @@ export class Flow {
     const s = 5 + at;
     const { spot } = this;
     line.locate(s, spot);
-    if (!this.inside(spot.x, spot.y, this.area)) return false;
-    if (before && this.inside(spot.x, spot.y, before)) return false;
-    if (hidden && this.inside(spot.x, spot.y, this.view, 14)) return false;
+    if (!within(this.area, spot.x, spot.y)) return false;
+    if (before && within(before, spot.x, spot.y)) return false;
+    if (hidden && within(this.view, spot.x, spot.y, 14)) return false;
     for (let d = -long / 2 - 4; d <= long / 2 + 6; d += 1.5) {
       line.locate(s + d, spot);
       if (this.crowd.hit(spot.x, spot.y, 1.2, () => false, line.highAt(s + d))) return false;
@@ -831,7 +925,7 @@ export class Flow {
     let spare = cars.length - want * 1.15;
     for (const b of cars) {
       if ((spare <= 0 && b.still < 45) || b.stop !== null) continue;
-      if (this.inside(b.x, b.y, this.view, 14)) continue;
+      if (within(this.view, b.x, b.y, 14)) continue;
       this.drop(b);
       this.bodies.splice(this.bodies.indexOf(b), 1);
       spare--;
@@ -905,8 +999,10 @@ export class Flow {
         if (this.live.has(`${service.id}:${number}`) || this.missing(service.id, number)) continue;
         const place = service.place(number, this.now);
         const spot = place && service.legs[place.leg]?.spot(place.at);
-        if (!spot || !this.inside(spot[0] as number, spot[1] as number, this.area)) continue;
+        if (!spot || !within(this.area, spot[0] as number, spot[1] as number)) continue;
         this.launch(service, number, place);
+        // The others go on by the timetable, and come next time.
+        if (this.enough()) return;
       }
     }
   }
@@ -952,11 +1048,13 @@ export class Flow {
     this.put(b);
   }
 
-  /** The junctions of a leg, in order. For a ring they go on after the end. */
-  private wayOf(service: Service, leg: number): { line: Line; crossings: Crossing[] } {
+  private wayOf(service: Service, leg: number): Way {
+    return this.ways.get(`${service.id}:${leg}`) ?? finish(this.layWay(service, leg));
+  }
+
+  /** The junctions of a leg, in order. For a ring they go on after the end. In small bites: it is a lot. */
+  private *layWay(service: Service, leg: number): Generator<void, Way> {
     const key = `${service.id}:${leg}`;
-    const old = this.ways.get(key);
-    if (old) return old;
     const { long, ring, spot } = service.legs[leg] as Service["legs"][number];
     const more = ring ? 160 : 0;
     const [x, y, at]: [number[], number[], number[]] = [[], [], []];
@@ -982,6 +1080,7 @@ export class Flow {
       crossings.push({ junction, arm, line, ...own, granted: false, since: Infinity });
     };
     for (let i = 0; i < x.length; i++) {
+      if (i % 50 === 49) yield;
       const [px, py] = [x[i] as number, y[i] as number];
       let here: Junction | null = null;
       for (const j of this.roads.junctionsIn(px - 70, py - 70, px + 70, py + 70)) {
@@ -997,7 +1096,8 @@ export class Flow {
       if (here && !open) open = { junction: here, first: i };
     }
     if (open) close(open, x.length - 1);
-    const made = { line: new Line(x, y, at), crossings };
+    // One that came near in the meantime worked it out already.
+    const made = this.ways.get(key) ?? { line: new Line(x, y, at), crossings };
     this.ways.set(key, made);
     return made;
   }
@@ -1077,8 +1177,8 @@ export class Flow {
 
   /** The junctions with lights in the area, for who wants to draw them. */
   lights(): Junction[] {
-    const { x0, y0, x1, y1 } = this.area;
-    return this.roads.junctionsIn(x0, y0, x1, y1).filter((j) => j.lit);
+    const all = together(this.area, (a) => this.roads.junctionsIn(a.x0, a.y0, a.x1, a.y1));
+    return all.filter((j) => j.lit);
   }
 }
 

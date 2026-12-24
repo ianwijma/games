@@ -58,7 +58,7 @@ export interface HubOptions {
   allowedGames?: readonly string[];
   volatileDropBytes?: number;
   rateLimit?: { burst: number; perSecond: number };
-  /** The bucket of a room's current host. Defaults to `rateLimit` if that is set, else 240 burst, 120/s. */
+  /** The bucket of a room's current host. Defaults to `rateLimit` if that is set, else 240 burst, 300/s. */
   hostRate?: { burst: number; perSecond: number };
 }
 
@@ -181,7 +181,7 @@ export class Hub {
     this.allowedGames = options.allowedGames;
     this.volatileDropBytes = options.volatileDropBytes ?? 64 * 1024;
     this.rate = options.rateLimit ?? { burst: 120, perSecond: 60 };
-    this.hostRate = options.hostRate ?? options.rateLimit ?? { burst: 240, perSecond: 120 };
+    this.hostRate = options.hostRate ?? options.rateLimit ?? { burst: 240, perSecond: 300 };
   }
 
   /** Cancels every timer and forgets all rooms. Call when shutting the relay down. */

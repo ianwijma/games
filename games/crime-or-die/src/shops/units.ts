@@ -119,7 +119,7 @@ function findUnits(city: City, house: House): Unit[] {
     const own = hash(seed, out.length, 7, 302);
     const most = site?.shops ?? Number.POSITIVE_INFINITY;
     const u = place(city, house, design, part, left, wide, most, kind, own, out.length, rng);
-    if (u) out.push(u);
+    if (u && !isWalled(city, u)) out.push(u);
   };
 
   // In the middle of a deep block of factories nobody comes by.
@@ -217,6 +217,12 @@ function place(
   const key = `${house.island}:${house.index}:${number}`;
   const title = titleFor(kind, seed);
   return { key, house, kind, title, x, y, ux, uy, wide, deep, seed, face: "front" };
+}
+
+/** Whether its door would open against a wall: that of the building next to it, on a plot that is not at a street. */
+function isWalled(city: City, u: Unit): boolean {
+  const { door } = doorOf(u.kind, u.wide, u.seed);
+  return [0.8, 2].some((out) => around(city).built(...onMapOf(u, door, -out)));
 }
 
 function isLevel(city: City, u: Pick<Unit, "x" | "y" | "ux" | "uy">, wide: number, deep: number) {

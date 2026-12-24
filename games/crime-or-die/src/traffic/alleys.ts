@@ -4,7 +4,8 @@
  */
 import {
   type City,
-  Finder,
+  type Finder,
+  finderOf,
   type House,
   hash,
   holds,
@@ -102,45 +103,113 @@ const styleOf = (zone: ZoneName): keyof typeof MIX =>
 const [EVERY, OFF] = [5.5, 0.6];
 const CELL = 60;
 
-export class Alleys {
-  readonly items: AlleyItem[] = [];
-  readonly people: AlleyPerson[] = [];
-  private readonly cells = new Map<string, { items: AlleyItem[]; people: AlleyPerson[] }>();
+/** One alley. It gets its things the first time somebody comes near. */
+interface Strip extends Bounds {
+  island: number;
+  /** Which path of its island, and which alley of the city: that keeps everything in the same order. */
+  i: number;
+  order: number;
+  shape: Poly;
+  dressed: boolean;
+}
+interface Bounds {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+/** Something with its place in the order of the whole city. */
+interface Placed<T> {
+  order: number;
+  thing: T;
+}
+interface Cell {
+  strips: Strip[];
+  items: Placed<AlleyItem>[];
+  people: Placed<AlleyPerson>[];
+}
+/** Metres that somebody can stand outside the strip they belong to. */
+const ASIDE = 2;
+/** More things than one alley ever has, and more people than stand at one thing. */
+const [THINGS_MOST, PEOPLE_MOST] = [1000, 4];
+const cellKey = (i: number, j: number) => i * 1_000_003 + j;
 
-  constructor(city: City, finder: Finder = new Finder(city)) {
-    city.islands.forEach((island, n) => {
-      const { paths, spots, spotKind } = island;
-      const strips: { shape: Poly; i: number }[] = [];
+export class Alleys {
+  /** All alleys that can have something in them. */
+  readonly strips: Strip[] = [];
+  private readonly cells = new Map<number, Cell>();
+  /** Per island: where the map itself put something already, in squares of 2 metres. */
+  private readonly full = new Map<number, Set<number>>();
+
+  constructor(
+    private readonly city: City,
+    private readonly finder: Finder = finderOf(city),
+  ) {
+    city.islands.forEach(({ paths }, island) => {
       for (let i = 0; i < paths.kind.length; i++) {
-        if (paths.kind[i] === PATH.alley) strips.push({ shape: polyAt(paths, i), i });
-      }
-      // Where the map itself put something already.
-      const full = new Set<string>();
-      for (let s = 0; s < spotKind.length; s++) {
-        const [x, y] = [spots[s * SPOT_STRIDE] as number, spots[s * SPOT_STRIDE + 1] as number];
-        if ((spots[s * SPOT_STRIDE + 4] as number) < 1) {
-          full.add(`${Math.round(x / 2)},${Math.round(y / 2)}`);
+        if (paths.kind[i] !== PATH.alley) continue;
+        const shape = polyAt(paths, i);
+        const box = {
+          x0: Math.min(...shape.x),
+          y0: Math.min(...shape.y),
+          x1: Math.max(...shape.x),
+          y1: Math.max(...shape.y),
+        };
+        const strip = { island, i, order: this.strips.length, shape, dressed: false, ...box };
+        this.strips.push(strip);
+        const [p0, p1] = [cellOf(box.x0 - ASIDE), cellOf(box.x1 + ASIDE)];
+        const [q0, q1] = [cellOf(box.y0 - ASIDE), cellOf(box.y1 + ASIDE)];
+        for (let p = p0; p <= p1; p++) {
+          for (let q = q0; q <= q1; q++) this.cell(p, q).strips.push(strip);
         }
       }
-      const isFull = (x: number, y: number) => {
-        const [i, j] = [Math.round(x / 2), Math.round(y / 2)];
-        for (let p = -1; p <= 1; p++) {
-          for (let q = -1; q <= 1; q++) if (full.has(`${i + p},${j + q}`)) return true;
-        }
-        return false;
-      };
-      for (const strip of strips) this.dress(strip, strips, city, finder, n, isFull);
     });
   }
 
-  private dress(
-    { shape, i }: { shape: Poly; i: number },
-    strips: { shape: Poly; i: number }[],
-    city: City,
-    finder: Finder,
-    island: number,
-    isFull: (x: number, y: number) => boolean,
-  ) {
+  /** Everything in the whole city. That takes long: for tests. */
+  get items(): AlleyItem[] {
+    return this.all((c) => c.items);
+  }
+  get people(): AlleyPerson[] {
+    return this.all((c) => c.people);
+  }
+  private all<T>(of: (c: Cell) => Placed<T>[]): T[] {
+    for (const s of this.strips) this.dress(s);
+    return [...this.cells.values()]
+      .flatMap(of)
+      .sort((a, b) => a.order - b.order)
+      .map((p) => p.thing);
+  }
+
+  private isFull(island: number, x: number, y: number): boolean {
+    let full = this.full.get(island);
+    if (!full) {
+      full = new Set();
+      const { spots, spotKind } = this.city.islands[island] as City["islands"][0];
+      for (let s = 0; s < spotKind.length; s++) {
+        if ((spots[s * SPOT_STRIDE + 4] as number) >= 1) continue;
+        const [sx, sy] = [spots[s * SPOT_STRIDE] as number, spots[s * SPOT_STRIDE + 1] as number];
+        full.add(cellKey(Math.round(sx / 2), Math.round(sy / 2)));
+      }
+      this.full.set(island, full);
+    }
+    const [i, j] = [Math.round(x / 2), Math.round(y / 2)];
+    for (let p = -1; p <= 1; p++) {
+      for (let q = -1; q <= 1; q++) if (full.has(cellKey(i + p, j + q))) return true;
+    }
+    return false;
+  }
+  /** Whether a spot lies on the crossing with another alley. */
+  private crosses(strip: Strip, x: number, y: number): boolean {
+    const { strips } = this.cell(cellOf(x), cellOf(y));
+    return strips.some((o) => o !== strip && o.island === strip.island && holds(o.shape, x, y));
+  }
+
+  private dress(strip: Strip) {
+    if (strip.dressed) return;
+    strip.dressed = true;
+    const { city, finder } = this;
+    const { shape, i, island } = strip;
     const { x, y } = shape;
     if (x.length !== 4) return;
     const p = (k: number): [number, number] => [x[k % 4] as number, y[k % 4] as number];
@@ -156,7 +225,6 @@ export class Alleys {
     const over = (last[0] - b[0]) * -uy + (last[1] - b[1]) * ux > 0 ? 1 : -1;
     const [vx, vy] = [-uy * over, ux * over];
     const seed = hash(city.thingSeed, island, i, 733);
-    const others = strips.filter((o) => o.i !== i);
     const count = Math.floor((long - 6) / EVERY);
     for (let k = 0; k < count; k++) {
       const roll = (q: number) => unit(hash(seed, k, q, 1));
@@ -172,13 +240,13 @@ export class Alleys {
         left_ -= w;
         return left_ < 0;
       })?.[0];
-      if (!what || roll(4) > 0.82 || isFull(px, py)) continue;
-      // Not on the crossing with another alley.
-      if (others.some((o) => holds(o.shape, px, py))) continue;
+      if (!what || roll(4) > 0.82 || this.isFull(island, px, py)) continue;
+      if (this.crosses(strip, px, py)) continue;
       if (this.atDoor(city, finder, px, py)) continue;
       const [dx, dy] = left ? [vx, vy] : [-vx, -vy];
       const key = `alley:${island}:${i}:${k}`;
-      this.put({ key, what, x: px, y: py, dx, dy, wide, dice: roll(5), zone }, seed, k);
+      const order = strip.order * THINGS_MOST + k;
+      this.put({ key, what, x: px, y: py, dx, dy, wide, dice: roll(5), zone }, seed, k, order);
     }
   }
 
@@ -199,9 +267,8 @@ export class Alleys {
   }
   private readonly doors = new Map<House, [number, number][]>();
 
-  private put(item: AlleyItem, seed: number, k: number) {
-    this.items.push(item);
-    this.at(item.x, item.y).items.push(item);
+  private put(item: AlleyItem, seed: number, k: number, order: number) {
+    sorted(this.cell(cellOf(item.x), cellOf(item.y)).items, order, item);
     const roll = (q: number) => unit(hash(seed, k, q, 2));
     const { x, y, dx, dy, what, zone } = item;
     const stand = (who: AlleyFolk, on: number, aside: number, n: number, back = false) => {
@@ -211,8 +278,7 @@ export class Alleys {
       const [lx, ly] = back ? [x - px, y - py] : [dx, dy];
       const len = Math.hypot(lx, ly) || 1;
       const own = { id, who, x: px, y: py, dx: lx / len, dy: ly / len };
-      this.people.push(own);
-      this.at(px, py).people.push(own);
+      sorted(this.cell(cellOf(px), cellOf(py)).people, order * PEOPLE_MOST + n, own);
     };
     if (what === "drum") {
       stand("warmer", 0.95, 0, 0, true);
@@ -225,28 +291,50 @@ export class Alleys {
     }
   }
 
-  private at(x: number, y: number) {
-    const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+  private cell(i: number, j: number): Cell {
+    const key = cellKey(i, j);
     let cell = this.cells.get(key);
     if (!cell) {
-      cell = { items: [], people: [] };
+      cell = { strips: [], items: [], people: [] };
       this.cells.set(key, cell);
     }
     return cell;
   }
 
+  /** Gives the alleys in a rectangle their things, one alley at a time. After that `near` is quick there. */
+  *work(x0: number, y0: number, x1: number, y1: number): Generator<void> {
+    for (let i = cellOf(x0); i <= cellOf(x1); i++) {
+      for (let j = cellOf(y0); j <= cellOf(y1); j++) {
+        for (const s of this.cells.get(cellKey(i, j))?.strips ?? []) {
+          if (s.dressed) continue;
+          this.dress(s);
+          yield;
+        }
+      }
+    }
+  }
+
   near(x0: number, y0: number, x1: number, y1: number) {
     const [items, people]: [AlleyItem[], AlleyPerson[]] = [[], []];
-    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) {
-      for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) {
-        const cell = this.cells.get(`${i},${j}`);
+    for (let i = cellOf(x0); i <= cellOf(x1); i++) {
+      for (let j = cellOf(y0); j <= cellOf(y1); j++) {
+        const cell = this.cells.get(cellKey(i, j));
         if (!cell) continue;
-        items.push(...cell.items);
-        people.push(...cell.people);
+        for (const s of cell.strips) this.dress(s);
+        for (const { thing } of cell.items) items.push(thing);
+        for (const { thing } of cell.people) people.push(thing);
       }
     }
     return { items, people };
   }
+}
+
+const cellOf = (v: number) => Math.floor(v / CELL);
+/** Puts something in its place. Whoever comes first to an alley may not change the order for the others. */
+function sorted<T>(list: Placed<T>[], order: number, thing: T) {
+  let at = list.length;
+  while (at > 0 && (list[at - 1] as Placed<T>).order > order) at--;
+  list.splice(at, 0, { order, thing });
 }
 
 const known = new WeakMap<City, Alleys>();

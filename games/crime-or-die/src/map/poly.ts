@@ -555,6 +555,39 @@ export function holds(p: Poly, x: number, y: number): boolean {
   return inside;
 }
 
+/**
+ * Gives exactly the answers of `holds`, for a shape that is asked about very often. It sorts the sides by
+ * height first, so of a coast with a thousand sides it looks at a few.
+ */
+export function holder(p: Poly): (x: number, y: number) => boolean {
+  const n = p.x.length;
+  if (n < 24) return (x, y) => holds(p, x, y);
+  let [low, high] = [Infinity, -Infinity];
+  for (const y of p.y) [low, high] = [Math.min(low, y), Math.max(high, y)];
+  const count = Math.min(512, n >> 1);
+  const size = (high - low) / count || 1;
+  const band = (y: number) => Math.min(count - 1, Math.floor((y - low) / size));
+  const sides: number[][] = Array.from({ length: count }, () => []);
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const [a, b] = [band(p.y[j] as number), band(p.y[i] as number)];
+    for (let k = Math.min(a, b); k <= Math.max(a, b); k++) (sides[k] as number[]).push(i);
+  }
+  return (x, y) => {
+    if (!(y >= low && y <= high)) return false;
+    let inside = false;
+    for (const i of sides[band(y)] as number[]) {
+      const j = i === 0 ? n - 1 : i - 1;
+      const ay = p.y[j] as number;
+      const by = p.y[i] as number;
+      if (ay > y === by > y) continue;
+      const ax = p.x[j] as number;
+      const bx = p.x[i] as number;
+      if (x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+    }
+    return inside;
+  };
+}
+
 /** Many polygons in flat arrays: polygon i owns the points `start[i]` up to `start[i + 1]`. */
 export interface PolySet {
   start: Uint32Array;

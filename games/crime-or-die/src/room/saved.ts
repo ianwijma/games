@@ -1,0 +1,161 @@
+/**
+ * What a save keeps of the city, and the check of one that comes in: a save can come from a file. Whatever
+ * has the wrong shape is refused as a whole. A car this version does not have any more is only left out
+ * (`LiveCity.load`), because that is no reason to lose a city.
+ */
+import type { Rgb } from "../drive/vehicles";
+
+/** Something small that is gone: its name, and where it stood. */
+export type Took = readonly [name: string, x: number, y: number];
+/** What is kept of a player who left, or for a save. */
+export interface Kept {
+  x: number;
+  y: number;
+  money: number;
+  /** The number of the car they drove, or 0. And of the one they sat in while somebody else drove. */
+  car: number;
+  along: number;
+}
+/** A loose car. It stands still: whoever drove it says where it is as soon as they are back. */
+export interface SavedCar {
+  /** The number it keeps, so a page that lived on still knows it. */
+  id: number;
+  name: string;
+  colour: Rgb;
+  dice: number;
+  /** The parking place it came from, or empty. */
+  from: string;
+  x: number;
+  y: number;
+  dir: number;
+  h: number;
+  damage: number;
+  mends: number;
+  /** Seconds until it explodes, below zero when it did. Null: it does not burn. */
+  fuse: number | null;
+  doused: boolean;
+  trailer: { kind: string; dir: number } | null;
+}
+/** A trailer that nobody pulls. */
+export interface SavedTrailer {
+  id: number;
+  kind: string;
+  dice: number;
+  x: number;
+  y: number;
+  dir: number;
+}
+export interface SavedWorld {
+  time: number;
+  log: Took[];
+  kept: Record<string, Kept>;
+  cars: SavedCar[];
+  trailers: SavedTrailer[];
+  /** What was taken out of the traffic, and until when nothing drives in its place. */
+  traffic: [id: number, until: number][];
+  /** Vehicles taken from a yard, and when. */
+  yards: [name: string, when: number][];
+}
+
+/** The most small things, loose cars and taken vehicles that are believed. A town never has that many. */
+const [MOST_THINGS, MOST_CARS, MOST_TAKEN] = [60_000, 1000, 20_000];
+/** Metres from the middle of the map, as on the wire, metres up or down, and how far something is turned. */
+const [FAR, HIGH, TURN] = [100_000, 200, 1000];
+
+export const isBag = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+/** Never without an end: at 1e300 metres adding one changes nothing, and a loop over a grid never stops. */
+export const num = (v: unknown, most = 1e9): number => {
+  if (typeof v !== "number" || !(Math.abs(v) <= most)) throw new Error("not a number");
+  return v;
+};
+const spot = (o: Record<string, unknown>) => ({ x: num(o.x, FAR), y: num(o.y, FAR) });
+export const text = (v: unknown, most: number): string => {
+  if (typeof v !== "string" || v.length > most) throw new Error("not a text");
+  return v;
+};
+export const paint = (v: unknown): Rgb => {
+  if (!Array.isArray(v) || v.length !== 3) throw new Error("not a colour");
+  return [num(v[0]), num(v[1]), num(v[2])];
+};
+const flag = (v: unknown): boolean => {
+  if (typeof v !== "boolean") throw new Error("not a yes or no");
+  return v;
+};
+/** Two bytes on the wire. `least`: 0 when there can be none. */
+const handle = (v: unknown, least = 1): number => {
+  const n = num(v);
+  if (!Number.isInteger(n) || n < least || n > 65535) throw new Error("not a handle");
+  return n;
+};
+const bag = (v: unknown): Record<string, unknown> => {
+  if (!isBag(v)) throw new Error("not a thing");
+  return v;
+};
+function list<T>(v: unknown, most: number, read: (one: unknown) => T): T[] {
+  if (!Array.isArray(v) || v.length > most) throw new Error("bad list");
+  return v.map(read);
+}
+
+const readTook = (t: unknown): Took => {
+  if (!Array.isArray(t)) throw new Error("bad thing");
+  return [text(t[0], 80), num(t[1], FAR), num(t[2], FAR)];
+};
+const pair = (raw: unknown): [unknown, unknown] => {
+  if (!Array.isArray(raw) || raw.length !== 2) throw new Error("not a pair");
+  return [raw[0], raw[1]];
+};
+function readCar(raw: unknown): SavedCar {
+  const c = bag(raw);
+  const damage = num(c.damage);
+  if (damage < 0 || damage > 100) throw new Error("bad damage");
+  const trailer = c.trailer === null ? null : bag(c.trailer);
+  return {
+    id: handle(c.id),
+    name: text(c.name, 40),
+    colour: paint(c.colour),
+    dice: num(c.dice, 1),
+    from: text(c.from, 80),
+    ...spot(c),
+    dir: num(c.dir, TURN),
+    h: num(c.h, HIGH),
+    damage,
+    mends: handle(c.mends, 0),
+    fuse: c.fuse === null ? null : num(c.fuse, 100),
+    doused: flag(c.doused),
+    trailer: trailer && { kind: text(trailer.kind, 40), dir: num(trailer.dir, TURN) },
+  };
+}
+function readTrailer(raw: unknown): SavedTrailer {
+  const t = bag(raw);
+  const own = { id: handle(t.id), kind: text(t.kind, 40), dice: num(t.dice, 1) };
+  return { ...own, ...spot(t), dir: num(t.dir, TURN) };
+}
+
+export function readWorld(raw: unknown): SavedWorld {
+  if (!isBag(raw) || !isBag(raw.kept)) throw new Error("no world");
+  const kept: Record<string, Kept> = {};
+  for (const [id, one] of Object.entries(raw.kept)) {
+    const k = bag(one);
+    // The first saves of the previews know nothing about cars, or only about who drove them.
+    const [car, along] = [handle(k.car ?? 0, 0), handle(k.along ?? 0, 0)];
+    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car, along };
+  }
+  const taken = (v: unknown): [number, number] => {
+    const [id, until] = pair(v);
+    return [num(id, Number.MAX_SAFE_INTEGER), num(until)];
+  };
+  const yard = (v: unknown): [string, number] => {
+    const [name, when] = pair(v);
+    return [text(name, 80), num(when)];
+  };
+  return {
+    time: num(raw.time),
+    log: list(raw.log, MOST_THINGS, readTook),
+    kept,
+    cars: list(raw.cars ?? [], MOST_CARS, readCar),
+    trailers: list(raw.trailers ?? [], MOST_CARS, readTrailer),
+    traffic: list(raw.traffic ?? [], MOST_TAKEN, taken),
+    yards: list(raw.yards ?? [], MOST_TAKEN, yard),
+  };
+}

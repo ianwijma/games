@@ -26,6 +26,7 @@ function restoredFrame(state: State): RealtimeFrame<State, Snapshot, Event> {
     shown: null,
     predicted: null,
     events: [],
+    near: [],
     restored: true,
     game,
   };

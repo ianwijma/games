@@ -137,6 +137,17 @@ export class Finder {
   }
 }
 
+const known = new WeakMap<City, Finder>();
+/** One for everybody who looks something up in this city: it takes time and memory to make. */
+export function finderOf(city: City): Finder {
+  let own = known.get(city);
+  if (!own) {
+    own = new Finder(city);
+    known.set(city, own);
+  }
+  return own;
+}
+
 const AROUND = [
   [1, 0],
   [0.71, 0.71],

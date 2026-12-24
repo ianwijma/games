@@ -37,10 +37,7 @@ type Run = (seconds: number, wish: Partial<Wish>, each?: () => void) => void;
 function steal(world: World, run: Run): Loose {
   for (let k = 0; k < 600 && !world.within(); k++) {
     const { hero } = world;
-    const cars = [
-      ...(world as unknown as { near: { kerbs: { what: string; x: number; y: number }[] } }).near
-        .kerbs,
-    ]
+    const cars = world.near.kerbs
       .filter((o) => o.what === "car")
       .sort(
         (a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y),
@@ -63,12 +60,7 @@ describe("playing", () => {
       const { x, y } = world.hero;
       run(0.7, { toward: (dice / 2147483647) * 6.28, push: 1 }, () => {
         const { hero } = world;
-        const walls = (
-          world as unknown as {
-            near: { walls: { x: number; y: number; dir: number; long: number; wide: number }[] };
-          }
-        ).near.walls;
-        for (const w of walls) {
+        for (const w of world.near.walls) {
           const [dx, dy] = [hero.x - w.x, hero.y - w.y];
           const [c, s] = [Math.cos(w.dir), Math.sin(w.dir)];
           const deep = Math.min(
@@ -134,7 +126,7 @@ describe("playing", () => {
   test("a wreck burns, explodes, and sets off what stands close by", () => {
     const { world, run } = start(0, 60);
     const car = steal(world, run);
-    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    const make = world.town.free.bind(world.town);
     // Side by side, and one far away.
     const [close, far] = [3.4, 60].map((d) =>
       make(
@@ -164,21 +156,21 @@ describe("playing", () => {
     expect(world.loose.length).toBeLessThan(26);
   });
 
-  test("a fuel tank reaches three times as far", () => {
+  test("a fuel tank reaches more than four times as far as a car", () => {
     const { world } = start(0, 0);
-    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    const make = world.town.free.bind(world.town);
     const lorry = make(vehicleOf("goliard"), [200, 60, 60], 0.4, HERE.x, HERE.y, 0);
     hang(lorry, "tank", 0);
     lorry.damage = 100;
     for (let k = 0; k < 240; k++) world.step({ ...HANDS_OFF, run: false });
     const blast = world.effects.find((e) => e.kind === "blast");
-    expect(blast?.size).toBe(26);
+    expect(blast?.size).toBe(40);
   });
 
   test("a table you drive through flies apart, on with the car", () => {
     const { world, run } = start(0, 0);
     const { spots, spotKind } = hub;
-    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    const make = world.town.free.bind(world.town);
     let tried = 0;
     for (let n = 0; n < spotKind.length && tried < 5; n++) {
       if (spotKind[n] !== SPOT.terrace || (spots[n * SPOT_STRIDE + 4] as number) > 0.5) continue;
@@ -204,7 +196,7 @@ describe("playing", () => {
   test("the bigger the vehicle, the bigger the bang", () => {
     const sizes = ["gravelgrin", "merrow", "ambulance", "citybus"].map((name) => {
       const { world } = start(0, 0);
-      const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+      const make = world.town.free.bind(world.town);
       const it = make(vehicleOf(name), [200, 60, 60], 0.4, HERE.x, HERE.y, 0);
       Object.assign(it, { damage: 100, fuse: STEP });
       for (let k = 0; k < 4; k++) world.step({ ...HANDS_OFF, run: false });
@@ -311,10 +303,7 @@ describe("playing", () => {
 
   test("cars and trucks on a lot are solid, and yours to take", () => {
     const { world, run } = start(0, 0);
-    const { spots } = world as unknown as {
-      spots: Map<string, { key: string; what: string; x: number; y: number; name?: string }[]>;
-    };
-    const lots = [...spots.values()].flat().filter((k) => k.what === "car");
+    const lots = [...world.town.stands.spots.values()].flat().filter((k) => k.what === "car");
     expect(lots.length).toBeGreaterThan(300);
     for (const k of [lots[5], lots[60], lots[200]]) {
       if (!k) throw new Error("no car on a lot");
@@ -380,15 +369,6 @@ describe("playing", () => {
   test("who flies knocks people over, and never ends up in a car, a wall or a tree", () => {
     const { world, flow, run } = start(20, 90);
     const { hero } = world;
-    const make = (world as unknown as { knock: (vx: number, vy: number) => void }).knock.bind(
-      world,
-    );
-    const near = () =>
-      (
-        world as unknown as {
-          near: { kerbs: { what: string; x: number; y: number }[] };
-        }
-      ).near;
     let floored = 0;
     for (let k = 0; k < 40; k++) {
       run(0.5, {});
@@ -398,11 +378,11 @@ describe("playing", () => {
       if (!w) continue;
       Object.assign(hero, { x: w.x - 2, y: w.y, v: 0, down: 0, z: 0, vz: 0 });
       run(STEP, {});
-      make(11, 0);
+      world.knock(11, 0);
       let fell = false;
       run(3, {}, () => {
         fell ||= w.state === "fly" || w.state === "lie";
-        for (const t of near().kerbs) {
+        for (const t of world.near.kerbs) {
           if (t.what === "tree") {
             expect(Math.hypot(t.x - hero.x, t.y - hero.y)).toBeGreaterThan(0.5);
           }
@@ -417,7 +397,7 @@ describe("playing", () => {
   test("an explosion throws burning wreckage, and sets on fire who stands close by", () => {
     const { world, run } = start(0, 0);
     const { hero, mess } = world;
-    const make = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
+    const make = world.town.free.bind(world.town);
     const car = make(vehicleOf("tamsin"), [200, 60, 60], 0.4, hero.x + 5, hero.y, 0);
     car.damage = 100;
     let [most, burned, far] = [0, false, 0];

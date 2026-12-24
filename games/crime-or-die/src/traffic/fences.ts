@@ -3,7 +3,16 @@
  * that stands there: how high, how fast a car has to go to break through, and how long it takes to climb
  * over. The numbers come from docs/crime-or-die/research/36-industry-and-harbour.md, section 5.
  */
-import { type City, Finder, PATH, polyAt, type ZoneName } from "../map/index";
+import {
+  type City,
+  type Finder,
+  finderOf,
+  PATH,
+  type Poly,
+  polyAt,
+  type ZoneName,
+} from "../map/index";
+import { entrancesOf, onWay } from "../shops/entrances";
 
 export interface FenceKind {
   name: "picket" | "hedge" | "thick" | "boards" | "wire" | "barbed" | "railing";
@@ -56,20 +65,22 @@ export interface Fence {
 /** Metres of one panel, about. */
 const PANEL = 3;
 const CELL = 60;
+/** Metres from a fence to a building with a door it can stand before. */
+const REACH = 16;
+/** Panels between two openings that go too. */
+const STUB = 3;
 
-const pathKinds = new Set<number>([PATH.fence, PATH.picket, PATH.hedge]);
+const pathKinds = new Set<number>([PATH.fence, PATH.picket, PATH.hedge, PATH.boards]);
 
 function kindOf(path: number, half: number, zone: ZoneName | null): FenceKind {
   if (path === PATH.hedge) return half > 0.75 ? FENCES.thick : FENCES.hedge;
   // Along a highway or the water, outside every block.
   if (zone === null) return FENCES.railing;
+  if (path === PATH.boards) return FENCES.boards;
   if (path === PATH.picket) return zone === "poor-side" ? FENCES.boards : FENCES.picket;
   switch (zone) {
     case "airport":
       return FENCES.barbed;
-    case "suburbs":
-    case "rich-side":
-      return FENCES.boards;
     case "waterfront":
     case "parks":
     case "leisure-coast":
@@ -79,29 +90,39 @@ function kindOf(path: number, half: number, zone: ZoneName | null): FenceKind {
   }
 }
 
+type Spot = readonly [number, number];
+/** The line a strip of fence stands along. Null: it is no strip but paint, such as the pads in a yard. */
+export function standsAlong({
+  x,
+  y,
+}: Poly): { from: Spot; to: Spot; long: number; half: number } | null {
+  if (x.length !== 4) return null;
+  const p = (k: number): Spot => [x[k] as number, y[k] as number];
+  const mid = (a: number, b: number): Spot => [(p(a)[0] + p(b)[0]) / 2, (p(a)[1] + p(b)[1]) / 2];
+  const side = (a: number, b: number) => Math.hypot(p(b)[0] - p(a)[0], p(b)[1] - p(a)[1]);
+  const [first, second] = [side(0, 1), side(1, 2)];
+  const [from, to] = first >= second ? [mid(3, 0), mid(1, 2)] : [mid(0, 1), mid(2, 3)];
+  const [long, wide] = [Math.max(first, second), Math.min(first, second)];
+  return long < 0.6 || long < wide * 1.5 ? null : { from, to, long, half: wide / 2 };
+}
+
 export class Fences {
   readonly all: Fence[] = [];
   private readonly cells = new Map<string, Fence[]>();
 
-  constructor(city: City, finder: Finder = new Finder(city)) {
+  private readonly openings = new Map<Fence, ReadonlySet<number>>();
+
+  constructor(
+    private readonly city: City,
+    private readonly finder: Finder = finderOf(city),
+  ) {
     city.islands.forEach(({ paths }, n) => {
       for (let i = 0; i < paths.kind.length; i++) {
         const path = paths.kind[i] as number;
         if (!pathKinds.has(path)) continue;
-        const { x, y } = polyAt(paths, i);
-        if (x.length !== 4) continue;
-        const p = (k: number): [number, number] => [x[k] as number, y[k] as number];
-        const mid = (a: number, b: number): [number, number] => [
-          (p(a)[0] + p(b)[0]) / 2,
-          (p(a)[1] + p(b)[1]) / 2,
-        ];
-        const side = (a: number, b: number) => Math.hypot(p(b)[0] - p(a)[0], p(b)[1] - p(a)[1]);
-        const [first, second] = [side(0, 1), side(1, 2)];
-        const [from, to] = first >= second ? [mid(3, 0), mid(1, 2)] : [mid(0, 1), mid(2, 3)];
-        const long = Math.max(first, second);
-        // A square of it is paint, such as the pads in a yard.
-        if (long < 0.6 || long < Math.min(first, second) * 1.5) continue;
-        const half = Math.min(first, second) / 2;
+        const line = standsAlong(polyAt(paths, i));
+        if (!line) continue;
+        const { from, to, long, half } = line;
         const middle = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] as const;
         const zone = finder.blockAt(...middle)?.zone ?? null;
         const f: Fence = {
@@ -129,6 +150,46 @@ export class Fences {
         }
       }
     });
+  }
+
+  /**
+   * The panels that are not there because they would stand before an entrance. The map draws its fences
+   * without knowing the doors: a hedge has one gate for a whole row of shops, and the barrier along a wide
+   * road has none at all. Worked out the first time somebody needs it, and the same for everybody.
+   */
+  open(f: Fence): ReadonlySet<number> {
+    const old = this.openings.get(f);
+    if (old) return old;
+    const open = new Set<number>();
+    this.openings.set(f, open);
+    const step = f.long / f.count;
+    const [ex, ey] = [f.x + f.dx * f.long, f.y + f.dy * f.long];
+    const houses = this.finder.housesIn(
+      Math.min(f.x, ex) - REACH,
+      Math.min(f.y, ey) - REACH,
+      Math.max(f.x, ex) + REACH,
+      Math.max(f.y, ey) + REACH,
+    );
+    for (const h of houses) {
+      for (const e of entrancesOf(this.city, h)) {
+        const near = (e.x - f.x) * f.dx + (e.y - f.y) * f.dy;
+        const far = Math.abs((e.y - f.y) * f.dx - (e.x - f.x) * f.dy);
+        const more = e.way + e.half + step;
+        if (far > more || near < -more || near > f.long + more) continue;
+        for (let k = 0; k < f.count; k++) {
+          for (let at = k * step; at <= (k + 1) * step && !open.has(k); at += 0.25) {
+            if (onWay(e, f.x + f.dx * at, f.y + f.dy * at)) open.add(k);
+          }
+        }
+      }
+    }
+    // Before a row of shops only stubs would be left, a few metres each.
+    let last = -1;
+    for (const k of [...open].sort((a, b) => a - b)) {
+      if (last >= 0 && k - last - 1 <= STUB) for (let i = last + 1; i < k; i++) open.add(i);
+      last = k;
+    }
+    return open;
   }
 
   /** Every fence that comes near a rectangle. */

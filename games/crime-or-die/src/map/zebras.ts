@@ -161,6 +161,18 @@ export function zonesOf(kerbs: readonly Kerb[], pairs: readonly Pair[]): Zone[][
 }
 
 const known = new WeakMap<object, Map<number, [number, number]>>();
+/** Who worked them out for a whole island keeps them for `zebraShift`: it takes long enough to feel. */
+export function rememberShifts(
+  blocks: Ground["blocks"],
+  kerbs: readonly Kerb[],
+  shifts: readonly [number, number][],
+): Map<number, [number, number]> {
+  const all = new Map(
+    kerbs.map((k, i) => [k.block * 256 + k.side, shifts[i] as [number, number]] as const),
+  );
+  known.set(blocks, all);
+  return all;
+}
 /** The same for one side of a block, for who walks over it. */
 export function zebraShift(
   blocks: Ground["blocks"],
@@ -171,9 +183,7 @@ export function zebraShift(
   let all = known.get(blocks);
   if (!all) {
     const kerbs = kerbsOf(blocks, widths);
-    const shifts = shiftsOf(kerbs, pairsOf(kerbs));
-    all = new Map(kerbs.map((k, i) => [k.block * 256 + k.side, shifts[i] as [number, number]]));
-    known.set(blocks, all);
+    all = rememberShifts(blocks, kerbs, shiftsOf(kerbs, pairsOf(kerbs)));
   }
   return all.get(block * 256 + side) ?? [0, 0];
 }

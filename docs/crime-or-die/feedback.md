@@ -156,3 +156,24 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | -                      |
 | L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |
 | L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | police                 |
+
+## 2026-12-24, playing in a room on an iPhone
+
+| #   | State | Feedback                                                                                                                                                                 |
+| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 106 | done  | Entrances of shops, garages and buildings in general are often blocked by a fence right in front of them. That makes no sense: an entrance is there to get in            |
+| 107 | done  | With every new city: "This device made another city than the owner's". The page and the town threw the seed with dice of their own, in every browser                     |
+| 108 | done  | It runs smoothly on the phone                                                                                                                                            |
+| 109 | done  | The chat and its button do not have the look of the game                                                                                                                 |
+| 110 | done  | Making a map sometimes starts over, on Mac, Linux and phone, it seems after an update. The site loaded its new version while you were busy with the old one. Now it asks |
+| 111 | done  | Hit a car in the traffic and it is there two or three times for a moment                                                                                                 |
+| 112 | done  | Far too many fences. Near shops there should be none, unless it is a dingy area. Work out where a fence makes sense, and change the rules to that                        |
+| 113 | done  | When something big explodes, the vehicles around it should catch it: a bus only pushed them away. They should burn too, and explode a bit later                          |
+| 114 | done  | Trams explode too, and big: maybe bigger than a bus. They are two or three cars behind each other, so that chains nicely                                                 |
+| 115 | done  | Whoever blows something up also gets the money for everything that explodes because of it                                                                                |
+| 116 | done  | An explosion with more punch: black clouds, sparks, and light on the buildings. Keep the one there is, and make two or three others to choose from                       |
+| 117 | done  | An explosion scales from small to really big, and a fuel truck is massive: that is only fuel waiting to explode                                                          |
+| 118 | done  | Fuel trucks are too rare: not one found yet. More of them on the road                                                                                                    |
+| 119 | done  | Not everybody jumps away equally fast. Blind people, people in a wheelchair and people who carry a beam are slower. The blind and wheelchairs also move too fast         |
+| 120 | done  | The mixed explosion is the one. The others go, and so does the choice in the menu                                                                                        |
+| 121 | done  | Speed test on the iPhone: 58 fps on average, 18 in the slowest 1%, longest frame 132 ms. The hiccups were work that all came at once. Now it is spread out               |

@@ -115,8 +115,18 @@ export const WORLD_SAVE_LOST_MESSAGE = "This world's save is missing or damaged 
 export const WORLD_LOAD_TRIES = 5;
 /** The wait between those reads, ms (about 4 s of waiting in all). */
 export const WORLD_LOAD_RETRY_MS = 1_000;
+/**
+ * A `world` worker may take this long to make its world (`create`). It hears nothing until that is
+ * done, so the page keeps the relay's watchdog fed meanwhile. A big map on a phone takes many seconds.
+ */
+export const WORLD_MAKE_TIMEOUT_MS = 120_000;
 /** Target size of one snapshot for 20 players, bytes. Not enforced; checked in P2. */
 export const SNAPSHOT_TARGET_BYTES = 1_500;
+/**
+ * One seat's `near` value (`WorldDef.near`), encoded, in UTF-8 bytes. A larger one is a game bug:
+ * reported once per run, and that seat's snapshot goes out without it.
+ */
+export const NEAR_BYTES = 4_096;
 
 // -- the saved round ---------------------------------------------------------
 
@@ -327,7 +337,10 @@ export interface WorldCache<Cache> {
  * get pieces of it (the area) next to their snapshots. Seats are player ids.
  */
 export interface WorldDef<Head, World, Controls, Config, Cache> {
-  /** Builds the world in the worker: from `save` (a loaded world) or, with `save` null, new from `seed`. */
+  /**
+   * Builds the world in the worker: from `save` (a loaded world) or, with `save` null, new from `seed`.
+   * Throw a GameError when it cannot be made: the owner reads its text above Retry and Leave.
+   */
   create(input: { config: Config; seed: number; save: Json | null }): World;
   /**
    * Runs in the worker at a save tick for each seat the page asked for. `controls` is that seat's
@@ -336,6 +349,14 @@ export interface WorldDef<Head, World, Controls, Config, Cache> {
    * pass `budget` (bytes the core can take for the seat now) only by its last item.
    */
   area(world: World, head: Head, seat: PlayerId, controls: Controls | null, budget: number): Json[];
+  /**
+   * Opt-in: what this one seat gets with the snapshot, next to the shared part, for a world nobody
+   * needs whole. Runs in the worker each time a snapshot is made (also the last one of a round),
+   * once for every seat that is connected and not gone. `controls` as for `area`. Null: nothing for
+   * this seat now. Volatile like the snapshot: a lost one is not sent again, so a value must not
+   * build on the one before it. At most `NEAR_BYTES`. The board reads it from `RealtimeFrame.near`.
+   */
+  near?(world: World, head: Head, seat: PlayerId, controls: Controls | null): Json | null;
   /**
    * Runs in the worker when a loaded run starts in a build without tool code (`own`, no tools):
    * puts what the test tools changed (cheat flags, time rate, bots) back to normal, in `head` and

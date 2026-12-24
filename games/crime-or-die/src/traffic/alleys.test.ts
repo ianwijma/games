@@ -18,6 +18,21 @@ describe("alleys", () => {
     expect(new Alleys(city).items).toEqual(items);
   });
 
+  test("are the same, and in the same order, wherever somebody came first", () => {
+    const spots = items.filter((_, k) => k % 400 === 0);
+    const look = (list: typeof spots) => {
+      // They get their things only when somebody comes near.
+      const own = new Alleys(city);
+      const seen = new Map(
+        list.map((i) => [i.key, own.near(i.x - 70, i.y - 45, i.x + 70, i.y + 45)]),
+      );
+      return spots.map((i) => seen.get(i.key));
+    };
+    const there = look(spots);
+    expect(there.every((s) => s && s.items.length > 0)).toBe(true);
+    expect(look([...spots].reverse())).toEqual(there);
+  });
+
   test("leave room to walk through, and stand in no building", () => {
     const finder = new Finder(city);
     let inside = 0;

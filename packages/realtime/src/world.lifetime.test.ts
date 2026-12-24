@@ -4,14 +4,15 @@
  * object, loses no belt item or held item against what a run without a drop makes (the fixture's
  * world is a function of the tick), and never lowers the head's tick.
  */
+import { GameError } from "@games/game";
 import { unpackNow } from "@games/game/testing";
 import { utf8Length } from "@games/net";
 import type { ClientMessage } from "@games/protocol";
 import { encode } from "@games/protocol";
 import { describe, expect, it, vi } from "vitest";
 import type { RealtimeCapture } from "./client";
-import { delayedWorkerByDefault } from "./testing";
-import { MAX_AHEAD_TICKS, type RoundState } from "./types";
+import { createRealtimeTable, delayedWorkerByDefault } from "./testing";
+import { MAX_AHEAD_TICKS, type RoundState, WORLD_MAKE_TIMEOUT_MS } from "./types";
 import {
   createWorldGame,
   type Head,
@@ -937,6 +938,125 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     await t.advance(500);
     expect(fx.world().ticks).toBeGreaterThan(cap.tick);
     expectNoItemLost(fx, t);
+  });
+});
+
+describe("world lifetime: a world that takes long to make", () => {
+  /** A round whose worker hears nothing yet: it makes a big map, as on a phone. */
+  const startBusy = async (fx: WorldFixture, players: number) => {
+    const t = (await createRealtimeTable(fx.game, { players, seed: 5 })) as WorldTable;
+    t.freezeSimulation(0);
+    await t.run(Promise.all(t.sessions.map((s) => s.setReady(true))));
+    // `t.start` would wait until everybody has the game.
+    await t.run((t.sessions[0] as (typeof t.sessions)[number]).start());
+    return t;
+  };
+
+  it("a worker busy for 20 s at Start: the owner stays host, and the round runs when the world is there", async () => {
+    const fx = fixture();
+    const t = await startBusy(fx, 3);
+    const epoch = t.epoch();
+    for (let s = 0; s < 20; s++) {
+      await t.advance(1_000);
+      expect(t.hostIndex(), `after ${s + 1} s`).toBe(0);
+      expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    }
+    expect(t.epoch(), "the relay never took the owner away").toBe(epoch);
+    await t.wakeSimulation(0);
+    await t.advance(1_000);
+    expect(fx.world().ticks).toBeGreaterThan(10);
+    for (const i of [0, 1, 2]) expect(t.game(i), `player ${i}`).not.toBeNull();
+  });
+
+  it("the owner's link drops while the worker is busy: the 2 s of a rebind count from when the world is there", async () => {
+    const fx = fixture();
+    const t = await startBusy(fx, 2);
+    await t.advance(1_000);
+    await t.disconnect(0);
+    await t.advance(500);
+    await t.reconnect(0);
+    await t.advance(8_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    await t.wakeSimulation(0);
+    await t.advance(1_500);
+    expect(t.hostIndex()).toBe(0);
+    expect(fx.world().ticks).toBeGreaterThan(10);
+    expect(t.game(1)).not.toBeNull();
+  });
+
+  it("a worker that never gets it done: Retry and Leave show after two minutes", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fx = fixture();
+    const t = await startBusy(fx, 2);
+    await t.advance(WORLD_MAKE_TIMEOUT_MS - 5_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    let failed = 0;
+    for (let ms = 0; ms < 10_000 && failed === 0; ms += 100) {
+      await t.advance(100);
+      if (t.sessions[0]?.getSnapshot().view?.loadFailed) failed = ms;
+    }
+    expect(failed).toBeGreaterThan(0);
+    spy.mockRestore();
+  });
+});
+
+describe("world lifetime: a world that cannot be made", () => {
+  const WHY = "This world is not on this device.";
+  /** A round of a game that cannot make its world. The worker says so when it is woken. */
+  const startBroken = async () => {
+    const fx = fixture();
+    const world = fx.game.world as NonNullable<typeof fx.game.world>;
+    const create = () => {
+      throw new GameError(WHY);
+    };
+    const broken = { ...fx.game, world: { ...world, create } } as typeof fx.game;
+    const t = (await createRealtimeTable(broken, { players: 2, seed: 5 })) as WorldTable;
+    t.freezeSimulation(0);
+    await t.run(Promise.all(t.sessions.map((s) => s.setReady(true))));
+    await t.run((t.sessions[0] as (typeof t.sessions)[number]).start());
+    await t.advance(1_000);
+    return t;
+  };
+  const view = (t: WorldTable) => t.sessions[0]?.getSnapshot().view;
+
+  it("the owner reads why at once", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const t = await startBroken();
+    expect(view(t)?.loadFailed).toBeUndefined();
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
+    spy.mockRestore();
+  });
+
+  it("also when the run was bound again while the worker was busy, and not after 2 s without a reason", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const t = await startBroken();
+    await t.disconnect(0);
+    await t.advance(500);
+    await t.reconnect(0);
+    await t.advance(500);
+    expect(view(t)?.loadFailed).toBeUndefined();
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
+    // It stays: nothing starts again without the owner's Retry tap.
+    await t.advance(5_000);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
+    expect(t.hostIndex()).toBe(0);
+    spy.mockRestore();
+  });
+
+  it("also when it failed while the link was down", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const t = await startBroken();
+    await t.disconnect(0);
+    await t.wakeSimulation(0);
+    await t.advance(500);
+    await t.reconnect(0);
+    await t.advance(1_000);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
+    spy.mockRestore();
   });
 });
 

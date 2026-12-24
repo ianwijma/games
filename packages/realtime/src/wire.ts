@@ -113,7 +113,10 @@ export type GuestMessage<Controls, Action> =
 
 // -- host -> guests ----------------------------------------------------------
 
-/** One shared snapshot. Volatile, to "all", every SNAPSHOT_EVERY ticks. Guests keep only newer ticks. */
+/**
+ * One shared snapshot. Volatile, to "all", every SNAPSHOT_EVERY ticks. Guests keep only newer ticks.
+ * A seat with a `near` value gets a message of its own instead, the same but for `n`: still one a tick.
+ */
 export interface SnapshotMessage<Snapshot> {
   k: "s";
   r: number;
@@ -132,6 +135,8 @@ export interface SnapshotMessage<Snapshot> {
   sg?: number;
   /** The game's snapshot, shots fired since the previous one included. */
   d: Snapshot;
+  /** `world` games with a `near`: what is for this one seat only (`WorldDef.near`). Any JSON. */
+  n?: Json;
 }
 
 /** One change of the seat list (`lateJoin` rounds): the whole list and its new generation. */

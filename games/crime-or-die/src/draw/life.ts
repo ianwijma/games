@@ -30,12 +30,13 @@ const FOUNTAINS = new WeakMap<City, [number, number][]>();
 function fountainsOf(city: City): [number, number][] {
   let list = FOUNTAINS.get(city);
   if (!list) {
-    list = city.islands.flatMap(({ spots, spotKind }) =>
-      Array.from(spotKind).flatMap((kind, s): [number, number][] => {
-        const at = s * SPOT_STRIDE;
-        return kind === SPOT.fountain ? [[spots[at] as number, spots[at + 1] as number]] : [];
-      }),
-    );
+    list = [];
+    for (const { spots, spotKind } of city.islands) {
+      for (let s = spotKind.indexOf(SPOT.fountain); s >= 0; ) {
+        list.push([spots[s * SPOT_STRIDE] as number, spots[s * SPOT_STRIDE + 1] as number]);
+        s = spotKind.indexOf(SPOT.fountain, s + 1);
+      }
+    }
     FOUNTAINS.set(city, list);
   }
   return list;

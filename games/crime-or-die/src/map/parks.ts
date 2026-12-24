@@ -1,11 +1,12 @@
 /**
- * Three kinds of park: sports fields, a fenced park to walk in, and a forest with trails. Near
+ * Three kinds of park: sports fields, a park to walk in, and a forest with trails. Near
  * downtown they are paved, lit and tidy; further out they are greener and wilder.
  */
 import { blob, circle, type Extras, type Point, pointsOf, smooth } from "./extras";
 import { toPath } from "./lineends";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { area, centroid, holds, inset, type Poly, tightBox } from "./poly";
+import { edgePoint, ringFence } from "./ringfence";
 import { numberOf, type Settings } from "./settings";
 import { laySports, type SportRule, type SportRules } from "./sports";
 import { PARK, PATH, SPOT } from "./types";
@@ -50,25 +51,6 @@ function pick(weights: number[], rng: Rng): number {
   return 0;
 }
 
-/** Where a line from inside a shape first meets its edge. */
-function edgePoint(p: Poly, x: number, y: number, dx: number, dy: number): Point {
-  let best = Infinity;
-  const n = p.x.length;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const ax = (p.x[i] as number) - x;
-    const ay = (p.y[i] as number) - y;
-    const ex = (p.x[j] as number) - x - ax;
-    const ey = (p.y[j] as number) - y - ay;
-    const cross = dx * ey - dy * ex;
-    if (cross === 0) continue;
-    const t = (ax * ey - ay * ex) / cross;
-    const s = (ax * dy - ay * dx) / cross;
-    if (t > 0 && s >= 0 && s <= 1 && t < best) best = t;
-  }
-  return best === Infinity ? [x, y] : [x + dx * best, y + dy * best];
-}
-
 /** Lays out one park. Returns its `PARK` kind, which decides its ground and how many trees it gets. */
 export function layPark(
   out: Extras,
@@ -95,33 +77,8 @@ export function layPark(
   return PARK.walking;
 }
 
-/** A fence along the edge, open where a path goes in. */
-function fence(out: Extras, land: Poly, gates: Point[], gap: number) {
-  const line = pointsOf(inset(land, () => 0.8));
-  for (let i = 0; i < line.length; i++) {
-    const [ax, ay] = line[i] as Point;
-    const [bx, by] = line[(i + 1) % line.length] as Point;
-    const len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-    const count = Math.ceil(len / 6);
-    let from = -1;
-    for (let k = 0; k <= count; k++) {
-      const mx = ax + ((bx - ax) * (k + 0.5)) / count;
-      const my = ay + ((by - ay) * (k + 0.5)) / count;
-      const shut =
-        k < count &&
-        !gates.some(([gx, gy]) => (gx - mx) * (gx - mx) + (gy - my) * (gy - my) < gap * gap);
-      if (shut && from < 0) from = k;
-      if (!shut && from >= 0) {
-        const at = (t: number): Point => [
-          ax + ((bx - ax) * t) / count,
-          ay + ((by - ay) * t) / count,
-        ];
-        out.stroke([at(from), at(k)], false, 0.25, PATH.fence);
-        from = -1;
-      }
-    }
-  }
-}
+/** A park is open to everyone. One in four is an old one, with a railing round it. */
+const railed = (x: number, y: number) => Math.abs(Math.floor(x) * 7 + Math.floor(y) * 13) % 4 === 0;
 
 function walking(
   out: Extras,
@@ -162,7 +119,7 @@ function walking(
     }
   }
 
-  // A round of the park along the fence, and paths from the gates to the middle.
+  // A round of the park along the edge, and paths from the gates to the middle.
   if (big) {
     const loop = smooth(pointsOf(inset(land, () => (urban ? 12 : 17))), true, urban ? 1 : 3);
     if (loop.length > 3) {
@@ -210,7 +167,7 @@ function walking(
     }
   } else out.spot(big && !out.pond ? SPOT.fountain : big ? SPOT.statue : SPOT.tree, cx, cy);
   out.pond = null;
-  fence(out, land, gates, 5);
+  if (railed(cx, cy)) ringFence(out, land, gates, 5, { kind: PATH.fence, half: 0.25, off: 0.8 });
 }
 
 /**

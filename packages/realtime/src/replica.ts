@@ -4,7 +4,13 @@
  * page keeps one too and feeds it from its simulation.
  */
 import type { PlayerId } from "@games/game";
-import type { FrameEvent, RealtimeFrame, ReceivedSnapshot, SpectateInfo } from "./client";
+import type {
+  FrameEvent,
+  FrameNear,
+  RealtimeFrame,
+  ReceivedSnapshot,
+  SpectateInfo,
+} from "./client";
 import {
   type AnyRealtimeGame,
   INTERPOLATION_DELAY_MS,
@@ -15,7 +21,7 @@ import {
 } from "./types";
 import type { BatchMessage, SnapshotMessage, Verdict } from "./wire";
 
-/** How many received snapshots are kept (2 s at 15 a second). */
+/** How many received snapshots are kept (2 s at 15 a second), and `near` values a board left undrained. */
 const KEEP_SNAPSHOTS = 30;
 /** How many unacknowledged control samples are replayed for prediction. */
 const KEEP_SAMPLES = 60;
@@ -24,9 +30,10 @@ const MAX_PENDING_EVENTS = 256;
 /** When drained, events older than this (in ticks, 2 s) behind the newest news are stale effects. */
 const STALE_EVENT_TICKS = 60;
 
-/** One board's pull state: events and the restored flag are drained per handle. */
+/** One board's pull state: events, `near` values and the restored flag are drained per handle. */
 export interface FrameSink {
   events: FrameEvent<unknown>[];
+  near: FrameNear[];
   restored: boolean;
 }
 
@@ -66,10 +73,16 @@ export class Replica<State, Controls, Snapshot, Event> {
     this.clearPrediction();
   }
 
-  /** Drops prediction and pending effects (a lost link, a host change). The last frame stays. */
+  /**
+   * Drops prediction, pending effects and undrained `near` values (a lost link, a host change). The
+   * last frame stays.
+   */
   clearPrediction(): void {
     this.samples = [];
-    for (const sink of this.sinks) sink.events = [];
+    for (const sink of this.sinks) {
+      sink.events = [];
+      sink.near = [];
+    }
   }
 
   /** Installs a full game whole. `restore` sets `frame.restored` for every board. */
@@ -80,13 +93,19 @@ export class Replica<State, Controls, Snapshot, Event> {
     if (restore) for (const sink of this.sinks) sink.restored = true;
   }
 
-  /** Keeps the snapshot unless it is not newer than the newest. */
+  /** Keeps the snapshot, and hands its `near` value to every board, unless it is not newer than the newest. */
   snapshot(m: SnapshotMessage<Snapshot>, now: number): boolean {
     if (!this.game) return false;
     const newest = this.snaps[this.snaps.length - 1];
     if (newest && m.t <= newest.tick) return false;
     this.snaps.push({ tick: m.t, at: now, acks: m.a, snapshot: m.d });
     if (this.snaps.length > KEEP_SNAPSHOTS) this.snaps.shift();
+    if (m.n !== undefined) {
+      for (const sink of this.sinks) {
+        sink.near.push({ tick: m.t, at: now, d: m.n });
+        if (sink.near.length > KEEP_SNAPSHOTS) sink.near.shift();
+      }
+    }
     return true;
   }
 
@@ -205,6 +224,8 @@ export class Replica<State, Controls, Snapshot, Event> {
       const newest = Math.max(latest?.tick ?? 0, last.tick);
       events = events.filter((e) => newest - e.tick <= STALE_EVENT_TICKS);
     }
+    const near = sink.near;
+    sink.near = [];
     const restored = sink.restored;
     sink.restored = false;
     return {
@@ -213,6 +234,7 @@ export class Replica<State, Controls, Snapshot, Event> {
       shown: this.shown(now),
       predicted: live ? this.predicted(seat) : null,
       events,
+      near,
       restored,
       game: this.game,
     };

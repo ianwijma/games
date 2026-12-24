@@ -1,7 +1,8 @@
 /** The page the CLI drives: makes a city, takes pictures of it and glues them together. */
 import { type Camera, CityView } from "../src/draw/index";
 import { drawStopSigns, drawTransit } from "../src/draw/transit-map";
-import { floorOf, makeCity, type Settings } from "../src/map/index";
+import { openLevel } from "../src/level/index";
+import { type City, floorOf, makeCity, type Settings } from "../src/map/index";
 
 export interface Picture {
   label: string;
@@ -10,17 +11,27 @@ export interface Picture {
 
 const canvas = document.querySelector("canvas") as HTMLCanvasElement;
 const view = new CityView(canvas);
+// Nobody waits for the next picture here: everything has to be in this one.
+view.spare = Number.POSITIVE_INFINITY;
+
+function show(city: City, look: Settings, width: number, height: number): string {
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  view.look = look;
+  view.addCity(city);
+  view.settle();
+  return city.code;
+}
 
 const cod = {
   /** Makes the city of these settings and shows it. */
-  load(settings: Settings, width: number, height: number) {
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
-    const city = makeCity(settings);
-    view.look = settings;
-    view.addCity(city);
-    view.settle();
-    return city.code;
+  load: (settings: Settings, width: number, height: number): string =>
+    show(makeCity(settings), settings, width, height),
+
+  /** Shows the city of a level file, which comes in as base64. */
+  async open(file: string, look: Settings, width: number, height: number): Promise<string> {
+    const { city } = await openLevel(Uint8Array.from(atob(file), (c) => c.charCodeAt(0)));
+    return show(city, look, width, height);
   },
 
   /** One picture as a data link, as sharp as the canvas is on a screen. */

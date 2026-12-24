@@ -4,14 +4,17 @@ import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { around } from "../shops/sides";
 import { FENCES, type Fence, fencesOf } from "../traffic/fences";
 import { Flow } from "../traffic/flow";
-import { type Loose, type Wish, World } from "./world";
+import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const city: City = makeCity(defaults());
 const { all } = fencesOf(city);
+const town = around(city);
+const built = (x: number, y: number) => town.built(x, y);
 type Name = keyof typeof FENCES;
 
 /** Stands `off` metres before the middle of a panel, on open ground on both sides. */
@@ -19,7 +22,13 @@ function setUp(name: Name, off: number, room: number) {
   const flow = new Flow(city);
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const free = (f: Fence, x: number, y: number) =>
-    flow.finder.housesIn(x - room, y - room, x + room, y + room).size === 0 &&
+    // No house on the way through, nor beside it.
+    [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].every((t) =>
+      [-1.6, 0, 1.6].every((s) => {
+        const [out, along] = [t * room, s];
+        return !built(x - f.dy * out + f.dx * along, y + f.dx * out + f.dy * along);
+      }),
+    ) &&
     [...fencesOf(city).near(x - room, y - room, x + room, y + room)].every((o) => {
       if (o === f) return true;
       const [ex, ey] = [x - o.x, y - o.y];
@@ -41,22 +50,19 @@ function setUp(name: Name, off: number, room: number) {
     const look = { x0: x - 40, y0: y - 30, x1: x + 40, y1: y + 30 };
     flow.advance(100, look);
     const world = new World(flow, x, y, parkedIn);
-    const secret = world as unknown as {
-      free: (...a: unknown[]) => Loose;
-      near: { kerbs: unknown[]; walls: unknown[] };
-    };
     Object.assign(world.hero, { x: x - nx * off, y: y - ny * off });
     const run = (seconds: number, wish: Partial<Wish>) => {
       for (let t = 0; t < seconds; t += STEP) {
         world.step({ ...HANDS_OFF, run: false, ...wish });
         // Only the fence counts here.
-        [secret.near.kerbs, secret.near.walls] = [[], []];
+        [world.near.kerbs, world.near.walls] = [[], []];
       }
     };
     /** Metres past the fence. */
     const past = (o: { x: number; y: number }) => (o.x - x) * nx + (o.y - y) * ny;
     const car = (vehicle: string, v: number) => {
-      const c = secret.free(vehicleOf(vehicle), [9, 9, 9], 0.5, x - nx * off, y - ny * off, 0);
+      const at = [x - nx * off, y - ny * off] as const;
+      const c = world.town.free(vehicleOf(vehicle), [9, 9, 9], 0.5, ...at, 0);
       Object.assign(c, { dir: Math.atan2(ny, nx), vx: nx * v, vy: ny * v });
       world.hero.car = c;
       return c;

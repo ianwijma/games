@@ -88,8 +88,34 @@ float fogAt() {
   a *= 0.82 + 0.36 * drift(p / 40.0 - uFogMore.w * vec2(1.0, 0.4), 66);
   return clamp(a * (1.0 - smoothstep(0.3, 1.0, highAt() / uFogMore.x)), 0.0, 0.92);
 }
-// The last step of every pixel: the strength of the colours, and the fog over it.
+// Light of explosions: from the middle of the screen, how high it hangs, and how far it reaches.
+uniform int uFlares;
+uniform vec4 uFlareAt[4];
+uniform vec3 uFlareHue[4];
+// How much of it falls here. A wall that looks at it gets the most, one that looks away hardly any. Smoke is
+// lit all round.
+vec3 flares(bool smoke) {
+  if (uFlares == 0) return vec3(0.0);
+  vec2 at = gl_FragCoord.xy / uScreen * 2.0 - 1.0;
+  vec3 p = vec3(vec2(at.x, -at.y) / uZoom / gl_FragCoord.w, highAt());
+  vec3 way = normalize(cross(dFdx(p), dFdy(p)) + vec3(0.0, 0.0, 1e-9));
+  if (dot(way, vec3(-p.xy, uEye.z - p.z)) < 0.0) way = -way;
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    if (i >= uFlares) break;
+    vec3 to = uFlareAt[i].xyz - p;
+    float d = length(to), fall = max(0.0, 1.0 - d / uFlareAt[i].w);
+    sum += uFlareHue[i] * fall * fall * (smoke ? 0.7 : 0.18 + 0.82 * max(0.0, dot(way, to) / max(d, 0.1)));
+  }
+  return sum;
+}
+// The last step of every pixel: the light that falls on it now, the strength of the colours, and the fog.
 vec3 finish(vec3 c) {
+  if (uFlares > 0) {
+    vec3 more = flares(false);
+    // A bit for black too, or a road at night would stay dark.
+    c = c * (1.0 + more) + more * 0.022;
+  }
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSat), 0.0);
   return mix(c, uFogColour, fogAt()) * uDim;
 }

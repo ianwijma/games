@@ -1,0 +1,308 @@
+"use client";
+/**
+ * The screen of a room: the city from edge to edge, the controls of the map page over it, the names of the
+ * others, and a small menu. The city itself is made here from the same settings as on the owner's device.
+ */
+import "../designer/designer.css";
+import "./room.css";
+import { GameOver } from "@games/react";
+import type { RealtimeBoardProps } from "@games/realtime";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Play } from "../designer/play";
+import type { FromWorker, Job } from "../designer/worker";
+import { rowOf, sees } from "../draw/play";
+import { fromQuery, heightAt } from "../map/index";
+import type { Config } from "./config";
+import type { Action, Gone, Head } from "./game";
+import { isOld, keepLevel, keptLevel } from "./levels";
+import { COLOURS, RoomPage } from "./page";
+import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
+
+type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
+
+/** How long after somebody came in their device makes a file of the city. Then the loading is long over. */
+const KEEP_AFTER_MS = 12_000;
+const newWorker = () =>
+  new Worker(new URL("../designer/worker.ts", import.meta.url), { type: "module" });
+
+const css = (i: number) => `rgb(${(COLOURS[i % COLOURS.length] ?? [255, 255, 255]).join(" ")})`;
+
+export function Board(props: Props) {
+  const { handle, view: round, me, players, isOwner, phase, areaCache, areaVersion } = props;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [page, setPage] = useState<RoomPage | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** What is being made, and how far it is. Null: the city is there. */
+  const [busy, setBusy] = useState<{ text: string; part: number; more?: string } | null>({
+    text: "",
+    part: 0,
+  });
+  const [inside, setInside] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const names = useRef<HTMLDivElement>(null);
+
+  const head = round.game?.game ?? null;
+  const map = head?.map ?? null;
+  const code = head?.code ?? "";
+
+  // One page for one canvas, also when React runs this twice.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    let own: RoomPage;
+    try {
+      own = new RoomPage(el);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    setPage(own);
+    // The browser can take the graphics memory back at any moment. The city is still here, so the game goes
+    // on. If that fails: the room is still there after a reload, and so is this player.
+    const lost = (e: Event) => e.preventDefault();
+    const restored = () => {
+      try {
+        own.view.revive();
+      } catch {
+        window.location.reload();
+      }
+    };
+    el.addEventListener("webglcontextlost", lost);
+    el.addEventListener("webglcontextrestored", restored);
+    return () => {
+      el.removeEventListener("webglcontextlost", lost);
+      el.removeEventListener("webglcontextrestored", restored);
+      own.dispose();
+    };
+  }, []);
+
+  // The city: worked out next to the page, so the screen stays alive. One that an older map maker made comes
+  // from its file: see `levels.ts`.
+  const came = useRef(areaCache);
+  came.current = areaCache;
+  // Not a reason to make the city again when this one changes.
+  const talk = useRef(handle);
+  talk.current = handle;
+  useEffect(() => {
+    if (!page || !map) return;
+    const settings = page.use(map);
+    const total = Number(settings["island-count"]) * 2 + 1;
+    let done = 0;
+    let over = false;
+    const w = newWorker();
+    const fail = (why: string) => {
+      w.terminate();
+      setProblem(`This device could not make the city: ${why}.`);
+    };
+    w.onerror = (e) => fail(e.message || "it is too big");
+    w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if ("error" in data) return fail(data.error);
+      if ("level" in data) {
+        page.open(data.level.city);
+        setBusy(null);
+        w.terminate();
+      }
+      if (!("step" in data)) return;
+      const whole = page.add(data.step);
+      done++;
+      setBusy(whole ? null : { text: "Building the city", part: Math.min(1, done / total) });
+      if (whole) w.terminate();
+    };
+    setBusy({ text: "Building the city", part: 0 });
+    if (!isOld(map)) w.postMessage({ make: settings } satisfies Job);
+    else {
+      const file = async () => {
+        const own = await keptLevel(code);
+        if (own) return own;
+        // Not here: the owner's device sends it. That takes a minute or two, and only the first time.
+        while (!over) {
+          talk.current.setControls({ ...NEUTRAL, want: true });
+          const { file } = came.current ?? {};
+          const whole = file?.whole;
+          if (whole) {
+            await keepLevel(code, whole);
+            return whole;
+          }
+          const part = file ? file.got / file.of : 0;
+          setBusy({
+            text: "Getting the city from the owner",
+            part,
+            more: "About two minutes. Only the first time.",
+          });
+          await new Promise((done) => setTimeout(done, 300));
+        }
+        return null;
+      };
+      file().then((bytes) => {
+        if (!over && bytes) w.postMessage({ open: new Blob([bytes]) } satisfies Job);
+      });
+    }
+    return () => {
+      over = true;
+      w.terminate();
+    };
+  }, [page, map, code]);
+
+  // A while after they came in, this device keeps the city, so it still opens when the map maker changed.
+  useEffect(() => {
+    if (!inside || !map || !code || isOld(map)) return;
+    let w: Worker | null = null;
+    const later = setTimeout(() => {
+      w = newWorker();
+      w.onmessage = () => w?.terminate();
+      w.onerror = () => w?.terminate();
+      w.postMessage({ keep: fromQuery(map).settings, code } satisfies Job);
+    }, KEEP_AFTER_MS);
+    return () => {
+      clearTimeout(later);
+      w?.terminate();
+    };
+  }, [inside, map, code]);
+
+  // What went before this player came in.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the cache is changed in place, its version says when
+  useEffect(() => {
+    if (page && !busy && areaCache) page.missed(areaCache);
+  }, [page, busy, areaCache, areaVersion]);
+
+  useEffect(() => {
+    if (!page) return;
+    page.me = me;
+    // For scripts that play along in a browser. This game is not in a release yet.
+    Object.assign(window, { codRoom: page });
+    return () => {
+      Object.assign(window, { codRoom: undefined });
+    };
+  }, [page, me]);
+
+  useEffect(() => {
+    if (!page || busy) return;
+    let next = 0;
+    const loop = () => {
+      next = requestAnimationFrame(loop);
+      const frame = handle.frame();
+      page.hear(frame);
+      page.draw(frame.now / 1000);
+      handle.setControls(page.controls());
+      if (page.world) setInside(true);
+      label(page, names.current);
+    };
+    next = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(next);
+      handle.setControls(NEUTRAL);
+    };
+  }, [page, busy, handle]);
+
+  const begin = useCallback(() => page?.world ?? null, [page]);
+  const openMenu = useCallback(() => setMenu(true), []);
+  const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
+  const seats = round.game?.seats ?? [];
+
+  return (
+    <div className="cod-designer cod-room">
+      <div className="cod-map">
+        <canvas ref={canvas} aria-label="The city" />
+        <div className="cod-room-names" ref={names} aria-hidden="true">
+          {seats.map((id) =>
+            id === me ? null : (
+              <span key={id} data-player={id} hidden>
+                {head?.players[id]?.name ?? ""}
+              </span>
+            ),
+          )}
+        </div>
+        {page && inside && !busy && (
+          <Play view={page.view} onStop={openMenu} stop="Menu" begin={begin} />
+        )}
+      </div>
+      {(busy || !inside) && !problem && (
+        <div className="cod-room-wait" role="status">
+          <strong>{busy?.text || "Going into the city"}</strong>
+          <progress max={1} value={busy ? busy.part : undefined} />
+          {busy?.more && <small>{busy.more}</small>}
+        </div>
+      )}
+      {(problem || wrong) && (
+        <div className="cod-room-wait" role="alert">
+          <strong>
+            {problem ??
+              "This device made another city than the owner's. Reload, or use another browser."}
+          </strong>
+          <button type="button" onClick={() => props.leave()}>
+            Leave
+          </button>
+        </div>
+      )}
+      {menu && (
+        <div className="cod-room-menu" role="dialog" aria-modal="true" aria-label="Menu">
+          <h2>In the city</h2>
+          <ul>
+            {seats.map((id, i) => {
+              const away = players.find((p) => p.id === id)?.connected === false;
+              return (
+                <li key={id}>
+                  <i style={{ background: css(i) }} />
+                  <span>
+                    {head?.players[id]?.name ?? "?"}
+                    {id === me ? " (you)" : away ? " (away)" : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className="cod-room-main" onClick={() => setMenu(false)}>
+            Back to the city
+          </button>
+          {isOwner && (
+            <button type="button" onClick={() => props.backToLobby()}>
+              End this round
+            </button>
+          )}
+          <button type="button" onClick={() => props.leave()}>
+            Leave
+          </button>
+        </div>
+      )}
+      {phase === "ended" && (
+        <GameOver
+          headline="The round is over"
+          players={players}
+          isOwner={isOwner}
+          backToLobby={props.backToLobby}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Puts the names of the others over their heads, or over their cars. */
+function label(page: RoomPage, box: HTMLDivElement | null) {
+  if (!box) return;
+  const { view } = page;
+  const { clientWidth: wide, clientHeight: high } = view.canvas;
+  for (const el of box.children as HTMLCollectionOf<HTMLElement>) {
+    const o = page.mate(el.dataset.player ?? "");
+    const world = page.world;
+    if (!o || !world || !view.city || !sees(world, o)) {
+      el.hidden = true;
+      continue;
+    }
+    // A name stands above the ground, so it leans outward like everything that is high.
+    const { terrain } = view.city;
+    const { x: hx, y: hy } = world.hero;
+    const up = o.state === "ride" || o.state === "station" ? o.h : 0;
+    const eye = world.travels?.level?.high ?? heightAt(terrain, hx, hy);
+    const lift = heightAt(terrain, o.x, o.y) + up - eye;
+    // Names in the same tram or car stand above each other.
+    const row = rowOf(view.others, o, world);
+    const [x, y0] = view.toScreen(o.x, o.y - lift * 0.2);
+    const y = y0 - row * 18;
+    const seen = x > -40 && x < wide + 40 && y > -20 && y < high + 60;
+    el.hidden = !seen;
+    if (!seen) continue;
+    el.textContent = o.name;
+    el.style.color = `rgb(${o.colour.join(" ")})`;
+    el.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${y.toFixed(1)}px - 40px)`;
+  }
+}

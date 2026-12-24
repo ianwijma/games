@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { type Camera, CityView, type Stats } from "../draw/index";
+import { type Level, LevelError, levelFile, packLevel } from "../level/index";
 import {
   BUILDING_STRIDE,
   type City,
@@ -22,7 +23,9 @@ import {
   PRESETS,
   type Preset,
   type Settings,
+  type Step,
   type Storeys,
+  stepsOf,
   Trips,
   toQuery,
   type Value,
@@ -54,7 +57,7 @@ import { readSpot, spotText } from "./spot";
 import { newSeed, surprise } from "./surprise";
 import { type Trip, TripPanel } from "./trip";
 import { warningFor } from "./weight";
-import type { FromWorker } from "./worker";
+import type { FromWorker, Job } from "./worker";
 import "./designer.css";
 
 /** With more buildings than this the page would stand still for the score. */
@@ -107,6 +110,18 @@ interface Info {
   buildings: number;
 }
 
+/** What stays of a level next to its map. */
+type Opened = Omit<Level, "city" | "code">;
+
+/** What there is to know about a map before its first part comes in. */
+interface Incoming {
+  history: "push" | "keep";
+  /** Show the whole map. If not, the camera stays where it is. */
+  fit: boolean;
+  islands: number;
+  level: Opened | null;
+}
+
 function Code({ link }: { link: string }) {
   const qr = useMemo(() => {
     try {
@@ -115,7 +130,7 @@ function Code({ link }: { link: string }) {
       return null;
     }
   }, [link]);
-  if (!qr) return <p className="cod-note">Too many changes for a QR code. Use Share link.</p>;
+  if (!qr) return <p className="cod-note">Too many changes for a QR code. Share a link instead.</p>;
   let path = "";
   qr.data.forEach((row, y) => {
     row.forEach((dark, x) => {
@@ -181,15 +196,16 @@ function Studio({ link }: { link: FromLink }) {
       [...PRESETS, ...mine].find((p) => sameMap(presetSettings(p), first))?.name ??
       null,
   );
-  const [popup, setPopup] = useState<"save" | "rename" | "delete" | null>(null);
+  const [popup, setPopup] = useState<"save" | "rename" | "delete" | "level" | null>(null);
   const [showCode, setShowCode] = useState(false);
   /** A map that may be too big for this device, waiting for a yes. */
   const [heavy, setHeavy] = useState<{
-    settings: Settings;
-    history: "push" | "keep";
-    fit: boolean;
     warning: string;
+    button: string;
+    go: () => void;
   } | null>(null);
+  /** The level that is on the screen. Null for a map that was made from the settings. */
+  const [level, setLevel] = useState<Opened | null>(null);
 
   const [mapScore, setMapScore] = useState<Score | null>(null);
   /** The weak spots of one rule of the score, while someone looks at them. */
@@ -236,10 +252,13 @@ function Studio({ link }: { link: FromLink }) {
   tripNow.current = trip;
   const chosenNow = useRef(chosen);
   chosenNow.current = chosen;
+  const levelNow = useRef(level);
+  levelNow.current = level;
   const codeNow = useRef<string | undefined>(undefined);
   /** The map code in the link that opened this page, until the first map is there to compare. */
   const promised = useRef(link.code);
   const picker = useRef<HTMLInputElement>(null);
+  const levelPicker = useRef<HTMLInputElement>(null);
   const spot = useRef<HTMLInputElement>(null);
 
   /**
@@ -278,41 +297,23 @@ function Studio({ link }: { link: FromLink }) {
     return true;
   }, [saveSoon]);
 
-  const run = useCallback(
-    (settings: Settings, history: "push" | "keep", fit: boolean, sure = false) => {
-      const v = view.current;
-      if (!v) return;
-      const warning = sure ? null : warningFor(settings, isPhone());
-      if (warning) {
-        setHeavy({ settings, history, fit, warning });
-        return;
-      }
+  /** Takes in a new map part by part, in the place of the one that is there. */
+  const receiver = useCallback(
+    (settings: Settings, { history, fit, islands, level }: Incoming) => {
+      const wanted = mapPart(settings);
+      const total = islands * 2 + 1;
+      let done = 0;
+      let buildings = 0;
       letGo();
       setPlaying(false);
       setBuildings(false);
-      worker.current?.terminate();
-      const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-      worker.current = w;
-      const wanted = mapPart(settings);
-      const total = Number(wanted["island-count"]) * 2 + 1;
-      let done = 0;
-      let buildings = 0;
-      setBusy({ text: "Drawing the coast", part: 0 });
-      const fail = (why: string) => {
-        w.terminate();
-        setBusy(null);
-        setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`);
-      };
-      w.onerror = (e) => fail(e.message || "it is too big for this device");
-      w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-        if (worker.current !== w) return;
-        if ("error" in data) return fail(data.error);
-        const { step } = data;
+      return (v: CityView, step: Step, ms: number) => {
         v.add(step);
         done++;
         if (step.type === "coast") {
           if (fit) v.showAll();
           city.current = null;
+          setLevel(level);
           setLabels([]);
           setMapScore(null);
           setTour(null);
@@ -328,7 +329,6 @@ function Studio({ link }: { link: FromLink }) {
           setBusy({ text: "Laying the roads", part: done / total });
         } else {
           city.current = v.city;
-          w.terminate();
           setBusy(null);
           madeNow.current = wanted;
           codeNow.current = step.city.code;
@@ -338,14 +338,14 @@ function Studio({ link }: { link: FromLink }) {
           }
           promised.current = null;
           // The new map can have fewer metro lines than the floor you were on.
-          const level = landOn(v.transit, latest.current);
-          if (level !== latest.current["show-level"]) {
-            latest.current = { ...latest.current, "show-level": level };
-            setValues((s) => ({ ...s, "show-level": level }));
+          const floor = landOn(v.transit, latest.current);
+          if (floor !== latest.current["show-level"]) {
+            latest.current = { ...latest.current, "show-level": floor };
+            setValues((s) => ({ ...s, "show-level": floor }));
           }
           setInfo({
             code: step.city.code,
-            ms: data.ms,
+            ms,
             islands: v.city?.islands.length ?? 0,
             buildings,
           });
@@ -353,9 +353,54 @@ function Studio({ link }: { link: FromLink }) {
           else saveSoon();
         }
       };
-      w.postMessage(settings);
     },
     [linkFor, saveSoon, letGo],
+  );
+
+  /** Starts a worker, in the place of the one that was busy. */
+  const work = useCallback((job: Job, text: string, fail: (why: string) => void) => {
+    worker.current?.terminate();
+    const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    worker.current = w;
+    setBusy({ text, part: 0 });
+    const stop = (why: string) => {
+      w.terminate();
+      setBusy(null);
+      fail(why);
+    };
+    w.onerror = (e) => stop(e.message || "it is too big for this device");
+    w.postMessage(job);
+    return { w, stop };
+  }, []);
+
+  const make = useCallback(
+    (settings: Settings, history: "push" | "keep", fit: boolean) => {
+      const v = view.current;
+      if (!v) return;
+      const islands = Number(settings["island-count"]);
+      const take = receiver(settings, { history, fit, islands, level: null });
+      const { w, stop } = work({ make: settings }, "Drawing the coast", (why) =>
+        setMessage(`The map could not be made: ${why}. Try fewer or smaller islands.`),
+      );
+      w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+        if (worker.current !== w) return;
+        if ("error" in data) return stop(data.error);
+        if (!("step" in data)) return;
+        take(v, data.step, data.ms);
+        if (data.step.type === "done") w.terminate();
+      };
+    },
+    [receiver, work],
+  );
+  /** The same, but it asks first when the map may be too big for this device. */
+  const run = useCallback(
+    (settings: Settings, history: "push" | "keep", fit: boolean) => {
+      const warning = warningFor(settings, isPhone());
+      if (!warning) return make(settings, history, fit);
+      const go = () => make(settings, history, fit);
+      setHeavy({ warning, button: "Make it anyway", go });
+    },
+    [make],
   );
 
   // The canvas, the first map and the drawing loop. Runs once.
@@ -378,10 +423,17 @@ function Studio({ link }: { link: FromLink }) {
     if (height > 0) v.camera = { x: Number(first["view-x"]), y: Number(first["view-y"]), height };
     run(first, "keep", height <= 0);
     const stop = attachHands(el, v, saveSoon, (x, y) => tapped.current(x, y), letGo);
-    // A phone can take the graphics memory back from a page in the background. The address holds
-    // everything, so starting over brings the same map back.
+    // The browser can take the graphics memory back at any moment. The map is still here, also one that is
+    // only half made, so it goes on. If that fails: the address holds everything, and starting over
+    // brings the same map back.
     const lost = (e: Event) => e.preventDefault();
-    const restored = () => window.location.reload();
+    const restored = () => {
+      try {
+        v.revive();
+      } catch {
+        window.location.reload();
+      }
+    };
     el.addEventListener("webglcontextlost", lost);
     el.addEventListener("webglcontextrestored", restored);
     const icons = new Icons();
@@ -504,7 +556,9 @@ function Studio({ link }: { link: FromLink }) {
       if (v && height > 0) {
         v.camera = { x: Number(settings["view-x"]), y: Number(settings["view-y"]), height };
       }
-      if (!madeNow.current || !sameMap(settings, madeNow.current)) run(settings, "keep", false);
+      // An address holds settings, never a level.
+      const same = madeNow.current && !levelNow.current && sameMap(settings, madeNow.current);
+      if (!same) run(settings, "keep", false);
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
@@ -762,6 +816,7 @@ function Studio({ link }: { link: FromLink }) {
   const own = current !== undefined && mine.includes(current);
   const altered = current !== undefined && !sameMap(presetSettings(current), values);
   const title = current ? `${current.name}${altered ? " (changed)" : ""}` : "Your own settings";
+  const levelTitle = level && `Level: ${level.name}`;
 
   /** Keeps the list of own presets, and says so when the browser will not. */
   const keep = (list: Preset[], done: string) => {
@@ -808,6 +863,64 @@ function Studio({ link }: { link: FromLink }) {
     keep([...mine, preset], `Imported as ${preset.name}.`);
     loadPreset(preset);
   };
+
+  /** Its settings come along in the panel, but the map does not follow them. */
+  const showLevel = async (w: Worker, { city: whole, code: _, ...about }: Level, ms: number) => {
+    const settings = { ...latest.current, ...mapPart(about.settings) };
+    setValues(settings);
+    latest.current = settings;
+    // These belong to this map, so nothing waits for Regenerate.
+    setMade(mapPart(settings));
+    choose(null);
+    promised.current = null;
+    setDrift(null);
+    const { length: islands } = whole.islands;
+    const take = receiver(settings, { history: "push", fit: true, islands, level: about });
+    for (const step of stepsOf(whole)) {
+      // Another map was asked for, or the page is closing.
+      if (worker.current !== w || !view.current) return;
+      take(view.current, step, ms);
+      // Room for a picture in between.
+      await new Promise((next) => setTimeout(next, 0));
+    }
+  };
+  /** The map that is there stays, until the file turns out to be a level. */
+  const openLevel = (file: File) => {
+    const { w, stop } = work({ open: file }, "Opening the level", (why) =>
+      setMessage(`${file.name}: ${why}`),
+    );
+    w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if (worker.current !== w) return;
+      if ("error" in data) return stop(data.error);
+      w.terminate();
+      if (!("level" in data)) return;
+      const go = () => showLevel(w, data.level, data.ms);
+      const warning = warningFor(data.level.settings, isPhone());
+      if (!warning) return go();
+      setBusy(null);
+      setHeavy({ warning, button: "Open it anyway", go });
+    };
+    setPanel(null);
+  };
+  const saveLevel = async (name: string) => {
+    const whole = city.current;
+    if (!whole || !made) {
+      setMessage("This map is not finished. Press Regenerate first.");
+      return;
+    }
+    setMessage("Saving the level…");
+    try {
+      const bytes = await packLevel(whole, { settings: made, ...level, name });
+      const file = levelFile(name);
+      download(file, new Blob([bytes as BlobPart], { type: "application/octet-stream" }));
+      setMessage(`Saved as ${file}, ${(bytes.length / 1e6).toFixed(1)} MB.`);
+    } catch (error) {
+      setMessage(
+        error instanceof LevelError ? error.message : "This browser cannot save a map as a level.",
+      );
+    }
+  };
+  const noLink = "Not for a level: send its file";
   const locked = "Built-in presets stay as they are";
   const regenerate = busy ? (
     <button
@@ -815,6 +928,7 @@ function Studio({ link }: { link: FromLink }) {
       className="cod-main"
       onClick={() => {
         worker.current?.terminate();
+        worker.current = null;
         setBusy(null);
         setMessage("Stopped.");
       }}
@@ -852,7 +966,7 @@ function Studio({ link }: { link: FromLink }) {
           aria-expanded={panel === "file"}
           onClick={() => setPanel(panel === "file" ? null : "file")}
         >
-          <span>{current ? title : String(values.seed)}</span>
+          <span>{levelTitle ?? (current ? title : String(values.seed))}</span>
           <span aria-hidden="true">{panel === "file" ? "▴" : "▾"}</span>
         </button>
         <div className="cod-file" data-open={panel === "file" || undefined}>
@@ -867,7 +981,7 @@ function Studio({ link }: { link: FromLink }) {
                   if (p) loadPreset(p);
                 }}
               >
-                {!current && <option value="">{title}</option>}
+                {!current && <option value="">{levelTitle ?? title}</option>}
                 <optgroup label="Built-in">
                   {PRESETS.filter((p) => !p.like).map((p) => (
                     <option key={p.name} value={p.name}>
@@ -985,23 +1099,55 @@ function Studio({ link }: { link: FromLink }) {
             className="cod-main"
             items={[
               {
-                label: "This spot",
-                note: "Opens exactly where you look now",
+                label: "Link to this spot",
+                note: level ? noLink : "Opens exactly where you look now",
+                disabled: level !== null,
                 onPick: () => share(false),
               },
               {
-                label: "The whole map",
-                note: "Opens with everything in view",
+                label: "Link to the whole map",
+                note: level ? noLink : "Opens with everything in view",
+                disabled: level !== null,
                 onPick: () => share(true),
+              },
+              {
+                label: "Save as level…",
+                note: "This map, in a file, for good",
+                disabled: !info || busy !== null,
+                onPick: () => setPopup("level"),
+              },
+              {
+                label: "Open level…",
+                note: "A .codmap file",
+                disabled: busy !== null,
+                onPick: () => levelPicker.current?.click(),
               },
             ]}
           >
-            Share link ▾
+            Share or save ▾
           </Menu>
+          <input
+            ref={levelPicker}
+            // No `accept`: a phone does not know this kind of file, and would let you pick none at all.
+            type="file"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              // Emptied, so the same file can be picked again.
+              e.target.value = "";
+              if (file) openLevel(file);
+            }}
+          />
           {showCode && (
             <div className="cod-code">
-              <Code link={linkFor({ changedOnly: true })} />
-              <p className="cod-note">Point your phone's camera here to open this spot.</p>
+              {level ? (
+                <p className="cod-note">A level does not fit in a QR code. Send the file.</p>
+              ) : (
+                <>
+                  <Code link={linkFor({ changedOnly: true })} />
+                  <p className="cod-note">Point your phone's camera here to open this spot.</p>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -1026,7 +1172,11 @@ function Studio({ link }: { link: FromLink }) {
       >
         <div className="cod-head">
           <h2>The map</h2>
-          <p className="cod-note">Press Regenerate to apply.</p>
+          <p className="cod-note">
+            {level
+              ? "A level does not follow its settings. Regenerate makes a new map from them."
+              : "Press Regenerate to apply."}
+          </p>
           <input
             type="search"
             placeholder="Find a setting"
@@ -1157,6 +1307,11 @@ function Studio({ link }: { link: FromLink }) {
         )}
         {followed && <FollowBar ride={followed} onStop={letGo} />}
         <div className="cod-status">
+          {level && (
+            <p>
+              <strong>{levelTitle}</strong>. It no longer follows the settings.
+            </p>
+          )}
           {busy ? (
             <>
               <span>{busy.text}</span>
@@ -1165,8 +1320,9 @@ function Studio({ link }: { link: FromLink }) {
           ) : (
             info && (
               <span>
-                {fps} fps · {info.buildings.toLocaleString("en")} buildings · made in{" "}
-                {(info.ms / 1000).toFixed(info.ms < 950 ? 2 : 1)} s · {info.code}
+                {fps} fps · {info.buildings.toLocaleString("en")} buildings ·{" "}
+                {level ? "opened" : "made"} in {(info.ms / 1000).toFixed(info.ms < 950 ? 2 : 1)} s ·{" "}
+                {info.code}
                 {mapScore && ` · score ${mapScore.total}`}
               </span>
             )
@@ -1322,7 +1478,7 @@ function Studio({ link }: { link: FromLink }) {
                     <dd>{info.islands}</dd>
                     <dt>Buildings</dt>
                     <dd>{info.buildings.toLocaleString("en")}</dd>
-                    <dt>Time to make</dt>
+                    <dt>{level ? "Time to open" : "Time to make"}</dt>
                     <dd>{(info.ms / 1000).toFixed(2)} s</dd>
                     <dt title="Same code on two devices = exactly the same map">Map code</dt>
                     <dd>{info.code}</dd>
@@ -1358,8 +1514,8 @@ function Studio({ link }: { link: FromLink }) {
         <SurePopup
           title="A very big map"
           text={heavy.warning}
-          button="Make it anyway"
-          onDone={() => run(heavy.settings, heavy.history, heavy.fit, true)}
+          button={heavy.button}
+          onDone={heavy.go}
           onClose={() => setHeavy(null)}
         />
       )}
@@ -1373,6 +1529,15 @@ function Studio({ link }: { link: FromLink }) {
               : { button: isTaken(name, mine) ? "Replace" : "Save" }
           }
           onDone={savePreset}
+          onClose={() => setPopup(null)}
+        />
+      )}
+      {popup === "level" && (
+        <NamePopup
+          title="Save as level"
+          start={level?.name ?? current?.name ?? String(values.seed)}
+          check={() => ({ button: "Save" })}
+          onDone={saveLevel}
           onClose={() => setPopup(null)}
         />
       )}

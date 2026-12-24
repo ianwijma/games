@@ -1,8 +1,10 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
 export { deckHigh } from "./airground";
+export { finish } from "./bites";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
+export { codeOf } from "./code";
 export { DESIGNS, type Design, type Part } from "./designs";
-export { type BlockAt, Finder, type House } from "./finder";
+export { type BlockAt, Finder, finderOf, type House } from "./finder";
 export {
   type Floor,
   floorOf,
@@ -12,7 +14,7 @@ export {
   type Storeys,
   storeysAt,
 } from "./floors";
-export { Assembly, generate, makeCity } from "./generate";
+export { Assembly, generate, makeCity, stepsOf } from "./generate";
 export {
   type Journey,
   type Leg,
@@ -29,7 +31,7 @@ export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery }
 export { FLATS_LEVELS, MALL_FLOOR, type MallStyle } from "./malls";
 export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
-export { centroid, extent, holds, inset, type Poly, polyAt, spanAt } from "./poly";
+export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
 export * from "./settings";
 export { hasAwning } from "./shops";
@@ -67,6 +69,7 @@ export {
   kerbsOf,
   type Pair,
   pairsOf,
+  rememberShifts,
   shiftsOf,
   ZONE,
   type Zone,

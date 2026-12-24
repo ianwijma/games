@@ -1,0 +1,786 @@
+/**
+ * The city as the owner's device runs it for everybody, in a worker. Every player moves their own character
+ * and sends where they are and what they did; here that becomes true for the others. It says what is close to
+ * each of them. No screen.
+ *
+ * Something in the city has one name on every device, a `ref`: `c:12` is a loose car by its number, `b:7`
+ * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
+ * place (see `Stands.gone`).
+ */
+import { diceOf } from "../draw/meshes";
+import { parkedIn } from "../draw/props";
+import { Rides } from "../draw/rides";
+import { type Box, hang, STEP } from "../drive/car";
+import { TRAILERS, type TrailerName } from "../drive/vehicles";
+import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
+import type { Nearby } from "../play/nearby";
+import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
+import { gripOf, weatherAt } from "../sky/weather";
+import { type Body, Flow } from "../traffic/flow";
+import type { Walker } from "../traffic/people";
+import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
+import {
+  type Controls,
+  FLEET,
+  fleetAt,
+  isNewer,
+  type Near,
+  type NearBody,
+  type NearCar,
+  type NearCrane,
+  type NearWalker,
+  type Pose,
+  packNear,
+  type Report,
+  type Rig,
+  type Seen,
+  type TownEvent,
+  type Wheels,
+} from "./wire";
+
+/** Seconds of one step of the runtime. */
+export const TICK = 1 / 30;
+/** Metres outside a screen where cars and people are told about: they can come into view in a moment. */
+const [MORE_CARS, MORE_FOLK] = [28, 9];
+/** The most cars and people one player hears of. */
+const [MOST_BODIES, MOST_FOLK, MOST_CARS] = [90, 130, 40];
+/** How often something new comes with its looks, and after how many seconds again. */
+const [TELL, AGAIN] = [3, 3];
+/** The most of each that come with their looks in one message. */
+const LOOKS = { cars: 10, bodies: 14, walkers: 20 };
+/** Metres from a player to what they can say they did something to. */
+const REACH = 110;
+/** What everybody has in their pocket when they begin. */
+export const POCKET = 250;
+
+/** Metres from a player to the car they sat in, when they come back to it. */
+const SEAT = 6;
+/** Seconds without a word from who drives, before somebody beside them can take the wheel. */
+const SILENT = 1;
+/** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
+const MOST_GONE = 50_000;
+
+/** The hour of the day at a moment, the same on every device. */
+export function hourAt(settings: Settings, time: number): number {
+  const day = numberOf(settings, "day-length");
+  const start = numberOf(settings, "time-of-day");
+  return day > 0 ? (start + (time * 24) / (day * 60)) % 24 : start;
+}
+/** Seconds on the clock of a city when it is this late there for the first time. */
+export function momentAt(settings: Settings, hour: number): number {
+  const day = numberOf(settings, "day-length") * 60;
+  const later = (hour - numberOf(settings, "time-of-day") + 48) % 24;
+  return day > 0 ? (later / 24) * day : 0;
+}
+/** The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). */
+export const weatherIn = (settings: Settings, time: number) =>
+  weatherAt(
+    String(settings.weather),
+    hash(hashText(String(settings.seed)), 9, 0, 0),
+    time,
+    numberOf(settings, "weather-strength") / 100,
+  );
+
+/** One player, as the town knows them. */
+class Visitor implements Guest {
+  readonly hero: Hero;
+  readonly near: Nearby;
+  shake = 0;
+  away = false;
+  money: number;
+  pose: Pose | null = null;
+  see: [number, number] = [60, 40];
+  /** The last of their reports that was handled. */
+  done = 0;
+  /** What they heard of, how often its looks came along, and when. */
+  readonly told = new Map<number, { times: number; at: number }>();
+  /** Whose looks are in the message that is made now, and at which place in its lists. */
+  readonly shown: { list: keyof typeof LOOKS; index: number; key: number }[] = [];
+  /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
+  sent = -1;
+  /** How many bytes of the file of an old city went to them. */
+  file = 0;
+  /** The crane they work or the forklift they drive, and what the town has on it. */
+  rig: Rig | null = null;
+  load: Loose | null = null;
+  /** Seconds since their device said something. */
+  silent = 0;
+
+  constructor(
+    readonly id: string,
+    town: Town,
+    at: Kept,
+  ) {
+    this.near = town.stands.watch();
+    this.money = at.money;
+    const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
+    const free = { car: null, rides: null, flails: false };
+    this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
+  }
+  /** Who works a crane looks at its hook, and that can hang 40 metres away from them. */
+  focus() {
+    const { rig, hero } = this;
+    return rig?.crane ? { x: rig.x, y: rig.y, vx: 0, vy: 0 } : hero;
+  }
+  holds(car: Loose): boolean {
+    return car === this.load;
+  }
+  // What touches them they find out themselves: their own device knows best where they are.
+  struck(_b: Box, _vx: number, _vy: number) {}
+  bumped(_hard: number) {}
+  blasted(_x: number, _y: number, _reach: number, car: Loose) {
+    if (carOf(this.hero) === car) Object.assign(this.hero, { car: null, rides: null });
+  }
+  earned(much: number) {
+    this.money += much;
+  }
+}
+
+/** The town of the owner's device: what others would see goes out as events, instead of into a picture. */
+class OpenTown extends Town {
+  readonly events: TownEvent[] = [];
+  /** Whose report is handled now: they saw it already. */
+  by: string | null = null;
+  constructor(
+    flow: Flow,
+    private readonly handle: (o: object) => number,
+  ) {
+    super(flow, parkedIn, diceOf);
+  }
+  protected override refOf(b: Body): string {
+    return `b:${this.handle(b)}`;
+  }
+  override show(s: Sight, car?: Loose) {
+    const own = { ...(this.by !== null && { by: this.by }), ...(car && { car: car.id }) };
+    this.events.push({ k: "see", s: rounded(s), ...own });
+  }
+  /** Nobody looks here. Only who burns counts. */
+  protected override dirty() {
+    this.mess.now += STEP;
+    for (const [who, until] of this.mess.fires) {
+      if (until < this.mess.now) this.mess.fires.delete(who);
+    }
+  }
+}
+const rounded = (s: Sight): Sight =>
+  Object.fromEntries(
+    Object.entries(s).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 100) / 100 : v]),
+  ) as Sight;
+
+export class LiveCity {
+  readonly flow: Flow;
+  readonly town: OpenTown;
+  readonly guests = new Map<string, Visitor>();
+  /** Every small thing that is gone, in the order they went. */
+  readonly log: Took[] = [];
+  /** Who was here before, by their name on the list of players. */
+  readonly gone = new Map<string, Kept>();
+  /** Where everybody begins. */
+  readonly home: { x: number; y: number };
+  private readonly handles = new WeakMap<object, number>();
+  private last = 0;
+  private ticks = 0;
+  private jets: Near["jets"] = [];
+
+  constructor(
+    readonly city: City,
+    readonly settings: Settings,
+    /** Seconds on the clock of this city. */
+    public time: number,
+    /** For a city of an older map maker: its file, and which version that was. */
+    readonly old: { bytes: Uint8Array<ArrayBuffer>; generator: number } | null = null,
+  ) {
+    const rides = Rides.of(city);
+    this.flow = new Flow(city, rides.street());
+    rides.live = this.flow;
+    this.town = new OpenTown(this.flow, (o) => this.handleOf(o));
+    this.town.stands.took = (name, x, y) => this.log.push([name, x, y]);
+    this.home = this.start();
+  }
+
+  /** A number for something that moves, the same for as long as it is there. */
+  private handleOf(o: object): number {
+    let own = this.handles.get(o);
+    if (own === undefined) {
+      // Two bytes on the wire, so in a long round they begin again. Never one that is still in use.
+      do this.last = (this.last % 65535) + 1;
+      while (this.used.get(this.last)?.deref() || this.town.known.has(`b:${this.last}`));
+      own = this.last;
+      this.handles.set(o, own);
+      this.used.set(own, new WeakRef(o));
+    }
+    return own;
+  }
+  private readonly used = new Map<number, WeakRef<object>>();
+
+  /** On the pavement in the middle of downtown: there is always something to see, and to steal. */
+  private start(): { x: number; y: number } {
+    const hub = this.city.islands[0] as City["islands"][0];
+    const { x, y } = hub.districts.find((d) => ZONES[d.zone] === "downtown") ?? hub;
+    return this.town.ground.pavement(x, y, "downtown", 300);
+  }
+
+  // --- Who is here ---
+
+  join(id: string, kept: Kept | null = this.gone.get(id) ?? null): Visitor {
+    const old = this.guests.get(id);
+    if (old) return old;
+    // Side by side along the pavement, not on top of each other.
+    const n = this.guests.size;
+    const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
+    const spot = this.town.ground.pavement(this.home.x + beside, this.home.y + beside);
+    const fresh = { ...spot, money: POCKET, car: 0, along: 0 };
+    const visitor = new Visitor(id, this.town, kept ?? fresh);
+    this.guests.set(id, visitor);
+    this.town.guests.push(visitor);
+    this.gone.delete(id);
+    if (kept) this.seat(visitor, kept);
+    return visitor;
+  }
+  /** Back in the car they sat in, when it still stands there and nobody else took their seat. */
+  private seat(v: Visitor, { car: drove, along }: Kept) {
+    const { town } = this;
+    const car = town.loose.find((c) => c.id === (drove || along));
+    if (!car || car.damage >= 100 || town.isHeld(car)) return;
+    if (Math.hypot(car.x - v.hero.x, car.y - v.hero.y) > SEAT) return;
+    if (drove) {
+      if (town.driverOf(car)) return;
+      town.board(v, car);
+      v.hero.car = car;
+    } else if (town.hasSeat(car)) town.rideAlong(v, car);
+  }
+  leave(id: string) {
+    const v = this.guests.get(id);
+    if (!v) return;
+    this.gone.set(id, this.keep(v));
+    this.lifts(v, null);
+    this.guests.delete(id);
+    this.town.guests.splice(this.town.guests.indexOf(v), 1);
+    this.town.stands.leave(v.near);
+  }
+  keep(v: Visitor): Kept {
+    const { car, rides } = v.hero;
+    const { x, y } = rides ?? v.hero;
+    return { x: cm(x), y: cm(y), money: v.money, car: car?.id ?? 0, along: rides?.id ?? 0 };
+  }
+
+  // --- A save ---
+
+  /** All that is not the same again when this city is made once more. */
+  save(): SavedWorld {
+    const { time, log, gone, guests, town } = this;
+    const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
+    return {
+      time,
+      log: log.slice(-MOST_GONE),
+      kept: Object.fromEntries([...gone, ...here]),
+      // What a buyer is busy with is paid already.
+      cars: town.loose.filter((c) => !town.dealers.has(c)).map(savedCar),
+      trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
+        return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
+      }),
+      traffic: this.flow.away(),
+      yards: [...this.flow.works.taken],
+    };
+  }
+  /** Goes on from a save. Before anybody is here. */
+  load({ log, kept, cars, trailers, traffic, yards }: SavedWorld) {
+    const { town, flow } = this;
+    for (const [name, x, y] of log) town.stands.gone(name, x, y);
+    // Now they count as taken at this moment. When it really was says when a new one comes.
+    for (const [name, when] of yards) flow.works.taken.set(name, when);
+    flow.keepAway(traffic);
+    for (const [id, k] of Object.entries(kept)) this.gone.set(id, k);
+    for (const { id, name, trailer, fuse, ...state } of cars) {
+      const vehicle = FLEET.find((v) => v.name === name);
+      if (!vehicle || town.loose.some((c) => c.id === id)) continue;
+      const car = town.again(id, vehicle, { ...state, fuse: fuse ?? Infinity });
+      if (trailer && isTrailer(trailer.kind)) hang(car, trailer.kind, trailer.dir);
+    }
+    for (const { kind, ...t } of trailers) if (isTrailer(kind)) town.leaveAgain({ ...t, kind });
+  }
+
+  /** Lets everything move on by one tick. `inputs`: what every player's device said last. */
+  step(inputs: readonly { id: string; controls: Controls | null }[]) {
+    const { flow, town, settings } = this;
+    this.ticks++;
+    this.time += TICK;
+    for (const { id, controls } of inputs) {
+      const v = this.guests.get(id);
+      if (!v) continue;
+      v.silent = controls ? 0 : v.silent + TICK;
+      if (controls) this.take(v, controls);
+      // Their connection is gone for a moment. They stand still, and so does what they drive.
+      else if (v.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
+    }
+    const hour = hourAt(settings, this.time);
+    const weather = weatherIn(settings, this.time);
+    const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
+    flow.cars = numberOf(settings, "traffic") * day;
+    flow.walkers = numberOf(settings, "walkers");
+    flow.hour = hour;
+    flow.people.wet = weather.rain;
+    town.grip = gripOf(weather);
+    const all = [...this.guests.values()];
+    flow.advance(
+      this.time,
+      all.map((v) => {
+        const [{ x, y }, [w, h]] = [v.focus(), v.see];
+        return { x0: x - w, y0: y - h, x1: x + w, y1: y + h };
+      }),
+    );
+    this.jets = [];
+    for (const v of all) {
+      const { hero, near, away, pose, rig } = v;
+      const { x, y } = v.focus();
+      near.look(x, y);
+      // Whoever walks through a crowd pushes people aside.
+      if (!carOf(hero) && !away && !rig && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {
+        flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);
+      }
+    }
+    for (let k = 0; k < Math.round(TICK / STEP); k++) {
+      town.begin();
+      for (const { hero, pose } of all) {
+        if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
+          const jet = town.spray(hero.car);
+          if (k === 0) this.jets.push(jet);
+        }
+      }
+      town.step();
+    }
+    town.effects.length = 0;
+    // The drawer is not here, so nobody else empties this.
+    town.stands.changed.length = 0;
+  }
+
+  // --- What a player says ---
+
+  private take(v: Visitor, c: Controls) {
+    v.see = [Math.min(260, Math.max(20, c.see[0])), Math.min(260, Math.max(20, c.see[1]))];
+    c.r.forEach((r, i) => {
+      const number = c.n + i;
+      if (number <= v.done) return;
+      v.done = number;
+      this.town.by = v.id;
+      this.hear(v, r);
+      this.town.by = null;
+    });
+    const { p, w } = c;
+    if (!p) return;
+    v.pose = p;
+    v.away = p.state === "inside" || p.state === "ride" || p.state === "station";
+    const { hero } = v;
+    const [dx, dy] = [Math.cos(p.dir), Math.sin(p.dir)];
+    const lies = p.state === "lie" || p.state === "fly" || p.state === "flail";
+    Object.assign(hero, { x: p.x, y: p.y, h: p.h, z: p.z, dx, dy, v: p.v });
+    Object.assign(hero, { down: lies ? 1 : 0, swims: p.state === "swim" });
+    if (hero.rides) {
+      // Their page is a bit behind on where the car is that somebody else drives.
+      const { x, y, h } = hero.rides;
+      Object.assign(hero, { x, y, h });
+    }
+    if (p.burns) this.town.mess.ignite(hero, 0.3);
+    if (w && hero.car && this.find(v, w.ref) === hero.car) wheels(hero.car, w);
+    this.lifts(v, c.k);
+  }
+
+  /** What they do with a crane or a forklift now. Null: nothing any more. */
+  private lifts(v: Visitor, rig: Rig | null) {
+    const { town, flow } = this;
+    const { mine } = flow.works;
+    const before = v.rig?.crane;
+    if (before && before !== rig?.crane) {
+      const own = mine.get(before);
+      if (own) mine.set(before, { hook: own.hook, left: flow.time });
+      v.rig = null;
+    }
+    const key = rig?.crane;
+    if (key && before !== key) {
+      // Somebody else was first, or there is no crane here with that name. Then nothing hangs on it either.
+      const { x, y } = v.hero;
+      const { machines } = flow.works.near(x - 25, y - 25, x + 25, y + 25);
+      const free = mine.get(key)?.left !== null;
+      if (!free || !machines.some((m) => m.key === key)) rig = null;
+    }
+    v.rig = rig;
+    if (rig?.crane) {
+      const { turn, out, high } = rig;
+      mine.set(rig.crane, { hook: { turn, out, high, load: null }, left: null });
+    }
+    const wish = rig?.load ?? null;
+    const found = wish && this.find(v, wish.ref);
+    const free = found && (found === v.load || (!town.isHeld(found) && !town.driverOf(found)));
+    // What they let go of falls from there, and goes on the way it went.
+    v.load = free ? found : null;
+    if (!v.load || !wish) return;
+    const { x, y, h, dir, vx, vy } = wish;
+    Object.assign(v.load, { x, y, h, dir, vx, vy, vh: 0, spin: 0, idle: 0, trailer: null, by: v });
+  }
+  /** One in the traffic, by the number that pages know it by. */
+  private body(name: string): Body | undefined {
+    return this.flow.bodies.find((o) => this.handleOf(o) === Number(name));
+  }
+  /** The loose car with this name. What is still parked or in the traffic comes loose. */
+  private find(v: Visitor, ref: string): Loose | null {
+    const { town, flow } = this;
+    const close = (o: { x: number; y: number }) =>
+      Math.hypot(o.x - v.hero.x, o.y - v.hero.y) < REACH;
+    const [kind, name] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)];
+    if (kind === "c") return town.loose.find((c) => c.id === Number(name)) ?? null;
+    const known = town.known.get(ref);
+    if (known) return known;
+    if (kind === "b") {
+      const b = this.body(name);
+      return b && close(b) && b.kind !== "tram" ? town.outOfTraffic(b) : null;
+    }
+    const { x, y } = v.hero;
+    if (kind === "field") {
+      const r = town.tractors(x, y).find((o) => o.id === name);
+      return r ? town.offField(r) : null;
+    }
+    if (kind === "yard") {
+      const h = town.haulers(x, y).find((o) => o.id === name);
+      return h ? town.outOfYard(h) : null;
+    }
+    const k = v.near.kerbs.find((o) => o.key === ref && (o.what === "car" || o.box));
+    if (!k || !close(k)) return null;
+    return k.box ? town.unstack(k) : town.unpark(k);
+  }
+  private walker(v: Visitor, id: number): Walker | null {
+    const w = this.flow.people.walkers.find((o) => this.handleOf(o) === id);
+    return w && Math.hypot(w.x - v.hero.x, w.y - v.hero.y) < REACH ? w : null;
+  }
+
+  private hear(v: Visitor, r: Report) {
+    const { town } = this;
+    const { hero } = v;
+    switch (r[0]) {
+      case "in": {
+        const car = this.find(v, r[1]);
+        // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
+        if (!car || car.damage >= 100 || town.isHeld(car)) return;
+        const driver = town.driverOf(car) as Visitor | null;
+        if (driver) {
+          // Whoever sits beside a driver whose connection is gone can take over.
+          if (hero.rides !== car || driver.silent < SILENT) return;
+          driver.hero.car = null;
+        } else if (hero.rides !== car && !town.hasSeat(car)) return;
+        town.board(v, car);
+        Object.assign(hero, { car, rides: null });
+        return;
+      }
+      case "along": {
+        const car = r[1].startsWith("c:") ? this.find(v, r[1]) : null;
+        // It is full, or gone: `near.along` tells them.
+        if (!car || car.damage >= 100 || town.isHeld(car) || hero.car) return;
+        if (town.hasSeat(car)) town.rideAlong(v, car);
+        return;
+      }
+      case "off":
+        hero.rides = null;
+        return;
+      case "out": {
+        const { car } = hero;
+        if (!car) return;
+        const [, x, y, dir, vx, vy, spin, h, damage, wild] = r;
+        Object.assign(car, { x, y, dir, vx, vy, spin, h, wild, idle: 0 });
+        car.damage = Math.max(car.damage, damage);
+        hero.car = null;
+        return;
+      }
+      case "hit": {
+        const target = this.find(v, r[1]);
+        const { car } = hero;
+        if (!car || !target || target === car) return;
+        // For a moment their car is where it was when they hit it.
+        const { x, y, dir, vx, vy, spin, damage } = car;
+        const [, , ax, ay, adir, avx, avy, aspin] = r;
+        Object.assign(car, { x: ax, y: ay, dir: adir, vx: avx, vy: avy, spin: aspin });
+        town.meet(car, target, () => {});
+        Object.assign(car, { x, y, dir, vx, vy, spin, damage });
+        return;
+      }
+      case "pull":
+        this.find(v, r[1]);
+        return;
+      case "shove": {
+        const target = this.find(v, r[1]);
+        if (target && !town.driverOf(target)) town.shove(target, r[2], r[3], v);
+        return;
+      }
+      case "batter": {
+        const tram = this.body(r[1].slice(2));
+        if (tram?.kind !== "tram" || Math.hypot(tram.x - hero.x, tram.y - hero.y) > REACH) return;
+        town.batter(tram, r[2], v, hero.x, hero.y);
+        return;
+      }
+      case "run":
+      case "push": {
+        const w = this.walker(v, r[1]);
+        if (!w) return;
+        if (r[0] === "run") town.runDown(w, r[2], r[3], v);
+        else town.knockDown(w, r[2], r[3], r[4]);
+        return;
+      }
+      case "smash": {
+        // Only what really stands there, or a broken page could fill the list of what is gone.
+        const k = v.near.kerbs.find((o) => o.key === r[1] && o.what !== "car");
+        if (k) town.smash(k, r[2], r[3]);
+        return;
+      }
+      case "cart": {
+        const c = v.near.carts.find((o) => o.key === r[1]);
+        if (c) town.trample(c, r[2], r[3]);
+        return;
+      }
+      case "panel": {
+        const p = v.near.panels.find((o) => o.key === r[1]);
+        if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name);
+        return;
+      }
+      case "gone": {
+        const { car } = hero;
+        hero.car = null;
+        if (car) town.remove(car);
+        return;
+      }
+      case "drop":
+        if (hero.car) town.uncouple(hero.car);
+        return;
+      case "hook": {
+        const t = town.trailers.find((o) => o.id === r[1]);
+        const { car } = hero;
+        if (!t || !car || car.trailer) return;
+        town.trailers.splice(town.trailers.indexOf(t), 1);
+        hang(car, t.kind, t.dir);
+        return;
+      }
+      case "sell": {
+        const { car } = hero;
+        const pad = car && town.dealers.at(car);
+        if (!car || !pad) return;
+        const price = town.sell(car, pad);
+        if (price === null) return;
+        hero.car = null;
+        v.earned(price);
+        return;
+      }
+      case "pay":
+        v.money = Math.max(0, v.money - r[1]);
+        return;
+      case "mend": {
+        const car = this.find(v, r[1]);
+        if (car) town.mend(car);
+        return;
+      }
+      case "look":
+        this.dressed?.(v.id, r[1], r[2]);
+    }
+  }
+  /** Hears who changed their clothes. */
+  dressed:
+    | ((id: string, top: Loose["colour"] | null, hair: Loose["colour"] | null) => void)
+    | null = null;
+
+  // --- What a player hears ---
+
+  /** Who plays, in the order everybody counts them. */
+  seats: readonly string[] = [];
+
+  /** Where somebody is, for all the others. */
+  seen(id: string): Seen | null {
+    const v = this.guests.get(id);
+    if (!v?.pose) return null;
+    const { rides } = v.hero;
+    const at = rides && { x: rides.x, y: rides.y, h: rides.h, dir: rides.dir };
+    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0 };
+  }
+
+  /** The message for one player, packed. Null: they do not play. */
+  message(id: string): string | null {
+    const near = this.near(id);
+    const v = this.guests.get(id);
+    if (!near || !v) return null;
+    const packed = packNear(near);
+    const now = this.ticks * TICK;
+    for (const { list, index, key } of v.shown) {
+      // What did not fit was not told.
+      if (index >= packed[list]) continue;
+      v.told.set(key, { times: (v.told.get(key)?.times ?? 0) + 1, at: now });
+    }
+    return packed.text;
+  }
+  /** What is close to one player: the closest first, because not everything may fit. */
+  private near(id: string): Near | null {
+    const v = this.guests.get(id);
+    if (!v) return null;
+    const { flow, town } = this;
+    const { hero, load } = v;
+    const { car, rides } = hero;
+    // Around the hook of who works a crane.
+    const { x, y } = v.focus();
+    const [w, h] = v.see;
+    const inside = (o: { x: number; y: number }, more: number) =>
+      Math.abs(o.x - x) < w + more && Math.abs(o.y - y) < h + more;
+    const closest = <T extends { x: number; y: number }>(
+      all: readonly T[],
+      more: number,
+      most: number,
+    ) =>
+      all
+        .filter((o) => inside(o, more))
+        .map((o) => ({ o, far: (o.x - x) ** 2 + (o.y - y) ** 2 }))
+        .sort((a, b) => a.far - b.far)
+        .slice(0, most)
+        .map(({ o }) => o);
+    const now = this.ticks * TICK;
+    const heard = new Set<number>();
+    const left = { ...LOOKS };
+    v.shown.length = 0;
+    /**
+     * Whether the looks of something come along this time. Only so many at once, so there is room for where
+     * everybody is. `message` writes down which of them really went out.
+     */
+    const looks = (list: keyof typeof LOOKS, index: number, key: number): boolean => {
+      heard.add(key);
+      const old = v.told.get(key);
+      if (left[list] <= 0 || (old && old.times >= TELL && now - old.at < AGAIN)) return false;
+      left[list]--;
+      v.shown.push({ list, index, key });
+      return true;
+    };
+    const bodies = closest(flow.bodies, MORE_CARS, MOST_BODIES).map((b, i): NearBody => {
+      const at = this.handleOf(b);
+      const dir = Math.atan2(b.dy, b.dx);
+      const line = b.service
+        ? { service: b.service.id, number: b.number, leg: b.leg, at: b.s }
+        : null;
+      const look =
+        b.vehicle && looks("bodies", i, at)
+          ? { vehicle: fleetAt(b.vehicle.name), colour: b.colour, dice: b.dice, trailer: b.trailer }
+          : null;
+      const { v: speed, braking } = b;
+      const tail = b.trailer ? this.tailOf(b) : dir;
+      const [px, py] = b.trailer ? this.frontOf(b) : [b.x, b.y];
+      const siren = b.stop !== null;
+      return { id: at, x: px, y: py, h: b.h, dir, tail, v: speed, braking, siren, line, look };
+    });
+    const walkers = closest(flow.people.walkers, MORE_FOLK, MOST_FOLK).map((p, i): NearWalker => {
+      const at = this.handleOf(p);
+      const state = p.state === "work" && flow.rescue.kneels(p) ? "kneel" : p.state;
+      const look = looks("walkers", i, at) ? { look: p.look, hangs: p.hangs } : null;
+      const { low, z, v: speed, hurt } = p;
+      const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
+      return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
+    });
+    const own = [car, rides, load].filter((c) => c !== null);
+    const cars = [
+      ...own,
+      ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),
+    ].map((c, i) => this.carFor(v, c, looks("cars", i, -c.id)));
+    if (v.told.size > 600) {
+      for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
+    }
+    const trees = town.fires.filter((f) => f.tree && inside(f, 20));
+    return {
+      ack: v.done,
+      money: v.money,
+      car: car?.id ?? 0,
+      along: rides?.id ?? 0,
+      load: load?.id ?? 0,
+      x: hero.x,
+      y: hero.y,
+      bodies,
+      walkers,
+      cars,
+      trailers: closest(town.trailers, MORE_CARS + 12, 20),
+      fires: trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water })),
+      jets: [...this.jets, ...flow.brigade.jets].filter((j) => inside(j, 20)),
+      cranes: [...this.guests.values()].flatMap(({ rig }): NearCrane[] => {
+        // Its arm can reach onto the screen from outside.
+        if (!rig?.crane || !inside(rig, 60)) return [];
+        const { crane: key, turn, out, high } = rig;
+        return [{ key, mine: rig === v.rig, turn, out, high }];
+      }),
+      missing: flow.stolen(),
+    };
+  }
+
+  private carFor(v: Visitor, c: Loose, looks: boolean): NearCar {
+    const driver = this.town.driverOf(c) as Visitor | null;
+    // Whoever sits beside a driver whose connection is gone hears that the wheel is free.
+    const free = v.hero.rides === c && (driver?.silent ?? 0) >= SILENT;
+    const seat = driver && !free ? this.seats.indexOf(driver.id) : -1;
+    const { id, x, y, h, dir, vx, vy, spin, damage, braking, doused, trailer: t } = c;
+    const fuse = damage >= 85 && c.fuse > -1.5;
+    const along = [...this.guests.values()].filter((g) => g.hero.rides === c).length;
+    const who = { driver: seat >= 0 ? seat : null, along };
+    const own = { fuse, doused, held: this.town.isHeld(c), ...who };
+    const look = {
+      vehicle: fleetAt(c.vehicle.name),
+      colour: c.colour,
+      dice: c.dice,
+      trailer: t?.kind ?? null,
+      was: c.from ? hashText(c.from) >>> 0 : 0,
+      aboard: c.aboard.length,
+    };
+    const trailer = t && { x: t.x, y: t.y, dir: t.dir };
+    const at = { id, x, y, h, dir, vx, vy, spin, damage, braking, mends: c.mends & 255 };
+    return { ...at, ...own, trailer, look: looks ? look : null };
+  }
+
+  private readonly spot = { x: 0, y: 0 };
+  /** For a lorry with a trailer: the middle of the lorry, and where the trailer behind it looks. */
+  private frontOf(b: Body): [number, number] {
+    b.locate(b.s + b.long / 2 - (b.vehicle?.long ?? b.long) / 2, this.spot);
+    return [this.spot.x, this.spot.y];
+  }
+  private tailOf(b: Body): number {
+    const back = b.s - b.long / 2;
+    b.locate(back + 1.5, this.spot);
+    const [px, py] = [this.spot.x, this.spot.y];
+    b.locate(back + 9, this.spot);
+    return Math.atan2(this.spot.y - py, this.spot.x - px);
+  }
+}
+
+const cm = (v: number) => Math.round(v * 100) / 100;
+/** After a long drive the turns add up. */
+const turned = (dir: number) => cm(dir % (Math.PI * 2));
+const isTrailer = (kind: string): kind is TrailerName => Object.hasOwn(TRAILERS, kind);
+function savedCar(c: Loose): SavedCar {
+  const { id, colour, dice, x, y, h, damage, mends, fuse, doused, trailer: t } = c;
+  return {
+    id,
+    name: c.vehicle.name,
+    colour,
+    dice,
+    // Numbers of the traffic are given out again after a load, so there this name would be another car.
+    from: c.from.startsWith("b:") ? "" : c.from,
+    x: cm(x),
+    y: cm(y),
+    dir: turned(c.dir),
+    h: cm(h),
+    damage: cm(damage),
+    // One byte on the wire.
+    mends: mends & 255,
+    fuse: fuse === Infinity ? null : cm(fuse),
+    doused,
+    trailer: t && { kind: t.kind, dir: turned(t.dir) },
+  };
+}
+
+/** Their own device knows best where their car is. Only damage counts from both. */
+function wheels(car: Loose, w: Wheels) {
+  const { x, y, dir, vx, vy, spin, h, vh, steer, braking } = w;
+  Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, idle: 0, wild: false });
+  car.arm = w.arm ?? undefined;
+  // It was mended here, or hosed down, and they do not know it yet.
+  if (!isNewer(car.mends, w.mends)) car.damage = Math.max(car.damage, w.damage);
+  if (car.trailer && w.trailer) {
+    const { trailer: t } = car;
+    Object.assign(t, w.trailer);
+    Object.assign(t, { vx, vy, line: w.trailer.dir });
+  }
+}

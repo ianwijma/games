@@ -168,6 +168,11 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
       snapshot: Snapshot;
       /** `lateJoin` only: the seat generation the snapshot was built under. */
       sg?: number;
+      /**
+       * Additive, `world` games with a `near`: what `WorldDef.near` gave each seat, each at most
+       * `NEAR_BYTES`. A seat it gave nothing is not in it; absent when no seat is.
+       */
+      near?: [seat: PlayerId, d: Json][];
     }
   /** Events and verdicts since the previous batch; only sent when there is something. */
   | {
@@ -255,8 +260,8 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
    * changed fields are present.
    */
   | { t: "hooks"; sim: number; ownerWaitMs?: number; approveJoiners?: boolean }
-  /** A rules exception; the simulation stopped. */
-  | { t: "error"; sim: number; message: string };
+  /** A rules exception; the simulation stopped. `show`: a GameError, so its text is for the player. */
+  | { t: "error"; sim: number; message: string; show?: true };
 
 /** The page's handle on one simulation, worker or in-process. */
 export interface SimulationPort {

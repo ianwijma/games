@@ -5,7 +5,7 @@
 import { polyAt } from "./lots";
 import { cos, hash, noise, sin, TAU, unit } from "./num";
 import { overheadOf } from "./overhead";
-import { area, areaIn, holds, type Poly } from "./poly";
+import { area, areaIn, holder, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
 import {
   BUILDING,
@@ -49,6 +49,7 @@ export const SPOT_LIFE: Partial<Record<number, Life>> = {
   [SPOT.truck]: "cars",
   [SPOT.bus]: "cars",
   [SPOT.schoolbus]: "cars",
+  [SPOT.petroltruck]: "cars",
   [SPOT.ambulance]: "cars",
   [SPOT.person]: "people",
 };
@@ -190,28 +191,30 @@ export type Emit = (
   zone: number,
 ) => void;
 
-/** The numbers of this kind that fall in block or lot `i` of island `n`, and where. */
-function each(
-  city: City,
-  totals: Totals,
-  kind: number,
-  n: number,
-  i: number,
-  visit: (at: number, number: number) => void,
-) {
+/** The numbers of one kind that can fall in one block or lot, and where: null when it falls next to it. */
+interface Row {
+  first: number;
+  last: number;
+  at: (number: number) => number | null;
+}
+/** Those for block or lot `i` of island `n`. */
+function rowOf(city: City, totals: Totals, kind: number, n: number, i: number): Row | null {
   const line = totals.lines[kind] as Line;
   const before = line.before[n] as Float64Array;
   const from = before[i] as number;
   const to = before[i + 1] as number;
   const count = city.thingCounts[kind] ?? 0;
-  if (count === 0 || line.all <= 0 || to <= from) return;
+  if (count === 0 || line.all <= 0 || to <= from) return null;
   const gap = line.all / count;
   const jitter = (THINGS[kind] as ThingKind).jitter;
-  const last = Math.min(count - 1, Math.ceil(to / gap));
-  for (let k = Math.max(0, Math.floor(from / gap) - 1); k <= last; k++) {
-    const at = (k + 0.5 + (unit(hash(city.thingSeed, kind, k, 1)) * 2 - 1) * jitter) * gap;
-    if (at >= from && at < to) visit(at - from, k);
-  }
+  return {
+    first: Math.max(0, Math.floor(from / gap) - 1),
+    last: Math.min(count - 1, Math.ceil(to / gap)),
+    at: (k) => {
+      const at = (k + 0.5 + (unit(hash(city.thingSeed, kind, k, 1)) * 2 - 1) * jitter) * gap;
+      return at >= from && at < to ? at - from : null;
+    },
+  };
 }
 
 /** How many metres of kerb stay free to each side of the middle of a stop. A bus has to pull in. */
@@ -239,7 +242,7 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
     let passed = 0;
     /** The parking place the car before this one took. */
     let last = -1;
-    each(city, totals, kind, n, block, (weighed, i) => {
+    const put = (weighed: number, i: number) => {
       const at = weighed / weight;
       // The numbers come in order, so the walk round the block only ever goes forward.
       for (; edge < points; edge++) {
@@ -297,7 +300,12 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
         emit(kind, x, y, dx, dy, dice, zone);
         return;
       }
-    });
+    };
+    const row = rowOf(city, totals, kind, n, block);
+    for (let i = row?.first ?? 0; row && i <= row.last; i++) {
+      const weighed = row.at(i);
+      if (weighed !== null) put(weighed, i);
+    }
   });
 }
 
@@ -315,11 +323,49 @@ function isRound(p: Poly): boolean {
   });
 }
 
+interface Boxed {
+  p: Poly;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+/** In how many squares a lot is cut, each way, to find what lies near a spot. */
+const SQUARES = 24;
+/**
+ * Which paths can be in the way of something that reaches `room` metres around it. A big park has hundreds,
+ * and near one tree there are only a few of them.
+ */
+function finderIn(
+  paths: readonly Boxed[],
+  room: number,
+): (x: number, y: number) => readonly Boxed[] {
+  if (paths.length < 8) return () => paths;
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const q of paths) {
+    [x0, y0] = [Math.min(x0, q.x0), Math.min(y0, q.y0)];
+    [x1, y1] = [Math.max(x1, q.x1), Math.max(y1, q.y1)];
+  }
+  const [wide, high] = [(x1 - x0) / SQUARES || 1, (y1 - y0) / SQUARES || 1];
+  // What lies outside counts as the square at the edge, for paths and for spots alike.
+  const clip = (v: number) => Math.min(SQUARES - 1, Math.max(0, Math.floor(v)));
+  const column = (x: number) => clip((x - x0) / wide);
+  const row = (y: number) => clip((y - y0) / high);
+  const squares: Boxed[][] = Array.from({ length: SQUARES * SQUARES }, () => []);
+  for (const q of paths) {
+    const [from, to] = [column(q.x0 - room), column(q.x1 + room)];
+    for (let j = row(q.y0 - room); j <= row(q.y1 + room); j++) {
+      for (let i = from; i <= to; i++) (squares[j * SQUARES + i] as Boxed[]).push(q);
+    }
+  }
+  return (x, y) => squares[row(y) * SQUARES + column(x)] as Boxed[];
+}
+
 /** The paths of a lot, each with the box it lies in, so most can be skipped at a glance. */
-function pathsOf(island: Island, lot: number) {
+function pathsOf(island: Island, lot: number): Boxed[] {
   const from = island.lotPaths[lot * 2] as number;
   const to = island.lotPaths[lot * 2 + 1] as number;
-  const out: { p: Poly; x0: number; x1: number; y0: number; y1: number }[] = [];
+  const out: Boxed[] = [];
   for (let i = from; i < to; i++) {
     const p = polyAt(island.paths, i);
     out.push({
@@ -333,8 +379,19 @@ function pathsOf(island: Island, lot: number) {
   return out;
 }
 
-/** Trees and bushes on one lot. None stands inside the building or on a path. */
-export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, emit: Emit) {
+/** How many trees and bushes come in one bite. */
+const BITE = 100;
+/**
+ * Trees and bushes on one lot. None stands inside the building or on a path. In bites: a forest has more than
+ * ten thousand.
+ */
+export function* thingsOnLot(
+  city: City,
+  totals: Totals,
+  n: number,
+  lot: number,
+  emit: Emit,
+): Generator<void> {
   const island = city.islands[n] as Island;
   const zone = island.lots.kind[lot] as number;
   const kinds = [...THINGS.keys()].filter((k) => {
@@ -348,28 +405,35 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
   const at = (k: number) => island.buildings[b + k] as number;
   const ox = p.x[0] as number;
   const oy = p.y[0] as number;
-  const paths = pathsOf(island, lot);
-  const dented = !isRound(p);
+  const widest = Math.max(...kinds.map((k) => (THINGS[k] as ThingKind).size)) / 2;
+  const pathsNear = finderIn(pathsOf(island, lot), widest);
+  const inLot = isRound(p) ? null : holder(p);
   const overhead = overheadOf(island.transit);
+  /** How big each triangle is of the fan that the lot is cut into, from its first point. */
+  const parts: number[] = [];
+  for (let t = 1; t < p.x.length - 2; t++) {
+    const part =
+      (((p.x[t] as number) - ox) * ((p.y[t + 1] as number) - oy) -
+        ((p.x[t + 1] as number) - ox) * ((p.y[t] as number) - oy)) /
+      2;
+    parts.push(part);
+  }
   for (const kind of kinds) {
     // A tree keeps its crown off the path too, or a forest would hide its own trails.
     const thing = THINGS[kind] as ThingKind;
     const room = thing.size / 2;
     const groves =
       thing.setting === "park-trees" && size > 5000 && island.lotPark[lot] !== PARK.forest;
-    each(city, totals, kind, n, lot, (_, i) => {
+    const plant = (i: number) => {
       for (let attempt = 0; attempt < 8; attempt++) {
         const roll = (k: number) => unit(hash(city.thingSeed, kind, i, 10 + attempt * 3 + k));
-        // A random spot in a triangle of the lot; the lot is a fan of triangles from its first point.
+        // A random spot in one of those triangles.
         let pick = roll(0) * size;
         let t = 1;
-        for (; t < p.x.length - 2; t++) {
-          const part =
-            (((p.x[t] as number) - ox) * ((p.y[t + 1] as number) - oy) -
-              ((p.x[t + 1] as number) - ox) * ((p.y[t] as number) - oy)) /
-            2;
+        for (const part of parts) {
           if (pick < part) break;
           pick -= part;
+          t++;
         }
         let u = roll(1);
         let v = roll(2);
@@ -380,7 +444,7 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
         const x = ox + ((p.x[t] as number) - ox) * u + ((p.x[t + 1] as number) - ox) * v;
         const y = oy + ((p.y[t] as number) - oy) * u + ((p.y[t + 1] as number) - oy) * v;
         // Where a lot has a dent, a triangle can lie partly outside it.
-        if (dented && !holds(p, x, y)) continue;
+        if (inLot && !inLot(x, y)) continue;
         // Nor does a tree grow through the railway.
         if (thing.size > 4 && overhead.over(x, y, 1, 0, thing.size, thing.size)) continue;
         if (b >= 0) {
@@ -390,7 +454,7 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
           const deep = Math.abs(dy * at(BUILDING.ux) - dx * at(BUILDING.uy));
           if (across < at(BUILDING.width) / 2 + 2 && deep < at(BUILDING.depth) / 2 + 2) continue;
         }
-        const inTheWay = paths.some(
+        const inTheWay = pathsNear(x, y).some(
           (q) =>
             x > q.x0 - room &&
             x < q.x1 + room &&
@@ -408,6 +472,11 @@ export function thingsOnLot(city: City, totals: Totals, n: number, lot: number, 
         emit(kind, x, y, 1, 0, unit(hash(city.thingSeed, kind, i, 2)), zone);
         return;
       }
-    });
+    };
+    const row = rowOf(city, totals, kind, n, lot);
+    for (let i = row?.first ?? 0; row && i <= row.last; i++) {
+      if (i % BITE === 0) yield;
+      if (row.at(i) !== null) plant(i);
+    }
   }
 }

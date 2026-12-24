@@ -54,6 +54,16 @@ export interface FrameEvent<Event> {
   event: Event;
 }
 
+/** One `near` value of this seat (`WorldDef.near`), as it came with a snapshot. */
+export interface FrameNear {
+  /** Tick of the snapshot it came with. */
+  tick: number;
+  /** Local ms it arrived, on the same clock as `ReceivedSnapshot.at`. */
+  at: number;
+  /** What `near` returned for this seat. Any JSON: check it like everything from the wire. */
+  d: Json;
+}
+
 /** Everything the canvas needs for one animation frame. */
 export interface RealtimeFrame<State, Snapshot, Event> {
   /** Local ms on the session's clock when the frame was built. */
@@ -74,6 +84,11 @@ export interface RealtimeFrame<State, Snapshot, Event> {
   predicted: Point | null;
   /** Events applied since the previous frame, in order. Drained by `frame()`. */
   events: FrameEvent<Event>[];
+  /**
+   * `world` games with a `near`: every value that came for this seat since the previous frame, oldest
+   * first. Drained by `frame()`. A board that is not drawing keeps the newest 2 s. Empty otherwise.
+   */
+  near: FrameNear[];
   /**
    * True when the round copy was replaced since the previous frame (Start, host change, rejoin,
    * restore). Clear effects, smoothing and animations; do not replay anything older.
@@ -112,7 +127,10 @@ export interface RealtimeView<State> {
    * shows "The world could not be loaded." with Retry (`RealtimeSession.retryLoad`) and Leave.
    */
   loadFailed?: true;
-  /** With `loadFailed` from a load that settled as an error: the shell's text for the owner. */
+  /**
+   * With `loadFailed`: why, for the owner. The shell's text of a load that settled as an error, or
+   * that of the GameError the game threw while it made its world.
+   */
   loadMessage?: string;
   /**
    * `world` games, owner only: the world's head leaves no room beside it for the pieces of the area
@@ -308,7 +326,7 @@ export interface RealtimeHandle<State, Controls, Action, Snapshot, Event> {
    * answered or the round ends. Pass `shot` for a melee swing.
    */
   act(action: Action, shot?: Muzzle): Promise<ActionAnswer>;
-  /** Builds the frame for this animation frame. Call once per frame; it drains `events`. */
+  /** Builds the frame for this animation frame. Call once per frame; it drains `events` and `near`. */
   frame(): RealtimeFrame<State, Snapshot, Event>;
   /** Spectate: follow this player, or the next candidate. */
   follow(target: PlayerId | "next"): void;

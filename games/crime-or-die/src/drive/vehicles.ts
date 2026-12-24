@@ -78,6 +78,8 @@ export const DRIVES = {
   tractor: drive(4500, 2.6, 0.6, 10, 12, 10, 11, 0.6, 4, 10, 0.1, 3, 0),
   /** On tracks: slow, heavy, and it turns nearly on the spot. */
   tracks: drive(21000, 2.6, 0.5, 5, 6.5, 10, 11, 0.6, 3.4, 9, 0.2, 2.6, 0),
+  /** A tram beside its rails: it only slides. */
+  derailed: drive(15000, 6, 0.5, 40, 1, 9, 10, 0.6, 0.1, 6, 0.3, 1, 0),
   police: drive(1750, 2.95, 0.48, 11, 36, 24, 25, 0.27, 13.5, 22, 0.05, 7, 0.2),
   ambulance: drive(3500, 3.7, 0.5, 13.5, 28, 14.5, 16, 0.32, 7, 14, 0.13, 4.5, 0),
   fire: drive(13000, 4.6, 0.52, 18.5, 24, 11, 12.5, 0.45, 4.3, 10, 0.19, 2.8, 0),
@@ -179,7 +181,7 @@ const make = (
 export const TRAILERS = {
   box: { label: "Box trailer", long: 13.6, high: 4, often: 30 },
   container: { label: "Container", long: 12.2, high: 3.9, often: 30 },
-  tank: { label: "Fuel tank", long: 11.5, high: 3.6, often: 8 },
+  tank: { label: "Fuel tank", long: 11.5, high: 3.6, often: 26 },
   cars: { label: "Car carrier", long: 13.6, high: 4, often: 8 },
   low: { label: "Low loader", long: 13.5, high: 1, often: 6 },
   logs: { label: "Logs", long: 12.5, high: 3.6, often: 8 },
@@ -681,7 +683,24 @@ export const VEHICLES: Vehicle[] = [
   make("cheesewagon", "Cheese Wagon", "coach", [10.6, 2.5, 3], "bus", { yellow: 1 }, 0, "low"),
   // Stands on every building site, and somebody always leaves the key in it.
   make("moleclaw", "Moleclaw", "service", [4.2, 2.9, 3.1], "tracks", { yellow: 1 }, 0, "high"),
+  // Brings petrol to the filling stations. Every street has one now and then, because of what happens next.
+  make(
+    "slosher",
+    "Slosher",
+    "truck",
+    [8.6, 2.5, 3.3],
+    "truck",
+    { silver: 35, white: 25, red: 25, orange: 15 },
+    3.4,
+    "high",
+  ),
+  // One car of a tram that left its rails. Nobody drives it any more.
+  make("tramcar", "Tram", "coach", [10.3, 2.5, 3.6], "derailed", { orange: 1 }, 0, "low"),
 ];
+/** One car of a tram, once it is loose. */
+export const TRAMCAR = "tramcar";
+/** What carries fuel without a trailer. */
+export const TANKERS: ReadonlySet<string> = new Set(["slosher", "wingfeeder"]);
 
 /** Containers. They are no vehicles, but a crane can lift them, and they have weight when they fall. */
 const boxes = { red: 1, blue: 1, green: 1, orange: 1, wine: 1, grey: 1 };
@@ -710,6 +729,12 @@ export const boxPaint = (dice: number, level: number): Rgb =>
   BOX_PAINT[Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length)] as Rgb;
 const CARGO_NAMES = new Set(CARGO.map((v) => v.name));
 export const isCargo = (v: Vehicle): boolean => CARGO_NAMES.has(v.name);
+/** How many players fit in it, with the one who drives. A tractor or a digger has one seat. */
+export function seatsIn(v: Vehicle): number {
+  if (isCargo(v) || v.name === TRAMCAR) return 0;
+  if (v.family === "bike") return 2;
+  return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
+}
 
 const BY_NAME = new Map([...VEHICLES, ...CARGO].map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {

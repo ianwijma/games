@@ -14,6 +14,7 @@ import {
   pairsOf,
   ROAD,
   ROWS,
+  rememberShifts,
   Stream,
   SUNK,
   shiftsOf,
@@ -26,6 +27,7 @@ import {
 } from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
+import { standsAlong } from "../traffic/fences";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { boundsIn, Packer, type Tile, tilesOf } from "./gl";
 
@@ -443,17 +445,26 @@ export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Til
   yield* lotPathTiles(b, land, side, (kind) => !THIN.includes(kind));
 }
 
+const FENCES: number[] = [PATH.fence, PATH.picket, PATH.hedge, PATH.boards];
 /** Too thin to see from far away, and more than half of all there is to draw. */
-const THIN: number[] = [PATH.fence, PATH.picket, PATH.hedge, PATH.marking];
-/** Fences and hedges round the lots. They lie on top of everything of `pathTiles`. */
+const THIN: number[] = [...FENCES, PATH.marking];
+/**
+ * Fences and hedges round the lots, as lines on the ground. They lie on top of everything of `pathTiles`.
+ * For when you are too high up for the ones that stand there: those have openings, and these do not.
+ */
 export const fenceTiles = (b: Built, land: Terrain, side: number): Generator<Tile> =>
-  lotPathTiles(b, land, side, (kind) => THIN.includes(kind));
+  lotPathTiles(b, land, side, (kind, i) => FENCES.includes(kind) && stands(b, i));
+/** Thin things that are only paint: lines on an airfield, and pads in a yard. */
+export const markTiles = (b: Built, land: Terrain, side: number): Generator<Tile> =>
+  lotPathTiles(b, land, side, (kind, i) => THIN.includes(kind) && !stands(b, i));
+const stands = ({ paths }: Built, i: number): boolean =>
+  FENCES.includes(paths.kind[i] as number) && standsAlong(polyAt(paths, i)) !== null;
 
 function lotPathTiles(
   { paths, lots, lotPaths, shorePaths }: Built,
   land: Terrain,
   side: number,
-  wanted: (kind: number) => boolean,
+  wanted: (kind: number, i: number) => boolean,
 ): Generator<Tile> {
   // All paths of one lot stay together, or a later one could end up under an earlier one.
   const lotOf = new Int32Array(paths.kind.length).fill(-1);
@@ -462,7 +473,7 @@ function lotPathTiles(
   }
   const own: number[] = [];
   for (let i = shorePaths; i < paths.kind.length; i++) {
-    if (wanted(paths.kind[i] as number)) own.push(i);
+    if (wanted(paths.kind[i] as number, i)) own.push(i);
   }
   return tilesOf(
     own.length,
@@ -562,6 +573,7 @@ export function* roadTiles(g: Ground, widths: Widths, side: number): Generator<T
   const pairs = pairsOf(kerbs);
   const own = middles(kerbs, pairs);
   const shifts = shiftsOf(kerbs, pairs);
+  rememberShifts(g.blocks, kerbs, shifts);
   const zones = zonesOf(kerbs, pairs);
   /** For the shader: 0 without a corner, and otherwise 1 and how far the zebra lies from it. */
   const corner = (is: number, shift: number) => (is ? 1 + Math.round(shift * 8) : 0);

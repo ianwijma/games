@@ -7,7 +7,8 @@ import {
   BUILDING_STRIDE,
   type City,
   DESIGNS,
-  Finder,
+  type Finder,
+  finderOf,
   type House,
   holds,
   PATH,
@@ -90,7 +91,7 @@ class Around {
   readonly finder: Finder;
   private readonly alleys = new Map<string, Poly[]>();
   constructor(readonly city: City) {
-    this.finder = new Finder(city);
+    this.finder = finderOf(city);
     for (const { paths } of city.islands) {
       for (let i = 0; i < paths.kind.length; i++) {
         if (paths.kind[i] !== PATH.alley) continue;

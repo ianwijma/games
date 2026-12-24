@@ -64,9 +64,28 @@
   background: #cf8f30;
 }
 .cod-designer input[type="range"],
-.cod-designer input[type="checkbox"],
-.cod-designer progress {
+.cod-designer input[type="checkbox"] {
   accent-color: var(--amber);
+}
+/* A bar with a height of its own loses the accent colour in some browsers, and turns green. */
+.cod-designer progress {
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: var(--line);
+  color: var(--amber);
+}
+.cod-designer progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.cod-designer progress::-webkit-progress-value {
+  border-radius: 99px;
+  background: var(--amber);
+}
+.cod-designer progress::-moz-progress-bar {
+  border-radius: 99px;
+  background: var(--amber);
 }
 
 .cod-top {
@@ -108,8 +127,14 @@
   display: flex;
   gap: 4px;
 }
+/* On a narrow screen the list of presets gives way, so the last button of the bar stays in sight. */
+.cod-preset,
+.cod-preset :is(label, select) {
+  min-width: 0;
+}
 .cod-designer .cod-dots {
   display: grid;
+  flex: none;
   place-items: center;
   width: 36px;
   padding: 0;
@@ -1241,6 +1266,19 @@ body:has(.cod-play) * {
 }
 .cod-status:empty {
   display: none;
+}
+/* The name of the level that is open, on a line of its own above the numbers. */
+.cod-status:has(p) {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--amber);
+}
+.cod-status p {
+  margin: 0;
+  font-size: 14px;
+}
+.cod-status strong {
+  color: var(--amber);
 }
 .cod-message {
   position: absolute;

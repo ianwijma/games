@@ -1,0 +1,240 @@
+# Crime or Die: into the game (chunk 4)
+
+The map generator becomes a game you can play together. This page is the plan and, as parts get
+built, how they work. The chunk is one of those in [map-generator.md](map-generator.md).
+
+## Slices
+
+| #   | Slice         | What you get                                                                                                    | State            |
+| --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ---------------- |
+| 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built            |
+| 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | Built            |
+| 4C  | Keep the city | Loose cars come back from a save, and an old city still opens after the map maker changed                       | Built            |
+| 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | Two rounds built |
+
+After this chunk come the rules of the [design](README.md): the day, banking and the quota, police,
+weapons. They need a city you can be in together first.
+
+The game is only in PR previews and in `next dev`, at `/crime-or-die/`. It is not in the catalog, so a
+release does not have it.
+
+## Who works out what
+
+One device cannot move everybody: a guest would feel every turn of the wheel a tenth of a second late.
+So the work is split.
+
+| Who                   | Works out                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| Every player's device | Their own character and the car they drive, against walls and against what they see                     |
+| The owner's device    | The town: traffic, people, loose cars, fire, explosions, money. In a worker, apart from the picture     |
+| Nobody, it is known   | What follows from the map and the clock: lights, trams far away, boats, tractors, cranes, planes, shops |
+
+- The owner's own page is a player like all others. It talks to the worker the same way.
+- It trusts the players, as the other games do: only friends with the code get in
+  ([limitations.md](../limitations.md)).
+- The map page keeps working as it was: there the town and the one player are in the same page.
+
+```
+ player's page                                    owner's worker
+ Player: walk, drive, bump   -- pose, reports --> Town: traffic, people, loose cars, money
+ Mirror: a Town that follows <-- what is near --- one message per player, 15 a second
+```
+
+## The parts
+
+| Part                  | Job                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `play/nearby.ts`      | What stands round one spot: walls, parked cars, small things, fences, railings                      |
+| `play/ground.ts`      | What lies under a spot: road, grass, sand or water                                                  |
+| `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys        |
+| `play/world.ts`       | One character in a town: walk, climb, swim, fall, drive, get in and out                             |
+| `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
+| `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
+| `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
+| `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
+| `room/tempo.ts`       | The clock of the city on a page, and where something is between two messages                        |
+| `room/page.ts`        | One player's screen: messages, clock, mirror and picture. No React                                  |
+| `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
+| `room/saved.ts`       | What a save keeps of the city, and the check of one that comes in                                   |
+| `room/levels.ts`      | The cities this device keeps, and how a friend gets one from the owner                              |
+| `room/testroom.ts`    | A room for tests without relay and screen: one city, a page for every player, and a delay           |
+| `draw/blast.ts`       | What an explosion looks like, and the light it throws on everything around                          |
+| `level/`              | The level file                                                                                      |
+| `near` in the runtime | CORE. One message of its own for every seat with each snapshot, because nobody needs the whole city |
+
+## Rules of the wire
+
+- **Pose.** 30 times a second: where you are, how fast, and the state of the car you drive. The newest
+  one counts.
+- **Reports.** What you did to the town: hit a car, knocked somebody over, broke a lamp, got in, got out,
+  bought something. They have numbers and go along with every pose until the owner's device has said which
+  number it has. So nothing is lost, and nothing happens twice.
+- **Near.** What is close to you, the closest first, at most about 2 KB. Cars and people you did not see
+  before come with their looks in three messages, and again every few seconds. Only so many looks go in one
+  message, and what did not fit counts as not told.
+- **Damage.** It only grows, so of two versions the highest is true. When a garage or a fire engine makes a
+  car better, a counter on the car goes up, and then the version with the newest counter is true.
+- **What is gone.** Broken lamps, taken cars: as news at once, and in a list that also comes in when you were
+  away. After the owner's device goes on from a save, what is not in that list comes back.
+- **A break in the line.** After a short one your reports still go out, and you still sit in your car.
+- **The owner reloads.** Loose cars keep their number in a save, and it says who sat in which. So you drive on
+  as if nothing happened. A copy goes to the owner's device every 2.5 seconds. Did you take the car after the
+  last one, then you stand beside where it was, and the car is back where it came from.
+- **Who sits where.** The town and a page can disagree about that after a save or a lost report. A page that
+  was there all the time knows better: it says again that its player got out.
+- **The numbers of reports.** A page that has to find out which town listens keeps its reports until it has
+  heard from it. When the town counted further than the page, what waits gets the numbers after that.
+- **At once.** What you touch moves at once on your screen. A moment later the owner's version takes over,
+  without a jump.
+- **Who was first.** Two players can get into the same car at once. The owner's device picks one, and the
+  other stands beside it a moment later.
+- **Riding along.** Walk up to a car that a friend drives, and you can get in: 4 in a car, 2 on a motorbike,
+  nobody beside who drives a tractor. The owner's device says who fits, and where you are follows from the car.
+  When the driver gets out, or their device is silent for a second, you can take the wheel.
+- **Cranes and forklifts.** Along with every pose goes where the hook hangs and what is on it. Your device
+  moves both, the owner's device puts them there for everybody else. No reports, so nothing can get lost:
+  what is not on the hook in the next pose is let go of, and falls. The owner's device says what it breaks.
+  Two climb into one crane at once: the first one has it, and the other stands beside it a moment later. When
+  the town says for 2 seconds that something is not on your hook, your page lets go of it.
+- **On the way.** On a platform or in a train a pose says on which floor that is. Down in the metro you see
+  who is on your floor, and nobody from the street. In a tram or train everybody has an arrow above it, in
+  their own colour.
+- **What you see happen.** Explosions, breaking things and blood go to everybody as events. An explosion
+  throws you on your own device.
+- **The clock.** Everybody's town runs on the ticks of the owner's device, shown 0.14 seconds late, so
+  lights and trams are the same for all.
+
+## Measured
+
+On a fast desktop, without a picture, in the default city at noon (2026-12-24). A phone is several times
+slower. The upload is worked out from the size of the messages, not taken from a real line.
+
+| 8 players                       | The town uses  | Upload of the owner | Messages a second |
+| ------------------------------- | -------------- | ------------------- | ----------------- |
+| Together downtown, on foot      | 1.1% of a core | 1.3 Mbit/s          | 124               |
+| Together downtown, in cars      | 2.9% of a core | 1.7 Mbit/s          | 124               |
+| Spread over the island, in cars | 2.9% of a core | 0.7 Mbit/s          | 124               |
+
+- The relay took 120 messages a second from one device. Because of this game that is 300 now (row 267).
+- The core plans for 2 Mbit/s from the owner's device. What is close to one player is at most 2.8 KB.
+- One page needs 0.15 ms for a picture, before anything is drawn.
+
+The picture itself, on a screen as big as that of a phone, in Chrome on a desktop with a graphics card
+(2026-12-24). The processor was slowed down 4 times, about a phone of a few years old. A real phone still has
+to show whether that is right.
+
+| What                                                 | Before   | Now     |
+| ---------------------------------------------------- | -------- | ------- |
+| Triangles in a picture, on foot (mean of 63 places)  | 591,000  | 158,000 |
+| Triangles in a picture, in a car (mean of 63 places) | 689,000  | 236,000 |
+| Hitch when the buttons are drawn, 8 times a second   | 37 ms    | none    |
+| The owner's town after the map is made, full speed   | 1,100 ms | 470 ms  |
+| The page stands still for it, full speed             | 1,070 ms | 480 ms  |
+
+The hitch was measured in `next dev`, where React is slower than on the site. Work on one picture, without the
+buttons, is 1.4 to 1.7 ms of the 16 ms there are.
+
+What came out of it:
+
+- **No mesh for a whole island.** What stands goes in tiles (`solidTiles`), what lies flat in runs that keep
+  their order (`runsOf`). `draw/tiles.test.ts` checks that nothing you can see is left out.
+- **Work something out when somebody comes near**, not for the whole city at the start. Also then it has to
+  be the same for everybody, whoever came first: see `traffic/alleys.ts`.
+- **Nothing big inside the controls.** `Play` is drawn again every 0.12 seconds. A long list in it needs a
+  component of its own with `memo`.
+
+### The second round, after a real phone
+
+The owner ran the speed test of the map page on an iPhone (2026-12-24, map `WR25MU`): 58 frames a second on
+average, but only 18 in the slowest 1%, and one picture of 132 ms. The same test in Chrome on the fast desktop,
+at full speed, gave 154 ms for that picture. So that iPhone is about as fast as the desktop, and "4 times slower"
+is a phone of some years old. Nearly all of the hitch was working things out, not drawing.
+
+| The same flight, only the work on a picture | Before | Now   |
+| ------------------------------------------- | ------ | ----- |
+| Longest picture, full speed                 | 154 ms | 18 ms |
+| Slowest 1%, full speed                      | 39 ms  | 10 ms |
+| Longest picture, 4 times slower             | 593 ms | 54 ms |
+| Slowest 1%, 4 times slower                  | 166 ms | 27 ms |
+| Mean, 4 times slower                        | 9.3 ms | 5 ms  |
+
+The numbers of the iPhone with this version are still to come.
+
+What came out of it:
+
+- **Long work goes in bites.** It is a generator that stops every now and then (`map/bites.ts`). A picture has
+  4 ms for it (`CityView.spare`), and goes on with it in the next one: small things, the cars and people of
+  streets that come near. `traffic/bites.test.ts` checks that the result is the same as in one go.
+- **A picture that is ready early works ahead** (`Flow.ahead`): bus and tram lines, boats, tractors and yards.
+  Coming down over the city, the small things in the middle of the screen are made before you can see them.
+- **An old patch stays until the new one is there.** Where something breaks, nothing blinks.
+- **Never ask the browser how big something is while you move things.** Every name on the map did, and each
+  time the browser laid out the whole page again.
+- The town of a room does not do this: it runs in a worker, with no picture to hold up.
+
+A browser can take the graphics memory back at any moment. Then `CityView.revive` puts the city on the card
+again, and the game or a half made map goes on. Whatever you put on the card has to come back there: what is
+the same for every city in `setUp`, what belongs to a city in `build`.
+
+## An old city in a new version
+
+A save holds settings, not a map: it is at most 48 KB, and a city is 2.6 MB. A newer map maker makes another
+city from the same settings. So the city itself is kept too, as a [level file](#level-file).
+
+| When                           | What happens                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| 12 seconds after you came in   | Your device keeps the city, worked out next to the page. The last 8 cities stay              |
+| You go on with an old save     | The owner's device opens the kept city. Same streets, same place, same money                 |
+| A friend was in that city too  | Their device has it as well, and opens its own                                               |
+| A friend was never there       | The owner's device sends it, once. That took 113 seconds in a test, with a bar that shows it |
+| The city is not on this device | The save does not open, and the owner's screen says why                                      |
+
+- Cities of map maker 11 and later are kept. Saves from before that do not open.
+- The browser may throw away what a site keeps, for example when a phone is full.
+- The file goes in pieces of 5.4 KB over the same line as the game, as fast as the core lets a `world` send.
+
+## Not there yet
+
+- After the owner reloads, people who still sat in a car that was hit are gone.
+- A save file opens on another device only while the map maker is still the same. The city is not in the file.
+- Who rides along cannot do anything yet. Shooting out of the window comes with the weapons (row 150).
+- A map made from a level file cannot be picked in the lobby.
+- A save remembers the last 50,000 small things that are gone. What went before those is back after a load.
+- "Go to" at the top is only for trying things out.
+
+## Level file
+
+- A `.codmap` file: a header, then the whole city, compressed. 2.6 MB for the default map.
+- Exact: open it and the map code is the same as when it was saved.
+- It names what it uses (buildings, things, zones) instead of only numbering it, so a later version with
+  more buildings still opens it.
+- It fixes land, hills, roads, buildings, their designs, transit and everything with a place of its own.
+  Lamps, parked cars, what is in a shop and which alley has rubbish are worked out from the seed when you
+  look. Those can still change with a new version of the game.
+- On the map page: the menu "Share or save", then "Save as level" or "Open level". Regenerate, a preset or
+  going back leaves an open level. A changed setting waits for Regenerate, as always.
+- On the command line: `level save city`, `level info city.codmap`, and `--level city.codmap` for `shot`,
+  `tour`, `places`, `info` and `score`.
+
+How it works, in `games/crime-or-die/src/level`:
+
+| Topic        | How                                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The file     | `CODMAP`, one byte with the version of the format, then gzip: the length of the header, the header as JSON, all lists of numbers                                                                  |
+| The header   | Name, version of the generator, map code, settings by full name, the lists of names, and the city with a note in the place of every list of numbers                                               |
+| Small        | All x's together and all y's together, each as the difference with the one before, the low bytes first (`numbers.ts`). It finds out by itself how many numbers belong together                    |
+| Names        | 13 lists, such as `DESIGNS`, `SPOT` and `ZONES` (`names.ts`). When a list has another order now, the numbers change with it. A name that is gone gives a message, but only when the level uses it |
+| Safe to open | Never more than 256 MB unpacked, no memory for what is not there, and nothing may point past the end of a list (`check.ts`). The map code has to match. A wrong file gives a message for a player |
+| Saved again  | A level of an older version keeps its own lists, its map code and the version of its generator                                                                                                    |
+| Measured     | On a fast desktop (2026-12-24): 2.58 MB for the default map, saved in 0.2 s and opened in 0.08 s. The biggest preset takes 6.5 MB and 0.15 s. Not measured on a phone yet                         |
+
+When you change the map maker:
+
+| What you change               | What to do for levels                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A new building, thing or zone | Nothing. In any place in its list. Renaming or removing one breaks the levels that use it                                                  |
+| A new field in `City`         | It is saved by itself. A level from before does not have it, so fill it in after opening (`read` in `level.ts`)                            |
+| A new list of names           | Add it to `names.ts`: to the lists, and to every place in the city that has its numbers                                                    |
+| The way the numbers lie       | That is another format: raise `FORMAT`, and keep reading the old one. `format.test.ts` holds a file of version 1 that has to open for ever |
+
+A page that reloads forgets its level: the address holds settings, not a map. Open the file again.

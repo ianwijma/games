@@ -561,6 +561,12 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   /** Counts the captures asked for, in order (`saveNowInner`). */
   let askSeq = 0;
   /**
+   * Counts the saves handed in, in order (`submit`), and which of them failed last. One that never
+   * reached the writer (`toSave` threw) fails at once, while an older one can still be on its way.
+   */
+  let saveSeq = 0;
+  let failedSeq = 0;
+  /**
    * The game over of a run: when it was asked for, and whether its own capture is lost (no answer
    * in time, or no world to save it under). See `submit`.
    */
@@ -720,9 +726,15 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   /**
    * What a finished write means for the state and the lobby. EVERY writer result goes through
    * here (full saves, Retry, recovery copies), so no caller can miss an outcome such as `fenced`.
-   * `copy`: a recovery copy, which never shows an error and is never a full row.
+   * `copy`: a recovery copy, which never shows an error and is never a full row. `seq`: which save it
+   * is (`saveSeq`), the newest when it is not said.
    */
-  function settle(result: WriteResult, envelope: SaveEnvelope | null, copy = false) {
+  function settle(
+    result: WriteResult,
+    envelope: SaveEnvelope | null,
+    copy = false,
+    seq = ++saveSeq,
+  ) {
     if (result.status === "fenced" || writer.fenced) {
       markFenced();
       return;
@@ -744,15 +756,15 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         if (gameOver) gameOver.landed = true; // the ended row is there: nothing to mark
       }
       if (result.sizeBytes !== undefined) publishSize(result.sizeBytes);
-      // A save that went through ends the sheet of an earlier one (and so its hold).
-      set({
-        savedAt: now(),
-        ...(fin === null && state.error?.phase === "auto" && { error: null }),
-      });
+      // A save that went through ends the sheet of an earlier one (and so its hold), never that of a
+      // newer one: what that one had to save is still not on the device.
+      const ends = seq > failedSeq && fin === null && state.error?.phase === "auto";
+      set({ savedAt: now(), ...(ends && { error: null }) });
     } else if (result.status === "final") {
       endedKnown = true;
       set({ savedAt: now() });
     } else if (result.status === "failed" && fin === null && !discarded) {
+      failedSeq = Math.max(failedSeq, seq);
       set({ error: autoError(failedExportable()) });
     }
   }
@@ -760,6 +772,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   async function write(
     envelope: SaveEnvelope,
     saveOptions: { auto?: boolean; stamp?: string } = {},
+    seq = ++saveSeq,
   ): Promise<WriteResult> {
     writes++;
     set({ writing: true });
@@ -770,7 +783,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       writes--;
       if (writes === 0) set({ writing: false });
     }
-    settle(result, envelope);
+    settle(result, envelope, false, seq);
     return result;
   }
 
@@ -798,6 +811,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
       settle(fenced, null);
       return fenced;
     }
+    const seq = ++saveSeq;
     let envelope: SaveEnvelope;
     try {
       envelope = capture.toEnvelope({
@@ -828,7 +842,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         revision: 0,
         error: error instanceof Error ? error.message : String(error),
       };
-      settle(failed, null);
+      settle(failed, null, false, seq);
       return failed;
     }
     bound.lastTick = capture.tick;
@@ -836,7 +850,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     lastCaptured = { round: capture.round, tick: capture.tick, ended: capture.ended };
     if (envelope.ended) endedKnown = true;
     // The row carries the run that wrote it: only that run's lost game over may end it.
-    return write(envelope, { stamp: bound.stamp });
+    return write(envelope, { stamp: bound.stamp }, seq);
   }
 
   async function saveNow(

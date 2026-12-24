@@ -5,7 +5,7 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  * Goes up when the same settings start to give another map. A link stores it, so the page can say
  * that an old link was made by an older generator.
  */
-export const GENERATOR_VERSION = 9;
+export const GENERATOR_VERSION = 11;
 
 /** What a link remembers besides the settings. */
 export interface LinkExtras {
@@ -15,13 +15,15 @@ export interface LinkExtras {
   preset?: string;
   /** The code of the map. Opening the link later shows whether the generator still makes it. */
   code?: string;
+  /** The version of the generator that made the map, when that is not this one. */
+  generator?: number;
 }
 
 const write = (v: Value): string => (v === true ? "yes" : v === false ? "no" : String(v));
 
 /** `?generator=1&seed=dusk-4821&island-count=3…` */
 export function toQuery(settings: Settings, extras: LinkExtras = {}): string {
-  const q = new URLSearchParams({ generator: String(GENERATOR_VERSION) });
+  const q = new URLSearchParams({ generator: String(extras.generator ?? GENERATOR_VERSION) });
   if (extras.preset) q.set("preset", extras.preset);
   if (extras.code) q.set("map-code", extras.code);
   for (const s of ALL_SETTINGS) {

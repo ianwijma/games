@@ -250,6 +250,7 @@ export function buildDemoFrame(t: number, prevT: number = t - 16): DemoFrame {
     shown: { from, to, frac: Math.min(1, Math.max(0, (shownF - fromTick) / 2)) },
     predicted: me,
     events,
+    near: [],
     restored: false,
     game,
   };

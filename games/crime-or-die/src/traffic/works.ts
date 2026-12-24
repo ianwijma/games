@@ -105,6 +105,8 @@ export const CYCLE = 60;
 /** The same for a tower crane, a digger, and the arm of the bucket wheel. */
 export const [CRANE_ROUND, DIG_ROUND, SWEEP] = [90, 18, 270];
 const CELL = 120;
+/** Metres that who works in a yard can be from the middle of it. */
+const STRAY = 30;
 
 /** Metres long and wide of what stands in the way of a vehicle. */
 const SIZE: Partial<Record<SpotName, readonly [number, number]>> = {
@@ -643,21 +645,33 @@ export class Works {
     return cell;
   }
 
+  /** All that is left to work out, a small part of the city at a time. */
+  *work(): Generator<void> {
+    for (const [key, later] of this.later) {
+      this.later.delete(key);
+      for (const make of later) make();
+      yield;
+    }
+  }
+
   /** The machines and the people in a rectangle. */
   near(x0: number, y0: number, x1: number, y1: number) {
     const [machines, crew]: [Machine[], CrewMember[]] = [[], []];
     const inside = (p: { x: number; y: number }) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
     // From high up nobody asks for people, and working them all out at once would take a while.
-    const close = x1 - x0 < 2200;
+    const close = x1 - x0 < 2200 && this.later.size > 0;
+    // Somebody here can belong to a yard that lies just outside.
+    const [first, top] = [Math.floor((x0 - STRAY) / CELL), Math.floor((y0 - STRAY) / CELL)];
+    for (let i = first; close && i <= Math.floor((x1 + STRAY) / CELL); i++) {
+      for (let j = top; j <= Math.floor((y1 + STRAY) / CELL); j++) {
+        const later = this.later.get(`${i},${j}`);
+        this.later.delete(`${i},${j}`);
+        for (const make of later ?? []) make();
+      }
+    }
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) {
       for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) {
-        const key = `${i},${j}`;
-        const later = close ? this.later.get(key) : undefined;
-        if (later) {
-          this.later.delete(key);
-          for (const make of later) make();
-        }
-        const cell = this.cells.get(key);
+        const cell = this.cells.get(`${i},${j}`);
         if (!cell) continue;
         for (const m of cell.machines) if (inside(m)) machines.push(m);
         for (const c of cell.crew) if (inside(c)) crew.push(c);

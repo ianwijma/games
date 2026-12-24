@@ -28,8 +28,7 @@ function start(x: number, y: number) {
     }
   };
   const car = (name: string, x: number, y: number, dir: number, h = 0): Loose => {
-    const free = (world as unknown as { free: (...a: unknown[]) => Loose }).free.bind(world);
-    const made = free(vehicleOf(name), [200, 60, 60], 0.5, x, y, dir);
+    const made = world.town.free(vehicleOf(name), [200, 60, 60], 0.5, x, y, dir);
     made.h = h;
     return made;
   };

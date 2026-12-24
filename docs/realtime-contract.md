@@ -104,6 +104,7 @@ Changing an exported type here changes every real-time game.
 | `MAX_SAVE_BYTES`         | 48,000  | Whole encoded `commit` without `out` (the head, with a `world`)                                                     |
 | `MAX_FULL_GAME_BYTES`    | 48,000  | Whole encoded full-game message                                                                                     |
 | `SNAPSHOT_TARGET_BYTES`  | 1,500   | Target for 20 players; not enforced                                                                                 |
+| `NEAR_BYTES`             | 4,096   | One seat's `near` value, encoded (`world` games). Bigger: reported once per run, the snapshot goes without it       |
 
 Area transport (games with a `world`, all in `types.ts`):
 
@@ -145,7 +146,7 @@ Sent as the `d` of a relay `send`. The sender is the relay's `from`, never a pay
 | `a`    | guest → host      | reliable | up to 10 / s      | `r e n a s?`: action number, action, shot timing for melee                             |
 | `rf`   | guest → host      | reliable | on a gap          | Round it has and last batch applied; asks for a full game                              |
 | `here` | guest → "host"    | reliable | about 1 / s       | Nothing. The relay counts it as a sign of life, also when there is no host             |
-| `s`    | host → all        | volatile | 15 / s            | `r e t a d`: tick, last handled control per seat, the game's snapshot                  |
+| `s`    | host → all        | volatile | 15 / s            | `r e t a d n?`: tick, last handled control per seat, the game's snapshot, `near`       |
 | `b`    | host → all        | reliable | up to 15 / s      | `r e b ev v`: batch number, events with ticks, verdicts                                |
 | `f`    | host → all or one | reliable | when needed       | `e x s`: the whole `RoundState`. `x` 1 = a restore, 0 only at Start                    |
 | `ar`   | host → one seat   | reliable | `out` of a commit | `world` games: `r we s q d`: one area piece, as an `out` entry of the live commit      |
@@ -215,7 +216,8 @@ Every message carries `sim`, the id of the run. The page drops anything from ano
 - `handle.act(action, shot?)`: resolves `{ outcome, message? }`; outcome is "accepted",
   "refused" or "cancelled".
 - `handle.frame()`: once per animation frame. `latest`, `shown { from, to, frac }`, `predicted`,
-  `events` (drained), `restored`, `game`.
+  `events` (drained), `near` (drained: `{ tick, at, d }` for every `near` value of this seat since
+  the last frame, oldest first; at most 30 are kept), `restored`, `game`.
 - `handle.follow(target | "next")`, `handle.detach()` (safe twice).
 - `RealtimeView` (low rate): `round`, `seat` (null = waits for the next lobby), `game`, `result`,
   `overlay` ("waiting", "switching-host", "reconnecting" or null), `inputEnabled`, `spectate`.
@@ -269,6 +271,7 @@ unchanged. Generics: `World` (the host-only object) and `Cache` (a guest's cache
 | --------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `create({ config, seed, save })`                                            | worker, at `load`      | Builds the world: new from `seed` (`save` null) or from a loaded world's save data                                                                                                                   |
 | `area(world, head, seat, controls \| null, budget)`                         | worker, at a save tick | Pieces of whole items for a seat the page asked for, nearest first; `budget` only by the last item                                                                                                   |
+| `near(world, head, seat, controls \| null)` (optional)                      | worker, each snapshot  | What only this seat gets with the snapshot (`n`), for every connected seat; null for nothing. See "Near"                                                                                             |
 | `areaAck(world, seat, news)` / `areaReset(world, seat)`                     | worker, between ticks  | The seat's cache news / its stream restarted: forget what it holds                                                                                                                                   |
 | `toSave(head, world)`                                                       | worker, at a capture   | The save's data; head and world from one tick boundary; never on a save tick                                                                                                                         |
 | `fromSave(data, ctx)` returning `{ head, world }`                           | page (2B's checks)     | Validates strictly; `world` is the world's save data (plain JSON), not the live world                                                                                                                |
@@ -281,6 +284,17 @@ serialises it. `controls` is the seat's last accepted sample (not a stand-in), k
 apart from the held input: a drop does not clear it. `predict(snapshot, seat, controls, head,
 cache)` gets the page's cache of this round as its fifth argument (`undefined` without a world);
 a new round makes a new cache, a world epoch change keeps it until new items replace it.
+
+**Near.** A world nobody needs whole can give every seat a value of its own with each snapshot (also
+the last one of a round). A seat with a value gets its own `s` with `n` in it, to that one id; the
+seats without one share one `s` as before. So it stays one `s` per tick per seat, and the owner's
+page takes its own value the same way. It is volatile: a lost or late snapshot loses its `near` too,
+so a value must not build on the one before it. A throw counts as null (reported once).
+
+Two limits to plan for. The relay takes 300 messages a second from a host (120 until Crime or Die
+needed more), and every `s` of its own is one: 8 players make about 110 a second, with a batch at
+every snapshot 125 to 130. And `near` comes out of the same upload bucket as the area, which is the
+one that waits: 8 players with 2,000 bytes each leave the guests' area nothing.
 
 **The board reads the same cache.** A `world` game's board gets `areaCache` (the object `predict`
 gets, changed in place) and `areaVersion` (a number that moves on every install or drop and on a new
@@ -335,6 +349,12 @@ and `RealtimeSession.saveLost()` say why (`"missing"` or `"invalid"`);
 `WORLD_SAVE_LOST_MESSAGE` is the text the shell shows. A world is never rebuilt from the head: when
 a run of a `world` game does end (W7 below, a failed rebind, a worker error), Retry and Leave show
 (`loadFailed`) and what loads next is 2B's.
+
+**A world that takes long to make.** `create` runs in one go, so the worker hears nothing until it is
+done: seconds for a big map, many more on a phone. Until its first message the page commits the head
+again every 2.1 s, so the relay's watchdog (3 s) leaves the owner alone, and the 2 s of a rebind
+(`REBIND_TIMEOUT_MS`) do not run yet. After `WORLD_MAKE_TIMEOUT_MS` (2 minutes) the run fails, with
+Retry and Leave.
 
 ### World lifetime (the retained worker)
 

@@ -1,0 +1,285 @@
+/** The game on the whole runtime: lobby, relay, saves, and everybody who comes and goes. */
+import type { RealtimeHandle } from "@games/realtime";
+import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
+import { describe, expect, test, vi } from "vitest";
+import { vehicleOf } from "../drive/vehicles";
+import { fromQuery, makeCity } from "../map/index";
+import type { LiveCity } from "./city";
+import type { Config } from "./config";
+import { type Action, type Gone, game, type Head } from "./game";
+import type { Took } from "./saved";
+import {
+  type Controls,
+  NEUTRAL,
+  type Pose,
+  parseControls,
+  type Report,
+  readNear,
+  readSeats,
+  type Snapshot,
+  type TownEvent,
+} from "./wire";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, TownEvent>;
+type Handle = RealtimeHandle<Head, Controls, Action, Snapshot, TownEvent>;
+
+function must<T>(v: T | null | undefined): T {
+  if (v === null || v === undefined) throw new Error("missing");
+  return v;
+}
+/** The game, and the city its worker made last. */
+function tracked() {
+  const made: LiveCity[] = [];
+  const world = must(game.world);
+  const own = {
+    ...game,
+    world: {
+      ...world,
+      create: (input: Parameters<typeof world.create>[0]) => {
+        const city = world.create(input);
+        made.push(city);
+        return city;
+      },
+    },
+  };
+  return { own: own as typeof game, city: () => must(made[made.length - 1]) };
+}
+async function open(players: number) {
+  const { own, city } = tracked();
+  const t = (await createRealtimeTable(own, { players })) as Table;
+  await t.run(must(t.sessions[0]).configure({ map: "One island", seed: "h" }));
+  await t.start();
+  await t.advance(400);
+  return { t, city };
+}
+const idOf = (t: Table, i: number) => must(t.sessions[i]?.getSnapshot().me);
+const pose = (x: number, y: number, more: Partial<Pose> = {}): Pose => {
+  const still = { h: 0, z: 0, dir: 0, v: 0, shop: 0, burns: false, sprays: false };
+  return { x, y, state: "walk", ...still, ...more };
+};
+const says = (p: Pose, n = 1, r: Report[] = []): Controls => ({ ...NEUTRAL, p, n, r });
+
+describe("the runtime", () => {
+  test("everybody gets the map, its code, and what is close to them", async () => {
+    const { t, city } = await open(3);
+    for (let i = 0; i < 3; i++) {
+      const head = must(t.game(i)).game;
+      expect(head.map).toContain("seed=h");
+      expect(head.code).toBe(city().city.code);
+      const h = must(t.sessions[i]).attach() as Handle;
+      await t.advance(300);
+      const { near } = h.frame();
+      expect(near.length).toBeGreaterThan(1);
+      const read = readNear(near[0]?.d as string);
+      const guest = must(city().guests.get(idOf(t, i)));
+      expect(Math.hypot(read.x - guest.hero.x, read.y - guest.hero.y)).toBeLessThan(0.1);
+      expect(read.money).toBe(250);
+      h.detach();
+    }
+  });
+
+  test("without a seed everybody still makes the city that the owner's worker made", async () => {
+    const maps = new Set<string>();
+    for (const players of [1, 2]) {
+      const { own, city } = tracked();
+      const t = (await createRealtimeTable(own, { players, seed: players })) as Table;
+      await t.run(must(t.sessions[0]).configure({ map: "One island", seed: "" }));
+      await t.start();
+      await t.advance(400);
+      const head = must(t.game(players - 1)).game;
+      maps.add(head.map);
+      expect(head.code).toBe(city().city.code);
+      // As a page makes it: from the settings in the head.
+      expect(makeCity(fromQuery(head.map).settings).code).toBe(head.code);
+    }
+    expect(maps.size, "another city every time").toBe(2);
+  });
+
+  test("where a guest walks and what they pay reaches the owner, once", async () => {
+    const { t, city } = await open(2);
+    const { x, y } = must(city().guests.get(idOf(t, 1))).hero;
+    const h = must(t.sessions[0]).attach() as Handle;
+    // The same report in every message, until the town says that it has it.
+    t.setControls(1, says(pose(x + 2, y), 1, [["pay", 40]]));
+    await t.advance(600);
+    const seats = readSeats(must(h.frame().latest).snapshot.p);
+    expect(seats[1]?.x).toBeCloseTo(x + 2, 1);
+    expect(must(city().guests.get(idOf(t, 1))).money).toBe(210);
+    expect(must(t.hostGame()).game.players[idOf(t, 1)]?.money).toBe(210);
+  });
+
+  test("who comes in later hears what is gone already", async () => {
+    const { t, city } = await open(1);
+    const { x, y } = city().home;
+    for (let k = 0; k < 300; k++) city().town.stands.take(`thing:${k}`, x, y);
+    await t.advance(300);
+    const j = await t.addPlayer("Dana");
+    await t.advance(300);
+    expect(must(t.sessions[0]).letIn(idOf(t, j))).toBe(true);
+    await t.advance(4000);
+    const cache = must(t.sessions[j]).area?.get() as Gone;
+    const known = new Set(cache.list.map(([name]) => name));
+    expect(cache.whole).toBe(true);
+    for (const [name] of city().log) expect(known.has(name), name).toBe(true);
+    expect(must(t.game(j)).game.players[idOf(t, j)]?.name).toBe("Dana");
+  });
+
+  test("what does not stand there cannot be broken", async () => {
+    const { t, city } = await open(2);
+    const { x, y } = must(city().guests.get(idOf(t, 1))).hero;
+    const before = city().log.length;
+    const made: Report[] = ["smash", "cart", "panel"].map(
+      (kind, k) => [kind, `made:up:${k}`, 1, 1] as Report,
+    );
+    t.setControls(1, says(pose(x, y), 1, made));
+    await t.advance(500);
+    expect(must(city().guests.get(idOf(t, 1))).done).toBe(3);
+    const names = city().log.map(([name]) => name);
+    expect(names.slice(before).filter((n) => n.includes("made:up"))).toEqual([]);
+  });
+
+  test("who comes in while nothing is gone hears that too", async () => {
+    const { t } = await open(2);
+    await t.advance(1500);
+    for (const i of [0, 1]) {
+      const cache = must(t.sessions[i]).area?.get() as Gone;
+      expect(cache.whole, `player ${i}`).toBe(true);
+    }
+  });
+
+  test("the owner is away for a moment: the city waits, and goes on as it was", async () => {
+    const { t, city } = await open(2);
+    const before = city();
+    await t.disconnect(0);
+    await t.advance(1000);
+    const { time } = before;
+    await t.advance(5000);
+    expect(before.time).toBe(time);
+    expect(t.hostIndex()).toBe(-1);
+    await t.reconnect(0);
+    await t.advance(1500);
+    expect(t.hostIndex()).toBe(0);
+    expect(city()).toBe(before);
+    expect(before.time).toBeGreaterThan(time);
+    expect(before.time).toBeLessThan(time + 3);
+  });
+
+  test("the head stays small, also with eight players", async () => {
+    const { t } = await open(8);
+    await t.advance(1000);
+    expect(JSON.stringify(t.savedGame()).length).toBeLessThan(6000);
+  });
+});
+
+describe("a save", () => {
+  test("comes back as the same city, with the money and what is gone", async () => {
+    const { t, city } = await open(2);
+    const world = must(game.world);
+    const live = city();
+    const [ann, bo] = [idOf(t, 0), idOf(t, 1)];
+    must(live.guests.get(bo)).money = 777;
+    const lamp = must(must(live.guests.get(bo)).near.kerbs.find((k) => k.what === "loose"));
+    live.town.stands.take(lamp.key, lamp.x, lamp.y);
+    live.town.stands.gone("field:some:tractor", 5, 5);
+    const bos = must(live.guests.get(bo));
+    const car = live.town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, bos.hero.x, bos.hero.y, 1);
+    live.town.board(bos, car);
+    bos.hero.car = car;
+    await t.advance(300);
+    const head = must(t.hostGame()).game;
+    const data = JSON.parse(JSON.stringify(world.toSave(head, live)));
+    const ctx = { gameVersion: 1, generatorVersion: 9 } as never;
+    const saved = world.fromSave(data, ctx);
+    // Bo comes back on another seat, under the same name.
+    const fresh: Head = {
+      ...head,
+      players: { a: must(head.players[ann]), b: must(head.players[bo]) },
+    };
+    const { state, refused } = must(world.rejoin)(saved, fresh, { ...(ctx as object) } as never);
+    expect(refused).toEqual([]);
+    const config = { map: "Old town", seed: "something else" };
+    const again = world.create({ config, seed: 5, save: state.world });
+    expect(again.city.code).toBe(live.city.code);
+    expect(again.time).toBeCloseTo(live.time, 5);
+    const back = again.join("b");
+    expect(back.money).toBe(777);
+    // In the car they sat in, also on another seat.
+    expect(back.hero.car?.id).toBe(car.id);
+    expect(back.hero.car?.colour).toEqual([1, 2, 3]);
+    expect(again.town.stands.taken.has(lamp.key)).toBe(true);
+    // Also in the save after that one.
+    const names = again.log.map(([name]) => name);
+    for (const name of [lamp.key, "field:some:tractor"]) expect(names).toContain(name);
+  });
+
+  test("a save that was changed by hand is refused, not believed", () => {
+    const world = must(game.world);
+    const head = { map: "?seed=h", code: "ABCDEF", start: 1, players: {} };
+    const good = { head, world: { time: 1, log: [] as Took[], kept: {} } };
+    const ctx = {} as never;
+    // Also one from before cars were in it.
+    expect(world.fromSave(good as never, ctx).head.code).toBe("ABCDEF");
+    const spot = { x: 1, y: 2, dir: 0, h: 0 };
+    const state = { damage: 5, mends: 0, fuse: null, doused: false, trailer: null };
+    const looks = { name: "merrow", colour: [1, 2, 3], dice: 0.5, from: "" };
+    const car = { id: 3, ...looks, ...spot, ...state };
+    const holds = (more: object) => ({ ...good, world: { ...good.world, ...more } });
+    expect(() => world.fromSave(holds({ cars: [car] }) as never, ctx)).not.toThrow();
+    for (const bad of [
+      holds({ cars: {} }),
+      holds({ cars: [null] }),
+      holds({ cars: [{ ...car, id: 0 }] }),
+      holds({ cars: [{ ...car, x: null }] }),
+      holds({ cars: [{ ...car, damage: 900 }] }),
+      holds({ cars: [{ ...car, fuse: "soon" }] }),
+      // So far away that a step of one metre changes nothing: the town would look round there for ever.
+      holds({ cars: [{ ...car, x: 1e300 }] }),
+      holds({ kept: { a: { x: 1e300, y: 1, money: 2, car: 0 } } }),
+      holds({ log: [["x", 1e300, 0]] }),
+      holds({ time: 1e300 }),
+      holds({ traffic: [[1]] }),
+      holds({ yards: [[1, 2]] }),
+      holds({ cars: [{ ...car, trailer: { kind: 4, dir: 0 } }] }),
+      holds({ trailers: [{ id: 1.5, kind: "box", dice: 0, x: 0, y: 0, dir: 0 }] }),
+      holds({ kept: { a: { x: 0, y: 1, money: 2, car: -1 } } }),
+      null,
+      [],
+      { head },
+      { ...good, head: { ...head, start: "soon" } },
+      { ...good, head: { ...head, players: { a: { name: 3 } } } },
+      { ...good, world: { time: null, log: [], kept: {} } },
+      { ...good, world: { time: 1, log: [["x"]], kept: {} } },
+      { ...good, world: { time: 1, log: [], kept: { a: { x: "0", y: 1, money: 2 } } } },
+    ]) {
+      expect(() => world.fromSave(bad as never, ctx)).toThrow();
+    }
+  });
+});
+
+describe("what a page says", () => {
+  test("is dropped when anything about it is wrong", () => {
+    const good = says(pose(1, 2), 1, [
+      ["pay", 5],
+      ["in", "c:4"],
+    ]);
+    expect(parseControls(JSON.parse(JSON.stringify(good)))).toEqual(good);
+    for (const bad of [
+      null,
+      "hello",
+      { ...good, p: { ...good.p, x: Number.NaN } },
+      { ...good, p: { ...good.p, x: 1e9 } },
+      { ...good, p: { ...good.p, state: "ghost" } },
+      { ...good, w: { ref: "c:1" } },
+      { ...good, n: 0 },
+      { ...good, see: [1] },
+      { ...good, r: [["pay", -5]] },
+      { ...good, r: [["pay", 5, 6]] },
+      { ...good, r: [["toString"]] },
+      { ...good, r: Array.from({ length: 61 }, () => ["drop"]) },
+    ]) {
+      expect(parseControls(bad)).toBeNull();
+    }
+  });
+});
