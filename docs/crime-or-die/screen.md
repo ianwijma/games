@@ -12,7 +12,7 @@ that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone]
 | 6C  | Cheats            | Teleport with a search, health, armour and every weapon. The old "Go to" is gone                 | Built |
 | 6D  | More cheats       | Cash, the time, the weather, and a car out of thin air. These need the owner's device            | Built |
 | 6E  | Navigate          | The way along the streets to a place, a point of your own, or a friend who moves (rows 281, 282) | Built |
-| 6F  | Transit           | What to take and where to walk, to the same places. For a friend: to the area they are in        | Next  |
+| 6F  | Transit           | What to take and where to walk, to the same places. For a friend: to the area they are in        | Built |
 
 ## The top of the screen
 
@@ -35,6 +35,7 @@ that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone]
 | -------- | ----------------------------------------------------------------------- | --------------------------- |
 | Map      | The whole city: see below                                               | Everybody                   |
 | Navigate | The way along the streets to a place, a friend or a spot: see below     | Everybody                   |
+| Transit  | What to take to the same places, and where to get off: see below        | Everybody                   |
 | Team     | Everybody in the city, in their own colour, and who is away             | Everybody                   |
 | Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
 | Settings | Flashes on or off, friendly fire, "End this round" and "Leave the city" | The owner changes the rules |
@@ -61,7 +62,7 @@ upright it stays upright. An app asks for that with `wide` in its entry.
   away.
 - **How:** the same squares as the minimap, in eight sizes (`draw/squares.ts`). As long as a sharp one is not there yet
   you see the blurred one from further away.
-- **To go somewhere:** tap a spot, a friend or a hospital, then "Go here". That is Navigate.
+- **To go somewhere:** tap a spot, a friend or a hospital, then "Navigate" or "Transit".
 
 ## Navigate
 
@@ -81,14 +82,32 @@ Open the app, or press N. Pick a place or a friend from the list, or a spot on t
 - **Closest shop:** it looks further and further away. The shops of the whole city are worked out a few houses at a time
   while you play, because all at once takes seconds on a phone.
 
+## Transit
+
+Open the app, or press T. The same list and the same map as Navigate. Only one of the two leads you at a time.
+
+- **It says one thing at a time** under the minimap, in the colour of the line: "220 m, to Low Rock Central, exit A",
+  "M2 in 0:50", "Get on M2", "Off in 2 stops", "Get off here". In the app you see the whole trip, and on the big map its
+  lines.
+- **The walks** go by Navigate, with the pink line. When walking is quicker than anything that drives, it says so.
+- **It goes by the real timetable** (`map/journey.ts`), and at a stop by the board there. "On the other side" means the
+  other side of the road, or the other platform.
+- **Do something else** and it thinks again. Missed your stop? Then it says the best thing from the next one, because
+  you cannot turn a train round (row 282). On a walk it looks every 8 seconds whether there is something better.
+- **A friend:** it brings you to the part of the city they are in. When they go somewhere else it is another trip.
+- **How:** `play/transit.ts` keeps an eye on what you do. The test has a robot that only does what the phone says, and
+  has to arrive.
+- **Not yet:** a bus to another island turns round before the bridge. So Transit lets you walk over it, and take the bus
+  there. Trains do go through the tunnel.
+
 ## Cheats
 
 Only in PR previews and `next dev`. The app is a piece of code of its own that a release does not have:
 `scripts/check-test-tools.mjs` looks for it after every build.
 
 - **Teleport** has all friends, malls, hotels, shops, stops and buyers: the one list of `play/places.ts` that Navigate
-  has too, and later Transit (row 283). The search looks at the name, at what a shop is, and at its group: "gun" also
-  finds gun shops with another name.
+  and Transit have too (row 283). The search looks at the name, at what a shop is, and at its group: "gun" also finds
+  gun shops with another name.
 - **Health, armour and weapons** are for you alone: your own device keeps count of those.
 - **Cash, the time, the weather and a car** go through the owner's device, because everybody has to agree on them. The
   chat says who asked. They are host tools (`tools/host.ts`), as in Mine or Die. A new one is a case there, and an entry

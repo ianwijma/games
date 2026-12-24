@@ -2,10 +2,10 @@
  * The whole city on the phone (feedback 134): a street map you drag and zoom as on the page of the map maker, from the
  * street you stand in up to all islands at once. With the lines of trams and trains, names, and everybody who plays.
  */
-import type { City, Label } from "../map/index";
+import type { City, Label, Leg, Transit } from "../map/index";
 import { arrowOn, type Mark, markOn, wayOn } from "./minimap";
 import type { Squares } from "./squares";
-import { drawTransit } from "./transit-map";
+import { drawJourney, drawTransit } from "./transit-map";
 
 /** Metres from the top of the map to the bottom: with less than this the names of districts are there. */
 const DISTRICTS = 5200;
@@ -27,7 +27,9 @@ export class BigMap {
   readonly bounds: { x0: number; y0: number; x1: number; y1: number };
   private size: readonly [number, number] = [1, 1];
   private readonly labels: Label[];
-  private readonly lines: Parameters<typeof drawTransit>[1];
+  /** All lines, and those that are always on the map. */
+  private readonly transit: Transit[];
+  private readonly lines: Transit[];
 
   constructor(
     city: City,
@@ -46,8 +48,9 @@ export class BigMap {
     this.labels = city.islands
       .flatMap((i) => i.labels)
       .sort((a, b) => Number(b.big) - Number(a.big));
+    this.transit = city.islands.map((i) => i.transit);
     // Buses go nearly everywhere, and would hide the streets.
-    this.lines = city.islands.map(({ transit: t }) => ({
+    this.lines = this.transit.map((t) => ({
       ...t,
       lines: t.lines.filter((l) => l.system !== "bus"),
       stops: t.stops.filter((s) => s.system !== "bus"),
@@ -99,8 +102,9 @@ export class BigMap {
     me: { x: number; y: number; dir: number },
     pins: readonly Pin[],
     lines: boolean,
-    /** Where to go, as x and y in pairs. */
+    /** Where to go now, as x and y in pairs, and what comes after that. */
     way: readonly number[] = [],
+    later: Leg[] = [],
   ): boolean {
     this.size = [wide, high];
     this.stay();
@@ -113,6 +117,7 @@ export class BigMap {
     c.setTransform(dense, 0, 0, dense, 0, 0);
     const to = (x: number, y: number) => this.toScreen(x, y);
     if (lines) drawTransit(c, this.lines, to, camera.height);
+    if (later.length > 0) drawJourney(c, { from: null, to: null }, later, this.transit, to);
     wayOn(c, way, to, 5);
     // No name lies over whoever plays here.
     const [mx, my] = to(me.x, me.y);

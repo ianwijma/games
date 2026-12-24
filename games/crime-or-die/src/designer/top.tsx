@@ -10,7 +10,7 @@ import { speedOf } from "../drive/car";
 import type { Guide } from "../play/guide";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
-import { type Going, goingText } from "./navigate";
+import type { Going } from "./navigate";
 import { APP_ICONS, News } from "./phone";
 
 /** Metres from left to right on the minimap, on foot and in a fast car. */
@@ -98,10 +98,10 @@ export function Top({
   /** Where the phone leads them, and what there is to say about it. */
   guide: Guide | null;
   going: Going | null;
-  /** Takes the phone out of their pocket, and that with the map or with Navigate on it. */
+  /** Takes the phone out of their pocket, and that with the map or with what leads them on it. */
   open: () => void;
   openMap: () => void;
-  openGuide: () => void;
+  openGuide: (app: Going["by"]) => void;
   keys: boolean;
 }) {
   const clock = clockOf(hour);
@@ -164,15 +164,16 @@ export function Top({
             type="button"
             className="cod-going"
             data-end={going.end ?? undefined}
-            aria-label={`${going.name}: ${goingText(going)}. Opens Navigate`}
-            onClick={openGuide}
+            style={going.colour && !going.end ? { borderColor: going.colour } : undefined}
+            aria-label={`${going.title}. ${going.about}. Opens the app`}
+            onClick={() => openGuide(going.by)}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              {APP_ICONS.navigate}
+            <svg viewBox="0 0 24 24" aria-hidden="true" style={{ fill: going.colour }}>
+              {APP_ICONS[going.by]}
             </svg>
             <span>
-              <b>{goingText(going)}</b>
-              <small>{going.name}</small>
+              <b>{going.title}</b>
+              <small>{going.about}</small>
             </span>
           </button>
         )}

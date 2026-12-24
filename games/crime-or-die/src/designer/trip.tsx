@@ -21,7 +21,8 @@ export interface Trip {
   journey?: Journey | null;
 }
 
-const clock = (seconds: number): string => {
+/** Minutes and seconds: "1:20". */
+export const clock = (seconds: number): string => {
   const all = Math.max(1, Math.round(seconds));
   return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, "0")}`;
 };
@@ -63,10 +64,21 @@ function Gap({ walk, ride }: { walk: Walk; ride: Ride }) {
   );
 }
 
-function OnFoot({ leg, next, islands }: { leg: Walk; next?: Ride; islands: Island[] }) {
+function OnFoot({
+  leg,
+  next,
+  islands,
+  end,
+}: {
+  leg: Walk;
+  next?: Ride;
+  islands: Island[];
+  end: string;
+}) {
   const { from, to } = leg;
   const system = islands[to.island]?.transit.stops[to.stop]?.system;
-  const change = from.stop >= 0 && to.stop >= 0;
+  const bridge = from.island !== to.island;
+  const change = from.stop >= 0 && to.stop >= 0 && !bridge;
   const stay = leg.metres < THERE;
   // From the street in front of a station you still take the stairs.
   const wait = system === "metro" || system === "express" ? "To the platform" : "Wait here";
@@ -74,6 +86,7 @@ function OnFoot({ leg, next, islands }: { leg: Walk; next?: Ride; islands: Islan
     <>
       <strong>
         {change ? "Change" : stay ? (next ? wait : "You are there") : "Walk"}
+        {bridge ? " over the bridge," : ""}
         {system && change ? ` to ${stay ? "the other line" : WORDS[system]}` : ""}
         {stay ? "" : change ? `, ${metres(leg.metres)}` : ` ${metres(leg.metres)}`}
       </strong>
@@ -86,7 +99,7 @@ function OnFoot({ leg, next, islands }: { leg: Walk; next?: Ride; islands: Islan
       )}
       {!stay && (
         <span>
-          To {to.stop < 0 ? "where you want to be" : to.name}
+          To {to.stop < 0 ? end : to.name}
           {to.exit && (
             <>
               , in by <b className="cod-exit">{to.exit}</b>
@@ -111,6 +124,60 @@ function OnBoard({ leg }: { leg: Ride }) {
         Off at <b>{leg.to.name}</b>, {leg.stops} {leg.stops === 1 ? "stop" : "stops"}
       </span>
     </>
+  );
+}
+
+/**
+ * All parts of a trip, one below the other. `at`: the one they are at now, when they are on their way. `end`: what the
+ * place is called that they go to.
+ */
+export function Legs({
+  journey,
+  islands,
+  at,
+  end = "where you want to be",
+  onLeg,
+}: {
+  journey: Journey;
+  islands: Island[];
+  at?: number;
+  end?: string;
+  onLeg: (leg: Leg) => void;
+}) {
+  return (
+    <ol className="cod-legs">
+      {journey.legs.map((leg, i) => {
+        const lines = leg.kind === "ride" ? (islands[leg.island]?.transit.lines ?? []) : [];
+        const line = leg.kind === "ride" ? (lines[leg.line] as TransitLine) : null;
+        const after = journey.legs[i + 1];
+        const next = after?.kind === "ride" ? after : undefined;
+        return (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: a trip can pass the same stop twice
+            key={`${i} ${leg.kind} ${leg.to.name}`}
+            data-done={(at !== undefined && i < at) || undefined}
+            aria-current={i === at ? "step" : undefined}
+          >
+            <button type="button" onClick={() => onLeg(leg)}>
+              <i
+                aria-hidden="true"
+                data-kind={leg.kind}
+                style={line ? { background: css(lineColour(line, lines)) } : undefined}
+              />
+              <div>
+                {leg.kind === "walk" ? (
+                  <OnFoot leg={leg} next={next} islands={islands} end={end} />
+                ) : (
+                  <OnBoard leg={leg} />
+                )}
+              </div>
+              {/* Before a ride: all the time you have until it leaves. */}
+              <time>{clock(Math.round(leg.seconds) + Math.round(next?.wait ?? 0))}</time>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -181,35 +248,7 @@ export function TripPanel({
                 <span>{clock(journey.onFoot)} on foot</span>
               )}
             </p>
-            <ol className="cod-legs">
-              {journey.legs.map((leg, i) => {
-                const lines = leg.kind === "ride" ? (islands[leg.island]?.transit.lines ?? []) : [];
-                const line = leg.kind === "ride" ? (lines[leg.line] as TransitLine) : null;
-                const after = journey.legs[i + 1];
-                const next = after?.kind === "ride" ? after : undefined;
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: a trip can pass the same stop twice
-                  <li key={`${i} ${leg.kind} ${leg.to.name}`}>
-                    <button type="button" onClick={() => onLeg(leg)}>
-                      <i
-                        aria-hidden="true"
-                        data-kind={leg.kind}
-                        style={line ? { background: css(lineColour(line, lines)) } : undefined}
-                      />
-                      <div>
-                        {leg.kind === "walk" ? (
-                          <OnFoot leg={leg} next={next} islands={islands} />
-                        ) : (
-                          <OnBoard leg={leg} />
-                        )}
-                      </div>
-                      {/* Before a ride: all the time you have until it leaves. */}
-                      <time>{clock(Math.round(leg.seconds) + Math.round(next?.wait ?? 0))}</time>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
+            <Legs journey={journey} islands={islands} onLeg={onLeg} />
             {journey.legs.length > 1 && (
               <p className="cod-note cod-lost">
                 For when you leave now, with the timetable of what drives on the map.

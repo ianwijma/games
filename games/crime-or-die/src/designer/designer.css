@@ -1117,6 +1117,39 @@ body:has(.cod-play) * {
   min-width: 44px;
   padding: 0 10px;
 }
+/* Which app leads them there, on a line of its own. */
+.cod-citymap-goal:has(div) {
+  flex-wrap: wrap;
+}
+.cod-citymap-goal:has(div) p {
+  flex: 1;
+}
+.cod-citymap-goal div {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 6px;
+}
+.cod-designer .cod-play .cod-citymap-goal div button {
+  flex: 1;
+}
+/* The parts of a trip on the phone: narrower than on the page of the map maker. */
+.cod-app .cod-legs {
+  flex: none;
+}
+.cod-designer .cod-app .cod-legs button {
+  min-height: 48px;
+  padding: 9px 4px;
+}
+.cod-app .cod-legs li + li {
+  border-top: 1px solid #3a3050;
+}
+.cod-app .cod-legs li[data-done] {
+  opacity: 0.45;
+}
+.cod-app .cod-legs li[aria-current] {
+  border-radius: 8px;
+  background: #342848;
+}
 /* Where Navigate leads them now, and how to stop it. */
 .cod-under-way {
   display: flex;

@@ -185,7 +185,7 @@ there yet.
 | 126 | done  | The same for a punch: they fly quite a bit further than you would expect                                                                                                 |
 | 127 | done  | "Go to" has all shops in one long list. Group them by kind, with what you visit most at the top: malls, hotels, gun shops, and then what makes sense                     |
 | 128 | done  | Search in that list. Comes with the phone menu                                                                                                                           |
-| 129 | later | The phone gets two apps for finding your way, not one: Navigate for when you go yourself, Transit for public transport. Both list and search places, and friends         |
+| 129 | done  | The phone gets two apps for finding your way, not one: Navigate for when you go yourself, Transit for public transport. Both list and search places, and friends         |
 | 130 | done  | "Go to" becomes Teleport in the cheat menu, with the same list of places as those two apps                                                                               |
 | 131 | done  | People you hit should not all do the same. Most run away, some stand there stunned, and some fight back: with fists, sometimes a bat or a knife, and rarely a gun        |
 | 132 | done  | Somebody blind you hit is very likely to swing their cane around and hit you. Not much damage, and for now it does not stun you                                          |

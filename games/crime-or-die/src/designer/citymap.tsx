@@ -7,12 +7,12 @@ import { BigMap, type Pin } from "../draw/bigmap";
 import { WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
-import type { Goal, Guide } from "../play/guide";
+import type { Goal } from "../play/guide";
 import { farText } from "../play/places";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { attachHands, zoomAt } from "./hands";
-import type { Going } from "./navigate";
+import type { Leads } from "./navigate";
 
 /** Metres from top to bottom when it opens, and the closest it goes. */
 const [BEGIN, NEAREST] = [700, 90];
@@ -36,13 +36,11 @@ const whereIs = (world: World, { friend, x, y }: Goal): { x: number; y: number }
 export function CityMap({
   world,
   squares,
-  guide,
-  going,
+  leads: { guide, transit, going, go, stop: halt },
 }: {
   world: World;
   squares: Squares;
-  guide: Guide;
-  going: Going | null;
+  leads: Leads;
 }) {
   /** What they pointed at last. */
   const [picked, setPicked] = useState<Goal | null>(null);
@@ -90,11 +88,14 @@ export function CityMap({
       // From far away the hospitals would only be in the way.
       const near = big.camera.height < 3000 ? fixed : [];
       pins = [...near, ...(world.friends as Other[]).map(pinOf)];
-      const goal = pick.current ?? guide.goal;
+      const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
+      const { at: leg, journey } = transit;
+      // The walk they are on is the pink line already.
+      const rest = journey?.legs.slice(journey.legs[leg]?.kind === "walk" ? leg + 1 : leg);
       // While squares are missing it goes on at once.
       const [me, all] = [{ x, y, dir }, [...pins, ...flag]];
-      soon = big.draw(c, [wide, high], dense, me, all, rails.current, guide.way);
+      soon = big.draw(c, [wide, high], dense, me, all, rails.current, guide.way, rest);
     };
     next = requestAnimationFrame(loop);
     const moved = () => {
@@ -142,7 +143,7 @@ export function CityMap({
       el.removeEventListener("pointercancel", up);
       map.current = null;
     };
-  }, [world, squares, guide, turn, choose]);
+  }, [world, squares, guide, transit, turn, choose]);
 
   const zoom = (factor: number) => {
     const [big, el] = [map.current, canvas.current];
@@ -168,26 +169,31 @@ export function CityMap({
               <b>{picked.name}</b>
               <small>{area ? `${area}, ${farText(straight)}` : farText(straight)}</small>
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                guide.go({ ...picked, ...spot });
-                choose(null);
-              }}
-            >
-              Go here
-            </button>
             <button type="button" aria-label="Forget this spot" onClick={() => choose(null)}>
               ✕
             </button>
+            <div>
+              {(["navigate", "transit"] as const).map((by) => (
+                <button
+                  key={by}
+                  type="button"
+                  onClick={() => {
+                    go(by, { ...picked, ...spot });
+                    choose(null);
+                  }}
+                >
+                  {by === "navigate" ? "Navigate" : "Transit"}
+                </button>
+              ))}
+            </div>
           </>
         ) : under ? (
           <>
             <p>
-              <b>{going.name}</b>
-              <small>{going.far} to go</small>
+              <b>{going.title}</b>
+              <small>{going.about}</small>
             </p>
-            <button type="button" onClick={() => guide.stop()}>
+            <button type="button" onClick={halt}>
               Stop
             </button>
           </>
