@@ -6,21 +6,21 @@ owner plays it first (2026-12-25).
 
 ## In short
 
-| Question                      | Answer                                                                                          |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| Which physics                 | Our own: 13 points and 16 sticks per body (Verlet). No engine, no download                      |
-| What it costs                 | About 2 µs per body per step for the body alone, 16 times less than the fastest engine measured |
+| Question                      | Answer                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| Which physics                 | Our own: 13 points and 16 sticks per body (Verlet). No engine, no download                       |
+| What it costs                 | About 2 µs per body per step for the body alone, 16 times less than the fastest engine measured  |
 | On a slow device              | 24 bodies at once with everything round them: 0.9 ms of the 16.7 ms a picture has (6x slower PC) |
-| Over the wire                 | Nothing extra                                                                                   |
-| Who decides where they end up | The owner's device, as before. The arms and legs are every page's own                           |
+| Over the wire                 | Nothing extra                                                                                    |
+| Who decides where they end up | The owner's device, as before. The arms and legs are every page's own                            |
 
 ## How games do ragdolls
 
-| Way                              | How                                                       | Good                                     | Bad                                                         |
-| -------------------------------- | --------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------- |
-| Rigid bodies and joints          | About 11 blocks, 10 joints with limits, in a physics engine | Exact limits, twist, stacks of bodies  | Slow, big download, can shake itself apart                  |
-| **Points and sticks** (Verlet)   | Points that remember their last spot, sticks between them | Very fast, never explodes, small         | A limb has no twist, joint limits are only roughly there    |
-| Played animation                 | A few recorded falls                                      | Cheapest                                 | Always the same, goes through walls. This is what we had    |
+| Way                            | How                                                         | Good                                  | Bad                                                      |
+| ------------------------------ | ----------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------- |
+| Rigid bodies and joints        | About 11 blocks, 10 joints with limits, in a physics engine | Exact limits, twist, stacks of bodies | Slow, big download, can shake itself apart               |
+| **Points and sticks** (Verlet) | Points that remember their last spot, sticks between them   | Very fast, never explodes, small      | A limb has no twist, joint limits are only roughly there |
+| Played animation               | A few recorded falls                                        | Cheapest                              | Always the same, goes through walls. This is what we had |
 
 Points and sticks come from [Jakobsen's paper](https://www.cs.cmu.edu/afs/cs/academic/class/15462-s13/www/lec_slides/Jakobsen.pdf)
 about the first Hitman (2001). From straight above, with people of about 60 pixels, nobody sees that a forearm
@@ -67,12 +67,12 @@ In the real game in Chrome, with walls, cars and blood, per step of 1/60 second:
 
 ## How it works
 
-| File              | What                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------- |
+| File              | What                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------- |
 | `play/ragdoll.ts` | One body: points, sticks, floor, boxes, muscles, getting up. Knows nothing of the game |
-| `play/dolls.ts`   | Who has one, what threw them, driving over them, and the blood                     |
-| `play/solid.ts`   | What stands in the way, and how the shared spot bounces off it                     |
-| `draw/doll.ts`    | A bar for every limb                                                               |
+| `play/dolls.ts`   | Who has one, what threw them, driving over them, and the blood                         |
+| `play/solid.ts`   | What stands in the way, and how the shared spot bounces off it                         |
+| `draw/doll.ts`    | A bar for every limb                                                                   |
 
 1. **The spot.** The owner's device lets somebody fly as before. New: they bounce off walls, fences, trees and
    parked cars, where they used to go through. Fast into a wall means an ambulance.
@@ -80,14 +80,14 @@ In the real game in Chrome, with walls, cars and blood, per step of 1/60 second:
    pulled. It feels walls and cars itself.
 3. **What threw them** decides how they turn:
 
-| By        | What happens                                                              |
-| --------- | ------------------------------------------------------------------------- |
-| A fist    | Twice the head snaps back and the arms swing. The third time the knees go |
-| The bat   | Down at once, over backwards                                              |
-| A bullet  | One shoulder is thrown back                                               |
-| A car     | The bumper takes the legs, the head comes down on the bonnet              |
-| A blast   | Head over heels, all ways                                                 |
-| Lying there | A car that drives over them drags them along a bit                      |
+| By          | What happens                                                              |
+| ----------- | ------------------------------------------------------------------------- |
+| A fist      | Twice the head snaps back and the arms swing. The third time the knees go |
+| The bat     | Down at once, over backwards                                              |
+| A bullet    | One shoulder is thrown back                                               |
+| A car       | The bumper takes the legs, the head comes down on the bonnet              |
+| A blast     | Head over heels, all ways                                                 |
+| Lying there | A car that drives over them drags them along a bit                        |
 
 4. **Asleep.** Once nothing moves it costs nothing, until a car comes or they get up.
 5. **Getting up** goes from how they really lay to standing, in half a second.
@@ -125,11 +125,11 @@ same 7 drops and the same pool.
 
 ## Numbers to tune by playing
 
-| What                              | Where                                       |
-| --------------------------------- | ------------------------------------------- |
-| How far a blow throws             | `push` in `play/arms.ts`                    |
-| How far a car throws              | `hit` in `traffic/people.ts`                |
-| How much they turn                | `fling` in `play/dolls.ts`                  |
-| How rough the street is, bouncing | `ROUGH` and `BOUNCE` in `play/ragdoll.ts`   |
-| How fast it starts to bleed       | `LANDS` and `SMACKS` in `play/dolls.ts`     |
-| How long blood stays              | `STAIN_LIFE` in `play/mess.ts`, 45 seconds  |
+| What                              | Where                                      |
+| --------------------------------- | ------------------------------------------ |
+| How far a blow throws             | `push` in `play/arms.ts`                   |
+| How far a car throws              | `hit` in `traffic/people.ts`               |
+| How much they turn                | `fling` in `play/dolls.ts`                 |
+| How rough the street is, bouncing | `ROUGH` and `BOUNCE` in `play/ragdoll.ts`  |
+| How fast it starts to bleed       | `LANDS` and `SMACKS` in `play/dolls.ts`    |
+| How long blood stays              | `STAIN_LIFE` in `play/mess.ts`, 45 seconds |
