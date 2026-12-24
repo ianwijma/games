@@ -11,7 +11,7 @@ import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, STEP } from "../drive/car";
-import { type City, hash, hashText, numberOf, type Settings } from "../map/index";
+import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
 import type { Nearby } from "../play/nearby";
 import { type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
@@ -58,6 +58,12 @@ export function hourAt(settings: Settings, time: number): number {
   const day = numberOf(settings, "day-length");
   const start = numberOf(settings, "time-of-day");
   return day > 0 ? (start + (time * 24) / (day * 60)) % 24 : start;
+}
+/** Seconds on the clock of a city when it is this late there for the first time. */
+export function momentAt(settings: Settings, hour: number): number {
+  const day = numberOf(settings, "day-length") * 60;
+  const later = (hour - numberOf(settings, "time-of-day") + 48) % 24;
+  return day > 0 ? (later / 24) * day : 0;
 }
 /** The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). */
 export const weatherIn = (settings: Settings, time: number) =>
@@ -182,16 +188,11 @@ export class LiveCity {
     return own;
   }
 
-  /** On the pavement before the safehouse closest to the middle of the main city. */
+  /** On the pavement in the middle of downtown: there is always something to see, and to steal. */
   private start(): { x: number; y: number } {
     const hub = this.city.islands[0] as City["islands"][0];
-    const middle = hub.districts.find((d) => d.zone === 0) ?? hub;
-    const far = (p: { x: number; y: number }) => Math.hypot(p.x - middle.x, p.y - middle.y);
-    const [house] = hub.places
-      .filter((p) => p.kind === "safehouse")
-      .sort((a, b) => far(a) - far(b));
-    const { x, y } = house ?? middle;
-    return this.town.ground.pavement(x, y);
+    const { x, y } = hub.districts.find((d) => ZONES[d.zone] === "downtown") ?? hub;
+    return this.town.ground.pavement(x, y, "downtown", 300);
   }
 
   // --- Who is here ---

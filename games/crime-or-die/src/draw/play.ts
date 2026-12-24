@@ -371,7 +371,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   // In the water only the head and shoulders stick out.
   // What they bought shows.
   const { top, hair } = world.style;
-  const look: Look = { ...HERO, top: top ?? HERO.top, hair: hair ?? HERO.hair };
+  const look: Look = { ...HERO, top: top ?? world.colour ?? HERO.top, hair: hair ?? HERO.hair };
   if (hair) look.head = "hair";
   if (world.travels?.now) {
     // An elevated platform or a tram. The metro is drawn on its own.
@@ -485,7 +485,7 @@ function stateOf({ z, vz, down, v, vx, vy, flails }: World["hero"]) {
 export function drawTraveller(life: Life, world: World, clock: number) {
   const { top, hair } = world.style;
   life.level = world.travels?.level?.high ?? 0;
-  const look: Look = { ...HERO, top: top ?? HERO.top, hair: hair ?? HERO.hair };
+  const look: Look = { ...HERO, top: top ?? world.colour ?? HERO.top, hair: hair ?? HERO.hair };
   traveller(life.inner, world, look, clock, 0);
 }
 

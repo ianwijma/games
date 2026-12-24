@@ -1,6 +1,6 @@
 /** What lies under a spot of the city: road, grass, sand or water, and which way the street runs there. */
 import type { Car } from "../drive/car";
-import { type City, holds, type Poly, Stream } from "../map/index";
+import { type City, holds, type Poly, Stream, type ZoneName } from "../map/index";
 import type { Flow } from "../traffic/flow";
 import { Piers } from "../traffic/piers";
 
@@ -105,10 +105,12 @@ export class Ground {
     return best;
   }
 
-  /** A free spot on the pavement close to where somebody looks. */
-  pavement(x: number, y: number): { x: number; y: number } {
+  /** A free spot on the pavement close to where somebody looks, in this zone when there is any. */
+  pavement(x: number, y: number, zone: ZoneName | null = null, far = 90): { x: number; y: number } {
     let [best, least] = [{ x, y }, Infinity];
-    for (const b of this.flow.finder.blocksIn(x - 90, y - 90, x + 90, y + 90)) {
+    const all = [...this.flow.finder.blocksIn(x - far, y - far, x + far, y + far)];
+    const own = all.filter((b) => b.zone === zone);
+    for (const b of own.length > 0 ? own : all) {
       const { x: px, y: py } = b.shape;
       for (let i = 0; i < px.length; i++) {
         const j = (i + 1) % px.length;

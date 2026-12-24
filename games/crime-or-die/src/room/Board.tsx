@@ -9,7 +9,7 @@ import { GameOver } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play } from "../designer/play";
-import type { FromWorker } from "../designer/worker";
+import type { FromWorker, Job } from "../designer/worker";
 import { heightAt } from "../map/index";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
@@ -60,12 +60,14 @@ export function Board(props: Props) {
     w.onerror = (e) => fail(e.message || "it is too big");
     w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if ("error" in data) return fail(data.error);
+      if (!("step" in data)) return;
       const whole = page.add(data.step);
       done++;
       setBusy(whole ? null : { text: "Building the city", part: Math.min(1, done / total) });
       if (whole) w.terminate();
     };
     setBusy({ text: "Building the city", part: 0 });
+    w.postMessage({ make: settings } satisfies Job);
     return () => w.terminate();
   }, [page, map]);
 

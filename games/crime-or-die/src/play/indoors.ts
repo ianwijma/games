@@ -43,6 +43,8 @@ export abstract class Indoors {
   /** What they bought. Some of it can be seen or felt at once, the rest is carried along. */
   readonly bag: string[] = [];
   readonly style = { top: null as Rgb | null, hair: null as Rgb | null, shoes: 1, awake: 0 };
+  /** In a room: the colour the others know them by, as long as they buy nothing else to wear. */
+  colour: Rgb | null = null;
   /** The car they drove last. */
   protected last: Loose | null = null;
 

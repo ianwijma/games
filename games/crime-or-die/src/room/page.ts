@@ -100,7 +100,8 @@ export class RoomPage {
       if (typeof n.d !== "string") continue;
       try {
         const near = readNear(n.d);
-        if (!this.world) this.enter(near.x, near.y);
+        if (!this.world)
+          this.enter(near.x, near.y, f.game?.seats.indexOf(this.me ?? "") ?? 0, head);
         mirror.hear(at(n.tick), near);
       } catch {
         // A message that is cut off. The next one is there in a moment.
@@ -118,13 +119,17 @@ export class RoomPage {
   }
 
   /** The player is in the city, where the owner's device has them. */
-  private enter(x: number, y: number) {
+  private enter(x: number, y: number, seat: number, head: Head) {
     const { mirror } = this;
     if (!mirror) return;
     this.view.camera = { x, y, height: 45 };
     this.view.startPlay((flow, rides) => {
       const world = new World(flow, x, y, parkedIn, diceOf, rides, mirror);
       Object.assign(world.hero, { x, y });
+      world.colour = COLOURS[Math.max(0, seat) % COLOURS.length] ?? null;
+      // What they bought before a reload they still wear.
+      const { top, hair } = head.players[this.me ?? ""] ?? {};
+      Object.assign(world.style, { top: top ?? null, hair: hair ?? null });
       mirror.me = world;
       this.world = world;
       return world;

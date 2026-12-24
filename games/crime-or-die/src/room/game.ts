@@ -5,7 +5,7 @@
 import { createRandom, GameError, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type WorldSave } from "@games/realtime";
 import { fromQuery, GENERATOR_VERSION, makeCity, type Settings, toQuery } from "../map/index";
-import { type Kept, LiveCity, POCKET, TICK, type Took } from "./city";
+import { type Kept, LiveCity, momentAt, POCKET, TICK, type Took } from "./city";
 import { type Config, settingsOf, tidyConfig } from "./config";
 import {
   type Controls,
@@ -43,6 +43,8 @@ interface SavedWorld {
   kept: Record<string, Kept>;
 }
 
+/** The hour a round begins. */
+const MORNING = 9;
 /** Bytes of small things that are gone in one piece for a player who comes in later. */
 const PIECE = 5000;
 
@@ -127,12 +129,12 @@ export const game = defineRealtimeGame<
   },
 
   setup({ players, config, random }) {
-    const map = toQuery(mapOf(config, random), { changedOnly: true });
+    const settings = mapOf(config, random);
     const head: Head = {
-      map,
+      map: toQuery(settings, { changedOnly: true }),
       code: "",
-      // Another moment every time, so the traffic is not the same in every round.
-      start: random.int(3000) + 60,
+      // In the morning, and a bit later every time, so the traffic is not the same in every round.
+      start: momentAt(settings, MORNING) + random.int(60),
       players: {},
     };
     for (const p of players) {

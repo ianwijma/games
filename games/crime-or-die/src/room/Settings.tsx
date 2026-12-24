@@ -14,32 +14,41 @@ export function Settings({
 }) {
   const id = useId();
   return (
-    <fieldset className="paper" disabled={disabled}>
-      <legend>City</legend>
-      <label htmlFor={`${id}-map`}>Map</label>
-      <select
-        id={`${id}-map`}
-        value={config.map}
-        onChange={(e) => onChange({ ...config, map: e.target.value })}
-      >
-        {MAPS.map((p) => (
-          <option key={p.name} value={p.name}>
-            {p.name}
-          </option>
-        ))}
-      </select>
-      <label htmlFor={`${id}-seed`}>Seed</label>
-      <input
-        id={`${id}-seed`}
-        type="text"
-        value={config.seed}
-        maxLength={24}
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        placeholder="Another city every time"
-        onChange={(e) => onChange({ ...config, seed: e.target.value })}
-      />
-    </fieldset>
+    <div style={{ display: "grid", gap: 14 }}>
+      <div>
+        <label htmlFor={`${id}-map`}>City</label>
+        <select
+          id={`${id}-map`}
+          disabled={disabled}
+          value={config.map}
+          onChange={(e) => onChange({ ...config, map: e.target.value })}
+        >
+          {MAPS.map((p) => (
+            <option key={p.name} value={p.name}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor={`${id}-seed`}>Seed</label>
+        <input
+          id={`${id}-seed`}
+          type="text"
+          disabled={disabled}
+          value={config.seed}
+          maxLength={24}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="Another city every time"
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => onChange({ ...config, seed: e.target.value })}
+        />
+        <span id={`${id}-hint`} className="muted">
+          The same seed gives the same city again.
+        </span>
+      </div>
+    </div>
   );
 }
