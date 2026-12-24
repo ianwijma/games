@@ -41,6 +41,23 @@ export interface Area {
   x1: number;
   y1: number;
 }
+/** Whether a spot lies in one of these, or so many metres beside it. */
+export const within = (list: readonly Area[], x: number, y: number, more = 0): boolean =>
+  list.some((a) => x > a.x0 - more && x < a.x1 + more && y > a.y0 - more && y < a.y1 + more);
+/** The same areas, so many metres bigger on every side. */
+export const wider = (list: readonly Area[], more: number): Area[] =>
+  list.map(({ x0, y0, x1, y1 }) => ({
+    x0: x0 - more,
+    y0: y0 - more,
+    x1: x1 + more,
+    y1: y1 + more,
+  }));
+/** What a search gives for all of them together, everything once. */
+export function together<T>(list: readonly Area[], find: (a: Area) => Iterable<T>): T[] {
+  const [first] = list;
+  if (first && list.length === 1) return [...find(first)];
+  return [...new Set(list.flatMap((a) => [...find(a)]))];
+}
 
 interface Phase {
   time: number;
@@ -232,9 +249,10 @@ export class Flow {
   walkers = 0;
   hour = 12;
   others: Obstacle[] = [];
-  area: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
-  /** What somebody sees: nobody appears or goes in there. */
-  view: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  /** Where everything drives: round everybody who plays. */
+  area: readonly Area[] = [];
+  /** What they see: nobody appears or goes in there. */
+  view: readonly Area[] = [];
   private near: Stretch[] = [];
   private known = new Set<number>();
   private wanted = 0;
@@ -293,14 +311,14 @@ export class Flow {
     this.known.clear();
     this.near = [];
     this.memory.clear();
-    this.area = { x0: 0, y0: 0, x1: 0, y1: 0 };
+    this.area = [];
   }
 
-  /** Brings everything to this moment, for what lies in and round `view`. */
-  advance(now: number, view: Area) {
+  /** Brings everything to this moment, for what lies in and round `view`: one for everybody who plays. */
+  advance(now: number, view: Area | readonly Area[]) {
     this.time = now;
     if (!(now - this.now < GAP && now >= this.now - TICK)) this.reset(now);
-    this.view = view;
+    this.view = "x0" in view ? [view] : view;
     this.look();
     this.prepare();
     while (this.now + TICK <= now) this.step();
@@ -332,18 +350,22 @@ export class Flow {
 
   /** Which roads take part now. New ones get their cars at once. */
   private look() {
-    const { view: v, area: a } = this;
-    const want = { x0: v.x0 - ROUND, y0: v.y0 - ROUND, x1: v.x1 + ROUND, y1: v.y1 + ROUND };
-    const off = Math.max(
-      Math.abs(want.x0 - a.x0),
-      Math.abs(want.y0 - a.y0),
-      Math.abs(want.x1 - a.x1),
-      Math.abs(want.y1 - a.y1),
-    );
-    if (off < ROUND / 3) return;
-    const before = a;
+    const before = this.area;
+    const want = wider(this.view, ROUND);
+    const stays = want.every((w, i) => {
+      const a = before[i];
+      if (!a) return false;
+      const [across, down] = [
+        Math.max(Math.abs(w.x0 - a.x0), Math.abs(w.x1 - a.x1)),
+        Math.max(Math.abs(w.y0 - a.y0), Math.abs(w.y1 - a.y1)),
+      ];
+      return Math.max(across, down) < ROUND / 3;
+    });
+    if (stays && want.length === before.length) return;
     this.area = want;
-    this.near = this.roads.stretchesIn(want.x0, want.y0, want.x1, want.y1);
+    const roadsIn = (list: readonly Area[]) =>
+      together(list, (a) => this.roads.stretchesIn(a.x0, a.y0, a.x1, a.y1));
+    this.near = roadsIn(want);
     const known = new Set(this.near.map((s) => s.id));
     this.bodies = this.bodies.filter((b) => this.keep(b));
     this.mark();
@@ -359,10 +381,7 @@ export class Flow {
     }
     this.known = known;
     this.people.look();
-    const more = AHEAD;
-    this.soon = this.roads
-      .stretchesIn(want.x0 - more, want.y0 - more, want.x1 + more, want.y1 + more)
-      .filter((s) => !known.has(s.id));
+    this.soon = roadsIn(wider(want, AHEAD)).filter((s) => !known.has(s.id));
   }
 
   /**
@@ -385,11 +404,11 @@ export class Flow {
   private recall() {
     for (const [id, m] of this.memory) {
       if (m.until < this.now) this.memory.delete(id);
-      else if (this.inside(m.b.x, m.b.y, this.area) && !this.out.has(id)) {
+      else if (within(this.area, m.b.x, m.b.y) && !this.out.has(id)) {
         this.memory.delete(id);
         const { b } = m;
         const { spot } = this;
-        let free = !this.inside(b.x, b.y, this.view, 4);
+        let free = !within(this.view, b.x, b.y, 4);
         for (let d = -b.long / 2; d <= b.long / 2 && free; d += 1.5) {
           b.locate(b.s + d, spot);
           if (this.crowd.hit(spot.x, spot.y, 1.1, () => false, b.h)) free = false;
@@ -406,12 +425,8 @@ export class Flow {
     }
   }
 
-  private inside(x: number, y: number, a: Area, more = 0): boolean {
-    return x > a.x0 - more && x < a.x1 + more && y > a.y0 - more && y < a.y1 + more;
-  }
-
   private keep(b: Body): boolean {
-    if (this.inside(b.x, b.y, this.area, 40)) return true;
+    if (within(this.area, b.x, b.y, 40)) return true;
     if (b.car && b.id >= 0) this.memory.set(b.id, { b, until: this.now + REMEMBER });
     this.drop(b);
     return false;
@@ -432,7 +447,7 @@ export class Flow {
       this.fill();
     }
     for (const b of this.bodies) this.drive(b);
-    if (this.bodies.some((b) => !this.inside(b.x, b.y, this.area, 40))) {
+    if (this.bodies.some((b) => !within(this.area, b.x, b.y, 40))) {
       this.bodies = this.bodies.filter((b) => this.keep(b));
     }
     this.people.step();
@@ -451,9 +466,7 @@ export class Flow {
   unseen(lane: Lane, s: number, long: number): boolean {
     const { spot } = this;
     lane.line.locate(s, spot);
-    if (!this.inside(spot.x, spot.y, this.area) || this.inside(spot.x, spot.y, this.view, 12)) {
-      return false;
-    }
+    if (!within(this.area, spot.x, spot.y) || within(this.view, spot.x, spot.y, 12)) return false;
     for (let d = -long / 2 - 3; d <= long / 2 + 5; d += 1.5) {
       lane.line.locate(s + d, spot);
       if (this.crowd.hit(spot.x, spot.y, 1.2, () => false)) return false;
@@ -580,7 +593,7 @@ export class Flow {
     const reach = Math.min(90, Math.max(9, v * 1.6 + (v * v) / (2 * brake) + 7));
     // Looking far ahead is most of the work, so it does not happen in every step: less often out of
     // sight, but always when somebody is close.
-    const often = this.inside(b.x, b.y, this.view, 10) ? 2 : 4;
+    const often = within(this.view, b.x, b.y, 10) ? 2 : 4;
     const again = b.gap < 14 || (this.ticks + b.id) % often === 0 || !b.car;
     const ahead = again
       ? this.scan(b, nose, nose + reach)
@@ -750,7 +763,7 @@ export class Flow {
   }
 
   /** All cars that belong on a stretch, where they are at this moment. */
-  private populate(s: Stretch, before: Area | null) {
+  private populate(s: Stretch, before: readonly Area[] | null) {
     for (const way of [1, -1] as const) {
       for (const lane of this.roads.lanesOf(s, way)) {
         const places = Math.floor((lane.line.long + PLACE / 2) / PLACE);
@@ -763,7 +776,12 @@ export class Flow {
    * The car of one place in a lane, when there is one. `hidden`: only where nobody sees it appear.
    * `before`: the part that took part already, where nobody comes new.
    */
-  private enter(lane: Lane, place: number, hidden: boolean, before: Area | null = null): boolean {
+  private enter(
+    lane: Lane,
+    place: number,
+    hidden: boolean,
+    before: readonly Area[] | null = null,
+  ): boolean {
     const { stretch, line } = lane;
     if (line.long < 14 || this.bodies.length >= MOST_CARS) return false;
     const id = ((stretch.id * 2 + (lane.way > 0 ? 0 : 1)) * 8 + lane.index) * 64 + (place & 63);
@@ -787,9 +805,9 @@ export class Flow {
     const s = 5 + at;
     const { spot } = this;
     line.locate(s, spot);
-    if (!this.inside(spot.x, spot.y, this.area)) return false;
-    if (before && this.inside(spot.x, spot.y, before)) return false;
-    if (hidden && this.inside(spot.x, spot.y, this.view, 14)) return false;
+    if (!within(this.area, spot.x, spot.y)) return false;
+    if (before && within(before, spot.x, spot.y)) return false;
+    if (hidden && within(this.view, spot.x, spot.y, 14)) return false;
     for (let d = -long / 2 - 4; d <= long / 2 + 6; d += 1.5) {
       line.locate(s + d, spot);
       if (this.crowd.hit(spot.x, spot.y, 1.2, () => false, line.highAt(s + d))) return false;
@@ -831,7 +849,7 @@ export class Flow {
     let spare = cars.length - want * 1.15;
     for (const b of cars) {
       if ((spare <= 0 && b.still < 45) || b.stop !== null) continue;
-      if (this.inside(b.x, b.y, this.view, 14)) continue;
+      if (within(this.view, b.x, b.y, 14)) continue;
       this.drop(b);
       this.bodies.splice(this.bodies.indexOf(b), 1);
       spare--;
@@ -905,7 +923,7 @@ export class Flow {
         if (this.live.has(`${service.id}:${number}`) || this.missing(service.id, number)) continue;
         const place = service.place(number, this.now);
         const spot = place && service.legs[place.leg]?.spot(place.at);
-        if (!spot || !this.inside(spot[0] as number, spot[1] as number, this.area)) continue;
+        if (!spot || !within(this.area, spot[0] as number, spot[1] as number)) continue;
         this.launch(service, number, place);
       }
     }
@@ -1077,8 +1095,8 @@ export class Flow {
 
   /** The junctions with lights in the area, for who wants to draw them. */
   lights(): Junction[] {
-    const { x0, y0, x1, y1 } = this.area;
-    return this.roads.junctionsIn(x0, y0, x1, y1).filter((j) => j.lit);
+    const all = together(this.area, (a) => this.roads.junctionsIn(a.x0, a.y0, a.x1, a.y1));
+    return all.filter((j) => j.lit);
   }
 }
 

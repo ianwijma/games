@@ -3,7 +3,7 @@
  * round behind the gate, stands there while it is loaded, and joins the traffic again. All the while it is
  * an ordinary one of the traffic, so it can be hit and stolen like the others.
  */
-import type { Body, Flow } from "./flow";
+import { type Body, type Flow, together } from "./flow";
 import { type Line, rounded } from "./line";
 import type { Lane } from "./roads";
 import type { Machine } from "./works";
@@ -57,8 +57,7 @@ export class Freight {
     this.bars();
     if (++this.ticks % 5 !== 0) return;
     const { area, now, works, bodies } = this.flow;
-    const { machines } = works.near(area.x0, area.y0, area.x1, area.y1);
-    for (const m of machines) {
+    for (const m of together(area, (a) => works.near(a.x0, a.y0, a.x1, a.y1).machines)) {
       if (m.what !== "gate") continue;
       const yard = this.yardOf(m);
       if (!yard || now < yard.next || this.visits.some((v) => v.yard === yard)) continue;

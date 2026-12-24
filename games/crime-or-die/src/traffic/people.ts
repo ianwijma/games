@@ -16,7 +16,7 @@ import {
   zebraShift,
 } from "../map/index";
 import { alleysOf } from "./alleys";
-import type { Area, Flow } from "./flow";
+import { type Area, type Flow, together, wider, within } from "./flow";
 import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";
@@ -170,9 +170,6 @@ export function outside(hour: number, zone: ZoneName): number {
   const late = LATE.has(zone) ? (hour > 19 ? 0.55 : hour < 4 ? 0.55 - hour * 0.12 : 0) : 0;
   return Math.max(part, late);
 }
-const NOWHERE: Area = { x0: 0, y0: 0, x1: 0, y1: 0 };
-const holdsSpot = (a: Area, x: number, y: number, more = 0): boolean =>
-  x > a.x0 - more && x < a.x1 + more && y > a.y0 - more && y < a.y1 + more;
 
 export class People {
   walkers: Walker[] = [];
@@ -180,7 +177,7 @@ export class People {
   wet = 0;
   private readonly rings = new Map<string, Ring>();
   private near: BlockAt[] = [];
-  private area: Area = NOWHERE;
+  private area: readonly Area[] = [];
   /** Which part of everybody there is room for. */
   private thin = 1;
   private guests = 0;
@@ -196,7 +193,7 @@ export class People {
 
   clear() {
     this.walkers = [];
-    this.area = NOWHERE;
+    this.area = [];
     this.out.clear();
     this.near = [];
   }
@@ -209,33 +206,27 @@ export class People {
     }
     const { finder, view } = this.flow;
     const before = this.area;
-    const area = {
-      x0: view.x0 - ROUND,
-      y0: view.y0 - ROUND,
-      x1: view.x1 + ROUND,
-      y1: view.y1 + ROUND,
-    };
+    const area = wider(view, ROUND);
     this.area = area;
-    const blocks = [...finder.blocksIn(area.x0, area.y0, area.x1, area.y1)];
+    const blocks = together(area, (a) => finder.blocksIn(a.x0, a.y0, a.x1, a.y1));
     blocks.sort((a, b) => a.island - b.island || a.block - b.block);
     this.near = blocks;
     this.walkers = this.walkers.filter((w) => {
-      if (holdsSpot(area, w.x, w.y, 12)) return true;
+      if (within(area, w.x, w.y, 12)) return true;
       this.drop(w);
       return false;
     });
     this.thin = Math.min(1, MOST / 1.1 / Math.max(1, this.expected()));
     for (const b of blocks) this.populate(b, before);
     // Whoever hangs about in the alleys, late at night too.
-    const { people } = alleysOf(this.flow.city).near(area.x0, area.y0, area.x1, area.y1);
-    for (const p of people) {
-      if (this.out.has(p.id) || holdsSpot(before, p.x, p.y) || !holdsSpot(area, p.x, p.y)) continue;
+    const alleys = alleysOf(this.flow.city);
+    for (const p of together(area, (a) => alleys.near(a.x0, a.y0, a.x1, a.y1).people)) {
+      if (this.out.has(p.id) || within(before, p.x, p.y) || !within(area, p.x, p.y)) continue;
       this.settle(p, ALLEY_FOLK[p.who], false);
     }
-    const { hour } = this.flow;
-    const { crew } = this.flow.works.near(area.x0, area.y0, area.x1, area.y1);
-    for (const p of crew) {
-      if (this.out.has(p.id) || holdsSpot(before, p.x, p.y)) continue;
+    const { hour, works } = this.flow;
+    for (const p of together(area, (a) => works.near(a.x0, a.y0, a.x1, a.y1).crew)) {
+      if (this.out.has(p.id) || within(before, p.x, p.y)) continue;
       if (p.day !== (hour >= 7 && hour < 19) && (p.day || p.who === "guard")) continue;
       const w = this.settle(p, YARD_FOLK[p.who], p.who !== "lasher" && p.who !== "welder");
       if (w) w.low = p.floor;
@@ -291,7 +282,7 @@ export class People {
       const { line } = this.ringOf(b, 1);
       for (let s = PLACE / 2; s < line.long; s += PLACE) {
         line.locate(s, spot);
-        if (holdsSpot(this.area, spot.x, spot.y)) sum += much * TOGETHER;
+        if (within(this.area, spot.x, spot.y)) sum += much * TOGETHER;
       }
     }
     return sum;
@@ -362,7 +353,7 @@ export class People {
   }
 
   /** Everybody that belongs on a block. `hidden`: only out of this view. */
-  private populate(b: BlockAt, hidden: Area) {
+  private populate(b: BlockAt, hidden: readonly Area[]) {
     const much = this.muchOf(b);
     if (much <= 0) return;
     const ring = this.ringOf(b, 1);
@@ -375,7 +366,13 @@ export class People {
   }
 
   /** Number `n` of the people of one place. */
-  private enter(b: BlockAt, place: number, n: number, much: number, hidden: Area): boolean {
+  private enter(
+    b: BlockAt,
+    place: number,
+    n: number,
+    much: number,
+    hidden: readonly Area[],
+  ): boolean {
     const id = ((b.island * 65_536 + b.block) * 256 + (place & 255)) * 8 + n;
     if (this.out.has(id)) return false;
     const roll = (k: number) => unit(hash(this.seed, k, id, 0));
@@ -389,7 +386,7 @@ export class People {
     const way = roll(4) < 0.5 ? 1 : -1;
     const s = (((place + roll(5)) * PLACE) % ring.line.long) + (kind.pace > 0 ? 0 : 6);
     ring.line.locate(s % ring.line.long, spot);
-    if (holdsSpot(hidden, spot.x, spot.y) || !holdsSpot(this.area, spot.x, spot.y)) return false;
+    if (within(hidden, spot.x, spot.y) || !within(this.area, spot.x, spot.y)) return false;
     let leader: Walker | null = null;
     for (let k = 0; k < kind.group; k++) {
       const look = lookOf(kind, hash(this.seed, 6, id, k));
@@ -466,7 +463,7 @@ export class People {
       let spare = this.walkers.length - this.expected() * this.thin * 1.15 - 8;
       this.walkers = this.walkers.filter((w) => {
         const stays =
-          w.leader || w.hurt || w.hangs || w.state === "work" || holdsSpot(view, w.x, w.y, 4);
+          w.leader || w.hurt || w.hangs || w.state === "work" || within(view, w.x, w.y, 4);
         if (spare <= 0 || stays || w.kind.group > 1) return true;
         spare--;
         this.drop(w);
