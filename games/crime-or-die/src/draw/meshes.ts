@@ -213,7 +213,8 @@ export interface PatchEntry {
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
   fences?: Fence[];
   beds?: Bed[];
-  alleys?: AlleyItem[];
+  /** Alleys run through this square. */
+  alleys?: readonly [number, number];
 }
 export type PatchIndex = Map<string, PatchEntry>;
 
@@ -272,9 +273,9 @@ export function indexPatches(city: City): PatchIndex {
     }
   });
   /** The patch where something with these points begins, made big enough for all of them. */
-  const patchOf = (xs: readonly number[], ys: readonly number[]): PatchEntry => {
+  const patchOf = (xs: readonly number[], ys: readonly number[], own?: string): PatchEntry => {
     const [x, y] = [xs[0] as number, ys[0] as number];
-    const key = `${Math.floor(x / THING_PATCH)},${Math.floor(y / THING_PATCH)}`;
+    const key = own ?? `${Math.floor(x / THING_PATCH)},${Math.floor(y / THING_PATCH)}`;
     let patch = index.get(key);
     if (!patch) {
       patch = { x0: x, y0: y, x1: x, y1: y, parts: [] };
@@ -294,12 +295,27 @@ export function indexPatches(city: City): PatchIndex {
     patch.beds ??= [];
     patch.beds.push(b);
   }
-  for (const i of alleysOf(city).items) {
-    const patch = patchOf([i.x], [i.y]);
-    patch.alleys ??= [];
-    patch.alleys.push(i);
+  // Only where the alleys are. What is in them is worked out with the patch.
+  for (const s of alleysOf(city).strips) {
+    for (let i = Math.floor(s.x0 / THING_PATCH); i <= Math.floor(s.x1 / THING_PATCH); i++) {
+      for (let j = Math.floor(s.y0 / THING_PATCH); j <= Math.floor(s.y1 / THING_PATCH); j++) {
+        const [x, y] = [i * THING_PATCH, j * THING_PATCH];
+        const xs = [Math.max(x, s.x0), Math.min(x + THING_PATCH, s.x1)];
+        const ys = [Math.max(y, s.y0), Math.min(y + THING_PATCH, s.y1)];
+        patchOf(xs, ys, `${i},${j}`).alleys = [i, j];
+      }
+    }
   }
   return index;
+}
+
+/** What stands in the alleys of one patch. */
+function alleyItems(city: City, [i, j]: readonly [number, number]): AlleyItem[] {
+  const [x, y] = [i * THING_PATCH, j * THING_PATCH];
+  const { items } = alleysOf(city).near(x, y, x + THING_PATCH, y + THING_PATCH);
+  return items.filter(
+    (o) => Math.floor(o.x / THING_PATCH) === i && Math.floor(o.y / THING_PATCH) === j,
+  );
 }
 
 /** Cranes, ships and towers of one island: big enough to see from far away. */
@@ -408,7 +424,8 @@ export function thingPatch(
   };
   for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, taken);
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
-  for (const i of index.get(key)?.alleys ?? []) {
+  const alleys = index.get(key)?.alleys;
+  for (const i of alleys ? alleyItems(city, alleys) : []) {
     if (!taken?.has(i.key)) drawAlleyItem(solids, glows, i);
   }
   for (const e of index.get(key)?.parts ?? []) {

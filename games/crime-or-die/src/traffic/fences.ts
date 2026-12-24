@@ -3,7 +3,7 @@
  * that stands there: how high, how fast a car has to go to break through, and how long it takes to climb
  * over. The numbers come from docs/crime-or-die/research/36-industry-and-harbour.md, section 5.
  */
-import { type City, Finder, PATH, polyAt, type ZoneName } from "../map/index";
+import { type City, type Finder, finderOf, PATH, polyAt, type ZoneName } from "../map/index";
 
 export interface FenceKind {
   name: "picket" | "hedge" | "thick" | "boards" | "wire" | "barbed" | "railing";
@@ -83,7 +83,7 @@ export class Fences {
   readonly all: Fence[] = [];
   private readonly cells = new Map<string, Fence[]>();
 
-  constructor(city: City, finder: Finder = new Finder(city)) {
+  constructor(city: City, finder: Finder = finderOf(city)) {
     city.islands.forEach(({ paths }, n) => {
       for (let i = 0; i < paths.kind.length; i++) {
         const path = paths.kind[i] as number;

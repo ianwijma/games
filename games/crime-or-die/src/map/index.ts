@@ -3,7 +3,7 @@ export { deckHigh } from "./airground";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { codeOf } from "./code";
 export { DESIGNS, type Design, type Part } from "./designs";
-export { type BlockAt, Finder, type House } from "./finder";
+export { type BlockAt, Finder, finderOf, type House } from "./finder";
 export {
   type Floor,
   floorOf,

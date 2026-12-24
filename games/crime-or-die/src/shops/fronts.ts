@@ -3,7 +3,7 @@
  * and clothes before a clothes shop. The map puts them down before it is known which shop opens there, so
  * whatever does not fit is left out here, by who draws it and by who bumps into it.
  */
-import { type City, Finder, SPOT } from "../map/index";
+import { type City, finderOf, SPOT } from "../map/index";
 import { NIGHT } from "./games";
 import type { ShopKind, ThingName } from "./kinds";
 import { onMapOf, type Unit, unitsOf } from "./units";
@@ -24,16 +24,6 @@ const FITS: Partial<Record<number, (k: ShopKind) => boolean>> = {
 };
 /** Metres before a front where something belongs to it. */
 const BEFORE = 5;
-
-const finders = new WeakMap<City, Finder>();
-const finderOf = (city: City): Finder => {
-  let finder = finders.get(city);
-  if (!finder) {
-    finder = new Finder(city);
-    finders.set(city, finder);
-  }
-  return finder;
-};
 
 const isBefore = (u: Unit, x: number, y: number, more = 0): boolean => {
   const [x0, y0] = onMapOf(u, 0, 0);

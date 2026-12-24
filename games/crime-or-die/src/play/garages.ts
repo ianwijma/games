@@ -9,7 +9,8 @@ import {
   BUILDING_STRIDE,
   type City,
   DESIGNS,
-  Finder,
+  type Finder,
+  finderOf,
   type House,
   hash,
   unit,
@@ -199,7 +200,7 @@ const known = new WeakMap<City, Garages>();
 export function garagesOf(city: City, finder?: Finder): Garages {
   let own = known.get(city);
   if (!own) {
-    own = new Garages(city, finder ?? new Finder(city));
+    own = new Garages(city, finder ?? finderOf(city));
     known.set(city, own);
   }
   return own;

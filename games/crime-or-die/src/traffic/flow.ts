@@ -19,7 +19,16 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { type City, Finder, hash, Rng, ROAD, unit, type ZoneName } from "../map/index";
+import {
+  type City,
+  type Finder,
+  finderOf,
+  hash,
+  Rng,
+  ROAD,
+  unit,
+  type ZoneName,
+} from "../map/index";
 import { Carts } from "../shops/carts";
 import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
@@ -276,7 +285,7 @@ export class Flow {
     private readonly services: Service[] = [],
   ) {
     this.roads = new Roads(city);
-    this.finder = new Finder(city);
+    this.finder = finderOf(city);
     this.seed = hash(city.thingSeed, 90, 1, 1);
     this.rng = new Rng(this.seed, 91);
     this.people = new People(this);
