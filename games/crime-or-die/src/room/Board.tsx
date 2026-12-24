@@ -1,0 +1,208 @@
+"use client";
+/**
+ * The screen of a room: the city from edge to edge, the controls of the map page over it, the names of the
+ * others, and a small menu. The city itself is made here from the same settings as on the owner's device.
+ */
+import "../designer/designer.css";
+import "./room.css";
+import { GameOver } from "@games/react";
+import type { RealtimeBoardProps } from "@games/realtime";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Play } from "../designer/play";
+import type { FromWorker } from "../designer/worker";
+import { heightAt } from "../map/index";
+import type { Config } from "./config";
+import type { Action, Gone, Head } from "./game";
+import { COLOURS, RoomPage } from "./page";
+import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
+
+type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
+
+const css = (i: number) => `rgb(${(COLOURS[i % COLOURS.length] ?? [255, 255, 255]).join(" ")})`;
+
+export function Board(props: Props) {
+  const { handle, view: round, me, players, isOwner, phase, areaCache, areaVersion } = props;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [page, setPage] = useState<RoomPage | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** What is being made, and how far it is. Null: the city is there. */
+  const [busy, setBusy] = useState<{ text: string; part: number } | null>({ text: "", part: 0 });
+  const [inside, setInside] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const names = useRef<HTMLDivElement>(null);
+
+  const head = round.game?.game ?? null;
+  const map = head?.map ?? null;
+  const code = head?.code ?? "";
+
+  // One page for one canvas, also when React runs this twice.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    try {
+      setPage(new RoomPage(el));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : String(error));
+    }
+  }, []);
+
+  // The city: worked out next to the page, so the screen stays alive.
+  useEffect(() => {
+    if (!page || !map) return;
+    const settings = page.use(map);
+    const total = Number(settings["island-count"]) * 2 + 1;
+    let done = 0;
+    const w = new Worker(new URL("../designer/worker.ts", import.meta.url), { type: "module" });
+    const fail = (why: string) => {
+      w.terminate();
+      setProblem(`This device could not make the city: ${why}.`);
+    };
+    w.onerror = (e) => fail(e.message || "it is too big");
+    w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if ("error" in data) return fail(data.error);
+      const whole = page.add(data.step);
+      done++;
+      setBusy(whole ? null : { text: "Building the city", part: Math.min(1, done / total) });
+      if (whole) w.terminate();
+    };
+    setBusy({ text: "Building the city", part: 0 });
+    return () => w.terminate();
+  }, [page, map]);
+
+  // What went before this player came in.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the cache is changed in place, its version says when
+  useEffect(() => {
+    if (page && !busy && areaCache) page.missed(areaCache.log);
+  }, [page, busy, areaCache, areaVersion]);
+
+  useEffect(() => {
+    if (page) page.me = me;
+  }, [page, me]);
+
+  useEffect(() => {
+    if (!page || busy) return;
+    let next = 0;
+    const loop = () => {
+      next = requestAnimationFrame(loop);
+      const frame = handle.frame();
+      page.hear(frame);
+      page.draw(frame.now / 1000);
+      handle.setControls(page.controls());
+      if (page.world) setInside(true);
+      label(page, names.current);
+    };
+    next = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(next);
+      handle.setControls(NEUTRAL);
+    };
+  }, [page, busy, handle]);
+
+  const begin = useCallback(() => page?.world ?? null, [page]);
+  const openMenu = useCallback(() => setMenu(true), []);
+  const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
+  const seats = round.game?.seats ?? [];
+
+  return (
+    <div className="rt-board cod-designer cod-room">
+      <div className="cod-map">
+        <canvas ref={canvas} aria-label="The city" />
+        <div className="cod-room-names" ref={names} aria-hidden="true">
+          {seats.map((id) =>
+            id === me ? null : (
+              <span key={id} data-player={id} hidden>
+                {head?.players[id]?.name ?? ""}
+              </span>
+            ),
+          )}
+        </div>
+        {page && inside && !busy && (
+          <Play view={page.view} onStop={openMenu} stop="Menu" begin={begin} />
+        )}
+      </div>
+      {(busy || !inside) && !problem && (
+        <div className="cod-room-wait" role="status">
+          <strong>{busy?.text || "Going into the city"}</strong>
+          <progress max={1} value={busy ? busy.part : undefined} />
+        </div>
+      )}
+      {(problem || wrong) && (
+        <div className="cod-room-wait" role="alert">
+          <strong>
+            {problem ??
+              "This device made another city than the owner's. Reload, or use another browser."}
+          </strong>
+          <button type="button" onClick={() => props.leave()}>
+            Leave
+          </button>
+        </div>
+      )}
+      {menu && (
+        <div className="cod-room-menu" role="dialog" aria-modal="true" aria-label="Menu">
+          <h2>In the city</h2>
+          <ul>
+            {seats.map((id, i) => {
+              const away = players.find((p) => p.id === id)?.connected === false;
+              return (
+                <li key={id}>
+                  <i style={{ background: css(i) }} />
+                  <span>
+                    {head?.players[id]?.name ?? "?"}
+                    {id === me ? " (you)" : away ? " (away)" : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" className="cod-room-main" onClick={() => setMenu(false)}>
+            Back to the city
+          </button>
+          {isOwner && (
+            <button type="button" onClick={() => props.backToLobby()}>
+              End this round
+            </button>
+          )}
+          <button type="button" onClick={() => props.leave()}>
+            Leave
+          </button>
+        </div>
+      )}
+      {phase === "ended" && (
+        <GameOver
+          headline="The round is over"
+          players={players}
+          isOwner={isOwner}
+          backToLobby={props.backToLobby}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Puts the names of the others over their heads, or over their cars. */
+function label(page: RoomPage, box: HTMLDivElement | null) {
+  if (!box) return;
+  const { view } = page;
+  const { clientWidth: wide, clientHeight: high } = view.canvas;
+  for (const el of box.children as HTMLCollectionOf<HTMLElement>) {
+    const o = page.mate(el.dataset.player ?? "");
+    const world = page.world;
+    const hides =
+      !o || !world || o.state === "ride" || (o.state === "inside") !== (world.inside !== null);
+    if (hides || !view.city) {
+      el.hidden = true;
+      continue;
+    }
+    // A name stands above the ground, so it leans outward like everything that is high.
+    const lift =
+      heightAt(view.city.terrain, o.x, o.y) -
+      heightAt(view.city.terrain, world.hero.x, world.hero.y);
+    const [x, y] = view.toScreen(o.x, o.y - lift * 0.2);
+    const seen = x > -40 && x < wide + 40 && y > -20 && y < high + 60;
+    el.hidden = !seen;
+    if (!seen) continue;
+    el.textContent = o.name;
+    el.style.color = `rgb(${o.colour.join(" ")})`;
+    el.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${y.toFixed(1)}px - 40px)`;
+  }
+}

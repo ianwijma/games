@@ -1,0 +1,90 @@
+/* The screen of a room. The map and the controls over it have the styles of the map page. */
+.cod-room.rt-board {
+  position: fixed;
+  z-index: 100;
+  padding: 0;
+  grid-template: 1fr / 1fr;
+  grid-template-areas: "map";
+  /* The chat sits under the bar at the top, clear of the menu button. */
+  --chat-fab-top: calc(max(8px, env(safe-area-inset-top)) + 60px);
+}
+.cod-room .cod-map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cod-room-names {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cod-room-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: rgb(12 10 20 / 0.72);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cod-room-names span[hidden] {
+  display: none;
+}
+.cod-room-wait,
+.cod-room-menu {
+  position: absolute;
+  z-index: 12;
+  inset: 0;
+  display: grid;
+  gap: 14px;
+  width: min(340px, calc(100% - 32px));
+  height: max-content;
+  margin: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.cod-room-wait progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--amber);
+}
+.cod-room-menu h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.cod-room-menu ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-room-menu li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.cod-room-menu li i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.cod-designer.cod-room .cod-room-menu button,
+.cod-designer.cod-room .cod-room-wait button {
+  min-height: 46px;
+  font-size: 16px;
+}
+.cod-designer.cod-room .cod-room-menu .cod-room-main {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: #1d1629;
+  font-weight: 700;
+}

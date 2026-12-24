@@ -87,7 +87,19 @@ function rideOf(world: World, view: CityView): Seen["ride"] {
   return { title: now.title, next: stops[0] ? `Next: ${stops[0].name}` : "", stops };
 }
 
-export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
+export function Play({
+  view,
+  onStop,
+  stop = "Stop",
+  begin,
+}: {
+  view: CityView;
+  onStop: () => void;
+  /** What the button at the top says. */
+  stop?: string;
+  /** In a room somebody walks around already. Then this gives who, and it goes on when this closes. */
+  begin?: () => World | null;
+}) {
   const [seen, setSeen] = useState<Seen | null>(null);
   const stick = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLElement>(null);
@@ -106,7 +118,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
   });
 
   useEffect(() => {
-    const world = view.startPlay();
+    const world = begin ? begin() : view.startPlay();
     if (!world) return;
     const { current: keys } = held;
     view.wish = (): Wish => {
@@ -202,9 +214,9 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("blur", away);
-      view.stopPlay();
+      if (!begin) view.stopPlay();
     };
-  }, [view, onStop]);
+  }, [view, onStop, begin]);
 
   // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
   // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs.
@@ -383,7 +395,7 @@ export function Play({ view, onStop }: { view: CityView; onStop: () => void }) {
           </select>
         )}
         <button type="button" onClick={onStop}>
-          Stop
+          {stop}
         </button>
       </header>
       {seen?.sign && (

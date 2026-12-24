@@ -11,7 +11,7 @@ import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, STEP } from "../drive/car";
-import { type City, hashText, numberOf, type Settings } from "../map/index";
+import { type City, hash, hashText, numberOf, type Settings } from "../map/index";
 import type { Nearby } from "../play/nearby";
 import { type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
@@ -59,8 +59,14 @@ export function hourAt(settings: Settings, time: number): number {
   const start = numberOf(settings, "time-of-day");
   return day > 0 ? (start + (time * 24) / (day * 60)) % 24 : start;
 }
+/** The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). */
 export const weatherIn = (settings: Settings, time: number) =>
-  weatherAt(String(settings.weather), hashText(String(settings.seed)), time);
+  weatherAt(
+    String(settings.weather),
+    hash(hashText(String(settings.seed)), 9, 0, 0),
+    time,
+    numberOf(settings, "weather-strength") / 100,
+  );
 
 /** One player, as the town knows them. */
 class Visitor implements Guest {

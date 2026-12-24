@@ -259,6 +259,13 @@ export class Mirror extends Town {
   hear(t: number, near: Near) {
     this.heard.push(t);
     if (this.heard.length > 8) this.heard.shift();
+    if (this.fresh) {
+      // This page counts on from where the one before a reload was.
+      this.fresh = false;
+      this.reports.length = 0;
+      [this.first, this.boarded, this.paid] = [near.ack + 1, 0, 0];
+      this.returns = near.car > 0;
+    }
     while (this.reports.length > 0 && this.first <= near.ack) {
       this.reports.shift();
       this.first++;
@@ -277,15 +284,33 @@ export class Mirror extends Town {
     this.whose(near);
   }
 
+  /** Nothing came in yet. */
+  private fresh = true;
+  /** After a reload they still sit in the car they were in. */
+  private returns = false;
+  /** The owner's device begins again, or this page was away: what is known here does not count any more. */
+  forget() {
+    this.fresh = true;
+    this.heard.length = 0;
+    this.shownAt = Number.NaN;
+    this.puppets.clear();
+    this.folk.clear();
+    for (const car of [...this.loose]) if (car !== this.me?.hero.car) this.remove(car);
+    const own = this.me?.hero.car;
+    // Their own car is known there by another number, or not at all.
+    if (own) this.cars.set(own, this.followed(Number.POSITIVE_INFINITY));
+    this.byId.clear();
+  }
+
   /** Whether the car they drive is theirs on the owner's device too. */
   private whose(near: Near) {
     const { me } = this;
     if (!me) return;
     const { car } = me.hero;
     if (!car) {
-      // After a reload they still sit in it.
-      const own = near.car > 0 ? this.byId.get(near.car) : undefined;
-      if (own && this.reports.length === 0 && near.ack === this.first - 1 && this.first === 1) {
+      const own = this.byId.get(near.car);
+      if (own && this.returns) {
+        this.returns = false;
         me.hero.car = own;
         this.wheel = own;
         (this.cars.get(own) as Followed).own = Number.POSITIVE_INFINITY;

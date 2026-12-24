@@ -74,7 +74,7 @@ import {
   thingPatch,
 } from "./meshes";
 import { drawPlane } from "./planes";
-import { drawPlay, drawTraveller, reachOf } from "./play";
+import { drawOthers, drawPlay, drawTraveller, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
 import { drawInside, roomSolids } from "./room";
@@ -563,7 +563,7 @@ export class CityView {
         if (!city) return;
         this.totals = measure(city.islands);
         this.index = indexPatches(city);
-        this.flow = new Flow(city, this.rides.street());
+        this.flow = this.trafficOf(city, this.rides);
         this.rides.live = this.flow;
         this.alive = new LifeSolids(city.terrain);
         return;
@@ -1217,11 +1217,21 @@ export class CityView {
   wish: () => Wish = () => ({ ...HANDS_OFF, run: false });
   private played = 0;
 
-  /** Puts somebody on the street in the middle of the screen. */
-  startPlay(): World | null {
+  /** Who makes the traffic of a city: in a room it comes in from somewhere else. Set it before the city. */
+  trafficOf = (city: City, rides: Rides): Flow => new Flow(city, rides.street());
+  /** The other players in a room. */
+  others: readonly Other[] = [];
+
+  /** Somebody walks around from here on: a new one in the middle of the screen, or one that is there already. */
+  startPlay(own?: (flow: Flow, rides: Rides) => World | null): World | null {
     if (!this.flow) return null;
+    const { x, y } = this.camera;
+    const play = own
+      ? own(this.flow, this.rides)
+      : new World(this.flow, x, y, parkedIn, diceOf, this.rides);
+    if (!play) return null;
     this.follow = null;
-    this.play = new World(this.flow, this.camera.x, this.camera.y, parkedIn, diceOf, this.rides);
+    this.play = play;
     this.camera.height = Math.min(this.camera.height, 45);
     this.played = this.moment;
     return this.play;
@@ -1459,6 +1469,7 @@ export class CityView {
         if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
+      if (this.play) drawOthers(alive, this.others, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
     }
     // Down in a quarry or a storm drain there is life without a player too.

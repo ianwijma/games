@@ -94,7 +94,7 @@ const mapOf = (config: Config, random: { int(below: number): number }): Settings
   settingsOf(config, () => random.int(0x7fffffff));
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
-interface Scratch {
+export interface Scratch {
   ready: boolean;
   seats: string;
 }

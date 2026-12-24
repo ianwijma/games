@@ -1,6 +1,6 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
 import { forwards, speedOf } from "../drive/car";
-import { heightAt } from "../map/index";
+import { hashText, heightAt } from "../map/index";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import type { Effect, Loose, World } from "../play/world";
 import type { Jet } from "../traffic/brigade";
@@ -331,7 +331,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
   drawMess(life, flow, world.mess, clock);
   drawDealers(life, world, clock);
   for (const c of world.loose) {
-    if (!isCube(world, c)) vehicle(life, flow, c, clock, c === hero.car);
+    // Whoever drives it, its lamps are on.
+    if (!isCube(world, c)) vehicle(life, flow, c, clock, world.town.driverOf(c) !== null);
   }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
@@ -400,6 +401,59 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
+}
+
+/** Another player in the same city. */
+export interface Other {
+  name: string;
+  colour: Colour;
+  top: Colour | null;
+  hair: Colour | null;
+  x: number;
+  y: number;
+  /** How high they are above the street. */
+  z: number;
+  h: number;
+  dir: number;
+  v: number;
+  steps: number;
+  state: Pose["state"] | "swim" | "drive" | "inside" | "ride";
+  burns: boolean;
+  /** The shop they are in, as a number. */
+  shop: number;
+}
+export function drawOthers(life: Life, others: readonly Other[], world: World, clock: number) {
+  const { flow } = world;
+  const here = world.inside ? hashText(world.inside.unit.key) : 0;
+  for (const o of others) {
+    // In a car you see the car, and on a train nobody.
+    if (o.state === "drive" || o.state === "ride") continue;
+    const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
+    const look: Look = { ...HERO, top: o.top ?? o.colour, hair: o.hair ?? HERO.hair };
+    if (o.hair) look.head = "hair";
+    const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock };
+    const inside = o.state === "inside";
+    if (inside || here !== 0) {
+      // Only who is in the same shop sees them there.
+      if (!inside || o.shop !== here) continue;
+      const state = o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
+      drawPerson(life.inner, look, { ...pose, z: 0.05, state });
+      continue;
+    }
+    const swims = o.state === "swim";
+    if (swims && flow.decks.over(o.x, o.y)) continue;
+    const layer = life.layer(flow, o.x, o.y, o.h);
+    const state = o.state === "swim" ? "stand" : (o.state as Pose["state"]);
+    drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
+    if (o.burns) flames(layer.at(o.x, o.y, 1, 0, o.h), o.z + 0.5, 0.75, clock);
+    // A ring of their own colour under them, so you find each other in a crowd.
+    const ring = layer.at(o.x, o.y, 1, 0, o.h);
+    for (let k = 0; k < 8 && !swims; k++) {
+      const way = (k / 8) * Math.PI * 2;
+      const [a, b] = [Math.cos(way) * 0.72, Math.sin(way) * 0.72];
+      ring.box([a - 0.14, a + 0.14], [b - 0.14, b + 0.14], [0.04, 0.08], o.colour, PATTERN.light);
+    }
+  }
 }
 
 /** Somebody on a platform, or an arrow over the train they are in, `up` metres above the ground. */

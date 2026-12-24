@@ -1,0 +1,209 @@
+/**
+ * One player's screen in a room: it takes what comes in, keeps the clock of the city, lets the player walk
+ * around and hands everything to the drawer. No React: the board only gives it a canvas and the messages.
+ */
+import type { RealtimeFrame } from "@games/realtime";
+import { CityView } from "../draw/index";
+import { diceOf } from "../draw/meshes";
+import type { Other } from "../draw/play";
+import { parkedIn } from "../draw/props";
+import type { Colour } from "../draw/solids";
+import { defaults, fromQuery, type Settings, type Step } from "../map/index";
+import { World } from "../play/world";
+import { hourAt, TICK, type Took } from "./city";
+import type { Head } from "./game";
+import { Mirror, MirrorFlow } from "./mirror";
+import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
+import {
+  type Controls,
+  NEUTRAL,
+  readNear,
+  readSeats,
+  type Seen,
+  type Snapshot,
+  type TownEvent,
+} from "./wire";
+
+/** One for every seat. Bright, and as different as eight colours can be. */
+export const COLOURS: readonly Colour[] = [
+  [240, 196, 60],
+  [84, 188, 255],
+  [255, 112, 92],
+  [128, 224, 130],
+  [220, 134, 255],
+  [255, 158, 52],
+  [94, 232, 214],
+  [255, 158, 200],
+];
+
+interface Mate {
+  track: Track<Sample & Seen>;
+  steps: number;
+  shown: Other;
+}
+export type Frame = RealtimeFrame<Head, Snapshot, TownEvent>;
+
+export class RoomPage {
+  readonly view: CityView;
+  world: World | null = null;
+  private mirror: Mirror | null = null;
+  private readonly tempo = new Tempo();
+  private readonly mates = new Map<string, Mate>();
+  private settings: Settings = defaults();
+  private lastTick = -1;
+  private drawn = Number.NaN;
+  /** How many of the small things that are gone it took from the area cache. */
+  private taken = 0;
+  /** Which player this is. */
+  me: string | null = null;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.view = new CityView(canvas);
+    this.view.trafficOf = (city, rides) => new MirrorFlow(city, rides.street());
+  }
+
+  /** The settings of the map everybody plays on. */
+  use(map: string): Settings {
+    this.settings = { ...defaults(), ...fromQuery(map).settings };
+    this.view.look = { ...this.settings, "day-length": 0 };
+    return this.settings;
+  }
+  /** One part of the map is made. True when the city is whole. */
+  add(step: Step): boolean {
+    this.view.add(step);
+    if (step.type !== "done") return false;
+    this.view.settle();
+    const { flow } = this.view;
+    if (flow instanceof MirrorFlow) this.mirror = new Mirror(flow, parkedIn, diceOf);
+    return true;
+  }
+  /** The code of the map this device made. */
+  get code(): string | null {
+    return this.mirror ? (this.view.city?.code ?? null) : null;
+  }
+
+  /** Everything that came in since the last picture. */
+  hear(f: Frame) {
+    const { mirror, tempo } = this;
+    const head = f.game?.game;
+    if (!mirror || !head || head.code === "") return;
+    if (f.restored) this.forget();
+    const at = (tick: number) => head.start + tick * TICK;
+    const { latest } = f;
+    if (latest && latest.tick !== this.lastTick) {
+      this.lastTick = latest.tick;
+      tempo.heard(at(latest.tick), latest.at / 1000);
+      this.follow(at(latest.tick), readSeats(latest.snapshot.p), f.game?.seats ?? [], head);
+    }
+    for (const { event } of f.events) mirror.happened(event, this.me);
+    for (const n of f.near) {
+      if (typeof n.d !== "string") continue;
+      try {
+        const near = readNear(n.d);
+        if (!this.world) this.enter(near.x, near.y);
+        mirror.hear(at(n.tick), near);
+      } catch {
+        // A message that is cut off. The next one is there in a moment.
+      }
+    }
+  }
+  /** Small things that went before this player came in. */
+  missed(log: readonly Took[]) {
+    const { mirror } = this;
+    if (!mirror) return;
+    for (; this.taken < log.length; this.taken++) {
+      const [name, x, y] = log[this.taken] as Took;
+      mirror.stands.gone(name, x, y);
+    }
+  }
+
+  /** The player is in the city, where the owner's device has them. */
+  private enter(x: number, y: number) {
+    const { mirror } = this;
+    if (!mirror) return;
+    this.view.camera = { x, y, height: 45 };
+    this.view.startPlay((flow, rides) => {
+      const world = new World(flow, x, y, parkedIn, diceOf, rides, mirror);
+      Object.assign(world.hero, { x, y });
+      mirror.me = world;
+      this.world = world;
+      return world;
+    });
+  }
+  private forget() {
+    this.tempo.clear();
+    this.mates.clear();
+    this.lastTick = -1;
+    this.mirror?.forget();
+  }
+
+  /** Where all the others are, by their seat. */
+  private follow(t: number, list: (Seen | null)[], seats: readonly string[], head: Head) {
+    for (const id of this.mates.keys()) if (!seats.includes(id)) this.mates.delete(id);
+    seats.forEach((id, i) => {
+      const s = list[i];
+      if (id === this.me || !s) return;
+      let m = this.mates.get(id);
+      if (!m) {
+        const shown = {
+          ...s,
+          name: "",
+          colour: COLOURS[0] as Colour,
+          top: null,
+          hair: null,
+          steps: 0,
+        };
+        m = { track: new Track(), steps: 0, shown };
+        this.mates.set(id, m);
+      }
+      const p = head.players[id];
+      const colour = COLOURS[i % COLOURS.length] as Colour;
+      Object.assign(m.shown, {
+        name: p?.name ?? "",
+        colour,
+        top: p?.top ?? null,
+        hair: p?.hair ?? null,
+      });
+      m.track.add({ ...s, t });
+    });
+  }
+
+  /** Draws the city as it is now. `local`: seconds on the clock of this device. */
+  draw(local: number) {
+    const now = this.tempo.now(local);
+    if (Number.isNaN(now) || !this.world) return;
+    const passed = Number.isNaN(this.drawn) ? 0 : Math.min(0.1, Math.max(0, now - this.drawn));
+    this.drawn = now;
+    this.view.look["time-of-day"] = hourAt(this.settings, now);
+    const others: Other[] = [];
+    for (const m of this.mates.values()) {
+      const at = m.track.at(now);
+      if (!at) continue;
+      const { a, b } = at;
+      const t = Math.min(at.part, 2);
+      const inside = Math.min(1, t);
+      m.steps += b.v * passed;
+      const own = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), dir: mixTurn(a.dir, b.dir, inside) };
+      const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside) };
+      const { state, burns, shop, v } = b;
+      others.push(Object.assign(m.shown, own, high, { state, burns, shop, v, steps: m.steps }));
+    }
+    this.view.others = others;
+    this.view.draw(now * 1000);
+  }
+
+  /** Another player as they are on the screen now. */
+  mate(id: string): Other | null {
+    return this.mates.get(id)?.shown ?? null;
+  }
+
+  /** What this device tells the owner's device now. */
+  controls(): Controls {
+    if (!this.world || !this.mirror) return NEUTRAL;
+    const { camera, canvas } = this.view;
+    const wide = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    // A bit more than the screen: in a fast car the camera looks ahead.
+    const high = camera.height * 0.62;
+    return this.mirror.controls([high * wide, high]);
+  }
+}
