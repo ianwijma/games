@@ -66,6 +66,61 @@ function lamps(s: Solids, v: Vehicle, d: Dress, z = 0.55) {
   }
 }
 
+/** Metres from the middle of the giant cheese to its edge, and half of how thick the wheel is. */
+const [CHEESE, THICK] = [1.5, 0.45];
+/**
+ * A giant wheel of cheese on the roof, `a` metres along it, from `z` up. It stands on its edge like the sign of a shop,
+ * for who sees the bus drive by. Somebody ate a slice already. On a wreck it fell over and melted.
+ */
+function cheese(s: Solids, a: number, z: number, d: Dress) {
+  if ((d.damage ?? 0) >= 100) {
+    s.round(a, 0, CHEESE * 1.15, [z, z + 0.16], [104, 40, 30]);
+    s.round(a + 0.1, 0.1, CHEESE, [z, z + 0.24], [168, 104, 44]);
+    return;
+  }
+  const mid = z + 0.12 + CHEESE;
+  /**
+   * Upright planks side by side that make something round. `t`: half of how thick it is. `cut`: how far the slice that
+   * is gone goes down, from the top an eighth of the way round to the back.
+   */
+  const disc = (r: number, t: number, colour: Colour, cut = 0) => {
+    const planks = d.plain ? 6 : 16;
+    for (let k = 0; k < planks; k++) {
+      const [from, to] = [(k / planks) * 2 * r - r, ((k + 1) / planks) * 2 * r - r];
+      const at = (from + to) / 2;
+      const high = Math.sqrt(r * r - at * at);
+      const top = at < 0 ? Math.min(high, -at - cut) : high;
+      if (top > -high) s.box([a + from, a + to], [-t, t], [mid - high, mid + top], colour);
+    }
+  };
+  const [body, wax]: [Colour, Colour] = [
+    [252, 204, 72],
+    [206, 52, 40],
+  ];
+  disc(CHEESE - 0.06, THICK, body);
+  // A band of wax round it. Not over the cut: there you see the cheese.
+  disc(CHEESE, 0.15, wax, 0.12);
+  if (d.plain) return;
+  // A round label on both sides, as on a real one.
+  disc(0.5, THICK + 0.04, wax, -1);
+  disc(0.36, THICK + 0.07, [250, 238, 206], -1);
+  s.box([a - 0.9, a + 0.9], [-0.62, 0.62], [z, z + 0.34], [120, 78, 46]);
+  for (const [x, up, size] of [
+    [0.55, 0.85, 0.17],
+    [1.02, 0.2, 0.13],
+    [0.2, 1.05, 0.12],
+    [-0.8, -0.2, 0.15],
+    [0.1, -0.85, 0.15],
+    [0.8, -0.55, 0.19],
+    [-0.6, -0.8, 0.13],
+    [-1.12, 0.35, 0.11],
+  ] as const) {
+    // Through and through, so there is one on both sides.
+    const [b, high] = [THICK + 0.06, mid + up];
+    s.box([a + x - size, a + x + size], [-b, b], [high - size, high + size], [204, 148, 38]);
+  }
+}
+
 /** Four tyres that stick out a bit. */
 function tyres(s: Solids, v: Vehicle, d: Dress, at: number[], r = 0.33, wide = 0.24) {
   if (d.plain) return;
@@ -848,6 +903,8 @@ const SHAPES: Record<string, Draw> = {
       }
       s.box([l - 1.9, l - 1.7], [-w + 0.3, w - 0.3], [v.high - 0.1, v.high + 0.12], [230, 70, 50]);
     }
+    // It has its name for a reason (feedback 140).
+    cheese(s, -l + 1.75, v.high - 0.1, d);
     lamps(s, v, d, 0.6);
   },
   citybus: (s, v, d, c) => {
