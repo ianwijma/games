@@ -78,7 +78,10 @@ export function Board(props: Props) {
   }, [page, busy, areaCache, areaVersion]);
 
   useEffect(() => {
-    if (page) page.me = me;
+    if (!page) return;
+    page.me = me;
+    // For scripts that play along in a browser. This game is not in a release yet.
+    Object.assign(window, { codRoom: page });
   }, [page, me]);
 
   useEffect(() => {
@@ -106,7 +109,7 @@ export function Board(props: Props) {
   const seats = round.game?.seats ?? [];
 
   return (
-    <div className="rt-board cod-designer cod-room">
+    <div className="cod-designer cod-room">
       <div className="cod-map">
         <canvas ref={canvas} aria-label="The city" />
         <div className="cod-room-names" ref={names} aria-hidden="true">

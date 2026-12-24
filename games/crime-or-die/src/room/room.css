@@ -1,12 +1,14 @@
 /* The screen of a room. The map and the controls over it have the styles of the map page. */
-.cod-room.rt-board {
-  position: fixed;
-  z-index: 100;
+.cod-designer.cod-room {
+  position: absolute;
+  z-index: 1;
   padding: 0;
   grid-template: 1fr / 1fr;
   grid-template-areas: "map";
-  /* The chat sits under the bar at the top, clear of the menu button. */
-  --chat-fab-top: calc(max(8px, env(safe-area-inset-top)) + 60px);
+}
+/* The chat of the shell sits under the bar at the top, clear of the menu button. */
+.rt-board:has(.cod-room) {
+  --chat-fab-top: calc(max(8px, env(safe-area-inset-top)) + 64px);
 }
 .cod-room .cod-map canvas {
   display: block;
@@ -48,6 +50,10 @@
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--panel);
+}
+/* While somebody plays, the map page hides everything beside the map. Not these. */
+.cod-designer.cod-room:has(.cod-play) > :is(.cod-room-wait, .cod-room-menu, .result) {
+  display: grid;
 }
 .cod-room-wait progress {
   width: 100%;
