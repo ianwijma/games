@@ -29,8 +29,9 @@ export interface Spot {
   friend?: string;
 }
 
-/** Who buys stolen things in the harbour. */
+/** Who buys stolen things: around the corner, and in the harbour for more. */
 const BUYERS: readonly (readonly [Dealer, string])[] = [
+  ["chop", "Closest chop shop, for cars and vans"],
   ["export", "Export crane, for cars"],
   ["press", "Car press, for wrecks"],
   ["loads", "Shed for lorries and machines"],

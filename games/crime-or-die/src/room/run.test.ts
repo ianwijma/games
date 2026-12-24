@@ -4,8 +4,9 @@ import {
   bank,
   best,
   canForce,
-  DAY,
+  clockFor,
   highlights,
+  LENGTHS,
   type Member,
   newRun,
   noTally,
@@ -20,7 +21,9 @@ import {
   worst,
 } from "./run";
 
-const NORMAL = { difficulty: "normal", growth: "step" } as const;
+const NORMAL = { difficulty: "normal", growth: "step", minutes: 15 } as const;
+/** Seconds of a day of that. */
+const DAY = 15 * 60;
 const member = (id: string, more: Partial<Member> = {}): Member => {
   const own = { here: true, arrived: true, has: { money: 0, tally: noTally() } };
   return { id, name: id.toUpperCase(), ...own, ...more };
@@ -67,6 +70,24 @@ describe("a day", () => {
     bo.arrived = false;
     step(slow, 161, [ann, bo]);
     expect(slow.phase).toBe("day");
+  });
+
+  test("lasts as long as the owner picked, today and tomorrow, and on the clock always as many hours", () => {
+    for (const minutes of LENGTHS) {
+      const ann = member("ann");
+      const run = newRun({ ...NORMAL, minutes }, 100, 1);
+      step(run, 100, [ann]);
+      expect(run.until).toBe(100 + minutes * 60);
+      brings(run, ann, 6000);
+      step(run, run.until, [ann]);
+      expect(run.report?.line).toHaveLength(minutes * 2 + 1);
+      expect(readRun(JSON.parse(JSON.stringify(run)))).toEqual(run);
+      say(run, "ann", true);
+      expect(step(run, 5000, [ann])).toBe("dawn");
+      expect(run.until).toBe(5000 + minutes * 60);
+      // From 8:00 to 23:00, on a clock that goes round in so many minutes.
+      expect((minutes / clockFor(minutes)) * 24).toBeCloseTo(15);
+    }
   });
 
   test("only what is in the bank counts, and what somebody still has on them is lost", () => {
@@ -234,6 +255,12 @@ describe("a save", () => {
     expect(readRun(saved())).toEqual(saved());
   });
 
+  test("of before there was a choice has days of 15 minutes", () => {
+    const old = saved();
+    delete old.rules.minutes;
+    expect(readRun(old)).toEqual(saved());
+  });
+
   test("is refused when anything in it is odd", () => {
     for (const odd of [
       { day: 0 },
@@ -244,6 +271,7 @@ describe("a save", () => {
       { until: null },
       { crew: 0 },
       { rules: { difficulty: "never", growth: "step" } },
+      { rules: { ...NORMAL, minutes: 7 } },
       { line: Array(100).fill(0) },
       { report: { day: 1 } },
     ]) {

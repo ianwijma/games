@@ -3,7 +3,7 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { drawMinimap, type Mark, VAULT, WAY } from "../draw/minimap";
+import { CHOP, drawMinimap, type Mark, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
@@ -45,7 +45,8 @@ const Minimap = memo(function Minimap({
     const c = canvas.current?.getContext("2d");
     if (!c) return;
     let metres = CLOSE;
-    const vaults = banks ? world.banks.map(bankDoor) : [];
+    const vaults = banks ? world.banks.map(bankDoor).map(([x, y]) => ({ x, y })) : [];
+    const chops = world.dealers.all.filter((p) => p.what === "chop");
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -55,12 +56,17 @@ const Minimap = memo(function Minimap({
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
       const to = guide?.goal;
       const marks: Mark[] = [];
-      if (banks) {
-        const far = (s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
-        const all = vaults.map(([bx, by]) => ({ x: bx, y: by })).sort((a, b) => far(a) - far(b));
-        const near = all.filter((s, n) => n === 0 || far(s) < metres / 2);
-        marks.push(...near.map((s): Mark => ({ ...s, colour: VAULT, kind: "bank" })));
-      }
+      const far = (s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
+      /** The closest one, at the edge when it is further away, and all that are on the map. */
+      const point = (all: readonly { x: number; y: number }[], more: Omit<Mark, "x" | "y">) => {
+        const least = all.reduce((a, s) => Math.min(a, far(s)), Infinity);
+        for (const s of all) {
+          if (far(s) <= Math.max(least, metres / 2)) marks.push({ x: s.x, y: s.y, ...more });
+        }
+      };
+      // On foot there is nothing to sell.
+      if (car) point(chops, { colour: CHOP, kind: "chop" });
+      point(vaults, { colour: VAULT, kind: "bank" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       // Friends on top: one of them can be the goal.
       marks.push(...(world.friends as Other[]).map(markOf));

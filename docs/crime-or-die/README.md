@@ -24,8 +24,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
 | Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
-| Built                      | [Free roam and Quota](day.md), chunk 7: days, a quota, nights, and four kinds of bank you walk into.                                                          |
-| Next                       | Selling cars all over the city, and worlds made in the lobby (rows 293 and 294). Then hospitals and police stations, the police, and a railway (row 183).     |
+| Built                      | [Free roam and Quota](day.md), chunk 7: days, a quota, nights, four kinds of bank you walk into, and chop shops all over the city.                            |
+| Next                       | Worlds made in the lobby (rows 293 and 294). Then hospitals and police stations, the police, and a railway (row 183).                                         |
 
 ## Player journey
 
@@ -113,7 +113,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Point          | Rule                                                                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Start          | One safehouse for the whole team (row 43), picked by a 15 s vote on the map. Majority wins; the owner breaks ties (row 55). No votes: yesterday's safehouse (row 135). |
-| Length         | 15 minutes (row 16). The clock starts after the vote (row 135).                                                                                                        |
+| Length         | 15 minutes, or what the owner picked (rows 16 and 296). The clock starts after the vote (row 135).                                                                     |
 | Bought cars    | Wait at the morning safehouse (proposed). Boats: see [The night](#the-night-shop-screen-decision-25).                                                                  |
 | Changes daily  | Traffic, people, parked cars, wanted cars, jobs, open stores, police patrols (row 9).                                                                                  |
 | Same every day | The map: islands, bridges, streets, buildings, ramps, transit lines, safehouses (row 9).                                                                               |
@@ -183,7 +183,7 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 | Route          | Pay                            | How it works                                                                                                   |
 | -------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Damage         | See above                      | Fast, low pay per act, heat builds.                                                                            |
-| Car theft      | $1,500 to $3,000               | Deliver to the chop shop, one per island. Pay = list price x car health %. Under 40% health: refused (row 61). |
+| Car theft      | $1,500 to $3,000               | Deliver to a chop shop, all over the city (row 298). Pay = list price x car health %. Under 40% it is refused. |
 | Hit list       | $500 to $1,000                 | Your own 3 jobs a day (row 50).                                                                                |
 | Crew job       | About 3 normal jobs (proposed) | One a day, needs 2 or more players (row 127). Everyone who helped gets the same share (row 143).               |
 | Store hold-ups | $250 to $750                   | Needs a drawn gun. The till pays by district, then the store closes for the day (row 63).                      |

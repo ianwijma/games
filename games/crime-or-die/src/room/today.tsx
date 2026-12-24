@@ -3,11 +3,9 @@ import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown, type DayNow } from "../designer/top";
 import type { RoomPage } from "./page";
-import { LAST_CALL, MORNING, madeIt, type Run } from "./run";
+import { EVENING, LAST_CALL, madeIt, type Run } from "./run";
 
 export const dollars = (n: number): string => `$${Math.round(n).toLocaleString("en")}`;
-/** On the clock of the city: a day begins at 8:00, and one hour there is a minute. */
-const endsAt = ({ since, until }: Run): string => clockOf(MORNING + (until - since) / 60);
 
 /** How the day stands, for the top of the screen. */
 export const dayNow = (run: Run, now: number): DayNow => ({
@@ -48,7 +46,7 @@ export function Today({
       <h3>Day {run.day}</h3>
       <p className="cod-today-clock">
         <strong>{left === null ? "Not begun yet" : countdown(left)}</strong>
-        <span>until {endsAt(run)}</span>
+        <span>until {clockOf(EVENING)}</span>
       </p>
       <dl data-made={made || undefined}>
         <div>
@@ -129,8 +127,7 @@ export function useNotices(
   }, [phase]);
   useEffect(() => {
     if (phase !== "day") return;
-    const { run: r } = now.current;
-    const about = `Bring ${dollars(quota)} to the bank before ${r ? endsAt(r) : ""}`;
+    const about = `Bring ${dollars(quota)} to the bank before ${clockOf(EVENING)}`;
     setNotice({ key: `day ${day}`, title: `Day ${day}`, about });
   }, [phase, day, quota]);
   useEffect(() => {

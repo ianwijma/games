@@ -4,15 +4,23 @@ import "./lobby.css";
 import { useEffect, useId } from "react";
 import { type Config, MAPS, MODE_NAMES, MODES, type Mode } from "./config";
 import type { SavedLobby } from "./game";
-import { DIFFICULTIES, type Difficulty, type Growth, PERCENT, quotaOf } from "./run";
+import {
+  DIFFICULTIES,
+  type Difficulty,
+  type Growth,
+  LENGTHS,
+  type Length,
+  PERCENT,
+  quotaOf,
+} from "./run";
 
 const ABOUT: Record<Mode, string> = {
   roam: "No clock and nothing you have to do. Make a mess of the town.",
-  quota: "Days of 15 minutes. Bring enough cash to the bank together, or it is over.",
+  quota: "Bring enough cash to the bank together, every day, or it is over.",
 };
+/** Short, because on a phone two menus lie side by side. */
 const LEVELS: Record<Difficulty, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
-/** Short, because on a phone two menus lie side by side. The table below them shows what it comes down to. */
-const GROWS: Record<Growth, string> = { step: "Same step", stack: "Stacks up" };
+const GROWS: Record<Growth, string> = { step: "of the first day", stack: "of the day before" };
 /** The days that the lobby shows the quota of. */
 const DAYS = [1, 2, 5, 10];
 
@@ -73,6 +81,21 @@ export function Settings({
         <>
           <div className="cod-lobby-pair">
             <div>
+              <label htmlFor={`${id}-minutes`}>A day lasts</label>
+              <select
+                id={`${id}-minutes`}
+                disabled={disabled}
+                value={config.minutes}
+                onChange={(e) => change({ minutes: Number(e.target.value) as Length })}
+              >
+                {LENGTHS.map((n) => (
+                  <option key={n} value={n}>
+                    {n} minutes
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
               <label htmlFor={`${id}-difficulty`}>Difficulty</label>
               <select
                 id={`${id}-difficulty`}
@@ -82,13 +105,13 @@ export function Settings({
               >
                 {DIFFICULTIES.map((d) => (
                   <option key={d} value={d}>
-                    {`${LEVELS[d]}, +${PERCENT[d]}%`}
+                    {LEVELS[d]}
                   </option>
                 ))}
               </select>
             </div>
-            <div>
-              <label htmlFor={`${id}-growth`}>Every day</label>
+            <div className="cod-lobby-wide">
+              <label htmlFor={`${id}-growth`}>The quota goes up every day by</label>
               <select
                 id={`${id}-growth`}
                 disabled={disabled}
@@ -97,7 +120,7 @@ export function Settings({
               >
                 {Object.entries(GROWS).map(([g, name]) => (
                   <option key={g} value={g}>
-                    {name}
+                    {`${PERCENT[config.difficulty]}% ${name}`}
                   </option>
                 ))}
               </select>

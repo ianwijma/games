@@ -10,19 +10,26 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 /** step: the same amount on top every day. stack: a part of the day before. */
 export const GROWTHS = ["step", "stack"] as const;
 export type Growth = (typeof GROWTHS)[number];
+/** How many minutes a day can last (row 296). The quota is the same, so a short day is a hard one. */
+export const LENGTHS = [5, 10, 15, 20, 30] as const;
+export type Length = (typeof LENGTHS)[number];
+/** What the owner picks for a new world. It stays with that world. */
 export interface Rules {
   difficulty: Difficulty;
   growth: Growth;
+  minutes: Length;
 }
 
 /** The quota of the first day for one player, and the part of it that every other player adds. */
 const [FIRST, MORE] = [5000, 0.25];
 /** How much it grows, in hundredths. */
 export const PERCENT: Record<Difficulty, number> = { easy: 10, normal: 20, hard: 30 };
-/** Seconds of a day, and how many are left when everybody hears that it is almost over. */
-export const [DAY, LAST_CALL] = [15 * 60, 120];
-/** The hour a day begins on the clock of the city. One hour there is a minute, so it ends at 23:00. */
-export const MORNING = 8;
+/** Seconds that are left when everybody hears that the day is almost over. */
+export const LAST_CALL = 120;
+/** The hours a day begins and ends on the clock of the city, however long it lasts. */
+export const [MORNING, EVENING] = [8, 23];
+/** Minutes that a whole day and night on that clock take, for the light in the city. */
+export const clockFor = (minutes: Length): number => (24 * minutes) / (EVENING - MORNING);
 /** Seconds after which the owner can begin the next day without who is not ready. */
 export const PATIENCE = 60;
 /** The most seconds that the first day waits for a device that still makes the city. */
@@ -30,10 +37,14 @@ const [LATEST, SAMPLE] = [60, 30];
 /** More money than this nobody has: it has to fit on the wire and on the screen. */
 const MOST = 1e9;
 /** The most players a report can be about, and the most half minutes. */
-const [ROWS, HALVES] = [40, DAY / SAMPLE + 2];
+const [ROWS, HALVES] = [40, (Math.max(...LENGTHS) * 60) / SAMPLE + 2];
 
 /** What the team has to bring to the bank on a day. */
-export function quotaOf(day: number, crew: number, { difficulty, growth }: Rules): number {
+export function quotaOf(
+  day: number,
+  crew: number,
+  { difficulty, growth }: Pick<Rules, "difficulty" | "growth">,
+): number {
   const first = FIRST * (1 + MORE * (Math.max(1, crew) - 1));
   const more = PERCENT[difficulty] / 100;
   const days = Math.max(1, day) - 1;
@@ -98,7 +109,8 @@ export interface Run {
 }
 
 export function newRun(rules: Rules, now: number, crew: number): Run {
-  const own = { day: 1, since: now, until: now + DAY, crew, quota: quotaOf(1, crew, rules) };
+  const until = now + rules.minutes * 60;
+  const own = { day: 1, since: now, until, crew, quota: quotaOf(1, crew, rules) };
   const none = { banked: 0, total: 0, wallet: 0, line: [], yes: [], report: null, sums: [] };
   return { rules: { ...rules }, phase: "wait", ...own, ...none };
 }
@@ -175,7 +187,8 @@ function begin(run: Run, day: number, now: number, team: readonly Member[]) {
   // Who comes in or leaves later today changes nothing (row 101).
   const crew = Math.max(1, team.length);
   const quota = quotaOf(day, crew, run.rules);
-  const own = { phase: "day" as const, day, crew, quota, since: now, until: now + DAY };
+  const until = now + run.rules.minutes * 60;
+  const own = { phase: "day" as const, day, crew, quota, since: now, until };
   Object.assign(run, own, { banked: 0, line: [], yes: [], report: null });
   for (const { has } of team) has.tally = noTally();
 }
@@ -278,6 +291,8 @@ export function readRun(raw: unknown): Run {
     rules: {
       difficulty: oneOf(DIFFICULTIES, rules.difficulty),
       growth: oneOf(GROWTHS, rules.growth),
+      // The first saves had no choice yet.
+      minutes: rules.minutes === undefined ? 15 : oneOf(LENGTHS, rules.minutes),
     },
     phase: oneOf(PHASES, raw.phase),
     day: count(raw.day, 1e6),

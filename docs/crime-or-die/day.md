@@ -12,7 +12,7 @@ its rows in [decisions.md](decisions.md).
 | 7B  | The day           | A clock that runs out, the quota at the top of the screen, a warning, and ending it early      | Built           |
 | 7C  | The night         | How the day went, everybody ready, a city that is whole again. Or the end of the run           | Built           |
 | 7D  | The bank          | Walk in, and hand your cash to a teller. Four kinds of bank, by the part of town               | Built           |
-| 7E  | Selling cars      | Chop shops all over the city, beside the buyers in the harbour (feedback 148)                  | Not begun       |
+| 7E  | Selling cars      | Chop shops all over the city, beside the buyers in the harbour (feedback 148)                  | Built           |
 | -   | Hospitals, police | Going into them too. The research is there: [46 and 47](research/README.md) (feedback 146)     | Later           |
 | -   | Safehouses        | The owner has ideas of their own for them (feedback 147). Upgrades and the night shop go there | Waits for those |
 
@@ -36,7 +36,7 @@ All of it is in `room/run.ts`, without a screen and with tests.
 
 | What          | How it works                                                                                               | Rows     |
 | ------------- | ---------------------------------------------------------------------------------------------------------- | -------- |
-| How long      | 15 minutes, from 8:00 to 23:00 in the city                                                                 | 16       |
+| How long      | 5, 10, 15, 20 or 30 minutes. In the city it is always from 8:00 to 23:00                                   | 16, 296  |
 | The first day | Begins when everybody's device has the city, or after a minute                                             | -        |
 | The quota     | $5,000 for one player, and a quarter of that more for every other. Who is there when the day begins counts | 82, 101  |
 | It grows      | 10, 20 or 30% of the first day, every day. Or on top of the day before                                     | 53, 115  |
@@ -82,6 +82,25 @@ plans come from [research 46](research/46-banks-and-police-stations.md).
 - **The drawings are text**, one character for every metre (`shops/bankplans.ts`), and they stretch to the building.
   Hospitals and police stations can use the same reader (`shops/plan.ts`).
 
+## Selling cars
+
+You drive on to the mat before a garage door, stand still and sell with one button (key R). The door swallows the car.
+
+| Chop shop          | Where                                      | Word on the roof |
+| ------------------ | ------------------------------------------ | ---------------- |
+| Spare Me           | Sheds, factories and tyre shops            | PARTS            |
+| Dad's Other Garage | Houses in the suburbs and the country      | DAD'S            |
+| Valet Parking      | The rich side, downtown and the good coast | VALET            |
+
+- **How many:** 60 to 70 in a city, at least 600 metres apart. Half of all buildings are within 300 metres of one.
+- **The map does not know them** (`play/chops.ts`). Every device looks for walls without a door or a shop window, with a
+  free way straight back to the street. What stands on that way, such as a lamp or a parked car, is taken away.
+- **They pay 70% of the harbour**, and less again for the same car. Nothing longer than 8.5 metres fits through the
+  door: that goes to the shed in the harbour. A wreck goes to the press.
+- **To find one:** orange on both maps. On the minimap only while you drive. "Sell what you stole" in "Go to" has the
+  closest one.
+- **Every buyer has one car at a time**, but two buyers can work at once.
+
 ## How it fits in
 
 | Question                | Who says so                                                                                                 |
@@ -95,7 +114,10 @@ plans come from [research 46](research/46-banks-and-police-stations.md).
 
 - **The hour:** every morning the clock is put ahead to 8:00 (`Head.later`). Trams, traffic and tractors go on as they
   were, so no timetable jumps.
-- **A quota game always has a clock** of one hour a minute, whatever the preset of the map says.
+- **A quota game always has a clock** that goes from morning to evening in one day, whatever the preset of the map
+  says. A day of 15 minutes is one hour a minute.
+- **The rules belong to the world** (row 297): mode, difficulty, growth and length are in the save, and the lobby of a
+  saved game cannot change them.
 - **What somebody did today** is counted on the owner's device (`Tally`), and is in the save too.
 
 ## For testing

@@ -628,7 +628,9 @@ export class World extends Indoors implements Guest {
   visitDealer(what: Dealer): boolean {
     const pad = this.closestDealer(what, 25);
     if (!pad) return false;
-    this.send({ x: pad.x - pad.dx * 9, y: pad.y - pad.dy * 9, dx: pad.dx, dy: pad.dy });
+    // Further back from a chop shop is the street.
+    const back = what === "chop" ? 3 : 9;
+    this.send({ x: pad.x - pad.dx * back, y: pad.y - pad.dy * back, dx: pad.dx, dy: pad.dy });
     return true;
   }
   /** Puts them at the closest stop of a tram, a bus, the metro or the elevated train. */
@@ -847,14 +849,14 @@ export class World extends Indoors implements Guest {
     return car !== null && this.town.uncouple(car);
   }
 
-  // --- Buyers in the harbour ---
+  // --- Who buys what they stole ---
 
   /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
   sale(): { pad: Pad; price: number | null; label: string } | null {
     const { car } = this.hero;
-    if (!car || speedOf(car) > 1 || this.dealers.now) return null;
+    if (!car || speedOf(car) > 1) return null;
     const pad = this.dealers.at(car);
-    if (!pad) return null;
+    if (!pad || this.dealers.on(pad)) return null;
     const offer = this.dealers.offer(pad, car);
     if ("no" in offer) return { pad, price: null, label: offer.no };
     const verb = pad.what === "press" ? "Crush it" : pad.what === "export" ? "Ship it" : "Sell it";

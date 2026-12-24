@@ -361,6 +361,18 @@ export class Stands {
     }
   }
 
+  /** Takes away what stands on a straight way for a car: so many metres behind a spot, and before it. */
+  clearWay(at: { x: number; y: number; dx: number; dy: number }, behind: number, before: number) {
+    for (const k of this.kerbsNear(at.x, at.y)) {
+      const [ex, ey] = [k.x - at.x, k.y - at.y];
+      const a = ex * at.dx + ey * at.dy;
+      const b = Math.abs(ey * at.dx - ex * at.dy);
+      // A parked car reaches further than its middle.
+      const more = k.what === "car" ? 2.4 : 0.5;
+      if (a > -behind - more && a < before + more && b < 2.4 + more) this.take(k.key, k.x, k.y);
+    }
+  }
+
   /** The walls of a building: every part of it that touches the ground. */
   wallsOf(h: House): Wall[] {
     const old = this.walls.get(h);
