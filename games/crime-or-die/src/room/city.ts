@@ -10,7 +10,7 @@
 import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type Box, hang, STEP } from "../drive/car";
+import { type Box, hang, STEP, speedOf } from "../drive/car";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
 import { ARMS, ARMS_INSIDE, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
@@ -64,6 +64,8 @@ const SEAT = 6;
 const SILENT = 1;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
+/** Seconds that news from a slow phone can be on its way. */
+const LATE = 0.5;
 /** Seconds after a blow of a friend in which it is their fault that somebody goes down. */
 const BLAMED = 4;
 /** How many things that lie on the street somebody hears of. */
@@ -207,8 +209,9 @@ class OpenTown extends Town {
   }
   /** The shop they are in, or 0. */
   where = 0;
-  override show(s: Sight, car?: Loose) {
-    const own = { ...(this.by !== null && { by: this.by }), ...(car && { car: car.id }) };
+  override show(s: Sight, car?: Loose, of?: Guest) {
+    const whose = of instanceof Visitor && { of: of.id };
+    const own = { ...(this.by !== null && { by: this.by }), ...(car && { car: car.id }), ...whose };
     const { where: shop } = this;
     this.events.push({ k: "see", s: rounded(s), ...own, ...(shop !== 0 && { shop }) });
   }
@@ -691,7 +694,7 @@ export class LiveCity {
       case "strike": {
         const [, to, much, vx, vy] = r;
         const o = this.guests.get(to);
-        if (!o || o === v || o.shop !== v.shop) return;
+        if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
         if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
         o.beaten = town.now;
         town.events.push({ k: "blow", to, by: v.id, much, vx, vy });
@@ -702,11 +705,14 @@ export class LiveCity {
         const [, arm, x, y, h, dir, far] = r;
         const own = armOf(arm);
         // Only what they have, from where they are, and no further than it goes.
-        if ((v.gear[arm] ?? NONE) < 0 || Math.hypot(x - hero.x, y - hero.y) > LUNGE) return;
+        if ((v.gear[arm] ?? NONE) < 0) return;
+        if (Math.hypot(x - hero.x, y - hero.y) > this.armOf(v)) return;
         const from = { x, y, h, dir };
-        const goes = Math.min(far, own.reach);
+        const car = carOf(hero);
+        const goes = Math.min(far, own.reach + (car ? car.long / 2 : 0));
         town.launch(v, arm, from, goes);
-        town.events.push({ k: "shell", by: v.id, arm, far: goes, shop: v.shop, ...from });
+        const what = { arm, far: goes, shop: v.shop, car: car?.id ?? 0 };
+        town.events.push({ k: "shell", by: v.id, ...what, ...from });
         return;
       }
       case "inside": {
@@ -731,17 +737,22 @@ export class LiveCity {
       case "scald": {
         const [, to, much] = r;
         const o = this.guests.get(to);
-        if (!o || o === v || o.shop !== v.shop) return;
+        if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
         if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
         o.beaten = town.now;
         town.events.push({ k: "burn", to, by: v.id, much });
       }
     }
   }
+  /** Metres from where somebody is here to where they were when they hit. In a fast car that is a lot more. */
+  private armOf({ hero }: Visitor): number {
+    const car = carOf(hero);
+    return LUNGE + (car ? car.long / 2 + speedOf(car) * LATE : 0);
+  }
   /** Metres from somebody to what they can hit. They can have changed hands since, so the furthest counts. */
   private reachOf(v: Visitor): number {
     const own = ARMS.filter((_, n) => (v.gear[n] ?? NONE) >= 0);
-    return LUNGE + Math.max(0, ...own.map((a) => a.reach));
+    return this.armOf(v) + Math.max(0, ...own.map((a) => a.reach));
   }
   /** Hears who changed their clothes. */
   dressed:
@@ -758,7 +769,8 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v?.pose) return null;
     const { rides } = v.hero;
-    const at = rides && { x: rides.x, y: rides.y, h: rides.h, dir: rides.dir };
+    // Which way they look stays: they can shoot out of the window.
+    const at = rides && { x: rides.x, y: rides.y, h: rides.h };
     return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0 };
   }
 

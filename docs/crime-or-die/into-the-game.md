@@ -110,6 +110,11 @@ So the work is split.
 - **What flies.** A rocket or a bottle is one report, and then one event for everybody. Every page lets it fly by
   itself. The owner's device lets it fly too, and only that one says where it goes off and what it does. Fire on
   the street comes with what is near, and each device burns its own player in it.
+- **Out of a car.** A shot counts from the middle of the car, or whoever aims would miss by as much as the window is
+  off. The picture lets it begin at the window. News from a fast car is old when it comes, so the owner's device
+  then believes hits from further away.
+- **Friendly fire** is in the head, so everybody and every save has it. The owner changes it with the only action
+  this game has. While it is off a page does not send blows on friends, and the owner's device refuses them too.
 - **People who hit back.** The owner's device moves them and says when a blow lands. Your own device takes the
   health. What they fight with follows from their look, so it costs nothing on the wire. One bit that changes with
   every blow lets each page show it.
@@ -236,7 +241,6 @@ city from the same settings. So the city itself is kept too, as a [level file](#
 
 - After the owner reloads, people who still sat in a car that was hit are gone.
 - A save file opens on another device only while the map maker is still the same. The city is not in the file.
-- Who rides along cannot do anything yet. Shooting out of the window comes with the weapons (row 150).
 - A map made from a level file cannot be picked in the lobby.
 - A save remembers the last 50,000 small things that are gone. What went before those is back after a load.
 - "Go to" at the top is only for trying things out.

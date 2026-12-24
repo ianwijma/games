@@ -194,6 +194,18 @@ export function Board(props: Props) {
     };
   }, [page, busy, handle]);
 
+  // Friendly fire goes on or off while they play: everybody has to know at once.
+  const friendly = head?.friendly ?? true;
+  const [rule, setRule] = useState<{ friendly: boolean; times: number } | null>(null);
+  const before = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!inside) return;
+    if (before.current !== null && before.current !== friendly) {
+      setRule((old) => ({ friendly, times: (old?.times ?? 0) + 1 }));
+    }
+    before.current = friendly;
+  }, [inside, friendly]);
+
   const begin = useCallback(() => page?.world ?? null, [page]);
   const openMenu = useCallback(() => setMenu(true), []);
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
@@ -214,6 +226,13 @@ export function Board(props: Props) {
         </div>
         {page && inside && !busy && (
           <Play view={page.view} onStop={openMenu} stop="Menu" begin={begin} />
+        )}
+        {rule && (
+          // Another time is another label, so it comes up again.
+          <p className="cod-room-rule" key={rule.times} role="status">
+            <strong>Friendly fire is {rule.friendly ? "on" : "off"}</strong>
+            <span>{rule.friendly ? "You can hurt each other" : "You cannot hurt each other"}</span>
+          </p>
         )}
       </div>
       {(busy || !inside) && !problem && (
@@ -251,6 +270,32 @@ export function Board(props: Props) {
               );
             })}
           </ul>
+          {isOwner ? (
+            <label className="switch" htmlFor="cod-friendly">
+              <input
+                id="cod-friendly"
+                type="checkbox"
+                role="switch"
+                checked={friendly}
+                aria-checked={friendly}
+                onChange={(e) =>
+                  // Refused only when they are not the owner any more. Then the switch stays as it was.
+                  handle.act({ type: "friendly", on: e.target.checked }).catch(() => {})
+                }
+              />
+              <span className="switch-track" aria-hidden="true">
+                <span className="switch-knob" />
+              </span>
+              <span className="switch-text">
+                <span className="switch-name">Friendly fire</span>
+                <span>{friendly ? "You can hurt each other" : "You cannot hurt each other"}</span>
+              </span>
+            </label>
+          ) : (
+            <p>
+              Friendly fire is <strong>{friendly ? "on" : "off"}</strong>
+            </p>
+          )}
           <button type="button" className="cod-room-main" onClick={() => setMenu(false)}>
             Back to the city
           </button>

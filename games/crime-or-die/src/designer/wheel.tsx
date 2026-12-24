@@ -43,12 +43,15 @@ export function WeaponWheel({
   armed,
   gear,
   keys,
+  guns = false,
   take,
   last,
 }: {
   armed: number;
   gear: Gear;
   keys: boolean;
+  /** Only what shoots: they sit in a car. */
+  guns?: boolean;
   take: (number: number) => void;
   last: () => void;
 }) {
@@ -58,6 +61,7 @@ export function WeaponWheel({
   const ring = useRef<HTMLFieldSetElement>(null);
   const from = useRef<{ id: number; x: number; y: number; swiped: boolean } | null>(null);
   const has = (n: number) => (gear[n] ?? NONE) >= 0;
+  const works = (n: number) => has(n) && (!guns || armOf(n).gun !== undefined);
 
   useEffect(() => {
     if (open !== "stays") return;
@@ -82,7 +86,7 @@ export function WeaponWheel({
     const turn = Math.PI * 2;
     const part = (((Math.atan2(dy, dx) - wayOf(0)) % turn) + turn) % turn;
     const n = Math.round((part / turn) * ARMS.length) % ARMS.length;
-    return has(n) ? n : null;
+    return works(n) ? n : null;
   };
   const end = () => {
     from.current = null;
@@ -153,9 +157,11 @@ export function WeaponWheel({
               <button
                 key={a.id}
                 type="button"
-                disabled={!own}
+                disabled={!works(n)}
                 data-on={n === shown || undefined}
-                aria-label={own ? a.label : `${a.label}, not yours yet`}
+                aria-label={
+                  works(n) ? a.label : `${a.label}, ${own ? "not in a car" : "not yours yet"}`
+                }
                 style={{
                   translate: `${(Math.cos(wayOf(n)) * ROUND).toFixed(1)}px ${(Math.sin(wayOf(n)) * ROUND).toFixed(1)}px`,
                 }}

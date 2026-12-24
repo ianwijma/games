@@ -226,7 +226,7 @@ function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
 }
 
 /** Both hands on a gun, straight ahead. It jumps back with every shot. */
-function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
+export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
   if (id === "molotov") {

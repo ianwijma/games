@@ -2,16 +2,17 @@
 import { forwards, speedOf } from "../drive/car";
 import { hashText, heightAt } from "../map/index";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
+import { windowOf } from "../play/shots";
 import { carOf } from "../play/town";
 import type { Effect, Loose, World } from "../play/world";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
-import { drawAim, drawFinds, drawFlame, drawPools, drawShells, drawShots } from "./arms";
+import { drawAim, drawFinds, drawFlame, drawPools, drawShells, drawShots, GUNS } from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
 import { drawDealers, isCube } from "./dealers";
-import { type Blow, drawPerson, type Pose } from "./folk";
+import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -242,6 +243,41 @@ function water(life: Life, j: Jet, clock: number) {
 
 const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
 
+/** Whoever plays here. What they bought shows. */
+function lookOfMe({ style: { top, hair }, colour }: World): Look {
+  const look: Look = { ...HERO, top: top ?? colour ?? HERO.top, hair: hair ?? HERO.hair };
+  if (hair) look.head = "hair";
+  return look;
+}
+
+/** Somebody leans out of the window of a car and shoots that way. On a bike only their arms move. */
+function drawLean(
+  life: Life,
+  world: World,
+  car: Loose,
+  dir: number,
+  look: Look,
+  arm: number,
+  blow: Blow | null,
+  clock: number,
+) {
+  const { flow } = world;
+  const { x, y } = windowOf(car, dir);
+  const [dx, dy] = [Math.cos(dir), Math.sin(dir)];
+  const layer = life.layer(flow, x, y, car.h);
+  const id = GUNS.get(arm);
+  // Out of something tall they lean out higher up.
+  const up = Math.min(1.4, Math.max(0, car.vehicle.high - 1.6));
+  if (car.vehicle.family === "bike") {
+    if (id) gunner(layer.at(x, y, dx, dy, car.h), look, id, blow);
+  } else {
+    const still = { steps: 0, pace: 0, clock, state: "stand" as const, z: car.h + up };
+    drawPerson(layer, look, { x, y, dx, dy, ...still, arm, blow });
+  }
+  const from = { x: car.x, y: car.y, h: car.h, dir };
+  if (blow) drawFlame(life, flow, world, from, arm, clock, car);
+}
+
 export function drawPlay(life: Life, world: World, clock: number) {
   const s = life.solids;
   const { hero } = world;
@@ -274,7 +310,15 @@ export function drawPlay(life: Life, world: World, clock: number) {
   drawShells(life, flow, world, clock);
   drawShots(life, flow, world);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
-  if (carOf(hero)) return;
+  const car = carOf(hero);
+  if (car) {
+    const { leans, armed, blow, arm } = world.fight;
+    if (leans === null) return;
+    drawAim(life, flow, world);
+    const hits = blow && { part: blow.t / arm.every, side: blow.side };
+    drawLean(life, world, car, leans, lookOfMe(world), armed, hits, clock);
+    return;
+  }
   const { run } = world.machines;
   if (run) {
     // They sit in the cab. A round of light on the ground shows where the hook comes down.
@@ -297,11 +341,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   }
   const state = world.tending ? "kneel" : stateOf(hero);
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
-  // In the water only the head and shoulders stick out.
-  // What they bought shows.
-  const { top, hair } = world.style;
-  const look: Look = { ...HERO, top: top ?? world.colour ?? HERO.top, hair: hair ?? HERO.hair };
-  if (hair) look.head = "hair";
+  const look = lookOfMe(world);
   if (world.travels?.now) {
     // An elevated platform or a tram. The metro is drawn on its own.
     const { level } = world.travels;
@@ -335,6 +375,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
     return;
   }
   const { h } = hero;
+  // In the water only the head and shoulders stick out.
   const z = h + (hero.swims ? -1.05 : hero.z + world.above);
   const part = world.climbPart;
   const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch };
@@ -370,6 +411,8 @@ export interface Other {
   /** What is in their hands, and the blow they deal now. */
   arm: number;
   blow: Blow | null;
+  /** They shot out of the window of their car a moment ago. */
+  leans?: boolean;
   /** The shop they are in, as a number. */
   shop: number;
   /** The number of the car they sit in, or 0. */
@@ -462,8 +505,13 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
   // Down in the metro they are drawn with whoever plays: see `drawTraveller`.
   if (metroOf(world) !== null) return;
   for (const o of others) {
-    // In a car you see the car, and in a crane its hook.
-    if (o.state === "drive" || o.state === "along" || o.state === "crane") continue;
+    // In a car you see the car, until they lean out of it to shoot. And in a crane you see its hook.
+    if (o.state === "drive" || o.state === "along") {
+      const car = o.leans && world.town.numbered(o.car);
+      if (car) drawLean(life, world, car, o.dir, lookOfOther(o), o.arm, o.blow, clock);
+      continue;
+    }
+    if (o.state === "crane") continue;
     if (!sees(world, o)) continue;
     const look = lookOfOther(o);
     if (o.state === "ride" || o.state === "station") {
@@ -521,10 +569,8 @@ function stateOf({ z, vz, down, v, vx, vy, flails }: World["hero"]) {
 
 /** The same in the metro, with the others on that floor. It has a height of its own, counted from its station. */
 export function drawTraveller(life: Life, others: readonly Other[], world: World, clock: number) {
-  const { top, hair } = world.style;
   life.level = world.travels?.level?.high ?? 0;
-  const look: Look = { ...HERO, top: top ?? world.colour ?? HERO.top, hair: hair ?? HERO.hair };
-  traveller(life.inner, world, look, clock, 0);
+  traveller(life.inner, world, lookOfMe(world), clock, 0);
   for (const o of others) {
     if (o.state !== "ride" && o.state !== "station") continue;
     if (!sees(world, o)) continue;

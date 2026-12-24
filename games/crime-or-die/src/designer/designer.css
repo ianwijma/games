@@ -819,6 +819,8 @@ body:has(.cod-play) * {
 .cod-designer .cod-play .cod-play-main {
   width: 100px;
   height: 100px;
+  /* "Handbrake" only just fits. */
+  padding: 0;
   border-radius: 50%;
   touch-action: none;
 }
@@ -842,6 +844,18 @@ body:has(.cod-play) * {
 }
 .cod-designer .cod-play .cod-play-hit:active {
   color: #fff;
+}
+/* For who drives: the big one is the handbrake then. */
+.cod-designer .cod-play .cod-play-hit[data-small] {
+  width: 74px;
+  height: 74px;
+  margin: 8px;
+  font-size: 14px;
+  outline-offset: 5px;
+}
+.cod-play-hit[data-small] .cod-arm {
+  width: 28px;
+  height: 28px;
 }
 /* In a shop or on a platform there is nobody to hit. */
 .cod-play-hit[data-idle] {

@@ -37,6 +37,9 @@ export const COLOURS: readonly Colour[] = [
   [255, 158, 200],
 ];
 
+/** Seconds after a shot that somebody still leans out of the window of their car. */
+const LEANS = 0.7;
+
 interface Mate {
   track: Track<Sample & Seen>;
   steps: number;
@@ -99,6 +102,7 @@ export class RoomPage {
     if (!mirror || !head || head.code === "") return;
     if (f.restored) this.forget();
     mirror.epoch = f.game?.worldEpoch ?? 0;
+    mirror.friendlyFire = head.friendly;
     const at = (tick: number) => head.start + tick * TICK;
     const { latest } = f;
     if (latest && latest.tick !== this.lastTick) {
@@ -165,6 +169,7 @@ export class RoomPage {
           hair: null,
           steps: 0,
           blow: null,
+          leans: false,
         };
         m = { track: new Track(), steps: 0, blows: s.blows, since: -9, shown };
         this.mates.set(id, m);
@@ -203,7 +208,10 @@ export class RoomPage {
       if (blows !== m.blows) {
         [m.blows, m.since] = [blows, now];
         const { world } = this;
-        if (shop === world.shop) world.fight.seen({ ...own, h: high.h }, arm);
+        // Out of a car it comes from where that car is here. Which way: as it is now, not halfway there.
+        const ride = this.mirror?.numbered(car) ?? null;
+        const { x, y, h } = ride ?? { ...own, h: high.h };
+        if (shop === world.shop) world.fight.seen({ x, y, h, dir: b.dir }, arm, ride);
         const { gun } = armOf(arm);
         // In a shop every page lets its own people run.
         const { inside } = world;
@@ -216,7 +224,8 @@ export class RoomPage {
       const blow: Other["blow"] = part < 1 ? { part, side: blows % 2 === 1 ? 1 : -1 } : null;
       // Fire hurts bit by bit, and a blow all at once.
       if (m.shown.health - health >= 3) this.world.mess.flinch(m.shown);
-      const now_ = { state, burns, shop, v, car, health, left, arm, blow, steps: m.steps };
+      const leans = car > 0 && now - m.since < LEANS;
+      const now_ = { state, burns, shop, v, car, health, left, arm, blow, leans, steps: m.steps };
       others.push(Object.assign(m.shown, own, high, now_));
     }
     this.view.others = others;

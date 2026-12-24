@@ -2,8 +2,9 @@
 import { ARMS, type ArmId, armOf, numberOfArm } from "../play/arms";
 import { FLASH, MUZZLE } from "../play/fight";
 import { POOL, spotOf } from "../play/shells";
-import type { Muzzle } from "../play/shots";
+import { type Muzzle, outOf } from "../play/shots";
 import type { Find } from "../play/supplies";
+import { carOf, type Loose } from "../play/town";
 import type { World } from "../play/world";
 import type { Flow } from "../traffic/flow";
 import { flames, puff } from "./blast";
@@ -67,9 +68,10 @@ export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k
 
 /** A short light at the end of the gun, and a line to where the bullet went. */
 export function drawShots(life: Life, flow: Flow, world: World) {
-  for (const t of world.fight.traces) {
-    const old = (world.now - t.since) / FLASH;
+  for (const { car, first, since, ...shot } of world.fight.traces) {
+    const old = (world.now - since) / FLASH;
     if (old < 0 || old >= 1) continue;
+    const t = outOf(car, shot, shot.far);
     const [c, s] = [Math.cos(t.dir), Math.sin(t.dir)];
     const o = life.layer(flow, t.x, t.y, t.h).at(t.x, t.y, c, s, t.h);
     const from = Math.min(t.far, MUZZLE);
@@ -77,7 +79,7 @@ export function drawShots(life: Life, flow: Flow, world: World) {
     const [a, b] = [from + (t.far - from) * old * 0.7, from + (t.far - from) * (0.45 + old * 0.55)];
     if (b > a) o.box([a, b], [-0.035, 0.035], [1.12, 1.18], [255, 236, 170], PATTERN.light);
     // An SMG would flash eleven times a second.
-    if (old > 0.6 || !t.first || life.calm) continue;
+    if (old > 0.6 || !first || life.calm) continue;
     const r = 0.26 * (1 - old);
     o.box([from, from + r * 2.4], [-r / 2, r / 2], [1.08, 1.24], [255, 214, 110], PATTERN.light);
     o.box([from, from + r], [-r, r], [1.1, 1.2], [255, 244, 200], PATTERN.light);
@@ -85,7 +87,7 @@ export function drawShots(life: Life, flow: Flow, world: World) {
   }
 }
 
-/** The cone of fire of who has a flamethrower on. For any other weapon: nothing. */
+/** The cone of fire of who has a flamethrower on. For any other weapon: nothing. `car`: the one they sit in. */
 export function drawFlame(
   life: Life,
   flow: Flow,
@@ -93,11 +95,11 @@ export function drawFlame(
   from: Muzzle,
   arm: number,
   clock: number,
+  car: Loose | null = null,
 ) {
   const { gun, reach } = armOf(arm);
   if (gun?.shot !== "flame") return;
-  const { x, y, h, dir } = from;
-  const far = world.fight.flame({ x, y, h, dir }, reach);
+  const { x, y, h, dir, far } = outOf(car, from, world.fight.flame(from, reach, car));
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
   const o = life.layer(flow, x, y, h).at(x, y, c, s, h);
   const goes = Math.max(0.6, far + 0.4 - 1.2);
@@ -168,10 +170,11 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
 export function drawAim(life: Life, flow: Flow, world: World) {
   const { hero, fight } = world;
   if (fight.aims === null) return;
-  const { far, walker, friend, car } = fight.sight(fight.aims);
-  const [c, s] = [Math.cos(fight.aims), Math.sin(fight.aims)];
-  const o = life.layer(flow, hero.x, hero.y, hero.h).at(hero.x, hero.y, c, s, hero.h);
-  const hot = walker || friend || car;
+  const sight = fight.sight(fight.aims);
+  const own = { x: hero.x, y: hero.y, h: hero.h, dir: fight.aims };
+  const { x, y, h, dir, far } = outOf(carOf(hero), own, sight.far);
+  const o = life.layer(flow, x, y, h).at(x, y, Math.cos(dir), Math.sin(dir), h);
+  const hot = sight.walker || sight.friend || sight.car;
   const colour: Colour = hot ? [255, 96, 84] : [255, 236, 170];
   for (let a = MUZZLE + 0.5; a < far - 0.4; a += 0.9) {
     o.box([a, a + 0.34], [-0.05, 0.05], [1, 1.04], colour, PATTERN.light);

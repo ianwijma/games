@@ -849,29 +849,32 @@ export interface PlayerLook {
   hair: Rgb | null;
 }
 /**
- * - see: something to look at. `by`: who made it, and saw it already.
+ * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.
  * - took: small things that are gone. `at`: how many went before the first of these.
  * - blow: `by` hit another player, and what that does is for the device of who was hit.
  * - burn: `by` set another player on fire. The same.
- * - shell: a rocket or a bottle is on its way. Every page lets it fly by itself.
+ * - shell: a rocket or a bottle is on its way. Every page lets it fly by itself. `car`: the one they shot it
+ *   out of, or 0.
  * - inside: what a blow did to somebody in a shop, by their number there. boom: a rocket goes off in a shop.
  * - shot: somebody who does not play shoots. Only to look at.
  * - got: somebody picked something up. What it does is for their own device.
  *
  * `shop`: only for who is in there too.
  * - who: somebody joined, or looks different now. left: somebody is gone.
+ * - rules: the owner put friendly fire on or off.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
-  | { k: "see"; s: Sight; by?: string; car?: number; shop?: number }
+  | { k: "see"; s: Sight; by?: string; car?: number; of?: string; shop?: number }
   | { k: "took"; at: number; keys: string[] }
   | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
   | { k: "burn"; to: string; by: string; much: number }
-  | ({ k: "shell"; by: string; arm: number; far: number; shop: number } & Muzzle)
+  | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
   | { k: "boom"; by: string; shop: number; x: number; y: number }
   | ({ k: "shot"; arm: number } & Muzzle)
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
+  | { k: "rules"; friendly: boolean }
   | { k: "city"; map: string; code: string; start: number };

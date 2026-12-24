@@ -74,6 +74,8 @@ interface Seen {
   armed: number;
   gear: Gear;
   idle: boolean;
+  /** They sit in a car and can shoot out of it. */
+  leans: boolean;
   /** Bullets left in it, or null when it needs none, and how often it only clicked. */
   left: number | null;
   clicks: number;
@@ -203,9 +205,9 @@ export function Play({
       const fire = s.held || s.tapped || m.down;
       s.tapped = false;
       let { aim } = s;
-      // With a gun they always look at the mouse, otherwise only when they hit.
-      const exact =
-        m.here && (m.down || Boolean(world.fight.arm.gun) || performance.now() < m.until);
+      // With a gun they always look at the mouse, otherwise only when they hit. Who drives looks at the road.
+      const looks = world.fight.arm.gun !== undefined && !world.hero.car;
+      const exact = m.here && (m.down || looks || performance.now() < m.until);
       let far = Number.POSITIVE_INFINITY;
       if (exact) {
         const { x: hx, y: hy } = world.hero;
@@ -266,6 +268,7 @@ export function Play({
         armed: world.fight.armed,
         gear: world.fight.gear,
         idle: !world.fight.ready,
+        leans: car !== null && world.fight.ready,
         left: world.fight.left,
         clicks: world.fight.clicks,
         found: world.found,
@@ -385,6 +388,9 @@ export function Play({
   const [title, hint] = headOf(seen, fingers);
   /** On their own feet, with their hands free. */
   const walks = seen !== null && !inCar && !seen.working && vitals?.condition === "up";
+  /** In a car the button to shoot is there with a gun, and small for who drives. */
+  const leans = seen?.leans === true;
+  const armed = walks || leans;
   /** The big button has another job than hitting. */
   const other =
     fingers &&
@@ -582,7 +588,7 @@ export function Play({
         )}
         {/* These stay together, so whatever comes up beside them never moves them from under a thumb. */}
         <div className="cod-play-thumb">
-          {walks && (
+          {armed && (
             <div className="cod-play-hands">
               {(!fingers || seen.left !== null) && (
                 <Ammo armed={seen.armed} left={seen.left} clicks={seen.clicks} />
@@ -591,13 +597,19 @@ export function Play({
                 armed={seen.armed}
                 gear={seen.gear}
                 keys={!fingers}
+                guns={leans}
                 take={(n) => world?.fight.take(n)}
                 last={() => world?.fight.take(world.fight.last)}
               />
             </div>
           )}
-          {fingers && walks && !patient && !seen.fence && (
-            <HitButton arm={armOf(seen.armed)} idle={seen.idle} strike={strike.current} />
+          {fingers && armed && !patient && !seen.fence && (
+            <HitButton
+              arm={armOf(seen.armed)}
+              idle={seen.idle}
+              strike={strike.current}
+              small={leans && !seen.along}
+            />
           )}
           {other && (
             // Another job is another button, so a thumb that is still down does not run on.
