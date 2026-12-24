@@ -604,8 +604,12 @@ function Active({
       list: () => store.list(gameId),
       pick: async ({ worldId, sizeBytes }) =>
         swap(await startContinue(store, saveGame, worldId, { sizeBytes })),
-      create: async () =>
-        swap(await startNewWorld(store, saveGame, defaultWorldName(run.name), generatorOf(game))),
+      create: async () => {
+        // A reloaded page came back by itself, without a name on the entry screen: the room knows it.
+        const me = sessionRef.current?.getSnapshot().players.find((p) => p.isYou);
+        const name = defaultWorldName(me?.name ?? run.name);
+        return swap(await startNewWorld(store, saveGame, name, generatorOf(game)));
+      },
       importFile: async (file) => swap(await startImport(store, saveGame, file)),
       rename(name) {
         const world = worldRef.current;

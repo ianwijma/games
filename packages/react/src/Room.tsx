@@ -434,7 +434,15 @@ export function Room({
                   map={
                     ofWorld &&
                     snap.config !== null &&
-                    createElement(ofWorld, { config: snap.config, ...own })
+                    createElement(ofWorld, {
+                      config: snap.config,
+                      ...own,
+                      // Another map is an edit of the world, as another name or rule is.
+                      onChange: (config: unknown) => {
+                        world?.worlds.edited();
+                        configure(config);
+                      },
+                    })
                   }
                   onReload={onReload}
                 />
@@ -498,8 +506,11 @@ export function Room({
                   {startLabel(needed, minNeeded)}
                 </Button>
               )}
-              {/* On a phone the closed chat's button is one of this row (Chat's `fabSlot`). */}
-              {chat && <span ref={setChatSlot} className="chat-slot" />}
+              {/* On a phone the closed chat's button is one of this row (Chat's `fabSlot`), and beside
+                  a World part on every screen. */}
+              {chat && (
+                <span ref={setChatSlot} className={`chat-slot${worldly ? " in-bar" : ""}`} />
+              )}
             </div>
           </>
         ) : (
@@ -560,7 +571,8 @@ export function Room({
           players={snap.players}
           me={snap.me}
           now={session.serverNow}
-          dock
+          // The World part needs the width: there the chat is closed at first and opens over the page.
+          dock={!worldly}
           fabSlot={chatSlot}
           theme={game.chatTheme}
           peek={game.chatPeek}
