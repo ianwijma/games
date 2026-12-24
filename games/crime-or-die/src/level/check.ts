@@ -20,7 +20,7 @@ import {
   type Water,
 } from "../map/index";
 import type { PolySet } from "../map/poly";
-import { damaged, missing } from "./error";
+import { missing } from "./error";
 
 /** All the words of a type. The compiler sees to it that none is left out. */
 const wordsOf = <T extends string>(words: Record<T, 1>): readonly string[] => Object.keys(words);
@@ -92,53 +92,77 @@ const networkFits = ({ nodes, edges }: Network): boolean =>
   edges.length % 3 === 0 &&
   edges.every((n, i) => i % 3 === 2 || n < nodes.length / 2);
 
-function coastFits(c: Island): boolean {
-  const points = c.shoreKind.length;
-  const each = [c.sand, c.rock, c.drop].every((list) => list.length === points);
-  const both = [c.shore, c.city].every((list) => list.length === points * 2);
-  return each && both && c.quays.every((q) => within(q, points)) && within(c.groynes, points);
-}
-
-function transitFits({ transit, blocks }: Island): boolean {
-  const { lines, stops, kerbs, stations } = transit;
+/** Lists about the same things are equally long. */
+function listsFit(i: Island): boolean {
+  const points = i.shoreKind.length;
+  const lots = i.lots.kind.length;
+  const buildings = i.buildingKind.length;
+  const lengths: [ArrayLike<unknown>, number][] = [
+    [i.shore, points * 2],
+    [i.city, points * 2],
+    [i.sand, points],
+    [i.rock, points],
+    [i.drop, points],
+    [i.blockDistrict, i.blocks.kind.length],
+    [i.lotBuilding, lots],
+    [i.lotPark, lots],
+    [i.lotPaths, lots * 2],
+    [i.buildings, buildings * BUILDING_STRIDE],
+    [i.buildingZone, buildings],
+    [i.spots, i.spotKind.length * SPOT_STRIDE],
+  ];
   return (
-    lines.every((l) => l.path.length % 2 === 0 && within(l.stops, stops.length)) &&
-    within(
-      stops.map((s) => s.line),
-      lines.length,
-    ) &&
-    kerbs.every(
-      (k) => within([k.stop], stops.length) && within([k.block], blocks.kind.length, -1),
-    ) &&
-    stations.every((s) => within([s.stop], stops.length) && within([s.line], lines.length))
+    lengths.every(([list, long]) => list.length === long) &&
+    i.fields.length % FIELD_STRIDE === 0 &&
+    i.transit.lines.every((l) => l.path.length % 2 === 0)
   );
 }
 
-function builtFits(b: Island): boolean {
-  const lots = b.lots.kind.length;
-  const buildings = b.buildingKind.length;
+/** Numbers that are a place in a list are really in that list. */
+function pointersFit(i: Island): boolean {
+  const { lines, stops, kerbs, stations } = i.transit;
+  const points = i.shoreKind.length;
+  const blocks = i.blocks.kind.length;
+  const buildings = i.buildingKind.length;
+  const paths = i.paths.kind.length;
+  const always: [ArrayLike<number>, number][] = [
+    // On a small island a quay can end between two points.
+    [i.quays.flat().map(Math.floor), points],
+    [i.groynes, points],
+    [i.crossings.map((c) => c.water), i.waters.length],
+    [lines.flatMap((l) => l.stops), stops.length],
+    [stops.map((s) => s.line), lines.length],
+    [kerbs.map((k) => k.stop), stops.length],
+    [stations.map((s) => s.stop), stops.length],
+    [stations.map((s) => s.line), lines.length],
+    [
+      stations.flatMap((s) => s.ways.flatMap((w) => [w.kerb ?? [], w.leads ?? []].flat())),
+      kerbs.length,
+    ],
+    // These say where paths end, so they can be one further.
+    [i.lotPaths, paths + 1],
+    [[i.shorePaths], paths + 1],
+  ];
+  /** The same, where -1 stands for none. */
+  const orNone: [ArrayLike<number>, number][] = [
+    [i.blockDistrict, i.districts.length],
+    [i.districts.map((d) => d.landmark), blocks],
+    [[i.station], blocks],
+    [kerbs.map((k) => k.block), blocks],
+    [i.lotBuilding, buildings],
+    [i.places.map((p) => p.building), buildings],
+    [i.places.map((p) => p.block), blocks],
+  ];
   return (
-    b.buildings.length === buildings * BUILDING_STRIDE &&
-    b.buildingZone.length === buildings &&
-    b.lotBuilding.length === lots &&
-    within(b.lotBuilding, buildings, -1) &&
-    b.lotPark.length === lots &&
-    b.lotPaths.length === lots * 2 &&
-    within([...b.lotPaths, b.shorePaths], b.paths.kind.length + 1) &&
-    b.fields.length % FIELD_STRIDE === 0 &&
-    b.spots.length === b.spotKind.length * SPOT_STRIDE &&
-    within(
-      b.places.map((p) => p.building),
-      buildings,
-      -1,
-    )
+    always.every(([list, end]) => within(list, end)) &&
+    orNone.every(([list, end]) => within(list, end, -1))
   );
 }
 
 /** Lists that belong together are equally long, and what points at something points at something. */
-export function checkFit({ islands, bridges, terrain, ...city }: City) {
+export function isWhole({ islands, bridges, terrain, ...city }: City): boolean {
   const { wide, high, cell, up } = terrain;
-  const fits =
+  return (
     within([wide, high], up.length + 1) &&
     up.length === wide * high &&
     cell > 0 &&
@@ -148,12 +172,9 @@ export function checkFit({ islands, bridges, terrain, ...city }: City) {
       (island, i) =>
         island.index === i &&
         [island.blocks, island.lots, island.paths].every(shapesFit) &&
-        island.blockDistrict.length === island.blocks.kind.length &&
-        within(island.blockDistrict, island.districts.length, -1) &&
         [island.roads, island.streets].every(networkFits) &&
-        coastFits(island) &&
-        transitFits(island) &&
-        builtFits(island),
-    );
-  if (!fits) throw damaged();
+        listsFit(island) &&
+        pointersFit(island),
+    )
+  );
 }

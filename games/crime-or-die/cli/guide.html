@@ -267,6 +267,8 @@ const el = (tag, props = {}, ...children) => {
 };
 const SETTINGS = new Map(D.settings.map((s) => [s.name, s]));
 const COMMANDS = new Map(D.commands.map((c) => [c.name, c]));
+/** What to type after a command. "level" is there twice, and each time says itself what it takes. */
+const exampleOf = (c) => (c.name === "level" ? c.takes.replace("<file>", "my-city.codmap") : (WORDS[c.name]?.[1] ?? ""));
 const START = "npm run map -w @games/crime-or-die --";
 /** Commands that take a word, what it is, and an example. */
 const WORDS = {
@@ -274,6 +276,7 @@ const WORDS = {
   save: ["A name for these pictures", "before"],
   compare: ["The name you saved them under", "before"],
   places: ["One kind, or empty for all kinds", ""],
+  level: ["save or info, and the file", "save my-city.codmap"],
   settings: ["Words to look for", "beach"],
 };
 const WITH_WHO = ["shot", "tour", "save"];
@@ -521,7 +524,7 @@ function filter() {
 $("preset").append(
   ...D.presets.map((p) => el("option", { value: p.name, textContent: p.like ? `${p.name} (like ${p.like})` : p.name })),
 );
-$("command").append(...D.commands.map((c) => el("option", { value: c.name, textContent: c.name })));
+$("command").append(...[...COMMANDS.keys()].map((name) => el("option", { value: name, textContent: name })));
 $("who").append(
   ...Object.entries(D.heights).map(([name, h]) =>
     el("button", { type: "button", value: name, onclick: () => update(() => (state.who = name)) }, name, el("small", { textContent: `${h} m` })),
@@ -530,7 +533,7 @@ $("who").append(
 $("commands").append(
   ...D.commands.map((c) =>
     el("div", {}, el("code", { textContent: `${c.name} ${c.takes}` }), el("span", { textContent: c.what }),
-      el("button", { type: "button", textContent: "Use", onclick: () => use({ command: c.name, word: WORDS[c.name]?.[1] ?? "" }) })),
+      el("button", { type: "button", textContent: "Use", onclick: () => use({ command: c.name, word: exampleOf(c) }) })),
   ),
 );
 $("options").append(...D.options.flatMap((o) => [el("dt", { textContent: o.name }), el("dd", { textContent: o.what })]));

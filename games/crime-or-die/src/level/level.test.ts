@@ -15,6 +15,7 @@ import { type Level, levelFile, openLevel, packLevel, START } from "./level";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";
 import { fromBytes, KINDS, type Kind, type Numbers, strideOf, toBytes } from "./numbers";
 import { testCity } from "./testcity";
+import { flatten, Restorer } from "./tree";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 30_000 });
@@ -319,10 +320,10 @@ describe("a file that is not right", () => {
       { "@": "constructor", long: 4, by: 1 },
       { "@": 5 },
     ];
-    const about = { name: "x", generator: 9, code: "AAAAAA", settings: {}, names: NAMES };
+    const read = (note: unknown) => new Restorer(new Uint8Array(16)).restore(note);
+    expect(read({ "@": "f32", long: 4, by: 2 })).toEqual(new Float32Array(4));
     for (const note of notes) {
-      const file = await fileOf(JSON.stringify({ ...about, city: note }), new Uint8Array(16));
-      expect(await trouble(file), JSON.stringify(note)).toBe("damaged");
+      expect(() => read(note), JSON.stringify(note)).toThrow(LevelError);
     }
     expect(await trouble(await fileOf("{}", undefined, 0xffffffff))).toBe("damaged");
   });
@@ -370,13 +371,20 @@ describe("a file that is not right", () => {
         city.terrain.wide = 1e9;
       },
     ];
+    /** The file somebody would make by hand, because `packLevel` does not write it. */
+    const byHand = async (city: City) => {
+      const columns: Uint8Array<ArrayBuffer>[] = [];
+      const about = { name: "x", generator: 9, code: city.code, settings: {}, names: NAMES };
+      const header = JSON.stringify({ ...about, city: flatten(city, columns) });
+      return fileOf(header, Uint8Array.from(columns.flatMap((c) => [...c])));
+    };
+    expect(await trouble(await byHand(testCity()))).toBeTypeOf("object");
     for (const change of changes) {
-      const city = testCity();
-      change(city.islands[0] as Island, city);
-      // Saving it stops at some of these already.
-      const bytes = packLevel({ ...city, code: codeOf(city) }, { name: "x", settings: {} });
-      const result = await bytes.then(trouble, (e: LevelError) => e.trouble);
-      expect(result, String(change)).toBe("damaged");
+      const changed = testCity();
+      change(changed.islands[0] as Island, changed);
+      const city = { ...changed, code: codeOf(changed) };
+      expect(await trouble(await byHand(city)), String(change)).toBe("damaged");
+      await expect(packLevel(city, { name: "x", settings: {} })).rejects.toThrow(LevelError);
     }
   });
 });

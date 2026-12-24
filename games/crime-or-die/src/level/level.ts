@@ -20,7 +20,7 @@ import {
   type Settings,
   tidy,
 } from "../map/index";
-import { checkFit, checkWords } from "./check";
+import { checkWords, isWhole } from "./check";
 import { damaged, LevelError } from "./error";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";
 import { flatten, Restorer } from "./tree";
@@ -82,8 +82,8 @@ export async function packLevel(city: City, about: About): Promise<Uint8Array> {
   const { name, settings, generator = GENERATOR_VERSION, names = NAMES } = about;
   // With the numbers it was made with, so a level that is saved again stays the same.
   const own = renumber(city, NAMES, names);
-  // Something changed the map after it was made. Such a file would not open again.
-  if (codeOf(own) !== city.code) {
+  // Something changed the map after it was made. Such a file would never open again.
+  if (!isWhole(own) || codeOf(own) !== city.code) {
     throw new LevelError("damaged", "This map is not whole, so it cannot be saved. Make it again.");
   }
   const columns: Bytes[] = [];
@@ -158,8 +158,7 @@ function read(bytes: Uint8Array, now: Names): Level {
   const saved = restorer.restore(header.city) as City;
   if (!restorer.done) throw damaged();
   // On the numbers as they were saved, so before they change into those of this version.
-  checkFit(saved);
-  if (saved.code !== code || codeOf(saved) !== code) throw damaged();
+  if (!isWhole(saved) || saved.code !== code || codeOf(saved) !== code) throw damaged();
   const city = renumber(saved, names, now);
   checkWords(city);
   return { name: name.slice(0, LONGEST_NAME), settings, generator, names, code, city };

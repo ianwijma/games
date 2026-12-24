@@ -7,7 +7,7 @@ built, how they work. The chunk is one of those in [map-generator.md](map-genera
 
 | #   | Slice         | What you get                                                                                                    | State |
 | --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ----- |
-| 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Busy  |
+| 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built |
 | 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | Busy  |
 | 4C  | Keep the city | The owner's device saves the city with its level file, and you go on later                                      | Later |
 | 4D  | Phone speed   | Measured on real phones, then made faster where it hurts                                                        | Later |
@@ -73,10 +73,37 @@ So the work is split.
 
 ## Level file
 
-- A `.codmap` file: a header, then the whole city, compressed. About 3 MB for a big map.
+- A `.codmap` file: a header, then the whole city, compressed. 2.6 MB for the default map.
 - Exact: open it and the map code is the same as when it was saved.
 - It names what it uses (buildings, things, zones) instead of only numbering it, so a later version with
   more buildings still opens it.
 - It fixes land, hills, roads, buildings, their designs, transit and everything with a place of its own.
   Lamps, parked cars, what is in a shop and which alley has rubbish are worked out from the seed when you
   look. Those can still change with a new version of the game.
+- On the map page: the menu "Share or save", then "Save as level" or "Open level". Regenerate, a preset or
+  going back leaves an open level. A changed setting waits for Regenerate, as always.
+- On the command line: `level save city`, `level info city.codmap`, and `--level city.codmap` for `shot`,
+  `tour`, `places`, `info` and `score`.
+
+How it works, in `games/crime-or-die/src/level`:
+
+| Topic        | How                                                                                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The file     | `CODMAP`, one byte with the version of the format, then gzip: the length of the header, the header as JSON, all lists of numbers                                                                  |
+| The header   | Name, version of the generator, map code, settings by full name, the lists of names, and the city with a note in the place of every list of numbers                                               |
+| Small        | All x's together and all y's together, each as the difference with the one before, the low bytes first (`numbers.ts`). It finds out by itself how many numbers belong together                    |
+| Names        | 13 lists, such as `DESIGNS`, `SPOT` and `ZONES` (`names.ts`). When a list has another order now, the numbers change with it. A name that is gone gives a message, but only when the level uses it |
+| Safe to open | Never more than 256 MB unpacked, no memory for what is not there, and nothing may point past the end of a list (`check.ts`). The map code has to match. A wrong file gives a message for a player |
+| Saved again  | A level of an older version keeps its own lists, its map code and the version of its generator                                                                                                    |
+| Measured     | On a fast desktop (2026-12-24): 2.58 MB for the default map, saved in 0.2 s and opened in 0.08 s. The biggest preset takes 6.5 MB and 0.15 s. Not measured on a phone yet                         |
+
+When you change the map maker:
+
+| What you change               | What to do for levels                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| A new building, thing or zone | Nothing. In any place in its list. Renaming or removing one breaks the levels that use it                                                  |
+| A new field in `City`         | It is saved by itself. A level from before does not have it, so fill it in after opening (`read` in `level.ts`)                            |
+| A new list of names           | Add it to `names.ts`: to the lists, and to every place in the city that has its numbers                                                    |
+| The way the numbers lie       | That is another format: raise `FORMAT`, and keep reading the old one. `format.test.ts` holds a file of version 1 that has to open for ever |
+
+A page that reloads forgets its level: the address holds settings, not a map. Open the file again.
