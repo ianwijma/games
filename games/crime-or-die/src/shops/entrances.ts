@@ -5,15 +5,13 @@
  */
 import { type City, finderOf, type House } from "../map/index";
 import { garagesOf } from "../play/garages";
-import { levelsOf, towerOf } from "./floors";
-import { hotelDoor } from "./hotel";
+import { levelsOf, towerOf, waysInto } from "./floors";
 import { doorOf } from "./layout";
-import { exitsOf } from "./mall";
 import { around } from "./sides";
 import { onMapOf, unitsOf } from "./units";
 
 export interface Entrance {
-  what: "shop" | "mall" | "hotel" | "garage";
+  what: "shop" | "mall" | "hotel" | "bank" | "garage";
   /** Its middle, and the way out of the building. */
   x: number;
   y: number;
@@ -62,10 +60,9 @@ function find(city: City, house: House): Entrance[] {
   const tower = towerOf(city, house);
   const ground = tower && levelsOf(tower)[0];
   if (tower && ground) {
-    const { ux, uy, wide, deep } = ground;
-    const exits = tower.hotel ? [hotelDoor(tower.hotel.site)] : exitsOf(wide, deep);
+    const { ux, uy } = ground;
+    const { what, exits } = waysInto(tower);
     for (const { a, b, da, db, half } of exits) {
-      const what = tower.hotel ? "hotel" : "mall";
       add(what, onMapOf(ground, a, b), da * ux - db * uy, da * uy + db * ux, half + WALK);
     }
   }

@@ -5,7 +5,8 @@ import { APP_ICONS, type App } from "../designer/phone";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
 import type { useUnread } from "./news";
-import { COLOURS } from "./page";
+import { COLOURS, type RoomPage } from "./page";
+import { Today } from "./today";
 import type { Controls, Snapshot, TownEvent } from "./wire";
 
 type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
@@ -135,9 +136,25 @@ function Talk({ chat, news }: { chat: NonNullable<Props["chat"]>; news: News }) 
 type News = ReturnType<typeof useUnread>;
 
 /** In the order of the drawing. A new app is one more entry here. */
-export function roomApps(props: Props, own: Flashes, news: News): App[] {
-  const { chat } = props;
+export function roomApps(props: Props, own: Flashes, news: News, page: RoomPage | null): App[] {
+  const { chat, view, me, players, handle } = props;
+  const run = view.game?.game.run ?? null;
+  const here = (view.game?.seats ?? []).filter(
+    (id) => players.find((p) => p.id === id)?.connected !== false,
+  );
+  const say = (on: boolean) => void handle.act({ type: "ready", on }).catch(() => {});
+  /** Others want to end the day, and wait for this one. */
+  const asked = run !== null && run.yes.length > 0 && me !== null && !run.yes.includes(me);
   return [
+    ...(run
+      ? [
+          {
+            ...{ id: "today", name: "Today", colour: "#ffc76a", icon: APP_ICONS.today },
+            news: asked ? 1 : 0,
+            screen: () => <Today run={run} page={page} me={me} here={here} say={say} />,
+          },
+        ]
+      : []),
     {
       ...{ id: "team", name: "Team", colour: "#6fbf52", icon: APP_ICONS.team },
       screen: () => <Team {...props} />,

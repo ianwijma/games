@@ -4,8 +4,8 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { fromQuery, makeCity } from "../map/index";
-import type { LiveCity } from "./city";
-import type { Config } from "./config";
+import { hourAt, type LiveCity } from "./city";
+import { type Config, tidyConfig } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
 import type { Took } from "./saved";
 import {
@@ -29,12 +29,17 @@ function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("missing");
   return v;
 }
-/** The game, and the city its worker made last. */
+/** The game, the city its worker made last, and the head as that worker has it. */
 function tracked() {
   const made: LiveCity[] = [];
   const world = must(game.world);
+  let last: Head | null = null;
   const own = {
     ...game,
+    tick: (...now: Parameters<typeof game.tick>) => {
+      last = now[0];
+      game.tick(...now);
+    },
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
@@ -44,16 +49,17 @@ function tracked() {
       },
     },
   };
-  return { own: own as typeof game, city: () => must(made[made.length - 1]) };
+  const city = () => must(made[made.length - 1]);
+  return { own: own as typeof game, city, head: () => must(last) };
 }
-async function open(players: number) {
-  const { own, city } = tracked();
+async function open(players: number, more: Partial<Config> = {}) {
+  const { own, city, head } = tracked();
   const t = (await createRealtimeTable(own, { players })) as Table;
-  const config = { map: "One island", seed: "h", friendly: true };
+  const config = tidyConfig({ map: "One island", seed: "h", ...more });
   await t.run(must(t.sessions[0]).configure(config));
   await t.start();
   await t.advance(400);
-  return { t, city };
+  return { t, city, head };
 }
 const idOf = (t: Table, i: number) => must(t.sessions[i]?.getSnapshot().me);
 const pose = (x: number, y: number, more: Partial<Pose> = {}): Pose => {
@@ -87,7 +93,7 @@ describe("the runtime", () => {
     for (const players of [1, 2]) {
       const { own, city } = tracked();
       const t = (await createRealtimeTable(own, { players, seed: players })) as Table;
-      const config = { map: "One island", seed: "", friendly: true };
+      const config = tidyConfig({ map: "One island" });
       await t.run(must(t.sessions[0]).configure(config));
       await t.start();
       await t.advance(400);
@@ -190,6 +196,132 @@ describe("the runtime", () => {
   });
 });
 
+describe("the days and the quota", () => {
+  const runOf = (t: Table, i = 0) => must(must(t.game(i)).game.run);
+  /** Everybody's device is in the city, so the first day begins. */
+  const begun = async (players: number, more: Partial<Config> = {}) => {
+    const own = await open(players, { mode: "quota", ...more });
+    const { x, y } = own.city().home;
+    for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(x + i, y)));
+    await own.t.advance(400);
+    return own;
+  };
+
+  test("who roams free has none, and begins with something in their pocket", async () => {
+    const { t, city } = await open(1);
+    expect(must(t.game(0)).game.run).toBeNull();
+    expect(must(city().guests.get(idOf(t, 0))).money).toBe(250);
+    const meta = must(game.world).meta(must(t.hostGame()).game);
+    expect(meta).toMatchObject({ day: 0, mode: "Free roam", money: 250 });
+  });
+
+  test("the first day begins in the morning, with nothing, and every page knows the quota", async () => {
+    const { t, city } = await begun(2);
+    for (const i of [0, 1]) {
+      expect(runOf(t, i)).toMatchObject({ phase: "day", day: 1, quota: 6250, banked: 0 });
+    }
+    expect(must(city().guests.get(idOf(t, 0))).money).toBe(0);
+    const { later } = must(t.game(1)).game;
+    const { settings, time } = city();
+    expect(hourAt(settings, time, later)).toBeCloseTo(8, 1);
+    // A day is 15 hours, also in a preset where the clock stands still or runs slower.
+    expect(hourAt(settings, runOf(t).until, later)).toBeCloseTo(23, 1);
+  });
+
+  test("cash counts once somebody brought it to a teller, and only in a bank", async () => {
+    const { t, city } = await begun(2);
+    const live = city();
+    const guest = must(live.guests.get(idOf(t, 1)));
+    guest.money = 1500;
+    const { x, y } = live.home;
+    t.setControls(1, says(pose(x, y), 1, [["bank"]]));
+    await t.advance(400);
+    expect(guest.money, "on the street").toBe(1500);
+    const vault = must(live.city.islands[0]?.places.find((p) => p.kind === "bank"));
+    const inside = pose(vault.x, vault.y, { shop: 77, state: "inside" });
+    t.setControls(1, says(inside, 2));
+    await t.advance(200);
+    t.setControls(1, says(inside, 2, [["bank"], ["bank"]]));
+    await t.advance(600);
+    expect(guest.money).toBe(0);
+    for (const i of [0, 1]) expect(runOf(t, i)).toMatchObject({ banked: 1500, wallet: 1500 });
+    expect(guest.tally).toMatchObject({ banked: 1500, haul: 1500 });
+  });
+
+  test("after a night everything is whole again, and everybody is back at the beginning", async () => {
+    const { t, city, head } = await begun(2);
+    const live = city();
+    const before = live.town;
+    const [ann, bo] = [idOf(t, 0), idOf(t, 1)];
+    const { x, y } = live.home;
+    live.town.stands.take("thing:1", x, y);
+    const car = live.town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, x + 9, y, 0);
+    live.town.board(must(live.guests.get(bo)), car);
+    must(live.guests.get(bo)).hero.car = car;
+    must(live.guests.get(bo)).money = 90;
+    await t.advance(300);
+    // The team has enough, and does not want to wait for the evening.
+    Object.assign(must(head().run), { banked: 9000, total: 9000 });
+    const [a, b] = [0, 1].map((i) => must(t.sessions[i]).attach() as Handle);
+    await t.run(must(a).act({ type: "ready", on: true }));
+    await t.run(must(b).act({ type: "ready", on: true }));
+    await t.advance(400);
+    expect(runOf(t, 1)).toMatchObject({ phase: "night", day: 1, yes: [] });
+    expect(must(runOf(t, 1).report).rows.map((r) => r.lost)).toEqual([0, 90]);
+    expect((await t.run(must(b).act({ type: "go" }))).outcome).toBe("refused");
+    await t.run(must(a).act({ type: "ready", on: true }));
+    await t.run(must(b).act({ type: "ready", on: true }));
+    await t.advance(3000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, quota: 7500, total: 9000 });
+    expect(live.town).not.toBe(before);
+    expect(live.town.loose).toEqual([]);
+    expect(live.town.stands.taken.has("thing:1")).toBe(false);
+    for (const id of [ann, bo]) {
+      expect(must(live.guests.get(id))).toMatchObject({ money: 0, health: 100 });
+      expect(must(live.guests.get(id)).hero.car).toBeNull();
+    }
+    // The pages hear that nothing is gone any more.
+    const cache = must(t.sessions[1]).area?.get() as Gone;
+    expect(cache.whole).toBe(true);
+    expect(cache.list.map(([name]) => name)).not.toContain("thing:1");
+  });
+
+  test("without the quota it ends, and there is no next day", async () => {
+    const { t, city, head } = await begun(1);
+    must(head().run).until = city().time + 0.5;
+    await t.advance(1500);
+    expect(runOf(t)).toMatchObject({ phase: "over", day: 1 });
+    const h = must(t.sessions[0]).attach() as Handle;
+    expect((await t.run(h.act({ type: "ready", on: true }))).outcome).toBe("refused");
+    expect((await t.run(h.act({ type: "go" }))).outcome).toBe("refused");
+  });
+
+  test("whoever leaves in the middle of a day leaves their cash behind", async () => {
+    const { t, city } = await begun(2);
+    const id = idOf(t, 1);
+    must(city().guests.get(id)).money = 800;
+    must(t.sessions[1]).leave();
+    await t.advance(500);
+    expect(city().gone.get(id)?.money).toBe(0);
+  });
+
+  test("a save goes on in the middle of the day it was", async () => {
+    const { t, city } = await begun(1);
+    const world = must(game.world);
+    must(city().guests.get(idOf(t, 0))).money = 333;
+    await t.advance(5000);
+    const { game: head } = must(t.hostGame());
+    const data = JSON.parse(JSON.stringify(world.toSave(head, city())));
+    const back = world.fromSave(data, {} as never);
+    expect(back.head.run).toEqual(JSON.parse(JSON.stringify(head.run)));
+    expect(back.head.later).toBe(head.later);
+    expect(world.meta(back.head)).toMatchObject({ day: 1, mode: "Quota", money: 0 });
+    const again = world.create({ config: tidyConfig({}), seed: 5, save: back.world });
+    expect(again.join(idOf(t, 0)).money).toBe(333);
+    expect(must(back.head.run).until - again.time).toBeCloseTo(runOf(t).until - city().time, 3);
+  });
+});
+
 describe("a save", () => {
   test("comes back as the same city, with the money and what is gone", async () => {
     const { t, city } = await open(2);
@@ -216,7 +348,7 @@ describe("a save", () => {
     };
     const { state, refused } = must(world.rejoin)(saved, fresh, { ...(ctx as object) } as never);
     expect(refused).toEqual([]);
-    const config = { map: "Old town", seed: "something else", friendly: true };
+    const config = tidyConfig({ map: "Old town", seed: "something else" });
     const again = world.create({ config, seed: 5, save: state.world });
     expect(again.city.code).toBe(live.city.code);
     expect(again.time).toBeCloseTo(live.time, 5);

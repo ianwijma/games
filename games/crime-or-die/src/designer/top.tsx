@@ -3,13 +3,14 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { drawMinimap, type Mark, WAY } from "../draw/minimap";
+import { CHOP, drawMinimap, type Mark, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import type { Guide } from "../play/guide";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
+import { bankDoor } from "../shops/bank";
 import type { Going } from "./navigate";
 import { APP_ICONS, News } from "./phone";
 
@@ -19,7 +20,7 @@ const [CLOSE, WIDE] = [230, 520];
 const SIZE = [132, 84] as const;
 /** Milliseconds between two pictures of it. */
 const EVERY = 90;
-/** Heat has five levels (row 79). Until there are police all lights are off. */
+/** Heat has five levels (row 79). Until there are police all lights are off, but for a cheat. */
 const LIGHTS = [0, 1, 2, 3, 4];
 
 /** Where a friend is, for the minimap. In the metro they are somewhere below it. */
@@ -31,16 +32,21 @@ const Minimap = memo(function Minimap({
   world,
   squares,
   guide,
+  banks,
 }: {
   world: World;
   squares: Squares;
   guide: Guide | null;
+  /** Points out the banks: those on it, and the way to the closest one. */
+  banks: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = canvas.current?.getContext("2d");
     if (!c) return;
     let metres = CLOSE;
+    const vaults = banks ? world.banks.map(bankDoor).map(([x, y]) => ({ x, y })) : [];
+    const chops = world.dealers.all.filter((p) => p.what === "chop");
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -49,7 +55,19 @@ const Minimap = memo(function Minimap({
       metres += (goal - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
       const to = guide?.goal;
-      const marks: Mark[] = to ? [{ x: to.x, y: to.y, colour: WAY, kind: "goal" }] : [];
+      const marks: Mark[] = [];
+      const far = (s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
+      /** The closest one, at the edge when it is further away, and all that are on the map. */
+      const point = (all: readonly { x: number; y: number }[], more: Omit<Mark, "x" | "y">) => {
+        const least = all.reduce((a, s) => Math.min(a, far(s)), Infinity);
+        for (const s of all) {
+          if (far(s) <= Math.max(least, metres / 2)) marks.push({ x: s.x, y: s.y, ...more });
+        }
+      };
+      // On foot there is nothing to sell.
+      if (car) point(chops, { colour: CHOP, kind: "chop" });
+      point(vaults, { colour: VAULT, kind: "bank" });
+      if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       // Friends on top: one of them can be the goal.
       marks.push(...(world.friends as Other[]).map(markOf));
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way);
@@ -57,7 +75,7 @@ const Minimap = memo(function Minimap({
     draw();
     const timer = setInterval(draw, EVERY);
     return () => clearInterval(timer);
-  }, [world, squares, guide]);
+  }, [world, squares, guide, banks]);
   return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
 });
 
@@ -70,10 +88,45 @@ export const clockOf = (hour: number): string => {
   return `${two(minutes / 60)}:${two(minutes % 60)}`;
 };
 
+/** How the day stands, for a game with a quota. Without one there is only the time in the city. */
+export interface DayNow {
+  day: number;
+  /** Seconds left. Null: it did not begin yet. */
+  left: number | null;
+  banked: number;
+  quota: number;
+}
+/** Seconds left from which on the clock warns. */
+const LATE = 120;
+/** "12:05", minutes and seconds. */
+export const countdown = (seconds: number): string => {
+  const whole = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(whole / 60)}:${two(whole % 60)}`;
+};
+
+/** What the team has in the bank of what it needs, and behind that what this player still has on them. */
+function Quota({ cash, day: { banked, quota } }: { cash: number; day: DayNow }) {
+  const part = (n: number) => `${Math.min(100, (n / Math.max(1, quota)) * 100)}%`;
+  const made = banked >= quota;
+  return (
+    <span className="cod-quota" data-made={made || undefined}>
+      <small>
+        {made ? "Made" : "Bank"} <b>{banked.toLocaleString("en")}</b> / {quota.toLocaleString("en")}
+      </small>
+      <i>
+        <i style={{ width: part(banked + cash) }} />
+        <i style={{ width: part(banked) }} />
+      </i>
+    </span>
+  );
+}
+
 export function Top({
   world,
   squares,
   cash,
+  day,
+  heat,
   hour,
   health,
   line,
@@ -88,6 +141,10 @@ export function Top({
   world: World;
   squares: Squares;
   cash: number;
+  /** Null: they roam free. */
+  day: DayNow | null;
+  /** How many of the police lights are on. */
+  heat: number;
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
@@ -105,10 +162,21 @@ export function Top({
   keys: boolean;
 }) {
   const clock = clockOf(hour);
+  const counts = day !== null && day.left !== null;
+  const time = counts ? countdown(day.left ?? 0) : clock;
+  const late = counts && (day.left ?? 0) <= LATE;
+  const says = counts ? `Day ${day.day}, ${time} left` : `It is ${clock}`;
+  const banked = day
+    ? `, $${day.banked.toLocaleString("en")} of $${day.quota.toLocaleString("en")} in the bank`
+    : "";
   return (
     <header className="cod-hud">
       <div className="cod-hud-own">
-        <output className="cod-cash" aria-label={`$${cash.toLocaleString("en")} on you`}>
+        <output
+          className="cod-cash"
+          data-quota={day !== null || undefined}
+          aria-label={`$${cash.toLocaleString("en")} on you${banked}`}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 2.5h8l-1.6 4.2c4 1.7 6.6 5.6 6.6 9.4 0 3.7-3.2 5.4-9 5.4s-9-1.7-9-5.4c0-3.8 2.6-7.7 6.6-9.4z" />
             <text x="12" y="18.2">
@@ -116,6 +184,7 @@ export function Top({
             </text>
           </svg>
           <b>${cash.toLocaleString("en")}</b>
+          {day && <Quota cash={cash} day={day} />}
         </output>
         {health}
         {line && (
@@ -135,7 +204,7 @@ export function Top({
           aria-label="Map of the streets around you. Opens the big map"
           onClick={openMap}
         >
-          <Minimap world={world} squares={squares} guide={guide} />
+          <Minimap world={world} squares={squares} guide={guide} banks={day !== null} />
           {keys && <kbd>M</kbd>}
         </button>
         <button
@@ -144,16 +213,22 @@ export function Top({
           // Another number is another one, so it shakes again.
           key={news}
           data-news={news > 0 || undefined}
-          aria-label={`Phone. It is ${clock}${news > 0 ? `. ${news} new` : ""}`}
+          data-late={late || undefined}
+          aria-label={`Phone. ${says}${news > 0 ? `. ${news} new` : ""}`}
           onClick={open}
         >
-          <time>{clock}</time>
+          {counts && <small>Day {day.day}</small>}
+          <time>{time}</time>
           {keys && <kbd>Tab</kbd>}
           <News n={news} />
         </button>
-        <div className="cod-heat" role="img" aria-label="No police after you">
+        <div
+          className="cod-heat"
+          role="img"
+          aria-label={heat > 0 ? `Heat ${heat} of 5` : "No police after you"}
+        >
           {LIGHTS.map((n) => (
-            <svg key={n} viewBox="0 0 24 16" aria-hidden="true">
+            <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
               <path d="M5 12a7 7 0 0 1 14 0z" />
               <path d="M3 12h18v3H3z" />
             </svg>

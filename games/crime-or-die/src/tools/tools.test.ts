@@ -3,9 +3,9 @@ import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { hourAt, type LiveCity, weatherIn } from "../room/city";
-import type { Config } from "../room/config";
+import { type Config, tidyConfig } from "../room/config";
 import { type Action, game, type Head } from "../room/game";
-import type { Controls, Snapshot, TownEvent } from "../room/wire";
+import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "../room/wire";
 import { weatherAt } from "../sky/weather";
 import { tools } from "./host";
 import { CARS, HOURS, MOST_CASH, SKIES } from "./lists";
@@ -20,7 +20,7 @@ function must<T>(v: T | null | undefined): T {
 }
 let t: Table;
 let city: LiveCity;
-beforeEach(async () => {
+async function begin(more: Partial<Config> = {}) {
   const world = must(game.world);
   const own = {
     ...game,
@@ -33,11 +33,12 @@ beforeEach(async () => {
     },
   };
   t = (await createRealtimeTable(own as typeof game, { players: 2, tools })) as Table;
-  const config = { map: "One island", seed: "h", friendly: true };
+  const config = tidyConfig({ map: "One island", seed: "h", ...more });
   await t.run(must(t.sessions[0]).configure(config));
   await t.start();
   await t.advance(400);
-});
+}
+beforeEach(() => begin());
 const idOf = (i: number) => must(must(t.sessions[i]).getSnapshot().me);
 const ask = async (i: number, id: string, args: unknown) => {
   const answer = await t.run(must(t.sessions[i]).tool(id, args));
@@ -114,8 +115,31 @@ describe("cheats", () => {
 
   test("the panel offers what the owner's device knows", async () => {
     const ids = pageTools.tools.map((p) => p.id);
-    expect(ids).toEqual(["cash", "hour", "weather", "car"]);
+    expect(ids).toEqual(["cash", "bank", "left", "hour", "weather", "car"]);
     expect(CARS.length).toBeGreaterThan(30);
     expect(await ask(0, "fly", {})).toBe("refused");
+    // Nobody who roams free has a day that could end.
+    expect(await ask(0, "bank", { n: 100 })).toBe("refused");
+    expect(await ask(0, "left", { left: "15" })).toBe("refused");
+  });
+
+  test("with a quota: money goes straight into the bank, and a day is over sooner", async () => {
+    await begin({ mode: "quota" });
+    const { x, y } = city.home;
+    const still = { h: 0, z: 0, dir: 0, v: 0, shop: 0, burns: false, sprays: false };
+    const p = { x, y, ...still, health: 100, armour: 0, left: 0, arm: 0, blows: 0 };
+    for (const i of [0, 1]) t.setControls(i, { ...NEUTRAL, p: { ...p, state: "stand" } });
+    await t.advance(400);
+    const run = () => must(must(t.game(1)).game.run);
+    expect(run().phase).toBe("day");
+    expect(await ask(1, "bank", { n: 6250 })).toBe("accepted");
+    expect(run()).toMatchObject({ banked: 6250, total: 6250 });
+    expect(must(city.guests.get(idOf(1))).tally).toMatchObject({ banked: 6250 });
+    expect(await ask(0, "left", { left: "40" })).toBe("refused");
+    expect(await ask(0, "left", { left: "15" })).toBe("accepted");
+    expect(run().until - city.time).toBeLessThan(15.1);
+    await t.advance(16_000);
+    expect(run().phase).toBe("night");
+    expect(await ask(0, "bank", { n: 100 })).toBe("refused");
   });
 });

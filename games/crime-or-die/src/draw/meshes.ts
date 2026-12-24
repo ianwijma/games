@@ -23,6 +23,7 @@ import {
 } from "../map/index";
 import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
+import { bankExits, bankFloor, bankOf } from "../shops/bank";
 import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
@@ -266,10 +267,11 @@ export function indexPatches(city: City): PatchIndex {
         }
       }
     }
+    const banks = new Set(island.places.flatMap((p) => (p.kind === "bank" ? p.building : [])));
     for (let b = 0; b < island.buildingKind.length; b++) {
       const design = DESIGNS[island.buildingKind[b] as number];
       const other = design?.name.startsWith("mall-") || design?.name === "parking-garage";
-      if (!design?.parts.some((p) => p.shop) && !other) continue;
+      if (!design?.parts.some((p) => p.shop) && !other && !banks.has(b)) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
       const { patch, part } = entry(x, y);
@@ -506,6 +508,10 @@ export function* layPatch(
       if (mall) mallDoors(mall, solids, glows, signs);
       const hotel = mall ? null : hotelOf(city, house);
       if (hotel) hotelDoorway(hotel, solids, glows, signs);
+      const bank = mall || hotel ? null : bankOf(city, house);
+      if (bank) bankDoorways(bank, solids, glows, signs);
+      // One on a hillside is shut, and says nothing.
+      else if (DESIGNS[island.buildingKind[s] as number]?.name === "bank") continue;
       buildingSigns(
         house,
         island.buildingKind[s] as number,
@@ -625,8 +631,41 @@ function hotelDoorway(hotel: Mall, solids: Solids, glows: Packer, signs: Packer)
   const [ground] = hotelFloors(hotel);
   const site = hotel.hotel?.site;
   if (!ground || !site) return;
+  canopy(ground, hotelDoor(site), site.style === "grand" ? 6.2 : 4.8, solids, glows, signs);
+}
+
+/** The front door of a bank, under a canopy like that of a hotel, and its other ways out: a lamp over a steel door. */
+function bankDoorways(bank: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground] = bankFloor(bank);
+  const site = bank.bank?.site;
+  if (!ground || !site) return;
+  const [front, ...others] = bankExits(site);
+  if (!front) return;
+  canopy(ground, front, Math.max(3.4, Math.min(5.4, site.wide / 2 - 0.6)), solids, glows, signs);
+  for (const e of others) {
+    const [x, y] = onMapOf(ground, e.a, e.b);
+    const { ux, uy } = ground;
+    const [nx, ny] = [e.da * ux - e.db * uy, e.da * uy + e.db * ux];
+    // Along the wall, with the street on its right.
+    const o = solids.at(x, y, -ny, nx);
+    o.box([-e.half, e.half], [-0.2, 0.05], [0, 2.4], [92, 96, 112]);
+    o.box([-e.half - 0.15, e.half + 0.15], [-1.1, 0], [2.7, 2.85], [60, 62, 76]);
+    o.box([-0.4, 0.4], [-1, -0.5], [2.85, 2.95], [110, 255, 160], PATTERN.light);
+    glows.f(x + nx * 1.6, y + ny * 1.6, -ny, nx, 6, 5, 0);
+    glows.b(150, 255, 190, 110);
+  }
+}
+
+/** A lit way in with a roof over the pavement and a name on it, so many metres wide to both sides of the door. */
+function canopy(
+  ground: Unit,
+  { a, half }: { a: number; half: number },
+  wide: number,
+  solids: Solids,
+  glows: Packer,
+  signs: Packer,
+) {
   const [board, letters] = ground.kind.colours as [Colour, Colour];
-  const { a, half } = hotelDoor(site);
   const o = solids.at(ground.x, ground.y, ground.ux, ground.uy);
   entrance(o, a, half, board, letters);
   const at = (p: number, q: number) => onMapOf(ground, p, q);
@@ -634,7 +673,6 @@ function hotelDoorway(hotel: Mall, solids: Solids, glows: Packer, signs: Packer)
   glows.f(...at(a, -3.4), ...along, half * 7, 9, 0);
   glows.b(255, 226, 170, 220);
   // The canopy is higher than every awning, so its letters lie free.
-  const wide = site.style === "grand" ? 6.2 : 4.8;
   const [far, near] = [-5.4, -2.5];
   o.box([a - wide, a + wide], [far, near], [4.6, 4.9], board);
   for (const s of [-1, 1]) {

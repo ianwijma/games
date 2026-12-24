@@ -19,6 +19,11 @@ export const SKIES = [
   { value: "snow", label: "Snow" },
   { value: "changing", label: "Changes every few minutes" },
 ] as const;
+/** Seconds left of a day with a quota. The first is just before everybody hears that it is almost over. */
+export const LEFTS = [
+  { value: "130", label: "2:10 left" },
+  { value: "15", label: "15 seconds left" },
+] as const;
 export const HOURS = [
   { value: "8", label: "Morning, 8:00" },
   { value: "13", label: "Afternoon, 13:00" },

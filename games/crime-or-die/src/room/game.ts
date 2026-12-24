@@ -3,12 +3,20 @@
  * worker (`city.ts`); every player moves their own character. See docs/crime-or-die/into-the-game.md.
  */
 import { createRandom, GameError, type SaveContext } from "@games/game";
-import { defineRealtimeGame, type WorldSave } from "@games/realtime";
+import {
+  defineRealtimeGame,
+  type RealtimeContext,
+  type TickInput,
+  type WorldSave,
+} from "@games/realtime";
 import { fromQuery, makeCity, type Settings, toQuery } from "../map/index";
-import { LiveCity, momentAt, POCKET, TICK } from "./city";
-import { type Config, settingsOf, tidyConfig } from "./config";
+import { isBag, num, text } from "./checks";
+import { hourAt, LiveCity, momentAt, POCKET, TICK } from "./city";
+import { type Config, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
-import { isBag, num, paint, readWorld, type SavedWorld, type Took, text } from "./saved";
+import type { Run } from "./run";
+import * as days from "./run";
+import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import {
   type Controls,
   type Mood,
@@ -36,6 +44,10 @@ export interface Head extends Mood {
   start: number;
   /** Friendly fire: what players do to each other hurts. */
   friendly: boolean;
+  /** Where everybody begins, also every new day. Null until the city is there. */
+  home: { x: number; y: number } | null;
+  /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
+  run: Run | null;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
@@ -49,10 +61,14 @@ export interface Gone {
   /** The file of an old city, for a device that does not have it. */
   file: Incoming | null;
 }
-/** The owner puts friendly fire on or off during the round (row 48). */
-export type Action = { type: "friendly"; on: boolean };
+/**
+ * - friendly: the owner puts friendly fire on or off during the round (row 48).
+ * - ready: somebody wants to end the day, or is ready for the next one (rows 84 and 113). Or takes that back.
+ * - go: the owner begins the next day without who is not ready (row 84).
+ */
+export type Action = { type: "friendly" | "ready"; on: boolean } | { type: "go" };
 
-/** The hour a round begins. */
+/** The hour a round begins for who roams free. */
 const MORNING = 9;
 /** Bytes of small things that are gone in one piece for a player who comes in later. */
 const PIECE = 5000;
@@ -72,7 +88,26 @@ function readHead(raw: unknown): Head {
   const { later = 0, sky = null } = raw;
   const mood = { later: num(later), sky: sky === null ? null : text(sky, 24) };
   const map = { map: text(raw.map, 20_000), code: text(raw.code, 12), start: num(raw.start) };
-  return { ...map, ...mood, friendly, players };
+  // Nor were there days. Then they roam free. Where everybody begins the city says again.
+  const run = raw.run ? days.readRun(raw.run) : null;
+  return { ...map, ...mood, friendly, home: null, run, players };
+}
+
+/** What the lobby shows of a saved game: its name there, and the settings it keeps. */
+export interface SavedLobby extends Pick<Config, "mode" | "friendly" | keyof days.Rules> {
+  name: string;
+}
+/** Undefined for a save that does not open: then the runtime says so. */
+export function lobbyOf(data: unknown): SavedLobby | undefined {
+  try {
+    const { run, friendly } = readHead((data as { head: unknown }).head);
+    const { difficulty, growth, minutes } = tidyConfig(run?.rules);
+    const mode = run ? "quota" : "roam";
+    const name = MODE_NAMES[mode] + (run ? `, day ${run.day}` : "");
+    return { name, mode, friendly, difficulty, growth, minutes };
+  } catch {
+    return undefined;
+  }
 }
 
 /** The map of a city, for every other device. */
@@ -83,6 +118,41 @@ const linkOf = ({ settings, old }: LiveCity) =>
 export interface Scratch {
   ready: boolean;
   seats: string;
+  /** The owner does not want to wait for who is not ready. */
+  forced: boolean;
+}
+
+type Tick = RealtimeContext<TownEvent, LiveCity>;
+/** The days and the quota, after everything that happened in the city this time. */
+function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>[], ctx: Tick) {
+  const { run } = head;
+  const { world: city } = ctx;
+  const tellers = city.tellers.splice(0);
+  if (!run) return;
+  const team = ctx.seats.flatMap((id): days.Member[] => {
+    const v = city.guests.get(id);
+    const here = inputs.find((i) => i.player === id)?.connected === true;
+    const name = head.players[id]?.name ?? "";
+    return v ? [{ id, name, here, arrived: v.pose !== null, has: v }] : [];
+  });
+  let news = false;
+  for (const id of tellers) {
+    const who = team.find((m) => m.id === id);
+    const much = who ? days.bank(run, who) : 0;
+    if (much === 0) continue;
+    news = true;
+    ctx.emit({ k: "banked", by: id, much });
+  }
+  const { phase } = run;
+  const what = days.step(run, city.time, team, scratch.forced);
+  scratch.forced = false;
+  if (what === "dawn") city.dawn();
+  if (run.phase === "day" && phase !== "day") {
+    // It is morning now, however late it was. Only the clock goes ahead.
+    head.later = (days.MORNING - hourAt(city.settings, city.time) + 24) % 24;
+    ctx.emit({ k: "mood", later: head.later, sky: head.sky });
+  }
+  if (news || what !== "none") ctx.emit({ k: "run", run });
 }
 
 export const game = defineRealtimeGame<
@@ -109,31 +179,38 @@ export const game = defineRealtimeGame<
   neutralControls: NEUTRAL,
   parseControls,
   parseAction(raw) {
-    if (!isBag(raw) || raw.type !== "friendly" || typeof raw.on !== "boolean") {
-      throw new GameError("Nothing to do");
+    if (isBag(raw)) {
+      const { type, on } = raw;
+      if (type === "go") return { type };
+      if ((type === "friendly" || type === "ready") && typeof on === "boolean") return { type, on };
     }
-    return { type: "friendly", on: raw.on };
+    throw new GameError("Nothing to do");
   },
 
   setup({ players, config, random }) {
     // These dice are not those of the world, so what the seed becomes is not known here.
     const settings = settingsOf(config, () => 0);
+    const { difficulty, growth, minutes, mode } = config;
+    // In the morning, and a bit later every time, so the traffic is not the same in every round.
+    const start = momentAt(settings, MORNING) + random.int(60);
+    const quota = mode === "quota";
     const head: Head = {
       map: "",
       code: "",
-      // In the morning, and a bit later every time, so the traffic is not the same in every round.
-      start: momentAt(settings, MORNING) + random.int(60),
+      start,
       friendly: config.friendly,
       later: 0,
       sky: null,
+      home: null,
+      run: quota ? days.newRun({ difficulty, growth, minutes }, start, players.length) : null,
       players: {},
     };
     for (const p of players) {
-      head.players[p.id] = { name: p.name, money: POCKET, top: null, hair: null };
+      head.players[p.id] = { name: p.name, money: quota ? 0 : POCKET, top: null, hair: null };
     }
     return head;
   },
-  createScratch: () => ({ ready: false, seats: "" }),
+  createScratch: () => ({ ready: false, seats: "", forced: false }),
 
   tick(head, scratch, inputs, ctx) {
     const city = ctx.world;
@@ -142,8 +219,9 @@ export const game = defineRealtimeGame<
       // A round that goes on from a save has its own clock already.
       if (city.time < 0) city.time = head.start;
       const start = city.time - (ctx.tick - 1) * TICK;
-      const made = { map: linkOf(city), code: city.city.code, start };
+      const made = { map: linkOf(city), code: city.city.code, start, home: { ...city.home } };
       Object.assign(head, made);
+      if (head.run) city.pocket = 0;
       ctx.emit({ k: "city", ...made });
       city.dressed = (id, top, hair) => {
         const p = head.players[id];
@@ -172,11 +250,24 @@ export const game = defineRealtimeGame<
       ctx.emit({ k: "took", at: from, keys: keys.map(String) });
     }
     for (const e of city.town.events.splice(0)) ctx.emit(e);
+    turn(head, scratch, inputs, ctx);
     city.seats = ctx.seats;
     scratch.seats = packSeats(ctx.seats.map((id) => city.seen(id)));
   },
-  action(head, _scratch, actor, { on }, ctx) {
+  action(head, scratch, actor, a, ctx) {
+    if (a.type === "ready") {
+      const { run } = head;
+      if (!run || !days.say(run, actor, a.on)) throw new GameError("Not now");
+      ctx.emit({ k: "run", run });
+      return;
+    }
     if (actor !== ctx.owner) throw new GameError("Only the owner can change this");
+    if (a.type === "go") {
+      if (!head.run || !days.canForce(head.run, ctx.world.time)) throw new GameError("Not yet");
+      scratch.forced = true;
+      return;
+    }
+    const { on } = a;
     if (head.friendly === on) return;
     head.friendly = on;
     ctx.emit({ k: "rules", friendly: on });
@@ -184,21 +275,26 @@ export const game = defineRealtimeGame<
   playerJoined(head, _scratch, { id, name }, ctx) {
     const old = head.players[id];
     const kept = ctx.world.gone.get(id);
-    const money = kept?.money ?? old?.money ?? POCKET;
+    const money = kept?.money ?? old?.money ?? ctx.world.pocket;
     head.players[id] = { name, money, top: old?.top ?? null, hair: old?.hair ?? null };
     ctx.world.join(id);
     ctx.emit({ k: "who", id, p: { name, top: old?.top ?? null, hair: old?.hair ?? null } });
   },
-  playerGone(_head, _scratch, id, ctx) {
+  playerGone(head, _scratch, id, ctx) {
     ctx.world.leave(id);
+    // Whoever leaves in the middle of a day leaves their cash behind (row 84).
+    const kept = ctx.world.gone.get(id);
+    if (head.run && kept) kept.money = 0;
     ctx.emit({ k: "left", id });
   },
-  // There is no quota yet, so a round ends only when the owner says so.
+  // Also after a missed quota everybody looks at the end for as long as they like: the owner ends the round.
   result: () => null,
   // For everybody only where the players are. What is round each of them goes with `near`.
   snapshot: (_head, scratch) => ({ p: scratch.seats }),
   applyEvent(head, e) {
-    if (e.k === "city") Object.assign(head, { map: e.map, code: e.code, start: e.start });
+    if (e.k === "city") {
+      Object.assign(head, { map: e.map, code: e.code, start: e.start, home: e.home });
+    } else if (e.k === "run") head.run = e.run;
     else if (e.k === "rules") head.friendly = e.friendly;
     else if (e.k === "mood") Object.assign(head, { later: e.later, sky: e.sky });
     else if (e.k === "who") {
@@ -261,7 +357,9 @@ export const game = defineRealtimeGame<
     },
     // A release has no cheats, so there a save goes on without what they did to the sky.
     withoutTools(head) {
-      Object.assign(head, { later: 0, sky: null });
+      head.sky = null;
+      // With days the clock was put ahead by the rules: every one of them begins in the morning.
+      if (!head.run) head.later = 0;
     },
     areaAck() {},
     areaReset(city, id) {
@@ -278,14 +376,18 @@ export const game = defineRealtimeGame<
       const [head, world] = [readHead(data.head), readWorld(data.world)];
       return { head, world: { head, world } as unknown as Json };
     },
-    meta(head) {
-      const all = Object.entries(head.players);
-      const money = all.reduce((sum, [, p]) => sum + p.money, 0);
-      return { day: 1, money, players: all.map(([id, { name }]) => ({ id, name })) };
+    meta({ players, run }) {
+      const all = Object.entries(players);
+      // What is in the bank is what counts. Who roams free has no bank and no days.
+      const money = run ? run.total : all.reduce((sum, [, p]) => sum + p.money, 0);
+      const own = { day: run?.day ?? 0, mode: MODE_NAMES[run ? "quota" : "roam"] };
+      return { ...own, money, players: all.map(([id, { name }]) => ({ id, name })) };
     },
     rejoin(saved, current) {
       const world = saved.world as unknown as { head: Head; world: SavedWorld };
       const players: Head["players"] = {};
+      /** Who sits on another seat now. */
+      const seats = new Map<string, string>();
       for (const [id, p] of Object.entries(current.players)) {
         // The same seat, or else somebody with the same name.
         const [was] =
@@ -296,8 +398,10 @@ export const game = defineRealtimeGame<
         players[id] = { ...(old ?? p), name: p.name };
         const place = was === undefined ? undefined : world.world.kept[was];
         if (place) world.world.kept[id] = place;
+        if (was !== undefined) seats.set(was, id);
       }
-      const head = { ...saved.head, players };
+      const run = saved.head.run && days.reseat(saved.head.run, seats);
+      const head = { ...saved.head, run, players };
       return {
         state: { head, world: { head, world: world.world } as unknown as Json },
         refused: [],

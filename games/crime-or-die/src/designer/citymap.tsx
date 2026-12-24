@@ -4,13 +4,14 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
-import { WAY } from "../draw/minimap";
+import { CHOP, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
 import { farText } from "../play/places";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
+import { bankDoor } from "../shops/bank";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
 
@@ -28,6 +29,17 @@ const hospitalsOf = (world: World): Pin[] =>
   world.flow.city.islands
     .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
     .map(({ x, y }) => ({ x, y, colour: [255, 255, 255], kind: "ring", name: "Hospital" }));
+
+/** And the banks you can go into. */
+const banksOn = (world: World): Pin[] =>
+  world.banks.map((u) => {
+    const [x, y] = bankDoor(u);
+    return { x, y, colour: VAULT, kind: "bank", name: u.title.name };
+  });
+
+/** And who buys cars, in the city and in the harbour. */
+const buyersOn = (world: World): Pin[] =>
+  world.dealers.all.map(({ x, y, name }) => ({ x, y, colour: CHOP, kind: "chop", name }));
 
 /** What they pointed at, and where: a friend moves on. */
 const whereIs = (world: World, { friend, x, y }: Goal): { x: number; y: number } =>
@@ -69,7 +81,7 @@ export function CityMap({
     const big = new BigMap(world.flow.city, squares);
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
-    const fixed = hospitalsOf(world);
+    const fixed = [...buyersOn(world), ...hospitalsOf(world), ...banksOn(world)];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {
@@ -85,8 +97,11 @@ export function CityMap({
       const car = carOf(world.hero);
       const dir = car ? car.dir : Math.atan2(world.hero.dy, world.hero.dx);
       if (follow.current) Object.assign(big.camera, { x, y });
-      // From far away the hospitals would only be in the way.
-      const near = big.camera.height < 3000 ? fixed : [];
+      // From far away the places would only be in the way, and so would a row of them along the edge.
+      const { x: cx, y: cy, height } = big.camera;
+      const [half, tall] = [((height / high) * wide) / 2, height / 2];
+      const inView = (p: Pin) => Math.abs(p.x - cx) < half && Math.abs(p.y - cy) < tall;
+      const near = height < 3000 ? fixed.filter(inView) : [];
       pins = [...near, ...(world.friends as Other[]).map(pinOf)];
       const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];

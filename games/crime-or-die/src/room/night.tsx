@@ -1,0 +1,236 @@
+/**
+ * The end of a day, over the whole screen: how it went, and who is ready for the next one. After a missed quota it is
+ * the end of the run. As drawn in `mockups/screen-day-end.webp` and `screen-game-over.webp`, without what does not
+ * exist yet: there is no heat, and nobody measures jumps.
+ */
+import "./night.css";
+import type { PlayerId } from "@games/game";
+import { useWorldSave } from "@games/react";
+import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import type { RoomPage } from "./page";
+import {
+  type Award,
+  best,
+  canForce,
+  highlights,
+  madeIt,
+  type Report,
+  type Run,
+  worst,
+} from "./run";
+import { dollars } from "./today";
+
+/** A dot in somebody's own colour. */
+const Dot = ({ colour }: { colour: string }) => (
+  <i className="cod-dot" style={{ background: colour }} />
+);
+
+function Panel({ title, area, children }: { title: string; area: string; children: ReactNode }) {
+  return (
+    <section style={{ gridArea: area }}>
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** What was in the bank over the day, up to the quota or past it. */
+function Line({ report: { line, quota, day } }: { report: Report }) {
+  const [wide, high] = [240, 100];
+  const top = Math.max(quota, ...line) * 1.08 || 1;
+  const y = (n: number) => high - (n / top) * high;
+  const step = wide / Math.max(1, line.length - 1);
+  const path = line.map((n, i) => `${i ? "L" : "M"}${(i * step).toFixed(1)} ${y(n).toFixed(1)}`);
+  return (
+    <figure className="cod-night-line">
+      <svg viewBox={`0 0 ${wide} ${high}`} preserveAspectRatio="none" role="img">
+        <title>{`What was in the bank over day ${day}`}</title>
+        <path className="fill" d={`${path.join("")}L${wide} ${high}L0 ${high}z`} />
+        <path className="line" d={path.join("")} />
+        <path className="quota" d={`M0 ${y(quota)}H${wide}`} />
+      </svg>
+      <figcaption>
+        <span>8:00</span>
+        <span>- - Quota</span>
+        <span>23:00</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function Awards({ list, colour }: { list: readonly Award[]; colour: (id: string) => string }) {
+  return (
+    <ul className="cod-night-awards">
+      {list.map((a) => (
+        <li key={`${a.title} ${a.id}`}>
+          <span>{a.title}</span>
+          <b style={{ color: colour(a.id) }}>
+            {a.who} <em>{a.value}</em>
+          </b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Night({
+  run,
+  page,
+  me,
+  here,
+  isOwner,
+  colour,
+  chat,
+  say,
+  go,
+  again,
+}: {
+  run: Run;
+  page: RoomPage;
+  me: PlayerId | null;
+  /** Who is connected now: the next day waits for them. */
+  here: readonly { id: PlayerId; name: string }[];
+  isOwner: boolean;
+  colour: (id: string) => string;
+  chat?: ReactNode;
+  say: (ready: boolean) => void;
+  go: () => void;
+  /** The owner: back to the lobby, for another run. */
+  again: () => void;
+}) {
+  const over = run.phase === "over";
+  const { report, day } = run;
+
+  // The page of the owner keeps the game. A run that is over can only be thrown away after this (row 95).
+  const world = useWorldSave();
+  const saved = useRef("");
+  useEffect(() => {
+    const now = `${day} ${over}`;
+    if (!world || saved.current === now) return;
+    saved.current = now;
+    void world.saveDayEnd({ ended: over }).catch(() => {});
+  }, [world, day, over]);
+
+  if (!report) return null;
+  const rows = [...report.rows].sort((a, b) => b.earned - a.earned);
+  const most = Math.max(1, ...rows.map((r) => r.earned));
+  const [proud, ashamed] = [best(rows), worst(rows)];
+  const ready = me !== null && run.yes.includes(me);
+  const wait = here.filter((p) => !run.yes.includes(p.id));
+  const made = madeIt(run);
+  const talk = chat && (
+    <Panel title="Chat" area="chat">
+      <div className="cod-night-chat">{chat}</div>
+    </Panel>
+  );
+  if (over) {
+    const days = day - 1;
+    return (
+      <div className="cod-night" data-over role="dialog" aria-label="The run is over">
+        <header>
+          <h2>Lights out</h2>
+          <p>
+            Quota missed on day {day}: {dollars(run.banked)} of {dollars(run.quota)}
+          </p>
+        </header>
+        <Panel title="Days survived" area="days">
+          <strong className="cod-night-big">{days}</strong>
+          <p>In the bank, all together</p>
+          <strong className="cod-night-sum">{dollars(run.total)}</strong>
+        </Panel>
+        <Panel title="Highlights" area="highs">
+          <ul className="cod-night-rows">
+            {highlights(run.sums).map((a) => (
+              <li key={a.id}>
+                <Dot colour={colour(a.id)} />
+                <b>{a.who}</b>
+                <span>
+                  {a.title} <em>{a.value}</em>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+        {talk}
+        <footer>
+          {isOwner ? (
+            <button type="button" onClick={again}>
+              New run
+            </button>
+          ) : (
+            <p>The owner can begin a new run</p>
+          )}
+        </footer>
+      </div>
+    );
+  }
+  return (
+    <div className="cod-night" role="dialog" aria-label={`Day ${day} is done`}>
+      <header>
+        <h2>Day {day} done</h2>
+      </header>
+      <Panel title="In the bank" area="bank">
+        <strong className="cod-night-sum">{dollars(run.banked)}</strong>
+        <p>Quota {dollars(run.quota)}</p>
+        <strong className="cod-night-made">{made ? "Made it" : "Missed"}</strong>
+        <p>The team has {dollars(run.wallet)}</p>
+      </Panel>
+      <Panel title="Over the day" area="line">
+        <Line report={report} />
+      </Panel>
+      <Panel title="Earned" area="who">
+        <ul className="cod-night-rows">
+          {rows.map((r) => (
+            <li key={r.id} style={{ "--part": r.earned / most } as CSSProperties}>
+              <Dot colour={colour(r.id)} />
+              <b>{r.name}</b>
+              <span>{dollars(r.earned)}</span>
+              <i style={{ background: colour(r.id) }} />
+            </li>
+          ))}
+        </ul>
+      </Panel>
+      {proud.length > 0 && (
+        <Panel title="Best" area="best">
+          <Awards list={proud} colour={colour} />
+        </Panel>
+      )}
+      {ashamed.length > 0 && (
+        <Panel title="Worst" area="worst">
+          <Awards list={ashamed} colour={colour} />
+        </Panel>
+      )}
+      {talk}
+      <footer>
+        <p>
+          {wait.length === 0 || (wait.length === 1 && wait[0]?.id === me)
+            ? "The city is repaired overnight. What you broke is whole again."
+            : `Waiting for ${wait
+                .filter((p) => p.id !== me)
+                .map((p) => p.name)
+                .join(", ")}`}
+        </p>
+        {isOwner && ready && wait.length > 0 && <Force run={run} page={page} go={go} />}
+        <button type="button" aria-pressed={ready} onClick={() => say(!ready)}>
+          {ready ? "Not ready" : `Ready for day ${day + 1}`}
+        </button>
+      </footer>
+    </div>
+  );
+}
+
+/** After a minute the owner does not have to wait any longer (row 84). */
+function Force({ run, page, go }: { run: Run; page: RoomPage; go: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (button.current) button.current.hidden = !canForce(run, page.now);
+    }, 500);
+    return () => clearInterval(timer);
+  }, [run, page]);
+  return (
+    <button type="button" className="cod-night-go" ref={button} hidden onClick={go}>
+      Begin without them
+    </button>
+  );
+}
