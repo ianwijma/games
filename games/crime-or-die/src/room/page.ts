@@ -210,6 +210,8 @@ export class RoomPage {
       const { every, gun } = armOf(arm);
       const part = (now - m.since) / (gun?.shot === "flame" ? 0.22 : every);
       const blow: Other["blow"] = part < 1 ? { part, side: blows % 2 === 1 ? 1 : -1 } : null;
+      // Fire hurts bit by bit, and a blow all at once.
+      if (m.shown.health - health >= 3) this.world.mess.flinch(m.shown);
       const now_ = { state, burns, shop, v, car, health, left, arm, blow, steps: m.steps };
       others.push(Object.assign(m.shown, own, high, now_));
     }

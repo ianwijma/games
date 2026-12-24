@@ -972,10 +972,16 @@ export class Mirror extends Town {
     f.pushed = this.now;
     this.send(["hit", this.refTo(b), x, y, dir % (Math.PI * 200), vx, vy, spin]);
   }
-  override runDown(w: Walker, vx: number, vy: number, by: Guest | null): boolean {
-    const counts = super.runDown(w, vx, vy, by);
+  override runDown(
+    w: Walker,
+    vx: number,
+    vy: number,
+    by: Guest | null,
+    blow: boolean | null = null,
+  ): boolean {
+    const counts = super.runDown(w, vx, vy, by, blow);
     if (w.state === "fly" && w instanceof Shown && w.own < this.shownAt) {
-      this.send(["run", w.id, vx, vy]);
+      this.send(["run", w.id, vx, vy, blow]);
       w.own = this.shownAt + 1;
     }
     return counts;
@@ -989,14 +995,21 @@ export class Mirror extends Town {
     return fell;
   }
   /** One that knocks somebody over does so at once. How many smaller ones they had, only the town knows. */
-  override punch(w: Walker, much: number, vx: number, vy: number, by: Guest | null): boolean {
+  override punch(
+    w: Walker,
+    much: number,
+    vx: number,
+    vy: number,
+    by: Guest | null,
+    hurts: boolean,
+  ): boolean {
     if (w.state === "fly" || w.state === "lie") return false;
     if (much >= 100) {
-      this.runDown(w, vx, vy, by);
+      this.runDown(w, vx, vy, by, hurts);
       return true;
     }
-    this.send(["punch", w.id, much, vx, vy]);
-    this.flash("shout", w.x, w.y);
+    this.send(["punch", w.id, much, vx, vy, hurts]);
+    this.nick(w.x, w.y, vx, vy, w.low);
     return false;
   }
   override dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {

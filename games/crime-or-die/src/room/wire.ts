@@ -141,7 +141,7 @@ export type Report =
   | ["shove", string, vx: number, vy: number]
   /** Ran into a tram, and what that did to it. */
   | ["batter", string, much: number]
-  | ["run", number, vx: number, vy: number]
+  | ["run", number, vx: number, vy: number, blow: boolean | null]
   | ["push", number, vx: number, vy: number, soft: boolean]
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
   | ["gone"]
@@ -152,7 +152,7 @@ export type Report =
   | ["mend", string]
   | ["look", Rgb | null, Rgb | null]
   | ["help", string]
-  | ["punch", number, much: number, vx: number, vy: number]
+  | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
   | ["dent" | "strike", string, much: number, vx: number, vy: number]
   | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
   | ["torch", number, dx: number, dy: number]
@@ -282,7 +282,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   pull: [text],
   shove: [text, speed, speed],
   batter: [text, (v) => num(v, 100) && v >= 0],
-  run: [handle, speed, speed],
+  run: [handle, speed, speed, (v) => v === null || flag(v)],
   push: [handle, speed, speed, flag],
   smash: [text, speed, speed],
   cart: [text, speed, speed],
@@ -295,7 +295,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   mend: [text],
   look: [paint, paint],
   help: [(v) => word(v, 80)],
-  punch: [handle, part, speed, speed],
+  punch: [handle, part, speed, speed, flag],
   dent: [text, part, speed, speed],
   strike: [(v) => word(v, 80), part, speed, speed],
   launch: [byte, at, at, (v) => num(v, 200), turn, part],

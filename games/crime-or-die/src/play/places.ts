@@ -1,0 +1,91 @@
+/**
+ * Every place of the city you can pick from a list: malls, hotels, shops by what they sell, stops. One list for
+ * all that does something with a place (row 283): now it puts you there, and later the phone leads you there or
+ * says which tram to take. No screen.
+ */
+import type { System } from "../map/index";
+import { VENDORS } from "../shops/carts";
+import { SHOP_KINDS } from "../shops/kinds";
+import { GROUPS, sortOf } from "../shops/sorts";
+import type { Dealer } from "./dealers";
+import type { World } from "./world";
+
+export interface Place {
+  /** What it is called in this list, the same for as long as the city is there. */
+  id: string;
+  name: string;
+  /** What it is, in plain words: most names are jokes. */
+  sort?: string | undefined;
+}
+export interface PlaceGroup {
+  name: string;
+  places: Place[];
+}
+
+/** Who buys stolen things in the harbour. */
+const BUYERS: readonly (readonly [Dealer, string])[] = [
+  ["export", "Export crane, for cars"],
+  ["press", "Car press, for wrecks"],
+  ["loads", "Shed for lorries and machines"],
+];
+const STOPS: readonly (readonly [System, string])[] = [
+  ["bus", "Bus"],
+  ["tram", "Tram"],
+  ["metro", "Metro"],
+  ["express", "Elevated train"],
+];
+const floors = (n: number | undefined) => `${n ?? 1} floor${n === 1 ? "" : "s"}`;
+
+/** The shops by kind, the same in every city. */
+const SHOPS: readonly PlaceGroup[] = GROUPS.map(([name, sorts]) => ({
+  name,
+  // In the order of the words, so all gun shops come before the army surplus.
+  places: sorts.flatMap((sort) =>
+    SHOP_KINDS.filter((kind) => sortOf({ kind }) === sort).map(({ id, name: own }) => {
+      return { id, name: own, sort };
+    }),
+  ),
+}));
+
+/** All of them, what you visit most at the top. Which hotels are the closest changes while they walk. */
+export function placesOf(world: Pick<World, "malls" | "hotels">): PlaceGroup[] {
+  const [guns, ...shops] = SHOPS as [PlaceGroup, ...PlaceGroup[]];
+  const list = (name: string, places: Place[]): PlaceGroup => ({ name, places });
+  const { malls, hotels } = world;
+  return [
+    list(
+      "Malls",
+      malls.map((u) => ({ id: u.key, name: u.title.name, sort: floors(u.mall?.levels) })),
+    ),
+    list(
+      "Closest hotels",
+      hotels.map((u) => ({ id: u.key, name: u.title.name, sort: floors(u.mall?.levels) })),
+    ),
+    guns,
+    list("Closest stop", [
+      ...STOPS.map(([system, name]) => ({ id: `stop-${system}`, name })),
+      { id: "airport", name: "Airport" },
+    ]),
+    list(
+      "Sell what you stole",
+      BUYERS.map(([what, name]) => ({ id: `buyer-${what}`, name })),
+    ),
+    ...shops,
+    list(
+      "Food carts",
+      VENDORS.map(({ id, name }) => ({ id, name })),
+    ),
+  ].filter((g) => g.places.length > 0);
+}
+
+/** Puts them at a place of that list. */
+export function teleport(world: World, id: string): boolean {
+  const stop = STOPS.find(([system]) => `stop-${system}` === id);
+  if (stop) return world.visitStop(stop[0]);
+  const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
+  if (buyer) return world.visitDealer(buyer[0]);
+  if (id === "airport") return world.visitAirport();
+  if (id.startsWith("cart-")) return Boolean(world.visitCart(id));
+  if (id.startsWith("mall:")) return world.visitMall(id);
+  return Boolean(world.visit(id));
+}

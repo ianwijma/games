@@ -4,7 +4,15 @@ import type { Look } from "../traffic/folk";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BLACK: Colour = [32, 28, 38];
-const HATS = new Set<Look["head"]>(["cap", "beanie", "hardhat", "helmet", "party", "chef", "sunhat"]);
+const HATS = new Set<Look["head"]>([
+  "cap",
+  "beanie",
+  "hardhat",
+  "helmet",
+  "party",
+  "chef",
+  "sunhat",
+]);
 const dark = (c: readonly number[], by: number): Colour => [
   (c[0] as number) * by,
   (c[1] as number) * by,

@@ -191,7 +191,8 @@ export const lastsFor = (e: Effect): number => (e.kind === "blast" ? 11 : 1.6);
 export type Sight =
   | { kind: "blast"; x: number; y: number; h: number; size: number }
   | { kind: "money" | "glass" | "shout"; x: number; y: number; h: number; size: number }
-  | { kind: "splash" | "topple"; x: number; y: number; h: number; vx: number; vy: number }
+  /** `nick`: a few drops, and whoever stands there flinches. */
+  | { kind: "splash" | "nick" | "topple"; x: number; y: number; h: number; vx: number; vy: number }
   | {
       kind: "shatter";
       x: number;
@@ -352,7 +353,19 @@ export class Town {
       }
     } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
     else if (s.kind === "splash") mess.splash(x, y, s.vx, s.vy);
-    else mess.topple(x, y, s.vx, s.vy);
+    else if (s.kind === "nick") {
+      mess.nick(x, y, s.vx, s.vy);
+      // Whoever stands there, also on the page of somebody who only looks on.
+      let [who, least] = [null as Walker | null, 1.2];
+      for (const w of this.flow.people.walkers) {
+        const far = Math.hypot(w.x - x, w.y - y);
+        if (far < least && Math.abs(w.low - h) < 1) [who, least] = [w, far];
+      }
+      if (who) {
+        mess.flinch(who);
+        this.dolls.flinch(who, who.x, who.y, who.low, who.dx, who.dy, s.vx, s.vy);
+      }
+    } else mess.topple(x, y, s.vx, s.vy);
     mess.floor = before;
   }
   /** A small one. */
@@ -992,10 +1005,13 @@ export class Town {
     }
   }
 
-  /** Somebody on foot is hit by a car. True when it counts, and then it pays. */
-  runDown(w: Walker, vx: number, vy: number, by: Guest | null): boolean {
+  /**
+   * Somebody on foot is hit by a car, or knocked out. True when it counts, and then it pays. `blow`: it was no
+   * car, and whether they need an ambulance.
+   */
+  runDown(w: Walker, vx: number, vy: number, by: Guest | null, blow: boolean | null = null) {
     const stood = w.state !== "fly" && w.state !== "lie";
-    const counts = this.flow.people.hit(w, vx, vy);
+    const counts = this.flow.people.hit(w, vx, vy, false, blow);
     if (stood && w.state === "fly") this.splash(w.x, w.y, vx, vy, w.low);
     if (counts) this.earn(by, 25, w.x, w.y);
     return counts;
@@ -1008,21 +1024,26 @@ export class Town {
     this.splash(w.x, w.y, vx, vy, w.low);
     return true;
   }
-  /** A blow with a fist or a bat, `much` of the 100 somebody can take. True when they go down. */
-  punch(w: Walker, much: number, vx: number, vy: number, by: Guest | null): boolean {
+  /** A blow or a bullet, `much` of the 100 somebody can take. True when they go down. */
+  punch(w: Walker, much: number, vx: number, vy: number, by: Guest | null, hurts: boolean) {
     if (w.state === "fly" || w.state === "lie") return false;
     // Who was left alone for a while has forgotten the last one.
     if (this.now - w.struck > FORGETS) w.bruises = 0;
     [w.bruises, w.struck] = [w.bruises + much, this.now];
     if (w.bruises >= 100) {
       w.bruises = 0;
-      this.runDown(w, vx, vy, by);
+      this.runDown(w, vx, vy, by, hurts);
       return true;
     }
     const v = Math.hypot(vx, vy) || 1;
     this.flow.people.stagger(w, vx / v, vy / v, DAZED);
-    this.flash("shout", w.x, w.y);
+    this.nick(w.x, w.y, vx, vy, w.low);
     return false;
+  }
+  /** A blow lands on somebody who stays up: they shout, flinch and bleed a little. */
+  nick(x: number, y: number, vx: number, vy: number, h: number) {
+    this.flash("shout", x, y);
+    this.show({ kind: "nick", x, y, h, vx, vy });
   }
   /** Somebody beats a car. Enough of it and it burns. */
   dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
@@ -1060,10 +1081,10 @@ export class Town {
       if (until > this.now) continue;
       this.torched.delete(w);
       if (!this.mess.burns(w) || !this.flow.people.walkers.includes(w)) continue;
-      // On the way they were going, hard enough for an ambulance.
+      // On the way they were going.
       const v = Math.hypot(w.vx, w.vy);
       const [ux, uy] = v > 0.2 ? [w.vx / v, w.vy / v] : [w.dx, w.dy];
-      this.runDown(w, ux * 6, uy * 6, by);
+      this.runDown(w, ux * 3, uy * 3, by, true);
     }
   }
   /** A tree begins to burn. */

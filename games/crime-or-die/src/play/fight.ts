@@ -290,7 +290,7 @@ export class Fight {
       const [vx, vy] = [Math.cos(way) * arm.push, Math.sin(way) * arm.push];
       const much = (each: number) => Math.min(100, each * n);
       if (stop.walker) town.dolls.because(stop.walker, "shot");
-      if (stop.walker) town.punch(stop.walker, much(arm.people), vx, vy, me);
+      if (stop.walker) town.punch(stop.walker, much(arm.people), vx, vy, me, arm.hurts);
       else if (stop.friend) {
         town.strike(stop.friend.id, much(arm.player), vx, vy);
         town.flash("shout", stop.friend.x, stop.friend.y);
@@ -373,7 +373,7 @@ export class Fight {
     const standing = flow.people.walkers.filter((w) => w.state !== "fly" && w.state !== "lie");
     const folk = among(standing, (w) => w.low);
     for (const w of folk) town.dolls.because(w, "blow");
-    for (const w of folk) town.punch(w, arm.people, vx, vy, me);
+    for (const w of folk) town.punch(w, arm.people, vx, vy, me, arm.hurts);
     const mates = among(this.mates, (f) => f.h);
     for (const f of mates) {
       town.strike(f.id, arm.player, vx, vy);
@@ -445,6 +445,7 @@ export class Fight {
       hero.down = 0.7;
     } else [hero.x, hero.y] = [hero.x + vx * 0.04, hero.y + vy * 0.04];
     me.shake = Math.max(me.shake, 0.2);
+    me.mess.flinch(hero);
     me.town.splash(hero.x, hero.y, vx * 0.4, vy * 0.4, hero.h);
     me.hurt(much);
   }

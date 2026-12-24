@@ -782,12 +782,13 @@ export class People {
 
   /**
    * A car hit them. They fly in an arc and slide on. After a soft hit they get up a bit later, after a hard
-   * one they stay down. Says whether it counts.
+   * one they stay down. Says whether it counts. `blow`: it was somebody, not a car. Then they fall however slow
+   * it was, and this says whether they stay down.
    */
-  hit(w: Walker, vx: number, vy: number, soft = false): boolean {
+  hit(w: Walker, vx: number, vy: number, soft = false, blow: boolean | null = null): boolean {
     const v = Math.hypot(vx, vy);
-    if (w.state === "fly" || w.state === "lie" || v < 3) return false;
-    w.hurt = v >= HARD && !soft;
+    if (w.state === "fly" || w.state === "lie" || (blow === null && v < 3)) return false;
+    w.hurt = blow ?? (v >= HARD && !soft);
     if (w.crossing) this.flow.junctions.leave(w, w.crossing);
     [w.crossing, w.zebra] = [null, null];
     // Never further than about 25 metres, or they are off the screen.

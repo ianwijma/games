@@ -51,6 +51,8 @@ interface Spot {
 
 export interface Limp {
   readonly doll: Doll;
+  /** In which step it looks round: see `LOOKS`. */
+  readonly turn: number;
   /** How much they bleed, from 0 to 1. Every hard blow makes it more. */
   open: number;
   hurt: boolean;
@@ -71,6 +73,7 @@ export class Dolls {
   private readonly causes = new Map<object, { cause: Cause; at: number }>();
   private tick = 0;
   private thrown = 0;
+  private made = 0;
   /** How many moved in the last step. */
   awake = 0;
 
@@ -94,7 +97,16 @@ export class Dolls {
   }
 
   /** A blow goes through somebody who stays on their feet: the head snaps back and the arms swing. */
-  flinch(who: object, x: number, y: number, h: number, dx: number, dy: number, vx: number, vy: number) {
+  flinch(
+    who: object,
+    x: number,
+    y: number,
+    h: number,
+    dx: number,
+    dy: number,
+    vx: number,
+    vy: number,
+  ) {
     const old = this.all.get(who);
     if (old && old.doll.mode !== "flinch") return;
     const b = old ?? this.take(who);
@@ -188,7 +200,17 @@ export class Dolls {
     this.awake++;
     const b: Limp = {
       doll: this.spare.pop() ?? new Doll(),
-      ...{ open: 0, hurt: false, seen: this.tick, spotted: 0, smacked: 0, crushed: 0, tx: 0, ty: 0 },
+      turn: this.made++,
+      ...{
+        open: 0,
+        hurt: false,
+        seen: this.tick,
+        spotted: 0,
+        smacked: 0,
+        crushed: 0,
+        tx: 0,
+        ty: 0,
+      },
     };
     this.all.set(who, b);
     return b;
@@ -261,7 +283,7 @@ export class Dolls {
   }
 
   /** What stands round it, and the floor below it. */
-  private look({ doll }: Limp) {
+  private look({ doll, turn }: Limp) {
     const { town } = this;
     const { floor, boxes, root } = doll;
     const high = doll.z;
@@ -272,7 +294,8 @@ export class Dolls {
       const steep = Math.hypot(f.gx, f.gy) > 1.2;
       [floor.gx, floor.gy] = steep ? [0, 0] : [f.gx, f.gy];
     }
-    if ((this.tick + this.all.size) % LOOKS !== 0 && doll.age > STEP * 2) {
+    // Not all of them in the same step, or that one would take five times as long.
+    if ((this.tick + turn) % LOOKS !== 0 && doll.age > STEP * 1.5) {
       // A car drives on.
       for (let k = 0; k < doll.count * BOX; k += BOX) {
         boxes[k] = (boxes[k] as number) + (boxes[k + 8] as number) * STEP;
@@ -390,6 +413,6 @@ export class Dolls {
     const { p, x, y } = b.doll;
     // Who only fell over has a bump on the head. Who is hurt lies in it.
     if (!b.hurt) return { x: p[0] as number, y: p[1] as number, size: 0.16 + b.open * 0.3 };
-    return { x, y, size: 0.7 + b.open * 0.6 };
+    return { x, y, size: 1 + b.open * 0.5 };
   }
 }

@@ -148,7 +148,8 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
       const high = t.wall + t.long / 2;
       const z: [number, number] = t.grows ? [high - t.long * k, high] : [t.wall - a, t.wall + a];
       s.at(t.x, t.y, t.dx, t.dy, t.h).box([-0.04, 0.05], [-b, b], z, c);
-      if (!t.grows) s.box([-0.04, 0.05], [-b * 1.4, b * 1.4], [t.wall - a * 0.6, t.wall + a * 0.5], c);
+      if (!t.grows)
+        s.box([-0.04, 0.05], [-b * 1.4, b * 1.4], [t.wall - a * 0.6, t.wall + a * 0.5], c);
       continue;
     }
     s.at(t.x, t.y, t.dx, t.dy, t.h).box([-a, a], [-b, b], [0.03, 0.05], c);
@@ -339,7 +340,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const part = world.climbPart;
   const { armed, blow, arm } = world.fight;
   const hits = blow && { part: blow.t / arm.every, side: blow.side };
-  const own: Pose = { ...pose, z, clock, state, arm: hero.swims ? 0 : armed, blow: hits };
+  const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch: world.mess.flinching(hero) };
+  const own: Pose = { ...pose, z, clock, state, ...hands };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   const doll = world.town.dolls.of(hero);
   if (doll) {
@@ -479,7 +481,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
       continue;
     }
     const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
-    const hands = { arm: o.arm, blow: o.blow };
+    const hands = { arm: o.arm, blow: o.blow, flinch: world.mess.flinching(o) };
     const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock, ...hands };
     const state = standOf(o);
     /** Up and down a bit, so it stands out. */

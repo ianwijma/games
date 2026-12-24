@@ -388,7 +388,8 @@ export class Doll {
       const what = boxes[b + 10] as number;
       const [mx, my] = [this.x - bx, this.y - by];
       // Nothing of a body is further than this from its middle.
-      if (Math.abs(mx * c + my * s) > half + 1.4 || Math.abs(my * c - mx * s) > wide + 1.4) continue;
+      if (Math.abs(mx * c + my * s) > half + 1.4 || Math.abs(my * c - mx * s) > wide + 1.4)
+        continue;
       for (let i = 0, k = 0; i < PARTS; i++, k += 3) {
         const [x, y, z] = [p[k] as number, p[k + 1] as number, p[k + 2] as number];
         const r = ROUND[i] as number;

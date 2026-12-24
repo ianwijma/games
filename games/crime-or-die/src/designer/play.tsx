@@ -2,16 +2,14 @@
 import { type MouseEvent, memo, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
-import type { System } from "../map/index";
 import { armOf, type Gear } from "../play/arms";
-import type { Dealer } from "../play/dealers";
+import { placesOf, teleport } from "../play/places";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
 import { carOf } from "../play/town";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
-import { VENDORS } from "../shops/carts";
-import { type Goods, SHOP_KINDS } from "../shops/kinds";
+import type { Goods } from "../shops/kinds";
 import { HitButton, type Strike } from "./hit";
 import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
 import { Ammo, WeaponWheel } from "./wheel";
@@ -89,20 +87,6 @@ const FOUND: Record<Find, string> = {
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
 };
 
-/** Who buys stolen things in the harbour. */
-const BUYERS: [Dealer, string][] = [
-  ["export", "Export crane, for cars"],
-  ["press", "Car press, for wrecks"],
-  ["loads", "Shed for lorries and machines"],
-];
-/** The stops you can go to at once, to try them. */
-const STOPS: [System, string][] = [
-  ["bus", "Bus"],
-  ["tram", "Tram"],
-  ["metro", "Metro"],
-  ["express", "Elevated train"],
-];
-
 /** "now", "40 s", "3 min". */
 const waitText = (seconds: number) =>
   seconds < 1
@@ -141,70 +125,30 @@ function rideOf(world: World, view: CityView): Seen["ride"] {
  */
 const GoTo = memo(function GoTo({ world }: { world: World }) {
   // Which hotel is the closest changes while they walk.
-  const [hotels, setHotels] = useState(() => world.hotels);
-  const look = () => setHotels(world.hotels);
+  const [groups, setGroups] = useState(() => placesOf(world));
+  const look = () => setGroups(placesOf(world));
   return (
     <select
-      aria-label="Go to a shop or a stop"
+      aria-label="Go to a place"
       value=""
       onPointerDown={look}
       onFocus={look}
       onChange={(e) => {
-        const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
-        const buyer = BUYERS.find(([what]) => `buyer-${what}` === e.target.value);
-        if (stop) world.visitStop(stop[0]);
-        else if (buyer) world.visitDealer(buyer[0]);
-        else if (e.target.value === "airport") world.visitAirport();
-        else if (e.target.value.startsWith("cart-")) world.visitCart(e.target.value);
-        else if (e.target.value.startsWith("mall:")) world.visitMall(e.target.value);
-        else world.visit(e.target.value);
+        teleport(world, e.target.value);
         e.target.blur();
       }}
     >
       <option value="">Go to</option>
-      <optgroup label="Closest stop">
-        {STOPS.map(([system, label]) => (
-          <option key={system} value={`stop-${system}`}>
-            {label}
-          </option>
-        ))}
-      </optgroup>
-      <option value="airport">Closest airport</option>{" "}
-      <optgroup label="Sell what you stole">
-        {BUYERS.map(([what, label]) => (
-          <option key={what} value={`buyer-${what}`}>
-            {label}
-          </option>
-        ))}
-      </optgroup>
-      <optgroup label="Malls">
-        {world.malls.map((u) => (
-          <option key={u.key} value={u.key}>
-            {u.title.name} ({u.mall?.levels} floor{u.mall?.levels === 1 ? "" : "s"})
-          </option>
-        ))}
-      </optgroup>
-      <optgroup label="Closest hotel">
-        {hotels.map((u) => (
-          <option key={u.key} value={u.key}>
-            {u.title.name} ({u.mall?.levels} floors)
-          </option>
-        ))}
-      </optgroup>
-      <optgroup label="Food carts">
-        {VENDORS.map((v) => (
-          <option key={v.id} value={v.id}>
-            {v.name}
-          </option>
-        ))}
-      </optgroup>
-      <optgroup label="Shops">
-        {SHOP_KINDS.map((k) => (
-          <option key={k.id} value={k.id}>
-            {k.name}
-          </option>
-        ))}
-      </optgroup>
+      {groups.map(({ name, places }) => (
+        <optgroup key={name} label={name}>
+          {places.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+              {p.sort && ` (${p.sort})`}
+            </option>
+          ))}
+        </optgroup>
+      ))}
     </select>
   );
 });

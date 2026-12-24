@@ -60,6 +60,8 @@ interface Spot {
 /** Seconds a stain stays, a piece lies there, and that piece burns. */
 export const [STAIN_LIFE, WRECK_LIFE, WRECK_BURNS] = [45, 16, 7];
 const [MOST_STAINS, MOST_BITS] = [320, 130];
+/** Seconds somebody flinches after a blow. */
+export const FLINCH = 0.34;
 /** Metres of trail wheels leave once they are wet, and metres between two marks. */
 const [TRAIL, EVERY] = [16, 0.55];
 
@@ -125,9 +127,14 @@ export class Mess {
   }
   /** Somebody slides on: one piece of the trail, as long as the way they went. */
   drag(x: number, y: number, ex: number, ey: number, wide: number, h: number) {
-    const long = Math.hypot(ex, ey) || 1;
-    const own = wide * (0.75 + this.roll() * 0.5);
-    this.stain({ x, y, dx: ex / long, dy: ey / long, long: Math.min(0.98, long), wide: own }, h);
+    const far = Math.hypot(ex, ey) || 1;
+    const [dx, dy] = [ex / far, ey / far];
+    // They roll as much as they slide, so it has holes and is never a straight line.
+    if (this.roll() < 0.3) return;
+    const off = (this.roll() - 0.5) * 0.34;
+    const own = { x: x - dy * off, y: y + dx * off, dx, dy };
+    const long = Math.min(0.98, far * (0.6 + this.roll() * 0.6));
+    this.stain({ ...own, long, wide: wide * (0.45 + this.roll() * 0.7) }, h);
   }
   /** Against a wall: a splat on it that runs down, and some on the street before it. `nx, ny`: away from it. */
   smack(x: number, y: number, z: number, nx: number, ny: number, much: number, h: number) {
@@ -156,6 +163,32 @@ export class Mess {
       this.bit({ kind: "blood", ...own, vz: 0.8 + this.roll() * (1 + much * 2), size });
     }
     this.floor = before;
+  }
+
+  /** A few drops, from a blow that does not knock them over. Just enough to see that it landed. */
+  nick(x: number, y: number, vx: number, vy: number) {
+    const v = Math.hypot(vx, vy) || 1;
+    for (let k = 0; k < 4; k++) {
+      const [on, aside] = [0.6 + this.roll() * 1.4, (this.roll() - 0.5) * 2.4];
+      const [ux, uy] = [vx / v, vy / v];
+      this.bit({
+        ...{ kind: "blood" as const, x, y, z: 1.35 },
+        ...{ vx: ux * on - uy * aside, vy: uy * on + ux * aside, vz: 0.8 + this.roll() * 1.2 },
+        size: 0.06 + this.roll() * 0.05,
+      });
+    }
+  }
+  /** Who was hit just now, and when. */
+  private readonly winces = new Map<object, number>();
+  /** Somebody flinches: for people on the street, in a shop, and whoever plays. */
+  flinch(who: object) {
+    if (this.winces.size > 60) this.winces.clear();
+    this.winces.set(who, this.now);
+  }
+  /** How much they flinch now: from 1 right after the blow to 0. */
+  flinching(who: object): number {
+    const t = this.now - (this.winces.get(who) ?? Number.NEGATIVE_INFINITY);
+    return t < FLINCH ? 1 - t / FLINCH : 0;
   }
 
   /**
