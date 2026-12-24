@@ -31,7 +31,29 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm run typecheck
-      # Crime or Die builds whole cities on every core. Next to it the tests that measure time fail.
       - run: npm test -- --filter='!@games/crime-or-die'
-      - run: npm test -- --filter=@games/crime-or-die
       - run: npm run build
+
+  # Crime or Die builds whole cities on every core. That takes longer than all the rest together, and
+  # next to it the tests that measure time fail. So it has machines of its own: one for the biggest
+  # file, and one for everything but that file, so a new test is always in one of the two.
+  crime-or-die:
+    name: crime-or-die (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: map
+            tests: src/map/map.test.ts
+          - part: rest
+            tests: --exclude src/map/map.test.ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -w @games/crime-or-die -- ${{ matrix.tests }}
