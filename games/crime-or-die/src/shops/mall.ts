@@ -380,7 +380,8 @@ export function mallRoom(unit: Unit): Room {
             b1: rect.b1 - r.b0,
           }
         : { ...r, a0: rect.a0 + r.a0, a1: rect.a0 + r.a1, b0: rect.b0 + r.b0, b1: rect.b0 + r.b1 };
-    room.walls.push(...own.walls.map(lay));
+    // Every pane has its own name on this floor.
+    room.walls.push(...own.walls.map((w) => lay(w.glass ? { ...w, glass: `${n}-${w.glass}` } : w)));
     room.counters.push(...own.counters.map(lay), ...(own.belt?.cells ?? []).map(lay));
     for (const t of own.tills) {
       room.tills.push({ ...lay(t), pay: at(t.pay), serve: at(t.serve), of: shop });

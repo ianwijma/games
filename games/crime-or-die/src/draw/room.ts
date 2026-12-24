@@ -1,5 +1,6 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. */
 import { DESIGNS } from "../map/index";
+import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { type Belt, onBelt } from "../shops/belt";
 import type { Lock } from "../shops/hotel";
@@ -8,6 +9,7 @@ import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/la
 import { type Halls, LIFT, type Lift } from "../shops/mall";
 import { onMapOf, type Unit } from "../shops/units";
 import { flames } from "./blast";
+import { drawDoll } from "./doll";
 import { drawPerson } from "./folk";
 import { drawThing, MOVES } from "./shopthings";
 import { dotsOf } from "./signs";
@@ -254,36 +256,10 @@ function paint(s: Solids, unit: Unit, room: Room) {
   const wall = by(kind.wall, 1);
   const cap = by(kind.wall, 1.25);
   for (const w of room.walls) {
-    if (w.b1 <= WALL + 0.01) continue;
-    const glass =
-      (unit.corner?.left && w.a1 <= WALL + 0.01) ||
-      (unit.corner?.right && w.a0 >= wide - WALL - 0.01);
-    if (glass) {
-      // At a corner the side is a shop window too, with a post now and then.
-      box(w, [0, 0.8], wall);
-      const mid = (w.a0 + w.a1) / 2;
-      box({ ...w, a0: mid - 0.05, a1: mid + 0.05 }, [0.8, 0.9], [176, 222, 236], PATTERN.light);
-      const posts = Math.max(1, Math.round((w.b1 - w.b0) / 3.5));
-      for (let k = 0; k <= posts; k++) {
-        const b = w.b0 + ((w.b1 - w.b0 - 0.2) * k) / posts;
-        box({ ...w, b0: b, b1: b + 0.2 }, [0, HIGH], cap);
-      }
-      continue;
-    }
+    // What is glass can break, so that is drawn with what moves: see `panes`.
+    if (w.glass) continue;
     box(w, [0, HIGH], wall);
     box(grow(w, -0.07), [HIGH, HIGH + 0.03], cap);
-  }
-  // The street side is glass on a low wall, so you see who comes.
-  const glass = [
-    [0, door - half],
-    [door + half, wide],
-  ] as const;
-  for (const [a0, a1] of room.open ? [] : glass) {
-    box({ a0, a1, b0: 0, b1: WALL }, [0, 0.8], wall);
-    box({ a0, a1, b0: 0.1, b1: 0.2 }, [0.8, 0.9], [176, 222, 236], PATTERN.light);
-    for (const a of [a0, a1 - 0.2]) {
-      box({ a0: a, a1: a + 0.2, b0: 0, b1: WALL }, [0, HIGH], cap);
-    }
   }
 
   // Counters, with a light top and the till on it.
@@ -465,6 +441,76 @@ function steps(s: Solids, u: Unit, l: Lift, clock: number) {
   }
 }
 
+const PANE: Colour = [176, 222, 236];
+/** Pieces of glass that stay: along the frame of a broken pane, and on the floor on both sides of it. */
+function shards(s: Solids, x: number, y: number, dx: number, dy: number, long: number, z: number) {
+  const o = s.at(x, y, dx, dy, z);
+  const dice = (k: number) => {
+    const v = Math.sin(x * 12.9 + y * 78.2 + k * 37.7) * 43758.5;
+    return v - Math.floor(v);
+  };
+  const count = Math.round(long * 7);
+  for (let k = 0; k < count; k++) {
+    const a = (dice(k) - 0.5) * long;
+    const b = (dice(k + 50) - 0.5) * 2.3;
+    const r = 0.04 + dice(k + 99) * 0.09;
+    const c: Colour = dice(k + 150) < 0.4 ? [226, 246, 252] : [150, 196, 212];
+    o.box([a - r, a + r], [b - r * 0.7, b + r * 0.7], [0.05, 0.08], c);
+  }
+}
+/** The windows of the shops: glass on a low wall, so you see who comes, or what is left of it. */
+function panes(s: Solids, inside: Inside, seen: (x: number, y: number) => boolean) {
+  const { unit: u, room } = inside;
+  for (const w of room.walls) {
+    if (!w.glass) continue;
+    const [x, y] = onMapOf(u, (w.a0 + w.a1) / 2, (w.b0 + w.b1) / 2);
+    if (!seen(x, y)) continue;
+    const flat = w.a1 - w.a0 > w.b1 - w.b0;
+    const [dx, dy] = flat ? [u.ux, u.uy] : [-u.uy, u.ux];
+    const long = flat ? w.a1 - w.a0 : w.b1 - w.b0;
+    const [half, thick] = [long / 2, (flat ? w.b1 - w.b0 : w.a1 - w.a0) / 2];
+    const tone = w.tone ?? u.kind.wall;
+    const o = s.at(x, y, dx, dy);
+    // The posts on both sides of it stay.
+    for (const a of [-half, half - 0.12])
+      o.box([a, a + 0.12], [-thick, thick], [0, HIGH], by(tone, 1.25));
+    if (!inside.isBroken(w)) {
+      o.box([-half, half], [-thick, thick], [0, 0.8], by(tone, 1));
+      o.box([-half, half], [-0.05, 0.05], [0.8, 0.9], PANE, PATTERN.light);
+      continue;
+    }
+    // A step to get over, with teeth of glass in it.
+    o.box([-half, half], [-thick, thick], [0, 0.14], by(tone, 0.8));
+    for (let a = -half + 0.2; a < half - 0.2; a += 0.34) {
+      const high = 0.16 + Math.abs(Math.sin(a * 9 + x)) * 0.22;
+      o.box([a - 0.05, a + 0.05], [-0.03, 0.03], [0.14, high], PANE, PATTERN.light);
+    }
+    shards(s, x, y, dx, dy, long, 0);
+  }
+}
+/** The same from the street: a dark hole in the front of the building. The rest of it is not there then. */
+export function drawHoles(s: Solids, inside: Inside) {
+  const { unit: u, room } = inside;
+  if (u.mall) return;
+  for (const w of room.walls) {
+    if (!inside.isBroken(w)) continue;
+    const flat = w.a1 - w.a0 > w.b1 - w.b0;
+    // The spot on the outside of that wall.
+    const out = flat ? [(w.a0 + w.a1) / 2, 0] : [w.a0 < 1 ? 0 : room.wide, (w.b0 + w.b1) / 2];
+    const [x, y] = onMapOf(u, out[0] as number, out[1] as number);
+    const [dx, dy] = flat ? [u.ux, u.uy] : [-u.uy, u.ux];
+    const half = (flat ? w.a1 - w.a0 : w.b1 - w.b0) / 2;
+    const o = s.at(x, y, dx, dy);
+    o.box([-half, half], [-0.16, 0.16], [0.15, 2.3], [20, 17, 28]);
+    for (let a = -half + 0.15; a < half; a += 0.3) {
+      const high = 0.2 + Math.abs(Math.sin(a * 9 + x)) * 0.35;
+      o.box([a - 0.06, a + 0.06], [-0.2, 0.2], [0.15, 0.15 + high], PANE);
+      o.box([a - 0.05, a + 0.05], [-0.2, 0.2], [2.3 - high, 2.3], PANE);
+    }
+    shards(s, x, y, dx, dy, half * 2, 0.02);
+  }
+}
+
 /** What moves: the people, and things like televisions and a toy train. */
 export function drawInside(
   s: Solids,
@@ -474,6 +520,7 @@ export function drawInside(
   seen: (x: number, y: number) => boolean,
   /** For who was hit just now. */
   mess: Mess | null = null,
+  dolls: Dolls | null = null,
 ) {
   const { unit, room } = inside;
   const moving = (u: Unit, things: readonly Placed[]) => {
@@ -494,13 +541,17 @@ export function drawInside(
     moving(unit, room.things);
     if (room.belt) plates(s, unit, room.belt, clock);
   }
+  panes(s, inside, seen);
   for (const p of inside.people) {
     const [x, y] = inside.toMap(p.a, p.b);
     if (!seen(x, y)) continue;
     const [dx, dy] = inside.wayOnMap(p.da, p.db);
     const state = p.down > 0 ? "lie" : p.v > 2.5 ? "run" : p.v > 0.1 ? "walk" : "stand";
     const pose = { x, y, dx, dy, z: 0.05, steps: p.steps, pace: p.v, state, clock } as const;
-    drawPerson(s, p.look, { ...pose, out: p.down > 5, flinch: mess?.flinching(p) ?? 0 });
+    const doll = dolls?.of(p);
+    // Stars for who gets up again soon.
+    if (doll) drawDoll(s, p.look, doll, false, doll.asleep && p.down <= 5 ? clock : null);
+    else drawPerson(s, p.look, { ...pose, out: p.down > 5, flinch: mess?.flinching(p) ?? 0 });
     if (p.burns > 0) flames(s.at(x, y, 1, 0), 0.3, 0.7, clock);
   }
 }

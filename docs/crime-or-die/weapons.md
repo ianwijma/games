@@ -37,16 +37,16 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 
 All numbers are a first guess, to be tuned by playing. They are together in `play/health.ts`.
 
-| What hurts                           | How much, of 100                                        |
-| ------------------------------------ | ------------------------------------------------------- |
-| A car hits you on foot               | 45 at 50 km/h, the end at 100 km/h                      |
-| Something explodes                   | 95 right beside it, 5 at the edge, and you burn for 5 s |
-| Your own car explodes with you in it | 120: only armour gets you through                       |
-| Burning                              | 5 a second. Water puts you out                          |
-| Falling                              | Nothing up to 2.5 m, the end from about 13 m            |
-| Jumping out of a car, or flying off  | 16 at 50 km/h                                           |
-| Your car runs into something         | From about 32 km/h, 40 at 90 km/h                       |
-| Barbed wire                          | 4                                                       |
+| What hurts                           | How much, of 100                                                  |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| A car hits you on foot               | 45 at 50 km/h, the end at 100 km/h                                |
+| Something explodes                   | 95 right beside it, 5 at the edge, and you burn for 5 s           |
+| Your own car explodes with you in it | 120: only armour gets you through                                 |
+| Burning                              | 5 a second. Water puts you out                                    |
+| Falling                              | Nothing up to 2.5 m, the end from about 13 m                      |
+| Jumping out of a car, or flying off  | Nothing in the air. Then by what you hit: [ragdolls](ragdolls.md) |
+| Your car runs into something         | From about 32 km/h, 40 at 90 km/h                                 |
+| Barbed wire                          | 4                                                                 |
 
 | What helps                      | How much                                                          |
 | ------------------------------- | ----------------------------------------------------------------- |
@@ -141,7 +141,32 @@ What flies and what burns on the street is in `play/shells.ts`.
 - **A rocket right beside you** takes 95 of 100. It pays nothing itself, only for the cars that explode after it.
 - **On a desktop** a molotov lands where the mouse is. On a phone it lands on who you aim at, or at the end.
 - **Water** from a fire engine puts the fire on the street out.
-- **Grenades** are not there: a molotov and a grenade are one weapon in the design (row 65), and this one burns.
+
+**Grenades** are a ninth weapon, asked for on 2026-12-25. Before, a molotov and a grenade were one (row 65).
+
+| Grenade          | How it works                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| In the gun shop  | $150 for 3. You carry 12 at most                                                   |
+| Reaches          | 16 m, thrown in an arc like a molotov                                              |
+| Lies there first | 1.2 seconds, with a red light that blinks faster and faster. Time to run           |
+| What it does     | Blows up all within 3.4 m, and throws over all within 7.5 m. Smaller than a rocket |
+
+## Shop windows, as built
+
+Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, and each breaks by itself.
+
+| What breaks one                          | Where                                        |
+| ---------------------------------------- | -------------------------------------------- |
+| Fists, the bat and bullets               | In malls and shops, and from the street      |
+| A rocket, a grenade, a car that blows up | All panes within three quarters of the blast |
+| A car that drives into it                | On the street, from about 15 km/h            |
+
+- **Through a broken one** you walk and shoot. So a shop on the street has a second way in.
+- **Everybody sees it**, also who joins later. It is in the save, and nothing repairs it yet.
+- **The people in the shop** run away from it. They never use the hole themselves.
+- **From the street** a bullet breaks the window, but does not hit who is in the shop.
+- **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
+- The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
 
 ## People hit back, as built
 
@@ -234,6 +259,7 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 | Armour          | 11%       | Full armour                  |
 | A pistol        | 7%        | Yours, with a box of bullets |
 | Molotovs        | 6%        | Three of them                |
+| Grenades        | 5%        | Three of them                |
 | A shotgun       | 4%        | The same as a pistol         |
 | An SMG          | 3%        | The same as a pistol         |
 | A flamethrower  | 1%        | With a can of fuel           |

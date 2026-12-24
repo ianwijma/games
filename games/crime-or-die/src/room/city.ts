@@ -10,7 +10,8 @@
 import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type Box, hang, STEP, speedOf } from "../drive/car";
+import { type Box, hang, harm, STEP, speedOf } from "../drive/car";
+import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
 import {
@@ -18,6 +19,7 @@ import {
   ARMS_INSIDE,
   armOf,
   type Gear,
+  isThrown,
   NONE,
   numberOfArm,
   START,
@@ -74,6 +76,10 @@ const SEAT = 6;
 const SILENT = 1;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
+/** Metres that a car somebody hits can be somewhere else on their page, and the most seconds that takes back. */
+const [BELIEVED, MOST_LATE] = [14, 0.6];
+/** Metres from somebody to a shop window they break: as far as a rocket goes, and the blast after it. */
+const PANES = 55;
 /** Seconds that news from a slow phone can be on its way. */
 const LATE = 0.5;
 /** Seconds after a blow of a friend in which it is their fault that somebody goes down. */
@@ -223,6 +229,11 @@ class OpenTown extends Town {
   protected override refOf(b: Body): string {
     return `b:${this.handle(b)}`;
   }
+  /** Lets one car move on by itself for the time that the news about it took to get here. */
+  catchUp(car: Loose, seconds: number) {
+    const steps = Math.round(Math.min(MOST_LATE, Math.max(0, seconds)) / STEP);
+    for (let k = 0; k < steps && this.loose.includes(car); k++) this.roll(car);
+  }
   /** The shop they are in, or 0. */
   where = 0;
   override show(s: Sight, car?: Loose, of?: Guest) {
@@ -242,6 +253,8 @@ class OpenTown extends Town {
     const id = by instanceof Visitor ? by.id : "";
     this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y) });
   }
+  /** No sparks for nobody. */
+  protected override grinds() {}
   /** Nobody looks here. Only who burns counts. */
   protected override dirty() {
     this.mess.now += STEP;
@@ -471,7 +484,7 @@ export class LiveCity {
     if (!p) return;
     // A bottle makes no sound until it breaks.
     const { gun } = armOf(p.arm);
-    const loud = gun !== undefined && gun.shot !== "molotov";
+    const loud = gun !== undefined && !isThrown(gun);
     // Nor does anybody on the street hear what goes on in a shop.
     if (loud && v.pose && v.pose.blows !== p.blows && p.shop === 0) this.town.bang(p.x, p.y);
     const fell = p.state === "down" && v.pose?.state !== "down";
@@ -608,10 +621,34 @@ export class LiveCity {
         if (!car || !target || target === car) return;
         // For a moment their car is where it was when they hit it.
         const { x, y, dir, vx, vy, spin, damage } = car;
-        const [, , ax, ay, adir, avx, avy, aspin] = r;
+        const [, , ax, ay, adir, avx, avy, aspin, when, ...other] = r;
         Object.assign(car, { x: ax, y: ay, dir: adir, vx: avx, vy: avy, spin: aspin });
+        // And so is the other one: where they saw it. Nobody else drives it, so whoever hits it decides. What
+        // cannot be true, such as a car from another street, counts as it is here.
+        const [ox, oy, odir, ovx, ovy, ospin] = other;
+        const free = !town.driverOf(target) && !town.isHeld(target);
+        const seen = free && Math.hypot(ox - target.x, oy - target.y) < BELIEVED;
+        if (seen) Object.assign(target, { x: ox, y: oy, dir: odir, vx: ovx, vy: ovy, spin: ospin });
         town.meet(car, target, () => {});
         Object.assign(car, { x, y, dir, vx, vy, spin, damage });
+        if (seen) town.catchUp(target, this.time - when);
+        return;
+      }
+      case "ram": {
+        const target = this.find(v, r[1]);
+        const { car } = hero;
+        const driver = target && (town.driverOf(target) as Visitor | null);
+        if (!car || !target || !driver || driver === v) return;
+        if (Math.hypot(car.x - target.x, car.y - target.y) > BELIEVED + car.long) return;
+        const [, , dvx, dvy, dspin, hard] = r;
+        const before = target.damage;
+        target.damage = Math.min(100, before + harm(hard, target.mass, car.mass));
+        target.by = v;
+        if (target.damage - before > 4) {
+          town.earn(v, Math.round((target.damage - before) * 3), target.x, target.y);
+        }
+        // Only their own page moves what somebody drives, so that has to hear what it did to them.
+        town.events.push({ k: "ram", to: driver.id, car: car.id, dvx, dvy, dspin, hard });
         return;
       }
       case "pull":
@@ -650,6 +687,14 @@ export class LiveCity {
       case "panel": {
         const p = v.near.panels.find((o) => o.key === r[1]);
         if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name);
+        return;
+      }
+      case "glass": {
+        // Which panes there are only the pages know. Close to them it has to be, and each breaks once.
+        const [, key, x, y, vx, vy] = r;
+        if (town.stands.taken.has(key) || Math.hypot(x - hero.x, y - hero.y) > PANES) return;
+        town.tearDown(key, x, y, vx, vy, "glass");
+        if (v.shop === 0) town.flow.people.alarm(x, y, 9);
         return;
       }
       case "gone": {
@@ -933,7 +978,8 @@ export class LiveCity {
       aboard: c.aboard.length,
     };
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
-    const at = { id, x, y, h, dir, vx, vy, spin, damage, braking, mends: c.mends & 255 };
+    const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };
+    const at = { id, x, y, h, dir, vx, vy, spin, ...now };
     return { ...at, ...own, trailer, look: looks ? look : null };
   }
 
@@ -983,6 +1029,8 @@ function wheels(car: Loose, w: Wheels) {
   const { x, y, dir, vx, vy, spin, h, vh, steer, braking } = w;
   Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, idle: 0, wild: false });
   car.arm = w.arm ?? undefined;
+  if (w.tilt && hasHeft(car)) giveHeft(car, w.tilt);
+  else car.heft = null;
   // It was mended here, or hosed down, and they do not know it yet.
   if (!isNewer(car.mends, w.mends)) car.damage = Math.max(car.damage, w.damage);
   if (car.trailer && w.trailer) {

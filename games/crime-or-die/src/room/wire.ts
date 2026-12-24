@@ -6,6 +6,7 @@
  * Down: where all players are (`Snapshot`), what is close to one of them (`Near`), and what happened
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
  */
+import type { Turned } from "../drive/heft";
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
 import type { Pool } from "../play/shells";
@@ -91,6 +92,8 @@ export interface Wheels {
   damage: number;
   /** How often it got better, as this device knows. Damage of before the last time does not count. */
   mends: number;
+  /** How it is turned in space, when it does not stand straight. */
+  tilt: Turned | null;
   /** The digger's arm, when it swings. */
   arm: number | null;
   trailer: { x: number; y: number; dir: number } | null;
@@ -124,7 +127,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - hit: their car runs into this one.
  * - pull: it comes loose, without a blow of their car.
  * - run: their car runs somebody over. push: something else knocks somebody over.
- * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks.
+ * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
  * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
  * - help: they helped this player up.
@@ -137,7 +140,10 @@ export type Report =
   | ["out", ...Moving, h: number, damage: number, wild: boolean]
   | ["along", string]
   | ["off"]
-  | ["hit", string, ...Moving]
+  /** Their own car, when that was on the clock of the city, and the other one as they saw it then. */
+  | ["hit", string, ...Moving, when: number, ...Moving]
+  /** What their car did to the speed of one that another player drives, since the last time. */
+  | ["ram", string, dvx: number, dvy: number, dspin: number, hard: number]
   | ["pull", string]
   | ["shove", string, vx: number, vy: number]
   /** Ran into a tram, and what that did to it. */
@@ -145,6 +151,7 @@ export type Report =
   | ["run", number, vx: number, vy: number, blow: boolean | null]
   | ["push", number, vx: number, vy: number, soft: boolean]
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
+  | ["glass", string, x: number, y: number, vx: number, vy: number]
   | ["gone"]
   | ["drop"]
   | ["hook", number]
@@ -251,8 +258,19 @@ function readWheels(v: unknown): Wheels | null {
     if (!isBag(t) || !num(t.x, FAR) || !num(t.y, FAR) || !num(t.dir, 10_000)) return null;
     trailer = { x: t.x, y: t.y, dir: t.dir };
   }
+  const tilt = v.tilt === null ? null : readTilt(v.tilt);
+  if (tilt === undefined) return null;
   const own = { ref, x, y, dir, vx, vy, spin, h, vh, steer };
-  return { ...own, braking, damage, mends, arm, trailer };
+  return { ...own, braking, damage, mends, tilt, arm, trailer };
+}
+/** From one byte back to a part of one. */
+const ofOne = (v: number) => v / 127;
+/** Four numbers that together are one turn in space. Undefined: they are not. */
+function readTilt(v: unknown): Turned | undefined {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => num(n, 1.1))) return undefined;
+  const [a, b, c, d] = v as Turned;
+  const long = Math.hypot(a, b, c, d);
+  return long > 0.5 ? [a / long, b / long, c / long, d / long] : undefined;
 }
 
 function readRig(v: unknown): Rig | null {
@@ -283,7 +301,8 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   out: [...MOVING, (v) => num(v, 200), (v) => num(v, 100) && v >= 0, flag],
   along: [text],
   off: [],
-  hit: [text, ...MOVING],
+  hit: [text, ...MOVING, (v) => num(v, 1e9), ...MOVING],
+  ram: [text, speed, speed, (v) => num(v, 40), speed],
   pull: [text],
   shove: [text, speed, speed],
   batter: [text, (v) => num(v, 100) && v >= 0],
@@ -297,6 +316,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   hook: [handle],
   sell: [],
   pay: [money],
+  glass: [(v) => word(v) && /^glass:[\w:-]+$/.test(v), at, at, speed, speed],
   mend: [text],
   look: [paint, paint],
   help: [(v) => word(v, 80)],
@@ -460,6 +480,8 @@ export interface NearCar {
   damage: number;
   /** How often it got better, up to 255 and then from 0 again. */
   mends: number;
+  /** How it is turned in space: on its roof, or in the air. Null: it stands straight. */
+  tilt: Turned | null;
   braking: boolean;
   /** It burns, and explodes in a moment. */
   fuse: boolean;
@@ -592,6 +614,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.turn16(c.dir);
     w.u8(c.damage * 2.55);
     w.u8(c.mends & 255);
+    w.u8(c.tilt ? 1 : 0);
+    for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
     if (!still) {
       w.i16(c.vx * 100);
       w.i16(c.vy * 100);
@@ -767,6 +791,8 @@ export function readNear(text: string): Near {
     const has = (bit: number) => (bits & bit) > 0;
     const [cx, cy] = spot();
     const [h, dir, damage, mends] = [r.i16() / 100, r.turn16(), r.u8() / 2.55, r.u8()];
+    const tilt =
+      r.u8() === 1 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
@@ -779,7 +805,8 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    return { id, x: cx, y: cy, h, dir, damage, vx, vy, spin, ...seats, trailer, look, ...own };
+    const now = { h, dir, damage, vx, vy, spin, tilt };
+    return { id, x: cx, y: cy, ...now, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
     const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];
@@ -878,6 +905,8 @@ export type TownEvent =
   | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
   | { k: "boom"; by: string; shop: number; x: number; y: number }
+  /** Somebody drove into the car that `to` drives: what that did to its speed. `car`: the one that hit it. */
+  | { k: "ram"; to: string; car: number; dvx: number; dvy: number; dspin: number; hard: number }
   | ({ k: "shot"; arm: number } & Muzzle)
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
