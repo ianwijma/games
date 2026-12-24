@@ -133,3 +133,61 @@ describe("a limp body", () => {
     expect(d.x).toBeCloseTo(d.root.x, 1);
   });
 });
+
+describe("bodies on each other", () => {
+  /** All of them fall on one spot, half a second after each other, and lie there for a while. */
+  function pile(count: number, seconds: number, each?: (all: Doll[]) => void): Doll[] {
+    const all: Doll[] = [];
+    for (let t = 0; t < seconds; t += STEP) {
+      if (all.length < count && t >= all.length * 0.8) {
+        const d = thrown(0.2, 0, 1, 1.5);
+        d.shift(0, 0, 0.4 * all.length);
+        all.push(d);
+      }
+      for (const d of all) if (d.sags) d.wake();
+      for (const d of all) d.round();
+      all.forEach((a, k) => {
+        for (const b of all.slice(k + 1)) Doll.press(a, b, true);
+      });
+      for (const d of all) d.step(STEP);
+      each?.(all);
+    }
+    return all;
+  }
+
+  test("they lie over one another, in one piece, and all go to sleep", () => {
+    for (const count of [2, 3, 5]) {
+      let top = 0;
+      const all = pile(count, 14, (now) => {
+        for (const d of now) top = Math.max(top, d.z);
+      });
+      const heights = all.map((d) => d.z).sort((a, b) => a - b);
+      expect(heights[0], `${count}: the lowest is on the street`).toBeLessThan(0.45);
+      // Alone on the street that is 0.16. Two can lie half beside each other.
+      expect(heights.at(-1), `${count}: the highest is on somebody`).toBeGreaterThan(0.22);
+      all.forEach((a, k) => {
+        for (const b of all.slice(k + 1)) {
+          const apart = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+          expect(apart, `${count}: not in each other`).toBeGreaterThan(0.22);
+        }
+      });
+      expect(top, `${count}: nobody is shot up`).toBeLessThan(3.2);
+      for (const d of all) {
+        expect(d.asleep, `${count}: asleep`).toBe(true);
+        expect(d.strain).toBeLessThan(0.12);
+      }
+    }
+  });
+
+  test("who lies on top falls down when the lowest one gets up", () => {
+    const all = pile(2, 9);
+    const [low, high] = [...all].sort((a, b) => a.z - b.z) as [Doll, Doll];
+    expect(high.on).toBe(low);
+    low.become("rise");
+    expect(high.sags).toBe(true);
+    high.wake();
+    run(high, 4);
+    expect(high.z).toBeLessThan(0.45);
+    expect(high.asleep).toBe(true);
+  });
+});

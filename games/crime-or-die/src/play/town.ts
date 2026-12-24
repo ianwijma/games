@@ -56,7 +56,7 @@ import { BRAWLS, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { DAZED, LOUD, numberOfArm } from "./arms";
 import { Dealers, type Pad } from "./dealers";
-import { Dolls } from "./dolls";
+import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
@@ -168,6 +168,8 @@ export interface Guest {
   readonly friends?: readonly Friend[];
   /** The shop or the floor they are in, as a number (`Inside.id`), or 0 for the street. */
   readonly shop: number;
+  /** That shop itself. Only the page of who plays there knows who is in it. */
+  readonly inside?: Inside | null;
   /** How much their picture shakes. */
   shake: number;
   /** Where they look: at themselves, or at the hook of the crane they work. */
@@ -403,6 +405,7 @@ export class Town {
       this.effects.push({ kind: s.kind, x, y, h, since: this.now, size: s.size });
       if (s.kind === "blast") {
         mess.wreckage(x, y, s.size);
+        this.dolls.blast(x, y, s.size);
         for (const w of this.flow.people.walkers) {
           if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
         }
@@ -1245,6 +1248,8 @@ export class Town {
     inside.stagger(n, vx, vy);
     this.nick(x, y, vx, vy, 0);
     this.mess.flinch(p);
+    const [dx, dy] = inside.wayOnMap(p.da, p.db);
+    this.dolls.flinch(p, x, y, SHOP_FLOOR, dx, dy, vx, vy, inside);
   }
   /** Whether a weapon of this one does something to that one. */
   private reaches(by: Guest | null, to: Guest): boolean {

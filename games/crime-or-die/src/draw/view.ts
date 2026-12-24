@@ -1655,7 +1655,8 @@ export class CityView {
         alive.level = this.levelOf(shop);
         const seen = (x: number, y: number) =>
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
-        if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen, alive.mess);
+        if (this.gone > 0)
+          drawInside(alive.inner, shop, this.moment, seen, alive.mess, alive.dolls);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

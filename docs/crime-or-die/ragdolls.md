@@ -63,6 +63,8 @@ In the real game in Chrome, with walls, cars and blood, per step of 1/60 second:
 | 8             | 0.14 ms | 0.3 ms                        |
 | 24, the most  | 0.18 ms | 0.9 ms, at worst 3.5 ms       |
 
+With 24 of them in one heap, the hardest there is, it is 0.29 ms, and 1.7 ms slowed down 6 times (at worst 3.6 ms).
+
 **Not measured yet: a real phone.** Slowing down a desktop is only a stand-in for one.
 
 ## How it works
@@ -89,8 +91,21 @@ In the real game in Chrome, with walls, cars and blood, per step of 1/60 second:
 | A blast     | Head over heels, all ways                                                 |
 | Lying there | A car that drives over them drags them along a bit                        |
 
-4. **Asleep.** Once nothing moves it costs nothing, until a car comes or they get up.
+4. **Still is still** (the owner's rule, 2026-12-25). Once a body lies still it does not move at all and costs
+   nothing. That takes a few seconds, and never more than about 7. Only something new wakes it: an explosion, a car, a
+   hard blow, or whoever it lies on gets up or is taken away.
 5. **Getting up** goes from how they really lay to standing, in half a second.
+
+**On each other** (asked for on 2026-12-25). Bodies push each other away and lie over one another, in low heaps. Each
+has 8 balls for that, between its points. In a heap they never lie quite still, so what counts for going to sleep is
+whether they really get anywhere. When the lowest one gets up, whoever lay on them falls down. A body in a heap may
+lie up to 1.3 metres from its spot, because there is no room for all of them on the same one.
+
+**In shops** (asked for on 2026-12-25) people and players go limp as well. They bump into walls, counters and shelves
+there, slide only a short way, and never fly.
+
+**Under a car** a body stays under it. A knee that came up in there used to be put on the roof at once, and one in
+three was shot up to 10 metres high.
 
 What keeps it fast on a phone:
 
@@ -136,9 +151,10 @@ Before, all the pain came when you were thrown, by the speed of the car. The num
 ## Not in this proof of concept
 
 - **Knees and elbows** can bend the wrong way.
-- **Bodies do not feel each other.** They can lie through one another.
+- **Arms and shins** go through other bodies. Only the head, the trunk and the thighs feel each other.
+- **Two pages** can show another one on top of a heap.
 - **Hats, bags and dogs** disappear while somebody is limp, as they did before.
-- **In shops and on platforms** people still fall the old way.
+- **On platforms** nobody falls: nobody can fight or be hit there.
 - **Players keep the old flinch**, because it shows what is in their hands.
 - **Two pages** can show an arm or a drop of blood in another place. The spot is the same.
 

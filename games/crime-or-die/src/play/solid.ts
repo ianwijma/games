@@ -4,6 +4,8 @@
  * That second one runs on the owner's device, so everybody agrees on which side of a wall they end up.
  */
 import { type Box, inBox } from "../drive/car";
+import type { Inside } from "../shops/inside";
+import type { Rect } from "../shops/layout";
 import { APART } from "./height";
 import { boxOfKerb, type Nearby } from "./nearby";
 import { CAR, THING, WALL } from "./ragdoll";
@@ -74,6 +76,31 @@ export function solidsNear(
     for (const c of near.carts) put(boxOfCart(c), THING, 0, 1.6);
     for (const t of town.trailers) put(t, THING, BELOW, 3.4);
   }
+  return out;
+}
+
+/** Metres high in a shop: a counter, and everything else that stands there. */
+const [COUNTER, SHELF] = [1.05, 1.3];
+/** The same in a shop, a mall or a hotel. The walls of the building do not count there: everybody is in them. */
+export function solidsIn(inside: Inside, x: number, y: number, reach: number): Solid[] {
+  const { room, unit } = inside;
+  const { a, b } = inside.toRoom(x, y);
+  const dir = Math.atan2(unit.uy, unit.ux);
+  const out: Solid[] = [];
+  const put = (r: Rect, what: number, top: number, less = 0) => {
+    const [a0, a1, b0, b1] = [r.a0 + less, r.a1 - less, r.b0 + less, r.b1 - less];
+    if (a < a0 - reach || a > a1 + reach || b < b0 - reach || b > b1 + reach) return;
+    const [mx, my] = inside.toMap((a0 + a1) / 2, (b0 + b1) / 2);
+    const box = { ...BLANK, x: mx, y: my, dir, long: a1 - a0, wide: b1 - b0 };
+    out.push({ box, what, low: -SKY, top });
+  };
+  for (const w of room.walls) put(w, WALL, SKY);
+  for (const w of room.halls?.dark ?? []) put(w, WALL, SKY);
+  for (const l of room.halls?.locks ?? []) if (!inside.isOpen(l)) put(l, WALL, SKY);
+  for (const c of room.counters) put(c, THING, COUNTER);
+  for (const c of room.belt?.cells ?? []) put(c, THING, COUNTER);
+  // Of a table with chairs only the table is in the way, as in `Inside.push`.
+  for (const t of room.things) put(t, THING, SHELF, t.thing === "cafe" ? 0.5 : 0.06);
   return out;
 }
 

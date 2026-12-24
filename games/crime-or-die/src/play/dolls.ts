@@ -8,8 +8,9 @@
  */
 import { inBox, STEP, speedOf } from "../drive/car";
 import { hash, unit } from "../map/index";
+import type { Inside } from "../shops/inside";
 import { BOX, CAR, Doll, FLINCHES, MOST_BOXES, PART, PARTS, RISE, WALL } from "./ragdoll";
-import { solidsNear } from "./solid";
+import { solidsIn, solidsNear } from "./solid";
 import { carOf, type Guest, type Town } from "./town";
 
 /** What threw them. It says where the push lands: a car takes the legs away, a fist the head. */
@@ -30,6 +31,10 @@ const HARD = 5;
 const [LANDS, SMACKS] = [2.4, 3.2];
 /** Seconds between two marks of the same body. */
 const [SPOTS, WALLS] = [0.11, 0.3];
+/** How a friend is when they are on their feet. "inside" is that in a shop. */
+const UPRIGHT = new Set(["stand", "walk", "run", "inside"]);
+/** How high the floor of a shop is drawn. */
+export const SHOP_FLOOR = 0.05;
 
 /** Where somebody is, as everybody agrees on. */
 interface Spot {
@@ -47,10 +52,14 @@ interface Spot {
   down: boolean;
   /** Needs an ambulance. */
   hurt: boolean;
+  /** The shop they are in. */
+  inside?: Inside | null;
 }
 
 export interface Limp {
   readonly doll: Doll;
+  /** The shop they are in, or null for the street. */
+  inside: Inside | null;
   /** In which step it looks round: see `LOOKS`. */
   readonly turn: number;
   /** How much they bleed, from 0 to 1. Every hard blow makes it more. */
@@ -106,11 +115,13 @@ export class Dolls {
     dy: number,
     vx: number,
     vy: number,
+    inside: Inside | null = null,
   ) {
     const old = this.all.get(who);
     if (old && old.doll.mode !== "flinch") return;
     const b = old ?? this.take(who);
     if (!b) return;
+    b.inside = inside;
     const { doll } = b;
     if (!old) {
       Object.assign(doll.root, { x, y, dx, dy, vx: 0, vy: 0, moves: false });
@@ -144,7 +155,11 @@ export class Dolls {
       const down = flies || w.state === "lie";
       this.follow(w, { x, y, h, vx, vy, vz, dx, dy, moves: flies, down, hurt });
     }
-    for (const g of town.guests) this.player(g);
+    for (const g of town.guests) {
+      this.player(g);
+      if (g.inside) this.shoppers(g.inside);
+    }
+    this.pile();
     this.awake = 0;
     for (const [who, b] of this.all) {
       if (b.seen !== this.tick) {
@@ -164,27 +179,63 @@ export class Dolls {
     }
   }
 
+  /** Bodies that touch push each other away, so they lie over one another. */
+  private pile() {
+    const all = [...this.all.values()].filter(({ doll }) => doll.mode !== "flinch");
+    // Whom they lay on got up or was taken away.
+    for (const { doll } of all) if (this.awake < MOST_AWAKE && doll.sags) doll.wake();
+    if (all.length < 2 || all.every(({ doll }) => doll.asleep)) return;
+    for (const { doll } of all) doll.round();
+    all.forEach((a, k) => {
+      for (let n = k + 1; n < all.length; n++) {
+        const b = all[n] as Limp;
+        if (a.inside === b.inside) Doll.press(a.doll, b.doll, this.awake < MOST_AWAKE);
+      }
+    });
+  }
+
+  /** Who is in the shop of whoever plays here. They slide over the floor and never fly. */
+  private shoppers(inside: Inside) {
+    for (const p of inside.people) {
+      const down = p.down > 0;
+      if (!down && !this.all.has(p)) continue;
+      const [x, y] = inside.toMap(p.a, p.b);
+      const [dx, dy] = inside.wayOnMap(p.da, p.db);
+      const [vx, vy] = inside.wayOnMap(p.va, p.vb);
+      const v = Math.hypot(vx, vy);
+      this.follow(p, {
+        ...{ x, y, h: SHOP_FLOOR, vx, vy, vz: Math.min(1.5, v * 0.3), dx, dy },
+        ...{ moves: down && v > 0.4, down, hurt: p.down > 5, inside },
+      });
+    }
+  }
+
   /** Whoever plays on this page, and the friends they see. */
   private player(g: Guest) {
-    const { hero, away } = g;
-    const { x, y, h, vx, vy, vz, dx, dy, z } = hero;
+    const { hero } = g;
+    const inside = g.inside ?? null;
+    const away = g.away && !inside;
+    const { x, y, vx, vy, vz, dx, dy, z } = hero;
+    const h = inside ? SHOP_FLOOR : hero.h;
     const [flies, sits] = [z > 0 || vz > 0, carOf(hero) !== null];
     // Who only drops off a kerb stays on their feet.
     const down = hero.down > 0 || z > 1.2;
     if (!sits && !away && !hero.swims && (down || this.all.has(hero))) {
       const moves = flies || Math.hypot(vx, vy) > 0.4;
-      this.follow(hero, { x, y, h, vx, vy, vz, dx, dy, moves, down, hurt: false });
+      this.follow(hero, { x, y, h, vx, vy, vz, dx, dy, moves, down, hurt: false, inside });
     }
     for (const f of g.friends ?? []) {
       const flying = f.state === "fly" || f.state === "flail";
       const lies = flying || f.state === "lie" || f.state === "down";
-      if (f.shop !== 0 || !(lies || this.all.has(f))) continue;
-      if (!lies && f.state !== "stand" && f.state !== "walk" && f.state !== "run") continue;
+      if ((f.shop !== 0 && f.shop !== inside?.id) || !(lies || this.all.has(f))) continue;
+      if (!lies && !UPRIGHT.has(f.state)) continue;
       const { dir = 0, vx: fx = 0, vy: fy = 0 } = f;
       this.follow(f, {
-        ...{ x: f.x, y: f.y, h: f.h, vx: fx, vy: fy, vz: flying ? Math.hypot(fx, fy) * 0.3 : 0 },
+        ...{ x: f.x, y: f.y, h: f.shop ? SHOP_FLOOR : f.h, vx: fx, vy: fy },
+        vz: flying ? Math.hypot(fx, fy) * 0.3 : 0,
         ...{ dx: Math.cos(dir), dy: Math.sin(dir), moves: flying, down: lies },
         hurt: f.state === "down",
+        inside: f.shop ? inside : null,
       });
     }
   }
@@ -201,6 +252,7 @@ export class Dolls {
     const b: Limp = {
       doll: this.spare.pop() ?? new Doll(),
       turn: this.made++,
+      inside: null,
       ...{
         open: 0,
         hurt: false,
@@ -217,6 +269,8 @@ export class Dolls {
   }
   private drop(who: object, b: Limp) {
     this.all.delete(who);
+    // Who lay on them falls down.
+    for (const o of this.all.values()) if (o.doll.on === b.doll) o.doll.wake();
     if (this.spare.length < MOST_AWAKE) this.spare.push(b.doll);
   }
 
@@ -224,10 +278,11 @@ export class Dolls {
   private follow(who: object, s: Spot) {
     const known = this.all.get(who);
     if (!known && (this.town.closest(s.x, s.y)?.far ?? Infinity) > SEEN) return;
-    // Somebody who lay there already when they came into view.
-    if (!known && !s.moves) return;
+    // Somebody who lay there already when they came into view. In a shop nobody is thrown first.
+    if (!known && !s.moves && !s.inside) return;
     const b = known ?? this.take(who);
     if (!b) return;
+    b.inside = s.inside ?? null;
     b.seen = this.tick;
     b.hurt = s.hurt;
     const { doll } = b;
@@ -288,11 +343,11 @@ export class Dolls {
   }
 
   /** What stands round it, and the floor below it. */
-  private look({ doll, turn }: Limp) {
+  private look({ doll, turn, inside }: Limp) {
     const { town } = this;
     const { floor, boxes, root } = doll;
     const high = doll.z;
-    const f = town.floors.at(doll.x, doll.y, Math.max(high, floor.z));
+    const f = inside ? null : town.floors.at(doll.x, doll.y, Math.max(high, floor.z));
     if (f) {
       floor.z = f.z;
       // The side of a drain is steeper than anybody can lie on.
@@ -313,7 +368,10 @@ export class Dolls {
     if (!near) return;
     const strays = Math.hypot(root.x - doll.x, root.y - doll.y) > LEASH;
     const reach = 1.3 + Math.hypot(doll.vx, doll.vy) * STEP * LOOKS;
-    for (const { box, low, top, what } of solidsNear(town, near, doll.x, doll.y, floor.z, reach)) {
+    const solids = inside
+      ? solidsIn(inside, doll.x, doll.y, reach)
+      : solidsNear(town, near, doll.x, doll.y, floor.z, reach);
+    for (const { box, low, top, what } of solids) {
       if (what === CAR && strays && Math.hypot(box.vx, box.vy) > 1) continue;
       if (doll.count === MOST_BOXES) break;
       const k = doll.count++ * BOX;
@@ -331,11 +389,35 @@ export class Dolls {
     }
   }
 
+  /** An explosion throws up who lies there already. They come down on about the same spot, and lie still again. */
+  blast(x: number, y: number, reach: number) {
+    const shop = this.town.guests.find((g) => g.inside?.covers(x, y))?.inside ?? null;
+    for (const b of this.all.values()) {
+      const { doll } = b;
+      if (doll.mode !== "limp" || doll.root.moves || b.inside !== shop) continue;
+      const [ex, ey] = [doll.x - x, doll.y - y];
+      const far = Math.hypot(ex, ey) || 1;
+      if (far >= reach) continue;
+      if (doll.asleep) {
+        if (this.awake >= MOST_AWAKE) continue;
+        this.awake++;
+      }
+      doll.wake();
+      const hard = 1 - far / reach;
+      const [ux, uy] = [ex / far, ey / far];
+      const [out, up] = [0.5 + hard * 1.5, 1 + hard * 4];
+      for (let i = 0; i < PARTS; i++) {
+        doll.push(i, ux * out + this.either(), uy * out + this.either(), up + this.either());
+      }
+      doll.spin(ux, uy, this.either() * 5 * hard, this.either() * 4 * hard);
+    }
+  }
+
   /** A car drives over somebody who lies there. */
   private drivenOver(b: Limp) {
     const { doll } = b;
     const { town, tick } = this;
-    if (doll.mode !== "limp" || doll.z - doll.floor.z > 0.5) return;
+    if (b.inside || doll.mode !== "limp" || doll.z - doll.floor.z > 0.5) return;
     if ((tick - b.crushed) * STEP < 0.3 || doll.root.moves) return;
     const over = (x: number, y: number, vx: number, vy: number) => {
       b.crushed = tick;

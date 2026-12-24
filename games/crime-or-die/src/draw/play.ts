@@ -547,7 +547,9 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     /** Up and down a bit, so it stands out. */
     const over = 2.3 + Math.sin(clock * 3) * 0.12;
     if (o.shop !== 0) {
-      drawPerson(life.inner, look, { ...pose, z: 0.05, state });
+      const limp = world.town.dolls.of(o);
+      if (limp) drawDoll(life.inner, look, limp, false, null);
+      else drawPerson(life.inner, look, { ...pose, z: 0.05, state });
       if (o.blow) drawFlame(life, flow, world, { ...o, h: 0 }, o.arm, clock);
       if (o.burns) flames(life.inner.at(o.x, o.y, 1, 0), 0.5, 0.75, clock);
       if (o.state === "down") cross(life.inner.at(o.x, o.y), over);

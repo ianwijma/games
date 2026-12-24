@@ -1,5 +1,6 @@
 /** Draws a shop from the inside: floor, walls, what stands there and who is in it. */
 import { DESIGNS } from "../map/index";
+import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { type Belt, onBelt } from "../shops/belt";
 import type { Lock } from "../shops/hotel";
@@ -8,6 +9,7 @@ import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/la
 import { type Halls, LIFT, type Lift } from "../shops/mall";
 import { onMapOf, type Unit } from "../shops/units";
 import { flames } from "./blast";
+import { drawDoll } from "./doll";
 import { drawPerson } from "./folk";
 import { drawThing, MOVES } from "./shopthings";
 import { dotsOf } from "./signs";
@@ -474,6 +476,7 @@ export function drawInside(
   seen: (x: number, y: number) => boolean,
   /** For who was hit just now. */
   mess: Mess | null = null,
+  dolls: Dolls | null = null,
 ) {
   const { unit, room } = inside;
   const moving = (u: Unit, things: readonly Placed[]) => {
@@ -500,7 +503,10 @@ export function drawInside(
     const [dx, dy] = inside.wayOnMap(p.da, p.db);
     const state = p.down > 0 ? "lie" : p.v > 2.5 ? "run" : p.v > 0.1 ? "walk" : "stand";
     const pose = { x, y, dx, dy, z: 0.05, steps: p.steps, pace: p.v, state, clock } as const;
-    drawPerson(s, p.look, { ...pose, out: p.down > 5, flinch: mess?.flinching(p) ?? 0 });
+    const doll = dolls?.of(p);
+    // Stars for who gets up again soon.
+    if (doll) drawDoll(s, p.look, doll, false, doll.asleep && p.down <= 5 ? clock : null);
+    else drawPerson(s, p.look, { ...pose, out: p.down > 5, flinch: mess?.flinching(p) ?? 0 });
     if (p.burns > 0) flames(s.at(x, y, 1, 0), 0.3, 0.7, clock);
   }
 }

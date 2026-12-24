@@ -281,6 +281,7 @@ export class World extends Indoors implements Guest {
       if (far >= reach || p.down > 0) return;
       const push = 5 * (1 - far / reach) + 1.5;
       const blow = { vx: (dx / far) * push, vy: (dy / far) * push, hurts: true };
+      town.dolls.because(p, "blast");
       town.brawl(inside, n, 100, { ...blow, burns: far < reach / 2 }, this);
     });
   }

@@ -1,6 +1,7 @@
 /** Ragdolls in a room: every page has its own, but they lie on the same spot, and the blood fits what happened. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { inBox } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { MOST_AWAKE } from "../play/dolls";
 import type { Mess } from "../play/mess";
@@ -172,6 +173,57 @@ describe("ragdolls in a room", () => {
     }
     expect(most).toBeGreaterThan(MOST_AWAKE / 2);
     expect(most).toBeLessThanOrEqual(MOST_AWAKE);
+  });
+
+  test("a heap lies still within seconds and stays exactly like that, until something explodes", () => {
+    const all = Array.from({ length: 8 }, (_, k) =>
+      bystander(HERE.x + Math.cos(k * 2.4) * 1.4, HERE.y + Math.sin(k * 2.4) * 1.4),
+    );
+    room.run(0.5);
+    for (const w of all) {
+      // For good: nobody gets up, so nothing else moves them.
+      room.live.flow.people.hit(w, (HERE.x - w.x) * 2, (HERE.y - w.y) * 2, false, true);
+    }
+    room.run(9);
+    const { dolls } = at(0).town;
+    const heap = [...dolls.all.values()].map((b) => b.doll);
+    expect(heap.length).toBeGreaterThan(5);
+    expect(dolls.awake).toBe(0);
+    const lay = heap.map((d) => [...d.p]);
+    room.run(3);
+    expect(heap.map((d) => [...d.p])).toEqual(lay);
+    at(0).town.show({ kind: "blast", x: HERE.x + 1.5, y: HERE.y, h: 0, size: 8 });
+    room.run(0.3);
+    expect(dolls.awake).toBeGreaterThan(5);
+    expect(Math.max(...heap.map((d) => d.z))).toBeGreaterThan(0.6);
+    room.run(9);
+    expect(dolls.awake).toBe(0);
+    for (const d of heap) expect(d.z).toBeLessThan(1);
+  });
+
+  test("a car that drives over somebody drags them along, and never shoots them up", () => {
+    // It only went wrong one time in three.
+    for (let k = 0; k < 8; k++) {
+      const w = bystander(HERE.x, HERE.y);
+      room.run(0.4);
+      at(0).town.runDown(seenBy(0, w), 2.2, 0, null, true);
+      room.run(1.2);
+      const mine = seenBy(0, w);
+      const doll = at(0).town.dolls.of(mine);
+      if (!doll) throw new Error("No ragdoll");
+      const car = at(0).town.free(vehicleOf("merrow"), [90, 90, 90], 0.4, w.x - 9, w.y + 0.2, 0);
+      let top = 0;
+      for (let t = 0; t < 80; t++) {
+        Object.assign(car, { vx: 11, vy: 0 });
+        at(0).town.dolls.step();
+        car.x += 11 / 60;
+        top = Math.max(top, doll.z - doll.floor.z);
+      }
+      expect(top, `time ${k}`).toBeLessThan(1);
+      at(0).town.loose.length = 0;
+      room.live.flow.people.leave(w);
+      room.run(0.3);
+    }
   });
 
   test("a player who is thrown over is one for themselves and for the other", () => {

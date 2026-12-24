@@ -278,11 +278,12 @@ export class Fight {
   private harm({ walker, person }: Omit<Somebody, "x" | "y" | "h">, much: number, blow: Shove) {
     const { me } = this;
     const { town, inside } = me;
+    // Their ragdoll wants to know what hit them.
+    const { gun, id } = this.arm;
+    const cause = gun?.shot === "bullets" ? "shot" : id === "bat" ? "swing" : "blow";
+    const who = walker ?? inside?.people[person ?? -1];
+    if (who) town.dolls.because(who, cause);
     if (walker) {
-      // Their ragdoll wants to know what hit them.
-      const { gun, id } = this.arm;
-      const cause = gun?.shot === "bullets" ? "shot" : id === "bat" ? "swing" : "blow";
-      town.dolls.because(walker, cause);
       town.punch(walker, much, blow.vx, blow.vy, me, blow.hurts);
     } else if (inside && person !== undefined) town.brawl(inside, person, much, blow, me);
   }
