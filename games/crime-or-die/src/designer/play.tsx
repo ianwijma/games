@@ -2,6 +2,7 @@
 import { type MouseEvent, memo, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
+import { lies } from "../drive/heft";
 import { armOf, type Gear } from "../play/arms";
 import { placesOf, teleport } from "../play/places";
 import { type Sign, Signpost } from "../play/signpost";
@@ -40,6 +41,8 @@ interface Seen {
   car: string | null;
   along: boolean;
   wheel: boolean;
+  /** It lies on its side or its roof. */
+  lies: boolean;
   speed: number;
   /** What they can get into, and whether somebody they know drives it. */
   near: string | null;
@@ -102,6 +105,10 @@ function headOf(s: Seen | null, fingers: boolean): [title: string, hint: string]
   const walk = fingers ? "Drag to walk, further to run" : "WASD to walk, Shift runs, click hits";
   if (!s) return ["On foot", walk];
   if (s.vitals.condition !== "up") return ["On the ground", ""];
+  if (s.car !== null && s.lies) {
+    const how = fingers ? "Drag to a side to roll it back, or get out" : "A or D rolls it back";
+    return ["Upside down", s.along ? "The driver can roll it back" : how];
+  }
   if (s.car !== null) {
     return [`${s.speed} km/h`, s.along ? `Riding along in the ${s.car}` : s.car];
   }
@@ -244,6 +251,7 @@ export function Play({
         car: car?.vehicle.label ?? null,
         along: rides !== null,
         wheel: world.canTakeWheel(),
+        lies: car !== null && lies(car),
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         near: near?.label ?? null,
         friend: near?.along ?? false,

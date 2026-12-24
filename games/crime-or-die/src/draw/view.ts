@@ -81,6 +81,7 @@ import {
   layPatch,
   type PatchEntry,
   type PatchIndex,
+  wholeBoxShape,
 } from "./meshes";
 import { drawPlane } from "./planes";
 import { drawOthers, drawPlay, drawTraveller, type Other, reachOf } from "./play";
@@ -110,7 +111,7 @@ import {
 } from "./shaders";
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
-import { SOLID_BYTES, Solids, solidTiles } from "./solids";
+import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
@@ -168,6 +169,13 @@ const SOLID_FIELDS: Field[] = [
   { place: 3, size: 4 },
   { place: 4, size: 1 },
   { place: 6, size: 1 },
+  { place: 5, size: 4, bytes: true },
+];
+/** The same for what is turned in space: also its side and its top. */
+const TILTED_FIELDS: Field[] = [
+  ...SOLID_FIELDS.slice(0, 4),
+  { place: 7, size: 3 },
+  { place: 8, size: 3 },
   { place: 5, size: 4, bytes: true },
 ];
 const SPORT_FIELDS: Field[] = [
@@ -331,6 +339,9 @@ export class CityView {
   /** What is down in a storm drain, and what is below a bridge there. */
   private low!: Mesh;
   private ghost!: Mesh;
+  /** Cars that lean, fly or lie on their roof: on the street, below it, and in a car park. */
+  private tipped!: { living: Mesh; low: Mesh; inner: Mesh };
+  private wholeBox!: Shape;
   private beams!: Mesh;
   /** Words on awnings and roofs. */
   private signs!: WebGLTexture;
@@ -447,6 +458,9 @@ export class CityView {
     this.ghost = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
     this.inner = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.wholeBox = makeShape(gl, wholeBoxShape(), BOX_FIELDS);
+    const tipped = () => makeMesh(gl, new Uint8Array(0), TILTED_FIELDS, this.wholeBox);
+    this.tipped = { living: tipped(), low: tipped(), inner: tipped() };
   }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
@@ -1066,6 +1080,7 @@ export class CityView {
         sky.shade(gl, p);
         if (program === this.programs.solidShadow) {
           for (const { mesh } of solids) copies(mesh, this.box.count);
+          if (lively) copies(this.tipped.living, this.wholeBox.count);
           continue;
         }
         for (const b of buildings) {
@@ -1140,6 +1155,8 @@ export class CityView {
       gl.uniform1f(p.at("uCover"), 0);
       gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
       copies(this.low, this.box.count);
+      copies(this.tipped.low, this.wholeBox.count);
+      copies(this.tipped.living, this.wholeBox.count);
       if (this.ghost.count > 0) {
         // Below a bridge: through its deck, first only the depth so its boxes do not show each other.
         gl.colorMask(false, false, false, false);
@@ -1265,6 +1282,7 @@ export class CityView {
       gl.uniform1f(p.at("uThin"), 0);
       gl.uniform1f(p.at("uCover"), 0);
       copies(this.inner, this.box.count);
+      copies(this.tipped.inner, this.wholeBox.count);
     }
     const covered = this.parking && this.parking.floor < this.parking.garage.floors;
     const dry = shop && this.gone > 0 ? shop.unit : covered ? roofOf(this.parking?.garage) : null;
@@ -1642,7 +1660,10 @@ export class CityView {
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
+      this.refill(this.tipped.inner, alive.inner.tips.done(), TILTED_BYTES);
     }
+    this.refill(this.tipped.low, alive.low.tips.done(), TILTED_BYTES);
+    this.refill(this.tipped.living, alive.solids.tips.done(), TILTED_BYTES);
     // Down in a quarry or a storm drain there is life without a player too.
     this.refill(this.low, alive.low.out.done(), SOLID_BYTES);
     this.refill(this.ghost, alive.ghost.out.done(), SOLID_BYTES);

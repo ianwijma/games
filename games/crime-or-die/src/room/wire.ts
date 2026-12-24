@@ -6,6 +6,7 @@
  * Down: where all players are (`Snapshot`), what is close to one of them (`Near`), and what happened
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
  */
+import type { Turned } from "../drive/heft";
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
 import type { Pool } from "../play/shells";
@@ -91,6 +92,8 @@ export interface Wheels {
   damage: number;
   /** How often it got better, as this device knows. Damage of before the last time does not count. */
   mends: number;
+  /** How it is turned in space, when it does not stand straight. */
+  tilt: Turned | null;
   /** The digger's arm, when it swings. */
   arm: number | null;
   trailer: { x: number; y: number; dir: number } | null;
@@ -251,8 +254,19 @@ function readWheels(v: unknown): Wheels | null {
     if (!isBag(t) || !num(t.x, FAR) || !num(t.y, FAR) || !num(t.dir, 10_000)) return null;
     trailer = { x: t.x, y: t.y, dir: t.dir };
   }
+  const tilt = v.tilt === null ? null : readTilt(v.tilt);
+  if (tilt === undefined) return null;
   const own = { ref, x, y, dir, vx, vy, spin, h, vh, steer };
-  return { ...own, braking, damage, mends, arm, trailer };
+  return { ...own, braking, damage, mends, tilt, arm, trailer };
+}
+/** From one byte back to a part of one. */
+const ofOne = (v: number) => v / 127;
+/** Four numbers that together are one turn in space. Undefined: they are not. */
+function readTilt(v: unknown): Turned | undefined {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => num(n, 1.1))) return undefined;
+  const [a, b, c, d] = v as Turned;
+  const long = Math.hypot(a, b, c, d);
+  return long > 0.5 ? [a / long, b / long, c / long, d / long] : undefined;
 }
 
 function readRig(v: unknown): Rig | null {
@@ -459,6 +473,8 @@ export interface NearCar {
   damage: number;
   /** How often it got better, up to 255 and then from 0 again. */
   mends: number;
+  /** How it is turned in space: on its roof, or in the air. Null: it stands straight. */
+  tilt: Turned | null;
   braking: boolean;
   /** It burns, and explodes in a moment. */
   fuse: boolean;
@@ -591,6 +607,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.turn16(c.dir);
     w.u8(c.damage * 2.55);
     w.u8(c.mends & 255);
+    w.u8(c.tilt ? 1 : 0);
+    for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
     if (!still) {
       w.i16(c.vx * 100);
       w.i16(c.vy * 100);
@@ -766,6 +784,8 @@ export function readNear(text: string): Near {
     const has = (bit: number) => (bits & bit) > 0;
     const [cx, cy] = spot();
     const [h, dir, damage, mends] = [r.i16() / 100, r.turn16(), r.u8() / 2.55, r.u8()];
+    const tilt =
+      r.u8() === 1 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
@@ -778,7 +798,8 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    return { id, x: cx, y: cy, h, dir, damage, vx, vy, spin, ...seats, trailer, look, ...own };
+    const now = { h, dir, damage, vx, vy, spin, tilt };
+    return { id, x: cx, y: cy, ...now, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
     const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];

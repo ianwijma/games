@@ -4,6 +4,7 @@
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
 import { hang } from "../drive/car";
+import { blast, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import type { Pad } from "../play/dealers";
@@ -330,6 +331,7 @@ export class Mirror extends Town {
       braking: car.braking,
       damage: Math.min(100, car.damage),
       mends: car.mends & 255,
+      tilt: tiltOf(car),
       arm: car.arm ?? null,
       trailer: t ? { x: t.x, y: t.y, dir: t.dir % (Math.PI * 200) } : null,
     };
@@ -747,6 +749,9 @@ export class Mirror extends Town {
     // The rocket of a friend, while friendly fire is off.
     if (e.of !== undefined && e.of !== myself && !this.friendlyFire) return;
     me.blasted(x, y, size, car ?? null);
+    // Only this page moves the car they drive, so only here the blast can throw it.
+    const own = me.hero.car;
+    if (own && own !== car && hasHeft(own)) blast(own, x, y, size);
   }
 
   /** Somebody in a shop was hit. Who did it saw it already, but not when several blows count as one. */
@@ -891,6 +896,9 @@ export class Mirror extends Town {
     car.dir = dir + f.off.dir * left;
     [car.vx, car.vy] = [mix(a.vx, b.vx, inside), mix(a.vy, b.vy, inside)];
     [car.spin, car.h] = [b.spin, mix(a.h, b.h, inside)];
+    const tilt = tiltBetween([a.tilt, a.dir], [b.tilt, b.dir], inside);
+    if (tilt) giveHeft(car, tilt);
+    else car.heft = null;
     if (car.trailer && a.trailer && b.trailer) {
       const { trailer } = car;
       trailer.x = mix(a.trailer.x, b.trailer.x, inside) + f.off.x * left;

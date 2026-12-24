@@ -22,6 +22,16 @@ import {
   turnTo,
 } from "../drive/car";
 import {
+  blast,
+  crashTips,
+  giveHeft,
+  type Heft,
+  hasHeft,
+  heave,
+  isSettled,
+  lies,
+} from "../drive/heft";
+import {
   boxPaint,
   colourOf,
   HITCH,
@@ -101,6 +111,8 @@ export interface Loose extends Car {
   broke: number;
   /** How often it got better. Damage only grows in between, so who hears both sides knows which is newer. */
   mends: number;
+  /** Its springs, and how it leans or lies. Null: it stands flat on its wheels, and that costs nothing. */
+  heft: Heft | null;
 }
 /** A trailer that nobody pulls. */
 export interface Dropped extends Trailer {
@@ -497,6 +509,7 @@ export class Town {
       by: null,
       broke: -9,
       mends: 0,
+      heft: null,
     });
     this.loose.push(car);
     if (from) this.known.set(from, car);
@@ -830,7 +843,11 @@ export class Town {
     this.supplies.step();
     this.shells.step(true);
     this.fall();
-    for (const c of [...this.loose]) if (!this.driverOf(c) && !this.isHeld(c)) this.roll(c);
+    for (const c of [...this.loose]) {
+      // On a hook it hangs straight.
+      if (this.isHeld(c)) c.heft = null;
+      else if (!this.driverOf(c)) this.roll(c);
+    }
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
@@ -937,6 +954,30 @@ export class Town {
   land(car: Loose, fx: number, fy: number) {
     const hard = this.floors.settle(car, fx, fy);
     if (car.trailer) Object.assign(car.trailer, { h: car.h });
+    this.landed(car, hard);
+  }
+  /**
+   * One step of a car that has weight: over the ground as `go` says, and otherwise through the air or over its
+   * roof. `steers`: which way whoever sits in it rolls it back.
+   */
+  heave(car: Loose, go: () => void, steers = 0) {
+    const f = car.heft ?? giveHeft(car);
+    const { landed, hit } = heave(car, f, (x, y, h) => this.floors.at(x, y, h), go, steers);
+    this.landed(car, landed);
+    if (hit < 3) return;
+    // Its roof, its side or a bumper on the street.
+    const driver = this.driverOf(car);
+    driver?.bumped(hit);
+    car.damage = Math.min(100, car.damage + harm(hit * 0.8, car.mass, 0) * 0.5);
+    if (driver) driver.shake = Math.max(driver.shake, Math.min(0.5, hit * 0.05));
+    if (hit > 5) this.flash("glass", car.x, car.y);
+    this.grinds(car);
+  }
+  /** Sparks where it scrapes. Only for who looks. */
+  protected grinds(car: Loose) {
+    this.mess.ping(car.x, car.y, car.h);
+  }
+  private landed(car: Loose, hard: number) {
     if (hard < 5) return;
     const driver = this.driverOf(car);
     if (hard > 6 && !driver) this.crush(car, hard);
@@ -962,7 +1003,9 @@ export class Town {
     for (const w of near.wallsAt(car.h)) {
       if (w.bar && car.vehicle.high < 2.75) continue;
       if (w.low && this.over(car, w, driver)) continue;
+      const { vx, vy } = car;
       hurt(collide(car, w), 0);
+      crashTips(car, car.vx - vx, car.vy - vy);
       if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
     }
     for (const c of near.carts) {
@@ -1326,7 +1369,10 @@ export class Town {
   meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
     if (Math.abs(a.h - b.h) > APART) return;
     if (onRampOf(b, a.x, a.y, a.h) || onRampOf(a, b.x, b.y, b.h)) return;
+    const [ax, ay, bx, by] = [a.vx, a.vy, b.vx, b.vy];
     let hard = collide(a, b);
+    crashTips(a, a.vx - ax, a.vy - ay);
+    crashTips(b, b.vx - bx, b.vy - by);
     if (a.trailer) hard = Math.max(hard, collideTrailer(a, b));
     if (b.trailer) hard = Math.max(hard, collide(a, b.trailer));
     if (hard <= 0) return;
@@ -1359,14 +1405,20 @@ export class Town {
     const flies = this.floors.flies(car);
     // What falls straight down stands still too, until it lands.
     const falls = car.vh < -0.5;
-    if (!flies && !falls && speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02) {
+    const quiet = speedOf(car) < 0.05 && Math.abs(car.spin) < 0.02;
+    if (quiet && isSettled(car)) car.heft = null;
+    // On its roof it has no wheels on the ground, but it does lie still.
+    if (quiet && (car.heft ? car.heft.still > 0.6 : !flies && !falls)) {
       [car.vx, car.vy, car.spin] = [0, 0, 0];
       return;
     }
-    const from = { x: car.x, y: car.y };
-    this.slide(car, flies ? 0 : 7);
-    if (car.trailer) drive(car, HANDS_OFF, 1);
-    this.land(car, from.x, from.y);
+    if (car.heft || (flies && hasHeft(car))) this.heave(car, () => this.slide(car, 7));
+    else {
+      const from = { x: car.x, y: car.y };
+      this.slide(car, flies ? 0 : 7);
+      if (car.trailer) drive(car, HANDS_OFF, 1);
+      this.land(car, from.x, from.y);
+    }
     if (car.wild && speedOf(car) < 3) car.wild = false;
     if (guest && far < CLOSE) {
       // With nobody at the wheel it runs into everything.
@@ -1564,10 +1616,14 @@ export class Town {
       // Of something long the end can be close by.
       const far = Math.max(0, middle - Math.max(0, c.long / 2 - 2.5));
       if (far > pushes) continue;
-      const force = ((1 - far / pushes) * 16 * 1500) / c.mass + 1;
-      c.vx += nx * force;
-      c.vy += ny * force;
-      c.spin += (c.dice - 0.5) * 6;
+      // What has springs goes up on the side of the blast, and over when it is close.
+      if (hasHeft(c)) blast(c, x, y, pushes);
+      else {
+        const force = Math.min(12, ((1 - far / pushes) * 16 * 1500) / c.mass + 1);
+        c.vx += nx * force;
+        c.vy += ny * force;
+        c.spin += (c.dice - 0.5) * 6;
+      }
       if (!car && this.spares(c, by)) continue;
       if (far < wrecks) {
         c.by = by ?? c.by;

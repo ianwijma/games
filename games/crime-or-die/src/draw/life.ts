@@ -124,11 +124,10 @@ export class Life {
 
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
-    this.solids.out.clear();
-    this.low.out.clear();
-    this.ghost.out.clear();
-    this.inner.out.clear();
-    this.unseen.out.clear();
+    for (const s of [this.solids, this.low, this.ghost, this.inner, this.unseen]) {
+      s.out.clear();
+      s.tips.clear();
+    }
     this.glows.clear();
     const part = flow.part(now);
     const on = (x: number, y: number, more: number) =>

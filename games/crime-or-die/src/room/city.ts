@@ -11,6 +11,7 @@ import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, STEP, speedOf } from "../drive/car";
+import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
 import { ARMS, ARMS_INSIDE, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
@@ -226,6 +227,8 @@ class OpenTown extends Town {
     const id = by instanceof Visitor ? by.id : "";
     this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y) });
   }
+  /** No sparks for nobody. */
+  protected override grinds() {}
   /** Nobody looks here. Only who burns counts. */
   protected override dirty() {
     this.mess.now += STEP;
@@ -915,7 +918,8 @@ export class LiveCity {
       aboard: c.aboard.length,
     };
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
-    const at = { id, x, y, h, dir, vx, vy, spin, damage, braking, mends: c.mends & 255 };
+    const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };
+    const at = { id, x, y, h, dir, vx, vy, spin, ...now };
     return { ...at, ...own, trailer, look: looks ? look : null };
   }
 
@@ -965,6 +969,8 @@ function wheels(car: Loose, w: Wheels) {
   const { x, y, dir, vx, vy, spin, h, vh, steer, braking } = w;
   Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, idle: 0, wild: false });
   car.arm = w.arm ?? undefined;
+  if (w.tilt && hasHeft(car)) giveHeft(car, w.tilt);
+  else car.heft = null;
   // It was mended here, or hosed down, and they do not know it yet.
   if (!isNewer(car.mends, w.mends)) car.damage = Math.max(car.damage, w.damage);
   if (car.trailer && w.trailer) {

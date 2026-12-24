@@ -1,5 +1,6 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
 import { forwards, speedOf } from "../drive/car";
+import { buildOf, turned, upOf } from "../drive/heft";
 import { hashText, heightAt } from "../map/index";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { windowOf } from "../play/shots";
@@ -54,8 +55,13 @@ function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean,
     const t = c.trailer;
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir), h), t.kind, dress);
   }
-  drawVehicle(s.at(c.x, c.y, dx, dy, h), c.vehicle, dress);
-  if (mine) life.beams(c.x, c.y, dx, dy, c.long, c.braking, h);
+  const { heft } = c;
+  if (heft) {
+    const own = s.tilt(c.x, c.y, heft.z, buildOf(c).weight, (x, y, z) => turned(heft.q, [x, y, z]));
+    drawVehicle(own, c.vehicle, dress);
+    s.straight();
+  } else drawVehicle(s.at(c.x, c.y, dx, dy, h), c.vehicle, dress);
+  if (mine && (!heft || upOf(heft) > 0.6)) life.beams(c.x, c.y, dx, dy, c.long, c.braking, h);
   if (c.damage < 60) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;

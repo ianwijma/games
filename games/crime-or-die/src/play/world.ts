@@ -15,6 +15,7 @@ import {
   speedOf,
   turnTo,
 } from "../drive/car";
+import { hasHeft } from "../drive/heft";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hashText, type System } from "../map/index";
 import { WALL } from "../shops/layout";
@@ -91,6 +92,8 @@ const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 const JUMP = 4;
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 const SLOW = 5;
+/** Seconds on its side or its roof before a car with somebody in it catches fire. */
+const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
 const FURTHEST = 18;
 /** Metres per second a bike can go sideways before it slips away under you. */
@@ -1238,18 +1241,26 @@ export class World extends Indoors implements Guest {
     const grip = under.grip * town.grip;
     const drag = under.drag * (rough ? 0.4 : 1);
     const from = { x: car.x, y: car.y };
-    if (town.floors.flies(car)) {
-      // In the air no wheel does a thing.
-      car.x += car.vx * STEP;
-      car.y += car.vy * STEP;
-      car.dir += car.spin * STEP;
-    } else drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help);
-    town.land(car, from.x, from.y);
+    const drives = () => drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help);
+    this.hardest = 0;
+    if (hasHeft(car)) {
+      const side = Math.sign(Math.sin(wish.toward - car.dir)) || 1;
+      town.heave(car, drives, wish.push > 0 ? side : Math.sign(wish.turn));
+      // Nobody lies there for ever: it begins to burn, and then they had better be out.
+      if ((car.heft?.lies ?? 0) > BURNS_AFTER) car.damage = Math.max(car.damage, 85);
+    } else {
+      if (town.floors.flies(car)) {
+        // In the air no wheel does a thing.
+        car.x += car.vx * STEP;
+        car.y += car.vy * STEP;
+        car.dir += car.spin * STEP;
+      } else drives();
+      town.land(car, from.x, from.y);
+    }
     car.idle = 0;
     [hero.x, hero.y, hero.h] = [car.x, car.y, car.h];
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
     const [vx, vy] = [car.vx, car.vy];
-    this.hardest = 0;
     town.crash(car);
     town.couple(car);
     this.holdOn(car, vx, vy);
