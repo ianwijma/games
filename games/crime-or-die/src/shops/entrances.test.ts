@@ -57,8 +57,27 @@ describe("entrances", () => {
       gone += open;
       stand += f.count - open;
     }
-    expect(gone).toBeGreaterThan(200);
+    expect(gone).toBeGreaterThan(50);
     expect(gone / (gone + stand)).toBeLessThan(0.1);
+  });
+
+  test("beside a shop there is no fence, except in the poor part of town and round a factory", () => {
+    const [with_, without] = [new Map<string, number>(), new Map<string, number>()];
+    for (const e of all) {
+      if (e.what !== "shop") continue;
+      const zone = finderOf(city).blockAt(e.x, e.y)?.zone ?? "none";
+      const near = fences.near(e.x - 8, e.y - 8, e.x + 8, e.y + 8);
+      const some = [...near].some((f) => {
+        const at = Math.max(0, Math.min(f.long, (e.x - f.x) * f.dx + (e.y - f.y) * f.dy));
+        return Math.hypot(f.x + f.dx * at - e.x, f.y + f.dy * at - e.y) < 8;
+      });
+      const count = some ? with_ : without;
+      count.set(zone, (count.get(zone) ?? 0) + 1);
+    }
+    for (const zone of ["downtown", "waterfront", "leisure-coast", "rich-side", "suburbs"]) {
+      const [a, b] = [with_.get(zone) ?? 0, without.get(zone) ?? 0];
+      expect(a / Math.max(1, a + b), `${zone}: ${a} of ${a + b}`).toBeLessThan(0.05);
+    }
   });
 
   test("the openings are the same wherever somebody looks first", () => {

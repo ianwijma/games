@@ -37,6 +37,20 @@ const BODY = 0.35;
 /** Hit with this many metres per second or more, somebody is hurt and stays down. Slower is a push. */
 const HARD = 5;
 
+/**
+ * How many seconds before it hits them somebody notices a car, by a throw from 0 to 1. More than half see it
+ * well in time, three in ten only at the last moment, and the others freeze.
+ */
+function noticed(roll: number): number {
+  if (roll < 0.55) return 0.7 + roll * 0.7;
+  return Math.max(0, 0.85 - roll) * 0.7;
+}
+
+/** How fast they get off a road, in metres per second. */
+function briskOf({ pace, quick = 1 }: Kind): number {
+  return quick < 1 ? Math.max(1.2, Math.min(1.9, pace * 1.25)) : Math.max(1.9, Math.min(3, pace));
+}
+
 export type State =
   | "walk"
   | "stand"
@@ -426,9 +440,10 @@ export class People {
   }
   /** Runs a few metres that way, and then on over the pavement. */
   away(w: Walker, dx: number, dy: number, seconds: number) {
+    const fast = 4 * (w.kind.quick ?? 1);
     w.state = "flee";
     w.left = seconds;
-    [w.dx, w.dy, w.vx, w.vy] = [dx, dy, dx * 4, dy * 4];
+    [w.dx, w.dy, w.vx, w.vy] = [dx, dy, dx * fast, dy * fast];
   }
   leave(w: Walker) {
     this.drop(w);
@@ -626,7 +641,7 @@ export class People {
     if (c.junction.lit) {
       const { light, left } = lightOf(c.junction, c.arm.group, now);
       // Cars there have green, or will have it before you are over.
-      if (light !== "red" || left < (z.line.long / 1.9) * 0.8) return;
+      if (light !== "red" || left < (z.line.long / briskOf(w.kind)) * 0.8) return;
     }
     // On the zebra it counts from the kerb.
     const s = w.s;
@@ -641,7 +656,7 @@ export class People {
   private cross(w: Walker) {
     const { zebra: z, crossing: c } = w;
     if (!z || !c) return this.calm(w);
-    w.v = Math.max(1.9, Math.min(3, w.kind.pace));
+    w.v = briskOf(w.kind);
     w.s += w.v * TICK;
     w.steps += w.v * TICK;
     const spot = { x: 0, y: 0 };
@@ -684,7 +699,7 @@ export class People {
     const { s, off } = w.ring.line.nearest(w.x, w.y);
     const spot = { x: 0, y: 0 };
     w.ring.line.locate(s, spot);
-    w.v = 1.8;
+    w.v = Math.min(1.8, briskOf(w.kind));
     if (off < 0.3) {
       w.s = s;
       w.state = w.kind.pace > 0 ? "walk" : "stand";
@@ -767,7 +782,7 @@ export class People {
         [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
         continue;
       }
-      const fast = 4.2 + w.look.dice * 0.8;
+      const fast = (4.2 + w.look.dice * 0.8) * (w.kind.quick ?? 1);
       if (w.home) {
         // No pavement here: straight away from it, and back when it is over.
         this.away(w, dx / (d || 1), dy / (d || 1), 1.6 + w.look.dice * 1.2);
@@ -784,7 +799,7 @@ export class People {
     }
   }
 
-  /** Whoever stands in the way of something fast jumps aside. Some freeze. */
+  /** Whoever stands in the way of something fast jumps aside, if they see it in time: see `noticed`. */
   private dodge() {
     for (const o of this.flow.others) {
       const { who: car } = o;
@@ -796,16 +811,18 @@ export class People {
         const ahead = dx * car.dx + dy * car.dy;
         if (ahead < 0 || ahead > car.v * 1.1 + 3) continue;
         const side = dy * car.dx - dx * car.dy;
-        if (Math.abs(side) > car.wide / 2 + 0.9) continue;
+        if (Math.abs(side) > o.r + 0.9) continue;
         // One throw per person and car, not one every step.
         const roll = unit(hash(this.seed, 40, w.id, Math.floor(this.flow.now / 3)));
-        if (roll > 0.82 && !w.kind.nimble) continue;
+        const { quick = 1, nimble } = w.kind;
+        if (!nimble && ahead - o.r > car.v * noticed(roll) * quick) continue;
         const to = side >= 0 ? 1 : -1;
-        const fast = w.kind.nimble ? 7 : 5;
+        const fast = nimble ? 7 : 5 * quick;
         if (w.crossing) this.flow.junctions.leave(w, w.crossing);
         [w.crossing, w.zebra] = [null, null];
         w.state = "dodge";
-        w.left = 0.5;
+        // Until they are out of the way, and no longer than it takes to see what comes next.
+        w.left = Math.max(0.5, Math.min(1, (o.r + 0.9 - Math.abs(side)) / fast));
         [w.vx, w.vy] = [-car.dy * to * fast, car.dx * to * fast];
       }
     }

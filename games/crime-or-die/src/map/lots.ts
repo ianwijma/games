@@ -807,7 +807,10 @@ export function buildLots(
     return Math.max(...heights) - Math.min(...heights) > 4;
   }
 
-  /** A crash barrier along every highway, on grass outside the dense parts of town. */
+  /**
+   * Beside a highway lies grass outside the dense parts of town. A crash barrier only in the countryside:
+   * in town it is a wide street with a pavement, and nobody fences that off.
+   */
   function verge(kerb: Poly, zone: number) {
     const wide = pavementOf(ROAD.highway, pavement);
     if (wide < 1) return;
@@ -828,6 +831,7 @@ export function buildLots(
         ay + (ey * along + ex * off) / len,
       ];
       if (grass) extras.path([at(from, 0), at(to, 0), at(to, wide), at(from, wide)], PATH.clearing);
+      if (ZONES[zone] !== "countryside") continue;
       extras.stroke([at(from, wide * 0.3), at(to, wide * 0.3)], false, 0.22, PATH.picket);
     }
   }

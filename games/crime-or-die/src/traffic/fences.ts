@@ -70,19 +70,17 @@ const REACH = 16;
 /** Panels between two openings that go too. */
 const STUB = 3;
 
-const pathKinds = new Set<number>([PATH.fence, PATH.picket, PATH.hedge]);
+const pathKinds = new Set<number>([PATH.fence, PATH.picket, PATH.hedge, PATH.boards]);
 
 function kindOf(path: number, half: number, zone: ZoneName | null): FenceKind {
   if (path === PATH.hedge) return half > 0.75 ? FENCES.thick : FENCES.hedge;
   // Along a highway or the water, outside every block.
   if (zone === null) return FENCES.railing;
+  if (path === PATH.boards) return FENCES.boards;
   if (path === PATH.picket) return zone === "poor-side" ? FENCES.boards : FENCES.picket;
   switch (zone) {
     case "airport":
       return FENCES.barbed;
-    case "suburbs":
-    case "rich-side":
-      return FENCES.boards;
     case "waterfront":
     case "parks":
     case "leisure-coast":

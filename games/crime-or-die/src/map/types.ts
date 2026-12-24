@@ -148,6 +148,8 @@ export const PATH = {
   /** The floors of a quarry, and the steep sides between them. The tags say how deep: `SUNK`. */
   pit: 44,
   pitwall: 45,
+  /** A wooden fence round a garden. `fence` is wire, or a railing in a park and at the water. */
+  boards: 46,
 } as const;
 /** Fields with rows, which run along the longest side of the field. */
 export const ROWS: number[] = [

@@ -4,6 +4,7 @@ import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { around } from "../shops/sides";
 import { FENCES, type Fence, fencesOf } from "../traffic/fences";
 import { Flow } from "../traffic/flow";
 import { type Wish, World } from "./world";
@@ -12,6 +13,8 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const city: City = makeCity(defaults());
 const { all } = fencesOf(city);
+const town = around(city);
+const built = (x: number, y: number) => town.built(x, y);
 type Name = keyof typeof FENCES;
 
 /** Stands `off` metres before the middle of a panel, on open ground on both sides. */
@@ -19,7 +22,13 @@ function setUp(name: Name, off: number, room: number) {
   const flow = new Flow(city);
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const free = (f: Fence, x: number, y: number) =>
-    flow.finder.housesIn(x - room, y - room, x + room, y + room).size === 0 &&
+    // No house on the way through, nor beside it.
+    [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].every((t) =>
+      [-1.6, 0, 1.6].every((s) => {
+        const [out, along] = [t * room, s];
+        return !built(x - f.dy * out + f.dx * along, y + f.dx * out + f.dy * along);
+      }),
+    ) &&
     [...fencesOf(city).near(x - room, y - room, x + room, y + room)].every((o) => {
       if (o === f) return true;
       const [ex, ey] = [x - o.x, y - o.y];
