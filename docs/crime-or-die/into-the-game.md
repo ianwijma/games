@@ -9,7 +9,7 @@ built, how they work. The chunk is one of those in [map-generator.md](map-genera
 | --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
 | 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built               |
 | 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | First version built |
-| 4C  | Keep the city | Loose cars come back from a save. Later it holds the level file too, so an old city opens in a new version      | Loose cars built    |
+| 4C  | Keep the city | Loose cars come back from a save, and an old city still opens after the map maker changed                       | Built               |
 | 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | First round done    |
 
 After this chunk come the rules of the [design](README.md): the day, banking and the quota, police,
@@ -56,6 +56,7 @@ So the work is split.
 | `room/page.ts`        | One player's screen: messages, clock, mirror and picture. No React                                  |
 | `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
 | `room/saved.ts`       | What a save keeps of the city, and the check of one that comes in                                   |
+| `room/levels.ts`      | The cities this device keeps, and how a friend gets one from the owner                              |
 | `room/testroom.ts`    | A room for tests without relay and screen: one city, a page for every player, and a delay           |
 | `draw/blast.ts`       | What an explosion looks like, and the light it throws on everything around                          |
 | `level/`              | The level file                                                                                      |
@@ -143,10 +144,27 @@ A browser can take the graphics memory back at any moment. Then `CityView.revive
 again, and the game or a half made map goes on. Whatever you put on the card has to come back there: what is
 the same for every city in `setUp`, what belongs to a city in `build`.
 
+## An old city in a new version
+
+A save holds settings, not a map: it is at most 48 KB, and a city is 2.6 MB. A newer map maker makes another
+city from the same settings. So the city itself is kept too, as a [level file](#level-file).
+
+| When                           | What happens                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| 12 seconds after you came in   | Your device keeps the city, worked out next to the page. The last 8 cities stay              |
+| You go on with an old save     | The owner's device opens the kept city. Same streets, same place, same money                 |
+| A friend was in that city too  | Their device has it as well, and opens its own                                               |
+| A friend was never there       | The owner's device sends it, once. That took 113 seconds in a test, with a bar that shows it |
+| The city is not on this device | The save does not open, and the owner's screen says why                                      |
+
+- Cities of map maker 11 and later are kept. Saves from before that do not open.
+- The browser may throw away what a site keeps, for example when a phone is full.
+- The file goes in pieces of 5.4 KB over the same line as the game, as fast as the core lets a `world` send.
+
 ## Not there yet
 
 - After the owner reloads, people who still sat in a car that was hit are gone.
-- A save only opens in the version of the map generator that made it.
+- A save file opens on another device only while the map maker is still the same. The city is not in the file.
 - Two players in one car: nobody can get in beside a driver.
 - A map made from a level file cannot be picked in the lobby.
 - A save remembers the last 50,000 small things that are gone. What went before those is back after a load.

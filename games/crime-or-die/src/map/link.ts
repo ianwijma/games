@@ -15,13 +15,15 @@ export interface LinkExtras {
   preset?: string;
   /** The code of the map. Opening the link later shows whether the generator still makes it. */
   code?: string;
+  /** The version of the generator that made the map, when that is not this one. */
+  generator?: number;
 }
 
 const write = (v: Value): string => (v === true ? "yes" : v === false ? "no" : String(v));
 
 /** `?generator=1&seed=dusk-4821&island-count=3…` */
 export function toQuery(settings: Settings, extras: LinkExtras = {}): string {
-  const q = new URLSearchParams({ generator: String(GENERATOR_VERSION) });
+  const q = new URLSearchParams({ generator: String(extras.generator ?? GENERATOR_VERSION) });
   if (extras.preset) q.set("preset", extras.preset);
   if (extras.code) q.set("map-code", extras.code);
   for (const s of ALL_SETTINGS) {

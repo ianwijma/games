@@ -8,7 +8,7 @@ import { diceOf } from "../draw/meshes";
 import type { Other } from "../draw/play";
 import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
-import { defaults, fromQuery, type Settings, type Step } from "../map/index";
+import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { World } from "../play/world";
 import { hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
@@ -70,10 +70,18 @@ export class RoomPage {
   add(step: Step): boolean {
     this.view.add(step);
     if (step.type !== "done") return false;
+    this.whole();
+    return true;
+  }
+  /** A whole city at once, out of a file. */
+  open(city: City) {
+    this.view.addCity(city);
+    this.whole();
+  }
+  private whole() {
     this.view.settle();
     const { flow } = this.view;
     if (flow instanceof MirrorFlow) this.mirror = new Mirror(flow, parkedIn, diceOf);
-    return true;
   }
   /** The code of the map this device made. */
   get code(): string | null {

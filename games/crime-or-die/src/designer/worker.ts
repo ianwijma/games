@@ -1,11 +1,14 @@
 /** Makes the city in the background, or opens one from a file, so the page stays smooth. */
 import { checkStart, type Level, LevelError, openLevel, START } from "../level/index";
 import { generate, type Settings, type Step } from "../map/index";
+import { keepCity } from "../room/levels";
 
-export type Job = { make: Settings } | { open: Blob };
+/** `keep`: makes the city with this map code once more, and keeps its file: see `room/levels.ts`. */
+export type Job = { make: Settings } | { open: Blob } | { keep: Settings; code: string };
 export type FromWorker =
   | { step: Step; ms: number }
   | { level: Level; ms: number }
+  | { kept: boolean }
   | { error: string };
 
 /** Only what this file uses; the DOM types describe a page, not a worker. */
@@ -42,6 +45,7 @@ scope.onmessage = async ({ data }) => {
   const start = performance.now();
   try {
     if ("make" in data) make(data.make, start);
+    else if ("keep" in data) scope.postMessage({ kept: await keepCity(data.keep, data.code) });
     else await open(data.open, start);
   } catch (error) {
     // Whatever else goes wrong with a file is about reading it, and the browser says that its own way.

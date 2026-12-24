@@ -136,13 +136,18 @@ export interface Controls {
   w: Wheels | null;
   /** Null: they work no crane, and nothing is on their forks. */
   k: Rig | null;
+  /** This device needs the file of the city: see `levels.ts`. */
+  want: boolean;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
   see: [number, number];
   /** The number of the first of `r`, counted from 1. All that the town has not confirmed yet. */
   n: number;
   r: Report[];
 }
-export const NEUTRAL: Controls = { p: null, w: null, k: null, see: [60, 40], n: 1, r: [] };
+export const NEUTRAL: Controls = {
+  ...{ p: null, w: null, k: null, want: false },
+  ...{ see: [60, 40], n: 1, r: [] },
+};
 /** More than this is never waiting: older ones would be about a town that moved on. */
 export const MOST_REPORTS = 60;
 
@@ -158,6 +163,7 @@ export function packControls(c: Controls): Controls {
     p: p && slim(p),
     w: w && { ...slim(w), trailer: w.trailer && slim(w.trailer) },
     k: k && { ...slim(k), load: k.load && slim(k.load) },
+    want: c.want,
     see: [Math.round(see[0]), Math.round(see[1])],
     n,
     r: r.map((one) => one.map((v) => (typeof v === "number" ? fine(v) : v)) as Report),
@@ -264,7 +270,8 @@ export function parseControls(raw: unknown): Controls | null {
   }
   if (!num(n, 1e9) || !Number.isInteger(n) || n < 1) return null;
   if (!Array.isArray(r) || r.length > MOST_REPORTS || !r.every(isReport)) return null;
-  return { p: pose, w: wheels, k: rig, see: [see[0] as number, see[1] as number], n, r };
+  const own = { p: pose, w: wheels, k: rig, want: raw.want === true };
+  return { ...own, see: [see[0] as number, see[1] as number], n, r };
 }
 
 // --- Down: where everybody is ---

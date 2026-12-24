@@ -25,6 +25,7 @@ import {
   FLEET,
   isNewer,
   MOST_REPORTS,
+  NEUTRAL,
   type Near,
   type NearBody,
   type NearCar,
@@ -225,7 +226,7 @@ export class Mirror extends Town {
   private settled = false;
 
   /** The list of what is gone, as far as it came in. */
-  missed({ list, whole }: Gone) {
+  missed({ list, whole }: Pick<Gone, "list" | "whole">) {
     if (list !== this.list) [this.list, this.handled, this.settled] = [list, 0, false];
     for (; this.handled < list.length; this.handled++) {
       const [name, x, y] = list[this.handled] as Took;
@@ -263,7 +264,7 @@ export class Mirror extends Town {
   /** Where the player is and what they did, for the owner's device. */
   controls(see: [number, number]): Controls {
     const { me } = this;
-    if (!me) return { p: null, w: null, k: null, see, n: this.first, r: [...this.reports] };
+    if (!me) return { ...NEUTRAL, see, n: this.first, r: [...this.reports] };
     const { hero, inside } = me;
     const { car } = hero;
     const state = poseOf(me);
@@ -302,7 +303,8 @@ export class Mirror extends Town {
     };
     // As long as it is not known which town listens, the numbers can be wrong. Then they wait here.
     const r = this.fresh ? [] : this.reports;
-    return packControls({ p: pose, w: wheels, k: this.rig(me), see, n: this.first, r });
+    const own = { p: pose, w: wheels, k: this.rig(me), want: false };
+    return packControls({ ...own, see, n: this.first, r });
   }
   /** The crane they work, and what they lifted. */
   private rig({ machines }: World): Rig | null {

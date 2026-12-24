@@ -4,9 +4,10 @@
  */
 import { createRandom, GameError, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type WorldSave } from "@games/realtime";
-import { fromQuery, GENERATOR_VERSION, makeCity, type Settings, toQuery } from "../map/index";
+import { fromQuery, makeCity, type Settings, toQuery } from "../map/index";
 import { LiveCity, momentAt, POCKET, TICK } from "./city";
 import { type Config, settingsOf, tidyConfig } from "./config";
+import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import { isBag, num, paint, readWorld, type SavedWorld, type Took, text } from "./saved";
 import {
   type Controls,
@@ -42,6 +43,8 @@ export interface Gone {
   list: readonly Took[];
   /** Everything that was gone when this list began is in it. */
   whole: boolean;
+  /** The file of an old city, for a device that does not have it. */
+  file: Incoming | null;
 }
 export type Action = { type: "none" };
 
@@ -63,7 +66,8 @@ function readHead(raw: unknown): Head {
 }
 
 /** The map of a city, for every other device. */
-const linkOf = (city: LiveCity) => toQuery(city.settings, { changedOnly: true });
+const linkOf = ({ settings, old }: LiveCity) =>
+  toQuery(settings, { changedOnly: true, ...(old && { generator: old.generator }) });
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
 export interface Scratch {
@@ -182,19 +186,36 @@ export const game = defineRealtimeGame<
   world: {
     create({ config, seed, save }) {
       const saved = save as unknown as { head: Head; world: SavedWorld } | null;
-      const settings = saved
-        ? fromQuery(saved.head.map).settings
-        : settingsOf(tidyConfig(config), () => createRandom(seed).int(0x7fffffff));
-      const city = new LiveCity(makeCity(settings), settings, saved?.world.time ?? -1);
-      if (saved) city.load(saved.world);
+      if (!saved) {
+        const settings = settingsOf(tidyConfig(config), () => createRandom(seed).int(0x7fffffff));
+        return new LiveCity(makeCity(settings), settings, -1);
+      }
+      const { map, code } = saved.head;
+      const { settings, generator } = fromQuery(map);
+      const file = isOld(map) ? takeOld(code) : null;
+      const old = file && { bytes: file.bytes, generator };
+      const own = file ? file.level.city : makeCity(settings);
+      const city = new LiveCity(own, settings, saved.world.time, old);
+      city.load(saved.world);
       return city;
     },
     near: (city, _head, id) => city.message(id),
-    area(city, _head, id, _controls, budget) {
+    area(city, _head, id, controls, budget) {
       const v = city.guests.get(id);
       if (!v) return [];
       const out: Json[] = [];
       let room = budget;
+      if (controls?.want && city.old) {
+        // First the map itself: without it they cannot do a thing with the rest.
+        const { bytes } = city.old;
+        while (v.file < bytes.length && room > 0) {
+          const file = toText(bytes.subarray(v.file, v.file + LEVEL_PIECE));
+          out.push({ file, at: v.file, of: bytes.length });
+          v.file = Math.min(bytes.length, v.file + LEVEL_PIECE);
+          room -= file.length;
+        }
+        if (out.length > 0) return out;
+      }
       const of = city.log.length;
       if (v.sent < 0) {
         v.sent = 0;
@@ -218,11 +239,11 @@ export const game = defineRealtimeGame<
     areaAck() {},
     areaReset(city, id) {
       const v = city.guests.get(id);
-      if (v) v.sent = -1;
+      if (v) [v.sent, v.file] = [-1, 0];
     },
     toSave(head, city) {
       // Also before the first tick, when the head does not know the map yet.
-      const own = { ...head, map: linkOf(city) };
+      const own = { ...head, map: linkOf(city), code: city.city.code };
       return JSON.parse(JSON.stringify({ head: own, world: city.save() }));
     },
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
@@ -255,11 +276,16 @@ export const game = defineRealtimeGame<
         refused: [],
       };
     },
-    // Another generator makes another map, and then nothing would be where it was.
-    supportsGenerator: (version) => version === GENERATOR_VERSION,
+    // Another map maker makes another map. Then the city comes from the file that was kept: see `levels.ts`.
+    supportsGenerator: opens,
     cache: {
-      create: () => ({ list: [], whole: false }),
+      create: () => ({ list: [], whole: false, file: null }),
       apply(cache, d) {
+        if (isBag(d) && typeof d.file === "string") {
+          const [at, of] = [Number(d.at), Number(d.of)];
+          if (at === 0) cache.file = new Incoming(of);
+          return cache.file?.add(at, d.file) === true && cache.file.got >= of;
+        }
         if (!isBag(d) || !Array.isArray(d.keys)) return false;
         const { at, of, keys } = d;
         const list: Took[] = at === 0 ? [] : (cache.list as Took[]);
