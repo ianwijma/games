@@ -6,6 +6,7 @@ import { LobbySeatSlot, LobbyUnplayed } from "./client/LobbyCharacters";
 import { CHAT_LIFT } from "./client/layout";
 import { OWNER_THEME } from "./client/owner-theme";
 import { RoomSettings, Settings } from "./client/Settings";
+import { WorldMap } from "./client/WorldMap";
 import { type AreaCache, game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
 import { lobbyOfSave } from "./saves";
@@ -37,6 +38,7 @@ export const mineOrDie: RealtimeGameModule<
   Board,
   Settings,
   RoomSettings,
+  WorldMap,
   lobby: {
     seats: TUNING.maxSeats,
     minPlayers: () => 1,
@@ -45,7 +47,7 @@ export const mineOrDie: RealtimeGameModule<
     panelExtra: LobbyUnplayed,
   },
   // 2B: the generator version goes on the saves of a new world; a Continue lobby lists the
-  // characters and the price mode of the loaded save (`Settings` gets them as `saved`).
+  // characters and what the loaded save was made with (`Settings` gets them as `saved`).
   generatorVersion: GENERATOR_VERSION,
   savedLobby: (data) => lobbyOfSave(data),
   // A player's chat colour is its character's (d165), noted by the board on every render.

@@ -4,7 +4,7 @@
  * and day length the owner picks. The rules never choose the seed: the owner's copy of this
  * component draws it when it mounts (unless the owner typed one) and writes it into the config.
  */
-import type { LobbySeat } from "@games/react";
+import { Facts, type LobbySeat } from "@games/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { SEED_MAX, validSide } from "../parse";
 import { TUNING, WORLD } from "../tuning";
@@ -85,6 +85,22 @@ export function onPhone(): boolean {
   return window.matchMedia("(pointer: coarse)").matches && shorter > 0 && shorter <= 600;
 }
 
+/** What a saved world was made with, in words. Nothing of it can change in the lobby. */
+export function factsOf(config: Config): [what: string, value: string][] {
+  const side = config.side ?? WORLD.defaultSide;
+  const size = SIZE_PRESETS.find((p) => p.side === side)?.label ?? "Custom";
+  const named = <T extends string>(list: { id: T; label: string }[], id: T | undefined, or: T) =>
+    list.find((o) => o.id === (id ?? or))?.label ?? "";
+  return [
+    ["World seed", String(config.seed ?? "")],
+    ["Map size", `${size} · ${side}`],
+    ["Ore", named(PLENTY, config.orePlenty, "normal")],
+    ["Difficulty", named(DIFFICULTY, config.difficulty, "normal")],
+    ["Price mode", named(PRICE_CHOICES, config.priceMode, "fixed")],
+    ["Day length", `${config.dayMinutes ?? TUNING.dayMinutes} minutes`],
+  ];
+}
+
 export function Settings({
   config,
   onChange,
@@ -117,11 +133,19 @@ export function Settings({
   // writes). A guest who becomes the owner while the lobby is open keeps the seed everyone has seen:
   // it draws only when there is none.
   //
-  // A Continue room starts from a saved world whose price mode is locked (d130). The shell hands
-  // that mode to the owner's page only, so the owner's copy writes it into the config for the
-  // guests to read. One write carries both, so neither overwrites the other.
+  // Beside a World part (`saveBytes` in the room's meta) a new world starts without a seed, so only
+  // then is one drawn: a seed that is there belongs to the world that is picked.
+  //
+  // A saved world keeps what it was made with (d130, and decision 299 of Crime or Die). The shell
+  // hands that to the owner's page only, so the owner's copy writes it into the config for the
+  // guests to read. One write carries it all, so nothing overwrites the rest.
   const mounted = useRef(false);
-  const savedMode = saved?.priceMode;
+  const made = saved?.made;
+  const madeKey = JSON.stringify(made);
+  const latestMade = useRef(made);
+  latestMade.current = made;
+  const worldly = roomMeta != null && "saveBytes" in roomMeta;
+  const seedless = config.seed === undefined;
   // The owner's own seat starts on a character (d331), in the same write as the rest.
   const preset =
     !disabled && seats && saved ? ownerDefault(seats, saved.characters, config.picks ?? {}) : null;
@@ -144,13 +168,19 @@ export function Settings({
     if (disabled) return;
     const { config: c, onChange: write } = latest.current;
     const patch: Partial<Config> = {};
-    if (c.seedTyped !== true && (first || c.seed === undefined)) patch.seed = drawSeed();
-    if (savedMode !== undefined && c.priceMode !== savedMode) patch.priceMode = savedMode;
+    const kept = latestMade.current;
+    if (madeKey !== undefined && kept) {
+      const all = Object.entries({ ...kept, seedTyped: true });
+      Object.assign(patch, Object.fromEntries(all.filter(([k, v]) => c[k as keyof Config] !== v)));
+    } else if (c.seedTyped !== true && ((first && !worldly) || seedless)) {
+      patch.seed = drawSeed();
+    }
     const own = latestPreset.current;
     if (presetKey !== null && own) patch.picks = { ...c.picks, [own.seat]: own.pick };
     if (JSON.stringify(c.played) !== playedKey) patch.played = latestPlayed.current;
     if (Object.keys(patch).length > 0) write({ ...c, ...patch });
-  }, [disabled, savedMode, presetKey, playedKey]);
+    // `seedless`: another new world was picked while this stayed on screen.
+  }, [disabled, madeKey, presetKey, playedKey, worldly, seedless]);
 
   const seed = config.seed;
   const [draft, setDraft] = useState<string | null>(null);
@@ -159,11 +189,7 @@ export function Settings({
 
   const set = (patch: Partial<Config>) => onChange({ ...config, ...patch });
 
-  // The owner of a Continue room sees the saved world's own mode at once; everyone else reads it
-  // from the config the owner wrote (above).
-  const locked = saved !== undefined;
-  const mode = savedMode ?? config.priceMode ?? "fixed";
-  const modeHelp = PRICE_CHOICES.find((o) => o.id === mode)?.help;
+  const mode = config.priceMode ?? "fixed";
 
   // The map size: a named preset, or "Custom" with a number field (2C, "Size field"). A typed value
   // reaches the config only when `validSide` takes it, so a refused one never gets to Start.
@@ -186,8 +212,20 @@ export function Settings({
 
   const [phone, setPhone] = useState(false);
   useEffect(() => setPhone(onPhone()), []);
-  const hint = !disabled && wantsDesktopHint(roomMeta?.saveBytes, phone);
+  const hint = !disabled && wantsDesktopHint(roomMeta?.saveBytes, phone) && (
+    <p className="muted">A desktop owner runs a world this big better than a phone.</p>
+  );
 
+  // The owner of a Continue room sees at once what the saved world was made with; everyone else reads
+  // it from the config the owner wrote (above).
+  if (made || config.played) {
+    return (
+      <div className="stack">
+        <Facts facts={factsOf({ ...config, ...made })} />
+        {hint}
+      </div>
+    );
+  }
   return (
     <div className="stack">
       <div>
@@ -242,9 +280,7 @@ export function Settings({
             )}
           </>
         )}
-        {hint && (
-          <p className="muted">A desktop owner runs a world this big better than a phone.</p>
-        )}
+        {hint}
       </div>
 
       <div>
@@ -319,7 +355,7 @@ export function Settings({
         <label htmlFor={`${id}-prices`}>Price mode</label>
         <select
           id={`${id}-prices`}
-          disabled={disabled || locked}
+          disabled={disabled}
           value={mode}
           aria-describedby={`${id}-prices-help`}
           onChange={(e) => set({ priceMode: e.target.value as PriceMode })}
@@ -331,8 +367,7 @@ export function Settings({
           ))}
         </select>
         <p id={`${id}-prices-help`} className="muted">
-          {modeHelp}
-          {locked && " Chosen when this world began. It cannot change."}
+          {PRICE_CHOICES.find((o) => o.id === mode)?.help}
         </p>
       </div>
 
