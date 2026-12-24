@@ -12,8 +12,9 @@ import { releaseLingering, type WorldInfo } from "./world-controller";
 /** A room is made from this: the writer (claim and lock held), the world's identity, its save. */
 export interface WorldStart {
   writer: WorldWriter;
+  /** With `setup`, when the save says what the world was made with. */
   info: WorldInfo;
-  /** The stored envelope the first round starts from; null for a new world. */
+  /** The stored envelope the first round starts from; null for a world nobody played in yet. */
   envelope: SaveEnvelope | null;
   /** The envelope's `data` migrated to this build (what `savedLobby` reads); null for a new world. */
   savedData: Json | null;
@@ -26,6 +27,27 @@ export interface WorldStart {
 export type WorldOutcome = { ok: true; start: WorldStart } | { ok: false; message: string };
 
 export const IMPORT_WRITE_FAILED = "The imported world could not be saved on this device.";
+
+/** Who a stored world is, from its envelope. */
+export const infoOf = (envelope: SaveEnvelope): WorldInfo => ({
+  worldId: envelope.worldId,
+  name: envelope.name,
+  createdAt: envelope.createdAt,
+  ...(envelope.generatorVersion !== undefined && {
+    generatorVersion: envelope.generatorVersion,
+  }),
+  ...(envelope.setup !== undefined && { setup: envelope.setup }),
+});
+/** A world nobody played in has no state to start from, and the room shows it as new. */
+const startOf = (
+  writer: WorldWriter,
+  envelope: SaveEnvelope,
+  data: Json,
+  sizeBytes: number | null,
+): WorldStart =>
+  envelope.unplayed
+    ? { writer, info: infoOf(envelope), envelope: null, savedData: null, sizeBytes: null }
+    : { writer, info: infoOf(envelope), envelope, savedData: data, sizeBytes };
 
 export async function startNewWorld(
   store: SaveStore,
@@ -85,24 +107,8 @@ export async function startContinue(
       sizeBytes = null;
     }
   }
-  return {
-    ok: true,
-    start: {
-      writer: opened.writer,
-      info: {
-        worldId,
-        name: envelope.name,
-        createdAt: envelope.createdAt,
-        ...(envelope.generatorVersion !== undefined && {
-          generatorVersion: envelope.generatorVersion,
-        }),
-      },
-      envelope,
-      savedData: loaded.data,
-      sizeBytes,
-      ...(options.handoff && { handoff: true }),
-    },
-  };
+  const start = startOf(opened.writer, envelope, loaded.data, sizeBytes);
+  return { ok: true, start: { ...start, ...(options.handoff && { handoff: true }) } };
 }
 
 /** Import is always a copy: a new world id, written before the room opens (d151). */
@@ -121,20 +127,7 @@ export async function startImport(
   }
   return {
     ok: true,
-    start: {
-      writer,
-      info: {
-        worldId: envelope.worldId,
-        name: envelope.name,
-        createdAt: envelope.createdAt,
-        ...(envelope.generatorVersion !== undefined && {
-          generatorVersion: envelope.generatorVersion,
-        }),
-      },
-      envelope,
-      savedData: imported.loaded.data,
-      sizeBytes: write.sizeBytes ?? null,
-    },
+    start: startOf(writer, envelope, imported.loaded.data, write.sizeBytes ?? null),
   };
 }
 

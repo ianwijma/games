@@ -250,6 +250,17 @@ export interface RealtimeGameModule<
    * Online, the worker loads the tools itself (`runRealtimeWorker(game, { tools })`).
    */
   hostTools?: () => Promise<AnyHostTools>;
+  /**
+   * With `definition.saves`, `Settings` is about the world: it goes in the World part of the lobby, and
+   * a saved world keeps what was picked there. What belongs to the room and may change for every round,
+   * such as friendly fire, goes here.
+   */
+  RoomSettings?: SettingsComponent<C>;
+  /**
+   * With `definition.saves`: a small map of the world, beside its settings in the lobby. For everybody;
+   * `disabled` for all but the owner. The game may open its own map maker from it.
+   */
+  WorldMap?: SettingsComponent<C>;
   /** With `definition.saves`: the version of a seeded generator, put on the saves of a new world. */
   generatorVersion?: number;
   /**

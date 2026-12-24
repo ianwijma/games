@@ -224,6 +224,8 @@ export interface RealtimeCapture<State = unknown> {
     savedAt: number;
     revision: number;
     generatorVersion?: number;
+    /** What the world was made with (`SaveEnvelope.setup`). */
+    setup?: Json;
   }): SaveEnvelope;
 }
 

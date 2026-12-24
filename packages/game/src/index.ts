@@ -26,6 +26,7 @@ export { createRandom, type Random } from "./random";
 export {
   type CaptureInput,
   createEnvelope,
+  createUnplayed,
   type GameSaves,
   isCleanJson,
   type LoadedSave,

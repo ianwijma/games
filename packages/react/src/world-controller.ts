@@ -18,7 +18,7 @@
  *
  * The writer lives here, not in the driver, so a write goes on after the session is gone.
  */
-import type { SaveEnvelope, SaveKind } from "@games/game";
+import { createUnplayed, type SaveEnvelope, type SaveKind } from "@games/game";
 import type { Json } from "@games/protocol";
 import type {
   CaptureOptions,
@@ -34,6 +34,8 @@ export interface WorldInfo {
   name: string;
   createdAt: number;
   generatorVersion?: number;
+  /** What it was made with (`SaveEnvelope.setup`): every save of it carries that. */
+  setup?: Json;
 }
 
 /** The part of the real-time session the controller uses. */
@@ -239,6 +241,11 @@ export interface WorldController {
    */
   setInfo(info: WorldInfo): void;
   /**
+   * Puts a world that nobody played in on the device: its name and its settings. Only when it has
+   * settings, and never once its first round began. The room keeps showing it as new.
+   */
+  saveUnplayed(): Promise<void>;
+  /**
    * A round was started on this page (the session's `onRunStart`). Started from a save: this is
    * that world, nothing changes. Otherwise it is a new world: the first run of a world made for
    * this room keeps the identity, every later one gets a new worldId (`openWorld`), so the old
@@ -396,6 +403,11 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     canExport,
   });
 
+  const madeWith = () => ({
+    ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
+    ...(info.setup !== undefined && { setup: info.setup }),
+  });
+
   // A controller of a writer that was about to be released takes it over (StrictMode, a quick return).
   lingering.get(writer)?.cancel();
   lingering.delete(writer);
@@ -461,7 +473,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
           createdAt: info.createdAt,
           savedAt: now(),
           revision: Math.max(1, writer.currentRevision()),
-          ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
+          ...madeWith(),
         });
       })
       .catch(() => null);
@@ -838,7 +850,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         createdAt: info.createdAt,
         savedAt: now(),
         revision: writer.nextRevision(),
-        ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
+        ...madeWith(),
       });
       // The run's world is lost: a capture asked for after the game over (or any, once the game
       // over's own capture is lost) is saved as the ended world it is. One asked for before it is
@@ -1506,7 +1518,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
         createdAt: info.createdAt,
         savedAt: now(),
         revision: writer.currentRevision(),
-        ...(info.generatorVersion !== undefined && { generatorVersion: info.generatorVersion }),
+        ...madeWith(),
       });
       const written = await writer.saveRecovery(envelope, { stamp: bound.stamp });
       if (written.status === "written") lastCopied = { round: capture.round, tick: capture.tick };
@@ -1688,7 +1700,15 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     setInfo(next) {
       info = next;
       publish();
-      for (const listener of [...listeners]) listener();
+      // Nothing of the state changed, but the page reads the name again when it does.
+      set({});
+    },
+    async saveUnplayed() {
+      const { game } = options;
+      const { setup, ...own } = info;
+      if (!game || !pristine || disposed || setup === undefined || info.worldId === "") return;
+      const revision = writer.nextRevision();
+      await writer.save(createUnplayed(game, { ...own, setup, savedAt: now(), revision }));
     },
     runStarted,
     getState: () => state,

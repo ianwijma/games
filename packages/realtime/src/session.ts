@@ -409,6 +409,8 @@ export function createRealtimeSession<
           throw new GameError("The saved world is still loading. Try again.");
         }
       }
+      // A world nobody played in has nothing to go on from: its first round is a fresh one.
+      if ((startSave as { unplayed?: unknown } | null)?.unplayed === true) dropStartSave();
       const usedSave = saveGame !== null && startSave !== null;
       if (saveGame && startSave !== null) {
         // Continue (2B): the world of a stored save. Ended worlds cannot be continued (d31). A save

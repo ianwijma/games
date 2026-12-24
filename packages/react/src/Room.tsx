@@ -1,12 +1,11 @@
 "use client";
 import { GameError, type Session } from "@games/game";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
 import { LobbyPlayers } from "./LobbyPlayers";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
-import type { LobbySave } from "./lobby-save";
 import { OwnerSlip } from "./OwnerSlips";
 import { ownerClosed, ownerClosedText, ownerClosedTitle, ownerScreen } from "./owner";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
@@ -14,8 +13,9 @@ import { SoundToggle } from "./SoundToggle";
 import { type AnyGameModule, isRealtimeModule } from "./types";
 import { Button, cardClass } from "./ui";
 import { useSession } from "./useSession";
+import { WorldPanel } from "./WorldPanel";
 import { useWorldSave } from "./world-context";
-import { formatSize, MOVED_TEXT, MOVED_TITLE } from "./worlds";
+import { MOVED_TEXT, MOVED_TITLE } from "./worlds";
 
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
 type AnySession = Session<any, any, any>;
@@ -166,10 +166,7 @@ export function Room({
   onLeave,
   onReload,
   chat = true,
-  lobbySave,
 }: {
-  /** The save read for a room reloaded in the lobby, and whether a save is still used (2B). */
-  lobbySave?: LobbySave;
   game: AnyGame;
   session: AnySession;
   onExit(left?: boolean): void;
@@ -190,11 +187,15 @@ export function Room({
   else if (!snap.closed) wasPending.current = false;
   // The owner's move closes the room with a view that said so; the flag outlives the close.
   const movedRoom = useRef(false);
-  const roomMeta = snap.roomMeta as { saveBytes?: number | null; moved?: boolean } | null;
+  const roomMeta = snap.roomMeta as {
+    saveBytes?: number | null;
+    name?: string;
+    moved?: boolean;
+  } | null;
   if (roomMeta?.moved === true) movedRoom.current = true;
   const world = useWorldSave();
-  // A Continue room's lobby shows what the game makes of the loaded save (owner's page only).
-  const savedData = lobbySave?.spent ? null : (world?.savedData ?? lobbySave?.data ?? null);
+  // The lobby shows what the game makes of the save a Start goes on with (owner's page only).
+  const savedData = world?.savedData ?? null;
   const saved = useMemo(
     () =>
       savedData !== null && isRealtimeModule(game) && game.savedLobby
@@ -365,7 +366,20 @@ export function Room({
           seats,
           ...(saved !== undefined && { saved }),
         };
-  const worldSlip = (roomMeta !== null && "saveBytes" in roomMeta) || world;
+  /** The game's own parts of the lobby all get the same: what is picked, and who sits here. */
+  const own = {
+    disabled: !snap.isOwner,
+    onChange: configure,
+    roomMeta,
+    ...(realtime && game.savedLobby && { seats, ...(saved !== undefined && { saved }) }),
+  };
+  // A game with saves has its settings in the World part (decision 293).
+  const worldly = (roomMeta !== null && "saveBytes" in roomMeta) || world !== null;
+  const rules = game.Settings && snap.config !== null && (
+    <game.Settings config={snap.config} {...own} onBlock={setSettingsBlock} />
+  );
+  const ofRoom = realtime ? game.RoomSettings : undefined;
+  const ofWorld = realtime ? game.WorldMap : undefined;
   const crowded = seatLayout(maxPlayers, snap.players.length, game.lobby).compact;
 
   return (
@@ -410,50 +424,41 @@ export function Room({
                 slot={slot}
               />
 
-              {game.Settings && snap.config !== null && (
-                <section className="paper slip">
-                  <fieldset className="flex flex-col gap-2" disabled={!snap.isOwner}>
-                    <legend>Settings</legend>
-                    <game.Settings
-                      config={snap.config}
-                      disabled={!snap.isOwner}
-                      onChange={configure}
-                      roomMeta={roomMeta}
-                      onBlock={setSettingsBlock}
-                      {...(isRealtimeModule(game) &&
-                        game.savedLobby && { seats, ...(saved !== undefined && { saved }) })}
-                    />
-                    {!snap.isOwner && <p className="muted">Only {ownerName} can change these.</p>}
-                  </fieldset>
-                </section>
-              )}
-
-              <div className="lobby-side">
-                {worldSlip ? (
+              {worldly ? (
+                <WorldPanel
+                  worlds={snap.isOwner && world ? world.worlds : null}
+                  name={roomMeta?.name ?? null}
+                  ownerName={ownerName}
+                  saveBytes={roomMeta?.saveBytes ?? null}
+                  settings={rules}
+                  map={
+                    ofWorld &&
+                    snap.config !== null &&
+                    createElement(ofWorld, { config: snap.config, ...own })
+                  }
+                  onReload={onReload}
+                />
+              ) : (
+                rules && (
                   <section className="paper slip">
-                    <fieldset className="flex flex-col gap-2">
-                      <legend>World</legend>
-                      {roomMeta !== null && "saveBytes" in roomMeta && (
-                        <p role="status" data-testid="world-save-size">
-                          Save size: {formatSize(roomMeta.saveBytes)}
-                        </p>
-                      )}
-                      {world && snap.isOwner && (
-                        <div className="row">
-                          <Button onClick={() => void world.saveAndLeave().catch(() => {})}>
-                            Save and leave
-                          </Button>
-                          <Button
-                            disabled={typeof roomMeta?.saveBytes !== "number"}
-                            onClick={() => void world.newRoomFromLastSave().catch(() => {})}
-                          >
-                            New room from last save
-                          </Button>
-                        </div>
-                      )}
+                    <fieldset className="flex flex-col gap-2" disabled={!snap.isOwner}>
+                      <legend>Settings</legend>
+                      {rules}
+                      {!snap.isOwner && <p className="muted">Only {ownerName} can change these.</p>}
                     </fieldset>
                   </section>
-                ) : null}
+                )
+              )}
+
+              <div className={`lobby-side${worldly ? " in-row" : ""}`}>
+                {ofRoom && snap.config !== null && (
+                  <section className="paper slip">
+                    <fieldset className="flex flex-col gap-2" disabled={!snap.isOwner}>
+                      <legend>This room</legend>
+                      {createElement(ofRoom, { config: snap.config, ...own })}
+                    </fieldset>
+                  </section>
+                )}
 
                 <section className="paper slip">
                   <fieldset className="flex flex-col gap-2">

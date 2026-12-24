@@ -12,7 +12,7 @@ import {
 import { fromQuery, makeCity, type Settings, toQuery } from "../map/index";
 import { isBag, num, text } from "./checks";
 import { hourAt, LiveCity, momentAt, POCKET, TICK } from "./city";
-import { type Config, MODE_NAMES, settingsOf, tidyConfig } from "./config";
+import { type Config, chosenFor, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Run } from "./run";
 import * as days from "./run";
@@ -94,17 +94,19 @@ function readHead(raw: unknown): Head {
 }
 
 /** What the lobby shows of a saved game: its name there, and the settings it keeps. */
-export interface SavedLobby extends Pick<Config, "mode" | "friendly" | keyof days.Rules> {
+export interface SavedLobby
+  extends Pick<Config, "mode" | "friendly" | "map" | "custom" | "seed" | keyof days.Rules> {
   name: string;
 }
 /** Undefined for a save that does not open: then the runtime says so. */
 export function lobbyOf(data: unknown): SavedLobby | undefined {
   try {
-    const { run, friendly } = readHead((data as { head: unknown }).head);
+    const { run, friendly, map } = readHead((data as { head: unknown }).head);
     const { difficulty, growth, minutes } = tidyConfig(run?.rules);
     const mode = run ? "quota" : "roam";
     const name = MODE_NAMES[mode] + (run ? `, day ${run.day}` : "");
-    return { name, mode, friendly, difficulty, growth, minutes };
+    const city = chosenFor(fromQuery(map).settings);
+    return { name, mode, friendly, difficulty, growth, minutes, ...city };
   } catch {
     return undefined;
   }

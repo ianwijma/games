@@ -1,14 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cleanCodeInput, parseCode } from "./code";
 import { Button, cardClass, inputClass } from "./ui";
-import {
-  ContinueList,
-  NewWorldSlip,
-  WorldButtons,
-  type WorldsApi,
-  type WorldView,
-} from "./WorldEntry";
+import { HOME_SCREEN_LINE, STILL_OLD_HELP } from "./worlds";
 
 const NAME_KEY = "games:name";
 const readName = () => {
@@ -30,6 +24,16 @@ export const OUTDATED_TEXT = "A new version is out. Reload to keep playing.";
 /** Shown on the entry screen when the browser cannot pack state (no deflate-raw streams). */
 export const OLD_BROWSER_TEXT = "This browser is too old to play. Update it, then try again.";
 
+/** What this screen needs for a game with saves. Which world it is gets picked in the lobby. */
+export interface EntryWorlds {
+  /** iPhone Safari outside a Home Screen app: the one-line hint (d120). */
+  homeScreenHint: boolean;
+  /** The move found the old site: the world is still the old version, and the lobby has it on top. */
+  stillOld: boolean;
+  /** Makes a room with a new world. A text for the player when it did not work, else null. */
+  create(ownerName: string): Promise<string | null>;
+}
+
 export interface EntryProps {
   title: string;
   description: string;
@@ -47,11 +51,8 @@ export interface EntryProps {
   onCreate(name: string): void;
   onJoin(name: string, code: string): void;
   onLocal(name: string): void;
-  /**
-   * A game with saves (2B d122): "New world", "Continue" and "Import file" take the place of
-   * "Create game". Absent for every other game, whose entry is unchanged.
-   */
-  worlds?: WorldsApi | undefined;
+  /** A game with saves. Absent for every other game. */
+  worlds?: EntryWorlds | undefined;
   /** A world is being opened for the new version (the move): a short status instead of the form. */
   opening?: boolean;
 }
@@ -60,10 +61,16 @@ export function Entry(props: EntryProps) {
   const [name, setName] = useState("");
   const [code, setCode] = useState(cleanCodeInput(props.prefillCode));
   const [touched, setTouched] = useState(false);
-  const [worldView, setWorldView] = useState<WorldView>(
-    props.worlds?.stillOld ? "continue" : "home",
-  );
-  const [skipInvite, setSkipInvite] = useState(false);
+  const [making, setMaking] = useState(false);
+  /** Why the room could not be made. */
+  const [refused, setRefused] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   useEffect(() => setName(readName()), []);
   useEffect(() => setCode(cleanCodeInput(props.prefillCode)), [props.prefillCode]);
@@ -76,11 +83,28 @@ export function Entry(props: EntryProps) {
     saveName(trimmed);
     fn(trimmed);
   };
+  const { worlds } = props;
+  const create = () =>
+    go((owner) => {
+      if (!worlds) return props.onCreate(owner);
+      setRefused(null);
+      setMaking(true);
+      void worlds.create(owner).then((text) => {
+        // It worked: the room is there, and this screen is gone.
+        if (!alive.current) return;
+        setMaking(false);
+        setRefused(text);
+      });
+    });
+  const why = refused && (
+    <p role="alert" className="notice">
+      {refused}
+    </p>
+  );
 
   const noRoom = props.error !== null && /no such room|room not found/i.test(props.error);
   const topError = props.error !== null && !noRoom ? props.error : null;
-  const invited =
-    props.online && !skipInvite && props.error === null && parseCode(props.prefillCode) !== null;
+  const invited = props.online && props.error === null && parseCode(props.prefillCode) !== null;
 
   const nameField = (
     <div>
@@ -123,27 +147,6 @@ export function Entry(props: EntryProps) {
     );
   }
 
-  if (props.worlds && props.online && worldView !== "home") {
-    const back = () => setWorldView("home");
-    return worldView === "new" ? (
-      <NewWorldSlip
-        ownerName={trimmed}
-        nameField={nameField}
-        go={go}
-        api={props.worlds}
-        onBack={back}
-      />
-    ) : (
-      <ContinueList
-        api={props.worlds}
-        nameField={nameField}
-        go={go}
-        onBack={back}
-        reload={props.onReload}
-      />
-    );
-  }
-
   if (invited) {
     return (
       <div className="flex flex-col gap-3">
@@ -168,23 +171,10 @@ export function Entry(props: EntryProps) {
             Join game
           </Button>
           <hr />
-          {props.worlds ? (
-            <Button
-              className="w-full"
-              onClick={() =>
-                go(() => {
-                  setSkipInvite(true);
-                  setWorldView("new");
-                })
-              }
-            >
-              Start a new world instead
-            </Button>
-          ) : (
-            <Button className="w-full" onClick={() => go(() => props.onCreate(trimmed))}>
-              Create a new game instead
-            </Button>
-          )}
+          {why}
+          <Button className="w-full" disabled={making} onClick={create}>
+            {worlds ? "Create a room instead" : "Create a new game instead"}
+          </Button>
         </form>
       </div>
     );
@@ -206,22 +196,17 @@ export function Entry(props: EntryProps) {
         {nameField}
         {props.online && (
           <>
-            {props.worlds ? (
-              <WorldButtons
-                api={props.worlds}
-                go={go}
-                onNew={() => setWorldView("new")}
-                onContinue={() => setWorldView("continue")}
-              />
-            ) : (
-              <Button
-                variant="primary"
-                className="w-full"
-                onClick={() => go(() => props.onCreate(trimmed))}
-              >
-                Create game
-              </Button>
+            {worlds?.homeScreenHint && (
+              <p className="notice neutral" role="note">
+                {HOME_SCREEN_LINE}
+              </p>
             )}
+            {worlds?.stillOld && <p className="notice neutral">{STILL_OLD_HELP}</p>}
+            {why}
+            <Button variant="primary" className="w-full" disabled={making} onClick={create}>
+              {making ? "One moment…" : worlds ? "Create a room" : "Create game"}
+            </Button>
+            {worlds && <p className="muted">Make a new world there, or go on with one you have.</p>}
             <hr />
             <form
               className="flex flex-col gap-2"

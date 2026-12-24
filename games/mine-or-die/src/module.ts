@@ -5,7 +5,7 @@ import { CHAT_THEME } from "./client/chat-theme";
 import { LobbySeatSlot, LobbyUnplayed } from "./client/LobbyCharacters";
 import { CHAT_LIFT } from "./client/layout";
 import { OWNER_THEME } from "./client/owner-theme";
-import { Settings } from "./client/Settings";
+import { RoomSettings, Settings } from "./client/Settings";
 import { type AreaCache, game } from "./game";
 import { GENERATOR_VERSION } from "./gen";
 import { lobbyOfSave } from "./saves";
@@ -36,6 +36,7 @@ export const mineOrDie: RealtimeGameModule<
   description: "Mine, build and feed the pit to meet the daily quota. 1 to 20 players, co-op.",
   Board,
   Settings,
+  RoomSettings,
   lobby: {
     seats: TUNING.maxSeats,
     minPlayers: () => 1,
