@@ -21,7 +21,15 @@ import {
   type Trailer,
   turnTo,
 } from "../drive/car";
-import { boxPaint, colourOf, HITCH, type Rgb, type Vehicle, vehicleOf } from "../drive/vehicles";
+import {
+  boxPaint,
+  colourOf,
+  HITCH,
+  type Rgb,
+  TRAILERS,
+  type Vehicle,
+  vehicleOf,
+} from "../drive/vehicles";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
@@ -86,6 +94,13 @@ export interface Dropped extends Trailer {
   dice: number;
   /** The lorry that dropped it is still close by, so it does not click on again at once. */
   near: boolean;
+}
+/** All you have to know of a trailer that stands somewhere. */
+export type Standing = Pick<Dropped, "id" | "kind" | "x" | "y" | "dir"> & { dice?: number };
+export function standing({ id, kind, x, y, dir, dice = 0.5 }: Standing): Dropped {
+  const still = { vx: 0, vy: 0, spin: 0, out: 0, hx: x, hy: y, line: dir };
+  const size = { long: TRAILERS[kind].long, wide: HITCH.wide, mass: 9000 };
+  return { id, kind, x, y, dir, dice, near: false, ...still, ...size };
 }
 
 export interface Hero {
@@ -295,8 +310,46 @@ export class Town {
     dir: number,
     from = "",
   ): Loose {
+    const car = this.add(this.number(), vehicle, colour, dice, x, y, dir, from);
+    if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
+      const far = this.loose
+        .filter((c) => !this.driverOf(c) && (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
+        .sort((a, b) => b.idle - a.idle)[0];
+      if (far) this.remove(far);
+    }
+    return car;
+  }
+  /** A car that was loose before, under the number it had: this town goes on from a save. */
+  again(
+    id: number,
+    vehicle: Vehicle,
+    state: Pick<Loose, "colour" | "dice" | "from" | "x" | "y" | "dir"> & Partial<Loose>,
+  ): Loose {
+    const { colour, dice, x, y, dir, from } = state;
+    // New ones get other numbers than those that are known somewhere.
+    this.made = Math.max(this.made, id);
+    const car = Object.assign(this.add(id, vehicle, colour, dice, x, y, dir, from), state);
+    car.driven = false;
+    if (car.damage >= 100 && car.fuse < 0 && !car.doused) this.kindle(null, car);
+    return car;
+  }
+  /** The same for a trailer that nobody pulls. */
+  leaveAgain(t: Standing) {
+    this.made = Math.max(this.made, t.id);
+    this.trailers.push(standing(t));
+  }
+  private add(
+    id: number,
+    vehicle: Vehicle,
+    colour: Rgb,
+    dice: number,
+    x: number,
+    y: number,
+    dir: number,
+    from: string,
+  ): Loose {
     const car: Loose = Object.assign(parked(vehicle, x, y, dir), {
-      id: this.number(),
+      id,
       from,
       colour,
       dice,
@@ -316,12 +369,6 @@ export class Town {
     });
     this.loose.push(car);
     if (from) this.known.set(from, car);
-    if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
-      const far = this.loose
-        .filter((c) => !this.driverOf(c) && (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
-        .sort((a, b) => b.idle - a.idle)[0];
-      if (far) this.remove(far);
-    }
     return car;
   }
   /** It is gone for good. */

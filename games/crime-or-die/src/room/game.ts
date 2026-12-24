@@ -5,8 +5,9 @@
 import { createRandom, GameError, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type WorldSave } from "@games/realtime";
 import { fromQuery, GENERATOR_VERSION, makeCity, type Settings, toQuery } from "../map/index";
-import { type Kept, LiveCity, momentAt, POCKET, TICK, type Took } from "./city";
+import { LiveCity, momentAt, POCKET, TICK } from "./city";
 import { type Config, settingsOf, tidyConfig } from "./config";
+import { isBag, num, paint, readWorld, type SavedWorld, type Took, text } from "./saved";
 import {
   type Controls,
   NEUTRAL,
@@ -41,60 +42,21 @@ export interface Gone {
 }
 export type Action = { type: "none" };
 
-interface SavedWorld {
-  time: number;
-  log: Took[];
-  kept: Record<string, Kept>;
-}
-
 /** The hour a round begins. */
 const MORNING = 9;
 /** Bytes of small things that are gone in one piece for a player who comes in later. */
 const PIECE = 5000;
-/** The most of them in a save. A bit more may come in, from a save of another version. */
-const MOST_GONE = 50_000;
 
-const isBag = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-const num = (v: unknown): number => {
-  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error("not a number");
-  return v;
-};
-const text = (v: unknown, most: number): string => {
-  if (typeof v !== "string" || v.length > most) throw new Error("not a text");
-  return v;
-};
-const paint = (v: unknown): PlayerLook["top"] => {
-  if (v === null) return null;
-  if (!Array.isArray(v) || v.length !== 3) throw new Error("not a colour");
-  return [num(v[0]), num(v[1]), num(v[2])];
-};
-
-function readLog(raw: unknown): Took[] {
-  if (!Array.isArray(raw) || raw.length > 60_000) throw new Error("bad list");
-  return raw.map((t): Took => {
-    if (!Array.isArray(t)) throw new Error("bad thing");
-    return [text(t[0], 80), num(t[1]), num(t[2])];
-  });
-}
 function readHead(raw: unknown): Head {
   if (!isBag(raw) || !isBag(raw.players)) throw new Error("no head");
   const players: Head["players"] = {};
+  const maybe = (v: unknown) => (v === null ? null : paint(v));
   for (const [id, p] of Object.entries(raw.players)) {
     if (!isBag(p)) throw new Error("bad player");
-    const looks = { top: paint(p.top), hair: paint(p.hair) };
+    const looks = { top: maybe(p.top), hair: maybe(p.hair) };
     players[text(id, 80)] = { name: text(p.name, 64), money: num(p.money), ...looks };
   }
   return { map: text(raw.map, 20_000), code: text(raw.code, 12), start: num(raw.start), players };
-}
-function readWorld(raw: unknown): SavedWorld {
-  if (!isBag(raw) || !isBag(raw.kept)) throw new Error("no world");
-  const kept: Record<string, Kept> = {};
-  for (const [id, k] of Object.entries(raw.kept)) {
-    if (!isBag(k)) throw new Error("bad player");
-    kept[text(id, 80)] = { x: num(k.x), y: num(k.y), money: num(k.money) };
-  }
-  return { time: num(raw.time), log: readLog(raw.log), kept };
 }
 
 /** The map of a new round. The first throw of its dice is the seed, here and in the worker. */
@@ -220,10 +182,7 @@ export const game = defineRealtimeGame<
         ? fromQuery(saved.head.map).settings
         : mapOf(tidyConfig(config), createRandom(seed));
       const city = new LiveCity(makeCity(settings), settings, saved?.world.time ?? -1);
-      if (saved) {
-        for (const [name, x, y] of saved.world.log) city.town.stands.gone(name, x, y);
-        for (const [id, k] of Object.entries(saved.world.kept)) city.gone.set(id, k);
-      }
+      if (saved) city.load(saved.world);
       return city;
     },
     near: (city, _head, id) => city.message(id),
@@ -258,13 +217,7 @@ export const game = defineRealtimeGame<
       if (v) v.sent = -1;
     },
     toSave(head, city) {
-      const kept = Object.fromEntries([
-        ...city.gone,
-        ...[...city.guests].map(([id, v]) => [id, city.keep(v)] as const),
-      ]);
-      // What went first comes back when it is that much: a save has to stay small.
-      const world: SavedWorld = { time: city.time, log: city.log.slice(-MOST_GONE), kept };
-      return JSON.parse(JSON.stringify({ head, world }));
+      return JSON.parse(JSON.stringify({ head, world: city.save() }));
     },
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
       if (!isBag(data)) throw new Error("no save");

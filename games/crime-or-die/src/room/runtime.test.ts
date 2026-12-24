@@ -2,9 +2,11 @@
 import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
-import type { LiveCity, Took } from "./city";
+import { vehicleOf } from "../drive/vehicles";
+import type { LiveCity } from "./city";
 import type { Config } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
+import type { Took } from "./saved";
 import {
   type Controls,
   NEUTRAL,
@@ -163,6 +165,10 @@ describe("a save", () => {
     const lamp = must(must(live.guests.get(bo)).near.kerbs.find((k) => k.what === "loose"));
     live.town.stands.take(lamp.key, lamp.x, lamp.y);
     live.town.stands.gone("field:some:tractor", 5, 5);
+    const bos = must(live.guests.get(bo));
+    const car = live.town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, bos.hero.x, bos.hero.y, 1);
+    live.town.board(bos, car);
+    bos.hero.car = car;
     await t.advance(300);
     const head = must(t.hostGame()).game;
     const data = JSON.parse(JSON.stringify(world.toSave(head, live)));
@@ -179,7 +185,11 @@ describe("a save", () => {
     const again = world.create({ config, seed: 5, save: state.world });
     expect(again.city.code).toBe(live.city.code);
     expect(again.time).toBeCloseTo(live.time, 5);
-    expect(again.join("b").money).toBe(777);
+    const back = again.join("b");
+    expect(back.money).toBe(777);
+    // In the car they sat in, also on another seat.
+    expect(back.hero.car?.id).toBe(car.id);
+    expect(back.hero.car?.colour).toEqual([1, 2, 3]);
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
     // Also in the save after that one.
     const names = again.log.map(([name]) => name);
@@ -191,8 +201,24 @@ describe("a save", () => {
     const head = { map: "?seed=h", code: "ABCDEF", start: 1, players: {} };
     const good = { head, world: { time: 1, log: [] as Took[], kept: {} } };
     const ctx = {} as never;
+    // Also one from before cars were in it.
     expect(world.fromSave(good as never, ctx).head.code).toBe("ABCDEF");
+    const spot = { x: 1, y: 2, dir: 0, h: 0 };
+    const state = { damage: 5, mends: 0, fuse: null, doused: false, trailer: null };
+    const looks = { name: "merrow", colour: [1, 2, 3], dice: 0.5, from: "" };
+    const car = { id: 3, ...looks, ...spot, ...state };
+    const holds = (more: object) => ({ ...good, world: { ...good.world, ...more } });
+    expect(() => world.fromSave(holds({ cars: [car] }) as never, ctx)).not.toThrow();
     for (const bad of [
+      holds({ cars: {} }),
+      holds({ cars: [null] }),
+      holds({ cars: [{ ...car, id: 0 }] }),
+      holds({ cars: [{ ...car, x: null }] }),
+      holds({ cars: [{ ...car, damage: 900 }] }),
+      holds({ cars: [{ ...car, fuse: "soon" }] }),
+      holds({ cars: [{ ...car, trailer: { kind: 4, dir: 0 } }] }),
+      holds({ trailers: [{ id: 1.5, kind: "box", dice: 0, x: 0, y: 0, dir: 0 }] }),
+      holds({ kept: { a: { x: 0, y: 1, money: 2, car: -1 } } }),
       null,
       [],
       { head },

@@ -3,12 +3,12 @@
  * But what the player touches moves at once: a car they hit flies off here first, and a moment later the
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
-import { type Box, hang, type Trailer } from "../drive/car";
-import { HITCH, TRAILERS } from "../drive/vehicles";
+import { hang } from "../drive/car";
+import { HITCH } from "../drive/vehicles";
 import { type City, hashText } from "../map/index";
 import type { Pad } from "../play/dealers";
 import type { Kerb, ParkedLook } from "../play/nearby";
-import { type Dropped, type Guest, type Hero, type Loose, Town } from "../play/town";
+import { type Guest, type Hero, type Loose, standing, Town } from "../play/town";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import type { Jet } from "../traffic/brigade";
@@ -17,8 +17,8 @@ import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
-import type { Took } from "./city";
 import type { Gone } from "./game";
+import type { Took } from "./saved";
 import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
 import {
   type Controls,
@@ -189,8 +189,9 @@ export class Mirror extends Town {
   /** What the owner's device did not confirm yet, and the number of the first of those. */
   private readonly reports: Report[] = [];
   private first = 1;
-  /** The report that put them in their car, and the last one about money. */
+  /** The report that put them in their car, the one that got them out, and the last one about money. */
   private boarded = 0;
+  private outed = 0;
   private paid = 0;
   /** The car they were in after the last step. */
   private wheel: Loose | null = null;
@@ -303,10 +304,15 @@ export class Mirror extends Town {
       // waits here still has to get there.
       if (this.reports.length === 0 || near.ack < this.first - 1 || near.ack > last) {
         this.reports.length = 0;
-        [this.first, this.boarded, this.paid] = [near.ack + 1, 0, 0];
+        [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
+        // That they got into this one never arrived, and it has no number to ask for.
+        const own = me?.hero.car;
+        if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
       }
-      this.returns = near.car > 0 && !me?.hero.car;
+      this.returns = this.arrives;
+      this.arrives = false;
     }
+    if (near.car === 0) this.returns = false;
     while (this.reports.length > 0 && this.first <= near.ack) {
       this.reports.shift();
       this.first++;
@@ -335,7 +341,9 @@ export class Mirror extends Town {
 
   /** Nothing came in yet. */
   private fresh = true;
-  /** After a reload they still sit in the car they were in. */
+  /** This page is new, so it does not know yet whether they sit in a car. */
+  private arrives = true;
+  /** After a reload they still sit in the car they were in, as soon as its looks are here. */
   private returns = false;
   /** The owner's device begins again, or this page was away: what is known here does not count any more. */
   forget() {
@@ -348,8 +356,8 @@ export class Mirror extends Town {
     this.byId.clear();
     const own = this.me?.hero.car;
     if (!own) return;
-    // Its number stays: after a short break in the connection it is still the same car there. An owner's
-    // device that began again does not know it, and then `whose` gets them out.
+    // Its number stays: after a short break in the connection it is still the same car there, and also after
+    // a save in which they drove it. If not, then `whose` gets them out.
     const id = this.cars.get(own)?.id ?? 0;
     this.cars.set(own, { ...this.followed(Number.POSITIVE_INFINITY), id });
     if (id > 0) this.byId.set(id, own);
@@ -362,11 +370,15 @@ export class Mirror extends Town {
     const { car } = me.hero;
     if (!car) {
       const own = this.byId.get(near.car);
-      if (own && this.returns) {
+      if (!own) return;
+      if (this.returns) {
         this.returns = false;
         me.hero.car = own;
         this.wheel = own;
         (this.cars.get(own) as Followed).own = Number.POSITIVE_INFINITY;
+      } else if (!this.wheel && near.ack >= this.outed) {
+        // They got out after the save that the owner's device went on from, or that report was lost.
+        this.leave(own);
       }
       return;
     }
@@ -375,8 +387,13 @@ export class Mirror extends Town {
     // Its looks did not come in yet, so its number is not known here.
     if (near.car > 0 && f?.id === 0) return;
     // Somebody else was first, it is a wreck now, or the owner's device began again without it.
+    this.stepOut(car, near);
+  }
+  /** They do not sit in this car after all: they stand beside where it is here. */
+  private stepOut(car: Loose, near: Near) {
+    const f = this.cars.get(car);
     this.wheel = null;
-    Object.assign(me.hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
+    if (this.me) Object.assign(this.me.hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
     if (f && f.id > 0 && near.cars.some((c) => c.id === f.id)) this.hand(f, 0);
     else this.remove(car);
   }
@@ -656,7 +673,7 @@ export class Mirror extends Town {
     this.cars.delete(car);
   }
   override sink(car: Loose) {
-    this.send(["gone"]);
+    this.outed = this.send(["gone"]);
     this.wheel = null;
     this.remove(car);
   }
@@ -698,6 +715,7 @@ export class Mirror extends Town {
     return null;
   }
   override board(who: Guest, car: Loose) {
+    this.returns = false;
     this.boarded = this.send(["in", this.refTo(car)]);
     [car.idle, car.wild, car.by, car.driven] = [0, false, who, false];
     this.wheel = car;
@@ -806,22 +824,18 @@ export class Mirror extends Town {
   }
   /** They are not in this car any more: from here on the owner's device lets it roll out. */
   private left(car: Loose) {
-    const { x, y, dir, vx, vy, spin, h, damage, wild } = car;
-    const at = [x, y, dir % (Math.PI * 200), vx, vy, spin] as const;
-    this.send(["out", ...at, h, Math.min(100, damage), wild]);
+    this.leave(car);
     // What it runs into without a driver is for the owner's device to say.
     car.wild = false;
     const f = this.cars.get(car);
     if (f) this.hand(f, OWN);
   }
-}
-
-/** A trailer that stands there. */
-function standing(t: Near["trailers"][number]): Dropped {
-  const { long } = TRAILERS[t.kind];
-  const still = { vx: 0, vy: 0, spin: 0, out: 0, hx: t.x, hy: t.y, line: t.dir };
-  const box: Box & Trailer = { ...t, ...still, long, wide: HITCH.wide, mass: 9000 };
-  return { ...box, id: t.id, dice: 0.5, near: false };
+  /** Says that nobody drives it any more, and how it is now. */
+  private leave(car: Loose) {
+    const { x, y, dir, vx, vy, spin, h, damage, wild } = car;
+    const at = [x, y, dir % (Math.PI * 200), vx, vy, spin] as const;
+    this.outed = this.send(["out", ...at, h, Math.min(100, damage), wild]);
+  }
 }
 
 /** What somebody looks like from outside. */

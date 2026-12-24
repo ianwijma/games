@@ -8,8 +8,9 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import type { City, Settings } from "../map/index";
 import { type Wish, World } from "../play/world";
-import { type Kept, LiveCity, TICK, type Took } from "./city";
+import { LiveCity, TICK } from "./city";
 import { Mirror, MirrorFlow } from "./mirror";
+import { readWorld, type SavedWorld } from "./saved";
 import { Tempo } from "./tempo";
 import {
   type Controls,
@@ -90,13 +91,6 @@ export class Page {
   }
 }
 
-/** What a save keeps of the city. */
-interface Saved {
-  time: number;
-  log: Took[];
-  kept: [string, Kept][];
-}
-
 export class TestRoom {
   live: LiveCity;
   readonly pages: Page[];
@@ -121,21 +115,24 @@ export class TestRoom {
     this.pages = Array.from({ length: players }, (_, i) => new Page(`p${i}`, city));
     this.live = this.begin(start);
   }
-  private begin(start: number, saved?: Saved): LiveCity {
+  private begin(start: number, saved?: SavedWorld): LiveCity {
     const live = new LiveCity(this.city, this.settings, start);
-    for (const [name, x, y] of saved?.log ?? []) live.town.stands.gone(name, x, y);
-    for (const [id, kept] of saved?.kept ?? []) live.gone.set(id, kept);
+    if (saved) live.load(saved);
     live.seats = this.pages.map((p) => p.id);
     for (const { id } of this.pages) live.join(id);
     return live;
   }
 
-  save(): Saved {
-    const { time, log, guests } = this.live;
-    return { time, log: [...log], kept: [...guests].map(([id, v]) => [id, this.live.keep(v)]) };
+  /** As it lies in the browser: text, and checked when it comes back. */
+  save(): SavedWorld {
+    return readWorld(JSON.parse(JSON.stringify(this.live.save())));
   }
-  /** The owner's page reloads: a new city from a save, and everybody gets the whole game again. */
-  reload(saved: Saved) {
+  /**
+   * The owner's page reloads: it is a new one, with a new city from a save, and all the others get the whole
+   * game again.
+   */
+  reload(saved: SavedWorld) {
+    this.pages[0] = new Page("p0", this.city);
     this.live = this.begin(saved.time, saved);
     this.told = this.live.log.length;
     for (const list of [this.up, this.down]) list.length = 0;

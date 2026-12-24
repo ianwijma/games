@@ -11,14 +11,17 @@ import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, STEP } from "../drive/car";
+import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
 import type { Nearby } from "../play/nearby";
 import { type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import {
   type Controls,
+  FLEET,
   fleetAt,
   isNewer,
   type Near,
@@ -48,14 +51,10 @@ const REACH = 110;
 /** What everybody has in their pocket when they begin. */
 export const POCKET = 250;
 
-/** Something small that is gone: its name, and where it stood. */
-export type Took = readonly [name: string, x: number, y: number];
-/** What is kept of a player who left, or for a save. */
-export interface Kept {
-  x: number;
-  y: number;
-  money: number;
-}
+/** Metres from a player to the car they sat in, when they come back to it. */
+const SEAT = 6;
+/** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
+const MOST_GONE = 50_000;
 
 /** The hour of the day at a moment, the same on every device. */
 export function hourAt(settings: Settings, time: number): number {
@@ -214,11 +213,21 @@ export class LiveCity {
     const n = this.guests.size;
     const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
     const spot = this.town.ground.pavement(this.home.x + beside, this.home.y + beside);
-    const visitor = new Visitor(id, this.town, kept ?? { ...spot, money: POCKET });
+    const visitor = new Visitor(id, this.town, kept ?? { ...spot, money: POCKET, car: 0 });
     this.guests.set(id, visitor);
     this.town.guests.push(visitor);
     this.gone.delete(id);
+    if (kept?.car) this.seat(visitor, kept.car);
     return visitor;
+  }
+  /** Back in the car they sat in, when it still stands there and nobody else took it. */
+  private seat(v: Visitor, id: number) {
+    const { town } = this;
+    const car = town.loose.find((c) => c.id === id);
+    if (!car || car.damage >= 100 || town.driverOf(car) || town.isHeld(car)) return;
+    if (Math.hypot(car.x - v.hero.x, car.y - v.hero.y) > SEAT) return;
+    town.board(v, car);
+    v.hero.car = car;
   }
   leave(id: string) {
     const v = this.guests.get(id);
@@ -229,8 +238,39 @@ export class LiveCity {
     this.town.stands.leave(v.near);
   }
   keep(v: Visitor): Kept {
-    const { x, y } = v.hero;
-    return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, money: v.money };
+    const { x, y, car } = v.hero;
+    return { x: cm(x), y: cm(y), money: v.money, car: car?.id ?? 0 };
+  }
+
+  // --- A save ---
+
+  /** All that is not the same again when this city is made once more. */
+  save(): SavedWorld {
+    const { time, log, gone, guests, town } = this;
+    const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
+    return {
+      time,
+      log: log.slice(-MOST_GONE),
+      kept: Object.fromEntries([...gone, ...here]),
+      // What a buyer is busy with is paid already.
+      cars: town.loose.filter((c) => !town.isHeld(c)).map(savedCar),
+      trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
+        return { id, kind, dice, x: cm(x), y: cm(y), dir: cm(dir) };
+      }),
+    };
+  }
+  /** Goes on from a save. Before anybody is here. */
+  load({ log, kept, cars, trailers }: SavedWorld) {
+    const { town } = this;
+    for (const [name, x, y] of log) town.stands.gone(name, x, y);
+    for (const [id, k] of Object.entries(kept)) this.gone.set(id, k);
+    for (const { id, name, trailer, fuse, ...state } of cars) {
+      const vehicle = FLEET.find((v) => v.name === name);
+      if (!vehicle || town.loose.some((c) => c.id === id)) continue;
+      const car = town.again(id, vehicle, { ...state, fuse: fuse ?? Infinity });
+      if (trailer && isTrailer(trailer.kind)) hang(car, trailer.kind, trailer.dir);
+    }
+    for (const { kind, ...t } of trailers) if (isTrailer(kind)) town.leaveAgain({ ...t, kind });
   }
 
   /** Lets everything move on by one tick. `inputs`: what every player's device said last. */
@@ -593,6 +633,29 @@ export class LiveCity {
     b.locate(back + 9, this.spot);
     return Math.atan2(this.spot.y - py, this.spot.x - px);
   }
+}
+
+const cm = (v: number) => Math.round(v * 100) / 100;
+const isTrailer = (kind: string): kind is TrailerName => Object.hasOwn(TRAILERS, kind);
+function savedCar(c: Loose): SavedCar {
+  const { id, colour, dice, x, y, h, damage, mends, fuse, doused, trailer: t } = c;
+  return {
+    id,
+    name: c.vehicle.name,
+    colour,
+    dice,
+    // Numbers of the traffic are given out again after a load, so there this name would be another car.
+    from: c.from.startsWith("b:") ? "" : c.from,
+    x: cm(x),
+    y: cm(y),
+    dir: cm(c.dir),
+    h: cm(h),
+    damage: cm(damage),
+    mends,
+    fuse: fuse === Infinity ? null : cm(fuse),
+    doused,
+    trailer: t && { kind: t.kind, dir: cm(t.dir) },
+  };
 }
 
 /** Their own device knows best where their car is. Only damage counts from both. */
