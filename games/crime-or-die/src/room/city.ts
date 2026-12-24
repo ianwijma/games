@@ -10,7 +10,7 @@
 import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type Box, hang, STEP, speedOf } from "../drive/car";
+import { type Box, hang, harm, STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
@@ -622,6 +622,23 @@ export class LiveCity {
         town.meet(car, target, () => {});
         Object.assign(car, { x, y, dir, vx, vy, spin, damage });
         if (seen) town.catchUp(target, this.time - when);
+        return;
+      }
+      case "ram": {
+        const target = this.find(v, r[1]);
+        const { car } = hero;
+        const driver = target && (town.driverOf(target) as Visitor | null);
+        if (!car || !target || !driver || driver === v) return;
+        if (Math.hypot(car.x - target.x, car.y - target.y) > BELIEVED + car.long) return;
+        const [, , dvx, dvy, dspin, hard] = r;
+        const before = target.damage;
+        target.damage = Math.min(100, before + harm(hard, target.mass, car.mass));
+        target.by = v;
+        if (target.damage - before > 4) {
+          town.earn(v, Math.round((target.damage - before) * 3), target.x, target.y);
+        }
+        // Only their own page moves what somebody drives, so that has to hear what it did to them.
+        town.events.push({ k: "ram", to: driver.id, car: car.id, dvx, dvy, dspin, hard });
         return;
       }
       case "pull":

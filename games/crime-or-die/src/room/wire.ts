@@ -142,6 +142,8 @@ export type Report =
   | ["off"]
   /** Their own car, when that was on the clock of the city, and the other one as they saw it then. */
   | ["hit", string, ...Moving, when: number, ...Moving]
+  /** What their car did to the speed of one that another player drives, since the last time. */
+  | ["ram", string, dvx: number, dvy: number, dspin: number, hard: number]
   | ["pull", string]
   | ["shove", string, vx: number, vy: number]
   /** Ran into a tram, and what that did to it. */
@@ -300,6 +302,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   along: [text],
   off: [],
   hit: [text, ...MOVING, (v) => num(v, 1e9), ...MOVING],
+  ram: [text, speed, speed, (v) => num(v, 40), speed],
   pull: [text],
   shove: [text, speed, speed],
   batter: [text, (v) => num(v, 100) && v >= 0],
@@ -896,6 +899,8 @@ export type TownEvent =
   | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
   | { k: "boom"; by: string; shop: number; x: number; y: number }
+  /** Somebody drove into the car that `to` drives: what that did to its speed. `car`: the one that hit it. */
+  | { k: "ram"; to: string; car: number; dvx: number; dvy: number; dspin: number; hard: number }
   | ({ k: "shot"; arm: number } & Muzzle)
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }

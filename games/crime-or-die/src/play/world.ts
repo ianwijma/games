@@ -229,6 +229,11 @@ export class World extends Indoors implements Guest {
   bumped(hard: number) {
     this.hardest = Math.max(this.hardest, hard);
   }
+  /** Another player drove into their car, so hard in metres per second. */
+  rammed(hard: number) {
+    this.shake = Math.max(this.shake, Math.min(0.6, hard * 0.03));
+    this.hurt(painOf("crash", hard));
+  }
   earned(much: number) {
     this.score += much;
   }

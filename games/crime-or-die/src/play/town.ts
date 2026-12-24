@@ -854,7 +854,7 @@ export class Town {
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.
       if (this.isHeld(c)) c.heft = null;
-      else if (!this.driverOf(c)) this.roll(c);
+      else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
@@ -1382,12 +1382,30 @@ export class Town {
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
   }
 
+  /**
+   * One that was just pushed can stand against a wall. Then it cannot give way any more, and whatever pushed it
+   * stops as if it hit that wall. Otherwise a lorry would drive right into it. Gives back how hard that was.
+   */
+  private pins(a: Loose, b: Loose): number {
+    const near = this.driverOf(a)?.near ?? this.nearTo(b.x, b.y);
+    if (!near || this.driverOf(b)) return 0;
+    let stuck = false;
+    for (const w of near.wallsAt(b.h)) {
+      if (w.bar || w.low) continue;
+      const { x, y } = b;
+      collide(b, w);
+      stuck ||= b.x !== x || b.y !== y;
+    }
+    return stuck ? collide(a, { ...b, vx: 0, vy: 0, spin: 0, mass: 0 }) : 0;
+  }
   /** Two that can both move run into each other. */
   meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
     if (Math.abs(a.h - b.h) > APART) return;
     if (onRampOf(b, a.x, a.y, a.h) || onRampOf(a, b.x, b.y, b.h)) return;
     const [ax, ay, bx, by] = [a.vx, a.vy, b.vx, b.vy];
+    const [px, py] = [b.x, b.y];
     let hard = collide(a, b);
+    if (b.x !== px || b.y !== py) hard = Math.max(hard, this.pins(a, b));
     crashTips(a, a.vx - ax, a.vy - ay);
     crashTips(b, b.vx - bx, b.vy - by);
     if (a.trailer) hard = Math.max(hard, collideTrailer(a, b));
@@ -1411,6 +1429,10 @@ export class Town {
     }
   }
 
+  /** Somebody else drives it, but it was hit a moment ago and moves by itself on this page. */
+  protected reels(_car: Loose): boolean {
+    return false;
+  }
   /** A car nobody sits in: it rolls out, and slides when it was pushed sideways. */
   protected roll(car: Loose) {
     car.idle += STEP;

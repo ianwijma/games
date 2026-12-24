@@ -4,7 +4,7 @@
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
 import { hang } from "../drive/car";
-import { blast, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
+import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import type { Pad } from "../play/dealers";
@@ -53,6 +53,17 @@ import {
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
+/** The same for a car that another player drives, and from how hard a blow on, in metres per second. */
+const [REELS, RAMS] = [0.5, 1.5];
+/** Only when a blow changes its speed by this part or more. */
+const THROWN = 0.35;
+/** Seconds after which it has to show again what the other player really does with it, such as braking. */
+const LONGEST = 1.5;
+/** Seconds in which a blow between two players counts once, on whichever page it was seen first. */
+const ONE_BLOW = 0.8;
+/** Seconds until a blow that another page told about can be seen here too. */
+const IN_SIGHT = 0.6;
+const NOTHING = { dvx: 0, dvy: 0, dspin: 0, hard: 0 };
 /** Seconds a car they hit may wait for word from the owner's device. */
 const PATIENCE = 2;
 /** Seconds between two reports about pushing the same car. */
@@ -182,6 +193,15 @@ interface Followed {
   was: number;
   /** When the last report about pushing it went out. */
   pushed: number;
+  /** Another player drives it: when the two rammed each other here, and when the other page last said so. */
+  rammed: number;
+  told: number;
+  /** When it said so for the first time in a while: that blow still has to come into sight here. */
+  warned: number;
+  /** Since when it moves by itself here because of that. */
+  reeled: number;
+  /** What the car of the player did to its speed, and that the other page does not know yet. */
+  give: { dvx: number; dvy: number; dspin: number; hard: number };
   made: number;
   /** On somebody's hook or forks, or in the hands of a buyer. */
   held: boolean;
@@ -728,6 +748,7 @@ export class Mirror extends Town {
     }
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k === "inside") this.within(e, myself);
+    if (e.k === "ram" && e.to === myself) this.felt(e);
     if (e.k === "shot") this.me?.glimpse(e, e.arm);
     if (e.k === "boom" && this.me?.shop === e.shop) {
       this.shells.over(e.x, e.y, 5);
@@ -870,6 +891,7 @@ export class Mirror extends Town {
   }
 
   private rolls(car: Loose, f: Followed, now: number, known: number) {
+    if (f.give.hard > 0 && this.now - f.pushed >= PUSH) this.passOn(car, f);
     if (this.me?.hero.car === car || f.own > now || this.dealers.has(car)) return;
     if (this.me?.holds(car)) return;
     const last = f.track.last;
@@ -915,7 +937,15 @@ export class Mirror extends Town {
     const since = Number.NEGATIVE_INFINITY;
     const made = Number.isNaN(this.shownAt) ? 0 : this.shownAt;
     const nobody = { driver: null, along: 0, held: false };
-    return { id: 0, track, own, since, off, was: 0, pushed: -9, made, ...nobody };
+    const blows = {
+      pushed: -9,
+      rammed: -9,
+      told: -9,
+      warned: -9,
+      reeled: -9,
+      give: { ...NOTHING },
+    };
+    return { id: 0, track, own, since, off, was: 0, made, ...blows, ...nobody };
   }
   /** The loose car with this number in the town. */
   override numbered(id: number): Loose | null {
@@ -1028,7 +1058,33 @@ export class Mirror extends Town {
     });
     const f = this.cars.get(b);
     if (hard <= 0 || !f || this.me?.hero.car !== a) return;
-    if (f.driver === null) this.hand(f, OWN);
+    if (f.driver !== null) {
+      // They felt this blow already, when the other page said so. Here it only comes into sight now, and all it
+      // still does is keep the two apart.
+      const known = this.now - f.warned < IN_SIGHT;
+      if (hard >= RAMS && known) Object.assign(a, { vx, vy, spin });
+      // What another player drives also reels for a moment. Otherwise it would drive on right through them, until
+      // the news comes that it was hit.
+      if (hard >= RAMS && !known) f.rammed = this.now;
+      // As long as they touch it keeps what it got. Back at the speed it had, it would get the same push twice.
+      // A lorry hardly feels it. It drives on, so here it goes on following whoever drives it.
+      const thrown = Math.hypot(b.vx - other.vx, b.vy - other.vy);
+      const reels = f.own > this.shownAt;
+      if (!reels) f.reeled = this.now;
+      const light = reels || thrown > THROWN * Math.hypot(other.vx, other.vy);
+      if (light && this.now - f.reeled < LONGEST) this.hand(f, REELS);
+      // They are the one who is pushed. What that does to the other, the other page says. A real blow is always
+      // news, whoever pushed until now.
+      if (this.now - f.told < ONE_BLOW && (known || hard < RAMS)) return;
+      const { give } = f;
+      give.dvx += b.vx - other.vx;
+      give.dvy += b.vy - other.vy;
+      give.dspin += b.spin - other.spin;
+      give.hard = Math.max(give.hard, hard);
+      if (hard >= 3) this.passOn(b, f);
+      return;
+    }
+    this.hand(f, OWN);
     const again = this.now - f.pushed;
     if (again < PUSH && hard < 3) return;
     f.pushed = this.now;
@@ -1040,6 +1096,33 @@ export class Mirror extends Town {
       // with both where they were here, at that moment.
       ...([this.shownAt, ox, oy, turned(other.dir), ovx, ovy, ospin] as const),
     ]);
+  }
+  /** Tells what their car did to one that another player drives. A long push goes in small pieces. */
+  private passOn(car: Loose, f: Followed) {
+    const { dvx, dvy, dspin, hard } = f.give;
+    f.pushed = this.now;
+    f.give = { ...NOTHING };
+    if (Math.hypot(dvx, dvy) + Math.abs(dspin) < 0.05) return;
+    this.send(["ram", this.refTo(car), dvx, dvy, dspin, hard]);
+  }
+  protected override reels(car: Loose): boolean {
+    const f = this.cars.get(car);
+    return f !== undefined && f.driver !== null && f.own > this.shownAt;
+  }
+  /** On the page of another player they were hit. When they did not feel it here, they do now. */
+  private felt({ car, dvx, dvy, dspin, hard }: Extract<TownEvent, { k: "ram" }>) {
+    const { me } = this;
+    const own = me?.hero.car;
+    const other = this.byId.get(car);
+    const f = other && this.cars.get(other);
+    if (!me || !own || !f || this.now - f.rammed < ONE_BLOW) return;
+    // Only a real blow, so not every piece of a long push.
+    if (hard >= RAMS) f.warned = this.now;
+    f.told = this.now;
+    f.give = { ...NOTHING };
+    Object.assign(own, { vx: own.vx + dvx, vy: own.vy + dvy, spin: own.spin + dspin });
+    crashTips(own, dvx, dvy);
+    me.rammed(hard);
   }
   override runDown(
     w: Walker,
