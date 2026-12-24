@@ -10,14 +10,16 @@ import type { Life } from "./life";
 import { type Colour, PATTERN, PUFF_ROOM, type Solids } from "./solids";
 
 export const BLASTS = [
-  { value: "classic", label: "Classic" },
+  // The standard one: anything between the next two, and never twice the same.
+  { value: "mixed", label: "Mixed" },
   { value: "fireball", label: "Fireball" },
   { value: "black-cloud", label: "Black cloud" },
   { value: "high-voltage", label: "High voltage" },
+  { value: "classic", label: "Classic" },
 ] as const;
 export type BlastLook = (typeof BLASTS)[number]["value"];
 export const lookOfBlast = (value: unknown): BlastLook =>
-  BLASTS.find((b) => b.value === value)?.value ?? "fireball";
+  BLASTS.find((b) => b.value === value)?.value ?? "mixed";
 
 const KEY = "crime-or-die:explosions";
 /** The look somebody picked on this device. Storage can be blocked: then it is the usual one. */
@@ -209,6 +211,8 @@ interface Ball {
   tone: number;
   /** How much the smoke still glows from inside. */
   embers: number;
+  /** Metres it leans aside for every metre it rises. */
+  lean?: readonly [number, number];
 }
 function ball(c: Cast, b: Ball, from = 0, x = 0, y = 0, part = 1, salt = 0) {
   const { o, big, dice } = c;
@@ -232,9 +236,10 @@ function ball(c: Cast, b: Ball, from = 0, x = 0, y = 0, part = 1, salt = 0) {
     const z = 0.5 + r * 0.35 + lift + t * (0.7 + 1.1 * big) * (0.6 + 0.8 * w);
     const cooling = max(0, b.heat - p * (b.heat - b.embers) - 0.2 * core * min(1, p));
     const heat = p < 1 ? cooling : b.embers * (1 - old) ** 2;
+    const [la, lb] = b.lean ?? [0, 0];
     const [px, py] = [
-      x + cos(angle) * far + WIND[0] * t * (0.3 + old),
-      y + sin(angle) * far + WIND[1] * t * (0.3 + old),
+      x + cos(angle) * far + WIND[0] * t * (0.3 + old) + la * lift,
+      y + sin(angle) * far + WIND[1] * t * (0.3 + old) + lb * lift,
     ];
     // While it burns it hides everything. After that you want to see where you are.
     const thin = p < 0.8 ? 1 : 1 - min(1, (p - 0.8) * 2) * (1 - thinAt(c, px, py, r));
@@ -363,73 +368,119 @@ function classic({ o, size, t }: Cast, life: Life, e: Effect) {
   if (t < 1.4) life.glow(e.x, e.y, size * 3.4, [255, 170, 80, round(255 * (1 - t / 1.4))]);
 }
 
-/** Fire above all: it boils up, hangs over the street and rains burning pieces. */
-function fireball(c: Cast) {
-  const { big } = c;
-  scorch(c);
-  shock(c, 0.3, 0.5);
-  ball(c, {
-    count: 13 + 27 * big,
-    fire: 0.95 + 1.3 * big,
-    smoke: 1.8 + 2.4 * big,
-    wide: 0.54,
-    rise: 0.34,
-    puffs: 0.27,
-    heat: 1.3,
-    tone: 0.13,
-    embers: 0.32,
-  });
-  for (const p of pops(c)) {
-    const small = { count: 9, fire: 0.5, smoke: 0.9, wide: 0.4, rise: 0.3, puffs: 0.24 };
-    ball(c, { ...small, heat: 1.3, tone: 0.13, embers: 0.3 }, p.from, p.x, p.y, p.part, 20);
-  }
-  chunks(c, 5 + 11 * big, 0.12);
-  sparks(c, 8 + 16 * big, WHITE);
-  burst(c);
+/** What makes one fire different from the next. */
+interface Mood {
+  /** 0 is a fireball: it boils up and hangs over the street. 1 is a hard bang and a fat black cloud. */
+  dark: number;
+  /** How wide and how high, how many burning pieces and sparks. 1 is as usual. */
+  wide: number;
+  tall: number;
+  chunks: number;
+  sparks: number;
+  /** How much its smoke glows from inside. */
+  embers: number;
+  /** Tongues of fire that shoot out over the street, and bulges beside the middle. */
+  tongues: number;
+  lobes: number;
+  /** Metres it leans aside for every metre up. */
+  lean: readonly [number, number];
+}
+const USUAL: Mood = {
+  ...{ dark: 0, wide: 1, tall: 1, chunks: 1, sparks: 1, embers: 1 },
+  ...{ tongues: 0, lobes: 0, lean: [0, 0] },
+};
+/** Every blast has its own, and it is the same one for everybody who sees it. */
+function moodOf(look: BlastLook, dice: Cast["dice"]): Mood {
+  if (look !== "mixed") return { ...USUAL, dark: look === "black-cloud" ? 1 : 0 };
+  const d = (k: number) => dice(k, 99);
+  const [way, much] = [d(1) * TURN, 1.5 * d(2)];
+  return {
+    // Now and then really the one or the other, and mostly something in between.
+    dark: min(1, max(0, 1.5 * d(0) - 0.25)),
+    wide: 0.72 + 0.62 * d(3),
+    tall: 0.3 + 2 * d(4) ** 1.4,
+    chunks: 0.2 + 2.6 * d(5) ** 2,
+    sparks: 0.2 + 3.2 * d(6) ** 2,
+    // Also the blackest cloud always has a bit of fire in it.
+    embers: 0.8 + 0.6 * d(8),
+    tongues: max(0, round(6 * d(7) - 2)),
+    lobes: Math.floor(3.4 * d(9)),
+    lean: [cos(way) * much, sin(way) * much],
+  };
 }
 
-/** A short hard bang, and then a fat black cloud that keeps on burning inside. */
-function blackCloud(c: Cast) {
-  const { big } = c;
-  scorch(c);
-  shock(c, 0.16);
-  // The fire below it is the last to go.
-  ball(
-    c,
-    {
-      count: 7 + 9 * big,
-      fire: 1.3 + 1.6 * big,
-      smoke: 1,
-      wide: 0.26,
-      rise: 0.06,
-      puffs: 0.17,
-      heat: 1.25,
-      tone: 0.05,
-      embers: 0.5,
-    },
-    0,
-    0,
-    0,
-    1,
-    10,
-  );
-  ball(c, {
-    count: 16 + 30 * big,
-    fire: 0.42 + 0.6 * big,
-    smoke: 3.6 + 4 * big,
-    wide: 0.5,
-    rise: 0.5,
-    puffs: 0.23,
-    heat: 1.05,
-    tone: 0.04,
-    embers: 0.42,
-  });
-  for (const p of pops(c)) {
-    const small = { count: 8, fire: 0.34, smoke: 1.6, wide: 0.4, rise: 0.4, puffs: 0.26 };
-    ball(c, { ...small, heat: 1.2, tone: 0.05, embers: 0.4 }, p.from, p.x, p.y, p.part, 20);
+/** Fire that shoots out to one side, and hangs there for a moment. */
+function tongue(c: Cast, k: number, tone: number) {
+  const { o, size, big, dice } = c;
+  const way = dice(k, 100) * TURN;
+  const [reach, lasts] = [0.09 + 0.07 * dice(k, 101), 0.42 + 0.5 * big];
+  for (let n = 0; n < 7; n++) {
+    const t = c.t - n * 0.022;
+    const p = t / lasts;
+    if (t < 0 || p > 1.7) continue;
+    // Not in a straight line, and no two puffs the same, or it looks like a caterpillar.
+    const angle = way + (dice(k * 9 + n, 102) - 0.5) * 0.42;
+    const far = size * (0.28 + reach * n) * (1 - exp(-12 * (t + 0.02)));
+    const r = size * (0.25 - 0.024 * n) * (0.65 + 0.6 * dice(k * 9 + n, 103)) * (1 + 0.3 * p);
+    const [a, b] = [cos(angle) * far + WIND[0] * t * 0.4, sin(angle) * far + WIND[1] * t * 0.4];
+    const thin = p < 0.8 ? 1 : thinAt(c, a, b, r);
+    const left = p < 0.7 ? 1 : 1 - (p - 0.7);
+    puff(o, a, b, 0.8 + r * 0.4 + t * 1.6, r, 1.35 - 0.95 * p - n * 0.02, left * thin, tone);
   }
-  chunks(c, 4 + 8 * big, 0.04);
-  sparks(c, 6 + 12 * big, WHITE);
+}
+
+/** Fire and smoke, in any mood between a fireball and a black cloud. */
+function burning(c: Cast, m: Mood) {
+  const { big } = c;
+  /** From what a fireball has to what a black cloud has. */
+  const mix = (fire: number, cloud: number) => fire + (cloud - fire) * m.dark;
+  const { lean } = m;
+  scorch(c);
+  shock(c, mix(0.3, 0.16), mix(0.5, 0));
+  const tone = mix(0.13, 0.04);
+  if (m.dark > 0.25) {
+    // The fire below the cloud is the last to go.
+    const low = { fire: 1.3 + 1.6 * big, smoke: 1, wide: 0.26, rise: 0.06, puffs: 0.17 };
+    const count = (7 + 9 * big) * m.dark;
+    ball(c, { ...low, count, heat: 1.25, tone: 0.05, embers: 0.5 }, 0, 0, 0, 1, 10);
+  }
+  const main = {
+    count: mix(13 + 27 * big, 16 + 30 * big),
+    fire: mix(0.95 + 1.3 * big, 0.42 + 0.6 * big),
+    smoke: mix(1.8 + 2.4 * big, 3.6 + 4 * big),
+    wide: mix(0.54, 0.5) * m.wide,
+    rise: mix(0.34, 0.5) * m.tall,
+    puffs: mix(0.27, 0.23),
+    heat: mix(1.3, 1.05),
+    tone,
+    embers: mix(0.32, 0.42) * m.embers,
+    lean,
+  };
+  ball(c, main);
+  for (let k = 0; k < m.lobes; k++) {
+    // A bulge that comes a moment later, so it is not just a round.
+    const way = c.dice(k, 110) * TURN;
+    const far = c.size * (0.34 + 0.3 * c.dice(k, 111));
+    const part = 0.36 + 0.3 * c.dice(k, 112);
+    const [x, y, from] = [cos(way) * far, sin(way) * far, 0.04 + 0.2 * c.dice(k, 113)];
+    ball(c, { ...main, count: main.count * 0.8 }, from, x, y, part, 30 + k * 3);
+  }
+  for (const p of pops(c)) {
+    const small = {
+      count: mix(9, 8),
+      fire: mix(0.5, 0.34),
+      smoke: mix(0.9, 1.6),
+      wide: 0.4,
+      rise: mix(0.3, 0.4),
+      puffs: mix(0.24, 0.26),
+      heat: mix(1.3, 1.2),
+      embers: mix(0.3, 0.4),
+    };
+    ball(c, { ...small, tone: tone + 0.01 * m.dark, lean }, p.from, p.x, p.y, p.part, 20);
+  }
+  for (let k = 0; k < m.tongues; k++) tongue(c, k, tone);
+  chunks(c, mix(5 + 11 * big, 4 + 8 * big) * m.chunks, mix(0.12, 0.04));
+  sparks(c, mix(8 + 16 * big, 6 + 12 * big) * m.sparks, WHITE);
   burst(c);
 }
 
@@ -480,9 +531,8 @@ export function drawBlast(
   const { size } = e;
   const c: Cast = { o, size, big: bigness(size), t, dice: diceOf(e), share, hero: own };
   if (look === "classic") return classic(c, life, e);
-  if (look === "fireball") fireball(c);
-  else if (look === "black-cloud") blackCloud(c);
-  else highVoltage(c);
+  if (look === "high-voltage") return highVoltage(c);
+  burning(c, moodOf(look, c.dice));
 }
 
 /**
@@ -518,7 +568,8 @@ export function flaresOf(
       const crackles = !calm && boltsAt({ t, big, dice }) > 0;
       blue = 6 * bang(t, 0.12 + 0.1 * big) + (crackles ? 0.8 : 0);
     } else {
-      if (look === "black-cloud") fire = 7.5 * bang(t, 0.15 + 0.16 * big) + 2.6 * bang(t, 1 + big);
+      const cloud = 7.5 * bang(t, 0.15 + 0.16 * big) + 2.6 * bang(t, 1 + big);
+      fire += (cloud - fire) * moodOf(look, dice).dark;
       for (const p of pops({ size: e.size, big, dice })) fire += 4 * bang(t - p.from, 0.12);
     }
     if (calm) {

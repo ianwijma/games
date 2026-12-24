@@ -97,6 +97,10 @@
   color: var(--soft);
   font-size: 14px;
 }
+/* The standard one has a row of its own. */
+.cod-room-pick button:first-of-type {
+  grid-column: 1 / -1;
+}
 .cod-designer.cod-room .cod-room-pick button[aria-pressed="true"] {
   border-color: var(--amber);
   color: var(--amber);

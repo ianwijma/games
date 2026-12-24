@@ -61,6 +61,29 @@ describe("explosions", () => {
     }
   });
 
+  test("the standard one is never twice the same, but the same for everybody who sees it", () => {
+    const hot = (x: number) => {
+      // The part of all puffs that still burns after a second: much in a fireball, little in a black cloud.
+      const { bytes, count } = shown(blast(18, x), 0.9, "mixed");
+      let sum = 0;
+      for (let i = 0; i < count; i++) sum += bytes[i * SOLID_BYTES + 40] as number;
+      return sum / count;
+    };
+    const all = Array.from({ length: 12 }, (_, k) => hot(k * 6));
+    expect(new Set(all.map((v) => v.toFixed(1))).size).toBeGreaterThan(9);
+    expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(25);
+    expect(hot(30)).toBe(hot(30));
+  });
+
+  test("also the blackest cloud has fire in it, long after the bang", () => {
+    for (let k = 0; k < 30; k++) {
+      const { bytes, count } = shown(blast(18, k * 6), 1.6, "mixed");
+      let burns = 0;
+      for (let i = 0; i < count; i++) if ((bytes[i * SOLID_BYTES + 40] as number) > 50) burns++;
+      expect(burns, `at ${k * 6}`).toBeGreaterThan(5);
+    }
+  });
+
   test("a street full of them stays light to draw", () => {
     for (const look of LOOKS) {
       let most = 0;
