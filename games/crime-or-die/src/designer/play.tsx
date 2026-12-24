@@ -100,6 +100,10 @@ interface Seen {
   choices: Choice[];
   /** What the buyer pays on whose mat they stand, or why nothing. */
   sale: { label: string; open: boolean } | null;
+  /** What they can hand to the teller they stand at, and whether a door was just kept shut for them. */
+  teller: number | null;
+  unwanted: boolean;
+  heat: number;
   /** The tram or train they are in, and where it stops next. */
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
   station: boolean;
@@ -284,6 +288,9 @@ export function Play({
         board: world.board(),
         choices: world.choices(),
         sale: sale && { label: sale.label, open: sale.price !== null },
+        teller: world.teller(),
+        unwanted: world.unwanted,
+        heat: world.heat,
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
         vitals: vitalsOf(world),
@@ -311,8 +318,9 @@ export function Play({
       else if (e.code === "KeyQ" && !e.repeat) {
         // In a car it first does what is on the screen there. Otherwise it opens the weapon wheel.
         if (!world.takeWheel() && !world.drop()) arms.current?.press();
-      } else if (e.code === "KeyR" && !e.repeat) world.sell();
-      else if (number && !e.repeat) {
+      } else if (e.code === "KeyR" && !e.repeat) {
+        if (!world.deposit()) world.sell();
+      } else if (number && !e.repeat) {
         // At a till they buy, anywhere else they take something in their hands.
         if (world.offer()) world.buy(Number(number) - 1);
         else world.fight.take(Number(number) - 1);
@@ -536,6 +544,7 @@ export function Play({
           squares={squares}
           cash={seen?.score ?? 0}
           day={seen?.day ?? null}
+          heat={seen?.heat ?? 0}
           hour={seen?.hour ?? view.sky.hour}
           health={vitals && <HealthBar v={vitals} />}
           line={lineOf(seen, fingers)}
@@ -563,6 +572,12 @@ export function Play({
           <small>{seen.sign.over}</small>
           <strong>{seen.sign.name}</strong>
           <span>{seen.sign.under}</span>
+        </p>
+      )}
+      {seen?.unwanted && (
+        <p className="cod-play-refused" role="alert">
+          <strong>You have heat. You are not coming in.</strong>
+          <span>Lose the police first</span>
         </p>
       )}
       {seen?.found && (
@@ -623,6 +638,17 @@ export function Play({
             {!fingers && i === 0 && <kbd>E</kbd>} {c.label}
           </button>
         ))}
+        {seen != null && seen.teller !== null && (
+          <button
+            type="button"
+            className="cod-play-bank"
+            disabled={seen.teller === 0}
+            onClick={() => world?.deposit()}
+          >
+            {!fingers && seen.teller > 0 && <kbd>R</kbd>}{" "}
+            {seen.teller > 0 ? `Bank $${seen.teller.toLocaleString("en")}` : "No cash on you"}
+          </button>
+        )}
         {seen?.sale && (
           <button type="button" disabled={!seen.sale.open} onClick={() => world?.sell()}>
             {!fingers && seen.sale.open && <kbd>R</kbd>} {seen.sale.label}

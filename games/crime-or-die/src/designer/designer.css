@@ -913,6 +913,15 @@ body:has(.cod-play) * {
   stroke: #6f6b8a;
   stroke-width: 1.6;
 }
+/* Red and blue in turns, and with rays: not only another colour. */
+.cod-heat svg[data-on] {
+  fill: #ff5d50;
+  stroke: #ffd0c8;
+}
+.cod-heat svg[data-on]:nth-child(even) {
+  fill: #4f9dff;
+  stroke: #d2e6ff;
+}
 /* Where the phone leads them. As wide as what is above it, whatever the place is called. */
 .cod-designer .cod-play .cod-going {
   display: flex;
@@ -1378,6 +1387,37 @@ body:has(.cod-play) * {
   border-radius: 12px;
   translate: -50% 0;
   animation: cod-enter 3.4s ease-out both;
+}
+/* A door that stays shut for them. */
+.cod-play .cod-play-refused {
+  position: absolute;
+  bottom: calc(150px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px 12px;
+  border: 2px solid #ff6a5e;
+  border-radius: 12px;
+  background: rgb(70 18 24 / 0.95);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-play-refused strong {
+  font-size: 19px;
+}
+.cod-play-refused span {
+  font-size: 15px;
+}
+/* The one thing you came for. */
+.cod-designer .cod-play .cod-play-bank:not(:disabled) {
+  border-color: #6fbf52;
+  background: #23482a;
+  color: #eaffde;
+  font-weight: 800;
 }
 .cod-play-enter small,
 .cod-play-enter span {

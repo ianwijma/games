@@ -118,6 +118,7 @@ export class RoomPage {
     if (f.restored) this.forget();
     mirror.epoch = f.game?.worldEpoch ?? 0;
     mirror.friendlyFire = head.friendly;
+    mirror.tellers = head.run?.phase === "day";
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;

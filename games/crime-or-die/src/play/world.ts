@@ -1002,7 +1002,7 @@ export class World extends Indoors implements Guest {
     let [x, y] = [hero.x + this.goes[0] * hero.v * STEP, hero.y + this.goes[1] * hero.v * STEP];
     hero.steps += hero.v * STEP;
     const shop = this.shopAt(x, y);
-    if (shop) {
+    if (shop && !this.refuses(shop)) {
       // In a shop only its own walls count, and those of the building do not.
       const p = shop.push(shop.toRoom(x, y), 0.3);
       [hero.x, hero.y] = shop.toMap(p.a, p.b);

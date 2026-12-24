@@ -393,6 +393,10 @@ export class Town {
   pay(_price: number) {}
   /** All they had on them is gone, because nobody helped them up. */
   lose(_much: number) {}
+  /** The tellers in the banks take cash now. Only by day, in a game with a quota. */
+  tellers = false;
+  /** Somebody hands a teller all they have on them. */
+  deposit() {}
   dress(_top: Rgb | null, _hair: Rgb | null) {}
   /** They helped this friend long enough. Whoever keeps count lets them get up. */
   helpUp(_friend: string) {}

@@ -4,13 +4,14 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
-import { WAY } from "../draw/minimap";
+import { VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
 import { farText } from "../play/places";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
+import { bankDoor } from "../shops/bank";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
 
@@ -28,6 +29,13 @@ const hospitalsOf = (world: World): Pin[] =>
   world.flow.city.islands
     .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
     .map(({ x, y }) => ({ x, y, colour: [255, 255, 255], kind: "ring", name: "Hospital" }));
+
+/** And the banks you can go into. */
+const banksOn = (world: World): Pin[] =>
+  world.banks.map((u) => {
+    const [x, y] = bankDoor(u);
+    return { x, y, colour: VAULT, kind: "bank", name: u.title.name };
+  });
 
 /** What they pointed at, and where: a friend moves on. */
 const whereIs = (world: World, { friend, x, y }: Goal): { x: number; y: number } =>
@@ -69,7 +77,7 @@ export function CityMap({
     const big = new BigMap(world.flow.city, squares);
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
-    const fixed = hospitalsOf(world);
+    const fixed = [...hospitalsOf(world), ...banksOn(world)];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {

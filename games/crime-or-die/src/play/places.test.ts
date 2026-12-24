@@ -12,7 +12,7 @@ import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const ALL = placesOf({ malls: [], hotels: [] });
+const ALL = placesOf({ malls: [], hotels: [], banks: [], hero: { x: 0, y: 0 } });
 const found = (words: string) => search(ALL, words).flatMap((g) => g.places);
 
 describe("the search in the list of places", () => {

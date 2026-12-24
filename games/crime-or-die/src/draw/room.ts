@@ -8,6 +8,7 @@ import type { Inside } from "../shops/inside";
 import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
 import { type Halls, LIFT, type Lift } from "../shops/mall";
 import { onMapOf, type Unit } from "../shops/units";
+import { bankSolids } from "./bankthings";
 import { flames } from "./blast";
 import { drawDoll } from "./doll";
 import { drawPerson } from "./folk";
@@ -64,6 +65,7 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
     box(grow(w, -less), [HIGH, HIGH + 0.03], by(kind.wall, 1.2));
   }
   for (const l of halls.locks ?? []) roomNumber(s, unit, l);
+  if (halls.bank) bankSolids(box, s, unit, room, halls.bank, HIGH);
   if (halls.cabin) {
     const c = halls.cabin;
     box(c, [0.04, 0.08], [120, 124, 138], PATTERN.tiles);

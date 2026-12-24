@@ -35,6 +35,13 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
     does: ({ fight }) => fight.wear(ARMS.map(({ gun }) => gun?.most ?? 0)),
   },
   {
+    // There are no police yet. A bank already asks.
+    name: "Heat on or off",
+    does: (w) => {
+      w.heat = w.heat > 0 ? 0 : 2;
+    },
+  },
+  {
     name: "Car on a highway",
     does: (w) => {
       w.visitHighway();

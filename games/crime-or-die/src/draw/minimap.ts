@@ -7,9 +7,14 @@ export interface Mark {
   x: number;
   y: number;
   colour: Colour;
-  /** A dot for a player, a cross for who needs help, a ring for a place, and a pin for where you want to be. */
-  kind: "dot" | "cross" | "ring" | "goal";
+  /**
+   * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, and a pin for where you want
+   * to be.
+   */
+  kind: "dot" | "cross" | "ring" | "bank" | "goal";
 }
+/** The green of the roof of a bank. */
+export const VAULT: Colour = [92, 196, 118];
 /** The way there and the pin at its end. No street, water or line of a tram has this colour. */
 export const WAY: Colour = [255, 92, 200];
 
@@ -101,6 +106,15 @@ export function markOn(
       round(r, paint, up);
     }
     round(2, "#17101f", up);
+    return;
+  }
+  if (kind === "bank") {
+    round(7, "#17101f");
+    round(5.6, own);
+    c.fillStyle = "#17101f";
+    c.font = "bold 10px system-ui, sans-serif";
+    [c.textAlign, c.textBaseline] = ["center", "middle"];
+    c.fillText("$", x, y + 0.5);
     return;
   }
   round(5, "#17101f");

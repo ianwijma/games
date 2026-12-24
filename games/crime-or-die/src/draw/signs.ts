@@ -2,6 +2,8 @@
  * Signs with words you can read from straight above. They lie on awnings, canopies and roofs, because of a
  * wall you hardly see anything. All words are on one sheet, so a whole street of neon is one call.
  */
+import { BANK_SIGNS } from "../shops/bank";
+import { HOTEL_SIGNS } from "../shops/hotel";
 import { SHOP_KINDS } from "../shops/kinds";
 import { ownSign } from "../shops/names";
 import type { Packer } from "./gl";
@@ -91,6 +93,7 @@ export const WORDS = [
   "TYRES",
   "MALL",
   "SLEEP",
+  "BANK",
 ] as const;
 export type Word = (typeof WORDS)[number];
 
@@ -106,6 +109,8 @@ const [WIDE, HIGH] = [512, 512];
 /** Whether the font has every letter of a word. */
 export const canWrite = (word: string): boolean => [...word].every((c) => c in FONT);
 const CELLS = new Map<string, Cell>();
+/** Whether a word is on the sheet. One that is not stays off every sign, without a word about it. */
+export const onSheet = (word: string): boolean => CELLS.has(word);
 
 /** A word as five rows of dots: `#` where one burns. */
 export const dotsOf = (word: string): string[] => rowsOf(word);
@@ -124,7 +129,8 @@ function rowsOf(word: string): string[] {
     x += w + 1;
   };
   const shops = SHOP_KINDS.flatMap((k) => [k.sign, ...(k.family?.owners ?? []).map(ownSign)]);
-  for (const word of new Set([...shops, ...WORDS])) put(word, rowsOf(word));
+  const doors = [...HOTEL_SIGNS, ...BANK_SIGNS];
+  for (const word of new Set([...shops, ...doors, ...WORDS])) put(word, rowsOf(word));
   for (const [name, rows] of Object.entries(ICONS)) put(`:${name}`, rows.split(" "));
   if (y + 12 > HIGH) throw new Error("The sheet with signs is full");
 }

@@ -70,6 +70,7 @@ const SIGNS: Record<string, Neon> = {
   roadhouse: { flat: { part: 0, words: ["BEER", "EATS", "BAR"] } },
   "tyre-shop": { flat: { part: 0, words: ["TYRES"] } },
   mall: { flat: { part: 0, words: ["MALL"] } },
+  bank: { roof: { part: 0, words: ["BANK"], chance: 1 } },
 };
 
 /** A throw for this building, always the same. */

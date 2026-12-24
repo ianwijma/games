@@ -1277,6 +1277,9 @@ export class Mirror extends Town {
   override lose(much: number) {
     this.paid = this.send(["lose", Math.min(1e7, Math.round(much))]);
   }
+  override deposit() {
+    this.paid = this.send(["bank"]);
+  }
   override helpUp(friend: string) {
     this.send(["help", friend]);
   }

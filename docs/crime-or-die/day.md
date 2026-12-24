@@ -11,7 +11,7 @@ its rows in [decisions.md](decisions.md).
 | 7A  | Two modes         | Free roam or Quota, picked in the lobby. The saved game keeps it                               | Built           |
 | 7B  | The day           | A clock that runs out, the quota at the top of the screen, a warning, and ending it early      | Built           |
 | 7C  | The night         | How the day went, everybody ready, a city that is whole again. Or the end of the run           | Built           |
-| 7D  | The bank          | Walk in, and hand your cash to a teller. Four kinds of bank, by the part of town               | Being built     |
+| 7D  | The bank          | Walk in, and hand your cash to a teller. Four kinds of bank, by the part of town               | Built           |
 | 7E  | Selling cars      | Chop shops all over the city, beside the buyers in the harbour (feedback 148)                  | Not begun       |
 | -   | Hospitals, police | Going into them too. The research is there: [46 and 47](research/README.md) (feedback 146)     | Later           |
 | -   | Safehouses        | The owner has ideas of their own for them (feedback 147). Upgrades and the night shop go there | Waits for those |
@@ -58,6 +58,30 @@ All of it is in `room/run.ts`, without a screen and with tests.
 - **Missed the quota:** "Lights out", with the days, the total and a highlight for everybody. The saved game is marked
   as ended (rows 95 and 292).
 
+## The bank
+
+You walk in, stand at a teller, and hand over all you have on you with one button (key R). Rows 293 to 295, and the
+plans come from [research 46](research/46-banks-and-police-stations.md).
+
+| Bank              | Where                                      | What it is like                                      |
+| ----------------- | ------------------------------------------ | ---------------------------------------------------- |
+| Shortfall Savings | The poor side and the industry             | Two tellers behind glass, and hardly a chair         |
+| Mutual Distrust   | Suburbs, the coast and everywhere else     | Two loose desks on a wooden floor, without any glass |
+| Overdraft         | Downtown                                   | Five tellers in a row behind glass, and many desks   |
+| Old Money Trust   | The rich side, and the first bank of a map | Six windows with brass round a vault, and red sofas  |
+
+- **A teller is never more than 12 metres from the door,** so you see one when you come in, also on a phone. The queue
+  is only there to look at: nobody has to wait.
+- **Nearly every bank has a second way out**, at the side or the back. The vault and the offices stay shut: you may look.
+- **A few stay shut** (2 of the 57 in three cities): they stand on a hillside, where a flat floor would stick out. They
+  have no door and no sign, and no list or map shows them.
+- **With heat the door stays shut**, and it says why (row 295). Who is inside already can always get out, but no teller
+  helps them. There are no police yet, so `World.heat` is always 0. The cheat "Heat on or off" shows how it feels.
+- **In Free roam** you can walk in and look round. Nobody there asks for your cash.
+- **To find one:** green on both maps, and "Closest banks" is the first group of "Go to".
+- **The drawings are text**, one character for every metre (`shops/bankplans.ts`), and they stretch to the building.
+  Hospitals and police stations can use the same reader (`shops/plan.ts`).
+
 ## How it fits in
 
 | Question                | Who says so                                                                                                 |
@@ -76,4 +100,5 @@ All of it is in `room/run.ts`, without a screen and with tests.
 
 ## For testing
 
-In the app Cheats, only in previews: "Bank $5,000", "2:10 left" and "15 seconds left".
+In the app Cheats, only in previews: "Bank $5,000", "2:10 left", "15 seconds left" and "Heat on or off". "Go to" puts
+you before the door of every bank.

@@ -3,13 +3,14 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { drawMinimap, type Mark, WAY } from "../draw/minimap";
+import { drawMinimap, type Mark, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import type { Guide } from "../play/guide";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
+import { bankDoor } from "../shops/bank";
 import type { Going } from "./navigate";
 import { APP_ICONS, News } from "./phone";
 
@@ -19,7 +20,7 @@ const [CLOSE, WIDE] = [230, 520];
 const SIZE = [132, 84] as const;
 /** Milliseconds between two pictures of it. */
 const EVERY = 90;
-/** Heat has five levels (row 79). Until there are police all lights are off. */
+/** Heat has five levels (row 79). Until there are police all lights are off, but for a cheat. */
 const LIGHTS = [0, 1, 2, 3, 4];
 
 /** Where a friend is, for the minimap. In the metro they are somewhere below it. */
@@ -31,16 +32,20 @@ const Minimap = memo(function Minimap({
   world,
   squares,
   guide,
+  banks,
 }: {
   world: World;
   squares: Squares;
   guide: Guide | null;
+  /** Points out the banks: those on it, and the way to the closest one. */
+  banks: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = canvas.current?.getContext("2d");
     if (!c) return;
     let metres = CLOSE;
+    const vaults = banks ? world.banks.map(bankDoor) : [];
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -49,7 +54,14 @@ const Minimap = memo(function Minimap({
       metres += (goal - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
       const to = guide?.goal;
-      const marks: Mark[] = to ? [{ x: to.x, y: to.y, colour: WAY, kind: "goal" }] : [];
+      const marks: Mark[] = [];
+      if (banks) {
+        const far = (s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
+        const all = vaults.map(([bx, by]) => ({ x: bx, y: by })).sort((a, b) => far(a) - far(b));
+        const near = all.filter((s, n) => n === 0 || far(s) < metres / 2);
+        marks.push(...near.map((s): Mark => ({ ...s, colour: VAULT, kind: "bank" })));
+      }
+      if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       // Friends on top: one of them can be the goal.
       marks.push(...(world.friends as Other[]).map(markOf));
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way);
@@ -57,7 +69,7 @@ const Minimap = memo(function Minimap({
     draw();
     const timer = setInterval(draw, EVERY);
     return () => clearInterval(timer);
-  }, [world, squares, guide]);
+  }, [world, squares, guide, banks]);
   return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
 });
 
@@ -108,6 +120,7 @@ export function Top({
   squares,
   cash,
   day,
+  heat,
   hour,
   health,
   line,
@@ -124,6 +137,8 @@ export function Top({
   cash: number;
   /** Null: they roam free. */
   day: DayNow | null;
+  /** How many of the police lights are on. */
+  heat: number;
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
@@ -183,7 +198,7 @@ export function Top({
           aria-label="Map of the streets around you. Opens the big map"
           onClick={openMap}
         >
-          <Minimap world={world} squares={squares} guide={guide} />
+          <Minimap world={world} squares={squares} guide={guide} banks={day !== null} />
           {keys && <kbd>M</kbd>}
         </button>
         <button
@@ -201,9 +216,13 @@ export function Top({
           {keys && <kbd>Tab</kbd>}
           <News n={news} />
         </button>
-        <div className="cod-heat" role="img" aria-label="No police after you">
+        <div
+          className="cod-heat"
+          role="img"
+          aria-label={heat > 0 ? `Heat ${heat} of 5` : "No police after you"}
+        >
           {LIGHTS.map((n) => (
-            <svg key={n} viewBox="0 0 24 16" aria-hidden="true">
+            <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
               <path d="M5 12a7 7 0 0 1 14 0z" />
               <path d="M3 12h18v3H3z" />
             </svg>
