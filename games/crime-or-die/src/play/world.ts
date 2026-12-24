@@ -16,13 +16,25 @@ import {
   turnTo,
 } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
-import type { System } from "../map/index";
+import { hashText, type System } from "../map/index";
 import { WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import type { Dealer, Pad } from "./dealers";
 import type { Garage, Garages } from "./garages";
+import {
+  BARBED,
+  BESIDE,
+  BURNS,
+  type Friend,
+  HELP_TIME,
+  HELP_WINDOW,
+  OWN_BLAST,
+  PAIN,
+  painOf,
+  painOfBlast,
+} from "./health";
 import { APART } from "./height";
 import { Indoors } from "./indoors";
 import { lowers, Machines } from "./machines";
@@ -55,6 +67,8 @@ export interface Wish extends Steering {
   run: boolean;
   /** The special thing of what they drive, such as a water cannon. */
   special?: boolean;
+  /** Helps up the friend beside them, for as long as it is held. */
+  help?: boolean;
 }
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
@@ -85,6 +99,12 @@ export class World extends Indoors implements Guest {
   readonly machines: Machines;
   /** The water of their own cannon, when they shoot with it. */
   jet: Jet | null = null;
+  /** The other players, as they are on this page. Who shows the world sets it. */
+  friends: readonly Friend[] = [];
+  /** Whom they help up now, and for how many seconds already. */
+  tending: { id: string; t: number } | null = null;
+  /** What they had on them when they went to the hospital. */
+  lost = 0;
 
   constructor(
     flow: Flow,
@@ -191,16 +211,121 @@ export class World extends Indoors implements Guest {
   }
   blasted(x: number, y: number, reach: number, car: Loose) {
     const { hero } = this;
-    if (carOf(hero) === car) {
-      Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
-    }
-    if (carOf(hero) || this.travels?.now) return;
+    const own = carOf(hero) === car;
+    if (own) Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
+    if (carOf(hero) || this.away) return;
     const [dx, dy] = [hero.x - x, hero.y - y];
     const far = Math.hypot(dx, dy) || 1;
     if (far >= reach) return;
     const push = 18 - (far / reach) * 10;
     this.knock((dx / far) * push, (dy / far) * push);
     this.mess.ignite(hero, 5);
+    this.hurt(own ? OWN_BLAST : painOfBlast(far, reach));
+  }
+
+  // --- Health ---
+
+  /** Something hurts them, so much. */
+  hurt(much: number) {
+    if (this.vitals.hurt(much)) this.collapse();
+  }
+  /** At zero they lie down, wherever they are. */
+  private collapse() {
+    const { hero, vitals } = this;
+    const car = carOf(hero);
+    if (car && !this.getOut()) {
+      Object.assign(hero, { car: null, rides: null, x: car.x, y: car.y, h: car.h });
+    }
+    this.machines.stop();
+    [this.climbing, this.above, this.tending] = [null, 0, null];
+    Object.assign(hero, { v: 0, down: Math.max(hero.down, 1) });
+    vitals.drop();
+    // In the water, under a train, or without anybody else in the city, no help can come.
+    const wet = !this.away && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water;
+    if (this.friends.length === 0 || this.travels?.now || wet) this.giveUp();
+  }
+  /** They do not wait for help. What they carry is gone, and a moment later they are in the hospital. */
+  giveUp(): boolean {
+    if (this.vitals.condition !== "down") return false;
+    this.vitals.leave();
+    this.lost = this.score;
+    if (this.score > 0) this.town.pay(this.score);
+    this.score = 0;
+    return true;
+  }
+  /** A friend helped them up. */
+  getUp() {
+    if (this.vitals.condition !== "down") return;
+    this.vitals.rise();
+    Object.assign(this.hero, { down: 0, vx: 0, vy: 0 });
+    this.mess.fires.delete(this.hero);
+  }
+  /** They were here before, and this is how they were. */
+  comeBack(health: number, armour: number) {
+    this.vitals.resume(health, armour);
+    if (health <= 0) this.hero.down = 1;
+  }
+  /** What time does to them: they burn, it gets better, or nobody came. */
+  private recover() {
+    const { vitals, hero } = this;
+    if (vitals.condition === "up") {
+      if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP);
+    } else hero.down = Math.max(hero.down, 0.5);
+    // Everybody else left. Who just came in does not know yet who is here.
+    const alone = this.friends.length === 0 && vitals.left < HELP_WINDOW - 2;
+    if (vitals.condition === "down" && alone) this.giveUp();
+    const gone = vitals.condition === "gone";
+    if (!vitals.step(STEP)) return;
+    if (gone) this.wake();
+    else this.giveUp();
+  }
+  /** The door of the closest hospital. */
+  private wake() {
+    const { hero, mess } = this;
+    const far = (p: { x: number; y: number }) => Math.hypot(p.x - hero.x, p.y - hero.y);
+    const [ward] = this.flow.city.islands
+      .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
+      .sort((a, b) => far(a) - far(b));
+    const { x, y } = ward ?? hero;
+    const still = { down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0, swims: false, flails: false };
+    this.send({ ...this.town.ground.pavement(x, y), ...still });
+    mess.fires.delete(hero);
+    mess.gotUp(hero);
+    this.vitals.wake();
+  }
+
+  /** The friend beside them who cannot get up alone. */
+  patient(): Friend | null {
+    const { hero, vitals, inside, machines } = this;
+    if (carOf(hero) || hero.down > 0 || hero.z > 0 || hero.swims || machines.run) return null;
+    if (vitals.condition !== "up" || this.travels?.now) return null;
+    const shop = inside ? hashText(inside.unit.key) : 0;
+    let [best, least] = [null as Friend | null, BESIDE];
+    for (const f of this.friends) {
+      if (f.state !== "down" || f.shop !== shop || Math.abs(f.h - hero.h) > APART) continue;
+      const far = Math.hypot(f.x - hero.x, f.y - hero.y);
+      if (far < least) [best, least] = [f, far];
+    }
+    return best;
+  }
+  /** Kneels beside a friend, until they can get up. */
+  private tend(wish: Wish): boolean {
+    const patient = wish.help ? this.patient() : null;
+    if (!patient) {
+      this.tending = null;
+      return false;
+    }
+    const { hero } = this;
+    if (this.tending?.id !== patient.id) this.tending = { id: patient.id, t: 0 };
+    const [dx, dy] = [patient.x - hero.x, patient.y - hero.y];
+    const far = Math.hypot(dx, dy);
+    hero.v = 0;
+    if (far > 0.1) [hero.dx, hero.dy] = [dx / far, dy / far];
+    this.tending.t += STEP;
+    if (this.tending.t < HELP_TIME) return true;
+    this.town.helpUp(patient.id);
+    this.tending = null;
+    return true;
   }
 
   /** The car park building they are in now. */
@@ -298,8 +423,10 @@ export class World extends Indoors implements Guest {
     hero.steps += STEP * 3;
     this.above = c.kind.high * (t < 0.55 ? t / 0.55 : t < 0.75 ? 1 : (1 - t) * 4);
     if (t < 1) return;
-    if (c.kind.sharp) this.mess.splash(hero.x, hero.y, hero.dx * 2, hero.dy * 2);
     [this.climbing, this.above] = [null, 0];
+    if (!c.kind.sharp) return;
+    this.mess.splash(hero.x, hero.y, hero.dx * 2, hero.dy * 2);
+    this.hurt(BARBED);
   }
 
   // --- Straight to a place, to try it ---
@@ -565,6 +692,7 @@ export class World extends Indoors implements Guest {
         if (v > 7) this.town.splash(x, y, vx, vy, hero.h);
         this.shake = Math.max(this.shake, Math.min(0.6, v / 30));
         if (drove) car.wild = true;
+        this.hurt(painOf("jumped", v));
       }
       return true;
     }
@@ -624,6 +752,7 @@ export class World extends Indoors implements Guest {
     if (this.away || sent) hero.h = 0;
     this.was = { x: hero.x, y: hero.y };
     this.mess.floor = hero.h;
+    this.recover();
     this.openShops();
     const sits = carOf(hero) !== null;
     if (sits || this.travels?.now) this.inside = null;
@@ -646,7 +775,7 @@ export class World extends Indoors implements Guest {
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // On a platform or on board nothing on the street can touch them.
-    else if (!this.travel(wish)) this.walk(wish);
+    else if (!this.tend(wish) && !this.travel(wish)) this.walk(wish);
     this.act(wish);
     this.bleed();
     this.mess.floor = 0;
@@ -831,6 +960,7 @@ export class World extends Indoors implements Guest {
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
     this.town.flash("shout", hero.x, hero.y);
+    this.hurt(painOf("hit", v));
   }
 
   knock(vx: number, vy: number) {
@@ -868,11 +998,14 @@ export class World extends Indoors implements Guest {
     if (hero.z > 0 || hero.vz > 0) {
       hero.z = Math.max(0, hero.z + hero.vz * STEP);
       hero.vz -= 9.8 * STEP;
-      if (hero.z === 0 && hero.vz < -7 && !travels?.now) {
+      if (hero.z === 0 && hero.vz < -PAIN.fall.from && !travels?.now) {
         // A long way down.
         hero.down = Math.max(hero.down, 1.2);
         this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
         this.shake = Math.max(this.shake, 0.4);
+        // Water catches them.
+        const { water } = this.ground(hero.x, hero.y, hero.h < -APART, hero.h);
+        if (!water) this.hurt(painOf("fall", -hero.vz));
       }
       return;
     }
@@ -921,6 +1054,7 @@ export class World extends Indoors implements Guest {
           if (!this.travels?.now) this.town.splash(px, py, hero.vx, hero.vy, hero.h);
           this.shake = Math.min(0.5, this.shake + 0.15);
           this.town.flash("shout", px, py);
+          this.hurt(painOf("wall", -into));
         }
       }
     }
@@ -995,6 +1129,7 @@ export class World extends Indoors implements Guest {
     town.crash(car);
     town.couple(car);
     this.holdOn(car, vx, vy);
+    this.hurt(painOf("crash", this.hardest));
   }
 
   /** The hardest blow to the own car in this step, in metres per second. */
@@ -1026,6 +1161,7 @@ export class World extends Indoors implements Guest {
     this.town.splash(car.x, car.y, vx * 0.5, vy * 0.5, car.h);
     this.shake = Math.max(this.shake, 0.5);
     this.town.flash("shout", car.x, car.y);
+    this.hurt(painOf("thrown", v));
   }
 }
 

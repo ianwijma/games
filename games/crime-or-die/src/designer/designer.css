@@ -594,7 +594,6 @@ body:has(.cod-play) * {
   z-index: 6;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -682,7 +681,12 @@ body:has(.cod-play) * {
   flex-wrap: wrap;
   align-items: end;
   justify-content: end;
+  margin-top: auto;
   padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+/* What is for sale lies right above it. */
+.cod-play:has(.cod-play-goods) footer {
+  margin-top: 0;
 }
 .cod-play p {
   display: grid;
@@ -720,7 +724,7 @@ body:has(.cod-play) * {
   position: relative;
   align-self: start;
   width: min(300px, calc(100% - 24px));
-  margin: 0 12px auto;
+  margin: 10px 12px 0;
   padding: 10px 12px;
   border-radius: 10px;
   background: rgb(18 20 26 / 0.86);
@@ -810,6 +814,136 @@ body:has(.cod-play) * {
 .cod-designer .cod-play .cod-play-main:active {
   background: var(--amber);
   color: #241a08;
+}
+/* Held to help somebody up: it fills as long as you hold it. */
+.cod-designer .cod-play :is(.cod-play-help, .cod-play-main[data-help]) {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  border-color: #ff6a5e;
+  background: #7a1f22;
+  color: #fff;
+  white-space: normal;
+}
+.cod-play :is(.cod-play-help, .cod-play-main) i {
+  position: absolute;
+  inset: 0;
+  background: #e0443e;
+  transform-origin: left bottom;
+  transition: scale 0.12s linear;
+}
+.cod-play :is(.cod-play-help, .cod-play-main) :is(span, kbd) {
+  position: relative;
+}
+/* Blue armour over red health in one bar. */
+.cod-vitals {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  align-self: start;
+  width: 190px;
+  margin: 0 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgb(24 18 36 / 0.82);
+}
+.cod-vitals meter {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cod-vitals svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: #f0544c;
+  stroke: #170f24;
+  stroke-width: 1.5;
+}
+.cod-vitals svg + svg {
+  fill: #5a5266;
+}
+.cod-vitals svg[data-armour] {
+  fill: #4c9bff;
+}
+.cod-vitals > span {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  border: 2px solid #0c0714;
+  border-radius: 3px;
+  background: #0c0714;
+}
+.cod-vitals :is(i, b) {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transition: scale 0.15s ease-out;
+}
+.cod-vitals i {
+  background: linear-gradient(#f0665c 35%, #cf3a36 35%);
+}
+.cod-vitals b {
+  background: linear-gradient(#83bcff 35%, #3f86e8 35%);
+  box-shadow: 2px 0 0 #dcecff;
+}
+/* The edge of the screen, for a moment after a blow, and for as long as little is left. */
+.cod-hurt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 48%, rgb(214 26 30 / 0.78) 115%);
+  opacity: 0;
+  animation: cod-hurt 0.6s ease-out;
+}
+.cod-hurt[data-low] {
+  opacity: 0.6;
+  animation: none;
+}
+@keyframes cod-hurt {
+  from {
+    opacity: 1;
+  }
+}
+/* You lie there, and this says for how long. */
+.cod-down {
+  position: absolute;
+  right: 0;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  align-items: center;
+  width: min(340px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 14px 18px;
+  border: 1px solid #ff6a5e;
+  border-radius: 14px;
+  background: rgb(38 14 24 / 0.92);
+}
+.cod-down time {
+  min-width: 2ch;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cod-down strong {
+  font-size: 21px;
+}
+.cod-down button {
+  grid-column: 1 / -1;
+}
+/* The name of the street would lie right over you. */
+.cod-play:has(.cod-down) .cod-play-enter {
+  display: none;
 }
 /* Which vehicle the camera stays with. */
 .cod-follow {

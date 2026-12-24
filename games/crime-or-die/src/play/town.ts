@@ -307,6 +307,8 @@ export class Town {
   /** Somebody bought something, or has other clothes or hair now. For who keeps count for all of them. */
   pay(_price: number) {}
   dress(_top: Rgb | null, _hair: Rgb | null) {}
+  /** They helped this friend long enough. Whoever keeps count lets them get up. */
+  helpUp(_friend: string) {}
 
   // --- What you see ---
 

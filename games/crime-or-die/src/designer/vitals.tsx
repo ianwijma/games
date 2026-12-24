@@ -1,0 +1,112 @@
+/** How the player is doing: the bar, the red edge when something hurts, and what they see while they lie there. */
+import { useRef } from "react";
+import { BESIDE, type Condition, FULL, HELP_TIME } from "../play/health";
+import type { World } from "../play/world";
+
+export interface Vitals {
+  health: number;
+  armour: number;
+  condition: Condition;
+  /** Seconds left for help, or until they wake up. */
+  left: number;
+  /** Goes up with every blow. */
+  blows: number;
+  /** What they lost on the way to the hospital. */
+  lost: number;
+  /** The friend beside them who needs help, and how far that is, from 0 to 1. */
+  patient: string | null;
+  helped: number;
+  /** Who helps them up now. */
+  helper: string | null;
+}
+
+export function vitalsOf(world: World): Vitals {
+  const { vitals, hero, lost, tending } = world;
+  const { health, armour, condition, left, blows } = vitals;
+  const helper =
+    condition === "down"
+      ? world.friends.find(
+          (f) => f.state === "help" && Math.hypot(f.x - hero.x, f.y - hero.y) < BESIDE * 1.5,
+        )
+      : undefined;
+  return {
+    ...{ health, armour, condition, left, blows, lost },
+    patient: world.patient()?.name ?? null,
+    helped: tending ? Math.min(1, tending.t / HELP_TIME) : 0,
+    helper: helper?.name ?? null,
+  };
+}
+
+const HEART = "M12 21 3.4 12.4a5.6 5.6 0 0 1 8-7.9l.6.6.6-.6a5.6 5.6 0 0 1 8 7.9z";
+const SHIELD = "M12 2 4 5v6.5c0 5 3.4 8.6 8 10.5 4.6-1.9 8-5.5 8-10.5V5z";
+
+/** Blue armour over red health, as drawn in `mockups/screen-hud-portrait.webp`. */
+export function HealthBar({ v }: { v: Vitals }) {
+  const [health, armour] = [Math.ceil(v.health), Math.ceil(v.armour)];
+  return (
+    <div className="cod-vitals" data-low={health < 25 || undefined}>
+      {/* For who does not see the bar. */}
+      <meter min={0} max={FULL} value={health} aria-label="Health" />
+      <meter min={0} max={FULL} value={armour} aria-label="Armour" />
+
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={HEART} />
+      </svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true" data-armour={armour > 0 || undefined}>
+        <path d={SHIELD} />
+      </svg>
+      <span>
+        <i style={{ scale: `${v.health / FULL} 1` }} />
+        <b style={{ scale: `${v.armour / FULL} 1` }} />
+      </span>
+    </div>
+  );
+}
+
+/** Milliseconds between two flashes: never more than three in a second, for who cannot stand that. */
+const APART = 400;
+/** The edge of the screen is red for a moment. */
+export function Hurt({ v }: { v: Vitals }) {
+  const shown = useRef({ blows: v.blows, flash: 0, at: 0 });
+  const { current: s } = shown;
+  const now = performance.now();
+  if (v.blows !== s.blows && now - s.at > APART) {
+    Object.assign(s, { blows: v.blows, flash: s.flash + 1, at: now });
+  }
+  const low = v.condition !== "up" || v.health < 25;
+  return (
+    <>
+      {low && <div className="cod-hurt" data-low aria-hidden="true" />}
+      {/* Another key is another flash, so it begins again. */}
+      {s.flash > 0 && <div className="cod-hurt" key={s.flash} aria-hidden="true" />}
+    </>
+  );
+}
+
+/** What they see while they cannot get up. */
+export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: () => void }) {
+  if (v.condition === "up") return null;
+  const gone = v.condition === "gone";
+  return (
+    <section className="cod-down" aria-label={gone ? "To the hospital" : "You are down"}>
+      <time aria-hidden="true">{Math.ceil(v.left)}</time>
+      <p role="status">
+        <strong>{gone ? "Off to the hospital" : "You are down"}</strong>
+        <span>
+          {gone
+            ? v.lost > 0
+              ? `You lost $${v.lost.toLocaleString("en")}`
+              : "You had nothing to lose"
+            : v.helper
+              ? `${v.helper} is helping you up`
+              : "A friend can help you up"}
+        </span>
+      </p>
+      {!gone && (
+        <button type="button" onClick={giveUp}>
+          {keys && <kbd>X</kbd>} Give up
+        </button>
+      )}
+    </section>
+  );
+}

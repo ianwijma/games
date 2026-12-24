@@ -36,6 +36,11 @@
 .cod-room-names span[hidden] {
   display: none;
 }
+/* They need help. */
+.cod-room-names span[data-down] {
+  border: 2px solid #ff6a5e;
+  background: #7a1f22;
+}
 .cod-room-wait,
 .cod-room-menu {
   position: absolute;

@@ -215,6 +215,8 @@ describe("people in cars", () => {
     const crash = (name: string, v: number, dice: number) => {
       const car = world.town.free(vehicleOf(name), [9, 9, 9], dice, HERE.x, HERE.y, 0);
       Object.assign(world.hero, { car, down: 0, z: 0 });
+      // Every time as good as new: what the last crash did to them does not count.
+      world.vitals.wake();
       world.step({ ...HANDS_OFF, run: false });
       Object.assign(car, { x: HERE.x, y: HERE.y, vx: v, vy: 0, dir: 0, damage: 0 });
       const x = HERE.x + car.long / 2 + 0.45;

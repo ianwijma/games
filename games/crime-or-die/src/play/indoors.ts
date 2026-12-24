@@ -13,6 +13,7 @@ import { doorOf } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { cureOf, Health, mealOf } from "./health";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
 import { carOf, type Hero, type Loose, type Town } from "./town";
@@ -34,6 +35,7 @@ export abstract class Indoors {
   /** Going by public transport. `travels.now` says where, when they do. */
   abstract readonly travels: Travels | null;
   readonly near: Nearby;
+  readonly vitals = new Health();
   score = POCKET;
   /** How much the picture shakes. */
   shake = 0;
@@ -266,7 +268,7 @@ export abstract class Indoors {
     const { inside, hero } = this;
     const { vendor } = this.cart() ?? {};
     if (vendor) return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods };
-    if (this.hoist) return null;
+    if (this.hoist || hero.down > 0) return null;
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
       return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
     }
@@ -297,8 +299,11 @@ export abstract class Indoors {
     else if (wanted.does === "shoes") style.shoes = 1.12;
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
     else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
+    else if (wanted.does === "snack") this.vitals.heal(mealOf(wanted.price));
+    else if (wanted.does === "cure") this.vitals.heal(cureOf(wanted.price));
+    else if (wanted.does === "vest") this.vitals.protect();
     if (wanted.does === "clothes" || wanted.does === "hair") this.town.dress(style.top, style.hair);
-    if (wanted.does === "bag" || wanted.does === "snack") this.bag.push(wanted.name);
+    if (wanted.does === "bag") this.bag.push(wanted.name);
     this.town.flash("money", hero.x, hero.y);
     return true;
   }

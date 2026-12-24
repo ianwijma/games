@@ -42,6 +42,9 @@ export const POSES = [
   "station",
   // In a car that somebody else drives.
   "along",
+  // Cannot get up without help, and helps somebody up.
+  "down",
+  "help",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -59,6 +62,10 @@ export interface Pose {
   burns: boolean;
   /** The cannon of their fire engine is on. */
   sprays: boolean;
+  /** From 0 to 100, and seconds left for who is down. */
+  health: number;
+  armour: number;
+  left: number;
 }
 /** The car somebody drives, as their own device has it. */
 export interface Wheels {
@@ -113,6 +120,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
  * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
+ * - help: they helped this player up.
  */
 export type Report =
   | ["in", string]
@@ -133,7 +141,8 @@ export type Report =
   | ["sell"]
   | ["pay", number]
   | ["mend", string]
-  | ["look", Rgb | null, Rgb | null];
+  | ["look", Rgb | null, Rgb | null]
+  | ["help", string];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -183,6 +192,8 @@ const num = (v: unknown, most: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most;
 const word = (v: unknown, most = 64): v is string => typeof v === "string" && v.length <= most;
 const flag = (v: unknown): v is boolean => typeof v === "boolean";
+/** Of a hundred. */
+const part = (v: unknown): v is number => num(v, 100) && v >= 0;
 const isRgb = (v: unknown): v is Rgb =>
   Array.isArray(v) && v.length === 3 && v.every((c) => num(c, 255) && c >= 0);
 
@@ -192,7 +203,10 @@ function readPose(v: unknown): Pose | null {
   if (!num(x, FAR) || !num(y, FAR) || !num(h, 200) || !num(z, 200)) return null;
   if (!num(dir, 1000) || !num(speed, FAST) || !num(shop, 0xffffffff)) return null;
   if (!POSES.includes(state as PoseState) || !flag(burns) || !flag(sprays)) return null;
-  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, burns, sprays };
+  const { health, armour, left } = v;
+  if (!part(health) || !part(armour) || !part(left)) return null;
+  const vitals = { health, armour, left };
+  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, burns, sprays, ...vitals };
 }
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
@@ -255,6 +269,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   pay: [money],
   mend: [text],
   look: [paint, paint],
+  help: [(v) => word(v, 80)],
 };
 function isReport(v: unknown): v is Report {
   if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
@@ -306,6 +321,10 @@ export function packSeats(list: readonly (Seen | null)[]): string {
     w.u8(s.v * 4);
     w.u16(s.car);
     w.u32(s.shop);
+    // Never 0 for somebody who still stands.
+    w.u8(Math.ceil(s.health));
+    w.u8(Math.ceil(s.armour));
+    w.u8(Math.ceil(s.left));
   }
   return w.text();
 }
@@ -321,7 +340,8 @@ export function readSeats(text: string): (Seen | null)[] {
     const flags = r.u8();
     const [x, y, h, z] = [r.i32() / 100, r.i32() / 100, r.i16() / 100, r.i16() / 100];
     const [dir, v, car, shop] = [r.turn16(), r.u8() / 4, r.u16(), r.u32()];
-    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0 };
+    const [health, armour, left] = [r.u8(), r.u8(), r.u8()];
+    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, health, armour, left };
     out.push({ x, y, h, z, dir, v, state, car, shop, ...own });
   }
   return out;
@@ -430,6 +450,11 @@ export interface Near {
   /** The last report of this player that the town handled. */
   ack: number;
   money: number;
+  /** How they were when the town last heard. Only a page that just came in needs it. */
+  health: number;
+  armour: number;
+  /** How often somebody helped them up, up to 255 and then from 0 again. */
+  helped: number;
   /**
    * The car the town has them in, or 0: at the wheel, or beside who drives. And what the town has on their
    * hook or their forks.
@@ -467,6 +492,9 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   const w = new Writer();
   w.u32(near.ack);
   w.i32(near.money);
+  w.u8(Math.ceil(near.health));
+  w.u8(Math.ceil(near.armour));
+  w.u8(near.helped);
   w.u16(near.car);
   w.u16(near.along);
   w.u16(near.load);
@@ -663,7 +691,9 @@ function readFolkLook(r: Reader): { look: Look; hangs: boolean } {
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {
   const r = new Reader(text);
-  const [ack, cash, car, along, load] = [r.u32(), r.i32(), r.u16(), r.u16(), r.u16()];
+  const [ack, cash] = [r.u32(), r.i32()];
+  const [health, armour, helped] = [r.u8(), r.u8(), r.u8()];
+  const [car, along, load] = [r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
@@ -730,7 +760,8 @@ export function readNear(text: string): Near {
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing };
-  return { ack, money: cash, car, along, load, x, y, ...things };
+  const own = { ack, money: cash, health, armour, helped, car, along, load };
+  return { ...own, x, y, ...things };
 }
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;

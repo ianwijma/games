@@ -1,5 +1,5 @@
 /** Walking and driving through the map yourself: the thumb stick, the keys, the buttons and what you see. */
-import { memo, useEffect, useRef, useState } from "react";
+import { type MouseEvent, memo, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
@@ -10,6 +10,7 @@ import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { VENDORS } from "../shops/carts";
 import { type Goods, SHOP_KINDS } from "../shops/kinds";
+import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "special"> = {
   KeyF: "special",
@@ -25,6 +26,8 @@ const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "
   ShiftLeft: "run",
   ShiftRight: "run",
 };
+/** The keys to get in, get out, get on, and help somebody up. */
+const USE = new Set(["KeyE", "Enter"]);
 /** Pixels: nothing happens below the first, and the second is as far as it goes. */
 const [DEAD, FULL] = [8, 62];
 
@@ -62,6 +65,7 @@ interface Seen {
   /** The tram or train they are in, and where it stops next. */
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
   station: boolean;
+  vitals: Vitals;
 }
 
 /** Who buys stolen things in the harbour. */
@@ -85,6 +89,23 @@ const waitText = (seconds: number) =>
     : seconds < 60
       ? `${Math.ceil(seconds)} s`
       : `${Math.round(seconds / 60)} min`;
+
+/** What it says at the top: what they are doing, and something about it. */
+function headOf(s: Seen | null, fingers: boolean): [title: string, hint: string] {
+  const walk = fingers ? "Drag to walk, further to run" : "WASD to walk, Shift to run";
+  if (!s) return ["On foot", walk];
+  if (s.vitals.condition !== "up") return ["On the ground", ""];
+  if (s.car !== null) {
+    return [`${s.speed} km/h`, s.along ? `Riding along in the ${s.car}` : s.car];
+  }
+  if (s.ride) return [s.ride.title, s.ride.next];
+  if (s.shop) return [s.shop.name, s.shop.slogan];
+  if (s.working) {
+    const how = fingers ? "Drag to move the hook" : "WASD moves the hook, hold Space to lower it";
+    return ["In the crane", how];
+  }
+  return [s.station ? "Station" : s.swims ? "Swimming" : "On foot", walk];
+}
 
 function rideOf(world: World, view: CityView): Seen["ride"] {
   const now = world.travels?.now;
@@ -188,6 +209,8 @@ export function Play({
   const hand = useRef(false);
   /** The button for what a vehicle can do besides driving is held. */
   const special = useRef(false);
+  /** The button to help somebody up is held. */
+  const helps = useRef(false);
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
   const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -217,6 +240,7 @@ export function Play({
         hand: hand.current || keys.has("hand"),
         run: hand.current || keys.has("run"),
         special: special.current || keys.has("special"),
+        help: helps.current || keys.has("help"),
       };
     };
     const post = new Signpost();
@@ -251,6 +275,7 @@ export function Play({
         sale: sale && { label: sale.label, open: sale.price !== null },
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
+        vitals: vitalsOf(world),
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
@@ -260,7 +285,11 @@ export function Play({
       if (k) {
         keys.add(k);
         if (k === "hand" && !e.repeat) world.climbOver();
-      } else if ((e.code === "KeyE" || e.code === "Enter") && !e.repeat) world.use();
+      } else if (USE.has(e.code) && !e.repeat) {
+        // Beside a friend who is down it helps for as long as they hold it.
+        if (world.patient()) keys.add("help");
+        else world.use();
+      } else if (e.code === "KeyX" && !e.repeat) world.giveUp();
       else if (e.code === "KeyQ" && !e.repeat) world.takeWheel() || world.drop();
       else if (e.code === "KeyR" && !e.repeat) world.sell();
       else if (number && !e.repeat) world.buy(Number(number) - 1);
@@ -275,12 +304,12 @@ export function Play({
     const up = (e: KeyboardEvent) => {
       const k = KEYS[e.code];
       if (k) keys.delete(k);
+      if (USE.has(e.code)) keys.delete("help");
     };
     const away = () => {
       keys.clear();
       touch.current = null;
-      hand.current = false;
-      special.current = false;
+      for (const held of [hand, special, helps]) held.current = false;
     };
     const wheel = (e: WheelEvent) => {
       if ((e.target as Element).closest("select, .cod-play-board")) return;
@@ -343,8 +372,26 @@ export function Play({
   };
   const world = view.play;
   const inCar = seen?.car !== null && seen !== null;
+  const { vitals } = seen ?? {};
+  const patient = vitals?.patient ?? null;
+  const [title, hint] = headOf(seen, fingers);
+  /** For a button that counts as long as somebody holds it. */
+  const hold = (what: { current: boolean }) => ({
+    onPointerDown: (e: PointerEvent) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      what.current = true;
+    },
+    onPointerUp: () => {
+      what.current = false;
+    },
+    onPointerCancel: () => {
+      what.current = false;
+    },
+    onContextMenu: (e: MouseEvent) => e.preventDefault(),
+  });
   return (
     <section className="cod-play" aria-label="Walk and drive around" ref={whole}>
+      {vitals && <Hurt v={vitals} />}
       <div
         className="cod-play-pad"
         onPointerDown={(e) => {
@@ -387,31 +434,8 @@ export function Play({
       </div>
       <header>
         <p>
-          <strong>
-            {inCar
-              ? `${seen.speed} km/h`
-              : (seen?.ride?.title ??
-                seen?.shop?.name ??
-                (seen?.working
-                  ? "In the crane"
-                  : seen?.station
-                    ? "Station"
-                    : seen?.swims
-                      ? "Swimming"
-                      : "On foot"))}
-          </strong>
-          <span>
-            {(seen?.along ? `Riding along in the ${seen.car}` : seen?.car) ??
-              seen?.ride?.next ??
-              seen?.shop?.slogan ??
-              (seen?.working
-                ? fingers
-                  ? "Drag to move the hook"
-                  : "WASD moves the hook, hold Space to lower it"
-                : fingers
-                  ? "Drag to walk, further to run"
-                  : "WASD to walk, Shift to run")}
-          </span>
+          <strong>{title}</strong>
+          <span>{hint}</span>
         </p>
         {inCar && seen.damage > 5 && (
           <meter min={0} max={100} value={100 - seen.damage} aria-label="How whole the car is" />
@@ -422,6 +446,8 @@ export function Play({
           {stop}
         </button>
       </header>
+      {vitals && <HealthBar v={vitals} />}
+      {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}
       {seen?.sign && (
         // Another place is another label, so it comes up again.
         <p className="cod-play-enter" key={seen.sign.key} role="status">
@@ -488,21 +514,14 @@ export function Play({
             {!fingers && <kbd>Q</kbd>} Drop trailer
           </button>
         )}
+        {!fingers && patient && (
+          <button type="button" className="cod-play-help" {...hold(helps)}>
+            <i style={{ scale: `${vitals?.helped ?? 0} 1` }} />
+            <kbd>E</kbd> <span>Hold to help {patient} up</span>
+          </button>
+        )}
         {seen?.special && (
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              special.current = true;
-            }}
-            onPointerUp={() => {
-              special.current = false;
-            }}
-            onPointerCancel={() => {
-              special.current = false;
-            }}
-            onContextMenu={(e) => e.preventDefault()}
-          >
+          <button type="button" {...hold(special)}>
             {!fingers && <kbd>F</kbd>} {seen.special}
           </button>
         )}
@@ -528,24 +547,33 @@ export function Play({
             <kbd>Space</kbd> Climb
           </button>
         )}
-        {fingers && !seen?.along && (
+        {fingers && !seen?.along && vitals?.condition === "up" && (
+          // Another job is another button, so a thumb that is still down does not run on.
           <button
             type="button"
+            key={patient ? "help" : "main"}
             className="cod-play-main"
+            data-help={patient !== null || undefined}
+            {...hold(patient ? helps : hand)}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
+              if (patient) helps.current = true;
               // Before a fence it climbs, and does not run on as well.
-              if (!world?.climbOver()) hand.current = true;
+              else if (!world?.climbOver()) hand.current = true;
             }}
-            onPointerUp={() => {
-              hand.current = false;
-            }}
-            onPointerCancel={() => {
-              hand.current = false;
-            }}
-            onContextMenu={(e) => e.preventDefault()}
           >
-            {inCar ? "Hand­brake" : seen?.working ? "Lower" : seen?.fence ? "Climb" : "Run"}
+            {patient && <i style={{ scale: `1 ${vitals.helped}` }} />}
+            <span>
+              {patient
+                ? "Hold to help"
+                : inCar
+                  ? "Hand­brake"
+                  : seen?.working
+                    ? "Lower"
+                    : seen?.fence
+                      ? "Climb"
+                      : "Run"}
+            </span>
           </button>
         )}
       </footer>

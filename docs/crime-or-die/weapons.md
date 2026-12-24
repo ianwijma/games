@@ -8,8 +8,8 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 
 | #   | Slice            | What you get                                                                                                    | State |
 | --- | ---------------- | --------------------------------------------------------------------------------------------------------------- | ----- |
-| 5A  | Health           | A bar. What throws you now also hurts. Downed, a friend helps you up, or you come back at the hospital          | Next  |
-| 5B  | Fists and a bat  | The aim stick on a phone and the mouse on a desktop. People, windows and cars take the blows                    |       |
+| 5A  | Health           | A bar. What throws you now also hurts. Downed, a friend helps you up, or you come back at the hospital          | Built |
+| 5B  | Fists and a bat  | The aim stick on a phone and the mouse on a desktop. People, windows and cars take the blows                    | Next  |
 | 5C  | Guns             | Pistol, SMG and shotgun, the weapon wheel, ammo, buying them in the gun shop, and things to pick up             |       |
 | 5D  | Fire and rockets | Molotov and grenade, flamethrower and rocket launcher, with the explosions and fire that are there already      |       |
 | 5E  | From the car     | Who rides along shoots out of the window, the driver only when alone. Friendly fire, on or off during the round |       |
@@ -32,6 +32,39 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | Friendly fire | On, and the owner can switch it during the round. It never hits who sits in the same car                 | 48, 99      |
 | Buying        | In the gun shop, by day too                                                                              | 211         |
 | Pickups       | Health, armour, ammo, weapons for today and sometimes a crate with cash                                  | 68          |
+
+## Health, as built
+
+All numbers are a first guess, to be tuned by playing. They are together in `play/health.ts`.
+
+| What hurts                           | How much, of 100                                        |
+| ------------------------------------ | ------------------------------------------------------- |
+| A car hits you on foot               | 45 at 50 km/h, the end at 100 km/h                      |
+| Something explodes                   | 95 right beside it, 5 at the edge, and you burn for 5 s |
+| Your own car explodes with you in it | 120: only armour gets you through                       |
+| Burning                              | 5 a second. Water puts you out                          |
+| Falling                              | Nothing up to 2.5 m, the end from about 13 m            |
+| Jumping out of a car, or flying off  | 16 at 50 km/h                                           |
+| Your car runs into something         | From about 32 km/h, 40 at 90 km/h                       |
+| Barbed wire                          | 4                                                       |
+
+| What helps                      | How much                                                          |
+| ------------------------------- | ----------------------------------------------------------------- |
+| Time                            | After 8 seconds without a scratch 5 a second, but only up to half |
+| Food, from a shop or a cart     | 12 for something of a dollar, up to 60. You eat it at once        |
+| The chemist, and stitches       | 42 for painkillers, all of it for a first aid kit                 |
+| A vest from the gun shop        | Full armour                                                       |
+| A friend who holds Help for 3 s | You get up with 40, and keep your cash                            |
+| The hospital                    | All of it, without armour and without the cash you had on you     |
+
+- **No help can come** in the water, under a train, or when you are the only one in the city. Then it is the
+  hospital at once.
+- **A friend who is down** has a red cross above them and says for how long. Out of sight it says which way they
+  are and how far.
+- **Two who help at once** both count, and you get up once.
+- **A reload** makes nobody better: the town remembers how you were, and a save does too.
+- The cash that falls where a friend knocked you down (rows 93, 108) comes with the pickups in 5C. Until then it
+  goes with you to the hospital, and is gone.
 
 ## Waits for later chunks
 

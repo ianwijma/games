@@ -13,6 +13,7 @@ import { Rides } from "../draw/rides";
 import { type Box, hang, STEP } from "../drive/car";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
+import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
 import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
@@ -57,6 +58,8 @@ export const POCKET = 250;
 const SEAT = 6;
 /** Seconds without a word from who drives, before somebody beside them can take the wheel. */
 const SILENT = 1;
+/** Somebody like this lies on the ground, or will in a moment. */
+const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
 const MOST_GONE = 50_000;
 
@@ -105,6 +108,10 @@ class Visitor implements Guest {
   load: Loose | null = null;
   /** Seconds since their device said something. */
   silent = 0;
+  /** How they are, as their device last said, and how often somebody helped them up. */
+  health: number;
+  armour: number;
+  helped = 0;
 
   constructor(
     readonly id: string,
@@ -112,7 +119,7 @@ class Visitor implements Guest {
     at: Kept,
   ) {
     this.near = town.stands.watch();
-    this.money = at.money;
+    [this.money, this.health, this.armour] = [at.money, at.health, at.armour];
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
     const free = { car: null, rides: null, flails: false };
     this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
@@ -229,7 +236,7 @@ export class LiveCity {
     const n = this.guests.size;
     const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
     const spot = this.town.ground.pavement(this.home.x + beside, this.home.y + beside);
-    const fresh = { ...spot, money: POCKET, car: 0, along: 0 };
+    const fresh = { ...spot, money: POCKET, car: 0, along: 0, health: FULL, armour: 0 };
     const visitor = new Visitor(id, this.town, kept ?? fresh);
     this.guests.set(id, visitor);
     this.town.guests.push(visitor);
@@ -261,7 +268,9 @@ export class LiveCity {
   keep(v: Visitor): Kept {
     const { car, rides } = v.hero;
     const { x, y } = rides ?? v.hero;
-    return { x: cm(x), y: cm(y), money: v.money, car: car?.id ?? 0, along: rides?.id ?? 0 };
+    const { money, health, armour } = v;
+    const own = { money, health: cm(health), armour: cm(armour) };
+    return { x: cm(x), y: cm(y), ...own, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
   // --- A save ---
@@ -369,10 +378,11 @@ export class LiveCity {
     const { p, w } = c;
     if (!p) return;
     v.pose = p;
-    v.away = p.state === "inside" || p.state === "ride" || p.state === "station";
+    v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
+    [v.health, v.armour] = [p.health, p.armour];
     const { hero } = v;
     const [dx, dy] = [Math.cos(p.dir), Math.sin(p.dir)];
-    const lies = p.state === "lie" || p.state === "fly" || p.state === "flail";
+    const lies = LYING.has(p.state);
     Object.assign(hero, { x: p.x, y: p.y, h: p.h, z: p.z, dx, dy, v: p.v });
     Object.assign(hero, { down: lies ? 1 : 0, swims: p.state === "swim" });
     if (hero.rides) {
@@ -576,6 +586,14 @@ export class LiveCity {
       }
       case "look":
         this.dressed?.(v.id, r[1], r[2]);
+        return;
+      case "help": {
+        const o = this.guests.get(r[1]);
+        // Two can help at once. For the second one there is nothing left to do.
+        if (!o || o === v || o.pose?.state !== "down") return;
+        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > BESIDE * 2) return;
+        o.helped = (o.helped + 1) & 255;
+      }
     }
   }
   /** Hears who changed their clothes. */
@@ -686,6 +704,9 @@ export class LiveCity {
     return {
       ack: v.done,
       money: v.money,
+      health: v.health,
+      armour: v.armour,
+      helped: v.helped,
       car: car?.id ?? 0,
       along: rides?.id ?? 0,
       load: load?.id ?? 0,

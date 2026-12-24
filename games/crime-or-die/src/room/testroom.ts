@@ -63,6 +63,10 @@ export class Page {
       Object.assign(this.world.hero, { x: read.x, y: read.y });
       mirror.me = this.world;
     }
+    this.world.friends = this.others.flatMap((s, i) => {
+      const id = `p${i}`;
+      return s && id !== this.id ? [{ ...s, id, name: id }] : [];
+    });
     this.mirror.hear(moment, read);
   }
 

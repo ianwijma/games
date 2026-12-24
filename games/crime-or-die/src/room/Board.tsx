@@ -10,7 +10,7 @@ import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
-import { rowOf, sees } from "../draw/play";
+import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
@@ -276,6 +276,14 @@ export function Board(props: Props) {
   );
 }
 
+const WAYS = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+/** What stands over a friend who needs help: how long they have, and out of sight also where they are. */
+function callFor(o: Other, x: number, y: number, away: boolean): string {
+  if (!away) return `${o.name} is down: ${o.left} s`;
+  const way = WAYS[(Math.round(Math.atan2(o.y - y, o.x - x) / (Math.PI / 4)) + 8) % 8];
+  return `${way} ${o.name} is down: ${Math.round(Math.hypot(o.x - x, o.y - y))} m, ${o.left} s`;
+}
+
 /** Puts the names of the others over their heads, or over their cars. */
 function label(page: RoomPage, box: HTMLDivElement | null) {
   if (!box) return;
@@ -284,7 +292,9 @@ function label(page: RoomPage, box: HTMLDivElement | null) {
   for (const el of box.children as HTMLCollectionOf<HTMLElement>) {
     const o = page.mate(el.dataset.player ?? "");
     const world = page.world;
-    if (!o || !world || !view.city || !sees(world, o)) {
+    // Who needs help is never out of sight: at the edge it says which way, and how far.
+    const down = o?.state === "down";
+    if (!o || !world || !view.city || (!down && !sees(world, o))) {
       el.hidden = true;
       continue;
     }
@@ -296,13 +306,23 @@ function label(page: RoomPage, box: HTMLDivElement | null) {
     const lift = heightAt(terrain, o.x, o.y) + up - eye;
     // Names in the same tram or car stand above each other.
     const row = rowOf(view.others, o, world);
-    const [x, y0] = view.toScreen(o.x, o.y - lift * 0.2);
-    const y = y0 - row * 18;
-    const seen = x > -40 && x < wide + 40 && y > -20 && y < high + 60;
-    el.hidden = !seen;
-    if (!seen) continue;
-    el.textContent = o.name;
-    el.style.color = `rgb(${o.colour.join(" ")})`;
+    const [x0, y0] = view.toScreen(o.x, o.y - lift * 0.2);
+    const y1 = y0 - row * 18;
+    const seen = x0 > -40 && x0 < wide + 40 && y1 > -20 && y1 < high + 60;
+    el.hidden = !seen && !down;
+    if (el.hidden) continue;
+    const text = down ? callFor(o, hx, hy, !seen) : o.name;
+    if (el.textContent !== text) {
+      el.textContent = text;
+      el.toggleAttribute("data-down", down);
+    }
+    // Asking how wide it is lays out the page again. This is close enough to keep it on the screen.
+    const half = text.length * 4.4 + 16;
+    const [x, y] = down
+      ? [Math.min(wide - half, Math.max(half, x0)), Math.min(high - 150, Math.max(178, y1))]
+      : [x0, y1];
+    // Their own colour cannot be read on red.
+    el.style.color = down ? "#fff" : `rgb(${o.colour.join(" ")})`;
     el.style.translate = `calc(${x.toFixed(1)}px - 50%) calc(${y.toFixed(1)}px - 40px)`;
   }
 }

@@ -49,6 +49,7 @@ So the work is split.
 | `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys        |
 | `play/world.ts`       | One character in a town: walk, climb, swim, fall, drive, get in and out                             |
 | `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
+| `play/health.ts`      | Health and armour, what hurts how much, and being down                                              |
 | `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
 | `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
 | `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
@@ -91,6 +92,10 @@ So the work is split.
 - **Riding along.** Walk up to a car that a friend drives, and you can get in: 4 in a car, 2 on a motorbike,
   nobody beside who drives a tractor. The owner's device says who fits, and where you are follows from the car.
   When the driver gets out, or their device is silent for a second, you can take the wheel.
+- **Health.** Your own device knows what hit you, so it keeps count and says it with every pose. Who helped a
+  friend up says that in a report. The owner's device checks that the friend was down and close by, and counts
+  how often somebody was helped. When that count goes up, their own device lets them stand. See
+  [weapons.md](weapons.md).
 - **Cranes and forklifts.** Along with every pose goes where the hook hangs and what is on it. Your device
   moves both, the owner's device puts them there for everybody else. No reports, so nothing can get lost:
   what is not on the hook in the next pose is let go of, and falls. The owner's device says what it breaks.

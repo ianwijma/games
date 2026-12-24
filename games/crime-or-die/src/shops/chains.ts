@@ -3,7 +3,7 @@
  * `kinds.ts` and says only what is different. Never a real name, and never a real logo.
  */
 import type { Fixture, Rgb } from "./kinds";
-import { bag, snack, type Variant, WHITE } from "./variant";
+import { bag, cure, snack, type Variant, WHITE } from "./variant";
 
 const RED: Rgb = [206, 28, 36];
 export const CHAINS: Variant[] = [
@@ -281,7 +281,7 @@ export const CHAINS: Variant[] = [
     floor: { colour: [214, 216, 214], pattern: "tiles" },
     wall: [196, 214, 220],
     tones: [WHITE, [210, 50, 60], [80, 140, 200], [240, 210, 120]],
-    goods: [bag("First aid kit", 60), bag("One aspirin", 14), snack("Seasonal candy", 3)],
+    goods: [cure("First aid kit", 60), cure("One aspirin", 14), snack("Seasonal candy", 3)],
   },
   {
     like: "gas",

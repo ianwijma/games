@@ -300,7 +300,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
     life.glow(x, y, wide * 5, [255, 214, 120, 60 + 90 * life.dark]);
     return;
   }
-  const state = stateOf(hero);
+  const state = world.tending ? "kneel" : stateOf(hero);
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   // In the water only the head and shoulders stick out.
   // What they bought shows.
@@ -339,6 +339,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
 
 /** Another player in the same city. */
 export interface Other {
+  id: string;
   name: string;
   colour: Colour;
   top: Colour | null;
@@ -351,8 +352,13 @@ export interface Other {
   dir: number;
   v: number;
   steps: number;
-  state: Pose["state"] | "swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane";
+  state:
+    | Pose["state"]
+    | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help");
   burns: boolean;
+  /** From 0 to 100, and seconds left for who is down. */
+  health: number;
+  left: number;
   /** The shop they are in, as a number. */
   shop: number;
   /** The number of the car they sit in, or 0. */
@@ -369,7 +375,7 @@ const highOf = (world: World, o: Other) => o.h + heightAt(world.flow.city.terrai
 /** Whether whoever plays can see another player, or what they are in, from where they are. */
 export function sees(world: World, o: Other): boolean {
   const shop = world.inside ? hashText(world.inside.unit.key) : 0;
-  if (o.state === "inside" || shop !== 0) return o.state === "inside" && o.shop === shop;
+  if (o.shop !== 0 || shop !== 0) return o.shop === shop;
   const own = metroOf(world);
   const deep = (o.state === "station" || o.state === "ride") && o.h < DEEP;
   if (own === null) return !deep;
@@ -398,8 +404,8 @@ function otherTraveller(s: Solids, o: Other, look: Look, z: number, row: number,
     arrow(s.at(o.x, o.y, dx, dy), z + 4.8 + row * 0.9 + Math.sin(clock * 4) * 0.15, o.colour);
     return;
   }
-  const state = o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
-  drawPerson(s, look, { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock, z, state });
+  const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock, z };
+  drawPerson(s, look, { ...pose, state: standOf(o) });
   ringOf(s.at(o.x, o.y), o.colour, z);
 }
 const lookOfOther = (o: Other): Look => {
@@ -415,6 +421,25 @@ function ringOf(o: Solids, colour: Colour, z: number) {
     o.box([a - 0.14, a + 0.14], [b - 0.14, b + 0.14], [z + 0.04, z + 0.08], colour, PATTERN.light);
   }
 }
+const HELP: Colour = [255, 70, 66];
+/** A red cross in the air over somebody who needs help. It lies flat: you look at it from above. */
+function cross(o: Solids, z: number) {
+  for (const [a, b] of [
+    [0.62, 0.21],
+    [0.21, 0.62],
+  ] as const) {
+    o.box([-a - 0.13, a + 0.13], [-b - 0.13, b + 0.13], [z, z + 0.05], [255, 244, 240]);
+    o.box([-a, a], [-b, b], [z + 0.05, z + 0.1], HELP, PATTERN.light);
+  }
+}
+/** How somebody on foot stands there, for who sees them from outside. */
+const standOf = (o: Other): Pose["state"] => {
+  if (o.state === "down") return "lie";
+  if (o.state === "help") return "kneel";
+  if (o.state === "swim") return "stand";
+  if (o.shop === 0 && o.state !== "station") return o.state as Pose["state"];
+  return o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
+};
 function arrow(o: Solids, z: number, colour: Colour) {
   for (const b of [-1, 1]) {
     o.beam([-0.9, b * 0.9, z], [0.8, 0, z], 0.36, colour, PATTERN.light, 0.12);
@@ -436,16 +461,22 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     }
     const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
     const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock };
-    if (o.state === "inside") {
-      const state = o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
+    const state = standOf(o);
+    /** Up and down a bit, so it stands out. */
+    const over = 2.3 + Math.sin(clock * 3) * 0.12;
+    if (o.shop !== 0) {
       drawPerson(life.inner, look, { ...pose, z: 0.05, state });
+      if (o.state === "down") cross(life.inner.at(o.x, o.y), over);
       continue;
     }
     const swims = o.state === "swim";
     if (swims && flow.decks.over(o.x, o.y)) continue;
     const layer = life.layer(flow, o.x, o.y, o.h);
-    const state = o.state === "swim" ? "stand" : (o.state as Pose["state"]);
     drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
+    if (o.state === "down") {
+      cross(layer.at(o.x, o.y, 1, 0, o.h), over);
+      life.glow(o.x, o.y, 9, [255, 60, 56, 110 + 50 * Math.sin(clock * 3)], o.h);
+    }
     if (o.burns) flames(layer.at(o.x, o.y, 1, 0, o.h), o.z + 0.5, 0.75, clock);
     if (!swims) ringOf(layer.at(o.x, o.y, 1, 0, o.h), o.colour, 0);
   }

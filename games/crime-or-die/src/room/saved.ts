@@ -15,6 +15,9 @@ export interface Kept {
   /** The number of the car they drove, or 0. And of the one they sat in while somebody else drove. */
   car: number;
   along: number;
+  /** From 0 to 100. Without health they were down. */
+  health: number;
+  armour: number;
 }
 /** A loose car. It stands still: whoever drove it says where it is as soon as they are back. */
 export interface SavedCar {
@@ -82,6 +85,12 @@ const flag = (v: unknown): boolean => {
   if (typeof v !== "boolean") throw new Error("not a yes or no");
   return v;
 };
+/** Of a hundred. */
+const part = (v: unknown): number => {
+  const n = num(v, 100);
+  if (n < 0) throw new Error("less than nothing");
+  return n;
+};
 /** Two bytes on the wire. `least`: 0 when there can be none. */
 const handle = (v: unknown, least = 1): number => {
   const n = num(v);
@@ -139,7 +148,9 @@ export function readWorld(raw: unknown): SavedWorld {
     const k = bag(one);
     // The first saves of the previews know nothing about cars, or only about who drove them.
     const [car, along] = [handle(k.car ?? 0, 0), handle(k.along ?? 0, 0)];
-    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car, along };
+    // Nor about health.
+    const [health, armour] = [part(k.health ?? 100), part(k.armour ?? 0)];
+    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car, along, health, armour };
   }
   const taken = (v: unknown): [number, number] => {
     const [id, until] = pair(v);

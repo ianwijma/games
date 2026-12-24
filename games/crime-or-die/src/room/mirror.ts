@@ -210,6 +210,8 @@ export class Mirror extends Town {
   private paid = 0;
   /** The last report about a seat beside somebody who drives. */
   private joined = 0;
+  /** How often somebody helped them up, as far as this page knows. */
+  private helped = 0;
   /** The car they drove after the last step, and the one they sat in beside the driver. */
   private wheel: Loose | null = null;
   private beside: Loose | null = null;
@@ -288,6 +290,9 @@ export class Mirror extends Town {
       shop: inside ? hashText(inside.unit.key) : 0,
       burns: this.mess.burns(hero),
       sprays: me.jet !== null,
+      health: me.vitals.health,
+      armour: me.vitals.armour,
+      left: me.vitals.left,
     };
     const t = car?.trailer;
     const wheels = car && {
@@ -351,8 +356,15 @@ export class Mirror extends Town {
         const own = me?.hero.car;
         if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
       }
+      // A reload does not make anybody better.
+      if (this.arrives) me?.comeBack(near.health, near.armour);
       this.returns = this.arrives;
       this.arrives = false;
+      this.helped = near.helped;
+    }
+    if (near.helped !== this.helped) {
+      this.helped = near.helped;
+      me?.getUp();
     }
     this.renumber(near.ack);
     if (near.car === 0 && near.along === 0) this.returns = false;
@@ -997,7 +1009,10 @@ export class Mirror extends Town {
     this.send(["mend", this.refTo(car)]);
   }
   override pay(price: number) {
-    this.paid = this.send(["pay", Math.round(price)]);
+    this.paid = this.send(["pay", Math.min(1e7, Math.round(price))]);
+  }
+  override helpUp(friend: string) {
+    this.send(["help", friend]);
   }
   override dress(top: Loose["colour"] | null, hair: Loose["colour"] | null) {
     this.send(["look", top, hair]);
@@ -1062,7 +1077,11 @@ export function poseOf(w: World): Pose["state"] {
   if (hero.car) return "drive";
   if (hero.rides) return "along";
   if (w.machines.run) return "crane";
+  // While they still fly they cannot be helped.
+  const moves = hero.z > 0 || hero.vz > 0 || Math.hypot(hero.vx, hero.vy) > 2;
+  if (w.vitals.condition === "down" && !moves) return "down";
   if (travels?.now) return travels.now.kind;
+  if (w.tending) return "help";
   if (w.inside) return "inside";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;
