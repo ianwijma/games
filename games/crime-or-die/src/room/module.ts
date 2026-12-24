@@ -3,7 +3,15 @@ import { GENERATOR_VERSION } from "../map/index";
 import { Board } from "./Board";
 import type { LiveCity } from "./city";
 import type { Config } from "./config";
-import { type Action, type Gone, game, type Head, MOST_PLAYERS, type Scratch } from "./game";
+import {
+  type Action,
+  type Gone,
+  game,
+  type Head,
+  lobbyOf,
+  MOST_PLAYERS,
+  type Scratch,
+} from "./game";
 import { COLOURS } from "./page";
 import { Settings } from "./Settings";
 import type { Controls, Snapshot, TownEvent } from "./wire";
@@ -40,6 +48,7 @@ export const crimeOrDie: RealtimeGameModule<
   Board,
   Settings,
   lobby: { seats: MOST_PLAYERS, minPlayers: () => 1 },
+  savedLobby: lobbyOf,
   generatorVersion: GENERATOR_VERSION,
   seatColours: COLOURS.map((c) => `rgb(${c.join(" ")})`),
   chatTheme: {

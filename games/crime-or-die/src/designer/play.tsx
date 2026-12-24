@@ -25,7 +25,7 @@ import { CityMap } from "./citymap";
 import { HitButton, type Strike } from "./hit";
 import { Navigate, useGuide } from "./navigate";
 import { APP_ICONS, type App, Phone } from "./phone";
-import { clockOf, Top } from "./top";
+import { clockOf, type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
 import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
 import { Ammo, WeaponWheel, type WheelKey } from "./wheel";
@@ -83,6 +83,7 @@ interface Seen {
   trailer: boolean;
   damage: number;
   score: number;
+  day: DayNow | null;
   /** How late it is in the city. */
   hour: number;
   swims: boolean;
@@ -166,6 +167,7 @@ export function Play({
   onStop,
   apps = NONE,
   begin,
+  day,
 }: {
   view: CityView;
   /** On the map page: back to the map. A room has its own way out, in its apps. */
@@ -174,8 +176,12 @@ export function Play({
   apps?: readonly App[];
   /** In a room somebody walks around already. Then this gives who, and it goes on when this closes. */
   begin?: () => World | null;
+  /** For a game with a quota: how the day stands now. */
+  day?: () => DayNow | null;
 }) {
   const [seen, setSeen] = useState<Seen | null>(null);
+  const today = useRef(day);
+  today.current = day;
   /** The phone is out, with this app open or the list of all of them. The keys are for the phone then. */
   const [phone, setPhone] = useState<Opened | null>(null);
   const busy = useRef(false);
@@ -267,6 +273,7 @@ export function Play({
         trailer: !rides && Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
         damage: car?.damage ?? 0,
         score: world.score,
+        day: today.current?.() ?? null,
         hour: view.sky.hour,
         swims,
         shop: world.place(),
@@ -345,6 +352,8 @@ export function Play({
     window.addEventListener("keyup", up, true);
     window.addEventListener("blur", away);
     return () => {
+      // At night this is not on the screen. Nobody walks on through it with a key that was still down.
+      away();
       clearInterval(timer);
       window.removeEventListener("wheel", wheel);
       window.removeEventListener("keydown", down, true);
@@ -436,7 +445,7 @@ export function Play({
       ...{ id: "cheats", name: "Cheats", colour: "#c98bff", icon: APP_ICONS.cheats },
       screen: (close) => (
         <Suspense fallback={<p>One moment</p>}>
-          <Screen world={world} close={close} />
+          <Screen world={world} quota={seen?.day != null} close={close} />
         </Suspense>
       ),
     });
@@ -526,6 +535,7 @@ export function Play({
           world={world}
           squares={squares}
           cash={seen?.score ?? 0}
+          day={seen?.day ?? null}
           hour={seen?.hour ?? view.sky.hour}
           health={vitals && <HealthBar v={vitals} />}
           line={lineOf(seen, fingers)}

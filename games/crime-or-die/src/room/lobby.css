@@ -1,0 +1,111 @@
+/* The settings of the lobby. They lie on the paper of the table, with its colours: see docs/design.md. */
+.cod-lobby {
+  display: grid;
+  gap: 14px;
+}
+.cod-lobby > .muted {
+  margin-top: -10px;
+}
+.cod-lobby-modes,
+.cod-lobby-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 380px) {
+  .cod-lobby-pair {
+    grid-template-columns: 1fr;
+  }
+}
+.cod-lobby-modes label {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  margin: 0;
+  padding: 12px;
+  border: 2px solid var(--paper-edge);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.cod-lobby-modes strong {
+  padding-right: 26px;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+}
+/* The whole card is the button. What is picked has a thick edge and a mark, not only another colour. */
+.cod-lobby-modes input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.cod-lobby-modes label:has(:checked) {
+  border-color: var(--felt);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--felt);
+}
+.cod-lobby-modes label:has(:checked)::after {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  display: grid;
+  place-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--felt);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  content: "✓";
+}
+.cod-lobby-modes label:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.cod-lobby-modes label:has(:disabled) {
+  cursor: default;
+}
+.cod-lobby-modes label:has(:disabled:not(:checked)) {
+  opacity: 0.55;
+}
+.cod-lobby-quota {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cod-lobby-quota caption {
+  margin-bottom: 4px;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.cod-lobby-quota th {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.cod-lobby-quota td {
+  padding: 2px 0;
+  font-weight: 700;
+}
+.cod-lobby-goes-on {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.cod-lobby-goes-on strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}

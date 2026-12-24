@@ -2,17 +2,22 @@
 import { describe, expect, test } from "vitest";
 import {
   bank,
+  best,
   canForce,
   DAY,
+  highlights,
   type Member,
   newRun,
   noTally,
   PATIENCE,
   quotaOf,
+  type Row,
   type Run,
   readRun,
+  reseat,
   say,
   step,
+  worst,
 } from "./run";
 
 const NORMAL = { difficulty: "normal", growth: "step" } as const;
@@ -157,6 +162,62 @@ describe("a night", () => {
     expect(canForce(run, from + PATIENCE - 1)).toBe(false);
     expect(step(run, from + PATIENCE - 1, [ann, bo], true)).toBe("none");
     expect(step(run, from + PATIENCE, [ann, bo], true)).toBe("dawn");
+  });
+});
+
+describe("what they did", () => {
+  const row = (id: string, more: Partial<Row>): Row => {
+    return { id, name: id, ...noTally(), ...more };
+  };
+
+  test("adds up over the days, but for the best haul", () => {
+    const ann = member("ann");
+    const run = open([ann]);
+    for (const [much, day] of [
+      [7000, 1],
+      [6500, 2],
+    ] as const) {
+      expect(run.day).toBe(day);
+      ann.has.tally.crashes = 3;
+      brings(run, ann, much);
+      say(run, "ann", true);
+      step(run, 200 * day, [ann]);
+      say(run, "ann", true);
+      step(run, 200 * day + 5, [ann]);
+    }
+    expect(run.sums).toEqual([row("ann", { name: "ANN", banked: 13_500, haul: 7000, crashes: 6 })]);
+  });
+
+  test("nobody gets a prize for nothing", () => {
+    expect([...best([row("ann", {})]), ...worst([row("ann", {})])]).toEqual([]);
+    const rows = [row("ann", { lost: 640, crashes: 1 }), row("bo", { haul: 2900 })];
+    expect(best(rows)).toEqual([{ title: "Biggest haul", who: "bo", id: "bo", value: "$2,900" }]);
+    expect(worst(rows).map((a) => a.value)).toEqual(["$640", "1 crash"]);
+  });
+
+  test("everybody has a highlight at the end, about what they did most", () => {
+    const rows = [
+      row("ann", { earned: 9000, haul: 2000, crashes: 2 }),
+      row("bo", { earned: 1000, haul: 1900, crashes: 12 }),
+      row("cy", {}),
+    ];
+    const all = highlights(rows);
+    expect(all.map((a) => [a.id, a.title])).toEqual([
+      ["ann", "Earned most"],
+      ["bo", "Worst driver"],
+      ["cy", "Earned most"],
+    ]);
+    expect(all[2]?.value).toBe("$0");
+  });
+
+  test("follows them to another seat", () => {
+    const ann = member("ann");
+    const run = open([ann]);
+    brings(run, ann, 5000);
+    step(run, 100 + DAY, [ann]);
+    say(run, "ann", true);
+    const moved = reseat(run, new Map([["ann", "p3"]]));
+    expect([moved.sums[0]?.id, moved.report?.rows[0]?.id, moved.yes]).toEqual(["p3", "p3", []]);
   });
 });
 

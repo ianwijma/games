@@ -213,3 +213,8 @@ All of this is about playing with a keyboard and a mouse.
 | 147 | open  | Safehouses: leave them for now, the owner has ideas of their own. You can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several       |
 | 148 | open  | More chop shops, all over the city. A safehouse is only one of the places where you sell cars and trucks                                                                                    |
 | 149 | busy  | You bring your cash into the bank yourself, to a teller. With heat (a wanted level) you cannot go in: at the door they say that you have heat, and are not allowed inside                   |
+| 150 | open  | Making a new world, going on with one and importing one is a screen of its own before the lobby. All of that belongs in the lobby, in its World part. A core change, so for every game      |
+| 151 | open  | A new world there comes from a preset, with "Custom" at the top, and shows a small preview of the map. The owner clicks on it and gets the whole map generator, its settings on the left    |
+| 152 | open  | That generator slimmed down: everything on the left stays, on the right only part of the looks. No walking or driving in it, no other perspectives, and only the speed test is left         |
+| 153 | open  | You pick the mode, Free roam or Quota, only for a world that nobody has played in yet. A world that was played in has it all inside: the city, the mode and how far you are                 |
+| 154 | busy  | First a wireframe of the entry and the lobby as they are now, and then the changes on top of that. Nothing in the code before the owner has seen it                                         |

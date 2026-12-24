@@ -65,6 +65,8 @@ export class RoomPage {
   private day: number | null = null;
   /** Which player this is. */
   me: string | null = null;
+  /** Hears who brought how much to the bank. */
+  onBanked: ((by: string, much: number) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new CityView(canvas);
@@ -125,7 +127,10 @@ export class RoomPage {
       tempo.heard(at(latest.tick), latest.at / 1000);
       this.follow(at(latest.tick), readSeats(latest.snapshot.p), f.game?.seats ?? [], head);
     }
-    for (const { event } of f.events) mirror.happened(event, this.me);
+    for (const { event } of f.events) {
+      if (event.k === "banked") this.onBanked?.(event.by, event.much);
+      else mirror.happened(event, this.me);
+    }
     this.wakes(head, f.game?.seats ?? []);
     for (const n of f.near) {
       if (typeof n.d !== "string") continue;

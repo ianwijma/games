@@ -70,10 +70,44 @@ export const clockOf = (hour: number): string => {
   return `${two(minutes / 60)}:${two(minutes % 60)}`;
 };
 
+/** How the day stands, for a game with a quota. Without one there is only the time in the city. */
+export interface DayNow {
+  day: number;
+  /** Seconds left. Null: it did not begin yet. */
+  left: number | null;
+  banked: number;
+  quota: number;
+}
+/** Seconds left from which on the clock warns. */
+const LATE = 120;
+/** "12:05", minutes and seconds. */
+export const countdown = (seconds: number): string => {
+  const whole = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(whole / 60)}:${two(whole % 60)}`;
+};
+
+/** What the team has in the bank of what it needs, and behind that what this player still has on them. */
+function Quota({ cash, day: { banked, quota } }: { cash: number; day: DayNow }) {
+  const part = (n: number) => `${Math.min(100, (n / Math.max(1, quota)) * 100)}%`;
+  const made = banked >= quota;
+  return (
+    <span className="cod-quota" data-made={made || undefined}>
+      <small>
+        {made ? "Made" : "Bank"} <b>{banked.toLocaleString("en")}</b> / {quota.toLocaleString("en")}
+      </small>
+      <i>
+        <i style={{ width: part(banked + cash) }} />
+        <i style={{ width: part(banked) }} />
+      </i>
+    </span>
+  );
+}
+
 export function Top({
   world,
   squares,
   cash,
+  day,
   hour,
   health,
   line,
@@ -88,6 +122,8 @@ export function Top({
   world: World;
   squares: Squares;
   cash: number;
+  /** Null: they roam free. */
+  day: DayNow | null;
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
@@ -105,10 +141,21 @@ export function Top({
   keys: boolean;
 }) {
   const clock = clockOf(hour);
+  const counts = day !== null && day.left !== null;
+  const time = counts ? countdown(day.left ?? 0) : clock;
+  const late = counts && (day.left ?? 0) <= LATE;
+  const says = counts ? `Day ${day.day}, ${time} left` : `It is ${clock}`;
+  const banked = day
+    ? `, $${day.banked.toLocaleString("en")} of $${day.quota.toLocaleString("en")} in the bank`
+    : "";
   return (
     <header className="cod-hud">
       <div className="cod-hud-own">
-        <output className="cod-cash" aria-label={`$${cash.toLocaleString("en")} on you`}>
+        <output
+          className="cod-cash"
+          data-quota={day !== null || undefined}
+          aria-label={`$${cash.toLocaleString("en")} on you${banked}`}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 2.5h8l-1.6 4.2c4 1.7 6.6 5.6 6.6 9.4 0 3.7-3.2 5.4-9 5.4s-9-1.7-9-5.4c0-3.8 2.6-7.7 6.6-9.4z" />
             <text x="12" y="18.2">
@@ -116,6 +163,7 @@ export function Top({
             </text>
           </svg>
           <b>${cash.toLocaleString("en")}</b>
+          {day && <Quota cash={cash} day={day} />}
         </output>
         {health}
         {line && (
@@ -144,10 +192,12 @@ export function Top({
           // Another number is another one, so it shakes again.
           key={news}
           data-news={news > 0 || undefined}
-          aria-label={`Phone. It is ${clock}${news > 0 ? `. ${news} new` : ""}`}
+          data-late={late || undefined}
+          aria-label={`Phone. ${says}${news > 0 ? `. ${news} new` : ""}`}
           onClick={open}
         >
-          <time>{clock}</time>
+          {counts && <small>Day {day.day}</small>}
+          <time>{time}</time>
           {keys && <kbd>Tab</kbd>}
           <News n={news} />
         </button>

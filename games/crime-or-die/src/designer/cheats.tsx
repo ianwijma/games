@@ -8,7 +8,7 @@ import { ARMS } from "../play/arms";
 import { FULL } from "../play/health";
 import { teleport } from "../play/places";
 import type { World } from "../play/world";
-import { CARS, HOURS, SKIES } from "../tools/lists";
+import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
 import { PlaceList } from "./placelist";
 
 /** What everybody notices. The owner's device does it, and says in the chat who asked: see `tools/host.ts`. */
@@ -42,7 +42,16 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
   },
 ];
 
-export function Cheats({ world, close }: { world: World; close: () => void }) {
+export function Cheats({
+  world,
+  quota,
+  close,
+}: {
+  world: World;
+  /** There are days with a quota here. */
+  quota: boolean;
+  close: () => void;
+}) {
   const [done, setDone] = useState<string | null>(null);
   // Only in a room. On the map page there is no owner's device to ask.
   const tools = useTestTools();
@@ -68,6 +77,22 @@ export function Cheats({ world, close }: { world: World; close: () => void }) {
                 + ${n.toLocaleString("en")}
               </button>
             ))}
+            {quota && (
+              <>
+                <button type="button" onClick={() => tools.run("bank", { n: 5000 })}>
+                  Bank $5,000
+                </button>
+                {LEFTS.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => tools.run("left", { left: value })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </>
+            )}
             {PICKS.map(({ id, arg, label, options }) => (
               // It chooses something to do, not a setting: so it always goes back to its name.
               <select

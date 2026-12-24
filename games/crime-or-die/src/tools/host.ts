@@ -7,8 +7,9 @@ import { defineHostTools } from "@games/realtime";
 import { isBag } from "../room/checks";
 import { hourAt, type LiveCity } from "../room/city";
 import type { Head, Scratch } from "../room/game";
+import { bank } from "../room/run";
 import type { TownEvent } from "../room/wire";
-import { CARS, MOST_CASH, SKIES } from "./lists";
+import { CARS, LEFTS, MOST_CASH, SKIES } from "./lists";
 
 /** Metres from the middle of somebody to the middle of the car they get. */
 const BESIDE = 3.2;
@@ -31,6 +32,27 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
         }
         v.earned(n);
         return { note: `${who} gave themselves $${n.toLocaleString("en")}` };
+      }
+      case "bank":
+      case "left": {
+        const { run } = head;
+        if (run?.phase !== "day") throw new GameError("There is no day with a quota now");
+        if (id === "bank") {
+          const { n } = args;
+          if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MOST_CASH) {
+            throw new GameError("That is no amount of money");
+          }
+          v.earned(n);
+          // All they had on them goes along, as at a teller.
+          ctx.emit({ k: "banked", by: actor, much: bank(run, { has: v }) });
+          ctx.emit({ k: "run", run });
+          return { note: `${who} did not even go to the bank` };
+        }
+        const left = LEFTS.find((l) => l.value === args.left);
+        if (!left) throw new GameError("There is no such time");
+        run.until = city.time + Number(left.value);
+        ctx.emit({ k: "run", run });
+        return { note: `${who} turned the clock: ${left.label}` };
       }
       case "hour": {
         const hour = Number(args.hour);

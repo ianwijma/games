@@ -93,6 +93,23 @@ function readHead(raw: unknown): Head {
   return { ...map, ...mood, friendly, home: null, run, players };
 }
 
+/** What the lobby shows of a saved game: its name there, and the settings it keeps. */
+export interface SavedLobby extends Pick<Config, "mode" | "friendly" | "difficulty" | "growth"> {
+  name: string;
+}
+/** Undefined for a save that does not open: then the runtime says so. */
+export function lobbyOf(data: unknown): SavedLobby | undefined {
+  try {
+    const { run, friendly } = readHead((data as { head: unknown }).head);
+    const { difficulty, growth } = tidyConfig(run?.rules);
+    const mode = run ? "quota" : "roam";
+    const name = MODE_NAMES[mode] + (run ? `, day ${run.day}` : "");
+    return { name, mode, friendly, difficulty, growth };
+  } catch {
+    return undefined;
+  }
+}
+
 /** The map of a city, for every other device. */
 const linkOf = ({ settings, old }: LiveCity) =>
   toQuery(settings, { changedOnly: true, ...(old && { generator: old.generator }) });
@@ -369,6 +386,8 @@ export const game = defineRealtimeGame<
     rejoin(saved, current) {
       const world = saved.world as unknown as { head: Head; world: SavedWorld };
       const players: Head["players"] = {};
+      /** Who sits on another seat now. */
+      const seats = new Map<string, string>();
       for (const [id, p] of Object.entries(current.players)) {
         // The same seat, or else somebody with the same name.
         const [was] =
@@ -379,9 +398,9 @@ export const game = defineRealtimeGame<
         players[id] = { ...(old ?? p), name: p.name };
         const place = was === undefined ? undefined : world.world.kept[was];
         if (place) world.world.kept[id] = place;
+        if (was !== undefined) seats.set(was, id);
       }
-      // Whoever said yes sits somewhere else now, or is not here.
-      const run = saved.head.run && { ...saved.head.run, yes: [] };
+      const run = saved.head.run && days.reseat(saved.head.run, seats);
       const head = { ...saved.head, run, players };
       return {
         state: { head, world: { head, world: world.world } as unknown as Json },

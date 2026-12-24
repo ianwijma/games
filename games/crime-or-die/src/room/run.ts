@@ -29,6 +29,8 @@ export const PATIENCE = 60;
 const [LATEST, SAMPLE] = [60, 30];
 /** More money than this nobody has: it has to fit on the wire and on the screen. */
 const MOST = 1e9;
+/** The most players a report can be about, and the most half minutes. */
+const [ROWS, HALVES] = [40, DAY / SAMPLE + 2];
 
 /** What the team has to bring to the bank on a day. */
 export function quotaOf(day: number, crew: number, { difficulty, growth }: Rules): number {
@@ -91,11 +93,13 @@ export interface Run {
   /** Who wants to end the day, or is ready for the next one. */
   yes: string[];
   report: Report | null;
+  /** What everybody did on all days that are over. `haul` is the best one of those. */
+  sums: Row[];
 }
 
 export function newRun(rules: Rules, now: number, crew: number): Run {
   const own = { day: 1, since: now, until: now + DAY, crew, quota: quotaOf(1, crew, rules) };
-  const none = { banked: 0, total: 0, wallet: 0, line: [], yes: [], report: null };
+  const none = { banked: 0, total: 0, wallet: 0, line: [], yes: [], report: null, sums: [] };
   return { rules: { ...rules }, phase: "wait", ...own, ...none };
 }
 
@@ -185,6 +189,68 @@ function finish(run: Run, now: number, team: readonly Member[]) {
   const rows = team.map(({ id, name, has }) => ({ id, name, ...has.tally }));
   const report = { day, quota, banked, line: [...line, banked], rows };
   Object.assign(run, { phase: madeIt(run) ? "night" : "over", since: now, yes: [], report });
+  for (const row of rows) {
+    const old = run.sums.find((o) => o.id === row.id);
+    if (!old) {
+      run.sums.push({ ...row });
+      continue;
+    }
+    old.name = row.name;
+    for (const part of PARTS) {
+      old[part] = part === "haul" ? Math.max(old.haul, row.haul) : old[part] + row[part];
+    }
+  }
+  if (run.sums.length > ROWS) run.sums.splice(0, run.sums.length - ROWS);
+}
+
+/** Something to be proud of, or not. */
+export interface Award {
+  title: string;
+  who: string;
+  /** Which seat's colour it gets. */
+  id: string;
+  value: string;
+}
+const dollars = (n: number) => `$${n.toLocaleString("en")}`;
+const times = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+type Prize = readonly [title: string, part: keyof Tally, value: (n: number) => string];
+const BEST: readonly Prize[] = [
+  ["Biggest haul", "haul", dollars],
+  ["Earned most", "earned", dollars],
+];
+const WORST: readonly Prize[] = [
+  ["Most money lost", "lost", dollars],
+  ["Worst driver", "crashes", (n) => times(n, "crash", "crashes")],
+  ["On the ground", "downs", (n) => times(n, "time", "times")],
+];
+const give = (prizes: readonly Prize[], rows: readonly Row[]): Award[] =>
+  prizes.flatMap(([title, part, value]) => {
+    const [top] = [...rows].sort((a, b) => b[part] - a[part]);
+    // Nobody gets anything for nothing.
+    if (!top || top[part] <= 0) return [];
+    return [{ title, who: top.name, id: top.id, value: value(top[part]) }];
+  });
+export const best = (rows: readonly Row[]): Award[] => give(BEST, rows);
+export const worst = (rows: readonly Row[]): Award[] => give(WORST, rows);
+/** One thing for everybody, at the end of the run: what they did more of than the others, compared with all of them. */
+export function highlights(rows: readonly Row[]): Award[] {
+  const prizes = [...BEST, ...WORST];
+  return rows.map((row) => {
+    const parts = prizes.map((prize) => {
+      const all = rows.reduce((sum, o) => sum + o[prize[1]], 0);
+      return { prize, share: all > 0 ? row[prize[1]] / all : 0 };
+    });
+    const top = parts.reduce((a, b) => (b.share > a.share + 1e-9 ? b : a));
+    const [title, part, value] = top.share > 0 ? top.prize : (BEST[1] as Prize);
+    return { title, who: row.name, id: row.id, value: value(row[part]) };
+  });
+}
+
+/** The same run for a new room, where they sit on other seats. Nobody said yes there yet. */
+export function reseat(run: Run, seats: ReadonlyMap<string, string>): Run {
+  const moved = (rows: Row[]) => rows.map((r) => ({ ...r, id: seats.get(r.id) ?? r.id }));
+  const report = run.report && { ...run.report, rows: moved(run.report.rows) };
+  return { ...run, yes: [], report, sums: moved(run.sums) };
 }
 
 // --- A save, that can come from a file ---
@@ -195,14 +261,12 @@ export function readTally(raw: unknown): Tally {
   for (const part of PARTS) own[part] = count(raw[part]);
   return own;
 }
-/** The most players a report can be about, and the most half minutes. */
-const [ROWS, HALVES] = [40, DAY / SAMPLE + 2];
+const row = (v: unknown): Row => {
+  if (!isBag(v)) throw new Error("no row");
+  return { id: text(v.id, 80), name: text(v.name, 64), ...readTally(v) };
+};
 function readReport(raw: unknown): Report {
   if (!isBag(raw)) throw new Error("no report");
-  const row = (v: unknown): Row => {
-    if (!isBag(v)) throw new Error("no row");
-    return { id: text(v.id, 80), name: text(v.name, 64), ...readTally(v) };
-  };
   const [day, quota, banked] = [count(raw.day), count(raw.quota), count(raw.banked)];
   const line = list(raw.line, HALVES, (n) => count(n));
   return { day, quota, banked, line, rows: list(raw.rows, ROWS, row) };
@@ -234,5 +298,6 @@ export function readRun(raw: unknown): Run {
     line: list(raw.line, HALVES, (n) => count(n)),
     yes: list(raw.yes, ROWS, (id) => text(id, 80)),
     report: raw.report === null ? null : readReport(raw.report),
+    sums: list(raw.sums, ROWS, row),
   };
 }
