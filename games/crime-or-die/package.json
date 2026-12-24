@@ -9,7 +9,9 @@
   "exports": {
     "./map": "./src/map/index.ts",
     "./draw": "./src/draw/index.ts",
-    "./designer": "./src/designer/Designer.tsx"
+    "./designer": "./src/designer/Designer.tsx",
+    "./game": "./src/room/game.ts",
+    "./room": "./src/room/module.ts"
   },
   "scripts": {
     "map": "node cli/map.mjs",
@@ -17,6 +19,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@games/game": "*",
+    "@games/react": "*",
+    "@games/realtime": "*",
     "react": "19.3.1",
     "uqr": "0.1.3"
   },

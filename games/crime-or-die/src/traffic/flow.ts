@@ -343,6 +343,16 @@ export class Flow {
     this.bodies = this.bodies.filter((o) => o !== b);
   }
 
+  /** The buses of the timetable that are not there now. */
+  stolen(): { service: number; number: number }[] {
+    const out: { service: number; number: number }[] = [];
+    for (const [id, until] of this.gone) {
+      // Below zero are only buses, and what was sent out with a siren: that has no timetable.
+      if (id >= 0 || id < -1e8 || until <= this.now) continue;
+      out.push({ service: Math.floor((-id - 1) / 1000), number: (-id - 1) % 1000 });
+    }
+    return out;
+  }
   /** Whether a bus of the timetable is not there, because somebody drove off with it. */
   missing(service: number, number: number): boolean {
     return (this.gone.get(busId(service, number)) ?? 0) > this.now;

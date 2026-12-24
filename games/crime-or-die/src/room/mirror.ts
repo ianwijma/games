@@ -1,0 +1,744 @@
+/**
+ * The town on a player's page. The owner's device works it out (`city.ts`); this one follows what comes in.
+ * But what the player touches moves at once: a car they hit flies off here first, and a moment later the
+ * version of the owner's device takes over. What they did goes there as reports. No screen.
+ */
+import { type Box, hang, type Trailer } from "../drive/car";
+import { HITCH, TRAILERS } from "../drive/vehicles";
+import { type City, hashText } from "../map/index";
+import type { Pad } from "../play/dealers";
+import type { Kerb, ParkedLook } from "../play/nearby";
+import { type Dropped, type Guest, type Hero, type Loose, Town } from "../play/town";
+import type { World } from "../play/world";
+import type { Cart } from "../shops/carts";
+import type { Jet } from "../traffic/brigade";
+import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
+import { Line } from "../traffic/line";
+import { Walker } from "../traffic/people";
+import type { Rounder } from "../traffic/rounds";
+import type { Hauler } from "../traffic/works";
+import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
+import {
+  type Controls,
+  FLEET,
+  MOST_REPORTS,
+  type Near,
+  type NearBody,
+  type NearCar,
+  type NearWalker,
+  type Pose,
+  packControls,
+  type Report,
+  type TownEvent,
+} from "./wire";
+
+/** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
+const [OWN, BLEND] = [0.45, 0.4];
+/** Seconds a car they hit may wait for word from the owner's device. */
+const PATIENCE = 2;
+/** Seconds between two reports about pushing the same car. */
+const PUSH = 0.1;
+/** Metres round the screen where traffic lights are known. */
+const LIGHTS = 90;
+
+/** Something in the traffic as the owner's device last said. */
+class Puppet extends Body {
+  readonly track = new Track<Sample & NearBody>();
+  /** Where the lorry in front of a trailer looks, and the trailer. */
+  tail = 0;
+  /** From the middle of the whole to the middle of the lorry. */
+  front = 0;
+  /** The middle of the lorry. For everything else that is its own middle. */
+  fx = 0;
+  fy = 0;
+  constructor(
+    readonly handle: number,
+    look: NearBody["look"],
+    service: Service | undefined,
+  ) {
+    const vehicle = look ? FLEET[look.vehicle] : undefined;
+    const long = service?.long ?? (look?.trailer ? 16.5 : (vehicle?.long ?? 4));
+    const wide = service?.wide ?? Math.min(vehicle?.wide ?? 1.8, 2.6);
+    const kind = service?.kind ?? ((vehicle?.long ?? 0) > 6.9 ? "heavy" : "car");
+    super(handle, kind, long, wide, look?.dice ?? 0.5);
+    this.vehicle = vehicle;
+    this.service = service;
+    this.colour = look?.colour ?? service?.colour ?? this.colour;
+    this.trailer = look?.trailer ?? null;
+    if (this.trailer && vehicle) this.front = long / 2 - vehicle.long / 2;
+  }
+  override locate(s: number, out: { x: number; y: number }) {
+    if (this.service) {
+      const spot = this.service.legs[this.leg]?.spot(s);
+      if (spot) [out.x, out.y] = [spot[0] as number, spot[1] as number];
+      return out;
+    }
+    const joint = this.front - HITCH.behind;
+    if (!this.trailer || s >= joint) {
+      const a = s - this.front;
+      [out.x, out.y] = [this.fx + this.dx * a, this.fy + this.dy * a];
+      return out;
+    }
+    const [jx, jy] = [this.fx - this.dx * HITCH.behind, this.fy - this.dy * HITCH.behind];
+    const a = s - joint;
+    [out.x, out.y] = [jx + Math.cos(this.tail) * a, jy + Math.sin(this.tail) * a];
+    return out;
+  }
+  override highAt(): number {
+    return this.h;
+  }
+}
+
+/** Nobody walks round a block here: where they are comes in. */
+const RING = { line: new Line([0, 1], [0, 0]), zebras: [] };
+const BLOCK = { island: 0, block: 0, zone: "suburbs", shape: { x: [], y: [], tag: [] } } as const;
+class Shown extends Walker {
+  readonly track = new Track<Sample & NearWalker>();
+  /** The player hit them: until this moment they fly by themselves. */
+  own = Number.NEGATIVE_INFINITY;
+  kneels = false;
+}
+
+/** The traffic of a player's page: it stands where the messages say, and nothing in it thinks. */
+export class MirrorFlow extends Flow {
+  /** Puts everybody where they are at a moment. */
+  follow: ((now: number) => void) | null = null;
+  /** The lines of trams and buses, by their number. */
+  readonly timetable: Map<number, Service>;
+  /** Trams and buses that are close. */
+  readonly riders = new Map<string, Puppet>();
+  /** Buses somebody drove off with. */
+  absent: Near["missing"] = [];
+  /** What the player took out of the traffic themselves. */
+  readonly took = new Set<number>();
+
+  constructor(city: City, services: Service[]) {
+    super(city, services);
+    this.timetable = new Map(services.map((s) => [s.id, s]));
+    this.rescue.kneels = (w) => w instanceof Shown && w.kneels;
+  }
+  override advance(now: number, view: Area | readonly Area[]) {
+    this.time = now;
+    this.now = now;
+    this.view = "x0" in view ? [view] : view;
+    this.area = wider(this.view, LIGHTS);
+    this.follow?.(now);
+  }
+  override part(): number {
+    return 1;
+  }
+  override riding(service: number, number: number) {
+    const b = this.riders.get(`${service}:${number}`);
+    return b ? { leg: b.leg, at: b.s } : null;
+  }
+  override missing(service: number, number: number): boolean {
+    return this.absent.some((m) => m.service === service && m.number === number);
+  }
+  override take(b: Body) {
+    this.took.add(b.id);
+    this.bodies = this.bodies.filter((o) => o !== b);
+  }
+}
+
+/** Another player, as the owner's device last said. */
+interface Followed {
+  /** Its number there, or 0 as long as only this page knows of it. */
+  id: number;
+  track: Track<Sample & NearCar>;
+  /** Until this moment it moves by itself. */
+  own: number;
+  /** Since when, and how far from the other version it was when that took over. */
+  since: number;
+  off: { x: number; y: number; dir: number };
+  /** The seat of who drives it. */
+  driver: number | null;
+  /** When the last report about pushing it went out. */
+  pushed: number;
+  made: number;
+}
+/** Whoever drives a car that is not the player's. */
+const STRANGER: Guest = {
+  hero: { x: 0, y: 0 } as Hero,
+  near: { doors: [] } as never,
+  away: false,
+  shake: 0,
+  focus: () => ({ x: Number.POSITIVE_INFINITY, y: 0 }),
+  holds: () => false,
+  struck() {},
+  blasted() {},
+  bumped() {},
+  earned() {},
+};
+
+export class Mirror extends Town {
+  /** Who plays on this page. */
+  me: World | null = null;
+  declare readonly flow: MirrorFlow;
+  readonly jets: Jet[] = [];
+  private readonly cars = new Map<Loose, Followed>();
+  private readonly byId = new Map<number, Loose>();
+  private readonly puppets = new Map<number, Puppet>();
+  private readonly folk = new Map<number, Shown>();
+  /** Moments of the messages that came in, the newest last. */
+  private readonly heard: number[] = [];
+  private shownAt = Number.NaN;
+
+  /** What the owner's device did not confirm yet, and the number of the first of those. */
+  private readonly reports: Report[] = [];
+  private first = 1;
+  /** The report that put them in their car, and the last one about money. */
+  private boarded = 0;
+  private paid = 0;
+  /** The car they were in after the last step. */
+  private wheel: Loose | null = null;
+
+  constructor(flow: MirrorFlow, look: ParkedLook, diceOf?: (spot: number) => number) {
+    super(flow, look, diceOf);
+    flow.follow = (now) => this.place(now);
+  }
+
+  // --- What goes up ---
+
+  private send(r: Report): number {
+    this.reports.push(r);
+    // The owner's device is not there. What happened long ago does not matter any more.
+    if (this.reports.length > MOST_REPORTS) {
+      this.reports.shift();
+      this.first++;
+    }
+    return this.first + this.reports.length - 1;
+  }
+  /** What a car is called on the owner's device. */
+  private refTo(car: Loose): string {
+    const id = this.cars.get(car)?.id ?? 0;
+    return id > 0 ? `c:${id}` : car.from;
+  }
+
+  /** Where the player is and what they did, for the owner's device. */
+  controls(see: [number, number]): Controls {
+    const { me } = this;
+    if (!me) return { p: null, w: null, see, n: this.first, r: [...this.reports] };
+    const { hero, inside } = me;
+    const { car } = hero;
+    const state = poseOf(me);
+    const pose: Pose = {
+      x: hero.x,
+      y: hero.y,
+      h: hero.h,
+      z: hero.z + me.above,
+      dir: Math.atan2(hero.dy, hero.dx),
+      v: hero.v,
+      state,
+      shop: inside ? hashText(inside.unit.key) : 0,
+      burns: this.mess.burns(hero),
+      sprays: me.jet !== null,
+    };
+    const t = car?.trailer;
+    const wheels = car && {
+      ref: this.refTo(car),
+      x: car.x,
+      y: car.y,
+      dir: car.dir % (Math.PI * 200),
+      vx: car.vx,
+      vy: car.vy,
+      spin: car.spin,
+      h: car.h,
+      vh: car.vh,
+      steer: car.steer,
+      braking: car.braking,
+      damage: Math.min(100, car.damage),
+      arm: car.arm ?? null,
+      trailer: t ? { x: t.x, y: t.y, dir: t.dir % (Math.PI * 200) } : null,
+    };
+    return packControls({ p: pose, w: wheels, see, n: this.first, r: this.reports });
+  }
+
+  // --- What comes in ---
+
+  /** What is close now, `t` seconds on the clock of the city. */
+  hear(t: number, near: Near) {
+    this.heard.push(t);
+    if (this.heard.length > 8) this.heard.shift();
+    while (this.reports.length > 0 && this.first <= near.ack) {
+      this.reports.shift();
+      this.first++;
+    }
+    const { me, flow } = this;
+    if (me && near.ack >= this.paid) me.score = near.money;
+    flow.absent = near.missing;
+    flow.brigade.jets = near.jets;
+    for (const b of near.bodies) this.body(t, b);
+    // What they took themselves stays away until the owner's device has heard of it.
+    for (const id of flow.took) if (!near.bodies.some((b) => b.id === id)) flow.took.delete(id);
+    for (const w of near.walkers) this.walker(t, w);
+    for (const c of near.cars) this.car(t, c);
+    this.hangers(near.trailers);
+    this.burning(near.fires);
+    this.whose(near);
+  }
+
+  /** Whether the car they drive is theirs on the owner's device too. */
+  private whose(near: Near) {
+    const { me } = this;
+    if (!me) return;
+    const { car } = me.hero;
+    if (!car) {
+      // After a reload they still sit in it.
+      const own = near.car > 0 ? this.byId.get(near.car) : undefined;
+      if (own && this.reports.length === 0 && near.ack === this.first - 1 && this.first === 1) {
+        me.hero.car = own;
+        this.wheel = own;
+        (this.cars.get(own) as Followed).own = Number.POSITIVE_INFINITY;
+      }
+      return;
+    }
+    if (near.ack < this.boarded || near.car !== 0) return;
+    // Somebody else was first, or it is a wreck now.
+    this.wheel = null;
+    Object.assign(me.hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
+    const f = this.cars.get(car);
+    if (f && f.id === 0) this.remove(car);
+    else if (f) this.hand(f, 0);
+  }
+
+  private body(t: number, b: NearBody) {
+    let p = this.puppets.get(b.id);
+    if (!p) {
+      const service = b.line ? this.flow.timetable.get(b.line.service) : undefined;
+      // Without its looks nobody can draw it. They come again in a moment.
+      if (!b.look && !service) return;
+      p = new Puppet(b.id, b.look, service);
+      if (service && b.line) {
+        p.number = b.line.number;
+        if (b.look) p.vehicle = FLEET[b.look.vehicle];
+      }
+      this.puppets.set(b.id, p);
+    }
+    p.track.add({ ...b, t });
+  }
+
+  private walker(t: number, w: NearWalker) {
+    let s = this.folk.get(w.id);
+    if (!s) {
+      if (!w.look) return;
+      s = new Shown(w.id, w.look.look, BLOCK as never, 0, null, 0, RING);
+      s.hangs = w.look.hangs;
+      this.folk.set(w.id, s);
+    }
+    s.track.add({ ...w, t });
+  }
+
+  private car(t: number, c: NearCar) {
+    let car = this.byId.get(c.id);
+    if (!car) {
+      if (!c.look) return;
+      const { was, vehicle, colour, dice, aboard } = c.look;
+      // One they hit or took themselves is here already.
+      for (const [own, f] of this.cars) {
+        if (f.id === 0 && was !== 0 && hashText(own.from) === was) car = own;
+      }
+      if (!car) {
+        const v = FLEET[vehicle];
+        if (!v) return;
+        car = super.free(v, colour, dice, c.x, c.y, c.dir);
+        if (c.look.trailer) hang(car, c.look.trailer, c.trailer?.dir ?? c.dir);
+        this.cars.set(car, this.followed(Number.NEGATIVE_INFINITY));
+      }
+      car.aboard = [];
+      car.driven = aboard > 0;
+      (this.cars.get(car) as Followed).id = c.id;
+      this.byId.set(c.id, car);
+    }
+    const f = this.cars.get(car) as Followed;
+    f.driver = c.driver;
+    f.track.add({ ...c, t });
+    const { me } = this;
+    const mine = me?.hero.car === car;
+    // Their own dents they know first, but not those that others make.
+    car.damage = mine ? Math.max(car.damage, c.damage > 99 ? 100 : c.damage) : c.damage;
+    car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
+    car.doused = c.doused;
+    if (mine) return;
+    car.braking = c.braking;
+    if (!c.trailer) car.trailer = null;
+    else if (!car.trailer && c.look?.trailer) hang(car, c.look.trailer, c.trailer.dir);
+  }
+
+  private hangers(list: Near["trailers"]) {
+    const keep = new Map(this.trailers.map((t) => [t.id, t]));
+    this.trailers.length = 0;
+    for (const t of list) {
+      const old = keep.get(t.id);
+      const { x, y, dir } = t;
+      if (old) this.trailers.push(Object.assign(old, { x, y, dir }));
+      else this.trailers.push(standing(t));
+    }
+  }
+
+  private burning(list: Near["fires"]) {
+    const old = [...this.fires];
+    this.fires.length = 0;
+    for (const f of list) {
+      const same = old.find((o) => Math.hypot(o.x - f.x, o.y - f.y) < 0.5);
+      if (same) {
+        this.fires.push(Object.assign(same, { left: f.left, water: f.water }));
+        continue;
+      }
+      const tree = { x: f.x, y: f.y, h: f.h } as Kerb;
+      this.fires.push({ ...f, tree, car: null, since: this.now, high: 4.4, size: 2.6 });
+    }
+  }
+
+  /** Something happened. `by` this player: then they saw it already. */
+  happened(e: TownEvent, myself: string | null) {
+    if (e.k === "took") {
+      for (let i = 0; i + 2 < e.keys.length; i += 3) {
+        this.stands.gone(e.keys[i] as string, Number(e.keys[i + 1]), Number(e.keys[i + 2]));
+      }
+      return;
+    }
+    if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
+    const { me } = this;
+    super.show(e.s);
+    if (e.s.kind !== "blast" || !me) return;
+    const { x, y, size } = e.s;
+    const car = e.car === undefined ? undefined : this.byId.get(e.car);
+    if (car) Object.assign(car, { damage: 100, fuse: -2 });
+    if (car && me.hero.car === car) this.wheel = null;
+    me.blasted(x, y, size, car ?? ({} as Loose));
+  }
+
+  // --- Where everything is, for one picture ---
+
+  /** Everything that was in the last message before this moment. The rest is gone. */
+  private place(now: number) {
+    const passed = Number.isNaN(this.shownAt) ? 0 : Math.min(0.1, Math.max(0, now - this.shownAt));
+    this.shownAt = now;
+    let known = Number.NEGATIVE_INFINITY;
+    for (const t of this.heard) if (t <= now) known = t;
+    const { flow } = this;
+    flow.bodies = [];
+    flow.riders.clear();
+    for (const [id, p] of this.puppets) {
+      const last = p.track.last;
+      if (!last || last.t < known) this.puppets.delete(id);
+      else if (!flow.took.has(id)) this.drives(p, now);
+    }
+    flow.people.walkers = [];
+    for (const [id, w] of this.folk) {
+      const last = w.track.last;
+      if ((!last || last.t < known) && w.own < now) this.folk.delete(id);
+      else {
+        this.walks(w, now, passed);
+        flow.people.walkers.push(w);
+      }
+    }
+    for (const [car, f] of [...this.cars]) this.rolls(car, f, now, known);
+  }
+
+  private drives(p: Puppet, now: number) {
+    const at = p.track.at(now);
+    if (!at) return;
+    const { a, b, part } = at;
+    const t = Math.min(part, 3);
+    p.v = b.v;
+    p.braking = b.braking;
+    p.stop = b.siren ? 0 : null;
+    p.h = mix(a.h, b.h, Math.min(1, t));
+    if (p.service && b.line) {
+      // On its own line: only how far it is counts. Over the end of a ring it begins again.
+      const same = a.line?.leg === b.line.leg && Math.abs(a.line.at - b.line.at) < 60;
+      p.leg = b.line.leg;
+      p.s = same && a.line ? mix(a.line.at, b.line.at, t) : b.line.at;
+      p.was = p.s;
+      this.flow.riders.set(`${p.service.id}:${p.number}`, p);
+      const [front, back] = [
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+      ];
+      p.locate(p.s + 1.2, front);
+      p.locate(p.s - 1.2, back);
+      const len = Math.hypot(front.x - back.x, front.y - back.y) || 1;
+      [p.dx, p.dy] = [(front.x - back.x) / len, (front.y - back.y) / len];
+      [p.x, p.y] = [(front.x + back.x) / 2, (front.y + back.y) / 2];
+    } else {
+      const long = Math.max(0.01, b.t - a.t);
+      const dir = mixTurn(a.dir, b.dir, Math.min(1, t));
+      const way = (s: NearBody) => [Math.cos(s.dir) * s.v, Math.sin(s.dir) * s.v] as const;
+      const [[ax, ay], [bx, by]] = [way(a), way(b)];
+      p.fx = curve(a.x, ax, b.x, bx, t, long);
+      p.fy = curve(a.y, ay, b.y, by, t, long);
+      [p.dx, p.dy, p.s, p.was] = [Math.cos(dir), Math.sin(dir), 0, 0];
+      p.tail = mixTurn(a.tail, b.tail, Math.min(1, t));
+      const middle = { x: 0, y: 0 };
+      p.locate(0, middle);
+      [p.x, p.y] = [middle.x, middle.y];
+    }
+    this.flow.bodies.push(p);
+  }
+
+  private walks(w: Shown, now: number, passed: number) {
+    const at = w.track.at(now);
+    if (!at) return;
+    const { a, b, part } = at;
+    if (w.own > now && b.state !== "fly" && b.state !== "lie") {
+      // Hit a moment ago, and the owner's device does not know it yet.
+      w.x += w.vx * passed;
+      w.y += w.vy * passed;
+      w.z = Math.max(0, w.z + w.vz * passed);
+      w.vz -= 9.8 * passed;
+      [w.px, w.py, w.pz] = [w.x, w.y, w.z];
+      return;
+    }
+    const t = Math.min(part, 2);
+    const inside = Math.min(1, t);
+    const dir = mixTurn(a.dir, b.dir, inside);
+    [w.x, w.y] = [mix(a.x, b.x, t), mix(a.y, b.y, t)];
+    [w.dx, w.dy, w.v] = [Math.cos(dir), Math.sin(dir), b.v];
+    [w.z, w.low, w.hurt] = [mix(a.z, b.z, inside), mix(a.low, b.low, inside), b.hurt];
+    [w.px, w.py, w.pz] = [w.x, w.y, w.z];
+    w.kneels = b.state === "kneel";
+    w.state = b.state === "kneel" ? "work" : b.state;
+    w.steps += b.v * passed;
+    if (b.burns) this.mess.ignite(w, 0.3);
+  }
+
+  private rolls(car: Loose, f: Followed, now: number, known: number) {
+    if (this.me?.hero.car === car || f.own > now || this.dealers.has(car)) return;
+    const last = f.track.last;
+    if (!last || (last.t < known && f.id > 0)) {
+      if (f.id > 0 || now - f.made > PATIENCE) this.remove(car);
+      return;
+    }
+    const at = f.track.at(now);
+    if (!at) return;
+    const { a, b, part } = at;
+    const t = Math.min(part, 2.5);
+    const inside = Math.min(1, t);
+    const long = Math.max(0.01, b.t - a.t);
+    const [x, y] = [curve(a.x, a.vx, b.x, b.vx, t, long), curve(a.y, a.vy, b.y, b.vy, t, long)];
+    const dir = mixTurn(a.dir, b.dir, inside);
+    if (f.own !== Number.NEGATIVE_INFINITY) {
+      // It moved by itself until now. From there it slides into the other version.
+      f.off = { x: car.x - x, y: car.y - y, dir: mixTurn(dir, car.dir, 1) - dir };
+      [f.since, f.own] = [now, Number.NEGATIVE_INFINITY];
+    }
+    const left = Math.max(0, 1 - (now - f.since) / BLEND) ** 2;
+    car.x = x + f.off.x * left;
+    car.y = y + f.off.y * left;
+    car.dir = dir + f.off.dir * left;
+    [car.vx, car.vy] = [mix(a.vx, b.vx, inside), mix(a.vy, b.vy, inside)];
+    [car.spin, car.h] = [b.spin, mix(a.h, b.h, inside)];
+    if (car.trailer && a.trailer && b.trailer) {
+      const { trailer } = car;
+      trailer.x = mix(a.trailer.x, b.trailer.x, inside) + f.off.x * left;
+      trailer.y = mix(a.trailer.y, b.trailer.y, inside) + f.off.y * left;
+      trailer.dir = mixTurn(a.trailer.dir, b.trailer.dir, inside);
+    }
+  }
+
+  // --- What the player does: here at once, and as a report to the owner's device ---
+
+  private followed(own: number): Followed {
+    const off = { x: 0, y: 0, dir: 0 };
+    const track = new Track<Sample & NearCar>();
+    const since = Number.NEGATIVE_INFINITY;
+    const made = Number.isNaN(this.shownAt) ? 0 : this.shownAt;
+    return { id: 0, track, own, since, off, driver: null, pushed: -9, made };
+  }
+  /** From now on it moves by itself for so many seconds. */
+  private hand(f: Followed, seconds: number) {
+    f.own = this.shownAt + seconds;
+  }
+
+  override free(...args: Parameters<Town["free"]>): Loose {
+    const car = super.free(...args);
+    this.cars.set(car, this.followed(this.shownAt + OWN));
+    return car;
+  }
+  override remove(car: Loose) {
+    super.remove(car);
+    const f = this.cars.get(car);
+    if (f) this.byId.delete(f.id);
+    this.cars.delete(car);
+  }
+  override sink(car: Loose) {
+    this.send(["gone"]);
+    this.wheel = null;
+    this.remove(car);
+  }
+  override driverOf(car: Loose): Guest | null {
+    if (this.me?.hero.car === car) return this.me;
+    const f = this.cars.get(car);
+    return f && f.driver !== null ? STRANGER : null;
+  }
+  protected override refOf(b: Body): string {
+    return `b:${b.id}`;
+  }
+  override unpark(k: Kerb): Loose {
+    this.send(["pull", k.key]);
+    return super.unpark(k);
+  }
+  override outOfTraffic(b: Body): Loose | null {
+    // A lorry with a trailer is measured from the middle of the whole, as in the real traffic.
+    const car = super.outOfTraffic(b);
+    if (car) {
+      this.send(["pull", car.from]);
+      // Who sits in it, only the owner's device knows.
+      car.aboard = [];
+    }
+    return car;
+  }
+  override offField(r: Rounder): Loose {
+    this.send(["pull", `field:${r.id}`]);
+    const car = super.offField(r);
+    car.aboard = [];
+    return car;
+  }
+  override outOfYard(h: Hauler): Loose {
+    this.send(["pull", `yard:${h.id}`]);
+    const car = super.outOfYard(h);
+    car.aboard = [];
+    return car;
+  }
+  override letOut(): null {
+    return null;
+  }
+  override board(who: Guest, car: Loose) {
+    this.boarded = this.send(["in", this.refTo(car)]);
+    [car.idle, car.wild, car.by, car.driven] = [0, false, who, false];
+    this.wheel = car;
+  }
+  override meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
+    const { x, y, dir, vx, vy, spin } = a;
+    let hard = 0;
+    super.meet(a, b, (much, other) => {
+      hard = much;
+      hurt(much, other);
+    });
+    const f = this.cars.get(b);
+    if (hard <= 0 || !f || this.me?.hero.car !== a) return;
+    if (f.driver === null) this.hand(f, OWN);
+    const again = this.now - f.pushed;
+    if (again < PUSH && hard < 3) return;
+    f.pushed = this.now;
+    this.send(["hit", this.refTo(b), x, y, dir % (Math.PI * 200), vx, vy, spin]);
+  }
+  override runDown(w: Walker, vx: number, vy: number, by: Guest | null): boolean {
+    const counts = super.runDown(w, vx, vy, by);
+    if (w.state === "fly" && w instanceof Shown && w.own < this.shownAt) {
+      this.send(["run", w.id, vx, vy]);
+      w.own = this.shownAt + 1;
+    }
+    return counts;
+  }
+  override knockDown(w: Walker, vx: number, vy: number, soft: boolean): boolean {
+    const fell = super.knockDown(w, vx, vy, soft);
+    if (fell && w instanceof Shown) {
+      this.send(["push", w.id, vx, vy, soft]);
+      w.own = this.shownAt + 1;
+    }
+    return fell;
+  }
+  override shove(car: Loose, vx: number, vy: number, by: Guest | null) {
+    super.shove(car, vx, vy, by);
+    this.send(["shove", this.refTo(car), vx, vy]);
+    const f = this.cars.get(car);
+    if (f) this.hand(f, OWN);
+  }
+  override smash(k: Kerb, vx: number, vy: number) {
+    super.smash(k, vx, vy);
+    this.send(["smash", k.key, k.x, k.y, vx, vy]);
+  }
+  override trample(c: Cart, vx: number, vy: number) {
+    super.trample(c, vx, vy);
+    this.send(["cart", c.key, vx, vy]);
+  }
+  override tearDown(key: string, x: number, y: number, vx: number, vy: number, made: string) {
+    super.tearDown(key, x, y, vx, vy, made);
+    this.send(["panel", key, x, y, vx, vy, made]);
+  }
+  override uncouple(car: Loose): boolean {
+    if (!car.trailer || Math.hypot(car.vx, car.vy) > 2) return false;
+    this.send(["drop"]);
+    car.trailer = null;
+    return true;
+  }
+  override couple(car: Loose) {
+    const before = [...this.trailers];
+    super.couple(car);
+    const taken = before.find((t) => !this.trailers.includes(t));
+    if (taken) this.send(["hook", taken.id]);
+  }
+  override sell(car: Loose, pad: Pad): number | null {
+    const price = super.sell(car, pad);
+    if (price !== null) this.paid = this.send(["sell"]);
+    return price;
+  }
+  override mend(car: Loose) {
+    super.mend(car);
+    this.send(["mend", this.refTo(car)]);
+  }
+  override pay(price: number) {
+    this.paid = this.send(["pay", Math.round(price)]);
+  }
+  override dress(top: Loose["colour"] | null, hair: Loose["colour"] | null) {
+    this.send(["look", top, hair]);
+  }
+  override spray(car: Loose): Jet {
+    return this.jetOf(car);
+  }
+  /** The money itself comes from the owner's device. Here it only flies up. */
+  override earn(_who: Guest | null, much: number, x: number, y: number) {
+    this.flash("money", x, y, much);
+  }
+
+  /** One step for what moves by itself here. All the rest is placed once for every picture. */
+  override step() {
+    const { me } = this;
+    this.trade();
+    const car = me?.hero.car ?? null;
+    if (this.wheel && this.wheel !== car) this.left(this.wheel);
+    this.wheel = car;
+    for (const [c, f] of [...this.cars]) {
+      if (c !== car && f.own > this.shownAt && !this.isHeld(c)) this.roll(c);
+    }
+    this.dirty();
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i];
+      if (e && this.now - e.since > (e.kind === "blast" ? 9 : 1.6)) this.effects.splice(i, 1);
+    }
+  }
+  /** They are not in this car any more: from here on the owner's device lets it roll out. */
+  private left(car: Loose) {
+    const { x, y, dir, vx, vy, spin, h, damage, wild } = car;
+    const at = [x, y, dir % (Math.PI * 200), vx, vy, spin] as const;
+    this.send(["out", ...at, h, Math.min(100, damage), wild]);
+    // What it runs into without a driver is for the owner's device to say.
+    car.wild = false;
+    const f = this.cars.get(car);
+    if (f) this.hand(f, OWN);
+  }
+}
+
+/** A trailer that stands there. */
+function standing(t: Near["trailers"][number]): Dropped {
+  const { long } = TRAILERS[t.kind];
+  const still = { vx: 0, vy: 0, spin: 0, out: 0, hx: t.x, hy: t.y, line: t.dir };
+  const box: Box & Trailer = { ...t, ...still, long, wide: HITCH.wide, mass: 9000 };
+  return { ...box, id: t.id, dice: 0.5, near: false };
+}
+
+/** What somebody looks like from outside. */
+export function poseOf(w: World): Pose["state"] {
+  const { hero, travels } = w;
+  if (hero.car) return "drive";
+  if (travels?.now) return travels.now.kind === "ride" ? "ride" : "inside";
+  if (w.inside) return "inside";
+  if (w.climbPart !== null) return "climb";
+  const { z, vz, down, vx, vy, flails, v, swims } = hero;
+  if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";
+  if (down > 0) return "lie";
+  if (swims) return "swim";
+  return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
+}

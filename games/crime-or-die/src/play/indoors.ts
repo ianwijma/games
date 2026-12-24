@@ -282,7 +282,8 @@ export abstract class Indoors {
       return true;
     }
     if (wanted.does === "room" && !this.rent()) return false;
-    this.pay(wanted.price);
+    this.score -= wanted.price;
+    this.town.pay(wanted.price);
     const { style, hero } = this;
     const { now } = this.town;
     // Another look every time: the dice are the clock.
@@ -293,15 +294,11 @@ export abstract class Indoors {
     else if (wanted.does === "shoes") style.shoes = 1.12;
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
     else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
+    if (wanted.does === "clothes" || wanted.does === "hair") this.town.dress(style.top, style.hair);
     if (wanted.does === "bag" || wanted.does === "snack") this.bag.push(wanted.name);
     this.town.flash("money", hero.x, hero.y);
     return true;
   }
-  /** Money goes out of their pocket. */
-  protected pay(price: number) {
-    this.score -= price;
-  }
-
   // --- To try things: straight to a door ---
 
   private everyMall: Unit[] | null = null;

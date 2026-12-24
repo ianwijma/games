@@ -192,8 +192,8 @@ export class Stands {
   readonly taken = new Set<string>();
   /** Spots where something was taken since the drawer last looked. */
   readonly changed: { x: number; y: number }[] = [];
-  /** Hears of everything that goes. */
-  took: ((key: string) => void) | null = null;
+  /** Hears of everything that goes, and where it stood. */
+  took: ((key: string, x: number, y: number) => void) | null = null;
   readonly garages: Garages;
   readonly fences: Fences;
   /** Heaps of earth to jump off. */
@@ -239,15 +239,23 @@ export class Stands {
     this.taken.add(key);
     this.changed.push({ x, y });
     for (const near of this.watched) near.drop(key);
-    this.took?.(key);
+    this.took?.(key, x, y);
   }
   /** Somebody drove through a food cart. What is left of it stays there. */
-  smashCart(key: string) {
+  smashCart(key: string, x: number, y: number) {
     const { smashed } = this.flow.carts;
     if (smashed.has(key)) return;
     smashed.add(key);
     for (const near of this.watched) near.carts = near.carts.filter((c) => c.key !== key);
-    this.took?.(key);
+    this.took?.(`cart:${key}`, x, y);
+  }
+  /** Something went on another device: the same, by the name `took` gave it there. */
+  gone(name: string, x: number, y: number) {
+    const [kind, key] = [name.slice(0, name.indexOf(":")), name.slice(name.indexOf(":") + 1)];
+    if (kind === "cart") this.smashCart(key, x, y);
+    else if (kind === "field") this.flow.rounds.taken.add(key);
+    else if (kind === "yard") this.flow.works.taken.set(key, this.flow.time);
+    else this.take(name, x, y);
   }
 
   /** Which car a parked one is. */

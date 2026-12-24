@@ -930,7 +930,7 @@ export class World extends Indoors implements Guest {
     if (under.water) {
       // It sinks, and they swim.
       Object.assign(hero, { car: null, x: car.x, y: car.y, v: 1, swims: true });
-      town.remove(car);
+      town.sink(car);
       return;
     }
     this.help.street = town.ground.street(car);

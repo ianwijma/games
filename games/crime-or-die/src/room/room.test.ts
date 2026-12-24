@@ -1,0 +1,232 @@
+/** Several players in one city: what one of them does is true for the others. */
+import { describe, expect, test, vi } from "vitest";
+import { speedOf } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { PLAIN, testSpot } from "../play/testspot";
+import type { Loose } from "../play/world";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const settings = { ...defaults(), ...PLAIN, "time-of-day": 14, "day-length": 0, weather: "clear" };
+const city: City = makeCity(settings);
+const HERE = testSpot(city);
+
+/** Everybody on the road where the other tests begin, a few metres apart. `quiet`: no cars but the buses. */
+function open(players: number, late = 0.05, quiet = false): TestRoom {
+  const own = quiet ? { ...settings, traffic: 0 } : settings;
+  const room = new TestRoom(city, own, players, late);
+  room.pages.forEach(({ id }, i) => {
+    const v = room.live.guests.get(id);
+    if (v) Object.assign(v.hero, { x: HERE.x + i * 3, y: HERE.y - 7 });
+  });
+  room.run(1);
+  return room;
+}
+/** Puts a car in the city, for everybody. */
+function put(room: TestRoom, name: string, x: number, y: number, dir = 0): Loose {
+  const car = room.live.town.free(vehicleOf(name), [200, 60, 60], 0.4, x, y, dir);
+  car.driven = false;
+  return car;
+}
+/** The same car on somebody's page. */
+function there(page: Page, car: Loose): Loose {
+  const near = page.me.loose.find((c) => Math.hypot(c.x - car.x, c.y - car.y) < 6);
+  if (!near) throw new Error(`${page.id} sees no car at ${car.x}, ${car.y}`);
+  return near;
+}
+/** Puts somebody beside a car. False when something else is in the way there, such as a bus that waits. */
+function beside(room: TestRoom, page: Page, car: Loose): boolean {
+  for (let k = 0; k < 40; k++) {
+    const side = k % 2 ? 1 : -1;
+    const off = side * (car.wide / 2 + 0.6);
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const spot = { x: car.x - s * off, y: car.y + c * off, h: 0, z: 0, down: 0, v: 0 };
+    Object.assign(page.me.hero, spot);
+    room.run(0.2);
+    if (page.me.within()?.label === car.vehicle.label) return true;
+    room.run(0.5);
+  }
+  return false;
+}
+function steal(room: TestRoom, page: Page, car: Loose): Loose {
+  expect(beside(room, page, car), "beside the car").toBe(true);
+  expect(page.me.use()).toBe(true);
+  return page.me.hero.car as Loose;
+}
+const at = (o: { x: number; y: number }, p: { x: number; y: number }) =>
+  Math.hypot(o.x - p.x, o.y - p.y);
+
+describe("a room", () => {
+  test("everybody sees where the others walk", () => {
+    const room = open(3);
+    const [a, b] = room.pages as [Page, Page, Page];
+    b.wish = { toward: 0, push: 0.6 };
+    room.run(2);
+    b.wish = {};
+    room.run(0.6);
+    expect(b.me.hero.x - HERE.x).toBeGreaterThan(6);
+    const seen = a.others[1];
+    expect(seen && at(seen, b.me.hero)).toBeLessThan(0.3);
+    const known = room.live.guests.get("p1");
+    expect(known && at(known.hero, b.me.hero)).toBeLessThan(0.3);
+  });
+
+  test("the traffic and the people are the same for everybody who stands close", () => {
+    const room = open(2);
+    const [a, b] = room.pages as [Page, Page];
+    room.run(4);
+    const [ours, theirs] = [a.flow.bodies, b.flow.bodies];
+    expect(ours.length).toBeGreaterThan(3);
+    const same = ours.filter((o) => theirs.some((t) => t.id === o.id && t.vehicle === o.vehicle));
+    expect(same.length / ours.length).toBeGreaterThan(0.7);
+    const folk = a.flow.people.walkers;
+    expect(folk.length).toBeGreaterThan(5);
+    for (const w of folk) {
+      const other = b.flow.people.walkers.find((o) => o.id === w.id);
+      if (other) expect(other.look.kind.name).toBe(w.look.kind.name);
+    }
+  });
+
+  test("cars move evenly on a page, and stay close to the real ones", () => {
+    const room = open(2);
+    const [, b] = room.pages as [Page, Page];
+    room.run(2);
+    const last = new Map<number, { x: number; y: number; v: number }>();
+    let [jumps, steps, worst] = [0, 0, 0];
+    room.run(8, () => {
+      for (const o of b.flow.bodies) {
+        const was = last.get(o.id);
+        if (was) {
+          steps++;
+          const moved = at(o, was);
+          // Never further than half as much again as its speed allows, and a bit.
+          if (moved > (Math.max(o.v, was.v) * 1.5) / 60 + 0.12) jumps++;
+          worst = Math.max(worst, moved);
+        }
+        last.set(o.id, { x: o.x, y: o.y, v: o.v });
+      }
+    });
+    expect(steps).toBeGreaterThan(1500);
+    expect(jumps / steps).toBeLessThan(0.01);
+    expect(worst).toBeLessThan(2);
+  });
+
+  test("you steal a car, drive off, and the others see it go", () => {
+    const room = open(2, 0.05, true);
+    const [a, b] = room.pages as [Page, Page];
+    const car = put(room, "merrow", HERE.x + 3, HERE.y - 1);
+    room.run(0.6);
+    steal(room, b, car);
+    b.wish = { gas: 1 };
+    room.run(3);
+    expect(speedOf(b.me.hero.car as Loose)).toBeGreaterThan(5);
+    expect(room.live.guests.get("p1")?.hero.car?.id).toBe(car.id);
+    // On the owner's device it is where the driver has it, a moment later.
+    expect(at(car, b.me.hero)).toBeLessThan(3);
+    expect(at(there(a, car), car)).toBeLessThan(6);
+    expect(a.others[1]?.state).toBe("drive");
+    b.wish = { brake: 1 };
+    room.run(1.2);
+    b.wish = {};
+    Object.assign(b.me.hero.car as Loose, { vx: 0, vy: 0 });
+    expect(b.me.use()).toBe(true);
+    room.run(1.5);
+    expect(room.live.guests.get("p1")?.hero.car).toBeNull();
+    expect(at(there(b, car), car)).toBeLessThan(0.5);
+    expect(at(there(a, car), car)).toBeLessThan(0.5);
+  });
+
+  test("a car you hit flies off at once, and ends up in one place for everybody", () => {
+    const room = open(2, 0.08, true);
+    const [a, b] = room.pages as [Page, Page];
+    const own = put(room, "merrow", HERE.x + 2, HERE.y);
+    const other = put(room, "tamsin", HERE.x + 16, HERE.y);
+    room.run(0.6);
+    const mine = steal(room, b, own);
+    room.run(0.3);
+    // A bus can have pushed them a bit while they stood there.
+    const start = { x: other.x, y: other.y };
+    Object.assign(mine, { x: other.x - 12, y: other.y, vx: 15, vy: 0, dir: 0 });
+    b.wish = { gas: 1 };
+    const seen = there(b, other);
+    let [first, heard] = [0, 0];
+    room.run(1.4, () => {
+      if (first === 0 && at(seen, start) > 0.05) first = room.local;
+      if (heard === 0 && at(other, start) > 0.05) heard = room.local;
+    });
+    expect(first, "it moves").toBeGreaterThan(0);
+    // On the page of who hit it, before the owner's device even knows.
+    expect(first).toBeLessThan(heard);
+    b.wish = { brake: 1 };
+    room.run(2.5);
+    b.wish = {};
+    room.run(2);
+    expect(at(other, start)).toBeGreaterThan(2);
+    expect(at(there(b, other), other)).toBeLessThan(0.5);
+    expect(at(there(a, other), other)).toBeLessThan(0.5);
+    expect(other.damage).toBeGreaterThan(3);
+    expect(room.live.guests.get("p1")?.money).toBeGreaterThan(250);
+    expect(b.me.score).toBe(room.live.guests.get("p1")?.money);
+  });
+
+  test("two who want the same car: one gets it, and the other stands beside it", () => {
+    const room = open(3, 0.05, true);
+    const [, b, c] = room.pages as [Page, Page, Page];
+    const car = put(room, "merrow", HERE.x + 4, HERE.y);
+    room.run(0.6);
+    expect(beside(room, b, car)).toBe(true);
+    const { x, y } = b.me.hero;
+    Object.assign(c.me.hero, { x, y });
+    room.run(0.1);
+    expect(b.me.use()).toBe(true);
+    expect(c.me.use()).toBe(true);
+    room.run(1);
+    const inside = [b, c].filter((p) => p.me.hero.car !== null);
+    expect(inside.length).toBe(1);
+    expect(room.live.guests.get((inside[0] as Page).id)?.hero.car?.id).toBe(car.id);
+  });
+
+  test("an explosion throws everybody who stands close, and the car is a wreck for all", () => {
+    const room = open(2);
+    const car = put(room, "merrow", HERE.x + 5, HERE.y - 7);
+    room.run(0.6);
+    Object.assign(car, { damage: 100, fuse: 0.5 });
+    const highest = room.pages.map(() => 0);
+    room.run(2.5, () => {
+      room.pages.forEach((p, i) => {
+        highest[i] = Math.max(highest[i] as number, p.me.hero.z);
+      });
+    });
+    for (const z of highest) expect(z).toBeGreaterThan(0.3);
+    for (const p of room.pages) {
+      expect(there(p, car).damage).toBe(100);
+      expect(p.me.mess.bits.length + p.me.effects.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("small things you drive through are gone for the others too", () => {
+    const room = open(2);
+    const [a, b] = room.pages as [Page, Page];
+    const lamp = b.me.near.kerbs.find((k) => k.what === "loose" && Math.abs(k.h) < 0.1);
+    if (!lamp) throw new Error("Nothing on the pavement here");
+    const own = put(room, "merrow", HERE.x + 4, HERE.y);
+    room.run(0.5);
+    const mine = steal(room, b, own);
+    Object.assign(mine, { x: lamp.x - 4, y: lamp.y, dir: 0, vx: 12, vy: 0 });
+    room.run(1);
+    expect(b.me.taken.has(lamp.key)).toBe(true);
+    expect(a.me.taken.has(lamp.key)).toBe(true);
+    expect(room.live.log.some(([name]) => name === lamp.key)).toBe(true);
+  });
+
+  test("what one player hears fits on the wire, also with much around them", () => {
+    const busy = { ...settings, traffic: 60, walkers: 150 };
+    const room = new TestRoom(city, busy, 2);
+    room.run(4);
+    const bytes = room.pages.flatMap((p) => p.bytes);
+    expect(Math.max(...bytes)).toBeLessThan(2900);
+    expect(room.pages[0]?.flow.people.walkers.length).toBeGreaterThan(30);
+  });
+});

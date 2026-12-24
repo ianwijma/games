@@ -191,6 +191,8 @@ export class Town {
   grip = 1;
   /** Seconds since it began. */
   now = 0;
+  /** Loose cars by what they were before. */
+  readonly known = new Map<string, Loose>();
   private made = 0;
 
   constructor(
@@ -235,10 +237,14 @@ export class Town {
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
 
+  /** Somebody bought something, or has other clothes or hair now. For who keeps count for all of them. */
+  pay(_price: number) {}
+  dress(_top: Rgb | null, _hair: Rgb | null) {}
+
   // --- What you see ---
 
-  /** Shows something. Whoever runs this for others passes it on as well. */
-  show(s: Sight) {
+  /** Shows something. Whoever runs this for others passes it on as well. `_car`: what exploded. */
+  show(s: Sight, _car?: Loose) {
     const { mess } = this;
     const { x, y, h } = s;
     const before = mess.floor;
@@ -292,6 +298,7 @@ export class Town {
       broke: -9,
     });
     this.loose.push(car);
+    if (from) this.known.set(from, car);
     if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
       const far = this.loose
         .filter((c) => !this.driverOf(c) && (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
@@ -304,6 +311,11 @@ export class Town {
   remove(car: Loose) {
     const n = this.loose.indexOf(car);
     if (n >= 0) this.loose.splice(n, 1);
+    if (this.known.get(car.from) === car) this.known.delete(car.from);
+  }
+  /** The car of a player goes under in the water. */
+  sink(car: Loose) {
+    this.remove(car);
   }
 
   /** A parked car that is hit or taken. */
@@ -321,6 +333,10 @@ export class Town {
     return car;
   }
 
+  /** What one in the traffic is called, for `Loose.from`. */
+  protected refOf(b: Body): string {
+    return `body:${b.id}`;
+  }
   /** A car or a bus out of the traffic. */
   outOfTraffic(b: Body): Loose | null {
     const { vehicle } = b;
@@ -329,7 +345,7 @@ export class Town {
     const dir = Math.atan2(b.dy, b.dx);
     const back = b.trailer ? b.long / 2 - vehicle.long / 2 : 0;
     const [x, y] = [b.x + b.dx * back, b.y + b.dy * back];
-    const car = this.free(vehicle, b.colour, b.dice, x, y, dir, `body:${b.id}`);
+    const car = this.free(vehicle, b.colour, b.dice, x, y, dir, this.refOf(b));
     [car.vx, car.vy, car.h] = [b.dx * b.v, b.dy * b.v, b.h];
     if (b.trailer) hang(car, b.trailer, dir);
     // The medics of an ambulance can be out already.
@@ -348,9 +364,10 @@ export class Town {
   /** A tractor somebody takes or runs into. The machine behind it stays in the field. */
   offField(r: Rounder): Loose {
     this.flow.rounds.take(r);
+    const from = `field:${r.id}`;
+    this.stands.took?.(from, r.x, r.y);
     const dir = Math.atan2(r.dy, r.dx);
-    const paint = colourOf(TRACTOR, r.dice);
-    const car = this.free(TRACTOR, paint, r.dice, r.x, r.y, dir, `field:${r.id}`);
+    const car = this.free(TRACTOR, colourOf(TRACTOR, r.dice), r.dice, r.x, r.y, dir, from);
     [car.vx, car.vy] = [r.dx * r.v, r.dy * r.v];
     car.aboard = [farmer(r.dice)];
     return car;
@@ -363,9 +380,11 @@ export class Town {
   }
   outOfYard(h: Hauler): Loose {
     this.flow.works.taken.set(h.id, this.flow.time);
+    const from = `yard:${h.id}`;
+    this.stands.took?.(from, h.x, h.y);
     const v = vehicleOf(h.vehicle);
     const dir = Math.atan2(h.dy, h.dx);
-    const car = this.free(v, colourOf(v, h.dice), h.dice, h.x, h.y, dir, `yard:${h.id}`);
+    const car = this.free(v, colourOf(v, h.dice), h.dice, h.x, h.y, dir, from);
     [car.vx, car.vy, car.h] = [h.dx * h.v, h.dy * h.v, h.h];
     if (h.trailer?.load != null) hang(car, "container", Math.atan2(h.trailer.dy, h.trailer.dx));
     car.aboard = [lookOf(YARD_FOLK.checker, Math.floor(h.dice * 1e6))];
@@ -607,7 +626,7 @@ export class Town {
   }
 
   /** Blood under who lies there, and on the wheels that drive through it. */
-  private dirty() {
+  protected dirty() {
     const { mess, flow } = this;
     mess.step(STEP);
     for (const w of flow.people.walkers) {
@@ -822,7 +841,7 @@ export class Town {
   }
   /** Somebody drives through a food cart. */
   trample({ key, x, y }: Cart, vx: number, vy: number) {
-    this.stands.smashCart(key);
+    this.stands.smashCart(key, x, y);
     for (const made of ["wood", "metal", "bags"]) {
       this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
     }
@@ -909,7 +928,7 @@ export class Town {
   }
 
   /** A car nobody sits in: it rolls out, and slides when it was pushed sideways. */
-  private roll(car: Loose) {
+  protected roll(car: Loose) {
     car.idle += STEP;
     const { guest, far } = this.closest(car.x, car.y) ?? { guest: null, far: Infinity };
     if (far > 260 && car.idle > 20) {
@@ -945,7 +964,7 @@ export class Town {
   }
 
   /** Friction of something that lies or stands on its tyres. */
-  private slide(b: Box, slow: number) {
+  protected slide(b: Box, slow: number) {
     const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
     let [u, v] = [b.vx * c + b.vy * s, b.vy * c - b.vx * s];
     const less = (much: number, by: number) =>
@@ -969,7 +988,7 @@ export class Town {
     this.dealers.start(pad, car);
     return offer.price;
   }
-  private trade() {
+  protected trade() {
     const { now: deal } = this.dealers;
     if (!deal || !this.dealers.step(STEP)) return;
     this.remove(deal.car);
@@ -1023,10 +1042,16 @@ export class Town {
     this.flow.blazes = this.fires;
   }
 
-  /** The cannon of a fire engine: straight ahead, and everything in the way gets it. */
-  spray(car: Loose): Jet {
+  /** Where the water of a fire engine goes: straight ahead. */
+  protected jetOf(car: Loose): Jet {
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const from = { x: car.x + c * 1.5, y: car.y + s * 1.5 };
+    return { ...from, tx: from.x + c * CANNON, ty: from.y + s * CANNON };
+  }
+  /** The cannon of a fire engine is on, and everything in the way gets it. */
+  spray(car: Loose): Jet {
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const from = this.jetOf(car);
     const inJet = (x: number, y: number, more: number) => {
       const [dx, dy] = [x - from.x, y - from.y];
       const a = dx * c + dy * s;
@@ -1046,7 +1071,7 @@ export class Town {
       if (o.damage < 100 && o.fuse !== Infinity) [o.damage, o.fuse] = [80, Infinity];
     }
     for (const f of this.fires) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
-    return { ...from, tx: from.x + c * CANNON, ty: from.y + s * CANNON };
+    return from;
   }
 
   /** Bang. A tank full of fuel reaches three times as far as a car. */
@@ -1061,7 +1086,7 @@ export class Town {
     this.kindle(null, car);
     const at = car.trailer && tank ? car.trailer : car;
     const { x, y } = at;
-    this.show({ kind: "blast", x, y, h: car.h, size: pushes });
+    this.show({ kind: "blast", x, y, h: car.h, size: pushes }, car);
     if (tank) car.trailer = null;
     const away = (px: number, py: number): [number, number, number] => {
       const [dx, dy] = [px - x, py - y];
