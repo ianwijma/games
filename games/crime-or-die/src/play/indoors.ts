@@ -89,7 +89,7 @@ export abstract class Indoors {
     this.furnish(best);
   }
   private furnish(unit: Unit): Inside {
-    const inside = new Inside(unit, roomOf(unit));
+    const inside = new Inside(unit, roomOf(unit), this.town.stands.taken);
     for (const [key, how] of this.keys) {
       const [floor, number] = key.split("#");
       if (floor === unit.key) inside.opened.set(Number(number), how);
@@ -106,6 +106,28 @@ export abstract class Indoors {
       if (!s.unit.mall?.level && s.holds(s.toRoom(x, y))) return s;
     }
     return null;
+  }
+
+  // --- Shop windows ---
+
+  /**
+   * Something hits a spot, from inside or from the street: every shop window within `reach` metres of it breaks.
+   * `vx, vy`: which way the glass flies. How many panes that were.
+   */
+  cracks(x: number, y: number, reach: number, vx: number, vy: number): number {
+    let count = 0;
+    // The floors of a mall lie above each other: only the one they are on counts.
+    const { inside } = this;
+    const shops = [...this.shops.values()].filter((s) => s === inside || !s.unit.mall);
+    for (const shop of shops) {
+      for (const { pane, at } of shop.panesNear(shop.toRoom(x, y), reach)) {
+        const [px, py] = shop.toMap(at.a, at.b);
+        this.town.tearDown(shop.paneKey(pane), px, py, vx, vy, "glass");
+        count++;
+        if (shop === inside) inside.panic(at);
+      }
+    }
+    return count;
   }
 
   // --- Hotels ---

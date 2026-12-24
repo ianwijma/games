@@ -9,7 +9,7 @@ import type { Other } from "../draw/play";
 import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
-import { armOf } from "../play/arms";
+import { armOf, isThrown } from "../play/arms";
 import { World } from "../play/world";
 import { hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
@@ -217,7 +217,7 @@ export class RoomPage {
         const { gun } = armOf(arm);
         // In a shop every page lets its own people run.
         const { inside } = world;
-        const loud = gun !== undefined && gun.shot !== "molotov";
+        const loud = gun !== undefined && !isThrown(gun);
         if (inside && shop === inside.id && loud) inside.panic(inside.toRoom(own.x, own.y));
       }
       // A flame goes on between two messages.

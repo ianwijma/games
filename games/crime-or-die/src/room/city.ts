@@ -14,7 +14,16 @@ import { type Box, hang, STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
-import { ARMS, ARMS_INSIDE, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
+import {
+  ARMS,
+  ARMS_INSIDE,
+  armOf,
+  type Gear,
+  isThrown,
+  NONE,
+  numberOfArm,
+  START,
+} from "../play/arms";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
@@ -65,6 +74,8 @@ const SEAT = 6;
 const SILENT = 1;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
+/** Metres from somebody to a shop window they break: as far as a rocket goes, and the blast after it. */
+const PANES = 55;
 /** Seconds that news from a slow phone can be on its way. */
 const LATE = 0.5;
 /** Seconds after a blow of a friend in which it is their fault that somebody goes down. */
@@ -456,7 +467,7 @@ export class LiveCity {
     if (!p) return;
     // A bottle makes no sound until it breaks.
     const { gun } = armOf(p.arm);
-    const loud = gun !== undefined && gun.shot !== "molotov";
+    const loud = gun !== undefined && !isThrown(gun);
     // Nor does anybody on the street hear what goes on in a shop.
     if (loud && v.pose && v.pose.blows !== p.blows && p.shop === 0) this.town.bang(p.x, p.y);
     const fell = p.state === "down" && v.pose?.state !== "down";
@@ -635,6 +646,14 @@ export class LiveCity {
       case "panel": {
         const p = v.near.panels.find((o) => o.key === r[1]);
         if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name);
+        return;
+      }
+      case "glass": {
+        // Which panes there are only the pages know. Close to them it has to be, and each breaks once.
+        const [, key, x, y, vx, vy] = r;
+        if (town.stands.taken.has(key) || Math.hypot(x - hero.x, y - hero.y) > PANES) return;
+        town.tearDown(key, x, y, vx, vy, "glass");
+        if (v.shop === 0) town.flow.people.alarm(x, y, 9);
         return;
       }
       case "gone": {

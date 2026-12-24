@@ -136,6 +136,7 @@ const DEBRIS: Record<string, Colour | undefined> = {
   mesh: [156, 160, 172],
   leaf: [74, 126, 66],
   paper: [214, 206, 190],
+  glass: [186, 228, 240],
 };
 
 /** Blood on the ground, pieces that fly or lie there, and who is on fire. */
@@ -191,7 +192,7 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
     const debris = DEBRIS[b.kind];
     if (debris) {
       const c = by(debris, 0.8 + b.dice * 0.35);
-      const w = b.kind === "leaf" || b.kind === "paper" ? r : r * 0.2;
+      const w = b.kind === "leaf" || b.kind === "paper" || b.kind === "glass" ? r : r * 0.2;
       o.box([-r, r], [-w, w], [b.z + 0.03, b.z + 0.1], c, b.kind === "mesh" ? PATTERN.lattice : 0);
       continue;
     }

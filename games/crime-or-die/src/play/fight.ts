@@ -15,6 +15,7 @@ import {
   FLOORS,
   type Gear,
   type Gun,
+  isThrown,
   NONE,
   numberOfArm,
   START,
@@ -22,7 +23,7 @@ import {
 import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb } from "./nearby";
-import { SPEED } from "./shells";
+import { FUSE, SPEED } from "./shells";
 import { endOf, type Muzzle, outOf, type Stop, trace, traceInside } from "./shots";
 import { boxesOf, carOf, type Loose, type Shove } from "./town";
 import type { Wish, World } from "./world";
@@ -47,7 +48,15 @@ const LINGERS = 0.35;
 export const [FLASH, MOST_TRACES] = [0.09, 24];
 
 /** In a car: which gun comes out by itself, the first of these that they have bullets for. */
-const OUT_FIRST: readonly ArmId[] = ["smg", "pistol", "shotgun", "flamer", "molotov", "rocket"];
+const OUT_FIRST: readonly ArmId[] = [
+  "smg",
+  "pistol",
+  "shotgun",
+  "flamer",
+  "molotov",
+  "grenade",
+  "rocket",
+];
 
 /** The way a bullet went, for who shows it. */
 export interface Trace extends Muzzle {
@@ -336,7 +345,7 @@ export class Fight {
     const rim = this.rim(dir);
     const reach = this.arm.reach + rim;
     // A bottle comes down where the mouse is. Everything else goes on.
-    const far = gun?.shot === "molotov" ? Math.max(2 + rim, Math.min(reach, this.points)) : reach;
+    const far = isThrown(gun) ? Math.max(2 + rim, Math.min(reach, this.points)) : reach;
     return this.way({ x, y, h, dir }, far, this.mates, carOf(hero));
   }
   /** How far the fire of a flamethrower goes from there. For who shows it. */
@@ -384,6 +393,10 @@ export class Fight {
       const from = { x, y, h, dir: way };
       const stop = this.way(from, arm.reach + this.rim(way), this.mates, own);
       this.trail(from, stop, k === 0, own);
+      if (stop.glass) {
+        const [c, s] = [Math.cos(way), Math.sin(way)];
+        me.cracks(x + c * stop.far, y + s * stop.far, me.inside ? 0.2 : 0.9, c * 4, s * 4);
+      }
       const who = stop.walker ?? stop.friend ?? stop.person;
       const what = who ?? stop.thing ?? stop.cart ?? stop.car?.();
       if (what === undefined || what === null) return;
@@ -426,7 +439,8 @@ export class Fight {
     me.town.launch(me, armed, from, rocket && !me.inside ? arm.reach : from.far);
     if (rocket) this.bang();
     // Until it came down, and long enough to see what it did.
-    this.look(dir, far / SPEED[rocket ? "rocket" : "molotov"] + 1.1);
+    const what = rocket ? "rocket" : arm.gun?.shot === "grenade" ? "grenade" : "molotov";
+    this.look(dir, far / SPEED[what] + 1.1 + (what === "grenade" ? FUSE : 0));
     me.shake = Math.max(me.shake, rocket ? 0.3 : 0.06);
   }
   /** Everything in the cone of a flamethrower burns. */
@@ -501,6 +515,10 @@ export class Fight {
     let hits = folk.length + mates.length;
     // Somebody in between catches it all.
     if (hits === 0 && !inside) hits += this.beats(c, s);
+    if (hits === 0) {
+      const { x, y } = me.hero;
+      hits += me.cracks(x + c * arm.reach * 0.7, y + s * arm.reach * 0.7, 0.55, c * 4, s * 4);
+    }
     if (arm.breaks && !inside) {
       const loose = near.kerbs.filter((k) => k.what === "loose" && !k.pole);
       const things = among(loose, (k) => k.h);

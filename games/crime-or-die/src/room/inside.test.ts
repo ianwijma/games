@@ -218,7 +218,8 @@ describe("people in a mall", () => {
     const stage = (high: number) => {
       const things = [{ ...low, high }];
       const own = { walls: [wall], things, halls: undefined };
-      const empty = { ...shop, room: own, people: [], toRoom: () => ({ a: 5, b: 5 }) };
+      const own_ = { room: own, people: [], isBroken: () => false };
+      const empty = { ...shop, ...own_, toRoom: () => ({ a: 5, b: 5 }) };
       return empty as unknown as Inside;
     };
     const { ux, uy } = shop.unit;

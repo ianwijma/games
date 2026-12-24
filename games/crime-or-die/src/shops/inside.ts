@@ -2,7 +2,7 @@
 import { hashText, Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Lock } from "./hotel";
-import { type Point, type Room, type Stand, WALL } from "./layout";
+import { type Point, type Room, type Side, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
 import { onMapOf, type Unit } from "./units";
 
@@ -42,6 +42,8 @@ export class Inside {
   constructor(
     readonly unit: Unit,
     readonly room: Room,
+    /** Everything in the city that is broken or gone, by name: see `Stands.taken`. */
+    private readonly taken: ReadonlySet<string> = new Set(),
   ) {
     this.id = hashText(unit.key);
     this.rng = new Rng(unit.seed, 5);
@@ -207,7 +209,9 @@ export class Inside {
     const { room } = this;
     for (let k = 0; k < 3; k++) {
       for (const w of room.halls?.dark ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
-      for (const w of room.walls) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of room.walls) {
+        if (!this.isBroken(w)) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      }
       for (const w of room.halls?.locks ?? []) {
         if (!this.isOpen(w)) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       }
@@ -242,6 +246,24 @@ export class Inside {
       [q.a, q.b] = [q.a + ua * 0.07, q.b + ub * 0.07];
       return;
     }
+  }
+
+  /** What a pane of a shop window is called, the same on every device. */
+  paneKey(w: Side): string {
+    return `glass:${this.unit.key}:${w.glass}`;
+  }
+  /** A pane that is gone. You walk, shoot and look through it. */
+  isBroken(w: Side): boolean {
+    return w.glass !== undefined && this.taken.has(this.paneKey(w));
+  }
+  /** The panes that still stand within so many metres of a spot, and where on them that is. */
+  panesNear(p: Point, reach: number): { pane: Side; at: Point }[] {
+    return this.room.walls.flatMap((pane) => {
+      if (pane.glass === undefined || this.isBroken(pane)) return [];
+      const a = Math.max(pane.a0, Math.min(pane.a1, p.a));
+      const b = Math.max(pane.b0, Math.min(pane.b1, p.b));
+      return Math.hypot(p.a - a, p.b - b) < reach ? [{ pane, at: { a, b } }] : [];
+    });
   }
 
   /** Doors of a hotel that somebody has the key of, or that were kicked in, by the number of the room. */
@@ -324,12 +346,24 @@ export class Inside {
       });
     }
     if (p.b > WALL && p.b < deep && p.a > 0 && p.a < wide) return true;
-    return p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1;
+    if (p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1) return true;
+    // Through a broken window. On the street side of it, as far as before a door.
+    return this.room.walls.some((w) => {
+      if (!this.isBroken(w)) return false;
+      const flat = w.a1 - w.a0 > w.b1 - w.b0;
+      const along = flat
+        ? p.a > w.a0 + 0.3 && p.a < w.a1 - 0.3
+        : p.b > w.b0 + 0.3 && p.b < w.b1 - 0.3;
+      if (!along) return false;
+      if (flat) return p.b > -1.4 && p.b <= WALL;
+      return w.a0 < 1 ? p.a > -1.4 && p.a <= WALL : p.a >= wide - WALL && p.a < wide + 1.4;
+    });
   }
   /** How many metres over the doorstep somebody is. Below zero they are still outside. */
   within(p: Point): number {
     const { wide, deep, halls } = this.room;
-    return halls ? Math.min(p.a, wide - p.a, p.b, deep - p.b) : p.b;
+    // Out of a shop also through a broken window at the side.
+    return Math.min(p.a, wide - p.a, p.b, halls ? deep - p.b : p.b);
   }
 }
 

@@ -1,7 +1,7 @@
 /** Guns, what comes out of them, fire on the street, and what lies there to pick up. */
-import { ARMS, type ArmId, armOf, numberOfArm } from "../play/arms";
+import { ARMS, type ArmId, armOf, isThrown, numberOfArm } from "../play/arms";
 import { FLASH, MUZZLE } from "../play/fight";
-import { POOL, spotOf } from "../play/shells";
+import { GRENADE, POOL, spotOf } from "../play/shells";
 import { type Muzzle, outOf } from "../play/shots";
 import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
@@ -26,8 +26,11 @@ const SIZE: Partial<Record<ArmId, readonly [long: number, wide: number]>> = {
   molotov: [0.34, 0.15],
   rocket: [1.35, 0.22],
   flamer: [0.8, 0.13],
+  grenade: [0.24, 0.2],
 };
-const BODY: Partial<Record<ArmId, Colour>> = { pistol: STEEL, molotov: GLASS, rocket: OLIVE };
+const BODY: Partial<Record<ArmId, Colour>> = {
+  ...{ pistol: STEEL, molotov: GLASS, rocket: OLIVE, grenade: OLIVE },
+};
 
 /** A gun from `a` metres ahead on, `b` to the side and `z` high. */
 export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k = 1) {
@@ -55,6 +58,11 @@ export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k
     // The neck, and a rag that burns.
     part(0.34, 0.46, 0.5, 0.1, GLASS);
     part(0.46, 0.56, 0.7, 0.13, [255, 176, 70], true);
+  } else if (id === "grenade") {
+    // A band round it, and the lever and the ring on top.
+    part(0.09, 0.14, 1.12, 0.14, DARK);
+    part(0.24, 0.33, 0.5, 0.13, STEEL);
+    part(0.3, 0.38, 0.9, 0.08, BRASS);
   } else if (id === "rocket") {
     // A wide mouth behind, and the red nose of what is in it.
     part(-0.1, 0.12, 1.5, 0.16, DARK);
@@ -121,6 +129,18 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
     if (shell.shop !== world.shop) continue;
     const { x, y, z } = spotOf(shell);
     const [c, s] = [Math.cos(dir), Math.sin(dir)];
+    if (what === "grenade") {
+      const { lies } = shell;
+      const turn = dir + (lies > 0 ? 2 + Math.max(0, 0.7 - lies) * 6 : clock * 11);
+      const o = life.layer(flow, x, y, h).at(x, y, Math.cos(turn), Math.sin(turn), h);
+      drawGun(o, "grenade", -0.2, 0, z + 0.03, 1.7);
+      // A red light that blinks faster and faster, so you know when to run.
+      const on = lies > 0 && Math.sin(lies * lies * 26 + 1) > 0;
+      if (!on) continue;
+      o.box([-0.12, 0.12], [-0.12, 0.12], [z + 0.26, z + 0.34], [255, 70, 56], PATTERN.light);
+      if (!life.calm) life.glow(x, y, 3.4, [255, 70, 56, 170], h);
+      continue;
+    }
     if (what === "molotov") {
       // Head over heels.
       const turn = dir + clock * 14;
@@ -179,11 +199,12 @@ export function drawAim(life: Life, flow: Flow, world: World) {
   for (let a = MUZZLE + 0.5; a < far - 0.4; a += 0.9) {
     o.box([a, a + 0.34], [-0.05, 0.05], [1, 1.04], colour, PATTERN.light);
   }
-  if (fight.arm.gun?.shot === "molotov") {
-    // As big as the fire will be.
+  if (isThrown(fight.arm.gun)) {
+    // As big as the fire will be, or where a grenade wrecks everything.
+    const wide = fight.arm.id === "grenade" ? GRENADE.wrecks : POOL;
     for (let k = 0; k < 20; k++) {
       const way = (k / 20) * Math.PI * 2;
-      const [a, b] = [far + Math.cos(way) * POOL, Math.sin(way) * POOL];
+      const [a, b] = [far + Math.cos(way) * wide, Math.sin(way) * wide];
       o.box([a - 0.12, a + 0.12], [b - 0.12, b + 0.12], [0.06, 0.1], colour, PATTERN.light);
     }
     return;

@@ -87,7 +87,7 @@ import { drawPlane } from "./planes";
 import { drawOthers, drawPlay, drawTraveller, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
-import { drawInside, roomSolids } from "./room";
+import { drawHoles, drawInside, roomSolids } from "./room";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
@@ -1658,6 +1658,7 @@ export class CityView {
         if (this.gone > 0)
           drawInside(alive.inner, shop, this.moment, seen, alive.mess, alive.dolls);
       }
+      for (const s of this.play?.shops.values() ?? []) if (s !== shop) drawHoles(alive.solids, s);
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);

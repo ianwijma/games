@@ -22,7 +22,7 @@ export interface Stain {
 }
 /** Something small that flies, and then lies there. */
 export interface Bit {
-  kind: "blood" | "wreck" | "spark" | "plank" | "mesh" | "leaf" | "paper";
+  kind: "blood" | "wreck" | "spark" | "plank" | "mesh" | "leaf" | "paper" | "glass";
   x: number;
   y: number;
   z: number;
@@ -261,6 +261,17 @@ export class Mess {
 
   /** Something a car drives through flies apart, on with that car. `what` is what it was made of. */
   shatter(x: number, y: number, vx: number, vy: number, what: string) {
+    if (what === "glass") {
+      // Many small pieces, mostly the way of the blow, and a few back.
+      for (let k = 0; k < 16; k++) {
+        const [on, aside] = [this.roll() * 1.1 - 0.15, (this.roll() - 0.5) * 3.4];
+        const at = { x: x + (this.roll() - 0.5) * 1.6, y: y + (this.roll() - 0.5) * 1.6 };
+        const flies = { vx: vx * on + aside, vy: vy * on + (this.roll() - 0.5) * 3.4 };
+        const up = { z: 0.5 + this.roll() * 1.4, vz: this.roll() * 2 };
+        this.bit({ kind: "glass", ...at, ...flies, ...up, size: 0.05 + this.roll() * 0.09 });
+      }
+      return;
+    }
     const leaves = what === "hedge" || what === "thick" || what === "plants";
     const wood = what === "picket" || what === "boards" || what === "wood";
     const count = leaves ? 10 : what === "bags" ? 9 : 7;

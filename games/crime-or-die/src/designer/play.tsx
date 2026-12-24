@@ -90,6 +90,7 @@ const FOUND: Record<Find, string> = {
   ...{ cash: "Cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
   ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
+  grenade: "Grenades",
 };
 
 /** "now", "40 s", "3 min". */

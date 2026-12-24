@@ -1132,7 +1132,9 @@ export class Mirror extends Town {
   }
   override tearDown(key: string, x: number, y: number, vx: number, vy: number, made: string) {
     super.tearDown(key, x, y, vx, vy, made);
-    this.send(["panel", key, vx, vy]);
+    // Where the shop windows are, the owner's device does not know.
+    if (made === "glass") this.send(["glass", key, x, y, vx, vy]);
+    else this.send(["panel", key, vx, vy]);
   }
   /** What is below a car that comes down from a crane, the owner's device says. */
   protected override crush() {}

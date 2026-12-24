@@ -10,12 +10,13 @@ export type ArmId =
   | "shotgun"
   | "molotov"
   | "rocket"
-  | "flamer";
+  | "flamer"
+  | "grenade";
 
 /** What only something that shoots has. */
 export interface Gun {
   /** Bullets are there at once, a flame is a cone in front of you, and the others fly: see `shells.ts`. */
-  shot: "bullets" | "flame" | "molotov" | "rocket";
+  shot: "bullets" | "flame" | "molotov" | "rocket" | "grenade";
   /** Bullets that one shot sends off, and how far to each side they can go, in radians. */
   pellets: number;
   spread: number;
@@ -118,7 +119,20 @@ export const ARMS: readonly Arm[] = [
       again: { name: "Can of fuel", price: 80 },
     },
   },
+  {
+    // It lies there for a moment before it goes off: see `FUSE` in `shells.ts`.
+    ...{ id: "grenade", label: "Grenade", verb: "Throw" },
+    ...{ every: 0.9, lands: 0.14, reach: 16, wide: 0.2, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
+    gun: {
+      ...{ shot: "grenade", pellets: 1, spread: 0, box: 3, most: 12 },
+      again: { name: "3 grenades", price: 150 },
+    },
+  },
 ];
+/** Thrown by hand: it makes no noise on its way, and comes down where they point. */
+export const isThrown = (gun: Gun | undefined): boolean =>
+  gun?.shot === "molotov" || gun?.shot === "grenade";
 export const FISTS = ARMS[0] as Arm;
 export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
 export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);

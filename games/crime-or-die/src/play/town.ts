@@ -170,6 +170,8 @@ export interface Guest {
   readonly shop: number;
   /** That shop itself. Only the page of who plays there knows who is in it. */
   readonly inside?: Inside | null;
+  /** Breaks the shop windows round a spot. Only a page knows where those are. */
+  cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
   /** How much their picture shakes. */
   shake: number;
   /** Where they look: at themselves, or at the hook of the crane they work. */
@@ -409,7 +411,10 @@ export class Town {
         for (const w of this.flow.people.walkers) {
           if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
         }
-        for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
+        for (const g of this.guests) {
+          g.shake = Math.min(0.9, g.shake + s.size / 24);
+          g.cracks?.(x, y, s.size * 0.75, 0, 0);
+        }
       }
     } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
     else if (s.kind === "splash") mess.splash(x, y, s.vx, s.vy);
@@ -1007,7 +1012,14 @@ export class Town {
       if (w.bar && car.vehicle.high < 2.75) continue;
       if (w.low && this.over(car, w, driver)) continue;
       const { vx, vy } = car;
-      hurt(collide(car, w), 0);
+      const hard = collide(car, w);
+      hurt(hard, 0);
+      if (hard > 4 && driver?.cracks) {
+        // Whichever end of it hits the shop window.
+        const end = (Math.sign(vx * Math.cos(car.dir) + vy * Math.sin(car.dir)) * car.long) / 2;
+        const [ex, ey] = [car.x + Math.cos(car.dir) * end, car.y + Math.sin(car.dir) * end];
+        driver.cracks(ex, ey, 1.3, vx * 0.5, vy * 0.5);
+      }
       crashTips(car, car.vx - vx, car.vy - vy);
       if (car.trailer) hurt(collideTrailer(car, w) * 0.5, 0);
     }
@@ -1364,7 +1376,7 @@ export class Town {
       if (driver) driver.shake = Math.min(0.35, driver.shake + 0.1);
     }
   }
-  /** One panel of a fence goes. */
+  /** One panel of a fence goes, or a pane of a shop window: then it is made of "glass". */
   tearDown(key: string, x: number, y: number, vx: number, vy: number, made: string) {
     this.stands.take(key, x, y);
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });

@@ -127,7 +127,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - hit: their car runs into this one.
  * - pull: it comes loose, without a blow of their car.
  * - run: their car runs somebody over. push: something else knocks somebody over.
- * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks.
+ * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
  * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
  * - help: they helped this player up.
@@ -148,6 +148,7 @@ export type Report =
   | ["run", number, vx: number, vy: number, blow: boolean | null]
   | ["push", number, vx: number, vy: number, soft: boolean]
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
+  | ["glass", string, x: number, y: number, vx: number, vy: number]
   | ["gone"]
   | ["drop"]
   | ["hook", number]
@@ -311,6 +312,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   hook: [handle],
   sell: [],
   pay: [money],
+  glass: [(v) => word(v) && /^glass:[\w:-]+$/.test(v), at, at, speed, speed],
   mend: [text],
   look: [paint, paint],
   help: [(v) => word(v, 80)],

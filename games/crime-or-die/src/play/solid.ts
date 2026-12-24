@@ -94,7 +94,7 @@ export function solidsIn(inside: Inside, x: number, y: number, reach: number): S
     const box = { ...BLANK, x: mx, y: my, dir, long: a1 - a0, wide: b1 - b0 };
     out.push({ box, what, low: -SKY, top });
   };
-  for (const w of room.walls) put(w, WALL, SKY);
+  for (const w of room.walls) if (!inside.isBroken(w)) put(w, WALL, SKY);
   for (const w of room.halls?.dark ?? []) put(w, WALL, SKY);
   for (const l of room.halls?.locks ?? []) if (!inside.isOpen(l)) put(l, WALL, SKY);
   for (const c of room.counters) put(c, THING, COUNTER);
