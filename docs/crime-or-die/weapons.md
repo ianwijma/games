@@ -37,16 +37,16 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 
 All numbers are a first guess, to be tuned by playing. They are together in `play/health.ts`.
 
-| What hurts                           | How much, of 100                                        |
-| ------------------------------------ | ------------------------------------------------------- |
-| A car hits you on foot               | 45 at 50 km/h, the end at 100 km/h                      |
-| Something explodes                   | 95 right beside it, 5 at the edge, and you burn for 5 s |
-| Your own car explodes with you in it | 120: only armour gets you through                       |
-| Burning                              | 5 a second. Water puts you out                          |
-| Falling                              | Nothing up to 2.5 m, the end from about 13 m            |
-| Jumping out of a car, or flying off  | 16 at 50 km/h                                           |
-| Your car runs into something         | From about 32 km/h, 40 at 90 km/h                       |
-| Barbed wire                          | 4                                                       |
+| What hurts                           | How much, of 100                                                  |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| A car hits you on foot               | 45 at 50 km/h, the end at 100 km/h                                |
+| Something explodes                   | 95 right beside it, 5 at the edge, and you burn for 5 s           |
+| Your own car explodes with you in it | 120: only armour gets you through                                 |
+| Burning                              | 5 a second. Water puts you out                                    |
+| Falling                              | Nothing up to 2.5 m, the end from about 13 m                      |
+| Jumping out of a car, or flying off  | Nothing in the air. Then by what you hit: [ragdolls](ragdolls.md) |
+| Your car runs into something         | From about 32 km/h, 40 at 90 km/h                                 |
+| Barbed wire                          | 4                                                                 |
 
 | What helps                      | How much                                                          |
 | ------------------------------- | ----------------------------------------------------------------- |

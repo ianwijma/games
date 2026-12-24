@@ -114,6 +114,25 @@ same 7 drops and the same pool.
 | They need an ambulance     | A pool that grows for 6 to 9 seconds. The more they bled on the way, the bigger it is |
 | In water                   | Nothing stays                                                                         |
 
+## What hurts when you fly
+
+Flying costs nothing. What you run into does, at that moment, by how fast you go then (asked for on 2026-12-25).
+Before, all the pain came when you were thrown, by the speed of the car. The numbers are in `play/health.ts`.
+
+| What you hit        | From    | At 15 m/s (54 km/h)         | Why                                       |
+| ------------------- | ------- | --------------------------- | ----------------------------------------- |
+| The street          | 4 m/s   | 24 of 100                   | You slide on                              |
+| A wall, car or tree | 4 m/s   | 50, and the street after it | It stops you at once                      |
+| Somebody else       | 5 m/s   | 15, and you slow down       | They take the rest                        |
+| A long way down     | 7 m/s   | 88                          | As before: 2.5 m is free, 13 m is the end |
+| The bumper of a car | 2.5 m/s | 38, and the landing         | That one does hit you at once             |
+
+- **Out of a car:** jumping out or flying through the windscreen hurts only when you come down.
+- **Somebody in the way** goes down too. From 7 m/s they need an ambulance. Slower, they feel it, and the next punch
+  floors them sooner.
+- **People who fly** knock over others as well, and those can take along the next.
+- **Water** still catches you.
+
 ## Not in this proof of concept
 
 - **Knees and elbows** can bend the wrong way.

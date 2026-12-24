@@ -21,6 +21,7 @@ import { WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
+import { CLASH, KEEPS } from "../traffic/people";
 import { ARMS, type Gear } from "./arms";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
@@ -90,6 +91,8 @@ const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 const JUMP = 4;
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 const SLOW = 5;
+/** Metres per second that somebody thrown by a car, or out of one, flies at most. */
+const FURTHEST = 18;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
 
@@ -783,10 +786,8 @@ export class World extends Indoors implements Guest {
         const [vx, vy] = [car.vx * keep - s * side * 3, car.vy * keep + c * side * 3];
         Object.assign(hero, { vx, vy, vz: 1.6, z: 0.05, down: 0.5 + Math.min(0.9, v * 0.05) });
         hero.flails = false;
-        if (v > 7) this.town.splash(x, y, vx, vy, hero.h);
-        this.shake = Math.max(this.shake, Math.min(0.6, v / 30));
+        this.shake = Math.max(this.shake, Math.min(0.3, v / 60));
         if (drove) car.wild = true;
-        this.hurt(painOf("jumped", v));
       }
       return true;
     }
@@ -1053,9 +1054,9 @@ export class World extends Indoors implements Guest {
   /** Over the ground and out of the way, further when it came faster. */
   private fling(ux: number, uy: number, v: number, side: number) {
     const { hero } = this;
-    const push = Math.min(15, 5 + v * 0.75);
+    const push = Math.min(22, 5 + v * 0.75);
     const off = (Math.sign(side) || 1) * push * 0.35;
-    this.knock(ux * push - uy * off, uy * push + ux * off);
+    this.knock(ux * push - uy * off, uy * push + ux * off, FURTHEST);
     if (!this.travels?.now) this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
@@ -1063,9 +1064,9 @@ export class World extends Indoors implements Guest {
     this.hurt(painOf("hit", v));
   }
 
-  knock(vx: number, vy: number) {
+  knock(vx: number, vy: number, most = 14) {
     const v = Math.hypot(vx, vy);
-    const keep = Math.min(0.8, 14 / v);
+    const keep = Math.min(0.8, most / v);
     Object.assign(this.hero, {
       vx: vx * keep,
       vy: vy * keep,
@@ -1078,6 +1079,7 @@ export class World extends Indoors implements Guest {
 
   private tumble() {
     const { hero, travels } = this;
+    const flew = hero.z > 0 || hero.vz > 0;
     if (travels?.now) {
       const up = travels.fly(hero, hero.vx * STEP, hero.vy * STEP);
       if (up === null) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
@@ -1098,17 +1100,11 @@ export class World extends Indoors implements Guest {
     if (hero.z > 0 || hero.vz > 0) {
       hero.z = Math.max(0, hero.z + hero.vz * STEP);
       hero.vz -= 9.8 * STEP;
-      if (hero.z === 0 && hero.vz < -PAIN.fall.from && !travels?.now) {
-        // A long way down.
-        hero.down = Math.max(hero.down, 1.2);
-        this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
-        this.shake = Math.max(this.shake, 0.4);
-        // Water catches them.
-        const { water } = this.ground(hero.x, hero.y, hero.h < -APART, hero.h);
-        if (!water) this.hurt(painOf("fall", -hero.vz));
-      }
+      if (hero.z === 0) this.lands();
       return;
     }
+    // The ground came up to them.
+    if (flew) this.lands();
     hero.vz = 0;
     const v = Math.hypot(hero.vx, hero.vy);
     const next = Math.max(0, v - 7 * STEP);
@@ -1119,6 +1115,25 @@ export class World extends Indoors implements Guest {
     }
     if (next === 0) hero.down -= STEP;
     hero.v = 0;
+  }
+
+  /** They come down on the street. Only now it hurts, by how fast they still go. */
+  private lands() {
+    const { hero } = this;
+    const deep = !this.travels?.now && hero.vz < -PAIN.fall.from;
+    // Water catches them.
+    if (!this.travels?.now && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water) return;
+    // Who comes down on their own feet does not skid.
+    const over = hero.down > 0 ? painOf("land", Math.hypot(hero.vx, hero.vy)) : 0;
+    const much = over + (deep ? painOf("fall", -hero.vz) : 0);
+    if (deep) {
+      // A long way down.
+      hero.down = Math.max(hero.down, 1.2);
+      this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
+    }
+    if (much <= 0) return;
+    this.shake = Math.max(this.shake, Math.min(0.7, 0.15 + much / 70));
+    this.hurt(much);
   }
 
   /** Who flies does not go through things: off walls, cars, trees and poles, and over other people. */
@@ -1152,9 +1167,9 @@ export class World extends Indoors implements Guest {
       if (into < 0) {
         hero.vx -= 1.45 * into * nx;
         hero.vy -= 1.45 * into * ny;
-        if (into < -5) {
+        if (into < -PAIN.wall.from) {
           if (!this.travels?.now) this.town.splash(px, py, hero.vx, hero.vy, hero.h);
-          this.shake = Math.min(0.5, this.shake + 0.15);
+          this.shake = Math.min(0.8, this.shake + 0.1 - into * 0.025);
           this.town.flash("shout", px, py);
           this.hurt(painOf("wall", -into));
         }
@@ -1163,10 +1178,13 @@ export class World extends Indoors implements Guest {
     if (Math.abs(hero.h + hero.z) > 1.6 || speed < 3) return;
     for (const w of this.flow.people.walkers) {
       if (Math.hypot(w.x - hero.x, w.y - hero.y) > 0.9) continue;
-      // They go down too, and take some of the speed.
-      if (!this.town.knockDown(w, hero.vx, hero.vy, true)) continue;
+      // They go down too, and take some of the speed. Both feel it, and hard enough one needs an ambulance.
+      const v = Math.hypot(hero.vx, hero.vy);
+      if (!this.town.knockDown(w, hero.vx, hero.vy, v < CLASH)) continue;
       if (this.mess.burns(hero)) this.mess.ignite(w, 3);
-      [hero.vx, hero.vy] = [hero.vx * 0.8, hero.vy * 0.8];
+      [hero.vx, hero.vy] = [hero.vx * KEEPS, hero.vy * KEEPS];
+      this.shake = Math.min(0.6, this.shake + v * 0.02);
+      this.hurt(painOf("body", v));
     }
   }
 
@@ -1231,7 +1249,8 @@ export class World extends Indoors implements Guest {
     town.crash(car);
     town.couple(car);
     this.holdOn(car, vx, vy);
-    this.hurt(painOf("crash", this.hardest));
+    // Who flies out of it feels nothing yet: that comes with what they land on.
+    if (hero.car === car) this.hurt(painOf("crash", this.hardest));
   }
 
   /** The hardest blow to the own car in this step, in metres per second. */
@@ -1249,7 +1268,7 @@ export class World extends Indoors implements Guest {
     if (chance <= dice * 0.9 && !(bike && slip > SLIP)) return;
     const v = Math.hypot(vx, vy);
     if (v < 3) return;
-    const keep = Math.min(0.75, 15 / v);
+    const keep = Math.min(0.75, FURTHEST / v);
     Object.assign(hero, { car: null, v: 0, x: car.x, y: car.y, dx: vx / v, dy: vy / v });
     Object.assign(hero, { vx: vx * keep, vy: vy * keep });
     const blow = Math.max(hardest, lost) > 2.2;
@@ -1260,9 +1279,7 @@ export class World extends Indoors implements Guest {
       flails: true,
     });
     car.wild = speedOf(car) > 3;
-    this.town.splash(car.x, car.y, vx * 0.5, vy * 0.5, car.h);
-    this.shake = Math.max(this.shake, 0.5);
+    this.shake = Math.max(this.shake, 0.3);
     this.town.flash("shout", car.x, car.y);
-    this.hurt(painOf("thrown", v));
   }
 }

@@ -302,6 +302,7 @@ export class Town {
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.supplies = new Supplies(this);
     flow.people.glide = (w, dt) => glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
+    flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
     flow.people.keepOut = (w) => this.keepOut(w);
@@ -1047,6 +1048,8 @@ export class Town {
     const before = w.state;
     this.flow.people.hit(w, vx, vy, soft);
     if (w.state === before) return false;
+    // Who gets up again still feels it, so less is needed for the next time.
+    [w.bruises, w.struck] = [Math.min(90, w.bruises + Math.hypot(vx, vy) * 8), this.now];
     this.splash(w.x, w.y, vx, vy, w.low);
     return true;
   }

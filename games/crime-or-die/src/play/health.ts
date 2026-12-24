@@ -20,25 +20,29 @@ interface Pain {
   each: number;
 }
 export const PAIN = {
-  /** Something that drives hits them. At 50 km/h that is almost half of all they have. */
-  hit: { from: 2.5, each: 4 },
-  /** Thrown out of a car, or off a bike. */
-  thrown: { from: 3, each: 1.6 },
-  /** They jumped out of it themselves. */
-  jumped: { from: 4, each: 1.6 },
-  /** Down from somewhere: 7 metres per second is two and a half metres high. */
+  // Flying hurts nobody. What they run into does, at the moment they do, by how fast they go then.
+  /** The bumper itself. With the landing after it, 50 km/h costs half of all they have and 100 all of it. */
+  hit: { from: 2.5, each: 3 },
+  /** The street, by how fast they go over it when they come down. */
+  land: { from: 4, each: 2.2 },
+  /** The same, by how fast they come down: 7 metres per second is two and a half metres high. */
   fall: { from: 7, each: 11 },
-  /** In flight against a wall or a car. */
-  wall: { from: 5, each: 2.5 },
+  /** Against a wall, a car or a tree. Worse than the street: there they slide on. */
+  wall: { from: 4, each: 4.5 },
+  /** Against somebody else, who feels it as well. */
+  body: { from: 5, each: 1.5 },
   /** Their own car runs into something. */
   crash: { from: 9, each: 2.5 },
 } satisfies Record<string, Pain>;
 export const painOf = (what: keyof typeof PAIN, speed: number): number =>
   Math.max(0, speed - PAIN[what].from) * PAIN[what].each;
 
-/** An explosion: right beside it nobody stands up again, at the edge it only throws them over. */
+/**
+ * An explosion: right beside it nobody stands up again, at the edge it only throws them over. How they land
+ * comes on top.
+ */
 export const painOfBlast = (far: number, reach: number): number =>
-  far >= reach ? 0 : 5 + 95 * (1 - far / reach);
+  far >= reach ? 0 : 3 + 88 * (1 - far / reach);
 /** Their own car explodes with them in it. Only armour gets you through that. */
 export const OWN_BLAST = 120;
 /** Barbed wire. */

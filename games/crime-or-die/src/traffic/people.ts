@@ -39,6 +39,8 @@ const BODY = 0.35;
 const HARD = 5;
 /** The same for who flies into a wall. */
 const CRASH = 7;
+/** And for two people who run into each other. What is left of the speed of the one who flew. */
+export const [CLASH, KEEPS] = [7, 0.65];
 
 /**
  * How many seconds before it hits them somebody notices a car, by a throw from 0 to 1. More than half see it
@@ -841,9 +843,30 @@ export class People {
     [w.x, w.y] = [w.x + w.vx * dt, w.y + w.vy * dt];
     return 0;
   };
+  /** Somebody who flies knocks this one over: for who shows it. */
+  onClash: ((o: Walker, vx: number, vy: number) => void) | null = null;
+  /** Who flies into others takes them along. Hard enough, and both need an ambulance. */
+  private topple(w: Walker) {
+    const v = Math.hypot(w.vx, w.vy);
+    if (v < 4 || w.z > 1.3) return;
+    for (const o of this.walkers) {
+      if (o === w || o.state === "fly" || o.state === "lie" || o.state === "work") continue;
+      if (Math.abs(o.x - w.x) > 0.9 || Math.abs(o.y - w.y) > 0.9) continue;
+      if (Math.abs(o.low - w.low) > 1) continue;
+      const soft = w.soft || v < CLASH;
+      const [vx, vy] = [w.vx, w.vy];
+      this.hit(o, vx, vy, soft);
+      if (!soft) w.hurt = true;
+      this.onClash?.(o, vx, vy);
+      // One at a time: the next step they are slower.
+      [w.vx, w.vy] = [vx * KEEPS, vy * KEEPS];
+      return;
+    }
+  }
   private fly(w: Walker) {
     // Against a wall that fast nobody gets up by themselves.
     if (this.glide(w, TICK) > CRASH && !w.soft) w.hurt = true;
+    this.topple(w);
     if (w.z > 0 || w.vz > 0) {
       w.z = Math.max(0, w.z + w.vz * TICK - (GRAVITY * TICK * TICK) / 2);
       w.vz -= GRAVITY * TICK;
