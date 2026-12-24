@@ -1398,6 +1398,20 @@ export function createRealtimeSession<
         armKeep();
         armRebind(r);
       }
+      if (message.t === "error" && r.first) {
+        // The round or its world could not be made. This is the run's own worker, and it has stopped: also
+        // when the run was held or got another id meanwhile, nothing else will come.
+        console.error(`realtime simulation failed: ${message.message}`);
+        stopRun();
+        // A fixed owner whose world did not load sees Retry and Leave; the heartbeat goes on, so
+        // the guests stay in Loading and nothing closes the room.
+        if (ownerInfo() !== null) {
+          loadFailed = true;
+          loadMessage = message.show ? message.message : null;
+          invalidate();
+        }
+        return;
+      }
       if (message.sim !== r.id) return;
       if (message.t === "captured") {
         // A disk capture answers its own request (`requestCapture`); only a rebind's answer has no id.
@@ -1641,18 +1655,10 @@ export function createRealtimeSession<
           ctx.send(message.player, json({ k: "pj", e: epoch, why: message.why }), "reliable");
           invalidate();
           return;
-        case "error": {
+        case "error":
           console.error(`realtime simulation failed: ${message.message}`);
-          const loading = r.first;
           stopRun();
-          // A fixed owner whose world did not load sees Retry and Leave; the heartbeat goes on, so
-          // the guests stay in Loading and nothing closes the room.
-          if (loading && ownerInfo() !== null) {
-            loadFailed = true;
-            invalidate();
-          }
           return;
-        }
         default:
       }
     }

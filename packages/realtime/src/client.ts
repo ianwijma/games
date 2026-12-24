@@ -127,7 +127,10 @@ export interface RealtimeView<State> {
    * shows "The world could not be loaded." with Retry (`RealtimeSession.retryLoad`) and Leave.
    */
   loadFailed?: true;
-  /** With `loadFailed` from a load that settled as an error: the shell's text for the owner. */
+  /**
+   * With `loadFailed`: why, for the owner. The shell's text of a load that settled as an error, or
+   * that of the GameError the game threw while it made its world.
+   */
   loadMessage?: string;
   /**
    * `world` games, owner only: the world's head leaves no room beside it for the pieces of the area

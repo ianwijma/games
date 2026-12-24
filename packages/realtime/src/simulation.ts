@@ -412,6 +412,8 @@ export class RealtimeSimulation {
 
   private begin(m: Extract<PageToSim, { t: "start" }>): void {
     this.cancelTimer();
+    // From here on, so a round that cannot be made says so as the run the page is waiting for.
+    this.sim = m.sim;
     this.owner = m.owner ?? null;
     const def = this.definition;
     const random = createRandom(m.seed);
@@ -439,6 +441,7 @@ export class RealtimeSimulation {
 
   private restore(m: Extract<PageToSim, { t: "load" }>): void {
     this.cancelTimer();
+    this.sim = m.sim;
     this.owner = m.owner ?? null;
     const state = clone(m.state);
     // Every run start (Start, Continue, import, restore, takeover) is on or off by this build
@@ -1112,6 +1115,7 @@ export class RealtimeSimulation {
       t: "error",
       sim: this.sim,
       message: error instanceof Error ? error.message : String(error),
+      ...(isGameError(error) && { show: true as const }),
     });
   }
 }

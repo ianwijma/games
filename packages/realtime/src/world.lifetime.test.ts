@@ -4,6 +4,7 @@
  * object, loses no belt item or held item against what a run without a drop makes (the fixture's
  * world is a function of the tick), and never lowers the head's tick.
  */
+import { GameError } from "@games/game";
 import { unpackNow } from "@games/game/testing";
 import { utf8Length } from "@games/net";
 import type { ClientMessage } from "@games/protocol";
@@ -995,6 +996,66 @@ describe("world lifetime: a world that takes long to make", () => {
       if (t.sessions[0]?.getSnapshot().view?.loadFailed) failed = ms;
     }
     expect(failed).toBeGreaterThan(0);
+    spy.mockRestore();
+  });
+});
+
+describe("world lifetime: a world that cannot be made", () => {
+  const WHY = "This world is not on this device.";
+  /** A round of a game that cannot make its world. The worker says so when it is woken. */
+  const startBroken = async () => {
+    const fx = fixture();
+    const world = fx.game.world as NonNullable<typeof fx.game.world>;
+    const create = () => {
+      throw new GameError(WHY);
+    };
+    const broken = { ...fx.game, world: { ...world, create } } as typeof fx.game;
+    const t = (await createRealtimeTable(broken, { players: 2, seed: 5 })) as WorldTable;
+    t.freezeSimulation(0);
+    await t.run(Promise.all(t.sessions.map((s) => s.setReady(true))));
+    await t.run((t.sessions[0] as (typeof t.sessions)[number]).start());
+    await t.advance(1_000);
+    return t;
+  };
+  const view = (t: WorldTable) => t.sessions[0]?.getSnapshot().view;
+
+  it("the owner reads why at once", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const t = await startBroken();
+    expect(view(t)?.loadFailed).toBeUndefined();
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
+    spy.mockRestore();
+  });
+
+  it("also when the run was bound again while the worker was busy, and not after 2 s without a reason", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const t = await startBroken();
+    await t.disconnect(0);
+    await t.advance(500);
+    await t.reconnect(0);
+    await t.advance(500);
+    expect(view(t)?.loadFailed).toBeUndefined();
+    await t.wakeSimulation(0);
+    await t.advance(100);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
+    // It stays: nothing starts again without the owner's Retry tap.
+    await t.advance(5_000);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
+    expect(t.hostIndex()).toBe(0);
+    spy.mockRestore();
+  });
+
+  it("also when it failed while the link was down", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const t = await startBroken();
+    await t.disconnect(0);
+    await t.wakeSimulation(0);
+    await t.advance(500);
+    await t.reconnect(0);
+    await t.advance(1_000);
+    expect(view(t)).toMatchObject({ loadFailed: true, loadMessage: WHY });
     spy.mockRestore();
   });
 });

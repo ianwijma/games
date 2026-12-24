@@ -337,7 +337,10 @@ export interface WorldCache<Cache> {
  * get pieces of it (the area) next to their snapshots. Seats are player ids.
  */
 export interface WorldDef<Head, World, Controls, Config, Cache> {
-  /** Builds the world in the worker: from `save` (a loaded world) or, with `save` null, new from `seed`. */
+  /**
+   * Builds the world in the worker: from `save` (a loaded world) or, with `save` null, new from `seed`.
+   * Throw a GameError when it cannot be made: the owner reads its text above Retry and Leave.
+   */
   create(input: { config: Config; seed: number; save: Json | null }): World;
   /**
    * Runs in the worker at a save tick for each seat the page asked for. `controls` is that seat's

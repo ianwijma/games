@@ -21,8 +21,8 @@ type Cfg = Record<string, never>;
 type Snap = { t: number };
 
 const WAIT_MS = 20_000;
-/** Makes the next `createScratch` throw: a world that fails to load. */
-let failLoad = false;
+/** Makes the next `createScratch` throw: a world that fails to load. A text: as a GameError. */
+let failLoad: boolean | string = false;
 /** How many worlds were loaded (or tried) since the test began. */
 let loads = 0;
 
@@ -45,6 +45,7 @@ const game = defineRealtimeGame<S, Ctl, A, Cfg, Snap, string>({
   setup: () => ({ ticks: 0, done: false, waitS: WAIT_MS / 1000, approve: false }),
   createScratch() {
     loads++;
+    if (typeof failLoad === "string") throw new GameError(failLoad);
     if (failLoad) throw new Error("the world did not load");
     return null;
   },
@@ -305,6 +306,31 @@ describe("owner: fixed, real-time: loading", () => {
     expect(inputOn(t, 1)).toBe(true);
     error.mockRestore();
     commits.off();
+  });
+
+  it("load failure: the owner reads why when the game says so, and never the text of a bug", async () => {
+    const t = await make();
+    await t.start();
+    await t.ticks(30);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    await t.disconnect(0);
+    failLoad = "This city is not on this device.";
+    await t.reconnect(0);
+    await t.advance(50);
+    expect(snap(t, 0)?.view).toMatchObject({ loadFailed: true, loadMessage: failLoad });
+
+    // The next try fails for another reason: the old text is gone.
+    failLoad = true;
+    (t.sessions[0] as { retryLoad(): void }).retryLoad();
+    await t.advance(50);
+    expect(snap(t, 0)?.view?.loadFailed).toBe(true);
+    expect(snap(t, 0)?.view?.loadMessage).toBeUndefined();
+
+    failLoad = false;
+    (t.sessions[0] as { retryLoad(): void }).retryLoad();
+    await t.ticks(20);
+    expect(snap(t, 0)?.view?.loadFailed).toBeFalsy();
+    error.mockRestore();
   });
 
   it("load failure at the first Start: the heartbeat goes on, the owner stays host, a visible page does not retry alone", async () => {

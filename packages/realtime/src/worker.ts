@@ -260,8 +260,8 @@ export type SimToPage<State = unknown, Snapshot = unknown, Event = unknown> =
    * changed fields are present.
    */
   | { t: "hooks"; sim: number; ownerWaitMs?: number; approveJoiners?: boolean }
-  /** A rules exception; the simulation stopped. */
-  | { t: "error"; sim: number; message: string };
+  /** A rules exception; the simulation stopped. `show`: a GameError, so its text is for the player. */
+  | { t: "error"; sim: number; message: string; show?: true };
 
 /** The page's handle on one simulation, worker or in-process. */
 export interface SimulationPort {
