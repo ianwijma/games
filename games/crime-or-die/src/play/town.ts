@@ -43,7 +43,9 @@ import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { DAZED, LOUD } from "./arms";
 import { Dealers, type Pad } from "./dealers";
+import { Dolls } from "./dolls";
 import { Ground } from "./ground";
+import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
@@ -59,6 +61,7 @@ import {
 import { farmer, ridersOf } from "./riders";
 import { Shells } from "./shells";
 import type { Muzzle } from "./shots";
+import { glide } from "./solid";
 import { type Drop, Supplies } from "./supplies";
 
 export interface Loose extends Car {
@@ -145,6 +148,8 @@ export interface Guest {
   readonly near: Nearby;
   /** In a shop or on a train: nothing on the street touches them. */
   readonly away: boolean;
+  /** The other players they see on this page. */
+  readonly friends?: readonly Friend[];
   /** How much their picture shakes. */
   shake: number;
   /** Where they look: at themselves, or at the hook of the crane they work. */
@@ -251,6 +256,8 @@ export class Town {
   readonly supplies: Supplies;
   /** Rockets and burning bottles in the air, and the fire they leave. */
   readonly shells = new Shells(this);
+  /** The arms and legs of who was thrown over, on a page that somebody looks at. */
+  readonly dolls = new Dolls(this);
   readonly guests: Guest[] = [];
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
@@ -270,6 +277,7 @@ export class Town {
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.supplies = new Supplies(this);
+    flow.people.glide = (w, dt) => glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
   }
 
   // --- Who is here ---
@@ -337,6 +345,9 @@ export class Town {
       this.effects.push({ kind: s.kind, x, y, h, since: this.now, size: s.size });
       if (s.kind === "blast") {
         mess.wreckage(x, y, s.size);
+        for (const w of this.flow.people.walkers) {
+          if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
+        }
         for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
       }
     } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
@@ -794,10 +805,13 @@ export class Town {
   protected dirty() {
     const { mess, flow } = this;
     mess.step(STEP);
+    this.dolls.step();
     for (const w of flow.people.walkers) {
       mess.floor = w.low;
-      if (w.state === "lie") mess.rests(w, w.x, w.y);
-      else if (w.state !== "fly") mess.gotUp(w);
+      if (w.state === "lie") {
+        const { x, y, size } = this.dolls.pool(w) ?? { x: w.x, y: w.y, size: w.hurt ? 1.1 : 0.3 };
+        mess.rests(w, x, y, size);
+      } else if (w.state !== "fly") mess.gotUp(w);
     }
     if (mess.stains.length === 0) return;
     for (const c of this.loose) {

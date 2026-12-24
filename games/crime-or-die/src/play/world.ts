@@ -833,7 +833,10 @@ export class World extends Indoors implements Guest {
     if (hero.swims) mess.fires.delete(hero);
     if (hero.down <= 0) mess.gotUp(hero);
     else if (!this.away && !hero.car && hero.z <= 0 && hero.vx === 0 && hero.vy === 0) {
-      mess.rests(hero, hero.x, hero.y);
+      const own = { x: hero.x, y: hero.y, size: 0.4 };
+      const { x, y, size } = this.town.dolls.pool(hero) ?? own;
+      // Who cannot get up alone bleeds on.
+      mess.rests(hero, x, y, this.vitals.condition === "up" ? size : size + 0.6);
     }
   }
 
@@ -1060,8 +1063,10 @@ export class World extends Indoors implements Guest {
     const v = Math.hypot(hero.vx, hero.vy);
     const next = Math.max(0, v - 7 * STEP);
     if (v > 0) [hero.vx, hero.vy] = [(hero.vx * next) / v, (hero.vy * next) / v];
-    // Rolling on, they leave a trail.
-    if (next > 2 && !travels?.now) this.mess.smear(hero.x, hero.y, hero.vx, hero.vy);
+    // Rolling on, they leave a trail. Their ragdoll does that by itself.
+    if (next > 2 && !travels?.now && !this.town.dolls.of(hero)) {
+      this.mess.smear(hero.x, hero.y, hero.vx, hero.vy);
+    }
     if (next === 0) hero.down -= STEP;
     hero.v = 0;
   }

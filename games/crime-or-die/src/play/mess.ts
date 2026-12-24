@@ -15,6 +15,10 @@ export interface Stain {
   since: number;
   /** How high the ground is there. */
   h: number;
+  /** On a wall instead: how high above the ground its middle is. `dx, dy` points away from that wall. */
+  wall?: number;
+  /** Seconds it takes to get this big. */
+  grows?: number;
 }
 /** Something small that flies, and then lies there. */
 export interface Bit {
@@ -55,7 +59,7 @@ interface Spot {
 
 /** Seconds a stain stays, a piece lies there, and that piece burns. */
 export const [STAIN_LIFE, WRECK_LIFE, WRECK_BURNS] = [45, 16, 7];
-const [MOST_STAINS, MOST_BITS] = [260, 110];
+const [MOST_STAINS, MOST_BITS] = [320, 130];
 /** Metres of trail wheels leave once they are wet, and metres between two marks. */
 const [TRAIL, EVERY] = [16, 0.55];
 
@@ -88,10 +92,11 @@ export class Mess {
     if (this.bits.length > MOST_BITS) this.bits.shift();
   }
 
-  /** Drops that fly on with somebody who is hit. */
+  /** Drops that fly on with somebody who is hit. The harder, the more: 3 for a fist, 12 for a fast car. */
   splash(x: number, y: number, vx: number, vy: number) {
     const v = Math.hypot(vx, vy) || 1;
-    for (let k = 0; k < 7; k++) {
+    const count = Math.round(Math.min(12, 2 + v * 0.55));
+    for (let k = 0; k < count; k++) {
       const aside = (this.roll() - 0.5) * 5;
       const on = 0.25 + this.roll() * 0.45;
       this.bit({
@@ -107,14 +112,70 @@ export class Mess {
     }
   }
 
-  /** Somebody comes to rest: a small pool under them, once. */
-  rests(who: object, x: number, y: number) {
+  // What a ragdoll leaves behind: see `dolls.ts`. `much` goes from 0 to 1.
+
+  /** A limb lands on the street: a mark of `size` metres, longer when it came in fast. */
+  spot(x: number, y: number, vx: number, vy: number, size: number, h: number) {
+    const v = Math.hypot(vx, vy);
+    const turn = this.roll() * 6.28;
+    const [dx, dy] = v > 0.5 ? [vx / v, vy / v] : [Math.cos(turn), Math.sin(turn)];
+    // Never as long as a pool, or wheels would get wet from every drop.
+    const long = Math.min(0.95, size * (1.1 + v * 0.05));
+    this.stain({ x, y, dx, dy, long, wide: size * (0.7 + this.roll() * 0.4) }, h);
+  }
+  /** Somebody slides on: one piece of the trail, as long as the way they went. */
+  drag(x: number, y: number, ex: number, ey: number, wide: number, h: number) {
+    const long = Math.hypot(ex, ey) || 1;
+    const own = wide * (0.75 + this.roll() * 0.5);
+    this.stain({ x, y, dx: ex / long, dy: ey / long, long: Math.min(0.98, long), wide: own }, h);
+  }
+  /** Against a wall: a splat on it that runs down, and some on the street before it. `nx, ny`: away from it. */
+  smack(x: number, y: number, z: number, nx: number, ny: number, much: number, h: number) {
+    const size = 0.35 + much * 0.9;
+    const high = Math.max(0.3, z);
+    const [wx, wy] = [x - nx * 0.12, y - ny * 0.12];
+    this.stain({ x: wx, y: wy, dx: nx, dy: ny, long: size, wide: size * 0.8, wall: high }, h);
+    for (let k = 0; k < 2 + much * 3; k++) {
+      const off = (this.roll() - 0.5) * size * 0.8;
+      const long = Math.min(high - 0.05, size * (0.5 + this.roll()));
+      const at = { x: wx - ny * off, y: wy + nx * off, dx: nx, dy: ny };
+      this.stain({ ...at, long, wide: 0.07, wall: high - long / 2, grows: 1.6 }, h);
+    }
+    const on = { x: x + nx * 0.2, y: y + ny * 0.2, dx: -ny, dy: nx };
+    this.stain({ ...on, long: Math.min(0.95, size), wide: 0.2 + much * 0.25, grows: 2.2 }, h);
+  }
+  /** Drops from a hard blow, all ways but mostly along. */
+  spray(x: number, y: number, z: number, vx: number, vy: number, much: number, h: number) {
+    const before = this.floor;
+    this.floor = h;
+    for (let k = 0; k < 1 + much * 7; k++) {
+      const [angle, v] = [this.roll() * 6.28, 0.6 + this.roll() * (1 + much * 2.4)];
+      const [ox, oy] = [Math.cos(angle) * v, Math.sin(angle) * v];
+      const own = { x, y, z: Math.max(0.1, z), vx: vx * 0.35 + ox, vy: vy * 0.35 + oy };
+      const size = 0.05 + this.roll() * (0.04 + much * 0.08);
+      this.bit({ kind: "blood", ...own, vz: 0.8 + this.roll() * (1 + much * 2), size });
+    }
+    this.floor = before;
+  }
+
+  /**
+   * Somebody comes to rest: a pool under them that grows, once. `size` in metres: who only fell over has a
+   * spot, and who needs an ambulance lies in it.
+   */
+  rests(who: object, x: number, y: number, size = 1.1) {
     if (this.bled.has(who)) return;
     this.bled.add(who);
     const turn = this.roll() * 6.28;
     const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
-    this.stain({ x, y, dx, dy, long: 1.1 + this.roll() * 0.5, wide: 0.8 });
-    this.stain({ x: x + dy * 0.5, y: y - dx * 0.5, dx: dy, dy: -dx, long: 0.7, wide: 0.6 });
+    if (size < 0.6) {
+      this.stain({ x, y, dx, dy, long: size * 1.2, wide: size, grows: 1.5 });
+      return;
+    }
+    const long = size * (1 + this.roll() * 0.4);
+    this.stain({ x, y, dx, dy, long, wide: size * 0.72, grows: 6 });
+    const off = size * 0.45;
+    const beside = { x: x + dy * off, y: y - dx * off, dx: dy, dy: -dx };
+    this.stain({ ...beside, long: size * 0.65, wide: size * 0.55, grows: 9 });
   }
   gotUp(who: object) {
     this.bled.delete(who);
@@ -134,7 +195,7 @@ export class Mess {
     let w = this.wet.get(what);
     for (const s of this.stains) {
       // Fresh pools only, not the lines of another car.
-      if (s.long < 1 || this.now - s.since > 20) continue;
+      if (s.long < 1 || s.wall !== undefined || this.now - s.since > 20) continue;
       const [ex, ey] = [s.x - x, s.y - y];
       if (Math.abs(ex * dx + ey * dy) > long / 2 || Math.abs(ey * dx - ex * dy) > half + 0.4)
         continue;

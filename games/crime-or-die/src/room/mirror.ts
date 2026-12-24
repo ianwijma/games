@@ -794,8 +794,7 @@ export class Mirror extends Town {
     const { a, b, part } = at;
     if (w.own > now && b.state !== "fly" && b.state !== "lie") {
       // Hit a moment ago, and the owner's device does not know it yet.
-      w.x += w.vx * passed;
-      w.y += w.vy * passed;
+      this.flow.people.glide(w, passed);
       w.z = Math.max(0, w.z + w.vz * passed);
       w.vz -= 9.8 * passed;
       [w.px, w.py, w.pz] = [w.x, w.y, w.z];
@@ -805,6 +804,9 @@ export class Mirror extends Town {
     const inside = Math.min(1, t);
     const dir = mixTurn(a.dir, b.dir, inside);
     [w.x, w.y] = [mix(a.x, b.x, t), mix(a.y, b.y, t)];
+    // Their ragdoll goes along at this speed.
+    const long = Math.max(0.01, b.t - a.t);
+    [w.vx, w.vy] = [(b.x - a.x) / long, (b.y - a.y) / long];
     [w.dx, w.dy, w.v] = [Math.cos(dir), Math.sin(dir), b.v];
     [w.z, w.low, w.hurt] = [mix(a.z, b.z, inside), mix(a.low, b.low, inside), b.hurt];
     [w.px, w.py, w.pz] = [w.x, w.y, w.z];

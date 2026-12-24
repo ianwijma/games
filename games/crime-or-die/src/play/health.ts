@@ -135,6 +135,10 @@ export interface Friend {
   shop: number;
   /** "down" when they need help: see `PoseState`. */
   state: string;
+  /** Which way they look, and how fast they go over the ground: for their ragdoll. */
+  dir?: number;
+  vx?: number;
+  vy?: number;
 }
 /** Metres from somebody who needs help to who can give it. */
 export const BESIDE = 1.8;

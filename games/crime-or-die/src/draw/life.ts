@@ -2,6 +2,7 @@
 
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
@@ -9,6 +10,7 @@ import { lightOf } from "../traffic/junctions";
 import type { Walker } from "../traffic/people";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
+import { drawDoll } from "./doll";
 import { drawPerson } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawLeft, drawRound } from "./rounds";
@@ -90,6 +92,8 @@ export class Life {
   dark = 1;
   /** Whoever looks does not want flashes. */
   calm = false;
+  /** Who is a ragdoll now. */
+  dolls: Dolls | null = null;
   constructor(terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
@@ -153,6 +157,13 @@ export class Life {
     const plain = height > PLAIN_FOLK;
     for (const w of flow.people.walkers) {
       if (!on(w.x, w.y, 3)) continue;
+      const doll = this.dolls?.of(w);
+      if (doll) {
+        const dizzy = w.state === "lie" && !w.hurt && doll.asleep ? now : null;
+        const own = this.layer(flow, doll.x, doll.y, doll.floor.z);
+        drawDoll(own, w.look, doll, plain, dizzy);
+        continue;
+      }
       const pose = {
         x: w.px + (w.x - w.px) * part,
         y: w.py + (w.y - w.py) * part,

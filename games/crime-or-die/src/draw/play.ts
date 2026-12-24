@@ -11,6 +11,7 @@ import { FOLK } from "../traffic/folk";
 import { drawAim, drawFinds, drawFlame, drawPools, drawShells, drawShots } from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
 import { drawDealers, isCube } from "./dealers";
+import { drawDoll } from "./doll";
 import { type Blow, drawPerson, type Pose } from "./folk";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -137,9 +138,19 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
     s = life.layer(flow, t.x, t.y, t.h);
     // It dries up: smaller and darker.
     const old = (mess.now - t.since) / STAIN_LIFE;
-    const k = old > 0.8 ? (1 - old) * 5 : 1;
+    // A pool gets bigger first, quickly and then slower.
+    const young = t.grows ? Math.min(1, 0.3 + 0.7 * Math.sqrt((mess.now - t.since) / t.grows)) : 1;
+    const k = young * (old > 0.8 ? (1 - old) * 5 : 1);
     const [a, b] = [(t.long / 2) * k, (t.wide / 2) * k];
     const c = by(BLOOD, 1 - old * 0.45);
+    if (t.wall !== undefined) {
+      // Flat against the wall. What runs down begins at its top.
+      const high = t.wall + t.long / 2;
+      const z: [number, number] = t.grows ? [high - t.long * k, high] : [t.wall - a, t.wall + a];
+      s.at(t.x, t.y, t.dx, t.dy, t.h).box([-0.04, 0.05], [-b, b], z, c);
+      if (!t.grows) s.box([-0.04, 0.05], [-b * 1.4, b * 1.4], [t.wall - a * 0.6, t.wall + a * 0.5], c);
+      continue;
+    }
     s.at(t.x, t.y, t.dx, t.dy, t.h).box([-a, a], [-b, b], [0.03, 0.05], c);
     // Without corners, so it looks like a puddle.
     if (t.wide > 0.5) s.box([-a * 0.7, a * 0.7], [-b * 1.35, b * 1.35], [0.03, 0.05], c);
@@ -330,7 +341,11 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const hits = blow && { part: blow.t / arm.every, side: blow.side };
   const own: Pose = { ...pose, z, clock, state, arm: hero.swims ? 0 : armed, blow: hits };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
-  drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
+  const doll = world.town.dolls.of(hero);
+  if (doll) {
+    const dizzy = doll.asleep && world.vitals.condition === "up" ? clock : null;
+    drawDoll(life.layer(flow, doll.x, doll.y, doll.floor.z), look, doll, false, dizzy);
+  } else drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
   drawAim(life, flow, world);
   if (blow) {
     drawFlame(life, flow, world, { x: hero.x, y: hero.y, h, dir: blow.dir }, armed, clock);
@@ -477,7 +492,9 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     const swims = o.state === "swim";
     if (swims && flow.decks.over(o.x, o.y)) continue;
     const layer = life.layer(flow, o.x, o.y, o.h);
-    drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
+    const doll = world.town.dolls.of(o);
+    if (doll) drawDoll(layer, look, doll, false, null);
+    else drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
     if (o.blow) drawFlame(life, flow, world, o, o.arm, clock);
     if (o.state === "down") {
       cross(layer.at(o.x, o.y, 1, 0, o.h), over);

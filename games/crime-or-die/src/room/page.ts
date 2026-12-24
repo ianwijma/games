@@ -197,7 +197,9 @@ export class RoomPage {
       const inside = Math.min(1, t);
       m.steps += b.v * passed;
       const own = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), dir: mixTurn(a.dir, b.dir, inside) };
-      const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside) };
+      const long = Math.max(0.01, b.t - a.t);
+      const goes = { vx: (b.x - a.x) / long, vy: (b.y - a.y) / long };
+      const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside), ...goes };
       const { state, burns, shop, v, car, health, left, arm, blows } = b;
       // The message only says that there was one. From there it runs here.
       if (blows !== m.blows) {

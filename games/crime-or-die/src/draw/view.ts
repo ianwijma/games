@@ -1622,6 +1622,7 @@ export class CityView {
     alive.dark = this.sky.dark;
     alive.calm = look.lightning !== true || this.still;
     alive.gone = this.play?.taken ?? null;
+    alive.dolls = this.play?.town.dolls ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
