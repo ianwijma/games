@@ -4,6 +4,7 @@
  */
 import { ARMS, type ArmId } from "../play/arms";
 import type { Look } from "../traffic/folk";
+import type { Tool } from "../traffic/temper";
 import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
@@ -44,6 +45,8 @@ export interface Pose {
   blow?: Blow | null;
   /** Something hit them just now: from 1 at that moment to 0. */
   flinch?: number;
+  /** For who does not play and hits back: what with. */
+  tool?: Tool;
 }
 /** A blow, from 0 when it begins to 1, and with which hand. */
 export interface Blow {
@@ -162,7 +165,7 @@ function kneel(s: Solids, l: Look, p: Pose) {
 
 /** Somebody upright, on the spot where `o` was put and looking along its direction. */
 /** Hands that hit: one fist shoots out while the other covers the chin. */
-function boxer(o: Solids, l: Look, { part, side }: Blow) {
+function boxer(o: Solids, l: Look, { part, side }: Blow, knife = false) {
   const w = 0.5 * l.size;
   // Out in a flash, and back a bit slower.
   const k = Math.sin(Math.min(1, part * 1.5) ** 0.7 * Math.PI);
@@ -171,6 +174,9 @@ function boxer(o: Solids, l: Look, { part, side }: Blow) {
     const b = s * (s === side ? w * (1 - 0.75 * k) : w * 0.6);
     o.beam([0, s * w, 1.22], [out, b, 1.28], 0.18, dark(l.top, 0.9));
     o.box([out - 0.06, out + 0.16], [b - 0.12, b + 0.12], [1.18, 1.42], l.skin as Colour);
+    if (!knife || s !== 1) continue;
+    o.box([out + 0.14, out + 0.24], [b - 0.05, b + 0.05], [1.26, 1.36], BLACK);
+    o.box([out + 0.24, out + 0.56], [b - 0.045, b + 0.045], [1.28, 1.34], [226, 232, 244]);
   }
 }
 const [WOOD, GRIP]: Colour[] = [
@@ -263,7 +269,10 @@ function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
 export function figure(
   o: Solids,
   l: Look,
-  p: Pick<Pose, "steps" | "pace" | "state" | "clock" | "plain" | "arm" | "blow" | "flinch">,
+  p: Pick<
+    Pose,
+    "steps" | "pace" | "state" | "clock" | "plain" | "arm" | "blow" | "flinch" | "tool"
+  >,
 ) {
   const { size } = l;
   /** How far back a blow throws them: the shoulders a bit, and the head twice as far. */
@@ -286,8 +295,17 @@ export function figure(
   }
   // Shoulders, and arms that swing against the legs.
   o.box([-0.19 - back, 0.19 - back], [-w, w], [0.8, 1.42], top);
-  const gun = p.arm === undefined ? undefined : GUNS.get(p.arm);
-  if (back > 0.02 && !p.arm && !p.blow) {
+  const { tool } = p;
+  const mine = p.arm === undefined ? undefined : GUNS.get(p.arm);
+  const gun = tool === "pistol" || tool === "shotgun" ? tool : mine;
+  if (tool === "cane") {
+    // Round and round with it, at whatever is there.
+    const turn = Math.sin(p.clock * 11) * 1.5;
+    const hand: [number, number, number] = [0.42, w * 0.3, 1.2];
+    for (const s of [1, -1]) o.beam([0, s * w * 0.95, 1.24], hand, 0.17, dark(l.top, 0.9));
+    const end = [0.42 + Math.cos(turn) * 1.25, w * 0.3 + Math.sin(turn) * 1.25, 1.05] as const;
+    o.beam(hand, [end[0], end[1], end[2]], 0.06, WHITE as Colour);
+  } else if (back > 0.02 && !p.arm && !p.blow) {
     // Both hands up before the face.
     for (const s of [1, -1]) {
       o.beam([-back, s * w * 0.95, 1.24], [0.26 - back, s * 0.16, 1.46], 0.17, dark(l.top, 0.9));
@@ -300,9 +318,13 @@ export function figure(
       );
     }
   } else if (gun) gunner(o, l, gun, p.blow ?? null);
-  else if (p.arm === BAT) batter(o, l, p.blow ?? null, swing);
-  else if (p.blow) boxer(o, l, p.blow);
-  else if (!p.plain) {
+  else if (p.arm === BAT || tool === "bat") batter(o, l, p.blow ?? null, swing);
+  else if (p.blow || tool) {
+    // Without a blow they hold up their fists.
+    const blow = p.blow ?? { part: 1, side: 1 as const };
+    // A knife is always in the same hand.
+    boxer(o, l, tool === "knife" ? { ...blow, side: 1 } : blow, tool === "knife");
+  } else if (!p.plain) {
     const arm = p.state === "hands" ? null : swing * (run ? 0.3 : 0.17);
     for (const side of [1, -1]) {
       const [b0, b1] = side > 0 ? [w - 0.02, w + 0.13] : [-w - 0.13, -w + 0.02];
@@ -323,7 +345,8 @@ export function figure(
     }
   }
   head(o, l, 0.02 - back * 2, p);
-  if (!p.plain) item(o, l, p, swing);
+  // Whoever fights drops what they carry.
+  if (!p.plain && !tool) item(o, l, p, swing);
 }
 
 function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {

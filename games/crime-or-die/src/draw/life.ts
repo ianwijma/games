@@ -9,9 +9,10 @@ import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import type { Walker } from "../traffic/people";
+import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
-import { drawPerson } from "./folk";
+import { drawPerson, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -177,6 +178,16 @@ export class Life {
         out: w.hurt,
         flinch: this.mess?.flinching(w) ?? 0,
       };
+      if (w.state === "fight") {
+        const tool = toolOf(w.look);
+        // As fast as a player hits, however long they wait for the next one.
+        const at = (now - w.swungAt) / 0.4;
+        const blow = at >= 0 && at < 1 ? { part: at, side: w.swings % 2 ? 1 : -1 } : null;
+        const state = w.v > 0.4 ? "run" : "stand";
+        const layer = this.layer(flow, w.x, w.y, w.low);
+        drawPerson(layer, w.look, { ...pose, out: false, state, tool, blow } as Pose);
+        continue;
+      }
       const state =
         w.state === "fly" || w.state === "lie"
           ? w.state

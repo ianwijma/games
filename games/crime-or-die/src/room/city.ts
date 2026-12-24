@@ -17,6 +17,7 @@ import { ARMS, ARMS_INSIDE, armOf, type Gear, NONE, numberOfArm, START } from ".
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
+import type { Muzzle } from "../play/shots";
 import { type Drop, isWeapon } from "../play/supplies";
 import { BOOM, carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
@@ -159,6 +160,16 @@ class Visitor implements Guest {
   get shop(): number {
     return this.pose?.shop ?? 0;
   }
+  get fair(): boolean {
+    const { hero, away, health, rig, pose } = this;
+    if (!pose || carOf(hero) || away || hero.swims || rig?.crane) return false;
+    return hero.down <= 0 && health > 0;
+  }
+  mugged(much: number, vx: number, vy: number) {
+    // By nobody who plays, so no cash falls when this gets them down.
+    this.town.events.push({ k: "blow", to: this.id, by: "", much, vx: cm(vx), vy: cm(vy) });
+  }
+  glimpse(_from: Muzzle, _arm: number) {}
   // Who stands in a shop only the pages know.
   quake(_x: number, _y: number, _reach: number) {}
   earned(much: number) {
@@ -200,6 +211,9 @@ class OpenTown extends Town {
     const own = { ...(this.by !== null && { by: this.by }), ...(car && { car: car.id }) };
     const { where: shop } = this;
     this.events.push({ k: "see", s: rounded(s), ...own, ...(shop !== 0 && { shop }) });
+  }
+  protected override crack({ x, y, h, dir }: Muzzle, arm: number) {
+    this.events.push({ k: "shot", x: cm(x), y: cm(y), h: cm(h), dir: turned(dir), arm });
   }
   override boom(x: number, y: number, shop: number, by: Guest | null) {
     for (const g of this.guests) {
@@ -821,7 +835,9 @@ export class LiveCity {
       const at = this.handleOf(p);
       const state = p.state === "work" && flow.rescue.kneels(p) ? "kneel" : p.state;
       const look = looks("walkers", i, at) ? { look: p.look, hangs: p.hangs } : null;
-      const { low, z, v: speed, hurt } = p;
+      const { low, z, v: speed } = p;
+      // For who fights it is another one with every blow, so every page sees them swing.
+      const hurt = p.state === "fight" ? p.swings % 2 === 1 : p.hurt;
       const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
       return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
     });

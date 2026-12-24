@@ -198,6 +198,9 @@ const STRANGER: Guest = {
   blasted() {},
   harmed() {},
   quake() {},
+  mugged() {},
+  glimpse() {},
+  fair: false,
   shop: 0,
   bumped() {},
   earned() {},
@@ -721,6 +724,7 @@ export class Mirror extends Town {
     }
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k === "inside") this.within(e, myself);
+    if (e.k === "shot") this.me?.glimpse(e, e.arm);
     if (e.k === "boom" && this.me?.shop === e.shop) {
       this.shells.over(e.x, e.y, 5);
       super.show({ kind: "blast", x: e.x, y: e.y, h: 0, size: BOOM });
@@ -843,6 +847,11 @@ export class Mirror extends Town {
     [w.dx, w.dy, w.v] = [Math.cos(dir), Math.sin(dir), b.v];
     [w.z, w.low, w.hurt] = [mix(a.z, b.z, inside), mix(a.low, b.low, inside), b.hurt];
     [w.px, w.py, w.pz] = [w.x, w.y, w.z];
+    if (b.state === "fight" && b.hurt !== (w.swings % 2 === 1)) {
+      // Not the first time they are seen like that: only another one is a blow.
+      if (w.state === "fight") w.swungAt = now;
+      w.swings++;
+    }
     w.kneels = b.state === "kneel";
     w.state = b.state === "kneel" ? "work" : b.state;
     w.steps += b.v * passed;

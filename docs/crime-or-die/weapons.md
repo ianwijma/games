@@ -141,6 +141,33 @@ What flies and what burns on the street is in `play/shells.ts`.
 - **Water** from a fire engine puts the fire on the street out.
 - **Grenades** are not there: a molotov and a grenade are one weapon in the design (row 65), and this one burns.
 
+## People hit back, as built
+
+What somebody does when you hurt them follows from who they are (rows 131, 132 and 284). The numbers are in
+`traffic/temper.ts`, and the police will be built on the same behaviour.
+
+| Who                    | Runs | Stares | Fights |
+| ---------------------- | ---- | ------ | ------ |
+| Most people            | 53%  | 20%    | 27%    |
+| Somebody blind         |      | 15%    | 85%    |
+| Wheelchair, pram, tour | 100% |        |        |
+
+| With what | Of those who fight | Costs you | How often |
+| --------- | ------------------ | --------- | --------- |
+| Fists     | 78%                | 5         | 0.9 s     |
+| A bat     | 11%                | 13        | 1.1 s     |
+| A knife   | 8%                 | 9         | 0.75 s    |
+| A pistol  | 2%                 | 9 a hit   | 1.1 s     |
+| A shotgun | 1%                 | 22 a hit  | 1.7 s     |
+| The cane  | Everybody blind    | 3         | 0.7 s     |
+
+- **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a car, in a shop or down.
+- **Knocked out with fists** they get up again, and some then come at you.
+- **With a gun** they stay where they are, and miss almost half the time.
+- **Whoever stares** looks at you for 3 to 6 seconds, and goes on with their day.
+- **When they get you down** your cash stays with you: they are no friend (rows 93, 108).
+- **Not yet:** people in shops only run. That needs more, because they live on every page by themselves.
+
 ## Weapons inside, as built
 
 All eight work in malls, shops and hotels too (row 280). One switch turns that off: `ARMS_INSIDE` in

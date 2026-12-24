@@ -42,8 +42,9 @@ import { APART } from "./height";
 import { Indoors } from "./indoors";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
-import { boxOfKerb, type Panel, type ParkedLook } from "./nearby";
+import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
 import { POOL, POOL_HURTS } from "./shells";
+import type { Muzzle } from "./shots";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
 import {
   BODY,
@@ -251,6 +252,20 @@ export class World extends Indoors implements Guest {
   }
   /** Only the town has to know: see `LiveCity`. */
   harmed() {}
+  get fair(): boolean {
+    const { hero, vitals } = this;
+    if (carOf(hero) || this.away || hero.swims || this.machines.run) return false;
+    return hero.down <= 0 && vitals.condition === "up";
+  }
+  mugged(much: number, vx: number, vy: number) {
+    this.fight.beaten(much, vx, vy);
+  }
+  glimpse(from: Muzzle, arm: number) {
+    if (this.shop !== 0) return;
+    // From the end of the gun, or it would stop in whoever holds it.
+    const [x, y] = [from.x + Math.cos(from.dir) * 0.6, from.y + Math.sin(from.dir) * 0.6];
+    this.fight.seen({ ...from, x, y }, arm);
+  }
   quake(x: number, y: number, reach: number) {
     const { inside, town } = this;
     inside?.people.forEach((p, n) => {
@@ -1245,15 +1260,4 @@ export class World extends Indoors implements Guest {
     this.town.flash("shout", car.x, car.y);
     this.hurt(painOf("thrown", v));
   }
-}
-
-/** Somebody on foot out of a box, the shortest way. */
-export function pushOut(b: Box, x: number, y: number, r: number): [number, number] {
-  const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
-  const [dx, dy] = [x - b.x, y - b.y];
-  const [a, d] = [dx * c + dy * s, dy * c - dx * s];
-  const [oa, od] = [b.long / 2 + r - Math.abs(a), b.wide / 2 + r - Math.abs(d)];
-  if (oa <= 0 || od <= 0) return [x, y];
-  const [ma, md] = oa < od ? [(Math.sign(a) || 1) * oa, 0] : [0, (Math.sign(d) || 1) * od];
-  return [x + ma * c - md * s, y + ma * s + md * c];
 }

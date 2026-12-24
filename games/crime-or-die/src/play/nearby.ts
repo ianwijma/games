@@ -186,6 +186,17 @@ export function boxOfKerb(k: Kerb, v: Vehicle): Box {
   return { x: k.x, y: k.y, dir, long: v.long, wide: v.wide, vx: 0, vy: 0, spin: 0, mass: 1500 };
 }
 
+/** Somebody on foot out of a box, the shortest way. */
+export function pushOut(b: Box, x: number, y: number, r: number): [number, number] {
+  const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
+  const [dx, dy] = [x - b.x, y - b.y];
+  const [a, d] = [dx * c + dy * s, dy * c - dx * s];
+  const [oa, od] = [b.long / 2 + r - Math.abs(a), b.wide / 2 + r - Math.abs(d)];
+  if (oa <= 0 || od <= 0) return [x, y];
+  const [ma, md] = oa < od ? [(Math.sign(a) || 1) * oa, 0] : [0, (Math.sign(d) || 1) * od];
+  return [x + ma * c - md * s, y + ma * s + md * c];
+}
+
 export class Stands {
   /** Small things that are gone: the drawer leaves them out. Grows with every hit. */
   readonly taken = new Set<string>();
