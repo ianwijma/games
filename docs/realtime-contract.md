@@ -350,6 +350,12 @@ and `RealtimeSession.saveLost()` say why (`"missing"` or `"invalid"`);
 a run of a `world` game does end (W7 below, a failed rebind, a worker error), Retry and Leave show
 (`loadFailed`) and what loads next is 2B's.
 
+**A world that takes long to make.** `create` runs in one go, so the worker hears nothing until it is
+done: seconds for a big map, many more on a phone. Until its first message the page commits the head
+again every 2.1 s, so the relay's watchdog (3 s) leaves the owner alone, and the 2 s of a rebind
+(`REBIND_TIMEOUT_MS`) do not run yet. After `WORLD_MAKE_TIMEOUT_MS` (2 minutes) the run fails, with
+Retry and Leave.
+
 ### World lifetime (the retained worker)
 
 The world and its worker live as long as the owner's page, not as long as one session `term`

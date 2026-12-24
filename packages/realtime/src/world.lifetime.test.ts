@@ -10,8 +10,8 @@ import type { ClientMessage } from "@games/protocol";
 import { encode } from "@games/protocol";
 import { describe, expect, it, vi } from "vitest";
 import type { RealtimeCapture } from "./client";
-import { delayedWorkerByDefault } from "./testing";
-import { MAX_AHEAD_TICKS, type RoundState } from "./types";
+import { createRealtimeTable, delayedWorkerByDefault } from "./testing";
+import { MAX_AHEAD_TICKS, type RoundState, WORLD_MAKE_TIMEOUT_MS } from "./types";
 import {
   createWorldGame,
   type Head,
@@ -937,6 +937,65 @@ describe("world lifetime: disk captures (2B) and the fence", () => {
     await t.advance(500);
     expect(fx.world().ticks).toBeGreaterThan(cap.tick);
     expectNoItemLost(fx, t);
+  });
+});
+
+describe("world lifetime: a world that takes long to make", () => {
+  /** A round whose worker hears nothing yet: it makes a big map, as on a phone. */
+  const startBusy = async (fx: WorldFixture, players: number) => {
+    const t = (await createRealtimeTable(fx.game, { players, seed: 5 })) as WorldTable;
+    t.freezeSimulation(0);
+    await t.run(Promise.all(t.sessions.map((s) => s.setReady(true))));
+    // `t.start` would wait until everybody has the game.
+    await t.run((t.sessions[0] as (typeof t.sessions)[number]).start());
+    return t;
+  };
+
+  it("a worker busy for 20 s at Start: the owner stays host, and the round runs when the world is there", async () => {
+    const fx = fixture();
+    const t = await startBusy(fx, 3);
+    const epoch = t.epoch();
+    for (let s = 0; s < 20; s++) {
+      await t.advance(1_000);
+      expect(t.hostIndex(), `after ${s + 1} s`).toBe(0);
+      expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    }
+    expect(t.epoch(), "the relay never took the owner away").toBe(epoch);
+    await t.wakeSimulation(0);
+    await t.advance(1_000);
+    expect(fx.world().ticks).toBeGreaterThan(10);
+    for (const i of [0, 1, 2]) expect(t.game(i), `player ${i}`).not.toBeNull();
+  });
+
+  it("the owner's link drops while the worker is busy: the 2 s of a rebind count from when the world is there", async () => {
+    const fx = fixture();
+    const t = await startBusy(fx, 2);
+    await t.advance(1_000);
+    await t.disconnect(0);
+    await t.advance(500);
+    await t.reconnect(0);
+    await t.advance(8_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    await t.wakeSimulation(0);
+    await t.advance(1_500);
+    expect(t.hostIndex()).toBe(0);
+    expect(fx.world().ticks).toBeGreaterThan(10);
+    expect(t.game(1)).not.toBeNull();
+  });
+
+  it("a worker that never gets it done: Retry and Leave show after two minutes", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fx = fixture();
+    const t = await startBusy(fx, 2);
+    await t.advance(WORLD_MAKE_TIMEOUT_MS - 5_000);
+    expect(t.sessions[0]?.getSnapshot().view?.loadFailed).toBeUndefined();
+    let failed = 0;
+    for (let ms = 0; ms < 10_000 && failed === 0; ms += 100) {
+      await t.advance(100);
+      if (t.sessions[0]?.getSnapshot().view?.loadFailed) failed = ms;
+    }
+    expect(failed).toBeGreaterThan(0);
+    spy.mockRestore();
   });
 });
 

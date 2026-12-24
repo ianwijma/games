@@ -77,6 +77,7 @@ import {
   type ShotTiming,
   WORLD_LOAD_RETRY_MS,
   WORLD_LOAD_TRIES,
+  WORLD_MAKE_TIMEOUT_MS,
   WORLD_SAVE_LOST_MESSAGE,
   type WorldSave,
 } from "./types";
@@ -180,6 +181,12 @@ interface Run {
   refusals: number;
   /** The rebinding timeout (`REBIND_TIMEOUT_MS`), null while not armed. */
   rebindTimer: unknown;
+  /**
+   * The worker has said something, so its world is there. Before that it hears nothing: it is still
+   * making the world, which can take many seconds (`WORLD_MAKE_TIMEOUT_MS`). `from`: since when.
+   */
+  made: boolean;
+  from: number;
 }
 
 export function createRealtimeSession<
@@ -1075,6 +1082,8 @@ export function createRealtimeSession<
         head: null,
         refusals: 0,
         rebindTimer: null,
+        made: false,
+        from: now(),
       };
       run = r;
       confirmed = state;
@@ -1095,6 +1104,7 @@ export function createRealtimeSession<
         ...(world && { world }),
       });
       if (run !== r) return;
+      armKeep();
       // A world run that starts under a hidden owner page does not tick until the page shows.
       if (worldDef && ownerInfo() !== null && !inFront())
         r.port.post({ t: "hidden", hidden: true });
@@ -1239,14 +1249,18 @@ export function createRealtimeSession<
       r.port.post({ t: "hold" });
     };
 
+    /** A `world` run whose worker is still making the world: it cannot answer anything yet. */
+    const making = () => Boolean(worldDef) && run !== null && !run.made;
+
     /**
      * Rebinding without `captured` fails the run after `REBIND_TIMEOUT_MS`, counted from when every
-     * pending disk capture has answered (`requestCapture` arms it again then).
+     * pending disk capture has answered (`requestCapture` arms it again then) and from when the
+     * worker has made its world (`onSim` arms it again then).
      */
     const armRebind = (r: Run) => {
       if (r.rebindTimer !== null) clock.clearTimer(r.rebindTimer);
       r.rebindTimer = null;
-      if (r.mode !== "rebinding" || r.pending > 0) return;
+      if (r.mode !== "rebinding" || r.pending > 0 || !r.made) return;
       const id = r.id;
       r.rebindTimer = clock.setTimer(() => {
         r.rebindTimer = null;
@@ -1377,7 +1391,14 @@ export function createRealtimeSession<
     };
 
     function onSim(r: Run, message: SimToPage) {
-      if (disposed || run !== r || message.sim !== r.id) return;
+      if (disposed || run !== r) return;
+      if (!r.made) {
+        // Its first word, also when that is still under the run id of before a rebind.
+        r.made = true;
+        armKeep();
+        armRebind(r);
+      }
+      if (message.sim !== r.id) return;
       if (message.t === "captured") {
         // A disk capture answers its own request (`requestCapture`); only a rebind's answer has no id.
         if (worldDef && message.id === undefined) onRebound(r, message);
@@ -2547,15 +2568,16 @@ export function createRealtimeSession<
     // -- same-room recovery (2B, d118) -------------------------------------------------------
 
     /**
-     * Keeps the keepalive in step with what holds: armed while a restore holds or a fence is held,
-     * cleared otherwise. `push`: a commit of this page was just sent (never "confirmed": the round
-     * trip must not add to the gap), so the next beat is due a full interval from now; any other
-     * call leaves a running timer where it is.
+     * Keeps the keepalive in step with what holds: armed while a restore holds, a fence is held or
+     * the worker still makes its world, cleared otherwise. `push`: a commit of this page was just
+     * sent (never "confirmed": the round trip must not add to the gap), so the next beat is due a
+     * full interval from now; any other call leaves a running timer where it is.
      */
     /** Seq of the keepalive's latest own commit: older confirmations do not move the next beat. */
     let beatSeq: number | null = null;
+    const beating = () => restoreState === "holding" || fenced() || making();
     function armKeep(push = false) {
-      const needed = !disposed && (restoreState === "holding" || fenced());
+      const needed = !disposed && beating();
       if (!needed || push) {
         if (keepTimer !== null) clock.clearTimer(keepTimer);
         keepTimer = null;
@@ -2564,7 +2586,13 @@ export function createRealtimeSession<
       if (!needed || keepTimer !== null) return;
       keepTimer = clock.setTimer(() => {
         keepTimer = null;
-        if (disposed || (restoreState !== "holding" && !fenced())) return;
+        if (disposed || !beating()) return;
+        if (making() && run && now() - run.from >= WORLD_MAKE_TIMEOUT_MS) {
+          console.error("realtime: the worker did not get its world made; the run fails");
+          loadFailed = true;
+          stopRun();
+          invalidate();
+        }
         if (ctx.isHost()) beatSeq = ctx.recommit() ?? beatSeq;
         armKeep(true);
       }, HOLD_HEARTBEAT_MS + 100);
@@ -3191,7 +3219,7 @@ export function createRealtimeSession<
         // commit it receives, so a slow link must not stretch the gap. Only a commit made after
         // our last beat (2A's loading heartbeat) is confirmed here, and then it stands in for the
         // next beat; the confirmations of older commits (the worker's) say nothing about the gap.
-        if (beatSeq !== null && seq > beatSeq && (restoreState === "holding" || fenced())) {
+        if (beatSeq !== null && seq > beatSeq && beating()) {
           armKeep(true);
         }
         evalApprove();

@@ -115,6 +115,11 @@ export const WORLD_SAVE_LOST_MESSAGE = "This world's save is missing or damaged 
 export const WORLD_LOAD_TRIES = 5;
 /** The wait between those reads, ms (about 4 s of waiting in all). */
 export const WORLD_LOAD_RETRY_MS = 1_000;
+/**
+ * A `world` worker may take this long to make its world (`create`). It hears nothing until that is
+ * done, so the page keeps the relay's watchdog fed meanwhile. A big map on a phone takes many seconds.
+ */
+export const WORLD_MAKE_TIMEOUT_MS = 120_000;
 /** Target size of one snapshot for 20 players, bytes. Not enforced; checked in P2. */
 export const SNAPSHOT_TARGET_BYTES = 1_500;
 /**
