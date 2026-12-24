@@ -187,6 +187,11 @@ export class Town {
   readonly floors: Floors;
   readonly dealers: Dealers;
   readonly guests: Guest[] = [];
+  /**
+   * Whether this only follows a town on another device. Cranes and forklifts are not known there yet, so
+   * nobody can work them then.
+   */
+  readonly follows: boolean = false;
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
   /** Seconds since it began. */

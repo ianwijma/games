@@ -1,0 +1,212 @@
+/** The game on the whole runtime: lobby, relay, saves, and everybody who comes and goes. */
+import type { RealtimeHandle } from "@games/realtime";
+import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
+import { describe, expect, test, vi } from "vitest";
+import type { LiveCity, Took } from "./city";
+import type { Config } from "./config";
+import { type Action, type Gone, game, type Head } from "./game";
+import {
+  type Controls,
+  NEUTRAL,
+  type Pose,
+  parseControls,
+  readNear,
+  readSeats,
+  type Report,
+  type Snapshot,
+  type TownEvent,
+} from "./wire";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, TownEvent>;
+type Handle = RealtimeHandle<Head, Controls, Action, Snapshot, TownEvent>;
+
+function must<T>(v: T | null | undefined): T {
+  if (v === null || v === undefined) throw new Error("missing");
+  return v;
+}
+/** The game, and the city its worker made last. */
+function tracked() {
+  const made: LiveCity[] = [];
+  const world = must(game.world);
+  const own = {
+    ...game,
+    world: {
+      ...world,
+      create: (input: Parameters<typeof world.create>[0]) => {
+        const city = world.create(input);
+        made.push(city);
+        return city;
+      },
+    },
+  };
+  return { own: own as typeof game, city: () => must(made[made.length - 1]) };
+}
+async function open(players: number) {
+  const { own, city } = tracked();
+  const t = (await createRealtimeTable(own, { players })) as Table;
+  await t.run(must(t.sessions[0]).configure({ map: "One island", seed: "h" }));
+  await t.start();
+  await t.advance(400);
+  return { t, city };
+}
+const idOf = (t: Table, i: number) => must(t.sessions[i]?.getSnapshot().me);
+const pose = (x: number, y: number, more: Partial<Pose> = {}): Pose => {
+  const still = { h: 0, z: 0, dir: 0, v: 0, shop: 0, burns: false, sprays: false };
+  return { x, y, state: "walk", ...still, ...more };
+};
+const says = (p: Pose, n = 1, r: Report[] = []): Controls => ({ ...NEUTRAL, p, n, r });
+
+describe("the runtime", () => {
+  test("everybody gets the map, its code, and what is close to them", async () => {
+    const { t, city } = await open(3);
+    for (let i = 0; i < 3; i++) {
+      const head = must(t.game(i)).game;
+      expect(head.map).toContain("seed=h");
+      expect(head.code).toBe(city().city.code);
+      const h = must(t.sessions[i]).attach() as Handle;
+      await t.advance(300);
+      const { near } = h.frame();
+      expect(near.length).toBeGreaterThan(1);
+      const read = readNear(near[0]?.d as string);
+      const guest = must(city().guests.get(idOf(t, i)));
+      expect(Math.hypot(read.x - guest.hero.x, read.y - guest.hero.y)).toBeLessThan(0.1);
+      expect(read.money).toBe(250);
+      h.detach();
+    }
+  });
+
+  test("where a guest walks and what they pay reaches the owner, once", async () => {
+    const { t, city } = await open(2);
+    const { x, y } = must(city().guests.get(idOf(t, 1))).hero;
+    const h = must(t.sessions[0]).attach() as Handle;
+    // The same report in every message, until the town says that it has it.
+    t.setControls(1, says(pose(x + 2, y), 1, [["pay", 40]]));
+    await t.advance(600);
+    const seats = readSeats(must(h.frame().latest).snapshot.p);
+    expect(seats[1]?.x).toBeCloseTo(x + 2, 1);
+    expect(must(city().guests.get(idOf(t, 1))).money).toBe(210);
+    expect(must(t.hostGame()).game.players[idOf(t, 1)]?.money).toBe(210);
+  });
+
+  test("who comes in later hears what is gone already", async () => {
+    const { t, city } = await open(1);
+    const { hero } = must(city().guests.get(idOf(t, 0)));
+    const { x, y } = hero;
+    const gone = Array.from({ length: 300 }, (_, k): Report => ["smash", `thing:${k}`, x, y, 1, 1]);
+    for (let k = 0; k < gone.length; k += 50) {
+      t.setControls(0, says(pose(x, y), k + 1, gone.slice(k, k + 50)));
+      await t.advance(100);
+    }
+    expect(city().log.length).toBeGreaterThanOrEqual(300);
+    const j = await t.addPlayer("Dana");
+    await t.advance(300);
+    expect(must(t.sessions[0]).letIn(idOf(t, j))).toBe(true);
+    await t.advance(4000);
+    const cache = must(t.sessions[j]).area?.get() as Gone;
+    const known = new Set(cache.log.map(([name]) => name));
+    for (const [name] of city().log) expect(known.has(name), name).toBe(true);
+    expect(must(t.game(j)).game.players[idOf(t, j)]?.name).toBe("Dana");
+  });
+
+  test("the owner is away for a moment: the city waits, and goes on as it was", async () => {
+    const { t, city } = await open(2);
+    const before = city();
+    await t.disconnect(0);
+    await t.advance(1000);
+    const { time } = before;
+    await t.advance(5000);
+    expect(before.time).toBe(time);
+    expect(t.hostIndex()).toBe(-1);
+    await t.reconnect(0);
+    await t.advance(1500);
+    expect(t.hostIndex()).toBe(0);
+    expect(city()).toBe(before);
+    expect(before.time).toBeGreaterThan(time);
+    expect(before.time).toBeLessThan(time + 3);
+  });
+
+  test("the head stays small, also with eight players", async () => {
+    const { t } = await open(8);
+    await t.advance(1000);
+    expect(JSON.stringify(t.savedGame()).length).toBeLessThan(6000);
+  });
+});
+
+describe("a save", () => {
+  test("comes back as the same city, with the money and what is gone", async () => {
+    const { t, city } = await open(2);
+    const world = must(game.world);
+    const live = city();
+    const [ann, bo] = [idOf(t, 0), idOf(t, 1)];
+    must(live.guests.get(bo)).money = 777;
+    const lamp = must(must(live.guests.get(bo)).near.kerbs.find((k) => k.what === "loose"));
+    live.town.stands.take(lamp.key, lamp.x, lamp.y);
+    await t.advance(300);
+    const head = must(t.hostGame()).game;
+    const data = JSON.parse(JSON.stringify(world.toSave(head, live)));
+    const ctx = { gameVersion: 1, generatorVersion: 9 } as never;
+    const saved = world.fromSave(data, ctx);
+    // Bo comes back on another seat, under the same name.
+    const fresh: Head = {
+      ...head,
+      players: { a: must(head.players[ann]), b: must(head.players[bo]) },
+    };
+    const { state, refused } = must(world.rejoin)(saved, fresh, { ...(ctx as object) } as never);
+    expect(refused).toEqual([]);
+    const config = { map: "Old town", seed: "something else" };
+    const again = world.create({ config, seed: 5, save: state.world });
+    expect(again.city.code).toBe(live.city.code);
+    expect(again.time).toBeCloseTo(live.time, 5);
+    expect(again.join("b").money).toBe(777);
+    expect(again.town.stands.taken.has(lamp.key)).toBe(true);
+    expect(again.log.map(([name]) => name)).toContain(lamp.key);
+  });
+
+  test("a save that was changed by hand is refused, not believed", () => {
+    const world = must(game.world);
+    const head = { map: "?seed=h", code: "ABCDEF", start: 1, players: {} };
+    const good = { head, world: { time: 1, log: [] as Took[], kept: {} } };
+    const ctx = {} as never;
+    expect(world.fromSave(good as never, ctx).head.code).toBe("ABCDEF");
+    for (const bad of [
+      null,
+      [],
+      { head },
+      { ...good, head: { ...head, start: "soon" } },
+      { ...good, head: { ...head, players: { a: { name: 3 } } } },
+      { ...good, world: { time: null, log: [], kept: {} } },
+      { ...good, world: { time: 1, log: [["x"]], kept: {} } },
+      { ...good, world: { time: 1, log: [], kept: { a: { x: "0", y: 1, money: 2 } } } },
+    ]) {
+      expect(() => world.fromSave(bad as never, ctx)).toThrow();
+    }
+  });
+});
+
+describe("what a page says", () => {
+  test("is dropped when anything about it is wrong", () => {
+    const good = says(pose(1, 2), 1, [
+      ["pay", 5],
+      ["in", "c:4"],
+    ]);
+    expect(parseControls(JSON.parse(JSON.stringify(good)))).toEqual(good);
+    for (const bad of [
+      null,
+      "hello",
+      { ...good, p: { ...good.p, x: Number.NaN } },
+      { ...good, p: { ...good.p, x: 1e9 } },
+      { ...good, p: { ...good.p, state: "ghost" } },
+      { ...good, w: { ref: "c:1" } },
+      { ...good, n: 0 },
+      { ...good, see: [1] },
+      { ...good, r: [["pay", -5]] },
+      { ...good, r: [["pay", 5, 6]] },
+      { ...good, r: [["toString"]] },
+      { ...good, r: Array.from({ length: 61 }, () => ["drop"]) },
+    ]) {
+      expect(parseControls(bad)).toBeNull();
+    }
+  });
+});

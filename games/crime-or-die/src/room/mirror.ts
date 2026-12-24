@@ -174,7 +174,7 @@ export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
   declare readonly flow: MirrorFlow;
-  readonly jets: Jet[] = [];
+  override readonly follows = true;
   private readonly cars = new Map<Loose, Followed>();
   private readonly byId = new Map<number, Loose>();
   private readonly puppets = new Map<number, Puppet>();

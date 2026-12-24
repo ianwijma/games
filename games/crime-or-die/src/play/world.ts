@@ -361,7 +361,10 @@ export class World extends Indoors implements Guest {
     if (!car) return null;
     const { name } = car.vehicle;
     if (name === "fire-engine") return "Water";
-    return name === "moleclaw" ? "Swing" : this.machines.liftOf(car);
+    return name === "moleclaw" ? "Swing" : this.liftOf(car);
+  }
+  private liftOf(car: Loose): string | null {
+    return this.town.follows ? null : this.machines.liftOf(car);
   }
 
   private wasSpecial = false;
@@ -379,7 +382,7 @@ export class World extends Indoors implements Guest {
       machines.letGo();
       return;
     }
-    if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
+    if (pushed && this.liftOf(hero.car)) machines.lift(hero.car);
     machines.follow(hero.car);
     if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
     const cannon = hero.car.vehicle.name === "fire-engine" && hero.car.damage < 100;
@@ -435,7 +438,7 @@ export class World extends Indoors implements Guest {
   /** The crane they can climb into from here. */
   crane(): ReturnType<Machines["near"]> {
     const { x, y, car, down, z } = this.hero;
-    if (car || down > 0 || z > 0 || this.away) return null;
+    if (car || down > 0 || z > 0 || this.away || this.town.follows) return null;
     return this.machines.run ? null : this.machines.near(x, y);
   }
   /** What they could get into from here. */
