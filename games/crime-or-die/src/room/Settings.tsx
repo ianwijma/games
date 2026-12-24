@@ -4,6 +4,7 @@
  * 299). And beside it what belongs to the room: whether players can hurt each other.
  */
 import "./lobby.css";
+import { Facts } from "@games/react";
 import { useEffect, useId } from "react";
 import { newSeed } from "../designer/surprise";
 import { defaults, toQuery } from "../map/index";
@@ -46,6 +47,8 @@ export interface LobbyPart {
   seats?: readonly unknown[] | undefined;
   /** The saved game this lobby goes on with. Only the owner's page has it. */
   saved?: SavedLobby | undefined;
+  /** What the room knows about the world. */
+  roomMeta?: { name?: string } | null;
 }
 
 /** What a saved world was made with. Nothing of it can change. */
@@ -63,16 +66,7 @@ function Made({ config }: { config: Config }) {
       ["The quota goes up by", `${PERCENT[difficulty]}% ${GROWS[growth]}`],
     );
   }
-  return (
-    <dl className="cod-lobby-made">
-      {facts.map(([what, value]) => (
-        <div key={what}>
-          <dt>{what}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <Facts facts={facts} />;
 }
 
 export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart) {

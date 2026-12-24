@@ -110,25 +110,6 @@
   flex: 1;
   min-width: 0;
 }
-/* What a saved world was made with: a list to read, not to change. */
-.cod-lobby-made {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-}
-.cod-lobby-made > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--paper-edge);
-}
-.cod-lobby-made dd {
-  margin: 0;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
 /* The small map of the world. While another one is made the old one stays, but paler. */
 .cod-lobby-map {
   position: relative;
@@ -142,6 +123,40 @@
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
+}
+/* All of the map can be pressed. The words for it are on the button below. */
+.cod-lobby-map > button {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.cod-lobby-map > button:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -5px;
+}
+.cod-lobby-change {
+  width: 100%;
+  margin-top: 8px;
+}
+/* The map maker fills the screen itself: see designer.css. */
+.cod-lobby-maker {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #0c0a14;
+  color: #f3ecf7;
+}
+.cod-lobby-maker > p {
+  display: grid;
+  height: 100%;
+  margin: 0;
+  place-content: center;
 }
 .cod-lobby-map[data-old] canvas {
   opacity: 0.35;
