@@ -233,7 +233,10 @@ export interface WorldController {
   holdsRun(): boolean;
   /** This page hosts the room now (the fenced bar: leaving closes it for everyone). */
   hosting?(): boolean;
-  /** A recovery read the saved row after all (it was late): the world's name and dates are the row's. */
+  /**
+   * The world has another name: the owner renamed a new one, or a recovery read the saved row after
+   * all (it was late) and its name and dates are the row's. The room is told.
+   */
   setInfo(info: WorldInfo): void;
   /**
    * A round was started on this page (the session's `onRunStart`). Started from a save: this is
@@ -676,14 +679,29 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
 
   const stamp = (): CaptureStamp => ({ worldId: bound.worldId, runId: bound.runId });
 
-  const publishSize = (bytes: number | null) => {
-    if (sizeSet === bytes) return;
-    sizeSet = bytes;
+  /** What everybody in the room may know about the world: its name and how big its save is. */
+  const roomMeta = () => ({
+    saveBytes: sizeSet ?? null,
+    name: info.name,
+    ...(moved && { moved: true }),
+  });
+  let published = "";
+  const publish = () => {
+    // Not before there is a room, and never for a world this page went on from: another one is shown.
+    if (disposed || sizeSet === undefined) return;
+    const meta = roomMeta();
+    const text = JSON.stringify(meta);
+    if (text === published) return;
+    published = text;
     try {
-      session.setRoomMeta({ saveBytes: bytes, ...(moved && { moved: true }) });
+      session.setRoomMeta(meta);
     } catch {
       // the session is gone, or the value was refused: the lobby keeps what it shows
     }
+  };
+  const publishSize = (bytes: number | null) => {
+    sizeSet = bytes;
+    publish();
   };
 
   /** A capture of the current run has no world to go to: the save error stays up (never silent). */
@@ -1284,7 +1302,7 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
   async function announceMove() {
     moved = true;
     try {
-      session.setRoomMeta({ saveBytes: sizeSet ?? null, moved: true });
+      session.setRoomMeta(roomMeta());
     } catch {
       return;
     }
@@ -1669,6 +1687,8 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     },
     setInfo(next) {
       info = next;
+      publish();
+      for (const listener of [...listeners]) listener();
     },
     runStarted,
     getState: () => state,

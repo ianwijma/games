@@ -148,7 +148,8 @@ describe("save triggers", () => {
     const row = await rowOf(store);
     expect(row?.kind).toBe("dayEnd");
     expect(row?.revision).toBe(1);
-    expect(session.setRoomMeta).toHaveBeenCalledWith({ saveBytes: row?.sizeBytes });
+    const told = { saveBytes: row?.sizeBytes, name: "My world" };
+    expect(session.setRoomMeta).toHaveBeenCalledWith(told);
     expect(controller.getState().savedAt).toBe(5000);
   });
 
@@ -253,9 +254,25 @@ describe("save triggers", () => {
   test("the lobby shows the size of the row a world was opened from, or none for a new world", async () => {
     const { controller, session } = await setup();
     controller.roomCreated(null);
-    expect(session.setRoomMeta).toHaveBeenLastCalledWith({ saveBytes: null });
+    expect(session.setRoomMeta).toHaveBeenLastCalledWith({ saveBytes: null, name: "My world" });
     controller.roomCreated(null);
     expect(session.setRoomMeta).toHaveBeenCalledTimes(1);
+  });
+
+  test("another name goes to the room, but not before there is one, and not once the page left the world", async () => {
+    const { controller, session } = await setup();
+    const heard = vi.fn();
+    controller.subscribe(heard);
+    controller.setInfo({ ...controller.info, name: "Ravenport" });
+    expect(session.setRoomMeta).not.toHaveBeenCalled();
+    controller.roomCreated(null);
+    expect(session.setRoomMeta).toHaveBeenLastCalledWith({ saveBytes: null, name: "Ravenport" });
+    controller.setInfo({ ...controller.info, name: "Harbour mess" });
+    expect(session.setRoomMeta).toHaveBeenLastCalledWith({ saveBytes: null, name: "Harbour mess" });
+    expect(heard).toHaveBeenCalledTimes(2);
+    controller.dispose({ immediate: true });
+    controller.setInfo({ ...controller.info, name: "Too late" });
+    expect(session.setRoomMeta).toHaveBeenCalledTimes(2);
   });
 
   test("a Failed write leaves the lobby size alone and shows the save error with Retry and Export", async () => {
@@ -655,7 +672,8 @@ describe("the move (steps 1 to 3)", () => {
       phase: "playing",
     });
     await controller.announceMove();
-    expect(session.setRoomMeta).toHaveBeenLastCalledWith({ saveBytes: 1234, moved: true });
+    const told = { saveBytes: 1234, name: "My world", moved: true };
+    expect(session.setRoomMeta).toHaveBeenLastCalledWith(told);
   });
 });
 

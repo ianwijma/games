@@ -52,6 +52,90 @@ describe("onRunStart: which world a Start belongs to", () => {
   });
 });
 
+describe("another world picked in the lobby (pickSave)", () => {
+  const owner = (t: SaveTable) => t.sessions[0] as NonNullable<SaveTable["sessions"][0]>;
+
+  it("the next Start is that save, also after Back to lobby, and null makes it a fresh world", async () => {
+    const { cap, env } = await stored();
+    const events: boolean[] = [];
+    const t = await makeTable({ current: { onRunStart: (e) => events.push(e.usedSave) } });
+    expect(owner(t).pickSave(env)).toBe(true);
+    await t.start();
+    expect(events).toEqual([true]);
+    expect(rejoinModes).toEqual(["continue"]);
+    expect(host(t).game.draws.slice(0, cap.tick)).toEqual(cap.state.draws);
+    await t.ticks(30);
+    await t.backToLobby();
+    // Picked again after a round: the same save, from where it was stored.
+    expect(owner(t).pickSave(env)).toBe(true);
+    await t.start();
+    expect(events).toEqual([true, true]);
+    expect(host(t).tick).toBeLessThan(cap.tick + 30);
+    await t.backToLobby();
+    expect(owner(t).pickSave(env)).toBe(true);
+    expect(owner(t).pickSave(null)).toBe(true);
+    await t.start();
+    expect(events).toEqual([true, true, false]);
+    expect(host(t).tick).toBeLessThan(30);
+  });
+
+  it("takes the place of the save the page was made with", async () => {
+    const { env } = await stored();
+    const events: boolean[] = [];
+    const t = await makeTable({
+      current: { fromSave: env, onRunStart: (e) => events.push(e.usedSave) },
+    });
+    expect(owner(t).pickSave(null)).toBe(true);
+    await t.start();
+    expect(events).toEqual([false]);
+    expect(rejoinModes).toEqual([]);
+  });
+
+  it("wins from a read that is still on its way, and a later re-election asks for the new world", async () => {
+    const { env } = await stored();
+    const page: Page = { current: {} };
+    const t = await makeTable(page);
+    const events: boolean[] = [];
+    let settle!: (outcome: RestoreOutcome) => void;
+    page.current = {
+      restore: {
+        load: () => null,
+        loadForStart: () =>
+          new Promise<RestoreOutcome>((resolve) => {
+            settle = resolve;
+          }),
+      },
+      onRunStart: (e) => events.push(e.usedSave),
+    };
+    await t.reload(0);
+    await t.settle();
+    expect(owner(t).pickSave(null)).toBe(true);
+    settle({ status: "save", envelope: env });
+    await t.settle();
+    await t.start();
+    expect(events).toEqual([false]);
+    await t.ticks(30);
+    const before = host(t).tick;
+    await t.disconnect(0);
+    await t.reconnect(0);
+    await t.advance(500);
+    expect(rejoinModes).toEqual([]);
+    expect(host(t).tick).toBeGreaterThan(before);
+  });
+
+  it("does nothing on a guest's page or while a round runs", async () => {
+    const { env } = await stored();
+    const events: boolean[] = [];
+    const t = await makeTable({ current: { onRunStart: (e) => events.push(e.usedSave) } });
+    expect(t.sessions[1]?.pickSave(env)).toBe(false);
+    await t.start();
+    expect(owner(t).pickSave(env)).toBe(false);
+    await t.backToLobby();
+    await t.start();
+    expect(events).toEqual([false, false]);
+  });
+});
+
 describe("a Continue room reloaded in the lobby", () => {
   const lobbyLoad = (outcome: RestoreOutcome) => {
     const calls = { start: 0, running: 0 };
