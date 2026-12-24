@@ -7,6 +7,8 @@
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
  */
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
+import { type Gear, NONE } from "../play/arms";
+import { type Drop, FINDS, type Find } from "../play/supplies";
 import type { Sight } from "../play/town";
 import {
   ALLEY_FOLK,
@@ -156,6 +158,8 @@ export interface Controls {
   w: Wheels | null;
   /** Null: they work no crane, and nothing is on their forks. */
   k: Rig | null;
+  /** What they have to hit and shoot with, and how many bullets. Null: this device does not know yet. */
+  g: Gear | null;
   /** This device needs the file of the city: see `levels.ts`. */
   want: boolean;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
@@ -165,7 +169,7 @@ export interface Controls {
   r: Report[];
 }
 export const NEUTRAL: Controls = {
-  ...{ p: null, w: null, k: null, want: false },
+  ...{ p: null, w: null, k: null, g: null, want: false },
   ...{ see: [60, 40], n: 1, r: [] },
 };
 /** More than this is never waiting: older ones would be about a town that moved on. */
@@ -183,6 +187,7 @@ export function packControls(c: Controls): Controls {
     p: p && slim(p),
     w: w && { ...slim(w), trailer: w.trailer && slim(w.trailer) },
     k: k && { ...slim(k), load: k.load && slim(k.load) },
+    g: c.g,
     want: c.want,
     see: [Math.round(see[0]), Math.round(see[1])],
     n,
@@ -201,6 +206,11 @@ const flag = (v: unknown): v is boolean => typeof v === "boolean";
 /** Of a hundred. */
 const part = (v: unknown): v is number => num(v, 100) && v >= 0;
 const byte = (v: unknown): v is number => num(v, 255) && Number.isInteger(v) && v >= 0;
+/** A newer page can know more weapons than this one, but not hundreds. */
+export const isGear = (v: unknown): v is Gear =>
+  Array.isArray(v) &&
+  v.length <= 16 &&
+  v.every((n) => num(n, 9999) && Number.isInteger(n) && n >= NONE);
 const isRgb = (v: unknown): v is Rgb =>
   Array.isArray(v) && v.length === 3 && v.every((c) => num(c, 255) && c >= 0);
 
@@ -303,7 +313,9 @@ export function parseControls(raw: unknown): Controls | null {
   }
   if (!num(n, 1e9) || !Number.isInteger(n) || n < 1) return null;
   if (!Array.isArray(r) || r.length > MOST_REPORTS || !r.every(isReport)) return null;
-  const own = { p: pose, w: wheels, k: rig, want: raw.want === true };
+  const g = raw.g ?? null;
+  if (g !== null && !isGear(g)) return null;
+  const own = { p: pose, w: wheels, k: rig, g, want: raw.want === true };
   return { ...own, see: [see[0] as number, see[1] as number], n, r };
 }
 
@@ -468,6 +480,8 @@ export interface Near {
   armour: number;
   /** How often somebody helped them up, up to 255 and then from 0 again. */
   helped: number;
+  /** What they had to hit and shoot with. Also only for a page that just came in. */
+  gear: Gear;
   /**
    * The car the town has them in, or 0: at the wheel, or beside who drives. And what the town has on their
    * hook or their forks.
@@ -487,6 +501,8 @@ export interface Near {
   cranes: NearCrane[];
   /** Buses somebody drove off with, so their timetable does not count. */
   missing: { service: number; number: number }[];
+  /** What lies on the street to pick up. */
+  drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -508,6 +524,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   w.u8(Math.ceil(near.health));
   w.u8(Math.ceil(near.armour));
   w.u8(near.helped);
+  w.u8(near.gear.length);
+  for (const n of near.gear) w.i16(n);
   w.u16(near.car);
   w.u16(near.along);
   w.u16(near.load);
@@ -596,6 +614,12 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   list(near.missing, most * 0.61, (m) => {
     w.u8(m.service);
     w.u8(m.number);
+  });
+  list(near.drops, most * 0.65, (d) => {
+    w.u16(d.id);
+    w.u8(FINDS.indexOf(d.what));
+    spot(d.x, d.y);
+    w.i8(d.h * 10);
   });
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
@@ -706,6 +730,7 @@ export function readNear(text: string): Near {
   const r = new Reader(text);
   const [ack, cash] = [r.u32(), r.i32()];
   const [health, armour, helped] = [r.u8(), r.u8(), r.u8()];
+  const gear: Gear = Array.from({ length: r.u8() }, () => r.i16());
   const [car, along, load] = [r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
@@ -749,6 +774,11 @@ export function readNear(text: string): Near {
     return { key, mine: (bits & 128) > 0, turn: turn_, out, high };
   });
   const missing = list(() => ({ service: r.u8(), number: r.u8() }));
+  const drops = list(() => {
+    const [id, what] = [r.u16(), FINDS[r.u8()] ?? "crate"];
+    const [dx, dy] = spot();
+    return { id, what, x: dx, y: dy, h: r.i8() / 10 };
+  });
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
     const has = (bit: number) => (bits & bit) > 0;
@@ -772,8 +802,8 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
-  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing };
-  const own = { ack, money: cash, health, armour, helped, car, along, load };
+  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops };
+  const own = { ack, money: cash, health, armour, helped, gear, car, along, load };
   return { ...own, x, y, ...things };
 }
 
@@ -791,6 +821,7 @@ export interface PlayerLook {
  * - see: something to look at. `by`: who made it, and saw it already.
  * - took: small things that are gone. `at`: how many went before the first of these.
  * - blow: `by` hit another player, and what that does is for the device of who was hit.
+ * - got: somebody picked something up. What it does is for their own device.
  * - who: somebody joined, or looks different now. left: somebody is gone.
  * - city: the map as the owner's device made it, and when its clock began.
  */
@@ -798,6 +829,7 @@ export type TownEvent =
   | { k: "see"; s: Sight; by?: string; car?: number }
   | { k: "took"; at: number; keys: string[] }
   | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
+  | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
   | { k: "city"; map: string; code: string; start: number };

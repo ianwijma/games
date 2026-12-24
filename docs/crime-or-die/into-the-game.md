@@ -52,6 +52,8 @@ So the work is split.
 | `play/health.ts`      | Health and armour, what hurts how much, and being down                                              |
 | `play/arms.ts`        | Every weapon as data: how fast, how far, and what it does                                           |
 | `play/fight.ts`       | What somebody has in their hands, and on whom or what a blow lands                                  |
+| `play/shots.ts`       | The way of a bullet: straight on, until something stops it                                          |
+| `play/supplies.ts`    | What lies on the street to pick up, and who has it                                                  |
 | `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
 | `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
 | `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
@@ -102,6 +104,12 @@ So the work is split.
   was close by. It counts the blows somebody on the street took, and passes one on another player on as an event:
   the device of who was hit takes the health. A pose says what is in your hands and counts your blows, so
   everybody sees you swing.
+- **Shots** are the same reports as blows. What several bullets of one shot do to one target is one report. The
+  others draw the way of a bullet themselves, and the owner's device lets people run when the count goes up.
+- **Weapons and bullets.** Your own device counts them and says it with every pose. The town only remembers it,
+  for a reload and a save.
+- **Things to pick up.** The owner's device says what lies where and who walked over it, so two never get the
+  same one. It tells that player's device in an event, and that does what it is for. Money it counts itself.
 - **Cranes and forklifts.** Along with every pose goes where the hook hangs and what is on it. Your device
   moves both, the owner's device puts them there for everybody else. No reports, so nothing can get lost:
   what is not on the hook in the next pose is let go of, and falls. The owner's device says what it breaks.

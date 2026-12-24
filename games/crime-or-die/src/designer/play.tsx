@@ -3,16 +3,18 @@ import { type MouseEvent, memo, type PointerEvent, useEffect, useRef, useState }
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
-import { type Arm, armOf } from "../play/arms";
+import { armOf, type Gear, NONE, numberOfArm } from "../play/arms";
 import type { Dealer } from "../play/dealers";
 import { type Sign, Signpost } from "../play/signpost";
+import type { Find } from "../play/supplies";
 import { carOf } from "../play/town";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { VENDORS } from "../shops/carts";
 import { type Goods, SHOP_KINDS } from "../shops/kinds";
-import { ArmIcon, HitButton, type Strike } from "./hit";
+import { HitButton, type Strike } from "./hit";
 import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
+import { Ammo, WeaponWheel } from "./wheel";
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "special"> = {
   KeyF: "special",
@@ -70,11 +72,25 @@ interface Seen {
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
   station: boolean;
   vitals: Vitals;
-  /** What is in their hands, what they would take next, and whether there is anything to hit here. */
-  arm: Arm;
-  next: Arm;
+  /** What is in their hands, everything they have, and whether there is anything to hit here. */
+  armed: number;
+  gear: Gear;
   idle: boolean;
+  /** Bullets left in it, or null when it needs none, and how often it only clicked. */
+  left: number | null;
+  clicks: number;
+  /** What they picked up last. */
+  found: World["found"];
 }
+/** What it says when they pick something up. */
+const FOUND: Record<Find, string> = {
+  ...{ cash: "Cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
+  ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
+};
+/** Whether they have this gun already. Then the shop has nothing for them but bullets. */
+const isTheirs = (g: Goods, gear: Gear): boolean =>
+  (g.does === "pistol" || g.does === "smg" || g.does === "shotgun") &&
+  (gear[numberOfArm(g.does)] ?? NONE) >= 0;
 
 /** Who buys stolen things in the harbour. */
 const BUYERS: [Dealer, string][] = [
@@ -221,7 +237,7 @@ export function Play({
   const helps = useRef(false);
   /** Hitting, with the big button, and with the mouse: where it is, and until when they still look there. */
   const strike = useRef<Strike>({ held: false, aim: null, tapped: false });
-  const mouse = useRef({ x: 0, y: 0, down: false, until: 0 });
+  const mouse = useRef({ x: 0, y: 0, here: false, down: false, until: 0 });
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
   const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -246,13 +262,17 @@ export function Play({
       const fire = s.held || s.tapped || m.down;
       s.tapped = false;
       let { aim } = s;
-      if (m.down || performance.now() < m.until) {
+      // With a gun they always look at the mouse, otherwise only when they hit.
+      const exact =
+        m.here && (m.down || Boolean(world.fight.arm.gun) || performance.now() < m.until);
+      if (exact) {
         const [x, y] = view.toScreen(world.hero.x, world.hero.y);
         aim = Math.atan2(m.y - y, m.x - x);
       }
       return {
         fire,
         aim,
+        exact,
         toward: t ? Math.atan2(t.dy, t.dx) : 0,
         push,
         gas: keys.has("up") ? 1 : 0,
@@ -297,9 +317,12 @@ export function Play({
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
         vitals: vitalsOf(world),
-        arm: world.fight.arm,
-        next: armOf(world.fight.next),
+        armed: world.fight.armed,
+        gear: world.fight.gear,
         idle: !world.fight.ready,
+        left: world.fight.left,
+        clicks: world.fight.clicks,
+        found: world.found,
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
@@ -315,7 +338,7 @@ export function Play({
         else world.use();
       } else if (e.code === "KeyX" && !e.repeat) world.giveUp();
       else if (e.code === "KeyQ" && !e.repeat) {
-        world.takeWheel() || world.drop() || world.fight.take(world.fight.next);
+        world.takeWheel() || world.drop() || world.fight.take(world.fight.last);
       } else if (e.code === "KeyR" && !e.repeat) world.sell();
       else if (number && !e.repeat) {
         // At a till they buy, anywhere else they take something in their hands.
@@ -400,7 +423,7 @@ export function Play({
     const { current: m } = mouse;
     // For a moment after a blow they still look that way.
     if (down || m.down) m.until = performance.now() + LOOKS;
-    Object.assign(m, { x: e.clientX - area.left, y: e.clientY - area.top, down });
+    Object.assign(m, { x: e.clientX - area.left, y: e.clientY - area.top, here: true, down });
   };
   const end = (id: number) => {
     mouse.current.down = false;
@@ -450,6 +473,8 @@ export function Play({
             strike.current.tapped = true;
             return;
           }
+          // A finger: whatever mouse there was does not count any more.
+          mouse.current.here = false;
           const { points: all } = pinch.current;
           all.set(e.pointerId, [e.clientX, e.clientY]);
           if (all.size === 2) {
@@ -509,15 +534,24 @@ export function Play({
           <span>{seen.sign.under}</span>
         </p>
       )}
+      {seen?.found && (
+        <p className="cod-play-found" key={`found ${seen.found.times}`} role="status">
+          + {FOUND[seen.found.what]}
+        </p>
+      )}
       {seen && seen.goods.length > 0 && (
         <ul className="cod-play-goods" aria-label="For sale">
           {seen.goods.map((g, i) => (
             <li key={g.name}>
-              <button type="button" disabled={g.price > seen.score} onClick={() => world?.buy(i)}>
+              <button
+                type="button"
+                disabled={g.price > seen.score || isTheirs(g, seen.gear)}
+                onClick={() => world?.buy(i)}
+              >
                 <span>
                   {!fingers && <kbd>{i + 1}</kbd>} {g.name}
                 </span>{" "}
-                {g.does !== "floor" && <b>${g.price}</b>}
+                {g.does !== "floor" && <b>{isTheirs(g, seen.gear) ? "Yours" : `$${g.price}`}</b>}
               </button>
             </li>
           ))}
@@ -600,41 +634,47 @@ export function Play({
             <kbd>Space</kbd> Climb
           </button>
         )}
-        {walks && seen.next !== seen.arm && (
-          <button
-            type="button"
-            className="cod-play-swap"
-            aria-label={`Take the ${seen.next.label.toLowerCase()}`}
-            onClick={() => world?.fight.take(world.fight.next)}
-          >
-            <ArmIcon id={seen.next.id} />
-            {!fingers && <kbd>Q</kbd>}
-          </button>
-        )}
-        {fingers && walks && !patient && !seen.fence && (
-          <HitButton arm={seen.arm} idle={seen.idle} strike={strike.current} />
-        )}
-        {other && (
-          // Another job is another button, so a thumb that is still down does not run on.
-          <button
-            type="button"
-            key={patient ? "help" : "main"}
-            className="cod-play-main"
-            data-help={patient !== null || undefined}
-            {...hold(patient ? helps : hand)}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              if (patient) helps.current = true;
-              // Before a fence it climbs, and does not run on as well.
-              else if (!world?.climbOver()) hand.current = true;
-            }}
-          >
-            {patient && <i style={{ scale: `1 ${vitals.helped}` }} />}
-            <span>
-              {patient ? "Hold to help" : inCar ? "Hand­brake" : seen?.working ? "Lower" : "Climb"}
-            </span>
-          </button>
-        )}
+        {/* These stay together, so whatever comes up beside them never moves them from under a thumb. */}
+        <div className="cod-play-thumb">
+          {walks && (
+            <div className="cod-play-hands">
+              {(!fingers || seen.left !== null) && (
+                <Ammo armed={seen.armed} left={seen.left} clicks={seen.clicks} />
+              )}
+              <WeaponWheel
+                armed={seen.armed}
+                gear={seen.gear}
+                keys={!fingers}
+                take={(n) => world?.fight.take(n)}
+                last={() => world?.fight.take(world.fight.last)}
+              />
+            </div>
+          )}
+          {fingers && walks && !patient && !seen.fence && (
+            <HitButton arm={armOf(seen.armed)} idle={seen.idle} strike={strike.current} />
+          )}
+          {other && (
+            // Another job is another button, so a thumb that is still down does not run on.
+            <button
+              type="button"
+              key={patient ? "help" : "main"}
+              className="cod-play-main"
+              data-help={patient !== null || undefined}
+              {...hold(patient ? helps : hand)}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                if (patient) helps.current = true;
+                // Before a fence it climbs, and does not run on as well.
+                else if (!world?.climbOver()) hand.current = true;
+              }}
+            >
+              {patient && <i style={{ scale: `1 ${vitals.helped}` }} />}
+              <span>
+                {patient ? "Hold to help" : inCar ? "Hand­brake" : seen?.working ? "Lower" : "Climb"}
+              </span>
+            </button>
+          )}
+        </div>
       </footer>
     </section>
   );

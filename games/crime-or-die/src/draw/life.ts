@@ -88,6 +88,8 @@ export class Life {
   gone: ReadonlySet<string> | null = null;
   /** How much light the lamps give, from 0 at noon to 1 at night. */
   dark = 1;
+  /** Whoever looks does not want flashes. */
+  calm = false;
   constructor(terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));

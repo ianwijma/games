@@ -1,21 +1,35 @@
 /**
- * What somebody hits with, as data: how fast, how far, and what it does. The first guess of every number, to be
- * tuned by playing. See docs/crime-or-die/weapons.md. No screen.
+ * What somebody hits or shoots with, as data: how fast, how far, and what it does. The first guess of every
+ * number, to be tuned by playing. See docs/crime-or-die/weapons.md. No screen.
  */
+export type ArmId = "fists" | "bat" | "pistol" | "smg" | "shotgun";
+
+/** What only something that shoots has. */
+export interface Gun {
+  /** Bullets that one shot sends off, and how far to each side they can go, in radians. */
+  pellets: number;
+  spread: number;
+  /** Bullets that come with it and out of a box, and the most somebody can carry. */
+  box: number;
+  most: number;
+}
 export interface Arm {
-  id: "fists" | "bat";
+  id: ArmId;
   label: string;
   /** What the button says. */
   verb: string;
   /** Seconds from one blow to the next, and from the button until it lands. */
   every: number;
   lands: number;
-  /** Metres from the middle of who hits, and how far to each side, in radians. */
+  /**
+   * Metres from the middle of who hits, and how far to each side, in radians. For a gun that is how far a thumb
+   * can be off and still hit somebody.
+   */
   reach: number;
   wide: number;
   /** How many people one blow takes. */
   most: number;
-  /** What it does to somebody on the street, who goes down at 100. */
+  /** What it does to somebody on the street, who goes down at 100. For a gun: every bullet. */
   people: number;
   /** To another player, of the 100 they have, and to a car, of 100 too. */
   player: number;
@@ -24,6 +38,7 @@ export interface Arm {
   push: number;
   /** Things on the street, wooden fences and food carts break. */
   breaks: boolean;
+  gun?: Gun;
 }
 
 /** A new one goes at the end: they go over the wire by their number. */
@@ -39,12 +54,38 @@ export const ARMS: readonly Arm[] = [
     ...{ every: 0.6, lands: 0.2, reach: 1.9, wide: 1.25, most: 3 },
     ...{ people: 100, player: 20, car: 7, push: 9, breaks: true },
   },
+  {
+    ...{ id: "pistol", label: "Pistol", verb: "Shoot" },
+    ...{ every: 0.28, lands: 0, reach: 26, wide: 0.14, most: 1 },
+    ...{ people: 50, player: 14, car: 6, push: 6, breaks: true },
+    gun: { pellets: 1, spread: 0.02, box: 48, most: 240 },
+  },
+  {
+    ...{ id: "smg", label: "SMG", verb: "Shoot" },
+    ...{ every: 0.09, lands: 0, reach: 22, wide: 0.14, most: 1 },
+    ...{ people: 34, player: 6, car: 2.5, push: 5.5, breaks: true },
+    gun: { pellets: 1, spread: 0.08, box: 90, most: 450 },
+  },
+  {
+    ...{ id: "shotgun", label: "Shotgun", verb: "Shoot" },
+    ...{ every: 0.85, lands: 0, reach: 13, wide: 0.1, most: 1 },
+    ...{ people: 40, player: 9, car: 5, push: 11, breaks: true },
+    gun: { pellets: 7, spread: 0.17, box: 16, most: 80 },
+  },
 ];
 export const FISTS = ARMS[0] as Arm;
 export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
+export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);
 /** What you have from the start (row 54). */
 export const OWN = [0, 1] as const;
 /** Seconds after a blow in which the next one still counts with it. */
 export const DAZED = 0.5;
 /** From this much on another player falls over. */
 export const FLOORS = 15;
+/** Metres round a shot in which people run away. */
+export const LOUD = 16;
+
+/** Everything somebody has: for every weapon its bullets, and `NONE` when it is not theirs. */
+export type Gear = readonly number[];
+export const NONE = -1;
+export const START: Gear = ARMS.map((_, n) => ((OWN as readonly number[]).includes(n) ? 0 : NONE));

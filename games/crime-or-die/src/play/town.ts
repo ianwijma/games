@@ -41,7 +41,7 @@ import type { Walker } from "../traffic/people";
 import { BODY_OF, planesAt } from "../traffic/planes";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
-import { DAZED } from "./arms";
+import { DAZED, LOUD } from "./arms";
 import { Dealers, type Pad } from "./dealers";
 import { Ground } from "./ground";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
@@ -57,6 +57,7 @@ import {
   type Wall,
 } from "./nearby";
 import { farmer, ridersOf } from "./riders";
+import { type Drop, Supplies } from "./supplies";
 
 export interface Loose extends Car {
   /** Its own number, for who hears about it from somewhere else. */
@@ -155,6 +156,8 @@ export interface Guest {
   /** Their own car hits something, so hard in metres per second. */
   bumped(hard: number): void;
   earned(much: number): void;
+  /** They walk over something. True when they can use it, and then it is theirs. */
+  takes(drop: Drop): boolean;
 }
 
 /** Something that burns: a tree, or what is left of a car. */
@@ -240,6 +243,8 @@ export class Town {
   readonly ground: Ground;
   readonly floors: Floors;
   readonly dealers: Dealers;
+  /** What lies on the street to pick up. */
+  readonly supplies: Supplies;
   readonly guests: Guest[] = [];
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
@@ -258,6 +263,7 @@ export class Town {
     this.ground = new Ground(flow);
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
+    this.supplies = new Supplies(this);
   }
 
   // --- Who is here ---
@@ -746,6 +752,7 @@ export class Town {
   /** After everybody moved: one step of `STEP` seconds for everything else. */
   step() {
     this.trade();
+    this.supplies.step();
     for (const c of [...this.loose]) if (!this.driverOf(c) && !this.isHeld(c)) this.roll(c);
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
@@ -1003,6 +1010,14 @@ export class Town {
     car.damage = Math.min(100, car.damage + much);
     car.by = by;
     if (much >= 3) this.flash("glass", car.x, car.y);
+  }
+  private banged = Number.NEGATIVE_INFINITY;
+  /** Somebody shoots here. Whoever hears it runs. */
+  bang(x: number, y: number) {
+    // A whole burst is one fright.
+    if (this.now - this.banged < 0.25) return;
+    this.banged = this.now;
+    this.flow.people.alarm(x, y, LOUD);
   }
   /** A blow hits another player. Their own device knows what that does to them. */
   strike(_friend: string, _much: number, _vx: number, _vy: number) {}

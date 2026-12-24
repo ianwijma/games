@@ -219,6 +219,6 @@ describe("each other", () => {
   test("you only take what you have", () => {
     expect(at(0).fight.take(BAT)).toBe(true);
     expect(at(0).fight.take(99)).toBe(false);
-    expect(at(0).fight.next).toBe(FISTS);
+    expect(at(0).fight.last).toBe(FISTS);
   });
 });

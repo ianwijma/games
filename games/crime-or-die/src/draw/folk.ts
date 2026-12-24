@@ -2,8 +2,9 @@
  * What people look like from above: shoulders, a head with hair or a hat, and what they carry. Boxes, so
  * arms and legs really move and somebody who flies through the air turns over.
  */
-import { ARMS } from "../play/arms";
+import { ARMS, type ArmId } from "../play/arms";
 import type { Look } from "../traffic/folk";
+import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BAT = ARMS.findIndex((a) => a.id === "bat");
@@ -216,6 +217,23 @@ function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
   }
 }
 
+/** Both hands on a gun, straight ahead. It jumps back with every shot. */
+function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
+  const w = 0.5 * l.size;
+  const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
+  const back = blow ? 0.13 * Math.max(0, 1 - blow.part * 2.2) : 0;
+  const long = id !== "pistol";
+  // A long one lies against the shoulder, with one hand further along it.
+  const [near, far] = long ? [0.22 - back, 0.56 - back] : [0.46 - back, 0.46 - back];
+  const b = long ? 0.14 : 0;
+  o.beam([0, w * 0.95, 1.24], [near, b + 0.05, 1.16], 0.17, sleeve);
+  o.beam([0, -w * 0.95, 1.24], [far, b - 0.05, 1.16], 0.17, sleeve);
+  for (const a of long ? [near, far] : [near]) {
+    o.box([a - 0.09, a + 0.09], [b - 0.11, b + 0.11], [1.06, 1.22], skin);
+  }
+  drawGun(o, id, long ? 0.14 - back : near + 0.02, b, 1.2);
+}
+
 export function figure(
   o: Solids,
   l: Look,
@@ -240,7 +258,9 @@ export function figure(
   }
   // Shoulders, and arms that swing against the legs.
   o.box([-0.19, 0.19], [-w, w], [0.8, 1.42], top);
-  if (p.arm === BAT) batter(o, l, p.blow ?? null, swing);
+  const gun = p.arm === undefined ? undefined : GUNS.get(p.arm);
+  if (gun) gunner(o, l, gun, p.blow ?? null);
+  else if (p.arm === BAT) batter(o, l, p.blow ?? null, swing);
   else if (p.blow) boxer(o, l, p.blow);
   else if (!p.plain) {
     const arm = p.state === "hands" ? null : swing * (run ? 0.3 : 0.17);

@@ -8,6 +8,7 @@ import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
+import { drawAim, drawFinds, drawShots } from "./arms";
 import { drawBlast, FIRE } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { type Blow, drawPerson, type Pose } from "./folk";
@@ -278,6 +279,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
     if (e.kind === "blast") drawBlast(life, flow, e, world.now, share, hero);
     else small(s, e, world.now);
   }
+  drawFinds(life, flow, world, clock);
+  drawShots(life, flow, world);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
   if (carOf(hero)) return;
   const { run } = world.machines;
@@ -336,6 +339,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const own: Pose = { ...pose, z, clock, state, arm: hero.swims ? 0 : armed, blow: hits };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
+  drawAim(life, flow, world);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
 }
 

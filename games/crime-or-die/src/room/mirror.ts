@@ -187,6 +187,7 @@ const STRANGER: Guest = {
   blasted() {},
   bumped() {},
   earned() {},
+  takes: () => false,
 };
 
 export class Mirror extends Town {
@@ -316,7 +317,9 @@ export class Mirror extends Town {
     };
     // As long as it is not known which town listens, the numbers can be wrong. Then they wait here.
     const r = this.fresh ? [] : this.reports;
-    const own = { p: pose, w: wheels, k: this.rig(me), want: false };
+    // Before the town said what they had, this page would only take it away from them.
+    const g = this.arrives ? null : me.fight.gear;
+    const own = { p: pose, w: wheels, k: this.rig(me), g, want: false };
     return packControls({ ...own, see, n: this.first, r });
   }
   /** The crane they work, and what they lifted. */
@@ -359,7 +362,7 @@ export class Mirror extends Town {
         if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
       }
       // A reload does not make anybody better.
-      if (this.arrives) me?.comeBack(near.health, near.armour);
+      if (this.arrives) me?.comeBack(near.health, near.armour, near.gear);
       this.returns = this.arrives;
       this.arrives = false;
       this.helped = near.helped;
@@ -400,6 +403,8 @@ export class Mirror extends Town {
     this.lifted(t, near);
     this.hangers(near.trailers);
     this.burning(near.fires);
+    const { all } = this.supplies;
+    all.splice(0, all.length, ...near.drops.map((d) => ({ ...d, much: 0, from: "" })));
     this.whose(near);
     this.seated(near);
   }
@@ -690,6 +695,7 @@ export class Mirror extends Town {
       return;
     }
     if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy);
+    if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
     const { me } = this;
     super.show(e.s);
@@ -985,6 +991,8 @@ export class Mirror extends Town {
     super.dent(car, much, vx, vy, by);
     this.send(["dent", this.refTo(car), much, vx, vy]);
   }
+  /** The town counts the shots of everybody, and lets people run. */
+  override bang(_x: number, _y: number) {}
   override strike(friend: string, much: number, vx: number, vy: number) {
     this.send(["strike", friend, much, vx, vy]);
   }

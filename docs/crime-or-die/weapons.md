@@ -10,8 +10,8 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | --- | ---------------- | --------------------------------------------------------------------------------------------------------------- | ----- |
 | 5A  | Health           | A bar. What throws you now also hurts. Downed, a friend helps you up, or you come back at the hospital          | Built |
 | 5B  | Fists and a bat  | The aim stick on a phone and the mouse on a desktop. People, cars and fences take the blows                     | Built |
-| 5C  | Guns             | Pistol, SMG and shotgun, the weapon wheel, ammo, buying them in the gun shop, and things to pick up             | Next  |
-| 5D  | Fire and rockets | Molotov and grenade, flamethrower and rocket launcher, with the explosions and fire that are there already      |       |
+| 5C  | Guns             | Pistol, SMG and shotgun, the weapon wheel, ammo, buying them in the gun shop, and things to pick up             | Built |
+| 5D  | Fire and rockets | Molotov and grenade, flamethrower and rocket launcher, with the explosions and fire that are there already      | Next  |
 | 5E  | From the car     | Who rides along shoots out of the window, the driver only when alone. Friendly fire, on or off during the round |       |
 
 ## What is decided already
@@ -63,8 +63,9 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
   are and how far.
 - **Two who help at once** both count, and you get up once.
 - **A reload** makes nobody better: the town remembers how you were, and a save does too.
-- The cash that falls where a friend knocked you down (rows 93, 108) comes with the pickups in 5C. Until then it
-  goes with you to the hospital, and is gone.
+- **A friend knocked you down** with a blow or a bullet: your cash lies there at once, for anybody (rows 93, 108).
+  You can grab it back when you are up again in time. Anything else that gets you down only costs you the cash
+  when you go to the hospital.
 
 ## Fists and the bat, as built
 
@@ -83,7 +84,7 @@ The numbers are a first guess too, together in `play/arms.ts`. What a blow does 
 | On        | Hit                                            | Aim                    | Take the other one     |
 | --------- | ---------------------------------------------- | ---------------------- | ---------------------- |
 | A phone   | Tap the red button, or hold it to keep hitting | Push the button a way  | The small button by it |
-| A desktop | The left mouse button                          | Where the mouse points | Q, 1 or 2              |
+| A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 5           |
 
 - **Without aiming** a blow goes to who stands closest in front of you.
 - **Who takes a blow** and stays up is dazed for half a second, and then runs. Who is close runs too. Left alone
@@ -91,6 +92,51 @@ The numbers are a first guess too, together in `play/arms.ts`. What a blow does 
 - **Somebody in between** catches it: a car behind them gets nothing.
 - **Running** has no button any more. Push the stick to the edge.
 - **Shop windows** do not break yet.
+
+## Guns, as built
+
+Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`.
+
+|                     | Pistol    | SMG                 | Shotgun            |
+| ------------------- | --------- | ------------------- | ------------------ |
+| In the gun shop     | $400      | $1200               | $900               |
+| Shots a second      | 3.6       | 11                  | 1.2                |
+| Reaches             | 26 m      | 22 m                | 13 m               |
+| Bullets in a box    | 48        | 90                  | 16                 |
+| The most you carry  | 240       | 450                 | 80                 |
+| Somebody passing by | Two shots | Three bullets       | One shot, close by |
+| Another player      | 14 of 100 | 6 of 100 a bullet   | Up to 63 of 100    |
+| A car               | 6 of 100  | 2.5 of 100 a bullet | Up to 35 of 100    |
+
+- **On a phone** pushing the red button aims, with dots on the street that turn red on somebody. Past the ring it
+  shoots (row 147). A tap is one shot at whoever is in front of you. A thumb that is a little off still hits.
+- **On a desktop** you look at the mouse with a gun in your hands, and nothing helps you aim.
+- **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
+- **Whoever hears a shot runs**, up to 16 metres away.
+- **The weapon wheel** opens when you swipe up on the button with the dots. Slide on to a weapon and lift your
+  thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142).
+- **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
+- **Guns and bullets stay yours**, also after the hospital and after a reload.
+
+## Things to pick up, as built
+
+They lie on the pavement, in about half of all parts of 80 by 80 metres, and always in the same places. Three
+minutes after somebody took one there is a new one. It is all in `play/supplies.ts`.
+
+| What            | How often | What it does                 |
+| --------------- | --------- | ---------------------------- |
+| Bullets         | 30%       | A box for every gun you have |
+| First aid       | 26%       | 40 health                    |
+| A crate of cash | 16%       | $50 to $200                  |
+| Armour          | 12%       | Full armour                  |
+| A pistol        | 8%        | Yours, with a box of bullets |
+| A shotgun       | 4%        | The same                     |
+| An SMG          | 4%        | The same                     |
+
+- **Walk over it** and it is yours. What you cannot use stays there.
+- **No guns within 200 metres of where everybody begins**, or nobody would ever buy one.
+- **A reload brings nothing back:** a save knows what was taken.
+- **Guns for today only** (row 68) come with the day. Until then you keep what you find.
 
 ## Right after this chunk: the screen
 

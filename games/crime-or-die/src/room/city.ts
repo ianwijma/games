@@ -13,8 +13,11 @@ import { Rides } from "../draw/rides";
 import { type Box, hang, STEP } from "../drive/car";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
+import { ARMS, armOf, type Gear, NONE, numberOfArm, START } from "../play/arms";
+import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import type { Nearby } from "../play/nearby";
+import type { Drop } from "../play/supplies";
 import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
@@ -60,6 +63,10 @@ const SEAT = 6;
 const SILENT = 1;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
+/** Seconds after a blow of a friend in which it is their fault that somebody goes down. */
+const BLAMED = 4;
+/** How many things that lie on the street somebody hears of. */
+const MOST_DROPS = 12;
 /** Somebody like this lies on the ground, or will in a moment. */
 const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
@@ -114,14 +121,19 @@ class Visitor implements Guest {
   health: number;
   armour: number;
   helped = 0;
+  /** What they have to hit and shoot with, as their device last said. */
+  gear: Gear;
+  /** When a friend hit them last, on the clock of the town. */
+  beaten = Number.NEGATIVE_INFINITY;
 
   constructor(
     readonly id: string,
-    town: Town,
+    private readonly town: OpenTown,
     at: Kept,
   ) {
     this.near = town.stands.watch();
     [this.money, this.health, this.armour] = [at.money, at.health, at.armour];
+    this.gear = at.gear;
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
     const free = { car: null, rides: null, flails: false };
     this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
@@ -142,6 +154,20 @@ class Visitor implements Guest {
   }
   earned(much: number) {
     this.money += much;
+  }
+  /** Two can walk over it at once, so the town says who has it. What it does is for their own device. */
+  takes({ what }: Drop): boolean {
+    const { health, armour, gear, pose, town, id } = this;
+    if (!pose || health <= 0) return false;
+    if (what === "health" && health >= FULL) return false;
+    if (what === "armour" && armour >= FULL) return false;
+    if (what === "bullets" && !needsBullets(gear)) return false;
+    if (what === "pistol" || what === "smg" || what === "shotgun") {
+      const number = numberOfArm(what);
+      if ((gear[number] ?? NONE) >= (armOf(number).gun?.most ?? 0)) return false;
+    }
+    town.events.push({ k: "got", to: id, what });
+    return true;
   }
 }
 
@@ -205,6 +231,7 @@ export class LiveCity {
     this.town = new OpenTown(this.flow, (o) => this.handleOf(o));
     this.town.stands.took = (name, x, y) => this.log.push([name, x, y]);
     this.home = this.start();
+    this.town.supplies.home = this.home;
   }
 
   /** A number for something that moves, the same for as long as it is there. */
@@ -238,7 +265,8 @@ export class LiveCity {
     const n = this.guests.size;
     const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
     const spot = this.town.ground.pavement(this.home.x + beside, this.home.y + beside);
-    const fresh = { ...spot, money: POCKET, car: 0, along: 0, health: FULL, armour: 0 };
+    const whole = { health: FULL, armour: 0, gear: START };
+    const fresh = { ...spot, money: POCKET, car: 0, along: 0, ...whole };
     const visitor = new Visitor(id, this.town, kept ?? fresh);
     this.guests.set(id, visitor);
     this.town.guests.push(visitor);
@@ -270,8 +298,8 @@ export class LiveCity {
   keep(v: Visitor): Kept {
     const { car, rides } = v.hero;
     const { x, y } = rides ?? v.hero;
-    const { money, health, armour } = v;
-    const own = { money, health: cm(health), armour: cm(armour) };
+    const { money, health, armour, gear } = v;
+    const own = { money, health: cm(health), armour: cm(armour), gear };
     return { x: cm(x), y: cm(y), ...own, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
@@ -292,11 +320,17 @@ export class LiveCity {
       }),
       traffic: this.flow.away(),
       yards: [...this.flow.works.taken],
+      cash: town.supplies.all
+        .filter((d) => d.what === "cash")
+        .map(({ x, y, h, much }) => ({ x: cm(x), y: cm(y), h: cm(h), much })),
+      found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
     };
   }
   /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards }: SavedWorld) {
+  load({ log, kept, cars, trailers, traffic, yards, cash, found }: SavedWorld) {
     const { town, flow } = this;
+    town.supplies.keepAway(found);
+    for (const { x, y, h, much } of cash) town.supplies.drop("cash", x, y, h, much);
     for (const [name, x, y] of log) town.stands.gone(name, x, y);
     // Now they count as taken at this moment. When it really was says when a new one comes.
     for (const [name, when] of yards) flow.works.taken.set(name, when);
@@ -377,9 +411,17 @@ export class LiveCity {
       this.hear(v, r);
       this.town.by = null;
     });
-    const { p, w } = c;
+    const { p, w, g } = c;
+    if (g) v.gear = g;
     if (!p) return;
+    if (v.pose && v.pose.blows !== p.blows && armOf(p.arm).gun) this.town.bang(p.x, p.y);
+    const fell = p.state === "down" && v.pose?.state !== "down";
     v.pose = p;
+    // A friend did it, so what they had on them lies there, for anybody (rows 93 and 108).
+    if (fell && v.money > 0 && this.town.now - v.beaten < BLAMED) {
+      this.town.supplies.drop("cash", p.x, p.y, p.h, v.money);
+      v.money = 0;
+    }
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     [v.health, v.armour] = [p.health, p.armour];
     const { hero } = v;
@@ -599,7 +641,8 @@ export class LiveCity {
       }
       case "punch": {
         const w = this.walker(v, r[1]);
-        if (w && Math.hypot(w.x - hero.x, w.y - hero.y) < LUNGE) town.punch(w, r[2], r[3], r[4], v);
+        if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > this.reachOf(v)) return;
+        town.punch(w, r[2], r[3], r[4], v);
         return;
       }
       case "dent": {
@@ -610,11 +653,18 @@ export class LiveCity {
       case "strike": {
         const [, to, much, vx, vy] = r;
         const o = this.guests.get(to);
-        if (!o || o === v || Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > LUNGE) return;
+        if (!o || o === v) return;
+        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
+        o.beaten = town.now;
         town.events.push({ k: "blow", to, by: v.id, much, vx, vy });
         town.flash("shout", o.hero.x, o.hero.y);
       }
     }
+  }
+  /** Metres from somebody to what they can hit. They can have changed hands since, so the furthest counts. */
+  private reachOf(v: Visitor): number {
+    const own = ARMS.filter((_, n) => (v.gear[n] ?? NONE) >= 0);
+    return LUNGE + Math.max(0, ...own.map((a) => a.reach));
   }
   /** Hears who changed their clothes. */
   dressed:
@@ -727,6 +777,7 @@ export class LiveCity {
       health: v.health,
       armour: v.armour,
       helped: v.helped,
+      gear: v.gear,
       car: car?.id ?? 0,
       along: rides?.id ?? 0,
       load: load?.id ?? 0,
@@ -745,6 +796,7 @@ export class LiveCity {
         return [{ key, mine: rig === v.rig, turn, out, high }];
       }),
       missing: flow.stolen(),
+      drops: closest(town.supplies.all, 4, MOST_DROPS),
     };
   }
 

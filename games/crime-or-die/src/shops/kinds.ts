@@ -219,12 +219,16 @@ export interface Fixture {
 
 /**
  * `snack` and `cure`: better health, see `play/health.ts`. `vest`: armour. `room`: the key of a hotel room.
- * `floor`: the lift goes there.
+ * `floor`: the lift goes there. `pistol`, `smg`, `shotgun` and `bullets`: see `play/arms.ts`.
  */
 export type Effect =
   | "snack"
   | "cure"
   | "vest"
+  | "pistol"
+  | "smg"
+  | "shotgun"
+  | "bullets"
   | "hair"
   | "clothes"
   | "shoes"
@@ -339,9 +343,10 @@ const OWN: ShopKind[] = [
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
     goods: [
-      item("Pistol", 400),
-      item("Shotgun", 900),
-      item("Box of bullets", 60),
+      item("Pistol", 400, "pistol"),
+      item("Shotgun", 900, "shotgun"),
+      item("SMG", 1200, "smg"),
+      item("Box of bullets", 60, "bullets"),
       item("Vest", 350, "vest"),
     ],
   },

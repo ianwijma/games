@@ -1,0 +1,371 @@
+/** Guns and what lies on the street: the way of a bullet, what it does, and who picks up what. */
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { Box } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { ARMS, armOf, NONE, numberOfArm } from "../play/arms";
+import { FULL } from "../play/health";
+import { boxAhead, roundAhead, trace } from "../play/shots";
+import { type Drop, FIRST_AID, Supplies } from "../play/supplies";
+import { testSpot } from "../play/testspot";
+import { FOLK, type Kind, lookOf } from "../traffic/folk";
+import type { Walker } from "../traffic/people";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+// Hardly anybody on the street. With nobody at all the people do not even move.
+const settings = {
+  ...defaults(),
+  ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
+};
+const city: City = makeCity(settings);
+const HERE = testSpot(city);
+const [PISTOL, SMG, SHOTGUN] = [numberOfArm("pistol"), numberOfArm("smg"), numberOfArm("shotgun")];
+const boxOf = (number: number) => armOf(number).gun?.box ?? 0;
+let room: TestRoom;
+let pages: Page[];
+const at = (n: number) => (pages[n] as Page).me;
+const inTown = (n: number) => {
+  const v = room.live.guests.get(`p${n}`);
+  if (!v) throw new Error(`p${n} is not here`);
+  return v;
+};
+beforeEach(() => {
+  room = new TestRoom(city, settings, 2);
+  pages = room.pages as Page[];
+  room.live.guests.forEach((v) => {
+    Object.assign(v.hero, { x: HERE.x, y: HERE.y });
+  });
+  room.run(1);
+  // The second one stands well out of the way.
+  put(0, 0);
+  put(1, -8);
+  room.run(0.5);
+});
+/** On the road, so many metres to the east, looking that way. */
+function put(n: number, x: number, y = 0) {
+  const still = { y: HERE.y + y, h: 0, z: 0, vz: 0, vx: 0, vy: 0, down: 0, v: 0, dx: 1, dy: 0 };
+  Object.assign(at(n).hero, { x: HERE.x + x, ...still });
+}
+/** Holds the button for so many seconds. */
+function shoot(n: number, seconds: number, aim: number | null = null) {
+  (pages[n] as Page).wish = { fire: true, aim };
+  room.run(seconds);
+  (pages[n] as Page).wish = {};
+}
+/** Somebody who stands there and waits, so many metres to the east. */
+function bystander(x: number, y = 0): Walker {
+  const { people } = room.live.flow;
+  const kind = FOLK.find((k) => k.name === "walker") as Kind;
+  const w = people.join(HERE.x + x, HERE.y + y, lookOf(kind, 7919), 77);
+  if (!w) throw new Error("No room for anybody here");
+  Object.assign(w, { state: "stand", left: 60, x: HERE.x + x, y: HERE.y + y });
+  room.run(0.4);
+  return w;
+}
+/** A car across the road, so many metres to the east. */
+function carAt(x: number) {
+  const { town } = room.live;
+  const colour = [200, 60, 60] as [number, number, number];
+  const car = town.free(vehicleOf("merrow"), colour, 0.4, HERE.x + x, HERE.y, Math.PI / 2);
+  car.driven = false;
+  room.run(0.6);
+  return car;
+}
+
+describe("the way of a bullet", () => {
+  const box = { x: 10, y: 0, dir: 0, long: 4, wide: 2 } as Box;
+  test("it stops at the side of a box, also when that is turned", () => {
+    expect(boxAhead(box, 0, 0, 1, 0)).toBeCloseTo(8);
+    expect(boxAhead({ ...box, dir: Math.PI / 2 }, 0, 0, 1, 0)).toBeCloseTo(9);
+    expect(boxAhead(box, 0, 0, -1, 0)).toBeNull();
+    expect(boxAhead(box, 0, 1.5, 1, 0)).toBeNull();
+    expect(boxAhead(box, 10, -5, 0, 1)).toBeCloseTo(4);
+  });
+  test("and at somebody, but not behind it", () => {
+    expect(roundAhead({ x: 5, y: 0 }, 0.5, 0, 0, 1, 0)).toBeCloseTo(4.5);
+    expect(roundAhead({ x: 5, y: 0.6 }, 0.5, 0, 0, 1, 0)).toBeNull();
+    expect(roundAhead({ x: -5, y: 0 }, 0.5, 0, 0, 1, 0)).toBeNull();
+  });
+  test("a house is in the way", () => {
+    const me = at(0);
+    const wall = me.near.walls.find((w) => w.h === undefined && w.long > 6 && w.wide > 6);
+    if (!wall) throw new Error("No house here");
+    const { x, y } = me.hero;
+    const dir = Math.atan2(wall.y - y, wall.x - x);
+    const stop = trace(me, { x, y, h: 0, dir }, 100, []);
+    expect(stop.far).toBeLessThan(Math.hypot(wall.x - x, wall.y - y));
+  });
+});
+
+describe("shooting", () => {
+  test("a pistol comes with bullets, in your hands, and the town knows", () => {
+    expect(at(0).fight.has(PISTOL)).toBe(false);
+    expect(at(0).fight.take(PISTOL)).toBe(false);
+    at(0).finds("pistol");
+    expect(at(0).fight.armed).toBe(PISTOL);
+    expect(at(0).fight.left).toBe(boxOf(PISTOL));
+    room.run(0.2);
+    expect(inTown(0).gear[PISTOL]).toBe(boxOf(PISTOL));
+    // Another one is a box of bullets, and does not change hands.
+    at(0).fight.take(0);
+    at(0).finds("pistol");
+    expect(at(0).fight.armed).toBe(0);
+    expect(at(0).fight.gear[PISTOL]).toBe(2 * boxOf(PISTOL));
+  });
+
+  test("two shots of a pistol knock somebody over from far away, and it pays", () => {
+    const w = bystander(9);
+    const before = inTown(0).money;
+    at(0).finds("pistol");
+    room.run(0.3);
+    shoot(0, 0.1, 0);
+    room.run(0.2);
+    expect(w.bruises).toBe(ARMS[PISTOL]?.people);
+    shoot(0, 0.1, 0);
+    // They ran, so this one may have gone past.
+    for (let k = 0; k < 6 && w.state !== "lie" && w.state !== "fly"; k++) {
+      Object.assign(w, { state: "stand", left: 60, x: HERE.x + 9, y: HERE.y });
+      room.run(0.35);
+      shoot(0, 0.05, 0);
+      room.run(0.2);
+    }
+    expect(["fly", "lie"]).toContain(w.state);
+    expect(w.hurt).toBe(true);
+    expect(inTown(0).money).toBeGreaterThan(before);
+    expect(at(0).fight.left).toBeLessThan(boxOf(PISTOL));
+  });
+
+  test("a thumb that is a little off still hits, and a mouse does not", () => {
+    const w = bystander(9);
+    at(0).finds("pistol");
+    room.run(0.3);
+    (pages[0] as Page).wish = { fire: true, aim: 0.11, exact: true };
+    room.run(0.1);
+    (pages[0] as Page).wish = {};
+    room.run(0.3);
+    expect(w.bruises).toBe(0);
+    Object.assign(w, { state: "stand", left: 60, x: HERE.x + 9, y: HERE.y });
+    room.run(0.3);
+    shoot(0, 0.1, 0.11);
+    room.run(0.2);
+    expect(w.bruises).toBeGreaterThan(0);
+  });
+
+  test("whoever hears it runs, also when nobody is hit", () => {
+    const w = bystander(3, 5);
+    at(0).finds("smg");
+    room.run(0.3);
+    const { left } = at(0).fight;
+    shoot(0, 1, -Math.PI / 2);
+    room.run(0.3);
+    expect(w.bruises).toBe(0);
+    expect(Math.hypot(w.x - HERE.x - 3, w.y - HERE.y - 5)).toBeGreaterThan(1);
+    // Eleven a second, give or take one.
+    const shot = (left ?? 0) - (at(0).fight.left ?? 0);
+    expect(shot).toBeGreaterThanOrEqual(10);
+    expect(shot).toBeLessThanOrEqual(12);
+  });
+
+  test("a shotgun wrecks a car close by, and hardly touches it from far away", () => {
+    const car = carAt(3.5);
+    at(0).finds("shotgun");
+    room.run(0.3);
+    shoot(0, 0.1, 0);
+    room.run(0.4);
+    const close = car.damage;
+    expect(close).toBeCloseTo((ARMS[SHOTGUN]?.car ?? 0) * 7, 0);
+    expect(at(0).loose[0]?.damage).toBeCloseTo(close, 0);
+    put(0, car.x - HERE.x - 12.5);
+    room.run(0.6);
+    shoot(0, 0.1, 0);
+    room.run(0.4);
+    expect(car.damage - close).toBeLessThan(close);
+  });
+
+  test("without bullets it only clicks", () => {
+    at(0).fight.wear(ARMS.map((_, n) => (n === PISTOL ? 1 : n < 2 ? 0 : NONE)));
+    at(0).fight.take(PISTOL);
+    room.run(0.3);
+    shoot(0, 1, 0);
+    expect(at(0).fight.blows).toBe(1);
+    expect(at(0).fight.left).toBe(0);
+    expect(at(0).fight.clicks).toBeGreaterThan(0);
+    at(0).finds("bullets");
+    expect(at(0).fight.left).toBe(boxOf(PISTOL));
+  });
+
+  test("the others see the shots, and which way", () => {
+    at(0).finds("smg");
+    room.run(0.4);
+    shoot(0, 0.5, Math.PI / 2);
+    room.run(0.2);
+    const seen = (pages[1] as Page).others[0];
+    expect(seen?.arm).toBe(SMG);
+    expect(seen?.blows).toBe(at(0).fight.blows);
+    expect(Math.sin(seen?.dir ?? 0)).toBeGreaterThan(0.9);
+    at(1).fight.seen({ x: HERE.x, y: HERE.y, h: 0, dir: 0 }, SHOTGUN);
+    expect(at(1).fight.traces).toHaveLength(7);
+  });
+});
+
+describe("a friend", () => {
+  test("a bullet costs them a bit. Down by you, their cash lies there for anybody", () => {
+    put(1, 6);
+    at(0).finds("pistol");
+    room.run(0.4);
+    shoot(0, 0.05, 0);
+    room.run(0.4);
+    expect(at(1).vitals.health).toBe(FULL - (ARMS[PISTOL]?.player ?? 0));
+    const [own, theirs] = [inTown(0).money, inTown(1).money];
+    expect(theirs).toBeGreaterThan(0);
+    for (let k = 0; k < 12 && at(1).vitals.condition === "up"; k++) {
+      put(1, 6);
+      room.run(0.15);
+      shoot(0, 0.05, 0);
+      room.run(0.35);
+    }
+    room.run(1);
+    expect(at(1).vitals.condition).toBe("down");
+    expect(inTown(1).money).toBe(0);
+    expect(at(1).score).toBe(0);
+    const [cash] = room.live.town.supplies.all.filter((d) => d.what === "cash");
+    expect(cash?.much).toBe(theirs);
+    // It is still there after a reload of the owner's page.
+    expect(room.save().cash).toHaveLength(1);
+    Object.assign(at(0).hero, { x: cash?.x, y: cash?.y });
+    room.run(0.6);
+    expect(inTown(0).money).toBe(own + theirs);
+    expect(at(0).score).toBe(own + theirs);
+    expect(room.save().cash).toHaveLength(0);
+  });
+
+  test("who gets hurt by something else keeps the cash until the hospital, and the guns after it", () => {
+    at(1).finds("pistol");
+    const { money } = inTown(1);
+    at(1).hurt(200);
+    room.run(1);
+    expect(at(1).vitals.condition).toBe("down");
+    expect(inTown(1).money).toBe(money);
+    expect(room.live.town.supplies.all.some((d) => d.what === "cash")).toBe(false);
+    at(1).giveUp();
+    room.run(6);
+    expect(at(1).vitals.condition).toBe("up");
+    expect(inTown(1).money).toBe(0);
+    expect(at(1).fight.gear[PISTOL]).toBe(boxOf(PISTOL));
+  });
+});
+
+describe("what lies on the street", () => {
+  const drop = (what: Parameters<typeof room.live.town.supplies.drop>[0], x: number) =>
+    room.live.town.supplies.drop(what, HERE.x + x, HERE.y, 0);
+  const lies = (what: string) =>
+    room.live.town.supplies.all.some((d) => d.from === "" && d.what === what);
+
+  test("you only take what you can use", () => {
+    drop("health", 0);
+    drop("bullets", 0);
+    room.run(0.5);
+    expect(lies("health")).toBe(true);
+    expect(lies("bullets")).toBe(true);
+    expect((pages[1] as Page).mirror.supplies.all.some((d) => d.what === "health")).toBe(true);
+    at(0).hurt(70);
+    at(0).finds("pistol");
+    room.run(0.5);
+    expect(at(0).vitals.health).toBeCloseTo(30 + FIRST_AID, 0);
+    expect(at(0).fight.gear[PISTOL]).toBe(2 * boxOf(PISTOL));
+    expect(lies("health")).toBe(false);
+    expect(lies("bullets")).toBe(false);
+  });
+
+  test("two at once: one of them has it", () => {
+    put(0, 0);
+    put(1, 0.8);
+    room.run(0.4);
+    drop("shotgun", 0.4);
+    room.run(0.5);
+    const have = [0, 1].filter((n) => at(n).fight.has(SHOTGUN));
+    expect(have).toHaveLength(1);
+    expect(at(have[0] as number).found?.what).toBe("shotgun");
+  });
+
+  test("things lie around, the same for everybody, and come back after a while", () => {
+    const { town } = room.live;
+    room.run(0.6);
+    const [first] = town.supplies.all.filter((d) => d.from !== "");
+    if (!first) throw new Error("Nothing lies here");
+    expect(town.ground.at(first.x, first.y).water).toBe(false);
+    const again = new TestRoom(city, settings, 1);
+    again.live.guests.forEach((v) => {
+      Object.assign(v.hero, { x: HERE.x, y: HERE.y });
+    });
+    again.run(1);
+    const there = again.live.town.supplies.all.find((d) => d.from === first.from);
+    expect(there).toMatchObject({ what: first.what, x: first.x, y: first.y });
+    // Somebody who can use it walks over it.
+    Object.assign(at(0).vitals, { health: 40 });
+    at(0).finds("pistol");
+    Object.assign(at(0).hero, { x: first.x, y: first.y });
+    room.run(1.2);
+    const lie = () => town.supplies.all.some((d) => d.from === first.from);
+    expect(lie()).toBe(false);
+    expect(at(0).found?.what).toBe(first.what);
+    // Nor is it there again for who reloads.
+    const saved = room.save();
+    const late = new TestRoom(city, settings, 1);
+    late.live.load(saved);
+    late.live.guests.forEach((v) => {
+      Object.assign(v.hero, { x: HERE.x, y: HERE.y });
+    });
+    late.run(1);
+    expect(late.live.town.supplies.all.length).toBeGreaterThan(0);
+    expect(late.live.town.supplies.all.some((d) => d.from === first.from)).toBe(false);
+    put(0, 0);
+    town.now += 200;
+    room.run(1);
+    expect(lie()).toBe(true);
+  });
+
+  test("no gun lies where everybody begins", () => {
+    const { town, home } = room.live;
+    expect(town.supplies.home).toEqual(home);
+    const isGun = (d: Drop) => d.what === "pistol" || d.what === "smg" || d.what === "shotgun";
+    /** Everything round a spot, when everybody begins at `start`. */
+    const round = (x: number, y: number, start: Supplies["home"]) => {
+      const own = new Supplies(town);
+      own.home = start;
+      // Out of reach, so nobody takes it.
+      for (const { hero } of town.guests) Object.assign(hero, { x: x + 5, y });
+      own.step();
+      return [...own.all];
+    };
+    let gun: Drop | undefined;
+    for (let k = 0; k < 64 && !gun; k++) {
+      const [x, y] = [((k % 8) - 4) * 150, (Math.floor(k / 8) - 4) * 150];
+      gun = round(HERE.x + x, HERE.y + y, null).find(isGun);
+    }
+    if (!gun) throw new Error("No gun anywhere in this city");
+    const { x, y, from } = gun;
+    expect(round(x, y, null).some(isGun)).toBe(true);
+    // The same part of the city, but now they begin there.
+    const early = round(x, y, { x, y });
+    expect(early.find((d) => d.from === from)?.what).toBe("health");
+    expect(early.some(isGun)).toBe(false);
+  });
+
+  test("a gun and its bullets are still there after a reload", () => {
+    at(0).finds("smg");
+    at(1).finds("shotgun");
+    room.run(0.4);
+    shoot(0, 0.5, 0);
+    room.run(0.3);
+    const { left } = at(0).fight;
+    room.reload(room.save());
+    room.run(1);
+    expect(at(0).fight.has(SMG)).toBe(true);
+    expect(at(0).fight.gear[SMG]).toBe(left);
+    expect(at(0).fight.has(PISTOL)).toBe(false);
+    expect(at(1).fight.gear[SHOTGUN]).toBe(boxOf(SHOTGUN));
+  });
+});

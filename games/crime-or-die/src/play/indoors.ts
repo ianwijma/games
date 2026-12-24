@@ -8,7 +8,7 @@ import { ZONE_LABELS } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import type { Goods } from "../shops/kinds";
+import type { Effect, Goods } from "../shops/kinds";
 import { doorOf } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
@@ -16,6 +16,7 @@ import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { cureOf, Health, mealOf } from "./health";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
+import type { Find } from "./supplies";
 import { carOf, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
 
@@ -29,11 +30,19 @@ const POCKET = 250;
 const AWAKE = 60;
 /** The building of a floor, without the number of the floor. */
 const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
+/** What a gun shop sells that also lies on the street. */
+type Arms = Extract<Effect, Find>;
+const isArms = (does: Effect): does is Arms =>
+  does === "pistol" || does === "smg" || does === "shotgun" || does === "bullets";
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
   /** Going by public transport. `travels.now` says where, when they do. */
   abstract readonly travels: Travels | null;
+  /** They get something of the street or of a gun shop. False when they have no use for it. */
+  abstract finds(what: Find): boolean;
+  /** Whether this gun is theirs. */
+  abstract has(what: Find): boolean;
   readonly near: Nearby;
   readonly vitals = new Health();
   score = POCKET;
@@ -287,6 +296,8 @@ export abstract class Indoors {
       return true;
     }
     if (wanted.does === "room" && !this.rent()) return false;
+    // Nobody pays for bullets they cannot carry, or for a gun they have already.
+    if (isArms(wanted.does) && (this.has(wanted.does) || !this.finds(wanted.does))) return false;
     this.score -= wanted.price;
     this.town.pay(wanted.price);
     const { style, hero } = this;

@@ -231,6 +231,22 @@ describe("playing", () => {
       const { room } = world.inside as NonNullable<typeof world.inside>;
       go(room.tills[0]?.pay as { a: number; b: number });
       expect(world.offer()?.goods.length, kind).toBeGreaterThan(1);
+      if (kind === "guns") {
+        // Bullets are no use without a gun, and one of each is enough.
+        const goods = world.offer()?.goods ?? [];
+        const [pistol, bullets] = [
+          goods.findIndex((g) => g.does === "pistol"),
+          goods.findIndex((g) => g.does === "bullets"),
+        ];
+        world.score = 1000;
+        expect(world.buy(bullets)).toBe(false);
+        expect(world.buy(pistol)).toBe(true);
+        expect(world.buy(pistol)).toBe(false);
+        expect(world.score).toBe(1000 - (goods[pistol]?.price ?? 0));
+        expect(world.fight.arm.id).toBe("pistol");
+        // In a shop nobody shoots.
+        expect(world.fight.ready).toBe(false);
+      }
       const money = world.score;
       const cheap = world.offer()?.goods.findIndex((g) => g.price < 100) ?? 0;
       expect(world.buy(cheap)).toBe(true);

@@ -21,6 +21,7 @@ import { WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
+import { ARMS, type Gear } from "./arms";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
 import type { Garage, Garages } from "./garages";
@@ -29,6 +30,7 @@ import {
   BESIDE,
   BURNS,
   type Friend,
+  FULL,
   HELP_TIME,
   HELP_WINDOW,
   OWN_BLAST,
@@ -41,6 +43,7 @@ import { Indoors } from "./indoors";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook } from "./nearby";
+import { type Drop, FIRST_AID, type Find } from "./supplies";
 import {
   BODY,
   boxesOf,
@@ -73,6 +76,8 @@ export interface Wish extends Steering {
   /** Hits with what they have in their hands, and which way. Null: at whatever is in front of them. */
   fire?: boolean;
   aim?: number | null;
+  /** They aim with a mouse, so nothing has to help them. */
+  exact?: boolean;
 }
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
@@ -215,6 +220,30 @@ export class World extends Indoors implements Guest {
   earned(much: number) {
     this.score += much;
   }
+  takes({ what }: Drop): boolean {
+    return this.finds(what);
+  }
+  has(what: Find): boolean {
+    return ARMS.some((a, n) => a.id === what && this.fight.has(n));
+  }
+  /** What they picked up last, and how often that happened: for who shows it. */
+  found: { what: Find; times: number } | null = null;
+  /** They pick something up. False when they have no use for it. Money comes by itself: see `earned`. */
+  finds(what: Find): boolean {
+    const { vitals, fight } = this;
+    const useful = () => {
+      if (what === "cash" || what === "crate") return true;
+      if (what === "health") return vitals.heal(FIRST_AID);
+      if (what === "bullets") return fight.refill();
+      if (what !== "armour") return fight.give(what);
+      if (vitals.armour >= FULL || vitals.condition !== "up") return false;
+      vitals.protect();
+      return true;
+    };
+    if (!useful()) return false;
+    this.found = { what, times: (this.found?.times ?? 0) + 1 };
+    return true;
+  }
   blasted(x: number, y: number, reach: number, car: Loose) {
     const { hero } = this;
     const own = carOf(hero) === car;
@@ -266,9 +295,10 @@ export class World extends Indoors implements Guest {
     Object.assign(this.hero, { down: 0, vx: 0, vy: 0 });
     this.mess.fires.delete(this.hero);
   }
-  /** They were here before, and this is how they were. */
-  comeBack(health: number, armour: number) {
+  /** They were here before, and this is how they were and what they had. */
+  comeBack(health: number, armour: number, gear: Gear) {
     this.vitals.resume(health, armour);
+    this.fight.wear(gear);
     if (health <= 0) this.hero.down = 1;
   }
   /** What time does to them: they burn, it gets better, or nobody came. */
@@ -840,6 +870,8 @@ export class World extends Indoors implements Guest {
 
   // --- On foot ---
 
+  /** Which way they walked last. */
+  private goes: readonly [number, number] = [1, 0];
   private walk(wish: Wish) {
     const { hero, town } = this;
     const [ax, ay, push] = this.towards(wish);
@@ -855,10 +887,9 @@ export class World extends Indoors implements Guest {
       const dir = Math.atan2(hero.dy, hero.dx) + turn * (1 - Math.exp(-STEP * 16));
       [hero.dx, hero.dy] = [Math.cos(dir), Math.sin(dir)];
     }
-    let [x, y] = [
-      hero.x + (push > 0 ? ax : hero.dx) * hero.v * STEP,
-      hero.y + (push > 0 ? ay : hero.dy) * hero.v * STEP,
-    ];
+    // Who aims looks another way than they walk, and does not slip there when they stop.
+    if (push > 0) this.goes = [ax, ay];
+    let [x, y] = [hero.x + this.goes[0] * hero.v * STEP, hero.y + this.goes[1] * hero.v * STEP];
     hero.steps += hero.v * STEP;
     const shop = this.shopAt(x, y);
     if (shop) {

@@ -211,6 +211,13 @@ export class Mess {
     if (this.poles.length > MOST_POLES) this.poles.shift();
     this.sparks(x, y, 0.4, 8);
   }
+  /** A bullet hits something hard. */
+  ping(x: number, y: number, h: number) {
+    const before = this.floor;
+    this.floor = h;
+    this.sparks(x, y, 0.9, 3);
+    this.floor = before;
+  }
   private sparks(x: number, y: number, z: number, count: number) {
     for (let k = 0; k < count; k++) {
       const [angle, v] = [this.roll() * 6.28, 1.5 + this.roll() * 4];
