@@ -150,7 +150,8 @@ function loggedStore(inner: SaveStore): SaveStore {
       result: Promise<Awaited<ReturnType<WorldWriter["save"]>>>,
     ) => {
       const r = await result;
-      if (r.status === "written" && r.revision === envelope.revision) {
+      // A world nobody played in has no lineage to follow yet.
+      if (r.status === "written" && r.revision === envelope.revision && !envelope.unplayed) {
         const data = envelope.data as { ticks: number; note: string };
         into.push({
           worldId: writer.worldId,
@@ -619,6 +620,112 @@ describe("real session: another world picked in the lobby", () => {
     await expectI2();
     expect((await store.get(lifeGame.id, "w-old"))?.revision).toBe(old?.revision);
     expectI1();
+  });
+
+  test("Back to lobby, then on with the same world: the next round is that world, saved under it", async () => {
+    await playing();
+    const { note } = host().game;
+    await backToLobby();
+    expect(await page.keepWorld()).toMatchObject({ note });
+    await start();
+    expect(host().game.note).toBe(note);
+    expect(controller().boundWorldId).toBe("w-first");
+    await expectI2();
+    expect(new Set(writes.map((w) => w.worldId))).toEqual(new Set(["w-first"]));
+    expectI1();
+  });
+
+  test("Back to lobby after the end: there is nothing to go on with, and a Start is a new world", async () => {
+    await playing();
+    await drive(controller().saveDayEnd({ ended: true }));
+    await backToLobby();
+    expect(await page.keepWorld()).toBeNull();
+    const old = await store.get(lifeGame.id, "w-first");
+    expect(old?.ended).toBe(true);
+    await start();
+    expect(controller().boundWorldId).toMatch(/^w-new-/);
+    await expectI2();
+    expect((await store.get(lifeGame.id, "w-first"))?.revision).toBe(old?.revision);
+  });
+
+  test("another world picked while the old one is read again: the picked one stays", async () => {
+    await seedRow("w-b", 90, "LB");
+    await playing();
+    await backToLobby();
+    const outcome = await startContinue(store, saveGame, "w-b");
+    if (!outcome.ok) throw new Error(outcome.message);
+    const kept = page.keepWorld();
+    expect(page.pickWorld(outcome.start)).toBe(true);
+    expect(await kept).toBeNull();
+    await idle(5);
+    await start();
+    expect(host().game.note).toBe("LB");
+    await expectI2();
+    expectI1();
+  });
+
+  describe("a world nobody played in yet (decision 299)", () => {
+    const setup = { seed: "dusk-4821", mode: "quota" };
+    /** A new world with settings, put on the device before anybody played in it. */
+    async function made() {
+      await newWorld();
+      controller().setInfo({ ...controller().info, name: "Ravenport", setup });
+      await controller().saveUnplayed();
+    }
+
+    test("it is on the device with its name and settings, and the room still says it is new", async () => {
+      await made();
+      const [row] = await store.list(lifeGame.id);
+      expect(row).toMatchObject({ worldId: "w-first", name: "Ravenport", unplayed: true });
+      expect(owner().getSnapshot().roomMeta).toMatchObject({ saveBytes: null });
+      const read = await store.readEnvelope(lifeGame.id, "w-first");
+      expect(read.ok && read.envelope.setup).toEqual(setup);
+    });
+
+    test("picked again later: its first round is that world, and every save keeps the settings", async () => {
+      await seedRow("w-old", 50, "LS");
+      await made();
+      await pick("w-old");
+      const outcome = await startContinue(store, saveGame, "w-first");
+      if (!outcome.ok) throw new Error(outcome.message);
+      expect(outcome.start).toMatchObject({ envelope: null, savedData: null, sizeBytes: null });
+      expect(outcome.start.info.setup).toEqual(setup);
+      page.pickWorld(outcome.start);
+      await start();
+      expect(host().game.note).not.toBe("LS");
+      expect(controller().boundWorldId).toBe("w-first");
+      await expectI2();
+      const read = await store.readEnvelope(lifeGame.id, "w-first");
+      expect(read.ok && read.envelope).toMatchObject({ name: "Ravenport", setup });
+      expect(read.ok && read.envelope.unplayed).toBeUndefined();
+      expectI1();
+    });
+
+    test("a page reloaded in the lobby finds it again, and a reload before the first save goes on", async () => {
+      await made();
+      marks.set(worldKey(lifeGame.id, code()), "w-first");
+      await reload();
+      expect(controller().info).toMatchObject({ worldId: "w-first", name: "Ravenport", setup });
+      await start();
+      const { note } = host().game;
+      await reload();
+      expect(host().game.note).toBe(note);
+      await expectI2();
+      expect((await store.get(lifeGame.id, "w-first"))?.name).toBe("Ravenport");
+      expectI1();
+    });
+
+    test("once its round began it is never written as new again", async () => {
+      await made();
+      await start();
+      await t.ticks(20);
+      await dayEnd();
+      const before = await store.get(lifeGame.id, "w-first");
+      await controller().saveUnplayed();
+      const after = await store.get(lifeGame.id, "w-first");
+      expect(after?.revision).toBe(before?.revision);
+      expect(after?.unplayed).toBeUndefined();
+    });
   });
 
   test("not while a round runs, and the lock of the refused world goes back", async () => {

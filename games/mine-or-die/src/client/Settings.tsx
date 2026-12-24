@@ -351,23 +351,37 @@ export function Settings({
           ))}
         </select>
       </div>
+    </div>
+  );
+}
 
-      <div>
-        <label htmlFor={`${id}-wait`}>Wait for the owner</label>
-        <select
-          id={`${id}-wait`}
-          disabled={disabled}
-          value={config.ownerWait ?? TUNING.ownerWaitMinutes}
-          onChange={(e) => set({ ownerWait: Number(e.target.value) })}
-        >
-          {TUNING.ownerWaitChoices.map((m) => (
-            <option key={m} value={m}>
-              {m} {m === 1 ? "minute" : "minutes"}
-            </option>
-          ))}
-        </select>
-        <p className="muted">How long everyone waits when the owner is away.</p>
-      </div>
+/** What belongs to the room and not to the world: another evening it can be something else. */
+export function RoomSettings({
+  config,
+  onChange,
+  disabled,
+}: {
+  config: Config;
+  onChange(config: Config): void;
+  disabled: boolean;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id}>Wait for the owner</label>
+      <select
+        id={id}
+        disabled={disabled}
+        value={config.ownerWait ?? TUNING.ownerWaitMinutes}
+        onChange={(e) => onChange({ ...config, ownerWait: Number(e.target.value) })}
+      >
+        {TUNING.ownerWaitChoices.map((m) => (
+          <option key={m} value={m}>
+            {m} {m === 1 ? "minute" : "minutes"}
+          </option>
+        ))}
+      </select>
+      <p className="muted">How long everyone waits when the owner is away.</p>
     </div>
   );
 }

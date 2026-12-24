@@ -22,7 +22,7 @@ import {
   type WorldInfo,
   type WorldSession,
 } from "./world-controller";
-import type { WorldStart } from "./world-ops";
+import { infoOf, type WorldStart } from "./world-ops";
 import { defaultWorldName } from "./worlds";
 
 export const RECOVERED_NAME = "Recovered world";
@@ -102,6 +102,12 @@ export interface WorldWiring {
    * the lock of `start` given back, when that cannot be now: outside the lobby, or not the owner.
    */
   pickWorld(start: WorldStart): boolean;
+  /**
+   * Back in the lobby after a round: the next Start goes on with the world that was just played,
+   * from its save. Its data, for the lobby, or null when there is nothing to go on with (it ended, or
+   * its save cannot be read): then a Start is a new world, unless another one is picked.
+   */
+  keepWorld(): Promise<Json | null>;
   /** The page goes. A teardown capture that comes later is still written (it lingers). */
   dispose(options?: { immediate?: boolean }): void;
 }
@@ -239,17 +245,18 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       return loadError(loadErrorKind(playable.code));
     }
     const { envelope } = loaded;
-    const info: WorldInfo = {
-      worldId,
-      name: envelope.name,
-      createdAt: envelope.createdAt,
-      ...(envelope.generatorVersion !== undefined && {
-        generatorVersion: envelope.generatorVersion,
-      }),
-    };
+    const info = infoOf(envelope);
+    // Read before the controller is there: it is what the room was told about the world.
+    const lobby = options.session()?.getSnapshot().phase === "lobby";
     // A later read found the row (a write that was late): the world is the saved one, not "Recovered".
     if (first) adopt(writer, info);
     else controller?.setInfo(info);
+    if (envelope.unplayed) {
+      // Only its name and settings are there. In the lobby its first round is still to come; a round
+      // that runs already goes on from the room's copy, saved under it.
+      if (lobby) controller?.roomCreated(null);
+      return { status: "missing" };
+    }
     return { status: "save", envelope };
   };
 
@@ -399,6 +406,22 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       controller?.dispose({ immediate: true });
       adopt(start.writer, start.info).roomCreated(start.sizeBytes);
       return true;
+    },
+    async keepWorld() {
+      const mine = controller;
+      const pick = picks;
+      const worldId = mine?.boundWorldId;
+      if (!mine || !worldId) return null;
+      try {
+        await mine.writer.settled();
+        const loaded = await store.load(saveGame, worldId, { refuseEnded: true });
+        // The page went, a round began or another world was picked while it was read.
+        if (cancelled || pick !== picks || controller !== mine || !loaded.ok) return null;
+        if (loaded.envelope.unplayed) return null;
+        return options.session()?.pickSave(loaded.envelope) ? loaded.data : null;
+      } catch {
+        return null;
+      }
     },
     dispose(opts = {}) {
       cancelled = true;

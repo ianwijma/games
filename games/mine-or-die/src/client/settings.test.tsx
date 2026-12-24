@@ -16,7 +16,7 @@ import { saves } from "../saves";
 import type { Config, SavedLobby } from "../types";
 import { CHAT_THEME } from "./chat-theme";
 import { OWNER_THEME } from "./owner-theme";
-import { drawSeed, parseSeed, Settings } from "./Settings";
+import { drawSeed, parseSeed, RoomSettings, Settings } from "./Settings";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -45,10 +45,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(config: Config, disabled: boolean) {
+function mount(config: Config, disabled: boolean, Part = Settings as typeof RoomSettings) {
   const onChange = vi.fn();
   const render = (c: Config) =>
-    act(() => root.render(<Settings config={c} onChange={onChange} disabled={disabled} />));
+    act(() => root.render(<Part config={c} onChange={onChange} disabled={disabled} />));
   render(config);
   return { onChange, render };
 }
@@ -176,8 +176,9 @@ describe("lobby settings: the rest", () => {
   });
 
   it("the owner's wait (1, 2, 5, 10 minutes, default 2) and approval go into the config (2A, d130)", () => {
-    const { onChange } = mount({ seed: 3, seedTyped: true }, false);
-    const wait = [...host.querySelectorAll("select")].find((s) => s.id.endsWith("-wait"));
+    // It belongs to the room, not to the world (decision 299 of Crime or Die).
+    const { onChange } = mount({ seed: 3, seedTyped: true }, false, RoomSettings);
+    const wait = host.querySelector("select");
     expect([...(wait as HTMLSelectElement).options].map((o) => o.value)).toEqual([
       "1",
       "2",
@@ -197,8 +198,8 @@ describe("lobby settings: the rest", () => {
   });
 
   it("a guest's copy shows the wait read-only", () => {
-    mount({ seed: 1, seedTyped: true, ownerWait: 5 }, true);
-    const wait = [...host.querySelectorAll("select")].find((s) => s.id.endsWith("-wait"));
+    mount({ seed: 1, seedTyped: true, ownerWait: 5 }, true, RoomSettings);
+    const wait = host.querySelector("select");
     expect((wait as HTMLSelectElement).value).toBe("5");
     expect((wait as HTMLSelectElement).disabled).toBe(true);
   });

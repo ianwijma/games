@@ -1,8 +1,22 @@
 "use client";
-/** The lobby: the mode, which kind of city, its seed, whether players can hurt each other, and the quota. */
+/**
+ * The World part of the lobby: what a new world is made with, or what a saved one was made with (rows 293, 294, 297 and
+ * 299). And beside it what belongs to the room: whether players can hurt each other.
+ */
 import "./lobby.css";
 import { useEffect, useId } from "react";
-import { type Config, MAPS, MODE_NAMES, MODES, type Mode } from "./config";
+import { newSeed } from "../designer/surprise";
+import { defaults, toQuery } from "../map/index";
+import {
+  type Config,
+  CUSTOM,
+  LONGEST_SEED,
+  MAPS,
+  MODE_NAMES,
+  MODES,
+  type Mode,
+  settingsOf,
+} from "./config";
 import type { SavedLobby } from "./game";
 import {
   DIFFICULTIES,
@@ -24,13 +38,7 @@ const GROWS: Record<Growth, string> = { step: "of the first day", stack: "of the
 /** The days that the lobby shows the quota of. */
 const DAYS = [1, 2, 5, 10];
 
-export function Settings({
-  config,
-  onChange,
-  disabled,
-  seats,
-  saved,
-}: {
+export interface LobbyPart {
   config: Config;
   onChange(config: Config): void;
   disabled: boolean;
@@ -38,30 +46,111 @@ export function Settings({
   seats?: readonly unknown[] | undefined;
   /** The saved game this lobby goes on with. Only the owner's page has it. */
   saved?: SavedLobby | undefined;
-}) {
-  const id = useId();
-  const change = (more: Partial<Config>) => onChange({ ...config, ...more });
-  // A saved game keeps its mode, so the lobby takes that over, and everybody in it sees it.
-  const goal = saved?.name ?? "";
-  const { goesOn } = config;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when another game is picked, not for every setting
-  useEffect(() => {
-    if (disabled || goesOn === goal) return;
-    const { name: _, ...rules } = saved ?? { name: "" };
-    onChange({ ...config, ...rules, goesOn: goal });
-  }, [disabled, goesOn, goal]);
+}
 
-  if (goesOn !== "") {
-    return (
-      <p className="cod-lobby-goes-on">
-        <strong>{goesOn}</strong>
-        <span>You go on with a saved game. It keeps its city, its mode and its rules.</span>
-      </p>
+/** What a saved world was made with. Nothing of it can change. */
+function Made({ config }: { config: Config }) {
+  const { mode, minutes, difficulty, growth, map, seed, goesOn } = config;
+  const facts: [string, string][] = [
+    ["Mode", goesOn || MODE_NAMES[mode]],
+    ["City", map],
+    ["Seed", seed],
+  ];
+  if (mode === "quota") {
+    facts.push(
+      ["A day lasts", `${minutes} minutes`],
+      ["Difficulty", LEVELS[difficulty]],
+      ["The quota goes up by", `${PERCENT[difficulty]}% ${GROWS[growth]}`],
     );
   }
+  return (
+    <dl className="cod-lobby-made">
+      {facts.map(([what, value]) => (
+        <div key={what}>
+          <dt>{what}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart) {
+  const id = useId();
+  const change = (more: Partial<Config>) => onChange({ ...config, ...more });
+  // What a saved world is says its save, not whatever this lobby had. The owner's page tells the others.
+  const goal = saved ? JSON.stringify(saved) : "";
+  const { goesOn, seed } = config;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when another world is picked, or its seed is still to be thrown
+  useEffect(() => {
+    if (disabled) return;
+    if (saved) {
+      const { name, ...rules } = saved;
+      onChange({ ...config, ...rules, goesOn: name });
+    } else if (goesOn !== "" || seed === "") {
+      onChange({ ...config, goesOn: "", seed: seed || newSeed() });
+    }
+  }, [disabled, goal, goesOn !== "", seed === ""]);
+
+  if (goesOn !== "") return <Made config={config} />;
   const crew = Math.max(1, seats?.length ?? 1);
+  /** Your own map begins as the one that was picked. */
+  const toCustom = () => {
+    const settings = { ...defaults(), ...settingsOf(config, () => 0) };
+    change({ map: CUSTOM, custom: toQuery(settings, { changedOnly: true }) });
+  };
   return (
     <div className="cod-lobby">
+      <div className="cod-lobby-pair">
+        <div>
+          <label htmlFor={`${id}-map`}>Made from</label>
+          <select
+            id={`${id}-map`}
+            disabled={disabled}
+            value={config.map}
+            onChange={(e) => {
+              if (e.target.value === CUSTOM) toCustom();
+              else change({ map: e.target.value, custom: "" });
+            }}
+          >
+            <option value={CUSTOM}>{CUSTOM}</option>
+            {MAPS.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`${id}-seed`}>Seed</label>
+          <div className="cod-lobby-seed">
+            <input
+              id={`${id}-seed`}
+              type="text"
+              disabled={disabled}
+              value={seed}
+              maxLength={LONGEST_SEED}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-describedby={`${id}-hint`}
+              onChange={(e) => change({ seed: e.target.value })}
+            />
+            {!disabled && (
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => change({ seed: newSeed() })}
+              >
+                New
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      <span id={`${id}-hint`} className="muted">
+        The same seed gives the same city again.
+      </span>
       <div className="cod-lobby-modes" role="radiogroup" aria-label="Mode">
         {MODES.map((mode) => (
           <label key={mode}>
@@ -149,63 +238,34 @@ export function Settings({
           </table>
         </>
       )}
-      <div className="cod-lobby-pair">
-        <div>
-          <label htmlFor={`${id}-map`}>City</label>
-          <select
-            id={`${id}-map`}
-            disabled={disabled}
-            value={config.map}
-            onChange={(e) => change({ map: e.target.value })}
-          >
-            {MAPS.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${id}-seed`}>Seed</label>
-          <input
-            id={`${id}-seed`}
-            type="text"
-            disabled={disabled}
-            value={config.seed}
-            maxLength={24}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            placeholder="Another city every time"
-            aria-describedby={`${id}-hint`}
-            onChange={(e) => change({ seed: e.target.value })}
-          />
-        </div>
-      </div>
-      <span id={`${id}-hint`} className="muted">
-        The same seed gives the same city again.
-      </span>
-      <label className="switch" htmlFor={`${id}-friendly`}>
-        <input
-          id={`${id}-friendly`}
-          type="checkbox"
-          role="switch"
-          checked={config.friendly}
-          aria-checked={config.friendly}
-          aria-describedby={`${id}-friendly-hint`}
-          disabled={disabled}
-          onChange={(e) => change({ friendly: e.target.checked })}
-        />
-        <span className="switch-track" aria-hidden="true">
-          <span className="switch-knob" />
-        </span>
-        <span className="switch-text">
-          <span className="switch-name">Friendly fire</span>
-          <span id={`${id}-friendly-hint`} className="muted">
-            Players can hurt each other. You can still change it in the city.
-          </span>
-        </span>
-      </label>
     </div>
+  );
+}
+
+/** What can be another every time you play in the same world. */
+export function RoomSettings({ config, onChange, disabled }: LobbyPart) {
+  const id = useId();
+  return (
+    <label className="switch" htmlFor={id}>
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        checked={config.friendly}
+        aria-checked={config.friendly}
+        aria-describedby={`${id}-hint`}
+        disabled={disabled}
+        onChange={(e) => onChange({ ...config, friendly: e.target.checked })}
+      />
+      <span className="switch-track" aria-hidden="true">
+        <span className="switch-knob" />
+      </span>
+      <span className="switch-text">
+        <span className="switch-name">Friendly fire</span>
+        <span id={`${id}-hint`} className="muted">
+          Players can hurt each other. You can still change it in the city.
+        </span>
+      </span>
+    </label>
   );
 }
