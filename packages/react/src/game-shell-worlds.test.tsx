@@ -412,7 +412,8 @@ describe("New world", () => {
     expect(deviceId).toMatch(/^[0-9a-f-]{36}$/);
     expect(last().create).toHaveBeenCalledWith({ name: "Ann", meta: { device: deviceId } });
     // The lobby says the size is unavailable (null), never 0.
-    expect(last().setRoomMeta).toHaveBeenCalledWith({ saveBytes: null });
+    const told = { saveBytes: null, name: expect.stringMatching(/^World of Ann, /) };
+    expect(last().setRoomMeta).toHaveBeenCalledWith(told);
     expect(host.querySelector("[data-testid=world-save-size]")?.textContent).toBe(
       "Save size: unavailable",
     );
@@ -434,7 +435,8 @@ describe("New world", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.kind).toBe("dayEnd");
     expect(rows[0]?.name).toMatch(/^World of Ann, /);
-    expect(last().setRoomMeta).toHaveBeenLastCalledWith({ saveBytes: rows[0]?.sizeBytes });
+    const told = { saveBytes: rows[0]?.sizeBytes, name: rows[0]?.name };
+    expect(last().setRoomMeta).toHaveBeenLastCalledWith(told);
   });
 });
 
@@ -447,7 +449,8 @@ describe("Continue", () => {
     await click(host.querySelector(".world-open") as HTMLElement);
     await wait(150);
     expect(last().options.fromSave).toMatchObject({ worldId: "w-old", name: "Old world" });
-    expect(last().setRoomMeta).toHaveBeenCalledWith({ saveBytes: row?.sizeBytes });
+    const told = { saveBytes: row?.sizeBytes, name: "Old world" };
+    expect(last().setRoomMeta).toHaveBeenCalledWith(told);
     expect(host.querySelector("[data-testid=world-save-size]")?.textContent).toMatch(
       /^Save size: [\d.]+ [KB]/,
     );

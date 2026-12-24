@@ -3600,6 +3600,16 @@ export function createRealtimeSession<
     },
     area: areaReader,
     retryLoad: () => retryRun?.(),
+    pickSave(envelope) {
+      const { phase, isOwner } = core.getSnapshot();
+      if (!saveGame || phase !== "lobby" || !isOwner) return false;
+      startSave = envelope ?? null;
+      startKept = null;
+      // Whatever is still being read was asked for the world before this one.
+      startAsk = "done";
+      sharedLoad = null;
+      return true;
+    },
     approveJoiners: () => approveReader?.() ?? false,
     joiners: () => joinersReader?.() ?? [],
     letIn: (id) => letInCall?.(id) ?? false,
