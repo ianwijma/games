@@ -216,6 +216,13 @@ describe("a save", () => {
       holds({ cars: [{ ...car, x: null }] }),
       holds({ cars: [{ ...car, damage: 900 }] }),
       holds({ cars: [{ ...car, fuse: "soon" }] }),
+      // So far away that a step of one metre changes nothing: the town would look round there for ever.
+      holds({ cars: [{ ...car, x: 1e300 }] }),
+      holds({ kept: { a: { x: 1e300, y: 1, money: 2, car: 0 } } }),
+      holds({ log: [["x", 1e300, 0]] }),
+      holds({ time: 1e300 }),
+      holds({ traffic: [[1]] }),
+      holds({ yards: [[1, 2]] }),
       holds({ cars: [{ ...car, trailer: { kind: 4, dir: 0 } }] }),
       holds({ trailers: [{ id: 1.5, kind: "box", dice: 0, x: 0, y: 0, dir: 0 }] }),
       holds({ kept: { a: { x: 0, y: 1, money: 2, car: -1 } } }),

@@ -50,17 +50,25 @@ export interface SavedWorld {
   kept: Record<string, Kept>;
   cars: SavedCar[];
   trailers: SavedTrailer[];
+  /** What was taken out of the traffic, and until when nothing drives in its place. */
+  traffic: [id: number, until: number][];
+  /** Vehicles taken from a yard, and when. */
+  yards: [name: string, when: number][];
 }
 
-/** The most small things and loose cars that are believed. A town never has that many. */
-const [MOST_THINGS, MOST_CARS] = [60_000, 1000];
+/** The most small things, loose cars and taken vehicles that are believed. A town never has that many. */
+const [MOST_THINGS, MOST_CARS, MOST_TAKEN] = [60_000, 1000, 20_000];
+/** Metres from the middle of the map, as on the wire, metres up or down, and how far something is turned. */
+const [FAR, HIGH, TURN] = [100_000, 200, 1000];
 
 export const isBag = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-export const num = (v: unknown): number => {
-  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error("not a number");
+/** Never without an end: at 1e300 metres adding one changes nothing, and a loop over a grid never stops. */
+export const num = (v: unknown, most = 1e9): number => {
+  if (typeof v !== "number" || !(Math.abs(v) <= most)) throw new Error("not a number");
   return v;
 };
+const spot = (o: Record<string, unknown>) => ({ x: num(o.x, FAR), y: num(o.y, FAR) });
 export const text = (v: unknown, most: number): string => {
   if (typeof v !== "string" || v.length > most) throw new Error("not a text");
   return v;
@@ -90,7 +98,11 @@ function list<T>(v: unknown, most: number, read: (one: unknown) => T): T[] {
 
 const readTook = (t: unknown): Took => {
   if (!Array.isArray(t)) throw new Error("bad thing");
-  return [text(t[0], 80), num(t[1]), num(t[2])];
+  return [text(t[0], 80), num(t[1], FAR), num(t[2], FAR)];
+};
+const pair = (raw: unknown): [unknown, unknown] => {
+  if (!Array.isArray(raw) || raw.length !== 2) throw new Error("not a pair");
+  return [raw[0], raw[1]];
 };
 function readCar(raw: unknown): SavedCar {
   const c = bag(raw);
@@ -101,23 +113,22 @@ function readCar(raw: unknown): SavedCar {
     id: handle(c.id),
     name: text(c.name, 40),
     colour: paint(c.colour),
-    dice: num(c.dice),
+    dice: num(c.dice, 1),
     from: text(c.from, 80),
-    x: num(c.x),
-    y: num(c.y),
-    dir: num(c.dir),
-    h: num(c.h),
+    ...spot(c),
+    dir: num(c.dir, TURN),
+    h: num(c.h, HIGH),
     damage,
-    mends: num(c.mends),
-    fuse: c.fuse === null ? null : num(c.fuse),
+    mends: handle(c.mends, 0),
+    fuse: c.fuse === null ? null : num(c.fuse, 100),
     doused: flag(c.doused),
-    trailer: trailer && { kind: text(trailer.kind, 40), dir: num(trailer.dir) },
+    trailer: trailer && { kind: text(trailer.kind, 40), dir: num(trailer.dir, TURN) },
   };
 }
 function readTrailer(raw: unknown): SavedTrailer {
   const t = bag(raw);
-  const at = { x: num(t.x), y: num(t.y), dir: num(t.dir) };
-  return { id: handle(t.id), kind: text(t.kind, 40), dice: num(t.dice), ...at };
+  const own = { id: handle(t.id), kind: text(t.kind, 40), dice: num(t.dice, 1) };
+  return { ...own, ...spot(t), dir: num(t.dir, TURN) };
 }
 
 export function readWorld(raw: unknown): SavedWorld {
@@ -127,13 +138,23 @@ export function readWorld(raw: unknown): SavedWorld {
     const k = bag(one);
     // The first saves of the previews know nothing about cars.
     const car = handle(k.car ?? 0, 0);
-    kept[text(id, 80)] = { x: num(k.x), y: num(k.y), money: num(k.money), car };
+    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car };
   }
+  const taken = (v: unknown): [number, number] => {
+    const [id, until] = pair(v);
+    return [num(id, Number.MAX_SAFE_INTEGER), num(until)];
+  };
+  const yard = (v: unknown): [string, number] => {
+    const [name, when] = pair(v);
+    return [text(name, 80), num(when)];
+  };
   return {
     time: num(raw.time),
     log: list(raw.log, MOST_THINGS, readTook),
     kept,
     cars: list(raw.cars ?? [], MOST_CARS, readCar),
     trailers: list(raw.trailers ?? [], MOST_CARS, readTrailer),
+    traffic: list(raw.traffic ?? [], MOST_TAKEN, taken),
+    yards: list(raw.yards ?? [], MOST_TAKEN, yard),
   };
 }

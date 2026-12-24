@@ -7,7 +7,7 @@ import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import type { SavedCar } from "./saved";
 import { type Page, TestRoom } from "./testroom";
-import { readNear } from "./wire";
+import { packSeats, parseControls, readNear } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -411,6 +411,51 @@ describe("when a connection breaks", () => {
     steal(room, b, again);
     room.run(0.5);
     expect(room.live.guests.get("p1")?.hero.car).toBe(again);
+  });
+
+  test("the owner's page reloads: old news that comes in late does not swallow what is new", () => {
+    const room = open(2, 0.05, true);
+    const b = room.pages[1] as Page;
+    for (let k = 0; k < 30; k++) b.mirror.pay(1);
+    room.run(0.6);
+    const car = put(room, "merrow", HERE.x + 3, HERE.y - 1);
+    room.run(0.6);
+    const saved = room.save();
+    // On its way when the owner's page goes.
+    b.mirror.pay(1);
+    const late = parseControls(JSON.parse(JSON.stringify(b.controls())));
+    room.reload(saved);
+    // The new town says that it knows of nothing yet, and only then the old news comes in.
+    const first = room.live.message("p1") as string;
+    room.live.step([{ id: "p1", controls: late }]);
+    b.hears(room.live.time, room.local, first, packSeats([]), []);
+    const { money } = room.live.guests.get("p1") as { money: number };
+    b.mirror.pay(50);
+    room.run(0.6);
+    expect(room.live.guests.get("p1")?.money).toBe(money - 50);
+    const again = room.live.town.loose.find((c) => c.id === car.id) as Loose;
+    steal(room, b, again);
+    room.run(0.6);
+    expect(room.live.guests.get("p1")?.hero.car).toBe(again);
+    expect(b.me.hero.car).not.toBeNull();
+  });
+
+  test("the owner's page reloads: a stolen bus does not drive in the timetable as well", () => {
+    const room = open(1, 0, true);
+    const { flow, town } = room.live;
+    const bus = flow.bodies.find((o) => o.service && o.vehicle);
+    if (!bus?.service) throw new Error("No bus here");
+    const [service, number] = [bus.service.id, bus.number];
+    town.outOfTraffic(bus);
+    room.run(0.5);
+    expect(flow.missing(service, number)).toBe(true);
+    room.reload(room.save());
+    room.run(1);
+    expect(room.live.flow.missing(service, number)).toBe(true);
+    const twins = room.live.flow.bodies.filter(
+      (o) => o.service?.id === service && o.number === number,
+    );
+    expect(twins).toEqual([]);
   });
 
   test("loose cars, wrecks and trailers come back from a save as they were", () => {

@@ -352,6 +352,15 @@ export class Flow {
     this.bodies = this.bodies.filter((o) => o !== b);
   }
 
+  /** Everything that was taken and does not drive again yet, with until when: for a save. */
+  away(): [id: number, until: number][] {
+    return [...this.gone].filter(([, until]) => until > this.now);
+  }
+  /** The same from a save, or each of them would be there twice. */
+  keepAway(list: readonly (readonly [id: number, until: number])[]) {
+    for (const [id, until] of list) this.gone.set(id, until);
+  }
+
   /** The buses of the timetable that are not there now. */
   stolen(): { service: number; number: number }[] {
     const out: { service: number; number: number }[] = [];

@@ -286,7 +286,9 @@ export class Mirror extends Town {
       arm: car.arm ?? null,
       trailer: t ? { x: t.x, y: t.y, dir: t.dir % (Math.PI * 200) } : null,
     };
-    return packControls({ p: pose, w: wheels, see, n: this.first, r: this.reports });
+    // As long as it is not known which town listens, the numbers can be wrong. Then they wait here.
+    const r = this.fresh ? [] : this.reports;
+    return packControls({ p: pose, w: wheels, see, n: this.first, r });
   }
 
   // --- What comes in ---
@@ -298,11 +300,10 @@ export class Mirror extends Town {
     const { me, flow } = this;
     if (this.fresh) {
       this.fresh = false;
-      const last = this.first + this.reports.length - 1;
-      // After a reload this page counts on from where the one before it was. The same when the owner's device
-      // begins again from a save. After a short break in the connection the numbers still fit, and what
-      // waits here still has to get there.
-      if (this.reports.length === 0 || near.ack < this.first - 1 || near.ack > last) {
+      // After a short break in the connection the numbers still fit, and what waits here still has to get
+      // there. An owner's device that began again from a save counts from the start, and what waits is about
+      // a town that is not there any more.
+      if (near.ack < this.first - 1) {
         this.reports.length = 0;
         [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
         // That they got into this one never arrived, and it has no number to ask for.
@@ -312,6 +313,7 @@ export class Mirror extends Town {
       this.returns = this.arrives;
       this.arrives = false;
     }
+    this.renumber(near.ack);
     if (near.car === 0) this.returns = false;
     while (this.reports.length > 0 && this.first <= near.ack) {
       this.reports.shift();
@@ -337,6 +339,23 @@ export class Mirror extends Town {
     this.hangers(near.trailers);
     this.burning(near.fires);
     this.whose(near);
+  }
+
+  /**
+   * The town counted further than this page did. The page is new and goes on from the one before it, or old
+   * reports reached a town that just began again. It takes what waits here for old news, so that gets the
+   * numbers after those.
+   */
+  private renumber(ack: number) {
+    if (ack < this.first + this.reports.length) return;
+    const more = ack + 1 - this.first;
+    const later = (n: number) => (n >= this.first ? n + more : n);
+    [this.boarded, this.outed, this.paid] = [
+      later(this.boarded),
+      later(this.outed),
+      later(this.paid),
+    ];
+    this.first += more;
   }
 
   /** Nothing came in yet. */

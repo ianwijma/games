@@ -80,6 +80,8 @@ So the work is split.
   last one, then you stand beside where it was, and the car is back where it came from.
 - **Who sits where.** The town and a page can disagree about that after a save or a lost report. A page that
   was there all the time knows better: it says again that its player got out.
+- **The numbers of reports.** A page that has to find out which town listens keeps its reports until it has
+  heard from it. When the town counted further than the page, what waits gets the numbers after that.
 - **At once.** What you touch moves at once on your screen. A moment later the owner's version takes over,
   without a jump.
 - **Who was first.** Two players can get into the same car at once. The owner's device picks one, and the
@@ -108,13 +110,13 @@ The picture itself, on a screen as big as that of a phone, in Chrome on a deskto
 (2026-12-24). The processor was slowed down 4 times, about a phone of a few years old. A real phone still has
 to show whether that is right.
 
-| What                                                 | Before    | Now     |
-| ---------------------------------------------------- | --------- | ------- |
-| Triangles in a picture, on foot (mean of 63 places)  | 591,000   | 158,000 |
-| Triangles in a picture, in a car (mean of 63 places) | 689,000   | 236,000 |
-| Hitch when the buttons are drawn, 8 times a second   | 37 ms     | none    |
-| The owner's town after the map is made, full speed   | 1,100 ms  | 470 ms  |
-| The page stands still for it, full speed             | 1,070 ms  | 480 ms  |
+| What                                                 | Before   | Now     |
+| ---------------------------------------------------- | -------- | ------- |
+| Triangles in a picture, on foot (mean of 63 places)  | 591,000  | 158,000 |
+| Triangles in a picture, in a car (mean of 63 places) | 689,000  | 236,000 |
+| Hitch when the buttons are drawn, 8 times a second   | 37 ms    | none    |
+| The owner's town after the map is made, full speed   | 1,100 ms | 470 ms  |
+| The page stands still for it, full speed             | 1,070 ms | 480 ms  |
 
 The hitch was measured in `next dev`, where React is slower than on the site. Work on one picture, without the
 buttons, is 1.4 to 1.7 ms of the 16 ms there are.
@@ -131,8 +133,7 @@ Three rules came out of it:
 ## Not there yet
 
 - Cranes and forklifts are off in a room: the others would not see the hook.
-- After the owner reloads, who still sat in a car that was hit is gone, and a stolen bus also drives in the
-  timetable again.
+- After the owner reloads, people who still sat in a car that was hit are gone.
 - A save only opens in the version of the map generator that made it.
 - A player on a tram or in a station is not shown to the others.
 - Two players in one car: nobody can get in beside a driver.

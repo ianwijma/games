@@ -255,14 +255,19 @@ export class LiveCity {
       // What a buyer is busy with is paid already.
       cars: town.loose.filter((c) => !town.isHeld(c)).map(savedCar),
       trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
-        return { id, kind, dice, x: cm(x), y: cm(y), dir: cm(dir) };
+        return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
       }),
+      traffic: this.flow.away(),
+      yards: [...this.flow.works.taken],
     };
   }
   /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers }: SavedWorld) {
-    const { town } = this;
+  load({ log, kept, cars, trailers, traffic, yards }: SavedWorld) {
+    const { town, flow } = this;
     for (const [name, x, y] of log) town.stands.gone(name, x, y);
+    // Now they count as taken at this moment. When it really was says when a new one comes.
+    for (const [name, when] of yards) flow.works.taken.set(name, when);
+    flow.keepAway(traffic);
     for (const [id, k] of Object.entries(kept)) this.gone.set(id, k);
     for (const { id, name, trailer, fuse, ...state } of cars) {
       const vehicle = FLEET.find((v) => v.name === name);
@@ -636,6 +641,8 @@ export class LiveCity {
 }
 
 const cm = (v: number) => Math.round(v * 100) / 100;
+/** After a long drive the turns add up. */
+const turned = (dir: number) => cm(dir % (Math.PI * 2));
 const isTrailer = (kind: string): kind is TrailerName => Object.hasOwn(TRAILERS, kind);
 function savedCar(c: Loose): SavedCar {
   const { id, colour, dice, x, y, h, damage, mends, fuse, doused, trailer: t } = c;
@@ -648,13 +655,14 @@ function savedCar(c: Loose): SavedCar {
     from: c.from.startsWith("b:") ? "" : c.from,
     x: cm(x),
     y: cm(y),
-    dir: cm(c.dir),
+    dir: turned(c.dir),
     h: cm(h),
     damage: cm(damage),
-    mends,
+    // One byte on the wire.
+    mends: mends & 255,
     fuse: fuse === Infinity ? null : cm(fuse),
     doused,
-    trailer: t && { kind: t.kind, dir: cm(t.dir) },
+    trailer: t && { kind: t.kind, dir: turned(t.dir) },
   };
 }
 
