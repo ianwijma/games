@@ -39,11 +39,25 @@ export function Board(props: Props) {
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
+    let own: RoomPage;
     try {
-      setPage(new RoomPage(el));
+      own = new RoomPage(el);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
+      return;
     }
+    setPage(own);
+    // A phone can take the graphics memory back from a page in the background. The room is still there
+    // after a reload, and so is this player.
+    const lost = (e: Event) => e.preventDefault();
+    const restored = () => window.location.reload();
+    el.addEventListener("webglcontextlost", lost);
+    el.addEventListener("webglcontextrestored", restored);
+    return () => {
+      el.removeEventListener("webglcontextlost", lost);
+      el.removeEventListener("webglcontextrestored", restored);
+      own.dispose();
+    };
   }, []);
 
   // The city: worked out next to the page, so the screen stays alive.
@@ -74,7 +88,7 @@ export function Board(props: Props) {
   // What went before this player came in.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the cache is changed in place, its version says when
   useEffect(() => {
-    if (page && !busy && areaCache) page.missed(areaCache.log);
+    if (page && !busy && areaCache) page.missed(areaCache);
   }, [page, busy, areaCache, areaVersion]);
 
   useEffect(() => {
@@ -82,6 +96,9 @@ export function Board(props: Props) {
     page.me = me;
     // For scripts that play along in a browser. This game is not in a release yet.
     Object.assign(window, { codRoom: page });
+    return () => {
+      Object.assign(window, { codRoom: undefined });
+    };
   }, [page, me]);
 
   useEffect(() => {

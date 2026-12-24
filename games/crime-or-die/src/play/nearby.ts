@@ -251,11 +251,26 @@ export class Stands {
   }
   /** Something went on another device: the same, by the name `took` gave it there. */
   gone(name: string, x: number, y: number) {
-    const [kind, key] = [name.slice(0, name.indexOf(":")), name.slice(name.indexOf(":") + 1)];
+    const [kind, key] = split(name);
+    const { rounds, works } = this.flow;
     if (kind === "cart") this.smashCart(key, x, y);
-    else if (kind === "field") this.flow.rounds.taken.add(key);
-    else if (kind === "yard") this.flow.works.taken.set(key, this.flow.time);
-    else this.take(name, x, y);
+    else if (kind === "field" && !rounds.taken.has(key)) {
+      rounds.taken.add(key);
+      this.took?.(name, x, y);
+    } else if (kind === "yard" && !works.taken.has(key)) {
+      works.taken.set(key, this.flow.time);
+      this.took?.(name, x, y);
+    } else if (kind !== "field" && kind !== "yard") this.take(name, x, y);
+  }
+  /** It is not gone after all: the owner's device went on from a save of before that. */
+  bringBack(name: string, x: number, y: number) {
+    const [kind, key] = split(name);
+    if (kind === "cart") this.flow.carts.smashed.delete(key);
+    else if (kind === "field") this.flow.rounds.taken.delete(key);
+    else if (kind === "yard") this.flow.works.taken.delete(key);
+    else if (this.taken.delete(name)) this.changed.push({ x, y });
+    // Everybody looks round again.
+    for (const near of this.watched) near.x = Infinity;
   }
 
   /** Which car a parked one is. */
@@ -461,6 +476,12 @@ export class Stands {
     return out;
   }
 }
+
+/** A name such as `cart:sand:0:3` in what it is and the rest. */
+const split = (name: string): [string, string] => {
+  const at = name.indexOf(":");
+  return [name.slice(0, at), name.slice(at + 1)];
+};
 
 /** Whether a spot lies on the carpet before the door of a shop. */
 function inDoorway(doors: readonly Unit[], x: number, y: number): boolean {

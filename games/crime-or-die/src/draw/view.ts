@@ -1282,6 +1282,8 @@ export class CityView {
   private runPlay(play: World, wide: number) {
     play.grip = gripOf(this.sky.weather);
     play.time = this.moment;
+    // In a room the clock can go back, when the owner's device goes on from a save.
+    if (this.moment < this.played) this.played = this.moment;
     const passed = Math.min(0.1, this.moment - this.played);
     this.played = Math.max(this.played, this.moment - 0.1);
     while (this.played + STEP <= this.moment) {

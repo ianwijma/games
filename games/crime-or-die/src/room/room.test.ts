@@ -6,6 +6,7 @@ import { type City, defaults, makeCity } from "../map/index";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import { type Page, TestRoom } from "./testroom";
+import { readNear } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -228,5 +229,107 @@ describe("a room", () => {
     const bytes = room.pages.flatMap((p) => p.bytes);
     expect(Math.max(...bytes)).toBeLessThan(2900);
     expect(room.pages[0]?.flow.people.walkers.length).toBeGreaterThan(30);
+  });
+
+  test("in a crowd everybody gets drawn, not only who was there first", () => {
+    const busy = { ...settings, traffic: 60, walkers: 150 };
+    const room = new TestRoom(city, busy, 1, 0);
+    const [a] = room.pages as [Page];
+    room.run(6);
+    const told = readNear(room.live.message("p0") as string);
+    const [walkers, bodies] = [a.flow.people.walkers, a.flow.bodies];
+    const missing = [
+      ...told.walkers.filter((w) => !walkers.some((o) => o.id === w.id)),
+      ...told.bodies.filter((b) => !bodies.some((o) => o.id === b.id)),
+    ];
+    // Somebody who came into view just now can be on the way.
+    const all = told.walkers.length + told.bodies.length;
+    expect(all).toBeGreaterThan(50);
+    expect(missing.length / all).toBeLessThan(0.05);
+  });
+
+  test("a car you drive that somebody else puts out stays saved", () => {
+    const room = open(2, 0.08, true);
+    const [, b] = room.pages as [Page, Page];
+    const car = put(room, "merrow", HERE.x + 3, HERE.y - 1);
+    room.run(0.6);
+    const mine = steal(room, b, car);
+    room.run(0.3);
+    Object.assign(mine, { damage: 90 });
+    room.run(0.5);
+    expect(car.damage).toBeCloseTo(90, 0);
+    room.live.town.mend(car);
+    room.run(0.6);
+    expect(car.damage).toBeLessThan(1);
+    expect(mine.damage).toBeLessThan(1);
+  });
+});
+
+describe("when a connection breaks", () => {
+  test("what you did just before it still counts, once", () => {
+    const room = open(2, 0.05, true);
+    const [, b] = room.pages as [Page, Page];
+    room.lose(b, 1, () => b.mirror.pay(40));
+    room.run(1);
+    expect(room.live.guests.get("p1")?.money).toBe(210);
+    expect(b.me.score).toBe(210);
+  });
+
+  test("you still sit in the same car, and it is there only once", () => {
+    const room = open(2, 0.05, true);
+    const [, b] = room.pages as [Page, Page];
+    const car = put(room, "merrow", HERE.x + 3, HERE.y - 1);
+    room.run(0.6);
+    const mine = steal(room, b, car);
+    room.run(0.5);
+    room.lose(b, 1);
+    room.run(1);
+    expect(b.me.hero.car).toBe(mine);
+    expect(room.live.guests.get("p1")?.hero.car).toBe(car);
+    const same = b.me.loose.filter((c) => at(c, mine) < 4);
+    expect(same.length).toBe(1);
+    // And they can still get out of it.
+    expect(b.me.use()).toBe(true);
+    room.run(0.8);
+    expect(room.live.guests.get("p1")?.hero.car).toBeNull();
+    expect(b.me.hero.car).toBeNull();
+  });
+
+  test("the owner's page reloads: the save is true for everybody", () => {
+    const room = open(2, 0.05, true);
+    const [a, b] = room.pages as [Page, Page];
+    const [before, after] = b.me.near.kerbs.filter((k) => k.what === "loose");
+    if (!before || !after) throw new Error("Nothing on the pavement here");
+    room.live.town.stands.take(before.key, before.x, before.y);
+    const car = put(room, "merrow", HERE.x + 3, HERE.y - 1);
+    room.run(0.6);
+    const saved = room.save();
+    steal(room, b, car);
+    room.live.town.stands.take(after.key, after.x, after.y);
+    room.run(2);
+    for (const p of [a, b]) expect(p.me.taken.has(after.key)).toBe(true);
+
+    room.reload(saved);
+    // The first car of the new city has the number that theirs had.
+    const other = put(room, "tamsin", HERE.x + 14, HERE.y - 1);
+    expect(other.id).toBe(car.id);
+    room.run(1.5);
+    for (const p of [a, b]) {
+      expect(p.me.taken.has(before.key)).toBe(true);
+      expect(p.me.taken.has(after.key)).toBe(false);
+      expect(p.me.near.kerbs.some((k) => k.key === after.key)).toBe(true);
+    }
+    // Their car was not in the save, so they stand on the street, and can take another one.
+    expect(b.me.hero.car).toBeNull();
+    expect(there(b, other).vehicle.name).toBe("tamsin");
+    // The clock went back, and still everybody can move.
+    const { x } = b.me.hero;
+    b.wish = { toward: 0, push: 0.6 };
+    room.run(1);
+    b.wish = {};
+    expect(b.me.hero.x - x).toBeGreaterThan(2);
+    steal(room, b, other);
+    room.run(0.5);
+    expect(room.live.guests.get("p1")?.hero.car).toBe(other);
   });
 });

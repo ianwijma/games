@@ -10,8 +10,8 @@ import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { World } from "../play/world";
-import { hourAt, TICK, type Took } from "./city";
-import type { Head } from "./game";
+import { hourAt, TICK } from "./city";
+import type { Gone, Head } from "./game";
 import { Mirror, MirrorFlow } from "./mirror";
 import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
 import {
@@ -52,8 +52,6 @@ export class RoomPage {
   private settings: Settings = defaults();
   private lastTick = -1;
   private drawn = Number.NaN;
-  /** How many of the small things that are gone it took from the area cache. */
-  private taken = 0;
   /** Which player this is. */
   me: string | null = null;
 
@@ -88,6 +86,7 @@ export class RoomPage {
     const head = f.game?.game;
     if (!mirror || !head || head.code === "") return;
     if (f.restored) this.forget();
+    mirror.epoch = f.game?.worldEpoch ?? 0;
     const at = (tick: number) => head.start + tick * TICK;
     const { latest } = f;
     if (latest && latest.tick !== this.lastTick) {
@@ -108,14 +107,9 @@ export class RoomPage {
       }
     }
   }
-  /** Small things that went before this player came in. */
-  missed(log: readonly Took[]) {
-    const { mirror } = this;
-    if (!mirror) return;
-    for (; this.taken < log.length; this.taken++) {
-      const [name, x, y] = log[this.taken] as Took;
-      mirror.stands.gone(name, x, y);
-    }
+  /** Small things that went while this player was not here. */
+  missed(gone: Gone) {
+    this.mirror?.missed(gone);
   }
 
   /** The player is in the city, where the owner's device has them. */
@@ -209,6 +203,14 @@ export class RoomPage {
     const wide = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     // A bit more than the screen: in a fast car the camera looks ahead.
     const high = camera.height * 0.62;
-    return this.mirror.controls([high * wide, high]);
+    // From far above they can see more than the town will ever keep alive round them.
+    return this.mirror.controls([Math.min(1000, high * wide), Math.min(1000, high)]);
+  }
+
+  /** The screen goes away: gives the graphics memory back. */
+  dispose() {
+    this.view.clear();
+    this.mirror = null;
+    this.world = null;
   }
 }

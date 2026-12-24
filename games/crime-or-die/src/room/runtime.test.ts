@@ -92,22 +92,41 @@ describe("the runtime", () => {
 
   test("who comes in later hears what is gone already", async () => {
     const { t, city } = await open(1);
-    const { hero } = must(city().guests.get(idOf(t, 0)));
-    const { x, y } = hero;
-    const gone = Array.from({ length: 300 }, (_, k): Report => ["smash", `thing:${k}`, x, y, 1, 1]);
-    for (let k = 0; k < gone.length; k += 50) {
-      t.setControls(0, says(pose(x, y), k + 1, gone.slice(k, k + 50)));
-      await t.advance(100);
-    }
-    expect(city().log.length).toBeGreaterThanOrEqual(300);
+    const { x, y } = city().home;
+    for (let k = 0; k < 300; k++) city().town.stands.take(`thing:${k}`, x, y);
+    await t.advance(300);
     const j = await t.addPlayer("Dana");
     await t.advance(300);
     expect(must(t.sessions[0]).letIn(idOf(t, j))).toBe(true);
     await t.advance(4000);
     const cache = must(t.sessions[j]).area?.get() as Gone;
-    const known = new Set(cache.log.map(([name]) => name));
+    const known = new Set(cache.list.map(([name]) => name));
+    expect(cache.whole).toBe(true);
     for (const [name] of city().log) expect(known.has(name), name).toBe(true);
     expect(must(t.game(j)).game.players[idOf(t, j)]?.name).toBe("Dana");
+  });
+
+  test("what does not stand there cannot be broken", async () => {
+    const { t, city } = await open(2);
+    const { x, y } = must(city().guests.get(idOf(t, 1))).hero;
+    const before = city().log.length;
+    const made: Report[] = ["smash", "cart", "panel"].map(
+      (kind, k) => [kind, `made:up:${k}`, 1, 1] as Report,
+    );
+    t.setControls(1, says(pose(x, y), 1, made));
+    await t.advance(500);
+    expect(must(city().guests.get(idOf(t, 1))).done).toBe(3);
+    const names = city().log.map(([name]) => name);
+    expect(names.slice(before).filter((n) => n.includes("made:up"))).toEqual([]);
+  });
+
+  test("who comes in while nothing is gone hears that too", async () => {
+    const { t } = await open(2);
+    await t.advance(1500);
+    for (const i of [0, 1]) {
+      const cache = must(t.sessions[i]).area?.get() as Gone;
+      expect(cache.whole, `player ${i}`).toBe(true);
+    }
   });
 
   test("the owner is away for a moment: the city waits, and goes on as it was", async () => {
@@ -143,6 +162,7 @@ describe("a save", () => {
     must(live.guests.get(bo)).money = 777;
     const lamp = must(must(live.guests.get(bo)).near.kerbs.find((k) => k.what === "loose"));
     live.town.stands.take(lamp.key, lamp.x, lamp.y);
+    live.town.stands.gone("field:some:tractor", 5, 5);
     await t.advance(300);
     const head = must(t.hostGame()).game;
     const data = JSON.parse(JSON.stringify(world.toSave(head, live)));
@@ -161,7 +181,9 @@ describe("a save", () => {
     expect(again.time).toBeCloseTo(live.time, 5);
     expect(again.join("b").money).toBe(777);
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
-    expect(again.log.map(([name]) => name)).toContain(lamp.key);
+    // Also in the save after that one.
+    const names = again.log.map(([name]) => name);
+    for (const name of [lamp.key, "field:some:tractor"]) expect(names).toContain(name);
   });
 
   test("a save that was changed by hand is refused, not believed", () => {

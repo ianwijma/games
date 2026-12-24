@@ -20,11 +20,13 @@ import type { Walker } from "../traffic/people";
 import {
   type Controls,
   fleetAt,
+  isNewer,
   type Near,
   type NearBody,
   type NearCar,
   type NearWalker,
   type Pose,
+  packNear,
   type Report,
   type Seen,
   type TownEvent,
@@ -39,6 +41,8 @@ const [MORE_CARS, MORE_FOLK] = [28, 9];
 const [MOST_BODIES, MOST_FOLK, MOST_CARS] = [90, 130, 40];
 /** How often something new comes with its looks, and after how many seconds again. */
 const [TELL, AGAIN] = [3, 3];
+/** The most of each that come with their looks in one message. */
+const LOOKS = { cars: 10, bodies: 14, walkers: 20 };
 /** Metres from a player to what they can say they did something to. */
 const REACH = 110;
 /** What everybody has in their pocket when they begin. */
@@ -87,8 +91,10 @@ class Visitor implements Guest {
   done = 0;
   /** What they heard of, how often its looks came along, and when. */
   readonly told = new Map<number, { times: number; at: number }>();
-  /** How many of the small things that are gone they know of. */
-  sent = 0;
+  /** Whose looks are in the message that is made now, and at which place in its lists. */
+  readonly shown: { list: keyof typeof LOOKS; index: number; key: number }[] = [];
+  /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
+  sent = -1;
 
   constructor(
     readonly id: string,
@@ -181,12 +187,16 @@ export class LiveCity {
   private handleOf(o: object): number {
     let own = this.handles.get(o);
     if (own === undefined) {
-      this.last = (this.last % 65535) + 1;
+      // Two bytes on the wire, so in a long round they begin again. Never one that is still in use.
+      do this.last = (this.last % 65535) + 1;
+      while (this.used.get(this.last)?.deref() || this.town.known.has(`b:${this.last}`));
       own = this.last;
       this.handles.set(o, own);
+      this.used.set(own, new WeakRef(o));
     }
     return own;
   }
+  private readonly used = new Map<number, WeakRef<object>>();
 
   /** On the pavement in the middle of downtown: there is always something to see, and to steal. */
   private start(): { x: number; y: number } {
@@ -231,6 +241,8 @@ export class LiveCity {
     for (const { id, controls } of inputs) {
       const v = this.guests.get(id);
       if (v && controls) this.take(v, controls);
+      // Their connection is gone for a moment. They stand still, and so does what they drive.
+      else if (v?.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
     }
     const hour = hourAt(settings, this.time);
     const weather = weatherIn(settings, this.time);
@@ -379,11 +391,9 @@ export class LiveCity {
         return;
       }
       case "smash": {
-        const [, key, x, y, vx, vy] = r;
-        if (Math.hypot(x - hero.x, y - hero.y) > REACH) return;
-        const k = v.near.kerbs.find((o) => o.key === key);
-        if (k) town.smash(k, vx, vy);
-        else town.stands.take(key, x, y);
+        // Only what really stands there, or a broken page could fill the list of what is gone.
+        const k = v.near.kerbs.find((o) => o.key === r[1] && o.what !== "car");
+        if (k) town.smash(k, r[2], r[3]);
         return;
       }
       case "cart": {
@@ -392,8 +402,8 @@ export class LiveCity {
         return;
       }
       case "panel": {
-        const [, key, x, y, vx, vy, made] = r;
-        if (Math.hypot(x - hero.x, y - hero.y) < REACH) town.tearDown(key, x, y, vx, vy, made);
+        const p = v.near.panels.find((o) => o.key === r[1]);
+        if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name);
         return;
       }
       case "gone": {
@@ -452,8 +462,22 @@ export class LiveCity {
     return { ...v.pose, car: v.hero.car?.id ?? 0 };
   }
 
+  /** The message for one player, packed. Null: they do not play. */
+  message(id: string): string | null {
+    const near = this.near(id);
+    const v = this.guests.get(id);
+    if (!near || !v) return null;
+    const packed = packNear(near);
+    const now = this.ticks * TICK;
+    for (const { list, index, key } of v.shown) {
+      // What did not fit was not told.
+      if (index >= packed[list]) continue;
+      v.told.set(key, { times: (v.told.get(key)?.times ?? 0) + 1, at: now });
+    }
+    return packed.text;
+  }
   /** What is close to one player: the closest first, because not everything may fit. */
-  near(id: string): Near | null {
+  private near(id: string): Near | null {
     const v = this.guests.get(id);
     if (!v) return null;
     const { flow, town } = this;
@@ -474,22 +498,28 @@ export class LiveCity {
         .map(({ o }) => o);
     const now = this.ticks * TICK;
     const heard = new Set<number>();
-    /** Whether the looks of something have to come along this time. */
-    const looks = (key: number): boolean => {
+    const left = { ...LOOKS };
+    v.shown.length = 0;
+    /**
+     * Whether the looks of something come along this time. Only so many at once, so there is room for where
+     * everybody is. `message` writes down which of them really went out.
+     */
+    const looks = (list: keyof typeof LOOKS, index: number, key: number): boolean => {
       heard.add(key);
       const old = v.told.get(key);
-      if (old && old.times >= TELL && now - old.at < AGAIN) return false;
-      v.told.set(key, { times: (old?.times ?? 0) + 1, at: now });
+      if (left[list] <= 0 || (old && old.times >= TELL && now - old.at < AGAIN)) return false;
+      left[list]--;
+      v.shown.push({ list, index, key });
       return true;
     };
-    const bodies = closest(flow.bodies, MORE_CARS, MOST_BODIES).map((b): NearBody => {
+    const bodies = closest(flow.bodies, MORE_CARS, MOST_BODIES).map((b, i): NearBody => {
       const at = this.handleOf(b);
       const dir = Math.atan2(b.dy, b.dx);
       const line = b.service
         ? { service: b.service.id, number: b.number, leg: b.leg, at: b.s }
         : null;
       const look =
-        b.vehicle && looks(at)
+        b.vehicle && looks("bodies", i, at)
           ? { vehicle: fleetAt(b.vehicle.name), colour: b.colour, dice: b.dice, trailer: b.trailer }
           : null;
       const { v: speed, braking } = b;
@@ -498,10 +528,10 @@ export class LiveCity {
       const siren = b.stop !== null;
       return { id: at, x: px, y: py, h: b.h, dir, tail, v: speed, braking, siren, line, look };
     });
-    const walkers = closest(flow.people.walkers, MORE_FOLK, MOST_FOLK).map((p): NearWalker => {
+    const walkers = closest(flow.people.walkers, MORE_FOLK, MOST_FOLK).map((p, i): NearWalker => {
       const at = this.handleOf(p);
       const state = p.state === "work" && flow.rescue.kneels(p) ? "kneel" : p.state;
-      const look = looks(at) ? { look: p.look, hangs: p.hangs } : null;
+      const look = looks("walkers", i, at) ? { look: p.look, hangs: p.hangs } : null;
       const { low, z, v: speed, hurt } = p;
       const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
       return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
@@ -510,7 +540,7 @@ export class LiveCity {
     const cars = [
       ...own,
       ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => c !== car),
-    ];
+    ].map((c, i) => this.carFor(c, looks("cars", i, -c.id)));
     if (v.told.size > 600) {
       for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
     }
@@ -523,7 +553,7 @@ export class LiveCity {
       y,
       bodies,
       walkers,
-      cars: cars.map((c) => this.carFor(c, looks(-c.id))),
+      cars,
       trailers: closest(town.trailers, MORE_CARS + 12, 20),
       fires: trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water })),
       jets: [...this.jets, ...flow.brigade.jets].filter((j) => inside(j, 20)),
@@ -546,7 +576,7 @@ export class LiveCity {
       aboard: c.aboard.length,
     };
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
-    const at = { id, x, y, h, dir, vx, vy, spin, damage, braking };
+    const at = { id, x, y, h, dir, vx, vy, spin, damage, braking, mends: c.mends & 255 };
     return { ...at, ...own, trailer, look: looks ? look : null };
   }
 
@@ -570,7 +600,8 @@ function wheels(car: Loose, w: Wheels) {
   const { x, y, dir, vx, vy, spin, h, vh, steer, braking } = w;
   Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, idle: 0, wild: false });
   car.arm = w.arm ?? undefined;
-  car.damage = Math.max(car.damage, w.damage);
+  // It was mended here, or hosed down, and they do not know it yet.
+  if (!isNewer(car.mends, w.mends)) car.damage = Math.max(car.damage, w.damage);
   if (car.trailer && w.trailer) {
     const { trailer: t } = car;
     Object.assign(t, w.trailer);

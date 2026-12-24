@@ -17,10 +17,13 @@ import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
+import type { Took } from "./city";
+import type { Gone } from "./game";
 import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
 import {
   type Controls,
   FLEET,
+  isNewer,
   MOST_REPORTS,
   type Near,
   type NearBody,
@@ -195,6 +198,37 @@ export class Mirror extends Town {
   constructor(flow: MirrorFlow, look: ParkedLook, diceOf?: (spot: number) => number) {
     super(flow, look, diceOf);
     flow.follow = (now) => this.place(now);
+    this.stands.took = (name, x, y) => this.names.set(name, { x, y, epoch: this.epoch });
+  }
+
+  // --- The small things that are gone ---
+
+  /** Goes up when the owner's device goes on from a save. */
+  epoch = 0;
+  /** What is gone here, and in which epoch that was heard as news. Below zero: it is in the list. */
+  private readonly names = new Map<string, { x: number; y: number; epoch: number }>();
+  /** The list that came in last, how far it is handled, and whether what is not in it came back. */
+  private list: Gone["list"] = [];
+  private handled = 0;
+  private settled = false;
+
+  /** The list of what is gone, as far as it came in. */
+  missed({ list, whole }: Gone) {
+    if (list !== this.list) [this.list, this.handled, this.settled] = [list, 0, false];
+    for (; this.handled < list.length; this.handled++) {
+      const [name, x, y] = list[this.handled] as Took;
+      this.stands.gone(name, x, y);
+      this.names.set(name, { x, y, epoch: -1 });
+    }
+    if (!whole || this.settled) return;
+    this.settled = true;
+    const all = new Set(list.map(([name]) => name));
+    for (const [name, { x, y, epoch }] of this.names) {
+      // News of this epoch can be younger than the list.
+      if (epoch === this.epoch || all.has(name)) continue;
+      this.names.delete(name);
+      this.stands.bringBack(name, x, y);
+    }
   }
 
   // --- What goes up ---
@@ -247,6 +281,7 @@ export class Mirror extends Town {
       steer: car.steer,
       braking: car.braking,
       damage: Math.min(100, car.damage),
+      mends: car.mends & 255,
       arm: car.arm ?? null,
       trailer: t ? { x: t.x, y: t.y, dir: t.dir % (Math.PI * 200) } : null,
     };
@@ -259,18 +294,23 @@ export class Mirror extends Town {
   hear(t: number, near: Near) {
     this.heard.push(t);
     if (this.heard.length > 8) this.heard.shift();
+    const { me, flow } = this;
     if (this.fresh) {
-      // This page counts on from where the one before a reload was.
       this.fresh = false;
-      this.reports.length = 0;
-      [this.first, this.boarded, this.paid] = [near.ack + 1, 0, 0];
-      this.returns = near.car > 0;
+      const last = this.first + this.reports.length - 1;
+      // After a reload this page counts on from where the one before it was. The same when the owner's device
+      // begins again from a save. After a short break in the connection the numbers still fit, and what
+      // waits here still has to get there.
+      if (this.reports.length === 0 || near.ack < this.first - 1 || near.ack > last) {
+        this.reports.length = 0;
+        [this.first, this.boarded, this.paid] = [near.ack + 1, 0, 0];
+      }
+      this.returns = near.car > 0 && !me?.hero.car;
     }
     while (this.reports.length > 0 && this.first <= near.ack) {
       this.reports.shift();
       this.first++;
     }
-    const { me, flow } = this;
     if (me && near.ack >= this.paid) me.score = near.money;
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
@@ -278,6 +318,15 @@ export class Mirror extends Town {
     // What they took themselves stays away until the owner's device has heard of it.
     for (const id of flow.took) if (!near.bodies.some((b) => b.id === id)) flow.took.delete(id);
     for (const w of near.walkers) this.walker(t, w);
+    const own = me?.hero.car;
+    const f = own && this.cars.get(own);
+    if (own && f?.id === 0 && near.ack >= this.boarded && near.car > 0) {
+      // The car they got into has a number now.
+      const other = this.byId.get(near.car);
+      if (other) this.remove(other);
+      f.id = near.car;
+      this.byId.set(near.car, own);
+    }
     for (const c of near.cars) this.car(t, c);
     this.hangers(near.trailers);
     this.burning(near.fires);
@@ -296,10 +345,14 @@ export class Mirror extends Town {
     this.puppets.clear();
     this.folk.clear();
     for (const car of [...this.loose]) if (car !== this.me?.hero.car) this.remove(car);
-    const own = this.me?.hero.car;
-    // Their own car is known there by another number, or not at all.
-    if (own) this.cars.set(own, this.followed(Number.POSITIVE_INFINITY));
     this.byId.clear();
+    const own = this.me?.hero.car;
+    if (!own) return;
+    // Its number stays: after a short break in the connection it is still the same car there. An owner's
+    // device that began again does not know it, and then `whose` gets them out.
+    const id = this.cars.get(own)?.id ?? 0;
+    this.cars.set(own, { ...this.followed(Number.POSITIVE_INFINITY), id });
+    if (id > 0) this.byId.set(id, own);
   }
 
   /** Whether the car they drive is theirs on the owner's device too. */
@@ -317,13 +370,15 @@ export class Mirror extends Town {
       }
       return;
     }
-    if (near.ack < this.boarded || near.car !== 0) return;
-    // Somebody else was first, or it is a wreck now.
+    const f = this.cars.get(car);
+    if (near.ack < this.boarded || (near.car > 0 && near.car === f?.id)) return;
+    // Its looks did not come in yet, so its number is not known here.
+    if (near.car > 0 && f?.id === 0) return;
+    // Somebody else was first, it is a wreck now, or the owner's device began again without it.
     this.wheel = null;
     Object.assign(me.hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
-    const f = this.cars.get(car);
-    if (f && f.id === 0) this.remove(car);
-    else if (f) this.hand(f, 0);
+    if (f && f.id > 0 && near.cars.some((c) => c.id === f.id)) this.hand(f, 0);
+    else this.remove(car);
   }
 
   private body(t: number, b: NearBody) {
@@ -355,6 +410,14 @@ export class Mirror extends Town {
 
   private car(t: number, c: NearCar) {
     let car = this.byId.get(c.id);
+    if (car && c.look && car.vehicle !== FLEET[c.look.vehicle]) {
+      // An owner's device that began again gave this number to another car.
+      if (this.me?.hero.car === car) {
+        (this.cars.get(car) as Followed).id = 0;
+        this.byId.delete(c.id);
+      } else this.remove(car);
+      car = undefined;
+    }
     if (!car) {
       if (!c.look) return;
       const { was, vehicle, colour, dice, aboard } = c.look;
@@ -379,8 +442,11 @@ export class Mirror extends Town {
     f.track.add({ ...c, t });
     const { me } = this;
     const mine = me?.hero.car === car;
-    // Their own dents they know first, but not those that others make.
-    car.damage = mine ? Math.max(car.damage, c.damage > 99 ? 100 : c.damage) : c.damage;
+    // Their own dents they know first, but not those that others make, nor that somebody hosed it down.
+    const damage = c.damage > 99 ? 100 : c.damage;
+    const better = isNewer(c.mends, car.mends & 255);
+    car.damage = mine && !better ? Math.max(car.damage, damage) : c.damage;
+    if (!mine || better) car.mends = c.mends;
     car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
     car.doused = c.doused;
     if (mine) return;
@@ -418,7 +484,9 @@ export class Mirror extends Town {
   happened(e: TownEvent, myself: string | null) {
     if (e.k === "took") {
       for (let i = 0; i + 2 < e.keys.length; i += 3) {
-        this.stands.gone(e.keys[i] as string, Number(e.keys[i + 1]), Number(e.keys[i + 2]));
+        const [name, x, y] = [e.keys[i] as string, Number(e.keys[i + 1]), Number(e.keys[i + 2])];
+        this.stands.gone(name, x, y);
+        this.names.set(name, { x, y, epoch: this.epoch });
       }
       return;
     }
@@ -673,7 +741,7 @@ export class Mirror extends Town {
   }
   override smash(k: Kerb, vx: number, vy: number) {
     super.smash(k, vx, vy);
-    this.send(["smash", k.key, k.x, k.y, vx, vy]);
+    this.send(["smash", k.key, vx, vy]);
   }
   override trample(c: Cart, vx: number, vy: number) {
     super.trample(c, vx, vy);
@@ -681,8 +749,10 @@ export class Mirror extends Town {
   }
   override tearDown(key: string, x: number, y: number, vx: number, vy: number, made: string) {
     super.tearDown(key, x, y, vx, vy, made);
-    this.send(["panel", key, x, y, vx, vy, made]);
+    this.send(["panel", key, vx, vy]);
   }
+  /** What is below a car that comes down from a crane, the owner's device says. */
+  protected override crush() {}
   override uncouple(car: Loose): boolean {
     if (!car.trailer || Math.hypot(car.vx, car.vy) > 2) return false;
     this.send(["drop"]);

@@ -8,12 +8,11 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import type { City, Settings } from "../map/index";
 import { type Wish, World } from "../play/world";
-import { LiveCity, TICK } from "./city";
+import { type Kept, LiveCity, TICK, type Took } from "./city";
 import { Mirror, MirrorFlow } from "./mirror";
 import { Tempo } from "./tempo";
 import {
   type Controls,
-  packNear,
   packSeats,
   parseControls,
   readNear,
@@ -72,7 +71,8 @@ export class Page {
     if (Number.isNaN(now) || !this.world) return;
     const { x, y } = this.world.hero;
     this.flow.advance(now, { x0: x - 60, y0: y - 40, x1: x + 60, y1: y + 40 });
-    if (Number.isNaN(this.played)) this.played = now;
+    // The clock of a save is behind the one they had.
+    if (Number.isNaN(this.played) || now < this.played) this.played = now;
     this.world.time = now;
     while (this.played + STEP <= now + 1e-9) {
       this.played += STEP;
@@ -83,11 +83,25 @@ export class Page {
     // As JSON, as it goes over the line.
     return JSON.parse(JSON.stringify(this.mirror.controls([60, 40]))) as Controls;
   }
+  /** The whole game comes in again, as after a break in the connection. */
+  forget() {
+    this.tempo.clear();
+    this.mirror.forget();
+  }
+}
+
+/** What a save keeps of the city. */
+interface Saved {
+  time: number;
+  log: Took[];
+  kept: [string, Kept][];
 }
 
 export class TestRoom {
-  readonly live: LiveCity;
+  live: LiveCity;
   readonly pages: Page[];
+  /** Whose connection is gone. */
+  readonly away = new Set<string>();
   /** Seconds everything runs already. */
   local = 0;
   private readonly up: { at: number; id: string; controls: Controls }[] = [];
@@ -97,17 +111,57 @@ export class TestRoom {
   private ticks = 0;
 
   constructor(
-    city: City,
-    settings: Settings,
+    private readonly city: City,
+    private readonly settings: Settings,
     players: number,
     /** Seconds from one device to the other. */
     private readonly late = 0.05,
     start = 100,
   ) {
-    this.live = new LiveCity(city, settings, start);
     this.pages = Array.from({ length: players }, (_, i) => new Page(`p${i}`, city));
-    this.live.seats = this.pages.map((p) => p.id);
-    for (const { id } of this.pages) this.live.join(id);
+    this.live = this.begin(start);
+  }
+  private begin(start: number, saved?: Saved): LiveCity {
+    const live = new LiveCity(this.city, this.settings, start);
+    for (const [name, x, y] of saved?.log ?? []) live.town.stands.gone(name, x, y);
+    for (const [id, kept] of saved?.kept ?? []) live.gone.set(id, kept);
+    live.seats = this.pages.map((p) => p.id);
+    for (const { id } of this.pages) live.join(id);
+    return live;
+  }
+
+  save(): Saved {
+    const { time, log, guests } = this.live;
+    return { time, log: [...log], kept: [...guests].map(([id, v]) => [id, this.live.keep(v)]) };
+  }
+  /** The owner's page reloads: a new city from a save, and everybody gets the whole game again. */
+  reload(saved: Saved) {
+    this.live = this.begin(saved.time, saved);
+    this.told = this.live.log.length;
+    for (const list of [this.up, this.down]) list.length = 0;
+    for (const map of [this.newest, this.pending]) map.clear();
+    for (const page of this.pages) {
+      page.forget();
+      page.mirror.epoch++;
+      page.mirror.missed({ list: [...this.live.log], whole: true });
+    }
+  }
+  /** Somebody's connection breaks for so many seconds. */
+  lose(page: Page, seconds: number, meanwhile?: () => void) {
+    this.away.add(page.id);
+    this.newest.delete(page.id);
+    this.run(seconds / 2);
+    meanwhile?.();
+    this.run(seconds / 2);
+    this.away.delete(page.id);
+    // What happened in between they never hear. The list of what is gone comes again.
+    this.pending.delete(page.id);
+    page.forget();
+    page.mirror.missed({ list: [...this.live.log], whole: true });
+    // The hardest order: they hear from the town before the town hears from them.
+    const { live, local } = this;
+    const seats = packSeats(this.pages.map((p) => live.seen(p.id)));
+    page.hears(live.time, local, live.message(page.id), seats, []);
   }
 
   run(seconds: number, each?: () => void) {
@@ -128,6 +182,7 @@ export class TestRoom {
     const { live, pages, late, local } = this;
     // The owner's page is on the same device: there nothing takes time.
     pages.forEach((p, i) => {
+      if (this.away.has(p.id)) return;
       this.up.push({ at: local + (i === 0 ? 0 : late), id: p.id, controls: p.controls() });
     });
     for (const one of this.up.filter((m) => m.at <= local)) {
@@ -145,10 +200,10 @@ export class TestRoom {
     if (this.ticks % 4 !== 0) return;
     const seats = packSeats(pages.map((p) => live.seen(p.id)));
     pages.forEach((p, i) => {
-      const near = live.near(p.id);
-      const text = near && packNear(near);
+      const text = live.message(p.id);
       const own = this.pending.get(p.id) ?? [];
       this.pending.set(p.id, []);
+      if (this.away.has(p.id)) return;
       const moment = live.time;
       const give = () => p.hears(moment, this.local, text, seats, own);
       this.down.push({ at: local + (i === 0 ? 0 : late), to: p, give });

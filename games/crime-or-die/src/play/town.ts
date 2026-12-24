@@ -77,6 +77,8 @@ export interface Loose extends Car {
   by: Guest | null;
   /** When it last went through the wall of an upper floor. */
   broke: number;
+  /** How often it got better. Damage only grows in between, so who hears both sides knows which is newer. */
+  mends: number;
 }
 /** A trailer that nobody pulls. */
 export interface Dropped extends Trailer {
@@ -275,6 +277,15 @@ export class Town {
 
   // --- Cars that come loose ---
 
+  /** The next number for a car or a trailer. Two bytes on the wire, so one day it begins again. */
+  private number(): number {
+    const used = (id: number) =>
+      this.loose.some((c) => c.id === id) || this.trailers.some((t) => t.id === id);
+    do this.made = (this.made % 65535) + 1;
+    while (used(this.made));
+    return this.made;
+  }
+
   free(
     vehicle: Vehicle,
     colour: Rgb,
@@ -285,7 +296,7 @@ export class Town {
     from = "",
   ): Loose {
     const car: Loose = Object.assign(parked(vehicle, x, y, dir), {
-      id: ++this.made,
+      id: this.number(),
       from,
       colour,
       dice,
@@ -301,6 +312,7 @@ export class Town {
       doused: false,
       by: null,
       broke: -9,
+      mends: 0,
     });
     this.loose.push(car);
     if (from) this.known.set(from, car);
@@ -480,7 +492,11 @@ export class Town {
   }
   /** A garage makes it as good as new, unless it is a wreck. */
   mend(car: Loose) {
-    if (car.damage < 100 && this.loose.includes(car)) [car.damage, car.fuse] = [0, Infinity];
+    if (car.damage < 100 && this.loose.includes(car)) this.heal(car, 0);
+  }
+  private heal(car: Loose, damage: number) {
+    [car.damage, car.fuse] = [damage, Infinity];
+    car.mends++;
   }
 
   // --- What a hook or a fork takes ---
@@ -523,7 +539,7 @@ export class Town {
   }
 
   /** Something heavy that comes down on whatever is below it. */
-  private crush(car: Loose, hard: number) {
+  protected crush(car: Loose, hard: number) {
     const box = { ...car, long: car.long + 0.4, wide: car.wide + 0.4 };
     for (const w of this.flow.people.walkers) {
       if (!inBox(box, w.x, w.y, 0.2) || Math.abs(w.low - car.h) > APART) continue;
@@ -564,7 +580,7 @@ export class Town {
   uncouple(car: Loose): boolean {
     if (!car.trailer || speedOf(car) > 2) return false;
     const { dice, trailer } = car;
-    this.trailers.push({ ...trailer, id: ++this.made, vx: 0, vy: 0, spin: 0, dice, near: true });
+    this.trailers.push({ ...trailer, id: this.number(), vx: 0, vy: 0, spin: 0, dice, near: true });
     car.trailer = null;
     return true;
   }
@@ -1073,7 +1089,7 @@ export class Town {
       const push = (9000 / o.mass) * STEP;
       [o.vx, o.vy] = [o.vx + c * push, o.vy + s * push];
       // In time: it does not explode any more.
-      if (o.damage < 100 && o.fuse !== Infinity) [o.damage, o.fuse] = [80, Infinity];
+      if (o.damage < 100 && o.fuse !== Infinity) this.heal(o, 80);
     }
     for (const f of this.fires) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
     return from;

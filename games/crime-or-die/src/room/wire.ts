@@ -69,6 +69,8 @@ export interface Wheels {
   steer: number;
   braking: boolean;
   damage: number;
+  /** How often it got better, as this device knows. Damage of before the last time does not count. */
+  mends: number;
   /** The digger's arm, when it swings. */
   arm: number | null;
   trailer: { x: number; y: number; dir: number } | null;
@@ -93,9 +95,7 @@ export type Report =
   | ["shove", string, vx: number, vy: number]
   | ["run", number, vx: number, vy: number]
   | ["push", number, vx: number, vy: number, soft: boolean]
-  | ["smash", string, x: number, y: number, vx: number, vy: number]
-  | ["cart", string, vx: number, vy: number]
-  | ["panel", string, x: number, y: number, vx: number, vy: number, made: string]
+  | ["smash" | "cart" | "panel", string, vx: number, vy: number]
   | ["gone"]
   | ["drop"]
   | ["hook", number]
@@ -156,17 +156,19 @@ function readPose(v: unknown): Pose | null {
 }
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
-  const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, damage, arm, trailer: t } = v;
+  const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, damage, mends, arm, trailer: t } = v;
   if (!word(ref) || !num(x, FAR) || !num(y, FAR) || !num(dir, 10_000)) return null;
   if (!num(vx, FAST) || !num(vy, FAST) || !num(spin, 60) || !num(h, 200)) return null;
   if (!num(vh, FAST) || !num(steer, 10) || !flag(braking)) return null;
-  if (!num(damage, 100) || damage < 0 || !(arm === null || num(arm, 10))) return null;
+  if (!num(damage, 100) || damage < 0 || !num(mends, 255)) return null;
+  if (!(arm === null || num(arm, 10))) return null;
   let trailer: Wheels["trailer"] = null;
   if (t !== null) {
     if (!isBag(t) || !num(t.x, FAR) || !num(t.y, FAR) || !num(t.dir, 10_000)) return null;
     trailer = { x: t.x, y: t.y, dir: t.dir };
   }
-  return { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, damage, arm, trailer };
+  const own = { ref, x, y, dir, vx, vy, spin, h, vh, steer };
+  return { ...own, braking, damage, mends, arm, trailer };
 }
 
 const at = (v: unknown) => num(v, FAR);
@@ -186,9 +188,9 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   shove: [text, speed, speed],
   run: [handle, speed, speed],
   push: [handle, speed, speed, flag],
-  smash: [text, at, at, speed, speed],
+  smash: [text, speed, speed],
   cart: [text, speed, speed],
-  panel: [text, at, at, speed, speed, text],
+  panel: [text, speed, speed],
   gone: [],
   drop: [],
   hook: [handle],
@@ -332,6 +334,8 @@ export interface NearCar {
   vy: number;
   spin: number;
   damage: number;
+  /** How often it got better, up to 255 and then from 0 again. */
+  mends: number;
   braking: boolean;
   /** It burns, and explodes in a moment. */
   fuse: boolean;
@@ -375,7 +379,14 @@ const UNIT = 50;
 /** A message is never longer than this, before it becomes text: the closest things come first. */
 export const NEAR_MOST = 2_100;
 
-export function packNear(near: Near, most = NEAR_MOST): string {
+/** A packed message, and how many of each list were in it: the furthest do not always fit. */
+export interface Packed {
+  text: string;
+  cars: number;
+  bodies: number;
+  walkers: number;
+}
+export function packNear(near: Near, most = NEAR_MOST): Packed {
   const w = new Writer();
   w.u32(near.ack);
   w.i32(near.money);
@@ -388,7 +399,7 @@ export function packNear(near: Near, most = NEAR_MOST): string {
     w.i16((y - oy) * UNIT);
   };
   /** As many as fit below `upTo` bytes. */
-  const list = <T>(all: readonly T[], upTo: number, write: (one: T) => void) => {
+  const list = <T>(all: readonly T[], upTo: number, write: (one: T) => void): number => {
     const count = w.length;
     w.u16(0);
     let n = 0;
@@ -402,8 +413,9 @@ export function packNear(near: Near, most = NEAR_MOST): string {
       n++;
     }
     w.patch16(count, n);
+    return n;
   };
-  list(near.cars, most * 0.45, (c) => {
+  const cars = list(near.cars, most * 0.45, (c) => {
     const still = c.vx === 0 && c.vy === 0 && c.spin === 0;
     w.u16(c.id);
     w.u8(
@@ -420,6 +432,7 @@ export function packNear(near: Near, most = NEAR_MOST): string {
     w.i16(c.h * 100);
     w.turn16(c.dir);
     w.u8(c.damage * 2.55);
+    w.u8(c.mends & 255);
     if (!still) {
       w.i16(c.vx * 100);
       w.i16(c.vy * 100);
@@ -455,7 +468,7 @@ export function packNear(near: Near, most = NEAR_MOST): string {
     w.u8(m.service);
     w.u8(m.number);
   });
-  list(near.bodies, most * 0.82, (b) => {
+  const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
     const high = Math.abs(b.h) > 0.04;
     w.u8(
@@ -479,7 +492,7 @@ export function packNear(near: Near, most = NEAR_MOST): string {
     if (b.tail !== b.dir) w.turn16(b.tail);
     if (b.look) carLook(w, b.look);
   });
-  list(near.walkers, most, (p) => {
+  const walkers = list(near.walkers, most, (p) => {
     w.u16(p.id);
     const high = p.z > 0.02 || Math.abs(p.low) > 0.05;
     w.u8(
@@ -498,8 +511,13 @@ export function packNear(near: Near, most = NEAR_MOST): string {
     }
     if (p.look) folkLook(w, p.look.look, p.look.hangs);
   });
-  return w.text();
+  return { text: w.text(), cars, bodies, walkers };
 }
+/** Whether a count that starts again at 0 after 255 is newer than another one. */
+export const isNewer = (a: number, b: number): boolean => {
+  const more = (a - b) & 255;
+  return more > 0 && more < 128;
+};
 
 function carLook(w: Writer, l: CarLook) {
   w.u8(l.vehicle);
@@ -565,7 +583,7 @@ export function readNear(text: string): Near {
     const [id, bits] = [r.u16(), r.u8()];
     const has = (bit: number) => (bits & bit) > 0;
     const [cx, cy] = spot();
-    const [h, dir, damage] = [r.i16() / 100, r.turn16(), r.u8() / 2.55];
+    const [h, dir, damage, mends] = [r.i16() / 100, r.turn16(), r.u8() / 2.55, r.u8()];
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
@@ -576,7 +594,7 @@ export function readNear(text: string): Near {
       trailer = { x: tx, y: ty, dir: r.turn16() };
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
-    const own = { fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
+    const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
     return { id, x: cx, y: cy, h, dir, damage, vx, vy, spin, driver, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {

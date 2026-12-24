@@ -11,7 +11,6 @@ import {
   type Controls,
   NEUTRAL,
   type PlayerLook,
-  packNear,
   packSeats,
   parseControls,
   type Snapshot,
@@ -31,9 +30,14 @@ export interface Head {
   start: number;
   players: Record<string, PlayerLook & { money: number }>;
 }
-/** The small things that are gone, as this device knows them. */
+/**
+ * The small things that are gone, as this device knows them. It begins as a new list when this device was
+ * away, or when the owner's device went on from a save.
+ */
 export interface Gone {
-  log: Took[];
+  list: readonly Took[];
+  /** Everything that was gone when this list began is in it. */
+  whole: boolean;
 }
 export type Action = { type: "none" };
 
@@ -47,6 +51,8 @@ interface SavedWorld {
 const MORNING = 9;
 /** Bytes of small things that are gone in one piece for a player who comes in later. */
 const PIECE = 5000;
+/** The most of them in a save. A bit more may come in, from a save of another version. */
+const MOST_GONE = 50_000;
 
 const isBag = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -220,25 +226,28 @@ export const game = defineRealtimeGame<
       }
       return city;
     },
-    near: (city, _head, id) => {
-      const near = city.near(id);
-      return near && packNear(near);
-    },
+    near: (city, _head, id) => city.message(id),
     area(city, _head, id, _controls, budget) {
       const v = city.guests.get(id);
       if (!v) return [];
       const out: Json[] = [];
       let room = budget;
-      while (v.sent < city.log.length && room > 0) {
+      const of = city.log.length;
+      if (v.sent < 0) {
+        v.sent = 0;
+        // That nothing is gone they have to know too: before a save was loaded that could be different.
+        if (of === 0) out.push({ at: 0, of, keys: [] });
+      }
+      while (v.sent < of && room > 0) {
         const at = v.sent;
         const keys: string[] = [];
         let bytes = 0;
-        while (v.sent < city.log.length && bytes < PIECE) {
+        while (v.sent < of && bytes < PIECE) {
           const [name, x, y] = city.log[v.sent++] as Took;
           keys.push(name, String(fine(x)), String(fine(y)));
           bytes += name.length + 26;
         }
-        out.push({ at, keys });
+        out.push({ at, of, keys });
         room -= bytes;
       }
       return out;
@@ -246,14 +255,15 @@ export const game = defineRealtimeGame<
     areaAck() {},
     areaReset(city, id) {
       const v = city.guests.get(id);
-      if (v) v.sent = 0;
+      if (v) v.sent = -1;
     },
     toSave(head, city) {
       const kept = Object.fromEntries([
         ...city.gone,
         ...[...city.guests].map(([id, v]) => [id, city.keep(v)] as const),
       ]);
-      const world: SavedWorld = { time: city.time, log: city.log, kept };
+      // What went first comes back when it is that much: a save has to stay small.
+      const world: SavedWorld = { time: city.time, log: city.log.slice(-MOST_GONE), kept };
       return JSON.parse(JSON.stringify({ head, world }));
     },
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
@@ -289,13 +299,16 @@ export const game = defineRealtimeGame<
     // Another generator makes another map, and then nothing would be where it was.
     supportsGenerator: (version) => version === GENERATOR_VERSION,
     cache: {
-      create: () => ({ log: [] }),
+      create: () => ({ list: [], whole: false }),
       apply(cache, d) {
         if (!isBag(d) || !Array.isArray(d.keys)) return false;
-        const { keys } = d;
+        const { at, of, keys } = d;
+        const list: Took[] = at === 0 ? [] : (cache.list as Took[]);
+        if (at !== list.length) return false;
         for (let i = 0; i + 2 < keys.length; i += 3) {
-          cache.log.push([String(keys[i]), Number(keys[i + 1]), Number(keys[i + 2])]);
+          list.push([String(keys[i]), Number(keys[i + 1]), Number(keys[i + 2])]);
         }
+        Object.assign(cache, { list, whole: list.length >= Number(of) });
         return true;
       },
       reset() {},

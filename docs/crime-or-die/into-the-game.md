@@ -67,7 +67,14 @@ So the work is split.
   bought something. They have numbers and go along with every pose until the owner's device has said which
   number it has. So nothing is lost, and nothing happens twice.
 - **Near.** What is close to you, the closest first, at most about 2 KB. Cars and people you did not see
-  before come with their looks for the first half second, and again every few seconds.
+  before come with their looks in three messages, and again every few seconds. Only so many looks go in one
+  message, and what did not fit counts as not told.
+- **Damage.** It only grows, so of two versions the highest is true. When a garage or a fire engine makes a
+  car better, a counter on the car goes up, and then the version with the newest counter is true.
+- **What is gone.** Broken lamps, taken cars: as news at once, and in a list that also comes in when you were
+  away. After the owner's device goes on from a save, what is not in that list comes back.
+- **A break in the line.** After a short one your reports still go out, and you still sit in your car. When
+  the owner's device begins again from a save, it does not know your car, and you stand beside where it was.
 - **At once.** What you touch moves at once on your screen. A moment later the owner's version takes over,
   without a jump.
 - **Who was first.** Two players can get into the same car at once. The owner's device picks one, and the
@@ -100,6 +107,7 @@ slower. The upload is worked out from the size of the messages, not taken from a
 - A player on a tram or in a station is not shown to the others.
 - Two players in one car: nobody can get in beside a driver.
 - A map made from a level file cannot be picked in the lobby.
+- A save remembers the last 50,000 small things that are gone. What went before those is back after a load.
 - "Go to" at the top is only for trying things out.
 
 ## Level file
