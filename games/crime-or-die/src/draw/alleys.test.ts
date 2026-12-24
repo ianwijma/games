@@ -30,7 +30,7 @@ describe("drawing the small things", () => {
     const s = new Solids(() => 0);
     for (const f of fencesOf(city).all) {
       s.out.clear();
-      drawFence(s, f, undefined);
+      drawFence(s, f, new Set(), undefined);
       expect(s.out.size, f.kind.name).toBeGreaterThan(0);
     }
     for (const b of bedsOf(city)) {

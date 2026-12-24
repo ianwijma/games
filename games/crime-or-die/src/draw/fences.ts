@@ -12,13 +12,18 @@ const LEAF: Colour[] = [
   [58, 102, 62],
 ];
 
-/** Draws one, without the panels that are gone. */
-export function drawFence(s: Solids, f: Fence, gone: ReadonlySet<string> | undefined) {
+/** Draws one, without the panels that are gone. `open`: those before an entrance never stood there. */
+export function drawFence(
+  s: Solids,
+  f: Fence,
+  open: ReadonlySet<number>,
+  gone: ReadonlySet<string> | undefined,
+) {
   s.at(f.x, f.y, f.dx, f.dy);
   const step = f.long / f.count;
   let from = 0;
   for (let k = 0; k <= f.count; k++) {
-    const hole = k < f.count && gone?.has(panelKey(f, k));
+    const hole = k < f.count && (open.has(k) || gone?.has(panelKey(f, k)));
     if (k < f.count && !hole) continue;
     if (k > from) run(s, f, from * step, k * step, k - from);
     from = k + 1;

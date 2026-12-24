@@ -346,9 +346,6 @@ export class Stands {
         if (k.key.startsWith("garage:") || !onWay(k.x, k.y, more)) continue;
         this.take(k.key, k.x, k.y);
       }
-      for (const p of this.panelsNear(x, y, [])) {
-        if (onWay(p.x, p.y, 1)) this.take(p.key, p.x, p.y);
-      }
     }
   }
 
@@ -454,21 +451,19 @@ export class Stands {
     return own;
   }
 
-  /** The panels of fences close by that still stand. Never before the door of a shop. */
-  panelsNear(x: number, y: number, doors: readonly Unit[]): Panel[] {
+  /** The panels of fences close by that still stand. */
+  panelsNear(x: number, y: number): Panel[] {
     const out: Panel[] = [];
     for (const f of this.fences.near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
       const [step, dir] = [f.long / f.count, Math.atan2(f.dy, f.dx)];
+      const open = this.fences.open(f);
       for (let k = 0; k < f.count; k++) {
+        if (open.has(k)) continue;
         const at = (k + 0.5) * step;
         const [px, py] = [f.x + f.dx * at, f.y + f.dy * at];
         if (Math.abs(px - x) > CLOSE || Math.abs(py - y) > CLOSE) continue;
         const key = panelKey(f, k);
         if (this.taken.has(key)) continue;
-        if (inDoorway(doors, px, py)) {
-          this.take(key, px, py);
-          continue;
-        }
         const size = { long: step, wide: f.kind.half * 2 };
         out.push({ key, kind: f.kind, x: px, y: py, dir, ...size, ...STILL });
       }
@@ -538,7 +533,7 @@ export class Nearby {
     this.carts = flow.carts
       .near(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)
       .filter((c) => !flow.carts.smashed.has(c.key));
-    this.panels = stands.panelsNear(x, y, this.doors);
+    this.panels = stands.panelsNear(x, y);
     this.rails = this.railsNear(x, y);
     [this.x, this.y, this.walls, this.kerbs] = [x, y, walls, kerbs];
   }

@@ -65,6 +65,7 @@ import {
   fenceTiles,
   hillMesh,
   lotTiles,
+  markTiles,
   pathTiles,
   roadTiles,
 } from "./ground";
@@ -293,6 +294,8 @@ export class CityView {
   private lots: Layer[] = [];
   private paths: Layer[] = [];
   private fences: Layer[] = [];
+  /** Thin lines that are only paint. */
+  private marks: Layer[] = [];
   private fields: Layer[] = [];
   private roads: Layer[] = [];
   private bridges: { decks: Layer; lines: Layer; solids: Layer[]; coastRoads: Layer } | null = null;
@@ -448,6 +451,7 @@ export class CityView {
       this.lots,
       this.paths,
       this.fences,
+      this.marks,
       this.fields,
       this.roads,
       this.crossings,
@@ -587,6 +591,7 @@ export class CityView {
         this.pile(this.lots, lotTiles(built, this.terrain, side), GROUND_FIELDS);
         this.pile(this.paths, pathTiles(built, this.terrain, side), GROUND_FIELDS);
         this.pile(this.fences, fenceTiles(built, this.terrain, side), GROUND_FIELDS);
+        this.pile(this.marks, markTiles(built, this.terrain, side), GROUND_FIELDS);
         this.fields.push({
           mesh: makeMesh(gl, built.fields.slice(), SPORT_FIELDS, this.square),
           bounds: wide,
@@ -918,11 +923,14 @@ export class CityView {
     layer(this.blocks);
     layer(this.lots);
     layer(this.paths);
-    // A fence is 0.3 m wide: with fewer than one pixel per two metres it only costs time.
-    if (mpp < 2) layer(this.fences);
-    const lines = begin(this.programs.field);
-    // Too far away for small things: the containers in the harbour are painted on the ground.
+    // Too far away for small things: fences, and the containers in the harbour, are painted on the ground.
     const far = !on("show-things") || camera.height > numberOf(look, "detail-distance");
+    // A fence is 0.3 m wide: with fewer than one pixel per two metres it only costs time.
+    if (mpp < 2) {
+      layer(this.marks);
+      if (far) layer(this.fences);
+    }
+    const lines = begin(this.programs.field);
     gl.uniform1f(lines.at("uFar"), far && on("show-things") ? 1 : 0);
     for (const f of this.fields) if (visible(f.bounds)) copies(f.mesh, this.square.count);
     if (on("show-markings")) {

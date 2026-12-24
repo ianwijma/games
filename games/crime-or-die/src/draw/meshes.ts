@@ -422,7 +422,8 @@ export function thingPatch(
     if (empty(THINGS[kind]?.life) || taken?.has(keyOf(kind, x, y))) return;
     put(thingProp(kind, zone, dice), kind, x, y, dx, dy, dice);
   };
-  for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, taken);
+  const fences = fencesOf(city);
+  for (const f of index.get(key)?.fences ?? []) drawFence(solids, f, fences.open(f), taken);
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
   const alleys = index.get(key)?.alleys;
   for (const i of alleys ? alleyItems(city, alleys) : []) {
