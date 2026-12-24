@@ -769,6 +769,37 @@ describe("real session: another world picked in the lobby", () => {
     expect((await store.get(lifeGame.id, "w-first"))?.name).toBe("Ann's world");
     expectI1();
   });
+
+  test("a page that hears a moment later that nobody played in it yet waits for no late save", async () => {
+    await newWorld();
+    marks.set(worldKey(lifeGame.id, code()), "w-first");
+    const real = owner();
+    page.dispose({ immediate: true });
+    // In a browser the page asks for its world before the first view of the room is in.
+    let told = false;
+    const early = () => ({ ...real.getSnapshot(), phase: null, roomMeta: null });
+    const session = new Proxy(real, {
+      get: (target, key) =>
+        key === "getSnapshot" && !told ? early : Reflect.get(target, key, target),
+    });
+    page = createWorldWiring({
+      saveGame,
+      store,
+      session: () => session,
+      runName: "Ann",
+      worldOp: null,
+      marks,
+      leave: async () => {},
+      lockWaitMs: 30,
+      // Far longer than this test may take.
+      lateWriteMs: 60_000,
+    });
+    const asked = page.sessionOptions.restore?.loadForStart?.() ?? null;
+    expect(asked).not.toBeNull();
+    told = true;
+    expect(await asked).toEqual({ status: "missing" });
+    expect(controller().info).toMatchObject({ worldId: "w-first", name: "Ann's world" });
+  });
 });
 
 describe("real session: two tabs of one world", () => {

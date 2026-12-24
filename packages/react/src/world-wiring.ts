@@ -264,12 +264,14 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
    * No row yet: the old tab's last write may still be on its way, and `open` fences that tab (its
    * claim is replaced), so a write that comes later is refused and no re-read could ever find it.
    * So the row is waited for first, before anything is opened or fenced: up to `lateWriteMs`,
-   * looking every 100 ms. A row that is there (the normal case) costs one read.
+   * looking every 100 ms. A row that is there (the normal case) costs one read. A world nobody played
+   * in has none to wait for, but the page may hear that a moment after this began.
    */
   const awaitLateRow = async (worldId: string, gone: () => boolean) => {
     const end = Date.now() + lateWriteMs;
+    const over = () => gone() || unplayedName() !== null;
     try {
-      while (!gone() && (await store.get(saveGame.id, worldId)) === null) {
+      while (!over() && (await store.get(saveGame.id, worldId)) === null) {
         if (Date.now() >= end) return;
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
       }
@@ -292,7 +294,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
     // A page that went during a wait opens nothing: `open` claims the world and so fences the tab
     // that plays it now. Nor does one whose owner picked another world meanwhile.
     if (gone()) return loadError("unreadable");
-    if (unplayedName() === null) await awaitLateRow(worldId, gone);
+    await awaitLateRow(worldId, gone);
     if (gone()) return loadError("unreadable");
     let opened: Awaited<ReturnType<SaveStore["open"]>>;
     try {
