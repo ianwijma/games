@@ -162,7 +162,10 @@ export class Transit {
     const { journey, at, guide, world } = this;
     this.since = now;
     const walk = journey?.legs[at];
-    if (!journey || walk?.kind !== "walk" || this.lead?.there || !journey.legs[at + 1]) return;
+    if (!journey || walk?.kind !== "walk" || !journey.legs[at + 1]) return;
+    // Who stands at the stop waits for it. The plan counts on the way to the platform as well, so in the last seconds
+    // before it comes it would look like they miss it.
+    if (this.step.do === "wait") return;
     const other = this.best(world.hero, world.time);
     if (!other) return;
     // What is left of the walk, with the stairs at the end of it.
