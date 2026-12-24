@@ -3,6 +3,7 @@ import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { fromQuery, makeCity } from "../map/index";
 import type { LiveCity } from "./city";
 import type { Config } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
@@ -77,6 +78,23 @@ describe("the runtime", () => {
       expect(read.money).toBe(250);
       h.detach();
     }
+  });
+
+  test("without a seed everybody still makes the city that the owner's worker made", async () => {
+    const maps = new Set<string>();
+    for (const players of [1, 2]) {
+      const { own, city } = tracked();
+      const t = (await createRealtimeTable(own, { players, seed: players })) as Table;
+      await t.run(must(t.sessions[0]).configure({ map: "One island", seed: "" }));
+      await t.start();
+      await t.advance(400);
+      const head = must(t.game(players - 1)).game;
+      maps.add(head.map);
+      expect(head.code).toBe(city().city.code);
+      // As a page makes it: from the settings in the head.
+      expect(makeCity(fromQuery(head.map).settings).code).toBe(head.code);
+    }
+    expect(maps.size, "another city every time").toBe(2);
   });
 
   test("where a guest walks and what they pay reaches the owner, once", async () => {

@@ -23,7 +23,10 @@ type Json = WorldSave<unknown>["world"];
 
 /** What every device knows, and what the relay keeps: small, because it goes out four times a second. */
 export interface Head {
-  /** The map as a link of the map page: all its settings, so every device makes the same one. */
+  /**
+   * The map as a link of the map page: all its settings, so every device makes the same one. Empty until the
+   * owner's device made it: only there the seed is thrown.
+   */
   map: string;
   /** The code of that map as the owner's device made it. Empty until it is ready. */
   code: string;
@@ -59,9 +62,8 @@ function readHead(raw: unknown): Head {
   return { map: text(raw.map, 20_000), code: text(raw.code, 12), start: num(raw.start), players };
 }
 
-/** The map of a new round. The first throw of its dice is the seed, here and in the worker. */
-const mapOf = (config: Config, random: { int(below: number): number }): Settings =>
-  settingsOf(config, () => random.int(0x7fffffff));
+/** The map of a city, for every other device. */
+const linkOf = (city: LiveCity) => toQuery(city.settings, { changedOnly: true });
 
 /** What only the owner's device has, next to the city: whether it began, and where everybody is. */
 export interface Scratch {
@@ -97,9 +99,10 @@ export const game = defineRealtimeGame<
   },
 
   setup({ players, config, random }) {
-    const settings = mapOf(config, random);
+    // These dice are not those of the world, so what the seed becomes is not known here.
+    const settings = settingsOf(config, () => 0);
     const head: Head = {
-      map: toQuery(settings, { changedOnly: true }),
+      map: "",
       code: "",
       // In the morning, and a bit later every time, so the traffic is not the same in every round.
       start: momentAt(settings, MORNING) + random.int(60),
@@ -118,9 +121,10 @@ export const game = defineRealtimeGame<
       scratch.ready = true;
       // A round that goes on from a save has its own clock already.
       if (city.time < 0) city.time = head.start;
-      head.start = city.time - (ctx.tick - 1) * TICK;
-      head.code = city.city.code;
-      ctx.emit({ k: "code", code: head.code });
+      const start = city.time - (ctx.tick - 1) * TICK;
+      const made = { map: linkOf(city), code: city.city.code, start };
+      Object.assign(head, made);
+      ctx.emit({ k: "city", ...made });
       city.dressed = (id, top, hair) => {
         const p = head.players[id];
         if (!p) return;
@@ -169,7 +173,7 @@ export const game = defineRealtimeGame<
   // For everybody only where the players are. What is round each of them goes with `near`.
   snapshot: (_head, scratch) => ({ p: scratch.seats }),
   applyEvent(head, e) {
-    if (e.k === "code") head.code = e.code;
+    if (e.k === "city") Object.assign(head, { map: e.map, code: e.code, start: e.start });
     else if (e.k === "who") {
       head.players[e.id] = { money: POCKET, ...head.players[e.id], ...e.p };
     }
@@ -180,7 +184,7 @@ export const game = defineRealtimeGame<
       const saved = save as unknown as { head: Head; world: SavedWorld } | null;
       const settings = saved
         ? fromQuery(saved.head.map).settings
-        : mapOf(tidyConfig(config), createRandom(seed));
+        : settingsOf(tidyConfig(config), () => createRandom(seed).int(0x7fffffff));
       const city = new LiveCity(makeCity(settings), settings, saved?.world.time ?? -1);
       if (saved) city.load(saved.world);
       return city;
@@ -217,7 +221,9 @@ export const game = defineRealtimeGame<
       if (v) v.sent = -1;
     },
     toSave(head, city) {
-      return JSON.parse(JSON.stringify({ head, world: city.save() }));
+      // Also before the first tick, when the head does not know the map yet.
+      const own = { ...head, map: linkOf(city) };
+      return JSON.parse(JSON.stringify({ head: own, world: city.save() }));
     },
     fromSave(data: Json, _ctx: SaveContext): WorldSave<Head> {
       if (!isBag(data)) throw new Error("no save");

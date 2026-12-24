@@ -155,6 +155,8 @@ interface Followed {
   off: { x: number; y: number; dir: number };
   /** The seat of who drives it. */
   driver: number | null;
+  /** What it was before it came loose, as a hash of its name. 0: nothing. */
+  was: number;
   /** When the last report about pushing it went out. */
   pushed: number;
   made: number;
@@ -324,7 +326,13 @@ export class Mirror extends Town {
     flow.brigade.jets = near.jets;
     for (const b of near.bodies) this.body(t, b);
     // What they took themselves stays away until the owner's device has heard of it.
-    for (const id of flow.took) if (!near.bodies.some((b) => b.id === id)) flow.took.delete(id);
+    for (const id of flow.took) {
+      if (near.bodies.some((b) => b.id === id)) continue;
+      flow.took.delete(id);
+      // The picture is a bit behind the messages. Left there it would drive again for that long, beside the
+      // loose one, and whoever touches it takes a second one out.
+      this.puppets.delete(id);
+    }
     for (const w of near.walkers) this.walker(t, w);
     const own = me?.hero.car;
     const f = own && this.cars.get(own);
@@ -465,12 +473,19 @@ export class Mirror extends Town {
         const v = FLEET[vehicle];
         if (!v) return;
         car = super.free(v, colour, dice, c.x, c.y, c.dir);
+        const f = this.followed(Number.NEGATIVE_INFINITY);
+        const drove = was !== 0 && this.outOf(was);
+        if (drove) {
+          // Until now it drove here, a bit behind the messages. From that spot it slides on.
+          Object.assign(car, { x: drove.fx, y: drove.fy, dir: Math.atan2(drove.dy, drove.dx) });
+          f.own = this.shownAt;
+        }
         if (c.look.trailer) hang(car, c.look.trailer, c.trailer?.dir ?? c.dir);
-        this.cars.set(car, this.followed(Number.NEGATIVE_INFINITY));
+        this.cars.set(car, f);
       }
       car.aboard = [];
       car.driven = aboard > 0;
-      (this.cars.get(car) as Followed).id = c.id;
+      Object.assign(this.cars.get(car) as Followed, { id: c.id, was });
       this.byId.set(c.id, car);
     }
     const f = this.cars.get(car) as Followed;
@@ -489,6 +504,18 @@ export class Mirror extends Town {
     car.braking = c.braking;
     if (!c.trailer) car.trailer = null;
     else if (!car.trailer && c.look?.trailer) hang(car, c.look.trailer, c.trailer.dir);
+  }
+
+  /** Takes what came loose in the town out of the traffic here. Null: it was not on this page. */
+  private outOf(was: number): Puppet | null {
+    for (const [id, p] of this.puppets) {
+      if (hashText(`b:${id}`) !== was) continue;
+      this.puppets.delete(id);
+      this.flow.bodies = this.flow.bodies.filter((b) => b !== p);
+      // Never drawn yet, so it has no spot.
+      return p.fx === 0 && p.fy === 0 ? null : p;
+    }
+    return null;
   }
 
   private hangers(list: Near["trailers"]) {
@@ -590,6 +617,7 @@ export class Mirror extends Town {
       const len = Math.hypot(front.x - back.x, front.y - back.y) || 1;
       [p.dx, p.dy] = [(front.x - back.x) / len, (front.y - back.y) / len];
       [p.x, p.y] = [(front.x + back.x) / 2, (front.y + back.y) / 2];
+      [p.fx, p.fy] = [p.x, p.y];
     } else {
       const long = Math.max(0.01, b.t - a.t);
       const dir = mixTurn(a.dir, b.dir, Math.min(1, t));
@@ -673,7 +701,11 @@ export class Mirror extends Town {
     const track = new Track<Sample & NearCar>();
     const since = Number.NEGATIVE_INFINITY;
     const made = Number.isNaN(this.shownAt) ? 0 : this.shownAt;
-    return { id: 0, track, own, since, off, driver: null, pushed: -9, made };
+    return { id: 0, track, own, since, off, driver: null, was: 0, pushed: -9, made };
+  }
+  /** What a loose car was before, as a hash of its name in the town. 0: nothing, or not known. */
+  wasOf(car: Loose): number {
+    return (car.from ? hashText(car.from) : this.cars.get(car)?.was) ?? 0;
   }
   /** From now on it moves by itself for so many seconds. */
   private hand(f: Followed, seconds: number) {

@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { hang, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults, hashText, makeCity } from "../map/index";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import type { SavedCar } from "./saved";
@@ -171,6 +171,49 @@ describe("a room", () => {
     expect(other.damage).toBeGreaterThan(3);
     expect(room.live.guests.get("p1")?.money).toBeGreaterThan(250);
     expect(b.me.score).toBe(room.live.guests.get("p1")?.money);
+  });
+
+  test("a car out of the traffic that you hit is there once, on every page and at every moment", () => {
+    const room = open(2, 0.08);
+    const [a, b] = room.pages as [Page, Page];
+    room.run(3);
+    const own = put(room, "merrow", HERE.x + 2, HERE.y);
+    room.run(0.6);
+    const mine = steal(room, b, own);
+    const double: string[] = [];
+    let hits = 0;
+    const count = () => {
+      for (const p of [a, b]) {
+        // What drives and what came loose from it, by the name it has in the town.
+        const names = [
+          ...p.flow.bodies.map((o) => hashText(`b:${o.id}`)),
+          ...p.me.loose.map((c) => p.mirror.wasOf(c)).filter((n) => n !== 0),
+        ];
+        const more = names.length - new Set(names).size;
+        if (more > 0) double.push(`${more} on the page of ${p.id}`);
+      }
+    };
+    for (let k = 0; k < 14; k++) {
+      // Right into the back of the closest one.
+      const { x, y } = mine;
+      const far = (o: { x: number; y: number }) => at(o, { x, y });
+      const next = b.flow.bodies
+        .filter((o) => o.vehicle && !o.service && !o.trailer && o.vehicle.family !== "bike")
+        .sort((p, q) => far(p) - far(q))[0];
+      if (!next) {
+        room.run(0.5, count);
+        continue;
+      }
+      hits++;
+      const dir = Math.atan2(next.dy, next.dx);
+      const v = next.v + 8;
+      Object.assign(mine, { x: next.x - next.dx * 5.5, y: next.y - next.dy * 5.5, dir, spin: 0 });
+      Object.assign(mine, { vx: next.dx * v, vy: next.dy * v, damage: 0 });
+      b.wish = { gas: 1 };
+      room.run(0.9, count);
+    }
+    expect(hits).toBeGreaterThan(8);
+    expect([...new Set(double)]).toEqual([]);
   });
 
   test("two who want the same car: one gets it, and the other stands beside it", () => {

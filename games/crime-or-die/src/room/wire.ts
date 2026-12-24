@@ -651,11 +651,11 @@ export interface PlayerLook {
  * - see: something to look at. `by`: who made it, and saw it already.
  * - took: small things that are gone. `at`: how many went before the first of these.
  * - who: somebody joined, or looks different now. left: somebody is gone.
- * - code: the map as the owner's device made it.
+ * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
   | { k: "see"; s: Sight; by?: string; car?: number }
   | { k: "took"; at: number; keys: string[] }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
-  | { k: "code"; code: string };
+  | { k: "city"; map: string; code: string; start: number };
