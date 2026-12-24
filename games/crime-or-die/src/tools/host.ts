@@ -4,9 +4,9 @@
  */
 import { GameError } from "@games/game";
 import { defineHostTools } from "@games/realtime";
+import { isBag } from "../room/checks";
 import { hourAt, type LiveCity } from "../room/city";
 import type { Head, Scratch } from "../room/game";
-import { isBag } from "../room/saved";
 import type { TownEvent } from "../room/wire";
 import { CARS, MOST_CASH, SKIES } from "./lists";
 

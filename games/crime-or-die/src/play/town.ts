@@ -196,7 +196,8 @@ export interface Guest {
   quake(x: number, y: number, reach: number): void;
   /** Their own car hits something, so hard in metres per second. */
   bumped(hard: number): void;
-  earned(much: number): void;
+  /** Money for them. `found`: it is what somebody else lost. */
+  earned(much: number, found?: boolean): void;
   /** They walk over something. True when they can use it, and then it is theirs. */
   takes(drop: Drop): boolean;
 }
@@ -380,16 +381,18 @@ export class Town {
   isHeld(c: Loose): boolean {
     return this.dealers.has(c) || this.guests.some((g) => g.holds(c));
   }
-  /** Money for who did it. When there is only one, it was them. */
-  earn(who: Guest | null, much: number, x: number, y: number) {
+  /** Money for who did it. When there is only one, it was them. `found`: somebody else earned it before. */
+  earn(who: Guest | null, much: number, x: number, y: number, found = false) {
     const to = who ?? (this.guests.length === 1 ? this.guests[0] : null);
     if (!to) return;
-    to.earned(much);
+    to.earned(much, found);
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
 
   /** Somebody bought something, or has other clothes or hair now. For who keeps count for all of them. */
   pay(_price: number) {}
+  /** All they had on them is gone, because nobody helped them up. */
+  lose(_much: number) {}
   dress(_top: Rgb | null, _hair: Rgb | null) {}
   /** They helped this friend long enough. Whoever keeps count lets them get up. */
   helpUp(_friend: string) {}

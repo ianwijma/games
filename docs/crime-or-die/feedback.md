@@ -208,3 +208,8 @@ All of this is about playing with a keyboard and a mouse.
 | 142 | done  | Hold the button to shoot and turn round: you only turn at the moment of a shot. You should always look at the cursor, and shoot as soon as you can                                          |
 | 143 | done  | A bridge gets right onto an intersection: its edge and its shadow lie over the road and the corner. Bridges should stop well before any intersection                                        |
 | 144 | done  | A car park before a big shop lies well over the road: its bays go on over the pavement and the street                                                                                       |
+| 145 | busy  | A game mode "Free roam", picked in the lobby where you start the game: no days and no quota, just make a mess of the town. The other mode is the one with the days and the quota            |
+| 146 | busy  | Go into banks, hospitals, police stations and buildings like that. First in-depth research into how they are laid out, in real life and in GTA                                              |
+| 147 | open  | Safehouses: leave them for now, the owner has ideas of their own. You can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several       |
+| 148 | open  | More chop shops, all over the city. A safehouse is only one of the places where you sell cars and trucks                                                                                    |
+| 149 | busy  | You bring your cash into the bank yourself, to a teller. With heat (a wanted level) you cannot go in: at the door they say that you have heat, and are not allowed inside                   |

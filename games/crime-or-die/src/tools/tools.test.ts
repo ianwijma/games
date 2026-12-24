@@ -3,7 +3,7 @@ import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { hourAt, type LiveCity, weatherIn } from "../room/city";
-import type { Config } from "../room/config";
+import { type Config, tidyConfig } from "../room/config";
 import { type Action, game, type Head } from "../room/game";
 import type { Controls, Snapshot, TownEvent } from "../room/wire";
 import { weatherAt } from "../sky/weather";
@@ -33,7 +33,7 @@ beforeEach(async () => {
     },
   };
   t = (await createRealtimeTable(own as typeof game, { players: 2, tools })) as Table;
-  const config = { map: "One island", seed: "h", friendly: true };
+  const config = tidyConfig({ map: "One island", seed: "h" });
   await t.run(must(t.sessions[0]).configure(config));
   await t.start();
   await t.advance(400);

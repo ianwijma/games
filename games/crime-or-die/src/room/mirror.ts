@@ -554,6 +554,26 @@ export class Mirror extends Town {
     }
   }
 
+  /**
+   * Another day: overnight the owner's device repaired the city, and has a new town in it. Everything that was
+   * loose here goes, and everything that was gone is back. Whoever plays has to be out of their car already.
+   */
+  dawn() {
+    [this.wheel, this.beside, this.had] = [null, null, null];
+    // What was not told yet is about yesterday. The numbers go on, because the owner's device goes on counting.
+    this.first += this.reports.length;
+    this.reports.length = 0;
+    this.forget();
+    for (const [name, { x, y }] of this.names) this.stands.bringBack(name, x, y);
+    this.names.clear();
+    this.fires.length = 0;
+    this.effects.length = 0;
+    this.shells.all.length = 0;
+    this.shells.pools.length = 0;
+    this.mess.clean();
+    this.dealers.overnight();
+  }
+
   /** Whether the car they drive is theirs on the owner's device too. */
   private whose(near: Near) {
     const { me } = this;
@@ -1253,6 +1273,9 @@ export class Mirror extends Town {
   }
   override pay(price: number) {
     this.paid = this.send(["pay", Math.min(1e7, Math.round(price))]);
+  }
+  override lose(much: number) {
+    this.paid = this.send(["lose", Math.min(1e7, Math.round(much))]);
   }
   override helpUp(friend: string) {
     this.send(["help", friend]);

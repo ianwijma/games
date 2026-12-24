@@ -25,6 +25,7 @@ import {
 } from "../traffic/folk";
 import type { State } from "../traffic/people";
 import { Reader, Writer } from "./bytes";
+import type { Run } from "./run";
 
 // --- Up: a player's own character ---
 
@@ -129,7 +130,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - run: their car runs somebody over. push: something else knocks somebody over.
  * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
- * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
+ * - pay: they bought something. lose: it is gone, because nobody helped them up. bank: all they have on them goes
+ *   to the bank, at a teller. mend: the garage made their car whole. look: other clothes or hair.
  * - help: they helped this player up.
  * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
  * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
@@ -156,7 +158,8 @@ export type Report =
   | ["drop"]
   | ["hook", number]
   | ["sell"]
-  | ["pay", number]
+  | ["pay" | "lose", number]
+  | ["bank"]
   | ["mend", string]
   | ["look", Rgb | null, Rgb | null]
   | ["help", string]
@@ -316,6 +319,8 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   hook: [handle],
   sell: [],
   pay: [money],
+  lose: [money],
+  bank: [],
   glass: [(v) => word(v) && /^glass:[\w:-]+$/.test(v), at, at, speed, speed],
   mend: [text],
   look: [paint, paint],
@@ -870,7 +875,10 @@ export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
 
 // --- Down: what happened ---
 
-/** The clock and the weather, when a cheat changed them: hours ahead, and the kind of weather or null. */
+/**
+ * The clock and the weather, when they are not what the map says: hours ahead, and the kind of weather or null. A cheat
+ * does that, and every new day of the quota: it begins in the morning.
+ */
 export interface Mood {
   later: number;
   sky: string | null;
@@ -894,7 +902,8 @@ export interface PlayerLook {
  *
  * `shop`: only for who is in there too.
  * - who: somebody joined, or looks different now. left: somebody is gone.
- * - rules: the owner put friendly fire on or off. mood: a cheat changed the clock or the weather.
+ * - rules: the owner put friendly fire on or off. mood: the clock or the weather is another one than it would be.
+ * - run: how the days and the quota stand, whole, whenever anything about it changes. banked: who brought how much.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
@@ -912,5 +921,7 @@ export type TownEvent =
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
   | { k: "rules"; friendly: boolean }
+  | { k: "run"; run: Run }
+  | { k: "banked"; by: string; much: number }
   | ({ k: "mood" } & Mood)
-  | { k: "city"; map: string; code: string; start: number };
+  | { k: "city"; map: string; code: string; start: number; home: { x: number; y: number } };

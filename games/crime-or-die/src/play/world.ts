@@ -353,7 +353,7 @@ export class World extends Indoors implements Guest {
     if (this.vitals.condition !== "down") return false;
     this.vitals.leave();
     this.lost = this.score;
-    if (this.score > 0) this.town.pay(this.score);
+    if (this.score > 0) this.town.lose(this.score);
     this.score = 0;
     return true;
   }
@@ -393,17 +393,34 @@ export class World extends Indoors implements Guest {
   }
   /** The door of the closest hospital. */
   private wake() {
-    const { hero, mess } = this;
+    const { hero } = this;
     const far = (p: { x: number; y: number }) => Math.hypot(p.x - hero.x, p.y - hero.y);
     const [ward] = this.flow.city.islands
       .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
       .sort((a, b) => far(a) - far(b));
     const { x, y } = ward ?? hero;
+    this.wakeAt(x, y);
+  }
+  /** On their feet on the pavement there, as good as new, out of whatever they were in. */
+  private wakeAt(x: number, y: number) {
+    const { hero, mess } = this;
     const still = { down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0, swims: false, flails: false };
-    this.send({ ...this.town.ground.pavement(x, y), ...still });
+    this.send({ ...this.town.ground.pavement(x, y), ...still, rides: null });
     mess.fires.delete(hero);
     mess.gotUp(hero);
     this.vitals.wake();
+  }
+  /** Another day begins, in a city that is whole again. What they wear, their armour and their weapons they keep. */
+  dawn(x: number, y: number) {
+    const { machines, vitals } = this;
+    const { armour } = vitals;
+    machines.stop();
+    machines.holds = null;
+    [this.climbing, this.above, this.tending, this.last] = [null, 0, null, null];
+    this.shops.clear();
+    this.wakeAt(x, y);
+    vitals.armour = armour;
+    this.score = 0;
   }
 
   /** The friend beside them who cannot get up alone. */

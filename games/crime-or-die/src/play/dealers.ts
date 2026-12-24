@@ -81,6 +81,16 @@ export class Dealers {
     private readonly time: () => number,
   ) {}
 
+  /** Another day: they are done with everything, and want a bit more of what they had enough of (row 143). */
+  overnight() {
+    this.now = null;
+    this.cubes.length = 0;
+    for (const [name, times] of this.sold) {
+      if (times > 1) this.sold.set(name, times - 1);
+      else this.sold.delete(name);
+    }
+  }
+
   /** Where they all are. Worked out when somebody asks for the first time. */
   get all(): readonly Pad[] {
     if (this.pads) return this.pads;
