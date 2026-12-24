@@ -80,15 +80,59 @@ describe("people on the street", () => {
     expect(at(0).score).toBe(inTown(0).money);
   });
 
-  test("a bat does it in one, and they stay down", () => {
+  test("a bat does it in one, and they stay down. They fly a little, and not down the street", () => {
     const w = bystander(1.4);
     at(0).fight.take(BAT);
     hit(0, 0.3);
     room.run(0.3);
     expect(["fly", "lie"]).toContain(w.state);
     expect(w.hurt).toBe(true);
+    room.run(1.5);
     // Away from who hit them.
-    expect(w.x - HERE.x).toBeGreaterThan(1.6);
+    const far = w.x - HERE.x - 1.4;
+    expect(far).toBeGreaterThan(0.6);
+    expect(far).toBeLessThan(2.2);
+  });
+
+  test("three punches only make them fall over, right there", () => {
+    const w = bystander(1);
+    let from: { x: number; y: number } | null = null;
+    (pages[0] as Page).wish = { fire: true, aim: null };
+    room.run(1, () => {
+      if (w.state === "fly") from ??= { x: w.x, y: w.y };
+    });
+    (pages[0] as Page).wish = {};
+    room.run(1.5);
+    expect(w.state).toBe("lie");
+    expect(w.hurt).toBe(false);
+    const { x, y } = from ?? { x: Number.NaN, y: 0 };
+    expect(Math.hypot(w.x - x, w.y - y)).toBeLessThan(1);
+  });
+
+  test("a punch that does not floor them: they flinch and bleed a little, for who looks on too", () => {
+    const w = bystander(1);
+    put(1, -4);
+    room.run(0.3);
+    const blood = (n: number) => at(n).mess.bits.filter((b) => b.kind === "blood").length;
+    expect(blood(0)).toBe(0);
+    hit(0, 0.14);
+    expect(w.state).not.toBe("fly");
+    const shown = (n: number) => at(n).flow.people.walkers.find((o) => Math.abs(o.x - w.x) < 0.6);
+    const mine = shown(0);
+    // At once on the page of who hits, and not much of it.
+    expect(blood(0)).toBeGreaterThan(0);
+    expect(blood(0)).toBeLessThan(6);
+    expect(mine && at(0).mess.flinching(mine)).toBeGreaterThan(0.3);
+    let [seen, most] = [0, 0];
+    room.run(0.4, () => {
+      const other = shown(1);
+      if (other) seen = Math.max(seen, at(1).mess.flinching(other));
+      most = Math.max(most, blood(1));
+    });
+    expect(seen).toBeGreaterThan(0.5);
+    expect(most).toBeGreaterThan(0);
+    // And then it is over.
+    expect(mine && at(0).mess.flinching(mine)).toBe(0);
   });
 
   test("whoever stands behind you is safe, unless you aim there", () => {

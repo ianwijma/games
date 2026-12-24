@@ -42,6 +42,8 @@ export interface Pose {
   /** For a player: what is in their hands, by its number in `ARMS`, and the blow they deal now. */
   arm?: number;
   blow?: Blow | null;
+  /** Something hit them just now: from 1 at that moment to 0. */
+  flinch?: number;
 }
 /** A blow, from 0 when it begins to 1, and with which hand. */
 export interface Blow {
@@ -261,9 +263,11 @@ function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
 export function figure(
   o: Solids,
   l: Look,
-  p: Pick<Pose, "steps" | "pace" | "state" | "clock" | "plain" | "arm" | "blow">,
+  p: Pick<Pose, "steps" | "pace" | "state" | "clock" | "plain" | "arm" | "blow" | "flinch">,
 ) {
   const { size } = l;
+  /** How far back a blow throws them: the shoulders a bit, and the head twice as far. */
+  const back = (p.flinch ?? 0) * 0.17;
   const swing = p.pace > 0.1 ? Math.sin(p.steps * (p.state === "run" ? 2.6 : 3.6)) : 0;
   const run = p.state === "run" || l.kind.runs === true;
   const [top, legs] = [l.top as Colour, l.legs as Colour];
@@ -281,9 +285,21 @@ export function figure(
     }
   }
   // Shoulders, and arms that swing against the legs.
-  o.box([-0.19, 0.19], [-w, w], [0.8, 1.42], top);
+  o.box([-0.19 - back, 0.19 - back], [-w, w], [0.8, 1.42], top);
   const gun = p.arm === undefined ? undefined : GUNS.get(p.arm);
-  if (gun) gunner(o, l, gun, p.blow ?? null);
+  if (back > 0.02 && !p.arm && !p.blow) {
+    // Both hands up before the face.
+    for (const s of [1, -1]) {
+      o.beam([-back, s * w * 0.95, 1.24], [0.26 - back, s * 0.16, 1.46], 0.17, dark(l.top, 0.9));
+      const at = 0.28 - back;
+      o.box(
+        [at - 0.08, at + 0.09],
+        [s * 0.15 - 0.09, s * 0.15 + 0.09],
+        [1.4, 1.6],
+        l.skin as Colour,
+      );
+    }
+  } else if (gun) gunner(o, l, gun, p.blow ?? null);
   else if (p.arm === BAT) batter(o, l, p.blow ?? null, swing);
   else if (p.blow) boxer(o, l, p.blow);
   else if (!p.plain) {
@@ -306,7 +322,7 @@ export function figure(
       );
     }
   }
-  head(o, l, 0.02, p);
+  head(o, l, 0.02 - back * 2, p);
   if (!p.plain) item(o, l, p, swing);
 }
 

@@ -3,7 +3,8 @@
 Everything the owner says while testing goes here first, then it gets built. Newest round at the bottom.
 A decision that comes out of it also gets a row in [decisions-2.md](decisions-2.md).
 
-State: **done** is in the preview, **busy** is being built, **open** waits.
+State: **done** is in the preview, **busy** is being built, **open** waits, **later** comes with a part that is not
+there yet.
 
 ## 2026-12-23, evening, on an iPhone
 
@@ -178,7 +179,13 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 120 | done  | The mixed explosion is the one. The others go, and so does the choice in the menu                                                                                        |
 | 121 | done  | Speed test on the iPhone: 58 fps on average, 18 in the slowest 1%, longest frame 132 ms. The hiccups were work that all came at once. Now it is spread out               |
 | 122 | open  | No weapon works in a mall. In this game they should. Keep it easy to switch off: a later game built on this one may not want it                                          |
-| 123 | open  | Punching somebody should show a tiny bit of blood on them. Now you hardly see that you hit anybody                                                                       |
-| 124 | open  | Whoever you hit should flinch a bit. The same flinch can be used later for when you get hit yourself                                                                     |
-| 125 | open  | Somebody you hit with the bat flies away much too far. A little is fine                                                                                                  |
-| 126 | open  | The same for a punch: they fly quite a bit further than you would expect                                                                                                 |
+| 123 | done  | Punching somebody should show a tiny bit of blood on them. Now you hardly see that you hit anybody                                                                       |
+| 124 | done  | Whoever you hit should flinch a bit. The same flinch can be used later for when you get hit yourself                                                                     |
+| 125 | done  | Somebody you hit with the bat flies away much too far. A little is fine                                                                                                  |
+| 126 | done  | The same for a punch: they fly quite a bit further than you would expect                                                                                                 |
+| 127 | done  | "Go to" has all shops in one long list. Group them by kind, with what you visit most at the top: malls, hotels, gun shops, and then what makes sense                     |
+| 128 | later | Search in that list. Comes with the phone menu                                                                                                                           |
+| 129 | later | The phone gets two apps for finding your way, not one: Navigate for when you go yourself, Transit for public transport. Both list and search places, and friends         |
+| 130 | later | "Go to" becomes Teleport in the cheat menu, with the same list of places as those two apps                                                                               |
+| 131 | open  | People you hit should not all do the same. Most run away, some stand there stunned, and some fight back: with fists, sometimes a bat or a knife, and rarely a gun        |
+| 132 | open  | Somebody blind you hit is very likely to swing their cane around and hit you. Not much damage, and for now it does not stun you                                          |

@@ -87,6 +87,8 @@ The numbers are a first guess too, together in `play/arms.ts`. What a blow does 
 | A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 8           |
 
 - **Without aiming** a blow goes to who stands closest in front of you.
+- **You see that it lands:** a few drops of blood, and they flinch. Other players and you flinch the same way.
+- **They do not fly far:** under a metre after a punch, one and a half after the bat (rows 125, 126).
 - **Who takes a blow** and stays up is dazed for half a second, and then runs. Who is close runs too. Left alone
   for 6 seconds they have forgotten it.
 - **Somebody in between** catches it: a car behind them gets nothing.

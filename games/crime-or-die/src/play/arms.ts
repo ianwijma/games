@@ -46,8 +46,13 @@ export interface Arm {
   /** To another player, of the 100 they have, and to a car, of 100 too. */
   player: number;
   car: number;
-  /** Metres per second whoever goes down flies off with. */
+  /**
+   * Metres per second whoever goes down flies off with. At 2 they fall over where they stand, at 3 they lie a
+   * bit more than a metre further on, and at 9 almost nine metres: that is for cars, not for a bat (row 125).
+   */
   push: number;
+  /** Whoever goes down needs an ambulance. */
+  hurts: boolean;
   /** Things on the street, wooden fences and food carts break. */
   breaks: boolean;
   gun?: Gun;
@@ -58,37 +63,36 @@ export const ARMS: readonly Arm[] = [
   {
     ...{ id: "fists", label: "Fists", verb: "Punch" },
     ...{ every: 0.36, lands: 0.09, reach: 1.3, wide: 0.9, most: 1 },
-    // Not hard enough for an ambulance: see `HARD` in `traffic/people.ts`.
-    ...{ people: 34, player: 7, car: 1, push: 4.5, breaks: false },
+    ...{ people: 34, player: 7, car: 1, push: 2.2, hurts: false, breaks: false },
   },
   {
     ...{ id: "bat", label: "Bat", verb: "Swing" },
     ...{ every: 0.6, lands: 0.2, reach: 1.9, wide: 1.25, most: 3 },
-    ...{ people: 100, player: 20, car: 7, push: 9, breaks: true },
+    ...{ people: 100, player: 20, car: 7, push: 3.3, hurts: true, breaks: true },
   },
   {
     ...{ id: "pistol", label: "Pistol", verb: "Shoot" },
     ...{ every: 0.28, lands: 0, reach: 26, wide: 0.14, most: 1 },
-    ...{ people: 50, player: 14, car: 6, push: 6, breaks: true },
+    ...{ people: 50, player: 14, car: 6, push: 2.8, hurts: true, breaks: true },
     gun: { shot: "bullets", pellets: 1, spread: 0.02, box: 48, most: 240 },
   },
   {
     ...{ id: "smg", label: "SMG", verb: "Shoot" },
     ...{ every: 0.09, lands: 0, reach: 22, wide: 0.14, most: 1 },
-    ...{ people: 34, player: 6, car: 2.5, push: 5.5, breaks: true },
+    ...{ people: 34, player: 6, car: 2.5, push: 2.6, hurts: true, breaks: true },
     gun: { shot: "bullets", pellets: 1, spread: 0.08, box: 90, most: 450 },
   },
   {
     ...{ id: "shotgun", label: "Shotgun", verb: "Shoot" },
     ...{ every: 0.85, lands: 0, reach: 13, wide: 0.1, most: 1 },
-    ...{ people: 40, player: 9, car: 5, push: 11, breaks: true },
+    ...{ people: 40, player: 9, car: 5, push: 5, hurts: true, breaks: true },
     gun: { shot: "bullets", pellets: 7, spread: 0.17, box: 16, most: 80 },
   },
   {
     // What it does where it lands is in `shells.ts`.
     ...{ id: "molotov", label: "Molotov", verb: "Throw" },
     ...{ every: 0.9, lands: 0.14, reach: 15, wide: 0.2, most: 1 },
-    ...{ people: 0, player: 0, car: 0, push: 0, breaks: true },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
     gun: {
       ...{ shot: "molotov", pellets: 1, spread: 0, box: 3, most: 12 },
       again: { name: "3 molotovs", price: 90 },
@@ -98,7 +102,7 @@ export const ARMS: readonly Arm[] = [
     // No further than walls are known: see `CLOSE` in `nearby.ts`.
     ...{ id: "rocket", label: "Rocket", verb: "Fire" },
     ...{ every: 1.2, lands: 0, reach: 32, wide: 0.08, most: 1 },
-    ...{ people: 0, player: 0, car: 0, push: 0, breaks: true },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
     gun: {
       ...{ shot: "rocket", pellets: 1, spread: 0, box: 2, most: 8 },
       again: { name: "2 rockets", price: 400 },
@@ -108,7 +112,7 @@ export const ARMS: readonly Arm[] = [
     // A can of fuel is ten seconds of fire.
     ...{ id: "flamer", label: "Flamer", verb: "Burn" },
     ...{ every: 0.1, lands: 0, reach: 7.5, wide: 0.24, most: 6 },
-    ...{ people: 100, player: 2, car: 2.5, push: 6, breaks: false },
+    ...{ people: 100, player: 2, car: 2.5, push: 3.4, hurts: true, breaks: false },
     gun: {
       ...{ shot: "flame", pellets: 1, spread: 0, box: 100, most: 300 },
       again: { name: "Can of fuel", price: 80 },

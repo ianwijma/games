@@ -3,6 +3,7 @@
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
 import type { Garage } from "../play/garages";
+import type { Mess } from "../play/mess";
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
@@ -90,6 +91,8 @@ export class Life {
   dark = 1;
   /** Whoever looks does not want flashes. */
   calm = false;
+  /** What crashes and blows leave behind, for who flinches now. */
+  mess: Mess | null = null;
   constructor(terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
@@ -164,6 +167,7 @@ export class Life {
         clock: now,
         plain,
         out: w.hurt,
+        flinch: this.mess?.flinching(w) ?? 0,
       };
       const state =
         w.state === "fly" || w.state === "lie"

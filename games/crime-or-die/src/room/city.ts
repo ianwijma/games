@@ -580,7 +580,7 @@ export class LiveCity {
       case "push": {
         const w = this.walker(v, r[1]);
         if (!w) return;
-        if (r[0] === "run") town.runDown(w, r[2], r[3], v);
+        if (r[0] === "run") town.runDown(w, r[2], r[3], v, r[4]);
         else town.knockDown(w, r[2], r[3], r[4]);
         return;
       }
@@ -649,7 +649,7 @@ export class LiveCity {
       case "punch": {
         const w = this.walker(v, r[1]);
         if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > this.reachOf(v)) return;
-        town.punch(w, r[2], r[3], r[4], v);
+        town.punch(w, r[2], r[3], r[4], v, r[5]);
         return;
       }
       case "dent": {

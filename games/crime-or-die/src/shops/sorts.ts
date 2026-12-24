@@ -168,6 +168,74 @@ const HOTELS: Record<HotelStyle, string> = {
   pods: "Capsule hotel",
 };
 
+/**
+ * The words by what you go there for, in the order of how likely you are to go. For every list you pick a place
+ * from. A test sees to it that every word is in one of them, and only once.
+ */
+export const GROUPS: readonly (readonly [group: string, sorts: readonly string[]])[] = [
+  ["Guns", ["Gun shop", "Army surplus"]],
+  ["Health", ["Pharmacy", "Backroom doctor", "Dentist", "Optician"]],
+  ["Cars and petrol", ["Petrol station", "Car parts", "Truck stop"]],
+  ["Clothes and shoes", split("Clothes shop|Shoe shop|Designer fashion|Streetwear|Band shirts")],
+  [
+    "More to wear",
+    split("Suit shop|Second-hand shop|Sports shop|Costume shop|Bridal shop|Surf shop"),
+  ],
+  ["Hair and looks", split("Barber|Nail studio|Tattoo studio|Make-up store")],
+  ["Groceries", split("Supermarket|Corner shop|Warehouse club|Butcher|Fishmonger|Greengrocer")],
+  [
+    "Fast food",
+    split(
+      "Burger place|Fried chicken|Charcoal chicken|Korean fried chicken|Pizzeria|Kebab shop|Wraps and tacos|Taqueria|Sandwiches|Fish and chips|Chinese takeaway|Noodle bar|Dumpling house|Pie shop|Potato shop|Salad bar|Snack wall|Soup canteen",
+    ),
+  ],
+  [
+    "Coffee and sweets",
+    split(
+      "Coffee house|Cafe|Brunch cafe|Bakery|Doughnut shop|Ice cream parlour|Bubble tea|Pancake house",
+    ),
+  ],
+  [
+    "Restaurants",
+    split(
+      "Diner|Steakhouse|Steak palace|Smokehouse|Trattoria|Italian restaurant|Taverna|Bistro|Brasserie|French restaurant|Fine dining|Palace restaurant|Seafood restaurant|Spanish restaurant|Tapas bar|Sushi bar|Sushi train|Korean barbecue|Thai restaurant|Curry house|Middle Eastern kitchen|Ethiopian restaurant|Indonesian kitchen|Caribbean kitchen|Vegan kitchen|Soup restaurant|Rum restaurant|Fondue restaurant|Carvery|All-you-can-eat buffet",
+    ),
+  ],
+  [
+    "Drinks and nights out",
+    split(
+      "Bar|Pub|Beer hall|Hidden bar|Bar with games|Bottle shop|Nightclub|Strip club|Gentlemen's club",
+    ),
+  ],
+  [
+    "Gambling and games",
+    split("Casino|Grand casino|Slot hall|Backroom gambling|Arcade|Game shop|Pop culture shop"),
+  ],
+  ["Money and valuables", split("Pawn shop|Jeweller|Watch shop|Money transfer|Back-door sale")],
+  ["Electronics", split("Electronics store|Computer store|Phone shop|Video rental|Music shop")],
+  [
+    "Big stores and home",
+    split(
+      "Department store|Everything store|Discount store|Pound shop|Furniture store|Hardware store|Fabric shop|Soap and candles",
+    ),
+  ],
+  [
+    "Hobbies and presents",
+    split("Toy shop|Pet shop|Bookshop|Bicycle shop|Camping and boats|Florist|Souvenir shop"),
+  ],
+  [
+    "Everything else",
+    split(
+      "Laundrette|Dry cleaner|Post office|Newsagent|Office supplies|Vape shop|Coffee shop, the other kind|Travel agent|Estate agent|Funeral parlour|Public toilet",
+    ),
+  ],
+];
+function split(words: string): string[] {
+  return words.split("|");
+}
+/** Every word there is, for the test. */
+export const WORDS: ReadonlySet<string> = new Set(known.values());
+
 /** Null for one nobody gave a word. A test sees to it that there is none. */
 export function sortOf({ kind, mall }: Pick<Unit, "kind" | "mall">): string | null {
   if (mall?.hotel) return HOTELS[mall.hotel.site.style];

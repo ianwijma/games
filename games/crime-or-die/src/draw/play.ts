@@ -328,7 +328,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const part = world.climbPart;
   const { armed, blow, arm } = world.fight;
   const hits = blow && { part: blow.t / arm.every, side: blow.side };
-  const own: Pose = { ...pose, z, clock, state, arm: hero.swims ? 0 : armed, blow: hits };
+  const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch: world.mess.flinching(hero) };
+  const own: Pose = { ...pose, z, clock, state, ...hands };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
   drawAim(life, flow, world);
@@ -464,7 +465,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
       continue;
     }
     const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
-    const hands = { arm: o.arm, blow: o.blow };
+    const hands = { arm: o.arm, blow: o.blow, flinch: world.mess.flinching(o) };
     const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock, ...hands };
     const state = standOf(o);
     /** Up and down a bit, so it stands out. */
