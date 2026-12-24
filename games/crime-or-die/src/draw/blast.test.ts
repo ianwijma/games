@@ -1,135 +1,133 @@
-/** The looks of an explosion: they grow with its size, end in time, and a row of them stays light to draw. */
+/** Explosions: they grow with their size, end in time, differ from each other, and stay light to draw. */
 import { describe, expect, test } from "vitest";
 import { type Effect, lastsFor } from "../play/town";
 import type { Flow } from "../traffic/flow";
-import { BLASTS, type BlastLook, drawBlast, flaresOf, MOST_FLARES } from "./blast";
+import { drawBlast, flaresOf, MOST_FLARES } from "./blast";
 import type { Life } from "./life";
 import { SOLID_BYTES, Solids } from "./solids";
 
-const LOOKS = BLASTS.map((b) => b.value);
-const NEW = LOOKS.filter((l) => l !== "classic");
 const blast = (size: number, x = 40, y = -12): Effect => ({ kind: "blast", x, y, since: 0, size });
-const FAR = { x: 900, y: 900 };
+const FAR = { x: 9000, y: 9000 };
+/** Enough places to see every kind there is. */
+const PLACES = Array.from({ length: 30 }, (_, k) => k * 6);
+const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
 /** Everything one blast shows at some moment, as numbers: ten for every box. */
-function shown(e: Effect, t: number, look: BlastLook, share = 1, hero = FAR) {
+function shown(e: Effect, t: number, share = 1, hero = FAR) {
   const solids = new Solids();
   const life = { layer: () => solids, glow: () => {} } as unknown as Life;
-  drawBlast(life, null as unknown as Flow, e, t, look, share, hero);
+  drawBlast(life, null as unknown as Flow, e, t, share, hero);
   const bytes = solids.out.done();
   const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
   const count = bytes.byteLength / SOLID_BYTES;
   const step = SOLID_BYTES / 4;
   const boxes = Array.from({ length: count }, (_, i) => all.subarray(i * step, i * step + 10));
-  return { count, boxes, bytes };
+  /** One of the four bytes of every box: how hot it is, how much of it is left, how light its smoke is. */
+  const byte = (n: 0 | 1 | 2) =>
+    Array.from({ length: count }, (_, i) => bytes[i * SOLID_BYTES + 40 + n] as number);
+  return { count, boxes, byte };
 }
-const widest = (e: Effect, t: number, look: BlastLook) =>
-  Math.max(0, ...shown(e, t, look).boxes.map((b) => Math.abs((b[0] as number) - e.x)));
 
 describe("explosions", () => {
-  test("every look is there from the first moment, and gone before it is cleared away", () => {
-    for (const look of LOOKS) {
+  test("one is there from the first moment, and gone before it is cleared away", () => {
+    for (const x of PLACES) {
       for (const size of [5, 9, 18, 40]) {
-        const e = blast(size);
-        expect(shown(e, 0.02, look).count, `${look} ${size}`).toBeGreaterThan(3);
-        expect(shown(e, lastsFor(e) - 0.05, look).count, `${look} ${size}`).toBe(0);
+        const e = blast(size, x);
+        expect(shown(e, 0.02).count, `${size} at ${x}`).toBeGreaterThan(3);
+        expect(shown(e, lastsFor(e) - 0.05).count, `${size} at ${x}`).toBe(0);
       }
     }
   });
 
   test("every number is a number", () => {
-    for (const look of LOOKS) {
-      for (let t = 0; t < 11; t += 0.17) {
-        const { boxes } = shown(blast(26), t, look);
-        const right = boxes.every((b) => b.every(Number.isFinite));
-        expect(right, `${look} ${t}`).toBe(true);
+    for (const x of PLACES) {
+      for (let t = 0; t < 11; t += 0.37) {
+        const right = shown(blast(26, x), t).boxes.every((b) => b.every(Number.isFinite));
+        expect(right, `at ${x} after ${t}`).toBe(true);
       }
     }
   });
 
   test("a bigger one reaches further and lasts longer", () => {
-    for (const look of NEW) {
-      const [car, bus, fuel] = [9, 18, 40].map((s) => widest(blast(s), 0.6, look));
-      expect(bus, look).toBeGreaterThan((car ?? 0) * 1.5);
-      expect(fuel, look).toBeGreaterThan((bus ?? 0) * 1.5);
-      const smokes = (size: number) => {
-        let last = 0;
-        for (let t = 0; t < 11; t += 0.1) if (shown(blast(size), t, look).count > 2) last = t;
-        return last;
-      };
-      expect(smokes(40), look).toBeGreaterThan(smokes(9) + 1);
-    }
+    const reach = (size: number) =>
+      mean(
+        PLACES.map((x) =>
+          Math.max(...shown(blast(size, x), 0.6).boxes.map((b) => Math.abs((b[0] as number) - x))),
+        ),
+      );
+    const lasts = (size: number) =>
+      mean(
+        PLACES.map((x) => {
+          let last = 0;
+          for (let t = 0; t < 11; t += 0.25) if (shown(blast(size, x), t).count > 2) last = t;
+          return last;
+        }),
+      );
+    expect(reach(18)).toBeGreaterThan(reach(9) * 1.5);
+    expect(reach(40)).toBeGreaterThan(reach(18) * 1.5);
+    expect(lasts(40)).toBeGreaterThan(lasts(9) + 1);
   });
 
-  test("the standard one is never twice the same, but the same for everybody who sees it", () => {
-    const hot = (x: number) => {
-      // The part of all puffs that still burns after a second: much in a fireball, little in a black cloud.
-      const { bytes, count } = shown(blast(18, x), 0.9, "mixed");
-      let sum = 0;
-      for (let i = 0; i < count; i++) sum += bytes[i * SOLID_BYTES + 40] as number;
-      return sum / count;
-    };
-    const all = Array.from({ length: 12 }, (_, k) => hot(k * 6));
-    expect(new Set(all.map((v) => v.toFixed(1))).size).toBeGreaterThan(9);
+  test("no two are the same, but one is the same for everybody who sees it", () => {
+    // How much still burns after a second: much in a fireball, little in a black cloud.
+    const hot = (x: number) => mean(shown(blast(18, x), 0.9).byte(0));
+    const all = PLACES.map(hot);
+    expect(new Set(all.map((v) => v.toFixed(1))).size).toBeGreaterThan(24);
     expect(Math.max(...all) - Math.min(...all)).toBeGreaterThan(25);
     expect(hot(30)).toBe(hot(30));
   });
 
   test("also the blackest cloud has fire in it, long after the bang", () => {
-    for (let k = 0; k < 30; k++) {
-      const { bytes, count } = shown(blast(18, k * 6), 1.6, "mixed");
-      let burns = 0;
-      for (let i = 0; i < count; i++) if ((bytes[i * SOLID_BYTES + 40] as number) > 50) burns++;
-      expect(burns, `at ${k * 6}`).toBeGreaterThan(5);
+    for (const x of PLACES) {
+      const burns = shown(blast(18, x), 1.6)
+        .byte(0)
+        .filter((heat) => heat > 50);
+      expect(burns.length, `at ${x}`).toBeGreaterThan(5);
     }
   });
 
   test("a street full of them stays light to draw", () => {
-    for (const look of LOOKS) {
-      let most = 0;
-      for (let t = 0; t < 4; t += 0.1) {
-        let sum = 0;
-        for (let k = 0; k < 20; k++) {
-          sum += shown(blast(k % 5 ? 9 : 18, k * 7, k), t + (k % 7) * 0.2, look, 7 / 20).count;
-        }
-        most = Math.max(most, sum);
+    let most = 0;
+    for (let t = 0; t < 4; t += 0.1) {
+      let sum = 0;
+      for (let k = 0; k < 20; k++) {
+        sum += shown(blast(k % 5 ? 9 : 18, k * 7, k), t + (k % 7) * 0.2, 7 / 20).count;
       }
-      expect(most, look).toBeLessThan(2500);
+      most = Math.max(most, sum);
     }
+    expect(most).toBeLessThan(2500);
   });
 
   test("the smoke is thin round whoever plays", () => {
-    const left = (hero: { x: number; y: number }) => {
-      const { bytes, count } = shown(blast(18), 3, "black-cloud", 1, hero);
-      let sum = 0;
-      for (let i = 0; i < count; i++) sum += bytes[i * SOLID_BYTES + 41] as number;
-      return sum;
-    };
-    expect(left({ x: 40, y: -12 })).toBeLessThan(left(FAR) * 0.85);
+    const left = (inside: boolean) =>
+      mean(
+        PLACES.map((x) => {
+          const list = shown(blast(18, x), 3, 1, inside ? { x, y: -12 } : FAR).byte(1);
+          return list.reduce((a, b) => a + b, 0);
+        }),
+      );
+    expect(left(true)).toBeLessThan(left(false) * 0.85);
   });
 });
 
 describe("the light of explosions", () => {
-  test("it is there for the new looks only, and never more than the card can take", () => {
+  test("it goes out in time, and is never more than the card can take", () => {
     const row = Array.from({ length: 9 }, (_, k) => blast(9 + k, k * 5, 0));
-    expect(flaresOf(row, 0.1, "classic", false, 1)).toEqual([]);
-    for (const look of NEW) {
-      const flares = flaresOf(row, 0.1, look, false, 1);
-      expect(flares.length).toBe(MOST_FLARES);
-      const first = flares[0]?.hue[0] ?? 0;
-      expect(first).toBeGreaterThan(2);
-      expect(flaresOf(row, 9, look, false, 1)).toEqual([]);
-      // By day the sun wins.
-      expect(flaresOf(row, 0.1, look, false, 0)[0]?.hue[0] ?? 9).toBeLessThan(first * 0.5);
-    }
+    const flares = flaresOf(row, 0.1, false, 1);
+    expect(flares.length).toBe(MOST_FLARES);
+    const first = flares[0]?.hue[0] ?? 0;
+    expect(first).toBeGreaterThan(2);
+    expect(flaresOf(row, 9, false, 1)).toEqual([]);
+    // By day the sun wins.
+    expect(flaresOf(row, 0.1, false, 0)[0]?.hue[0] ?? 9).toBeLessThan(first * 0.5);
   });
 
   test("without flashes it swells and fades", () => {
-    for (const look of NEW) {
+    for (const x of PLACES) {
       let last = 0;
       for (let t = 0; t < 6; t += 1 / 30) {
-        const now = flaresOf([blast(40)], t, look, true, 1)[0]?.hue[0] ?? 0;
-        expect(Math.abs(now - last), `${look} at ${t.toFixed(2)} s`).toBeLessThan(0.45);
+        const now = flaresOf([blast(40, x)], t, true, 1)[0]?.hue[0] ?? 0;
+        expect(Math.abs(now - last), `at ${x} after ${t.toFixed(2)} s`).toBeLessThan(0.45);
         expect(now).toBeLessThan(2.5);
         last = now;
       }

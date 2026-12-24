@@ -83,28 +83,6 @@
   height: 14px;
   border-radius: 50%;
 }
-.cod-room-pick {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.cod-room-pick legend {
-  padding: 0 0 8px;
-  color: var(--soft);
-  font-size: 14px;
-}
-/* The standard one has a row of its own. */
-.cod-room-pick button:first-of-type {
-  grid-column: 1 / -1;
-}
-.cod-designer.cod-room .cod-room-pick button[aria-pressed="true"] {
-  border-color: var(--amber);
-  color: var(--amber);
-}
 .cod-designer.cod-room .cod-room-menu button,
 .cod-designer.cod-room .cod-room-wait button {
   min-height: 46px;

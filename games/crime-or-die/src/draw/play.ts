@@ -7,7 +7,7 @@ import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
-import { type BlastLook, drawBlast, FIRE } from "./blast";
+import { drawBlast, FIRE } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { drawPerson, type Pose } from "./folk";
 import type { Life } from "./life";
@@ -248,7 +248,7 @@ function flames(o: Solids, z: number, size: number, clock: number) {
 
 const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
 
-export function drawPlay(life: Life, world: World, clock: number, blasts: BlastLook) {
+export function drawPlay(life: Life, world: World, clock: number) {
   const s = life.solids;
   const { hero } = world;
   const { flow } = world;
@@ -270,7 +270,7 @@ export function drawPlay(life: Life, world: World, clock: number, blasts: BlastL
   const young = world.effects.filter((e) => e.kind === "blast" && world.now - e.since < 4).length;
   const share = Math.min(1, 7 / Math.max(1, young));
   for (const e of world.effects) {
-    if (e.kind === "blast") drawBlast(life, flow, e, world.now, blasts, share, hero);
+    if (e.kind === "blast") drawBlast(life, flow, e, world.now, share, hero);
     else small(s, e, world.now);
   }
   // The camera stays with your car, and its lamps and windscreen say which side is the front.

@@ -175,3 +175,4 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 117 | done  | An explosion scales from small to really big, and a fuel truck is massive: that is only fuel waiting to explode                                                          |
 | 118 | done  | Fuel trucks are too rare: not one found yet. More of them on the road                                                                                                    |
 | 119 | done  | Not everybody jumps away equally fast. Blind people, people in a wheelchair and people who carry a beam are slower. The blind and wheelchairs also move too fast         |
+| 120 | done  | The mixed explosion is the one. The others go, and so does the choice in the menu                                                                                        |

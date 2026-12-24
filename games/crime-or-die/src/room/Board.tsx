@@ -10,7 +10,6 @@ import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
-import { BLASTS, type BlastLook, type CityView, keepBlastLook } from "../draw/index";
 import { heightAt } from "../map/index";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
@@ -183,7 +182,6 @@ export function Board(props: Props) {
               );
             })}
           </ul>
-          {page && <Explosions view={page.view} />}
           <button type="button" className="cod-room-main" onClick={() => setMenu(false)}>
             Back to the city
           </button>
@@ -206,26 +204,6 @@ export function Board(props: Props) {
         />
       )}
     </div>
-  );
-}
-
-/** How explosions look on this device. Nobody else notices. */
-function Explosions({ view }: { view: CityView }) {
-  const [look, setLook] = useState<BlastLook>(view.blasts);
-  const pick = (value: BlastLook) => {
-    view.blasts = value;
-    keepBlastLook(value);
-    setLook(value);
-  };
-  return (
-    <fieldset className="cod-room-pick">
-      <legend>Explosions</legend>
-      {BLASTS.map(({ value, label }) => (
-        <button key={value} type="button" aria-pressed={value === look} onClick={() => pick(value)}>
-          {label}
-        </button>
-      ))}
-    </fieldset>
   );
 }
 
