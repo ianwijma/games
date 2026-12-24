@@ -1,0 +1,216 @@
+/** What people do when you hurt them: run, stare, or fight back with what they have. */
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { type City, defaults, makeCity } from "../map/index";
+import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { FULL } from "../play/health";
+import { testSpot } from "../play/testspot";
+import { FOLK, type Kind, type Look, lookOf } from "../traffic/folk";
+import type { Walker } from "../traffic/people";
+import { BRAWLS, type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+// Hardly anybody on the street. With nobody at all the people do not even move.
+const settings = {
+  ...defaults(),
+  ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
+};
+const city: City = makeCity(settings);
+const HERE = testSpot(city);
+const kindOf = (name: string) => FOLK.find((k) => k.name === name) as Kind;
+/** Somebody of this kind who has this temper, and fights with this. */
+function sort(name: string, temper: Temper, tool: Tool | null = null): Look {
+  for (let k = 0; k < 256; k++) {
+    const look = { ...lookOf(kindOf(name), 7919), dice: k / 255 };
+    if (temperOf(look) === temper && (tool === null || toolOf(look) === tool)) return look;
+  }
+  throw new Error(`Nobody like that: ${name}, ${temper}, ${tool}`);
+}
+let room: TestRoom;
+let pages: Page[];
+const at = (n: number) => (pages[n] as Page).me;
+beforeEach(() => {
+  room = new TestRoom(city, settings, 2);
+  pages = room.pages as Page[];
+  room.live.guests.forEach((v) => {
+    Object.assign(v.hero, { x: HERE.x, y: HERE.y });
+  });
+  room.run(1);
+  put(0, 0);
+  // The other one looks on from a bit further away.
+  put(1, -8);
+  room.run(0.5);
+});
+function put(n: number, x: number) {
+  const still = { y: HERE.y, h: 0, z: 0, vz: 0, vx: 0, vy: 0, down: 0, v: 0, dx: 1, dy: 0 };
+  Object.assign(at(n).hero, { x: HERE.x + x, ...still });
+}
+function bystander(look: Look, x = 1): Walker {
+  const w = room.live.flow.people.join(HERE.x + x, HERE.y, look, 77);
+  if (!w) throw new Error("No room for anybody here");
+  Object.assign(w, { state: "stand", left: 60, x: HERE.x + x, y: HERE.y });
+  room.run(0.4);
+  return w;
+}
+/** One punch. */
+function punch() {
+  (pages[0] as Page).wish = { fire: true, aim: 0 };
+  room.run(0.14);
+  (pages[0] as Page).wish = {};
+  room.run(0.1);
+}
+const far = (w: Walker) => Math.hypot(w.x - at(0).hero.x, w.y - at(0).hero.y);
+
+describe("who does what", () => {
+  const all = (name: string) =>
+    Array.from({ length: 256 }, (_, k) => ({ kind: kindOf(name), dice: k / 255 }));
+  const part = (list: ReturnType<typeof all>, temper: Temper) =>
+    list.filter((l) => temperOf(l) === temper).length / list.length;
+
+  test("most people run, some stare and some fight", () => {
+    const walkers = all("walker");
+    expect(part(walkers, "runs")).toBeGreaterThan(0.45);
+    expect(part(walkers, "fights")).toBeGreaterThan(0.18);
+    expect(part(walkers, "fights")).toBeLessThan(0.36);
+    expect(part(walkers, "stares")).toBeGreaterThan(0.12);
+    const fists = walkers.filter((l) => toolOf(l) === "fists").length / walkers.length;
+    const guns = walkers.filter((l) => ["pistol", "shotgun"].includes(toolOf(l))).length;
+    expect(fists).toBeGreaterThan(0.65);
+    expect(guns / walkers.length).toBeLessThan(0.07);
+    expect(guns).toBeGreaterThan(0);
+  });
+
+  test("somebody blind nearly always swings the cane, and nobody fights from a wheelchair", () => {
+    const blind = all("cane");
+    expect(part(blind, "fights")).toBeGreaterThan(0.75);
+    expect(blind.every((l) => toolOf(l) === "cane")).toBe(true);
+    expect(part(all("wheelchair"), "runs")).toBe(1);
+    expect(BRAWLS.cane.hurts).toBeLessThan(BRAWLS.fists.hurts);
+  });
+
+  test("the throw survives the wire, so every page knows the same", () => {
+    for (let k = 0; k < 400; k++) {
+      const look = { kind: kindOf("walker"), dice: k / 400 };
+      const heard = { ...look, dice: Math.round(look.dice * 255) / 255 };
+      expect(temperOf(heard)).toBe(temperOf(look));
+      expect(toolOf(heard)).toBe(toolOf(look));
+    }
+  });
+});
+
+describe("after a punch", () => {
+  test("one runs away", () => {
+    const w = bystander(sort("walker", "runs"));
+    punch();
+    room.run(1.5);
+    expect(far(w)).toBeGreaterThan(3);
+    expect(at(0).vitals.health).toBe(FULL);
+  });
+
+  test("one stands there and stares at you, and then goes on", () => {
+    const w = bystander(sort("walker", "stares"));
+    punch();
+    room.run(1.6);
+    expect(w.state).toBe("stand");
+    expect(far(w)).toBeLessThan(2.2);
+    // Also when you walk round them.
+    Object.assign(at(0).hero, { x: w.x, y: w.y + 2 });
+    room.run(0.5);
+    expect(w.dy).toBeGreaterThan(0.8);
+    room.run(6);
+    expect(w.foe).toBeNull();
+    expect(["walk", "back", "wait", "cross"]).toContain(w.state);
+    expect(at(0).vitals.health).toBe(FULL);
+  });
+
+  test("one hits back, and everybody sees it", () => {
+    const w = bystander(sort("walker", "fights", "fists"));
+    punch();
+    let blows = 0;
+    const other = () => at(1).flow.people.walkers.find((o) => o.state === "fight");
+    room.run(3, () => {
+      blows = Math.max(blows, other()?.swings ?? 0);
+    });
+    expect(w.state).toBe("fight");
+    expect(at(0).vitals.health).toBeLessThan(FULL - BRAWLS.fists.hurts);
+    expect(at(1).vitals.health).toBe(FULL);
+    const seen = other();
+    expect(seen && toolOf(seen.look)).toBe("fists");
+    expect(blows).toBeGreaterThan(1);
+  });
+
+  test("they come after you, and give up when you are gone", () => {
+    const w = bystander(sort("walker", "fights", "fists"));
+    punch();
+    room.run(0.8);
+    put(0, -7);
+    room.run(1.5);
+    expect(w.state).toBe("fight");
+    expect(far(w)).toBeLessThan(5);
+    put(0, -40);
+    room.run(0.6);
+    expect(w.state).not.toBe("fight");
+    expect(w.foe).toBeNull();
+  });
+
+  test("nobody goes on hitting who lies there, or sits in a car", () => {
+    const w = bystander(sort("walker", "fights", "bat"));
+    punch();
+    room.run(0.8);
+    expect(w.state).toBe("fight");
+    const { money } = room.live.guests.get("p0") ?? {};
+    at(0).hurt(300);
+    room.run(0.8);
+    expect(at(0).vitals.condition).toBe("down");
+    expect(w.state).not.toBe("fight");
+    // It was no friend, so the cash stays with them.
+    expect(room.live.guests.get("p0")?.money).toBe(money);
+    expect(room.live.town.supplies.all.some((d) => d.what === "cash")).toBe(false);
+  });
+
+  test("knocked out with fists they get up, and some come back at you", () => {
+    const w = bystander(sort("walker", "fights", "fists"));
+    (pages[0] as Page).wish = { fire: true, aim: 0 };
+    room.run(1.1);
+    (pages[0] as Page).wish = {};
+    expect(["fly", "lie"]).toContain(w.state);
+    put(0, 0);
+    let fought = false;
+    room.run(5.5, () => {
+      fought ||= w.state === "fight";
+    });
+    expect(fought).toBe(true);
+  });
+});
+
+describe("with something in their hands", () => {
+  test("the cane hurts a little, again and again", () => {
+    bystander(sort("cane", "fights"));
+    punch();
+    room.run(4);
+    const lost = FULL - at(0).vitals.health;
+    expect(lost).toBeGreaterThanOrEqual(2 * BRAWLS.cane.hurts);
+    expect(lost).toBeLessThan(25);
+  });
+
+  test("somebody with a pistol shoots back from where they stand, and you see it", () => {
+    const w = bystander(sort("walker", "fights", "pistol"), 7);
+    at(0).fight.wear(ARMS.map((a) => (a.gun ? (a.id === "pistol" ? 48 : NONE) : 0)));
+    at(0).fight.take(numberOfArm("pistol"));
+    room.run(0.3);
+    (pages[0] as Page).wish = { fire: true, aim: 0 };
+    room.run(0.05);
+    (pages[0] as Page).wish = {};
+    room.run(0.3);
+    expect(w.foe).not.toBeNull();
+    let shots = 0;
+    room.run(7, () => {
+      shots = Math.max(shots, at(1).fight.traces.length);
+    });
+    expect(shots).toBeGreaterThan(1);
+    expect(at(0).vitals.health).toBeLessThan(FULL);
+    // They did not walk up to you for that.
+    expect(far(w)).toBeGreaterThan(4);
+  });
+});

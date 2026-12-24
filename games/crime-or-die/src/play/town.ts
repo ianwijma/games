@@ -33,6 +33,7 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
+import { hash, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Blaze, Jet } from "../traffic/brigade";
@@ -41,8 +42,9 @@ import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { BODY_OF, planesAt } from "../traffic/planes";
 import type { Rounder } from "../traffic/rounds";
+import { BRAWLS, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
-import { DAZED, LOUD } from "./arms";
+import { DAZED, LOUD, numberOfArm } from "./arms";
 import { Dealers, type Pad } from "./dealers";
 import { Dolls } from "./dolls";
 import { Ground } from "./ground";
@@ -56,12 +58,13 @@ import {
   type Kerb,
   type Nearby,
   type ParkedLook,
+  pushOut,
   Stands,
   type Wall,
 } from "./nearby";
 import { farmer, ridersOf } from "./riders";
 import { Shells } from "./shells";
-import type { Muzzle } from "./shots";
+import { type Muzzle, trace } from "./shots";
 import { glide } from "./solid";
 import { type Drop, Supplies } from "./supplies";
 
@@ -165,6 +168,12 @@ export interface Guest {
   blasted(x: number, y: number, reach: number, car: Loose | null, shop?: number): void;
   /** The rocket or the fire of another player gets them. Not everything that explodes because of it. */
   harmed(): void;
+  /** On their feet on the street, so somebody they hurt can hit back. */
+  readonly fair: boolean;
+  /** Somebody they hurt hits back. */
+  mugged(much: number, vx: number, vy: number): void;
+  /** Somebody who does not play shoots: only to look at. */
+  glimpse(from: Muzzle, arm: number): void;
   /** Their own rocket goes off in the shop they are in. Only their page knows who stands there. */
   quake(x: number, y: number, reach: number): void;
   /** Their own car hits something, so hard in metres per second. */
@@ -293,6 +302,9 @@ export class Town {
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.supplies = new Supplies(this);
     flow.people.glide = (w, dt) => glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
+    // Only guests are ever anybody's foe: see `punch`.
+    flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
+    flow.people.keepOut = (w) => this.keepOut(w);
   }
 
   // --- Who is here ---
@@ -1044,6 +1056,7 @@ export class Town {
     // Who was left alone for a while has forgotten the last one.
     if (this.now - w.struck > FORGETS) w.bruises = 0;
     [w.bruises, w.struck] = [w.bruises + much, this.now];
+    if (by) w.foe = by;
     if (w.bruises >= 100) {
       w.bruises = 0;
       this.runDown(w, vx, vy, by, hurts);
@@ -1053,6 +1066,50 @@ export class Town {
     this.flow.people.stagger(w, vx / v, vy / v, DAZED);
     this.nick(w.x, w.y, vx, vy, w.low);
     return false;
+  }
+  /** Somebody on the street hits back, with whatever they have on them. */
+  private mugs(w: Walker, foe: Guest) {
+    const tool = toolOf(w.look);
+    const { hurts, push, aims, reach } = BRAWLS[tool];
+    if (aims === undefined) {
+      foe.mugged(hurts, w.dx * push, w.dy * push);
+      return;
+    }
+    // Not everybody who has a gun can shoot.
+    const [a, b] = [this.dice(), this.dice()];
+    const off = a < aims ? 0 : (b < 0.5 ? -1 : 1) * (0.12 + b * 0.3);
+    const dir = Math.atan2(w.dy, w.dx) + off;
+    // From the end of the gun, or it would stop in whoever holds it.
+    const at = { x: w.x + Math.cos(dir) * 0.6, y: w.y + Math.sin(dir) * 0.6, h: w.low, dir };
+    const around = { near: foe.near, flow: this.flow, loose: this.loose, town: this };
+    const { friend } = trace(around, at, reach + 4, [foe.hero]);
+    const arm = numberOfArm(tool === "shotgun" ? tool : "pistol");
+    this.crack({ x: w.x, y: w.y, h: w.low, dir }, arm);
+    this.bang(w.x, w.y);
+    if (friend) foe.mugged(hurts, Math.cos(dir) * push, Math.sin(dir) * push);
+  }
+  /** Somebody who does not play shoots. Everybody has to see that. */
+  protected crack(from: Muzzle, arm: number) {
+    for (const g of this.guests) g.glimpse(from, arm);
+  }
+  private thrown = 0;
+  private dice(): number {
+    return unit(hash(this.thrown++, 23, 5, 211));
+  }
+  /** Out of the walls and the cars round who they are after. */
+  private keepOut(w: Walker) {
+    const { near } = (w.foe as Guest | null) ?? {};
+    if (!near) return;
+    let [x, y] = [w.x, w.y];
+    for (const b of near.wallsAt(w.low)) [x, y] = pushOut(b, x, y, BODY);
+    for (const k of near.kerbs) {
+      if (k.what !== "car" || Math.abs(k.x - x) + Math.abs(k.y - y) > 9) continue;
+      [x, y] = pushOut(boxOfKerb(k, this.stands.vehicleAt(k)), x, y, BODY);
+    }
+    for (const c of this.loose) {
+      if (Math.abs(c.h - w.low) < 1) [x, y] = pushOut(c, x, y, BODY);
+    }
+    [w.x, w.y] = [x, y];
   }
   /** A blow lands on somebody who stays up: they shout, flinch and bleed a little. */
   nick(x: number, y: number, vx: number, vy: number, h: number) {

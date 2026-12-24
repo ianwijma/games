@@ -408,7 +408,7 @@ const HEADS: Head[] = [
 /** A medic who kneels is one that works, but looks different. */
 const STATES = [
   ...(["walk", "stand", "wait", "cross", "dodge", "flee", "fly", "lie", "back", "work"] as const),
-  "kneel",
+  ...(["kneel", "fight"] as const),
 ] as const;
 export type FolkState = State | "kneel";
 
@@ -442,6 +442,7 @@ export interface NearWalker {
   dir: number;
   v: number;
   state: FolkState;
+  /** They stay down. For who fights: another one than before means another blow. */
   hurt: boolean;
   burns: boolean;
   look: { look: Look; hangs: boolean } | null;
@@ -854,6 +855,7 @@ export interface PlayerLook {
  * - burn: `by` set another player on fire. The same.
  * - shell: a rocket or a bottle is on its way. Every page lets it fly by itself.
  * - inside: what a blow did to somebody in a shop, by their number there. boom: a rocket goes off in a shop.
+ * - shot: somebody who does not play shoots. Only to look at.
  * - got: somebody picked something up. What it does is for their own device.
  *
  * `shop`: only for who is in there too.
@@ -868,6 +870,7 @@ export type TownEvent =
   | ({ k: "shell"; by: string; arm: number; far: number; shop: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
   | { k: "boom"; by: string; shop: number; x: number; y: number }
+  | ({ k: "shot"; arm: number } & Muzzle)
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }

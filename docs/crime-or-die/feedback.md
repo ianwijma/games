@@ -187,5 +187,5 @@ there yet.
 | 128 | later | Search in that list. Comes with the phone menu                                                                                                                           |
 | 129 | later | The phone gets two apps for finding your way, not one: Navigate for when you go yourself, Transit for public transport. Both list and search places, and friends         |
 | 130 | later | "Go to" becomes Teleport in the cheat menu, with the same list of places as those two apps                                                                               |
-| 131 | open  | People you hit should not all do the same. Most run away, some stand there stunned, and some fight back: with fists, sometimes a bat or a knife, and rarely a gun        |
-| 132 | open  | Somebody blind you hit is very likely to swing their cane around and hit you. Not much damage, and for now it does not stun you                                          |
+| 131 | done  | People you hit should not all do the same. Most run away, some stand there stunned, and some fight back: with fists, sometimes a bat or a knife, and rarely a gun        |
+| 132 | done  | Somebody blind you hit is very likely to swing their cane around and hit you. Not much damage, and for now it does not stun you                                          |
