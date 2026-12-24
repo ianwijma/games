@@ -6,6 +6,7 @@
 import { HANDS_OFF, STEP } from "../drive/car";
 import {
   Assembly,
+  type Bridge,
   type City,
   defaults,
   floorOf,
@@ -315,6 +316,8 @@ export class CityView {
   /** Of how many islands the metro is in those. */
   private dug = 0;
   private readonly rides = new Rides();
+  /** Where they go over the water. */
+  private spans: readonly Bridge[] = [];
   /** The tram, train or bus the camera stays with. */
   follow: RideId | null = null;
   /** When the last picture was made, for who taps on something that moves. */
@@ -535,6 +538,7 @@ export class CityView {
       case "coast": {
         this.widths = step.widths;
         this.terrain = step.terrain;
+        this.spans = step.bridges;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
         for (const coast of step.coasts) {
           const own = boundsOf(coast.shore, 0);
@@ -548,7 +552,7 @@ export class CityView {
       }
       case "ground":
         this.transit = [...this.transit, step.ground.transit];
-        this.rides.add(step.ground.transit, this.terrain);
+        this.rides.add(step.ground.transit, this.terrain, this.spans);
         this.labels = [...this.labels, ...step.ground.labels];
         break;
       case "built":
