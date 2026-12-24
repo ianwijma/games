@@ -27,7 +27,11 @@ export const PATTERN = {
   waves: 10,
   border: 11,
   stars: 12,
+  /** A puff of fire or smoke with a rough edge. Its colour says how hot it is instead: see `blast.ts`. */
+  blaze: 13,
 } as const;
+/** How much bigger the box of a puff is than the puff. */
+export const PUFF_ROOM = 1.3;
 
 export class Solids {
   readonly out = new Packer();

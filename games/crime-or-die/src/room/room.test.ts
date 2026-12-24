@@ -1,7 +1,8 @@
 /** Several players in one city: what one of them does is true for the others. */
 import { describe, expect, test, vi } from "vitest";
+import { Rides } from "../draw/rides";
 import { hang, speedOf } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
+import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
@@ -273,6 +274,81 @@ describe("a room", () => {
     const bytes = room.pages.flatMap((p) => p.bytes);
     expect(Math.max(...bytes)).toBeLessThan(2900);
     expect(room.pages[0]?.flow.people.walkers.length).toBeGreaterThan(30);
+  });
+
+  test("a petrol truck in the middle of all that explodes: still nothing too big for the wire", () => {
+    const busy = { ...settings, traffic: 60, walkers: 150 };
+    const room = new TestRoom(city, busy, 2);
+    room.run(1);
+    for (const p of room.pages) p.bytes.length = 0;
+    const [hero] = room.pages.map((p) => p.me.hero);
+    const truck = put(room, "slosher", (hero?.x ?? 0) + 12, hero?.y ?? 0);
+    Object.assign(truck, { damage: 100, fuse: 0.1 });
+    let most = 0;
+    room.run(6, () => {
+      most = Math.max(most, room.live.town.loose.length);
+    });
+    expect(most).toBeGreaterThan(8);
+    expect(Math.max(...room.pages.flatMap((p) => p.bytes))).toBeLessThan(2900);
+  });
+
+  test("somebody rams a tram until it burns, and everybody sees its cars explode", () => {
+    // Where a tram is at the start.
+    const spot = Rides.of(city)
+      .street()
+      .filter((s) => s.kind === "tram")
+      .flatMap((s) =>
+        Array.from({ length: s.count }, (_, number) => {
+          const place = s.place(number, 100);
+          return (place && s.legs[place.leg]?.spot(place.at)) ?? null;
+        }),
+      )
+      .find((p) => p !== null);
+    if (!spot) throw new Error("No tram");
+    const [x, y] = spot as [number, number];
+    const room = new TestRoom(city, { ...settings, traffic: 0 }, 2);
+    const [a, b] = room.pages as [Page, Page];
+    for (const { id } of room.pages) {
+      const v = room.live.guests.get(id);
+      if (v) Object.assign(v.hero, { x: x + 12, y: y + 12 });
+    }
+    room.run(1);
+    const tram = room.live.flow.bodies.find((o) => o.kind === "tram");
+    if (!tram?.service) throw new Error("No tram here");
+    const bus = put(room, "citybus", x + 25, y + 25);
+    const mine = steal(room, a, bus);
+    const { town } = room.live;
+    const cars = () => town.loose.filter((c) => c.vehicle.name === TRAMCAR);
+    let hits = 0;
+    while (cars().length === 0 && hits < 12) {
+      hits++;
+      const seen = a.flow.bodies.find((o) => o.kind === "tram");
+      if (!seen) throw new Error("The page does not see the tram");
+      const [nx, ny] = [-seen.dy, seen.dx];
+      const at = { x: seen.x + nx * 9, y: seen.y + ny * 9, dir: Math.atan2(-ny, -nx), spin: 0 };
+      Object.assign(mine, { ...at, vx: -nx * 20, vy: -ny * 20, damage: 0, fuse: Infinity });
+      room.run(0.4);
+    }
+    expect(hits).toBeGreaterThan(1);
+    expect(cars().length).toBe(3);
+    const { service, number } = tram;
+    room.run(0.3);
+    for (const p of [a, b]) {
+      expect(p.me.loose.filter((c) => c.vehicle.name === TRAMCAR).length, p.id).toBe(3);
+      const drives = p.flow.bodies.some((o) => o.kind === "tram" && o.number === number);
+      expect(drives, p.id).toBe(false);
+      expect(p.flow.missing(service.id, number), p.id).toBe(true);
+    }
+    const money = (id: string) => room.live.guests.get(id)?.money ?? 0;
+    const [before, theirs] = [money("p0"), money("p1")];
+    const blasts = new Set<object>();
+    room.run(7, () => {
+      for (const e of b.me.effects) if (e.kind === "blast") blasts.add(e);
+    });
+    expect(blasts.size).toBeGreaterThanOrEqual(3);
+    // Who rammed it gets the money, not who stood by.
+    expect(money("p0") - before).toBeGreaterThanOrEqual(3 * 600);
+    expect(money("p1")).toBe(theirs);
   });
 
   test("in a crowd everybody gets drawn, not only who was there first", () => {

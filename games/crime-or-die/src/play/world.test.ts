@@ -156,7 +156,7 @@ describe("playing", () => {
     expect(world.loose.length).toBeLessThan(26);
   });
 
-  test("a fuel tank reaches three times as far", () => {
+  test("a fuel tank reaches more than four times as far as a car", () => {
     const { world } = start(0, 0);
     const make = world.town.free.bind(world.town);
     const lorry = make(vehicleOf("goliard"), [200, 60, 60], 0.4, HERE.x, HERE.y, 0);
@@ -164,7 +164,7 @@ describe("playing", () => {
     lorry.damage = 100;
     for (let k = 0; k < 240; k++) world.step({ ...HANDS_OFF, run: false });
     const blast = world.effects.find((e) => e.kind === "blast");
-    expect(blast?.size).toBe(26);
+    expect(blast?.size).toBe(40);
   });
 
   test("a table you drive through flies apart, on with the car", () => {

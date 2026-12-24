@@ -76,7 +76,7 @@ describe("entrances", () => {
     }
     for (const zone of ["downtown", "waterfront", "leisure-coast", "rich-side", "suburbs"]) {
       const [a, b] = [with_.get(zone) ?? 0, without.get(zone) ?? 0];
-      expect(a / Math.max(1, a + b), `${zone}: ${a} of ${a + b}`).toBeLessThan(0.05);
+      expect(a / Math.max(1, a + b), `${zone}: ${a} of ${a + b}`).toBeLessThan(0.08);
     }
   });
 

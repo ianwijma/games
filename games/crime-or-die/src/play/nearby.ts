@@ -143,7 +143,6 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.jet]: BODY_OF.big,
   [SPOT.propplane]: BODY_OF.small,
   [SPOT.heli]: [4.4, 2.2],
-  [SPOT.fueltruck]: [8.4, 2.1],
   [SPOT.container]: [12, 2.5],
   [SPOT.dumpster]: [2.2, 1.4],
   [SPOT.wreck]: [4, 2],
@@ -289,6 +288,8 @@ export class Stands {
       [SPOT.ambulance]: () => "ambulance",
       [SPOT.truck]: truck,
       [SPOT.digger]: () => "moleclaw",
+      [SPOT.fueltruck]: () => "wingfeeder",
+      [SPOT.petroltruck]: () => "slosher",
       // An ordinary car, as in the car parks of the suburbs.
       [SPOT.car]: () => undefined,
     };

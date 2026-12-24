@@ -168,10 +168,10 @@ State: **done** is in the preview, **busy** is being built, **open** waits.
 | 110 | done  | Making a map sometimes starts over, on Mac, Linux and phone, it seems after an update. The site loaded its new version while you were busy with the old one. Now it asks |
 | 111 | done  | Hit a car in the traffic and it is there two or three times for a moment                                                                                                 |
 | 112 | done  | Far too many fences. Near shops there should be none, unless it is a dingy area. Work out where a fence makes sense, and change the rules to that                        |
-| 113 | open  | When something big explodes, the vehicles around it should catch it: a bus only pushed them away. They should burn too, and explode a bit later                          |
-| 114 | open  | Trams explode too, and big: maybe bigger than a bus. They are two or three cars behind each other, so that chains nicely                                                 |
-| 115 | open  | Whoever blows something up also gets the money for everything that explodes because of it                                                                                |
-| 116 | open  | An explosion with more punch: black clouds, sparks, and light on the buildings. Keep the one there is, and make two or three others to choose from                       |
-| 117 | open  | An explosion scales from small to really big, and a fuel truck is massive: that is only fuel waiting to explode                                                          |
-| 118 | open  | Fuel trucks are too rare: not one found yet. More of them on the road                                                                                                    |
+| 113 | done  | When something big explodes, the vehicles around it should catch it: a bus only pushed them away. They should burn too, and explode a bit later                          |
+| 114 | done  | Trams explode too, and big: maybe bigger than a bus. They are two or three cars behind each other, so that chains nicely                                                 |
+| 115 | done  | Whoever blows something up also gets the money for everything that explodes because of it                                                                                |
+| 116 | busy  | An explosion with more punch: black clouds, sparks, and light on the buildings. Keep the one there is, and make two or three others to choose from                       |
+| 117 | done  | An explosion scales from small to really big, and a fuel truck is massive: that is only fuel waiting to explode                                                          |
+| 118 | done  | Fuel trucks are too rare: not one found yet. More of them on the road                                                                                                    |
 | 119 | done  | Not everybody jumps away equally fast. Blind people, people in a wheelchair and people who carry a beam are slower. The blind and wheelchairs also move too fast         |

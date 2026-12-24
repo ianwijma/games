@@ -722,6 +722,33 @@ const SHAPES: Record<string, Draw> = {
       s.box([-l, l - 2.2], [-w, w], [1, 2.6 + z], WHITE);
     s.round(-l + 0.7, 0, 0.35, [2.88, 3.2], FRAME);
   },
+  slosher: (s, v, d, c) => {
+    // A shiny round tank with hatches on top, a cab in its own colour, and orange signs that say what is in it.
+    const l = v.long / 2;
+    box(s, v, d, c);
+    const steel: Colour = [196, 198, 206];
+    for (const [w, z0, z1] of [
+      [1.02, 0.9, 1.5],
+      [1.2, 1.3, 2.4],
+      [0.92, 2.4, 2.8],
+      [0.5, 2.8, 2.96],
+    ] as const)
+      s.box([-l, l - 2.3], [-w, w], [z0, z1], z0 > 2.7 ? pale(steel, 0.25) : steel);
+    s.box([-l + 0.02, l - 2.32], [-1.22, 1.22], [1.75, 2.05], c);
+    if (d.plain) return;
+    for (const a of [-3, -1.3, 0.4]) s.round(a, 0, 0.36, [2.9, 3.12], FRAME);
+    for (const b of [-1, 1])
+      s.box([-l + 0.3, l - 2.6], [b * 0.8 - 0.05, b * 0.8 + 0.05], [2.8, 3], FRAME);
+    s.box([-l - 0.04, -l + 0.04], [0.35, 0.95], [1.2, 1.6], [255, 132, 30], PATTERN.light);
+  },
+  tramcar: (s, v, d, c) => {
+    // The same as on its rails: see `draw/rides.ts`.
+    const [half, w] = [v.long / 2 - 0.1, v.wide / 2];
+    s.box([-half, half], [-w, w], [0.3, 3.2], c, PATTERN.windows);
+    s.box([-half + 0.2, half - 0.2], [-w + 0.12, w - 0.12], [3.2, 3.5], c);
+    s.box([-half * 0.5, half * 0.3], [-w * 0.45, w * 0.45], [3.5, 3.8], [214, 206, 198]);
+    if (!d.plain) s.box([half - 1.2, half + 0.05], [-w + 0.1, w - 0.1], [1.4, 3], GLASS);
+  },
   clodhopper: (s, v, d, c) => {
     const l = v.long / 2;
     for (const b of [-0.95, 0.95]) {

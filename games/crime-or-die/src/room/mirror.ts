@@ -8,7 +8,7 @@ import { HITCH } from "../drive/vehicles";
 import { type City, hashText } from "../map/index";
 import type { Pad } from "../play/dealers";
 import type { Kerb, ParkedLook } from "../play/nearby";
-import { type Guest, type Hero, type Loose, standing, Town } from "../play/town";
+import { type Guest, type Hero, type Loose, lastsFor, standing, Town } from "../play/town";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import type { Jet } from "../traffic/brigade";
@@ -750,6 +750,10 @@ export class Mirror extends Town {
     }
     return car;
   }
+  /** How much it took so far, only the owner's device knows. */
+  override batter(b: Body, much: number) {
+    if (much > 0) this.send(["batter", this.refOf(b), much]);
+  }
   override offField(r: Rounder): Loose {
     this.send(["pull", `field:${r.id}`]);
     const car = super.offField(r);
@@ -870,7 +874,7 @@ export class Mirror extends Town {
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];
-      if (e && this.now - e.since > (e.kind === "blast" ? 9 : 1.6)) this.effects.splice(i, 1);
+      if (e && this.now - e.since > lastsFor(e)) this.effects.splice(i, 1);
     }
   }
   /** They are not in this car any more: from here on the owner's device lets it roll out. */

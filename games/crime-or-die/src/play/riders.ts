@@ -17,16 +17,22 @@ function seats(v: Vehicle, dice: number): number {
   return dice < 0.5 ? 1 : dice < 0.8 || two ? 2 : dice < 0.93 ? 3 : 4;
 }
 
-export function ridersOf(b: Body, zone: ZoneName, hour: number): Look[] {
-  const { vehicle } = b;
+/** `part`: which car of a tram. Its driver sits in the first one. */
+export function ridersOf(
+  b: Body,
+  zone: ZoneName,
+  hour: number,
+  vehicle = b.vehicle,
+  part = 0,
+): Look[] {
   if (!vehicle) return [];
-  const seed = hash(Math.abs(Math.round(b.id)), Math.floor(b.dice * 1e6), 31, 7);
+  const seed = hash(Math.abs(Math.round(b.id)), Math.floor(b.dice * 1e6), 31 + part, 7);
   const count = seats(vehicle, unit(hash(seed, 1, 0, 0)));
   const crew = vehicle.family === "emergency" ? CREW.medic : CREW.driver;
   const uniform = vehicle.name === "citybus" || ["emergency", "coach"].includes(vehicle.family);
   return Array.from({ length: count }, (_, k) => {
     const own = hash(seed, 2, k, 0);
-    const works = uniform && (k === 0 || vehicle.family === "emergency");
+    const works = uniform && ((k === 0 && part === 0) || vehicle.family === "emergency");
     const kind = works ? crew : (kindFor(zone, hour, 0, own) ?? PASSER);
     // A pram or five dogs do not fit through the door of a car.
     const small = works || ["case", "phone", "camera", "none", "cup"].includes(kind.item);

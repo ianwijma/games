@@ -93,6 +93,8 @@ export type Report =
   | ["hit", string, ...Moving]
   | ["pull", string]
   | ["shove", string, vx: number, vy: number]
+  /** Ran into a tram, and what that did to it. */
+  | ["batter", string, much: number]
   | ["run", number, vx: number, vy: number]
   | ["push", number, vx: number, vy: number, soft: boolean]
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
@@ -186,6 +188,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   hit: [text, ...MOVING],
   pull: [text],
   shove: [text, speed, speed],
+  batter: [text, (v) => num(v, 100) && v >= 0],
   run: [handle, speed, speed],
   push: [handle, speed, speed, flag],
   smash: [text, speed, speed],

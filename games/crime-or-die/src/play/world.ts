@@ -15,7 +15,7 @@ import {
   speedOf,
   turnTo,
 } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
+import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import type { System } from "../map/index";
 import { WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
@@ -457,6 +457,7 @@ export class World extends Indoors implements Guest {
     };
     for (const c of this.loose) {
       if (Machines.isBox(c) || this.dealers.has(c) || town.driverOf(c)) continue;
+      if (c.vehicle.name === TRAMCAR) continue;
       if (c.damage < 100 && Math.abs(c.h - h) < APART) try_(c, c.vehicle.label, () => c);
     }
     for (const r of town.tractors(x, y)) {

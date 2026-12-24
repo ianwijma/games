@@ -356,6 +356,10 @@ export class LiveCity {
     if (w && hero.car && this.find(v, w.ref) === hero.car) wheels(hero.car, w);
   }
 
+  /** One in the traffic, by the number that pages know it by. */
+  private body(name: string): Body | undefined {
+    return this.flow.bodies.find((o) => this.handleOf(o) === Number(name));
+  }
   /** The loose car with this name. What is still parked or in the traffic comes loose. */
   private find(v: Visitor, ref: string): Loose | null {
     const { town, flow } = this;
@@ -366,7 +370,7 @@ export class LiveCity {
     const known = town.known.get(ref);
     if (known) return known;
     if (kind === "b") {
-      const b = flow.bodies.find((o) => this.handleOf(o) === Number(name));
+      const b = this.body(name);
       return b && close(b) && b.kind !== "tram" ? town.outOfTraffic(b) : null;
     }
     const { x, y } = v.hero;
@@ -425,6 +429,12 @@ export class LiveCity {
       case "shove": {
         const target = this.find(v, r[1]);
         if (target && !town.driverOf(target)) town.shove(target, r[2], r[3], v);
+        return;
+      }
+      case "batter": {
+        const tram = this.body(r[1].slice(2));
+        if (tram?.kind !== "tram" || Math.hypot(tram.x - hero.x, tram.y - hero.y) > REACH) return;
+        town.batter(tram, r[2], v, hero.x, hero.y);
         return;
       }
       case "run":

@@ -39,6 +39,7 @@ import { animalsAt } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
+import { type BlastLook, type Flare, flaresOf, readBlastLook } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
 import {
@@ -834,6 +835,15 @@ export class CityView {
     const zones = on("show-zones") ? 0.7 : 0;
     const dim = 1 - 0.55 * this.gone;
 
+    const { play } = this;
+    const onScreen = ({ x, y, reach }: Flare) =>
+      x + reach > view.x0 && x - reach < view.x1 && y + reach > view.y0 && y - reach < view.y1;
+    // Explosions light up the street and the walls, but not a shop or a station you are in.
+    const calm = look.lightning !== true || this.still;
+    let flares =
+      play && floor >= 0
+        ? flaresOf(play.effects, play.now, this.blasts, calm, sky.dark).filter(onScreen)
+        : [];
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
       gl.useProgram(p.handle);
@@ -848,6 +858,12 @@ export class CityView {
       gl.uniform1f(p.at("uMpp"), mpp);
       gl.uniform1f(p.at("uZones"), zones);
       sky.tell(gl, p, this.width, this.height);
+      gl.uniform1i(p.at("uFlares"), flares.length);
+      flares.forEach((f, i) => {
+        const z = heightAt(terrain, f.x, f.y) + f.z - ground;
+        gl.uniform4f(p.at(`uFlareAt[${i}]`), f.x - camera.x, f.y - camera.y, z, f.reach);
+        gl.uniform3f(p.at(`uFlareHue[${i}]`), ...f.hue);
+      });
       // The street gets darker while you are in a shop, and the building over your head is gone.
       gl.uniform1f(p.at("uDim"), dim);
       const { shop } = this;
@@ -1169,6 +1185,8 @@ export class CityView {
       }
       gl.depthMask(true);
     }
+    // From here on it is inside.
+    flares = [];
     const room = shop && this.gone > 0 ? this.rooms.get(shop.unit.key) : undefined;
     if (shop && room) {
       gl.disable(gl.BLEND);
@@ -1300,6 +1318,10 @@ export class CityView {
   trafficOf = (city: City, rides: Rides): Flow => new Flow(city, rides.street());
   /** The other players in a room. */
   others: readonly Other[] = [];
+  /** How explosions look on this device. */
+  blasts: BlastLook = readBlastLook();
+  /** Somebody told their device that they want less movement: then no flashes either. */
+  private readonly still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
   /** Somebody walks around from here on: a new one in the middle of the screen, or one that is there already. */
   startPlay(own?: (flow: Flow, rides: Rides) => World | null): World | null {
@@ -1549,7 +1571,7 @@ export class CityView {
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
         if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen);
       }
-      if (this.play) drawPlay(alive, this.play, this.moment);
+      if (this.play) drawPlay(alive, this.play, this.moment, this.blasts);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
     }

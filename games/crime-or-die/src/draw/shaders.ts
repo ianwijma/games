@@ -8,7 +8,7 @@ import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
 import { SIGN_FRAGMENT, SIGN_VERTEX } from "./signs";
 import { SKY } from "./skyshaders";
-import { PATTERN } from "./solids";
+import { PATTERN, PUFF_ROOM } from "./solids";
 
 /** The same as `CLOTH` in `meshes.ts`. */
 const AWNING_SKIN = 3;
@@ -815,6 +815,7 @@ export const SOLID_FRAGMENT = `${LIGHT}${SHEER}
 in vec3 vAt;
 flat in vec4 vLook;
 flat in vec2 vLight;
+uniform vec2 uWall;
 uniform float uThin;  // 0: all of it is there, 1: nothing. In between it goes pixel by pixel.
 out vec4 colour;
 void main() {
@@ -827,6 +828,32 @@ void main() {
   vec3 c = vLook.rgb;
   if (pattern == ${PATTERN.light}) {
     colour = vec4(mix(mix(c * uTint * 0.8, c * 1.1, uDark), uFogColour, fogAt() * 0.6), sheer());
+    return;
+  }
+  if (pattern == ${PATTERN.blaze}) {
+    // Red says how hot it is, green how much of it is left, blue how light its smoke is.
+    if (vLight.y < 0.5) discard;
+    // Its rough edge needs some room, or the box would cut it off straight.
+    vec2 q = (vAt.xy / vAt.z * 2.0 - 1.0) * ${PUFF_ROOM.toFixed(2)};
+    float own = vLook.b * 211.0;
+    float n = drift(vAt.xy / (vAt.z * 0.21) + own + uTime * 0.5, 71) * 0.62 + drift(vAt.xy / (vAt.z * 0.085) + own, 72) * 0.38;
+    float d = length(q) + (n - 0.5) * 0.75;
+    // It does not fade: it falls apart in wisps.
+    if (d > 0.9 || n > 0.14 + vLook.g * 0.84) discard;
+    float heat = vLook.r * 1.3;
+    heat += (n - 0.5) * 0.85 * min(1.0, heat * 3.0) - max(d, 0.0) * 0.22;
+    if (heat > 0.2) {
+      // White inside, then yellow, orange and red, in steps like the rest of the picture.
+      c = heat > 1.0 ? vec3(1.0, 0.97, 0.80) : heat > 0.78 ? vec3(1.0, 0.84, 0.38) : heat > 0.56 ? vec3(1.0, 0.58, 0.18) : heat > 0.38 ? vec3(0.88, 0.32, 0.11) : vec3(0.50, 0.14, 0.09);
+      colour = vec4(mix(c, uFogColour, fogAt() * 0.5) * uDim, sheer());
+      return;
+    }
+    // Smoke: round, lighter to the side of the sun, with a dark rim.
+    float round_ = 1.0 + dot(q, uWall) * 1.9 + (n - 0.5) * 0.9 - (d > 0.68 ? 0.22 : 0.0);
+    round_ = floor(round_ * 5.0 + 0.5) / 5.0;
+    c = vec3(vLook.b * 0.98, vLook.b * 0.94, vLook.b * 1.06) * max(round_, 0.2);
+    // What burns below it shines through.
+    colour = vec4(mix(c * (uTint + flares(true) * 0.55), uFogColour, fogAt()) * uDim, sheer());
     return;
   }
   float grain = hash(ivec2(floor(vAt.xy * 4.0)), 31);
@@ -889,6 +916,8 @@ void main() {
   vec3 p = solid();
   float z = uCap * p.z / (uCap + p.z);
   gl_Position = lift(p.xy + uSun * z, iBase - uGround + 0.02);
+  // Fire and smoke have no shadow: it would be a square one.
+  if (int(iLook.a + 0.5) == ${PATTERN.blaze}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 export const SPRITE_VERTEX = `${COMMON}

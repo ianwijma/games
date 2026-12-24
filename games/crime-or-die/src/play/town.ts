@@ -26,7 +26,9 @@ import {
   colourOf,
   HITCH,
   type Rgb,
+  TANKERS,
   TRAILERS,
+  TRAMCAR,
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
@@ -164,6 +166,8 @@ export interface Effect {
   /** How high the ground is there. */
   h?: number;
 }
+/** Seconds that something of it can be seen. */
+export const lastsFor = (e: Effect): number => (e.kind === "blast" ? 11 : 1.6);
 /** Something you see happen, and nothing else: it changes nobody. `h` is how high the ground is there. */
 export type Sight =
   | { kind: "blast"; x: number; y: number; h: number; size: number }
@@ -190,6 +194,30 @@ export const BODY = 0.35;
 /** Loose cars for every player: the ones that stood still longest go, when nobody is close. */
 const MOST_LOOSE = 24;
 const TOW = vehicleOf("goliard");
+/** How much a tram can take, in kilos of what hits it: less than it weighs, or nobody would ever do it. */
+const TRAM_TOUGH = 6000;
+/** Longer than this, and an explosion sets everything on fire that it pushes away. */
+const BIG = 6.9;
+
+/** How far an explosion reaches, in metres, and what it pays. */
+interface Bang {
+  /** Within this it all explodes too, one after the other. */
+  wrecks: number;
+  /** Within this it all flies away. */
+  pushes: number;
+  /** What it pushes away burns, and explodes a bit later. */
+  spreads: boolean;
+  pays: number;
+}
+/** The bigger it is, the further it reaches: a motorbike 5 m, a car 9, a bus 18. Fuel beats everything. */
+export function bangOf(car: Pick<Loose, "vehicle" | "long" | "trailer">): Bang {
+  if (car.trailer?.kind === "tank") return { wrecks: 25, pushes: 40, spreads: true, pays: 1000 };
+  if (TANKERS.has(car.vehicle.name)) return { wrecks: 20, pushes: 32, spreads: true, pays: 1000 };
+  if (car.vehicle.name === TRAMCAR) return { wrecks: 14, pushes: 23, spreads: true, pays: 600 };
+  const long = car.long + (car.trailer ? car.trailer.long * 0.6 : 0);
+  const wrecks = 1.6 + 0.72 * long;
+  return { wrecks, pushes: wrecks * 1.75, spreads: long > BIG, pays: 350 };
+}
 export const TRACTOR = vehicleOf("clodhopper");
 
 export class Town {
@@ -418,6 +446,35 @@ export class Town {
       car.aboard = ridersOf(b, zone, this.flow.hour);
     }
     return car;
+  }
+  /** What each tram took so far, by its number in the traffic. */
+  private readonly worn = new Map<number, number>();
+  /** Something runs into a tram. It never gives way, until it has had enough: then it burns. */
+  batter(b: Body, much: number, by: Guest | null, x: number, y: number) {
+    if (much <= 0) return;
+    const worn = (this.worn.get(b.id) ?? 0) + much;
+    this.worn.set(b.id, worn);
+    if (worn < 85) return;
+    const far = (c: Loose) => Math.hypot(c.x - x, c.y - y);
+    const [hit] = this.derail(b, by).sort((p, q) => far(p) - far(q));
+    if (hit) hit.damage = 100;
+  }
+  /** A tram leaves its rails. Each of its cars is on its own from here on. */
+  derail(b: Body, by: Guest | null): Loose[] {
+    this.worn.delete(b.id);
+    this.flow.take(b);
+    const vehicle = vehicleOf(TRAMCAR);
+    const zone = this.flow.finder.zoneAt(b.x, b.y) ?? "suburbs";
+    return boxesOf(b)
+      .reverse()
+      .map((box, k) => {
+        const from = k === 0 ? this.refOf(b) : `${this.refOf(b)}:${k}`;
+        const car = this.free(vehicle, b.colour, b.dice, box.x, box.y, box.dir, from);
+        [car.vx, car.vy, car.h, car.by] = [box.vx, box.vy, b.h, by];
+        car.aboard = ridersOf(b, zone, this.flow.hour, vehicle, k);
+        car.driven = k === 0;
+        return car;
+      });
   }
 
   /** Tractors at work close by. */
@@ -674,7 +731,7 @@ export class Town {
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i] as Effect;
-      if (this.now - e.since > (e.kind === "blast" ? 9 : 1.6)) this.effects.splice(i, 1);
+      if (this.now - e.since > lastsFor(e)) this.effects.splice(i, 1);
     }
     this.tell();
   }
@@ -846,8 +903,14 @@ export class Town {
       });
       if (!hits) continue;
       if (b.kind === "tram") {
-        // A tram never gives way: it pushes you along.
-        for (const box of boxes) hurt(collide(car, { ...box, mass: 0 }), 0);
+        // A tram does not give way: it pushes you along.
+        let most = 0;
+        for (const box of boxes) {
+          const hard = collide(car, { ...box, mass: 0 });
+          hurt(hard, 0);
+          most = Math.max(most, hard);
+        }
+        this.batter(b, harm(most, TRAM_TOUGH, car.mass), driver ?? car.by, car.x, car.y);
         continue;
       }
       const other = this.outOfTraffic(b);
@@ -1081,8 +1144,20 @@ export class Town {
     if (car.fuse < -1) return;
     car.fuse -= STEP;
     if (car.damage >= 100 && car.fuse > 2.5) car.fuse = 2.5;
-    if (car.fuse <= 0) this.explode(car);
+    if (car.fuse > 0) return;
+    if (car.vehicle.name === TRAMCAR) {
+      // Never two cars of a tram at once, or you would see one bang instead of three.
+      const wait = this.lastTram + 0.4 - this.now;
+      if (wait > 0) {
+        car.fuse = wait;
+        return;
+      }
+      this.lastTram = this.now;
+    }
+    this.explode(car);
   }
+  /** When a car of a tram exploded last. */
+  private lastTram = -9;
 
   /** A tree or a wreck begins to burn. */
   private kindle(tree: Kerb | null, car: Loose | null) {
@@ -1142,13 +1217,10 @@ export class Town {
     return from;
   }
 
-  /** Bang. A tank full of fuel reaches three times as far as a car. */
+  /** Bang. How big, that says `bangOf`. Who caused it also gets the money for all that follows from it. */
   private explode(car: Loose) {
-    const tank = car.trailer?.kind === "tank" || car.vehicle.name === "wingfeeder";
-    // The bigger it is, the further it reaches: a motorbike 5 m, a car 9, a bus 18, a lorry more.
-    const long = car.long + (car.trailer ? car.trailer.long * 0.6 : 0);
-    const reach = 1.6 + 0.72 * long;
-    const [wrecks, pushes] = tank ? [18, 26] : [reach, reach * 1.75];
+    const { wrecks, pushes, spreads, pays } = bangOf(car);
+    const tank = car.trailer?.kind === "tank";
     car.damage = 100;
     car.fuse = -2;
     this.kindle(null, car);
@@ -1176,22 +1248,36 @@ export class Town {
     }
     for (const b of [...this.flow.bodies]) {
       if (Math.abs(b.h - car.h) > 4) continue;
-      if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);
+      if (b.kind === "tram") {
+        // It is heavy: only fire right beside it, or a big one, throws it off its rails.
+        const near = spreads ? pushes * 0.8 : wrecks;
+        if (boxesOf(b).some((o) => inBox(o, x, y, near))) this.derail(b, car.by);
+      } else if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);
     }
     for (const c of this.loose) {
       if (c === car) continue;
-      const [nx, ny, far] = away(c.x, c.y);
+      const [nx, ny, middle] = away(c.x, c.y);
+      // Of something long the end can be close by.
+      const far = Math.max(0, middle - Math.max(0, c.long / 2 - 2.5));
       if (far > pushes) continue;
       const force = ((1 - far / pushes) * 16 * 1500) / c.mass + 1;
       c.vx += nx * force;
       c.vy += ny * force;
       c.spin += (c.dice - 0.5) * 6;
-      c.by ??= car.by;
       if (far < wrecks) {
+        c.by = car.by ?? c.by;
         c.damage = 100;
         // One after the other, so you see it roll on.
         c.fuse = Math.min(c.fuse, 0.4 + far / 40 + c.dice * 0.6);
-      } else c.damage = Math.min(84, c.damage + 30);
+      } else if (spreads && !this.driverOf(c) && !Machines.isBox(c)) {
+        // It flies away on fire. A moment later it goes too, somewhere else.
+        c.by = car.by ?? c.by;
+        c.damage = Math.max(c.damage, 92);
+        c.fuse = Math.min(c.fuse, 1 + 1.6 * (far / pushes) + c.dice * 1.3);
+      } else {
+        c.by ??= car.by;
+        c.damage = Math.min(Math.max(84, c.damage), c.damage + 30);
+      }
     }
     // Whoever was still in there comes out burning, each to another side.
     const stayed = car.aboard.splice(0).slice(0, 7);
@@ -1206,7 +1292,7 @@ export class Town {
       if (w.state === "fly") this.mess.ignite(w, 5.5);
     }
     this.flow.people.alarm(x, y, pushes * 2.4);
-    this.earn(car.by, tank ? 1000 : 350, x, y);
+    this.earn(car.by, pays, x, y);
   }
 }
 

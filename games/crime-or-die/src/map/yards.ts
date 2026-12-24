@@ -894,6 +894,8 @@ function filling(y: Yard, room: Walls | null) {
   y.put("canopy", r.u, r.v);
   y.keep(r.u, r.v, 9);
   y.drop("kiosk", 3, [r.u - r.width / 2, r.u + r.width / 2, r.v + 6, r.v + r.depth / 2], 0);
+  // It brings new petrol, more often than anybody can be thirsty.
+  if (y.rng.next() < 0.7) y.drop("petroltruck", 4.6, areaOf(r));
   y.drop("car", 2.8, areaOf(r));
   y.drop("wheelie", 0.8, areaOf(r));
   y.drop("tyres", 1.2, areaOf(r));

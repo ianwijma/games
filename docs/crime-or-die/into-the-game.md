@@ -57,6 +57,7 @@ So the work is split.
 | `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
 | `room/saved.ts`       | What a save keeps of the city, and the check of one that comes in                                   |
 | `room/testroom.ts`    | A room for tests without relay and screen: one city, a page for every player, and a delay           |
+| `draw/blast.ts`       | The looks of an explosion, and the light it throws on everything around. A choice for every device  |
 | `level/`              | The level file                                                                                      |
 | `near` in the runtime | CORE. One message of its own for every seat with each snapshot, because nobody needs the whole city |
 

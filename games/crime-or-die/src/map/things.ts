@@ -49,6 +49,7 @@ export const SPOT_LIFE: Partial<Record<number, Life>> = {
   [SPOT.truck]: "cars",
   [SPOT.bus]: "cars",
   [SPOT.schoolbus]: "cars",
+  [SPOT.petroltruck]: "cars",
   [SPOT.ambulance]: "cars",
   [SPOT.person]: "people",
 };

@@ -255,6 +255,7 @@ const SPOT_LIST = {
   hills: "boulder radiomast observatory telescope cabin",
   channel: "culvert",
   airport: "jet propplane heli jetbridge baggage stairs fueltruck runlight windsock radar",
+  filling: "petroltruck",
   fields: "fruittree",
   runways: "taxideck",
   landmarks:

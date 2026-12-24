@@ -7,6 +7,7 @@ import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
+import { type BlastLook, drawBlast, FIRE } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { drawPerson, type Pose } from "./folk";
 import type { Life } from "./life";
@@ -28,12 +29,6 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
-const FIRE: Colour[] = [
-  [255, 244, 190],
-  [255, 200, 80],
-  [255, 130, 40],
-  [214, 66, 30],
-];
 
 function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean) {
   const { h } = c;
@@ -90,77 +85,6 @@ function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean)
     );
   }
   life.glow(c.x, c.y, 13, [255, 140, 50, 190], h);
-}
-
-function blast(life: Life, flow: Flow, e: Effect, now: number) {
-  const h = e.h ?? 0;
-  const s = life.layer(flow, e.x, e.y, h);
-  const t = now - e.since;
-  const o = s.at(e.x, e.y, 1, 0, h);
-  // A black star stays on the road for a while.
-  if (t < 8) {
-    const r = e.size * 0.34;
-    for (let k = 0; k < 4; k++) {
-      const [c, n] = [Math.cos(k * 0.785), Math.sin(k * 0.785)];
-      o.beam(
-        [-c * r, -n * r, 0.04],
-        [c * r, n * r, 0.04],
-        r * 0.34,
-        [22, 18, 26],
-        PATTERN.plain,
-        0.05,
-      );
-    }
-  }
-  if (t < 0.75) {
-    const grow = 1 - (1 - t / 0.75) ** 3;
-    const r = e.size * 0.62 * grow;
-    const pale = Math.min(3, Math.floor(t * 6));
-    for (let k = 0; k < 3; k++) {
-      const own = FIRE[Math.min(3, pale + k)] as Colour;
-      o.round(
-        0,
-        0,
-        r * (1 - k * 0.24),
-        [0.2 + k * r * 0.22, 0.4 + r * (0.3 + k * 0.24)],
-        own,
-        PATTERN.light,
-      );
-    }
-    for (let k = 0; k < 14; k++) {
-      const angle = k * 0.449 + e.x;
-      const far = e.size * grow * (0.7 + ((k * 37) % 10) * 0.045);
-      const z = Math.sin((t / 0.75) * 3) * (2 + (k % 4));
-      const [a, b] = [Math.cos(angle) * far, Math.sin(angle) * far];
-      o.box(
-        [a - 0.3, a + 0.3],
-        [b - 0.3, b + 0.3],
-        [z, z + 0.5],
-        FIRE[1 + (k % 3)] as Colour,
-        PATTERN.light,
-      );
-    }
-  }
-  if (t > 0.25 && t < 4.5) {
-    // Then smoke that rises and drifts away.
-    for (let k = 0; k < 9; k++) {
-      const own = Math.min(1, (t - 0.25 - k * 0.05) / 4);
-      if (own <= 0 || own >= 1) continue;
-      const angle = k * 2.4;
-      const far = e.size * (0.12 + own * 0.3);
-      const r = e.size * 0.2 * (1 - own) + 0.3;
-      const tone = 34 + own * 60;
-      const z = 1 + own * 12 + (k % 3);
-      o.round(
-        Math.cos(angle) * far + own * 3,
-        Math.sin(angle) * far + own,
-        r,
-        [z, z + r],
-        [tone, tone, tone + 8],
-      );
-    }
-  }
-  if (t < 1.4) life.glow(e.x, e.y, e.size * 3.4, [255, 170, 80, Math.round(255 * (1 - t / 1.4))]);
 }
 
 function small(s: Solids, e: Effect, now: number) {
@@ -324,7 +248,7 @@ function flames(o: Solids, z: number, size: number, clock: number) {
 
 const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
 
-export function drawPlay(life: Life, world: World, clock: number) {
+export function drawPlay(life: Life, world: World, clock: number, blasts: BlastLook) {
   const s = life.solids;
   const { hero } = world;
   const { flow } = world;
@@ -342,8 +266,13 @@ export function drawPlay(life: Life, world: World, clock: number) {
       dice: t.dice,
     });
   }
-  for (const e of world.effects)
-    e.kind === "blast" ? blast(life, flow, e, world.now) : small(s, e, world.now);
+  // A whole row of cars that explodes gets less of everything each, or a phone would not keep up.
+  const young = world.effects.filter((e) => e.kind === "blast" && world.now - e.since < 4).length;
+  const share = Math.min(1, 7 / Math.max(1, young));
+  for (const e of world.effects) {
+    if (e.kind === "blast") drawBlast(life, flow, e, world.now, blasts, share, hero);
+    else small(s, e, world.now);
+  }
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
   if (hero.car) return;
   const { run } = world.machines;
