@@ -729,6 +729,12 @@ export const boxPaint = (dice: number, level: number): Rgb =>
   BOX_PAINT[Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length)] as Rgb;
 const CARGO_NAMES = new Set(CARGO.map((v) => v.name));
 export const isCargo = (v: Vehicle): boolean => CARGO_NAMES.has(v.name);
+/** How many players fit in it, with the one who drives. A tractor or a digger has one seat. */
+export function seatsIn(v: Vehicle): number {
+  if (isCargo(v) || v.name === TRAMCAR) return 0;
+  if (v.family === "bike") return 2;
+  return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
+}
 
 const BY_NAME = new Map([...VEHICLES, ...CARGO].map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {

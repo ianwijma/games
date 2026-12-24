@@ -26,6 +26,7 @@ import {
   colourOf,
   HITCH,
   type Rgb,
+  seatsIn,
   TANKERS,
   TRAILERS,
   TRAMCAR,
@@ -113,7 +114,10 @@ export interface Hero {
   /** Metres per second, and metres walked. */
   v: number;
   steps: number;
+  /** The car they drive. */
   car: Loose | null;
+  /** The car they sit in while somebody else has the wheel. Never both. */
+  rides: Loose | null;
   swims: boolean;
   /** Seconds they still lie on the ground. */
   down: number;
@@ -127,6 +131,8 @@ export interface Hero {
   /** Thrown out of a car or off a bike: head first with waving arms, instead of over and over. */
   flails: boolean;
 }
+/** The car they sit in, at the wheel or not. */
+export const carOf = ({ car, rides }: Pick<Hero, "car" | "rides">): Loose | null => car ?? rides;
 
 /** Somebody who plays, as the town sees them. */
 export interface Guest {
@@ -270,6 +276,22 @@ export class Town {
   driverOf(car: Loose): Guest | null {
     return this.guests.find((g) => g.hero.car === car) ?? null;
   }
+  /** Whether somebody who plays sits in it beside or behind the driver. */
+  hasPassenger(car: Loose): boolean {
+    return this.guests.some((g) => g.hero.rides === car);
+  }
+  /** Whether one more player fits in it. */
+  hasSeat(car: Loose): boolean {
+    return this.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
+  }
+  /** They sit down beside whoever drives it. */
+  rideAlong(who: Guest, car: Loose) {
+    who.hero.rides = car;
+  }
+  /** Nobody can sit in it any more. */
+  private putOut(car: Loose) {
+    for (const { hero } of this.guests) if (hero.rides === car) hero.rides = null;
+  }
   /** On a hook, or in the hands of a buyer. */
   isHeld(c: Loose): boolean {
     return this.dealers.has(c) || this.guests.some((g) => g.holds(c));
@@ -399,6 +421,7 @@ export class Town {
     const n = this.loose.indexOf(car);
     if (n >= 0) this.loose.splice(n, 1);
     if (this.known.get(car.from) === car) this.known.delete(car.from);
+    this.putOut(car);
   }
   /** The car of a player goes under in the water. */
   sink(car: Loose) {
@@ -666,7 +689,7 @@ export class Town {
     }
     for (const g of this.guests) {
       const { hero } = g;
-      if (!hero.car && !g.away && inBox(box, hero.x, hero.y, 0.3)) g.struck(car, 6, 3);
+      if (!carOf(hero) && !g.away && inBox(box, hero.x, hero.y, 0.3)) g.struck(car, 6, 3);
       const spot = g.focus();
       const close = 1 - Math.min(1, Math.hypot(spot.x - car.x, spot.y - car.y) / 60);
       g.shake = Math.max(g.shake, Math.min(0.6, (hard * car.mass * close) / 90000));
@@ -799,7 +822,7 @@ export class Town {
     for (const { hero, away } of this.guests) {
       // Drivers brake for them, but no harder than a car can. In the air nobody can do a thing.
       const stands = Math.abs(hero.h) < 0.25 || highways.carries(hero.x, hero.y, hero.h);
-      if (hero.car || away || hero.z > 0 || !stands) continue;
+      if (carOf(hero) || away || hero.z > 0 || !stands) continue;
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];
       list.push({ x: hero.x, y: hero.y, r: 0.4, who, h: hero.h });
@@ -1113,6 +1136,7 @@ export class Town {
     const offer = this.dealers.offer(pad, car);
     if ("no" in offer || this.dealers.now) return null;
     while (car.aboard.length > 0) this.letOut(car, true);
+    this.putOut(car);
     this.dealers.start(pad, car);
     return offer.price;
   }

@@ -34,6 +34,7 @@ import {
   boxesOfHauler,
   boxOfCart,
   boxOfTractor,
+  carOf,
   type Dropped,
   type Effect,
   type Fire,
@@ -61,8 +62,18 @@ const [WALK, RUN, SWIM] = [4, 7, 1.7];
 const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
 const JUMP = 4;
+/** Faster than this nobody gets into a car, in the traffic or beside a friend. */
+const SLOW = 5;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
+
+/** Something they can get into. */
+interface Door {
+  label: string;
+  get: () => Loose | null;
+  /** Somebody else has the wheel, so they sit down beside them. */
+  along: boolean;
+}
 
 export class World extends Indoors implements Guest {
   readonly hero: Hero;
@@ -105,6 +116,7 @@ export class World extends Indoors implements Guest {
       v: 0,
       steps: 0,
       car: null,
+      rides: null,
       swims: false,
       down: 0,
       h: 0,
@@ -179,8 +191,10 @@ export class World extends Indoors implements Guest {
   }
   blasted(x: number, y: number, reach: number, car: Loose) {
     const { hero } = this;
-    if (hero.car === car) Object.assign(hero, { car: null, x: car.x + 1.5, y: car.y + 1.5 });
-    if (hero.car || this.travels?.now) return;
+    if (carOf(hero) === car) {
+      Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
+    }
+    if (carOf(hero) || this.travels?.now) return;
     const [dx, dy] = [hero.x - x, hero.y - y];
     const far = Math.hypot(dx, dy) || 1;
     if (far >= reach) return;
@@ -203,7 +217,8 @@ export class World extends Indoors implements Guest {
       const [x, y] = machines.spot();
       return { x, y, vx: run.vx, vy: run.vy };
     }
-    const { x, y, car, dx, dy, v } = hero;
+    const { x, y, dx, dy, v } = hero;
+    const car = carOf(hero);
     return car ? { x, y, vx: car.vx, vy: car.vy } : { x, y, vx: dx * v, vy: dy * v };
   }
 
@@ -231,7 +246,7 @@ export class World extends Indoors implements Guest {
   /** The fence right before them that they can climb, and which way over it. */
   private fenceAhead(): { panel: Panel; nx: number; ny: number } | null {
     const { hero, climbing } = this;
-    if (hero.car || this.away || climbing || hero.swims) return null;
+    if (carOf(hero) || this.away || climbing || hero.swims) return null;
     if (hero.down > 0 || hero.z > 0 || this.machines.run) return null;
     for (const panel of this.panelsAt(hero.x, hero.y)) {
       if (panel.kind.climb === 0) continue;
@@ -436,28 +451,30 @@ export class World extends Indoors implements Guest {
 
   /** The crane they can climb into from here. */
   crane(): ReturnType<Machines["near"]> {
-    const { x, y, car, down, z } = this.hero;
-    if (car || down > 0 || z > 0 || this.away) return null;
+    const { x, y, down, z } = this.hero;
+    if (carOf(this.hero) || down > 0 || z > 0 || this.away) return null;
     return this.machines.run ? null : this.machines.near(x, y);
   }
   /** What they could get into from here. */
-  within(): { label: string; get: () => Loose | null } | null {
-    const { x, y, car, down, z, h } = this.hero;
+  within(): Door | null {
+    const { x, y, down, z, h } = this.hero;
     const { town } = this;
-    if (car || down > 0 || z > 0 || this.away || this.machines.run) return null;
-    let [best, least] = [null as { label: string; get: () => Loose | null } | null, 1.9];
-    const try_ = (b: Box, label: string, get: () => Loose | null) => {
+    if (carOf(this.hero) || down > 0 || z > 0 || this.away || this.machines.run) return null;
+    let [best, least] = [null as Door | null, 1.9];
+    const try_ = (b: Box, label: string, get: Door["get"], along = false) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
       const out = Math.hypot(
         Math.max(0, Math.abs(dx * c + dy * s) - b.long / 2),
         Math.max(0, Math.abs(dy * c - dx * s) - b.wide / 2),
       );
-      if (out < least) [best, least] = [{ label, get }, out];
+      if (out < least) [best, least] = [{ label, get, along }, out];
     };
     for (const c of this.loose) {
-      if (Machines.isBox(c) || town.isHeld(c) || town.driverOf(c)) continue;
-      if (c.vehicle.name === TRAMCAR) continue;
-      if (c.damage < 100 && Math.abs(c.h - h) < APART) try_(c, c.vehicle.label, () => c);
+      if (Machines.isBox(c) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
+      if (c.damage >= 100 || Math.abs(c.h - h) >= APART || !town.hasSeat(c)) continue;
+      const along = town.driverOf(c) !== null;
+      if (along && speedOf(c) > SLOW) continue;
+      try_(c, c.vehicle.label, () => c, along);
     }
     for (const r of town.tractors(x, y)) {
       try_(boxOfTractor(r), TRACTOR.label, () => town.offField(r));
@@ -473,7 +490,7 @@ export class World extends Indoors implements Guest {
       try_(boxOfKerb(k, v), v.label, () => town.unpark(k));
     }
     for (const b of this.flow.bodies) {
-      if (!b.vehicle || b.v > 5 || Math.abs(b.x - x) + Math.abs(b.y - y) > 30) continue;
+      if (!b.vehicle || b.v > SLOW || Math.abs(b.x - x) + Math.abs(b.y - y) > 30) continue;
       if (Math.abs(b.h - h) > APART) continue;
       const v = b.vehicle;
       for (const box of boxesOf(b)) try_(box, v.label, () => town.outOfTraffic(b));
@@ -488,7 +505,7 @@ export class World extends Indoors implements Guest {
       machines.stop();
       return true;
     }
-    if (hero.car) return this.getOut();
+    if (carOf(hero)) return this.getOut();
     // At a stop the same key gets you on or off.
     const [first] = this.choices();
     if (first && (this.travels?.now || !this.within())) {
@@ -504,24 +521,41 @@ export class World extends Indoors implements Guest {
     }
     const car = near?.get();
     if (!car) return false;
+    if (near?.along) this.town.rideAlong(this, car);
+    else this.drives(car);
+    return true;
+  }
+  private drives(car: Loose) {
     this.town.board(this, car);
-    hero.car = car;
+    Object.assign(this.hero, { car, rides: null });
     this.last = car;
+  }
+
+  /** Whether the car they sit in has nobody at the wheel any more. Then they can drive on. */
+  canTakeWheel(): boolean {
+    const { rides } = this.hero;
+    return rides !== null && rides.damage < 100 && !this.town.driverOf(rides);
+  }
+  takeWheel(): boolean {
+    const { rides } = this.hero;
+    if (!rides || !this.canTakeWheel()) return false;
+    this.drives(rides);
     return true;
   }
 
   private getOut(): boolean {
     const { hero } = this;
-    const { car } = hero;
+    const car = carOf(hero);
     if (!car) return false;
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const v = speedOf(car);
-    // On the side of the driver, or the other side when there is a wall.
-    for (const side of [-1, 1]) {
+    const drove = car === hero.car;
+    // On their own side, or the other side when there is a wall.
+    for (const side of drove ? [-1, 1] : [1, -1]) {
       const off = side * (car.wide / 2 + 0.6);
       const [x, y] = [car.x - s * off, car.y + c * off];
       if (this.near.wallsAt(car.h).some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
-      Object.assign(hero, { x, y, car: null, dx: c, dy: s, v: 0, h: car.h });
+      Object.assign(hero, { x, y, car: null, rides: null, dx: c, dy: s, v: 0, h: car.h });
       if (v > JUMP) {
         // Out of a car that drives: over the ground beside it, while the car goes on without them.
         const keep = Math.min(0.85, 15 / v);
@@ -530,7 +564,7 @@ export class World extends Indoors implements Guest {
         hero.flails = false;
         if (v > 7) this.town.splash(x, y, vx, vy, hero.h);
         this.shake = Math.max(this.shake, Math.min(0.6, v / 30));
-        car.wild = true;
+        if (drove) car.wild = true;
       }
       return true;
     }
@@ -591,14 +625,19 @@ export class World extends Indoors implements Guest {
     this.was = { x: hero.x, y: hero.y };
     this.mess.floor = hero.h;
     this.openShops();
-    if (hero.car || this.travels?.now) this.inside = null;
+    const sits = carOf(hero) !== null;
+    if (sits || this.travels?.now) this.inside = null;
     // Somebody sent them elsewhere.
     if (!this.inside) [this.lifting, this.hoist] = [null, null];
-    if (sent || hero.car || hero.z > 0) [this.climbing, this.above] = [null, 0];
+    if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y));
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
       this.steer(hero.car, wish);
+    } else if (hero.rides) {
+      // They go where the car goes.
+      const { x, y, h, dir } = hero.rides;
+      Object.assign(hero, { x, y, h, dx: Math.cos(dir), dy: Math.sin(dir), v: 0, swims: false });
     } else if (this.machines.run) {
       const [ax, ay, push] = this.towards(wish);
       this.machines.step(ax, ay, push, lowers(wish));
@@ -654,12 +693,12 @@ export class World extends Indoors implements Guest {
   /** What the sign says at the stop, the stairs or the platform they stand at. */
   board(): { name: string; list: Departure[] } | null {
     const { hero, travels } = this;
-    return hero.car || this.inside ? null : (travels?.board(hero, this.time) ?? null);
+    return carOf(hero) || this.inside ? null : (travels?.board(hero, this.time) ?? null);
   }
   /** Get on, get off, go down to the platform and up again. */
   choices(): Choice[] {
     const { hero, travels } = this;
-    if (!travels || hero.car || this.inside || hero.down > 0 || hero.swims) return [];
+    if (!travels || carOf(hero) || this.inside || hero.down > 0 || hero.swims) return [];
     return travels.choices(hero, this.time);
   }
 

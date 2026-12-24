@@ -14,7 +14,7 @@ import { type Box, hang, STEP } from "../drive/car";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
 import type { Nearby } from "../play/nearby";
-import { type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
+import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -55,6 +55,8 @@ export const POCKET = 250;
 
 /** Metres from a player to the car they sat in, when they come back to it. */
 const SEAT = 6;
+/** Seconds without a word from who drives, before somebody beside them can take the wheel. */
+const SILENT = 1;
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
 const MOST_GONE = 50_000;
 
@@ -101,6 +103,8 @@ class Visitor implements Guest {
   /** The crane they work or the forklift they drive, and what the town has on it. */
   rig: Rig | null = null;
   load: Loose | null = null;
+  /** Seconds since their device said something. */
+  silent = 0;
 
   constructor(
     readonly id: string,
@@ -110,7 +114,8 @@ class Visitor implements Guest {
     this.near = town.stands.watch();
     this.money = at.money;
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
-    this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, car: null, flails: false, ...still };
+    const free = { car: null, rides: null, flails: false };
+    this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
   }
   /** Who works a crane looks at its hook, and that can hang 40 metres away from them. */
   focus() {
@@ -124,7 +129,7 @@ class Visitor implements Guest {
   struck(_b: Box, _vx: number, _vy: number) {}
   bumped(_hard: number) {}
   blasted(_x: number, _y: number, _reach: number, car: Loose) {
-    if (this.hero.car === car) this.hero.car = null;
+    if (carOf(this.hero) === car) Object.assign(this.hero, { car: null, rides: null });
   }
   earned(much: number) {
     this.money += much;
@@ -224,21 +229,25 @@ export class LiveCity {
     const n = this.guests.size;
     const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
     const spot = this.town.ground.pavement(this.home.x + beside, this.home.y + beside);
-    const visitor = new Visitor(id, this.town, kept ?? { ...spot, money: POCKET, car: 0 });
+    const fresh = { ...spot, money: POCKET, car: 0, along: 0 };
+    const visitor = new Visitor(id, this.town, kept ?? fresh);
     this.guests.set(id, visitor);
     this.town.guests.push(visitor);
     this.gone.delete(id);
-    if (kept?.car) this.seat(visitor, kept.car);
+    if (kept) this.seat(visitor, kept);
     return visitor;
   }
-  /** Back in the car they sat in, when it still stands there and nobody else took it. */
-  private seat(v: Visitor, id: number) {
+  /** Back in the car they sat in, when it still stands there and nobody else took their seat. */
+  private seat(v: Visitor, { car: drove, along }: Kept) {
     const { town } = this;
-    const car = town.loose.find((c) => c.id === id);
-    if (!car || car.damage >= 100 || town.driverOf(car) || town.isHeld(car)) return;
+    const car = town.loose.find((c) => c.id === (drove || along));
+    if (!car || car.damage >= 100 || town.isHeld(car)) return;
     if (Math.hypot(car.x - v.hero.x, car.y - v.hero.y) > SEAT) return;
-    town.board(v, car);
-    v.hero.car = car;
+    if (drove) {
+      if (town.driverOf(car)) return;
+      town.board(v, car);
+      v.hero.car = car;
+    } else if (town.hasSeat(car)) town.rideAlong(v, car);
   }
   leave(id: string) {
     const v = this.guests.get(id);
@@ -250,8 +259,9 @@ export class LiveCity {
     this.town.stands.leave(v.near);
   }
   keep(v: Visitor): Kept {
-    const { x, y, car } = v.hero;
-    return { x: cm(x), y: cm(y), money: v.money, car: car?.id ?? 0 };
+    const { car, rides } = v.hero;
+    const { x, y } = rides ?? v.hero;
+    return { x: cm(x), y: cm(y), money: v.money, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
   // --- A save ---
@@ -297,9 +307,11 @@ export class LiveCity {
     this.time += TICK;
     for (const { id, controls } of inputs) {
       const v = this.guests.get(id);
-      if (v && controls) this.take(v, controls);
+      if (!v) continue;
+      v.silent = controls ? 0 : v.silent + TICK;
+      if (controls) this.take(v, controls);
       // Their connection is gone for a moment. They stand still, and so does what they drive.
-      else if (v?.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
+      else if (v.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
     }
     const hour = hourAt(settings, this.time);
     const weather = weatherIn(settings, this.time);
@@ -323,7 +335,7 @@ export class LiveCity {
       const { x, y } = v.focus();
       near.look(x, y);
       // Whoever walks through a crowd pushes people aside.
-      if (!hero.car && !away && !rig && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {
+      if (!carOf(hero) && !away && !rig && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {
         flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);
       }
     }
@@ -363,6 +375,11 @@ export class LiveCity {
     const lies = p.state === "lie" || p.state === "fly" || p.state === "flail";
     Object.assign(hero, { x: p.x, y: p.y, h: p.h, z: p.z, dx, dy, v: p.v });
     Object.assign(hero, { down: lies ? 1 : 0, swims: p.state === "swim" });
+    if (hero.rides) {
+      // Their page is a bit behind on where the car is that somebody else drives.
+      const { x, y, h } = hero.rides;
+      Object.assign(hero, { x, y, h });
+    }
     if (p.burns) this.town.mess.ignite(hero, 0.3);
     if (w && hero.car && this.find(v, w.ref) === hero.car) wheels(hero.car, w);
     this.lifts(v, c.k);
@@ -442,11 +459,27 @@ export class LiveCity {
       case "in": {
         const car = this.find(v, r[1]);
         // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
-        if (!car || car.damage >= 100 || town.driverOf(car) || town.isHeld(car)) return;
+        if (!car || car.damage >= 100 || town.isHeld(car)) return;
+        const driver = town.driverOf(car) as Visitor | null;
+        if (driver) {
+          // Whoever sits beside a driver whose connection is gone can take over.
+          if (hero.rides !== car || driver.silent < SILENT) return;
+          driver.hero.car = null;
+        } else if (hero.rides !== car && !town.hasSeat(car)) return;
         town.board(v, car);
-        hero.car = car;
+        Object.assign(hero, { car, rides: null });
         return;
       }
+      case "along": {
+        const car = r[1].startsWith("c:") ? this.find(v, r[1]) : null;
+        // It is full, or gone: `near.along` tells them.
+        if (!car || car.damage >= 100 || town.isHeld(car) || hero.car) return;
+        if (town.hasSeat(car)) town.rideAlong(v, car);
+        return;
+      }
+      case "off":
+        hero.rides = null;
+        return;
       case "out": {
         const { car } = hero;
         if (!car) return;
@@ -559,7 +592,9 @@ export class LiveCity {
   seen(id: string): Seen | null {
     const v = this.guests.get(id);
     if (!v?.pose) return null;
-    return { ...v.pose, car: v.hero.car?.id ?? 0 };
+    const { rides } = v.hero;
+    const at = rides && { x: rides.x, y: rides.y, h: rides.h, dir: rides.dir };
+    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0 };
   }
 
   /** The message for one player, packed. Null: they do not play. */
@@ -582,7 +617,7 @@ export class LiveCity {
     if (!v) return null;
     const { flow, town } = this;
     const { hero, load } = v;
-    const { car } = hero;
+    const { car, rides } = hero;
     // Around the hook of who works a crane.
     const { x, y } = v.focus();
     const [w, h] = v.see;
@@ -639,11 +674,11 @@ export class LiveCity {
       const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
       return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
     });
-    const own = [car, load].filter((c) => c !== null);
+    const own = [car, rides, load].filter((c) => c !== null);
     const cars = [
       ...own,
       ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),
-    ].map((c, i) => this.carFor(c, looks("cars", i, -c.id)));
+    ].map((c, i) => this.carFor(v, c, looks("cars", i, -c.id)));
     if (v.told.size > 600) {
       for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
     }
@@ -652,6 +687,7 @@ export class LiveCity {
       ack: v.done,
       money: v.money,
       car: car?.id ?? 0,
+      along: rides?.id ?? 0,
       load: load?.id ?? 0,
       x: hero.x,
       y: hero.y,
@@ -671,12 +707,16 @@ export class LiveCity {
     };
   }
 
-  private carFor(c: Loose, looks: boolean): NearCar {
+  private carFor(v: Visitor, c: Loose, looks: boolean): NearCar {
     const driver = this.town.driverOf(c) as Visitor | null;
-    const seat = driver ? this.seats.indexOf(driver.id) : -1;
+    // Whoever sits beside a driver whose connection is gone hears that the wheel is free.
+    const free = v.hero.rides === c && (driver?.silent ?? 0) >= SILENT;
+    const seat = driver && !free ? this.seats.indexOf(driver.id) : -1;
     const { id, x, y, h, dir, vx, vy, spin, damage, braking, doused, trailer: t } = c;
     const fuse = damage >= 85 && c.fuse > -1.5;
-    const own = { fuse, doused, held: this.town.isHeld(c), driver: seat >= 0 ? seat : null };
+    const along = [...this.guests.values()].filter((g) => g.hero.rides === c).length;
+    const who = { driver: seat >= 0 ? seat : null, along };
+    const own = { fuse, doused, held: this.town.isHeld(c), ...who };
     const look = {
       vehicle: fleetAt(c.vehicle.name),
       colour: c.colour,

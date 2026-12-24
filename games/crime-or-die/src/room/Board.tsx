@@ -294,8 +294,8 @@ function label(page: RoomPage, box: HTMLDivElement | null) {
     const up = o.state === "ride" || o.state === "station" ? o.h : 0;
     const eye = world.travels?.level?.high ?? heightAt(terrain, hx, hy);
     const lift = heightAt(terrain, o.x, o.y) + up - eye;
-    // Names in the same tram stand above each other.
-    const row = o.state === "ride" ? rowOf(view.others, o, world) : 0;
+    // Names in the same tram or car stand above each other.
+    const row = rowOf(view.others, o, world);
     const [x, y0] = view.toScreen(o.x, o.y - lift * 0.2);
     const y = y0 - row * 18;
     const seen = x > -40 && x < wide + 40 && y > -20 && y < high + 60;

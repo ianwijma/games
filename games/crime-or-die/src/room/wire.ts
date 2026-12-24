@@ -40,6 +40,8 @@ export const POSES = [
   "crane",
   // On a platform, or on the stairs to it. There and on a train `h` says on which floor.
   "station",
+  // In a car that somebody else drives.
+  "along",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -104,6 +106,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
 /**
  * What a player did to the town.
  * - in, out: gets into a car, or is out of it again. `wild`: it drives on without them.
+ * - along, off: sits down beside whoever drives it, or is out of there again.
  * - hit: their car runs into this one.
  * - pull: it comes loose, without a blow of their car.
  * - run: their car runs somebody over. push: something else knocks somebody over.
@@ -114,6 +117,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
 export type Report =
   | ["in", string]
   | ["out", ...Moving, h: number, damage: number, wild: boolean]
+  | ["along", string]
+  | ["off"]
   | ["hit", string, ...Moving]
   | ["pull", string]
   | ["shove", string, vx: number, vy: number]
@@ -232,6 +237,8 @@ const text = (v: unknown) => word(v);
 const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   in: [text],
   out: [...MOVING, (v) => num(v, 200), (v) => num(v, 100) && v >= 0, flag],
+  along: [text],
+  off: [],
   hit: [text, ...MOVING],
   pull: [text],
   shove: [text, speed, speed],
@@ -281,7 +288,7 @@ export interface Snapshot {
   p: string;
 }
 export interface Seen extends Pose {
-  /** The number of the loose car they drive, or 0. */
+  /** The number of the loose car they sit in, or 0. */
   car: number;
 }
 
@@ -395,8 +402,10 @@ export interface NearCar {
   doused: boolean;
   /** In the hands of somebody else, such as a buyer. */
   held: boolean;
-  /** The seat of who drives it, or null. */
+  /** Which player drives it, or null. */
   driver: number | null;
+  /** How many players sit in it beside the driver. Only told when somebody drives it. */
+  along: number;
   trailer: { x: number; y: number; dir: number } | null;
   /** `was`: what it came from, as a number, so who hit it knows it again. */
   look: (CarLook & { was: number; aboard: number }) | null;
@@ -421,8 +430,12 @@ export interface Near {
   /** The last report of this player that the town handled. */
   ack: number;
   money: number;
-  /** The car the town has them in, or 0. And what the town has on their hook or their forks. */
+  /**
+   * The car the town has them in, or 0: at the wheel, or beside who drives. And what the town has on their
+   * hook or their forks.
+   */
   car: number;
+  along: number;
   load: number;
   x: number;
   y: number;
@@ -455,6 +468,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   w.u32(near.ack);
   w.i32(near.money);
   w.u16(near.car);
+  w.u16(near.along);
   w.u16(near.load);
   w.i32(near.x * 100);
   w.i32(near.y * 100);
@@ -503,7 +517,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
       w.i16(c.vy * 100);
       w.i8(c.spin * 12);
     }
-    if (c.driver !== null) w.u8(c.driver);
+    if (c.driver !== null) w.u8(c.driver | (c.along << 4));
     if (c.trailer) {
       spot(c.trailer.x, c.trailer.y);
       w.turn16(c.trailer.dir);
@@ -649,7 +663,7 @@ function readFolkLook(r: Reader): { look: Look; hangs: boolean } {
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {
   const r = new Reader(text);
-  const [ack, cash, car, load] = [r.u32(), r.i32(), r.u16(), r.u16()];
+  const [ack, cash, car, along, load] = [r.u32(), r.i32(), r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
@@ -661,7 +675,8 @@ export function readNear(text: string): Near {
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
-    const driver = has(32) ? r.u8() : null;
+    const who = has(32) ? r.u8() : null;
+    const seats = { driver: who === null ? null : who & 15, along: (who ?? 0) >> 4 };
     let trailer: NearCar["trailer"] = null;
     if (has(2)) {
       const [tx, ty] = spot();
@@ -669,7 +684,7 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    return { id, x: cx, y: cy, h, dir, damage, vx, vy, spin, driver, trailer, look, ...own };
+    return { id, x: cx, y: cy, h, dir, damage, vx, vy, spin, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
     const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];
@@ -715,7 +730,7 @@ export function readNear(text: string): Near {
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing };
-  return { ack, money: cash, car, load, x, y, ...things };
+  return { ack, money: cash, car, along, load, x, y, ...things };
 }
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;

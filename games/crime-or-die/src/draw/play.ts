@@ -2,6 +2,7 @@
 import { forwards, speedOf } from "../drive/car";
 import { hashText, heightAt } from "../map/index";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
+import { carOf } from "../play/town";
 import type { Effect, Loose, World } from "../play/world";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
@@ -30,7 +31,8 @@ const HERO: Look = {
 
 const YELLOW: Colour = [255, 224, 80];
 
-function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean) {
+/** `mine`: a player drives it. `two`: and another one sits behind them, which shows on a bike. */
+function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean, two: boolean) {
   const { h } = c;
   const s = life.layer(flow, c.x, c.y, h);
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
@@ -43,6 +45,7 @@ function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean)
     damage: c.damage,
     arm: c.arm,
     rider: mine,
+    pillion: two,
   };
   if (c.trailer) {
     const t = c.trailer;
@@ -256,7 +259,9 @@ export function drawPlay(life: Life, world: World, clock: number) {
   drawDealers(life, world, clock);
   for (const c of world.loose) {
     // Whoever drives it, its lamps are on.
-    if (!isCube(world, c)) vehicle(life, flow, c, clock, world.town.driverOf(c) !== null);
+    if (isCube(world, c)) continue;
+    const { town } = world;
+    vehicle(life, flow, c, clock, town.driverOf(c) !== null, town.hasPassenger(c));
   }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
@@ -274,7 +279,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
     else small(s, e, world.now);
   }
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
-  if (hero.car) return;
+  if (carOf(hero)) return;
   const { run } = world.machines;
   if (run) {
     // They sit in the cab. A round of light on the ground shows where the hook comes down.
@@ -346,10 +351,12 @@ export interface Other {
   dir: number;
   v: number;
   steps: number;
-  state: Pose["state"] | "swim" | "drive" | "inside" | "ride" | "station" | "crane";
+  state: Pose["state"] | "swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane";
   burns: boolean;
   /** The shop they are in, as a number. */
   shop: number;
+  /** The number of the car they sit in, or 0. */
+  car: number;
 }
 /** Deeper than this below the street somebody is in the metro. */
 const DEEP = -3;
@@ -370,8 +377,13 @@ export function sees(world: World, o: Other): boolean {
   return deep && Math.abs(highOf(world, o) - own) < 2.4;
 }
 
-/** How many others sit in the same tram or train before this one. Whoever plays counts too. */
+/**
+ * How many others sit in the same tram, train or car before this one. In a tram whoever plays counts too: they
+ * have an arrow there as well.
+ */
 export function rowOf(others: readonly Other[], o: Other, world: World): number {
+  if (o.car > 0) return others.slice(0, others.indexOf(o)).filter((p) => p.car === o.car).length;
+  if (o.state !== "ride") return 0;
   const same = (p: { x: number; y: number }) => Math.hypot(p.x - o.x, p.y - o.y) < 6;
   const own = world.travels?.now?.kind === "ride" && same(world.hero) ? 1 : 0;
   const before = others.slice(0, others.indexOf(o));
@@ -415,7 +427,8 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
   if (metroOf(world) !== null) return;
   for (const o of others) {
     // In a car you see the car, and in a crane its hook.
-    if (o.state === "drive" || o.state === "crane" || !sees(world, o)) continue;
+    if (o.state === "drive" || o.state === "along" || o.state === "crane") continue;
+    if (!sees(world, o)) continue;
     const look = lookOfOther(o);
     if (o.state === "ride" || o.state === "station") {
       otherTraveller(life.solids, o, look, o.h, rowOf(others, o, world), clock);
@@ -476,7 +489,7 @@ export function drawTraveller(life: Life, others: readonly Other[], world: World
 
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
 export function reachOf(world: World): number {
-  const { car } = world.hero;
+  const car = carOf(world.hero);
   const going = world.travels?.now;
   if (going) return going.kind === "ride" ? 46 : 22;
   if (world.inside) {

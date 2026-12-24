@@ -15,7 +15,7 @@ import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
-import type { Hero, Loose, Town } from "./town";
+import { carOf, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
 
 /** From how far a shop is furnished, and how many stay so. */
@@ -249,7 +249,8 @@ export abstract class Indoors {
   /** The food cart they stand at. */
   cart(): Cart | null {
     const { hero } = this;
-    if (hero.car || hero.down > 0 || hero.swims || this.inside || this.travels?.now) return null;
+    if (carOf(hero) || hero.down > 0 || hero.swims) return null;
+    if (this.inside || this.travels?.now) return null;
     for (const c of this.near.carts) {
       const [long, wide] = cartSize(c.vendor);
       const [ex, ey] = [hero.x - c.x, hero.y - c.y];

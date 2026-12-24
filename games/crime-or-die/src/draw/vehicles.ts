@@ -21,6 +21,8 @@ export interface Dress {
   steer?: number;
   /** Somebody sits on it, for what has no roof. */
   rider?: boolean;
+  /** And another one sits behind them. */
+  pillion?: boolean;
   /** How far the arm of a digger is turned, in radians. */
   arm?: number | undefined;
 }
@@ -185,6 +187,12 @@ const box: Draw = (s, v, d, c) => {
 };
 
 function rider(s: Solids, d: Dress, a: number, c: Colour) {
+  if (d.pillion) {
+    // Close behind them, a bit higher, in lighter clothes.
+    const b = a - 0.42;
+    s.box([b - 0.18, b + 0.14], [-0.34, 0.34], [0.95, 1.45], [214, 206, 190]);
+    s.box([b - 0.12, b + 0.2], [-0.17, 0.17], [1.45, 1.8], [186, 50, 54]);
+  }
   if (d.rider === false || d.clock === undefined) return;
   s.box([a - 0.2, a + 0.16], [-0.36, 0.36], [0.85, 1.35], c);
   s.box([a, a + 0.5], [-0.42, -0.28], [0.95, 1.1], c);

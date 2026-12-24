@@ -29,6 +29,7 @@ import {
   type Widths,
 } from "../map/index";
 import type { Garage } from "../play/garages";
+import { carOf } from "../play/town";
 import { type Wish, World } from "../play/world";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
@@ -1407,7 +1408,8 @@ export class CityView {
     const speed = Math.hypot(vx, vy);
     // In a shop the camera hangs right above you, so no wall leans over the floor.
     // In a fast car you see mostly what comes.
-    const ahead = Math.min(short * (hero.car ? 0.38 : 0.12), speed * (hero.car ? 0.75 : 0.3));
+    const [most, more] = carOf(hero) ? [0.38, 0.75] : [0.12, 0.3];
+    const ahead = Math.min(short * most, speed * more);
     const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
     // To another shop or stop the camera jumps along, instead of flying over the whole city.
     const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;

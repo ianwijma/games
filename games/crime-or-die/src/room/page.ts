@@ -192,8 +192,9 @@ export class RoomPage {
       m.steps += b.v * passed;
       const own = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), dir: mixTurn(a.dir, b.dir, inside) };
       const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside) };
-      const { state, burns, shop, v } = b;
-      others.push(Object.assign(m.shown, own, high, { state, burns, shop, v, steps: m.steps }));
+      const { state, burns, shop, v, car } = b;
+      const now_ = { state, burns, shop, v, car, steps: m.steps };
+      others.push(Object.assign(m.shown, own, high, now_));
     }
     this.view.others = others;
     this.view.draw(now * 1000);

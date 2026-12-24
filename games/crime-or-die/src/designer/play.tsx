@@ -5,6 +5,7 @@ import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
 import type { Dealer } from "../play/dealers";
 import { type Sign, Signpost } from "../play/signpost";
+import { carOf } from "../play/town";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { VENDORS } from "../shops/carts";
@@ -28,9 +29,14 @@ const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "
 const [DEAD, FULL] = [8, 62];
 
 interface Seen {
+  /** The car they sit in, whether somebody else drives it, and whether the wheel is free. */
   car: string | null;
+  along: boolean;
+  wheel: boolean;
   speed: number;
+  /** What they can get into, and whether somebody they know drives it. */
   near: string | null;
+  friend: boolean;
   /** A crane they can climb into, and whether they sit in one now. */
   crane: string | null;
   working: boolean;
@@ -215,18 +221,23 @@ export function Play({
     };
     const post = new Signpost();
     const timer = setInterval(() => {
-      const { car, swims } = world.hero;
+      const { rides, swims } = world.hero;
+      const car = carOf(world.hero);
       // Who gets out with the button still down does not come back with it held.
       if (!world.special()) special.current = false;
       const sale = world.sale();
+      const near = world.within();
       setSeen({
         car: car?.vehicle.label ?? null,
+        along: rides !== null,
+        wheel: world.canTakeWheel(),
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
-        near: world.within()?.label ?? null,
+        near: near?.label ?? null,
+        friend: near?.along ?? false,
         crane: world.crane()?.label ?? null,
         working: world.machines.run !== null,
         special: world.special(),
-        trailer: Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
+        trailer: !rides && Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
         damage: car?.damage ?? 0,
         score: world.score,
         swims,
@@ -250,7 +261,7 @@ export function Play({
         keys.add(k);
         if (k === "hand" && !e.repeat) world.climbOver();
       } else if ((e.code === "KeyE" || e.code === "Enter") && !e.repeat) world.use();
-      else if (e.code === "KeyQ" && !e.repeat) world.drop();
+      else if (e.code === "KeyQ" && !e.repeat) world.takeWheel() || world.drop();
       else if (e.code === "KeyR" && !e.repeat) world.sell();
       else if (number && !e.repeat) world.buy(Number(number) - 1);
       else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
@@ -390,7 +401,7 @@ export function Play({
                       : "On foot"))}
           </strong>
           <span>
-            {seen?.car ??
+            {(seen?.along ? `Riding along in the ${seen.car}` : seen?.car) ??
               seen?.ride?.next ??
               seen?.shop?.slogan ??
               (seen?.working
@@ -501,10 +512,15 @@ export function Play({
             {seen.working ? "Climb down" : `Work the ${seen.crane}`}
           </button>
         )}
+        {seen?.wheel && (
+          <button type="button" onClick={() => world?.takeWheel()}>
+            {!fingers && <kbd>Q</kbd>} Take the wheel
+          </button>
+        )}
         {(inCar || seen?.near) && (
           <button type="button" onClick={() => world?.use()}>
             {!fingers && !seen?.choices.length && <kbd>E</kbd>}{" "}
-            {inCar ? "Get out" : `Steal ${seen?.near}`}
+            {inCar ? "Get out" : `${seen?.friend ? "Ride along in" : "Steal"} ${seen?.near}`}
           </button>
         )}
         {!fingers && seen?.fence && (
@@ -512,7 +528,7 @@ export function Play({
             <kbd>Space</kbd> Climb
           </button>
         )}
-        {fingers && (
+        {fingers && !seen?.along && (
           <button
             type="button"
             className="cod-play-main"

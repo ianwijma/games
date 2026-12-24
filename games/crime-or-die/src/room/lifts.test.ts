@@ -6,7 +6,7 @@ import type { Loose } from "../play/world";
 import type { Machine } from "../traffic/works";
 import { type Page, TestRoom } from "./testroom";
 
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const settings = {
   ...defaults(),

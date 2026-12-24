@@ -12,8 +12,9 @@ export interface Kept {
   x: number;
   y: number;
   money: number;
-  /** The number of the car they sat in, or 0. */
+  /** The number of the car they drove, or 0. And of the one they sat in while somebody else drove. */
   car: number;
+  along: number;
 }
 /** A loose car. It stands still: whoever drove it says where it is as soon as they are back. */
 export interface SavedCar {
@@ -136,9 +137,9 @@ export function readWorld(raw: unknown): SavedWorld {
   const kept: Record<string, Kept> = {};
   for (const [id, one] of Object.entries(raw.kept)) {
     const k = bag(one);
-    // The first saves of the previews know nothing about cars.
-    const car = handle(k.car ?? 0, 0);
-    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car };
+    // The first saves of the previews know nothing about cars, or only about who drove them.
+    const [car, along] = [handle(k.car ?? 0, 0), handle(k.along ?? 0, 0)];
+    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car, along };
   }
   const taken = (v: unknown): [number, number] => {
     const [id, until] = pair(v);

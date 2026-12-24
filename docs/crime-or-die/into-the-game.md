@@ -5,12 +5,12 @@ built, how they work. The chunk is one of those in [map-generator.md](map-genera
 
 ## Slices
 
-| #   | Slice         | What you get                                                                                                    | State               |
-| --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
-| 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built               |
-| 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | First version built |
-| 4C  | Keep the city | Loose cars come back from a save, and an old city still opens after the map maker changed                       | Built               |
-| 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | First round done    |
+| #   | Slice         | What you get                                                                                                    | State            |
+| --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ---------------- |
+| 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built            |
+| 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | Built            |
+| 4C  | Keep the city | Loose cars come back from a save, and an old city still opens after the map maker changed                       | Built            |
+| 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | First round done |
 
 After this chunk come the rules of the [design](README.md): the day, banking and the quota, police,
 weapons. They need a city you can be in together first.
@@ -88,6 +88,9 @@ So the work is split.
   without a jump.
 - **Who was first.** Two players can get into the same car at once. The owner's device picks one, and the
   other stands beside it a moment later.
+- **Riding along.** Walk up to a car that a friend drives, and you can get in: 4 in a car, 2 on a motorbike,
+  nobody beside who drives a tractor. The owner's device says who fits, and where you are follows from the car.
+  When the driver gets out, or their device is silent for a second, you can take the wheel.
 - **Cranes and forklifts.** Along with every pose goes where the hook hangs and what is on it. Your device
   moves both, the owner's device puts them there for everybody else. No reports, so nothing can get lost:
   what is not on the hook in the next pose is let go of, and falls. The owner's device says what it breaks.
@@ -165,7 +168,7 @@ city from the same settings. So the city itself is kept too, as a [level file](#
 
 - After the owner reloads, people who still sat in a car that was hit are gone.
 - A save file opens on another device only while the map maker is still the same. The city is not in the file.
-- Two players in one car: nobody can get in beside a driver.
+- Who rides along cannot do anything yet. Shooting out of the window comes with the weapons (row 150).
 - A map made from a level file cannot be picked in the lobby.
 - A save remembers the last 50,000 small things that are gone. What went before those is back after a load.
 - "Go to" at the top is only for trying things out.
