@@ -9,8 +9,8 @@ built, how they work. The chunk is one of those in [map-generator.md](map-genera
 | --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
 | 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built               |
 | 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | First version built |
-| 4C  | Keep the city | The save holds the level file, so an old city still opens in a new version, and loose cars come back too        | Later               |
-| 4D  | Phone speed   | Measured on real phones, then made faster where it hurts                                                        | Later               |
+| 4C  | Keep the city | Loose cars come back from a save. Later it holds the level file too, so an old city opens in a new version      | Loose cars built    |
+| 4D  | Phone speed   | Made faster where it hurts, measured in a slowed-down browser. Then measured again on real phones               | First round done    |
 
 After this chunk come the rules of the [design](README.md): the day, banking and the quota, police,
 weapons. They need a city you can be in together first.
@@ -55,6 +55,7 @@ So the work is split.
 | `room/tempo.ts`       | The clock of the city on a page, and where something is between two messages                        |
 | `room/page.ts`        | One player's screen: messages, clock, mirror and picture. No React                                  |
 | `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
+| `room/saved.ts`       | What a save keeps of the city, and the check of one that comes in                                   |
 | `room/testroom.ts`    | A room for tests without relay and screen: one city, a page for every player, and a delay           |
 | `level/`              | The level file                                                                                      |
 | `near` in the runtime | CORE. One message of its own for every seat with each snapshot, because nobody needs the whole city |
@@ -73,8 +74,12 @@ So the work is split.
   car better, a counter on the car goes up, and then the version with the newest counter is true.
 - **What is gone.** Broken lamps, taken cars: as news at once, and in a list that also comes in when you were
   away. After the owner's device goes on from a save, what is not in that list comes back.
-- **A break in the line.** After a short one your reports still go out, and you still sit in your car. When
-  the owner's device begins again from a save, it does not know your car, and you stand beside where it was.
+- **A break in the line.** After a short one your reports still go out, and you still sit in your car.
+- **The owner reloads.** Loose cars keep their number in a save, and it says who sat in which. So you drive on
+  as if nothing happened. A copy goes to the owner's device every 2.5 seconds. Did you take the car after the
+  last one, then you stand beside where it was, and the car is back where it came from.
+- **Who sits where.** The town and a page can disagree about that after a save or a lost report. A page that
+  was there all the time knows better: it says again that its player got out.
 - **At once.** What you touch moves at once on your screen. A moment later the owner's version takes over,
   without a jump.
 - **Who was first.** Two players can get into the same car at once. The owner's device picks one, and the
@@ -99,11 +104,36 @@ slower. The upload is worked out from the size of the messages, not taken from a
 - The core plans for 2 Mbit/s from the owner's device. What is close to one player is at most 2.8 KB.
 - One page needs 0.15 ms for a picture, before anything is drawn.
 
+The picture itself, on a screen as big as that of a phone, in Chrome on a desktop with a graphics card
+(2026-12-24). The processor was slowed down 4 times, about a phone of a few years old. A real phone still has
+to show whether that is right.
+
+| What                                                 | Before    | Now     |
+| ---------------------------------------------------- | --------- | ------- |
+| Triangles in a picture, on foot (mean of 63 places)  | 591,000   | 158,000 |
+| Triangles in a picture, in a car (mean of 63 places) | 689,000   | 236,000 |
+| Hitch when the buttons are drawn, 8 times a second   | 37 ms     | none    |
+| The owner's town after the map is made, full speed   | 1,100 ms  | 470 ms  |
+| The page stands still for it, full speed             | 1,070 ms  | 480 ms  |
+
+The hitch was measured in `next dev`, where React is slower than on the site. Work on one picture, without the
+buttons, is 1.4 to 1.7 ms of the 16 ms there are.
+
+Three rules came out of it:
+
+- **No mesh for a whole island.** What stands goes in tiles (`solidTiles`), what lies flat in runs that keep
+  their order (`runsOf`). `draw/tiles.test.ts` checks that nothing you can see is left out.
+- **Work something out when somebody comes near**, not for the whole city at the start. Also then it has to
+  be the same for everybody, whoever came first: see `traffic/alleys.ts`.
+- **Nothing big inside the controls.** `Play` is drawn again every 0.12 seconds. A long list in it needs a
+  component of its own with `memo`.
+
 ## Not there yet
 
 - Cranes and forklifts are off in a room: the others would not see the hook.
-- When the owner reloads the page, the city, the money and what is broken come back. Cars that were
-  taken or hit do not, and everybody stands on the street.
+- After the owner reloads, who still sat in a car that was hit is gone, and a stolen bus also drives in the
+  timetable again.
+- A save only opens in the version of the map generator that made it.
 - A player on a tram or in a station is not shown to the others.
 - Two players in one car: nobody can get in beside a driver.
 - A map made from a level file cannot be picked in the lobby.

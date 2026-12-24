@@ -1,5 +1,5 @@
 /** Walking and driving through the map yourself: the thumb stick, the keys, the buttons and what you see. */
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
@@ -86,6 +86,80 @@ function rideOf(world: World, view: CityView): Seen["ride"] {
   const stops = view.nextStops(now.id);
   return { title: now.title, next: stops[0] ? `Next: ${stops[0].name}` : "", stops };
 }
+
+/**
+ * The menu to try things out. It has hundreds of choices, and the controls around it are drawn again eight
+ * times a second: on a phone that was a hitch every time. So this one is drawn once.
+ */
+const GoTo = memo(function GoTo({ world }: { world: World }) {
+  // Which hotel is the closest changes while they walk.
+  const [hotels, setHotels] = useState(() => world.hotels);
+  const look = () => setHotels(world.hotels);
+  return (
+    <select
+      aria-label="Go to a shop or a stop"
+      value=""
+      onPointerDown={look}
+      onFocus={look}
+      onChange={(e) => {
+        const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
+        const buyer = BUYERS.find(([what]) => `buyer-${what}` === e.target.value);
+        if (stop) world.visitStop(stop[0]);
+        else if (buyer) world.visitDealer(buyer[0]);
+        else if (e.target.value === "airport") world.visitAirport();
+        else if (e.target.value.startsWith("cart-")) world.visitCart(e.target.value);
+        else if (e.target.value.startsWith("mall:")) world.visitMall(e.target.value);
+        else world.visit(e.target.value);
+        e.target.blur();
+      }}
+    >
+      <option value="">Go to</option>
+      <optgroup label="Closest stop">
+        {STOPS.map(([system, label]) => (
+          <option key={system} value={`stop-${system}`}>
+            {label}
+          </option>
+        ))}
+      </optgroup>
+      <option value="airport">Closest airport</option>{" "}
+      <optgroup label="Sell what you stole">
+        {BUYERS.map(([what, label]) => (
+          <option key={what} value={`buyer-${what}`}>
+            {label}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Malls">
+        {world.malls.map((u) => (
+          <option key={u.key} value={u.key}>
+            {u.title.name} ({u.mall?.levels} floor{u.mall?.levels === 1 ? "" : "s"})
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Closest hotel">
+        {hotels.map((u) => (
+          <option key={u.key} value={u.key}>
+            {u.title.name} ({u.mall?.levels} floors)
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Food carts">
+        {VENDORS.map((v) => (
+          <option key={v.id} value={v.id}>
+            {v.name}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Shops">
+        {SHOP_KINDS.map((k) => (
+          <option key={k.id} value={k.id}>
+            {k.name}
+          </option>
+        ))}
+      </optgroup>
+    </select>
+  );
+});
 
 export function Play({
   view,
@@ -332,68 +406,7 @@ export function Play({
           <meter min={0} max={100} value={100 - seen.damage} aria-label="How whole the car is" />
         )}
         <output>${(seen?.score ?? 0).toLocaleString("en")}</output>
-        {!inCar && (
-          <select
-            aria-label="Go to a shop or a stop"
-            value=""
-            onChange={(e) => {
-              const stop = STOPS.find(([system]) => `stop-${system}` === e.target.value);
-              const buyer = BUYERS.find(([what]) => `buyer-${what}` === e.target.value);
-              if (stop) world?.visitStop(stop[0]);
-              else if (buyer) world?.visitDealer(buyer[0]);
-              else if (e.target.value === "airport") world?.visitAirport();
-              else if (e.target.value.startsWith("cart-")) world?.visitCart(e.target.value);
-              else if (e.target.value.startsWith("mall:")) world?.visitMall(e.target.value);
-              else world?.visit(e.target.value);
-              e.target.blur();
-            }}
-          >
-            <option value="">Go to</option>
-            <optgroup label="Closest stop">
-              {STOPS.map(([system, label]) => (
-                <option key={system} value={`stop-${system}`}>
-                  {label}
-                </option>
-              ))}
-            </optgroup>
-            <option value="airport">Closest airport</option>{" "}
-            <optgroup label="Sell what you stole">
-              {BUYERS.map(([what, label]) => (
-                <option key={what} value={`buyer-${what}`}>
-                  {label}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Malls">
-              {world?.malls.map((u) => (
-                <option key={u.key} value={u.key}>
-                  {u.title.name} ({u.mall?.levels} floor{u.mall?.levels === 1 ? "" : "s"})
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Closest hotel">
-              {world?.hotels.map((u) => (
-                <option key={u.key} value={u.key}>
-                  {u.title.name} ({u.mall?.levels} floors)
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Food carts">
-              {VENDORS.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Shops">
-              {SHOP_KINDS.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        )}
+        {!inCar && world && <GoTo world={world} />}
         <button type="button" onClick={onStop}>
           {stop}
         </button>
