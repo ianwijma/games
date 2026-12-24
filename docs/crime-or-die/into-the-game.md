@@ -5,12 +5,12 @@ built, how they work. The chunk is one of those in [map-generator.md](map-genera
 
 ## Slices
 
-| #   | Slice         | What you get                                                                                                    | State |
-| --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ----- |
-| 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built |
-| 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | Busy  |
-| 4C  | Keep the city | The owner's device saves the city with its level file, and you go on later                                      | Later |
-| 4D  | Phone speed   | Measured on real phones, then made faster where it hurts                                                        | Later |
+| #   | Slice         | What you get                                                                                                    | State               |
+| --- | ------------- | --------------------------------------------------------------------------------------------------------------- | ------------------- |
+| 4A  | Level file    | Save a map as a file that never changes, and open it again on the map page and from the command line            | Built               |
+| 4B  | Together      | A lobby with a code. 1 to 8 players walk, drive, steal and crash in one city, each on their own phone or laptop | First version built |
+| 4C  | Keep the city | The save holds the level file, so an old city still opens in a new version, and loose cars come back too        | Later               |
+| 4D  | Phone speed   | Measured on real phones, then made faster where it hurts                                                        | Later               |
 
 After this chunk come the rules of the [design](README.md): the day, banking and the quota, police,
 weapons. They need a city you can be in together first.
@@ -45,13 +45,17 @@ So the work is split.
 | Part                  | Job                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------- |
 | `play/nearby.ts`      | What stands round one spot: walls, parked cars, small things, fences, railings                      |
+| `play/ground.ts`      | What lies under a spot: road, grass, sand or water                                                  |
 | `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys        |
-| `play/player.ts`      | One character: walk, climb, swim, fall, drive, get in and out                                       |
+| `play/world.ts`       | One character in a town: walk, climb, swim, fall, drive, get in and out                             |
 | `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
-| `play/world.ts`       | A town and one player together, for the map page and the tests                                      |
-| `room/wire.ts`        | Poses, reports and what is near, as small as possible                                               |
+| `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
+| `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
 | `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
+| `room/tempo.ts`       | The clock of the city on a page, and where something is between two messages                        |
+| `room/page.ts`        | One player's screen: messages, clock, mirror and picture. No React                                  |
 | `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
+| `room/testroom.ts`    | A room for tests without relay and screen: one city, a page for every player, and a delay           |
 | `level/`              | The level file                                                                                      |
 | `near` in the runtime | CORE. One message of its own for every seat with each snapshot, because nobody needs the whole city |
 
@@ -66,10 +70,37 @@ So the work is split.
   before come with their looks for the first half second, and again every few seconds.
 - **At once.** What you touch moves at once on your screen. A moment later the owner's version takes over,
   without a jump.
-- **Moved by the town.** An explosion, a teleport: the owner's device says so with a number, and your device
-  starts from there.
-- **The clock.** Everybody's town runs on the ticks of the owner's device, shown a bit over a tenth of a
-  second late, so lights and trams are the same for all.
+- **Who was first.** Two players can get into the same car at once. The owner's device picks one, and the
+  other stands beside it a moment later.
+- **What you see happen.** Explosions, breaking things and blood go to everybody as events. An explosion
+  throws you on your own device.
+- **The clock.** Everybody's town runs on the ticks of the owner's device, shown 0.14 seconds late, so
+  lights and trams are the same for all.
+
+## Measured
+
+On a fast desktop, without a picture, in the default city at noon (2026-12-24). A phone is several times
+slower. The upload is worked out from the size of the messages, not taken from a real line.
+
+| 8 players                       | The town uses  | Upload of the owner | Messages a second |
+| ------------------------------- | -------------- | ------------------- | ----------------- |
+| Together downtown, on foot      | 1.1% of a core | 1.3 Mbit/s          | 124               |
+| Together downtown, in cars      | 2.9% of a core | 1.7 Mbit/s          | 124               |
+| Spread over the island, in cars | 2.9% of a core | 0.7 Mbit/s          | 124               |
+
+- The relay took 120 messages a second from one device. Because of this game that is 300 now (row 267).
+- The core plans for 2 Mbit/s from the owner's device. What is close to one player is at most 2.8 KB.
+- One page needs 0.15 ms for a picture, before anything is drawn.
+
+## Not there yet
+
+- Cranes and forklifts are off in a room: the others would not see the hook.
+- When the owner reloads the page, the city, the money and what is broken come back. Cars that were
+  taken or hit do not, and everybody stands on the street.
+- A player on a tram or in a station is not shown to the others.
+- Two players in one car: nobody can get in beside a driver.
+- A map made from a level file cannot be picked in the lobby.
+- "Go to" at the top is only for trying things out.
 
 ## Level file
 

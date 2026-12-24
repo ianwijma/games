@@ -6,7 +6,7 @@ row it replaces.
 
 GAME = about this game. CORE = about the shared libraries.
 
-All rows below are from 2026-12-23.
+The rows below are from 2026-12-23, unless a row says another day.
 
 | #   | Type | Decision                                                                                                                                                                                                                                                                                                                                                  |
 | --- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,3 +82,6 @@ All rows below are from 2026-12-23.
 | 263 | GAME | Highways stand on legs over the road they followed, 7 m up, and 13 m where they cross rails or each other. Ramps at big crossings, at least 800 m apart. The street below stays open. See research 44.                                                                                                                                                    |
 | 264 | GAME | A big island can have a second city or a few towns, far from downtown, with open land round them and a highway that joins them. Never a must: some islands have one city only. See research 45.                                                                                                                                                           |
 | 265 | GAME | The highways of row 263 are switched off: they look like a deck put on top of a street. Highways are wide streets again until they get a better plan.                                                                                                                                                                                                     |
+| 266 | GAME | Chunk 4, into the game, starts before the railway of row 183. The railway comes after it. Replaces the order in row 183. (2026-12-24)                                                                                                                                                                                                                     |
+| 267 | CORE | The relay takes 300 messages a second from the device of the owner, was 120. Crime or Die with 8 players needs 124. Guests keep 60, and the burst stays 240. Replaces that part of row 258 of Mine or Die. (2026-12-24)                                                                                                                                   |
+| 268 | CORE | When a limit of the relay or the core holds a big game back, it may be raised, but only after a yes from the owner, with numbers from the real game. (2026-12-24)                                                                                                                                                                                         |

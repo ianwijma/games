@@ -10,9 +10,9 @@ import {
   NEUTRAL,
   type Pose,
   parseControls,
+  type Report,
   readNear,
   readSeats,
-  type Report,
   type Snapshot,
   type TownEvent,
 } from "./wire";

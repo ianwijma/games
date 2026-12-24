@@ -3,8 +3,8 @@
  * So the page shows the city a bit late: late enough that the next message is nearly always there already.
  */
 
-/** Seconds the picture is behind the owner's device. */
-export const LATE = 0.2;
+/** Seconds the picture is behind the owner's device: two messages, and a bit for one that is slow. */
+export const LATE = 0.14;
 /** Seconds past the last message that things still move on by themselves. After that all stands still. */
 export const BEYOND = 0.25;
 

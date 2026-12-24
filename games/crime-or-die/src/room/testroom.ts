@@ -145,7 +145,7 @@ export class TestRoom {
     if (this.ticks % 4 !== 0) return;
     const seats = packSeats(pages.map((p) => live.seen(p.id)));
     pages.forEach((p, i) => {
-      const near = live.turn(p.id) ? live.near(p.id) : null;
+      const near = live.near(p.id);
       const text = near && packNear(near);
       const own = this.pending.get(p.id) ?? [];
       this.pending.set(p.id, []);

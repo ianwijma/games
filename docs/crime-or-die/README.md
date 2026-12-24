@@ -1,6 +1,6 @@
 # Crime or Die: game design draft
 
-Status: design phase (row 3); only the [map generator](map-generator.md) is being built. "Crime or Die" is a codename (row 1).
+Status: the [map generator](map-generator.md) is built, and you can be in its city together ([into the game](into-the-game.md)). The rules on this page are not built yet. "Crime or Die" is a codename (row 1).
 Mechanics only. No tech, no build specs.
 
 - "Row 52" is a row in [decisions.md](decisions.md), the source of truth.
@@ -21,7 +21,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Decided (rows 1 to 166)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
-| Next                       | The [map generator](map-generator.md): chunks 1 and 2 and the first version of chunk 3, life and art (row 194), are built. Then a railway (row 183).          |
+| Next                       | Chunk 4, [into the game](into-the-game.md): a first version of playing together is built (row 266). Then the rules on this page, and a railway (row 183).     |
 
 ## Player journey
 

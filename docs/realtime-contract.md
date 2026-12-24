@@ -291,10 +291,10 @@ seats without one share one `s` as before. So it stays one `s` per tick per seat
 page takes its own value the same way. It is volatile: a lost or late snapshot loses its `near` too,
 so a value must not build on the one before it. A throw counts as null (reported once).
 
-Two limits to plan for. The relay takes 120 messages a second from a host, and every `s` of its own
-is one: 8 players make about 110 a second, with a batch at every snapshot 125 to 130, which is over
-it once the burst is used up. And `near` comes out of the same upload bucket as the area, which is
-the one that waits: 8 players with 2,000 bytes each leave the guests' area nothing.
+Two limits to plan for. The relay takes 300 messages a second from a host (120 until Crime or Die
+needed more), and every `s` of its own is one: 8 players make about 110 a second, with a batch at
+every snapshot 125 to 130. And `near` comes out of the same upload bucket as the area, which is the
+one that waits: 8 players with 2,000 bytes each leave the guests' area nothing.
 
 **The board reads the same cache.** A `world` game's board gets `areaCache` (the object `predict`
 gets, changed in place) and `areaVersion` (a number that moves on every install or drop and on a new

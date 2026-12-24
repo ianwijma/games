@@ -444,13 +444,6 @@ export class LiveCity {
 
   /** Who plays, in the order everybody counts them. */
   seats: readonly string[] = [];
-  /**
-   * Whether it is their turn to hear what is close to them. That is every other snapshot, half of the
-   * players each time: the relay takes only so many messages a second from one device.
-   */
-  turn(id: string): boolean {
-    return (this.seats.indexOf(id) + (this.ticks >> 1)) % 2 === 0;
-  }
 
   /** Where somebody is, for all the others. */
   seen(id: string): Seen | null {

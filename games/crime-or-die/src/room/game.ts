@@ -221,7 +221,7 @@ export const game = defineRealtimeGame<
       return city;
     },
     near: (city, _head, id) => {
-      const near = city.turn(id) ? city.near(id) : null;
+      const near = city.near(id);
       return near && packNear(near);
     },
     area(city, _head, id, _controls, budget) {

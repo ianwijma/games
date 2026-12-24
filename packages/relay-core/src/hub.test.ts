@@ -876,6 +876,23 @@ describe("17. rate limit", () => {
     a.send({ t: "ping", n: 1 });
     expect(a.conn.of("pong")).toHaveLength(1);
   });
+
+  it("a host may send 300 a second on and on, and no more", () => {
+    const { hub, clock } = setup();
+    const h = create(hub);
+    /** So many a second for 20 seconds. Gives back how many were refused. */
+    const send = (perSecond: number) => {
+      const before = h.conn.of("error").length;
+      for (let k = 0; k < 20 * 10; k++) {
+        clock.advance(100);
+        for (let n = 0; n < perSecond / 10; n++) h.send({ t: "ping", n });
+      }
+      return h.conn.of("error").length - before;
+    };
+    expect(send(290)).toBe(0);
+    expect(send(400)).toBeGreaterThan(1000);
+    expect(err(h)).toBe("rate-limited");
+  });
 });
 
 describe("18. snapshots and secrecy", () => {
