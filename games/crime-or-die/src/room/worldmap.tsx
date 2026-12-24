@@ -3,14 +3,15 @@
  * The small map in the World part of the lobby (row 294): the real city of the settings that are picked, seen as a street
  * map. Every device makes it itself, in the background, and draws the last one until the next is there.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import type { FromLobby } from "../designer/Designer";
 import { mapPart } from "../designer/shelf";
 import { warningFor } from "../designer/weight";
 import type { FromWorker, Job } from "../designer/worker";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
 import { Assembly, type City, type Settings } from "../map/index";
-import { settingsOf } from "./config";
+import { CUSTOM, chosenFor, settingsOf } from "./config";
 import type { LobbyPart } from "./Settings";
 
 /** Wait until the typing in a setting stops for so long, ms. */
@@ -51,7 +52,36 @@ function useCity(settings: Settings | null): { city: City | null; busy: boolean;
   return { city, busy: state === "busy", failed: state === "failed" };
 }
 
-export function WorldMap({ config }: LobbyPart) {
+/** The whole map maker, only for who opens it: it is a page of its own. */
+const MapMaker = lazy(() => import("../designer/Designer").then((m) => ({ default: m.MapMaker })));
+
+/** The map maker over the lobby, which cannot be used meanwhile. Escape is the same as Back. */
+function Maker({ settings, lobby }: { settings: Settings; lobby: FromLobby }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    if (el && !el.open) el.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="cod-lobby-maker"
+      aria-label={`The map of ${lobby.name}`}
+      onCancel={(e) => {
+        // A file that was not picked also says cancel, from its own field.
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        lobby.onBack();
+      }}
+    >
+      <Suspense fallback={<p role="status">Opening the map maker…</p>}>
+        <MapMaker settings={settings} lobby={lobby} />
+      </Suspense>
+    </dialog>
+  );
+}
+
+export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
   // Only what decides the map: another mode or day length is the same city.
   const wanted = JSON.stringify(mapPart(settingsOf(config, () => 0)));
   const { map, seed } = config;
@@ -100,14 +130,42 @@ export function WorldMap({ config }: LobbyPart) {
       : busy
         ? "Making the map…"
         : null;
+  const [open, setOpen] = useState(false);
+  // A saved world keeps its city, and only the owner makes one.
+  const mine = !disabled && config.goesOn === "";
   return (
-    <figure className="cod-lobby-map" data-old={busy || heavy || failed || undefined}>
-      <canvas ref={canvas} role="img" aria-label={`Map of ${map}, seed ${seed}`} />
-      {word && (
-        <figcaption role="status" className="pill">
-          {word}
-        </figcaption>
+    <>
+      <figure className="cod-lobby-map" data-old={busy || heavy || failed || undefined}>
+        <canvas ref={canvas} role="img" aria-label={`Map of ${map}, seed ${seed}`} />
+        {word && (
+          <figcaption role="status" className="pill">
+            {word}
+          </figcaption>
+        )}
+        {mine && (
+          // The whole map is the button. What it does stands below it, in words.
+          <button type="button" aria-label="Change the map" onClick={() => setOpen(true)} />
+        )}
+      </figure>
+      {mine && (
+        <button type="button" className="btn small cod-lobby-change" onClick={() => setOpen(true)}>
+          Change the map
+        </button>
       )}
-    </figure>
+      {open && mine && (
+        <Maker
+          settings={settingsOf(config, () => 0)}
+          lobby={{
+            name: roomMeta?.name ?? "Your world",
+            preset: map === CUSTOM ? null : map,
+            onBack: () => setOpen(false),
+            onUse: (made) => {
+              setOpen(false);
+              onChange({ ...config, ...chosenFor(made) });
+            },
+          }}
+        />
+      )}
+    </>
   );
 }
