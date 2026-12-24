@@ -110,6 +110,10 @@ export class Walker implements Mover {
   zebra: Zebra | null = null;
   /** After a hit nobody pays for the same person for a while. */
   paid = 0;
+  /** How many blows they took, up to 100, and when the last one was. `dazed`: one landed just now. */
+  bruises = 0;
+  struck = Number.NEGATIVE_INFINITY;
+  dazed = false;
   /** Does not get up without help, and since when they lie there. */
   hurt = false;
   since = 0;
@@ -542,7 +546,11 @@ export class People {
         w.v = 0;
         w.left -= TICK;
         if (w.left > 0) return;
-        if (w.home) this.stroll(w);
+        // They looked at who hit them. Away from there.
+        if (w.dazed) {
+          w.dazed = false;
+          this.scare(w, -w.dx, -w.dy, 1);
+        } else if (w.home) this.stroll(w);
         else if (w.kind.pace > 0) w.state = "walk";
         return;
       case "wait":
@@ -772,6 +780,7 @@ export class People {
     [w.crossing, w.zebra] = [null, null];
     // Never further than about 25 metres, or they are off the screen.
     const throwIt = Math.min(0.8, 16 / v);
+    w.dazed = false;
     w.state = "fly";
     [w.vx, w.vy, w.vz] = [vx * throwIt, vy * throwIt, Math.min(6, 0.3 * v)];
     w.z = 0.01;
@@ -779,6 +788,23 @@ export class People {
     w.paid = 20;
     this.alarm(w.x, w.y, 14);
     return counts;
+  }
+
+  /** A blow that does not knock them over: they stand there for a moment, and then they run. */
+  stagger(w: Walker, dx: number, dy: number, seconds: number) {
+    if (w.state === "fly" || w.state === "lie" || w.state === "work") return;
+    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
+    [w.crossing, w.zebra] = [null, null];
+    Object.assign(w, { state: "stand", left: seconds, v: 0, dazed: true });
+    // A step back, and they look at who did it.
+    [w.x, w.y] = [w.x + dx * 0.18, w.y + dy * 0.18];
+    [w.dx, w.dy] = [-dx, -dy];
+    for (const o of this.walkers) {
+      if (o === w || o.dazed || (o.state !== "walk" && o.state !== "stand")) continue;
+      const [ex, ey] = [o.x - w.x, o.y - w.y];
+      const far = Math.hypot(ex, ey);
+      if (far < 5) this.scare(o, ex, ey, far);
+    }
   }
 
   /** Something bad happens here: whoever is close runs away, further off they look. */
@@ -796,21 +822,26 @@ export class People {
         [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
         continue;
       }
-      const fast = (4.2 + w.look.dice * 0.8) * (w.kind.quick ?? 1);
-      if (w.home) {
-        // No pavement here: straight away from it, and back when it is over.
-        this.away(w, dx / (d || 1), dy / (d || 1), 1.6 + w.look.dice * 1.2);
-        continue;
-      }
-      // Along the pavement, the way that leads away from it.
-      const { s } = w.ring.line.nearest(w.x, w.y);
-      const [tx, ty] = w.ring.line.way(s);
-      const on = tx * dx + ty * dy >= 0 ? 1 : -1;
-      w.way = on;
-      w.state = "flee";
-      w.left = 1.6 + w.look.dice * 1.2;
-      [w.vx, w.vy] = [tx * on * fast, ty * on * fast];
+      this.scare(w, dx, dy, d);
     }
+  }
+  /** Runs away. `dx, dy`: from what scared them to where they are, `d` metres. */
+  private scare(w: Walker, dx: number, dy: number, d: number) {
+    w.dazed = false;
+    const fast = (4.2 + w.look.dice * 0.8) * (w.kind.quick ?? 1);
+    if (w.home) {
+      // No pavement here: straight away from it, and back when it is over.
+      this.away(w, dx / (d || 1), dy / (d || 1), 1.6 + w.look.dice * 1.2);
+      return;
+    }
+    // Along the pavement, the way that leads away from it.
+    const { s } = w.ring.line.nearest(w.x, w.y);
+    const [tx, ty] = w.ring.line.way(s);
+    const on = tx * dx + ty * dy >= 0 ? 1 : -1;
+    w.way = on;
+    w.state = "flee";
+    w.left = 1.6 + w.look.dice * 1.2;
+    [w.vx, w.vy] = [tx * on * fast, ty * on * fast];
   }
 
   /** Whoever stands in the way of something fast jumps aside, if they see it in time: see `noticed`. */

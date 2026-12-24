@@ -10,7 +10,7 @@ import type { Look } from "../traffic/folk";
 import { FOLK } from "../traffic/folk";
 import { drawBlast, FIRE } from "./blast";
 import { drawDealers, isCube } from "./dealers";
-import { drawPerson, type Pose } from "./folk";
+import { type Blow, drawPerson, type Pose } from "./folk";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -331,7 +331,9 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const { h } = hero;
   const z = h + (hero.swims ? -1.05 : hero.z + world.above);
   const part = world.climbPart;
-  const own: Pose = { ...pose, z, clock, state };
+  const { armed, blow, arm } = world.fight;
+  const hits = blow && { part: blow.t / arm.every, side: blow.side };
+  const own: Pose = { ...pose, z, clock, state, arm: hero.swims ? 0 : armed, blow: hits };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
@@ -359,6 +361,9 @@ export interface Other {
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
   left: number;
+  /** What is in their hands, and the blow they deal now. */
+  arm: number;
+  blow: Blow | null;
   /** The shop they are in, as a number. */
   shop: number;
   /** The number of the car they sit in, or 0. */
@@ -460,7 +465,8 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
       continue;
     }
     const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
-    const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock };
+    const hands = { arm: o.arm, blow: o.blow };
+    const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock, ...hands };
     const state = standOf(o);
     /** Up and down a bit, so it stands out. */
     const over = 2.3 + Math.sin(clock * 3) * 0.12;

@@ -22,6 +22,7 @@ import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import type { Dealer, Pad } from "./dealers";
+import { Fight } from "./fight";
 import type { Garage, Garages } from "./garages";
 import {
   BARBED,
@@ -69,6 +70,9 @@ export interface Wish extends Steering {
   special?: boolean;
   /** Helps up the friend beside them, for as long as it is held. */
   help?: boolean;
+  /** Hits with what they have in their hands, and which way. Null: at whatever is in front of them. */
+  fire?: boolean;
+  aim?: number | null;
 }
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];
@@ -105,6 +109,8 @@ export class World extends Indoors implements Guest {
   tending: { id: string; t: number } | null = null;
   /** What they had on them when they went to the hospital. */
   lost = 0;
+  /** What is in their hands, and what they do with it. */
+  readonly fight = new Fight(this);
 
   constructor(
     flow: Flow,
@@ -776,6 +782,7 @@ export class World extends Indoors implements Guest {
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // On a platform or on board nothing on the street can touch them.
     else if (!this.tend(wish) && !this.travel(wish)) this.walk(wish);
+    this.fight.step(wish);
     this.act(wish);
     this.bleed();
     this.mess.floor = 0;

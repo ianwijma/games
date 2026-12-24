@@ -293,6 +293,8 @@ export class Mirror extends Town {
       health: me.vitals.health,
       armour: me.vitals.armour,
       left: me.vitals.left,
+      arm: me.fight.armed,
+      blows: me.fight.blows,
     };
     const t = car?.trailer;
     const wheels = car && {
@@ -687,6 +689,7 @@ export class Mirror extends Town {
       }
       return;
     }
+    if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy);
     if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
     const { me } = this;
     super.show(e.s);
@@ -966,6 +969,24 @@ export class Mirror extends Town {
       w.own = this.shownAt + 1;
     }
     return fell;
+  }
+  /** One that knocks somebody over does so at once. How many smaller ones they had, only the town knows. */
+  override punch(w: Walker, much: number, vx: number, vy: number, by: Guest | null): boolean {
+    if (w.state === "fly" || w.state === "lie") return false;
+    if (much >= 100) {
+      this.runDown(w, vx, vy, by);
+      return true;
+    }
+    this.send(["punch", w.id, much, vx, vy]);
+    this.flash("shout", w.x, w.y);
+    return false;
+  }
+  override dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
+    super.dent(car, much, vx, vy, by);
+    this.send(["dent", this.refTo(car), much, vx, vy]);
+  }
+  override strike(friend: string, much: number, vx: number, vy: number) {
+    this.send(["strike", friend, much, vx, vy]);
   }
   override shove(car: Loose, vx: number, vy: number, by: Guest | null) {
     super.shove(car, vx, vy, by);

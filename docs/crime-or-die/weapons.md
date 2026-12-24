@@ -9,8 +9,8 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | #   | Slice            | What you get                                                                                                    | State |
 | --- | ---------------- | --------------------------------------------------------------------------------------------------------------- | ----- |
 | 5A  | Health           | A bar. What throws you now also hurts. Downed, a friend helps you up, or you come back at the hospital          | Built |
-| 5B  | Fists and a bat  | The aim stick on a phone and the mouse on a desktop. People, windows and cars take the blows                    | Next  |
-| 5C  | Guns             | Pistol, SMG and shotgun, the weapon wheel, ammo, buying them in the gun shop, and things to pick up             |       |
+| 5B  | Fists and a bat  | The aim stick on a phone and the mouse on a desktop. People, cars and fences take the blows                     | Built |
+| 5C  | Guns             | Pistol, SMG and shotgun, the weapon wheel, ammo, buying them in the gun shop, and things to pick up             | Next  |
 | 5D  | Fire and rockets | Molotov and grenade, flamethrower and rocket launcher, with the explosions and fire that are there already      |       |
 | 5E  | From the car     | Who rides along shoots out of the window, the driver only when alone. Friendly fire, on or off during the round |       |
 
@@ -65,6 +65,32 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 - **A reload** makes nobody better: the town remembers how you were, and a save does too.
 - The cash that falls where a friend knocked you down (rows 93, 108) comes with the pickups in 5C. Until then it
   goes with you to the hospital, and is gone.
+
+## Fists and the bat, as built
+
+The numbers are a first guess too, together in `play/arms.ts`. What a blow does is in `play/fight.ts`.
+
+|                     | Fists                       | Bat                                         |
+| ------------------- | --------------------------- | ------------------------------------------- |
+| One blow every      | 0.36 s                      | 0.6 s                                       |
+| Reaches             | 1.3 m                       | 1.9 m                                       |
+| Hits at once        | 1 person                    | 3 people                                    |
+| Somebody passing by | Goes down at the third blow | Goes down at once, and needs an ambulance   |
+| Another player      | 7 of 100                    | 20 of 100, and they fall over               |
+| A car               | 1 of 100                    | 7 of 100                                    |
+| The street          | Nothing                     | Small things, wooden fences and carts break |
+
+| On        | Hit                                            | Aim                    | Take the other one     |
+| --------- | ---------------------------------------------- | ---------------------- | ---------------------- |
+| A phone   | Tap the red button, or hold it to keep hitting | Push the button a way  | The small button by it |
+| A desktop | The left mouse button                          | Where the mouse points | Q, 1 or 2              |
+
+- **Without aiming** a blow goes to who stands closest in front of you.
+- **Who takes a blow** and stays up is dazed for half a second, and then runs. Who is close runs too. Left alone
+  for 6 seconds they have forgotten it.
+- **Somebody in between** catches it: a car behind them gets nothing.
+- **Running** has no button any more. Push the stick to the edge.
+- **Shop windows** do not break yet.
 
 ## Right after this chunk: the screen
 

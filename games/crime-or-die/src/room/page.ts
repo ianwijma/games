@@ -9,6 +9,7 @@ import type { Other } from "../draw/play";
 import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
+import { armOf } from "../play/arms";
 import { World } from "../play/world";
 import { hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
@@ -39,6 +40,9 @@ export const COLOURS: readonly Colour[] = [
 interface Mate {
   track: Track<Sample & Seen>;
   steps: number;
+  /** The last blow that was seen here, and when. */
+  blows: number;
+  since: number;
   shown: Other;
 }
 export type Frame = RealtimeFrame<Head, Snapshot, TownEvent>;
@@ -160,8 +164,9 @@ export class RoomPage {
           top: null,
           hair: null,
           steps: 0,
+          blow: null,
         };
-        m = { track: new Track(), steps: 0, shown };
+        m = { track: new Track(), steps: 0, blows: s.blows, since: -9, shown };
         this.mates.set(id, m);
       }
       const p = head.players[id];
@@ -193,8 +198,12 @@ export class RoomPage {
       m.steps += b.v * passed;
       const own = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), dir: mixTurn(a.dir, b.dir, inside) };
       const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside) };
-      const { state, burns, shop, v, car, health, left } = b;
-      const now_ = { state, burns, shop, v, car, health, left, steps: m.steps };
+      const { state, burns, shop, v, car, health, left, arm, blows } = b;
+      // The message only says that there was one. From there it runs here.
+      if (blows !== m.blows) [m.blows, m.since] = [blows, now];
+      const part = (now - m.since) / armOf(arm).every;
+      const blow: Other["blow"] = part < 1 ? { part, side: blows % 2 === 1 ? 1 : -1 } : null;
+      const now_ = { state, burns, shop, v, car, health, left, arm, blow, steps: m.steps };
       others.push(Object.assign(m.shown, own, high, now_));
     }
     this.view.others = others;

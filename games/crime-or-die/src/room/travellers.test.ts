@@ -41,7 +41,7 @@ function seen(page: Page, seat: number): Other {
   const s = page.others[seat];
   if (!s) throw new Error(`${page.id} hears nothing of seat ${seat}`);
   const look = { name: "", colour: [84, 188, 255], top: null, hair: null } as const;
-  return { ...s, ...look, colour: [84, 188, 255], id: `p${seat}`, steps: 0 };
+  return { ...s, ...look, colour: [84, 188, 255], id: `p${seat}`, steps: 0, blow: null };
 }
 /** The boxes of the others in the picture of a page: on the street, and down where they are. */
 function drawn(page: Page, others: Other[]) {

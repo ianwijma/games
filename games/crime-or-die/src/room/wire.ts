@@ -66,6 +66,9 @@ export interface Pose {
   health: number;
   armour: number;
   left: number;
+  /** What is in their hands, by its number in `ARMS`, and a count that goes up with every blow. */
+  arm: number;
+  blows: number;
 }
 /** The car somebody drives, as their own device has it. */
 export interface Wheels {
@@ -121,6 +124,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
  * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
  * - help: they helped this player up.
+ * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
  */
 export type Report =
   | ["in", string]
@@ -142,7 +146,9 @@ export type Report =
   | ["pay", number]
   | ["mend", string]
   | ["look", Rgb | null, Rgb | null]
-  | ["help", string];
+  | ["help", string]
+  | ["punch", number, much: number, vx: number, vy: number]
+  | ["dent" | "strike", string, much: number, vx: number, vy: number];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -194,6 +200,7 @@ const word = (v: unknown, most = 64): v is string => typeof v === "string" && v.
 const flag = (v: unknown): v is boolean => typeof v === "boolean";
 /** Of a hundred. */
 const part = (v: unknown): v is number => num(v, 100) && v >= 0;
+const byte = (v: unknown): v is number => num(v, 255) && Number.isInteger(v) && v >= 0;
 const isRgb = (v: unknown): v is Rgb =>
   Array.isArray(v) && v.length === 3 && v.every((c) => num(c, 255) && c >= 0);
 
@@ -203,9 +210,10 @@ function readPose(v: unknown): Pose | null {
   if (!num(x, FAR) || !num(y, FAR) || !num(h, 200) || !num(z, 200)) return null;
   if (!num(dir, 1000) || !num(speed, FAST) || !num(shop, 0xffffffff)) return null;
   if (!POSES.includes(state as PoseState) || !flag(burns) || !flag(sprays)) return null;
-  const { health, armour, left } = v;
+  const { health, armour, left, arm, blows } = v;
   if (!part(health) || !part(armour) || !part(left)) return null;
-  const vitals = { health, armour, left };
+  if (!byte(arm) || !byte(blows)) return null;
+  const vitals = { health, armour, left, arm, blows };
   return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, burns, sprays, ...vitals };
 }
 function readWheels(v: unknown): Wheels | null {
@@ -270,6 +278,9 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   mend: [text],
   look: [paint, paint],
   help: [(v) => word(v, 80)],
+  punch: [handle, part, speed, speed],
+  dent: [text, part, speed, speed],
+  strike: [(v) => word(v, 80), part, speed, speed],
 };
 function isReport(v: unknown): v is Report {
   if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
@@ -325,6 +336,8 @@ export function packSeats(list: readonly (Seen | null)[]): string {
     w.u8(Math.ceil(s.health));
     w.u8(Math.ceil(s.armour));
     w.u8(Math.ceil(s.left));
+    w.u8(s.arm);
+    w.u8(s.blows);
   }
   return w.text();
 }
@@ -340,9 +353,9 @@ export function readSeats(text: string): (Seen | null)[] {
     const flags = r.u8();
     const [x, y, h, z] = [r.i32() / 100, r.i32() / 100, r.i16() / 100, r.i16() / 100];
     const [dir, v, car, shop] = [r.turn16(), r.u8() / 4, r.u16(), r.u32()];
-    const [health, armour, left] = [r.u8(), r.u8(), r.u8()];
+    const [health, armour, left, arm, blows] = [r.u8(), r.u8(), r.u8(), r.u8(), r.u8()];
     const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, health, armour, left };
-    out.push({ x, y, h, z, dir, v, state, car, shop, ...own });
+    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, arm, blows });
   }
   return out;
 }
@@ -777,12 +790,14 @@ export interface PlayerLook {
 /**
  * - see: something to look at. `by`: who made it, and saw it already.
  * - took: small things that are gone. `at`: how many went before the first of these.
+ * - blow: `by` hit another player, and what that does is for the device of who was hit.
  * - who: somebody joined, or looks different now. left: somebody is gone.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
   | { k: "see"; s: Sight; by?: string; car?: number }
   | { k: "took"; at: number; keys: string[] }
+  | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
   | { k: "city"; map: string; code: string; start: number };

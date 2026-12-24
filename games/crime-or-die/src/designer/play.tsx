@@ -3,6 +3,7 @@ import { type MouseEvent, memo, type PointerEvent, useEffect, useRef, useState }
 import type { CityView } from "../draw/index";
 import { STEP, speedOf } from "../drive/car";
 import type { System } from "../map/index";
+import { type Arm, armOf } from "../play/arms";
 import type { Dealer } from "../play/dealers";
 import { type Sign, Signpost } from "../play/signpost";
 import { carOf } from "../play/town";
@@ -10,6 +11,7 @@ import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { VENDORS } from "../shops/carts";
 import { type Goods, SHOP_KINDS } from "../shops/kinds";
+import { ArmIcon, HitButton, type Strike } from "./hit";
 import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "special"> = {
@@ -28,6 +30,8 @@ const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "
 };
 /** The keys to get in, get out, get on, and help somebody up. */
 const USE = new Set(["KeyE", "Enter"]);
+/** Milliseconds they go on looking at the mouse after a blow. */
+const LOOKS = 500;
 /** Pixels: nothing happens below the first, and the second is as far as it goes. */
 const [DEAD, FULL] = [8, 62];
 
@@ -66,6 +70,10 @@ interface Seen {
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
   station: boolean;
   vitals: Vitals;
+  /** What is in their hands, what they would take next, and whether there is anything to hit here. */
+  arm: Arm;
+  next: Arm;
+  idle: boolean;
 }
 
 /** Who buys stolen things in the harbour. */
@@ -92,7 +100,7 @@ const waitText = (seconds: number) =>
 
 /** What it says at the top: what they are doing, and something about it. */
 function headOf(s: Seen | null, fingers: boolean): [title: string, hint: string] {
-  const walk = fingers ? "Drag to walk, further to run" : "WASD to walk, Shift to run";
+  const walk = fingers ? "Drag to walk, further to run" : "WASD to walk, Shift runs, click hits";
   if (!s) return ["On foot", walk];
   if (s.vitals.condition !== "up") return ["On the ground", ""];
   if (s.car !== null) {
@@ -211,6 +219,9 @@ export function Play({
   const special = useRef(false);
   /** The button to help somebody up is held. */
   const helps = useRef(false);
+  /** Hitting, with the big button, and with the mouse: where it is, and until when they still look there. */
+  const strike = useRef<Strike>({ held: false, aim: null, tapped: false });
+  const mouse = useRef({ x: 0, y: 0, down: false, until: 0 });
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
   const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -231,7 +242,17 @@ export function Play({
       const most = STEP / (goal === 0 ? 0.08 : 0.12);
       ease.current += Math.max(-most, Math.min(most, goal - ease.current));
       const push = t ? Math.min(1, Math.max(0, Math.hypot(t.dx, t.dy) - DEAD) / FULL) : 0;
+      const [{ current: s }, { current: m }] = [strike, mouse];
+      const fire = s.held || s.tapped || m.down;
+      s.tapped = false;
+      let { aim } = s;
+      if (m.down || performance.now() < m.until) {
+        const [x, y] = view.toScreen(world.hero.x, world.hero.y);
+        aim = Math.atan2(m.y - y, m.x - x);
+      }
       return {
+        fire,
+        aim,
         toward: t ? Math.atan2(t.dy, t.dx) : 0,
         push,
         gas: keys.has("up") ? 1 : 0,
@@ -276,6 +297,9 @@ export function Play({
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
         vitals: vitalsOf(world),
+        arm: world.fight.arm,
+        next: armOf(world.fight.next),
+        idle: !world.fight.ready,
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
@@ -290,10 +314,14 @@ export function Play({
         if (world.patient()) keys.add("help");
         else world.use();
       } else if (e.code === "KeyX" && !e.repeat) world.giveUp();
-      else if (e.code === "KeyQ" && !e.repeat) world.takeWheel() || world.drop();
-      else if (e.code === "KeyR" && !e.repeat) world.sell();
-      else if (number && !e.repeat) world.buy(Number(number) - 1);
-      else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
+      else if (e.code === "KeyQ" && !e.repeat) {
+        world.takeWheel() || world.drop() || world.fight.take(world.fight.next);
+      } else if (e.code === "KeyR" && !e.repeat) world.sell();
+      else if (number && !e.repeat) {
+        // At a till they buy, anywhere else they take something in their hands.
+        if (world.offer()) world.buy(Number(number) - 1);
+        else world.fight.take(Number(number) - 1);
+      } else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
       else if (e.key === "-") view.zoomBy(1 / 0.85);
       else if (e.code === "Escape") onStop();
       else return;
@@ -310,6 +338,8 @@ export function Play({
       keys.clear();
       touch.current = null;
       for (const held of [hand, special, helps]) held.current = false;
+      Object.assign(strike.current, { held: false, aim: null, tapped: false });
+      mouse.current.down = false;
     };
     const wheel = (e: WheelEvent) => {
       if ((e.target as Element).closest("select, .cod-play-board")) return;
@@ -364,7 +394,16 @@ export function Play({
     const [p, q] = [...pinch.current.points.values()];
     return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0;
   };
+  /** The mouse is here, and its button is down or not. */
+  const aimAt = (e: PointerEvent, down: boolean) => {
+    const area = e.currentTarget.getBoundingClientRect();
+    const { current: m } = mouse;
+    // For a moment after a blow they still look that way.
+    if (down || m.down) m.until = performance.now() + LOOKS;
+    Object.assign(m, { x: e.clientX - area.left, y: e.clientY - area.top, down });
+  };
   const end = (id: number) => {
+    mouse.current.down = false;
     pinch.current.points.delete(id);
     if (touch.current?.id !== id) return;
     touch.current = null;
@@ -375,6 +414,14 @@ export function Play({
   const { vitals } = seen ?? {};
   const patient = vitals?.patient ?? null;
   const [title, hint] = headOf(seen, fingers);
+  /** On their own feet, with their hands free. */
+  const walks = seen !== null && !inCar && !seen.working && vitals?.condition === "up";
+  /** The big button has another job than hitting. */
+  const other =
+    fingers &&
+    !seen?.along &&
+    vitals?.condition === "up" &&
+    (!walks || patient !== null || seen.fence);
   /** For a button that counts as long as somebody holds it. */
   const hold = (what: { current: boolean }) => ({
     onPointerDown: (e: PointerEvent) => {
@@ -396,11 +443,16 @@ export function Play({
         className="cod-play-pad"
         onPointerDown={(e) => {
           setFingers(e.pointerType !== "mouse");
-          if (e.pointerType === "mouse") return;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
-          const { points } = pinch.current;
-          points.set(e.pointerId, [e.clientX, e.clientY]);
-          if (points.size === 2) {
+          if (e.pointerType === "mouse") {
+            aimAt(e, true);
+            strike.current.tapped = true;
+            return;
+          }
+          const { points: all } = pinch.current;
+          all.set(e.pointerId, [e.clientX, e.clientY]);
+          if (all.size === 2) {
             // A second finger: no more walking, but closer or further away.
             pinch.current.far = apart();
             touch.current = null;
@@ -412,8 +464,9 @@ export function Play({
           show();
         }}
         onPointerMove={(e) => {
-          const { points } = pinch.current;
-          if (points.has(e.pointerId)) points.set(e.pointerId, [e.clientX, e.clientY]);
+          if (e.pointerType === "mouse") aimAt(e, mouse.current.down);
+          const { points: all } = pinch.current;
+          if (all.has(e.pointerId)) all.set(e.pointerId, [e.clientX, e.clientY]);
           const far = apart();
           if (far > 0) {
             if (pinch.current.far > 0) view.zoomBy(pinch.current.far / far);
@@ -547,7 +600,21 @@ export function Play({
             <kbd>Space</kbd> Climb
           </button>
         )}
-        {fingers && !seen?.along && vitals?.condition === "up" && (
+        {walks && seen.next !== seen.arm && (
+          <button
+            type="button"
+            className="cod-play-swap"
+            aria-label={`Take the ${seen.next.label.toLowerCase()}`}
+            onClick={() => world?.fight.take(world.fight.next)}
+          >
+            <ArmIcon id={seen.next.id} />
+            {!fingers && <kbd>Q</kbd>}
+          </button>
+        )}
+        {fingers && walks && !patient && !seen.fence && (
+          <HitButton arm={seen.arm} idle={seen.idle} strike={strike.current} />
+        )}
+        {other && (
           // Another job is another button, so a thumb that is still down does not run on.
           <button
             type="button"
@@ -564,15 +631,7 @@ export function Play({
           >
             {patient && <i style={{ scale: `1 ${vitals.helped}` }} />}
             <span>
-              {patient
-                ? "Hold to help"
-                : inCar
-                  ? "Hand­brake"
-                  : seen?.working
-                    ? "Lower"
-                    : seen?.fence
-                      ? "Climb"
-                      : "Run"}
+              {patient ? "Hold to help" : inCar ? "Hand­brake" : seen?.working ? "Lower" : "Climb"}
             </span>
           </button>
         )}

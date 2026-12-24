@@ -815,6 +815,62 @@ body:has(.cod-play) * {
   background: var(--amber);
   color: #241a08;
 }
+/* The button to hit with, and a stick to aim. The ring says how far it goes. */
+.cod-designer .cod-play .cod-play-hit {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  margin: 10px;
+  border: 3px solid #17101f;
+  color: #fff;
+  font-weight: 700;
+  outline: 3px dashed rgb(240 173 74 / 0.75);
+  outline-offset: 9px;
+}
+.cod-designer .cod-play .cod-play-hit:active {
+  color: #fff;
+}
+/* In a shop or on a platform there is nobody to hit. */
+.cod-play-hit[data-idle] {
+  opacity: 0.45;
+}
+.cod-play .cod-play-hit i {
+  inset: 50% auto auto 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgb(255 214 150 / 0.55);
+  opacity: 0;
+  transition: none;
+}
+.cod-play .cod-play-hit:active i {
+  opacity: 1;
+}
+.cod-arm {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  fill: #f0c9a0;
+  stroke: #17101f;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+.cod-designer .cod-play .cod-play-swap {
+  display: grid;
+  place-items: center;
+  grid-auto-flow: column;
+  gap: 4px;
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 28px;
+}
+.cod-play-swap .cod-arm {
+  width: 28px;
+  height: 28px;
+}
 /* Held to help somebody up: it fills as long as you hold it. */
 .cod-designer .cod-play :is(.cod-play-help, .cod-play-main[data-help]) {
   position: relative;

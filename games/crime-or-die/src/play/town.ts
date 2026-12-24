@@ -41,6 +41,7 @@ import type { Walker } from "../traffic/people";
 import { BODY_OF, planesAt } from "../traffic/planes";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
+import { DAZED } from "./arms";
 import { Dealers, type Pad } from "./dealers";
 import { Ground } from "./ground";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
@@ -196,6 +197,8 @@ export const HIT = 2.5;
 const CANNON = 19;
 /** From this speed on, straight at it, a car goes through the wall of an upper floor. */
 const THROUGH = 9;
+/** Seconds after which somebody on the street feels a blow no more. */
+const FORGETS = 6;
 export const BODY = 0.35;
 /** Loose cars for every player: the ones that stood still longest go, when nobody is close. */
 const MOST_LOOSE = 24;
@@ -976,6 +979,33 @@ export class Town {
     this.splash(w.x, w.y, vx, vy, w.low);
     return true;
   }
+  /** A blow with a fist or a bat, `much` of the 100 somebody can take. True when they go down. */
+  punch(w: Walker, much: number, vx: number, vy: number, by: Guest | null): boolean {
+    if (w.state === "fly" || w.state === "lie") return false;
+    // Who was left alone for a while has forgotten the last one.
+    if (this.now - w.struck > FORGETS) w.bruises = 0;
+    [w.bruises, w.struck] = [w.bruises + much, this.now];
+    if (w.bruises >= 100) {
+      w.bruises = 0;
+      this.runDown(w, vx, vy, by);
+      return true;
+    }
+    const v = Math.hypot(vx, vy) || 1;
+    this.flow.people.stagger(w, vx / v, vy / v, DAZED);
+    this.flash("shout", w.x, w.y);
+    return false;
+  }
+  /** Somebody beats a car. Enough of it and it burns. */
+  dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
+    // It rocks a bit.
+    const push = Math.min(0.2, 90 / car.mass);
+    [car.vx, car.vy] = [car.vx + vx * push, car.vy + vy * push];
+    car.damage = Math.min(100, car.damage + much);
+    car.by = by;
+    if (much >= 3) this.flash("glass", car.x, car.y);
+  }
+  /** A blow hits another player. Their own device knows what that does to them. */
+  strike(_friend: string, _much: number, _vx: number, _vy: number) {}
   /** Pushes a loose car aside, as the arm of a digger does. */
   shove(car: Loose, vx: number, vy: number, by: Guest | null) {
     const push = Math.min(0.8, 1500 / car.mass);

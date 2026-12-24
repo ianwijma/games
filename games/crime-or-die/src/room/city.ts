@@ -58,6 +58,8 @@ export const POCKET = 250;
 const SEAT = 6;
 /** Seconds without a word from who drives, before somebody beside them can take the wheel. */
 const SILENT = 1;
+/** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
+const LUNGE = 8;
 /** Somebody like this lies on the ground, or will in a moment. */
 const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
@@ -593,6 +595,24 @@ export class LiveCity {
         if (!o || o === v || o.pose?.state !== "down") return;
         if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > BESIDE * 2) return;
         o.helped = (o.helped + 1) & 255;
+        return;
+      }
+      case "punch": {
+        const w = this.walker(v, r[1]);
+        if (w && Math.hypot(w.x - hero.x, w.y - hero.y) < LUNGE) town.punch(w, r[2], r[3], r[4], v);
+        return;
+      }
+      case "dent": {
+        const car = this.find(v, r[1]);
+        if (car) town.dent(car, r[2], r[3], r[4], v);
+        return;
+      }
+      case "strike": {
+        const [, to, much, vx, vy] = r;
+        const o = this.guests.get(to);
+        if (!o || o === v || Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > LUNGE) return;
+        town.events.push({ k: "blow", to, by: v.id, much, vx, vy });
+        town.flash("shout", o.hero.x, o.hero.y);
       }
     }
   }
