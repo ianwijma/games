@@ -1,8 +1,8 @@
 # Crime or Die: ragdolls and blood (proof of concept)
 
 Whoever is punched, shot, blown up or driven into goes limp and falls by real physics. This page has the
-analysis, what was picked and why, how it works, and what is still open. The state is **proof of concept**: the
-owner plays it first (2026-12-25).
+analysis, what was picked and why, how it works, and what is still open. The owner wants it in the game
+(2026-12-25). How to take it over: [the handover](ragdolls-handover.md).
 
 ## In short
 

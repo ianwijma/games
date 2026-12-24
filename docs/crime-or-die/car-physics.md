@@ -1,7 +1,7 @@
 # Crime or Die: cars with real weight (proof of concept)
 
 Cars lean on their springs, fly off ramps, are thrown over by a blast, and can end up on their roof. The state is
-**proof of concept**: the owner plays it first (2026-12-25).
+**proof of concept**: the owner still has to judge it (2026-12-25). It goes into the game with the ragdolls.
 
 The research behind it, with pictures and a yard to drive in, is on two private pages of the owner:
 [Cars with real weight](https://artifact.wijma.cloud/page/fg1j46lf) and
