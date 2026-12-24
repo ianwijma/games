@@ -1,7 +1,16 @@
-/** The one list of places, and the search in it. */
-import { describe, expect, test } from "vitest";
+/** The one list of places, the search in it, and where they are. */
+import { describe, expect, test, vi } from "vitest";
 import { clockOf } from "../designer/top";
-import { placesOf, search } from "./places";
+import { parkedIn } from "../draw/props";
+import { Rides } from "../draw/rides";
+import { defaults, makeCity } from "../map/index";
+import { Flow } from "../traffic/flow";
+import { farText, friendsOf, placesOf, search, spotOf, teleport } from "./places";
+import { Streets } from "./streets";
+import { testSpot } from "./testspot";
+import { World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const ALL = placesOf({ malls: [], hotels: [] });
 const found = (words: string) => search(ALL, words).flatMap((g) => g.places);
@@ -32,6 +41,72 @@ describe("the search in the list of places", () => {
     for (const g of search(ALL, "tram")) expect(g.places.length).toBeGreaterThan(0);
     expect(found("tram").map((p) => p.id)).toContain("stop-tram");
   });
+});
+
+describe("where they are", () => {
+  const city = makeCity(defaults());
+  const begin = testSpot(city);
+  const flow = new Flow(city);
+  const newcomer = () => new World(flow, begin.x, begin.y, parkedIn, undefined, Rides.of(city));
+
+  test("a place of the list is the closest one, beside a street, and teleport goes to the same", () => {
+    const world = newcomer();
+    const streets = new Streets(city);
+    Object.assign(world.hero, begin);
+    const all = placesOf(world)
+      .flatMap((g) => g.places)
+      .map((p) => ({ ...p, spot: spotOf(world, p.id) }));
+    const there = all.filter((p) => p.spot);
+    // A city does not have every kind of shop.
+    expect(there.length, `of ${all.length}`).toBeGreaterThan(all.length * 0.6);
+    for (const { id, name, spot } of there) {
+      const { x, y } = spot as { x: number; y: number };
+      // Planes stand far from any street. The last bit is over the field.
+      expect(streets.door(x, y)?.off, name).toBeLessThan(id === "airport" ? 600 : 260);
+    }
+    for (const { id, name, spot } of all) {
+      Object.assign(world.hero, begin);
+      const went = teleport(world, id);
+      expect(went, name).toBe(spot !== null);
+      // Who gets a buyer is put beside the mat, not on it.
+      if (!spot || id.startsWith("buyer-")) continue;
+      const far = Math.hypot(world.hero.x - spot.x, world.hero.y - spot.y);
+      // Teleport never goes to the shop you stand at already.
+      if (Math.hypot(spot.x - begin.x, spot.y - begin.y) > 30) expect(far, name).toBeLessThan(1);
+    }
+  });
+
+  test("the closest shop is the same one, however much of the city is worked out", () => {
+    const [explored, known] = [newcomer(), newcomer()];
+    expect(known.open.length).toBeGreaterThan(1000);
+    for (let n = 0; n < 40; n++) explored.explore(300);
+    expect(explored.open).toHaveLength(known.open.length);
+    const kinds = ALL.flatMap((g) => g.places).filter((p) => p.sort);
+    // A few of them: every one needs somebody who does not know the city yet.
+    for (const { id } of kinds.filter((_, i) => i % 24 === 0)) {
+      expect(newcomer().shopDoor(id), id).toEqual(known.shopDoor(id));
+      expect(explored.shopDoor(id), id).toEqual(known.shopDoor(id));
+    }
+  });
+
+  test("friends are in it too, with how far away they are now", () => {
+    const world = newcomer();
+    expect(friendsOf(world).places).toEqual([]);
+    const bo = { id: "b", name: "Bo", x: begin.x + 300, y: begin.y, h: 0, shop: 0, state: "walk" };
+    world.friends = [bo];
+    expect(friendsOf(world).places).toEqual([{ id: "friend-b", name: "Bo", sort: "300 m" }]);
+    expect(spotOf(world, "friend-b")).toEqual({ x: bo.x, y: bo.y, friend: "b" });
+    expect(teleport(world, "friend-b")).toBe(true);
+    expect(Math.hypot(world.hero.x - bo.x, world.hero.y - bo.y)).toBeLessThan(60);
+  });
+});
+
+test("how far it says it is", () => {
+  expect(farText(4)).toBe("0 m");
+  expect(farText(83)).toBe("80 m");
+  expect(farText(994)).toBe("990 m");
+  expect(farText(996)).toBe("1.0 km");
+  expect(farText(1234)).toBe("1.2 km");
 });
 
 test("the clock says whole minutes, and begins again at midnight", () => {

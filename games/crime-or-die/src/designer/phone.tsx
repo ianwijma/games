@@ -14,8 +14,8 @@ export interface App {
   news?: number;
   /** It needs room: on a wide screen the phone is on its side for it. */
   wide?: boolean;
-  /** What it shows. `close` puts the phone away. */
-  screen?: (close: () => void) => ReactNode;
+  /** What it shows. `close` puts the phone away, and `open` goes to another app. */
+  screen?: (close: () => void, open: (id: string) => void) => ReactNode;
   /** Instead of a screen: what it does at once. */
   act?: () => void;
 }
@@ -105,7 +105,7 @@ export function Phone({
           </div>
           {app ? (
             <div className="cod-app" key={app.id} data-app={app.id}>
-              {app.screen?.(close)}
+              {app.screen?.(close, setId)}
             </div>
           ) : (
             <ul className="cod-apps">
@@ -142,6 +142,7 @@ export const APP_ICONS = {
       d="M8.500 2.500 15.500 5l6-2.500v16.500l-6 2.500-7-2.500-6 2.500V5zm.8 3.200v11.200l5.400 1.900V7.600z"
     />
   ),
+  navigate: <path d="M22 2 1.500 10.300l9 3.200 3.200 9z" />,
   team: (
     <path d="M7.5 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm9 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 20v-4.5C2 13 4 11.500 7.500 11.500c1.800 0 3.400.500 4.500 1.400 1.100-.900 2.700-1.400 4.500-1.400 3.500 0 5.500 1.500 5.500 4V20z" />
   ),

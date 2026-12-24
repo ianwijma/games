@@ -39,7 +39,7 @@ import {
   painOfBlast,
 } from "./health";
 import { APART } from "./height";
-import { Indoors } from "./indoors";
+import { type Before, Indoors } from "./indoors";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
@@ -530,23 +530,32 @@ export class World extends Indoors implements Guest {
 
   // --- Straight to a place, to try it ---
 
-  /** Puts them on the airport, beside the stand where a plane leaves or lands next. */
-  visitAirport(): boolean {
+  /** Puts them on the pavement that is the closest to a spot. */
+  visitPavement(x: number, y: number): boolean {
+    this.send({ ...this.town.ground.pavement(x, y), h: 0, z: 0 });
+    return true;
+  }
+  /** On the closest airport, beside the stand where a plane leaves or lands next. */
+  airportSpot(): Before | null {
     const { x, y } = this.hero;
     const far = (f: { ax: number; ay: number }) => Math.hypot(f.ax - x, f.ay - y);
     const { islands } = this.flow.city;
     const [field] = islands.flatMap((i) => i.airfields).sort((a, b) => far(a) - far(b));
     const gate = field?.gates[0];
-    if (!field || !gate) return false;
+    if (!field || !gate) return null;
     const [back, aside] = field.small ? [4, 9] : [16, 25];
-    this.send({
+    return {
       x: gate.x - gate.dx * back - gate.dy * aside,
       y: gate.y - gate.dy * back + gate.dx * aside,
       dx: gate.dy,
       dy: -gate.dx,
-      h: 0,
-    });
-    return true;
+    };
+  }
+  /** Puts them there. */
+  visitAirport(): boolean {
+    const to = this.airportSpot();
+    if (to) this.send({ ...to, h: 0 });
+    return to !== null;
   }
   /** Puts them in a car at the foot of the closest way up to a highway on legs. */
   visitHighway(): boolean {
@@ -575,13 +584,18 @@ export class World extends Indoors implements Guest {
     this.send({ x: foot.x, y: foot.y, dx, dy, car, h: 0, z: 0 });
     return true;
   }
-  /** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
-  visitDealer(what: Dealer): boolean {
+  /** The mat of the closest buyer of a kind, more than `beyond` metres away. */
+  closestDealer(what: Dealer, beyond = -1): Pad | null {
     const { hero } = this;
     const far = (p: Pad) => Math.hypot(p.x - hero.x, p.y - hero.y);
     const [pad] = this.dealers.all
-      .filter((p) => p.what === what && far(p) > 25)
+      .filter((p) => p.what === what && far(p) > beyond)
       .sort((p, q) => far(p) - far(q));
+    return pad ?? null;
+  }
+  /** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
+  visitDealer(what: Dealer): boolean {
+    const pad = this.closestDealer(what, 25);
     if (!pad) return false;
     this.send({ x: pad.x - pad.dx * 9, y: pad.y - pad.dy * 9, dx: pad.dx, dy: pad.dy });
     return true;

@@ -3,7 +3,7 @@
  * street you stand in up to all islands at once. With the lines of trams and trains, names, and everybody who plays.
  */
 import type { City, Label } from "../map/index";
-import { arrowOn, type Mark, markOn } from "./minimap";
+import { arrowOn, type Mark, markOn, wayOn } from "./minimap";
 import type { Squares } from "./squares";
 import { drawTransit } from "./transit-map";
 
@@ -15,7 +15,11 @@ const ROOM = 6;
 export interface Pin extends Mark {
   /** What stands beside it. */
   name?: string;
+  /** Which friend it is. */
+  friend?: string;
 }
+/** Pixels from a pin to a finger that still points at it. */
+const FINGER = 24;
 
 export class BigMap {
   readonly camera = { x: 0, y: 0, height: 900 };
@@ -73,6 +77,16 @@ export class BigMap {
     const k = size[1] / camera.height;
     return [size[0] / 2 + (x - camera.x) * k, size[1] / 2 + (y - camera.y) * k];
   }
+  /** The pin somebody points at. */
+  pinAt(px: number, py: number, pins: readonly Pin[]): Pin | null {
+    let [best, least] = [null as Pin | null, FINGER];
+    for (const p of pins) {
+      const [x, y] = this.toScreen(p.x, p.y);
+      const far = Math.hypot(x - px, y - py);
+      if (far < least) [best, least] = [p, far];
+    }
+    return best;
+  }
 
   /**
    * One picture. `wide` and `high` are what it takes on the page, and `dense` how many pixels of the canvas are one of
@@ -85,6 +99,8 @@ export class BigMap {
     me: { x: number; y: number; dir: number },
     pins: readonly Pin[],
     lines: boolean,
+    /** Where to go, as x and y in pairs. */
+    way: readonly number[] = [],
   ): boolean {
     this.size = [wide, high];
     this.stay();
@@ -97,6 +113,7 @@ export class BigMap {
     c.setTransform(dense, 0, 0, dense, 0, 0);
     const to = (x: number, y: number) => this.toScreen(x, y);
     if (lines) drawTransit(c, this.lines, to, camera.height);
+    wayOn(c, way, to, 5);
     // No name lies over whoever plays here.
     const [mx, my] = to(me.x, me.y);
     const taken: [number, number, number, number][] = [[mx - 11, my - 11, mx + 11, my + 11]];

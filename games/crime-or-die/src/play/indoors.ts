@@ -4,7 +4,7 @@
  */
 import { STEP } from "../drive/car";
 import type { Rgb } from "../drive/vehicles";
-import { ZONE_LABELS } from "../map/index";
+import { type House, ZONE_LABELS } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
@@ -358,14 +358,19 @@ export abstract class Indoors {
     this.inside = null;
     Object.assign(this.hero, { v: 0, car: null, ...to });
   }
-  /** Puts them before the front door of a mall or hotel. */
-  visitMall(key: string): boolean {
+  /** Before the front door of a mall or hotel, with your face to it. */
+  mallDoor(key: string): Before | null {
     const unit = this.towers.find((u) => u.key === key);
     const door = unit && roomOf(unit).halls?.exits[0];
-    if (!unit || !door) return false;
+    if (!unit || !door) return null;
     const [x, y] = onMapOf(unit, door.a, door.b - 4);
-    this.send({ x, y, dx: -unit.uy, dy: unit.ux });
-    return true;
+    return { x, y, dx: -unit.uy, dy: unit.ux };
+  }
+  /** Puts them there. */
+  visitMall(key: string): boolean {
+    const to = this.mallDoor(key);
+    if (to) this.send(to);
+    return to !== null;
   }
 
   /** Every shop of the city, worked out when somebody asks for the first time. */
@@ -375,31 +380,83 @@ export abstract class Indoors {
     this.everyShop ??= [...finder.everyHouse()].flatMap((h) => unitsOf(city, h));
     return this.everyShop;
   }
+  /** Houses whose shops nobody worked out yet. */
+  private unexplored: House[] | null = null;
+  /**
+   * Works out the shops of so many houses more. All at once takes seconds on a phone, so whoever shows the world asks
+   * for a few every time, long before somebody looks for a shop at the other end of the city.
+   */
+  explore(houses: number) {
+    if (this.everyShop) return;
+    const { finder, city } = this.flow;
+    this.unexplored ??= [...finder.everyHouse()];
+    for (const h of this.unexplored.splice(-houses)) unitsOf(city, h);
+    if (this.unexplored.length === 0) this.everyShop = this.open;
+  }
+  /** The closest shop of a kind. `beyond`: not the one they stand at. */
+  private closestShop(kind: string, beyond: boolean): Unit | null {
+    const { x, y } = this.hero;
+    const { finder, city } = this.flow;
+    const here = beyond ? this.inside?.unit : null;
+    let [best, least] = [null as Unit | null, Infinity];
+    const look = (units: readonly Unit[]) => {
+      for (const u of units) {
+        if (u.kind.id !== kind || u === here) continue;
+        const far = doorTo(u, x, y);
+        if (far < least && !(beyond && far <= 6)) [best, least] = [u, far];
+      }
+    };
+    // Further and further away. What is out of reach is never closer than what is in it.
+    for (const reach of this.everyShop ? [] : [150, 300, 500, 750, 1100]) {
+      for (const h of finder.housesIn(x - reach, y - reach, x + reach, y + reach)) {
+        look(unitsOf(city, h));
+      }
+      if (least <= reach) return best;
+    }
+    look(this.open);
+    return best;
+  }
+  /** Before the door of the closest shop of a kind. */
+  shopDoor(kind: string): Before | null {
+    const unit = this.closestShop(kind, false);
+    return unit && beforeDoor(unit);
+  }
   /** Puts them before the door of the closest shop of a kind. Again gives the next one. */
   visit(kind: string): Unit | null {
-    const { hero } = this;
-    const here = this.inside?.unit;
-    const [unit] = this.open
-      .filter((u) => u.kind.id === kind && u !== here && doorTo(u, hero.x, hero.y) > 6)
-      .sort((a, b) => doorTo(a, hero.x, hero.y) - doorTo(b, hero.x, hero.y));
-    if (!unit) return null;
-    const { door } = doorOf(unit.kind, unit.wide, unit.seed);
-    this.send({
-      x: unit.x + door * unit.ux + 2 * unit.uy,
-      y: unit.y + door * unit.uy - 2 * unit.ux,
-      dx: -unit.uy,
-      dy: unit.ux,
-    });
+    const unit = this.closestShop(kind, true);
+    if (unit) this.send(beforeDoor(unit));
     return unit;
   }
-  /** Puts them before the closest cart of a kind. */
-  visitCart(id: string): boolean {
+  /** Before the closest cart of a kind. */
+  cartSpot(id: string): Before | null {
     const c = this.flow.carts.closest(id, this.hero.x, this.hero.y);
-    if (!c) return false;
+    if (!c) return null;
     const off = cartSize(c.vendor)[1] / 2 + 0.9;
-    this.send({ x: c.x - c.dy * off, y: c.y + c.dx * off, dx: c.dy, dy: -c.dx });
-    return true;
+    return { x: c.x - c.dy * off, y: c.y + c.dx * off, dx: c.dy, dy: -c.dx };
   }
+  /** Puts them there. */
+  visitCart(id: string): boolean {
+    const to = this.cartSpot(id);
+    if (to) this.send(to);
+    return to !== null;
+  }
+}
+
+/** Where somebody stands who wants to go in or buy something, and which way they look then. */
+export interface Before {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+function beforeDoor(unit: Unit): Before {
+  const { door } = doorOf(unit.kind, unit.wide, unit.seed);
+  return {
+    x: unit.x + door * unit.ux + 2 * unit.uy,
+    y: unit.y + door * unit.uy - 2 * unit.ux,
+    dx: -unit.uy,
+    dy: unit.ux,
+  };
 }
 
 /** Metres from a spot to the front of a shop. */

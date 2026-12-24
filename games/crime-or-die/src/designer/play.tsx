@@ -22,6 +22,7 @@ import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
 import { CityMap } from "./citymap";
 import { HitButton, type Strike } from "./hit";
+import { Navigate, useGuide } from "./navigate";
 import { APP_ICONS, type App, Phone } from "./phone";
 import { clockOf, Top } from "./top";
 import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
@@ -51,6 +52,12 @@ const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "
 };
 /** The keys to get in, get out, get on, and help somebody up. */
 const USE = new Set(["KeyE", "Enter"]);
+/** The keys that take out the phone, and with which app. */
+const OPENS: Partial<Record<string, "apps" | "map" | "navigate">> = {
+  Tab: "apps",
+  KeyM: "map",
+  KeyN: "navigate",
+};
 /** Milliseconds they go on looking at the mouse after a blow. */
 const LOOKS = 500;
 /** Pixels: nothing happens below the first, and the second is as far as it goes. */
@@ -162,7 +169,7 @@ export function Play({
 }) {
   const [seen, setSeen] = useState<Seen | null>(null);
   /** The phone is out, with this app open or the list of all of them. The keys are for the phone then. */
-  const [phone, setPhone] = useState<"apps" | "map" | null>(null);
+  const [phone, setPhone] = useState<"apps" | "map" | "navigate" | null>(null);
   const busy = useRef(false);
   busy.current = phone !== null;
   const putAway = useCallback(() => setPhone(null), []);
@@ -296,9 +303,9 @@ export function Play({
         else world.fight.take(Number(number) - 1);
       } else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
       else if (e.key === "-") view.zoomBy(1 / 0.85);
-      else if (e.code === "Tab" || e.code === "KeyM" || (e.code === "Escape" && !onStop)) {
+      else if (OPENS[e.code] || (e.code === "Escape" && !onStop)) {
         away();
-        setPhone(e.code === "KeyM" ? "map" : "apps");
+        setPhone(OPENS[e.code] ?? "apps");
       } else if (e.code === "Escape") onStop?.();
       else return;
       setFingers(false);
@@ -394,12 +401,20 @@ export function Play({
   // The minimap and the big map draw on the same squares of the city.
   const city = world?.flow.city;
   const squares = useMemo(() => (city ? new Squares(city) : null), [city]);
+  const { guide, going } = useGuide(world);
   const all: App[] = [];
-  if (world && squares) {
-    all.push({
-      ...{ id: "map", name: "Map", colour: "#f0c33c", icon: APP_ICONS.map, wide: true },
-      screen: () => <CityMap world={world} squares={squares} />,
-    });
+  if (world && squares && guide) {
+    const own = { world, guide, going };
+    all.push(
+      {
+        ...{ id: "map", name: "Map", colour: "#f0c33c", icon: APP_ICONS.map, wide: true },
+        screen: () => <CityMap {...own} squares={squares} />,
+      },
+      {
+        ...{ id: "navigate", name: "Navigate", colour: "#ff5cc8", icon: APP_ICONS.navigate },
+        screen: (close, open) => <Navigate {...own} close={close} openMap={() => open("map")} />,
+      },
+    );
   }
   all.push(...apps);
   const news = all.reduce((sum, a) => sum + (a.news ?? 0), 0);
@@ -503,15 +518,18 @@ export function Play({
           health={vitals && <HealthBar v={vitals} />}
           line={lineOf(seen, fingers)}
           news={news}
+          guide={guide}
+          going={going}
           open={() => setPhone("apps")}
           openMap={() => setPhone("map")}
+          openGuide={() => setPhone("navigate")}
           keys={!fingers}
         />
       )}
       {phone && (
         <Phone
           apps={all}
-          first={phone === "map" ? "map" : null}
+          first={phone === "apps" ? null : phone}
           clock={clockOf(seen?.hour ?? 0)}
           close={putAway}
         />

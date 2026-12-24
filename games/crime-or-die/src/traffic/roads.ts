@@ -177,7 +177,7 @@ function postsOf(city: City): Post[] {
 }
 
 /** All islands and the bridges between them as one network, with half the width per piece. */
-function wholeNetwork(city: City): { net: Network; halves: Float32Array } {
+export function wholeNetwork(city: City): { net: Network; halves: Float32Array } {
   const nodes: number[] = [];
   const edges: number[] = [];
   const halves: number[] = [];

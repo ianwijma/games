@@ -3,13 +3,15 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
-import { drawMinimap, type Mark } from "../draw/minimap";
+import { drawMinimap, type Mark, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
+import type { Guide } from "../play/guide";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
-import { News } from "./phone";
+import { type Going, goingText } from "./navigate";
+import { APP_ICONS, News } from "./phone";
 
 /** Metres from left to right on the minimap, on foot and in a fast car. */
 const [CLOSE, WIDE] = [230, 520];
@@ -24,8 +26,16 @@ const LIGHTS = [0, 1, 2, 3, 4];
 const markOf = ({ x, y, colour, state }: Other): Mark =>
   state === "down" ? { x, y, colour: [255, 84, 76], kind: "cross" } : { x, y, colour, kind: "dot" };
 
-/** Streets, water and friends round whoever plays. It draws itself, apart from the rest of the controls. */
-const Minimap = memo(function Minimap({ world, squares }: { world: World; squares: Squares }) {
+/** Streets, water, friends and the way to go. It draws itself, apart from the rest of the controls. */
+const Minimap = memo(function Minimap({
+  world,
+  squares,
+  guide,
+}: {
+  world: World;
+  squares: Squares;
+  guide: Guide | null;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = canvas.current?.getContext("2d");
@@ -38,13 +48,16 @@ const Minimap = memo(function Minimap({ world, squares }: { world: World; square
       const goal = CLOSE + (WIDE - CLOSE) * Math.min(1, (car ? 8 + speedOf(car) : 0) / 32);
       metres += (goal - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
-      const marks = (world.friends as Other[]).map(markOf);
-      drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks);
+      const to = guide?.goal;
+      const marks: Mark[] = to ? [{ x: to.x, y: to.y, colour: WAY, kind: "goal" }] : [];
+      // Friends on top: one of them can be the goal.
+      marks.push(...(world.friends as Other[]).map(markOf));
+      drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way);
     };
     draw();
     const timer = setInterval(draw, EVERY);
     return () => clearInterval(timer);
-  }, [world, squares]);
+  }, [world, squares, guide]);
   return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
 });
 
@@ -65,8 +78,11 @@ export function Top({
   health,
   line,
   news,
+  guide,
+  going,
   open,
   openMap,
+  openGuide,
   keys,
 }: {
   world: World;
@@ -79,9 +95,13 @@ export function Top({
   line: { title: string; about: string; whole: number | null } | null;
   /** How many new things there are on the phone. It shakes for every one that comes in. */
   news: number;
-  /** Takes the phone out of their pocket, and that with the map on it. */
+  /** Where the phone leads them, and what there is to say about it. */
+  guide: Guide | null;
+  going: Going | null;
+  /** Takes the phone out of their pocket, and that with the map or with Navigate on it. */
   open: () => void;
   openMap: () => void;
+  openGuide: () => void;
   keys: boolean;
 }) {
   const clock = clockOf(hour);
@@ -115,7 +135,7 @@ export function Top({
           aria-label="Map of the streets around you. Opens the big map"
           onClick={openMap}
         >
-          <Minimap world={world} squares={squares} />
+          <Minimap world={world} squares={squares} guide={guide} />
           {keys && <kbd>M</kbd>}
         </button>
         <button
@@ -139,6 +159,23 @@ export function Top({
             </svg>
           ))}
         </div>
+        {going && (
+          <button
+            type="button"
+            className="cod-going"
+            data-end={going.end ?? undefined}
+            aria-label={`${going.name}: ${goingText(going)}. Opens Navigate`}
+            onClick={openGuide}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {APP_ICONS.navigate}
+            </svg>
+            <span>
+              <b>{goingText(going)}</b>
+              <small>{going.name}</small>
+            </span>
+          </button>
+        )}
       </div>
     </header>
   );

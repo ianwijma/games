@@ -3,12 +3,13 @@
  * not even have the code: see `CHEATS` in `play.tsx` and `scripts/check-test-tools.mjs`.
  */
 import { useTestTools } from "@games/react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ARMS } from "../play/arms";
 import { FULL } from "../play/health";
-import { placesOf, search, teleport } from "../play/places";
+import { teleport } from "../play/places";
 import type { World } from "../play/world";
 import { CARS, HOURS, SKIES } from "../tools/lists";
+import { PlaceList } from "./placelist";
 
 /** What everybody notices. The owner's device does it, and says in the chat who asked: see `tools/host.ts`. */
 const PICKS = [
@@ -42,13 +43,9 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
 ];
 
 export function Cheats({ world, close }: { world: World; close: () => void }) {
-  const [words, setWords] = useState("");
   const [done, setDone] = useState<string | null>(null);
   // Only in a room. On the map page there is no owner's device to ask.
   const tools = useTestTools();
-  // Which hotel is the closest does not change while they look at their phone.
-  const all = useMemo(() => placesOf(world), [world]);
-  const found = useMemo(() => search(all, words), [all, words]);
   return (
     <>
       <div className="cod-gifts">
@@ -103,35 +100,13 @@ export function Cheats({ world, close }: { world: World; close: () => void }) {
         {done ? `${done}: done` : "Cheats are only in test versions"}
       </p>
       <h3>Teleport</h3>
-      <input
-        type="search"
-        aria-label="Search a place"
-        placeholder="Search: gun, burger, hotel"
-        autoComplete="off"
-        value={words}
-        onChange={(e) => setWords(e.target.value)}
+      <PlaceList
+        world={world}
+        pick={(p) => {
+          if (teleport(world, p.id)) close();
+          else setDone(`${p.name} is not in this city`);
+        }}
       />
-      <div className="cod-places">
-        {found.map(({ name, places }) => (
-          <section key={name} aria-label={name}>
-            <h4>{name}</h4>
-            {places.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => {
-                  if (teleport(world, p.id)) close();
-                  else setDone(`${p.name} is not in this city`);
-                }}
-              >
-                <b>{p.name}</b>
-                {p.sort && <small>{p.sort}</small>}
-              </button>
-            ))}
-          </section>
-        ))}
-        {found.length === 0 && <p>Nothing here is called that.</p>}
-      </div>
     </>
   );
 }

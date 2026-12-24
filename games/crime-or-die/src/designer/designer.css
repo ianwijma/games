@@ -844,6 +844,50 @@ body:has(.cod-play) * {
   stroke: #6f6b8a;
   stroke-width: 1.6;
 }
+/* Where the phone leads them. As wide as what is above it, whatever the place is called. */
+.cod-designer .cod-play .cod-going {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  align-items: center;
+  width: 0;
+  min-width: 100%;
+  min-height: 44px;
+  padding: 3px 9px;
+  border: 2px solid #ff5cc8;
+  border-radius: 9px;
+  background: rgb(38 32 54 / 0.92);
+  text-align: left;
+}
+.cod-going svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: #ff5cc8;
+}
+.cod-going span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+.cod-going b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-going small {
+  overflow: hidden;
+  color: #e6dcf2;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-designer .cod-play .cod-going[data-end="there"] {
+  border-color: #6fbf52;
+}
+.cod-going[data-end="there"] svg {
+  fill: #6fbf52;
+}
 /* The phone, in the middle of the screen. The city goes on behind it. */
 .cod-phone-back {
   position: fixed;
@@ -1034,6 +1078,71 @@ body:has(.cod-play) * {
 .cod-designer .cod-play .cod-citymap-keys button[aria-pressed="true"] {
   border-color: #ffd34d;
   color: #ffd76a;
+}
+/* What they pointed at, or where they go. Beside the keys, however long the name is. */
+.cod-citymap-goal {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: calc(100% - 86px);
+  padding: 6px 6px 6px 12px;
+  border: 2px solid #5d5a78;
+  border-radius: 10px;
+  background: rgb(38 32 54 / 0.94);
+}
+.cod-citymap-goal:has(button) {
+  border-color: #ff5cc8;
+}
+.cod-citymap-goal > small {
+  padding: 2px 6px 2px 0;
+}
+.cod-citymap-goal p {
+  display: grid;
+  min-width: 0;
+}
+.cod-citymap-goal p > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-citymap-goal small {
+  color: #e6dcf2;
+  font-size: 13px;
+}
+.cod-designer .cod-play .cod-citymap-goal button {
+  flex: none;
+  min-width: 44px;
+  padding: 0 10px;
+}
+/* Where Navigate leads them now, and how to stop it. */
+.cod-under-way {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 10px 10px 14px;
+  border: 2px solid #ff5cc8;
+  border-radius: 10px;
+  background: #2b2139;
+}
+.cod-under-way p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.cod-under-way b {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.cod-under-way small {
+  color: var(--soft);
+  font-size: 13px;
+}
+.cod-designer .cod-play .cod-pick-spot {
+  flex: none;
 }
 /* The phone says already what this is. */
 .cod-app[data-app="chat"] h2 {

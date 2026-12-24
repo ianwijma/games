@@ -7,13 +7,15 @@ export interface Mark {
   x: number;
   y: number;
   colour: Colour;
-  /** A dot for a player, a cross for who needs help, and a ring for a place. */
-  kind: "dot" | "cross" | "ring";
+  /** A dot for a player, a cross for who needs help, a ring for a place, and a pin for where you want to be. */
+  kind: "dot" | "cross" | "ring" | "goal";
 }
+/** The way there and the pin at its end. No street, water or line of a tram has this colour. */
+export const WAY: Colour = [255, 92, 200];
 
 /**
  * One picture on a canvas of `wide` by `high` pixels. `metres`: how many of them fit from left to right. `at`: who
- * plays, in the middle.
+ * plays, in the middle. `way`: where to go, as x and y in pairs.
  */
 export function drawMinimap(
   c: CanvasRenderingContext2D,
@@ -22,13 +24,36 @@ export function drawMinimap(
   at: { x: number; y: number; dir: number },
   metres: number,
   marks: readonly Mark[],
+  way: readonly number[] = [],
 ) {
   const k = wide / metres;
   const [left, top] = [at.x - metres / 2, at.y - high / k / 2];
   c.imageSmoothingEnabled = false;
   squares.paint(c, [wide, high], left, top, k);
+  wayOn(c, way, (x, y) => [(x - left) * k, (y - top) * k], 3);
   for (const m of marks) markOn(c, wide, high, (m.x - left) * k, (m.y - top) * k, m);
   arrowOn(c, wide / 2, high / 2, at.dir, 1);
+}
+
+/** The way to go, `thick` pixels wide, with a dark edge. */
+export function wayOn(
+  c: CanvasRenderingContext2D,
+  way: readonly number[],
+  to: (x: number, y: number) => readonly [number, number],
+  thick: number,
+) {
+  if (way.length < 4) return;
+  c.beginPath();
+  for (let i = 0; i + 1 < way.length; i += 2) {
+    const [x, y] = to(way[i] as number, way[i + 1] as number);
+    if (i === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  [c.lineJoin, c.lineCap] = ["round", "round"];
+  [c.strokeStyle, c.lineWidth] = ["#17101f", thick + 2.4];
+  c.stroke();
+  [c.strokeStyle, c.lineWidth] = [`rgb(${WAY.join(" ")})`, thick];
+  c.stroke();
 }
 
 /** A mark at a spot of a canvas, or at its edge when that spot is off it. */
@@ -54,12 +79,30 @@ export function markOn(
     c.fillRect(x - 2, y - 5, 4, 10);
     return;
   }
-  const round = (r: number, paint: string) => {
+  const round = (r: number, paint: string, up = 0) => {
     c.beginPath();
-    c.arc(x, y, r, 0, 7);
+    c.arc(x, y - up, r, 0, 7);
     c.fillStyle = paint;
     c.fill();
   };
+  if (kind === "goal") {
+    // Its point is on the spot itself. At the top edge there is no room for that, so then it hangs lower.
+    const up = Math.min(9, y - 7);
+    for (const [r, paint] of [
+      [6.4, "#17101f"],
+      [4.8, own],
+    ] as const) {
+      c.beginPath();
+      c.moveTo(x - r * 0.8, y - up + r * 0.6);
+      c.lineTo(x, y - up + r * 1.9);
+      c.lineTo(x + r * 0.8, y - up + r * 0.6);
+      c.fillStyle = paint;
+      c.fill();
+      round(r, paint, up);
+    }
+    round(2, "#17101f", up);
+    return;
+  }
   round(5, "#17101f");
   round(3.6, own);
   if (kind === "ring") round(1.6, "#17101f");

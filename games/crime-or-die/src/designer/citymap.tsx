@@ -1,31 +1,56 @@
 /**
  * The map on the phone (feedback 134): drag, scroll or pinch as on the page of the map maker, from the street you stand
- * in up to the whole city. It stays with you until you drag it away.
+ * in up to the whole city. It stays with you until you drag it away. Tap a spot, a friend or a hospital to go there.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
+import { WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
+import type { Goal, Guide } from "../play/guide";
+import { farText } from "../play/places";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { attachHands, zoomAt } from "./hands";
+import type { Going } from "./navigate";
 
 /** Metres from top to bottom when it opens, and the closest it goes. */
 const [BEGIN, NEAREST] = [700, 90];
 /** Milliseconds between two pictures when nobody touches it: friends move on. */
 const IDLE = 100;
 
-const pinOf = ({ x, y, name, colour, state }: Other): Pin =>
+const pinOf = ({ id, x, y, name, colour, state }: Other): Pin =>
   state === "down"
-    ? { x, y, name, colour: [255, 84, 76], kind: "cross" }
-    : { x, y, name, colour, kind: "dot" };
+    ? { x, y, name, friend: id, colour: [255, 84, 76], kind: "cross" }
+    : { x, y, name, friend: id, colour, kind: "dot" };
 /** Where the hospitals are: that is where you wake up. */
 const hospitalsOf = (world: World): Pin[] =>
   world.flow.city.islands
     .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
     .map(({ x, y }) => ({ x, y, colour: [255, 255, 255], kind: "ring", name: "Hospital" }));
 
-export function CityMap({ world, squares }: { world: World; squares: Squares }) {
+/** What they pointed at, and where: a friend moves on. */
+const whereIs = (world: World, { friend, x, y }: Goal): { x: number; y: number } =>
+  world.friends.find((f) => f.id === friend) ?? { x, y };
+
+export function CityMap({
+  world,
+  squares,
+  guide,
+  going,
+}: {
+  world: World;
+  squares: Squares;
+  guide: Guide;
+  going: Going | null;
+}) {
+  /** What they pointed at last. */
+  const [picked, setPicked] = useState<Goal | null>(null);
+  const pick = useRef<Goal | null>(null);
+  const choose = useCallback((goal: Goal | null) => {
+    pick.current = goal;
+    setPicked(goal);
+  }, []);
   const canvas = useRef<HTMLCanvasElement>(null);
   const map = useRef<BigMap | null>(null);
   /** It stays with whoever plays. Also what the button says, so that is state. */
@@ -47,6 +72,7 @@ export function CityMap({ world, squares }: { world: World; squares: Squares }) 
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
     const fixed = hospitalsOf(world);
+    let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {
       next = requestAnimationFrame(loop);
@@ -63,9 +89,12 @@ export function CityMap({ world, squares }: { world: World; squares: Squares }) 
       if (follow.current) Object.assign(big.camera, { x, y });
       // From far away the hospitals would only be in the way.
       const near = big.camera.height < 3000 ? fixed : [];
-      const pins = [...near, ...(world.friends as Other[]).map(pinOf)];
+      pins = [...near, ...(world.friends as Other[]).map(pinOf)];
+      const goal = pick.current ?? guide.goal;
+      const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
       // While squares are missing it goes on at once.
-      soon = big.draw(c, [wide, high], dense, { x, y, dir }, pins, rails.current);
+      const [me, all] = [{ x, y, dir }, [...pins, ...flag]];
+      soon = big.draw(c, [wide, high], dense, me, all, rails.current, guide.way);
     };
     next = requestAnimationFrame(loop);
     const moved = () => {
@@ -92,7 +121,12 @@ export function CityMap({ world, squares }: { world: World; squares: Squares }) 
         if (follow.current && fingers > 0 && far > 0.02) turn(false);
         moved();
       },
-      () => {},
+      (px, py) => {
+        const pin = big.pinAt(px, py, pins);
+        const [x, y] = pin ? [pin.x, pin.y] : big.toMap(px, py);
+        const name = pin?.name ?? "Your spot";
+        choose({ name, x, y, ...(pin?.friend === undefined ? {} : { friend: pin.friend }) });
+      },
       () => {
         at = { x: big.camera.x, y: big.camera.y };
         // Not from a finger, so it was an arrow key.
@@ -108,12 +142,16 @@ export function CityMap({ world, squares }: { world: World; squares: Squares }) 
       el.removeEventListener("pointercancel", up);
       map.current = null;
     };
-  }, [world, squares, turn]);
+  }, [world, squares, guide, turn, choose]);
 
   const zoom = (factor: number) => {
     const [big, el] = [map.current, canvas.current];
     if (big && el) zoomAt(big, factor, el.clientWidth / 2, el.clientHeight / 2);
   };
+  const spot = picked && whereIs(world, picked);
+  const area = spot && !picked.friend ? world.flow.finder.areaAt(spot.x, spot.y)?.name : null;
+  const straight = spot && Math.hypot(spot.x - world.hero.x, spot.y - world.hero.y);
+  const under = going && !going.end;
   return (
     <div className="cod-citymap">
       <canvas
@@ -121,8 +159,42 @@ export function CityMap({ world, squares }: { world: World; squares: Squares }) 
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys and + and - move it, as on the map page
         tabIndex={0}
         role="img"
-        aria-label="Map of the city. Drag to move, scroll or pinch to zoom."
+        aria-label="Map of the city. Drag to move, scroll or pinch to zoom, tap a spot to go there."
       />
+      <div className="cod-citymap-goal">
+        {picked && straight !== null ? (
+          <>
+            <p>
+              <b>{picked.name}</b>
+              <small>{area ? `${area}, ${farText(straight)}` : farText(straight)}</small>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                guide.go({ ...picked, ...spot });
+                choose(null);
+              }}
+            >
+              Go here
+            </button>
+            <button type="button" aria-label="Forget this spot" onClick={() => choose(null)}>
+              ✕
+            </button>
+          </>
+        ) : under ? (
+          <>
+            <p>
+              <b>{going.name}</b>
+              <small>{going.far} to go</small>
+            </p>
+            <button type="button" onClick={() => guide.stop()}>
+              Stop
+            </button>
+          </>
+        ) : (
+          <small>Tap a spot to go there</small>
+        )}
+      </div>
       <div className="cod-citymap-keys">
         <button type="button" aria-label="Closer" onClick={() => zoom(0.6)}>
           +
