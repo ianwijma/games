@@ -5,7 +5,7 @@
  */
 import { hang } from "../drive/car";
 import { HITCH } from "../drive/vehicles";
-import { type City, hashText } from "../map/index";
+import { type City, hashText, heightAt } from "../map/index";
 import type { Pad } from "../play/dealers";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import { type Guest, type Hero, type Loose, lastsFor, standing, Town } from "../play/town";
@@ -28,10 +28,12 @@ import {
   type Near,
   type NearBody,
   type NearCar,
+  type NearCrane,
   type NearWalker,
   type Pose,
   packControls,
   type Report,
+  type Rig,
   type TownEvent,
 } from "./wire";
 
@@ -41,6 +43,10 @@ const [OWN, BLEND] = [0.45, 0.4];
 const PATIENCE = 2;
 /** Seconds between two reports about pushing the same car. */
 const PUSH = 0.1;
+/** Seconds that what they let go of from high up falls by itself here. */
+const FALLS = 2.2;
+/** How many messages in a row say that something is not on their hook, before that is true. 15 a second. */
+const DOUBTS = 30;
 /** Metres round the screen where traffic lights are known. */
 const LIGHTS = 90;
 
@@ -160,7 +166,11 @@ interface Followed {
   /** When the last report about pushing it went out. */
   pushed: number;
   made: number;
+  /** On somebody's hook or forks, or in the hands of a buyer. */
+  held: boolean;
 }
+/** A crane that another player works, at the moments that were heard. */
+type CraneTrack = Track<Sample & NearCrane>;
 /** Whoever drives a car that is not the player's. */
 const STRANGER: Guest = {
   hero: { x: 0, y: 0 } as Hero,
@@ -179,7 +189,6 @@ export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
   declare readonly flow: MirrorFlow;
-  override readonly follows = true;
   private readonly cars = new Map<Loose, Followed>();
   private readonly byId = new Map<number, Loose>();
   private readonly puppets = new Map<number, Puppet>();
@@ -254,14 +263,17 @@ export class Mirror extends Town {
   /** Where the player is and what they did, for the owner's device. */
   controls(see: [number, number]): Controls {
     const { me } = this;
-    if (!me) return { p: null, w: null, see, n: this.first, r: [...this.reports] };
+    if (!me) return { p: null, w: null, k: null, see, n: this.first, r: [...this.reports] };
     const { hero, inside } = me;
     const { car } = hero;
     const state = poseOf(me);
+    const level = me.travels?.level;
+    const { terrain } = this.flow.city;
     const pose: Pose = {
       x: hero.x,
       y: hero.y,
-      h: hero.h,
+      // On a platform or a train: how high that lies above the street, or below it.
+      h: level ? level.high - heightAt(terrain, hero.x, hero.y) : hero.h,
       z: hero.z + me.above,
       dir: Math.atan2(hero.dy, hero.dx),
       v: hero.v,
@@ -290,7 +302,25 @@ export class Mirror extends Town {
     };
     // As long as it is not known which town listens, the numbers can be wrong. Then they wait here.
     const r = this.fresh ? [] : this.reports;
-    return packControls({ p: pose, w: wheels, see, n: this.first, r });
+    return packControls({ p: pose, w: wheels, k: this.rig(me), see, n: this.first, r });
+  }
+  /** The crane they work, and what they lifted. */
+  private rig({ machines }: World): Rig | null {
+    const { run, holds } = machines;
+    if (!run && !holds) return null;
+    const load = holds && {
+      ref: this.refTo(holds),
+      x: holds.x,
+      y: holds.y,
+      h: holds.h,
+      dir: holds.dir % (Math.PI * 200),
+      vx: holds.vx,
+      vy: holds.vy,
+    };
+    if (!run) return { crane: "", turn: 0, out: 0, high: 0, x: 0, y: 0, load };
+    const [x, y] = machines.spot();
+    const { turn, out, high } = run.hook;
+    return { crane: run.machine.key, turn: turn % (Math.PI * 200), out, high, x, y, load };
   }
 
   // --- What comes in ---
@@ -344,9 +374,60 @@ export class Mirror extends Town {
       this.byId.set(near.car, own);
     }
     for (const c of near.cars) this.car(t, c);
+    this.lifted(t, near);
     this.hangers(near.trailers);
     this.burning(near.fires);
     this.whose(near);
+  }
+
+  /** The cranes of the others, and for how many messages the town disagreed about what hangs on theirs. */
+  private readonly cranes = new Map<string, CraneTrack>();
+  private doubts = 0;
+  private lifted(t: number, near: Near) {
+    const { machines } = this.me ?? {};
+    for (const c of near.cranes) {
+      if (c.mine) continue;
+      // Somebody else was in it first.
+      if (machines?.run?.machine.key === c.key) machines.stop();
+      let track = this.cranes.get(c.key);
+      if (!track) {
+        track = new Track();
+        this.cranes.set(c.key, track);
+      }
+      track.add({ ...c, t });
+    }
+    const { mine } = this.flow.works;
+    for (const key of this.cranes.keys()) {
+      if (near.cranes.some((c) => c.key === key && !c.mine)) continue;
+      // Nobody works it any more. After a while it goes on by itself.
+      this.cranes.delete(key);
+      const own = mine.get(key);
+      if (own && machines?.run?.machine.key !== key) mine.set(key, { ...own, left: t });
+    }
+    const held = machines?.holds;
+    const id = held ? (this.cars.get(held)?.id ?? 0) : 0;
+    this.doubts = held && (id === 0 || id !== near.load) ? this.doubts + 1 : 0;
+    // It takes a moment to get there and back. After that somebody else has it, or it is not there at all.
+    if (this.doubts < DOUBTS || !machines) return;
+    this.doubts = 0;
+    machines.holds = null;
+  }
+  /** Where the hooks of the others hang at a moment. */
+  private swings(now: number) {
+    const { mine } = this.flow.works;
+    for (const [key, track] of this.cranes) {
+      const at = track.at(now);
+      if (!at) continue;
+      const { a, b } = at;
+      const t = Math.min(at.part, 2);
+      const hook = {
+        turn: mixTurn(a.turn, b.turn, t),
+        out: mix(a.out, b.out, t),
+        high: mix(a.high, b.high, t),
+        load: null,
+      };
+      mine.set(key, { hook, left: null });
+    }
   }
 
   /**
@@ -379,15 +460,18 @@ export class Mirror extends Town {
     this.shownAt = Number.NaN;
     this.puppets.clear();
     this.folk.clear();
-    for (const car of [...this.loose]) if (car !== this.me?.hero.car) this.remove(car);
+    this.cranes.clear();
+    this.doubts = 0;
+    const own = [this.me?.hero.car, this.me?.machines.holds].filter((c) => !!c);
+    for (const car of [...this.loose]) if (!own.includes(car)) this.remove(car);
     this.byId.clear();
-    const own = this.me?.hero.car;
-    if (!own) return;
-    // Its number stays: after a short break in the connection it is still the same car there, and also after
-    // a save in which they drove it. If not, then `whose` gets them out.
-    const id = this.cars.get(own)?.id ?? 0;
-    this.cars.set(own, { ...this.followed(Number.POSITIVE_INFINITY), id });
-    if (id > 0) this.byId.set(id, own);
+    // Their numbers stay: after a short break in the connection it is still the same car there, and also after
+    // a save in which they drove it. If not, then `whose` gets them out, and `lifted` lets go of a load.
+    for (const car of own) {
+      const id = this.cars.get(car)?.id ?? 0;
+      this.cars.set(car, { ...this.followed(Number.POSITIVE_INFINITY), id });
+      if (id > 0) this.byId.set(id, car);
+    }
   }
 
   /** Whether the car they drive is theirs on the owner's device too. */
@@ -490,6 +574,8 @@ export class Mirror extends Town {
     }
     const f = this.cars.get(car) as Followed;
     f.driver = c.driver;
+    // What they just let go of falls here already, before the town has heard of it.
+    f.held = c.held && !(f.own > this.shownAt);
     f.track.add({ ...c, t });
     const { me } = this;
     const mine = me?.hero.car === car;
@@ -590,6 +676,7 @@ export class Mirror extends Town {
       }
     }
     for (const [car, f] of [...this.cars]) this.rolls(car, f, now, known);
+    this.swings(now);
   }
 
   private drives(p: Puppet, now: number) {
@@ -662,6 +749,7 @@ export class Mirror extends Town {
 
   private rolls(car: Loose, f: Followed, now: number, known: number) {
     if (this.me?.hero.car === car || f.own > now || this.dealers.has(car)) return;
+    if (this.me?.holds(car)) return;
     const last = f.track.last;
     if (!last || (last.t < known && f.id > 0)) {
       if (f.id > 0 || now - f.made > PATIENCE) this.remove(car);
@@ -701,7 +789,11 @@ export class Mirror extends Town {
     const track = new Track<Sample & NearCar>();
     const since = Number.NEGATIVE_INFINITY;
     const made = Number.isNaN(this.shownAt) ? 0 : this.shownAt;
-    return { id: 0, track, own, since, off, driver: null, was: 0, pushed: -9, made };
+    return { id: 0, track, own, since, off, driver: null, was: 0, pushed: -9, made, held: false };
+  }
+  /** The loose car with this number in the town. */
+  numbered(id: number): Loose | null {
+    return this.byId.get(id) ?? null;
   }
   /** What a loose car was before, as a hash of its name in the town. 0: nothing, or not known. */
   wasOf(car: Loose): number {
@@ -733,12 +825,19 @@ export class Mirror extends Town {
     const f = this.cars.get(car);
     return f && f.driver !== null ? STRANGER : null;
   }
+  override isHeld(car: Loose): boolean {
+    return super.isHeld(car) || (this.cars.get(car)?.held ?? false);
+  }
   protected override refOf(b: Body): string {
     return `b:${b.id}`;
   }
   override unpark(k: Kerb): Loose {
     this.send(["pull", k.key]);
     return super.unpark(k);
+  }
+  override unstack(k: Kerb): Loose {
+    this.send(["pull", k.key]);
+    return super.unstack(k);
   }
   override outOfTraffic(b: Body): Loose | null {
     // A lorry with a trailer is measured from the middle of the whole, as in the real traffic.
@@ -868,6 +967,14 @@ export class Mirror extends Town {
     const car = me?.hero.car ?? null;
     if (this.wheel && this.wheel !== car) this.left(this.wheel);
     this.wheel = car;
+    const holds = me?.machines.holds ?? null;
+    const had = this.had && this.cars.get(this.had);
+    if (this.had !== holds && had) {
+      // They let it go. It falls here at once, and in the town a moment later.
+      had.held = false;
+      this.hand(had, FALLS);
+    }
+    this.had = holds;
     for (const [c, f] of [...this.cars]) {
       if (c !== car && f.own > this.shownAt && !this.isHeld(c)) this.roll(c);
     }
@@ -877,6 +984,8 @@ export class Mirror extends Town {
       if (e && this.now - e.since > lastsFor(e)) this.effects.splice(i, 1);
     }
   }
+  /** What was on their hook or their forks after the last step. */
+  private had: Loose | null = null;
   /** They are not in this car any more: from here on the owner's device lets it roll out. */
   private left(car: Loose) {
     this.leave(car);
@@ -897,7 +1006,8 @@ export class Mirror extends Town {
 export function poseOf(w: World): Pose["state"] {
   const { hero, travels } = w;
   if (hero.car) return "drive";
-  if (travels?.now) return travels.now.kind === "ride" ? "ride" : "inside";
+  if (w.machines.run) return "crane";
+  if (travels?.now) return travels.now.kind;
   if (w.inside) return "inside";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;

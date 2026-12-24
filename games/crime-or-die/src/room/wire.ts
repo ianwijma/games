@@ -36,6 +36,10 @@ export const POSES = [
   "drive",
   "inside",
   "ride",
+  // Up in the cab of a crane.
+  "crane",
+  // On a platform, or on the stairs to it. There and on a train `h` says on which floor.
+  "station",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -75,6 +79,26 @@ export interface Wheels {
   arm: number | null;
   trailer: { x: number; y: number; dir: number } | null;
 }
+/** The crane somebody works or the forklift they drive, and what they lifted with it. */
+export interface Rig {
+  /** The key of the crane. Empty: it is a forklift, or the big grabber of the harbour. */
+  crane: string;
+  /** Where the hook hangs: on the crane, and on the map. */
+  turn: number;
+  out: number;
+  high: number;
+  x: number;
+  y: number;
+  load: {
+    ref: string;
+    x: number;
+    y: number;
+    h: number;
+    dir: number;
+    vx: number;
+    vy: number;
+  } | null;
+}
 /** A car at the moment it hits something. */
 type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: number];
 /**
@@ -110,20 +134,22 @@ export interface Controls {
   /** Null: this device is not in the city yet. */
   p: Pose | null;
   w: Wheels | null;
+  /** Null: they work no crane, and nothing is on their forks. */
+  k: Rig | null;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
   see: [number, number];
   /** The number of the first of `r`, counted from 1. All that the town has not confirmed yet. */
   n: number;
   r: Report[];
 }
-export const NEUTRAL: Controls = { p: null, w: null, see: [60, 40], n: 1, r: [] };
+export const NEUTRAL: Controls = { p: null, w: null, k: null, see: [60, 40], n: 1, r: [] };
 /** More than this is never waiting: older ones would be about a town that moved on. */
 export const MOST_REPORTS = 60;
 
 const fine = (v: number) => Math.round(v * 1000) / 1000;
 /** Three decimals are a millimetre. More only costs bytes. */
 export function packControls(c: Controls): Controls {
-  const { p, w, see, n, r } = c;
+  const { p, w, k, see, n, r } = c;
   const slim = <T extends object>(o: T): T =>
     Object.fromEntries(
       Object.entries(o).map(([k, v]) => [k, typeof v === "number" ? fine(v) : v]),
@@ -131,6 +157,7 @@ export function packControls(c: Controls): Controls {
   return {
     p: p && slim(p),
     w: w && { ...slim(w), trailer: w.trailer && slim(w.trailer) },
+    k: k && { ...slim(k), load: k.load && slim(k.load) },
     see: [Math.round(see[0]), Math.round(see[1])],
     n,
     r: r.map((one) => one.map((v) => (typeof v === "number" ? fine(v) : v)) as Report),
@@ -173,6 +200,20 @@ function readWheels(v: unknown): Wheels | null {
   return { ...own, braking, damage, mends, arm, trailer };
 }
 
+function readRig(v: unknown): Rig | null {
+  if (!isBag(v)) return null;
+  const { crane, turn, out, high, x, y, load } = v;
+  if (!word(crane) || !num(turn, 10_000) || !num(out, 100) || !num(high, 200)) return null;
+  if (!num(x, FAR) || !num(y, FAR)) return null;
+  const own = { crane, turn, out, high, x, y };
+  if (load === null) return { ...own, load };
+  if (!isBag(load)) return null;
+  const { ref, x: lx, y: ly, h, dir, vx, vy } = load;
+  if (!word(ref) || !num(lx, FAR) || !num(ly, FAR) || !num(h, 200)) return null;
+  if (!num(dir, 10_000) || !num(vx, FAST) || !num(vy, FAST)) return null;
+  return { ...own, load: { ref, x: lx, y: ly, h, dir, vx, vy } };
+}
+
 const at = (v: unknown) => num(v, FAR);
 const speed = (v: unknown) => num(v, FAST);
 const turn = (v: unknown) => num(v, 10_000);
@@ -211,17 +252,19 @@ function isReport(v: unknown): v is Report {
 /** What a page sent, or null when anything about it is wrong. */
 export function parseControls(raw: unknown): Controls | null {
   if (!isBag(raw)) return null;
-  const { p, w, see, n, r } = raw;
+  const { p, w, k, see, n, r } = raw;
   const pose = p === null ? null : readPose(p);
   if (p !== null && !pose) return null;
   const wheels = w === null ? null : readWheels(w);
   if (w !== null && !wheels) return null;
+  const rig = k === null ? null : readRig(k);
+  if (k !== null && !rig) return null;
   if (!Array.isArray(see) || see.length !== 2 || !see.every((v) => num(v, 5000) && v >= 0)) {
     return null;
   }
   if (!num(n, 1e9) || !Number.isInteger(n) || n < 1) return null;
   if (!Array.isArray(r) || r.length > MOST_REPORTS || !r.every(isReport)) return null;
-  return { p: pose, w: wheels, see: [see[0] as number, see[1] as number], n, r };
+  return { p: pose, w: wheels, k: rig, see: [see[0] as number, see[1] as number], n, r };
 }
 
 // --- Down: where everybody is ---
@@ -358,12 +401,22 @@ export interface NearTrailer {
   y: number;
   dir: number;
 }
+/** A crane that somebody works by hand. */
+export interface NearCrane {
+  key: string;
+  /** It is the player who hears this. */
+  mine: boolean;
+  turn: number;
+  out: number;
+  high: number;
+}
 export interface Near {
   /** The last report of this player that the town handled. */
   ack: number;
   money: number;
-  /** The car the town has them in, or 0. */
+  /** The car the town has them in, or 0. And what the town has on their hook or their forks. */
   car: number;
+  load: number;
   x: number;
   y: number;
   bodies: NearBody[];
@@ -373,6 +426,7 @@ export interface Near {
   /** Trees that burn, and water on its way. */
   fires: { x: number; y: number; h: number; left: number; water: number }[];
   jets: { x: number; y: number; tx: number; ty: number }[];
+  cranes: NearCrane[];
   /** Buses somebody drove off with, so their timetable does not count. */
   missing: { service: number; number: number }[];
 }
@@ -394,6 +448,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   w.u32(near.ack);
   w.i32(near.money);
   w.u16(near.car);
+  w.u16(near.load);
   w.i32(near.x * 100);
   w.i32(near.y * 100);
   const [ox, oy] = [Math.round(near.x * 100) / 100, Math.round(near.y * 100) / 100];
@@ -467,7 +522,16 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     spot(j.x, j.y);
     spot(j.tx, j.ty);
   });
-  list(near.missing, most * 0.58, (m) => {
+  list(near.cranes, most * 0.6, (c) => {
+    // `spot:island:number`: see `Machine.key`.
+    const [, island, spot_] = c.key.split(":").map(Number);
+    w.u8((c.mine ? 128 : 0) | (island ?? 0));
+    w.u32(spot_ ?? 0);
+    w.turn16(c.turn);
+    w.i16(c.out * 100);
+    w.i16(c.high * 100);
+  });
+  list(near.missing, most * 0.61, (m) => {
     w.u8(m.service);
     w.u8(m.number);
   });
@@ -578,7 +642,7 @@ function readFolkLook(r: Reader): { look: Look; hangs: boolean } {
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {
   const r = new Reader(text);
-  const [ack, cash, car] = [r.u32(), r.i32(), r.u16()];
+  const [ack, cash, car, load] = [r.u32(), r.i32(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
@@ -613,6 +677,12 @@ export function readNear(text: string): Near {
     const [[ax, ay], [tx, ty]] = [spot(), spot()];
     return { x: ax, y: ay, tx, ty };
   });
+  const cranes = list((): NearCrane => {
+    const [bits, number] = [r.u8(), r.u32()];
+    const [turn_, out, high] = [r.turn16(), r.i16() / 100, r.i16() / 100];
+    const key = `spot:${bits & 127}:${number}`;
+    return { key, mine: (bits & 128) > 0, turn: turn_, out, high };
+  });
   const missing = list(() => ({ service: r.u8(), number: r.u8() }));
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
@@ -637,7 +707,8 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
-  return { ack, money: cash, car, x, y, bodies, walkers, cars, trailers, fires, jets, missing };
+  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing };
+  return { ack, money: cash, car, load, x, y, ...things };
 }
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;

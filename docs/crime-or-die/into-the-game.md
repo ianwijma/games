@@ -87,6 +87,14 @@ So the work is split.
   without a jump.
 - **Who was first.** Two players can get into the same car at once. The owner's device picks one, and the
   other stands beside it a moment later.
+- **Cranes and forklifts.** Along with every pose goes where the hook hangs and what is on it. Your device
+  moves both, the owner's device puts them there for everybody else. No reports, so nothing can get lost:
+  what is not on the hook in the next pose is let go of, and falls. The owner's device says what it breaks.
+  Two climb into one crane at once: the first one has it, and the other stands beside it a moment later. When
+  the town says for 2 seconds that something is not on your hook, your page lets go of it.
+- **On the way.** On a platform or in a train a pose says on which floor that is. Down in the metro you see
+  who is on your floor, and nobody from the street. In a tram or train everybody has an arrow above it, in
+  their own colour.
 - **What you see happen.** Explosions, breaking things and blood go to everybody as events. An explosion
   throws you on your own device.
 - **The clock.** Everybody's town runs on the ticks of the owner's device, shown 0.14 seconds late, so
@@ -137,10 +145,8 @@ the same for every city in `setUp`, what belongs to a city in `build`.
 
 ## Not there yet
 
-- Cranes and forklifts are off in a room: the others would not see the hook.
 - After the owner reloads, people who still sat in a car that was hit are gone.
 - A save only opens in the version of the map generator that made it.
-- A player on a tram or in a station is not shown to the others.
 - Two players in one car: nobody can get in beside a driver.
 - A map made from a level file cannot be picked in the lobby.
 - A save remembers the last 50,000 small things that are gone. What went before those is back after a load.

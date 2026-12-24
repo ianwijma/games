@@ -6,6 +6,7 @@
 import { inBox, STEP } from "../drive/car";
 import { isCargo } from "../drive/vehicles";
 import type { Hook, Machine, Works } from "../traffic/works";
+import type { Guest } from "./town";
 import type { Loose, Wish } from "./world";
 
 /** What the world lends to who works a machine. */
@@ -17,6 +18,8 @@ export interface Yard {
   free: (x: number, y: number, h: number) => Loose | null;
   /** How high the ground is there. */
   ground: (x: number, y: number) => number;
+  /** Who works it. What they drop is their doing. */
+  by: Guest;
 }
 export interface Running {
   machine: Machine;
@@ -59,6 +62,8 @@ export class Machines {
     for (const machine of machines) {
       const own = RUNS[machine.what];
       if (!own || machine.floor < -1) continue;
+      // Somebody else sits in it.
+      if (this.yard.works.mine.get(machine.key)?.left === null) continue;
       const [ex, ey] = [x - machine.x, y - machine.y];
       const a = Math.abs(ex * machine.dx + ey * machine.dy);
       const b = Math.abs(ey * machine.dx - ex * machine.dy);
@@ -128,7 +133,7 @@ export class Machines {
   }
 
   private carry(c: Loose, x: number, y: number, h: number, vx: number, vy: number) {
-    Object.assign(c, { x, y, h, vx, vy, vh: 0, spin: 0, idle: 0 });
+    Object.assign(c, { x, y, h, vx, vy, vh: 0, spin: 0, idle: 0, by: this.yard.by });
     if (c.trailer) c.trailer = null;
   }
 

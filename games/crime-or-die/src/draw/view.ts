@@ -1267,7 +1267,7 @@ export class CityView {
         if (lit && this.play && this.alive && floor === own) {
           gl.disable(gl.BLEND);
           this.alive.inner.out.clear();
-          drawTraveller(this.alive, this.play, this.moment);
+          drawTraveller(this.alive, this.others, this.play, this.moment);
           this.refill(this.inner, this.alive.inner.out.done(), SOLID_BYTES);
           copies(this.inner, this.box.count);
           melt();

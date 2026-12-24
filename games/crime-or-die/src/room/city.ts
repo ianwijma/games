@@ -27,10 +27,12 @@ import {
   type Near,
   type NearBody,
   type NearCar,
+  type NearCrane,
   type NearWalker,
   type Pose,
   packNear,
   type Report,
+  type Rig,
   type Seen,
   type TownEvent,
   type Wheels,
@@ -94,6 +96,9 @@ class Visitor implements Guest {
   readonly shown: { list: keyof typeof LOOKS; index: number; key: number }[] = [];
   /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
   sent = -1;
+  /** The crane they work or the forklift they drive, and what the town has on it. */
+  rig: Rig | null = null;
+  load: Loose | null = null;
 
   constructor(
     readonly id: string,
@@ -105,11 +110,13 @@ class Visitor implements Guest {
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
     this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, car: null, flails: false, ...still };
   }
+  /** Who works a crane looks at its hook, and that can hang 40 metres away from them. */
   focus() {
-    return this.hero;
+    const { rig, hero } = this;
+    return rig?.crane ? { x: rig.x, y: rig.y, vx: 0, vy: 0 } : hero;
   }
-  holds(): boolean {
-    return false;
+  holds(car: Loose): boolean {
+    return car === this.load;
   }
   // What touches them they find out themselves: their own device knows best where they are.
   struck(_b: Box, _vx: number, _vy: number) {}
@@ -233,6 +240,7 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v) return;
     this.gone.set(id, this.keep(v));
+    this.lifts(v, null);
     this.guests.delete(id);
     this.town.guests.splice(this.town.guests.indexOf(v), 1);
     this.town.stands.leave(v.near);
@@ -253,7 +261,7 @@ export class LiveCity {
       log: log.slice(-MOST_GONE),
       kept: Object.fromEntries([...gone, ...here]),
       // What a buyer is busy with is paid already.
-      cars: town.loose.filter((c) => !town.isHeld(c)).map(savedCar),
+      cars: town.loose.filter((c) => !town.dealers.has(c)).map(savedCar),
       trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
         return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
       }),
@@ -300,19 +308,18 @@ export class LiveCity {
     const all = [...this.guests.values()];
     flow.advance(
       this.time,
-      all.map(({ hero: { x, y }, see: [w, h] }) => ({
-        x0: x - w,
-        y0: y - h,
-        x1: x + w,
-        y1: y + h,
-      })),
+      all.map((v) => {
+        const [{ x, y }, [w, h]] = [v.focus(), v.see];
+        return { x0: x - w, y0: y - h, x1: x + w, y1: y + h };
+      }),
     );
     this.jets = [];
     for (const v of all) {
-      const { hero, near, away, pose } = v;
-      near.look(hero.x, hero.y);
+      const { hero, near, away, pose, rig } = v;
+      const { x, y } = v.focus();
+      near.look(x, y);
       // Whoever walks through a crowd pushes people aside.
-      if (!hero.car && !away && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {
+      if (!hero.car && !away && !rig && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {
         flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);
       }
     }
@@ -346,7 +353,7 @@ export class LiveCity {
     const { p, w } = c;
     if (!p) return;
     v.pose = p;
-    v.away = p.state === "inside" || p.state === "ride";
+    v.away = p.state === "inside" || p.state === "ride" || p.state === "station";
     const { hero } = v;
     const [dx, dy] = [Math.cos(p.dir), Math.sin(p.dir)];
     const lies = p.state === "lie" || p.state === "fly" || p.state === "flail";
@@ -354,8 +361,41 @@ export class LiveCity {
     Object.assign(hero, { down: lies ? 1 : 0, swims: p.state === "swim" });
     if (p.burns) this.town.mess.ignite(hero, 0.3);
     if (w && hero.car && this.find(v, w.ref) === hero.car) wheels(hero.car, w);
+    this.lifts(v, c.k);
   }
 
+  /** What they do with a crane or a forklift now. Null: nothing any more. */
+  private lifts(v: Visitor, rig: Rig | null) {
+    const { town, flow } = this;
+    const { mine } = flow.works;
+    const before = v.rig?.crane;
+    if (before && before !== rig?.crane) {
+      const own = mine.get(before);
+      if (own) mine.set(before, { hook: own.hook, left: flow.time });
+      v.rig = null;
+    }
+    const key = rig?.crane;
+    if (key && before !== key) {
+      // Somebody else was first, or there is no crane here with that name. Then nothing hangs on it either.
+      const { x, y } = v.hero;
+      const { machines } = flow.works.near(x - 25, y - 25, x + 25, y + 25);
+      const free = mine.get(key)?.left !== null;
+      if (!free || !machines.some((m) => m.key === key)) rig = null;
+    }
+    v.rig = rig;
+    if (rig?.crane) {
+      const { turn, out, high } = rig;
+      mine.set(rig.crane, { hook: { turn, out, high, load: null }, left: null });
+    }
+    const wish = rig?.load ?? null;
+    const found = wish && this.find(v, wish.ref);
+    const free = found && (found === v.load || (!town.isHeld(found) && !town.driverOf(found)));
+    // What they let go of falls from there, and goes on the way it went.
+    v.load = free ? found : null;
+    if (!v.load || !wish) return;
+    const { x, y, h, dir, vx, vy } = wish;
+    Object.assign(v.load, { x, y, h, dir, vx, vy, vh: 0, spin: 0, idle: 0, trailer: null, by: v });
+  }
   /** One in the traffic, by the number that pages know it by. */
   private body(name: string): Body | undefined {
     return this.flow.bodies.find((o) => this.handleOf(o) === Number(name));
@@ -382,8 +422,9 @@ export class LiveCity {
       const h = town.haulers(x, y).find((o) => o.id === name);
       return h ? town.outOfYard(h) : null;
     }
-    const k = v.near.kerbs.find((o) => o.key === ref && o.what === "car");
-    return k && close(k) ? town.unpark(k) : null;
+    const k = v.near.kerbs.find((o) => o.key === ref && (o.what === "car" || o.box));
+    if (!k || !close(k)) return null;
+    return k.box ? town.unstack(k) : town.unpark(k);
   }
   private walker(v: Visitor, id: number): Walker | null {
     const w = this.flow.people.walkers.find((o) => this.handleOf(o) === id);
@@ -536,7 +577,10 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v) return null;
     const { flow, town } = this;
-    const { x, y, car } = v.hero;
+    const { hero, load } = v;
+    const { car } = hero;
+    // Around the hook of who works a crane.
+    const { x, y } = v.focus();
     const [w, h] = v.see;
     const inside = (o: { x: number; y: number }, more: number) =>
       Math.abs(o.x - x) < w + more && Math.abs(o.y - y) < h + more;
@@ -591,10 +635,10 @@ export class LiveCity {
       const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
       return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
     });
-    const own = car ? [car] : [];
+    const own = [car, load].filter((c) => c !== null);
     const cars = [
       ...own,
-      ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => c !== car),
+      ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),
     ].map((c, i) => this.carFor(c, looks("cars", i, -c.id)));
     if (v.told.size > 600) {
       for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
@@ -604,14 +648,21 @@ export class LiveCity {
       ack: v.done,
       money: v.money,
       car: car?.id ?? 0,
-      x,
-      y,
+      load: load?.id ?? 0,
+      x: hero.x,
+      y: hero.y,
       bodies,
       walkers,
       cars,
       trailers: closest(town.trailers, MORE_CARS + 12, 20),
       fires: trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water })),
       jets: [...this.jets, ...flow.brigade.jets].filter((j) => inside(j, 20)),
+      cranes: [...this.guests.values()].flatMap(({ rig }): NearCrane[] => {
+        // Its arm can reach onto the screen from outside.
+        if (!rig?.crane || !inside(rig, 60)) return [];
+        const { crane: key, turn, out, high } = rig;
+        return [{ key, mine: rig === v.rig, turn, out, high }];
+      }),
       missing: flow.stolen(),
     };
   }

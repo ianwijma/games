@@ -232,11 +232,6 @@ export class Town {
   readonly floors: Floors;
   readonly dealers: Dealers;
   readonly guests: Guest[] = [];
-  /**
-   * Whether this only follows a town on another device. Cranes and forklifts are not known there yet, so
-   * nobody can work them then.
-   */
-  readonly follows: boolean = false;
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
   /** Seconds since it began. */
@@ -626,18 +621,18 @@ export class Town {
     return null;
   }
   /** Containers that stood still until now. What lies below the top one stays behind. */
-  private unstack(k: Kerb): Loose {
+  unstack(k: Kerb): Loose {
     this.stands.take(k.key, k.x, k.y);
     const levels = k.box ?? 1;
     const dir = Math.atan2(k.dy, k.dx);
-    const add = (n: number, paint: number) => {
+    const add = (n: number, paint: number, from: string) => {
       const look = boxPaint(k.dice, paint);
-      const box = this.free(vehicleOf(`steelbox${n}`), look, k.dice, k.x, k.y, dir);
+      const box = this.free(vehicleOf(`steelbox${n}`), look, k.dice, k.x, k.y, dir, from);
       box.driven = false;
       return box;
     };
-    if (levels > 1) add(levels - 1, 1);
-    const top = add(1, levels);
+    if (levels > 1) add(levels - 1, 1, `${k.key}:rest`);
+    const top = add(1, levels, k.key);
     top.h = (levels - 1) * 2.6;
     return top;
   }
@@ -665,6 +660,8 @@ export class Town {
     }
     for (const o of this.loose) {
       if (o === car || Math.abs(o.h - car.h) > 4 || !overlap(box, o)) continue;
+      // Whoever dropped it did that, and what follows from it.
+      if (!this.driverOf(o)) o.by = car.by ?? o.by;
       o.damage = Math.min(100, o.damage + (hard * car.mass) / (o.mass * 0.35 + 400));
     }
     for (const g of this.guests) {

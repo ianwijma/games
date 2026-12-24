@@ -10,6 +10,7 @@ import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
+import { rowOf, sees } from "../draw/play";
 import { heightAt } from "../map/index";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
@@ -215,17 +216,20 @@ function label(page: RoomPage, box: HTMLDivElement | null) {
   for (const el of box.children as HTMLCollectionOf<HTMLElement>) {
     const o = page.mate(el.dataset.player ?? "");
     const world = page.world;
-    const hides =
-      !o || !world || o.state === "ride" || (o.state === "inside") !== (world.inside !== null);
-    if (hides || !view.city) {
+    if (!o || !world || !view.city || !sees(world, o)) {
       el.hidden = true;
       continue;
     }
     // A name stands above the ground, so it leans outward like everything that is high.
-    const lift =
-      heightAt(view.city.terrain, o.x, o.y) -
-      heightAt(view.city.terrain, world.hero.x, world.hero.y);
-    const [x, y] = view.toScreen(o.x, o.y - lift * 0.2);
+    const { terrain } = view.city;
+    const { x: hx, y: hy } = world.hero;
+    const up = o.state === "ride" || o.state === "station" ? o.h : 0;
+    const eye = world.travels?.level?.high ?? heightAt(terrain, hx, hy);
+    const lift = heightAt(terrain, o.x, o.y) + up - eye;
+    // Names in the same tram stand above each other.
+    const row = o.state === "ride" ? rowOf(view.others, o, world) : 0;
+    const [x, y0] = view.toScreen(o.x, o.y - lift * 0.2);
+    const y = y0 - row * 18;
     const seen = x > -40 && x < wide + 40 && y > -20 && y < high + 60;
     el.hidden = !seen;
     if (!seen) continue;

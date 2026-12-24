@@ -91,7 +91,9 @@ export class World extends Indoors implements Guest {
     this.machines = new Machines({
       works: flow.works,
       time: () => flow.time,
-      loose: () => town.loose,
+      // Not what somebody drives, or has on a hook already.
+      loose: () => town.loose.filter((c) => !town.driverOf(c) && !town.isHeld(c)),
+      by: this,
       free: (px, py, h) => town.liftable(px, py, h),
       ground: (px, py) => town.floors.at(px, py, 0.5)?.z ?? 0,
     });
@@ -361,10 +363,7 @@ export class World extends Indoors implements Guest {
     if (!car) return null;
     const { name } = car.vehicle;
     if (name === "fire-engine") return "Water";
-    return name === "moleclaw" ? "Swing" : this.liftOf(car);
-  }
-  private liftOf(car: Loose): string | null {
-    return this.town.follows ? null : this.machines.liftOf(car);
+    return name === "moleclaw" ? "Swing" : this.machines.liftOf(car);
   }
 
   private wasSpecial = false;
@@ -382,7 +381,7 @@ export class World extends Indoors implements Guest {
       machines.letGo();
       return;
     }
-    if (pushed && this.liftOf(hero.car)) machines.lift(hero.car);
+    if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
     machines.follow(hero.car);
     if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
     const cannon = hero.car.vehicle.name === "fire-engine" && hero.car.damage < 100;
@@ -438,7 +437,7 @@ export class World extends Indoors implements Guest {
   /** The crane they can climb into from here. */
   crane(): ReturnType<Machines["near"]> {
     const { x, y, car, down, z } = this.hero;
-    if (car || down > 0 || z > 0 || this.away || this.town.follows) return null;
+    if (car || down > 0 || z > 0 || this.away) return null;
     return this.machines.run ? null : this.machines.near(x, y);
   }
   /** What they could get into from here. */
@@ -456,7 +455,7 @@ export class World extends Indoors implements Guest {
       if (out < least) [best, least] = [{ label, get }, out];
     };
     for (const c of this.loose) {
-      if (Machines.isBox(c) || this.dealers.has(c) || town.driverOf(c)) continue;
+      if (Machines.isBox(c) || town.isHeld(c) || town.driverOf(c)) continue;
       if (c.vehicle.name === TRAMCAR) continue;
       if (c.damage < 100 && Math.abs(c.h - h) < APART) try_(c, c.vehicle.label, () => c);
     }

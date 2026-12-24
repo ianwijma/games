@@ -346,25 +346,84 @@ export interface Other {
   dir: number;
   v: number;
   steps: number;
-  state: Pose["state"] | "swim" | "drive" | "inside" | "ride";
+  state: Pose["state"] | "swim" | "drive" | "inside" | "ride" | "station" | "crane";
   burns: boolean;
   /** The shop they are in, as a number. */
   shop: number;
 }
+/** Deeper than this below the street somebody is in the metro. */
+const DEEP = -3;
+/** The floor of the metro whoever plays is on, in metres above the sea. Null: they are somewhere else. */
+const metroOf = ({ travels }: World): number | null =>
+  travels?.level?.value.startsWith("metro") ? travels.level.high : null;
+/** How high another player is, counted from the sea. */
+const highOf = (world: World, o: Other) => o.h + heightAt(world.flow.city.terrain, o.x, o.y);
+
+/** Whether whoever plays can see another player, or what they are in, from where they are. */
+export function sees(world: World, o: Other): boolean {
+  const shop = world.inside ? hashText(world.inside.unit.key) : 0;
+  if (o.state === "inside" || shop !== 0) return o.state === "inside" && o.shop === shop;
+  const own = metroOf(world);
+  const deep = (o.state === "station" || o.state === "ride") && o.h < DEEP;
+  if (own === null) return !deep;
+  // From one floor of the metro you do not see the next one.
+  return deep && Math.abs(highOf(world, o) - own) < 2.4;
+}
+
+/** How many others sit in the same tram or train before this one. Whoever plays counts too. */
+export function rowOf(others: readonly Other[], o: Other, world: World): number {
+  const same = (p: { x: number; y: number }) => Math.hypot(p.x - o.x, p.y - o.y) < 6;
+  const own = world.travels?.now?.kind === "ride" && same(world.hero) ? 1 : 0;
+  const before = others.slice(0, others.indexOf(o));
+  return own + before.filter((p) => p.state === "ride" && same(p)).length;
+}
+
+/** Another player on a platform or in a tram or train, `z` metres above where `s` counts from. */
+function otherTraveller(s: Solids, o: Other, look: Look, z: number, row: number, clock: number) {
+  const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
+  if (o.state === "ride") {
+    // An arrow in their own colour. Two in one tram are above each other.
+    arrow(s.at(o.x, o.y, dx, dy), z + 4.8 + row * 0.9 + Math.sin(clock * 4) * 0.15, o.colour);
+    return;
+  }
+  const state = o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
+  drawPerson(s, look, { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock, z, state });
+  ringOf(s.at(o.x, o.y), o.colour, z);
+}
+const lookOfOther = (o: Other): Look => {
+  const look: Look = { ...HERO, top: o.top ?? o.colour, hair: o.hair ?? HERO.hair };
+  if (o.hair) look.head = "hair";
+  return look;
+};
+/** A ring of their own colour under them, so you find each other in a crowd. */
+function ringOf(o: Solids, colour: Colour, z: number) {
+  for (let k = 0; k < 8; k++) {
+    const way = (k / 8) * Math.PI * 2;
+    const [a, b] = [Math.cos(way) * 0.72, Math.sin(way) * 0.72];
+    o.box([a - 0.14, a + 0.14], [b - 0.14, b + 0.14], [z + 0.04, z + 0.08], colour, PATTERN.light);
+  }
+}
+function arrow(o: Solids, z: number, colour: Colour) {
+  for (const b of [-1, 1]) {
+    o.beam([-0.9, b * 0.9, z], [0.8, 0, z], 0.36, colour, PATTERN.light, 0.12);
+  }
+}
+
 export function drawOthers(life: Life, others: readonly Other[], world: World, clock: number) {
   const { flow } = world;
-  const here = world.inside ? hashText(world.inside.unit.key) : 0;
+  // Down in the metro they are drawn with whoever plays: see `drawTraveller`.
+  if (metroOf(world) !== null) return;
   for (const o of others) {
-    // In a car you see the car, and on a train nobody.
-    if (o.state === "drive" || o.state === "ride") continue;
+    // In a car you see the car, and in a crane its hook.
+    if (o.state === "drive" || o.state === "crane" || !sees(world, o)) continue;
+    const look = lookOfOther(o);
+    if (o.state === "ride" || o.state === "station") {
+      otherTraveller(life.solids, o, look, o.h, rowOf(others, o, world), clock);
+      continue;
+    }
     const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
-    const look: Look = { ...HERO, top: o.top ?? o.colour, hair: o.hair ?? HERO.hair };
-    if (o.hair) look.head = "hair";
     const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock };
-    const inside = o.state === "inside";
-    if (inside || here !== 0) {
-      // Only who is in the same shop sees them there.
-      if (!inside || o.shop !== here) continue;
+    if (o.state === "inside") {
       const state = o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
       drawPerson(life.inner, look, { ...pose, z: 0.05, state });
       continue;
@@ -375,13 +434,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     const state = o.state === "swim" ? "stand" : (o.state as Pose["state"]);
     drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
     if (o.burns) flames(layer.at(o.x, o.y, 1, 0, o.h), o.z + 0.5, 0.75, clock);
-    // A ring of their own colour under them, so you find each other in a crowd.
-    const ring = layer.at(o.x, o.y, 1, 0, o.h);
-    for (let k = 0; k < 8 && !swims; k++) {
-      const way = (k / 8) * Math.PI * 2;
-      const [a, b] = [Math.cos(way) * 0.72, Math.sin(way) * 0.72];
-      ring.box([a - 0.14, a + 0.14], [b - 0.14, b + 0.14], [0.04, 0.08], o.colour, PATTERN.light);
-    }
+    if (!swims) ringOf(layer.at(o.x, o.y, 1, 0, o.h), o.colour, 0);
   }
 }
 
@@ -392,10 +445,7 @@ function traveller(s: Solids, world: World, look: Look, clock: number, up: numbe
   if (!now) return;
   if (now.kind === "ride") {
     const z = up + 4.8 + Math.sin(clock * 4) * 0.15;
-    const o = s.at(hero.x, hero.y, hero.dx, hero.dy);
-    for (const b of [-1, 1]) {
-      o.beam([-0.9, b * 0.9, z], [0.8, 0, z], 0.36, YELLOW, PATTERN.light, 0.12);
-    }
+    arrow(s.at(hero.x, hero.y, hero.dx, hero.dy), z, YELLOW);
     return;
   }
   const { x, y, dx, dy, steps, v } = hero;
@@ -410,12 +460,18 @@ function stateOf({ z, vz, down, v, vx, vy, flails }: World["hero"]) {
   return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
 }
 
-/** The same in the metro. That has a height of its own, counted from its station. */
-export function drawTraveller(life: Life, world: World, clock: number) {
+/** The same in the metro, with the others on that floor. It has a height of its own, counted from its station. */
+export function drawTraveller(life: Life, others: readonly Other[], world: World, clock: number) {
   const { top, hair } = world.style;
   life.level = world.travels?.level?.high ?? 0;
   const look: Look = { ...HERO, top: top ?? world.colour ?? HERO.top, hair: hair ?? HERO.hair };
   traveller(life.inner, world, look, clock, 0);
+  for (const o of others) {
+    if (o.state !== "ride" && o.state !== "station") continue;
+    if (!sees(world, o)) continue;
+    const z = highOf(world, o) - life.level;
+    otherTraveller(life.inner, o, lookOfOther(o), z, rowOf(others, o, world), clock);
+  }
 }
 
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
