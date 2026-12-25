@@ -49,8 +49,9 @@ On a phone one button does everything besides walking, driving and hitting. What
 - **Both thumbs** (row 345). The first finger on the city steers, and one that comes later beside it does nothing. So a
   thumb that misses a button does not stop you. Two that come down together, within a quarter of a second, zoom
   (`designer/pad.ts`).
-- **Safari** ends the touch of both thumbs when one stays down on a button. So `play.tsx` stops that touch for everything
-  the right thumb uses. While one finger is down a tap with another one gives no click either: see `tapped` in `wheel.tsx`.
+- **Safari**, as far as we can tell, ends the touch of both thumbs when one stays down on a button, and gives no click for
+  a tap while another finger is down. So `play.tsx` stops the touch for everything the right thumb uses, and letting go is
+  enough (`tapped` in `wheel.tsx`). Nobody checked this on a real iPhone yet.
 - **On a phone that stands up** the wheel lies to the right of the middle, away from the thumb that steers.
 - **How:** `play/actions.ts` lists what is possible, `designer/flick.ts` says what a thumb means, and
   `designer/actionwheel.tsx` draws it. A new action is one entry in the list, with its place and its picture.

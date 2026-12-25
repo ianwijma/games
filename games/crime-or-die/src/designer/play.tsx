@@ -424,7 +424,7 @@ export function Play({
 
   // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
   // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs, but not those for the
-  // right thumb: a finger that stays down there ends the touch of the other one as well (feedback 194).
+  // right thumb: a finger that stays down there seems to end the touch of the other one as well (feedback 194).
   useEffect(() => {
     const el = whole.current;
     if (!el) return;
