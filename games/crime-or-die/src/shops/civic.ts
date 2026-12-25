@@ -24,7 +24,7 @@ import {
   type Turn,
 } from "./layout";
 import { type Halls, LIFT, type Mall } from "./mall";
-import { FREE, type Patch, type Plan, patchesOf, spotOf } from "./plan";
+import { type Fit, FREE, type Patch, type Plan, patchesOf, spotOf } from "./plan";
 import { onMapOf, type Unit } from "./units";
 
 /** A direction on a drawing. */
@@ -254,9 +254,10 @@ export function civicRoom(unit: Unit): Room {
   const exits = civicExits(plan, site);
   const [front] = exits;
   const grid = new Grid(wide, deep);
-  const names = nameRooms(plan, drawn, site);
+  const fit = site.fits[own] as Fit;
+  const names = nameRooms(plan, drawn, site, fit);
   const places = new Places(plan, site);
-  const walk = new Walk(plan, site);
+  const walk = new Walk(plan, site, fit);
 
   const parts: CivicParts = {
     bars: all("V").map((p) => thin(p, 0.2, places.isFlat(p))),
@@ -369,10 +370,11 @@ export function civicRoom(unit: Unit): Room {
 
   // --- Stairs ---
   for (const p of all("z")) {
-    const line = site.fit.lines[p.line];
+    const [line, column] = [fit.lines[p.line], fit.columns[p.column]];
+    const own = whole.stairs.filter((s) => s.line === line && (s.column ?? column) === column);
     for (const to of [level + 1, level - 1]) {
       // One flight of stairs joins two floors.
-      const flight = whole.stairs.find((s) => s.line === line && s.from === Math.min(level, to));
+      const flight = own.find((s) => s.from === Math.min(level, to));
       if (!flight || !levels.includes(to)) continue;
       const way = to > level ? 1 : -1;
       const [middle, mid] = [(p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2];
@@ -393,8 +395,11 @@ export function civicRoom(unit: Unit): Room {
     for (const b of [p.b0 - 0.12, p.b1 + 0.02])
       parts.paint.push({ ...plain(p), b0: b, b1: b + 0.1, colour: WHITE });
   }
+  /** A narrow or shallow building does not have every place of the drawing. */
+  const isThere = (spot: readonly [line: number, column: number, ...rest: unknown[]]) =>
+    whole.stretch !== undefined || walk.has(spot[0], spot[1]);
   for (const [colour, broad, ...spots] of drawn.lanes ?? []) {
-    const at = spots.map(([line, column]) => walk.spot(line, column, "^"));
+    const at = spots.filter(isThere).map(([line, column]) => walk.spot(line, column, "^"));
     for (let k = 1; k < at.length; k++) {
       const [p, q] = [at[k - 1] as Point, at[k] as Point];
       const [w, h] = [broad / 2, broad / 2];
@@ -439,6 +444,7 @@ export function civicRoom(unit: Unit): Room {
   const base = stairs ? { a: stairs.a - stairs.da * 0.4, b: stairs.b } : { a: room.door, b: 2 };
   const outside = front ? { a: front.a, b: -1.5 } : base;
   drawn.jobs.forEach((job, n) => {
+    if (!job.stops.every(isThere)) return;
     const own = hash(seed, n, 7, 343);
     const stops = job.stops.map(([line, column, way, pose, secs, item]): Stop => {
       const [da, db] = headingOf(way, mirror);

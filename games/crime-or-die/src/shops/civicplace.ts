@@ -7,7 +7,7 @@ import { type CivicSite, DOORS } from "./civicsite";
 import { SOLID } from "./civicwalk";
 import { THICK } from "./civicwalls";
 import type { Rect, Turn } from "./layout";
-import { type Patch, type Plan, patchesOf } from "./plan";
+import { type Fit, type Patch, type Plan, patchesOf } from "./plan";
 
 /** Which way a direction of the drawing goes in the room. */
 export function headingOf(way: Way, mirror: boolean): [da: number, db: number] {
@@ -136,14 +136,16 @@ export class Places {
 }
 
 /** Which room every spot of a floor belongs to: everything between walls and doors round its name. */
-export function nameRooms(plan: Plan, { rooms }: FloorPlan, site: CivicSite) {
-  const { lines, columns } = site.fit;
+export function nameRooms(plan: Plan, { rooms }: FloorPlan, site: CivicSite, fit: Fit) {
+  const { lines, columns } = fit;
   const across = plan[0]?.length ?? 1;
   /** For every sign the number of its room, from 1. */
   const own = new Uint8Array(across * plan.length);
   const shut = SOLID + DOORS;
   rooms.forEach(([line, column], n) => {
-    const queue = [lines.indexOf(line) * across + columns.indexOf(column)];
+    // A narrow or shallow building does not have all of them.
+    const [l, c] = [lines.indexOf(line), columns.indexOf(column)];
+    const queue = l < 0 || c < 0 ? [] : [l * across + c];
     for (let head = 0; head < queue.length; head++) {
       const at = queue[head] as number;
       const what = plan[Math.floor(at / across)]?.[at % across];

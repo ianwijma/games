@@ -11,7 +11,8 @@
  * table, `7` ambulance. `C` counter where you can ask for a bed, `N` nurses, `o` and `0` a desk with the chair on the side of
  * the street or on the other side, `c` seats, `s` sofa, `k` table with chairs, `p` plant, `u` coffee, `9` number machine, `4`
  * television, `1` bear, `2` mirrors, `3` fish tank, `t` lockers, `W` toilet. `*` a hole you look down through, `%` presents,
- * `!` flowers, `+` piano, `@` skeleton, `$` safe.
+ * `!` flowers, `+` piano, `@` skeleton, `$` safe, `^` the saint, `?` what they found inside somebody, `&` a chair that leans
+ * back, `<` treadmill, `>` bars to hold on to, `|` letters to read.
  */
 import type { CivicPlan } from "./civicsite";
 import { CROSS_GROUND } from "./hospitalcross";
@@ -19,6 +20,9 @@ import { CROSS_ABOVE } from "./hospitalcrossup";
 import { HOSPITAL } from "./hospitalkit";
 import { PARK_GROUND } from "./hospitalpark";
 import { PARK_ABOVE } from "./hospitalparkup";
+import { TOWER_GROUND } from "./hospitaltower";
+import { TOWER_ONE } from "./hospitaltowerone";
+import { TOWER_TWO } from "./hospitaltowertwo";
 
 export const PARK: CivicPlan = {
   id: "park",
@@ -49,5 +53,38 @@ export const CROSS: CivicPlan = {
   floors: [CROSS_GROUND, CROSS_ABOVE],
 };
 
+export const TOWER: CivicPlan = {
+  id: "tower",
+  what: "hospital",
+  design: "hospital-tower",
+  name: "Saint Relapse",
+  slogan: "See you again soon.",
+  sign: "HOSPITAL",
+  kit: HOSPITAL,
+  // Two strips of rooms from the back to the front, on every floor.
+  narrow: [
+    [21, 30],
+    [65, 74],
+  ],
+  // On the ground the kitchen and everything beside it, and above it the rooms between the two corridors.
+  shallow: [
+    [[0, 17]],
+    [
+      [12, 12],
+      [14, 30],
+    ],
+    [
+      [12, 12],
+      [14, 30],
+    ],
+  ],
+  // To the left of the lift you go to the first floor, and to the right of it from there to the second.
+  stairs: [
+    { line: 31, column: 36, from: 0 },
+    { line: 31, column: 53, from: 1 },
+  ],
+  floors: [TOWER_GROUND, TOWER_ONE, TOWER_TWO],
+};
+
 /** Every hospital there is a drawing of. The others are still shut. */
-export const HOSPITAL_PLANS: readonly CivicPlan[] = [PARK, CROSS];
+export const HOSPITAL_PLANS: readonly CivicPlan[] = [PARK, CROSS, TOWER];
