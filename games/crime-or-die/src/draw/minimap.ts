@@ -10,11 +10,12 @@ export interface Mark {
   /**
    * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, a
    * diamond for the police, a pin for where you want to be, a bar for a closed bridge, a triangle for spikes, a bag for a bag
-   * with cash, and for a job of the whole group a lorry for what they are after and an arrow for where it has to go.
+   * with cash, and for a job of the whole group a lorry for what they are after, a hall for where that is, and an arrow for
+   * where it has to go.
    */
   kind:
     | ("dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal")
-    | ("shut" | "spikes" | "bag" | "haul" | "drop");
+    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall");
 }
 /** The bags with cash that lie somewhere. */
 export const SACK: Colour = [255, 222, 110];
@@ -198,7 +199,7 @@ export function markOn(
     c.fillRect(x + 3, y - 3, 1, 8);
     return;
   }
-  if (kind === "haul" || kind === "drop") {
+  if (kind === "haul" || kind === "drop" || kind === "hall") {
     // Square and a bit bigger than the rest: this is what they are here for.
     c.fillRect(x - 8, y - 8, 16, 16);
     c.fillStyle = own;
@@ -209,6 +210,16 @@ export function markOn(
       c.fillRect(x + 2, y - 2, 3, 4);
       c.fillRect(x - 4, y + 2, 2, 2);
       c.fillRect(x + 2, y + 2, 2, 2);
+    } else if (kind === "hall") {
+      // A roof, and a big door in the wall below it.
+      c.beginPath();
+      c.moveTo(x - 6, y - 1);
+      c.lineTo(x, y - 5.5);
+      c.lineTo(x + 6, y - 1);
+      c.fill();
+      c.fillRect(x - 5, y - 1, 2, 6);
+      c.fillRect(x + 3, y - 1, 2, 6);
+      c.fillRect(x - 5, y - 1, 10, 2);
     } else {
       c.fillRect(x - 1.5, y - 5, 3, 5);
       c.beginPath();

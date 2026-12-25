@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
+import type { JobId } from "../play/jobs";
 import type { Loose } from "../play/town";
+import { roomOf } from "../shops/floors";
+import { inUnit, onMapOf, type Unit } from "../shops/units";
+import { type Depot, warehousesOf } from "../shops/warehouse";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
@@ -37,15 +41,15 @@ function behind(van: Loose, far = 0.8) {
   });
 }
 
-beforeEach(() => {
+const begin = (id: JobId) => {
   room = new TestRoom(city, settings, 3, 0.06);
   [a, b, c] = room.pages as [Page, Page, Page];
   room.live.town.police.strength = "off";
   room.run(1);
-  for (const p of [a, b]) expect(jobs().join(visitor(p), "slow-money")).toBe(true);
+  for (const p of [a, b]) expect(jobs().join(visitor(p), id)).toBe(true);
   expect(jobs().go(visitor(a))).toBe(true);
   room.run(0.5);
-});
+};
 
 /** The van stands, its guards are gone, and both hold on to the door until it is open. */
 function opens(): Loose {
@@ -69,7 +73,60 @@ function opens(): Loose {
   return van;
 }
 
+describe("a drug warehouse in a room", () => {
+  test("two open its big door from inside, and carry the first sack out of a pile", () => {
+    begin("snow-day");
+    const [, x, y] = a.me.job?.marks.find(([what]) => what === "place") ?? ["", 0, 0];
+    const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
+    const [hall] = [...warehousesOf(city)].sort((p, q) => far(p) - far(q)) as [Unit];
+    const depot = roomOf(hall).halls?.depot as Depot;
+    /** On foot in there, as their own page has it. */
+    const stands = (p: Page, at: number, deep: number) => {
+      const [px, py] = onMapOf(hall, at, deep);
+      Object.assign(p.me.hero, { x: px, y: py, ...still });
+      p.me.inside = p.me.shops.get(hall.key) ?? null;
+      p.me.vitals.health = 100;
+    };
+    const { chain } = depot;
+    const there = () => {
+      stands(a, chain.a - 0.4, chain.b);
+      stands(b, chain.a + 0.4, chain.b);
+    };
+    room.run(1.2, there);
+    for (const w of room.live.flow.people.walkers) if (w.hired) w.hurt = true;
+    expect(a.me.inside?.unit.key).toBe(hall.key);
+    expect(a.me.job).toMatchObject({ can: "work", work: "open the big door" });
+    // The usual way to open it is not there now.
+    expect(a.me.gateHere()).toBeNull();
+    for (const p of [a, b]) p.wish = { help: true };
+    room.run(5, there);
+    for (const p of [a, b]) p.wish = {};
+    room.run(0.4, there);
+    expect(jobs().now?.step).toBe("load");
+    for (const p of [a, b, c]) {
+      const { stands: own } = p.me.town;
+      const shut = own.roomIn(hall).pieces.filter((o) => o.gate && !own.taken.has(o.key));
+      expect(shut, p.id).toHaveLength(0);
+    }
+    // Only who is in the crew hears where the sacks are.
+    expect(c.me.job).toBeNull();
+    const [px, py] = a.me.job?.piles[0] ?? [0, 0];
+    const at = inUnit(hall, px, py);
+    const count = () => (a.me.job?.piles ?? []).reduce((n, [, , many]) => n + many, 0);
+    const before = count();
+    room.run(0.5, () => stands(b, at.a, at.b - 0.8));
+    expect(wanted(actionsOf(b.me))?.label).toBe("Take a sack");
+    wanted(actionsOf(b.me))?.act();
+    expect(b.me.hauls).toBe(true);
+    room.run(0.6, () => stands(b, at.a, at.b - 0.8));
+    expect(count()).toBe(before - 1);
+    expect(a.others[1]?.state).toBe("hauls");
+  });
+});
+
 describe("a cash van in a room", () => {
+  beforeEach(() => begin("slow-money"));
+
   test("only the crew sees where it is, and nobody gets in", () => {
     const van = vanOf();
     for (const p of [a, b]) {

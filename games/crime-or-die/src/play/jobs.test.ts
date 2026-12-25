@@ -6,7 +6,7 @@ import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
-import { A_DAY, ASKS, JOBS, type Jobs } from "./jobs";
+import { A_DAY, ASKS, JOB_IDS, JOBS, type Jobs } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { World } from "./world";
@@ -133,8 +133,8 @@ describe("the crew", () => {
     jobs.join(all[0] as World, "slow-money");
     run(ASKS + 1);
     expect(jobs.now).toBeNull();
-    expect(jobs.shut).toBeNull();
-    expect(jobs.done).toBe(0);
+    expect(jobs.shut("slow-money")).toBeNull();
+    expect(jobs.done).toEqual([]);
   });
 
   test("somebody leaves and it goes on, and when all of them do it is over", () => {
@@ -152,23 +152,31 @@ describe("the crew", () => {
     expect(t.jobs.now).toBeNull();
   });
 
-  test("it pays a part of the quota, the second one less, and there are no more than two a day", () => {
+  test("it pays a part of the quota, the second one less, and there are no more than two others a day", () => {
     const t = begin(2);
     const { jobs } = t;
+    const [a] = t.all as [World];
     jobs.quota = 10_000;
-    for (let k = 0; k < A_DAY; k++) {
-      for (const w of t.all) expect(jobs.join(w, "slow-money")).toBe(true);
-      const { pay = 0, safe = 0, total = 1 } = jobs.now ?? {};
+    for (const [k, id] of JOB_IDS.slice(0, A_DAY).entries()) {
+      for (const w of t.all) expect(jobs.join(w, id)).toBe(true);
+      const { pay = 0, safe = 0, total = 1, enough = 0 } = jobs.now ?? {};
       // Close to the part that is on the card, and round for each of them.
-      const part = JOBS["slow-money"].pays * (k === 0 ? 1 : 0.6);
+      const part = JOBS[id].pays * (k === 0 ? 1 : 0.6);
       expect(Math.abs(pay / 10_000 - part)).toBeLessThan(0.02);
       expect((pay / total / 2) % 5).toBe(0);
-      expect(safe / pay).toBeCloseTo(4 / 7, 5);
+      expect(safe / pay).toBeCloseTo(enough / total, 5);
       for (const w of t.all) jobs.leave(w);
       t.run(12);
+      // Not the same one again.
+      expect(jobs.join(a, id)).toBe(false);
+      expect(jobs.shut(id)).toBe(k === 0 ? "done" : "today");
     }
-    expect(jobs.shut).toBe("today");
-    expect(jobs.join(t.all[0] as World, "slow-money")).toBe(false);
+    // Who roams free only waits a bit for the same one.
+    Object.assign(jobs, { quota: null });
+    expect(jobs.shut("snow-day")).toBe("rests");
+    expect(jobs.shut("slow-money")).toBeNull();
+    t.run(130);
+    expect(jobs.shut("snow-day")).toBeNull();
   });
 });
 

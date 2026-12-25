@@ -540,7 +540,7 @@ function drawMyself(life: Life, world: World, clock: number) {
   } else {
     const layer = life.layer(flow, hero.x, hero.y, h);
     drawPerson(layer, look, how);
-    if (world.hauls) sackOn(layer.at(hero.x, hero.y, hero.dx, hero.dy), z);
+    if (world.hauls) sackOn(layer.at(hero.x, hero.y, hero.dx, hero.dy), z, world.job?.looks);
   }
   acts(h);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
@@ -709,7 +709,8 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     const doll = world.town.dolls.of(o);
     if (doll) drawDoll(layer, look, doll, false, null);
     else drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
-    if (o.state === "hauls" && !doll) sackOn(layer.at(o.x, o.y, dx, dy), o.h);
+    const hauls = o.state === "hauls" && !doll;
+    if (hauls) sackOn(layer.at(o.x, o.y, dx, dy), o.h, world.job?.looks);
     if (o.blow) drawFlame(life, flow, world, o, o.arm, clock);
     if (o.state === "down") {
       cross(layer.at(o.x, o.y, 1, 0, o.h), over);

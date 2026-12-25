@@ -694,7 +694,7 @@ export class World extends Indoors implements Guest {
   /** They carry a sack. */
   get hauls(): boolean {
     const { hero } = this;
-    return this.job?.carries === true && !carOf(hero) && hero.down <= 0 && !this.away;
+    return this.job?.carries === true && !carOf(hero) && hero.down <= 0 && !this.travels?.now;
   }
   /** They hold on to something, such as the door of a van. */
   works = false;

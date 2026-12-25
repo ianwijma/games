@@ -1,26 +1,49 @@
 /** What a job for the whole group puts in the city: sacks, on the ground and on somebody's back, and where to be. */
 import { APART } from "../play/height";
-import type { SPOTS } from "../play/jobs";
+import type { JobSight, SPOTS } from "../play/jobs";
 import type { World } from "../play/world";
 import type { Life } from "./life";
 import type { Mark } from "./minimap";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
-/** Canvas, the rope round it, and the light that points things out. */
-const CANVAS: Colour = [206, 178, 128];
-const ROPE: Colour = [120, 84, 50];
+/** The cloth, the rope round it, and the light that points things out. */
+const CLOTH: Readonly<Record<JobSight["looks"], Colour>> = {
+  canvas: [206, 178, 128],
+  powder: [238, 242, 250],
+};
+const ROPE: Readonly<Record<JobSight["looks"], Colour>> = {
+  canvas: [120, 84, 50],
+  powder: [84, 150, 214],
+};
 const LIGHT: Colour = [255, 214, 92];
+type Looks = JobSight["looks"];
 
 /** One sack that stands on `z`, so many metres before and beside whoever it belongs to. */
-function sack(o: Solids, z: number, size = 1, a = 0, b = 0) {
+function sack(o: Solids, looks: Looks, z: number, size = 1, a = 0, b = 0) {
   const r = 0.27 * size;
-  o.round(a, b, r, [z, z + 0.42 * size], CANVAS);
-  o.round(a, b, r * 0.62, [z + 0.42 * size, z + 0.5 * size], ROPE);
-  o.round(a, b, r * 0.8, [z + 0.5 * size, z + 0.6 * size], CANVAS);
+  const [cloth, rope] = [CLOTH[looks], ROPE[looks]];
+  o.round(a, b, r, [z, z + 0.42 * size], cloth);
+  o.round(a, b, r * 0.62, [z + 0.42 * size, z + 0.5 * size], rope);
+  o.round(a, b, r * 0.8, [z + 0.5 * size, z + 0.6 * size], cloth);
 }
 /** Over the shoulder of somebody who stands here with their face along `a`. */
-export function sackOn(o: Solids, z: number) {
-  sack(o, z + 1.18, 1.2, -0.34, 0.12);
+export function sackOn(o: Solids, z: number, looks: Looks = "canvas") {
+  sack(o, looks, z + 1.18, 1.2, -0.34, 0.12);
+}
+/** Where the sacks of a pile stand on their pallet: four below, and the fifth on top. */
+const ON_PALLET = [
+  [-0.34, -0.34, 0],
+  [0.34, -0.34, 0],
+  [-0.34, 0.34, 0],
+  [0.34, 0.34, 0],
+  [0, 0, 0.55],
+] as const;
+function pile(o: Solids, looks: Looks, many: number) {
+  o.box([-0.75, 0.75], [-0.75, 0.75], [0.04, 0.16], [156, 118, 74]);
+  for (const b of [-0.5, 0, 0.5]) {
+    o.box([-0.7, 0.7], [b - 0.12, b + 0.12], [0.16, 0.2], [186, 146, 96]);
+  }
+  for (const [a, b, up] of ON_PALLET.slice(0, many)) sack(o, looks, 0.2 + up, 1.15, a, b);
 }
 /** A ring of light on the ground, that turns. */
 function ring(o: Solids, r: number, clock: number) {
@@ -30,7 +53,7 @@ function ring(o: Solids, r: number, clock: number) {
   for (let k = 0; k < many; k++) {
     const way = (k / many) * Math.PI * 2 + (clock * 0.5) / r;
     const [a, b] = [Math.cos(way) * beat, Math.sin(way) * beat];
-    o.box([a - half, a + half], [b - half, b + half], [0.04, 0.08], LIGHT, PATTERN.light);
+    o.box([a - half, a + half], [b - half, b + half], [0.05, 0.09], LIGHT, PATTERN.light);
   }
 }
 
@@ -44,6 +67,7 @@ export const jobMarks = ({ job }: World): (Mark & { name: string })[] =>
 const KINDS = {
   goal: { kind: "haul", name: "What you are after", wide: 4.4 },
   door: { kind: "haul", name: "What you are after", wide: 1.1 },
+  place: { kind: "hall", name: "This is where it is", wide: 0 },
   drop: { kind: "drop", name: "Bring it here", wide: 4 },
   loot: { kind: "bag", name: "Some of it", wide: 0 },
 } as const satisfies Record<
@@ -56,13 +80,19 @@ const SEEN = 80;
 export function drawJob(life: Life, world: World, clock: number) {
   const { job, hero, flow } = world;
   if (!job || Math.abs(hero.h) > APART * 3) return;
+  const { looks } = job;
   const close = (x: number, y: number) => Math.hypot(x - hero.x, y - hero.y) < SEEN;
   for (const [x, y] of job.lies) {
     if (!close(x, y)) continue;
     const o = life.layer(flow, x, y, 0).at(x, y, 1, 0);
-    sack(o, 0.03);
+    sack(o, looks, 0.03);
     ring(o, 0.62, clock);
     life.glow(x, y, 4, [255, 214, 92, 60 + 70 * life.dark]);
+  }
+  for (const [x, y, many] of job.piles) {
+    const o = life.layer(flow, x, y, 0).at(x, y, 1, 0);
+    pile(o, looks, many);
+    ring(o, 1.3, clock);
   }
   for (const [what, x, y] of job.marks) {
     const { wide } = KINDS[what];

@@ -3,7 +3,7 @@
  * now. The rules are in `play/jobs.ts`.
  */
 import type { PlayerId } from "@games/game";
-import { useEffect, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { APP_ICONS } from "../designer/phone";
 import {
   A_DAY,
@@ -15,7 +15,7 @@ import {
   type JobId,
   type JobNow,
   type JobSight,
-  type JobStep,
+  shutOf,
 } from "../play/jobs";
 import "./oddjobs.css";
 import type { RoomPage } from "./page";
@@ -27,16 +27,21 @@ declare const process: { env: Record<string, string | undefined> };
 const TEST = process.env.NEXT_PUBLIC_TEST_TOOLS === "1";
 
 export type Wants = (id: JobId, what: Asked) => void;
-/** What to do now, and never more than eight words. */
-const SAYS: Record<JobStep, string> = {
-  find: "Find the cash van",
-  stop: "Block the road in front of it",
-  open: "Open the back door",
-  load: "Put the sacks in a car",
-  bring: "Drive them to the chop shop",
+/** The picture of a job. Another one than the app has. */
+const PICTURES: Record<JobId, ReactElement> = {
+  "slow-money": APP_ICONS.jobs,
+  "snow-day": (
+    <path d="M10.900 1.500h2.200v4l2.300-1.900 1.300 1.700-3.600 2.900v2l1.700-1 .8-4.500 2.100.4-.5 2.900 3.500-2 1.100 1.900-3.500 2 2.800 1-.8 2-4.300-1.600-1.700 1 1.700 1 4.300-1.600.8 2-2.800 1 3.500 2-1.100 1.900-3.500-2 .5 2.900-2.100.4-.8-4.500-1.700-1v2l3.600 2.900-1.300 1.700-2.300-1.900v4h-2.200v-4l-2.300 1.900-1.300-1.700 3.600-2.900v-2l-1.700 1-.8 4.500-2.100-.4.5-2.900-3.500 2-1.100-1.900 3.500-2-2.800-1 .8-2 4.300 1.600 1.700-1-1.700-1-4.300 1.600-.8-2 2.800-1-3.500-2 1.100-1.900 3.500 2-.5-2.900 2.100-.4.8 4.500 1.700 1v-2L7.300 5.300l1.300-1.700 2.300 1.900z" />
+  ),
 };
 /** The rules for the pay of who roams free. */
 const PLAIN = { difficulty: "normal", growth: "step" } as const;
+
+const WHY_NOT = {
+  today: `${A_DAY} a day is all there is. Come back tomorrow.`,
+  done: "You did this one today. Come back tomorrow.",
+  rests: "It is back in a minute or two.",
+} as const;
 
 /** Looks at the clock twice a second. */
 function useBeat() {
@@ -49,7 +54,7 @@ function useBeat() {
 
 /** The app: which jobs there are, what they pay, and who is in one. */
 export function OddJobs({
-  jobs: { now, shut, done },
+  jobs,
   run,
   me,
   here,
@@ -63,33 +68,37 @@ export function OddJobs({
   name: (id: PlayerId) => string;
   wants: Wants;
 }) {
-  const goes = now && now.phase !== "over" ? now : null;
+  const goes = jobs.now && jobs.now.phase !== "over" ? jobs.now : null;
   // As if everybody who is here will be in it.
   const many = Math.max(2, here.length);
   const base = run?.quota ?? quotaOf(1, many, PLAIN);
+  // The one that goes on first.
+  const list = [...JOB_IDS].sort((a, b) => Number(b === goes?.id) - Number(a === goes?.id));
   return (
     <div className="cod-jobs">
-      {JOB_IDS.map((id) => {
+      {list.map((id) => {
         const { name: title, about, minutes, loud } = JOBS[id];
         const own = goes?.id === id ? goes : null;
         const mine = own !== null && me !== null && own.crew.includes(me);
-        const { pay, safe } = own ?? dealOf(id, base, run !== null && done > 0, many);
+        const again = run !== null && jobs.done.length > 0;
+        const { pay, safe } = own ?? dealOf(id, base, again, many);
+        const shut = own ? null : shutOf(id, jobs, run !== null);
         const closed = !own && (shut !== null || goes !== null);
         const lonely = here.length < 2;
         const why = mine
           ? own.phase === "asks" && "It begins when everybody is in, or when one of you says go."
-          : lonely
-            ? "Bring a friend. A job is for two or more."
-            : shut === "today"
-              ? `${A_DAY} a day is all there is. Come back tomorrow.`
-              : shut === "rests"
-                ? "Another van leaves in a minute or two."
+          : shut
+            ? WHY_NOT[shut]
+            : closed
+              ? "One job at a time."
+              : lonely
+                ? "Bring a friend. A job is for two or more."
                 : "Everybody who is in it gets the same.";
         return (
           <article key={id} data-on={own !== null || undefined}>
             <header>
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                {APP_ICONS.jobs}
+                {PICTURES[id]}
               </svg>
               <h3>{title}</h3>
             </header>
@@ -154,7 +163,7 @@ function lineOf(now: JobNow, sight: JobSight | null): string {
   if (sight?.carries) {
     return sight.can === "load" ? `Put it in the ${sight.into ?? "car"}` : "Carry it to a car";
   }
-  return SAYS[now.step];
+  return JOBS[now.id].says[now.step] ?? JOBS[now.id].name;
 }
 
 /** At the top of the screen: the question to join, what to do now, or how it ended. */

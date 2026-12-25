@@ -533,6 +533,8 @@ export abstract class Indoors {
     if (!shop || !depot || carOf(hero) || hero.down > 0) return null;
     const p = shop.toRoom(hero.x, hero.y);
     if (Math.hypot(p.a - depot.chain.a, p.b - depot.chain.b) > CHAIN) return null;
+    // In a job it takes longer, and more hands: see `snowday.ts`.
+    if (this.town.jobOf(this.self)?.work) return null;
     const { taken } = this.town.stands;
     const shut = this.town.stands.roomIn(shop.unit).pieces.some((o) => o.gate && !taken.has(o.key));
     return shut ? shop.unit : null;

@@ -650,8 +650,9 @@ export class LiveCity {
     // A bottle makes no sound until it breaks.
     const { gun } = armOf(p.arm);
     const loud = gun !== undefined && !isThrown(gun);
-    // Nor does anybody on the street hear what goes on in a shop.
-    if (loud && v.pose && v.pose.blows !== p.blows && p.shop === 0) this.town.bang(p.x, p.y, v);
+    // Nor does anybody on the street hear what goes on in a shop, as long as that is shut.
+    const heard = p.shop === 0 || this.town.stands.isOpenAt(p.shop, p.x, p.y, 3);
+    if (loud && v.pose && v.pose.blows !== p.blows && heard) this.town.bang(p.x, p.y, v);
     v.pose = p;
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
