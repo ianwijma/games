@@ -81,7 +81,7 @@ describe("waking up in a hospital", () => {
     expect(s.unit.key).toBe(ward.key);
     expect(world.vitals).toMatchObject({ condition: "up", health: FULL });
     expect(world.score).toBe(0);
-    expect(world.gown).toBe(true);
+    expect(world.gown).toBe("gown");
     expect(world.inBed?.bed.wakes).toBe(true);
     expect(world.whereabouts().shop).toMatchObject({ sort: "Hospital", room: "Recovery" });
     // That is how the others see them.
@@ -105,11 +105,11 @@ describe("waking up in a hospital", () => {
     if (!out) throw new Error("no way out of the ward");
     put(hero, s, behind(out));
     run(0.1);
-    expect(world.gown).toBe(true);
+    expect(world.gown).toBe("gown");
     go(out.da, out.db, 1.2);
     expect(world.inside).toBeNull();
     run(0.1);
-    expect(world.gown).toBe(false);
+    expect(world.gown).toBeNull();
   });
 
   test("you get out on the side you push to, and never against your own bed", () => {
@@ -134,7 +134,7 @@ describe("waking up in a hospital", () => {
     run(0.1);
     expect(world.inside).toBeNull();
     expect(world.inBed).toBeNull();
-    expect(world.gown).toBe(false);
+    expect(world.gown).toBeNull();
     const door = world.hospitals[0];
     expect(door?.key).toBe(ward.key);
     const [dx, dy] = [hero.x - ward.x, hero.y - ward.y];
@@ -183,7 +183,7 @@ describe("being patched up", () => {
     expect(world.buy(0)).toBe(true);
     expect(world.score).toBe(cash - PATCH_PRICE);
     // They keep their own clothes on, and nothing gets them up before it is done.
-    expect(world.gown).toBe(false);
+    expect(world.gown).toBeNull();
     expect(world.offer()).toBeNull();
     run(PATCH_TIME / 2, { push: 1 });
     expect(world.inBed).not.toBeNull();
@@ -258,11 +258,11 @@ describe.each(HOSPITAL_PLANS.map((p) => p.id))("every hospital: %s", (id) => {
     run(HOSPITAL + 0.2);
     expect(world.inside?.unit.key).toBe(own.key);
     expect(world.whereabouts().shop?.room).toBe("Recovery");
-    expect(world.gown).toBe(true);
+    expect(world.gown).toBe("gown");
     expect(world.discharge()).toBe(true);
     run(0.1);
     expect(world.inside).toBeNull();
-    expect(world.gown).toBe(false);
+    expect(world.gown).toBeNull();
   });
 
   test("every counter sends you to a bed that is free", () => {

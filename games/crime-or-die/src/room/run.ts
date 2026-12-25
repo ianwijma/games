@@ -62,10 +62,11 @@ export interface Tally {
   lost: number;
   downs: number;
   crashes: number;
+  arrests: number;
 }
-const PARTS = ["earned", "banked", "haul", "lost", "downs", "crashes"] as const;
+const PARTS = ["earned", "banked", "haul", "lost", "downs", "crashes", "arrests"] as const;
 export const noTally = (): Tally => {
-  return { earned: 0, banked: 0, haul: 0, lost: 0, downs: 0, crashes: 0 };
+  return { earned: 0, banked: 0, haul: 0, lost: 0, downs: 0, crashes: 0, arrests: 0 };
 };
 export interface Row extends Tally {
   id: string;
@@ -305,6 +306,7 @@ const WORST: readonly Prize[] = [
   ["Most money lost", "lost", dollars],
   ["Worst driver", "crashes", (n) => times(n, "crash", "crashes")],
   ["On the ground", "downs", (n) => times(n, "time", "times")],
+  ["Friend of the police", "arrests", (n) => times(n, "arrest", "arrests")],
 ];
 const give = (prizes: readonly Prize[], rows: readonly Row[]): Award[] =>
   prizes.flatMap(([title, part, value]) => {
@@ -341,7 +343,8 @@ export function reseat(run: Run, seats: ReadonlyMap<string, string>): Run {
 export function readTally(raw: unknown): Tally {
   if (!isBag(raw)) throw new Error("no tally");
   const own = noTally();
-  for (const part of PARTS) own[part] = count(raw[part]);
+  // The first saves know nothing about arrests.
+  for (const part of PARTS) own[part] = count(raw[part] ?? 0);
   return own;
 }
 const row = (v: unknown): Row => {

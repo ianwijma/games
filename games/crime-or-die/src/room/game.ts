@@ -10,7 +10,8 @@ import {
   type WorldSave,
 } from "@games/realtime";
 import { type City, fromQuery, makeCity, type Settings, toQuery } from "../map/index";
-import { count, isBag, num, text } from "./checks";
+import { STRENGTHS, type Strength } from "../play/law";
+import { count, isBag, num, oneOf, text } from "./checks";
 import { type Dice, seedOf, slowly } from "./cities";
 import { hourAt, LiveCity, momentAt, POCKET, TICK } from "./city";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
@@ -38,6 +39,8 @@ type Json = WorldSave<unknown>["world"];
 export interface Head extends Mood, Whereabouts {
   /** Friendly fire: what players do to each other hurts. */
   friendly: boolean;
+  /** How strong the police are. It belongs to the world, so a saved game keeps it (row 323). */
+  police: Strength;
   /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
   run: Run | null;
   players: Record<string, PlayerLook & { money: number }>;
@@ -87,7 +90,9 @@ function readHead(raw: unknown): Head {
   // Nor were there days. Then they roam free. Where everybody begins the city says again.
   const run = raw.run ? days.readRun(raw.run) : null;
   const dice = readDice(raw.dice ?? null);
-  return { ...map, ...mood, friendly, since: 0, home: null, dice, run, players };
+  // Nor police.
+  const police = oneOf(STRENGTHS, raw.police ?? "normal");
+  return { ...map, ...mood, friendly, police, since: 0, home: null, dice, run, players };
 }
 function readDice(raw: unknown): Dice | null {
   if (raw === null) return null;
@@ -114,7 +119,7 @@ export interface SavedLobby extends Omit<Config, "goesOn"> {
 export function lobbyOf(data: unknown): SavedLobby | undefined {
   try {
     const head = readHead((data as { head: unknown }).head);
-    const { run, friendly, map } = head;
+    const { run, friendly, police, map } = head;
     const { difficulty, growth, minutes } = tidyConfig(run?.rules);
     const mode = run ? "quota" : "roam";
     const name = MODE_NAMES[mode] + (run ? `, day ${run.day}` : "");
@@ -123,7 +128,7 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
     const next = coming(head);
     if (next) city.seed = seedOf(next);
     const random = next !== null;
-    return { name, mode, friendly, difficulty, growth, minutes, ...city, random };
+    return { name, mode, friendly, police, difficulty, growth, minutes, ...city, random };
   } catch {
     return undefined;
   }
@@ -268,6 +273,7 @@ export const game = defineRealtimeGame<
       // Its seed too is known once the city is there.
       dice: config.random ? { seed: "", nr: 1 } : null,
       friendly: config.friendly,
+      police: config.police,
       later: 0,
       sky: null,
       run: quota ? days.newRun({ difficulty, growth, minutes }, start, players.length) : null,
@@ -304,6 +310,7 @@ export const game = defineRealtimeGame<
     travel(head, scratch, ctx);
     const from = city.log.length;
     city.town.friendlyFire = head.friendly;
+    city.police = head.police;
     city.mood = head;
     for (const id of ctx.seats) city.join(id);
     const nr = head.dice?.nr ?? 1;

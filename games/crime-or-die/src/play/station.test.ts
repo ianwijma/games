@@ -64,10 +64,76 @@ describe("in a police station", () => {
     const s = go(0, 1, 4);
     expect(s?.unit.key).toBe(unit.key);
     expect(world.whereabouts().shop).toMatchObject({ sort: "Police station", room: "Hall" });
-    // Also when the police want you: nobody in there does anything yet.
+    // Also when the police want you: nobody locks the door.
     const wanted = start();
-    wanted.world.heat = 4;
-    expect(wanted.go(0, 1, 4)?.unit.key).toBe(unit.key);
+    wanted.world.town.police.strength = "normal";
+    wanted.world.town.police.accuse(wanted.world, 1);
+    expect(wanted.go(0, 1, 2.2)?.unit.key).toBe(unit.key);
+  });
+
+  test("whoever does nothing can walk around, and who hits an officer has them all after them", () => {
+    const { world, hero, run, go } = start();
+    const { town } = world;
+    town.police.strength = "normal";
+    const s = go(0, 1, 4);
+    if (!s) throw new Error("not in");
+    run(20);
+    expect(world.heat).toBe(0);
+    expect(s.people.some((p) => (p.duty?.hunts ?? 0) > 0)).toBe(false);
+    const n = s.people.findIndex(
+      (p) => p.duty?.crew.who === "officer" && p.pose !== "gone" && p.down <= 0,
+    );
+    const p = s.people[n];
+    if (!p) throw new Error("no officer");
+    put(hero, s, s.push({ a: p.a + 0.9, b: p.b }, 0.3));
+    town.brawl(s, n, 40, { vx: 2, vy: 0, hurts: false, burns: false }, world);
+    const hunters = s.people.filter((o) => (o.duty?.hunts ?? 0) > 0);
+    expect(hunters.length).toBeGreaterThan(0);
+    town.police.tick();
+    expect(world.heat).toBe(2);
+    // Whoever stands still there is caught: straight into a cell, in an orange suit, with nothing left.
+    world.score = 900;
+    for (let t = 0; t < 30 && !world.arrested; t += 0.25) run(0.25);
+    expect(world.arrested).toBe(true);
+    expect(world.score).toBe(0);
+    town.police.tick();
+    expect(world.heat).toBe(0);
+    run(5.5);
+    expect(world.arrested).toBe(false);
+    expect(world.gown).toBe("suit");
+    expect(world.inside?.unit.title.name).toBe(MIDDLE);
+    expect(world.whereabouts().shop?.room).toMatch(/cell/i);
+    expect(world.vitals.health).toBe(100);
+    // Everybody is back at work, and nobody minds who walks out.
+    run(3);
+    expect(world.heat).toBe(0);
+    expect(world.discharge()).toBe(true);
+    expect(world.gown).toBeNull();
+    expect(world.inside).toBeNull();
+  });
+
+  test("taking from the armoury is only wrong when an officer sees it, or when there are police", () => {
+    const takes = (strength: "off" | "normal", watched: boolean) => {
+      const { world, hero, run, go } = start();
+      world.town.police.strength = strength;
+      const s = go(0, 1, 4);
+      if (!s) throw new Error("not in");
+      const at = reachOf(s, "Armoury");
+      const officer = s.people.find((p) => p.duty?.crew.who === "officer" && p.pose !== "gone");
+      if (!officer) throw new Error("no officer");
+      put(hero, s, at);
+      run(0.1);
+      for (const p of s.people) {
+        if (p.duty) Object.assign(p, { a: -99, b: -99 });
+      }
+      if (watched) Object.assign(officer, { a: at.a, b: at.b + 0.8, pose: "stand" });
+      const pistol = world.offer()?.goods.findIndex((g) => g.name === "Pistol") ?? -1;
+      expect(world.buy(pistol)).toBe(true);
+      return world.town.police.fileOf(world).heat;
+    };
+    expect(takes("normal", false)).toBe(0);
+    expect(takes("off", true)).toBe(0);
+    expect(takes("normal", true)).toBe(2);
   });
 
   test("beside the porch you are still outside", () => {
