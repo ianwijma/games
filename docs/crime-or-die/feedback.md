@@ -209,7 +209,7 @@ All of this is about playing with a keyboard and a mouse.
 | 143 | done  | A bridge gets right onto an intersection: its edge and its shadow lie over the road and the corner. Bridges should stop well before any intersection                                        |
 | 144 | done  | A car park before a big shop lies well over the road: its bays go on over the pavement and the street                                                                                       |
 | 145 | done  | A game mode "Free roam", picked in the lobby where you start the game: no days and no quota, just make a mess of the town. The other mode is the one with the days and the quota            |
-| 146 | busy  | Go into banks, hospitals, police stations and buildings like that. First in-depth research into how they are laid out, in real life and in GTA. The research and the banks are done         |
+| 146 | done  | Go into banks, hospitals, police stations and buildings like that. First in-depth research into how they are laid out, in real life and in GTA. You can go into all three now               |
 | 147 | open  | Safehouses: leave them for now, the owner has ideas of their own. You can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several       |
 | 148 | done  | More chop shops, all over the city. A safehouse is only one of the places where you sell cars and trucks                                                                                    |
 | 149 | done  | You bring your cash into the bank yourself, to a teller. With heat (a wanted level) you cannot go in: at the door they say that you have heat, and are not allowed inside                   |
@@ -226,6 +226,6 @@ All of this is about playing with a keyboard and a mouse.
 | 160 | done  | A world always has the same city, unless Random is picked for it. Then every day is another city. In Free roam, where there are no days, every Start is                                     |
 | 161 | done  | At the start of a day you get to see the city, and you pick the safehouse the team begins at. The owner called it a warehouse, and means the safehouse                                      |
 | 162 | done  | In Free roam everybody picks a safehouse to begin at too: at every Start, and also when they come in later. It is where they spawn. That way it is easier to find your friends              |
-| 163 | open  | A hospital has to look like a full one, with everything in it: an operating room and all the rest. And people who work there have to be busy with their work. Only the small ones are shut  |
+| 163 | done  | A hospital has to look like a full one, with everything in it: an operating room and all the rest. And people who work there have to be busy with their work. All of them are open now      |
 | 164 | done  | A police station is open everywhere already, with its full interior, and police in it who do police work. For now they do nothing back to you                                               |
 | 165 | done  | First in-depth research into both, before anything is built: how a hospital and a police station are laid out, and everything that is in them                                               |

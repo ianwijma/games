@@ -670,10 +670,13 @@ function civicDoorways(civic: Mall, solids: Solids, glows: Packer, signs: Packer
   const [front, ...others] = exits(0);
   if (!front) return;
   const [board] = ground.kind.colours as [Colour, Colour];
-  // The porch of a hospital does not come as far as the edge of its plot.
-  const wide = site.what === "hospital" ? 7 : Math.min(5.4, site.wide * 0.14 - 0.3);
+  const { design, porch } = civicPlanOf(site);
+  // The porch of a big hospital does not come as far as the edge of its plot.
+  const small = porch ? site.wide * ((porch.x1 - porch.x0) / 2) - 0.3 : 7;
+  const police = Math.min(5.4, site.wide * 0.14 - 0.3);
+  const wide = site.what === "hospital" ? Math.min(7, small) : police;
   // Some of these buildings have a roof of glass before the door. The name goes on top of that.
-  const { parts = [] } = DESIGNS.find((d) => d.name === civicPlanOf(site).design) ?? {};
+  const { parts = [] } = DESIGNS.find((d) => d.name === design) ?? {};
   const roofs = parts.filter((p) => (p.low ?? 0) > 3 && p.y0 * ground.house.depth < CANOPY.near);
   canopy(ground, front, wide, solids, glows, signs, {
     inwards: site.what === "hospital" ? front.b : 0,

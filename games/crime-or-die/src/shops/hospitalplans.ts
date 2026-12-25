@@ -20,6 +20,9 @@ import { CROSS_ABOVE } from "./hospitalcrossup";
 import { HOSPITAL } from "./hospitalkit";
 import { PARK_GROUND } from "./hospitalpark";
 import { PARK_ABOVE } from "./hospitalparkup";
+import { SMALL_GROUND } from "./hospitalsmall";
+import { SMALLEST_FLOOR } from "./hospitalsmallest";
+import { SMALL_ABOVE } from "./hospitalsmallup";
 import { TOWER_GROUND } from "./hospitaltower";
 import { TOWER_ONE } from "./hospitaltowerone";
 import { TOWER_TWO } from "./hospitaltowertwo";
@@ -86,5 +89,36 @@ export const TOWER: CivicPlan = {
   floors: [TOWER_GROUND, TOWER_ONE, TOWER_TWO],
 };
 
-/** Every hospital there is a drawing of. The others are still shut. */
-export const HOSPITAL_PLANS: readonly CivicPlan[] = [PARK, CROSS, TOWER];
+/** The two for a hospital without a block of its own. Both are called the same, and have the same porch. */
+const CORNER = {
+  what: "hospital",
+  design: "hospital",
+  name: "Take Two and Stay",
+  slogan: "And call nobody in the morning.",
+  sign: "HOSPITAL",
+  porch: { x0: 0.3, x1: 0.7, deep: 0.12 },
+  kit: HOSPITAL,
+} as const;
+export const SMALL: CivicPlan = {
+  id: "small",
+  ...CORNER,
+  narrow: [
+    [4, 9],
+    [36, 41],
+  ],
+  // On the ground everything behind the corridor, and above it too.
+  shallow: [[[0, 11]], [[1, 12]]],
+  stairs: [{ line: 17, from: 0 }],
+  floors: [SMALL_GROUND, SMALL_ABOVE],
+};
+export const SMALLEST: CivicPlan = {
+  id: "smallest",
+  ...CORNER,
+  // The operating room, X-ray and the medicine.
+  shallow: [[[0, 6]]],
+  stairs: [],
+  floors: [SMALLEST_FLOOR],
+};
+
+/** Every hospital there is a drawing of. Of those for the same building the first that fits. */
+export const HOSPITAL_PLANS: readonly CivicPlan[] = [PARK, CROSS, TOWER, SMALL, SMALLEST];
