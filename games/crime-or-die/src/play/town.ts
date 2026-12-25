@@ -49,7 +49,7 @@ import {
 import { hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Rect } from "../shops/layout";
-import { frontKey, paysFor, SORTS, shutIn } from "../shops/pieces";
+import { type Breaks, frontKey, paysFor, SORTS, shutIn } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
@@ -421,6 +421,10 @@ export class Town {
   friendlyFire = true;
   /** How many bullets somebody can carry: a setting of the world (row 336). */
   carry: Carry = "normal";
+  /** What of a building a car can go through: a setting of the world (row 375). */
+  breaks: Breaks = "walls";
+  /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
+  fronts = false;
   /** Loose cars by what they were before. */
   readonly known = new Map<string, Loose>();
   private made = 0;
@@ -1833,8 +1837,10 @@ export class Town {
   private breakIn(car: Loose, near: Nearby, driver: Guest | null) {
     const big = car.mass > 5000;
     /** Metres per second that it takes. A shop window, or the door, gives way sooner than a wall. */
-    const [wall, weak] = [SORTS.wall.breaks / (big ? 2 : 1), WEAK / (big ? 2 : 1)];
-    if (Math.abs(car.h) > APART || speedOf(car) < weak) return;
+    const weak = WEAK / (big ? 2 : 1);
+    const wall =
+      this.breaks === "walls" ? SORTS.wall.breaks / (big ? 2 : 1) : Number.POSITIVE_INFINITY;
+    if (this.breaks === "nothing" || Math.abs(car.h) > APART || speedOf(car) < weak) return;
     const { stands } = this;
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const ahead = (Math.sign(car.vx * c + car.vy * s) || 1) * (car.long / 2 + 0.3);
@@ -1854,10 +1860,9 @@ export class Town {
       if (!at({ a0: 0, a1: u.wide, b0: 0, b1: u.deep }, 0.4) || stands.isOpen(u)) continue;
       const [va, vb] = [car.vx * u.ux + car.vy * u.uy, car.vy * u.ux - car.vx * u.uy];
       const { room, pieces } = stands.roomIn(u);
-      const hits = pieces.filter((p) => {
-        if (!p.wall || !at(p, 0.25)) return false;
-        return Math.abs(p.a1 - p.a0 > p.b1 - p.b0 ? vb : va) >= (p.pane ? weak : wall);
-      });
+      /** How fast the car goes into this one, and not along it. */
+      const into = (p: Rect) => Math.abs(p.a1 - p.a0 > p.b1 - p.b0 ? vb : va);
+      const hits = pieces.filter((p) => p.wall && at(p, 0.25) && into(p) >= (p.pane ? weak : wall));
       // Right through the door there is nothing to break but the door.
       const doors = room.halls?.exits ?? [{ a: room.door, b: 0, da: 0, db: -1, half: room.half }];
       const enters = doors.some(({ a, b, da, db, half }) => {
@@ -1883,22 +1888,24 @@ export class Town {
         const [x, y] = onMapOf(u, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2);
         this.tearDown(p.key, x, y, vx, vy, p.kind.name, driver);
       }
-      const stone = hits.some((p) => !p.pane);
-      const keeps = stone ? SORTS.wall.keeps : 0.88;
+      const stone = Math.max(0, ...hits.filter((p) => !p.pane).map(into));
+      const keeps = stone > 0 ? SORTS.wall.keeps : 0.88;
       const keep = big ? Math.sqrt(keeps) : keeps;
       [car.vx, car.vy, car.broke] = [vx * keep, vy * keep, this.now];
-      car.damage = Math.min(84, car.damage + (big ? 3 : stone ? 12 : 5));
+      // A wall hurts as much as when it held (row 374), and glass is next to nothing.
+      if (stone > 0) car.damage = Math.min(100, car.damage + harm(stone, car.mass, 0));
+      else car.damage = Math.min(84, car.damage + (big ? 3 : 5));
       driver?.bumped((1 - keep) * 16);
       if (driver) driver.shake = Math.max(driver.shake, 0.4);
       near.look(car.x, car.y);
       return;
     }
-    if (speedOf(car) >= wall) this.bitesInto(car, near, driver, nose, wall);
+    if (this.fronts && speedOf(car) >= wall) this.bitesInto(car, near, driver, nose, wall);
   }
   /** An explosion right before the front of such a building does the same. */
   private blowsOpen(x: number, y: number, reach: number, by: Guest | null) {
     const { stands } = this;
-    const near = this.nearTo(x, y);
+    const near = this.fronts ? this.nearTo(x, y) : null;
     if (!near || near.doors.some((u) => within(u, x, y, 1))) return;
     for (const h of near.houses) {
       const round = (h.width + h.depth) / 2 + reach;
@@ -1933,10 +1940,12 @@ export class Town {
       if (fresh.length === 0) continue;
       for (const n of fresh) this.tearDown(n, car.x, car.y, vx, vy, "wall", driver);
       this.police.crime(driver, "wreck", car.x, car.y);
-      const big = car.mass > 5000;
-      const keep = big ? 0.8 : 0.6;
+      const keep = car.mass > 5000 ? 0.8 : 0.6;
       [car.vx, car.vy, car.broke] = [vx * keep, vy * keep, this.now];
-      car.damage = Math.min(84, car.damage + (big ? 4 : 14));
+      // As every other wall (row 374).
+      const into = Math.abs(vy * h.ux - vx * h.uy);
+      const along = Math.abs(vx * h.ux + vy * h.uy);
+      car.damage = Math.min(100, car.damage + harm(Math.max(into, along), car.mass, 0));
       driver?.bumped((1 - keep) * 16);
       if (driver) driver.shake = Math.max(driver.shake, 0.4);
       near.look(car.x, car.y);
@@ -1968,18 +1977,22 @@ export class Town {
       }
       const { breaks, heavy, keeps } = p.kind;
       const big = car.mass > 5000;
-      if ((heavy && !big) || into < (big ? breaks / 2 : breaks)) {
+      /** A wall of a building that somebody drove into. */
+      const stone = Boolean(p.piece && p.kind.solid);
+      const holds = stone && this.breaks !== "walls";
+      if (holds || (heavy && !big) || into < (big ? breaks / 2 : breaks)) {
         hurt(collide(car, p), 0);
         continue;
       }
       let keep = big ? Math.sqrt(keeps) : keeps;
-      if (p.piece) {
-        // Two pieces of one wall at the same time are one blow.
-        if (this.now - car.broke < 0.15) keep **= 0.3;
-        car.broke = this.now;
-      }
+      // Two pieces of one wall at the same time are one blow.
+      const again = Boolean(p.piece) && this.now - car.broke < 0.15;
+      if (again) keep **= 0.3;
+      if (p.piece) car.broke = this.now;
       [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
-      car.damage = Math.min(84, car.damage + (big ? 0.3 : (1 - keeps) * 8));
+      // As in `breakIn`: a wall is a crash.
+      if (stone) car.damage = Math.min(100, car.damage + (again ? 0 : harm(into, car.mass, 0)));
+      else car.damage = Math.min(84, car.damage + (big ? 0.3 : (1 - keeps) * 8));
       driver?.bumped((1 - keeps) * 14);
       this.tearDown(p.key, p.x, p.y, car.vx, car.vy, p.kind.name, driver);
       if (driver) driver.shake = Math.min(0.35, driver.shake + 0.1);
