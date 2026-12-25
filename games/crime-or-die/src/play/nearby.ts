@@ -28,6 +28,7 @@ import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
+import { type Bite, biteOf, blocksOf, holeOf } from "./bites";
 import { shopId } from "./company";
 import { type Garage, type Garages, garagesOf } from "./garages";
 import { APART, EARTH_RAMP, type Ramp } from "./height";
@@ -302,6 +303,15 @@ export class Stands {
   private rebuild(name: string) {
     const home = homeOf(name);
     if (!home) return;
+    if (name.startsWith("bite:")) {
+      const own = this.bitten.get(home) ?? new Set<string>();
+      if (this.taken.has(name)) own.add(name);
+      else own.delete(name);
+      this.bitten.set(home, own);
+      this.walls.delete(home);
+      for (const near of this.watched) near.x = Infinity;
+      return;
+    }
     if (name.startsWith("front:")) this.opened.add(home);
     // Of a closed building only the glass can break, and that was never in the way of a car.
     if (!this.opened.has(home)) return;
@@ -421,9 +431,56 @@ export class Stands {
       const [long, wide] = [(p.x1 - p.x0) * h.width, (p.y1 - p.y0) * h.depth];
       return [{ x, y, dir, vx: 0, vy: 0, spin: 0, long, wide, mass: 0 }];
     });
-    const own = this.opened.has(home) ? this.hollow(h, made) : made;
+    const solid = this.bitten.has(home) ? this.without(h, made) : made;
+    const own = this.opened.has(home) ? this.hollow(h, solid) : solid;
     this.walls.set(home, own);
     return own;
+  }
+
+  // --- Bites out of buildings that nobody can walk into: see `bites.ts` ---
+
+  private readonly bitten = new Map<string, Set<string>>();
+  private readonly blocks = new Map<string, ReturnType<typeof blocksOf>>();
+  /** The parts of a building that touch the ground. */
+  blocksOf(h: House): ReturnType<typeof blocksOf> {
+    let own = this.blocks.get(idOf(h));
+    if (!own) {
+      own = blocksOf(this.city, h);
+      this.blocks.set(idOf(h), own);
+    }
+    return own;
+  }
+  /** Its walls without the bites. */
+  private without(h: House, solid: readonly Box[]): Box[] {
+    const blocks = this.blocksOf(h);
+    const names = [...(this.bitten.get(idOf(h)) ?? [])];
+    const holes = names.flatMap((name) => holeOf(blocks, name) ?? []);
+    const whole = solid.map(({ x, y, long, wide }): Rect => {
+      const [dx, dy] = [x - h.x, y - h.y];
+      const [a, b] = [dx * h.ux + dy * h.uy, dy * h.ux - dx * h.uy];
+      return { a0: a - long / 2, a1: a + long / 2, b0: b - wide / 2, b1: b + wide / 2 };
+    });
+    const dir = Math.atan2(h.uy, h.ux);
+    return minus(whole, holes).map(({ a0, a1, b0, b1 }): Box => {
+      const [a, b] = [(a0 + a1) / 2, (b0 + b1) / 2];
+      const at = { x: h.x + a * h.ux - b * h.uy, y: h.y + a * h.uy + b * h.ux };
+      return { ...at, dir, long: a1 - a0, wide: b1 - b0, ...STILL };
+    });
+  }
+  private readonly shown = new Map<string, Bite | null>();
+  /** The bites within so many metres, the closest first: for who shows them. */
+  bitesNear(x: number, y: number, reach: number): Bite[] {
+    if (this.bitten.size === 0) return [];
+    const out: Bite[] = [];
+    for (const h of this.flow.finder.housesIn(x - reach, y - reach, x + reach, y + reach)) {
+      for (const name of this.bitten.get(idOf(h)) ?? []) {
+        if (!this.shown.has(name)) this.shown.set(name, biteOf(h, this.blocksOf(h), name));
+        const bite = this.shown.get(name);
+        if (bite) out.push(bite);
+      }
+    }
+    const far = (b: Bite) => Math.hypot(b.x - x, b.y - y);
+    return out.sort((a, b) => far(a) - far(b));
   }
   /** The shops of a building with a door on the street. */
   unitsOf(h: House): Unit[] {
@@ -687,7 +744,8 @@ export class Nearby {
   panels: Panel[] = [];
   /** The railings of the bridges close by. They stop a car, but not somebody in the water below. */
   rails: Box[] = [];
-  /** The shops with a door close by. */
+  /** The buildings close by, and the shops with a door there. */
+  houses: House[] = [];
   doors: Unit[] = [];
   constructor(private readonly stands: Stands) {}
 
@@ -698,7 +756,8 @@ export class Nearby {
     const { flow } = stands;
     const walls: Wall[] = [];
     this.doors = [];
-    for (const h of flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+    this.houses = [...flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)];
+    for (const h of this.houses) {
       walls.push(...stands.wallsOf(h));
       this.doors.push(...stands.unitsOf(h));
     }

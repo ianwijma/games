@@ -9,7 +9,7 @@ car and by weapons, and that is what earns you money.
 | ----- | -------------------------------------------------------------------------------------------------------- | ----- |
 | 1     | Everything you can walk into: shops, malls, hotels, banks, hospitals and police stations. Weapons, money | Built |
 | 2     | Fire that spreads in there until the shop is gone (feedback 203)                                         | Built |
-| 3     | Buildings you cannot walk into, such as houses and offices: a front that breaks                          | Next  |
+| 3     | Buildings you cannot walk into, such as houses and offices: a front that breaks                          | Built |
 
 ## Getting in
 
@@ -68,6 +68,24 @@ A bottle that breaks in a shop burns there for 7 seconds, and then the shop goes
 - **At most** 14 things burn at the same time in one building, and 36 in the whole city. The rest waits.
 - **How:** `play/spread.ts`, only on the owner's device. For the others a flame is a small pool of fire, and ash is one more name
   in the list of what is broken.
+
+## Houses and offices
+
+Nobody can walk into these, so there is no shop behind the front. A car or an explosion takes a bite out of it (row 360).
+
+| Building             | A bite is                                    | What you see                                             |
+| -------------------- | -------------------------------------------- | -------------------------------------------------------- |
+| Lower than 10 metres | 3.8 metres wide and 4.2 deep, up to the roof | The front room: a floor, wallpaper, and a bed or a table |
+| Higher               | 3.8 metres wide and 1.5 deep, one floor high | A hole at the foot of the wall, with stones before it    |
+
+- **A car** needs 40 km/h, and a lorry half of that. It loses 40% of its speed, and stops against the wall behind the room.
+- **Never more** than 42% of how deep a building is. Behind that it is solid, for cars, people and bullets.
+- **Two beside each other** are one room, so in the end a whole front can be gone.
+- **It pays $60** a bite, and it is the same crime as driving into a shop.
+- **Car parks** have walls of their own, and those stay.
+- **How:** `play/bites.ts` works out where a bite is from its name alone, `bite:<building>:<part>:<side>:<number>`. The building
+  itself is not made anew: its shader leaves out what lies in one of the closest 16 (`draw/shaders.ts`), and `draw/bites.ts`
+  draws the room.
 
 ## How it is made
 

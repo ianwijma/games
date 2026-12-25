@@ -257,7 +257,7 @@ P1 to P27 is how the playtest thread counts them.
 | 184 | done  | P18. Cash lies on the ground as a duffel bag, also when you die. It stays until somebody picks it up, so you have to go back for it                                        |
 | 185 | done  | P19. Everybody sees the duffel bags on the maps                                                                                                                            |
 | 186 | done  | P20. Maybe: the button of the wheel shows another icon, by what you can do where you are                                                                                   |
-| 187 | open  | P22. You can drive through the front of a shop, a hospital, and buildings in general                                                                                       |
+| 187 | done  | P22. You can drive through the front of a shop, a hospital, and buildings in general                                                                                       |
 | 188 | done  | P23. Most of what is inside such a building can be destroyed                                                                                                               |
 | 189 | done  | P24. When you wake up in a hospital or a cell, it begins very close to you and black, and then slowly goes to the usual height                                             |
 | 190 | done  | P25. Getting in or out of a car sets your zoom back to the usual one, for driving and for walking                                                                          |
@@ -286,7 +286,7 @@ P28 to P46 of the playtest thread.
 | 206 | done  | P37. In a police station or a hospital people always get up again. Only after a punch they should. Shot, they stay down as outside. This counts for the whole game                                                             |
 | 207 | done  | P38. On a desktop the picture swings wildly when you look around with a gun. It must stay calm and zoom out a bit, and go back to the zoom you had. The same for everything else that swings it                                |
 | 208 | open  | P39. More extreme guns, such as a minigun                                                                                                                                                                                      |
-| 209 | open  | P40. Nearly everything can be destroyed, everywhere, and it earns you money: that is what the game is about                                                                                                                    |
+| 209 | done  | P40. Nearly everything can be destroyed, everywhere, and it earns you money: that is what the game is about                                                                                                                    |
 | 210 | open  | P41. Later: jobs that need the whole group and pay well. Many, and creative. First look in depth at the missions of GTA Online                                                                                                 |
 | 211 | open  | P42. Such a job: container ships sail around the islands, and one is the target. Get a boat, climb on board, fight the guards, take over the ship, and sail it to where it is wanted                                           |
 | 212 | open  | P43. Such a job: a drug warehouse. Fetch the van of the job, win the shootout, open the big door, drive in and load. The more you take, the more it pays                                                                       |

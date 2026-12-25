@@ -579,7 +579,17 @@ bool nearUnder() {
 }
 `;
 
-export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}
+/** Holes that somebody drove into the front of a building: see `play/bites.ts`. */
+export const MOST_BITES = 16;
+const BITES = `
+uniform highp int uBiteCount;
+uniform highp vec4 uBites[${MOST_BITES}];     // its middle, and the way in
+uniform highp vec3 uBiteSize[${MOST_BITES}];  // half of how deep and how wide it is, and how high
+`;
+
+export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}${BITES}
+out vec3 vWhere;     // on the map, and metres above the ground
+flat out int vBitten;
 out vec3 vAt;        // walls: metres along, metres up. Roofs: metres from the middle
 flat out vec3 vFace;
 flat out vec4 vSize; // width of this side, depth, height, how dark this side is
@@ -589,6 +599,11 @@ void main() {
   vGone = inHole(iPos.xy) ? uHoleSize.z : 0.0;
   vec2 l = aCorner.xy * iSize.xy;
   float z = heightOf();
+  vWhere = vec3(spot(), z);
+  vBitten = 0;
+  for (int i = 0; i < uBiteCount; i++) {
+    if (distance(uBites[i].xy, iPos.xy) < length(iSize.xy) * 0.5 + 4.0) vBitten = 1;
+  }
   bool side = abs(aFace.x) > 0.5;
   vFace = aFace;
   vMore = iMore;
@@ -607,9 +622,11 @@ void main() {
   if (elsewhere(under)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}
+export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}${BITES}
 uniform float uLit;
 uniform sampler2D uLooks;  // a row per design: see looksTexture
+in vec3 vWhere;
+flat in int vBitten;
 in vec3 vAt;
 flat in vec3 vFace;
 flat in vec4 vSize;
@@ -623,6 +640,14 @@ void main() {
     int m = q.x ^ q.y;
     int order = ((m & 1) << 3) | ((q.y & 1) << 2) | (m & 2) | ((q.y & 2) >> 1);
     if (vGone * 16.5 > float(order) + 0.5) discard;
+  }
+  for (int i = 0; vBitten == 1 && i < uBiteCount; i++) {
+    vec2 q = vWhere.xy - uBites[i].xy;
+    vec2 way = uBites[i].zw;
+    vec2 d = abs(vec2(dot(q, way), q.y * way.x - q.x * way.y));
+    // With a ragged edge, in blocks of a third of a metre.
+    float rag = (hash(ivec2(floor(vWhere.xy * 3.0)), i) - 0.7) * 0.5;
+    if (d.x < uBiteSize[i].x + 0.03 + min(0.0, rag) && d.y < uBiteSize[i].y + rag && vWhere.z < uBiteSize[i].z) discard;
   }
   int code = int(vMore.z + 0.5);
   int look = code & 255;
