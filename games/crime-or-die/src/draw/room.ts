@@ -4,14 +4,15 @@ import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { type Belt, onBelt } from "../shops/belt";
 import type { Lock } from "../shops/hotel";
-import type { Inside } from "../shops/inside";
+import type { Inside, Person } from "../shops/inside";
 import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
 import { type Halls, LIFT, type Lift } from "../shops/mall";
 import { onMapOf, type Unit } from "../shops/units";
 import { bankSolids } from "./bankthings";
 import { flames } from "./blast";
+import { civicSolids } from "./civicparts";
 import { drawDoll } from "./doll";
-import { drawPerson } from "./folk";
+import { drawPerson, type Pose } from "./folk";
 import { drawThing, MOVES } from "./shopthings";
 import { dotsOf } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -51,13 +52,10 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
   const box = boxesIn(s, unit);
   const { kind, wide, deep } = unit;
   const letters = kind.colours[1] as Colour;
-  box(
-    { a0: 0, a1: wide, b0: 0, b1: deep },
-    [-0.4, 0.04],
-    kind.floor.colour as Colour,
-    PATTERN[kind.floor.pattern],
-  );
-  for (const r of halls.rugs ?? []) box(r, [0.04, 0.05], r.colour as Colour);
+  for (const r of halls.floor ?? [{ a0: 0, a1: wide, b0: 0, b1: deep }])
+    box(r, [-0.4, 0.04], kind.floor.colour as Colour, PATTERN[kind.floor.pattern]);
+  for (const r of halls.rugs ?? [])
+    box(r, [0.04, 0.05], r.colour as Colour, PATTERN[r.pattern ?? "plain"]);
   for (const w of room.walls.slice(0, halls.outer)) {
     box(w, [0, HIGH], by(kind.wall, 1));
     // A thin wall inside the building keeps a top you can see.
@@ -66,6 +64,7 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
   }
   for (const l of halls.locks ?? []) roomNumber(s, unit, l);
   if (halls.bank) bankSolids(box, s, unit, room, halls.bank, HIGH);
+  if (halls.civic) civicSolids(box, unit, halls.civic, HIGH);
   if (halls.cabin) {
     const c = halls.cabin;
     box(c, [0.04, 0.08], [120, 124, 138], PATTERN.tiles);
@@ -96,8 +95,9 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
     box(grow(d, -0.2), [REST, REST + 0.05], [42, 38, 54]);
   }
   for (const e of halls.exits) {
-    // A lit mat with an arrow: here you get out.
-    const [w, d] = e.da === 0 ? [e.half, 1.2] : [1.2, e.half];
+    // A lit mat with an arrow: here you get out. Before a garage door it is no wider than somebody needs.
+    const half = halls.civic ? Math.min(e.half, 1.5) : e.half;
+    const [w, d] = e.da === 0 ? [half, 1.2] : [1.2, half];
     const [a, b] = [e.a - e.da * 1.2, e.b - e.db * 1.2];
     box({ a0: a - w, a1: a + w, b0: b - d, b1: b + d }, [0.04, 0.06], letters, PATTERN.light);
     const inner = { a0: a - w + 0.2, a1: a + w - 0.2, b0: b - d + 0.2, b1: b + d - 0.2 };
@@ -513,6 +513,15 @@ export function drawHoles(s: Solids, inside: Inside) {
   }
 }
 
+/** How somebody in a shop is drawn now. */
+function stateOf({ down, v, pose }: Person): Pose["state"] {
+  if (down > 0) return "lie";
+  // Hands in cuffs stay on the back, also on the way.
+  if (pose === "cuffs") return pose;
+  if (v > 0.1) return v > 2.5 ? "run" : "walk";
+  return pose && pose !== "gone" ? pose : "stand";
+}
+
 /** What moves: the people, and things like televisions and a toy train. */
 export function drawInside(
   s: Solids,
@@ -548,7 +557,7 @@ export function drawInside(
     const [x, y] = inside.toMap(p.a, p.b);
     if (!seen(x, y)) continue;
     const [dx, dy] = inside.wayOnMap(p.da, p.db);
-    const state = p.down > 0 ? "lie" : p.v > 2.5 ? "run" : p.v > 0.1 ? "walk" : "stand";
+    const state = stateOf(p);
     const pose = { x, y, dx, dy, z: 0.05, steps: p.steps, pace: p.v, state, clock } as const;
     const doll = dolls?.of(p);
     // Stars for who gets up again soon.

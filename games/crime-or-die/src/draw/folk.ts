@@ -31,7 +31,13 @@ export interface Pose {
     | "sit"
     | "phone"
     | "kneel"
-    | "climb";
+    | "climb"
+    // At work: both hands on something, arms crossed, hands on the back, at a desk, and flat in a bed.
+    | "busy"
+    | "cross"
+    | "cuffs"
+    | "desk"
+    | "sleep";
   /** For who climbs over a fence: how far they are, from 0 to 1. */
   part?: number;
   /** Seconds on the clock. */
@@ -84,6 +90,8 @@ export function drawPerson(s: Solids, l: Look, p: Pose) {
   else if (p.state === "lie" || p.state === "fly") tumble(s, l, p);
   else if (p.state === "kneel") kneel(s, l, p);
   else if (p.state === "climb") climb(s, l, p);
+  else if (p.state === "sit" || p.state === "desk") seated(s, l, p);
+  else if (p.state === "sleep") asleep(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
   else figure(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
 }
 
@@ -138,6 +146,62 @@ function climb(s: Solids, l: Look, p: Pose) {
     limb(side, [-0.06, 0.13, 0.76], [knee, out, 0.16 + Math.max(0, turn) * 0.3], 0.2, legs, BLACK);
   }
   head(s.at(p.x, p.y, p.dx, p.dy, p.z - 0.06), l, down ? -0.1 : 0.04, p);
+}
+
+/** On a chair, a bench or the edge of a bed. At a desk both hands lie on it, and they type. */
+function seated(s: Solids, l: Look, p: Pose) {
+  const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
+  const o = s.at(p.x, p.y, p.dx, p.dy, p.z);
+  const w = 0.47 * l.size;
+  for (const side of [0.15, -0.15]) {
+    o.box([-0.1, 0.42], [side - 0.09, side + 0.09], [0.44, 0.6], legs);
+    o.box([0.3, 0.46], [side - 0.09, side + 0.09], [0, 0.44], legs);
+    o.box([0.32, 0.54], [side - 0.09, side + 0.09], [0, 0.12], BLACK);
+  }
+  // Breathing, and at a desk a bit forward.
+  const lean = p.state === "desk" ? 0.07 : Math.sin(p.clock * 1.4 + l.dice * 9) * 0.012;
+  o.box([-0.2 + lean, 0.16 + lean], [-w, w], [0.5, 1.08], top);
+  for (const side of [1, -1]) {
+    const tap = p.state === "desk" ? Math.sin(p.clock * 9 + side * 1.4 + l.dice * 7) * 0.04 : 0;
+    const hand: [number, number, number] =
+      p.state === "desk" ? [0.5 + tap, side * 0.16, 0.84] : [0.32, side * 0.24, 0.66];
+    o.beam([lean, side * w * 0.95, 0.96], hand, 0.15, dark(l.top, 0.9));
+    const [a, b, z] = hand;
+    o.box([a - 0.07, a + 0.09], [b - 0.07, b + 0.07], [z - 0.04, z + 0.08], skin);
+  }
+  head(s.at(p.x, p.y, p.dx, p.dy, p.z - 0.34), l, 0.04 + lean, p);
+}
+
+/** On their back on a bed, with a blanket up to the chin. The head lies where they look. */
+function asleep(o: Solids, l: Look, p: Pose) {
+  const skin = l.skin as Colour;
+  const breath = Math.sin(p.clock * 1.3 + l.dice * 9) * 0.02;
+  const z = 0.52;
+  o.box([0.5, 0.86], [-0.18, 0.18], [z, z + 0.3], skin);
+  o.box([0.68, 0.92], [-0.2, 0.2], [z, z + 0.33], l.head === "bald" ? skin : (l.hair as Colour));
+  o.box([0.1, 0.5], [-0.26, 0.26], [z, z + 0.24 + breath], l.top as Colour);
+  o.box([-0.86, 0.26], [-0.33, 0.33], [z, z + 0.28 + breath], [112, 122, 140]);
+  o.box([0.14, 0.28], [-0.34, 0.34], [z, z + 0.3 + breath], [206, 212, 224]);
+}
+
+/** What the arms of somebody at work do. */
+function workingArms(o: Solids, l: Look, state: "busy" | "cross" | "cuffs", clock: number) {
+  const w = 0.5 * l.size;
+  const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
+  const t = clock * 5 + l.dice * 9;
+  for (const side of [1, -1]) {
+    const shoulder: [number, number, number] = [0, side * w * 0.95, 1.26];
+    const hand: [number, number, number] =
+      state === "busy"
+        ? [0.44 + Math.sin(t + side) * 0.05, side * 0.17 + Math.cos(t * 0.7) * 0.05, 1.02]
+        : state === "cross"
+          ? [0.24, -side * 0.2, 1.12 + side * 0.05]
+          : [-0.27, side * 0.07, 0.9];
+    o.beam(shoulder, hand, 0.16, sleeve);
+    const [a, b, z] = hand;
+    o.box([a - 0.08, a + 0.08], [b - 0.08, b + 0.08], [z - 0.06, z + 0.09], skin);
+  }
+  if (state === "cuffs") o.box([-0.33, -0.23], [-0.13, 0.13], [0.96, 1.02], [222, 228, 240]);
 }
 
 /** On their knees beside somebody, both hands at work, with a first-aid bag next to them. */
@@ -324,6 +388,8 @@ export function figure(
     const blow = p.blow ?? { part: 1, side: 1 as const };
     // A knife is always in the same hand.
     boxer(o, l, tool === "knife" ? { ...blow, side: 1 } : blow, tool === "knife");
+  } else if (p.state === "busy" || p.state === "cross" || p.state === "cuffs") {
+    workingArms(o, l, p.state, p.clock);
   } else if (!p.plain) {
     const arm = p.state === "hands" ? null : swing * (run ? 0.3 : 0.17);
     for (const side of [1, -1]) {

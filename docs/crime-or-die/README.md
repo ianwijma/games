@@ -27,7 +27,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Free roam and Quota](day.md), chunk 7: days, a quota, nights, four kinds of bank you walk into, and chop shops all over the city.                            |
 | Built                      | Worlds in the lobby (rows 293, 294, 299 and 302): made, picked and imported there, with a small map and the map maker. And Random (rows 300 and 304).         |
 | Built                      | The morning (rows 301, 305 and 306): the whole city from above, and the safehouse to begin at. Who roams free comes in at one too.                            |
-| Next                       | Hospitals and police stations, the police, and a railway (row 183).                                                                                           |
+| Built                      | [Police stations](stations.md) (rows 310 to 315): the middle one, two floors, every room open, and people who do their work by the clock.                     |
+| Next                       | The big and the small police station, hospitals, the police, and a railway (row 183).                                                                         |
 
 ## Player journey
 

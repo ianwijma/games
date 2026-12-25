@@ -16,12 +16,16 @@ import {
   type ZoneName,
 } from "../map/index";
 import type { BankParts, BankSite } from "./bank";
+import type { CivicParts, Crew, Rack } from "./civic";
+import type { CivicSite } from "./civicsite";
+import type { FindWay } from "./duty";
 import type { Hotel, Lock } from "./hotel";
 import { type Rgb, type ShopKind, THING_SIZE } from "./kinds";
 import {
   Grid,
   layoutOf,
   type Placed,
+  type Point,
   type Rect,
   type Room,
   type Stand,
@@ -42,6 +46,8 @@ export interface Mall {
   hotel?: Hotel;
   /** Or a bank: see `bank.ts`. */
   bank?: { site: BankSite };
+  /** Or a building where people work, such as a police station: see `civic.ts`. */
+  civic?: { site: CivicSite };
 }
 
 /** What the halls look like. Nobody sells anything there. */
@@ -174,9 +180,11 @@ export interface Halls {
   // Only in a hotel:
   /** The doors of the rooms, and floors in another colour. */
   locks?: Lock[];
-  rugs?: (Rect & { colour: Rgb })[];
-  /** Floor of ordinary shops with a door of their own on the street. */
+  rugs?: (Rect & { colour: Rgb; pattern?: ShopKind["floor"]["pattern"] })[];
+  /** Floor of ordinary shops with a door of their own on the street, or ground that is outside. */
   others?: Rect[];
+  /** Where there is floor, when that is not everywhere. */
+  floor?: Rect[];
   /** Who stands in here is in the lift. */
   cabin?: Rect;
   desk?: Rect & { colour: Rgb };
@@ -185,6 +193,13 @@ export interface Halls {
   /** Where somebody works who is not at a till, and where a guard stands. */
   posts?: Stand[];
   guards?: Stand[];
+  // Only in a building where people work: what is drawn there in a way of its own, who goes round in it, what you can
+  // take there, how somebody walks from one spot to another, and what the room at a spot is called.
+  civic?: CivicParts;
+  crew?: Crew[];
+  racks?: Rack[];
+  way?: FindWay;
+  placeAt?: (p: Point) => string | null;
 }
 
 const EATS = new Set(["snack", "coffee"]);

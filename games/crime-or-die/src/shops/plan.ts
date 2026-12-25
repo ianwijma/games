@@ -11,6 +11,8 @@ export type Plan = readonly string[];
 export const FREE = ".";
 /** What can be any length, as long as more of the same lies beside it. */
 const RUNS = new Set("#=GVSMKtxUr");
+/** The same where a garage door may get wider with its garage. */
+const WITH_GATES = new Set([...RUNS, "Q"]);
 /** Wide enough: from here on it does not matter which piece of floor gets longer. */
 const WIDE = 8;
 /** Floor narrower than this many metres stays as it is. The widest piece goes first, so this is only for a last bit. */
@@ -24,14 +26,14 @@ export const turned = (plan: Plan): string[] =>
  * How well a line can be left out or come twice: as many metres as the narrowest piece of floor it runs through, or 0
  * when something in it has to stay as it is.
  */
-function ease(lines: Plan, i: number): number {
+function ease(lines: Plan, i: number, runs: ReadonlySet<string>): number {
   const line = lines[i] as string;
   let least = WIDE;
   for (let k = 0; k < line.length; k++) {
     const c = line[k] as string;
     const same = (j: number) => lines[j]?.[k] === c;
     if (c !== FREE) {
-      if (!RUNS.has(c) || !(same(i - 1) || same(i + 1))) return 0;
+      if (!runs.has(c) || !(same(i - 1) || same(i + 1))) return 0;
       continue;
     }
     let [from, to] = [i, i];
@@ -42,25 +44,35 @@ function ease(lines: Plan, i: number): number {
   return least;
 }
 
-/** As many lines as asked, by the lines between `from` and `to` that can change. Null: it cannot be done. */
-function fit(plan: Plan, goal: number, from: number, to: number): string[] | null {
+/**
+ * As many lines as asked, by the lines between `from` and `to` that can change. What comes back is which line of the
+ * plan each of them was. Null: it cannot be done.
+ */
+function fit(plan: Plan, goal: number, from: number, to: number, runs = RUNS): number[] | null {
   const lines = [...plan];
+  const was = lines.map((_, i) => i);
   let end = to;
   while (lines.length !== goal) {
     const more = lines.length < goal;
     let [best, most] = [-1, more ? 0 : LEAST];
     for (let i = from; i < end; i++) {
-      const own = ease(lines, i);
+      const own = ease(lines, i, runs);
       // The last of the best ones: then it changes on the side that lies furthest from the door.
       if (own > 0 && own >= most) [best, most] = [i, own];
     }
     if (best < 0) return null;
-    if (more) lines.splice(best, 0, lines[best] as string);
-    else lines.splice(best, 1);
+    if (more) {
+      lines.splice(best, 0, lines[best] as string);
+      was.splice(best, 0, was[best] as number);
+    } else {
+      lines.splice(best, 1);
+      was.splice(best, 1);
+    }
     end += more ? 1 : -1;
   }
-  return lines;
+  return was;
 }
+const only = (plan: Plan, lines: readonly number[]) => lines.map((i) => plan[i] as string);
 
 /**
  * The same plan so many metres wide and deep. `behind`: only this many lines at the top may change, so nobody has to
@@ -69,8 +81,47 @@ function fit(plan: Plan, goal: number, from: number, to: number): string[] | nul
 export function stretch(plan: Plan, wide: number, deep: number, behind: number): string[] | null {
   const lines = fit(plan, deep, 1, behind);
   if (!lines) return null;
-  const columns = fit(turned(lines), wide, 1, (plan[0]?.length ?? 0) - 1);
-  return columns && turned(columns);
+  const upright = turned(only(plan, lines));
+  const columns = fit(upright, wide, 1, upright.length - 1);
+  return columns && turned(only(upright, columns));
+}
+
+/** Which line and which column of the plan every line and column of the new one was. */
+export interface Fit {
+  lines: readonly number[];
+  columns: readonly number[];
+}
+export const fitted = (plan: Plan, { lines, columns }: Fit): string[] =>
+  only(plan, lines).map((line) => columns.map((c) => line[c]).join(""));
+
+/**
+ * How all floors of a building stretch together, so the stairs stay above each other. The left and the right of column
+ * `middle` stretch apart from each other, half of it each: then a door in the middle of the front stays there.
+ */
+export function fitFloors(
+  floors: readonly Plan[],
+  wide: number,
+  deep: number,
+  behind: number,
+  middle: number,
+): Fit | null {
+  const [first] = floors;
+  if (!first) return null;
+  // Side by side a line counts for every floor, and on top of each other a column does.
+  const lines = fit(
+    first.map((_, i) => floors.map((f) => f[i]).join("")),
+    deep,
+    1,
+    behind,
+    WITH_GATES,
+  );
+  if (!lines) return null;
+  const upright = turned(floors.flatMap((f) => only(f, lines)));
+  const half = Math.floor(wide / 2);
+  const left = fit(upright, upright.length + half - middle, 1, middle);
+  if (!left) return null;
+  const columns = fit(only(upright, left), wide, half, left.length - 1);
+  return columns && { lines, columns: columns.map((c) => left[c] as number) };
 }
 
 /** Pieces of the same character, as rectangles. `line` and `column` count from the top left of the plan. */

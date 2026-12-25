@@ -274,7 +274,9 @@ export abstract class Indoors {
   place(): { name: string; slogan: string } | null {
     const { inside, hero, rented } = this;
     if (inside) {
-      const { title, key, mall } = inside.shopAt(inside.toRoom(hero.x, hero.y));
+      const p = inside.toRoom(hero.x, hero.y);
+      const { title, key, mall } = inside.shopAt(p);
+      if (mall?.civic) return { name: title.name, slogan: inside.placeAt(p) ?? title.slogan };
       if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return title;
       const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
       return { name: title.name, slogan: `Your room is ${rented.number}, on ${floor}` };
@@ -306,10 +308,15 @@ export abstract class Indoors {
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
       return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
     }
-    const shop = inside?.tillAt(inside.toRoom(hero.x, hero.y));
+    const at = inside?.toRoom(hero.x, hero.y);
+    const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
     if (!shop) return null;
     const { title, kind } = shop;
-    const goods = kind.goods.map((g) => this.forThem(g));
+    const goods = kind.goods.map((g) => {
+      const own = this.forThem(g);
+      // What costs nothing never does: whoever has the gun takes what goes in it.
+      return g.price === 0 && !own.theirs ? { ...own, price: 0 } : own;
+    });
     return { shop: title.name, slogan: title.slogan, goods };
   }
   /** Who has a weapon already gets what goes in it instead, or nothing. */
@@ -406,7 +413,13 @@ export abstract class Indoors {
     return this.everyMall;
   }
   get malls(): Unit[] {
-    return this.towers.filter((u) => !u.mall?.hotel && !u.mall?.bank);
+    return this.towers.filter(({ mall }) => !mall?.hotel && !mall?.bank && !mall?.civic);
+  }
+  /** The police stations that are open, the closest first. */
+  get stations(): Unit[] {
+    const { x, y } = this.hero;
+    const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
+    return this.towers.filter((u) => u.mall?.civic).sort((a, b) => far(a) - far(b));
   }
   /** One of every kind of hotel: the closest. */
   get hotels(): Unit[] {
