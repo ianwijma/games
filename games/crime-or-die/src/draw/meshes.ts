@@ -24,10 +24,12 @@ import {
 import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
 import { bankExits, bankFloor, bankOf } from "../shops/bank";
+import { civicFloors, civicOf } from "../shops/civic";
+import { civicExits } from "../shops/civicsite";
 import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
-import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
+import { type Exit, exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
@@ -267,11 +269,14 @@ export function indexPatches(city: City): PatchIndex {
         }
       }
     }
-    const banks = new Set(island.places.flatMap((p) => (p.kind === "bank" ? p.building : [])));
+    // Not every design with a door of its own has shops.
+    const open = new Set(
+      island.places.flatMap((p) => (p.kind === "bank" || p.kind === "police" ? p.building : [])),
+    );
     for (let b = 0; b < island.buildingKind.length; b++) {
       const design = DESIGNS[island.buildingKind[b] as number];
       const other = design?.name.startsWith("mall-") || design?.name === "parking-garage";
-      if (!design?.parts.some((p) => p.shop) && !other && !banks.has(b)) continue;
+      if (!design?.parts.some((p) => p.shop) && !other && !open.has(b)) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
       const { patch, part } = entry(x, y);
@@ -472,14 +477,31 @@ export function* layPatch(
     for (const s of e.shops) {
       yield;
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
-      if (DESIGNS[island.buildingKind[s] as number]?.name === "parking-garage") {
+      const design = DESIGNS[island.buildingKind[s] as number];
+      if (design?.name === "parking-garage") {
         const garage = garagesOf(city).byKey(e.island, s);
         if (garage) wayIn(garage, solids, glows, signs);
         continue;
       }
-      const front = DESIGNS[island.buildingKind[s] as number]?.parts[0]?.y0 ?? 0;
-      const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const width = at(BUILDING.width);
+      const house = {
+        island: e.island,
+        index: s,
+        x: at(BUILDING.x),
+        y: at(BUILDING.y),
+        ux: at(BUILDING.ux),
+        uy: at(BUILDING.uy),
+        width,
+        depth: at(BUILDING.depth),
+        height: at(BUILDING.height),
+      };
+      if (design?.name === "police-station") {
+        const station = civicOf(city, house);
+        if (station) stationDoorways(station, solids, glows, signs);
+        continue;
+      }
+      const front = design?.parts[0]?.y0 ?? 0;
+      const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const pink = (at(BUILDING.dice) * 97) % 1 > 0.7;
       glows.f(
         at(BUILDING.x) + at(BUILDING.uy) * out,
@@ -492,17 +514,6 @@ export function* layPatch(
       );
       if (pink) glows.b(255, 90, 170, 110);
       else glows.b(255, 170, 70, 130);
-      const house = {
-        island: e.island,
-        index: s,
-        x: at(BUILDING.x),
-        y: at(BUILDING.y),
-        ux: at(BUILDING.ux),
-        uy: at(BUILDING.uy),
-        width,
-        depth: at(BUILDING.depth),
-        height: at(BUILDING.height),
-      };
       for (const unit of unitsOf(city, house)) shopFront(unit, solids, glows, signs);
       const mall = mallOf(city, house);
       if (mall) mallDoors(mall, solids, glows, signs);
@@ -511,7 +522,7 @@ export function* layPatch(
       const bank = mall || hotel ? null : bankOf(city, house);
       if (bank) bankDoorways(bank, solids, glows, signs);
       // One on a hillside is shut, and says nothing.
-      else if (DESIGNS[island.buildingKind[s] as number]?.name === "bank") continue;
+      else if (design?.name === "bank") continue;
       buildingSigns(
         house,
         island.buildingKind[s] as number,
@@ -642,7 +653,68 @@ function bankDoorways(bank: Mall, solids: Solids, glows: Packer, signs: Packer) 
   const [front, ...others] = bankExits(site);
   if (!front) return;
   canopy(ground, front, Math.max(3.4, Math.min(5.4, site.wide / 2 - 0.6)), solids, glows, signs);
-  for (const e of others) {
+  steelDoors(ground, others, solids, glows);
+}
+
+/** The front door of a police station, its garage doors, and upstairs the stairs along the wall. */
+function stationDoorways(station: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground, ...above] = civicFloors(station);
+  const site = station.civic?.site;
+  if (!ground || !site) return;
+  const exits = (level: number) => civicExits(site.plans[level] ?? [], site);
+  const [front, ...others] = exits(0);
+  if (!front) return;
+  canopy(ground, front, Math.min(5.4, site.wide * 0.14 - 0.3), solids, glows, signs);
+  // A garage door is wider than any other.
+  const isGate = (e: Exit) => e.half > 1.3;
+  steelDoors(
+    ground,
+    others.filter((e) => !isGate(e)),
+    solids,
+    glows,
+  );
+  for (const e of others.filter(isGate)) {
+    const o = along(ground, e, solids);
+    o.box([-e.half, e.half], [-0.16, 0.05], [0, 2.7], [128, 134, 152], PATTERN.ribs);
+    o.box([-e.half - 0.2, e.half + 0.2], [-0.5, 0], [2.7, 3], [30, 46, 104]);
+    // Yellow and black on the ground: keep free.
+    for (let k = 0; k < 6; k++) {
+      const [a, b] = [-e.half + (k * e.half) / 3, -e.half + ((k + 1) * e.half) / 3];
+      o.box([a, b], [-1.5, -1.1], [0.02, 0.05], k % 2 ? [40, 40, 48] : [250, 206, 60]);
+    }
+    for (const a of [-e.half - 0.05, e.half + 0.05])
+      o.box([a - 0.14, a + 0.14], [-0.44, -0.16], [3, 3.12], [90, 150, 255], PATTERN.light);
+  }
+  for (const [k] of above.entries()) {
+    for (const e of exits(k + 1)) {
+      const o = along(ground, e, solids);
+      const high = 3 * (k + 1);
+      const steel: Colour = [112, 118, 136];
+      o.box([-e.half, e.half], [-0.1, 0.05], [high, high + 2.2], [92, 96, 112]);
+      o.box([-e.half - 0.2, e.half + 0.2], [-1.4, 0], [high - 0.12, high], steel, PATTERN.lattice);
+      // Down along the wall, and a rail beside it.
+      const [from, to] = [e.half + 0.2, e.half + 0.2 + high * 1.2];
+      const steps = Math.round(high * 4);
+      for (let n = 0; n < steps; n++) {
+        const [a, z] = [from + ((to - from) * n) / steps, high - (high * (n + 1)) / steps];
+        o.box([a, a + 0.3], [-1.3, -0.2], [z, z + 0.08], steel);
+      }
+      o.beam([-e.half - 0.2, -1.4, high + 0.9], [from, -1.4, high + 0.9], 0.07, [200, 206, 220]);
+      o.beam([from, -1.4, high + 0.9], [to, -1.4, 0.9], 0.07, [200, 206, 220]);
+    }
+  }
+}
+/** Along the wall a door is in, with the street on its right. */
+function along(ground: Unit, e: Exit, solids: Solids): Solids {
+  const [x, y] = onMapOf(ground, e.a, e.b);
+  const { ux, uy } = ground;
+  const [nx, ny] = [e.da * ux - e.db * uy, e.da * uy + e.db * ux];
+  return solids.at(x, y, -ny, nx);
+}
+
+/** Other ways out: a lamp over a steel door. */
+function steelDoors(ground: Unit, exits: readonly Exit[], solids: Solids, glows: Packer) {
+  for (const e of exits) {
     const [x, y] = onMapOf(ground, e.a, e.b);
     const { ux, uy } = ground;
     const [nx, ny] = [e.da * ux - e.db * uy, e.da * uy + e.db * ux];

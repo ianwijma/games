@@ -597,7 +597,9 @@ export function Play({
                 <span>
                   {!fingers && <kbd>{i + 1}</kbd>} {g.name}
                 </span>{" "}
-                {g.does !== "floor" && <b>{g.theirs ? "Yours" : `$${g.price}`}</b>}
+                {g.does !== "floor" && (
+                  <b>{g.theirs ? "Yours" : g.price === 0 ? "Take" : `$${g.price}`}</b>
+                )}
               </button>
             </li>
           ))}

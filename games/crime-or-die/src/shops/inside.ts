@@ -1,9 +1,12 @@
 /** Who is in a shop: they look at things, queue up, pay and make room for you. No screen. */
 import { hashText, Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
+import type { Crew } from "./civic";
+import type { Pose } from "./duty";
 import type { Lock } from "./hotel";
-import { type Point, type Room, type Side, type Stand, WALL } from "./layout";
+import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
+import { type Duty, FLOORED, newDuty, Shift } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
 export interface Person extends Point {
@@ -29,6 +32,9 @@ export interface Person extends Point {
   /** Seconds they still run, and seconds they still burn. */
   rush: number;
   burns: number;
+  /** Only in a building where people work: their round, and what they do now. */
+  duty?: Duty;
+  pose?: Pose;
 }
 
 const [PACE, SPACE] = [1.25, 0.72];
@@ -46,6 +52,7 @@ export class Inside {
   /** This shop, or this floor, as a number: the same on every device. Never 0, because that is the street. */
   readonly id: number;
   private readonly rng: Rng;
+  private readonly shift: Shift;
   constructor(
     readonly unit: Unit,
     readonly room: Room,
@@ -54,6 +61,7 @@ export class Inside {
   ) {
     this.id = hashText(unit.key);
     this.rng = new Rng(unit.seed, 5);
+    this.shift = new Shift(room);
     const { kind } = unit;
     const { rng } = this;
     const count = ([lo, hi]: readonly [number, number]) => lo + rng.int(hi - lo + 1);
@@ -81,7 +89,18 @@ export class Inside {
         this.add({ a: a + s * c.a, b: b + s * c.b, da: s * c.da, db: s * c.db }, shop);
       }
     }
+    for (const c of room.halls?.crew ?? []) this.employ(c);
     for (let k = count(kind.guests); k > 0; k--) this.add(this.browse(), null);
+  }
+
+  /** Somebody with a round of their own. */
+  private employ(crew: Crew) {
+    const at = crew.round.at(0);
+    const { a, b, da, db } = at;
+    const well = { down: 0, va: 0, vb: 0, rush: 0, burns: 0, hurt: false };
+    const job = { staff: true, post: null, path: [], wait: 0, goal: { a, b, da, db } };
+    const look = crew.look(0);
+    this.people.push({ a, b, da, db, v: 0, steps: 0, look, ...job, ...well, duty: newDuty(crew) });
   }
 
   private add(goal: Stand, works: Unit | null, guards = false) {
@@ -113,8 +132,8 @@ export class Inside {
     const { ux, uy } = this.unit;
     // They slide as far as on the street, but nobody flies through a shop.
     const [va, vb] = [(vx * ux + vy * uy) * 0.8, (vy * ux - vx * uy) * 0.8];
-    const down = hurts ? HURT : DAZED;
-    Object.assign(p, { down, hurt: hurts, va, vb, v: 0, path: [], rush: 0 });
+    const down = hurts ? (p.duty ? FLOORED : HURT) : DAZED;
+    Object.assign(p, { down, hurt: hurts && !p.duty, va, vb, v: 0, path: [], rush: 0 });
     if (burns) p.burns = 5;
   }
   /** A blow that leaves them standing: they turn to who did it, and after a moment they run. */
@@ -124,6 +143,7 @@ export class Inside {
     const { ux, uy } = this.unit;
     const v = Math.hypot(vx, vy) || 1;
     [p.da, p.db] = [-(vx * ux + vy * uy) / v, -(vy * ux - vx * uy) / v];
+    if (hasDuty(p)) return this.shift.hit(p);
     Object.assign(p, { v: 0, path: [], wait: 0.5, rush: RUSH });
   }
   /** Something bangs, or burns. Whoever can walk runs, as far from it as the shop goes. Also who works there. */
@@ -131,6 +151,10 @@ export class Inside {
     const { spots } = this.room;
     for (const p of this.people) {
       if (p.down > 0 || p.rush > RUSH - 1) continue;
+      if (hasDuty(p)) {
+        this.shift.startle(p, at);
+        continue;
+      }
       p.rush = RUSH;
       // Who works here would stand there for ever.
       p.wait = 0;
@@ -157,6 +181,7 @@ export class Inside {
       [p.va, p.vb] = [p.va * keep, p.vb * keep];
     }
     if (p.down > 0) return;
+    if (hasDuty(p)) return this.shift.up(p);
     if (p.hurt) {
       // Not the same one: somebody else comes in, and has not seen a thing.
       const door = { a: this.room.door, b: 2 };
@@ -174,13 +199,22 @@ export class Inside {
     );
   }
 
-  /** One step of so many seconds. The hero is somebody they walk round, if they are here. */
-  step(dt: number, hero: Point | null) {
-    const { rng, room } = this;
+  /**
+   * One step of so many seconds. The hero is somebody they walk round, if they are here. `now` and `hour`: the clock of
+   * the game and the hour of its day, for who has a round to walk.
+   */
+  step(dt: number, hero: Point | null, now = 0, hour = 12) {
+    const { rng, room, shift } = this;
+    if (room.halls?.crew) shift.begin(now, hour, this.people);
     for (const p of this.people) {
       p.burns = Math.max(0, p.burns - dt);
       if (p.down > 0) {
         this.lies(p, dt);
+        continue;
+      }
+      if (hasDuty(p)) {
+        p.rush = Math.max(0, p.rush - dt);
+        shift.step(p, dt, now, hour, hero);
         continue;
       }
       const scared = p.rush > 0;
@@ -324,6 +358,19 @@ export class Inside {
     const till = this.room.tills.find((t) => Math.hypot(t.pay.a - p.a, t.pay.b - p.b) < 1.8);
     return till ? (till.of ?? this.unit) : null;
   }
+  /** The rack somebody stands at that they can take from. */
+  rackAt(p: Point): Unit | null {
+    const near = ({ rect: r }: { rect: Rect }) =>
+      Math.hypot(
+        p.a - Math.max(r.a0, Math.min(r.a1, p.a)),
+        p.b - Math.max(r.b0, Math.min(r.b1, p.b)),
+      ) < 1.1;
+    return this.room.halls?.racks?.find(near)?.unit ?? null;
+  }
+  /** What the room is called they are in. Null: it has no name, or this is a shop. */
+  placeAt(p: Point): string | null {
+    return this.room.halls?.placeAt?.(p) ?? null;
+  }
   /** The shop somebody is in: in a mall one of its shops, or the mall itself when they are in the hall. */
   shopAt(p: Point): Unit {
     const stall = this.room.halls?.stalls.find(
@@ -366,16 +413,12 @@ export class Inside {
   holds(p: Point): boolean {
     const { wide, deep, door, half, halls } = this.room;
     if (halls) {
+      if (this.doorway(p) !== null) return true;
       // The shops along the front of a hotel have doors of their own.
       if (halls.others?.some((r) => p.a > r.a0 && p.a < r.a1 && p.b > r.b0 && p.b < r.b1)) {
         return false;
       }
-      if (p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL) return true;
-      return halls.exits.some((e) => {
-        const [ea, eb] = [p.a - e.a, p.b - e.b];
-        const out = ea * e.da + eb * e.db;
-        return out > -WALL - 0.1 && out < 1.4 && Math.abs(ea * e.db - eb * e.da) < e.half - 0.1;
-      });
+      return p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL;
     }
     if (p.b > WALL && p.b < deep && p.a > 0 && p.a < wide) return true;
     if (p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1) return true;
@@ -391,13 +434,28 @@ export class Inside {
       return w.a0 < 1 ? p.a > -1.4 && p.a <= WALL : p.a >= wide - WALL && p.a < wide + 1.4;
     });
   }
+  /** For who stands in a door to the outside: how many metres out of it they are. Null: they are in none. */
+  private doorway(p: Point): number | null {
+    for (const e of this.room.halls?.exits ?? []) {
+      const [ea, eb] = [p.a - e.a, p.b - e.b];
+      const out = ea * e.da + eb * e.db;
+      if (out <= -WALL - 0.1 || out >= 1.4) continue;
+      if (Math.abs(ea * e.db - eb * e.da) < e.half - 0.1) return out;
+    }
+    return null;
+  }
   /** How many metres over the doorstep somebody is. Below zero they are still outside. */
   within(p: Point): number {
     const { wide, deep, halls } = this.room;
+    // Not every door is in the outermost wall.
+    const out = halls?.others ? this.doorway(p) : null;
+    if (out !== null) return -out;
     // Out of a shop also through a broken window at the side.
     return Math.min(p.a, wide - p.a, p.b, halls ? deep - p.b : p.b);
   }
 }
+
+const hasDuty = (p: Person): p is Person & { duty: Duty } => p.duty !== undefined;
 
 function turn(p: Person, da: number, db: number, dt: number) {
   const k = 1 - Math.exp(-dt * 9);
