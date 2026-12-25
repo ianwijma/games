@@ -4,9 +4,11 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { fromQuery, makeCity } from "../map/index";
+import { seedOf } from "./cities";
 import { hourAt, type LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
-import { type Action, type Gone, game, type Head } from "./game";
+import { type Action, type Gone, game, type Head, lobbyOf, tomorrow } from "./game";
+import type { Run } from "./run";
 import type { Took } from "./saved";
 import {
   type Controls,
@@ -286,6 +288,60 @@ describe("the days and the quota", () => {
     expect(cache.list.map(([name]) => name)).not.toContain("thing:1");
   });
 
+  test("with Random they wake up in another city, that is made while they look at the report", async () => {
+    const { t, city, head } = await begun(2, { random: true });
+    const live = city();
+    const { code } = live.city;
+    expect(must(t.game(1)).game).toMatchObject({ code, dice: { seed: "h", nr: 1 } });
+    const bo = idOf(t, 1);
+    Object.assign(must(head().run), { banked: 9000, total: 9000 });
+    const [a, b] = [0, 1].map((i) => must(t.sessions[i]).attach() as Handle);
+    await t.run(must(a).act({ type: "ready", on: true }));
+    await t.run(must(b).act({ type: "ready", on: true }));
+    await t.advance(3000);
+    const next = seedOf({ seed: "h", nr: 2 });
+    for (const i of [0, 1]) {
+      const { game: own } = must(t.game(i));
+      expect(own.run).toMatchObject({ phase: "night", day: 1 });
+      expect(own.dice).toEqual({ seed: "h", nr: 2 });
+      expect(own.code).not.toBe(code);
+      expect(own.home).toEqual(live.home);
+      // As a page makes it.
+      const { settings } = fromQuery(own.map);
+      expect(settings.seed).toBe(next);
+      expect(makeCity(settings).code).toBe(own.code);
+    }
+    expect(live.city.code).toBe(must(t.game(1)).game.code);
+    // Their pages still say where they were in the city of yesterday. Here that is somewhere else.
+    const { hero } = must(live.guests.get(bo));
+    expect(Math.hypot(hero.x - live.home.x, hero.y - live.home.y)).toBeLessThan(8);
+    t.setControls(1, { ...says(pose(hero.x + 2, hero.y)), city: 2 });
+    await t.advance(400);
+    expect(must(must(live.guests.get(bo)).pose).x).toBeCloseTo(hero.x, 1);
+    await t.run(must(a).act({ type: "ready", on: true }));
+    await t.run(must(b).act({ type: "ready", on: true }));
+    await t.advance(1000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, total: 9000 });
+    expect(live.city.code, "the city of today stays").toBe(must(t.game(1)).game.code);
+    expect(hourAt(live.settings, live.time, must(t.game(1)).game.later)).toBeCloseTo(8, 0);
+  });
+
+  test("nobody is ready before the next city is there", async () => {
+    const dice = { seed: "h", nr: 1 };
+    const night = { phase: "night", day: 1 } as Run;
+    expect(tomorrow({ dice, run: night })).toEqual({ seed: "h", nr: 2 });
+    // It is there, it is still day, or this world has only one city.
+    expect(tomorrow({ dice: { ...dice, nr: 2 }, run: night })).toBeNull();
+    expect(tomorrow({ dice, run: { ...night, phase: "day" } })).toBeNull();
+    expect(tomorrow({ dice: null, run: night })).toBeNull();
+    expect(tomorrow({ dice, run: null })).toBeNull();
+    const { t, head } = await begun(1, { random: true });
+    Object.assign(must(head().run), { phase: "night", since: 0 });
+    const h = must(t.sessions[0]).attach() as Handle;
+    expect((await t.run(h.act({ type: "ready", on: true }))).outcome).toBe("refused");
+    expect((await t.run(h.act({ type: "go" }))).outcome).toBe("refused");
+  });
+
   test("without the quota it ends, and there is no next day", async () => {
     const { t, city, head } = await begun(1);
     must(head().run).until = city().time + 0.5;
@@ -363,6 +419,56 @@ describe("a save", () => {
     for (const name of [lamp.key, "field:some:tractor"]) expect(names).toContain(name);
   });
 
+  test("who roams free with Random begins in another city at every Start, and keeps the rest", async () => {
+    const { t, city } = await open(1, { random: true });
+    const world = must(game.world);
+    const live = city();
+    const ann = idOf(t, 0);
+    const own = must(live.guests.get(ann));
+    own.money = 777;
+    const { x, y } = live.home;
+    live.town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, x + 9, y, 1);
+    live.town.stands.take("thing:1", x, y);
+    await t.advance(300);
+    const { game: head } = must(t.hostGame());
+    const data = JSON.parse(JSON.stringify(world.toSave(head, live)));
+    const next = seedOf({ seed: "h", nr: 2 });
+    // The lobby shows the city they are about to go to.
+    const shown = { mode: "roam", map: "One island", random: true, seed: next };
+    expect(lobbyOf(data)).toMatchObject(shown);
+    const back = (mode: "continue" | "recover") => {
+      const saved = world.fromSave(data, {} as never);
+      const { state } = must(world.rejoin)(saved, { ...head, start: 55 }, { mode } as never);
+      const again = world.create({ config: tidyConfig({}), seed: 5, save: state.world });
+      return { again, head: state.head };
+    };
+    const other = back("continue");
+    expect(other.head.dice).toEqual({ seed: "h", nr: 2 });
+    expect(other.again.city.code).not.toBe(live.city.code);
+    expect(other.again.settings.seed).toBe(next);
+    expect(fromQuery(other.head.map).settings.seed).toBe(next);
+    // In the morning: the first tick puts the clock at the start.
+    expect([other.again.time, other.head.start]).toEqual([-1, 55]);
+    const { hero, money } = other.again.join(ann);
+    expect(money).toBe(777);
+    expect(Math.hypot(hero.x - other.again.home.x, hero.y - other.again.home.y)).toBeLessThan(8);
+    expect([other.again.log, other.again.town.loose]).toEqual([[], []]);
+    // After a reload in the middle of a round it is still the same one.
+    const same = back("recover");
+    expect(same.again.city.code).toBe(live.city.code);
+    expect(same.head.dice).toEqual({ seed: "h", nr: 1 });
+    expect(same.again.town.loose).toHaveLength(1);
+  });
+
+  test("the cities of a world with Random are always the same ones, and never one after itself", () => {
+    const all = Array.from({ length: 40 }, (_, i) => seedOf({ seed: "dusk-4821", nr: i + 1 }));
+    expect(all[0]).toBe("dusk-4821");
+    expect(seedOf({ seed: "dusk-4821", nr: 7 })).toBe(all[6]);
+    for (const seed of all) expect(seed).toMatch(/^[a-z]+-\d{4}$/);
+    expect(new Set(all).size).toBe(all.length);
+    expect(seedOf({ seed: "neon-1000", nr: 2 })).not.toBe(all[1]);
+  });
+
   test("a save that was changed by hand is refused, not believed", () => {
     const world = must(game.world);
     const head = { map: "?seed=h", code: "ABCDEF", start: 1, players: {} };
@@ -370,8 +476,8 @@ describe("a save", () => {
     const ctx = {} as never;
     // Also one from before cars were in it.
     expect(world.fromSave(good as never, ctx).head.code).toBe("ABCDEF");
-    // And from before friendly fire was a choice: then it was on.
-    expect(world.fromSave(good as never, ctx).head.friendly).toBe(true);
+    // And from before friendly fire was a choice: then it was on. Nor was there Random.
+    expect(world.fromSave(good as never, ctx).head).toMatchObject({ friendly: true, dice: null });
     const off = { ...good, head: { ...head, friendly: false } };
     expect(world.fromSave(off as never, ctx).head.friendly).toBe(false);
     const spot = { x: 1, y: 2, dir: 0, h: 0 };
@@ -402,6 +508,9 @@ describe("a save", () => {
       { head },
       { ...good, head: { ...head, start: "soon" } },
       { ...good, head: { ...head, friendly: "maybe" } },
+      { ...good, head: { ...head, dice: { seed: "h", nr: 0 } } },
+      { ...good, head: { ...head, dice: { seed: 5, nr: 1 } } },
+      { ...good, head: { ...head, dice: "random" } },
       { ...good, head: { ...head, players: { a: { name: 3 } } } },
       { ...good, world: { time: null, log: [], kept: {} } },
       { ...good, world: { time: 1, log: [["x"]], kept: {} } },
@@ -426,6 +535,8 @@ describe("what a page says", () => {
       { ...good, p: { ...good.p, x: 1e9 } },
       { ...good, p: { ...good.p, state: "ghost" } },
       { ...good, w: { ref: "c:1" } },
+      { ...good, city: 1.5 },
+      { ...good, city: "2" },
       { ...good, n: 0 },
       { ...good, see: [1] },
       { ...good, r: [["pay", -5]] },

@@ -35,7 +35,10 @@ function Panel({ title, area, children }: { title: string; area: string; childre
 }
 
 /** What was in the bank over the day, up to the quota or past it. */
-function Line({ report: { line, quota, day } }: { report: Report }) {
+function Line({ report }: { report: Report }) {
+  const { quota, day } = report;
+  // A day of less than half a minute has only its end. The bank was empty before that.
+  const line = report.line.length > 1 ? report.line : [0, ...report.line];
   const [wide, high] = [240, 100];
   const top = Math.max(quota, ...line) * 1.08 || 1;
   const y = (n: number) => high - (n / top) * high;
@@ -75,6 +78,8 @@ function Awards({ list, colour }: { list: readonly Award[]; colour: (id: string)
 
 export function Night({
   run,
+  random,
+  making,
   page,
   me,
   here,
@@ -86,6 +91,10 @@ export function Night({
   again,
 }: {
   run: Run;
+  /** They wake up in another city (row 300). */
+  random: boolean;
+  /** How much of the next city is there on this device, from 0 to 1. Null: all of it. */
+  making: number | null;
   page: RoomPage;
   me: PlayerId | null;
   /** Who is connected now: the next day waits for them. */
@@ -204,15 +213,26 @@ export function Night({
       <footer>
         <p>
           {wait.length === 0 || (wait.length === 1 && wait[0]?.id === me)
-            ? "The city is repaired overnight. What you broke is whole again."
+            ? random
+              ? "Tomorrow you wake up in another city."
+              : "The city is repaired overnight. What you broke is whole again."
             : `Waiting for ${wait
                 .filter((p) => p.id !== me)
                 .map((p) => p.name)
                 .join(", ")}`}
         </p>
         {isOwner && ready && wait.length > 0 && <Force run={run} page={page} go={go} />}
-        <button type="button" aria-pressed={ready} onClick={() => say(!ready)}>
-          {ready ? "Not ready" : `Ready for day ${day + 1}`}
+        <button
+          type="button"
+          aria-pressed={ready}
+          disabled={making !== null}
+          onClick={() => say(!ready)}
+        >
+          {making !== null
+            ? `Making the city… ${Math.round(making * 100)}%`
+            : ready
+              ? "Not ready"
+              : `Ready for day ${day + 1}`}
         </button>
       </footer>
     </div>
