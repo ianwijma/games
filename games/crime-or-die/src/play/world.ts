@@ -68,7 +68,7 @@ import {
   Town,
   TRACTOR,
 } from "./town";
-import { type Choice, type Departure, Travels, type Vehicles } from "./travel";
+import { type Board, type Choice, Travels, type Vehicles } from "./travel";
 
 export { keyOf, type ParkedLook } from "./nearby";
 export { boxesOf, type Dropped, type Effect, type Hero, type Loose } from "./town";
@@ -104,6 +104,11 @@ const SLOW = 5;
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
 const FURTHEST = 18;
+/**
+ * Off an elevated station: metres out at once and where they come down at the least, metres per second out and up, and which
+ * part it hurts of falling from there.
+ */
+const LEAP = { first: 0.9, out: 2.6, v: 4, up: 2.2, hurts: 0.45 } as const;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
 
@@ -644,8 +649,43 @@ export class World extends Indoors implements Guest {
   canClimb(): boolean {
     return this.fenceAhead() !== null;
   }
-  /** Starts to climb over the fence before them. */
+
+  /** The edge of an elevated station right before them, with nothing but the street below. `down`: metres. */
+  private ledge(): { dx: number; dy: number; down: number } | null {
+    const { hero, travels, near } = this;
+    if (!travels?.now || this.held || hero.down > 0 || hero.z > 0) return null;
+    for (const [dx, dy] of [this.goes, [hero.dx, hero.dy] as const]) {
+      const down = travels.ledge(hero, dx, dy);
+      if (down === null) continue;
+      const [x, y] = [hero.x + dx * LEAP.out, hero.y + dy * LEAP.out];
+      // Some stations stand right against a house.
+      if (!near.walls.some((w) => inBox(w, x, y, BODY))) return { dx, dy, down };
+    }
+    return null;
+  }
+  canLeap(): boolean {
+    return this.ledge() !== null;
+  }
+  /** They jumped, so they come down better than somebody who was thrown. */
+  private leapt = false;
+  /** Off the platform or the tracks, down to the street (feedback 181). */
+  private leap(): boolean {
+    const edge = this.ledge();
+    const { hero, travels } = this;
+    if (!edge || !travels) return false;
+    const { dx, dy, down } = edge;
+    travels.now = null;
+    this.leapt = true;
+    Object.assign(hero, {
+      ...{ x: hero.x + dx * LEAP.first, y: hero.y + dy * LEAP.first, dx, dy, v: 0 },
+      ...{ h: 0, z: down, vx: dx * LEAP.v, vy: dy * LEAP.v, vz: LEAP.up, down: 1.4, flails: true },
+    });
+    return true;
+  }
+
+  /** Starts to climb over the fence before them, or jumps off the edge they stand at. */
   climbOver(): boolean {
+    if (this.leap()) return true;
     const ahead = this.fenceAhead();
     if (!ahead) return false;
     const { hero } = this;
@@ -1097,6 +1137,7 @@ export class World extends Indoors implements Guest {
     if (!travels?.now) return false;
     const [ax, ay, push] = this.towards(wish);
     const v = push * (runs(wish) ? RUN : WALK);
+    if (push > 0) this.goes = [ax, ay];
     hero.steps += v * STEP;
     const goes = travels.step(hero, { ax, ay, v }, STEP, this.time);
     const { hit } = travels;
@@ -1104,7 +1145,7 @@ export class World extends Indoors implements Guest {
     return goes;
   }
   /** What the sign says at the stop, the stairs or the platform they stand at. */
-  board(): { name: string; list: Departure[] } | null {
+  board(): Board | null {
     const { hero, travels } = this;
     return carOf(hero) || this.inside ? null : (travels?.board(hero, this.time) ?? null);
   }
@@ -1315,13 +1356,15 @@ export class World extends Indoors implements Guest {
 
   /** They come down on the street. Only now it hurts, by how fast they still go. */
   private lands() {
-    const { hero } = this;
+    const { hero, leapt } = this;
+    this.leapt = false;
     const deep = !this.travels?.now && hero.vz < -PAIN.fall.from;
     // Water catches them.
     if (!this.travels?.now && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water) return;
     // Who comes down on their own feet does not skid.
     const over = hero.down > 0 ? painOf("land", Math.hypot(hero.vx, hero.vy)) : 0;
-    const much = over + (deep ? painOf("fall", -hero.vz) : 0);
+    const fell = deep ? painOf("fall", -hero.vz) : 0;
+    const much = over + fell * (leapt ? LEAP.hurts : 1);
     if (deep) {
       // A long way down.
       hero.down = Math.max(hero.down, 1.2);

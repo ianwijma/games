@@ -45,6 +45,7 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 | Your own car explodes with you in it | 120: only armour gets you through                                 |
 | Burning                              | 5 a second. Water puts you out                                    |
 | Falling                              | Nothing up to 2.5 m, the end from about 13 m                      |
+| Jumping off an elevated station      | About 28, from 8 metres (row 338)                                 |
 | Jumping out of a car, or flying off  | Nothing in the air. Then by what you hit: [ragdolls](ragdolls.md) |
 | Your car runs into something         | From about 32 km/h, 40 at 90 km/h                                 |
 | Barbed wire                          | 4                                                                 |

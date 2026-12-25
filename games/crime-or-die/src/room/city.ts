@@ -1066,7 +1066,13 @@ export class LiveCity {
       v.shown.push({ list, index, key });
       return true;
     };
-    const bodies = closest(flow.bodies, MORE_CARS, MOST_BODIES).map((b, i): NearBody => {
+    // Trams and buses before everything else, however far: there are only a few, and a page that does not hear of one
+    // cannot show it.
+    const [lines, traffic]: [Body[], Body[]] = [[], []];
+    for (const b of flow.bodies) (b.service ? lines : traffic).push(b);
+    const first = closest(lines, MORE_CARS, MOST_BODIES);
+    const others = closest(traffic, MORE_CARS, MOST_BODIES - first.length);
+    const bodies = [...first, ...others].map((b, i): NearBody => {
       const at = this.handleOf(b);
       const dir = Math.atan2(b.dy, b.dx);
       const line = b.service

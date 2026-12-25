@@ -34,7 +34,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | The police, part 3 (rows 327 to 329): heat 4 and 5. A helicopter that follows you with its light, armoured vans, riot trucks, and heat 5 pays.                |
 | Built                      | Playtest points, part 1 (feedback 167 to 175 and 189 to 191, rows 330 to 335): boards per platform, dogs, toilets, waking up, zoom, heat lights.              |
 | Built                      | Playtest points, part 2 (feedback 176 to 178, rows 336 and 337): holding back what you throw, a gun that takes every tap, and how much ammo you carry.        |
-| Next                       | The other playtest points (feedback 179 to 188): an action wheel with duffel bags, traffic, and driving into buildings.                                       |
+| Built                      | Playtest points, part 3 (feedback 179 to 181, row 338): trams and buses that never go through others on your screen, and jumping off an elevated station.     |
+| Next                       | The other playtest points (feedback 182 to 188): an action wheel with duffel bags, and driving into buildings.                                                |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey

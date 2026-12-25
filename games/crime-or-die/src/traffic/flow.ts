@@ -114,6 +114,8 @@ const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number
 export const TICK = 0.1;
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
+/** Metres outside of the picture where a tram that comes in can still be seen: half its length. */
+const EDGE = 16;
 /** More than this many seconds at once: everything starts again. */
 const GAP = 1.6;
 const MOST_CARS = 900;
@@ -379,6 +381,13 @@ export class Flow {
     const b = this.live.get(`${service}:${number}`);
     if (!b) return null;
     return { leg: b.leg, at: b.was + (b.s - b.was) * this.part(now) };
+  }
+  /**
+   * Whether everything that drives at a spot is known here. A tram that the timetable has there and this has not is late,
+   * or finds its place taken. Whoever would draw it there anyway draws it through the traffic (feedback 179 and 180).
+   */
+  covers(x: number, y: number, now: number): boolean {
+    return Math.abs(now - this.now) < 1 && within(this.view, x, y, EDGE);
   }
 
   /** Takes a car out of the traffic, because somebody hit it or drives off with it. */
