@@ -487,8 +487,8 @@ export class World extends Indoors implements Guest {
     else this.giveUp();
   }
   /**
-   * In a bed of the closest hospital that is open (row 307), or in a cell of the closest station (row 321). On an island
-   * without one they wake up before the door of the closest.
+   * In a bed of the closest hospital that is open (row 307): on an island without one they wake up before the door of the
+   * closest. Or in a cell of the closest station that is open, on whatever island that is (row 321).
    */
   private wake() {
     const { hero, arrested } = this;
@@ -503,7 +503,9 @@ export class World extends Indoors implements Guest {
       )
       .sort((a, b) => far(a) - far(b));
     const open = arrested ? this.stations : this.hospitals;
-    const ward = open.find((u) => u.house.island === near?.island);
+    const own = open.find((u) => u.house.island === near?.island);
+    // The police drive on until there is a station with a cell.
+    const ward = own ?? (arrested ? open[0] : undefined);
     const { x, y } = ward ?? near ?? hero;
     this.wakeAt(x, y);
     if (ward) this.wakeIn(ward);

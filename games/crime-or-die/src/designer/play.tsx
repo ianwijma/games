@@ -265,6 +265,8 @@ export function Play({
     const ears = new Ears();
     const wake = () => ears.wake();
     for (const e of ["pointerup", "keydown"]) window.addEventListener(e, wake);
+    // They touched the page already to get here. Where that does not count, the next touch does.
+    wake();
     /** How much the police wanted them a moment ago, and when they lost them. */
     let [wanted, lostAt] = [0, Number.NEGATIVE_INFINITY];
     const lawOf = ({ law, arrested, hero, gone, inside, grab }: World): LawSeen => {
