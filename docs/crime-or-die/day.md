@@ -163,5 +163,5 @@ You drive on to the mat before a garage door, stand still and sell with one butt
 
 ## For testing
 
-In the app Cheats, only in previews: "Bank $5,000", "2:10 left", "15 seconds left" and "Heat on or off". "Go to" puts
+In the app Cheats, only in previews: "Bank $5,000", "2:10 left", "15 seconds left" and "One more heat". "Go to" puts
 you before the door of every bank.

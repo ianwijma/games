@@ -164,6 +164,62 @@ describe("the police in a room", () => {
     expect(at(0).heat).toBe(0);
   });
 
+  test("spikes, a closed bridge and flat tyres are the same on every page", () => {
+    const { town } = room.live;
+    vi.spyOn(town.police.blocks, "tick").mockImplementation(() => {});
+    const strip = { id: 3, x: HERE.x + 14, y: HERE.y, dir: 0, long: 8, out: true };
+    const mouth = { x: HERE.x + 700, y: HERE.y - 300, dx: 0.6, dy: 0.8, half: 9 };
+    town.strips.push(strip);
+    town.closed.push(mouth);
+    const car = town.free(vehicleOf("merrow"), [214, 70, 58], 0.4, HERE.x + 2, HERE.y, 0);
+    car.driven = false;
+    room.run(0.5);
+    for (const { mirror } of pages) {
+      expect(mirror.strips).toHaveLength(1);
+      expect(mirror.strips[0]).toMatchObject({ id: 3, long: 8, out: true });
+      expect(Math.abs((mirror.strips[0]?.x ?? 0) - strip.x)).toBeLessThan(0.1);
+      const [far] = mirror.closed;
+      expect(Math.hypot((far?.x ?? 0) - mouth.x, (far?.y ?? 0) - mouth.y)).toBeLessThan(2);
+      expect(far?.half).toBeCloseTo(9, 1);
+      expect(mirror.numbered(car.id)?.flat).toBe(false);
+    }
+    // The first one drives over it, and feels it on their own page.
+    Object.assign(at(0).hero, { x: car.x, y: car.y - 1.8 });
+    room.run(0.2);
+    at(0).use();
+    room.run(0.4);
+    expect(at(0).hero.car).not.toBeNull();
+    (pages[0] as Page).wish = { gas: 1 };
+    expect(until(8, () => at(0).hero.car?.flat === true)).toBeLessThan(8);
+    (pages[0] as Page).wish = {};
+    room.run(0.3);
+    expect(car.flat).toBe(true);
+    expect((pages[1] as Page).mirror.numbered(car.id)?.flat).toBe(true);
+    // A garage does it on that page first, and what the town still says of a moment ago does not undo that.
+    const own = at(0).hero.car as Loose;
+    at(0).town.mend(own);
+    expect(own.flat).toBe(false);
+    room.run(0.05);
+    expect(own.flat).toBe(false);
+    room.run(0.6);
+    expect(own.flat).toBe(false);
+    expect(car.flat).toBe(false);
+  });
+
+  test("an officer who shoots has a gun in their hands on every page, and only who they shoot at feels it", () => {
+    const { town } = room.live;
+    vi.spyOn(town as unknown as { dice: () => number }, "dice").mockReturnValue(0);
+    patrol(-9);
+    town.police.accuse(visitor(0), 3);
+    const aims = (n: number) =>
+      (pages[n] as Page).mirror.flow.people.walkers.some((w) => w.state === "fight");
+    expect(until(20, () => aims(0) && aims(1))).toBeLessThan(20);
+    expect(until(8, () => at(0).vitals.health < 100)).toBeLessThan(8);
+    expect(at(1).vitals.health).toBe(100);
+    // Both saw the bullet.
+    for (const { me } of pages) expect(me.fight.traces.length).toBeGreaterThan(0);
+  });
+
   test("whoever comes back after a night is wanted no more", () => {
     room.live.town.police.accuse(visitor(0), 2);
     room.run(0.4);

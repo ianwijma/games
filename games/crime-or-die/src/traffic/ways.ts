@@ -169,3 +169,46 @@ export function strollFrom(
   return join(start.lane, start.s, turns, lane.line.long - END);
 }
 export const onRoad = (flow: Flow, at: Spot): boolean => lanesAt(flow, at, null, ON).length > 0;
+
+/** A spot on a road: its middle line there, which way they drive on this side of it, and half its width. */
+export interface Across extends Spot {
+  dx: number;
+  dy: number;
+  half: number;
+}
+/** Metres from a junction to where something can lie across the road. */
+const CLEAR = 9;
+/** Where somebody is after so many metres, when they go straight on at every junction. Null: the road ends before that. */
+export function aheadOf(flow: Flow, from: Spot & { dir: number }, long: number): Across | null {
+  const [start] = lanesAt(flow, from, from.dir, NEAR);
+  if (!start) return null;
+  let { lane, s } = start;
+  let left = long;
+  for (let k = 0; k < 14; k++) {
+    const { line, stretch } = lane;
+    if (stretch.deck || lane.fixed) return null;
+    const at = Math.max(s + left, CLEAR);
+    if (at <= line.long - CLEAR) {
+      const [spot, mid] = [
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+      ];
+      line.locate(at, spot);
+      stretch.line.locate(stretch.line.nearest(spot.x, spot.y).s, mid);
+      const [dx, dy] = line.way(at);
+      return { ...mid, dx, dy, half: stretch.half };
+    }
+    left -= line.long - s;
+    const [ux, uy] = line.way(line.long);
+    let [best, most] = [null as Turn | null, Number.NEGATIVE_INFINITY];
+    for (const turn of flow.roads.turns(lane)) {
+      const [vx, vy] = turn.next.line.way(0);
+      const on = ux * vx + uy * vy;
+      if (on > most) [best, most] = [turn, on];
+    }
+    if (!best) return null;
+    left = Math.max(0, left - best.line.long);
+    [lane, s] = [best.next, 0];
+  }
+  return null;
+}
