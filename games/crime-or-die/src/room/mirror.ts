@@ -13,6 +13,7 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Company } from "../play/company";
 import type { Pad } from "../play/dealers";
+import { DOES, type Does, type JobSight } from "../play/jobs";
 import type { Strength } from "../play/law";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
@@ -439,6 +440,7 @@ export class Mirror extends Town {
     if (me && near.ack >= this.paid) me.score = near.money;
     if (near.ack >= this.sat) this.table = me?.seat ? near.table : null;
     [this.eyes, this.shutFor] = [near.watched, near.barred];
+    [this.job, this.locked] = [near.job, near.locked];
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
     for (const b of near.bodies) this.body(t, b);
@@ -1047,7 +1049,7 @@ export class Mirror extends Town {
   }
   override hasSeat(car: Loose): boolean {
     const { driver = null, along = 0, police = null } = this.cars.get(car) ?? {};
-    if (police) return false;
+    if (police || (this.locked > 0 && this.cars.get(car)?.id === this.locked)) return false;
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
   }
   override hasSiren(car: Loose): boolean {
@@ -1398,6 +1400,21 @@ export class Mirror extends Town {
     this.send(["paint", this.refTo(car), colour]);
   }
 
+  // --- A job for the whole group ---
+
+  private job: JobSight | null = null;
+  private locked = 0;
+  override jobOf(): JobSight | null {
+    return this.job;
+  }
+  override jobDoes(_by: Guest, what: Does, on = true) {
+    this.send(["job", DOES.indexOf(what), on]);
+    // At once in their own hands. Whether that is so the owner's device says a moment later.
+    if (this.job && what !== "work") {
+      this.job = { ...this.job, carries: what === "take", can: "none" };
+    }
+  }
+
   // --- In a casino ---
 
   /** How it stands where they play, and the report with which they sat down: what came before that is old. */
@@ -1513,5 +1530,6 @@ export function poseOf(w: World): Pose["state"] {
   if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";
   if (down > 0) return "lie";
   if (swims) return "swim";
+  if (w.hauls) return "hauls";
   return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
 }

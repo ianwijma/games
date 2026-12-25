@@ -73,6 +73,7 @@ import { Drivers } from "./drivers";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { type Does, type JobSight, Jobs } from "./jobs";
 import { ARMOUR, CREEPS, chanceOf, GUN, type Law, type Strength } from "./law";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
@@ -409,6 +410,7 @@ export class Town {
   readonly drivers = new Drivers(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
+  readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -492,8 +494,8 @@ export class Town {
   }
   /** Whether one more player fits in it. */
   hasSeat(car: Loose): boolean {
-    // Nobody gets in with the police of their own free will.
-    if (this.police.has(car)) return false;
+    // Nobody gets in with the police of their own free will, and a cash van is locked.
+    if (this.police.has(car) || this.jobs.has(car)) return false;
     return this.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
   }
   /** Whether other players sit in it, and this one does not. */
@@ -557,6 +559,17 @@ export class Town {
   tellers = false;
   /** Somebody hands a teller all they have on them. */
   deposit() {}
+
+  // --- A job for the whole group: see `jobs.ts` ---
+
+  /** What somebody in the crew sees of it. Null: they are not in one. */
+  jobOf(by: Guest): JobSight | null {
+    return this.jobs.sight(by);
+  }
+  /** They do something for it, or hold on to something for as long as `on`. */
+  jobDoes(by: Guest, what: Does, on = true) {
+    this.jobs.does(by, what, on);
+  }
 
   // --- In a casino: see `casinos.ts` ---
 
@@ -705,7 +718,7 @@ export class Town {
     const car = this.add(this.number(), vehicle, colour, dice, x, y, dir, from);
     if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
       const far = this.loose
-        .filter((c) => !this.driverOf(c) && !this.police.owns(c))
+        .filter((c) => !this.driverOf(c) && !this.police.owns(c) && !this.jobs.keeps(c))
         .filter((c) => (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
         .sort((a, b) => b.idle - a.idle)[0];
       if (far) this.remove(far);
@@ -1158,11 +1171,13 @@ export class Town {
     this.paysOut();
     this.drivers.step(STEP);
     this.casinos.step();
+    this.jobs.step();
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.
       if (this.isHeld(c)) c.heft = null;
       else if (this.police.has(c)) this.manned(c, this.police.unitOf(c)?.wish ?? HANDS_OFF);
       else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
+      else if (this.jobs.has(c)) this.manned(c, this.jobs.wishOf(c));
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
     this.spikes();
@@ -1170,7 +1185,7 @@ export class Town {
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
-      if (!this.police.has(c) && !this.drivers.has(c)) this.empties(c);
+      if (!this.police.has(c) && !this.drivers.has(c) && !this.jobs.has(c)) this.empties(c);
     }
     this.blaze();
     this.dirty();
@@ -1465,8 +1480,9 @@ export class Town {
   }
   /** Somebody hurt this one, and the police may see that or hear of it. */
   private wrongs(by: Guest | null, w: Walker) {
-    if (w.duty && w.hurt) this.police.enraged(by);
-    else if (w.duty) this.police.provoked(by);
+    const officer = w.duty && !w.hired;
+    if (officer && w.hurt) this.police.enraged(by);
+    else if (officer) this.police.provoked(by);
     else this.police.crime(by, "blow", w.x, w.y, w);
   }
   /** Something else knocks somebody on foot over. True when they fell. */

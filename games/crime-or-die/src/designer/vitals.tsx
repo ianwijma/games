@@ -1,6 +1,7 @@
 /** How the player is doing: the bar, the red edge when something hurts, and what they see while they lie there. */
 import { useRef } from "react";
 import { BESIDE, type Condition, FULL, HELP_TIME, PATCH_TIME } from "../play/health";
+import { carOf } from "../play/town";
 import type { World } from "../play/world";
 
 export interface Vitals {
@@ -13,9 +14,11 @@ export interface Vitals {
   blows: number;
   /** What they lost on the way to the hospital. */
   lost: number;
-  /** The friend beside them who needs help, and how far that is, from 0 to 1. */
-  patient: string | null;
-  helped: number;
+  /**
+   * What the big button does for as long as they hold it, for a thumb and beside a key, and how far that is, from 0 to 1: the
+   * friend beside them needs help, or a door has to be forced.
+   */
+  holds: { short: string; label: string; part: number } | null;
   /** Who helps them up now. */
   helper: string | null;
   /** The bed of a hospital they lie in: whose it is, and seconds until they are patched up. Null: they only woke up. */
@@ -29,7 +32,8 @@ export interface Vitals {
 }
 
 export function vitalsOf(world: World): Vitals {
-  const { vitals, hero, lost, tending, inBed, gown, arrested, woke } = world;
+  const { vitals, hero, lost, tending, inBed, gown, arrested, woke, job } = world;
+  const patient = world.patient();
   const { health, armour, condition, left, blows } = vitals;
   const helper =
     condition === "down"
@@ -39,8 +43,14 @@ export function vitalsOf(world: World): Vitals {
       : undefined;
   return {
     ...{ health, armour, condition, left, blows, lost },
-    patient: world.patient()?.name ?? null,
-    helped: tending ? Math.min(1, tending.t / HELP_TIME) : 0,
+    holds: patient
+      ? {
+          ...{ short: "Hold to help", label: `Hold to help ${patient.name} up` },
+          part: tending ? Math.min(1, tending.t / HELP_TIME) : 0,
+        }
+      : job?.can === "work" && !carOf(hero)
+        ? { short: "Hold to open", label: "Hold to open the back door", part: job.part }
+        : null,
     helper: helper?.name ?? null,
     bed: inBed && {
       of: inBed.shop.unit.title.name,

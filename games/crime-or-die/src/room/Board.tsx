@@ -19,6 +19,7 @@ import { isOld, keepLevel, keptLevel } from "./levels";
 import { Morning } from "./morning";
 import { useUnread } from "./news";
 import { Night } from "./night";
+import { JobLine, type Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
 import { dayNow, useNotices } from "./today";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
@@ -249,7 +250,10 @@ export function Board(props: Props) {
       keepFlashes(on);
     },
   };
-  const apps = roomApps(props, own, news, page);
+  // Refused only when it is not the time any more. Then the screen follows in a moment.
+  const act = (a: Action) => void handle.act(a).catch(() => {});
+  const wants: Wants = (id, what) => act({ type: "job", id, what });
+  const apps = roomApps(props, own, news, page, wants);
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
   const seats = round.game?.seats ?? [];
 
@@ -273,8 +277,6 @@ export function Board(props: Props) {
   const world = page && inside && !busy ? page.world : null;
   // The city of tomorrow, while it is made here or still has to come from the owner's device.
   const making = head && tomorrow(head) ? 0 : (busy?.part ?? null);
-  // Refused only when it is not the time any more. Then the screen follows in a moment.
-  const act = (a: Action) => void handle.act(a).catch(() => {});
 
   return (
     <div className="cod-designer cod-room">
@@ -290,7 +292,12 @@ export function Board(props: Props) {
           )}
         </div>
         {page && inside && !busy && !asleep && !picks && (
-          <Play view={page.view} apps={apps} begin={begin} day={day} />
+          <>
+            <Play view={page.view} apps={apps} begin={begin} day={day} />
+            {head && (
+              <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
+            )}
+          </>
         )}
         {notice && inside && (
           <p className="cod-room-rule" key={notice.key} role="status">

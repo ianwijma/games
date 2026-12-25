@@ -1,0 +1,142 @@
+/** A job of the whole group in a room: what the page of each of them sees and does, and whose money it is (feedback 210). */
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { actionsOf, wanted } from "../play/actions";
+import type { Loose } from "../play/town";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
+const settings = {
+  ...{ ...defaults(), traffic: 0, walkers: 0 },
+  ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
+};
+const city: City = makeCity(settings);
+
+let room: TestRoom;
+let a: Page;
+let b: Page;
+let c: Page;
+const still = { h: 0, z: 0, vz: 0, vx: 0, vy: 0, down: 0, v: 0 };
+const visitor = (p: Page) => {
+  const v = room.live.guests.get(p.id);
+  if (!v) throw new Error(`${p.id} is not here`);
+  return v;
+};
+const jobs = () => room.live.town.jobs;
+const vanOf = () => room.live.town.loose.find((o) => jobs().has(o)) as Loose;
+/** Two behind the van, side by side, and nobody hurts them. */
+function behind(van: Loose, far = 0.8) {
+  [a, b].forEach((p, k) => {
+    const back = van.long / 2 + far;
+    const [cos, sin] = [Math.cos(van.dir), Math.sin(van.dir)];
+    const side = (k - 0.5) * 0.9;
+    const [x, y] = [van.x - cos * back - sin * side, van.y - sin * back + cos * side];
+    Object.assign(p.me.hero, { x, y, ...still });
+    p.me.vitals.health = 100;
+  });
+}
+
+beforeEach(() => {
+  room = new TestRoom(city, settings, 3, 0.06);
+  [a, b, c] = room.pages as [Page, Page, Page];
+  room.live.town.police.strength = "off";
+  room.run(1);
+  for (const p of [a, b]) expect(jobs().join(visitor(p), "slow-money")).toBe(true);
+  expect(jobs().go(visitor(a))).toBe(true);
+  room.run(0.5);
+});
+
+/** The van stands, its guards are gone, and both hold on to the door until it is open. */
+function opens(): Loose {
+  const van = vanOf();
+  van.damage = 50;
+  // Without an engine it brakes, and its guards get out once it stands.
+  room.run(1.8, () => behind(van));
+  expect(jobs().now?.step).toBe("open");
+  room.run(0.5, () => behind(van));
+  for (const w of room.live.flow.people.walkers) if (w.hired) w.hurt = true;
+  for (const p of [a, b]) {
+    expect(p.me.job?.can).toBe("work");
+    p.wish = { help: true };
+  }
+  room.run(2, () => behind(van));
+  expect(a.me.works).toBe(true);
+  expect(a.me.job?.part).toBeGreaterThan(0.2);
+  room.run(3.5, () => behind(van));
+  for (const p of [a, b]) p.wish = {};
+  room.run(0.4, () => behind(van));
+  return van;
+}
+
+describe("a cash van in a room", () => {
+  test("only the crew sees where it is, and nobody gets in", () => {
+    const van = vanOf();
+    for (const p of [a, b]) {
+      const [what, x, y] = p.me.job?.marks[0] ?? ["none", 0, 0];
+      expect(what).toBe("goal");
+      expect(Math.hypot(x - van.x, y - van.y)).toBeLessThan(8);
+    }
+    expect(c.me.job).toBeNull();
+    van.damage = 50;
+    room.run(1, () => behind(van, 4));
+    const own = a.me.loose.find((o) => o.vehicle.name === "vaultline") as Loose;
+    expect(own).toBeDefined();
+    expect(a.me.town.hasSeat(own)).toBe(false);
+  });
+
+  test("they open it, carry a sack to a car, and both are paid at the chop shop", () => {
+    const van = opens();
+    expect(a.me.job?.can).toBe("take");
+    expect(wanted(actionsOf(a.me))?.label).toBe("Take a sack");
+    wanted(actionsOf(a.me))?.act();
+    // At once in their own hands, and a moment later for the others.
+    expect(a.me.hauls).toBe(true);
+    room.run(0.6, () => behind(van));
+    expect(a.me.job?.carries).toBe(true);
+    expect(b.others[0]?.state).toBe("hauls");
+    expect(c.others[0]?.state).toBe("hauls");
+    // With both hands full there is no running, and no shooting.
+    a.wish = { push: 1, toward: 0, run: true };
+    const from = a.me.hero.x;
+    room.run(1);
+    a.wish = {};
+    expect(Math.abs(a.me.hero.x - from)).toBeLessThan(2.4);
+
+    const { town } = room.live;
+    const [, px, py] = a.me.job?.marks.find(([what]) => what === "drop") ?? ["", 0, 0];
+    const car = town.free(vehicleOf("merrow"), [0, 0, 200], 0.5, van.x + 30, van.y + 30, 0);
+    car.driven = false;
+    const beside = { x: car.x, y: car.y + car.wide / 2 + 0.6, ...still };
+    room.run(1, () => Object.assign(a.me.hero, beside));
+    expect(a.me.job?.can).toBe("load");
+    expect(wanted(actionsOf(a.me))?.label).toBe(`Put it in the ${vehicleOf("merrow").label}`);
+    wanted(actionsOf(a.me))?.act();
+    room.run(0.5, () => Object.assign(a.me.hero, beside));
+    expect(a.me.job).toMatchObject({ carries: false, loaded: 1 });
+    const before = [a, b, c].map((p) => p.me.score);
+    a.me.use();
+    room.run(0.6);
+    expect(a.me.hero.car).not.toBeNull();
+    room.run(3, () => {
+      const own = a.me.hero.car;
+      if (own) Object.assign(own, { x: px, y: py, vx: 0, vy: 0, spin: 0 });
+    });
+    const { brought, each } = jobs().now ?? { brought: 0, each: 0 };
+    expect(brought).toBe(1);
+    expect(each).toBeGreaterThan(0);
+    const now = [a, b, c].map((p, k) => p.me.score - (before[k] ?? 0));
+    expect(now).toEqual([each, each, 0]);
+  });
+
+  test("whoever leaves the city drops what they carry, and the other goes on", () => {
+    const van = opens();
+    b.me.handles();
+    room.run(0.5, () => behind(van));
+    expect(b.me.job?.carries).toBe(true);
+    room.live.leave("p1");
+    room.run(0.5, () => behind(van));
+    expect(jobs().now?.crew).toEqual(["p0"]);
+    expect(a.me.job?.lies).toHaveLength(1);
+  });
+});

@@ -1,0 +1,170 @@
+/* The app with the jobs for the whole group. */
+.cod-jobs {
+  display: grid;
+  gap: 14px;
+}
+.cod-jobs article {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid #4a3f63;
+  border-radius: 12px;
+  background: #221a31;
+}
+.cod-jobs article[data-on] {
+  border-color: #ffd65c;
+}
+.cod-designer .cod-jobs :is(h3, p, dl, dd) {
+  margin: 0;
+}
+.cod-designer .cod-jobs p {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.cod-designer .cod-jobs article > header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cod-designer .cod-jobs h3 {
+  font-size: 22px;
+}
+.cod-designer .cod-jobs header svg {
+  width: 38px;
+  height: 38px;
+  padding: 5px;
+  border-radius: 9px;
+  fill: #221a31;
+  background: #ffd65c;
+}
+.cod-jobs dl {
+  display: grid;
+  gap: 6px;
+}
+.cod-jobs dl > div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.cod-jobs dt {
+  flex: none;
+  color: var(--soft);
+}
+.cod-jobs dd {
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cod-jobs article > div {
+  display: grid;
+  gap: 8px;
+}
+.cod-designer .cod-jobs button {
+  width: 100%;
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: 800;
+}
+/* What to press first is gold, and what only takes it back is not. */
+.cod-designer :is(.cod-jobs, .cod-job) button:not(:disabled, [data-quiet]) {
+  border-color: #ffe39a;
+  color: #2a1c04;
+  background: #f0b03c;
+}
+
+/* One line at the top while they play: what to do now. Below the cash, the map and the clock. */
+.cod-room .cod-job {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 122px);
+  left: 50%;
+  z-index: 10;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 7px 14px 9px;
+  border: 2px solid #8a6f2c;
+  border-radius: 12px;
+  background: rgb(24 18 36 / 0.92);
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-room .cod-job p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  text-align: center;
+}
+.cod-job strong {
+  color: #ffd65c;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.cod-job span {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-job[data-kind="asks"] > div {
+  display: flex;
+  gap: 8px;
+}
+.cod-designer.cod-room .cod-job button {
+  min-width: 96px;
+  min-height: 46px;
+  padding-inline: 18px;
+  font-size: 16px;
+  font-weight: 800;
+  pointer-events: auto;
+}
+/* A sack each. The green line behind one of them says that this is enough. */
+.cod-job-sacks {
+  display: flex;
+  gap: 5px;
+}
+.cod-job-sacks i {
+  position: relative;
+  width: 13px;
+  height: 15px;
+  border: 1.5px solid #cbb07c;
+  border-radius: 4px 4px 6px 6px;
+}
+.cod-job-sacks i[data-in] {
+  border-color: #ffe39a;
+  background: #ffd65c;
+}
+.cod-job-sacks i[data-lost] {
+  border-color: #6b6280;
+  border-style: dashed;
+}
+.cod-job-sacks i[data-enough] {
+  margin-right: 7px;
+}
+.cod-job-sacks i[data-enough]::after {
+  position: absolute;
+  top: -3px;
+  right: -9px;
+  width: 2px;
+  height: 19px;
+  background: #7fce62;
+  content: "";
+}
+/* The phone is out: then this would be in the way, and only the question of somebody else stays. */
+.cod-map:has(.cod-phone-back) .cod-job:not([data-stays]) {
+  display: none;
+}
+.cod-map:has(.cod-phone-back) .cod-job[data-stays] {
+  top: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+/* A phone on its side has more room beside the cash than below it. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .cod-room .cod-job {
+    top: max(8px, env(safe-area-inset-top));
+    max-width: 42vw;
+  }
+}
