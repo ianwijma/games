@@ -32,9 +32,9 @@ car and by weapons, and that is what earns you money.
 | What                                         | A car breaks it from | With a weapon                      | Pays |
 | -------------------------------------------- | -------------------- | ---------------------------------- | ---- |
 | Dummies, plants, chairs, lamps               | 7 km/h               | One blow with a bat, or one bullet | $15  |
-| Shelves, racks, tables, doors of hotel rooms | 13 km/h              | Three                              | $15  |
-| A piece of counter                           | 18 km/h              | Six or seven                       | $15  |
-| Ovens, washing machines, safes, fountains    | 22 km/h              | A dozen                            | $15  |
+| Shelves, racks, tables, doors of hotel rooms | 13 km/h              | Two                                | $15  |
+| A piece of counter                           | 18 km/h              | Four                               | $15  |
+| Ovens, washing machines, safes, fountains    | 22 km/h              | Eight or nine                      | $15  |
 | A wall between two rooms                     | 25 km/h              | Only an explosion                  | $20  |
 | A piece of the outside                       | 40 km/h              | Only an explosion                  | $20  |
 | A shop window                                | 11 km/h              | One                                | $5   |
@@ -43,7 +43,7 @@ car and by weapons, and that is what earns you money.
 - **The first time** a building is opened pays $100 more. All of it comes in one amount, half a second later.
 - **On the street** too (row 357): a food cart $40, a lamp post $10, a bin, a bench or a sign $4, a piece of fence $3.
 - **An explosion** takes everything within 4 metres. On the street that opens the front of a shop.
-- **A bullet** flies over what is lower than a shelf, and breaks the last thing it skims.
+- **A bullet** flies over what is lower than a shelf, and breaks the last thing it skims. One of a minigun breaks all of it.
 - **On the upper floors** of a mall the outside holds, so nobody falls down.
 - **The next morning** all of it is whole again (row 19). In free roam it stays as it is.
 

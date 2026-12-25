@@ -124,7 +124,8 @@ const FOUND: Record<Find, string> = {
   ...{ cash: "Bag of cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
   ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
-  grenade: "Grenades",
+  ...{ grenade: "Grenades", launcher: "Grenade launcher" },
+  ...{ minigun: "Minigun", fireworks: "Fireworks" },
 };
 
 /** The order of the buttons with words, for who has keys. The one they need most is closest to the corner. */
@@ -351,7 +352,7 @@ export function Play({
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || busy.current) return;
       const k = KEYS[e.code];
-      const number = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+      const number = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
       if (k) {
         keys.add(k);
         if (k === "hand" && !e.repeat) world.climbOver();
@@ -371,9 +372,10 @@ export function Play({
       } else if (e.code === "KeyV" && !e.repeat) {
         world.rob();
       } else if (number && !e.repeat) {
-        // At a till they buy, anywhere else they take something in their hands.
-        if (world.offer()) world.buy(Number(number) - 1);
-        else world.fight.take(Number(number) - 1);
+        // At a till they buy, anywhere else they take something in their hands. The 0 is the tenth: see `keyOf`.
+        const place = (Number(number) + 9) % 10;
+        if (world.offer()) world.buy(place);
+        else world.fight.take(place);
       } else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
       else if (e.key === "-") view.zoomBy(1 / 0.85);
       else if (OPENS[e.code] || (e.code === "Escape" && !onStop)) {

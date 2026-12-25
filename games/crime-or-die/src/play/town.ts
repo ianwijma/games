@@ -243,7 +243,7 @@ export interface Fire extends Blaze {
 }
 
 export interface Effect {
-  kind: "blast" | "smoke" | "money" | "glass" | "shout";
+  kind: "blast" | "smoke" | "money" | "glass" | "shout" | "party";
   x: number;
   y: number;
   /** When it began, in seconds. */
@@ -255,11 +255,12 @@ export interface Effect {
   place?: number;
 }
 /** Seconds that something of it can be seen. */
-export const lastsFor = (e: Effect): number => (e.kind === "blast" ? 11 : 1.6);
+export const lastsFor = ({ kind }: Effect): number =>
+  kind === "blast" ? 11 : kind === "party" ? 2.6 : 1.6;
 /** Something you see happen, and nothing else: it changes nobody. `h` is how high the ground is there. */
 export type Sight =
   | { kind: "blast"; x: number; y: number; h: number; size: number }
-  | { kind: "money" | "glass" | "shout"; x: number; y: number; h: number; size: number }
+  | { kind: "money" | "glass" | "shout" | "party"; x: number; y: number; h: number; size: number }
   /** `nick`: a few drops, and whoever stands there flinches. */
   | { kind: "splash" | "nick" | "topple"; x: number; y: number; h: number; vx: number; vy: number }
   /** Somebody lets go of so many dogs. `dice` says which ones. */
@@ -296,12 +297,16 @@ const [FORGETS, PAYS_AGAIN] = [6, 20];
 const IN_A_ROW = 45;
 /** Metres a rocket reaches between the walls of a shop. */
 export const BOOM = 7;
+/** A bang that is smaller than this comes with stars. Then there is no ball of fire, or nobody would see them. */
+export const STARS = 4.5;
 /** Metres per second from which a car goes in through a shop window or a door. Through a wall: see `SORTS`. */
 const WEAK = 8;
 /** Dollars for what somebody breaks on the street (feedback 209). What a building pays is in `shops/pieces.ts`. */
 const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40 } as const;
 /** Metres from an explosion that things in a shop break. Of its walls less. */
-export const WRECKS = 3.9;
+const WRECKS = 3.9;
+/** The same for one of this size in there. */
+export const wrecksIn = (size: number) => Math.min(WRECKS, size * 0.56);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** Whether a spot lies in a shop, or at most so many metres from it. */
 function within(u: Unit, x: number, y: number, more: number): boolean {
@@ -578,7 +583,7 @@ export class Town {
       const { place } = mess;
       this.effects.push({ kind: s.kind, x, y, h, place, since: this.now, size: s.size });
       if (s.kind === "blast") {
-        mess.wreckage(x, y, s.size);
+        if (s.size >= STARS) mess.wreckage(x, y, s.size);
         this.dolls.blast(x, y, s.size);
         for (const w of this.flow.people.walkers) {
           if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
@@ -1643,14 +1648,15 @@ export class Town {
   private reaches(by: Guest | null, to: Guest): boolean {
     return this.friendlyFire || !by || by === to;
   }
-  /** A rocket goes off in a shop or a station. It stays between those walls. */
-  boom(x: number, y: number, h: number, shop: number, by: Guest | null) {
-    this.show({ kind: "blast", x, y, h, size: BOOM });
+  /** A rocket goes off in a shop or a station. It stays between those walls. Fireworks are a smaller one. */
+  boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
+    this.show({ kind: "blast", x, y, h, size });
+    if (size < BOOM) this.show({ kind: "party", x, y, h, size });
     for (const g of this.guests) {
-      if (g.shop === shop && this.reaches(by, g)) g.blasted(x, y, BOOM, null, shop);
+      if (g.shop === shop && this.reaches(by, g)) g.blasted(x, y, size, null, shop);
     }
-    by?.quake(x, y, BOOM);
-    this.wrecks(x, y, h, shop, WRECKS, by);
+    by?.quake(x, y, size);
+    this.wrecks(x, y, h, shop, wrecksIn(size), by);
   }
   /** Who runs around on fire, until when, and who did it. */
   private readonly torched = new Map<Walker, { until: number; by: Guest | null }>();

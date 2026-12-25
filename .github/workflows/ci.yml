@@ -36,7 +36,7 @@ jobs:
 
   # Crime or Die builds whole cities on every core. That takes longer than all the rest together, and
   # next to it the tests that measure time fail. So it has machines of its own: one for the biggest
-  # file, and one for everything but that file, so a new test is always in one of the two.
+  # file, and two that share everything but that file, so a new test is always in one of the three.
   crime-or-die:
     name: crime-or-die (${{ matrix.part }})
     runs-on: ubuntu-latest
@@ -47,8 +47,10 @@ jobs:
         include:
           - part: map
             tests: src/map/map.test.ts
-          - part: rest
-            tests: --exclude src/map/map.test.ts
+          - part: rest 1
+            tests: --exclude src/map/map.test.ts --shard=1/2
+          - part: rest 2
+            tests: --exclude src/map/map.test.ts --shard=2/2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

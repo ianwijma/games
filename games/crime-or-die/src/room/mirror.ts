@@ -803,10 +803,12 @@ export class Mirror extends Town {
     if (e.k === "ram" && e.to === myself) this.felt(e);
     if (e.k === "shot") this.me?.glimpse(e, e.arm);
     if (e.k === "boom" && this.me?.shop === e.shop) {
-      this.shells.over(e.x, e.y, 5);
-      super.show({ kind: "blast", x: e.x, y: e.y, h: e.h, size: BOOM });
-      if (this.friendlyFire || e.by === myself) this.me.blasted(e.x, e.y, BOOM, null, e.shop);
-      if (e.by === myself) this.me.quake(e.x, e.y, BOOM);
+      const { x, y, h, size = BOOM } = e;
+      this.shells.over(x, y, 5);
+      super.show({ kind: "blast", x, y, h, size });
+      if (size < BOOM) super.show({ kind: "party", x, y, h, size });
+      if (this.friendlyFire || e.by === myself) this.me.blasted(x, y, size, null, e.shop);
+      if (e.by === myself) this.me.quake(x, y, size);
     }
     if (e.k !== "see" || (e.by !== undefined && e.by === myself)) return;
     // Through the walls of a shop nobody sees anything.
