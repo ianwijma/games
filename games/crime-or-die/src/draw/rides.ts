@@ -328,6 +328,15 @@ export class Rides implements Timetable, Vehicles {
     if (real) return real.half === s ? [s.legs[real.leg] as Leg, real.at] : null;
     return this.planned(s, number, now);
   }
+  /** The same for who looks at it, or wants to get on: where the traffic drives for real, the timetable says nothing. */
+  private shown(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
+    const on = this.state(s, number, now);
+    const { system } = s.line;
+    if (!on || !this.live || (system !== "tram" && system !== "bus")) return on;
+    if (this.real(s, number, now)) return on;
+    const spot = this.spot(s, ...on);
+    return spot && this.live.covers(spot[0], spot[1], now) ? null : on;
+  }
 
   private planned(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
     const time = this.timeOf(s, number, now);
@@ -375,7 +384,7 @@ export class Rides implements Timetable, Vehicles {
     for (const s of this.services) {
       if (!wanted(s.floor)) continue;
       for (let k = 0; k < s.count; k++) {
-        const [leg, at] = this.state(s, k, now) ?? [];
+        const [leg, at] = this.shown(s, k, now) ?? [];
         if (!leg || at === undefined) continue;
         const middle = this.spot(s, leg, at);
         if (!middle) continue;
@@ -417,7 +426,7 @@ export class Rides implements Timetable, Vehicles {
       if (!isSeen(s.floor, floor)) return;
       const { cars, long } = CARS[s.line.system];
       for (let number = 0; number < s.count; number++) {
-        const [leg, at] = this.state(s, number, now) ?? [];
+        const [leg, at] = this.shown(s, number, now) ?? [];
         if (!leg || at === undefined) continue;
         for (let k = 0; k < cars; k++) {
           const spot = this.spot(s, leg, at + (k - (cars - 1) / 2) * long);
@@ -578,7 +587,7 @@ export class Rides implements Timetable, Vehicles {
       if (!systems.includes(system)) continue;
       const { cars, long, wide } = CARS[system];
       for (let number = 0; number < s.count; number++) {
-        const [leg, at] = this.state(s, number, now) ?? [];
+        const [leg, at] = this.shown(s, number, now) ?? [];
         if (!leg || at === undefined) continue;
         const middle = this.spot(s, leg, at);
         if (!middle || Math.hypot(middle[0] - x, middle[1] - y) > (cars * long) / 2 + reach)

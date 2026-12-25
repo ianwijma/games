@@ -38,6 +38,13 @@ export interface Departure {
   /** The next stops after this one, four at most. */
   via: string[];
 }
+/** What the sign says where somebody waits. */
+export interface Board {
+  name: string;
+  list: Departure[];
+  /** The last stop of a line: here they only get off, and it goes back from the other side. */
+  ends?: boolean;
+}
 /** One that stands still and lets people on and off. */
 export interface Standing {
   id: VehicleId;
@@ -102,6 +109,8 @@ const STREET: System[] = ["tram", "bus"];
 const [DOORS, CROSS, STAIRS] = [3.4, 10, 7];
 /** From the edge of a platform to the middle of a track beside it, at most. */
 const BESIDE = 2.6;
+/** Metres that it has to go down before it is something to jump off. */
+const LEDGE = 3;
 /** Metres past the edge of a platform of the tram that still count as on it. */
 const FOOT = 0.4;
 const CELL = 100;
@@ -241,7 +250,7 @@ export class Travels {
   }
 
   /** The board of where somebody stands: its name, and what comes. */
-  board(me: Traveller, time: number): { name: string; list: Departure[] } | null {
+  board(me: Traveller, time: number): Board | null {
     const { now } = this;
     if (now?.kind === "ride") return null;
     if (now) {
@@ -277,16 +286,15 @@ export class Travels {
     { station }: Platform,
     time: number,
     side: Way | undefined,
-  ): { name: string; list: Departure[] } {
+  ): Board {
     const { stops, stations, lines } = this.transit(island);
     const others = stations
       .filter((s) => s.stop === stop && s.line !== station.line)
       .map((s) => titleOf(lines[s.line] as TransitLine));
-    const list = this.vehicles.departures(island, [stop], time, side);
-    return {
-      name: stops[stop]?.name ?? "",
-      list: list.filter((d) => !others.includes(d.title)),
-    };
+    const here = (way?: Way) =>
+      this.vehicles.departures(island, [stop], time, way).filter((d) => !others.includes(d.title));
+    const [name, list] = [stops[stop]?.name ?? "", here(side)];
+    return { name, list, ends: list.length === 0 && here().length > 0 };
   }
 
   /** On a platform between two tracks: the half they were on last. */
@@ -403,6 +411,24 @@ export class Travels {
     [me.x, me.y] = [me.x + dx, me.y + dy];
     this.now = { ...now, at };
     return up;
+  }
+
+  /**
+   * Metres down to the street, for who stands at the edge of an elevated station and wants to go that way (feedback 181).
+   * Null: there is something before them, or they are not up there.
+   */
+  ledge(me: Traveller, dx: number, dy: number): number | null {
+    const { now } = this;
+    if (now?.kind !== "station" || (now.at.on.kind !== "floor" && now.at.on.kind !== "rails")) {
+      return null;
+    }
+    if (now.at.on.station.rails < 0) return null;
+    // Not the stairs, the other track or a roof a bit lower.
+    for (const far of [0.7, 1.3, 2]) {
+      if (now.walk.under(me.x + dx * far, me.y + dy * far, now.at, LEDGE)) return null;
+    }
+    const down = now.at.z - heightAt(this.city.terrain, me.x + dx * 2, me.y + dy * 2);
+    return down > LEDGE ? down : null;
   }
 
   /** A train and somebody on the rails: one that stands is a wall, one that drives is worse. */

@@ -7,6 +7,7 @@ import { type City, defaults, hashText, makeCity } from "../map/index";
 import { FULL } from "../play/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
+import { Body } from "../traffic/flow";
 import type { SavedCar } from "./saved";
 import { type Page, TestRoom } from "./testroom";
 import { packSeats, parseControls, readNear } from "./wire";
@@ -393,6 +394,56 @@ describe("a room", () => {
     // Who rammed it gets the money, not who stood by.
     expect(money("p0") - before).toBeGreaterThanOrEqual(3 * 600);
     expect(money("p1")).toBe(theirs);
+  });
+
+  test("a tram is told before the cars, and is never drawn by its timetable where somebody looks", () => {
+    const line = Rides.of(city)
+      .street()
+      .find((s) => s.kind === "tram");
+    const spot = line?.legs[0]?.spot(60);
+    if (!spot) throw new Error("No tram");
+    const [x, y] = spot as [number, number];
+    const room = new TestRoom(city, { ...settings, traffic: 0 }, 1);
+    const [a] = room.pages as [Page];
+    const own = room.live.guests.get("p0");
+    if (!own) throw new Error("Nobody plays");
+    Object.assign(own.hero, { x, y });
+    // Until one of them comes by, close enough to be on their screen.
+    const here = () =>
+      room.live.flow.bodies.find(
+        (b) => b.kind === "tram" && Math.abs(b.x - x) < 50 && Math.abs(b.y - y) < 35,
+      );
+    for (let t = 0; t < 240 && !here(); t++) room.run(1);
+    const tram = here();
+    if (!tram) throw new Error("No tram came by");
+
+    // More cars round them than fit in a message, all of them closer than the tram.
+    const { flow } = room.live;
+    const before = flow.bodies;
+    const crowd = Array.from({ length: 130 }, (_, k) => {
+      const car = new Body(9000 + k, "car", 4.4, 1.8, 0.5);
+      return Object.assign(car, { vehicle: vehicleOf("merrow"), x: own.hero.x + k * 0.01, y });
+    });
+    flow.bodies = [...crowd, tram];
+    const told = readNear(room.live.message("p0") as string).bodies;
+    flow.bodies = before;
+    expect(told.length).toBeLessThan(100);
+    expect(told.filter((b) => b.line).length).toBe(1);
+
+    room.run(0.5);
+    const rides = Rides.of(city);
+    rides.live = a.flow;
+    const { x: hx, y: hy } = a.me.hero;
+    const view = { x0: hx - 60, y0: hy - 40, x1: hx + 60, y1: hy + 40 };
+    const drawn = () => rides.at(a.me.time, view, (floor) => floor === 0).length;
+    expect(a.flow.riders.size).toBeGreaterThan(0);
+    // This page hears nothing of them, so they are not here, whatever the timetable says.
+    a.flow.riders.clear();
+    a.flow.view = [{ x0: hx - 120, y0: hy - 120, x1: hx + 120, y1: hy + 120 }];
+    expect(drawn()).toBe(0);
+    // Further away than anybody looks there is only the timetable.
+    a.flow.view = [];
+    expect(drawn()).toBeGreaterThan(0);
   });
 
   test("in a crowd everybody gets drawn, not only who was there first", () => {
