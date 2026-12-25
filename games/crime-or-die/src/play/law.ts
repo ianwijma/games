@@ -57,8 +57,12 @@ export const [AIR, ALL_OUT] = [4, 5];
 export const WORSE: Readonly<Record<number, number>> = { 3: 3, 4: 5 };
 /** Seconds that they see somebody at heat 5, and what that pays. */
 export const [LASTS, PAYS] = [10, 150];
-/** What gets through the armour of what they drive, of a blow, a bullet or an explosion. */
-export const ARMOUR: Readonly<Record<string, number>> = { "patrol-van": 0.5, "patrol-riot": 0.35 };
+/** What gets through the armour of what they drive, of a blow, a bullet or an explosion. A ship hardly feels any of it. */
+export const ARMOUR: Readonly<Record<string, number>> = {
+  "patrol-van": 0.5,
+  "patrol-riot": 0.35,
+  debtor: 0.01,
+};
 /** What belongs to this heat, of numbers that go up with it. */
 export const forHeat = (of: readonly number[], heat: number): number =>
   of[Math.max(0, Math.min(of.length, heat) - 1)] as number;

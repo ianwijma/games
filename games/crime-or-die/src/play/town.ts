@@ -100,11 +100,13 @@ import {
 import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
 import { FLAME, type Pool, Shells } from "./shells";
+import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
 import { glide } from "./solid";
 import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
+import { isShip, SHIP } from "./vessel";
 
 export interface Loose extends Car {
   /** Its own number, for who hears about it from somewhere else. */
@@ -439,6 +441,8 @@ export class Town {
   breaks: Breaks = "walls";
   /** Whether houses and offices break too. They have no inside, so for now they do not (row 373). */
   fronts = false;
+  /** The container ships close to somebody, with everything on their deck. */
+  readonly ships = new Ships(this);
   /** Loose cars by what they were before. */
   readonly known = new Map<string, Loose>();
   private made = 0;
@@ -452,10 +456,12 @@ export class Town {
     // Nothing stands on the way into a chop shop.
     for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, WALL);
     this.ground = new Ground(flow);
+    this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.supplies = new Supplies(this);
     flow.people.glide = (w, dt) => glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
+    flow.people.deckAt = (x, y, h) => (this.ships.under(x, y, h) ? SHIP.deck : null);
     flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
@@ -1003,6 +1009,7 @@ export class Town {
       else if (theft) police.crime(who, "theft", car.x, car.y);
     }
     car.driven = false;
+    this.ships.letGo(car);
     [car.idle, car.wild, car.by] = [0, false, who];
     // Who sees that runs off.
     this.flow.people.alarm(car.x, car.y, 7);
@@ -1184,7 +1191,10 @@ export class Town {
   /** Before anybody moves: the clock, and the ramps they can drive up. */
   begin() {
     this.now += STEP;
-    this.floors.ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
+    this.ships.begin();
+    const decks = this.ships.all.map((v) => v.deck);
+    const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
+    this.floors.ramps = [...ramps, ...decks];
   }
   /** After everybody moved: one step of `STEP` seconds for everything else. */
   step() {
@@ -1203,8 +1213,10 @@ export class Town {
       else if (this.police.has(c)) this.manned(c, this.police.unitOf(c)?.wish ?? HANDS_OFF);
       else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
       else if (this.jobs.has(c)) this.manned(c, this.jobs.wishOf(c));
+      else if (this.ships.has(c)) this.manned(c, this.ships.wishOf(c));
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
+    this.ships.step(STEP);
     this.spikes();
     this.police.fly(STEP);
     for (const t of this.trailers) this.slide(t, 5);
@@ -1485,6 +1497,8 @@ export class Town {
     if (v < 3) return;
     for (const w of this.flow.people.walkers) {
       if (Math.abs(w.x - car.x) + Math.abs(w.y - car.y) > car.long + 2) continue;
+      // On the deck of a ship, for one.
+      if (Math.abs(w.low - car.h) > APART) continue;
       const boxes = car.trailer ? [car, car.trailer] : [car];
       if (!boxes.some((b) => inBox(b, w.x, w.y, 0.3))) continue;
       // Officers know where the others drive, and step aside.
@@ -1610,7 +1624,7 @@ export class Town {
     // Only when nothing else was in the way.
     const door = boxAhead(car, muzzle.x, muzzle.y, c, s);
     if (door === null || stop.far < door - 0.1 || car.damage >= 100) return;
-    car.damage = Math.min(100, car.damage + GUN.car);
+    car.damage = Math.min(100, car.damage + GUN.car * (ARMOUR[car.vehicle.name] ?? 1));
     this.flash("glass", car.x, car.y);
     // Whoever just sits there gets it through the window.
     if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(GUN.hurts, 0, 0);
@@ -2451,7 +2465,8 @@ export class Town {
       } else if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);
     }
     for (const c of this.loose) {
-      if (c === car) continue;
+      // A ship of a hundred metres does not mind.
+      if (c === car || isShip(c)) continue;
       const [nx, ny, middle] = away(c.x, c.y);
       // Of something long the end can be close by.
       const far = Math.max(0, middle - Math.max(0, c.long / 2 - 2.5));

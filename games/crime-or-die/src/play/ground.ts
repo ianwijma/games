@@ -31,6 +31,8 @@ export class Ground {
   private readonly rivers: { stream: Stream; box: Bounds }[];
   /** The box round all islands. */
   private readonly world: Bounds;
+  /** Whether the deck of a ship carries somebody there, who is as high as that. */
+  carries: (x: number, y: number, h: number) => boolean = () => false;
 
   constructor(private readonly flow: Flow) {
     const { city }: { city: City } = flow;
@@ -61,7 +63,7 @@ export class Ground {
     below = false,
     h = 0,
   ): Under {
-    if (h > 0.1 && this.flow.highways.carries(x, y, h)) return ROAD;
+    if (h > 0.1 && (this.flow.highways.carries(x, y, h) || this.carries(x, y, h))) return ROAD;
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
       const soft = block.zone === "parks" || block.zone === "countryside";

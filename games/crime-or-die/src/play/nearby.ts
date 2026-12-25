@@ -220,6 +220,8 @@ export class Stands {
   readonly heaps: Ramp[] = [];
   /** The boats at the piers, also those that somebody took. */
   readonly moored: Kerb[] = [];
+  /** What stands on the deck of ships. It moves along with them: see `ships.ts`. */
+  floating: readonly Wall[] = [];
   /** What has a place of its own, by the square of 60 metres it stands in. */
   readonly spots = new Map<string, Kerb[]>();
   private readonly city: City;
@@ -280,7 +282,10 @@ export class Stands {
   gone(name: string, x: number, y: number) {
     const [kind, key] = split(name);
     const { rounds, works } = this.flow;
-    if (kind === "cart") this.smashCart(key, x, y);
+    if (kind === "back") {
+      this.bringBack(key, x, y);
+      this.took?.(name, x, y);
+    } else if (kind === "cart") this.smashCart(key, x, y);
     else if (kind === "field" && !rounds.taken.has(key)) {
       rounds.taken.add(key);
       this.took?.(name, x, y);
@@ -292,6 +297,8 @@ export class Stands {
   /** It is not gone after all: the owner's device went on from a save of before that. */
   bringBack(name: string, x: number, y: number) {
     const [kind, key] = split(name);
+    // That something came back is no thing of its own.
+    if (kind === "back") return;
     if (kind === "cart") this.flow.carts.smashed.delete(key);
     else if (kind === "field") this.flow.rounds.taken.delete(key);
     else if (kind === "yard") this.flow.works.taken.delete(key);
@@ -808,7 +815,11 @@ export class Nearby {
   /** The walls that stand at this height, and the railings of bridges for who is on them. */
   wallsAt(h: number): Wall[] {
     const own = this.walls.filter((w) => w.h === undefined || Math.abs(w.h - h) < APART);
-    return Math.abs(h) < 1 ? [...own, ...this.rails] : own;
+    if (Math.abs(h) < 1) return [...own, ...this.rails];
+    const decks = this.stands.floating;
+    if (decks.length === 0) return own;
+    // A ship sails on under who stands still, so this is not remembered.
+    return [...own, ...decks.filter((w) => Math.abs((w.h ?? 0) - h) < APART)];
   }
 
   private railsNear(x: number, y: number): Box[] {
