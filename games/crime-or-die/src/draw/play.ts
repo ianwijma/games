@@ -9,13 +9,12 @@ import { APART } from "../play/height";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { windowOf } from "../play/shots";
 import { carOf, STARS } from "../play/town";
-import { isShip, SHIP } from "../play/vessel";
+import { isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
 import type { Effect, Loose, World } from "../play/world";
 import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
-import type { Look } from "../traffic/folk";
-import { FOLK } from "../traffic/folk";
+import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
 import { drawAim, drawFinds, drawFlame, drawPools, drawShells, drawShots, GUNS } from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
 import { seatOf, wake } from "./boats";
@@ -53,13 +52,21 @@ const BUNK: Colour = [104, 108, 122];
 /** Who patches them up. */
 const NURSE = lookFor("nurse", 12);
 
+/** How many containers a ship does not have any more. They do not come back when the job about it is over. */
+const UNLOADED = new WeakMap<Loose, number>();
 /** Metres that a boat goes up and down on the water. */
 const swell = (c: Loose, clock: number): number => 0.05 + 0.05 * Math.sin(clock * 1.6 + c.dice * 9);
 /** Where a boat is drawn: below a bridge you see through that bridge. */
 const waterOf = (life: Life, flow: Flow, { x, y, h }: Loose): Solids =>
   h < -APART && flow.decks.over(x, y) ? life.ghost : life.solids;
-/** A boat somebody took, and the water behind it. */
-function boat(life: Life, flow: Flow, c: Loose, clock: number, colour: Rgb, mine: boolean) {
+/** A boat somebody took, and the water behind it. `gone`: how many containers a ship does not have any more. */
+function boat(
+  life: Life,
+  flow: Flow,
+  c: Loose,
+  clock: number,
+  { colour, mine, gone }: { colour: Rgb; mine: boolean; gone: number },
+) {
   const s = waterOf(life, flow, c);
   const { long, wide } = c.vehicle;
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
@@ -70,7 +77,7 @@ function boat(life: Life, flow: Flow, c: Loose, clock: number, colour: Rgb, mine
   const v = speedOf(c);
   if (v > 1.2) wake(o, long, wide, v * 0.7, clock);
   if (isShip(c)) {
-    drawShip(o, { colour, dice: c.dice });
+    drawShip(o, { colour, dice: c.dice, left: leftOf(stacksOf(c.dice), gone) });
     o.covered = null;
     if (life.dark < 0.2) return;
     for (const [a, b, size] of LAMPS) {
@@ -97,14 +104,14 @@ function aboard(life: Life, flow: Flow, c: Loose, n: number, look: Look, clock: 
 
 /**
  * `mine`: a player drives it. `two`: and another one sits behind them, which shows on a bike. `law`: the police drive it,
- * with their lights on.
+ * with their lights on. `gone`: see `boat`.
  */
 function vehicle(
   life: Life,
   flow: Flow,
   c: Loose,
   clock: number,
-  { mine, two, law }: { mine: boolean; two: boolean; law: boolean },
+  { mine, two, law, gone }: { mine: boolean; two: boolean; law: boolean; gone: number },
 ) {
   const floats = isBoat(c);
   const h = floats ? 0 : c.h;
@@ -126,7 +133,7 @@ function vehicle(
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir), h), t.kind, dress);
   }
   const { heft } = c;
-  if (floats) boat(life, flow, c, clock, dress.colour, mine);
+  if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone });
   else if (heft) {
     const own = s.tilt(c.x, c.y, heft.z, buildOf(c).weight, (x, y, z) => turned(heft.q, [x, y, z]));
     drawVehicle(own, c.vehicle, dress);
@@ -403,13 +410,17 @@ export function drawPlay(life: Life, world: World, clock: number) {
   drawMess(life, flow, world.mess, clock, hero.h);
   drawDealers(life, world, clock);
   drawJob(life, world, clock);
+  const [ship, off] = world.job?.ship ?? [0, 0];
+  const about = ship ? world.town.numbered(ship) : null;
+  if (about) UNLOADED.set(about, off);
   for (const c of world.loose) {
     // Whoever drives it, its lamps are on.
     if (isCube(world, c)) continue;
     const { town } = world;
     const law = town.hasSiren(c);
     const mine = town.driverOf(c) !== null || law;
-    vehicle(life, flow, c, clock, { mine, two: town.hasPassenger(c), law });
+    const gone = UNLOADED.get(c) ?? 0;
+    vehicle(life, flow, c, clock, { mine, two: town.hasPassenger(c), law, gone });
   }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
@@ -723,6 +734,11 @@ function arrow(o: Solids, z: number, colour: Colour) {
 /** Everybody who sits in a boat, whoever plays here too. The first place is for who steers. */
 function drawCrews(life: Life, others: readonly Other[], world: World, clock: number) {
   const { hero, flow, town, fight } = world;
+  for (const [id, many] of world.job?.raids ?? []) {
+    const c = town.numbered(id);
+    if (!c) continue;
+    for (let k = 0; k < many; k++) aboard(life, flow, c, k, lookOf(CREW.courier, id + k), clock);
+  }
   for (const c of world.loose) {
     if (!isBoat(c) || c.damage >= 100) continue;
     const own = carOf(hero) === c;

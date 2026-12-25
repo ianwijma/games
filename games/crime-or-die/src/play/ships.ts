@@ -42,6 +42,21 @@ export class Ships {
   of(car: Loose): Vessel | null {
     return this.vessels.get(car) ?? null;
   }
+  /** The round that it came from. */
+  courseOf(car: Loose): Course | null {
+    return this.town.flow.rounds.courseOf(car.from.slice("field:".length));
+  }
+  private readonly bumps = new Map<Loose, number>();
+  /** It ran into the shore, a quay or another ship, so hard in metres per second. */
+  bumped(car: Loose, hard: number) {
+    this.bumps.set(car, Math.max(this.bumps.get(car) ?? 0, hard));
+  }
+  /** The hardest bump since somebody asked last. */
+  bumpOf(car: Loose): number {
+    const hard = this.bumps.get(car) ?? 0;
+    this.bumps.delete(car);
+    return hard;
+  }
   /** The ship whose deck lies under that spot, for who is as high as that deck. */
   under(x: number, y: number, h: number): Vessel | null {
     if (h < SHIP.deck - 1.5 || h > SHIP.deck + 2) return null;
@@ -123,6 +138,7 @@ export class Ships {
     Object.assign(car, { vx: r.dx * r.v, vy: r.dy * r.v, driven: false, aboard: [] });
     this.sails.set(car, { course, s: course.at(time) });
     this.woken.add(car);
+    this.vessels.set(car, new Vessel(car));
     return car;
   }
   /**

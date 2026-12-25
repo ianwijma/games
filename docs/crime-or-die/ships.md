@@ -1,7 +1,7 @@
 # Crime or Die: container ships
 
 Feedback 211 (P42), rows 393 to 395: container ships that sail round the islands. You climb on board, walk over the deck while
-it sails, and take the wheel. The job on top of it, Ship Happens, is part 4 of [jobs.md](jobs.md).
+it sails, and take the wheel. The job on top of it is [Ship Happens](jobs.md#ship-happens).
 
 ## What there is
 
@@ -30,8 +30,8 @@ it sails, and take the wheel. The job on top of it, Ship Happens, is part 4 of [
 
 ## Not there yet
 
-- **A crew.** Now there is nobody on board. The guards come with the job.
-- **Containers that open,** fall off, or can be sold.
+- **A crew.** Only the ship of the job has guards on board. On all others there is nobody.
+- **Containers that open.** In the job they go one by one, and cost or pay something.
 - **Going into the tower.** It has a door, and no inside.
 - **Other ships** you can walk on, such as the ferry and the tanker.
 - **The police at sea:** see [boats.md](boats.md).
