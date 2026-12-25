@@ -136,6 +136,24 @@ export const isThrown = (gun: Gun | undefined): boolean =>
 export const FISTS = ARMS[0] as Arm;
 export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
 export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);
+
+/** How many bullets somebody can carry: a setting of the world (row 336). Unlimited: only money stops them. */
+export const CARRIES = ["low", "normal", "high", "unlimited"] as const;
+export type Carry = (typeof CARRIES)[number];
+const TIMES: Record<Carry, number> = {
+  low: 0.5,
+  normal: 1,
+  high: 2,
+  unlimited: Number.POSITIVE_INFINITY,
+};
+/** Over the wire no weapon ever has more than this. With the biggest box that is a few hundred thousand dollars. */
+const ENDLESS = 9999;
+/** The most bullets for one weapon. `Gun.most` is the normal amount. */
+export function mostFor(number: number, carry: Carry): number {
+  const { gun } = armOf(number);
+  // Whatever the setting is, what is in one box always fits.
+  return gun ? Math.min(ENDLESS, Math.max(gun.box, Math.round(gun.most * TIMES[carry]))) : 0;
+}
 /** How it looks to somebody who thinks about hitting back: 0 fists, 1 something to hit with, 2 a gun or worse. */
 export function threatOf(number: number): number {
   const { id, gun } = armOf(number);

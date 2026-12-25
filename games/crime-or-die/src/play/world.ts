@@ -82,9 +82,15 @@ export interface Wish extends Steering {
   /** Hits with what they have in their hands, and which way. Null: at whatever is in front of them. */
   fire?: boolean;
   aim?: number | null;
+  /** They pressed it just now. It counts, also when what they hold is not ready yet. */
+  tap?: boolean;
   /** They aim with a mouse, so nothing has to help them, and how many metres away it points. */
   exact?: boolean;
   far?: number;
+  /** With a thumb: how far it is out, from 0 to 1, for what they throw. Null: it did not move yet. */
+  out?: number | null;
+  /** They changed their mind, and do not throw what they hold back. */
+  off?: boolean;
 }
 
 const [WALK, RUN, SWIM] = [4, 7, 1.7];

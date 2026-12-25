@@ -33,7 +33,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations refuse you.                    |
 | Built                      | The police, part 3 (rows 327 to 329): heat 4 and 5. A helicopter that follows you with its light, armoured vans, riot trucks, and heat 5 pays.                |
 | Built                      | Playtest points, part 1 (feedback 167 to 175 and 189 to 191, rows 330 to 335): boards per platform, dogs, toilets, waking up, zoom, heat lights.              |
-| Next                       | The other playtest points (feedback 176 to 188): weapons, an action wheel with duffel bags, traffic, and driving into buildings.                              |
+| Built                      | Playtest points, part 2 (feedback 176 to 178, rows 336 and 337): holding back what you throw, a gun that takes every tap, and how much ammo you carry.        |
+| Next                       | The other playtest points (feedback 179 to 188): an action wheel with duffel bags, traffic, and driving into buildings.                                       |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -100,6 +101,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Difficulty      | Changes only quota growth: 10, 20 or 30% (rows 53, 115)                          | Normal: 20%         |
 | Quota growth    | Same step every day, or stacking on the day before (row 115)                     | Same step           |
 | Police strength | Off, low, normal, high, in both modes (rows 92 and 323)                          | Normal              |
+| Ammo to carry   | Low, normal, high, unlimited, in both modes (row 336)                            | Normal              |
 | Banking spots   | How many per island (row 114). Other levels, such as sparse and dense (proposed) | 4 to 6; hub 8 to 12 |
 | Seed            | Random or typed                                                                  | Random (proposed)   |
 
@@ -486,7 +488,7 @@ What each control does. A dash means nothing.
 **Shoot or pick up?** Both are on the main button. (all proposed)
 
 - Tap does what the label says: Pick up, Enter. Hold for Help.
-- Push past the ring always shoots.
+- Push past the ring always shoots. Something to throw goes when you let go (row 337).
 - After a shot, the label stays on Shoot for 1 second.
 - Bag, car and downed friend together: Help first, then Pick up, then Enter.
 
