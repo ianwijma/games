@@ -782,6 +782,9 @@ export class LiveCity {
       case "bet":
         town.casinos.ask(v, r[1], r[2]);
         return;
+      case "cough":
+        town.cough(v);
+        return;
       case "in": {
         const car = this.find(v, r[1]);
         // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
@@ -965,7 +968,7 @@ export class LiveCity {
         return;
       }
       case "look":
-        town.police.forgetsLooks(v);
+        town.unknown(v);
         this.dressed?.(v.id, r[1], r[2]);
         return;
       case "help": {
@@ -1231,6 +1234,8 @@ export class LiveCity {
       // You hear it before you see it.
       air: town.flying && inside(town.flying, HEARD) ? town.flying : null,
       table: town.casinos.view(v),
+      watched: town.watched(v),
+      barred: town.barred(v),
     };
   }
 

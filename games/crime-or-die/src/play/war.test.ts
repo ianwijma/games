@@ -396,10 +396,10 @@ describe("trams and stations", () => {
     Object.assign(me, { travels });
     Object.assign(me.law, { heat: 2 });
     expect(me.choices()).toHaveLength(1);
-    expect(me.unwanted).toBe(false);
+    expect(me.unwanted).toBeNull();
     Object.assign(me.law, { heat: WAR });
     expect(me.choices()).toHaveLength(0);
-    expect(me.unwanted).toBe(true);
+    expect(me.unwanted).toBe("heat");
     // Whoever rides already can always get off.
     travels.now = { kind: "ride" };
     expect(me.choices()).toHaveLength(1);

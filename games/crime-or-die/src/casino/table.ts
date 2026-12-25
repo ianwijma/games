@@ -18,6 +18,8 @@ export interface View {
   sum: number;
   /** Who else sits at it, and on which stool. */
   mates: [seat: number, id: string][];
+  /** A friend behind the dealer coughed: who that was, and which card is hidden. */
+  hint?: [id: string, card: number];
 }
 export type TableView = SlotsView | BlackjackView | BoardView | PokerView;
 /** Without what is the same for all of them. */
@@ -38,4 +40,8 @@ export interface Game {
   /** They stand up. What they take with them. */
   leave(seat: number): number;
   view(seat: number): Own<TableView>;
+  /** Nobody who works there looks at this table now: see `eyes.ts`. */
+  blind?: boolean;
+  /** The card that nobody at the table may know yet, or null. */
+  readonly secret?: number | null;
 }

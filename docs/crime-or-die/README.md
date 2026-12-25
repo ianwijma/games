@@ -48,7 +48,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playing in a casino, part 2 (feedback 215, row 366): blackjack, with up to five friends at one table.                                                         |
 | Built                      | Playing in a casino, part 3 (feedback 215, row 367): roulette, the money wheel, three dice and baccarat, with friends at one table.                           |
 | Built                      | Playing in a casino, part 4 (feedback 215, rows 368 to 370): two dice, a race of tin crooks, and fast poker against each other.                               |
-| Next                       | Cheating together in the casino (feedback 215), and jobs for the whole group (feedback 210 to 213).                                                           |
+| Built                      | Playing in a casino, part 5 (feedback 215, rows 371 and 372): cheating together, and being thrown out for it.                                                 |
+| Next                       | Jobs for the whole group (feedback 210 to 213).                                                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey

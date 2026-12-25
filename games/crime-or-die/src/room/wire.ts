@@ -6,6 +6,7 @@
  * Down: where all players are (`Snapshot`), what is close to one of them (`Near`), and what happened
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
  */
+import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import type { Turned } from "../drive/heft";
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
@@ -158,7 +159,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
  *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
  * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
- *   for how many dollars.
+ *   for how many dollars. cough: from behind the dealer they tell the table which card is hidden.
  */
 export type Report =
   | ["in", string]
@@ -201,7 +202,7 @@ export type Report =
   | ["air", much: number]
   | ["paint", string, Rgb]
   | ["sit", shop: number, place: number, stool: number]
-  | ["rise"]
+  | ["rise" | "cough"]
   | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
@@ -382,6 +383,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   paint: [text, isRgb],
   sit: [(v) => num(v, 0xffffffff), handle, byte],
   rise: [],
+  cough: [],
   bet: [byte, money],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
@@ -625,6 +627,9 @@ export interface Near {
   air: Flying | null;
   /** How it stands at the machine or the table they play at. */
   table: TableView | null;
+  /** In a casino: what they see of who works there, and the shops they were thrown out of. */
+  watched: Watched | null;
+  barred: readonly number[];
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -684,6 +689,12 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   if (known > 0) w.u8(Math.min(KNOWN, Math.ceil(known)));
   // Every game has another shape, and only who plays has one: so as text.
   w.string(near.table ? JSON.stringify(near.table) : "");
+  w.u8(near.barred.length);
+  for (const shop of near.barred.slice(0, 255)) w.u32(shop);
+  const { nerves = 0, blind = false, card = null, told = false } = near.watched ?? {};
+  // Two bits, three times one, and the card: 0 is behind no table, and 1 a table without a hidden one.
+  w.u8((near.watched ? 1 : 0) | (blind ? 2 : 0) | (told ? 4 : 0) | (nerves << 3));
+  if (near.watched) w.u8(card === null ? 0 : card + 2);
   /** As many as fit below `upTo` bytes. */
   const list = <T>(all: readonly T[], upTo: number, write: (one: T) => void): number => {
     const count = w.length;
@@ -933,6 +944,15 @@ export function readNear(text: string): Near {
   if (bits & 128) law.known = r.u8();
   const played = r.string();
   const table = played ? (JSON.parse(played) as TableView) : null;
+  const barred = Array.from({ length: r.u8() }, () => r.u32());
+  const eyes = r.u8();
+  let watched: Watched | null = null;
+  if (eyes & 1) {
+    const card = r.u8();
+    const nerves = Math.min(2, (eyes >> 3) & 3) as Watched["nerves"];
+    const what = { nerves, blind: (eyes & 2) > 0, told: (eyes & 4) > 0 };
+    watched = { ...what, card: card === 0 ? null : card - 2 };
+  }
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
   const cars = list((): NearCar => {
     const [id, bits] = [r.u16(), r.u8()];
@@ -1033,7 +1053,7 @@ export function readNear(text: string): Near {
   const road = { strips, closed, bags, air };
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
   const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails, table };
-  const own = { ...who, car, along, load };
+  const own = { ...who, watched, barred, car, along, load };
   return { ...own, x, y, ...things, ...road };
 }
 

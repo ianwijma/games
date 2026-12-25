@@ -3,6 +3,7 @@
  * But what the player touches moves at once: a car they hit flies off here first, and a moment later the
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
+import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { hang } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
@@ -437,6 +438,7 @@ export class Mirror extends Town {
     }
     if (me && near.ack >= this.paid) me.score = near.money;
     if (near.ack >= this.sat) this.table = me?.seat ? near.table : null;
+    [this.eyes, this.shutFor] = [near.watched, near.barred];
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
     for (const b of near.bodies) this.body(t, b);
@@ -1416,6 +1418,19 @@ export class Mirror extends Town {
   }
   override tableOf(): TableView | null {
     return this.table;
+  }
+  private eyes: Watched | null = null;
+  private shutFor: readonly number[] = [];
+  override watched(): Watched | null {
+    return this.eyes;
+  }
+  override barred(): readonly number[] {
+    return this.shutFor;
+  }
+  override cough() {
+    this.send(["cough"]);
+    // It takes a moment until that comes back, and nobody coughs twice.
+    if (this.eyes) this.eyes = { ...this.eyes, told: true };
   }
   override helpUp(friend: string) {
     this.send(["help", friend]);

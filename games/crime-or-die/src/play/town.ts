@@ -4,6 +4,7 @@
  * one with weight. It knows who plays as `guests`, but not how they walk or drive. No screen, no keys and no
  * dice of its own, so the device of one player can run it for all of them.
  */
+import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import {
   type Box,
@@ -574,10 +575,27 @@ export class Town {
   wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
-  /** Other clothes or other hair, so the police do not know them any more (row 344). Here only one plays. */
+  /** What they see of who works in the casino they are in, and what of a hidden card. Null: they are in none. */
+  watched(by: Guest): Watched | null {
+    return this.casinos.watched(by);
+  }
+  /** From behind the dealer they tell the table which card is hidden. */
+  cough(by: Guest) {
+    this.casinos.cough(by);
+  }
+  /** The doors behind which they were thrown out. */
+  barred(by: Guest): readonly number[] {
+    return this.casinos.barred(by);
+  }
+  /** Other clothes or other hair, so nobody knows them any more (row 344). Here only one plays. */
   dress(_top: Rgb | null, _hair: Rgb | null) {
     const [who] = this.guests;
-    if (who) this.police.forgetsLooks(who);
+    if (who) this.unknown(who);
+  }
+  /** Neither the police nor a casino know who this is. */
+  unknown(who: Guest) {
+    this.police.forgetsLooks(who);
+    this.casinos.forgets(who);
   }
   /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
   yields() {}
@@ -1637,6 +1655,8 @@ export class Town {
     if (now - own.struck > FORGETS) own.bruises = 0;
     [own.bruises, own.struck] = [own.bruises + much, now];
     if (own.bruises < 100) return { down: false, again: false };
+    // In a casino everybody looks at that now, and not at the tables.
+    this.casinos.scene(by);
     const again = now - own.floored < IN_A_ROW;
     [own.bruises, own.floored] = [0, now];
     if (now - own.paid > PAYS_AGAIN) {
@@ -1975,7 +1995,15 @@ export class Town {
     made: string,
     by: Guest | null = null,
   ) {
-    if (!this.stands.taken.has(key)) this.rubble(by, paysFor(key) || SMASHED.fence, x, y);
+    if (!this.stands.taken.has(key)) {
+      this.rubble(by, paysFor(key) || SMASHED.fence, x, y);
+      // A slot machine has coins in it, and an alarm on it.
+      const coins = by ? this.casinos.broken(key, by) : 0;
+      if (by && coins > 0) {
+        this.earn(by, coins, x, y, true);
+        if (this.policed()) this.police.raided(by, 1);
+      }
+    }
     this.stands.take(key, x, y);
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
   }
