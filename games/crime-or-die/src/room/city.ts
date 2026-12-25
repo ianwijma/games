@@ -847,7 +847,7 @@ export class LiveCity {
         if (town.stands.taken.has(key) || Math.hypot(x - hero.x, y - hero.y) > PANES) return;
         const made = MADE_OF[key.slice(0, 5)] ?? "wall";
         town.tearDown(key, x, y, vx, vy, made, v);
-        if (key.startsWith("front:")) town.police.crime(v, "wreck", x, y);
+        if (/^(?:front|bite):/.test(key)) town.police.crime(v, "wreck", x, y);
         if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16);
         return;
       }

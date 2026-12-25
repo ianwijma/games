@@ -352,7 +352,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   grab: [handle],
   rob: [(v) => word(v, 80)],
   glass: [
-    (v) => word(v) && /^(?:glass|front|wall|stuff):[\w:-]+$/.test(v),
+    (v) => word(v) && /^(?:glass|front|wall|stuff|bite):[\w:-]+$/.test(v),
     ...[at, at, speed, speed],
   ],
   mend: [text],

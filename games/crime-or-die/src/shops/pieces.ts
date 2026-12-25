@@ -46,7 +46,11 @@ const LIGHT = new Set<ThingName>([
  */
 const TAKES: Partial<Record<SortName, number>> = { counter: 42, light: 6, stock: 18, tough: 80 };
 /** Dollars for whoever breaks one, by the first word of its name. */
-const PAYS: Readonly<Record<string, number>> = { front: 100, wall: 20, stuff: 15, glass: 5 };
+const PAYS: Readonly<Record<string, number>> = {
+  ...{ front: 100, wall: 20, stuff: 15, glass: 5 },
+  // A piece of the front of a house or an office: see `play/bites.ts`.
+  bite: 60,
+};
 /** What breaking the piece with this name pays. 0: it is something else. */
 export const paysFor = (name: string): number => PAYS[name.slice(0, name.indexOf(":"))] ?? 0;
 
@@ -92,10 +96,12 @@ const spot = (u: Unit, r: Rect): string => {
   const step = (v: number) => Math.floor(v * 5 + 0.0713);
   return `${step(x)}_${step(y)}`;
 };
+/** With what the name of something begins that is a part of a building, or stands in there. */
+const BUILT = new Set(["front", "wall", "stuff", "glass", "bite"]);
 /** The building a name belongs to, as `island:number`. Null: it is about something else. */
 export function homeOf(name: string): string | null {
   const [what, a, b, c] = name.split(":");
-  if (what !== "front" && what !== "wall" && what !== "stuff" && what !== "glass") return null;
+  if (!BUILT.has(what as string)) return null;
   return a === "mall" ? `${b}:${c}` : `${a}:${b}`;
 }
 /** Somebody drove into it, so it is open to the street. */
