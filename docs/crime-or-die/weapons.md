@@ -59,6 +59,7 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 
 - **No help can come** in the water, under a train, or when you are the only one in the city. Then it is the
   hospital at once.
+- **In the [hospital](hospitals.md)** you wake up in a bed. Whoever walks in hurt is patched up for $40.
 - **A friend who is down** has a red cross above them and says for how long. Out of sight it says which way they
   are and how far.
 - **Two who help at once** both count, and you get up once.

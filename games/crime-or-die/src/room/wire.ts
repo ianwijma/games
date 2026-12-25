@@ -52,6 +52,9 @@ export const POSES = [
   // Cannot get up without help, and helps somebody up.
   "down",
   "help",
+  // In a hospital: in bed, and on their feet in a gown.
+  "bed",
+  "gown",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 

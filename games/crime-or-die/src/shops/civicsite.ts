@@ -1,9 +1,12 @@
 /**
- * Where in its building a police station lies, and which drawing fits it. The porch is a part of the way in: it is drawn
- * under the plan, as wide as the porch the building really has, and what lies beside it is outside. No screen.
+ * Where in its building a police station or a hospital lies, and which drawing fits it. The plan of a police station
+ * stretches: the porch is drawn under it, as wide as the porch the building really has, and what lies beside that is
+ * outside. A hospital is drawn whole, with its porch, and only gets a bit smaller or bigger. No screen.
  */
 import { type City, DESIGNS, finderOf, type House, heightAt } from "../map/index";
 import type { FloorPlan, Kit } from "./civic";
+import { HOSPITAL_PLANS } from "./hospitalplans";
+import type { Rect } from "./layout";
 import type { Exit } from "./mall";
 import { type Fit, fitFloors, fitted, type Patch, patchesOf, type Scale } from "./plan";
 import { around, onHouse } from "./sides";
@@ -11,21 +14,30 @@ import { STATION_PLANS } from "./stationplans";
 
 export interface CivicPlan {
   id: string;
-  what: "police";
+  what: "police" | "hospital";
+  /** Which building it is drawn for: see `map/designs.ts`. */
+  design: string;
   name: string;
   slogan: string;
   sign: string;
+  /**
+   * How it stretches. Left out: it is drawn whole for its building, a space is outside, and every sign gets smaller or
+   * bigger by the same.
+   */
+  stretch?: Stretch;
+  kit: Kit;
+  /** Every flight of stairs: a line of the drawing it lies on, and the floor it goes up from. */
+  stairs: readonly { line: number; from: number }[];
+  /** The ground floor, those above it, and then what lies below it. */
+  floors: readonly FloorPlan[];
+}
+interface Stretch {
   /** The least and the most signs it can be wide and deep, without the porch. */
   wide: readonly [number, number];
   deep: readonly [number, number];
   /** Only this many lines from the back may change, and the front door is in the middle of this column. */
   behind: number;
   middle: number;
-  kit: Kit;
-  /** Every flight of stairs: a line of the drawing it lies on, and the floor it goes up from. */
-  stairs: readonly { line: number; from: number }[];
-  /** The ground floor, those above it, and then what lies below it. */
-  floors: readonly FloorPlan[];
 }
 export interface CivicSite extends Scale {
   id: string;
@@ -37,10 +49,11 @@ export interface CivicSite extends Scale {
   plans: readonly (readonly string[])[];
   /** Which line and column of the drawing each of those was. */
   fit: Fit;
-  /** What is no part of it: the ground on both sides of the porch, in metres from the left and how deep. */
-  porch: { a0: number; a1: number; deep: number };
+  /** For every floor what lies between its walls but is outside, such as the ground beside the porch. */
+  outside: readonly (readonly Rect[])[];
 }
 
+const PLANS: readonly CivicPlan[] = [...STATION_PLANS, ...HOSPITAL_PLANS];
 /** The porch in shares of the building, as in `map/designs.ts`. */
 const PORCH = { x0: 0.36, x1: 0.64, deep: 0.1 } as const;
 /**
@@ -48,6 +61,8 @@ const PORCH = { x0: 0.36, x1: 0.64, deep: 0.1 } as const;
  * are left, so in a bigger building it is `BIGGER` first, and only then there comes more floor.
  */
 const [LEAST, BIGGER, MOST] = [0.94, 1.1, 1.13];
+/** The same for one that is drawn whole. */
+const WHOLE = [0.8, 1.17] as const;
 /** Every sign you can walk through. */
 export const DOORS = "DBQedJ";
 /** How much the ground may climb under it, in metres. */
@@ -58,7 +73,8 @@ const OUTSIDE = [0.8, 2] as const;
 const known = new WeakMap<City, Map<number, CivicSite | null>>();
 export function civicSiteOf(city: City, house: House): CivicSite | null {
   const kind = city.islands[house.island]?.buildingKind[house.index] ?? -1;
-  if (DESIGNS[kind]?.name !== "police-station") return null;
+  const plans = PLANS.filter((p) => p.design === DESIGNS[kind]?.name);
+  if (plans.length === 0) return null;
   let own = known.get(city);
   if (!own) {
     own = new Map();
@@ -67,73 +83,96 @@ export function civicSiteOf(city: City, house: House): CivicSite | null {
   const key = house.island * 1e6 + house.index;
   let site = own.get(key);
   if (site === undefined) {
-    site = find(city, house);
+    site = find(city, house, plans);
     own.set(key, site);
   }
   return site;
 }
 export const civicPlanOf = (site: CivicSite): CivicPlan =>
-  STATION_PLANS.find((p) => p.id === site.id) as CivicPlan;
+  PLANS.find((p) => p.id === site.id) as CivicPlan;
 /** On which floor each of its drawings is: 0 is the ground, and under it they count down. */
 export function levelsIn({ floors }: CivicPlan): number[] {
   const above = floors.filter((f) => !f.below).length;
   return floors.map((_, n) => (n < above ? n : above - 1 - n));
 }
 
-function find(city: City, house: House): CivicSite | null {
-  const at = (a: number, b: number) => onHouse(house, a - house.width / 2, b - house.depth / 2);
+/** A door in the outer wall that you can get out of: outside of it nothing is built. */
+type IsFree = (e: Exit) => boolean;
+
+function find(city: City, house: House, plans: readonly CivicPlan[]): CivicSite | null {
   const { width: wide, depth: deep } = house;
+  const at = (a: number, b: number) => onHouse(house, a - wide / 2, b - deep / 2);
   const heights = [at(0, 0), at(wide, 0), at(0, deep), at(wide, deep)].map(([x, y]) =>
     heightAt(city.terrain, x, y),
   );
   if (Math.max(...heights) - Math.min(...heights) > LEVEL) return null;
-  for (const plan of STATION_PLANS) {
-    const site = place(city, house, plan);
+  const free: IsFree = (e) =>
+    OUTSIDE.every((far) => !around(city).built(...at(e.a + e.da * far, e.b + e.db * far)));
+  for (const plan of plans) {
+    const site = plan.stretch
+      ? stretched(house, plan, plan.stretch, free)
+      : whole(house, plan, free);
     if (site) return site;
   }
   return null;
 }
 
-function place(city: City, house: House, plan: CivicPlan): CivicSite | null {
+function whole(house: House, plan: CivicPlan, free: IsFree): CivicSite | null {
   const { width: wide, depth: deep } = house;
-  const signs = (metres: number, [least, most]: readonly [number, number]) =>
-    Math.max(least, Math.min(most, Math.round(metres / BIGGER)));
-  const columns = signs(wide, plan.wide);
-  const behind = signs(deep * (1 - PORCH.deep), plan.deep);
+  const drawn = plan.floors.map((f) => f.plan);
+  const [down, across] = [drawn[0]?.length ?? 1, drawn[0]?.[0]?.length ?? 1];
+  const [a, b] = [wide / across, deep / down];
+  const [least, most] = WHOLE;
+  if (Math.min(a, b) < least || Math.max(a, b) > most) return null;
+  // Its building is not the same on both sides, so it never turns round.
+  const scale = { wide, deep, mirror: false };
+  const [x, y] = onHouse(house, -wide / 2, -deep / 2);
+  return {
+    ...{ id: plan.id, what: plan.what, x, y, ...scale },
+    plans: drawn.map((f) => closed(f, scale, free)),
+    fit: { lines: [...Array(down).keys()], columns: [...Array(across).keys()] },
+    outside: drawn.map((f) =>
+      patchesOf(f, scale, " ").map(({ a0, a1, b0, b1 }) => ({ a0, a1, b0, b1 })),
+    ),
+  };
+}
+
+function stretched(house: House, plan: CivicPlan, most: Stretch, free: IsFree): CivicSite | null {
+  const { width: wide, depth: deep } = house;
+  const signs = (metres: number, [least, all]: readonly [number, number]) =>
+    Math.max(least, Math.min(all, Math.round(metres / BIGGER)));
+  const columns = signs(wide, most.wide);
+  const behind = signs(deep * (1 - PORCH.deep), most.deep);
   // A door and at least a metre to stand in.
   const porch = Math.max(2, Math.round((behind * PORCH.deep) / (1 - PORCH.deep)));
   const [a, b] = [wide / columns, Math.min(MOST, deep / (porch + behind))];
   if (a < LEAST || a > MOST || b < LEAST) return null;
   const drawn = plan.floors.map((f) => f.plan);
-  const fit = fitFloors(drawn, columns, behind, plan.behind, plan.middle);
+  const fit = fitFloors(drawn, columns, behind, most.behind, most.middle);
   if (!fit) return null;
-  const whole = drawn.map((f, level) => withPorch(fitted(f, fit), porch, level === 0));
+  const all = drawn.map((f, level) => withPorch(fitted(f, fit), porch, level === 0));
   const [x, y] = onHouse(house, -wide / 2, -deep / 2);
-  const free = (e: Exit) =>
-    OUTSIDE.every((far) => {
-      const [a, b] = [e.a + e.da * far, e.b + e.db * far];
-      return !around(city).built(...onHouse(house, a - wide / 2, b - deep / 2));
-    });
   // The garage and the cells lie at the side where nothing stands. When both will do, always the same one.
   const [best] = [true, false]
     .map((mirror) => {
       // What is left of a very deep building lies dark behind it.
       const scale = { wide, deep: b * (porch + behind), mirror };
-      const shut = whole.flatMap((f) => civicExits(f, scale)).filter((e) => !free(e)).length;
+      const shut = all.flatMap((f) => civicExits(f, scale)).filter((e) => !free(e)).length;
       return { scale, shut };
     })
     .sort((p, q) => p.shut - q.shut);
   if (!best) return null;
   const { scale } = best;
+  const beside = (a0: number, a1: number): Rect => ({ a0, a1, b0: 0, b1: PORCH.deep * deep });
+  // Beside the porch you are outside, and upstairs there is no porch.
+  const [ground, above] = [
+    [beside(0, PORCH.x0 * wide), beside(PORCH.x1 * wide, wide)],
+    [beside(0, wide)],
+  ];
   return {
-    id: plan.id,
-    what: plan.what,
-    x,
-    y,
-    ...scale,
-    plans: whole.map((f) => closed(f, scale, free)),
-    fit,
-    porch: { a0: PORCH.x0 * wide, a1: PORCH.x1 * wide, deep: PORCH.deep * deep },
+    ...{ id: plan.id, what: plan.what, x, y, ...scale, fit },
+    plans: all.map((f) => closed(f, scale, free)),
+    outside: all.map((_, n) => (n === 0 ? ground : above)),
   };
 }
 
@@ -158,7 +197,7 @@ function withPorch(plan: readonly string[], deep: number, ground: boolean): stri
 }
 
 /** Closes every way out that ends against another building. */
-function closed(plan: readonly string[], scale: Scale, free: (e: Exit) => boolean): string[] {
+function closed(plan: readonly string[], scale: Scale, free: IsFree): string[] {
   const lines = plan.map((line) => [...line]);
   for (const p of patchesOf(plan, scale, "BQ")) {
     if (free(exitOf(p, plan, scale))) continue;
@@ -194,7 +233,7 @@ export const civicExits = (plan: readonly string[], scale: Scale): Exit[] =>
     patchesOf(plan, scale, what).map((p) => exitOf(p, plan, scale)),
   );
 
-/** Every police station of a city that is open. */
+/** Every police station and hospital of a city that is open. */
 export function civicHouses(city: City): House[] {
   return [...finderOf(city).everyHouse()].filter((h) => civicSiteOf(city, h) !== null);
 }

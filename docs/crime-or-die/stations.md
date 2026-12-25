@@ -51,7 +51,8 @@ them.
 | `shops/duty.ts`, `shift.ts`           | A round by the clock, and what happens when somebody disturbs it                             |
 | `draw/policethings.ts`                | The 23 new things: bars, the custody desk, boards, screens, racks, kennels, a shooting range |
 
-- **Everything but the plans, the kit and the drawings is for any building where people work.** The hospital comes next.
+- **Everything but the plans, the kit and the drawings is for any building where people work.** The
+  [hospitals](hospitals.md) use it too.
 - **A plan is 1 m for every character, and at most 1.13 m.** A building that is bigger still gets more floor. What is left of
   a very deep one lies dark behind it.
 - **All floors stretch together,** so the stairs stay above each other. The left and the right half stretch apart from each

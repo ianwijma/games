@@ -80,6 +80,8 @@ const free = (name: string, does: Goods["does"]): Goods => ({ name, does, price:
 export const STATION: Kit = {
   kind: KIND,
   signs: SIGNS,
+  // "Stand here" before the custody desk, and the places of the cars.
+  lines: { before: "H", beside: "v" },
   inRoom: {
     "Press room": { n: { look: ">" }, l: { look: "<" } },
     Laboratory: { h: { thing: "dryer" } },

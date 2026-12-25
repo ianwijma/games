@@ -1,6 +1,6 @@
 /**
- * Buildings that you walk into as a whole: with floors above each other, or one big hall. A mall, a hotel, a bank or a
- * police station.
+ * Buildings that you walk into as a whole: with floors above each other, or one big hall. A mall, a hotel, a bank, a police
+ * station or a hospital.
  */
 import type { City, House } from "../map/index";
 import { bankExits, bankFloor, bankOf, bankRoom } from "./bank";
@@ -27,7 +27,7 @@ export const floorAt = (tower: Mall, level: number): Unit | undefined =>
 
 /** Its doors to the street, on the ground floor, and what kind of place they lead into. */
 export function waysInto(tower: Mall): {
-  what: "mall" | "hotel" | "bank" | "police";
+  what: "mall" | "hotel" | "bank" | "police" | "hospital";
   exits: Exit[];
 } {
   if (tower.bank) return { what: "bank", exits: bankExits(tower.bank.site) };
