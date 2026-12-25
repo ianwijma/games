@@ -3,7 +3,7 @@
  * street you stand in up to all islands at once. With the lines of trams and trains, names, and everybody who plays.
  */
 import type { City, Label, Leg, Transit } from "../map/index";
-import { arrowOn, type Mark, markOn, wayOn } from "./minimap";
+import { arrowOn, type Hunt, huntOn, type Mark, markOn, wayOn } from "./minimap";
 import type { Squares } from "./squares";
 import { drawJourney, drawTransit } from "./transit-map";
 
@@ -106,6 +106,8 @@ export class BigMap {
     /** Where to go now, as x and y in pairs, and what comes after that. */
     way: readonly number[] = [],
     later: Leg[] = [],
+    /** Where the police look for who plays here. */
+    hunt: Hunt | null = null,
   ): boolean {
     this.size = [wide, high];
     this.stay();
@@ -117,6 +119,7 @@ export class BigMap {
     const more = this.squares.paint(c, [wide * dense, high * dense], left, top, k * dense);
     c.setTransform(dense, 0, 0, dense, 0, 0);
     const to = (x: number, y: number) => this.toScreen(x, y);
+    if (hunt) huntOn(c, ...to(hunt.x, hunt.y), hunt.r * k, 1.5);
     if (lines) drawTransit(c, this.lines, to, camera.height);
     if (later.length > 0) drawJourney(c, { from: null, to: null }, later, this.transit, to);
     wayOn(c, way, to, 5);

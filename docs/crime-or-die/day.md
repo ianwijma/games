@@ -52,7 +52,7 @@ All of it is in `room/run.ts`, without a screen and with tests.
 
 - **The report:** what is in the bank against the quota, over the day as a line, what everybody earned, and who did
   best and worst. Cash counts for who earned it, not for who brought it to the bank (row 135).
-- **Not in it yet:** heat over time, because there are no police, and the longest jump. No made-up numbers (row 278).
+- **Not in it yet:** heat over time and the longest jump. No made-up numbers (row 278). How often somebody was arrested is.
 - **Everybody ready**, and the next day begins. After a minute the owner can go on without the others (row 84).
 - **The next morning** everybody stands at the safehouse they picked, healthy, on foot and with $0. Armour, weapons,
   bullets and clothes stay.
@@ -117,7 +117,7 @@ plans come from [research 46](research/46-banks-and-police-stations.md).
 - **A few stay shut** (2 of the 57 in three cities): they stand on a hillside, where a flat floor would stick out. They
   have no door and no sign, and no list or map shows them.
 - **With heat the door stays shut**, and it says why (row 295). Who is inside already can always get out, but no teller
-  helps them. There are no police yet, so `World.heat` is always 0. The cheat "Heat on or off" shows how it feels.
+  helps them. How you get heat and lose it again is in [the police](police.md).
 - **In Free roam** you can walk in and look round. Nobody there asks for your cash.
 - **To find one:** green on both maps, and "Closest banks" is the first group of "Go to".
 - **The drawings are text**, one character for every metre (`shops/bankplans.ts`), and they stretch to the building.

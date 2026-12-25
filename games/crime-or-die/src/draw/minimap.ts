@@ -8,10 +8,10 @@ export interface Mark {
   y: number;
   colour: Colour;
   /**
-   * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, and
-   * a pin for where you want to be.
+   * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, a
+   * diamond for the police, and a pin for where you want to be.
    */
-  kind: "dot" | "cross" | "ring" | "bank" | "chop" | "goal";
+  kind: "dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal";
 }
 /** The green of the roof of a bank, and the orange of the door of a chop shop. */
 export const VAULT: Colour = [92, 196, 118];
@@ -21,7 +21,7 @@ export const WAY: Colour = [255, 92, 200];
 
 /**
  * One picture on a canvas of `wide` by `high` pixels. `metres`: how many of them fit from left to right. `at`: who
- * plays, in the middle. `way`: where to go, as x and y in pairs.
+ * plays, in the middle. `way`: where to go, as x and y in pairs. `hunt`: where the police look for them.
  */
 export function drawMinimap(
   c: CanvasRenderingContext2D,
@@ -31,14 +31,40 @@ export function drawMinimap(
   metres: number,
   marks: readonly Mark[],
   way: readonly number[] = [],
+  hunt: Hunt | null = null,
 ) {
   const k = wide / metres;
   const [left, top] = [at.x - metres / 2, at.y - high / k / 2];
   c.imageSmoothingEnabled = false;
   squares.paint(c, [wide, high], left, top, k);
+  if (hunt) huntOn(c, (hunt.x - left) * k, (hunt.y - top) * k, hunt.r * k, 1);
   wayOn(c, way, (x, y) => [(x - left) * k, (y - top) * k], 3);
   for (const m of marks) markOn(c, wide, high, (m.x - left) * k, (m.y - top) * k, m);
   arrowOn(c, wide / 2, high / 2, at.dir, 1);
+}
+
+/** The circle where the police look for somebody, in metres. */
+export interface Hunt {
+  x: number;
+  y: number;
+  r: number;
+}
+/** The same on a canvas, `r` pixels wide. What lies outside of it is where they want to be, so inside it is blue. */
+export function huntOn(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  scale: number,
+) {
+  c.beginPath();
+  c.arc(x, y, r, 0, 7);
+  c.fillStyle = "rgb(64 120 255 / 0.36)";
+  c.fill();
+  [c.strokeStyle, c.lineWidth] = ["#17101f", 4 * scale];
+  c.stroke();
+  [c.strokeStyle, c.lineWidth] = ["#8fbaff", 2 * scale];
+  c.stroke();
 }
 
 /** The way to go, `thick` pixels wide, with a dark edge. */
@@ -107,6 +133,21 @@ export function markOn(
       round(r, paint, up);
     }
     round(2, "#17101f", up);
+    return;
+  }
+  if (kind === "law") {
+    for (const [r, paint] of [
+      [6.4, "#17101f"],
+      [4.4, own],
+    ] as const) {
+      c.beginPath();
+      c.moveTo(x - r, y);
+      c.lineTo(x, y - r);
+      c.lineTo(x + r, y);
+      c.lineTo(x, y + r);
+      c.fillStyle = paint;
+      c.fill();
+    }
     return;
   }
   if (kind === "bank") {

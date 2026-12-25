@@ -27,6 +27,7 @@ import {
 } from "../play/arms";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
+import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
 import { type Drop, isWeapon } from "../play/supplies";
@@ -158,6 +159,10 @@ class Visitor implements Guest {
   /** What they did today, and when they had their last crash. */
   tally: Tally;
   crashed = Number.NEGATIVE_INFINITY;
+  /** What they know about the police, and how often they were brought to a station. */
+  readonly law: Law = noLaw();
+  jails = 0;
+  givesIn = false;
 
   constructor(
     readonly id: string,
@@ -200,6 +205,24 @@ class Visitor implements Guest {
     const { hero, away, health, rig, pose } = this;
     if (!pose || carOf(hero) || away || hero.swims || rig?.crane) return false;
     return hero.down <= 0 && health > 0;
+  }
+  /** Down for good, until they wake up somewhere. */
+  get gone(): boolean {
+    return this.health <= 0 && this.pose?.state !== "down";
+  }
+  cuffed(car: Loose) {
+    [this.givesIn, this.law.cuffs] = [false, true];
+    Object.assign(this.hero, { car: null, rides: car });
+  }
+  freed() {
+    this.law.cuffs = false;
+    this.hero.rides = null;
+  }
+  jailed() {
+    this.freed();
+    Object.assign(this.hero, { car: null });
+    this.jails = (this.jails + 1) & 255;
+    this.tally.arrests++;
   }
   mugged(much: number, vx: number, vy: number) {
     // By nobody who plays, so no cash falls when this gets them down.
@@ -304,6 +327,8 @@ export class LiveCity {
    */
   asks = false;
   private readonly back = new Set<string>();
+  /** How strong the police are here: a setting of the world (row 323). */
+  police: Strength = "off";
   /** What a cheat did to the clock and the weather: see `Head`. */
   mood: Mood = { later: 0, sky: null };
   private readonly handles = new WeakMap<object, number>();
@@ -524,6 +549,7 @@ export class LiveCity {
     flow.walkers = numberOf(settings, "walkers");
     flow.hour = hour;
     flow.people.wet = weather.rain;
+    town.police.strength = this.police;
     town.grip = gripOf(weather);
     const all = [...this.guests.values()];
     flow.advance(
@@ -578,17 +604,20 @@ export class LiveCity {
     const { gun } = armOf(p.arm);
     const loud = gun !== undefined && !isThrown(gun);
     // Nor does anybody on the street hear what goes on in a shop.
-    if (loud && v.pose && v.pose.blows !== p.blows && p.shop === 0) this.town.bang(p.x, p.y);
+    if (loud && v.pose && v.pose.blows !== p.blows && p.shop === 0) this.town.bang(p.x, p.y, v);
     const fell = p.state === "down" && v.pose?.state !== "down";
     v.pose = p;
     // A friend did it, so what they had on them lies there, for anybody (rows 93 and 108).
     if (fell && v.money > 0 && this.town.now - v.beaten < BLAMED) {
-      this.town.supplies.drop("cash", p.x, p.y, p.h, v.money, p.shop);
+      const hot = this.town.police.fileOf(v).heat > 1;
+      this.town.supplies.drop("cash", p.x, p.y, p.h, v.money, p.shop, hot);
       v.tally.lost += Math.round(v.money);
       v.money = 0;
     }
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
+    // They woke up in the hospital. Who was helped up by a friend is not that well (row 84).
+    if (p.health >= FULL && v.health <= 0) this.town.police.forgives(v);
     [v.health, v.armour] = [p.health, p.armour];
     const { hero } = v;
     const [dx, dy] = [Math.cos(p.dir), Math.sin(p.dir)];
@@ -684,7 +713,26 @@ export class LiveCity {
   private hear(v: Visitor, r: Report) {
     const { town } = this;
     const { hero } = v;
+    // Whoever sits in the back of a patrol car gets in and out of nothing.
+    if (v.law.cuffs && (r[0] === "in" || r[0] === "along" || r[0] === "off")) return;
     switch (r[0]) {
+      case "yield":
+        v.givesIn = v.law.cuffs;
+        return;
+      // What goes on in a station only their page knows. On the street the town sees it all by itself.
+      case "wanted":
+        if (v.shop !== 0) town.suspects(v, r[1]);
+        return;
+      case "caught":
+        if (v.shop === 0) return;
+        town.caught(v);
+        v.tally.arrests++;
+        return;
+      case "paint": {
+        const car = this.find(v, r[1]);
+        if (car) town.respray(car, r[2]);
+        return;
+      }
       case "in": {
         const car = this.find(v, r[1]);
         // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
@@ -1050,6 +1098,8 @@ export class LiveCity {
       helped: v.helped,
       asks: v.asks,
       gear: v.gear,
+      law: v.law,
+      jails: v.jails,
       car: car?.id ?? 0,
       along: rides?.id ?? 0,
       load: load?.id ?? 0,
@@ -1084,7 +1134,9 @@ export class LiveCity {
     const fuse = damage >= 85 && c.fuse > -1.5;
     const along = [...this.guests.values()].filter((g) => g.hero.rides === c).length;
     const who = { driver: seat >= 0 ? seat : null, along };
-    const own = { fuse, doused, held: this.town.isHeld(c), ...who };
+    const { police: law } = this.town;
+    const police = !law.has(c) ? null : law.unitOf(c)?.siren ? "on" : "off";
+    const own = { fuse, doused, held: this.town.isHeld(c), police, ...who } as const;
     const look = {
       vehicle: fleetAt(c.vehicle.name),
       colour: c.colour,

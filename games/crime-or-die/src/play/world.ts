@@ -18,6 +18,7 @@ import {
 import { hasHeft } from "../drive/heft";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hashText, type System } from "../map/index";
+import type { Inside } from "../shops/inside";
 import { WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
@@ -42,6 +43,7 @@ import {
 } from "./health";
 import { APART } from "./height";
 import { type Before, Indoors } from "./indoors";
+import { HOLD, RUNS, SLIPS } from "./law";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
@@ -346,14 +348,109 @@ export class World extends Indoors implements Guest {
     const wet = !this.away && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water;
     if (this.friends.length === 0 || this.travels?.now || wet) this.giveUp();
   }
-  /** They do not wait for help. What they carry is gone, and a moment later they are in the hospital. */
+  /**
+   * They do not wait for help. What they carry is gone, and a moment later they are in the hospital. In the back of a
+   * patrol car they do not wait for that either.
+   */
   giveUp(): boolean {
+    if (this.law.cuffs && !this.givesIn) {
+      this.givesIn = true;
+      this.town.yields();
+      return true;
+    }
     if (this.vitals.condition !== "down") return false;
     this.vitals.leave();
+    this.empties();
+    return true;
+  }
+  private empties() {
     this.lost = this.score;
     if (this.score > 0) this.town.lose(this.score);
     this.score = 0;
-    return true;
+  }
+
+  // --- Caught ---
+
+  /** At the station, until they wake up in a cell. */
+  arrested = false;
+  givesIn = false;
+  /** In the hands of the police: they cannot do a thing. */
+  get held(): boolean {
+    return this.law.cuffs || this.arrested;
+  }
+  get gone(): boolean {
+    return this.vitals.condition === "gone";
+  }
+  cuffed(car: Loose) {
+    this.letsGo();
+    Object.assign(this.hero, { car: null, rides: car, v: 0, z: 0, vz: 0 });
+    [this.givesIn, this.law.cuffs] = [false, true];
+  }
+  freed() {
+    const { hero } = this;
+    const { rides } = hero;
+    this.law.cuffs = false;
+    if (!rides) return;
+    const off = rides.wide / 2 + 0.7;
+    const [x, y] = [rides.x - Math.sin(rides.dir) * off, rides.y + Math.cos(rides.dir) * off];
+    Object.assign(hero, { rides: null, x, y, h: rides.h, v: 0 });
+  }
+  /** All they had on them is gone, and a moment later they are in a cell (rows 34 and 321). */
+  jailed() {
+    if (this.gone) return;
+    const { hero, vitals } = this;
+    if (hero.car) Object.assign(hero, { car: null, x: hero.car.x, y: hero.car.y });
+    this.freed();
+    this.letsGo();
+    this.arrested = true;
+    vitals.leave(true);
+    this.empties();
+  }
+  /** How far an officer in a station has them, from 0 to 1. Who is in there only this page knows. */
+  grab = 0;
+  private looks = 0;
+  /** They stand in a station of a city that has police. */
+  private get guarded(): Inside | null {
+    const { inside, town } = this;
+    return inside?.unit.mall?.civic?.site.what === "police" && town.policed() ? inside : null;
+  }
+  /**
+   * Something the police in a station do not like (row 322): `person` is who they hit, or null when they take something or
+   * shoot. Only when an officer sees it, or is the one who was hit.
+   */
+  offends(inside: Inside, person: number | null, loud = false) {
+    if (this.guarded !== inside || this.held) return;
+    const { x, y } = this.hero;
+    const seen = inside.alert(inside.toRoom(x, y), loud);
+    const works = person !== null && inside.people[person]?.duty?.crew.works === true;
+    if (seen > 0 || works) this.town.suspects(this, 2);
+  }
+  /** Officers in there go after who the police want, and hold on to them when they can. */
+  private dodges() {
+    const inside = this.held ? null : this.guarded;
+    if (!inside) {
+      this.grab = 0;
+      return;
+    }
+    const at = inside.toRoom(this.hero.x, this.hero.y);
+    this.looks -= STEP;
+    if (this.heat > 0 && this.looks <= 0) {
+      this.looks = 0.5;
+      inside.alert(at);
+    }
+    const firm = this.hero.v > RUNS ? SLIPS : 1;
+    const more = inside.holdsOn(at) ? (STEP / HOLD.stands) * firm : -STEP / 0.7;
+    this.grab = Math.max(0, this.grab + more);
+    if (this.grab < 1) return;
+    this.grab = 0;
+    inside.calm();
+    this.town.caught(this);
+    this.jailed();
+  }
+  /** Whatever they were busy with. */
+  private letsGo() {
+    this.machines.stop();
+    [this.climbing, this.above, this.tending, this.inBed] = [null, 0, null, null];
   }
   /** A friend helped them up. */
   getUp() {
@@ -380,7 +477,7 @@ export class World extends Indoors implements Guest {
         this.mess.ignite(hero, 2.5);
         this.hurt(POOL_HURTS * STEP);
       }
-    } else hero.down = Math.max(hero.down, 0.5);
+    } else if (!this.arrested) hero.down = Math.max(hero.down, 0.5);
     // Everybody else left. Who just came in does not know yet who is here.
     const alone = this.friends.length === 0 && vitals.left < HELP_WINDOW - 2;
     if (vitals.condition === "down" && alone) this.giveUp();
@@ -390,18 +487,25 @@ export class World extends Indoors implements Guest {
     else this.giveUp();
   }
   /**
-   * In a bed of the closest hospital that is open (row 307). Not all of them are yet: on an island without one they wake up
-   * before the door of the closest.
+   * In a bed of the closest hospital that is open (row 307): on an island without one they wake up before the door of the
+   * closest. Or in a cell of the closest station that is open, on whatever island that is (row 321).
    */
   private wake() {
-    const { hero } = this;
+    const { hero, arrested } = this;
+    this.arrested = false;
+    // They are not after who they had already, nor after who was that badly hurt.
+    this.town.police.forgives(this);
+    const what = arrested ? "police" : "hospital";
     const far = (p: { x: number; y: number }) => Math.hypot(p.x - hero.x, p.y - hero.y);
     const [near] = this.flow.city.islands
       .flatMap((i, island) =>
-        i.places.flatMap((p) => (p.kind === "hospital" ? [{ x: p.x, y: p.y, island }] : [])),
+        i.places.flatMap((p) => (p.kind === what ? [{ x: p.x, y: p.y, island }] : [])),
       )
       .sort((a, b) => far(a) - far(b));
-    const ward = this.hospitals.find((u) => u.house.island === near?.island);
+    const open = arrested ? this.stations : this.hospitals;
+    const own = open.find((u) => u.house.island === near?.island);
+    // The police drive on until there is a station with a cell.
+    const ward = own ?? (arrested ? open[0] : undefined);
     const { x, y } = ward ?? near ?? hero;
     this.wakeAt(x, y);
     if (ward) this.wakeIn(ward);
@@ -734,7 +838,7 @@ export class World extends Indoors implements Guest {
   /** The crane they can climb into from here. */
   crane(): ReturnType<Machines["near"]> {
     const { x, y, down, z } = this.hero;
-    if (carOf(this.hero) || down > 0 || z > 0 || this.away) return null;
+    if (carOf(this.hero) || down > 0 || z > 0 || this.away || this.held) return null;
     return this.machines.run ? null : this.machines.near(x, y);
   }
   /** What they could get into from here. */
@@ -742,6 +846,7 @@ export class World extends Indoors implements Guest {
     const { x, y, down, z, h } = this.hero;
     const { town } = this;
     if (carOf(this.hero) || down > 0 || z > 0 || this.away || this.machines.run) return null;
+    if (this.held) return null;
     let [best, least] = [null as Door | null, 1.9];
     const try_ = (b: Box, label: string, get: Door["get"], along = false) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
@@ -783,6 +888,7 @@ export class World extends Indoors implements Guest {
   /** Gets into the car next to them, or out of the one they are in. */
   use(): boolean {
     const { hero, machines } = this;
+    if (this.held) return false;
     if (machines.run) {
       machines.stop();
       return true;
@@ -816,6 +922,7 @@ export class World extends Indoors implements Guest {
   /** Whether the car they sit in has nobody at the wheel any more. Then they can drive on. */
   canTakeWheel(): boolean {
     const { rides } = this.hero;
+    if (this.held) return false;
     return rides !== null && rides.damage < 100 && !this.town.driverOf(rides);
   }
   takeWheel(): boolean {
@@ -910,11 +1017,12 @@ export class World extends Indoors implements Guest {
     const sits = carOf(hero) !== null;
     if (sits || this.travels?.now) this.inside = null;
     // Somebody sent them elsewhere.
-    if (!this.inside) [this.lifting, this.hoist, this.inBed, this.gown] = [null, null, null, false];
+    if (!this.inside) [this.lifting, this.hoist, this.inBed, this.gown] = [null, null, null, null];
     if (hero.down > 0 || hero.z > 0) this.inBed = null;
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
     // By the clock of the timetable: that is the same for everybody in the room.
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
+    this.dodges();
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
       this.steer(hero.car, wish);
@@ -930,10 +1038,12 @@ export class World extends Indoors implements Guest {
     else if (this.inBed) this.rest(this.towards(wish));
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
+    // An officer has them.
+    else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
     else if (!this.tend(wish) && !this.travel(wish)) this.walk(wish);
-    // Nobody fights in bed.
-    this.fight.step(this.inBed ? { ...wish, fire: false } : wish);
+    // Nobody fights in bed, nor in cuffs.
+    this.fight.step(this.inBed || this.held ? { ...wish, fire: false } : wish);
     this.smoulder();
     this.act(wish);
     this.bleed();

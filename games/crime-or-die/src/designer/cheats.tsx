@@ -35,16 +35,29 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
     does: ({ fight }) => fight.wear(ARMS.map(({ gun }) => gun?.most ?? 0)),
   },
   {
-    // There are no police yet. A bank already asks.
-    name: "Heat on or off",
-    does: (w) => {
-      w.heat = w.heat > 0 ? 0 : 2;
-    },
-  },
-  {
     name: "Car on a highway",
     does: (w) => {
       w.visitHighway();
+    },
+  },
+];
+
+/** On the map page there is no owner's device, and no police until somebody asks for them. */
+const LAW: readonly { id: string; name: string; does: (w: World) => void }[] = [
+  {
+    ...{ id: "heat", name: "Heat on or off" },
+    does: (w) => {
+      const { police } = w.town;
+      police.strength = "normal";
+      if (w.heat > 0) police.forgives(w);
+      else police.accuse(w, 2);
+    },
+  },
+  {
+    ...{ id: "call", name: "Call the police" },
+    does: ({ town, hero }) => {
+      town.police.strength = "normal";
+      town.police.reported(hero, false);
     },
   },
 ];
@@ -71,6 +84,19 @@ export function Cheats({
             type="button"
             onClick={() => {
               does(world);
+              setDone(name);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+        {LAW.map(({ id, name, does }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => {
+              if (tools) tools.run(id, {});
+              else does(world);
               setDone(name);
             }}
           >

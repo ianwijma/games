@@ -29,7 +29,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | The morning (rows 301, 305 and 306): the whole city from above, and the safehouse to begin at. Who roams free comes in at one too.                            |
 | Built                      | [Police stations](stations.md) (rows 310 to 315): four plans, up to three floors, every room open, and people who do their work by the clock.                 |
 | Built                      | [Hospitals](hospitals.md) (rows 307 to 310 and 316 to 319): all of them, in five plans with ten operating rooms. You wake up in a bed there.                  |
-| Next                       | The police, and a railway (row 183).                                                                                                                          |
+| Built                      | [The police](police.md) (rows 320 to 324), part 1: who calls them, what they see, the chase, the search, the arrest and the cell. Heat 1 and 2.               |
+| Next                       | The police from heat 3 on: shooting and closed bridges, then the helicopter and riot trucks (row 320). And a railway (row 183).                               |
 
 ## Player journey
 
@@ -94,7 +95,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Island count    | 1 to 4; sets the map size (row 36)                                               | 1 (row 143)         |
 | Difficulty      | Changes only quota growth: 10, 20 or 30% (rows 53, 115)                          | Normal: 20%         |
 | Quota growth    | Same step every day, or stacking on the day before (row 115)                     | Same step           |
-| Police strength | Low, normal, high: police per heat level and reaction speed (row 92)             | Normal              |
+| Police strength | Off, low, normal, high, in both modes (rows 92 and 323)                          | Normal              |
 | Banking spots   | How many per island (row 114). Other levels, such as sparse and dense (proposed) | 4 to 6; hub 8 to 12 |
 | Seed            | Random or typed                                                                  | Random (proposed)   |
 
@@ -231,11 +232,11 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 
 ## Police (decision 22)
 
-Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed.
+Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed. **Heat 1 and 2 are built:** see [The police](police.md).
 
 | Heat | Trigger (examples)                                   | Response                                                                             | Bank at a normal spot? |
 | ---- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |
-| 1    | A crime seen by a cop, or reported                   | One patrol car chases and tries to arrest. No shooting (row 57).                     | Yes                    |
+| 1    | A crime seen by a cop                                | One patrol car chases and tries to arrest. No shooting (row 57).                     | Yes                    |
 | 2    | Shots fired, a hold-up, a stolen patrol car (row 59) | More police, still no shooting (row 57).                                             | No                     |
 | 3    | Police cars wrecked                                  | Police shoot, ram and can down you (row 57). Bridges blocked (row 42), spike strips. | No                     |
 | 4    | Lots of police wrecked                               | Helicopter spotlight, armoured vans.                                                 | No                     |
@@ -259,9 +260,9 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Players      | Heat is per player (row 49).                                                                                                                        |
 | In a vehicle | It carries the highest heat of anyone inside. You keep your own heat when you get out. A shot heats the shooter (row 100).                          |
-| Witnesses    | A witness calls it in after 3 s; stop them first and there is no heat (rows 22, 84).                                                                |
+| Witnesses    | A call of 3 s brings a patrol car that looks around. Only what the police see gives heat (row 324).                                                 |
 | Taking a bag | +1 heat, by handover (row 97) or by picking up a bag dropped after a teammate's attack (row 119). Only if the giver is at heat 2 or more (row 143). |
-| Police cars  | Stealing a patrol car: heat 2 at once. Armoured and riot trucks cannot be stolen (row 59).                                                          |
+| Police cars  | Stealing one: heat 2 at once (row 59). Also the armoured vans and the riot trucks (row 209).                                                        |
 | Bigger crews | More wanted players means more police, up to a team maximum (row 135).                                                                              |
 | Arrest       | Only players with heat can be arrested (row 135).                                                                                                   |
 
@@ -557,7 +558,7 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 | Concept                  | How we adapt it                                                                    | When                 |
 | ------------------------ | ---------------------------------------------------------------------------------- | -------------------- |
 | Sight cones, search zone | See [Police](#police-decision-22).                                                 | v1 (row 22)          |
-| Witnesses call it in     | A few seconds to stop the call.                                                    | v1 (rows 22, 84)     |
+| Witnesses call it in     | A few seconds to stop the call. It brings a car that looks around, and no heat.    | v1 (rows 22, 324)    |
 | Police remember the car  | For 3 minutes, or until a respray.                                                 | v1 (rows 22, 122)    |
 | Store hold-ups           | Faster with a teammate at the door.                                                | v1 (rows 20, 135)    |
 | Revive a downed partner  | About 45 s to save them and their cash.                                            | v1 (rows 23, 127)    |

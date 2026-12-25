@@ -16,6 +16,7 @@ import { drawCart } from "./carts";
 import { drawDoll } from "./doll";
 import { drawPerson, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
+import { drawCall } from "./law";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -29,6 +30,9 @@ const LIGHTS: Record<"green" | "amber" | "red", Colour> = {
 
 /** From higher than this only the main boxes of a car are drawn, and no people. In metres of map on screen. */
 const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK, NO_CARTS] = [420, 150, 520, 300];
+
+/** Metres per second from which somebody runs, and does not walk any more. */
+const RUNS = 3.2;
 
 const FOUNTAINS = new WeakMap<City, [number, number][]>();
 /** Where all the fountains of a city are. */
@@ -202,7 +206,7 @@ export class Life {
       const state =
         w.state === "fly" || w.state === "lie"
           ? w.state
-          : w.state === "flee" || w.state === "dodge" || w.kind.runs
+          : w.state === "flee" || w.state === "dodge" || w.kind.runs || w.v > RUNS
             ? "run"
             : w.v > 0.1
               ? "walk"
@@ -211,8 +215,12 @@ export class Life {
                 ? "hands"
                 : w.state === "work" && flow.rescue.kneels(w)
                   ? "kneel"
-                  : "stand";
-      drawPerson(this.layer(flow, w.x, w.y, w.low), w.look, { ...pose, state });
+                  : w.state === "call"
+                    ? "phone"
+                    : "stand";
+      const layer = this.layer(flow, w.x, w.y, w.low);
+      drawPerson(layer, w.look, { ...pose, state });
+      if (w.state === "call") drawCall(layer, w.x, w.y, w.low + 2.4, now);
     }
   }
 

@@ -4,6 +4,7 @@
  */
 import { mapPart, sameMap } from "../designer/shelf";
 import { defaults, fromQuery, PRESETS, type Preset, type Settings, toQuery } from "../map/index";
+import { STRENGTHS, type Strength } from "../play/law";
 import { clockFor, DIFFICULTIES, GROWTHS, LENGTHS, type Rules } from "./run";
 
 /**
@@ -28,6 +29,8 @@ export interface Config extends Rules {
   seed: string;
   /** Another city every day of the quota, or at every Start for who roams free (row 300). `seed` is the next one. */
   random: boolean;
+  /** How strong the police are, in both modes (row 323). */
+  police: Strength;
   /** Friendly fire: what players do to each other hurts. During the round the owner can still change it. */
   friendly: boolean;
   /** The saved game this lobby goes on with, such as "Quota, day 4". Empty: a new one. */
@@ -57,6 +60,7 @@ export function tidyConfig(raw: unknown): Config {
     custom,
     seed: words(from.seed, LONGEST_SEED),
     random: from.random === true,
+    police: one(STRENGTHS, from.police, "normal"),
     friendly: from.friendly !== false,
     difficulty: one(DIFFICULTIES, from.difficulty, "normal"),
     growth: one(GROWTHS, from.growth, "step"),

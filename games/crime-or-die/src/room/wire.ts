@@ -9,6 +9,7 @@
 import type { Turned } from "../drive/heft";
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
+import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
@@ -55,6 +56,10 @@ export const POSES = [
   // In a hospital: in bed, and on their feet in a gown.
   "bed",
   "gown",
+  // In a station: in the orange suit of a cell, in bed there or on their feet. And caught, with their hands up.
+  "bunk",
+  "suit",
+  "caught",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -140,6 +145,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
  * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
  * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
+ * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
+ *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
  */
 export type Report =
   | ["in", string]
@@ -173,6 +180,9 @@ export type Report =
   | ["torch", number, dx: number, dy: number]
   | ["light", string]
   | ["scald", string, much: number]
+  | ["yield" | "caught"]
+  | ["wanted", heat: number]
+  | ["paint", string, Rgb]
   | [
       ...["inside", shop: number, n: number, much: number],
       ...[vx: number, vy: number, hurts: boolean, burns: boolean],
@@ -338,6 +348,10 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   torch: [handle, speed, speed],
   light: [text],
   scald: [(v) => word(v, 80), part],
+  yield: [],
+  caught: [],
+  wanted: [(v) => num(v, MOST_HEAT) && Number.isInteger(v) && v >= 1],
+  paint: [text, isRgb],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
 function isReport(v: unknown): v is Report {
@@ -443,7 +457,7 @@ const HEADS: Head[] = [
 /** A medic who kneels is one that works, but looks different. */
 const STATES = [
   ...(["walk", "stand", "wait", "cross", "dodge", "flee", "fly", "lie", "back", "work"] as const),
-  ...(["kneel", "fight"] as const),
+  ...(["kneel", "fight", "call"] as const),
 ] as const;
 export type FolkState = State | "kneel";
 
@@ -502,6 +516,8 @@ export interface NearCar {
   doused: boolean;
   /** In the hands of somebody else, such as a buyer. */
   held: boolean;
+  /** An officer sits in it, and whether its lights are on. */
+  police: "off" | "on" | null;
   /** Which player drives it, or null. */
   driver: number | null;
   /** How many players sit in it beside the driver. Only told when somebody drives it. */
@@ -539,6 +555,9 @@ export interface Near {
   asks: boolean;
   /** What they had to hit and shoot with. Also only for a page that just came in. */
   gear: Gear;
+  /** What they know about the police, and how often they were brought to a station, up to 255 and then from 0 again. */
+  law: Law;
+  jails: number;
   /**
    * The car the town has them in, or 0: at the wheel, or beside who drives. And what the town has on their
    * hook or their forks.
@@ -596,6 +615,28 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.i16((x - ox) * UNIT);
     w.i16((y - oy) * UNIT);
   };
+  const { heat, seen, circle, grip, caller, known, cuffs } = near.law;
+  w.u8(
+    (heat & 7) |
+      (seen ? 8 : 0) |
+      (circle ? 16 : 0) |
+      (caller ? 32 : 0) |
+      (cuffs ? 64 : 0) |
+      (known > 0 ? 128 : 0),
+  );
+  w.u8(near.jails);
+  if (heat > 0) w.u8(grip * 255);
+  if (circle) {
+    // It can be on the other side of the city, and a metre is close enough.
+    w.i16(circle.x - ox);
+    w.i16(circle.y - oy);
+    w.u16(circle.r);
+  }
+  if (caller) {
+    spot(caller.x, caller.y);
+    w.u8(caller.left * 50);
+  }
+  if (known > 0) w.u8(Math.min(KNOWN, Math.ceil(known)));
   /** As many as fit below `upTo` bytes. */
   const list = <T>(all: readonly T[], upTo: number, write: (one: T) => void): number => {
     const count = w.length;
@@ -631,7 +672,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.turn16(c.dir);
     w.u8(c.damage * 2.55);
     w.u8(c.mends & 255);
-    w.u8(c.tilt ? 1 : 0);
+    w.u8((c.tilt ? 1 : 0) | (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0));
     for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
     if (!still) {
       w.i16(c.vx * 100);
@@ -803,14 +844,25 @@ export function readNear(text: string): Near {
   const [car, along, load] = [r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
+  const [bits, jails] = [r.u8(), r.u8()];
+  const law: Law = { ...noLaw(), heat: bits & 7, seen: (bits & 8) > 0, cuffs: (bits & 64) > 0 };
+  if (law.heat > 0) law.grip = r.u8() / 255;
+  if (bits & 16) law.circle = { x: x + r.i16(), y: y + r.i16(), r: r.u16() };
+  if (bits & 32) {
+    const [cx, cy] = spot();
+    law.caller = { x: cx, y: cy, left: r.u8() / 50 };
+  }
+  if (bits & 128) law.known = r.u8();
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
   const cars = list((): NearCar => {
     const [id, bits] = [r.u16(), r.u8()];
     const has = (bit: number) => (bits & bit) > 0;
     const [cx, cy] = spot();
     const [h, dir, damage, mends] = [r.i16() / 100, r.turn16(), r.u8() / 2.55, r.u8()];
+    const more = r.u8();
     const tilt =
-      r.u8() === 1 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
+      (more & 1) > 0 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
+    const police = (more & 4) > 0 ? "on" : (more & 2) > 0 ? "off" : null;
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
@@ -823,7 +875,7 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    const now = { h, dir, damage, vx, vy, spin, tilt };
+    const now = { h, dir, damage, vx, vy, spin, tilt, police } as const;
     return { id, x: cx, y: cy, ...now, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
@@ -880,7 +932,8 @@ export function readNear(text: string): Near {
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
-  const own = { ack, money: cash, health, armour, helped, asks, gear, car, along, load };
+  const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails };
+  const own = { ...who, car, along, load };
   return { ...own, x, y, ...things };
 }
 

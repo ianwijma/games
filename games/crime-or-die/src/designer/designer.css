@@ -1406,6 +1406,128 @@ body:has(.cod-play) * {
   pointer-events: none;
   translate: -50% 0;
 }
+/* What the police do now: somebody calls them, an officer has you, or they gave up. */
+.cod-play .cod-law {
+  position: absolute;
+  bottom: calc(150px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 18px 12px;
+  border: 2px solid #ffb84d;
+  border-radius: 12px;
+  background: rgb(58 38 14 / 0.95);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-law[data-kind="grip"] {
+  border-color: #ff6a5e;
+  background: rgb(70 18 24 / 0.95);
+}
+.cod-law[data-kind="lost"] {
+  border-color: #6fbf52;
+  background: rgb(24 52 30 / 0.95);
+}
+.cod-play .cod-law strong {
+  font-size: clamp(16px, 4.6vw, 19px);
+  white-space: nowrap;
+}
+.cod-law span {
+  font-size: 15px;
+}
+.cod-law > i {
+  overflow: hidden;
+  height: 9px;
+  margin-top: 7px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.45);
+}
+.cod-law > i > i {
+  display: block;
+  height: 100%;
+  background: #ffb84d;
+  transform-origin: left;
+}
+.cod-law[data-kind="grip"] > i > i {
+  background: #ff6a5e;
+}
+/* Whoever calls stands off the screen: a phone at its edge, and a point on the side where they are. */
+.cod-caller {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: translate 0.12s linear;
+}
+.cod-caller svg {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 7px;
+  border: 2px solid #17101f;
+  border-radius: 50%;
+  background: #e8443c;
+  fill: #fff6f0;
+}
+.cod-caller i {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.cod-caller i::before {
+  position: absolute;
+  top: -9px;
+  left: 17px;
+  border: 9px solid transparent;
+  border-left: 14px solid #e8443c;
+  content: "";
+}
+/* They look for you: the lights that are on breathe, slower than once in a second. */
+.cod-heat[data-hides] svg[data-on] {
+  animation: cod-hides 1.3s ease-in-out infinite alternate;
+}
+@keyframes cod-hides {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-heat[data-hides] svg[data-on] {
+    opacity: 0.6;
+    animation: none;
+  }
+}
+.cod-play .cod-known {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 9px;
+  border: 2px solid #4f7fd0;
+  border-radius: 9px;
+  background: rgb(26 34 62 / 0.92);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* In the hands of the police, in the blue of their lights. */
+.cod-down.cod-cuffed {
+  border-color: #6f9fff;
+  background: rgb(18 26 54 / 0.94);
+}
+section.cod-cuffed > p:first-child {
+  grid-column: 1 / -1;
+}
 .cod-play-refused strong {
   font-size: 19px;
 }

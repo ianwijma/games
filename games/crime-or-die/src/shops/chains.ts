@@ -2,6 +2,7 @@
  * The big chains: jokes on real ones, with a room that looks like you expect. Each starts from a shop of
  * `kinds.ts` and says only what is different. Never a real name, and never a real logo.
  */
+import { RESPRAY } from "../play/law";
 import type { Fixture, Rgb } from "./kinds";
 import { bag, cure, snack, type Variant, WHITE } from "./variant";
 
@@ -578,6 +579,7 @@ export const CHAINS: Variant[] = [
     wall: [206, 96, 50],
     goods: [
       { name: "Repair kit", price: 68, does: "repair" },
+      { name: "Respray, no questions", price: RESPRAY, does: "paint" },
       bag("Number plates, assorted", 40),
       bag("Pine tree smell", 3),
     ],

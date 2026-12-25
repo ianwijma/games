@@ -5,6 +5,7 @@
 import type { Crew } from "./civic";
 import { isDue, LIES, type Moment, PACE, type Pose } from "./duty";
 import type { Person } from "./inside";
+import type { JobName } from "./jobs";
 import type { Point, Room } from "./layout";
 
 /** Where they are when nobody sees them. */
@@ -22,6 +23,23 @@ const [OFFENDED, STARTLED] = [2.4, 1.4];
 /** Seconds a team round an operating table looks at whoever walks in (row 319). */
 export const STARES = 5;
 const RUNS = 4.2;
+/** Metres per second of an officer who goes after somebody, between those of who walks and who runs, and for how long. */
+const [HUNTS, KEEN] = [5.4, 14];
+/** Metres from which they hold on to somebody. */
+export const ARM = 1.05;
+/** Who of a station goes after somebody. All the others only look up. */
+const HUNTERS: ReadonlySet<JobName> = new Set<JobName>([
+  "officer",
+  "sergeant",
+  "detective",
+  "special",
+  "handler",
+]);
+export const isHunter = ({ who }: Crew): boolean => HUNTERS.has(who);
+/** They go after whoever plays, or go on with it. */
+export function sendAfter(duty: Duty) {
+  duty.hunts = KEEN;
+}
 
 export interface Duty {
   crew: Crew;
@@ -35,6 +53,9 @@ export interface Duty {
   /** Seconds they still stand still, and seconds they have been standing in front of somebody. */
   hold: number;
   stuck: number;
+  /** Seconds they still go after whoever plays (row 322), and until they look for another way there. */
+  hunts: number;
+  again: number;
   /** They have seen who walked in on them. */
   met: boolean;
   /** Which time round it is, for who looks different every time. */
@@ -48,6 +69,8 @@ export const newDuty = (crew: Crew): Duty => ({
   away: false,
   hold: 0,
   stuck: 0,
+  hunts: 0,
+  again: 0,
   met: false,
   turn: Number.NaN,
 });
@@ -72,7 +95,8 @@ export class Shift {
       const { duty } = p;
       if (!duty) continue;
       const here = isDue(duty.crew.when, hour);
-      Object.assign(duty, { here, leaves: false, away: false, clock: now, hold: 0, stuck: 0 });
+      const calm = { hold: 0, stuck: 0, hunts: 0, again: 0 };
+      Object.assign(duty, { here, leaves: false, away: false, clock: now, ...calm });
       Object.assign(p, { path: [], down: 0, rush: 0, v: 0 });
       if (here) this.follow(p as Worker, 1);
       else hide(p);
@@ -95,12 +119,47 @@ export class Shift {
       p.v = 0;
       return;
     }
+    if (duty.hunts > 0) return this.hunt(p, dt, hero);
     if (!due && !duty.leaves && p.rush <= 0) {
       Object.assign(duty, { leaves: true, away: true });
       p.path = this.way(p, duty.crew.from);
     }
     if (duty.away) this.back(p, dt, now, hero);
     else this.chase(p, dt, now, hero);
+  }
+
+  /** After whoever plays, through the doors, and close enough to hold on to them. Afterwards back to work. */
+  private hunt(p: Worker, dt: number, hero: Point | null) {
+    const { duty } = p;
+    [duty.hunts, duty.again, duty.away] = [Math.max(0, duty.hunts - dt), duty.again - dt, true];
+    p.pose = "stand";
+    if (!hero || duty.hunts === 0) {
+      Object.assign(p, { path: [], v: 0 });
+      duty.hunts = 0;
+      return;
+    }
+    const [ha, hb] = [hero.a - p.a, hero.b - p.b];
+    const far = Math.hypot(ha, hb) || 1;
+    if (far < ARM * 0.8) {
+      p.v = 0;
+      facing(p, ha / far, hb / far, dt);
+      return;
+    }
+    if (duty.again <= 0 || p.path.length === 0) {
+      p.path = this.way(p, hero);
+      duty.again = 0.4;
+    }
+    const there = (q: Point | undefined) => q && Math.hypot(q.a - p.a, q.b - p.b) < 0.1;
+    while (p.path.length > 1 && there(p.path[0])) p.path.shift();
+    const next = p.path[0] ?? hero;
+    const [da, db] = [next.a - p.a, next.b - p.b];
+    const long = Math.hypot(da, db) || 1;
+    const move = Math.min(long, HUNTS * dt);
+    p.a += (da / long) * move;
+    p.b += (db / long) * move;
+    p.steps += move;
+    p.v = HUNTS;
+    facing(p, da / long, db / long, dt);
   }
 
   /** Hands in the air, and a long look at who walks into this room. Once for every time they do. */

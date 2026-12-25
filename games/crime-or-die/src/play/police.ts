@@ -1,0 +1,635 @@
+/**
+ * The police: who saw what, who calls them, how much they want somebody, where they look, and when somebody is caught. See
+ * docs/crime-or-die/police.md. How one patrol car drives and what its officers do is in `patrol.ts`. Only the device that
+ * runs the town thinks about this. No screen, and dice that always fall the same way.
+ */
+import { inBox, speedOf } from "../drive/car";
+import { hash, unit } from "../map/index";
+import { CREW, lookOf } from "../traffic/folk";
+import type { Walker } from "../traffic/people";
+import {
+  AGAIN_IS_WORSE,
+  ALL_ROUND,
+  ARM,
+  CALL,
+  CRIMES,
+  type Crime,
+  FORCES,
+  type Force,
+  FROM_CAR,
+  HOLD,
+  KNOWN,
+  MOST_HEAT,
+  ON_FOOT,
+  ONCE,
+  RUNS,
+  type Sight,
+  SLIPS,
+  type Strength,
+  UNSEEN,
+  WINDOW,
+  WORN,
+} from "./law";
+import { Patrol, type Place, TICK } from "./patrol";
+import { boxAhead } from "./shots";
+import { carOf, type Guest, type Loose, type Town } from "./town";
+
+type Spot = { x: number; y: number };
+/** A piece of the way somebody went, and its number. */
+interface Crumb extends Spot {
+  n: number;
+}
+/** What the police know about one player. */
+export interface File {
+  readonly who: Guest;
+  heat: number;
+  /** What else they did at heat 1. */
+  more: number;
+  seen: boolean;
+  /** Seconds that nobody saw them. */
+  hidden: number;
+  /** Where they were seen last, and how fast they went there. */
+  last: Spot & { h: number; vx: number; vy: number };
+  circle: (Spot & { r: number }) | null;
+  grip: number;
+  crumbs: Crumb[];
+  made: number;
+  /** The car they were seen in last. */
+  car: Loose | null;
+  /** When the next patrol car can leave for them. */
+  next: number;
+  /** When they did each thing last, and until when nobody calls for them again. */
+  did: Map<Crime, number>;
+  quiet: number;
+}
+/** Somebody on the street who wants to call. */
+interface Call extends Place {
+  w: Walker;
+  about: Guest;
+  heavy: boolean;
+  since: number;
+  /** Seconds they are on the phone already. */
+  t: number;
+}
+/** Where a call was about, and how many cars still have to go there. */
+interface Job {
+  place: Place;
+  left: number;
+  next: number;
+}
+/** Somebody of the police who can see something. */
+interface Eye extends Spot {
+  h: number;
+  dir: number;
+  sight: Sight;
+}
+
+/** Seconds between two patrol cars for the same player, and until somebody calls for the same one again. */
+const [NEXT, QUIET] = [4, 6];
+/** The most seconds that somebody waits for a quiet moment to call, and among how many of those who saw it they are. */
+const [HURRY, CLOSEST] = [14, 4];
+/** Metres from where a patrol car that drives by joins in, for somebody they chase and for a call. */
+const [JOINS, HEARS] = [130, 220];
+/** Two calls about spots this close to each other are one. */
+const SAME = 70;
+/** Metres from one piece of a trail to the next, and how many are kept. */
+const [PIECE, PIECES] = [2.5, 70];
+/** Whoever goes this many metres below the street cannot be seen from there. */
+const BELOW = 1.2;
+/** The most players in the back of one car. */
+const SEATS = 2;
+const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Who never calls: they see nothing, or are made of stone. */
+const NOT_THEM = new Set(["cane", "statue"]);
+
+export class Police {
+  strength: Strength = "off";
+  readonly units: Patrol[] = [];
+  private readonly files = new Map<Guest, File>();
+  private readonly calls: Call[] = [];
+  private readonly jobs: Job[] = [];
+  /** Cars they still look for, and until when. */
+  private readonly known = new Map<Loose, number>();
+  private thrown = 0;
+
+  constructor(readonly town: Town) {}
+
+  get now(): number {
+    return this.town.now;
+  }
+  private get force(): Force | null {
+    return this.strength === "off" ? null : FORCES[this.strength];
+  }
+  dice(): number {
+    return unit(hash(this.thrown++, 41, 7, 503));
+  }
+
+  /** What they know about somebody. */
+  fileOf(who: Guest): File {
+    let own = this.files.get(who);
+    if (!own) {
+      const { x, y, h } = who.hero;
+      const calm = { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 };
+      const trail = { crumbs: [], made: 0, last: { x, y, h, vx: 0, vy: 0 }, car: null };
+      own = { who, ...calm, ...trail, next: 0, quiet: 0, did: new Map() };
+      this.files.set(who, own);
+    }
+    return own;
+  }
+
+  // --- What somebody does wrong ---
+
+  /** Somebody did this, at this spot. `victim`: who it happened to, so somebody else has to call. */
+  crime(by: Guest | null, what: Crime, x: number, y: number, victim: Walker | null = null) {
+    // What happens in a shop stays there.
+    if (!this.force || !by || by.police || by.shop !== 0 || by.law?.cuffs) return;
+    const { heat, loud } = CRIMES[what];
+    const file = this.fileOf(by);
+    const { hero } = by;
+    const saw = this.eyes().some(
+      (e) => this.sees(e, hero, hero.h, loud) || this.sees(e, { x, y }, hero.h, loud),
+    );
+    if (!saw) {
+      this.witness(file, what, x, y, victim);
+      return;
+    }
+    const before = file.did.get(what) ?? Number.NEGATIVE_INFINITY;
+    file.did.set(what, this.now);
+    // A whole burst, or one person who is hit three times, is one thing.
+    if (this.now - before < ONCE && file.heat >= heat) return;
+    this.accuse(by, heat);
+  }
+  /** The police want somebody this much, or more than before. They know where they are. */
+  accuse(who: Guest, heat: number) {
+    const { force } = this;
+    if (!force || who.police || who.law?.cuffs) return;
+    const file = this.fileOf(who);
+    if (file.heat === 0) Object.assign(file, { more: 0, next: this.now + force.wait, crumbs: [] });
+    else if (heat <= file.heat) file.more++;
+    const worse = file.heat === 1 && file.more >= AGAIN_IS_WORSE ? 2 : 0;
+    file.heat = Math.min(MOST_HEAT, Math.max(file.heat, heat, worse));
+    this.spots(file);
+  }
+  /** Somebody hits an officer, shoots at their car or rams it. Nobody has to see that. */
+  provoked(by: Guest | null) {
+    if (!by || by.police) return;
+    const file = this.fileOf(by);
+    if (file.heat < 2) this.accuse(by, 2);
+  }
+  /** One step more, for who picks up what somebody the police want had on them (rows 119 and 143). */
+  handed(to: Guest) {
+    this.accuse(to, Math.min(MOST_HEAT, this.fileOf(to).heat + 1));
+  }
+  /**
+   * Somebody gets into this car. True when it was one of the police: whoever still sat in it gets out and goes after them,
+   * and does not run off.
+   */
+  stolen(car: Loose, by: Guest): boolean {
+    if (!this.force || !car.vehicle.name.startsWith("patrol")) return false;
+    // One that was stolen before is just a car.
+    if (car.by && !car.by.police) return false;
+    let own = this.units.find((u) => u.car === car);
+    if (!own && car.aboard.length > 0) {
+      own = new Patrol(this);
+      own.adopt(car);
+      this.units.push(own);
+    }
+    own?.leaveCar();
+    if (own) own.car = null;
+    Object.assign(car, { aboard: [], driven: false });
+    this.accuse(by, 2);
+    own?.chase(this.fileOf(by));
+    return true;
+  }
+  /** Another colour, so nobody knows it any more. */
+  forgets(car: Loose) {
+    this.known.delete(car);
+  }
+
+  // --- Seeing ---
+
+  /** Everybody of the police who can see something, also who only drives by. */
+  private eyes(): Eye[] {
+    const out: Eye[] = [];
+    for (const u of this.units) {
+      if (u.car && u.manned) {
+        const { x, y, h, dir } = u.car;
+        out.push({ x, y, h, dir, sight: FROM_CAR });
+      }
+      for (const w of u.onStreet) {
+        const dir = Math.atan2(w.dy, w.dx);
+        out.push({ x: w.x, y: w.y, h: w.low, dir, sight: ON_FOOT });
+      }
+    }
+    for (const b of this.town.flow.bodies) {
+      if (b.vehicle?.name !== "patrol") continue;
+      out.push({ x: b.x, y: b.y, h: b.h, dir: Math.atan2(b.dy, b.dx), sight: FROM_CAR });
+    }
+    return out;
+  }
+  private sees(e: Eye, at: Spot, h: number, loud = false): boolean {
+    const [dx, dy] = [at.x - e.x, at.y - e.y];
+    const far = Math.hypot(dx, dy);
+    if (far > e.sight.far || Math.abs(e.h - h) > 6) return false;
+    // Down in a storm channel only who is there too sees them, or who stands at its edge.
+    if (h < -BELOW && e.h > -BELOW && far > ALL_ROUND) return false;
+    if (far > ALL_ROUND && !loud) {
+      const ahead = (dx * Math.cos(e.dir) + dy * Math.sin(e.dir)) / far;
+      if (ahead < Math.cos(e.sight.wide)) return false;
+    }
+    return this.clear(e, at);
+  }
+  /** Whether no building stands between two spots. */
+  clear(a: Spot, b: Spot): boolean {
+    const { flow, stands } = this.town;
+    const far = between(a, b);
+    if (far < 1) return true;
+    const [c, s] = [(b.x - a.x) / far, (b.y - a.y) / far];
+    const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
+    const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    for (const house of flow.finder.housesIn(x0, y0, x1, y1)) {
+      for (const w of stands.wallsOf(house)) {
+        if (w.low || w.bar) continue;
+        const at = boxAhead(w, a.x, a.y, c, s);
+        if (at !== null && at < far - 0.2) return false;
+      }
+    }
+    return true;
+  }
+  /** They see somebody now. */
+  private spots(file: File) {
+    const { hero } = file.who;
+    const car = carOf(hero);
+    const [vx, vy] = car ? [car.vx, car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
+    Object.assign(file, { seen: true, hidden: 0, circle: null, car });
+    file.last = { x: hero.x, y: hero.y, h: hero.h, vx, vy };
+    const end = file.crumbs[file.crumbs.length - 1];
+    if (end && between(end, hero) < PIECE) return;
+    file.crumbs.push({ x: hero.x, y: hero.y, n: file.made++ });
+    if (file.crumbs.length > PIECES) file.crumbs.shift();
+  }
+  /**
+   * The next spot on the way somebody went, for who cannot see them now. `own` remembers which piece that is. Null: there
+   * is no trail here, or this was its end.
+   */
+  follow({ crumbs }: File, at: Spot, own: { crumb: number }, reach = 1.6): Spot | null {
+    let i = crumbs.findIndex((c) => c.n === own.crumb);
+    if (i < 0) {
+      let least = 40;
+      crumbs.forEach((c, k) => {
+        const far = between(c, at);
+        // Rather a later one: that is further on their way.
+        if (far <= least) [i, least] = [k, far];
+      });
+    }
+    if (i < 0) return null;
+    while (i < crumbs.length - 1 && between(crumbs[i] as Crumb, at) < reach) i++;
+    const next = crumbs[i] as Crumb;
+    own.crumb = next.n;
+    return i === crumbs.length - 1 && between(next, at) < reach ? null : next;
+  }
+
+  // --- Somebody calls ---
+
+  /** Somebody on the street saw it, and wants to call. Not everybody does. */
+  private witness(file: File, what: Crime, x: number, y: number, victim: Walker | null) {
+    const { force, now } = this;
+    const { call, heat } = CRIMES[what];
+    if (!force || call === 0 || now < file.quiet) return;
+    file.quiet = now + QUIET;
+    if (this.dice() >= force.calls || this.calls.some((c) => c.about === file.who)) return;
+    // Somebody is on their way there already.
+    if (this.jobs.some(({ place }) => between(place, { x, y }) < SAME)) return;
+    if (this.units.some((u) => u.place && between(u.place, { x, y }) < SAME)) return;
+    const able = this.town.flow.people.walkers.filter((w) => {
+      if (w === victim || w.duty || w.hurt || w.foe || NOT_THEM.has(w.kind.name)) return false;
+      if (["fly", "lie", "work", "fight", "call"].includes(w.state)) return false;
+      return Math.hypot(w.x - x, w.y - y) < call && this.clear(w, { x, y });
+    });
+    // One of those who stood close, so there is a chance to stop them.
+    const near = able.sort((p, q) => between(p, { x, y }) - between(q, { x, y })).slice(0, CLOSEST);
+    const w = near[Math.floor(this.dice() * near.length)];
+    if (w) this.calls.push({ w, about: file.who, heavy: heat > 1, x, y, since: now, t: 0 });
+  }
+  private phones() {
+    const { flow } = this.town;
+    const { people } = flow;
+    for (const c of [...this.calls]) {
+      const { w } = c;
+      const down = w.hurt || ["fly", "lie", "fight"].includes(w.state);
+      if (down || !people.walkers.includes(w) || this.now - c.since > HURRY) {
+        this.calls.splice(this.calls.indexOf(c), 1);
+        if (w.state === "call") people.hangUp(w);
+        continue;
+      }
+      if (w.state === "call") {
+        c.t += TICK;
+        if (c.t < CALL) continue;
+        this.calls.splice(this.calls.indexOf(c), 1);
+        people.hangUp(w);
+        this.reported(c, c.heavy);
+      } else if ((w.state === "walk" || w.state === "stand") && !w.dazed) {
+        // Whoever was scared in between begins again.
+        c.t = 0;
+        people.phones(w, c.about.hero);
+      }
+    }
+  }
+  /** Somebody told the police that something happened there. They send a car to look around (row 324). */
+  reported({ x, y }: Place, heavy: boolean) {
+    if (!this.force) return;
+    const left = this.force.sent + (heavy ? 1 : 0);
+    this.jobs.push({ place: { x, y }, left, next: this.now + this.force.wait });
+  }
+
+  // --- Every look, ten times a second ---
+
+  tick() {
+    const { town, force } = this;
+    const { guests } = town;
+    for (const who of this.files.keys()) if (!guests.includes(who)) this.files.delete(who);
+    for (const who of this.raids.keys()) if (!guests.includes(who)) this.raids.delete(who);
+    for (const u of this.units) {
+      for (const who of [...u.prisoners]) if (!guests.includes(who)) u.loses(who);
+    }
+    if (!force) {
+      this.rest();
+      return;
+    }
+    const eyes = this.eyes();
+    for (const who of guests) this.search(this.fileOf(who), eyes);
+    this.phones();
+    for (const who of guests) this.holds(this.fileOf(who));
+    this.follows();
+    this.sends(force);
+    for (const u of [...this.units]) {
+      u.tick();
+      if (u.gone) this.units.splice(this.units.indexOf(u), 1);
+    }
+    for (const [car, until] of this.known) {
+      if (until < this.now || !town.loose.includes(car)) this.known.delete(car);
+    }
+    for (const who of guests) this.tells(who);
+  }
+  /** Nobody is wanted any more, and whoever is on the street goes home. */
+  private rest() {
+    if (this.files.size === 0 && this.units.length === 0) return;
+    for (const u of this.units) {
+      for (const who of u.prisoners.splice(0)) who.freed?.();
+      u.leaveCar();
+      u.dismiss();
+      if (u.car) u.car.by = null;
+    }
+    for (const c of this.calls) if (c.w.state === "call") this.town.flow.people.hangUp(c.w);
+    this.units.length = 0;
+    this.calls.length = 0;
+    this.jobs.length = 0;
+    this.known.clear();
+    this.raids.clear();
+    this.files.clear();
+    for (const who of this.town.guests) this.tells(who);
+  }
+
+  /** Whether they see somebody, and where they look when they do not. */
+  private search(file: File, eyes: readonly Eye[]) {
+    const { who } = file;
+    const { hero } = who;
+    if (who.law?.cuffs) return;
+    // Somebody in an ambulance is nobody's business any more.
+    if (who.gone) {
+      if (file.heat > 0) this.clears(file);
+      return;
+    }
+    const seen = !who.away && eyes.some((e) => this.sees(e, hero, hero.h));
+    if (file.heat === 0) {
+      const car = hero.car;
+      // They still know this car.
+      if (seen && car && this.known.has(car)) this.accuse(who, 1);
+      return;
+    }
+    if (seen) {
+      this.spots(file);
+      return;
+    }
+    file.seen = false;
+    file.hidden += TICK;
+    if (file.hidden < UNSEEN) return;
+    if (!file.circle) {
+      const { x, y, vx, vy } = file.last;
+      const r = (this.force as Force).circle[Math.min(1, file.heat - 1)] as number;
+      file.circle = { x: x + vx, y: y + vy, r };
+    }
+    // On a train nothing changes. Where they come out of the ground it counts again.
+    const rides = who.away && who.shop === 0;
+    if (!rides && between(file.circle, hero) > file.circle.r) this.lost(file);
+  }
+  /** They are out of the circle, and nobody saw it (row 58). */
+  private lost(file: File) {
+    if (file.car) this.known.set(file.car, this.now + KNOWN);
+    this.clears(file);
+  }
+  private clears(file: File) {
+    Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 });
+    Object.assign(file, { crumbs: [], car: null });
+  }
+  /** Nobody wants them any more: they were in the hospital, or a new day began. */
+  forgives(who: Guest) {
+    this.clears(this.fileOf(who));
+    for (const u of [...this.units]) if (u.prisoners.includes(who)) u.loses(who);
+  }
+
+  // --- The arrest ---
+
+  /** Whether an officer has somebody, a bit more or a bit less than a moment ago. */
+  private holds(file: File) {
+    const { who, heat } = file;
+    const { hero } = who;
+    if (heat === 0 || who.away || who.gone || who.law?.cuffs) {
+      file.grip = 0;
+      return;
+    }
+    const car = carOf(hero);
+    const level = (w: Walker) => Math.abs(w.low - hero.h) < 1.5;
+    const officers = this.units.flatMap((u) => u.onStreet).filter(level);
+    if (car) {
+      const by = officers.some((w) => inBox(car, w.x, w.y, WINDOW));
+      file.grip += by && speedOf(car) < 1 ? TICK / HOLD.sits : -TICK;
+    } else {
+      const by = !hero.swims && officers.some((w) => between(w, hero) < ARM);
+      const long = hero.down > 0 ? HOLD.lies : HOLD.stands / (hero.v > RUNS ? SLIPS : 1);
+      file.grip += by ? TICK / long : -TICK / 0.7;
+    }
+    file.grip = Math.max(0, file.grip);
+    if (file.grip >= 1) this.arrests(file);
+  }
+  private arrests(file: File) {
+    const { who } = file;
+    this.clears(file);
+    // Alone there is nobody to wait for (row 34).
+    const car = carOf(who.hero) ?? who.hero;
+    const [own] = this.units
+      .filter((u) => u.car && u.car.damage < WORN && u.prisoners.length < SEATS)
+      .filter((u) => between(u.spot, car) < 60)
+      .sort((a, b) => between(a.spot, car) - between(b.spot, car));
+    if (this.town.guests.length < 2 || !own || !who.cuffed) {
+      this.jails(who);
+      return;
+    }
+    own.takes(who);
+  }
+  /** They are at the station. */
+  jails(who: Guest) {
+    this.forgives(who);
+    who.jailed?.();
+  }
+  /** Somebody stopped the car they sat in. */
+  frees(who: Guest) {
+    who.freed?.();
+    const file = this.fileOf(who);
+    this.accuse(who, 1);
+    file.seen = false;
+  }
+
+  // --- Who goes where ---
+
+  private sends(force: Force) {
+    const { now, units } = this;
+    const wanted = [...this.files.values()]
+      .filter((f) => f.heat > 0)
+      .sort((a, b) => b.heat - a.heat);
+    for (const file of wanted) {
+      const own = units.filter((u) => u.file === file).length;
+      const want = force.cars[Math.min(1, file.heat - 1)] as number;
+      if (own >= want) continue;
+      const close = this.joins(file.last, JOINS);
+      if (close) {
+        close.chase(file);
+        continue;
+      }
+      if (now < file.next || units.length >= force.most) continue;
+      file.next = now + NEXT;
+      this.dispatch(file.last)?.chase(file);
+    }
+    for (const job of [...this.jobs]) {
+      if (now < job.next) continue;
+      job.next = now + NEXT;
+      const { place } = job;
+      const more = () => (units.length < force.most ? this.dispatch(place) : null);
+      const unit = this.joins(place, HEARS) ?? more();
+      if (!unit) continue;
+      unit.look(place);
+      job.left--;
+      if (job.left <= 0) this.jobs.splice(this.jobs.indexOf(job), 1);
+    }
+  }
+  /** One that is close by and has nothing better to do: of theirs, or out of the traffic. */
+  private joins(to: Spot, far: number): Patrol | null {
+    const [own] = this.units
+      .filter((u) => u.free && !u.gone && between(u.spot, to) < far)
+      .sort((a, b) => between(a.spot, to) - between(b.spot, to));
+    if (own) return own;
+    const { flow } = this.town;
+    const [body] = flow.bodies
+      .filter((b) => b.vehicle?.name === "patrol" && b.stop === null && between(b, to) < far)
+      .sort((a, b) => between(a, to) - between(b, to));
+    const car = body && this.town.outOfTraffic(body);
+    if (!car) return null;
+    const unit = new Patrol(this);
+    unit.adopt(car);
+    this.units.push(unit);
+    return unit;
+  }
+  /** One from out of sight. Null: there is no way there now. */
+  private dispatch({ x, y }: Spot): Patrol | null {
+    const { flow } = this.town;
+    const route = flow.rescue.routeTo(x, y);
+    if (!route) return null;
+    const unit = new Patrol(this);
+    unit.body = flow.dispatch("patrol", route);
+    this.units.push(unit);
+    return unit;
+  }
+  /** Who did something in a station, by which door they left it, and when somebody comes out after them. */
+  private readonly raids = new Map<Guest, { door: Spot; at: number } | null>();
+  /** An officer in a station saw what they did in there (row 322). */
+  raided(who: Guest, heat: number) {
+    this.accuse(who, heat);
+    if (who.shop !== 0) this.raids.set(who, null);
+  }
+  private follows() {
+    for (const [who, left] of this.raids) {
+      const { x, y } = who.hero;
+      if (this.fileOf(who).heat === 0) this.raids.delete(who);
+      else if (!left && who.shop === 0) this.raids.set(who, { door: { x, y }, at: this.now + 1.2 });
+      else if (left && this.now >= left.at) {
+        this.raids.delete(who);
+        this.comeOut(who, left.door);
+      }
+    }
+  }
+  /** Two officers come out of that door. */
+  private comeOut(who: Guest, door: Spot) {
+    const { people } = this.town.flow;
+    const unit = new Patrol(this);
+    for (const k of [0, 1]) {
+      const look = lookOf(CREW.officer, hash(this.thrown++, k, 3, 77));
+      const w = people.join(door.x + (k - 0.5) * 1.2, door.y, look);
+      if (!w) continue;
+      Object.assign(w, { state: "work", duty: true });
+      unit.enlist(look, w);
+    }
+    if (unit.officers.length === 0) return;
+    unit.chase(this.fileOf(who));
+    this.units.push(unit);
+  }
+
+  // --- For the others ---
+
+  /** Whether an officer drives this car now, so nobody else moves it or gets in. */
+  has(car: Loose): boolean {
+    return this.units.some((u) => u.car === car && u.manned);
+  }
+  /** Any car of theirs, also while they are out of it. */
+  owns(car: Loose): boolean {
+    return this.units.some((u) => u.car === car);
+  }
+  unitOf(car: Loose): Patrol | null {
+    return this.units.find((u) => u.car === car) ?? null;
+  }
+  /** Whether nobody who plays is within so many metres. */
+  alone(at: Spot, far: number): boolean {
+    return (this.town.closest(at.x, at.y)?.far ?? Number.POSITIVE_INFINITY) > far;
+  }
+  private stations: (Spot & { island: number })[] | null = null;
+  /** The closest station. */
+  stationNear(at: Spot): Spot | null {
+    this.stations ??= this.town.flow.city.islands.flatMap(({ places }, island) =>
+      places.flatMap((p) => (p.kind === "police" ? [{ x: p.x, y: p.y, island }] : [])),
+    );
+    const [near] = [...this.stations].sort((a, b) => between(a, at) - between(b, at));
+    return near ?? null;
+  }
+
+  /** Writes down what somebody knows about all this. */
+  private tells(who: Guest) {
+    const { law } = who;
+    if (!law) return;
+    const file = this.files.get(who);
+    const car = carOf(who.hero);
+    // A car is wanted as much as whoever in it has the most (row 100).
+    const along = car ? this.town.guests.filter((g) => carOf(g.hero) === car) : [who];
+    const files = along.flatMap((g) => this.files.get(g) ?? []);
+    const most = files.reduce((a, b) => (b.heat > a.heat ? b : a), file ?? (files[0] as File));
+    const call = this.calls.find((c) => c.about === who && c.w.state === "call");
+    const until = car && this.known.get(car);
+    Object.assign(law, {
+      heat: most?.heat ?? 0,
+      seen: most?.seen ?? false,
+      circle: most?.circle ?? null,
+      grip: Math.min(1, file?.grip ?? 0),
+      caller: call ? { x: call.w.x, y: call.w.y, left: Math.max(0, CALL - call.t) } : null,
+      known: until ? Math.max(0, until - this.now) : 0,
+      cuffs: this.units.some((u) => u.prisoners.includes(who)),
+    });
+  }
+}

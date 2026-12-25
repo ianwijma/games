@@ -101,9 +101,10 @@ export class Health {
   drop(left = HELP_WINDOW) {
     Object.assign(this, { health: 0, condition: "down", left });
   }
-  /** Nobody came, or they did not want to wait. */
-  leave() {
-    Object.assign(this, { health: 0, condition: "gone", left: HOSPITAL });
+  /** Nobody came, or they did not want to wait. `well`: nothing is wrong with them, they were caught. */
+  leave(well = false) {
+    const health = well ? this.health : 0;
+    Object.assign(this, { health, condition: "gone", left: HOSPITAL });
   }
   /** Somebody helped them up. */
   rise() {

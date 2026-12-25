@@ -39,6 +39,8 @@ export interface Drop {
   from: string;
   /** The shop it lies in, or 0. */
   shop: number;
+  /** The police were after whoever had it (row 143). */
+  hot?: boolean;
 }
 
 /** How often each of them lies somewhere, compared with the others. */
@@ -90,8 +92,8 @@ export class Supplies {
   }
 
   /** Something falls on the ground. */
-  drop(what: Find, x: number, y: number, h: number, much = 0, shop = 0) {
-    this.all.push({ id: this.number(), what, x, y, h, much, from: "", shop });
+  drop(what: Find, x: number, y: number, h: number, much = 0, shop = 0, hot = false) {
+    this.all.push({ id: this.number(), what, x, y, h, much, from: "", shop, hot });
     const own = this.all.filter((d) => d.from === "");
     if (own.length > MOST_DROPPED) this.remove(own[0] as Drop);
   }
@@ -167,6 +169,7 @@ export class Supplies {
       const who = town.guests.find((g) => this.reaches(g, d) && g.takes(d));
       if (!who) continue;
       this.remove(d);
+      if (d.hot) town.police.handed(who);
       if (d.from !== "") this.taken.set(d.from, town.now + AGAIN);
       if (d.much > 0) town.earn(who, d.much, d.x, d.y, d.what === "cash");
     }
