@@ -93,6 +93,8 @@ interface Officer {
   shot: number;
   warned: boolean;
 }
+/** Everything that the police drive. */
+export type PatrolName = "patrol" | "patrol-van" | "patrol-riot";
 /** Somewhere to look around, because somebody called. */
 export interface Place {
   x: number;
@@ -179,6 +181,14 @@ export class Patrol {
   /** Where it is, for who has to know which one is close. */
   get spot(): Spot {
     return this.body ?? this.car ?? this.officers.find((o) => o.w)?.w ?? { x: 1e9, y: 0 };
+  }
+  /** What they drive, or came in. */
+  get name(): PatrolName {
+    return (this.body?.vehicle ?? this.car?.vehicle)?.name as PatrolName;
+  }
+  /** A riot truck: it goes on ramming, without waiting for its turn. */
+  get riot(): boolean {
+    return this.car?.vehicle.name === "patrol-riot";
   }
   /** Lights on: they are on their way to something. */
   get siren(): boolean {

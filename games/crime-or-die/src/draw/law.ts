@@ -3,6 +3,7 @@
  * road, and what those do to a car.
  */
 import type { Strip } from "../play/blocks";
+import { type Flying, LIGHT } from "../play/chopper";
 import type { Loose } from "../play/town";
 import type { World } from "../play/world";
 import type { Life } from "./life";
@@ -96,6 +97,81 @@ export function drawRims(s: Solids, { x, y, dir, h, vx, vy, long, wide }: Loose,
   }
 }
 
+const [HULL, PANE, WHITE, PALE]: [Colour, Colour, Colour, Colour] = [
+  [36, 46, 92],
+  [128, 186, 222],
+  [236, 240, 250],
+  [255, 250, 214],
+];
+/** The light of their helicopter on the street: a ring that turns, and yellow with marks to the middle when it has somebody. */
+function drawLight(life: Life, { lx, ly, sees }: Flying, clock: number) {
+  const parts = 30;
+  const s = life.solids;
+  for (let k = 0; k < parts; k++) {
+    // Every third one is left out, so you see it turn.
+    if (k % 3 === 2) continue;
+    const angle = (k / parts) * Math.PI * 2 + clock * (sees ? 0.9 : 0.35);
+    const [c, d] = [Math.cos(angle), Math.sin(angle)];
+    const o = s.at(lx + c * LIGHT, ly + d * LIGHT, -d, c);
+    o.box([-0.62, 0.62], [-0.09, 0.09], [0.02, 0.05], sees ? AMBER : WHITE, PATTERN.light);
+    if (sees && k % 6 === 0) {
+      o.box([-0.07, 0.07], [0.1, 1.2], [0.02, 0.05], AMBER, PATTERN.light);
+    }
+  }
+  // Not brighter than this, or whoever stands in the middle does not see themselves any more.
+  life.glow(lx, ly, LIGHT * 3, [...PALE, sees ? 105 : 80]);
+}
+/** Their helicopter. It hangs over everything, so it is drawn over everything. */
+export function drawChopper(life: Life, air: Flying, clock: number) {
+  const { x, y, h, dir, whole, falls } = air;
+  if (!falls) drawLight(life, air, clock);
+  const [c, d] = [Math.cos(dir), Math.sin(dir)];
+  // Its shadow on the street, a bit beside it.
+  const g = life.solids.at(x + h * 0.4, y + h * 0.4, c, d);
+  g.box([-1.2, 1.7], [-0.7, 0.7], [0.03, 0.05], RUBBER);
+  g.box([-4.6, -1.2], [-0.16, 0.16], [0.03, 0.05], RUBBER);
+  const o = life.above.at(x, y, c, d, h);
+  for (const b of [-0.85, 0.85]) o.box([-1.2, 1.5], [b - 0.07, b + 0.07], [0, 0.12], STEEL);
+  o.box([-1.3, 1.1], [-0.75, 0.75], [0.35, 1.75], HULL);
+  o.box([1.1, 1.9], [-0.62, 0.62], [0.4, 1.4], PANE);
+  o.box([0.5, 1.15], [-0.66, 0.66], [1.4, 1.8], PANE);
+  o.box([-0.7, 0.2], [-0.76, 0.76], [1.0, 1.77], WHITE);
+  o.box([-4.7, -1.3], [-0.2, 0.2], [1.0, 1.4], HULL);
+  o.box([-4.9, -4.3], [-0.08, 0.08], [1.0, 2.2], WHITE);
+  o.box([-4.7, -4.3], [-0.75, 0.75], [1.35, 1.45], WHITE);
+  // Red and blue below it, in turn.
+  const red = Math.sin(clock * 11) > 0;
+  o.box([-0.4, 0.1], [-0.76, -0.2], [1.78, 1.86], red ? RED : [70, 26, 34], PATTERN.light);
+  o.box([-0.4, 0.1], [0.2, 0.76], [1.78, 1.86], red ? [28, 40, 84] : BLUE, PATTERN.light);
+  o.round(-0.2, 0, 0.2, [1.78, 2.15], RUBBER);
+  // Two blades over the cabin, and a small one at the tail.
+  const turn = clock * (falls ? 9 : 26);
+  for (const more of [0, Math.PI / 2]) {
+    const [a, b] = [Math.cos(turn + more) * 3.9, Math.sin(turn + more) * 3.9];
+    o.beam([-0.2 - a, -b, 2.2], [-0.2 + a, b, 2.2], 0.16, RUBBER);
+  }
+  const [a, z] = [Math.cos(turn * 1.7) * 0.7, Math.sin(turn * 1.7) * 0.7];
+  o.beam([-4.6 - a, 0.24, 1.6 - z], [-4.6 + a, 0.24, 1.6 + z], 0.08, STEEL);
+  if (whole > 0.65 && !falls) return;
+  // It smokes, more and more, and burns on its way down.
+  for (let k = 0; k < (falls ? 9 : 5); k++) {
+    const t = (clock * 1.1 + k / 5) % 1;
+    const wide = 0.25 + t * 0.7;
+    const back = 1 + t * 3.4;
+    const grey = falls ? 46 : 96;
+    const paint: Colour = falls && t < 0.3 ? [255, 160, 50] : [grey, grey, grey + 6];
+    const off = Math.sin(k * 7.3) * 0.5;
+    const spot = life.above.at(x - c * back - d * off, y - d * back + c * off, c, d, h);
+    spot.box(
+      [-wide, wide],
+      [-wide, wide],
+      [1.6 + t * 1.4, 1.6 + t * 1.4 + wide],
+      paint,
+      falls && t < 0.3 ? PATTERN.light : PATTERN.plain,
+    );
+  }
+}
+
 /** The bridges they closed, wherever those are: whoever flees wants to know before they get there. */
 export const shutMarks = ({ town }: World): Mark[] =>
   town.closed.map(({ x, y }) => ({ x, y, colour: [232, 62, 58], kind: "shut" }));
@@ -105,7 +181,10 @@ export function lawMarks({ town, flow, loose }: World): Mark[] {
   const at = (o: { x: number; y: number }): Mark => ({ x: o.x, y: o.y, colour: LAW, kind: "law" });
   return [
     ...loose.filter((c) => town.hasSiren(c)).map(at),
-    ...flow.bodies.filter((b) => b.vehicle?.name === "patrol" && b.stop !== null).map(at),
+    ...flow.bodies
+      .filter((b) => b.vehicle?.name.startsWith("patrol") && b.stop !== null)
+      .map((b) => at(b)),
+    ...(town.flying ? [at(town.flying)] : []),
     ...flow.people.walkers
       .filter((w) => w.kind.name === "officer" && (w.state === "work" || w.state === "fight"))
       .map((w) => at(w)),
