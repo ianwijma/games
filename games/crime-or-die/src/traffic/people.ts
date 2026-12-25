@@ -69,7 +69,9 @@ export type State =
   /** Somebody hurt them, and they go after who did it. */
   | "fight"
   /** On duty: somebody else moves them. */
-  | "work";
+  | "work"
+  /** Stands still and calls the police. Who keeps count of that is `play/police.ts`. */
+  | "call";
 
 /** Whoever somebody on the street is angry at. */
 export interface Foe {
@@ -84,6 +86,8 @@ export interface Foe {
 const ON_ROAD = new Set<State>(["cross", "back", "flee", "lie", "work", "fight"]);
 
 const OFF_KERB = new Set<State>(["fly", "lie", "flee", "back", "work", "fight"]);
+/** Whoever is in one of these does not go home yet. */
+const BUSY = new Set<State>(["work", "call"]);
 /** Metres per second somebody comes after you, and metres from where they give up. */
 const [CHASES, LOSES] = [3.7, 17];
 
@@ -147,6 +151,8 @@ export class Walker implements Mover {
   /** How far below the street they are, as less than zero: in a storm drain. */
   low = 0;
   phoning = false;
+  /** An officer at work: nothing makes them run off, and when they get up they go on. */
+  duty = false;
   /** Hangs about in an alley, or works somewhere. */
   hangs = false;
   /** Where they belong and look, and the spot close by they walk to now. `roams`: they walk about there. */
@@ -249,7 +255,10 @@ export class People {
   /** Somebody looks at another part of the city now. */
   look() {
     if (this.flow.walkers <= 0) {
-      if (this.walkers.length > 0 || this.due.size > 0) this.clear();
+      // A city without people still has police.
+      const duty = this.walkers.filter((w) => w.duty);
+      if (this.walkers.length > duty.length || this.due.size > 0) this.clear();
+      this.walkers = duty;
       return;
     }
     const { finder, view } = this.flow;
@@ -490,6 +499,18 @@ export class People {
     w.left = seconds;
     [w.dx, w.dy, w.vx, w.vy] = [dx, dy, dx * fast, dy * fast];
   }
+  /** Stands still with a phone and looks at who it is about, until `hangUp`. */
+  phones(w: Walker, about: { x: number; y: number }) {
+    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
+    const [dx, dy] = [about.x - w.x, about.y - w.y];
+    const far = Math.hypot(dx, dy) || 1;
+    Object.assign(w, { crossing: null, zebra: null, state: "call", v: 0 });
+    [w.dx, w.dy] = [dx / far, dy / far];
+  }
+  /** On with their day. */
+  hangUp(w: Walker) {
+    this.calm(w);
+  }
   leave(w: Walker) {
     this.drop(w);
     this.walkers = this.walkers.filter((o) => o !== w);
@@ -509,9 +530,9 @@ export class People {
 
   step() {
     this.ticks++;
-    if (this.flow.walkers <= 0) return;
-    if (this.ticks % 20 === 0) this.refill();
-    this.dodge();
+    const empty = this.flow.walkers <= 0;
+    if (!empty && this.ticks % 20 === 0) this.refill();
+    if (!empty) this.dodge();
     for (const w of this.walkers) this.move(w);
   }
 
@@ -523,7 +544,7 @@ export class People {
       let spare = this.walkers.length - this.expected() * this.thin * 1.15 - 8;
       this.walkers = this.walkers.filter((w) => {
         const stays =
-          w.leader || w.hurt || w.hangs || w.state === "work" || within(view, w.x, w.y, 4);
+          w.leader || w.hurt || w.hangs || BUSY.has(w.state) || within(view, w.x, w.y, 4);
         if (spare <= 0 || stays || w.kind.group > 1) return true;
         spare--;
         this.drop(w);
@@ -560,11 +581,18 @@ export class People {
       case "lie":
         w.left -= TICK;
         if (w.hurt || w.left > 0) return;
+        if (w.duty) {
+          Object.assign(w, { state: "work", foe: null, z: 0, v: 0 });
+          return;
+        }
         // Up again, and whoever did it is still there.
         if (w.foe && this.reacts(w)) return;
         w.phoning = w.look.dice < 0.25;
         return this.calm(w);
       case "work":
+        return;
+      case "call":
+        w.v = 0;
         return;
       case "fight":
         return this.fight(w);
@@ -581,6 +609,10 @@ export class People {
         if (w.left > 0) return;
         if (w.dazed) {
           w.dazed = false;
+          if (w.duty) {
+            [w.state, w.foe] = ["work", null];
+            return;
+          }
           // They looked at who hit them. What now depends on who they are.
           if (!w.foe || !this.reacts(w)) this.scare(w, -w.dx, -w.dy, 1);
           return;
@@ -945,7 +977,7 @@ export class People {
   /** Something bad happens here: whoever is close runs away, further off they look. */
   alarm(x: number, y: number, far: number) {
     for (const w of this.walkers) {
-      if (w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
+      if (w.duty || w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
       const [dx, dy] = [w.x - x, w.y - y];
       const d = Math.hypot(dx, dy);
       // A medic goes on with their work, until it is right beside them. When it is quiet they come back for it.

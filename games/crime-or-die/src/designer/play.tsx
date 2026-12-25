@@ -15,6 +15,7 @@ import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import { armOf, type Gear } from "../play/arms";
+import { noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
 import { carOf } from "../play/town";
@@ -23,8 +24,10 @@ import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
 import { CityMap } from "./citymap";
 import { HitButton, type Strike } from "./hit";
+import { Cuffed, edgeOf, LawLine, type LawSeen } from "./law";
 import { Navigate, useGuide } from "./navigate";
 import { APP_ICONS, type App, Phone } from "./phone";
+import { Ears } from "./sound";
 import { clockOf, type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
 import { Down, HealthBar, Hurt, InBed, type Vitals, vitalsOf } from "./vitals";
@@ -59,8 +62,8 @@ type Opened = "apps" | "map" | "navigate" | "transit";
 const OPENS: Partial<Record<string, Opened>> = {
   ...{ Tab: "apps", KeyM: "map", KeyN: "navigate", KeyT: "transit" },
 };
-/** Milliseconds they go on looking at the mouse after a blow. */
-const LOOKS = 500;
+/** Milliseconds they go on looking at the mouse after a blow, and that it says they lost the police. */
+const [LOOKS, LOST] = [500, 2600];
 /** Pixels: nothing happens below the first, and the second is as far as it goes. */
 const [DEAD, FULL] = [8, 62];
 
@@ -103,7 +106,7 @@ interface Seen {
   /** What they can hand to the teller they stand at, and whether a door was just kept shut for them. */
   teller: number | null;
   unwanted: boolean;
-  heat: number;
+  law: LawSeen;
   /** The tram or train they are in, and where it stops next. */
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
   station: boolean;
@@ -163,6 +166,8 @@ function rideOf(world: World, view: CityView): Seen["ride"] {
   return { title: now.title, next: stops[0] ? `Next: ${stops[0].name}` : "", stops };
 }
 
+/** Nobody is after them. */
+const CALM = noLaw();
 /** No apps of its own. One list, or the phone would be drawn again every time. */
 const NONE: readonly App[] = [];
 
@@ -191,6 +196,7 @@ export function Play({
   const busy = useRef(false);
   busy.current = phone !== null;
   const putAway = useCallback(() => setPhone(null), []);
+  const whole = useRef<HTMLElement>(null);
   const stick = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLElement>(null);
   const touch = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
@@ -256,7 +262,29 @@ export function Play({
       };
     };
     const post = new Signpost();
+    const ears = new Ears();
+    const wake = () => ears.wake();
+    for (const e of ["pointerup", "keydown"]) window.addEventListener(e, wake);
+    /** How much the police wanted them a moment ago, and when they lost them. */
+    let [wanted, lostAt] = [0, Number.NEGATIVE_INFINITY];
+    const lawOf = ({ law, arrested, hero, gone, inside, grab }: World): LawSeen => {
+      const now = performance.now();
+      const free = !law.cuffs && !arrested && !gone;
+      if (wanted > 0 && law.heat === 0 && free && !inside) lostAt = now;
+      wanted = free ? law.heat : 0;
+      const lost = now - lostAt < LOST;
+      const area = whole.current?.getBoundingClientRect();
+      const { caller } = law;
+      const edge =
+        caller && area
+          ? edgeOf(view.toScreen(caller.x, caller.y), [area.width, area.height])
+          : null;
+      // In a station their own page knows who holds on to them.
+      const grip = Math.max(law.grip, grab);
+      return { ...law, grip, drives: carOf(hero) !== null, lost, arrested, edge };
+    };
     const timer = setInterval(() => {
+      ears.listen(world);
       const { rides, swims } = world.hero;
       const car = carOf(world.hero);
       // Who gets out with the button still down does not come back with it held.
@@ -290,7 +318,7 @@ export function Play({
         sale: sale && { label: sale.label, open: sale.price !== null },
         teller: world.teller(),
         unwanted: world.unwanted,
-        heat: world.heat,
+        law: lawOf(world),
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
         vitals: vitalsOf(world),
@@ -364,6 +392,8 @@ export function Play({
       // At night this is not on the screen. Nobody walks on through it with a key that was still down.
       away();
       clearInterval(timer);
+      ears.close();
+      for (const e of ["pointerup", "keydown"]) window.removeEventListener(e, wake);
       window.removeEventListener("wheel", wheel);
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
@@ -374,7 +404,6 @@ export function Play({
 
   // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
   // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs.
-  const whole = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = whole.current;
     if (!el) return;
@@ -543,7 +572,7 @@ export function Play({
           squares={squares}
           cash={seen?.score ?? 0}
           day={seen?.day ?? null}
-          heat={seen?.heat ?? 0}
+          law={seen?.law ?? CALM}
           hour={seen?.hour ?? view.sky.hour}
           health={vitals && <HealthBar v={vitals} />}
           line={lineOf(seen, fingers)}
@@ -564,6 +593,8 @@ export function Play({
           close={putAway}
         />
       )}
+      {seen && <LawLine law={seen.law} />}
+      {seen && <Cuffed law={seen.law} keys={!fingers} yields={() => world?.giveUp()} />}
       {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}
       {vitals && (
         <InBed
@@ -699,7 +730,7 @@ export function Play({
             {!fingers && <kbd>Q</kbd>} Take the wheel
           </button>
         )}
-        {(inCar || seen?.near) && (
+        {(inCar || seen?.near) && !seen?.law.cuffs && (
           <button type="button" onClick={() => world?.use()}>
             {!fingers && !seen?.choices.length && <kbd>E</kbd>}{" "}
             {inCar ? "Get out" : `${seen?.friend ? "Ride along in" : "Steal"} ${seen?.near}`}

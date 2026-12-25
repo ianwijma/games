@@ -425,8 +425,10 @@ export class Fight {
   /** Whoever hears it runs. In a shop only those who are in there. */
   private bang() {
     const { town, inside, hero } = this.me;
-    if (inside) inside.panic(inside.toRoom(hero.x, hero.y));
-    else town.bang(hero.x, hero.y);
+    if (inside) {
+      inside.panic(inside.toRoom(hero.x, hero.y));
+      this.me.offends(inside, null, true);
+    } else town.bang(hero.x, hero.y, this.me);
   }
 
   /** A rocket or a bottle leaves their hands. */

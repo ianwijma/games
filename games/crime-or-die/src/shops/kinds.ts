@@ -4,6 +4,7 @@
  * things. The names and the ideas are in docs/crime-or-die/research/31-shops-and-interiors.md.
  */
 import type { ZoneName } from "../map/index";
+import { RESPRAY } from "../play/law";
 import { BACK } from "./back";
 import type { CasinoFloor } from "./casino";
 import { CHAINS } from "./chains";
@@ -311,6 +312,8 @@ export type Effect =
   | "clothes"
   | "shoes"
   | "repair"
+  // Another colour for the car they drove last, so the police do not know it any more.
+  | "paint"
   | "bag"
   | "coffee"
   | "room"
@@ -1732,7 +1735,12 @@ const OWN: ShopKind[] = [
       { thing: "shelf", rule: "rows", aisle: 1.5, fill: 0.8, tone: 3 },
       { thing: "crates", rule: "back", count: [2, 5] },
     ],
-    goods: [item("Repair kit", 70, "repair"), item("Hubcap", 25), item("Fluffy dice", 12)],
+    goods: [
+      item("Repair kit", 70, "repair"),
+      item("Respray", RESPRAY, "paint"),
+      item("Hubcap", 25),
+      item("Fluffy dice", 12),
+    ],
   },
   {
     id: "barber",

@@ -61,6 +61,7 @@ import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import type { Law } from "./law";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
 import {
@@ -73,6 +74,7 @@ import {
   Stands,
   type Wall,
 } from "./nearby";
+import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
 import { Shells } from "./shells";
 import { type Muzzle, trace } from "./shots";
@@ -201,6 +203,22 @@ export interface Guest {
   earned(much: number, found?: boolean): void;
   /** They walk over something. True when they can use it, and then it is theirs. */
   takes(drop: Drop): boolean;
+  /** An officer, and nobody who plays. */
+  readonly police?: true;
+  /** What they know about the police. The town writes it down. */
+  readonly law?: Law;
+  /** On the way to the hospital or to a cell, so nobody can do anything to them. */
+  readonly gone?: boolean;
+  /** In the back of a patrol car they do not want to wait until it is at the station. */
+  readonly givesIn?: boolean;
+  /** They hit number so much of the people in there. */
+  offends?(inside: Inside, person: number): void;
+  /** They are caught, and go in the back of this car. */
+  cuffed?(car: Loose): void;
+  /** Somebody stopped that car, so they are free again. */
+  freed?(): void;
+  /** They are at the station, with nothing left in their pockets. */
+  jailed?(): void;
 }
 
 /** Something that burns: a tree, or what is left of a car. */
@@ -302,6 +320,8 @@ export class Town {
   readonly shells = new Shells(this);
   /** The arms and legs of who was thrown over, on a page that somebody looks at. */
   readonly dolls = new Dolls(this);
+  /** Off, until whoever runs this town says how strong they are. */
+  readonly police = new Police(this);
   readonly guests: Guest[] = [];
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
@@ -330,6 +350,7 @@ export class Town {
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
     flow.people.keepOut = (w) => this.keepOut(w);
+    flow.duty = () => this.police.tick();
   }
 
   // --- Who is here ---
@@ -348,6 +369,18 @@ export class Town {
   private nearTo(x: number, y: number): Nearby | null {
     return this.closest(x, y)?.guest.near ?? null;
   }
+  /** The same for the police. */
+  around(x: number, y: number): Nearby | null {
+    return this.nearTo(x, y);
+  }
+  /** The loose car that something in the traffic became. */
+  looseFrom(b: Body): Loose | null {
+    return this.known.get(this.refOf(b)) ?? null;
+  }
+  /** Whether somebody in the crowd is one of these loose cars. */
+  isCarOf(who: Body | Walker, ...cars: (Loose | null)[]): boolean {
+    return "loose" in who && who.loose !== null && cars.includes(who.loose as Loose);
+  }
   driverOf(car: Loose): Guest | null {
     return this.guests.find((g) => g.hero.car === car) ?? null;
   }
@@ -361,6 +394,8 @@ export class Town {
   }
   /** Whether one more player fits in it. */
   hasSeat(car: Loose): boolean {
+    // Nobody gets in with the police of their own free will.
+    if (this.police.has(car)) return false;
     return this.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
   }
   /** Whether other players sit in it, and this one does not. */
@@ -387,7 +422,7 @@ export class Town {
   /** Money for who did it. When there is only one, it was them. `found`: somebody else earned it before. */
   earn(who: Guest | null, much: number, x: number, y: number, found = false) {
     const to = who ?? (this.guests.length === 1 ? this.guests[0] : null);
-    if (!to) return;
+    if (!to || to.police) return;
     to.earned(much, found);
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
@@ -401,6 +436,20 @@ export class Town {
   /** Somebody hands a teller all they have on them. */
   deposit() {}
   dress(_top: Rgb | null, _hair: Rgb | null) {}
+  /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
+  yields() {}
+  /** Whether there are police here at all. */
+  policed(): boolean {
+    return this.police.strength !== "off";
+  }
+  /** An officer in a station saw what somebody did there. Only the page of who plays there knows that. */
+  suspects(who: Guest, heat: number) {
+    this.police.raided(who, heat);
+  }
+  /** Officers in a station got hold of somebody. They are there already, so nobody has to drive. */
+  caught(who: Guest) {
+    this.police.forgives(who);
+  }
   /** They helped this friend long enough. Whoever keeps count lets them get up. */
   helpUp(_friend: string) {}
 
@@ -476,7 +525,8 @@ export class Town {
     const car = this.add(this.number(), vehicle, colour, dice, x, y, dir, from);
     if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
       const far = this.loose
-        .filter((c) => !this.driverOf(c) && (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
+        .filter((c) => !this.driverOf(c) && !this.police.owns(c))
+        .filter((c) => (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
         .sort((a, b) => b.idle - a.idle)[0];
       if (far) this.remove(far);
     }
@@ -725,7 +775,15 @@ export class Town {
 
   /** Somebody gets in. Whoever drove it is pulled out, and the others get out when it stands still. */
   board(who: Guest, car: Loose) {
-    if (car.driven) this.letOut(car, false);
+    const { police } = this;
+    const jacked = car.driven && car.aboard.length > 0;
+    // One that somebody stole before is nobody's any more.
+    const theft = car.from !== "" && car.by === null;
+    if (!police.stolen(car, who)) {
+      const driver = car.driven ? this.letOut(car, false) : null;
+      if (jacked) police.crime(who, "jacking", car.x, car.y, driver);
+      else if (theft) police.crime(who, "theft", car.x, car.y);
+    }
     car.driven = false;
     [car.idle, car.wild, car.by] = [0, false, who];
     // Who sees that runs off.
@@ -734,6 +792,15 @@ export class Town {
   /** A garage makes it as good as new, unless it is a wreck. */
   mend(car: Loose) {
     if (car.damage < 100 && this.loose.includes(car)) this.heal(car, 0);
+  }
+  /** Another colour. The police do not know it any more (row 122). */
+  respray(car: Loose, colour: Rgb) {
+    car.colour = colour;
+    this.police.forgets(car);
+  }
+  /** Whether its lights are on, because the police are on their way to something in it. */
+  hasSiren(car: Loose): boolean {
+    return this.police.has(car) && this.police.unitOf(car)?.siren === true;
   }
   private heal(car: Loose, damage: number) {
     [car.damage, car.fuse] = [damage, Infinity];
@@ -866,12 +933,13 @@ export class Town {
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.
       if (this.isHeld(c)) c.heft = null;
+      else if (this.police.has(c)) this.patrols(c);
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
-      this.empties(c);
+      if (!this.police.has(c)) this.empties(c);
     }
     this.blaze();
     this.dirty();
@@ -880,6 +948,29 @@ export class Town {
       if (this.now - e.since > lastsFor(e)) this.effects.splice(i, 1);
     }
     this.tell();
+  }
+
+  /** A patrol car with an officer at the wheel. It drives as that of a player does. */
+  private patrols(car: Loose) {
+    const wish = this.police.unitOf(car)?.wish ?? HANDS_OFF;
+    const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);
+    if (under.water) {
+      this.sink(car);
+      return;
+    }
+    car.idle = 0;
+    const from = { x: car.x, y: car.y };
+    const go = () => drive(car, wish, under.grip * this.grip, under.drag);
+    if (hasHeft(car)) this.heave(car, go);
+    else {
+      if (this.floors.flies(car)) this.slide(car, 0);
+      else go();
+      this.land(car, from.x, from.y);
+    }
+    // They know how to drive: what they run into themselves costs them less.
+    const { damage } = car;
+    this.crash(car);
+    car.damage = damage + (car.damage - damage) * 0.25;
   }
 
   /** Every ramp close by. Those on trucks move. */
@@ -942,7 +1033,7 @@ export class Town {
       const driver = this.driverOf(c);
       const who = driver ? this.shadowOf(driver) : new Body(-2e9, "car", c.long, c.wide, 0);
       const v = speedOf(c);
-      who.v = v;
+      [who.v, who.loose] = [v, c];
       [who.dx, who.dy] = v > 1 ? [c.vx / v, c.vy / v] : [Math.cos(c.dir), Math.sin(c.dir)];
       put(c, who, c.h);
       if (c.trailer) put(c.trailer, who, c.h);
@@ -1127,9 +1218,17 @@ export class Town {
   runDown(w: Walker, vx: number, vy: number, by: Guest | null, blow: boolean | null = null) {
     const stood = w.state !== "fly" && w.state !== "lie";
     const counts = this.flow.people.hit(w, vx, vy, false, blow);
-    if (stood && w.state === "fly") this.splash(w.x, w.y, vx, vy, w.low);
+    if (stood && w.state === "fly") {
+      this.splash(w.x, w.y, vx, vy, w.low);
+      this.wrongs(by, w);
+    }
     if (counts) this.earn(by, 25, w.x, w.y);
     return counts;
+  }
+  /** Somebody hurt this one, and the police may see that or hear of it. */
+  private wrongs(by: Guest | null, w: Walker) {
+    if (w.duty) this.police.provoked(by);
+    else this.police.crime(by, "blow", w.x, w.y, w);
   }
   /** Something else knocks somebody on foot over. True when they fell. */
   knockDown(w: Walker, vx: number, vy: number, soft: boolean): boolean {
@@ -1156,6 +1255,7 @@ export class Town {
     const v = Math.hypot(vx, vy) || 1;
     this.flow.people.stagger(w, vx / v, vy / v, DAZED);
     this.nick(w.x, w.y, vx, vy, w.low);
+    this.wrongs(by, w);
     return false;
   }
   /** Somebody on the street hits back, with whatever they have on them. */
@@ -1210,6 +1310,7 @@ export class Town {
   /** Somebody beats a car. Enough of it and it burns. */
   dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
     if (this.spares(car, by)) return;
+    if (this.police.has(car)) this.police.provoked(by);
     // It rocks a bit.
     const push = Math.min(0.2, 90 / car.mass);
     [car.vx, car.vy] = [car.vx + vx * push, car.vy + vy * push];
@@ -1218,8 +1319,9 @@ export class Town {
     if (much >= 3) this.flash("glass", car.x, car.y);
   }
   private banged = Number.NEGATIVE_INFINITY;
-  /** Somebody shoots here. Whoever hears it runs. */
-  bang(x: number, y: number) {
+  /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that. */
+  bang(x: number, y: number, by: Guest | null = null) {
+    this.police.crime(by, "shots", x, y);
     // A whole burst is one fright.
     if (this.now - this.banged < 0.25) return;
     this.banged = this.now;
@@ -1254,6 +1356,7 @@ export class Town {
   }
   /** A blow, a bullet or fire on somebody in a shop. The people there live on every page by themselves. */
   brawl(inside: Inside, n: number, much: number, blow: Shove, by: Guest) {
+    by.offends?.(inside, n);
     this.brawled(inside, n, this.tally(inside.id, n, much, by), blow);
   }
   /** Shows what it did to them. */
@@ -1433,7 +1536,15 @@ export class Town {
       }
     }
     const driver = this.driverOf(a);
-    if (!this.driverOf(b)) b.by = driver ?? a.by ?? b.by;
+    if (driver && hard > 3 && this.police.has(b)) {
+      // Only when they drove into the police, and not the police into them.
+      const [ex, ey] = [b.x - a.x, b.y - a.y];
+      const far = Math.hypot(ex, ey) || 1;
+      const [own, theirs] = [(ax * ex + ay * ey) / far, -(bx * ex + by * ey) / far];
+      if (own > 4 && own > theirs * 1.3) this.police.provoked(driver);
+    }
+    // Whoever chases somebody and pushes a car aside did not break it for money.
+    if (!this.driverOf(b) && !this.police.has(b)) b.by = driver ?? a.by ?? b.by;
     const before = b.damage;
     b.damage = Math.min(100, b.damage + harm(hard, b.mass, a.mass));
     if (driver && b.damage - before > 4) {
@@ -1705,6 +1816,7 @@ export class Town {
       if (w.state === "fly") this.mess.ignite(w, 5.5);
     }
     this.flow.people.alarm(x, y, pushes * 2.4);
+    this.police.crime(by, "blast", x, y);
     if (pays > 0) this.earn(by, pays, x, y);
   }
 }

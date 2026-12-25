@@ -6,7 +6,7 @@ import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { windowOf } from "../play/shots";
 import { carOf } from "../play/town";
 import type { Effect, Loose, World } from "../play/world";
-import { GOWN, lookFor } from "../shops/jobs";
+import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
@@ -16,6 +16,7 @@ import { drawBlast, FIRE, flames } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
+import { drawSiren } from "./law";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -35,11 +36,22 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
+/** The blanket of a cell. */
+const BUNK: Colour = [104, 108, 122];
 /** Who patches them up. */
 const NURSE = lookFor("nurse", 12);
 
-/** `mine`: a player drives it. `two`: and another one sits behind them, which shows on a bike. */
-function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean, two: boolean) {
+/**
+ * `mine`: a player drives it. `two`: and another one sits behind them, which shows on a bike. `law`: the police drive it,
+ * with their lights on.
+ */
+function vehicle(
+  life: Life,
+  flow: Flow,
+  c: Loose,
+  clock: number,
+  { mine, two, law }: { mine: boolean; two: boolean; law: boolean },
+) {
   const { h } = c;
   const s = life.layer(flow, c.x, c.y, h);
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
@@ -65,6 +77,7 @@ function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean,
     s.straight();
   } else drawVehicle(s.at(c.x, c.y, dx, dy, h), c.vehicle, dress);
   if (mine && (!heft || upOf(heft) > 0.6)) life.beams(c.x, c.y, dx, dy, c.long, c.braking, h);
+  if (law) drawSiren(life, c, clock);
   if (c.damage < 60) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;
@@ -267,11 +280,13 @@ const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
 
 /** In the gown of a hospital, with bare legs (row 308). */
 const inGown = (look: Look): Look => ({ ...look, top: GOWN, legs: look.skin });
+/** In the orange suit of a cell (row 321). */
+const inSuit = (look: Look): Look => ({ ...look, top: SUIT[0], legs: SUIT[1] });
 /** Whoever plays here. What they bought shows. */
 function lookOfMe({ style: { top, hair }, colour, gown }: World): Look {
   const look: Look = { ...HERO, top: top ?? colour ?? HERO.top, hair: hair ?? HERO.hair };
   if (hair) look.head = "hair";
-  return gown ? inGown(look) : look;
+  return gown === "gown" ? inGown(look) : gown === "suit" ? inSuit(look) : look;
 }
 
 /** Somebody leans out of the window of a car and shoots that way. On a bike only their arms move. */
@@ -312,7 +327,9 @@ export function drawPlay(life: Life, world: World, clock: number) {
     // Whoever drives it, its lamps are on.
     if (isCube(world, c)) continue;
     const { town } = world;
-    vehicle(life, flow, c, clock, town.driverOf(c) !== null, town.hasPassenger(c));
+    const law = town.hasSiren(c);
+    const mine = town.driverOf(c) !== null || law;
+    vehicle(life, flow, c, clock, { mine, two: town.hasPassenger(c), law });
   }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
@@ -363,7 +380,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
     life.glow(x, y, wide * 5, [255, 214, 120, 60 + 90 * life.dark]);
     return;
   }
-  const state = world.tending ? "kneel" : stateOf(hero);
+  const state = world.tending ? "kneel" : world.arrested ? "hands" : stateOf(hero);
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   const look = lookOfMe(world);
   if (world.travels?.now) {
@@ -384,8 +401,11 @@ export function drawPlay(life: Life, world: World, clock: number) {
   };
   if (world.inBed) {
     const { shop, bed, mends } = world.inBed;
-    const blanket: Colour = [...(world.style.top ?? world.colour ?? HERO.top)];
-    drawPerson(life.inner, inGown(look), { ...pose, z: 0.05, clock, state: "bed", blanket });
+    const own: Colour = [...(world.style.top ?? world.colour ?? HERO.top)];
+    // In a cell there is no blanket in a colour of your own.
+    const blanket = world.gown === "suit" ? BUNK : own;
+    const lies = world.gown === "suit" ? look : inGown(look);
+    drawPerson(life.inner, lies, { ...pose, z: 0.05, clock, state: "bed", blanket });
     if (mends === null) return;
     // Somebody is busy with them.
     const [{ a, b }] = bed.outs;
@@ -446,7 +466,7 @@ export interface Other {
   state:
     | Pose["state"]
     | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help")
-    | "gown";
+    | ("gown" | "bunk" | "suit" | "caught");
   burns: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
@@ -508,6 +528,7 @@ function otherTraveller(s: Solids, o: Other, look: Look, z: number, row: number,
 const lookOfOther = (o: Other): Look => {
   const look: Look = { ...HERO, top: o.top ?? o.colour, hair: o.hair ?? HERO.hair };
   if (o.hair) look.head = "hair";
+  if (o.state === "bunk" || o.state === "suit") return inSuit(look);
   return o.state === "bed" || o.state === "gown" ? inGown(look) : look;
 };
 /** A ring of their own colour under them, so you find each other in a crowd. */
@@ -533,7 +554,8 @@ function cross(o: Solids, z: number) {
 const standOf = (o: Other): Pose["state"] => {
   if (o.state === "down") return "lie";
   if (o.state === "help") return "kneel";
-  if (o.state === "bed") return "bed";
+  if (o.state === "bed" || o.state === "bunk") return "bed";
+  if (o.state === "caught") return "hands";
   if (o.state === "swim") return "stand";
   if (o.shop === 0 && o.state !== "station") return o.state as Pose["state"];
   return o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
@@ -571,7 +593,10 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     if (o.shop !== 0) {
       const limp = world.town.dolls.of(o);
       if (limp) drawDoll(life.inner, look, limp, false, null);
-      else drawPerson(life.inner, look, { ...pose, z: 0.05, state, blanket: o.top ?? o.colour });
+      else {
+        const blanket = o.state === "bunk" ? BUNK : (o.top ?? o.colour);
+        drawPerson(life.inner, look, { ...pose, z: 0.05, state, blanket });
+      }
       if (o.blow) drawFlame(life, flow, world, { ...o, h: 0 }, o.arm, clock);
       if (o.burns) flames(life.inner.at(o.x, o.y, 1, 0), 0.5, 0.75, clock);
       if (o.state === "down") cross(life.inner.at(o.x, o.y), over);

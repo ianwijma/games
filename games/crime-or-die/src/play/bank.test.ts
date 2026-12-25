@@ -76,11 +76,11 @@ describe("in a bank", () => {
 
   test("with heat the door stays shut, and it opens again when the police forgot you", () => {
     const { world, run, walkIn } = start();
-    world.heat = 1;
+    world.law.heat = 1;
     expect(world.unwanted).toBe(false);
     expect(walkIn()).toBeNull();
     expect(world.unwanted, "they are told why").toBe(true);
-    world.heat = 0;
+    world.law.heat = 0;
     run(5);
     expect(world.unwanted).toBe(false);
     expect(walkIn()).not.toBeNull();
@@ -91,7 +91,7 @@ describe("in a bank", () => {
     world.score = 700;
     walkIn();
     toTeller();
-    world.heat = 3;
+    world.law.heat = 3;
     expect(world.teller()).toBeNull();
     expect(world.deposit()).toBe(false);
     const s = world.inside as Inside;

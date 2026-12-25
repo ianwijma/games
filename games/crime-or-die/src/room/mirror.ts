@@ -205,6 +205,8 @@ interface Followed {
   made: number;
   /** On somebody's hook or forks, or in the hands of a buyer. */
   held: boolean;
+  /** An officer sits in it, and whether its lights are on. */
+  police: NearCar["police"];
 }
 /** A crane that another player works, at the moments that were heard. */
 type CraneTrack = Track<Sample & NearCrane>;
@@ -251,8 +253,9 @@ export class Mirror extends Town {
   private paid = 0;
   /** The last report about a seat beside somebody who drives. */
   private joined = 0;
-  /** How often somebody helped them up, as far as this page knows. */
+  /** How often somebody helped them up, and how often they were brought to a station, as far as this page knows. */
   private helped = 0;
+  private jails = 0;
   /** The car they drove after the last step, and the one they sat in beside the driver. */
   private wheel: Loose | null = null;
   private beside: Loose | null = null;
@@ -406,7 +409,12 @@ export class Mirror extends Town {
       if (this.arrives) me?.comeBack(near.health, near.armour, near.gear);
       this.returns = this.arrives;
       this.arrives = false;
-      this.helped = near.helped;
+      [this.helped, this.jails] = [near.helped, near.jails];
+    }
+    if (me) Object.assign(me.law, near.law);
+    if (near.jails !== this.jails) {
+      this.jails = near.jails;
+      me?.jailed();
     }
     if (near.helped !== this.helped) {
       this.helped = near.helped;
@@ -603,6 +611,13 @@ export class Mirror extends Town {
   /** Whether they sit beside the same driver on the owner's device too. */
   private seated(near: Near) {
     const { me } = this;
+    if (near.law.cuffs && me) {
+      // Caught: the owner's device put them in the back of that car, whatever they were doing here.
+      const own = this.byId.get(near.along);
+      if (own && me.hero.rides !== own) me.cuffed(own);
+      if (own) this.beside = own;
+      return;
+    }
     if (!me || near.ack < this.joined) return;
     const { hero } = me;
     if (hero.rides) {
@@ -695,7 +710,8 @@ export class Mirror extends Town {
       this.byId.set(c.id, car);
     }
     const f = this.cars.get(car) as Followed;
-    [f.driver, f.along] = [c.driver, c.along];
+    [f.driver, f.along, f.police] = [c.driver, c.along, c.police];
+    if (c.look) car.colour = c.look.colour;
     // What they just let go of falls here already, before the town has heard of it.
     f.held = c.held && !(f.own > this.shownAt);
     f.track.add({ ...c, t });
@@ -957,7 +973,7 @@ export class Mirror extends Town {
     const track = new Track<Sample & NearCar>();
     const since = Number.NEGATIVE_INFINITY;
     const made = Number.isNaN(this.shownAt) ? 0 : this.shownAt;
-    const nobody = { driver: null, along: 0, held: false };
+    const nobody = { driver: null, along: 0, held: false, police: null };
     const blows = {
       pushed: -9,
       rammed: -9,
@@ -1006,8 +1022,12 @@ export class Mirror extends Town {
     return super.hasPassenger(car) || (this.cars.get(car)?.along ?? 0) > 0;
   }
   override hasSeat(car: Loose): boolean {
-    const { driver = null, along = 0 } = this.cars.get(car) ?? {};
+    const { driver = null, along = 0, police = null } = this.cars.get(car) ?? {};
+    if (police) return false;
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
+  }
+  override hasSiren(car: Loose): boolean {
+    return this.cars.get(car)?.police === "on";
   }
   protected override holdsOthers(car: Loose, than: Guest): boolean {
     if (carOf(than.hero) === car) return false;
@@ -1191,7 +1211,7 @@ export class Mirror extends Town {
     this.send(["dent", this.refTo(car), much, vx, vy]);
   }
   /** The town counts the shots of everybody, and lets people run. */
-  override bang(_x: number, _y: number) {}
+  override bang() {}
   /** Here it only flies. What it does comes from the owner's device. */
   override launch(by: Guest, arm: number, from: Muzzle, far: number) {
     super.launch(by, arm, from, far);
@@ -1199,9 +1219,10 @@ export class Mirror extends Town {
     this.send(["launch", arm, x, y, h, dir, far]);
   }
   /** One that floors them does so at once. How many smaller ones they had, only the town knows. */
-  override brawl(inside: Inside, n: number, much: number, blow: Shove, _by: Guest) {
+  override brawl(inside: Inside, n: number, much: number, blow: Shove, by: Guest) {
     const p = inside.people[n];
     if (!p || p.down > 0) return;
+    by.offends?.(inside, n);
     const { vx, vy, hurts, burns } = blow;
     this.send(["inside", inside.id, n, much, vx, vy, hurts, burns]);
     this.brawled(inside, n, much >= 100, blow);
@@ -1280,6 +1301,24 @@ export class Mirror extends Town {
   override deposit() {
     this.paid = this.send(["bank"]);
   }
+  override yields() {
+    this.send(["yield"]);
+  }
+  /** Whether this world has police. The page says so: here nobody thinks about them. */
+  lawful = false;
+  override policed(): boolean {
+    return this.lawful;
+  }
+  override suspects(_who: Guest, heat: number) {
+    this.send(["wanted", heat]);
+  }
+  override caught() {
+    this.send(["caught"]);
+  }
+  override respray(car: Loose, colour: Loose["colour"]) {
+    super.respray(car, colour);
+    this.send(["paint", this.refTo(car), colour]);
+  }
   override helpUp(friend: string) {
     this.send(["help", friend]);
   }
@@ -1350,10 +1389,11 @@ export function poseOf(w: World): Pose["state"] {
   // While they still fly they cannot be helped.
   const moves = hero.z > 0 || hero.vz > 0 || Math.hypot(hero.vx, hero.vy) > 2;
   if (w.vitals.condition === "down" && !moves) return "down";
+  if (w.arrested && !moves) return "caught";
   if (travels?.now) return travels.now.kind;
   if (w.tending) return "help";
-  if (w.inBed) return "bed";
-  if (w.inside) return w.gown ? "gown" : "inside";
+  if (w.inBed) return w.gown === "suit" ? "bunk" : "bed";
+  if (w.inside) return w.gown ?? "inside";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;
   if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";

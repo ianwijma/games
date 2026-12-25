@@ -24,6 +24,11 @@ interface Clothes {
 const BARE: readonly Head[] = ["hair", "bun", "long", "bald"];
 /** What everybody wears who lies in a hospital, also who plays (row 308). */
 export const GOWN: Rgb = [168, 204, 230];
+/** What everybody in a cell wears, above and below. */
+export const SUIT: readonly [Rgb, Rgb] = [
+  [246, 122, 28],
+  [232, 110, 24],
+];
 const [GREEN, GREY]: Rgb[] = [
   [44, 146, 108],
   [122, 126, 138],
@@ -68,7 +73,7 @@ const CLOTHES = {
   handler: { tops: [NAVY as Rgb], legs: [22, 24, 38], heads: ["patrolcap"], item: "dog" },
   special: { tops: [BLACK as Rgb], legs: BLACK as Rgb, heads: ["helmet"], cap: [40, 42, 52] },
   lawyer: { tops: [[34, 34, 40]], legs: [34, 34, 40], heads: BARE, item: "case" },
-  prisoner: { tops: [[246, 122, 28]], legs: [232, 110, 24], heads: BARE },
+  prisoner: { tops: [SUIT[0]], legs: SUIT[1], heads: BARE },
   // In a hospital. Real ones wear eight shades of blue: these you can tell apart from above.
   nurse: { tops: [[24, 158, 160]], legs: [18, 124, 128], heads: BARE },
   matron: { tops: [NAVY as Rgb], legs: [26, 32, 62], heads: ["bun"] },

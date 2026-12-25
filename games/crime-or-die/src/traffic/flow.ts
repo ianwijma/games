@@ -174,6 +174,8 @@ export class Body implements Mover {
   vehicle: Vehicle | undefined;
   colour: Rgb = [200, 200, 200];
   trailer: TrailerName | null = null;
+  /** For something that is only in the crowd: the loose car it stands for. See `Town.tell`. */
+  loose: object | null = null;
   constructor(
     /** For a car the number of its place, so it is the same car on every device. */
     readonly id: number,
@@ -530,7 +532,10 @@ export class Flow {
     this.rescue.step();
     this.brigade.step();
     this.freight.step();
+    this.duty?.();
   }
+  /** The police, who know the town and not only the traffic. Whoever keeps the town sets it. */
+  duty: (() => void) | null = null;
 
   /** Every lane at street level in the area. */
   lanesNear(): Lane[] {
