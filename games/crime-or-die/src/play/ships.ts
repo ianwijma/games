@@ -30,6 +30,8 @@ interface Sails {
 export class Ships {
   private readonly vessels = new Map<Loose, Vessel>();
   private readonly sails = new Map<Loose, Sails>();
+  /** Those that came off their round, whoever steers them now. */
+  private readonly woken = new Set<Loose>();
   private looks = 0;
 
   constructor(private readonly town: Town) {}
@@ -120,25 +122,24 @@ export class Ships {
     const car = town.free(vehicle, colourOf(vehicle, r.dice), r.dice, r.x, r.y, dir, nameOf(r));
     Object.assign(car, { vx: r.dx * r.v, vy: r.dy * r.v, driven: false, aboard: [] });
     this.sails.set(car, { course, s: course.at(time) });
+    this.woken.add(car);
     return car;
   }
-  /** Nobody is close to it any more, and it still keeps its course: then it is a picture again. */
+  /**
+   * Nobody is close to it any more, whoever steered it there: then it is gone, and on its round there is a ship again. Not
+   * while a job needs it.
+   */
   private goBack() {
-    const { town, sails } = this;
-    for (const car of [...sails.keys()]) {
-      if (!town.loose.includes(car)) {
-        sails.delete(car);
-        this.returns(car);
-      } else if ((town.closest(car.x, car.y)?.far ?? Infinity) > SLEEPS && !town.jobs.keeps(car)) {
-        town.remove(car);
-        sails.delete(car);
-        this.returns(car);
-      }
+    const { town, sails, woken } = this;
+    for (const car of [...woken]) {
+      const isThere = town.loose.includes(car);
+      const far = town.closest(car.x, car.y)?.far ?? Number.POSITIVE_INFINITY;
+      if (isThere && (far < SLEEPS || town.driverOf(car) || town.jobs.keeps(car))) continue;
+      if (isThere) town.remove(car);
+      woken.delete(car);
+      sails.delete(car);
+      town.stands.gone(`back:${car.from}`, car.x, car.y);
     }
-  }
-  /** On its round there is a ship again. */
-  private returns(car: Loose) {
-    if (car.from) this.town.stands.gone(`back:${car.from}`, car.x, car.y);
   }
 
   /** It keeps its course by itself. */
