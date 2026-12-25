@@ -619,6 +619,17 @@ body:has(.cod-play) * {
 .cod-play-stick[hidden] {
   display: none;
 }
+/* Through their own eyes: where a shot goes. */
+.cod-play-cross {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgb(23 16 31 / 0.7);
+}
 .cod-play-stick i {
   width: 52px;
   height: 52px;

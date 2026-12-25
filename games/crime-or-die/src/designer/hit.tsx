@@ -60,11 +60,14 @@ export function HitButton({
   idle,
   strike,
   small = false,
+  turn = null,
 }: {
   arm: Arm;
   idle: boolean;
   strike: Strike;
   small?: boolean;
+  /** Through their own eyes they shoot where they look, so the thumb on the button turns their head instead. */
+  turn?: ((dx: number, dy: number) => void) | null;
 }) {
   const knob = useRef<HTMLElement>(null);
   const from = useRef<{ id: number; x: number; y: number; at: number; aimed: boolean } | null>(
@@ -92,12 +95,18 @@ export function HitButton({
         const at = performance.now();
         from.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at, aimed: false };
         // A gun waits for where the thumb goes.
-        Object.assign(strike, { held: !gun, tapped: !gun, aim: null });
+        const now = !gun || turn !== null;
+        Object.assign(strike, { held: now, tapped: now, aim: null });
       }}
       onPointerMove={(e) => {
         const { current: f } = from;
         if (f?.id !== e.pointerId) return;
         const [dx, dy] = [e.clientX - f.x, e.clientY - f.y];
+        if (turn) {
+          turn(dx, dy);
+          Object.assign(f, { x: e.clientX, y: e.clientY, aimed: true });
+          return;
+        }
         const far = Math.hypot(dx, dy);
         if (far > AIMS) {
           strike.aim = Math.atan2(dy, dx);
@@ -110,7 +119,7 @@ export function HitButton({
         const { current: f } = from;
         const quick = f?.id === e.pointerId && !f.aimed && performance.now() - f.at < TAP;
         stop();
-        if (gun && quick) strike.tapped = true;
+        if (gun && quick && !turn) strike.tapped = true;
       }}
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}

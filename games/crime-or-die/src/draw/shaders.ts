@@ -9,6 +9,7 @@ import { BOXES } from "./palette";
 import { SIGN_FRAGMENT, SIGN_VERTEX } from "./signs";
 import { SKY } from "./skyshaders";
 import { PATTERN, PUFF_ROOM } from "./solids";
+import { SPRITE_KINDS } from "./sprites";
 
 /** The same as `CLOTH` in `meshes.ts`. */
 const AWNING_SKIN = 3;
@@ -32,9 +33,16 @@ vec2 land(vec2 p) {
   vec2 low = mix(texelFetch(uLand, i + ivec2(0, 1), 0).rg, texelFetch(uLand, i + ivec2(1, 1), 0).rg, f.x);
   return mix(top, low, f.y);
 }
+uniform float uFirst;   // 0: the camera hangs above. Else they look through somebody's eyes: see eyes.ts
+uniform mat3 uGaze;     // then: what is right, up and ahead for them
 // A point z metres above the ground in the middle of the screen.
 vec4 lift(vec2 p, float z) {
   vec2 r = p - uEye.xy;
+  if (uFirst > 0.0) {
+    // Nothing leans and nothing is squeezed: it is where it is. Close by from 8 cm, and up to 4 km.
+    vec3 q = vec3(r, z - uEye.z) * uGaze;
+    return vec4(q.xy * uZoom, q.z * 1.00004 - 0.16, q.z);
+  }
   // Tops never rise above the camera: the higher, the more they are squeezed.
   float cap = uEye.z * 0.82;
   float h = z > 0.0 ? cap * z / (cap + z) : z;
@@ -72,23 +80,25 @@ bool elsewhere(float veil) { vVeil = veil; return (veil > 0.02) != (uVeiled > 0.
 /** What is left of something you look through. */
 export const SHEER = "flat in float vVeil;\nfloat sheer() { return 1.0 - 0.8 * vVeil; }\n";
 
-const LIGHT = `
+const LIGHT = `${SKY}
 uniform vec3 uTint;
 uniform float uDark;
 uniform float uMpp;     // metres per pixel at ground level
 uniform float uZones;
+float graze = 1.0;      // more than 1 for ground that they see at a low angle
+// Metres in this pixel. From above they are all the same, through somebody's eyes it depends on how far it is.
+float mpp() { return uFirst > 0.0 ? graze * 2.0 / (uZoom.y * uScreen.y * gl_FragCoord.w) : uMpp; }
 float hash(ivec2 c, int k) {
   uint h = uint(c.x) * 0x8da6b343u ^ uint(c.y) * 0xd8163841u ^ uint(k) * 0xcb1ab31fu;
   h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15; h *= 0x27d4eb2du; h ^= h >> 14;
   return float(h >> 8) / 16777216.0;
 }
 // How visible a detail of this many metres is: gone before it would flicker.
-float seen(float metres) { return clamp((metres / uMpp - 0.6) / 1.4, 0.0, 1.0); }
+float seen(float metres) { return clamp((metres / mpp() - 0.6) / 1.4, 0.0, 1.0); }
 vec3 zone(int z) {
   vec3 c[${ZONE_COLOURS.length}] = vec3[](${ZONE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
   return c[clamp(z, 0, ${ZONE_COLOURS.length - 1})];
-}
-${SKY}`;
+}`;
 
 const S = Object.fromEntries(Object.entries(SURFACE)) as Record<keyof typeof SURFACE, number>;
 
@@ -108,7 +118,8 @@ void main() {
   vLand = land(aPos);
   gl_Position = lift(aPos, vLand.x - uGround);
   // Below the city: the foot of a cliff or a quay lies further from the camera.
-  if (vDeep > 0.0) {
+  if (vDeep > 0.0 && uFirst > 0.0) gl_Position = lift(aPos, vLand.x - uGround - vDeep * 0.7);
+  else if (vDeep > 0.0) {
     gl_Position.xy *= gl_Position.w / (gl_Position.w + vDeep * 0.7);
   }
 }`;
@@ -121,6 +132,7 @@ in float vDeep;
 in vec2 vLand;
 out vec4 colour;
 void main() {
+  if (uFirst > 0.0) graze = 1.0 / sqrt(clamp(abs(normalize(rayAt()).z), 0.02, 1.0));
   float alpha = vAlpha;
   vec3 base[${SURFACE_COLOURS.length}] = vec3[](${SURFACE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
   int s = vInfo.x;
@@ -308,7 +320,7 @@ in float vSlope;
 out vec4 colour;
 float ink = 0.0;
 // A line where d is 0. It never gets thinner than a pixel, but fades from far away.
-void draw(float d) { if (abs(d) < max(0.14, uMpp * 0.5)) ink = max(ink, seen(0.35)); }
+void draw(float d) { if (abs(d) < max(0.14, mpp() * 0.5)) ink = max(ink, seen(0.35)); }
 // The edge of a box with its middle at m and half sizes h.
 void box(vec2 m, vec2 h) {
   vec2 q = abs(vAt - m);
@@ -369,7 +381,7 @@ void main() {
     float behind = fract(turn - arm);
     if (behind < 0.09) n -= 0.2 * (1.0 - behind / 0.09);
     vec2 way = vec2(cos((arm - vDice) * 6.28318), sin((arm - vDice) * 6.28318));
-    if (dot(vAt, way) > 0.0 && abs(vAt.x * way.y - vAt.y * way.x) < max(0.5, uMpp * 0.5)) c = vec3(0.72, 0.70, 0.74);
+    if (dot(vAt, way) > 0.0 && abs(vAt.x * way.y - vAt.y * way.x) < max(0.5, mpp() * 0.5)) c = vec3(0.72, 0.70, 0.74);
     if (r < 2.2) c = vec3(0.5, 0.48, 0.52);
   } else if (vSize.z > 11.5) {
     // Where a plane parks: a yellow line for the nose wheel, and where to stop.
@@ -435,7 +447,7 @@ void main() {
     c = vec3(${(SURFACE_COLOURS[S.ballast] ?? []).map((v) => v.toFixed(3)).join(",")});
     float t = abs(mod(vAt.y + h.y, ${RAIL_GAP}.0) - ${RAIL_GAP / 2});
     if (t < 1.35 && mod(vAt.x, 0.9) < 0.38) c = mix(c, vec3(0.24, 0.18, 0.16), 0.85 * seen(0.4));
-    if (abs(t - 0.78) < max(0.11, uMpp * 0.4)) c = mix(c, vec3(0.62, 0.58, 0.62), 0.9 * seen(0.16) + 0.1);
+    if (abs(t - 0.78) < max(0.11, mpp() * 0.4)) c = mix(c, vec3(0.62, 0.58, 0.62), 0.9 * seen(0.16) + 0.1);
   } else if (vSize.z > 4.5) {
     // A car park: rows of places on both sides of a lane, as deep as in PARKING.
     c = vec3(${(SURFACE_COLOURS[S.lot] ?? []).map((v) => v.toFixed(3)).join(",")});
@@ -512,7 +524,7 @@ void main() {
     // Tram tracks. Across runs from the middle here. First the strip they lie in, then the rails.
     float y = abs(across);
     if (vInfo.w == 1) {
-      a = abs(abs(y - 1.68) - 0.72) < max(0.1, uMpp * 0.5) ? 0.9 * seen(0.25) : 0.0;
+      a = abs(abs(y - 1.68) - 0.72) < max(0.1, mpp() * 0.5) ? 0.9 * seen(0.25) : 0.0;
       c = vec3(0.70, 0.66, 0.72);
     } else {
       float n = hash(ivec2(floor(vec2(along, across) * 2.0)), 41) - 0.5;
@@ -760,6 +772,8 @@ void main() {
   float z = heightOf();
   z = uCap * z / (uCap + z);
   gl_Position = lift(spot() + uSun * z, land(iPos.xy).x - uGround + 0.02);
+  // At a low angle rounding would let two of them darken one pixel. All at one depth they cannot.
+  if (uFirst > 0.0) gl_Position.z = 0.0;
 }`;
 
 /** A shadow multiplies what is there, so it keeps the colour of the street and gets that of the sky. */
@@ -806,6 +820,17 @@ void main() {
   vLight = vec2(top ? 1.12 : 0.80 + dot(look, uWall), top ? 1.0 : 0.0);
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
   if (hidden((iEnds.xy + iEnds.zw) * 0.5, iHigh.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  bool below = top && aCorner.z < 0.5;
+  if (uFirst > 0.0 && int(iLook.a + 0.5) == ${PATTERN.blaze}) {
+    // A puff is painted on the top of its box. Here that top stands up and turns along with whoever looks.
+    if (!top || below) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    vec3 q = (uGaze[0] * aCorner.x - uGaze[1] * aCorner.y) * iWidth;
+    gl_Position = lift((iEnds.xy + iEnds.zw) * 0.5 + q.xy, iBase - uGround + (iHigh.x + iHigh.y) * 0.5 * uTall + q.z);
+    vVeil = 0.0;
+    return;
+  }
+  // From above nobody sees the underside of anything.
+  if (below) vLight = vec2(0.5, 0.0);
   gl_Position = lift(p.xy, iBase - uGround + p.z);
   float veil = overhead((iEnds.xy + iEnds.zw) * 0.5, d, vec2(long_, iWidth) * 0.5, iBase + min(iHigh.x, iHigh.z));
   if (elsewhere(veil)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -866,7 +891,7 @@ void main() {
   } else if (pattern == ${PATTERN.planks}) {
     if (fract(vAt.y / 0.6) < 0.25) c *= mix(1.0, 0.8, seen(0.4));
   } else if (pattern == ${PATTERN.ties}) {
-    if (fract(vAt.x / 0.8) > 0.5) { if (uMpp < 0.35) discard; c *= 0.6; }
+    if (fract(vAt.x / 0.8) > 0.5) { if (mpp() < 0.35) discard; c *= 0.6; }
   } else if (pattern >= ${PATTERN.tiles} && vLight.y > 0.5) {
     // Floors, seen from above.
     vec2 p = vAt.xy;
@@ -900,7 +925,7 @@ void main() {
     float h = max(vAt.z, 0.6);
     float along = fract(vAt.x / h), up = vAt.y / h;
     bool bar = up < 0.12 || up > 0.88 || abs(along - up) < 0.09 || abs(1.0 - along - up) < 0.09 || along < 0.05 || along > 0.95;
-    if (!bar) { if (h * 0.3 > uMpp) discard; c *= 0.55; }
+    if (!bar) { if (h * 0.3 > mpp()) discard; c *= 0.55; }
   }
   if (vLight.y > 0.5 && uCover > 0.5) {
     c *= mix(1.0, 0.84, uWet.x);
@@ -916,11 +941,15 @@ void main() {
   vec3 p = solid();
   float z = uCap * p.z / (uCap + p.z);
   gl_Position = lift(p.xy + uSun * z, iBase - uGround + 0.02);
+  if (uFirst > 0.0) gl_Position.z = 0.0;
   // Fire and smoke have no shadow: it would be a square one.
   if (int(iLook.a + 0.5) == ${PATTERN.blaze}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const SPRITE_VERTEX = `${COMMON}
+/** Upright cuts through every low thing, besides its picture on top. Together they look like a solid thing. */
+export const SPRITE_CUTS = 4;
+export const SPRITE_VERTEX = `${COMMON}${SPRITE_KINDS}
+uniform int uCut;                    // 0: the picture itself. Else one of the cuts through it
 layout(location=0) in vec2 aCorner;  // -0.5 to 0.5
 layout(location=1) in vec4 iPos;     // x, y, direction
 layout(location=2) in vec4 iSize;    // width, depth, height above the floor, height of that floor
@@ -940,6 +969,33 @@ void main() {
   if (hidden(iPos.xy, iSize.w)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float base = land(iPos.xy).x + iSize.z + iSize.w * uTall;
   gl_Position = lift(p, base - uGround);
+  if (uFirst > 0.0) {
+    vVeil = 0.0;
+    float foot = base - iSize.z - uGround;
+    if (vFlag == 3) { gl_Position.z = 0.0; return; }
+    if (upright(cell)) {
+      if (uCut > 0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      // Always straight up, also when they look up or down at it.
+      vec2 size = iSize.xy * uGrow;
+      vec2 side = normalize(uGaze[0].xy);
+      // A bit towards them, or the trunk would stick out of the leaves.
+      gl_Position = lift(iPos.xy + side * aCorner.x * size.x + vec2(-side.y, side.x) * size.x * 0.12, max(foot + iSize.z, foot + size.y * 0.42) - aCorner.y * size.y * 0.88);
+      return;
+    }
+    float high = person(cell) ? 1.7 : iSize.z;
+    if (person(cell)) gl_Position = lift(p, foot + high);
+    if (uCut == 0) return;
+    if (painted(cell) || high < 0.25 || high > 1.75) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    // What the picture shows on a line through it, from the ground up to its top.
+    float off = (uCut & 1) == 1 ? 0.2 : -0.2;
+    vec2 c = uCut < 3 ? vec2(aCorner.x, off) : vec2(off, aCorner.x);
+    vUv = (vec2(cell % 8, cell / 8) + c * 0.998 + 0.5) / 8.0;
+    l = c * iSize.xy * uGrow;
+    p = iPos.xy + vec2(l.x * iPos.z - l.y * iPos.w, l.x * iPos.w + l.y * iPos.z);
+    gl_Position = lift(p, foot + high * (aCorner.y + 0.5));
+    vTint *= uCut < 3 ? 0.8 : 0.66;
+    return;
+  }
   if (elsewhere(vFlag == 3 ? 0.0 : overhead(iPos.xy, iPos.zw, iSize.xy * 0.4, base))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 

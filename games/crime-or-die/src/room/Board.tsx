@@ -324,7 +324,10 @@ function label(page: RoomPage, box: HTMLDivElement | null) {
     const lift = heightAt(terrain, o.x, o.y) + up - eye;
     // Names in the same tram or car stand above each other.
     const row = rowOf(view.others, o, world);
-    const [x0, y0] = view.toScreen(o.x, o.y - lift * 0.2);
+    // Through somebody's own eyes a name hangs over a head, wherever that is. Behind them it is nowhere.
+    const [x0, y0] = view.eyes
+      ? (view.inSight(o.x, o.y, eye + lift + (up > 0 ? 0 : o.h) + 1.7) ?? [-9999, -9999])
+      : view.toScreen(o.x, o.y - lift * 0.2);
     const y1 = y0 - row * 18;
     const seen = x0 > -40 && x0 < wide + 40 && y1 > -20 && y1 < high + 60;
     el.hidden = !seen && !down;

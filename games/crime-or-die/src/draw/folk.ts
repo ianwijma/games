@@ -8,7 +8,7 @@ import type { Tool } from "../traffic/temper";
 import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
-const BAT = ARMS.findIndex((a) => a.id === "bat");
+export const BAT = ARMS.findIndex((a) => a.id === "bat");
 
 export interface Pose {
   x: number;
@@ -165,7 +165,7 @@ function kneel(s: Solids, l: Look, p: Pose) {
 
 /** Somebody upright, on the spot where `o` was put and looking along its direction. */
 /** Hands that hit: one fist shoots out while the other covers the chin. */
-function boxer(o: Solids, l: Look, { part, side }: Blow, knife = false) {
+export function boxer(o: Solids, l: Look, { part, side }: Blow, knife = false) {
   const w = 0.5 * l.size;
   // Out in a flash, and back a bit slower.
   const k = Math.sin(Math.min(1, part * 1.5) ** 0.7 * Math.PI);
@@ -184,7 +184,7 @@ const [WOOD, GRIP]: Colour[] = [
   [70, 46, 40],
 ];
 /** Both hands on a bat. Without a blow it rests on the shoulder, with one it comes round from the side. */
-function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
+export function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
   /** From the right shoulder to far over the left. It goes fast in the middle, where it lands. */

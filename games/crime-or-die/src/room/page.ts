@@ -3,6 +3,7 @@
  * around and hands everything to the drawer. No React: the board only gives it a canvas and the messages.
  */
 import type { RealtimeFrame } from "@games/realtime";
+import { LIVELY } from "../draw/eyes";
 import { CityView } from "../draw/index";
 import { diceOf } from "../draw/meshes";
 import type { Other } from "../draw/play";
@@ -254,7 +255,9 @@ export class RoomPage {
   /** What this device tells the owner's device now. */
   controls(): Controls {
     if (!this.world || !this.mirror) return NEUTRAL;
-    const { camera, canvas } = this.view;
+    const { camera, canvas, eyes } = this.view;
+    // Through their own eyes they can turn round at any moment, so it is the same on every side.
+    if (eyes) return this.mirror.controls([LIVELY, LIVELY]);
     const wide = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     // A bit more than the screen: in a fast car the camera looks ahead.
     const high = camera.height * 0.62;
