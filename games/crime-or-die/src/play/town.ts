@@ -38,6 +38,7 @@ import {
   boxPaint,
   colourOf,
   HITCH,
+  isBoat,
   type Rgb,
   seatsIn,
   TANKERS,
@@ -67,6 +68,7 @@ import { BODY_OF, planesAt } from "../traffic/planes";
 import type { Rounder } from "../traffic/rounds";
 import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
+import { ashore, rams, sail } from "./afloat";
 import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
@@ -349,6 +351,8 @@ const MOST_LOOSE = 24;
 const TOW = vehicleOf("goliard");
 /** How much a tram can take, in kilos of what hits it: less than it weighs, or nobody would ever do it. */
 const TRAM_TOUGH = 6000;
+/** How much of a blow is left when a boat hits a quay or a ship, and seconds until a wreck of one goes under. */
+const [SOFT, GOES_UNDER] = [0.7, 5];
 /** Longer than this, and an explosion sets everything on fire that it pushes away. */
 const BIG = 6.9;
 
@@ -1219,6 +1223,11 @@ export class Town {
 
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {
+    if (isBoat(car)) {
+      car.idle = 0;
+      this.sails(car, wish);
+      return;
+    }
     const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);
     if (under.water) {
       this.sink(car);
@@ -1380,7 +1389,8 @@ export class Town {
       if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.018);
       if (hard > 6) this.flash("glass", car.x, car.y);
     };
-    this.breakIn(car, near, driver);
+    const floats = isBoat(car);
+    if (!floats) this.breakIn(car, near, driver);
     for (const w of near.wallsAt(car.h)) {
       if (w.bar && car.vehicle.high < 2.75) continue;
       if (w.low && this.over(car, w, driver)) continue;
@@ -1428,7 +1438,7 @@ export class Town {
         [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
       }
     }
-    this.ram(car, near, driver, hurt);
+    if (!floats) this.ram(car, near, driver, hurt);
     for (const o of [...this.loose]) {
       if (o !== car && !this.isHeld(o)) this.meet(car, o, hurt);
     }
@@ -2199,6 +2209,13 @@ export class Town {
       this.remove(car);
       return;
     }
+    if (isBoat(car)) {
+      // A wreck goes under after a while.
+      if (car.damage >= 100 && car.idle > GOES_UNDER) this.remove(car);
+      else if (speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02) this.sails(car, HANDS_OFF);
+      else [car.vx, car.vy, car.spin] = [0, 0, 0];
+      return;
+    }
     const flies = this.floors.flies(car);
     // What falls straight down stands still too, until it lands.
     const falls = car.vh < -0.5;
@@ -2231,6 +2248,32 @@ export class Town {
       }
     }
     if (this.ground.at(car.x, car.y, car.h < -APART, car.h).water) this.remove(car);
+  }
+
+  private readonly berths = new Map<string, Spot | null>();
+  /** Where somebody stands dry who wants to get in a boat at a pier. Null: only from the water. */
+  berth(k: Kerb): Spot | null {
+    let at = this.berths.get(k.key);
+    if (at === undefined) {
+      const box = boxOfKerb(k, this.stands.vehicleAt(k));
+      const { x, y, dry } = ashore(box, this.ground, () => true);
+      at = dry ? { x, y } : null;
+      this.berths.set(k.key, at);
+    }
+    return at;
+  }
+  /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it drifts on. */
+  sails(car: Loose, wish: Steering) {
+    const shore = sail(car, wish, this.ground, this.flow.decks);
+    const hard = Math.max(shore, rams(car, this.flow));
+    this.crash(car);
+    if (hard < 2) return;
+    // A bump against a quay costs less than one against a wall.
+    const driver = this.driverOf(car);
+    driver?.bumped(hard * SOFT);
+    car.damage = Math.min(100, car.damage + harm(hard * SOFT, car.mass, 0));
+    if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.014);
+    if (hard > 7) this.flash("glass", car.x, car.y);
   }
 
   /** Friction of something that lies or stands on its tyres. */

@@ -6,7 +6,7 @@
  * docs/crime-or-die/car-physics.md.
  */
 import { type Car, driveOf, STEP } from "./car";
-import { CARGO, type Vehicle } from "./vehicles";
+import { CARGO, isBoat, type Vehicle } from "./vehicles";
 
 type V3 = [number, number, number];
 export type Turned = [number, number, number, number];
@@ -56,10 +56,10 @@ const BUMPER = 0.55;
 
 const { abs, atan2, cos, hypot, max, min, sin, sqrt } = Math;
 
-/** What stays flat: what leans by itself, has no springs, or hangs on something. */
+/** What stays flat: what leans by itself, has no springs, hangs on something, or floats. */
 const FLAT = new Set<Vehicle["drive"]>(["bike", "scooter", "tracks", "derailed", "towing"]);
 export const hasHeft = (car: Pick<Car, "vehicle" | "trailer">): boolean =>
-  !car.trailer && !FLAT.has(car.vehicle.drive) && !CARGO.includes(car.vehicle);
+  !car.trailer && !FLAT.has(car.vehicle.drive) && !CARGO.includes(car.vehicle) && !isBoat(car);
 
 interface Build {
   /** How high its weight lies, the room below it, and half of its length and width. */

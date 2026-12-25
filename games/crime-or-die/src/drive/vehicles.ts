@@ -85,6 +85,13 @@ export const DRIVES = {
   fire: drive(13000, 4.6, 0.52, 18.5, 24, 11, 12.5, 0.45, 4.3, 10, 0.19, 2.8, 0),
   bike: drive(230, 1.45, 0.5, 6.5, 38, 24, 25, 0.55, 17, 18, 0.03, 9, 0.15),
   scooter: drive(150, 1.35, 0.5, 5.5, 20, 18, 19, 0.6, 7, 13, 0.04, 8, 0),
+  /**
+   * On water, for `paddle` in `play/afloat.ts`. There `steer` is how far it turns in a second, `bite` how many seconds that
+   * takes, and `gripRear` which part of going sideways the water takes off every second. The axles do nothing.
+   */
+  dinghy: drive(420, 2.4, 0.46, 8.5, 13, 2, 2, 1, 5, 3.6, 0.22, 1.5, 0),
+  motorboat: drive(1500, 3.4, 0.44, 12.5, 23, 1.7, 1.7, 1, 7.5, 4.6, 0.3, 1.15, 0),
+  cruiser: drive(4200, 3.8, 0.45, 16, 17, 1.4, 1.4, 1, 4.2, 3.2, 0.5, 0.8, 0),
 } satisfies Record<string, Drive>;
 
 export type Rgb = readonly [number, number, number];
@@ -131,7 +138,8 @@ export const FAMILIES = [
   "farm",
   "emergency",
 ] as const;
-export type Family = (typeof FAMILIES)[number];
+/** A boat is in no zone, because nobody meets one on a street. */
+export type Family = (typeof FAMILIES)[number] | "boat";
 
 export interface Vehicle {
   name: string;
@@ -729,14 +737,55 @@ export const boxPaint = (dice: number, level: number): Rgb =>
   BOX_PAINT[Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length)] as Rgb;
 const CARGO_NAMES = new Set(CARGO.map((v) => v.name));
 export const isCargo = (v: Vehicle): boolean => CARGO_NAMES.has(v.name);
+
+/** What lies at the piers. Not in `VEHICLES`, because it belongs on no road. */
+export const FLOATS: Vehicle[] = [
+  make(
+    "bobber",
+    "Bobber",
+    "boat",
+    [4.8, 1.9, 0.9],
+    "dinghy",
+    { orange: 25, white: 25, mint: 20, grey: 15, yellow: 15 },
+    4,
+    "low",
+  ),
+  make(
+    "splashback",
+    "Splashback",
+    "boat",
+    [7, 2.4, 1.3],
+    "motorboat",
+    { white: 30, red: 20, navy: 20, teal: 15, amber: 15 },
+    4,
+    "mid",
+  ),
+  make(
+    "aquaholic",
+    "Aquaholic",
+    "boat",
+    [8.4, 2.9, 2.6],
+    "cruiser",
+    { white: 50, cream: 25, navy: 25 },
+    2,
+    "high",
+  ),
+];
+export const isBoat = ({ vehicle }: { vehicle: Vehicle }): boolean => vehicle.family === "boat";
+/** Which one lies at a pier. */
+export const mooredBy = (roll: number): string =>
+  (pick(FLOATS, (v) => v.often, roll) ?? (FLOATS[0] as Vehicle)).name;
+
 /** How many players fit in it, with the one who drives. A tractor or a digger has one seat. */
 export function seatsIn(v: Vehicle): number {
   if (isCargo(v) || v.name === TRAMCAR) return 0;
   if (v.family === "bike") return 2;
+  if (v.name === "bobber") return 3;
+  if (v.name === "aquaholic") return 6;
   return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
 }
 
-const BY_NAME = new Map([...VEHICLES, ...CARGO].map((v) => [v.name, v]));
+const BY_NAME = new Map([...VEHICLES, ...CARGO, ...FLOATS].map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
   const v = BY_NAME.get(name);
   if (!v) throw new Error(`No vehicle called ${name}`);

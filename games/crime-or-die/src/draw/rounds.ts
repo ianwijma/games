@@ -1,6 +1,7 @@
 /** Tractors with the machine they pull, and boats with the water they push aside. */
 import { colourOf, vehicleOf } from "../drive/vehicles";
 import { BOATS, type BoatName, type Implement, type Rounder } from "../traffic/rounds";
+import { hull, wake } from "./boats";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
@@ -10,7 +11,6 @@ const IRON: Colour = [70, 72, 84];
 const WHITE: Colour = [234, 234, 238];
 const WOOD: Colour = [168, 120, 76];
 const RED: Colour = [196, 60, 50];
-const FOAM: Colour = [120, 156, 190];
 const TRACTOR = vehicleOf("clodhopper");
 
 /** What hangs behind a tractor. `o` stands in the middle of the tractor. */
@@ -68,38 +68,6 @@ function gulls(o: Solids, clock: number, dice: number) {
     const flap = Math.sin(clock * 9 + k * 2) * 0.16;
     o.beam([a, b - 0.4, z + flap], [a, b, z], 0.14, WHITE);
     o.beam([a, b, z], [a, b + 0.4, z + flap], 0.14, WHITE);
-  }
-}
-
-/** Two lines of foam that fan out behind a boat. */
-function wake(o: Solids, long: number, wide: number, v: number, clock: number) {
-  const steps = Math.min(9, 3 + Math.round(v));
-  for (let k = 0; k < steps; k++) {
-    const t = (k + ((clock * 1.2) % 1)) / steps;
-    const a = -long / 2 - t * (long * 0.9 + v * 2);
-    const b = wide * 0.4 + t * (wide * 0.6 + v * 0.35);
-    const size = (0.28 + 0.03 * long) * (1.2 - t);
-    for (const s of [-1, 1]) {
-      o.box([a - size * 2, a + size], [s * b - size, s * b + size], [0.02, 0.05], FOAM);
-    }
-  }
-  o.box([-long / 2 - 2.4, -long / 2], [-wide * 0.3, wide * 0.3], [0.02, 0.05], [150, 180, 206]);
-}
-
-/** A hull: a box with a bow of ever smaller ones. */
-function hull(o: Solids, long: number, wide: number, high: number, c: Colour) {
-  const [l, w] = [long / 2, wide / 2];
-  // In pieces, so half of it can lie under a bridge.
-  const parts = Math.ceil((l * 1.45) / 2.6);
-  for (let k = 0; k < parts; k++) {
-    const [t0, t1] = [k / parts, (k + 1) / parts];
-    o.box([-l + l * 1.45 * t0, -l + l * 1.45 * t1], [-w, w], [0, high], c);
-  }
-  const steps = long > 20 ? 6 : 4;
-  for (let k = 0; k < steps; k++) {
-    const [t0, t1] = [k / steps, (k + 1) / steps];
-    const half = w * Math.sqrt(1 - t1 * t1 * 0.94);
-    o.box([l * (0.45 + 0.55 * t0), l * (0.45 + 0.55 * t1)], [-half, half], [0, high], c);
   }
 }
 

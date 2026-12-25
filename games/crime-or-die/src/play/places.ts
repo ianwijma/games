@@ -77,7 +77,10 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
  * All places but the friends, what you visit most at the top. Which hotels are the closest changes while they walk.
  */
 export function placesOf(
-  world: Pick<World, "malls" | "hotels" | "banks" | "stations" | "hospitals" | "warehouses"> & {
+  world: Pick<
+    World,
+    "malls" | "hotels" | "banks" | "stations" | "hospitals" | "warehouses" | "boats"
+  > & {
     hero: { x: number; y: number };
   },
 ): PlaceGroup[] {
@@ -113,6 +116,13 @@ export function placesOf(
     list(
       "Closest warehouses",
       world.warehouses.slice(0, MOST_BANKS).map(by((u) => beforeGate(u, 4))),
+    ),
+    list(
+      "Closest boats",
+      world.boats().map(({ key, label, x, y }) => {
+        const sort = farText(Math.hypot(x - hero.x, y - hero.y));
+        return { id: `boat-${key}`, name: label, sort };
+      }),
     ),
     ...shops,
     list(
@@ -151,6 +161,7 @@ export function spotOf(world: World, id: string): Spot | null {
   if (stop) return world.travels?.closest(stop[0], x, y) ?? null;
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
   if (buyer) return world.closestDealer(buyer[0]);
+  if (id.startsWith("boat-")) return world.boatAt(id.slice(5));
   if (id === "airport") return world.airportSpot();
   if (id.startsWith("cart-")) return world.cartSpot(id);
   return id.startsWith("mall:") ? world.mallDoor(id) : world.shopDoor(id);
@@ -164,6 +175,7 @@ export function teleport(world: World, id: string): boolean {
   if (stop) return world.visitStop(stop[0]);
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
   if (buyer) return world.visitDealer(buyer[0]);
+  if (id.startsWith("boat-")) return world.visitBoat(id.slice(5));
   if (id === "airport") return world.visitAirport();
   if (id.startsWith("cart-")) return Boolean(world.visitCart(id));
   if (id.startsWith("mall:")) return world.visitMall(id);

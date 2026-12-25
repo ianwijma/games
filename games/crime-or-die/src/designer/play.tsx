@@ -15,6 +15,7 @@ import type { CityView } from "../draw/index";
 import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
+import { isBoat } from "../drive/vehicles";
 import { type Action, actionsOf, wanted } from "../play/actions";
 import { armOf, type Gear } from "../play/arms";
 import { AIR, ALL_OUT, noLaw } from "../play/law";
@@ -82,6 +83,8 @@ interface Seen {
   actions: Action[];
   /** It lies on its side or its roof. */
   lies: boolean;
+  /** It is a boat. */
+  floats: boolean;
   /** It drove over spikes. */
   flat: boolean;
   speed: number;
@@ -339,7 +342,8 @@ export function Play({
         along: rides !== null,
         actions: actionsOf(world),
         lies: car !== null && lies(car),
-        flat: car?.flat === true,
+        floats: car !== null && isBoat(car),
+        flat: car?.flat === true && !isBoat(car),
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         working: world.machines.run !== null,
         hauls: world.hauls ? (world.job?.can === "load" ? "Put it in" : "Put it down") : null,
@@ -496,6 +500,8 @@ export function Play({
   };
   const world = view.play;
   const inCar = seen?.car !== null && seen !== null;
+  /** What the big button says at the wheel. */
+  const stops = seen?.floats ? "Brake" : "Hand­brake";
   const { vitals } = seen ?? {};
   const holds = vitals?.holds ?? null;
   // The minimap and the big map draw on the same squares of the city.
@@ -796,7 +802,7 @@ export function Play({
               <span>
                 {holds?.short ??
                   seen?.hauls ??
-                  (inCar ? "Hand­brake" : seen?.working ? "Lower" : (seen?.fence ?? "Climb"))}
+                  (inCar ? stops : seen?.working ? "Lower" : (seen?.fence ?? "Climb"))}
               </span>
             </button>
           )}
