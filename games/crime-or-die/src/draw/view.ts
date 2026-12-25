@@ -29,6 +29,7 @@ import {
   type Transit,
   type Widths,
 } from "../map/index";
+import type { Bite } from "../play/bites";
 import type { Garage } from "../play/garages";
 import { carOf } from "../play/town";
 import { type Wish, World } from "../play/world";
@@ -42,6 +43,7 @@ import { planesAt } from "../traffic/planes";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { fieldsOf } from "./bays";
+import { cutOf, drawBite } from "./bites";
 import { type Flare, flaresOf } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
@@ -99,6 +101,7 @@ import {
   GLOW_VERTEX,
   GROUND_FRAGMENT,
   GROUND_VERTEX,
+  MOST_BITES,
   ROAD_FRAGMENT,
   ROAD_VERTEX,
   SHADOW_FRAGMENT,
@@ -1141,8 +1144,18 @@ export class CityView {
       }
     }
     gl.disable(gl.BLEND);
+    /** Holes in the fronts of houses. */
+    const bites = (p: Program) => {
+      gl.uniform1i(p.at("uBiteCount"), this.bites.length);
+      this.bites.forEach((b, i) => {
+        gl.uniform4f(p.at(`uBites[${i}]`), b.x, b.y, Math.cos(b.dir), Math.sin(b.dir));
+        const high = b.high * share("building-height") + (b.through ? 1 : 0);
+        gl.uniform3f(p.at(`uBiteSize[${i}]`), b.long / 2, b.wide / 2, high);
+      });
+    };
     if (buildings.length > 0) {
       const p = begin(this.programs.building);
+      bites(p);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.looks);
       gl.uniform1i(p.at("uLooks"), 1);
@@ -1209,6 +1222,7 @@ export class CityView {
       const close = buildings.filter(over);
       if (close.length > 0) {
         const p = begin(this.programs.building);
+        bites(p);
         gl.uniform1i(p.at("uLooks"), 1);
         gl.uniform1f(p.at("uLit"), share("lit-windows") * sky.light.windows);
         gl.uniform1f(p.at("uGrow"), 1);
@@ -1693,6 +1707,7 @@ export class CityView {
       break;
     }
   }
+  private bites: Bite[] = [];
   /** How much they are in a shop themselves, from 0 to 1: then the street gets darker. */
   private within = 0;
 
@@ -1738,6 +1753,13 @@ export class CityView {
         for (const { unit, broken } of this.play.town.stands.openNear(x, y, FAR_HOLES)) {
           if (unit.key !== shop?.unit.key) drawHoles(alive.solids, unit, broken);
         }
+      }
+      this.bites = [];
+      if (this.play) {
+        const { taken, town } = this.play;
+        const near = town.stands.bitesNear(camera.x, camera.y, FAR_HOLES).slice(0, MOST_BITES);
+        for (const b of near) drawBite(alive.solids, b, taken);
+        this.bites = near.map((b) => cutOf(b, taken));
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

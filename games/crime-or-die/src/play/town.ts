@@ -48,7 +48,7 @@ import { hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Rect } from "../shops/layout";
 import { frontKey, paysFor, SORTS, shutIn } from "../shops/pieces";
-import { onMapOf } from "../shops/units";
+import { onMapOf, type Unit } from "../shops/units";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
@@ -58,6 +58,7 @@ import type { Rounder } from "../traffic/rounds";
 import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
+import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
@@ -302,6 +303,12 @@ const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40 } as const;
 /** Metres from an explosion that things in a shop break. Of its walls less. */
 export const WRECKS = 3.9;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** Whether a spot lies in a shop, or at most so many metres from it. */
+function within(u: Unit, x: number, y: number, more: number): boolean {
+  const [dx, dy] = [x - u.x, y - u.y];
+  const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
+  return a > -more && a < u.wide + more && b > -more && b < u.deep + more;
+}
 /** Which way and how hard something hits somebody, whether they stay down for long, and whether they burn. */
 export interface Shove {
   vx: number;
@@ -1828,6 +1835,55 @@ export class Town {
       near.look(car.x, car.y);
       return;
     }
+    if (speedOf(car) >= wall) this.bitesInto(car, near, driver, nose, wall);
+  }
+  /** An explosion right before the front of such a building does the same. */
+  private blowsOpen(x: number, y: number, reach: number, by: Guest | null) {
+    const { stands } = this;
+    const near = this.nearTo(x, y);
+    if (!near || near.doors.some((u) => within(u, x, y, 1))) return;
+    for (const h of near.houses) {
+      const round = (h.width + h.depth) / 2 + reach;
+      if (Math.abs(h.x - x) > round || Math.abs(h.y - y) > round || stands.garages.of(h)) continue;
+      for (const n of bitesAt(h, stands.blocksOf(h), [[x, y]], reach, null)) {
+        if (stands.taken.has(n)) continue;
+        this.tearDown(n, x, y, 0, 0, "wall", by);
+        this.police.crime(by, "wreck", x, y);
+      }
+    }
+  }
+  /** The same against a building that nobody can walk into: a bite out of its front, and behind that it is solid. */
+  private bitesInto(
+    car: Loose,
+    near: Nearby,
+    driver: Guest | null,
+    nose: readonly (readonly [number, number])[],
+    least: number,
+  ) {
+    const { stands } = this;
+    // Where a shop is, that decides: see above. Well before it, or a fast car would be here first.
+    const free = nose.filter(([x, y]) => !near.doors.some((u) => within(u, x, y, 1.2)));
+    if (free.length < nose.length) return;
+    const { vx, vy } = car;
+    for (const h of near.houses) {
+      const round = (h.width + h.depth) / 2 + car.long;
+      if (Math.abs(h.x - car.x) > round || Math.abs(h.y - car.y) > round) continue;
+      // A car park has walls of its own.
+      if (stands.garages.of(h)) continue;
+      const names = bitesAt(h, stands.blocksOf(h), nose, 0.45, { vx, vy, least });
+      const fresh = names.filter((n) => !stands.taken.has(n));
+      if (fresh.length === 0) continue;
+      for (const n of fresh) this.tearDown(n, car.x, car.y, vx, vy, "wall", driver);
+      this.police.crime(driver, "wreck", car.x, car.y);
+      const big = car.mass > 5000;
+      const keep = big ? 0.8 : 0.6;
+      [car.vx, car.vy, car.broke] = [vx * keep, vy * keep, this.now];
+      car.damage = Math.min(84, car.damage + (big ? 4 : 14));
+      driver?.bumped((1 - keep) * 16);
+      if (driver) driver.shake = Math.max(driver.shake, 0.4);
+      near.look(car.x, car.y);
+      return;
+    }
   }
 
   /** A car against the fences. Fast enough it goes through, and otherwise it stops there. */
@@ -1909,6 +1965,7 @@ export class Town {
     if (isHall(shop) || (shop === 0 && Math.abs(h) > APART)) return;
     const own = shop === 0 ? null : stands.unitOf(shop, x, y);
     this.spread.light(x, y, h, shop, reach + 1.2, 0.3, by);
+    if (shop === 0) this.blowsOpen(x, y, reach * 0.65, by);
     let shown = 0;
     for (const u of shop === 0 ? (this.nearTo(x, y)?.doors ?? []) : own ? [own] : []) {
       const [dx, dy] = [x - u.x, y - u.y];
