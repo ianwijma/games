@@ -5,6 +5,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { type ArmId, armOf, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
+import { POOL } from "../play/shells";
 import { outOf, windowOf } from "../play/shots";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
@@ -298,7 +299,7 @@ describe("friendly fire", () => {
     put(1, -40);
     room.run(3);
     const { health } = at(1).vitals;
-    const pool = { x: HERE.x - 40, y: HERE.y, h: 0, left: 5, shop: 0 };
+    const pool = { x: HERE.x - 40, y: HERE.y, h: 0, left: 5, shop: 0, wide: POOL };
     town.shells.pools.push({ ...pool, by: inTown(0) });
     room.run(1);
     expect(at(1).vitals.health).toBe(health);

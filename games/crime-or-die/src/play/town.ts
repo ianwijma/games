@@ -44,7 +44,7 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { hash, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Rect } from "../shops/layout";
 import { frontKey, paysFor, SORTS, shutIn } from "../shops/pieces";
@@ -61,7 +61,7 @@ import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
 import type { Mouth, Strip } from "./blocks";
 import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
-import { type Company, isHall } from "./company";
+import { type Company, isHall, shopId } from "./company";
 import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
 import { Dolls, SHOP_FLOOR } from "./dolls";
@@ -84,9 +84,10 @@ import {
 } from "./nearby";
 import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
-import { Shells } from "./shells";
+import { FLAME, type Pool, Shells } from "./shells";
 import { boxAhead, type Muzzle, trace } from "./shots";
 import { glide } from "./solid";
+import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
 
@@ -1088,6 +1089,7 @@ export class Town {
     this.supplies.step();
     this.shells.step(true);
     this.fall();
+    this.spread.step(STEP);
     this.paysOut();
     this.drivers.step(STEP);
     for (const c of [...this.loose]) {
@@ -1699,6 +1701,48 @@ export class Town {
     this.flash("shout", x, y);
   }
 
+  // --- Fire in a shop: see `spread.ts` ---
+
+  readonly spread = new Spread(this);
+  /** All fire on the ground: where bottles broke, and what burns in shops. */
+  get flames(): Pool[] {
+    const { all } = this.spread;
+    if (all.length === 0) return this.shells.pools;
+    return [...this.shells.pools, ...all.map((f): Pool => ({ ...f, wide: FLAME }))];
+  }
+  /** The flame of a flamethrower ends there, in a shop or in one that is open to the street. */
+  kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
+    this.spread.light(x, y, h, shop, 1.1, 0.4, by);
+  }
+  /** Whether these two are in the same place there: a shop that somebody drove into belongs to the street. */
+  together(a: number, b: number, x: number, y: number): boolean {
+    if (a === b) return true;
+    return a * b === 0 && this.stands.isOpenAt(a || b, x, y, 3);
+  }
+  /** A bottle breaks against the front of a shop. When that is a window it goes in, and burns on the other side. */
+  throughWindow(x: number, y: number, h: number, by: Guest | null) {
+    if (Math.abs(h) > 1) return;
+    const { stands } = this;
+    for (const u of this.nearTo(x, y)?.doors ?? []) {
+      const [dx, dy] = [x - u.x, y - u.y];
+      const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
+      if (a < -1 || a > u.wide + 1 || b < -1 || b > u.deep + 1 || stands.isOpen(u)) continue;
+      const pane = stands.roomIn(u).pieces.find((p) => {
+        const [ea, eb] = [a - clamp(a, p.a0, p.a1), b - clamp(b, p.b0, p.b1)];
+        return p.pane !== undefined && p.outer && Math.hypot(ea, eb) < 0.6;
+      });
+      if (!pane) continue;
+      const mid = { a: (pane.a0 + pane.a1) / 2, b: (pane.b0 + pane.b1) / 2 };
+      const [px, py] = onMapOf(u, mid.a, mid.b);
+      if (!stands.taken.has(pane.key)) this.tearDown(pane.key, px, py, 0, 0, "glass", by);
+      // A step further in, wherever that is from this side.
+      const [ia, ib] = [clamp(a, 1.2, u.wide - 1.2), clamp(b, 1.2, u.deep - 1.2)];
+      const [ix, iy] = onMapOf(u, ia, ib);
+      this.spread.catches(ix, iy, h, shopId(hashText(u.key)), 6, by);
+      return;
+    }
+  }
+
   /** Through the low wall of an upper floor, and down. Only at speed. */
   private over(car: Loose, w: Wall, driver: Guest | null): boolean {
     const probe = { ...car };
@@ -1864,6 +1908,7 @@ export class Town {
     const { stands } = this;
     if (isHall(shop) || (shop === 0 && Math.abs(h) > APART)) return;
     const own = shop === 0 ? null : stands.unitOf(shop, x, y);
+    this.spread.light(x, y, h, shop, reach + 1.2, 0.3, by);
     let shown = 0;
     for (const u of shop === 0 ? (this.nearTo(x, y)?.doors ?? []) : own ? [own] : []) {
       const [dx, dy] = [x - u.x, y - u.y];
@@ -2052,6 +2097,8 @@ export class Town {
       this.flee(car);
     }
     if (car.fuse < -1) return;
+    // In a shop it does not burn alone.
+    this.spread.light(car.x, car.y, car.h, 0, car.long / 2 + 0.7, 0.2 * STEP, car.by);
     car.fuse -= STEP;
     if (car.damage >= 100 && car.fuse > 2.5) car.fuse = 2.5;
     if (car.fuse > 0) return;
@@ -2125,6 +2172,7 @@ export class Town {
     }
     for (const f of this.fires) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
     for (const p of this.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
+    this.spread.quench((x, y) => inJet(x, y, 1.2));
     return from;
   }
 

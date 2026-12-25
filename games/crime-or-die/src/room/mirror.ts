@@ -1261,6 +1261,13 @@ export class Mirror extends Town {
   override light(tree: Kerb) {
     if (this.once(tree.key)) this.send(["light", tree.key]);
   }
+  private kindled = Number.NEGATIVE_INFINITY;
+  override kindles(x: number, y: number) {
+    // A flamethrower does that ten times a second.
+    if (this.now - this.kindled < 0.25) return;
+    this.kindled = this.now;
+    this.send(["kindle", x, y]);
+  }
   override scald(friend: string, much: number) {
     this.send(["scald", friend, much]);
   }
