@@ -86,7 +86,7 @@ import {
   wholeBoxShape,
 } from "./meshes";
 import { drawPlane } from "./planes";
-import { drawOthers, drawPlay, drawTraveller, type Other, reachOf } from "./play";
+import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
 import { drawHoles, drawInside, roomSolids } from "./room";
@@ -1347,15 +1347,24 @@ export class CityView {
           if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, this.box.count);
         }
         if (riding) copies(ride(wanted), this.box.count);
-        if (lit && this.play && this.alive && floor === own) {
+        if (this.play && this.alive && floor === own) {
+          const { inner, low } = this.alive;
           gl.disable(gl.BLEND);
-          this.alive.inner.out.clear();
-          drawTraveller(this.alive, this.others, this.play, this.moment);
-          this.refill(this.inner, this.alive.inner.out.done(), SOLID_BYTES);
-          copies(this.inner, this.box.count);
+          if (lit) {
+            this.alive.mess = this.play.mess;
+            this.alive.dolls = this.play.town.dolls;
+            drawBelow(this.alive, this.others, this.play, this.moment);
+            this.refill(this.inner, inner.out.done(), SOLID_BYTES);
+            this.refill(this.tipped.inner, inner.tips.done(), TILTED_BYTES);
+            this.refill(this.low, low.out.done(), SOLID_BYTES);
+          }
+          // Those on a deeper floor are in the light of that floor.
+          copies(lit ? this.inner : this.low, this.box.count);
+          if (lit) copies(this.tipped.inner, this.wholeBox.count);
           melt();
         }
-        if (!people) continue;
+        // Whoever plays sees real people, and not these pictures of them.
+        if (!people || this.play) continue;
         const p = begin(this.programs.sprite);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.sheet);

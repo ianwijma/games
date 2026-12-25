@@ -2,6 +2,8 @@
 import { forwards, speedOf } from "../drive/car";
 import { buildOf, turned, upOf } from "../drive/heft";
 import { hashText, heightAt } from "../map/index";
+import { isHall } from "../play/company";
+import type { Concourse } from "../play/concourse";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { windowOf } from "../play/shots";
 import { carOf } from "../play/town";
@@ -18,6 +20,7 @@ import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import { drawChopper, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
+import { stateIn } from "./room";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
 
@@ -118,7 +121,7 @@ function vehicle(
 
 function small(s: Solids, e: Effect, now: number) {
   const t = (now - e.since) / 1.6;
-  const o = s.at(e.x, e.y, 1, 0);
+  const o = s.at(e.x, e.y, 1, 0, e.h ?? 0);
   if (e.kind === "money") {
     for (let k = 0; k < 6; k++) {
       const angle = k * 1.05 + e.y;
@@ -156,10 +159,19 @@ const DEBRIS: Record<string, Colour | undefined> = {
   glass: [186, 228, 240],
 };
 
-/** Blood on the ground, pieces that fly or lie there, and who is on fire. */
-function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
+/** Further away than this nobody in a station can be seen. */
+const FAR_FOLK = 60;
+/** Deeper than this below the street there is only the metro. */
+const TUNNEL = -7;
+/** What belongs in this picture: that of one station, or that of everything on the street. */
+const placeOf = (life: Life, mess: Mess): number => (life.below ? mess.place : 0);
+
+/** Blood on the ground, pieces that fly or lie there, and who is on fire. `deep`: how high who plays stands. */
+function drawMess(life: Life, flow: Flow, mess: Mess, clock: number, deep: number) {
   let s = life.solids;
+  const here = placeOf(life, mess);
   for (const t of mess.stains) {
+    if (t.place !== here) continue;
     s = life.layer(flow, t.x, t.y, t.h);
     // It dries up: smaller and darker.
     const old = (mess.now - t.since) / STAIN_LIFE;
@@ -182,7 +194,7 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
     if (t.wide > 0.5) s.box([-a * 0.7, a * 0.7], [-b * 1.35, b * 1.35], [0.03, 0.05], c);
   }
   s = life.solids;
-  for (const p of mess.poles) {
+  for (const p of life.below ? [] : mess.poles) {
     const t = mess.now - p.since;
     // Slowly at first, then faster and faster.
     const part = Math.min(1, (t / POLE.falls) ** 2.2);
@@ -199,6 +211,7 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
       life.glow(p.x + p.dx * out, p.y + p.dy * out, 11, [255, 190, 100, 60 + 130 * life.dark]);
   }
   for (const b of mess.bits) {
+    if (b.place !== here) continue;
     s = life.layer(flow, b.x, b.y, b.h);
     const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), b.h + life.floor(b.x, b.y));
     const r = b.size;
@@ -231,6 +244,8 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number) {
   for (const who of mess.fires.keys()) {
     const z = who.z ?? 0;
     const h = who.h ?? who.low ?? 0;
+    // Nobody burns through the ceiling.
+    if (life.below ? Math.abs(h - deep) > 4 : h < TUNNEL) continue;
     const own = life.layer(flow, who.x, who.y, h);
     flames(own.at(who.x, who.y, 1, 0, h), z + 0.5, 0.75, clock);
     life.glow(who.x, who.y, 9, [255, 140, 50, 200], h);
@@ -328,7 +343,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const s = life.solids;
   const { hero } = world;
   const { flow } = world;
-  drawMess(life, flow, world.mess, clock);
+  drawMess(life, flow, world.mess, clock, hero.h);
   drawDealers(life, world, clock);
   for (const c of world.loose) {
     // Whoever drives it, its lamps are on.
@@ -346,13 +361,9 @@ export function drawPlay(life: Life, world: World, clock: number) {
       dice: t.dice,
     });
   }
-  // A whole row of cars that explodes gets less of everything each, or a phone would not keep up.
-  const young = world.effects.filter((e) => e.kind === "blast" && world.now - e.since < 4).length;
-  const share = Math.min(1, 7 / Math.max(1, young));
-  for (const e of world.effects) {
-    if (e.kind === "blast") drawBlast(life, flow, e, world.now, share, hero);
-    else small(life.shop?.covers(e.x, e.y) ? life.inner : s, e, world.now);
-  }
+  drawEffects(life, world);
+  // Those of the elevated train can be seen from the street. The metro has a picture of its own: see `drawBelow`.
+  for (const hall of world.halls) if (!hall.deep) drawHall(life, life.solids, hall, world, clock);
   drawFinds(life, flow, world, clock);
   drawPools(life, flow, world, clock);
   for (const o of world.town.strips) drawStrip(life, o, clock);
@@ -388,14 +399,82 @@ export function drawPlay(life: Life, world: World, clock: number) {
     life.glow(x, y, wide * 5, [255, 214, 120, 60 + 90 * life.dark]);
     return;
   }
+  // The metro is drawn on its own.
+  if (metroOf(world) === null) drawMyself(life, world, clock);
+}
+
+/** Bangs and small things that happen, in the picture they belong to. */
+function drawEffects(life: Life, world: World) {
+  const { effects, now, hero, flow } = world;
+  const here = placeOf(life, world.mess);
+  // A whole row of cars that explodes gets less of everything each, or a phone would not keep up.
+  const young = effects.filter((e) => e.kind === "blast" && now - e.since < 4).length;
+  const share = Math.min(1, 7 / Math.max(1, young));
+  for (const e of effects) {
+    if ((e.place ?? 0) !== here) continue;
+    if (e.kind === "blast") drawBlast(life, flow, e, now, share, hero);
+    else small(life.below || life.shop?.covers(e.x, e.y) ? life.inner : life.solids, e, now);
+  }
+}
+
+/** Everybody who walks through a station. */
+function drawHall(life: Life, s: Solids, hall: Concourse, world: World, clock: number) {
+  const { mess, hero } = world;
+  const { dolls } = world.town;
+  for (const p of hall.people) {
+    if (p.job === "gone" || Math.hypot(p.a - hero.x, p.b - hero.y) > FAR_FOLK) continue;
+    const h = hall.heightOf(p);
+    // In the metro those on another floor belong to the light of that floor, or are over your head.
+    const up = h - hero.h;
+    if (hall.deep && up > 2.4) continue;
+    const own = hall.deep && up < -2.4 ? life.low : s;
+    const doll = dolls.of(p);
+    const at = { x: p.a, y: p.b, dx: p.da, dy: p.db, z: h, steps: p.steps, pace: p.v };
+    if (doll) drawDoll(own, p.look, doll, false, doll.asleep && !p.hurt ? clock : null);
+    else {
+      const state = stateIn(p);
+      drawPerson(own, p.look, { ...at, state, clock, out: p.hurt, flinch: mess.flinching(p) });
+    }
+    if (p.burns > 0) flames(own.at(p.a, p.b, 1, 0, h), 0.3, 0.7, clock);
+  }
+}
+
+/**
+ * The floor of the metro whoever plays is on, with everybody there and everything that happens. In the picture of the
+ * street there is nothing of it.
+ */
+export function drawBelow(life: Life, others: readonly Other[], world: World, clock: number) {
+  const { flow, hall, hero } = world;
+  life.clear();
+  life.below = true;
+  drawMess(life, flow, world.mess, clock, hero.h);
+  drawEffects(life, world);
+  for (const h of world.halls) if (h.deep) drawHall(life, life.inner, h, world, clock);
+  if (hall) {
+    drawFinds(life, flow, world, clock);
+    drawPools(life, flow, world, clock);
+    drawShells(life, flow, world, clock);
+    drawShots(life, flow, world);
+  }
+  drawMyself(life, world, clock);
+  drawOthers(life, others, world, clock);
+  life.below = false;
+}
+
+/** Whoever plays, when they are on their own feet or on board of something. */
+function drawMyself(life: Life, world: World, clock: number) {
+  const { hero, flow } = world;
+  const s = life.solids;
   const state = world.tending ? "kneel" : world.arrested ? "hands" : stateOf(hero);
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   const look = lookOfMe(world);
-  if (world.travels?.now) {
-    // An elevated platform or a tram. The metro is drawn on its own.
-    const { level } = world.travels;
+  if (world.aboard) {
+    // An arrow over the train or the tram they are in.
+    const { level } = world.travels ?? {};
     const up = level ? level.high - heightAt(world.flow.city.terrain, hero.x, hero.y) : 0;
-    traveller(life.solids, world, look, clock, up);
+    const z = up + 4.8 + Math.sin(clock * 4) * 0.15;
+    const own = life.below ? life.inner : s;
+    arrow(own.at(hero.x, hero.y, hero.dx, hero.dy), z, YELLOW);
     return;
   }
   const { armed, blow } = world.fight;
@@ -496,15 +575,18 @@ const DEEP = -3;
 /** The floor of the metro whoever plays is on, in metres above the sea. Null: they are somewhere else. */
 const metroOf = ({ travels }: World): number | null =>
   travels?.level?.value.startsWith("metro") ? travels.level.high : null;
+/** In a shop or on a floor of a mall, and not on the street or in a station. */
+const inShop = (place: number): boolean => place !== 0 && !isHall(place);
 /** How high another player is, counted from the sea. */
 const highOf = (world: World, o: Other) => o.h + heightAt(world.flow.city.terrain, o.x, o.y);
 
 /** Whether whoever plays can see another player, or what they are in, from where they are. */
 export function sees(world: World, o: Other): boolean {
   const { shop } = world;
-  if (o.shop !== 0 || shop !== 0) return o.shop === shop;
+  // An elevated platform lies open: you see who is on it from the street, and the street from there.
+  if (inShop(o.shop) || inShop(shop)) return o.shop === shop;
   const own = metroOf(world);
-  const deep = (o.state === "station" || o.state === "ride") && o.h < DEEP;
+  const deep = (isHall(o.shop) || o.state === "ride") && o.h < DEEP;
   if (own === null) return !deep;
   // From one floor of the metro you do not see the next one.
   return deep && Math.abs(highOf(world, o) - own) < 2.4;
@@ -523,17 +605,10 @@ export function rowOf(others: readonly Other[], o: Other, world: World): number 
   return own + before.filter((p) => p.state === "ride" && same(p)).length;
 }
 
-/** Another player on a platform or in a tram or train, `z` metres above where `s` counts from. */
-function otherTraveller(s: Solids, o: Other, look: Look, z: number, row: number, clock: number) {
-  const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
-  if (o.state === "ride") {
-    // An arrow in their own colour. Two in one tram are above each other.
-    arrow(s.at(o.x, o.y, dx, dy), z + 4.8 + row * 0.9 + Math.sin(clock * 4) * 0.15, o.colour);
-    return;
-  }
-  const pose = { x: o.x, y: o.y, dx, dy, steps: o.steps, pace: o.v, clock, z };
-  drawPerson(s, look, { ...pose, state: standOf(o) });
-  ringOf(s.at(o.x, o.y), o.colour, z);
+/** Another player in a tram or a train: an arrow in their own colour. Two in one tram are above each other. */
+function otherRides(s: Solids, o: Other, row: number, clock: number) {
+  const z = o.h + 4.8 + row * 0.9 + Math.sin(clock * 4) * 0.15;
+  arrow(s.at(o.x, o.y, Math.cos(o.dir), Math.sin(o.dir)), z, o.colour);
 }
 const lookOfOther = (o: Other): Look => {
   const look: Look = { ...HERO, top: o.top ?? o.colour, hair: o.hair ?? HERO.hair };
@@ -578,20 +653,20 @@ function arrow(o: Solids, z: number, colour: Colour) {
 
 export function drawOthers(life: Life, others: readonly Other[], world: World, clock: number) {
   const { flow } = world;
-  // Down in the metro they are drawn with whoever plays: see `drawTraveller`.
-  if (metroOf(world) !== null) return;
+  // Down in the metro they are in a picture of their own: see `drawBelow`.
+  if (metroOf(world) !== null && !life.below) return;
   for (const o of others) {
     // In a car you see the car, until they lean out of it to shoot. And in a crane you see its hook.
     if (o.state === "drive" || o.state === "along") {
-      const car = o.leans && world.town.numbered(o.car);
+      const car = o.leans && !life.below && world.town.numbered(o.car);
       if (car) drawLean(life, world, car, o.dir, lookOfOther(o), o.arm, o.blow, clock);
       continue;
     }
     if (o.state === "crane") continue;
     if (!sees(world, o)) continue;
     const look = lookOfOther(o);
-    if (o.state === "ride" || o.state === "station") {
-      otherTraveller(life.solids, o, look, o.h, rowOf(others, o, world), clock);
+    if (o.state === "ride") {
+      otherRides(life.below ? life.inner : life.solids, o, rowOf(others, o, world), clock);
       continue;
     }
     const [dx, dy] = [Math.cos(o.dir), Math.sin(o.dir)];
@@ -600,7 +675,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     const state = standOf(o);
     /** Up and down a bit, so it stands out. */
     const over = 2.3 + Math.sin(clock * 3) * 0.12;
-    if (o.shop !== 0) {
+    if (inShop(o.shop)) {
       const limp = world.town.dolls.of(o);
       if (limp) drawDoll(life.inner, look, limp, false, null);
       else {
@@ -628,38 +703,11 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
   }
 }
 
-/** Somebody on a platform, or an arrow over the train they are in, `up` metres above the ground. */
-function traveller(s: Solids, world: World, look: Look, clock: number, up: number) {
-  const { hero, travels } = world;
-  const now = travels?.now;
-  if (!now) return;
-  if (now.kind === "ride") {
-    const z = up + 4.8 + Math.sin(clock * 4) * 0.15;
-    arrow(s.at(hero.x, hero.y, hero.dx, hero.dy), z, YELLOW);
-    return;
-  }
-  const { x, y, dx, dy, steps, v } = hero;
-  const pose = { x, y, dx, dy, steps, pace: v, z: up + hero.z, clock };
-  drawPerson(s, look, { ...pose, state: stateOf(hero) });
-}
-
 function stateOf({ z, vz, down, v, vx, vy, flails }: World["hero"]) {
   // As long as they go fast over the ground they roll, or slide on when they were thrown out of a car.
   if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";
   if (down > 0) return "lie";
   return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
-}
-
-/** The same in the metro, with the others on that floor. It has a height of its own, counted from its station. */
-export function drawTraveller(life: Life, others: readonly Other[], world: World, clock: number) {
-  life.level = world.travels?.level?.high ?? 0;
-  traveller(life.inner, world, lookOfMe(world), clock, 0);
-  for (const o of others) {
-    if (o.state !== "ride" && o.state !== "station") continue;
-    if (!sees(world, o)) continue;
-    const z = highOf(world, o) - life.level;
-    otherTraveller(life.inner, o, lookOfOther(o), z, rowOf(others, o, world), clock);
-  }
 }
 
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */

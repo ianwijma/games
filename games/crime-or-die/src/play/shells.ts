@@ -180,7 +180,7 @@ export class Shells {
     if (s.what !== "molotov") {
       const bang = s.what === "rocket" ? ROCKET : GRENADE;
       if (s.shop === 0) town.burst({ x, y, h: s.h }, bang, s.by, null);
-      else town.boom(x, y, s.shop, s.by);
+      else town.boom(x, y, s.h, s.shop, s.by);
       return;
     }
     this.pools.push({ x, y, h: s.h, left: POOL_BURNS, by: s.by, shop: s.shop });

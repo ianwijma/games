@@ -1,5 +1,6 @@
 /** Who is in a shop: they look at things, queue up, pay and make room for you. No screen. */
 import { hashText, Rng } from "../map/index";
+import { type Company, shopId } from "../play/company";
 import { GUN } from "../play/law";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Crew } from "./civic";
@@ -49,7 +50,7 @@ const [DAZED, HURT] = [5, 300];
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
 
-export class Inside {
+export class Inside implements Company {
   /** They never come or go, so on every device number so much is the same person. */
   readonly people: Person[] = [];
   /** This shop, or this floor, as a number: the same on every device. Never 0, because that is the street. */
@@ -62,7 +63,7 @@ export class Inside {
     /** Everything in the city that is broken or gone, by name: see `Stands.taken`. */
     private readonly taken: ReadonlySet<string> = new Set(),
   ) {
-    this.id = hashText(unit.key);
+    this.id = shopId(hashText(unit.key));
     this.rng = new Rng(unit.seed, 5);
     this.shift = new Shift(room);
     const { kind } = unit;
@@ -522,6 +523,9 @@ export class Inside {
     const { a, b } = this.toRoom(x, y);
     const { wide, deep } = this.room;
     return a > 0 && a < wide && b > 0 && b < deep;
+  }
+  heightOf(): number {
+    return 0;
   }
   /** A direction in the shop, on the map. */
   wayOnMap(da: number, db: number): [number, number] {
