@@ -258,6 +258,15 @@ export const THING_SIZE = {
   lightwell: [9, 7, 1.1],
   giftshelf: [2, 1, 1.6],
   skeleton: [1, 1, 1.9],
+  saint: [4, 4, 2.7],
+  magnet: [4, 3, 2.1],
+  oprobot: [2, 1, 2.3],
+  partytable: [2, 1, 1.4],
+  finds: [3, 1, 1.2],
+  treadmill: [2, 1, 1.4],
+  walkbars: [12, 1, 1],
+  eyechart: [2, 0.5, 2],
+  goldbed: [2, 2, 1.2],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
