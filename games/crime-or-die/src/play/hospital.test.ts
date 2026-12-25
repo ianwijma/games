@@ -254,8 +254,11 @@ describe.each(HOSPITAL_PLANS.map((p) => p.id))("every hospital: %s", (id) => {
 
   test("whoever is knocked out before it wakes up in it, and gets outside again", () => {
     const { world, own, run } = outside();
+    expect(world.woke).toBe(0);
     world.hurt(500);
     run(HOSPITAL + 0.2);
+    // The camera begins close to them, once for every time.
+    expect(world.woke).toBe(1);
     expect(world.inside?.unit.key).toBe(own.key);
     expect(world.whereabouts().shop?.room).toBe("Recovery");
     expect(world.gown).toBe("gown");

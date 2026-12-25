@@ -81,6 +81,7 @@ import { farmer, ridersOf } from "./riders";
 import { Shells } from "./shells";
 import { boxAhead, type Muzzle, trace } from "./shots";
 import { glide } from "./solid";
+import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
 
 export interface Loose extends Car {
@@ -249,6 +250,17 @@ export type Sight =
   | { kind: "money" | "glass" | "shout"; x: number; y: number; h: number; size: number }
   /** `nick`: a few drops, and whoever stands there flinches. */
   | { kind: "splash" | "nick" | "topple"; x: number; y: number; h: number; vx: number; vy: number }
+  /** Somebody lets go of so many dogs. `dice` says which ones. */
+  | {
+      kind: "dogs";
+      x: number;
+      y: number;
+      h: number;
+      vx: number;
+      vy: number;
+      many: number;
+      dice: number;
+    }
   | {
       kind: "shatter";
       x: number;
@@ -268,6 +280,8 @@ const CANNON = 19;
 const THROUGH = 9;
 /** Seconds after which somebody feels a blow no more, and until the same person in a shop pays again. */
 const [FORGETS, PAYS_AGAIN] = [6, 20];
+/** Knocked out with fists twice within so many seconds is twice in a row. Then only an ambulance helps. */
+const IN_A_ROW = 45;
 /** Metres a rocket reaches between the walls of a shop. */
 export const BOOM = 7;
 /** Which way and how hard something hits somebody, whether they stay down for long, and whether they burn. */
@@ -346,6 +360,8 @@ export class Town {
   readonly shells = new Shells(this);
   /** The arms and legs of who was thrown over, on a page that somebody looks at. */
   readonly dolls = new Dolls(this);
+  /** Dogs that ran away from whoever walked them. */
+  readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
   readonly police = new Police(this);
   readonly guests: Guest[] = [];
@@ -379,6 +395,7 @@ export class Town {
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
     flow.people.keepOut = (w) => this.keepOut(w);
+    flow.people.onHurt = (w, vx, vy) => this.unleash(w, vx, vy);
     flow.duty = () => this.police.tick();
   }
 
@@ -451,7 +468,8 @@ export class Town {
   /** Money for who did it. When there is only one, it was them. `found`: somebody else earned it before. */
   earn(who: Guest | null, much: number, x: number, y: number, found = false) {
     const to = who ?? (this.guests.length === 1 ? this.guests[0] : null);
-    if (!to || to.police) return;
+    // Whoever lies there earns nothing, also not from what still explodes because of them (feedback 170).
+    if (!to || to.police || to.helpless) return;
     to.earned(much, found);
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
@@ -520,8 +538,17 @@ export class Town {
         mess.flinch(who);
         this.dolls.flinch(who, who.x, who.y, who.low, who.dx, who.dy, s.vx, s.vy);
       }
-    } else mess.topple(x, y, s.vx, s.vy);
+    } else if (s.kind === "dogs") this.strays.loosen(s, this.now);
+    else mess.topple(x, y, s.vx, s.vy);
     mess.floor = before;
+  }
+  /** Whoever walks dogs lets go of them as soon as somebody hurts them. They never get them back. */
+  protected unleash(w: Walker, vx: number, vy: number) {
+    const many = dogsOf(w);
+    if (many === 0) return;
+    w.look.item = "none";
+    const { x, y, low: h, look } = w;
+    this.show({ kind: "dogs", x, y, h, vx, vy, many, dice: look.dice });
   }
   /** A small one. */
   flash(kind: "money" | "glass" | "shout", x: number, y: number, size = 1) {
@@ -1067,6 +1094,7 @@ export class Town {
     const { mess, flow } = this;
     mess.step(STEP);
     this.dolls.step();
+    this.strays.step(STEP, this.now, (s, dt) => glide(this, this.nearTo(s.x, s.y), s, s.h, dt));
     for (const w of flow.people.walkers) {
       mess.floor = w.low;
       if (w.state === "lie") {
@@ -1329,7 +1357,10 @@ export class Town {
     if (by) w.foe = by;
     if (w.bruises >= 100) {
       w.bruises = 0;
-      this.runDown(w, vx, vy, by, hurts);
+      // Nobody gets up by themselves from a second time in a row (feedback 171).
+      const again = this.now - w.floored < IN_A_ROW;
+      w.floored = this.now;
+      this.runDown(w, vx, vy, by, hurts || again);
       return true;
     }
     const v = Math.hypot(vx, vy) || 1;
@@ -1447,29 +1478,38 @@ export class Town {
   // --- In a shop, on a floor of a mall, in a hotel ---
 
   /** What people in shops took already, and when somebody was paid for them last. By the shop and their number. */
-  private readonly brawls = new Map<string, { bruises: number; struck: number; paid: number }>();
-  /** Counts a blow on somebody in a shop. True when they go down. The same one does not pay twice in a row. */
-  tally(shop: number, n: number, much: number, by: Guest): boolean {
+  private readonly brawls = new Map<
+    string,
+    { bruises: number; struck: number; paid: number; floored: number }
+  >();
+  /**
+   * Counts a blow on somebody in a shop: whether they go down, and whether that is the second time in a row. The same
+   * one does not pay twice in a row.
+   */
+  tally(shop: number, n: number, much: number, by: Guest): { down: boolean; again: boolean } {
     const { now } = this;
     if (this.brawls.size > 600) this.brawls.clear();
     const key = `${shop}:${n}`;
     const never = Number.NEGATIVE_INFINITY;
-    const own = this.brawls.get(key) ?? { bruises: 0, struck: never, paid: never };
+    const none = { bruises: 0, struck: never, paid: never, floored: never };
+    const own = this.brawls.get(key) ?? none;
     this.brawls.set(key, own);
     if (now - own.struck > FORGETS) own.bruises = 0;
     [own.bruises, own.struck] = [own.bruises + much, now];
-    if (own.bruises < 100) return false;
-    own.bruises = 0;
+    if (own.bruises < 100) return { down: false, again: false };
+    const again = now - own.floored < IN_A_ROW;
+    [own.bruises, own.floored] = [0, now];
     if (now - own.paid > PAYS_AGAIN) {
       own.paid = now;
       this.earn(by, 25, by.hero.x, by.hero.y);
     }
-    return true;
+    return { down: true, again };
   }
   /** A blow, a bullet or fire on somebody in a shop. The people there live on every page by themselves. */
   brawl(inside: Inside, n: number, much: number, blow: Shove, by: Guest) {
     by.offends?.(inside, n);
-    this.brawled(inside, n, this.tally(inside.id, n, much, by), blow);
+    const { down, again } = this.tally(inside.id, n, much, by);
+    this.brawled(inside, n, down, { ...blow, hurts: blow.hurts || again });
   }
   /** Shows what it did to them. */
   brawled(inside: Inside, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {

@@ -43,6 +43,10 @@ export function sayTransit(world: World, transit: Transit, guide: Guide): Going 
       const title = step.seconds === 0 ? `Get on ${name}` : `${name} in ${clock(step.seconds)}`;
       return say(title, `To ${step.towards}`, colour);
     }
+    case "platform": {
+      const { name, colour } = lineOf(world, step.ride);
+      return say("Go to the platform", `${name} to ${step.towards}`, colour);
+    }
     case "ride": {
       const { colour } = lineOf(world, step.ride);
       const { stops, ride } = step;

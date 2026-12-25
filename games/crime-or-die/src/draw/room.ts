@@ -522,6 +522,36 @@ function stateOf({ down, v, pose }: Person): Pose["state"] {
   return pose && pose !== "gone" ? pose : "stand";
 }
 
+const [PEE, FOAM]: [Colour, Colour] = [
+  [255, 196, 34],
+  [255, 226, 120],
+];
+/** From somebody before a toilet into the bowl, `far` metres on, with drops that jump up from it (feedback 174). */
+function stream(s: Solids, p: Pick<Pose, "x" | "y" | "dx" | "dy">, far: number, clock: number) {
+  const o = s.at(p.x, p.y, p.dx, p.dy, 0.05);
+  const [from, z0, z1, parts] = [0.2, 0.8, 0.44, 9];
+  // Nobody holds it perfectly still.
+  const sway = Math.sin(clock * 1.7) * 0.05;
+  const at = (t: number): [number, number, number] => [
+    from + (far - from) * t,
+    sway * t,
+    z0 + 0.34 * t - (z0 + 0.34 - z1) * t * t,
+  ];
+  for (let k = 0; k < parts; k++) {
+    // Thicker and thinner pieces run along it, so you see that it flows.
+    const run = (k / parts - clock * 2.4) % 1;
+    const thick = 0.07 + 0.04 * Math.abs(Math.sin(run * Math.PI * 3));
+    o.beam(at(k / parts), at((k + 1) / parts), thick, PEE, PATTERN.light);
+  }
+  for (let k = 0; k < 4; k++) {
+    const t = (clock * 2.6 + k * 0.25) % 1;
+    const angle = k * 1.9 + Math.floor(clock * 2.6 + k * 0.25) * 2.4;
+    const [a, b] = [far + Math.cos(angle) * t * 0.16, sway + Math.sin(angle) * t * 0.16];
+    const z = z1 + t * 0.5 - t * t * 0.5;
+    o.box([a - 0.03, a + 0.03], [b - 0.03, b + 0.03], [z, z + 0.05], FOAM, PATTERN.light);
+  }
+}
+
 /** What moves: the people, and things like televisions and a toy train. */
 export function drawInside(
   s: Solids,
@@ -557,7 +587,9 @@ export function drawInside(
     const [x, y] = inside.toMap(p.a, p.b);
     if (!seen(x, y)) continue;
     const [dx, dy] = inside.wayOnMap(p.da, p.db);
-    const state = stateOf(p);
+    const bowl = inside.relief(p);
+    if (bowl) stream(s, { x, y, dx, dy }, Math.hypot(bowl.a - p.a, bowl.b - p.b), clock);
+    const state = bowl ? "relief" : stateOf(p);
     const pose = { x, y, dx, dy, z: 0.05, steps: p.steps, pace: p.v, state, clock } as const;
     const doll = dolls?.of(p);
     // Stars for who gets up again soon.

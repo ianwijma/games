@@ -39,6 +39,7 @@ import {
 } from "./room-mark";
 import { exportWorld } from "./save-file";
 import type { AnySaveGame, SaveStore } from "./save-store";
+import { useStayAwake } from "./stay-awake";
 import { TestToolsGate } from "./tools/Gate";
 import type { ToolSession } from "./tools/types";
 import { type AnyGameModule, isRealtimeModule } from "./types";
@@ -779,6 +780,7 @@ function Active({
       />
       {/* One notice for every game, turn-based or real-time, over whatever the room shows. */}
       <UpdateNoticeFor session={session} {...(world && { onMove: onMoveOffer })} />
+      <Awake session={session} />
       {/* Local (single-device) play has no relay and nothing to update under: no mark. */}
       {run.op.kind !== "local" && !forgotten && (
         <RoomMark session={session} gameId={game.definition.id} worldId={worldId} />
@@ -898,6 +900,17 @@ function WorldWatchers({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [running]);
+  return null;
+}
+
+/**
+ * A phone does not lock its screen while somebody is in a room, in the lobby and in the round: that would
+ * end their connection, and for the owner of a real-time game the whole room stops. Renders nothing.
+ */
+// biome-ignore lint/suspicious/noExplicitAny: generic over every game
+function Awake({ session }: { session: Session<any, any, any> }) {
+  const { closed } = useSession(session);
+  useStayAwake(closed === null);
   return null;
 }
 

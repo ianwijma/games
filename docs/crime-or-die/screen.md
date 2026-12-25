@@ -90,6 +90,8 @@ Open the app, or press T. The same list and the same map as Navigate. Only one o
   "M2 in 0:50", "Get on M2", "Off in 2 stops", "Get off here". In the app you see the whole trip, and on the big map its
   lines.
 - **The walks** go by Navigate, with the pink line. When walking is quicker than anything that drives, it says so.
+- **For a tram you go to its platform**, mostly in the middle of the road: "Go to the platform". Only there you see the board
+  and can get on, and only what stops on that side (feedback 167 to 169).
 - **It goes by the real timetable** (`map/journey.ts`), and at a stop by the board there. "On the other side" means the
   other side of the road, or the other platform.
 - **Do something else** and it thinks again. Missed your stop? Then it says the best thing from the next one, because

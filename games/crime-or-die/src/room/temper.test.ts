@@ -18,6 +18,8 @@ const settings = {
 };
 const city: City = makeCity(settings);
 const HERE = testSpot(city);
+/** An explosion that pays, and that nobody is close to. */
+const BANG = { wrecks: 1, pushes: 2, spreads: false, pays: 350 };
 const kindOf = (name: string) => FOLK.find((k) => k.name === name) as Kind;
 /** Somebody of this kind who has this temper, and fights with this. `fears`: but not against that. */
 function sort(name: string, temper: Temper, tool: Tool | null = null, fears?: number): Look {
@@ -217,16 +219,114 @@ describe("after a punch", () => {
     });
     expect(fought).toBe(true);
   });
+
+  /** Hits them with bare fists until they go down. */
+  const floors = (w: Walker) => {
+    for (let k = 0; k < 8 && !["fly", "lie"].includes(w.state); k++) {
+      const { x, y } = w;
+      Object.assign(at(0).hero, { x: x - 1, y, dx: 1, dy: 0, v: 0, down: 0, z: 0, vz: 0 });
+      punch();
+      room.run(0.15);
+    }
+    expect(["fly", "lie"]).toContain(w.state);
+  };
+  test("the second time in a row they stay down until an ambulance comes", () => {
+    const w = bystander(sort("walker", "stares"));
+    floors(w);
+    room.run(0.5);
+    expect(w.hurt).toBe(false);
+    room.run(5);
+    expect(w.state).not.toBe("lie");
+    floors(w);
+    room.run(6);
+    expect(w.hurt).toBe(true);
+    expect(w.state).toBe("lie");
+    // Everybody sees that they do not get up.
+    const seen = at(1).flow.people.walkers.find((o) => Math.hypot(o.x - w.x, o.y - w.y) < 1);
+    expect(seen?.hurt).toBe(true);
+  });
+
+  test("whoever was left alone for a while can take it again", () => {
+    const w = bystander(sort("walker", "stares"));
+    floors(w);
+    room.run(6);
+    w.floored -= 60;
+    floors(w);
+    room.run(0.5);
+    expect(w.hurt).toBe(false);
+  });
+
+  for (const [name, many] of [
+    ["dog", 1],
+    ["dogs", 5],
+  ] as const) {
+    test(`the first blow, and ${many === 1 ? "the dog runs" : "all five dogs run"} away`, () => {
+      const w = bystander(sort(name, "runs"));
+      const watches = () => at(1).flow.people.walkers.find((o) => o.look.kind.name === name);
+      expect(watches()?.look.item).toBe(name);
+      const from = { x: w.x, y: w.y };
+      punch();
+      room.run(0.3);
+      expect(w.look.item).toBe("none");
+      for (const n of [0, 1]) {
+        const { all } = at(n).town.strays;
+        expect(all.length, `player ${n}`).toBe(many);
+      }
+      room.run(3);
+      const runs = at(1).town.strays.all.map((d) => Math.hypot(d.x - from.x, d.y - from.y));
+      expect(Math.max(...runs)).toBeGreaterThan(9);
+      // Nobody sees them in the hands of their owner any more, and they are not let go a second time.
+      expect(watches()?.look.item).toBe("none");
+      Object.assign(at(0).hero, { x: w.x - 1, y: w.y, dx: 1, dy: 0, v: 0 });
+      punch();
+      room.run(0.3);
+      expect(at(0).town.strays.all.length).toBe(many);
+      room.run(8);
+      expect(at(0).town.strays.all.length).toBe(0);
+    });
+  }
+
+  test("nobody earns anything while they lie there themselves", () => {
+    const { live } = room;
+    const own = live.guests.get("p0");
+    if (!own) throw new Error("Nobody plays");
+    live.town.earn(own, 100, HERE.x, HERE.y);
+    expect(own.money).toBeGreaterThan(0);
+    const before = own.money;
+    at(0).hurt(300);
+    room.run(0.5);
+    expect(at(0).vitals.condition).toBe("down");
+    live.town.burst({ x: HERE.x + 30, y: HERE.y, h: 0 }, BANG, own, null);
+    live.town.earn(own, 100, HERE.x, HERE.y);
+    expect(own.money).toBe(before);
+  });
 });
 
 describe("with something in their hands", () => {
-  test("the cane hurts a little, again and again", () => {
-    bystander(sort("cane", "fights"));
+  test("the cane hurts whoever is beside them, but they do not know where you are", () => {
+    const w = bystander(sort("cane", "fights"));
     punch();
-    room.run(4);
-    const lost = FULL - at(0).vitals.health;
-    expect(lost).toBeGreaterThanOrEqual(2 * BRAWLS.cane.hurts);
-    expect(lost).toBeLessThan(25);
+    // For a moment they only find out that somebody hit them.
+    for (let t = 0; t < 2 && w.state !== "fight"; t += 0.1) room.run(0.1);
+    expect(w.state).toBe("fight");
+    const from = { x: w.x, y: w.y };
+    const ways = new Set<string>();
+    room.run(3, () => {
+      if (w.state === "fight") ways.add(`${w.dx.toFixed(2)} ${w.dy.toFixed(2)}`);
+      // You stay right beside them all that time.
+      Object.assign(at(0).hero, { x: w.x + 0.8, y: w.y, v: 0 });
+    });
+    expect(at(0).vitals.health).toBeLessThanOrEqual(FULL - 2 * BRAWLS.cane.hurts);
+    expect(at(0).vitals.health).toBeGreaterThan(FULL - 25);
+    // Straight on, whatever you do. Only a wall turns them round.
+    expect(ways.size).toBeLessThan(4);
+    expect(Math.hypot(w.x - from.x, w.y - from.y)).toBeGreaterThan(4);
+    // A few metres away you are safe from them, however long it takes.
+    const { health } = at(0).vitals;
+    room.run(3, () => {
+      Object.assign(at(0).hero, { x: w.x - w.dx * 4, y: w.y - w.dy * 4, v: 0 });
+    });
+    expect(at(0).vitals.health).toBeGreaterThanOrEqual(health);
   });
 
   test("somebody with a pistol shoots back from where they stand, and you see it", () => {
