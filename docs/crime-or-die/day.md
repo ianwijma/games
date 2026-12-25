@@ -13,6 +13,7 @@ its rows in [decisions.md](decisions.md).
 | 7C  | The night         | How the day went, everybody ready, a city that is whole again. Or the end of the run           | Built           |
 | 7D  | The bank          | Walk in, and hand your cash to a teller. Four kinds of bank, by the part of town               | Built           |
 | 7E  | Selling cars      | Chop shops all over the city, beside the buyers in the harbour (feedback 148)                  | Built           |
+| 7F  | Random            | Another city every day, or every time you start in Free roam (row 300)                         | Built           |
 | -   | Hospitals, police | Going into them too. The research is there: [46 and 47](research/README.md) (feedback 146)     | Later           |
 | -   | Safehouses        | The owner has ideas of their own for them (feedback 147). Upgrades and the night shop go there | Waits for those |
 
@@ -57,6 +58,25 @@ All of it is in `room/run.ts`, without a screen and with tests.
 - **Buyers in the harbour** want a bit more again of what they had enough of (row 143).
 - **Missed the quota:** "Lights out", with the days, the total and a highlight for everybody. The saved game is marked
   as ended (rows 95 and 292).
+
+## Random
+
+A switch in the World part of the lobby, for a new world only (rows 300 and 304). Without it a world keeps its city.
+
+| Topic            | Free roam                                           | Quota                                                   |
+| ---------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| Another city     | At every Start                                      | Every morning                                           |
+| What comes along | Money, weapons, bullets, armour and clothes         | The same, and what the team has. Cash is gone as always |
+| What does not    | Cars, what you broke, and what buyers had enough of | The same                                                |
+| In the lobby     | The city of the next Start                          | The city of this day, or at night the one of tomorrow   |
+| A reload         | The same city                                       | The same city                                           |
+
+- **Which city it is** follows from the seed that was picked and a number (`room/cities.ts`). So nobody can throw again
+  until they like it, and the seed of a day can be typed for a world of its own.
+- **At night** the owner's device makes the next city a part at a time (`travel` in `room/game.ts`), so it goes on
+  meanwhile. Then every page makes it too, behind the report. "Ready" waits for that.
+- **What is still on its way** from the last city does not count: a page says which city it is in (`Controls.city`), and
+  a page skips what is older than `Head.since`.
 
 ## The bank
 

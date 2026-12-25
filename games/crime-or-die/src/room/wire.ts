@@ -25,6 +25,7 @@ import {
 } from "../traffic/folk";
 import type { State } from "../traffic/people";
 import { Reader, Writer } from "./bytes";
+import type { Dice } from "./cities";
 import type { Run } from "./run";
 
 // --- Up: a player's own character ---
@@ -184,6 +185,8 @@ export interface Controls {
   g: Gear | null;
   /** This device needs the file of the city: see `levels.ts`. */
   want: boolean;
+  /** With Random: which city this device is in, counted from 1. Left out: the first. */
+  city?: number;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
   see: [number, number];
   /** The number of the first of `r`, counted from 1. All that the town has not confirmed yet. */
@@ -357,8 +360,11 @@ export function parseControls(raw: unknown): Controls | null {
   if (!Array.isArray(r) || r.length > MOST_REPORTS || !r.every(isReport)) return null;
   const g = raw.g ?? null;
   if (g !== null && !isGear(g)) return null;
+  const { city } = raw;
+  if (city !== undefined && (!num(city, 1e6) || !Number.isInteger(city))) return null;
   const own = { p: pose, w: wheels, k: rig, g, want: raw.want === true };
-  return { ...own, see: [see[0] as number, see[1] as number], n, r };
+  const where = city === undefined ? {} : { city };
+  return { ...own, ...where, see: [see[0] as number, see[1] as number], n, r };
 }
 
 // --- Down: where everybody is ---
@@ -924,4 +930,22 @@ export type TownEvent =
   | { k: "run"; run: Run }
   | { k: "banked"; by: string; much: number }
   | ({ k: "mood" } & Mood)
-  | { k: "city"; map: string; code: string; start: number; home: { x: number; y: number } };
+  | ({ k: "city" } & Whereabouts);
+/** Which city it is, as every device has to know it. With Random it is another one after a night. */
+export interface Whereabouts {
+  /**
+   * The map as a link of the map page: all its settings, so every device makes the same one. Empty until the
+   * owner's device made it: only there the seed is thrown.
+   */
+  map: string;
+  /** The code of that map as the owner's device made it. Empty until it is ready. */
+  code: string;
+  /** Seconds on the clock of the city when the round began. */
+  start: number;
+  /** The first tick of the round in this city. What comes in from before it is about another one. */
+  since: number;
+  /** Where everybody begins, also every new day. Null until the city is there. */
+  home: { x: number; y: number } | null;
+  /** With Random: which of its cities this is (row 300). Null: this world has only one. */
+  dice: Dice | null;
+}

@@ -293,7 +293,7 @@ export class LiveCity {
   /** Who was here before, by their name on the list of players. */
   readonly gone = new Map<string, Kept>();
   /** Where everybody begins. */
-  readonly home: { x: number; y: number };
+  home: { x: number; y: number };
   /** What a cheat did to the clock and the weather: see `Head`. */
   mood: Mood = { later: 0, sky: null };
   private readonly handles = new WeakMap<object, number>();
@@ -302,12 +302,13 @@ export class LiveCity {
   private jets: Near["jets"] = [];
 
   constructor(
-    readonly city: City,
-    readonly settings: Settings,
+    /** With Random there is another one after a night: see `move`. */
+    public city: City,
+    public settings: Settings,
     /** Seconds on the clock of this city. */
     public time: number,
     /** For a city of an older map maker: its file, and which version that was. */
-    readonly old: { bytes: Uint8Array<ArrayBuffer>; generator: number } | null = null,
+    public old: { bytes: Uint8Array<ArrayBuffer>; generator: number } | null = null,
   ) {
     [this.flow, this.town] = this.build();
     this.home = this.start();
@@ -328,10 +329,28 @@ export class LiveCity {
    */
   dawn() {
     const { sold } = this.town.dealers;
-    [this.flow, this.town] = this.build();
-    this.town.supplies.home = this.home;
+    this.renew();
     for (const [name, times] of sold) this.town.dealers.sold.set(name, times);
     this.town.dealers.overnight();
+  }
+  /** Overnight they went to another city (row 300). The buyers there never bought anything of them. */
+  move(city: City, settings: Settings) {
+    [this.city, this.settings, this.old] = [city, settings, null];
+    this.renew();
+  }
+  /** Whoever was in the city before this one comes with their cash and their guns, and stands at the beginning. */
+  arrive(all: Readonly<Record<string, Kept>>) {
+    const well = { health: FULL, car: 0, along: 0 };
+    Object.entries(all).forEach(([id, kept], n) => {
+      const at = this.town.ground.pavement(...besideHome(this.home, n));
+      this.gone.set(id, { ...kept, ...at, ...well });
+    });
+  }
+  /** The same city without anything that happened in it, and everybody at the beginning. */
+  private renew() {
+    [this.flow, this.town] = this.build();
+    this.home = this.start();
+    this.town.supplies.home = this.home;
     this.log.length = 0;
     this.jets = [];
     const all = [...this.guests].map(([id, v]) => ({ id, v, kept: this.keep(v) }));

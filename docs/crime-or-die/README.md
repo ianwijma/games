@@ -25,8 +25,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
 | Built                      | [Free roam and Quota](day.md), chunk 7: days, a quota, nights, four kinds of bank you walk into, and chop shops all over the city.                            |
-| Built                      | Worlds in the lobby (rows 293, 294, 299 and 302): made, picked and imported there, with a small map and the whole map maker. For Mine or Die too.             |
-| Next                       | Random, and a look at the city as the day begins (rows 300 and 301). Then hospitals and police stations, the police, and a railway (row 183).                 |
+| Built                      | Worlds in the lobby (rows 293, 294, 299 and 302): made, picked and imported there, with a small map and the map maker. And Random (rows 300 and 304).         |
+| Next                       | A look at the city as the day begins (row 301). Then hospitals and police stations, the police, and a railway (row 183).                                      |
 
 ## Player journey
 
