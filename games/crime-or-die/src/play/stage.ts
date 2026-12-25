@@ -3,7 +3,7 @@
  * kind. No screen.
  */
 import type { Rgb, Vehicle } from "../drive/vehicles";
-import { doorOf } from "../shops/layout";
+import { doorOf, type Rect } from "../shops/layout";
 import { onMapOf, unitsOf } from "../shops/units";
 import { between, type Spot } from "./cargo";
 import type { Jobs } from "./jobs";
@@ -15,6 +15,27 @@ const [CLOSE, FAR] = [63, 330] as const;
 /** How far around it looks for a shop, step by step. */
 const LOOKS = [600, 1200, 2400] as const;
 
+/** Whether a straight way goes through a rectangle, on a plan of its own: that of a hall, or of a ship. */
+export function crosses(
+  r: Rect,
+  p: { a: number; b: number },
+  q: { a: number; b: number },
+): boolean {
+  let [from, to] = [0, 1];
+  for (const [at, way, lo, hi] of [
+    [p.a, q.a - p.a, r.a0, r.a1],
+    [p.b, q.b - p.b, r.b0, r.b1],
+  ] as const) {
+    if (Math.abs(way) < 1e-6) {
+      if (at < lo || at > hi) return false;
+      continue;
+    }
+    const [one, two] = [(lo - at) / way, (hi - at) / way];
+    from = Math.max(from, Math.min(one, two));
+    to = Math.min(to, Math.max(one, two));
+  }
+  return from <= to;
+}
 /** How close the closest of the crew is to a spot. */
 export function leastOf(jobs: Jobs): (s: Spot) => number {
   const crew = jobs.members.map((g) => g.hero);

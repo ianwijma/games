@@ -8,16 +8,24 @@ import { hash, hashText, unit } from "../map/index";
 import { CashVan } from "./cashvan";
 import { CompactCars } from "./compact";
 import { Filming } from "./filming";
+import { Hijack } from "./hijack";
 import { SnowDay } from "./snowday";
 import type { Guest, Loose, Town } from "./town";
 
 /** A new one goes at the end. */
-export const JOB_IDS = ["slow-money", "snow-day", "reality-check", "compact-cars"] as const;
+export const JOB_IDS = [
+  "slow-money",
+  "snow-day",
+  "reality-check",
+  "compact-cars",
+  "ship-happens",
+] as const;
 export type JobId = (typeof JOB_IDS)[number];
 /** What the screen says to do now: see `room/oddjobs.tsx`. */
 export type JobStep =
   | ("find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate")
-  | ("camera" | "film" | "act" | "studio" | "yard" | "press");
+  | ("camera" | "film" | "act" | "studio" | "yard" | "press")
+  | ("boat" | "sea" | "climb" | "deck" | "bridge" | "wheel" | "steer" | "watch" | "park");
 export interface JobCard {
   name: string;
   /** Every day has at least one that is bigger than quick. */
@@ -30,6 +38,8 @@ export interface JobCard {
   /** What it is, in one or two lines. */
   about: string;
   minutes: readonly [from: number, to: number];
+  /** Seconds that it lasts at most, when that is longer than for the others. */
+  lasts?: number;
   /** Who comes for the noise. */
   loud: string;
   /** What all of it pays, as a part of the quota of today. */
@@ -97,6 +107,26 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
     says: {
       yard: "Steal a purple car of the gang",
       press: "Drive it into the press, and sell",
+    },
+  },
+  "ship-happens": {
+    ...{ name: "Ship Happens", size: "big", things: "containers", held: "on board" },
+    about:
+      "The “Unsinkable Debt” sails round the islands, because nobody paid the harbour. Take it over, and park it where somebody pays.",
+    ...{ minutes: [9, 13], lasts: 1200 },
+    loud: "Guards on deck, and rivals in fast boats",
+    pays: 0.95,
+    loot: (crew) => 6 + crew,
+    says: {
+      boat: "Steal a boat at the pier",
+      sea: "Sail to the ship on your map",
+      climb: "Climb up the ladder at its stern",
+      deck: "Get past the guards, to the tower",
+      bridge: "Force the door of the tower",
+      wheel: "Take the wheel, on the yellow mat",
+      steer: "Steer it to the quay. Hit nothing",
+      watch: "Keep the rivals off the deck",
+      park: "Slow down. Stop in the circle",
     },
   },
 };
@@ -189,9 +219,9 @@ export const DOES = ["none", "work", "take", "load", "put"] as const;
 export type Does = (typeof DOES)[number];
 /**
  * What is on the maps. - goal: what they are after. place: where that is. door: where to get at it. prize: one of what stands
- * there. drop: where it has to go. loot: some of it.
+ * there. drop: where it has to go. loot: some of it. ship: that is where they have to get on. foe: rivals who come for it.
  */
-export const SPOTS = ["goal", "door", "drop", "loot", "place", "prize"] as const;
+export const SPOTS = ["goal", "door", "drop", "loot", "place", "prize", "ship", "foe"] as const;
 /** What somebody in the crew sees of it, where they are. */
 export interface JobSight {
   marks: [what: (typeof SPOTS)[number], x: number, y: number][];
@@ -213,11 +243,15 @@ export interface JobSight {
   step: JobStep | null;
   /** What a camera sees: from where, which way, and whether somebody who counts is in the picture. */
   cone: readonly [x: number, y: number, dir: number, on: boolean] | null;
+  /** The ship it is about, by its number, and how many of its containers are gone: lost, or on the quay already. */
+  ship: readonly [id: number, gone: number] | null;
+  /** The boats of rivals that are on their way there, and how many sit in each. */
+  raids: (readonly [id: number, many: number])[];
 }
 /** What most jobs have nothing to say about. */
 export const NO_SIGHT = {
   ...{ lies: [], piles: [], looks: "canvas", part: 0, work: null, can: "none", into: null },
-  ...{ carries: false, loaded: 0, step: null, cone: null },
+  ...{ carries: false, loaded: 0, step: null, cone: null, ship: null, raids: [] },
 } as const satisfies Omit<JobSight, "marks">;
 
 /** One job as it goes on. */
@@ -255,6 +289,7 @@ const STARTS: Readonly<
   "snow-day": (town, jobs, total, enough) => new SnowDay(town, jobs, total, enough),
   "reality-check": (town, jobs, total, enough) => new Filming(town, jobs, total, enough),
   "compact-cars": (town, jobs, total) => new CompactCars(town, jobs, total),
+  "ship-happens": (town, jobs, total) => new Hijack(town, jobs, total),
 };
 
 export class Jobs {
@@ -338,7 +373,8 @@ export class Jobs {
     const deal = this.deal(state.id, crew.length);
     this.run = STARTS[state.id](town, this, deal.total, deal.enough);
     const { step } = this.run;
-    Object.assign(state, deal, { phase: "on", until: town.now + LASTS, step });
+    const { lasts = LASTS } = JOBS[state.id];
+    Object.assign(state, deal, { phase: "on", until: town.now + lasts, step });
     this.done.push(state.id);
     this.fresh = true;
   }

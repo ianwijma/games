@@ -43,6 +43,9 @@ const PICTURES: Record<JobId, ReactElement> = {
   "compact-cars": (
     <path d="M2 2h20v4H2zM2 18h20v4H2zM5 11.500l1.500-3h11l1.500 3V16h-2.500v-1.500h-9V16H5zM10.900 6h2.200v1.500h-2.200z" />
   ),
+  "ship-happens": (
+    <path d="M1.500 13.500h21l-3 6.500H5zM3 5h4v7H3zM8.500 8h4v4h-4zM13.500 8h4v4h-4zM11 3h4v4h-4z" />
+  ),
 };
 /** In these steps the pieces are on the screen from the first moment on. */
 const COUNTS = new Set<JobStep>(["load", "bring", "film", "studio"]);
