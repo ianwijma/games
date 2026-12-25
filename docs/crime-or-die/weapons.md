@@ -232,8 +232,9 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 - **A rocket** reaches 7 metres between the walls. Nobody outside or on another floor feels it.
 - **Money:** somebody inside pays once every 20 seconds at most.
 - **Your cash** lies in the shop when a friend's weapon got you down there.
-- **Not yet:** shelves, glass and counters do not break. On platforms, in trams and trains, in a lift and on an
-  escalator nobody can use a weapon.
+- **Stations** of the metro and the elevated train work the same way: see [platforms.md](platforms.md).
+- **Not yet:** shelves and counters do not break. In trams and trains, in a lift and on an escalator nobody can use a
+  weapon.
 
 ## Out of the car, as built
 

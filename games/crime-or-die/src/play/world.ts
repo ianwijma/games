@@ -25,6 +25,7 @@ import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS } from "../traffic/people";
 import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
+import type { Concourse } from "./concourse";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
 import type { Garage, Garages } from "./garages";
@@ -45,7 +46,7 @@ import { APART } from "./height";
 import { type Before, Indoors } from "./indoors";
 import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { lowers, Machines } from "./machines";
-import type { Mess } from "./mess";
+import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
 import { POOL, POOL_HURTS } from "./shells";
 import type { Muzzle } from "./shots";
@@ -231,7 +232,7 @@ export class World extends Indoors implements Guest {
     return this.inside !== null || Boolean(this.travels?.now);
   }
   get shop(): number {
-    return this.inside?.id ?? 0;
+    return this.company?.id ?? 0;
   }
   holds(car: Loose): boolean {
     return this.machines.has(car);
@@ -292,33 +293,33 @@ export class World extends Indoors implements Guest {
     this.fight.seen({ ...from, x, y }, arm);
   }
   quake(x: number, y: number, reach: number) {
-    const { inside, town } = this;
-    inside?.people.forEach((p, n) => {
-      const [px, py] = inside.toMap(p.a, p.b);
+    const { company, town, hero } = this;
+    company?.people.forEach((p, n) => {
+      const [px, py] = company.toMap(p.a, p.b);
       const [dx, dy] = [px - x, py - y];
       const far = Math.hypot(dx, dy) || 1;
-      if (far >= reach || p.down > 0) return;
+      if (far >= reach || p.down > 0 || Math.abs(company.heightOf(p) - hero.h) > APART) return;
       const push = 5 * (1 - far / reach) + 1.5;
       const blow = { vx: (dx / far) * push, vy: (dy / far) * push, hurts: true };
       town.dolls.because(p, "blast");
-      town.brawl(inside, n, 100, { ...blow, burns: far < reach / 2 }, this);
+      town.brawl(company, n, 100, { ...blow, burns: far < reach / 2 }, this);
     });
   }
-  /** Their own fire on the floor of the shop they are in: whoever stands in it burns. */
+  /** Their own fire on the floor of the shop or the station they are in: whoever stands in it burns. */
   private smoulder() {
-    const { inside, town } = this;
-    if (!inside) return;
+    const { company, town } = this;
+    if (!company) return;
     for (const p of town.shells.pools) {
-      if (p.shop !== inside.id) continue;
-      inside.panic(inside.toRoom(p.x, p.y));
+      if (p.shop !== company.id) continue;
+      company.panic(company.toRoom(p.x, p.y));
       if (p.by !== this) continue;
-      inside.people.forEach((q, n) => {
-        const [x, y] = inside.toMap(q.a, q.b);
+      company.people.forEach((q, n) => {
+        const [x, y] = company.toMap(q.a, q.b);
         const [dx, dy] = [x - p.x, y - p.y];
         const far = Math.hypot(dx, dy) || 1;
-        if (far >= POOL || q.down > 0) return;
+        if (far >= POOL || q.down > 0 || Math.abs(company.heightOf(q) - p.h) > 1) return;
         const blow = { vx: (dx / far) * 3, vy: (dy / far) * 3, hurts: true, burns: true };
-        town.brawl(inside, n, 100, blow, this);
+        town.brawl(company, n, 100, blow, this);
       });
     }
   }
@@ -326,13 +327,13 @@ export class World extends Indoors implements Guest {
     const { hero } = this;
     const own = car !== null && carOf(hero) === car;
     if (own) Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
-    if (carOf(hero) || this.shop !== shop || this.travels?.now) return;
+    if (carOf(hero) || this.shop !== shop || this.aboard) return;
     const [dx, dy] = [hero.x - x, hero.y - y];
     const far = Math.hypot(dx, dy) || 1;
     if (far >= reach) return;
     const push = 18 - (far / reach) * 10;
     // Nobody flies through the wall of a shop.
-    if (shop !== 0) hero.down = Math.max(hero.down, 1.4);
+    if (this.inside) hero.down = Math.max(hero.down, 1.4);
     else this.knock((dx / far) * push, (dy / far) * push);
     this.mess.ignite(hero, 5);
     this.hurt(own ? OWN_BLAST : painOfBlast(far, reach));
@@ -357,7 +358,8 @@ export class World extends Indoors implements Guest {
     vitals.drop();
     // In the water, under a train, or without anybody else in the city, no help can come.
     const wet = !this.away && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water;
-    if (this.friends.length === 0 || this.travels?.now || wet) this.giveUp();
+    const lost = wet || this.aboard || this.travels?.onRails === true;
+    if (this.friends.length === 0 || lost) this.giveUp();
   }
   /**
    * They do not wait for help. All their cash stays there in a bag (row 342), and a moment later they are in the hospital. In
@@ -395,7 +397,9 @@ export class World extends Indoors implements Guest {
   canPutDown(): boolean {
     const { hero, vitals, machines } = this;
     if (this.score <= 0 || vitals.condition !== "up" || this.held || this.inBed) return false;
-    if (this.travels?.now || machines.run || this.lifting || this.hoist) return false;
+    // Under the next train it would be gone.
+    if (this.aboard || this.travels?.onRails) return false;
+    if (machines.run || this.lifting || this.hoist) return false;
     return hero.down <= 0 && hero.z <= 0 && !hero.swims;
   }
   putDown(): boolean {
@@ -410,6 +414,8 @@ export class World extends Indoors implements Guest {
     const { hero, near } = this;
     const car = carOf(hero);
     if (car) return this.beside(car, hero.car !== null) ?? hero;
+    // On a platform it could fall off the edge.
+    if (this.hall) return hero;
     const at = { x: hero.x + hero.dx * 0.7, y: hero.y + hero.dy * 0.7 };
     const free = !this.inside && !near.wallsAt(hero.h).some((w) => inBox(w, at.x, at.y, BODY));
     return free ? at : hero;
@@ -560,7 +566,7 @@ export class World extends Indoors implements Guest {
     const { vitals, hero } = this;
     if (vitals.condition === "up") {
       if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP);
-      const walks = !carOf(hero) && !this.travels?.now && hero.z < 0.5;
+      const walks = !carOf(hero) && !this.aboard && hero.z < 0.5;
       const { shells, friendlyFire } = this.town;
       const whose = friendlyFire ? null : this;
       if (walks && shells.holds(hero.x, hero.y, hero.h, this.shop, whose)) {
@@ -633,7 +639,7 @@ export class World extends Indoors implements Guest {
   patient(): Friend | null {
     const { hero, vitals, shop, machines } = this;
     if (carOf(hero) || hero.down > 0 || hero.z > 0 || hero.swims || machines.run) return null;
-    if (vitals.condition !== "up" || this.travels?.now || this.inBed) return null;
+    if (vitals.condition !== "up" || this.aboard || this.inBed) return null;
     let [best, least] = [null as Friend | null, BESIDE];
     for (const f of this.friends) {
       if (f.state !== "down" || f.shop !== shop || Math.abs(f.h - hero.h) > APART) continue;
@@ -1162,7 +1168,13 @@ export class World extends Indoors implements Guest {
     const sent = Math.hypot(hero.x - this.was.x, hero.y - this.was.y) > 6;
     if (this.away || sent) hero.h = 0;
     this.was = { x: hero.x, y: hero.y };
+    this.rises();
     this.mess.floor = hero.h;
+    const { hall } = this;
+    // In a train of the metro they are below the street too, but in no station.
+    const under = this.travels?.level?.value.startsWith("metro") ? UNDER : 0;
+    this.mess.place = hall?.deep ? hall.id : under;
+    this.town.depth = hall ? hero.h : 0;
     this.recover();
     this.openShops();
     const sits = carOf(hero) !== null;
@@ -1173,6 +1185,7 @@ export class World extends Indoors implements Guest {
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
     // By the clock of the timetable: that is the same for everybody in the room.
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
+    this.crowds(sent);
     this.dodges();
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
@@ -1206,7 +1219,8 @@ export class World extends Indoors implements Guest {
     const { mess, hero } = this;
     if (hero.swims) mess.fires.delete(hero);
     if (hero.down <= 0) mess.gotUp(hero);
-    else if (!this.away && !hero.car && hero.z <= 0 && hero.vx === 0 && hero.vy === 0) {
+    else if (this.inside || this.aboard || hero.car) return;
+    else if (hero.z <= 0 && hero.vx === 0 && hero.vy === 0) {
       const own = { x: hero.x, y: hero.y, size: 0.4 };
       const { x, y, size } = this.town.dolls.pool(hero) ?? own;
       // Who cannot get up alone bleeds on.
@@ -1241,7 +1255,40 @@ export class World extends Indoors implements Guest {
     const goes = travels.step(hero, { ax, ay, v }, STEP, this.time);
     const { hit } = travels;
     if (hit) this.fling(hit.ux, hit.uy, hit.v, hit.side);
+    if (!travels.now) hero.h = 0;
+    this.rises();
+    const { hall } = this;
+    if (hall && v > 0) {
+      const { a, b } = hall.shoulder(hero.x, hero.y, hero.h);
+      travels.nudge(hero, a, b);
+      this.rises();
+    }
     return goes;
+  }
+  /** In a station: how high the floor under their feet lies above the street, or how deep below it. */
+  private rises() {
+    const high = this.inside ? null : this.travels?.high;
+    if (high) this.hero.h = high(this.hero.x, this.hero.y);
+  }
+  /**
+   * The stations close by, with their people. You see those of the elevated train from the street too. Those of the metro
+   * are only made ready, for when somebody walks down.
+   */
+  halls: readonly Concourse[] = [];
+  private turns = 0;
+  private crowds(sent: boolean) {
+    const { travels, hero } = this;
+    if (!travels) return;
+    if (sent || this.turns++ % 20 === 0) {
+      const reach = travels.now ? 45 : 22;
+      this.halls = this.inside ? [] : travels.hallsNear(hero.x, hero.y, reach);
+    }
+    const under = Boolean(travels.now);
+    for (const hall of this.halls) {
+      if (hall.ready && hall.deep && !under) continue;
+      const here = hall === this.hall ? { a: hero.x, b: hero.y, h: hero.h } : null;
+      hall.step(STEP, here, this.time, this.flow.hour);
+    }
   }
   /** What the sign says at the stop, the stairs or the platform they stand at. */
   board(): Board | null {
@@ -1393,7 +1440,7 @@ export class World extends Indoors implements Guest {
     const push = Math.min(22, 5 + v * 0.75);
     const off = (Math.sign(side) || 1) * push * 0.35;
     this.knock(ux * push - uy * off, uy * push + ux * off, FURTHEST);
-    if (!this.travels?.now) this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
+    this.town.splash(hero.x, hero.y, hero.vx, hero.vy, hero.h);
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
     this.town.flash("shout", hero.x, hero.y);
@@ -1421,6 +1468,7 @@ export class World extends Indoors implements Guest {
       if (up === null) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
       // Over a higher floor they are that much closer to it.
       else hero.z = Math.max(0, hero.z - up);
+      this.rises();
     } else {
       const from = { x: hero.x, y: hero.y };
       [hero.x, hero.y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
@@ -1446,7 +1494,7 @@ export class World extends Indoors implements Guest {
     const next = Math.max(0, v - 7 * STEP);
     if (v > 0) [hero.vx, hero.vy] = [(hero.vx * next) / v, (hero.vy * next) / v];
     // Rolling on, they leave a trail. Their ragdoll does that by itself.
-    if (next > 2 && !travels?.now && !this.town.dolls.of(hero)) {
+    if (next > 2 && !this.town.dolls.of(hero)) {
       this.mess.smear(hero.x, hero.y, hero.vx, hero.vy);
     }
     if (next === 0) hero.down -= STEP;

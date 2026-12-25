@@ -9,6 +9,7 @@ import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
+import { isHall } from "./company";
 import {
   AGAIN_IS_WORSE,
   AIR,
@@ -531,8 +532,8 @@ export class Police {
       const r = forHeat((this.force as Force).circle, file.heat);
       file.circle = { x: x + vx, y: y + vy, r };
     }
-    // On a train nothing changes. Where they come out of the ground it counts again.
-    const rides = who.away && who.shop === 0;
+    // On a train or in a station nothing changes. Where they come out of the ground it counts again.
+    const rides = who.away && (who.shop === 0 || isHall(who.shop));
     if (!rides && between(file.circle, hero) > file.circle.r) this.lost(file);
   }
   /** Whoever lasts at heat 5 earns something, as long as they are really after them (row 329). */

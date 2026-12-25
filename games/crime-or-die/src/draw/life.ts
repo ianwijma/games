@@ -85,8 +85,10 @@ export class Life {
   readonly solids: Solids;
   readonly glows = new Packer();
   /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
-  readonly inner = new Solids(() => this.level);
+  readonly inner = new Solids((x, y) => (this.below ? heightAt(this.terrain, x, y) : this.level));
   level = 0;
+  /** This is a picture of the metro: everything in it counts from the street, as it does up there. */
+  below = false;
   /** What is down in a storm drain, and what is below a bridge there: you see that through the deck. */
   readonly low: Solids;
   readonly ghost: Solids;
@@ -108,7 +110,7 @@ export class Life {
   strays: Strays | null = null;
   /** What crashes and blows leave behind, for who flinches now. */
   mess: Mess | null = null;
-  constructor(terrain: Terrain) {
+  constructor(private readonly terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
     this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
@@ -122,7 +124,7 @@ export class Life {
   }
   /** Where something at this height belongs. */
   layer(flow: Flow | null, x: number, y: number, h: number): Solids {
-    if (this.shop?.covers(x, y)) return this.inner;
+    if (this.below || this.shop?.covers(x, y)) return this.inner;
     // In a car park building only what is on the floor you see, or on its ramp.
     if (this.garage?.holds(x, y)) {
       const { low, high } = this.storey;
@@ -132,8 +134,8 @@ export class Life {
     return flow?.decks.over(x, y) ? this.ghost : this.low;
   }
 
-  /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
-  fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
+  /** Begins a new picture. */
+  clear() {
     for (const s of [
       ...[this.solids, this.low, this.ghost, this.above],
       ...[this.inner, this.unseen],
@@ -142,6 +144,10 @@ export class Life {
       s.tips.clear();
     }
     this.glows.clear();
+  }
+  /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
+  fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
+    this.clear();
     const part = flow.part(now);
     const on = (x: number, y: number, more: number) =>
       x > view.x0 - more && x < view.x1 + more && y > view.y0 - more && y < view.y1 + more;
