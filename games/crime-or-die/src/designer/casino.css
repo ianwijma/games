@@ -326,7 +326,7 @@
 .cod-hand > div:has(> :nth-child(5)) > .cod-card + .cod-card {
   margin-left: calc(var(--card) * -0.4);
 }
-.cod-play .cod-hand .cod-card b {
+.cod-play .cod-casino .cod-card b {
   padding: 0;
   color: inherit;
   background: none;
@@ -360,7 +360,7 @@
   background: rgb(10 24 18 / 0.55);
   font-size: 14px;
 }
-.cod-mates i {
+.cod-mates > li > i {
   display: grid;
   place-items: center;
   width: 24px;
@@ -382,6 +382,52 @@
 }
 .cod-mates b[data-won] {
   color: #ffe08a;
+}
+/* --- Fast poker --- */
+.cod-poker {
+  display: grid;
+  gap: 8px;
+}
+.cod-poker .cod-mates {
+  grid-template-columns: 1fr 1fr;
+}
+.cod-mates li[data-out] {
+  opacity: 0.6;
+}
+.cod-play .cod-casino .cod-fivecards > div {
+  gap: 5px;
+}
+.cod-play .cod-casino .cod-fivecards > div > .cod-card {
+  margin-left: 0;
+}
+.cod-nocard {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--card);
+  height: calc(var(--card) * 1.38);
+  border: 2px dashed #5ea384;
+  border-radius: 6px;
+}
+.cod-shown {
+  --card: 25px;
+  display: flex;
+  gap: 3px;
+}
+.cod-shown .cod-card {
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: center;
+  width: 38px;
+  height: 24px;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.cod-play .cod-casino .cod-shown .cod-card b {
+  font-size: 14px;
+}
+.cod-shown .cod-card svg {
+  width: 12px;
+  height: 12px;
 }
 /* The time that is left to bet or to choose. Without friends there is none. */
 .cod-casino-clock {
@@ -582,6 +628,65 @@
   fill: #fdf8ec;
   stroke: #17101f;
 }
+/* With and against the thrower, and below them what counts for one throw. */
+[data-board="craps"] .cod-betspots {
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+[data-board="craps"] .cod-betspot {
+  min-height: 64px;
+}
+[data-board="craps"] .cod-betspot:last-child {
+  grid-column: 1 / -1;
+}
+[data-board="craps"] .cod-betspot small {
+  white-space: normal;
+}
+[data-board="race"] .cod-betspots {
+  grid-template-columns: 1fr 1fr;
+}
+.cod-designer .cod-play .cod-casino [data-board="race"] .cod-betspot {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  justify-items: start;
+  padding-inline: 8px;
+}
+[data-board="race"] .cod-bib {
+  grid-row: 1 / 3;
+}
+.cod-bib {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #17101f;
+  border-radius: 50%;
+  color: #17101f;
+  background: var(--own);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 800;
+}
+.cod-before .cod-bib {
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+.cod-race {
+  display: block;
+  width: 100%;
+}
+.cod-lane {
+  fill: #cfe8da;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cod-lane[data-own] {
+  fill: #ffd34d;
+}
+.cod-lane[data-bib] {
+  fill: #17101f;
+}
 /* All the numbers: then there is room for nothing else. */
 .cod-numbers {
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -760,6 +865,33 @@
   .cod-hand[data-big] > div {
     --card: 44px;
   }
+  /* The five cards of the table need more room than your own two. */
+  .cod-poker .cod-felt {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .cod-poker .cod-hand {
+    align-content: end;
+  }
+  .cod-poker .cod-hand > div {
+    --card: 33px;
+    align-items: end;
+  }
+  .cod-play .cod-casino .cod-poker .cod-hand[data-big] .cod-card + .cod-card {
+    margin-left: 4px;
+  }
+  .cod-poker .cod-hand[data-big] > div {
+    --card: 42px;
+  }
+  /* What you have stands below, as wide as it needs to be. */
+  .cod-poker .cod-hand[data-big] > span {
+    justify-content: end;
+    font-size: 0;
+  }
+  .cod-poker .cod-hand[data-big] > span b {
+    font-size: 14px;
+    white-space: nowrap;
+  }
 }
 @media (min-aspect-ratio: 1 / 1) and (max-height: 400px) {
   .cod-designer .cod-casino,
@@ -809,15 +941,39 @@
   }
 }
 @media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
-  .cod-casino:has(.cod-bets) > header {
+  .cod-casino:has(.cod-bets, .cod-poker) > header {
     display: none;
   }
-  .cod-designer .cod-casino:has(.cod-bets) {
+  .cod-designer .cod-casino:has(.cod-bets, .cod-poker) {
     gap: 5px;
     padding-block: 6px;
   }
-  .cod-bets {
+  .cod-bets,
+  .cod-poker {
     gap: 5px;
+  }
+  /* Of the others only who they are and what they do: three in a row. */
+  .cod-poker .cod-mates {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 13px;
+  }
+  .cod-poker .cod-mates li {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 5px;
+    padding: 1px 4px 1px 2px;
+  }
+  .cod-poker .cod-mates > li > i {
+    width: 22px;
+    height: 22px;
+  }
+  .cod-poker .cod-mates li:not(:has(.cod-shown)) > span {
+    display: none;
+  }
+  .cod-poker .cod-mates li:has(.cod-shown) > b {
+    display: none;
+  }
+  .cod-shown .cod-card {
+    width: 34px;
   }
   .cod-cloth {
     min-height: 118px;
@@ -841,8 +997,25 @@
   .cod-designer .cod-play .cod-casino .cod-chips fieldset button {
     font-size: 14px;
   }
-  .cod-bets[data-board="baccarat"] .cod-betspots {
+  .cod-bets:is([data-board="baccarat"], [data-board="craps"], [data-board="race"]) .cod-betspots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cod-designer .cod-play .cod-casino [data-board="race"] .cod-betspot {
+    gap: 0 4px;
+    padding-inline: 3px;
+  }
+  .cod-designer .cod-play .cod-casino [data-board="race"] .cod-betspot strong {
+    font-size: 12.5px;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .cod-bib {
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
+  }
+  .cod-race {
+    height: 128px;
   }
   .cod-bets .cod-numbers {
     grid-template-columns: repeat(8, minmax(0, 1fr));

@@ -6,6 +6,7 @@
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame } from "../casino/board";
 import { FREE, House, type Level, levelOf, type Stakes } from "../casino/house";
+import { Poker } from "../casino/poker";
 import { type GameName, type Place, placesOf } from "../casino/seats";
 import { Slots } from "../casino/slots";
 import type { Game, TableView } from "../casino/table";
@@ -23,6 +24,9 @@ const GAMES: Record<GameName, (house: House, rng: Rng) => Game> = {
   moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
   dice: (house, rng) => new BoardGame("dice", house, rng),
   baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
+  craps: (house, rng) => new BoardGame("craps", house, rng),
+  race: (house, rng) => new BoardGame("race", house, rng),
+  poker: (house, rng) => new Poker(house, rng),
 };
 /** Metres to a stool from which somebody can sit down on it. A bit more than on their page: that can be ahead. */
 const REACH = 6;

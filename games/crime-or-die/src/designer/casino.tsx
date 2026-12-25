@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef } from "react";
 import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
+import { Poker } from "./poker";
 import { Slots } from "./slots";
 import "./casino.css";
 
@@ -16,6 +17,7 @@ function Game(props: CasinoProps) {
   if (!table) return <p role="status">One moment</p>;
   if (table.game === "slots") return <Slots {...props} table={table} />;
   if (table.game === "blackjack") return <Blackjack {...props} table={table} />;
+  if (table.game === "poker") return <Poker {...props} table={table} />;
   return <BetBoard {...props} table={table} />;
 }
 
