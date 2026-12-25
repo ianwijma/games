@@ -1428,6 +1428,14 @@ body:has(.cod-play) * {
   font-size: 24px;
   line-height: 1.15;
 }
+/* Another room of the same building: only its name, and not as long. */
+.cod-play .cod-play-room {
+  padding: 6px 14px 7px;
+  animation-duration: 2.2s;
+}
+.cod-play-room strong {
+  font-size: 17px;
+}
 @keyframes cod-enter {
   0% {
     opacity: 0;

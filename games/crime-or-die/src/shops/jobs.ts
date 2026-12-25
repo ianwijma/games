@@ -56,13 +56,17 @@ const CLOTHES = {
     legs: [40, 42, 54],
     heads: BARE,
   },
+  handler: { tops: [NAVY as Rgb], legs: [22, 24, 38], heads: ["patrolcap"], item: "dog" },
+  special: { tops: [BLACK as Rgb], legs: BLACK as Rgb, heads: ["helmet"], cap: [40, 42, 52] },
+  lawyer: { tops: [[34, 34, 40]], legs: [34, 34, 40], heads: BARE, item: "case" },
   prisoner: { tops: [[246, 122, 28]], legs: [232, 110, 24], heads: BARE },
 } as const satisfies Record<string, Clothes>;
 
 export type JobName = keyof typeof CLOTHES | "officer" | "visitor" | "reporter";
 
 /** Works there: they do not run when something bangs, and they get up and go on after a blow. */
-export const works = (who: JobName): boolean => who !== "visitor" && who !== "reporter";
+export const works = (who: JobName): boolean =>
+  who !== "visitor" && who !== "reporter" && who !== "lawyer";
 
 const plain = FOLK.filter((k) => k.item === "none" && !k.runs && k.group === 1 && !k.rain);
 const kindOf = (seed: number): Kind => plain[seed % plain.length] as Kind;
