@@ -2,8 +2,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type BoardView, FIELD, GO } from "../casino/board";
 import { BOARDS, NUMBERS } from "../casino/boards";
+import { HIDDEN } from "../casino/cards";
 import { FREE, levelOf } from "../casino/house";
-import { placesOf } from "../casino/seats";
+import { IN, type PokerView, STAY } from "../casino/poker";
+import { type Place, placesOf } from "../casino/seats";
 import { PULL, type SlotsView, TURNS } from "../casino/slots";
 import { type City, defaults, Finder, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
@@ -225,8 +227,49 @@ describe("one table for two", () => {
     room.run(1);
     expect(board(a).round).toBe(1);
     expect(board(b).round).toBe(1);
-    expect(board(b).plays).toBe(true);
+    expect(board(b).mine).toEqual([[NUMBERS + 1, 50]]);
   });
+});
+
+test("fast poker: a friend's cards are never on your page before the end, and no dollar is lost", () => {
+  const { casinos } = room.live.town;
+  casinos.stakes = { ...FREE, free: false };
+  const unit = [...new Finder(city).everyHouse()]
+    .flatMap((h) => unitsOf(city, h))
+    .find((u) => levelOf(u) === 0 && placesOf(roomOf(u)).some((p) => p.game === "poker")) as Unit;
+  const place = placesOf(roomOf(unit)).find((p) => p.game === "poker") as Place;
+  const sits = (p: Page, stool: number) => {
+    const at = place.stools[stool] as Stand;
+    const [x, y] = onMapOf(unit, at.a, at.b);
+    Object.assign(visitor(p).hero, { x, y });
+    visitor(p).money = 500;
+    expect(casinos.sit(visitor(p), unit, place.n, stool)).toBe(true);
+  };
+  sits(a, 0);
+  sits(b, 1);
+  const table = (p: Page) => casinos.view(visitor(p)) as PokerView;
+  const all = () => visitor(a).money + visitor(b).money + casinos.houseOf(unit, 0).purse;
+  const begin = all();
+  let hands = 0;
+  for (let k = 0; k < 4000 && hands < 6; k++) {
+    for (const p of [a, b]) {
+      const v = table(p);
+      casinos.ask(visitor(p), v.phase === "wait" ? IN : STAY, 0);
+      for (const s of v.seats) {
+        if (s.seat !== v.seat && v.phase !== "show") {
+          expect(s.cards.every((c) => c === HIDDEN)).toBe(true);
+        }
+      }
+    }
+    const { round } = table(a);
+    casinos.step();
+    if (table(a).round > round) hands++;
+    // In between it lies on the table.
+    if (["wait", "show"].includes(table(a).phase)) expect(all()).toBe(begin);
+    else expect(all()).toBeLessThanOrEqual(begin);
+  }
+  expect(hands).toBe(6);
+  expect(table(a).seats.filter((s) => s.guest)).toHaveLength(2);
 });
 
 test("with heat 2 a slot hall keeps its door shut, and a back room does not", () => {
