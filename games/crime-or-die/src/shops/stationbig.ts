@@ -756,13 +756,11 @@ const CELLAR: readonly Job[] = [
 export const HEADQUARTERS: CivicPlan = {
   id: "headquarters",
   what: "police",
+  design: "police-station",
   name: "Police Headquarters",
   slogan: "Nothing to see here.",
   sign: "POLICE",
-  wide: [49, 60],
-  deep: [31, 36],
-  behind: 19,
-  middle: 24,
+  stretch: { wide: [49, 60], deep: [31, 36], behind: 19, middle: 24 },
   kit: STATION,
   stairs: [
     { line: 14, from: 0 },

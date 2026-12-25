@@ -1352,7 +1352,8 @@ export function poseOf(w: World): Pose["state"] {
   if (w.vitals.condition === "down" && !moves) return "down";
   if (travels?.now) return travels.now.kind;
   if (w.tending) return "help";
-  if (w.inside) return "inside";
+  if (w.inBed) return "bed";
+  if (w.inside) return w.gown ? "gown" : "inside";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;
   if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";

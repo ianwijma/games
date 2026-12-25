@@ -117,8 +117,6 @@ export class World extends Indoors implements Guest {
   readonly machines: Machines;
   /** The water of their own cannon, when they shoot with it. */
   jet: Jet | null = null;
-  /** The other players, as they are on this page. Who shows the world sets it. */
-  friends: readonly Friend[] = [];
   /** Whom they help up now, and for how many seconds already. */
   tending: { id: string; t: number } | null = null;
   /** What they had on them when they went to the hospital. */
@@ -341,7 +339,7 @@ export class World extends Indoors implements Guest {
       Object.assign(hero, { car: null, rides: null, x: car.x, y: car.y, h: car.h });
     }
     this.machines.stop();
-    [this.climbing, this.above, this.tending] = [null, 0, null];
+    [this.climbing, this.above, this.tending, this.inBed] = [null, 0, null, null];
     Object.assign(hero, { v: 0, down: Math.max(hero.down, 1) });
     vitals.drop();
     // In the water, under a train, or without anybody else in the city, no help can come.
@@ -391,15 +389,22 @@ export class World extends Indoors implements Guest {
     if (gone) this.wake();
     else this.giveUp();
   }
-  /** The door of the closest hospital. */
+  /**
+   * In a bed of the closest hospital that is open (row 307). Not all of them are yet: on an island without one they wake up
+   * before the door of the closest.
+   */
   private wake() {
     const { hero } = this;
     const far = (p: { x: number; y: number }) => Math.hypot(p.x - hero.x, p.y - hero.y);
-    const [ward] = this.flow.city.islands
-      .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
+    const [near] = this.flow.city.islands
+      .flatMap((i, island) =>
+        i.places.flatMap((p) => (p.kind === "hospital" ? [{ x: p.x, y: p.y, island }] : [])),
+      )
       .sort((a, b) => far(a) - far(b));
-    const { x, y } = ward ?? hero;
+    const ward = this.hospitals.find((u) => u.house.island === near?.island);
+    const { x, y } = ward ?? near ?? hero;
     this.wakeAt(x, y);
+    if (ward) this.wakeIn(ward);
   }
   /** On their feet on the pavement there, as good as new, out of whatever they were in. */
   private wakeAt(x: number, y: number) {
@@ -431,7 +436,7 @@ export class World extends Indoors implements Guest {
   patient(): Friend | null {
     const { hero, vitals, shop, machines } = this;
     if (carOf(hero) || hero.down > 0 || hero.z > 0 || hero.swims || machines.run) return null;
-    if (vitals.condition !== "up" || this.travels?.now) return null;
+    if (vitals.condition !== "up" || this.travels?.now || this.inBed) return null;
     let [best, least] = [null as Friend | null, BESIDE];
     for (const f of this.friends) {
       if (f.state !== "down" || f.shop !== shop || Math.abs(f.h - hero.h) > APART) continue;
@@ -905,7 +910,8 @@ export class World extends Indoors implements Guest {
     const sits = carOf(hero) !== null;
     if (sits || this.travels?.now) this.inside = null;
     // Somebody sent them elsewhere.
-    if (!this.inside) [this.lifting, this.hoist] = [null, null];
+    if (!this.inside) [this.lifting, this.hoist, this.inBed, this.gown] = [null, null, null, false];
+    if (hero.down > 0 || hero.z > 0) this.inBed = null;
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
     // By the clock of the timetable: that is the same for everybody in the room.
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
@@ -921,11 +927,13 @@ export class World extends Indoors implements Guest {
       this.machines.step(ax, ay, push, lowers(wish));
     } else if (this.hoist) this.hoisted();
     else if (this.lifting) this.carry(this.along(wish));
+    else if (this.inBed) this.rest(this.towards(wish));
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // On a platform or on board nothing on the street can touch them.
     else if (!this.tend(wish) && !this.travel(wish)) this.walk(wish);
-    this.fight.step(wish);
+    // Nobody fights in bed.
+    this.fight.step(this.inBed ? { ...wish, fire: false } : wish);
     this.smoulder();
     this.act(wish);
     this.bleed();

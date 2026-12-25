@@ -1,7 +1,8 @@
 /**
- * What is inside a public building where people work: a police station. Every room is drawn, every door is open, and who
- * works there goes round from place to place. It works like the floors of a mall: one big room with doors of its own, and
- * stairs. The drawings are in `stationplans.ts`, and where they fit in `civicsite.ts`. No screen.
+ * What is inside a public building where people work: a police station or a hospital. Every room is drawn, every door is
+ * open, and who works there goes round from place to place. It works like the floors of a mall: one big room with doors of
+ * its own, stairs and sometimes a lift. The drawings are in `stationplans.ts` and `hospitalplans.ts`, and where they fit in
+ * `civicsite.ts`. No screen.
  */
 import { type City, type House, hash, hashText, Rng, ZONES, type ZoneName } from "../map/index";
 import type { Item, Look } from "../traffic/folk";
@@ -13,9 +14,17 @@ import { type Hours, type Pose, Round, type Stop } from "./duty";
 import { type JobName, lookFor, works } from "./jobs";
 import type { Goods, Rgb, ShopKind, ThingName } from "./kinds";
 import { THING_SIZE } from "./kinds";
-import { Grid, type Placed, type Point, type Rect, type Room, type Turn } from "./layout";
+import {
+  Grid,
+  type Placed,
+  type Point,
+  type Rect,
+  type Room,
+  type Stand,
+  type Turn,
+} from "./layout";
 import { type Halls, LIFT, type Mall } from "./mall";
-import { FREE, type Plan, patchesOf, spotOf } from "./plan";
+import { FREE, type Patch, type Plan, patchesOf, spotOf } from "./plan";
 import { onMapOf, type Unit } from "./units";
 
 /** A direction on a drawing. */
@@ -40,14 +49,25 @@ export interface Job {
   pace?: number;
   /** Where they come from when their hours begin. The stairs, when it is left out. */
   from?: "front";
+  /** Whoever walks in on them gets a long look first, hands in the air (row 319). */
+  stares?: true;
 }
 /** What a room is for, as the colour of its floor. */
-export type Zone = "public" | "police" | "prison" | "tiled" | "soft" | "dark" | "yard";
+export type Zone =
+  | ("public" | "police" | "prison" | "tiled" | "soft" | "dark" | "yard")
+  | ("ward" | "surgery" | "cold" | "warm");
 export type RoomMark = readonly [line: number, column: number, name: string, zone: Zone];
+/** A line on the floor to follow, so many metres wide, from spot to spot on the drawing. */
+export type LaneMark = readonly [
+  colour: "red" | "green" | "blue",
+  wide: number,
+  ...spots: (readonly [line: number, column: number])[],
+];
 export interface FloorPlan {
   plan: Plan;
   rooms: readonly RoomMark[];
   jobs: readonly Job[];
+  lanes?: readonly LaneMark[];
   /** Under the ground. */
   below?: boolean;
 }
@@ -65,11 +85,19 @@ export interface Sign {
   every?: number;
   /** Looks the same from the front and the back, and its right end is always at the right of the drawing. */
   along?: boolean;
+  /** Its back is one of its short ends: the head of a bed. */
+  ends?: boolean;
+  /** One colour out of those of the building. */
+  tone?: number;
 }
 /** Everything that belongs to one kind of building. */
 export interface Kit {
   kind: ShopKind;
   signs: Readonly<Record<string, Sign>>;
+  /** Signs with a yellow line on the floor before them, and those with a white one on both sides. */
+  lines?: { before?: string; beside?: string };
+  /** Where a player can lie: in a bed to wake up in, or in one to be patched up in, and the desks that send you there. */
+  beds?: { wake: string; mend: string; desks: string };
   /** Where a sign means something a bit different, by the name of the room. */
   inRoom: Readonly<Record<string, Readonly<Record<string, Partial<Sign>>>>>;
   /** What you can take from the things with these signs, by the name of the room. */
@@ -86,6 +114,23 @@ export interface Crew {
   from: Point;
   /** What they look like. Who comes and goes is somebody else every time. */
   look: (turn: number) => Look;
+  /** The room where they stare at whoever walks in on them. */
+  stares: string | null;
+}
+/**
+ * A bed for a player: where they lie, with their head that way, and every spot beside it where they can stand when they get
+ * up. There is at least one.
+ */
+export interface Bed extends Stand {
+  outs: readonly [Point, ...Point[]];
+  /** You wake up in it after somebody brought you in. In all of them you can be patched up. */
+  wakes: boolean;
+}
+/** What a hospital has for who is hurt. */
+export interface Care {
+  beds: Bed[];
+  /** Where you can ask for a bed. */
+  desks: Rect[];
 }
 /** Something you can take from. */
 export interface Rack {
@@ -117,9 +162,25 @@ const ZONE_FLOORS: Record<Zone, { colour: Rgb; pattern: ShopKind["floor"]["patte
   soft: { colour: [122, 62, 64], pattern: "plain" },
   dark: { colour: [62, 68, 88], pattern: "tiles" },
   yard: { colour: [134, 130, 124], pattern: "plain" },
+  ward: { colour: [168, 206, 204], pattern: "plain" },
+  surgery: { colour: [112, 170, 152], pattern: "tiles" },
+  cold: { colour: [138, 158, 182], pattern: "tiles" },
+  warm: { colour: [214, 190, 156], pattern: "plain" },
+};
+const LANES: Record<LaneMark[0], Rgb> = {
+  red: [196, 58, 56],
+  green: [58, 168, 96],
+  blue: [66, 122, 214],
 };
 /** Who helps you at a window. */
 const CLERKS: ReadonlySet<JobName> = new Set<JobName>(["desk", "clerk"]);
+/** Where the back of a thing is, by how it is turned. */
+const BACKS: Record<Turn, readonly [da: number, db: number]> = {
+  0: [0, 1],
+  1: [-1, 0],
+  2: [0, -1],
+  3: [1, 0],
+};
 /** The room on the dark side of a mirror. */
 const WATCHERS = "Behind the mirror";
 const YELLOW: Rgb = [250, 206, 60];
@@ -156,7 +217,7 @@ export function civicFloors(mall: Mall): Unit[] {
 }
 
 const every = new WeakMap<City, Unit[]>();
-/** The ground floor of every station of a city that is open. */
+/** The ground floor of every police station and hospital of a city that is open. */
 export function civicsOf(city: City): Unit[] {
   let own = every.get(city);
   if (!own) {
@@ -187,7 +248,7 @@ export function civicRoom(unit: Unit): Room {
   const own = levels.indexOf(level);
   const plan = site.plans[own] as Plan;
   const drawn = whole.floors[own] as FloorPlan;
-  const { wide, deep, mirror, porch } = site;
+  const { wide, deep, mirror } = site;
   const rng = new Rng(seed, 9);
   const all = (what: string, flat = false) => patchesOf(plan, site, what, flat);
   const exits = civicExits(plan, site);
@@ -240,7 +301,7 @@ export function civicRoom(unit: Unit): Room {
   };
   const crew: Crew[] = [];
   const racks: Rack[] = [];
-  const beside = (a0: number, a1: number): Rect => ({ a0, a1, b0: 0, b1: porch.deep });
+  const [cabin] = all("L");
   const halls: Halls = {
     stalls: [],
     lifts: [],
@@ -252,8 +313,8 @@ export function civicRoom(unit: Unit): Room {
       const floor = ZONE_FLOORS[zone];
       return floor ? rects.map((r) => ({ ...r, ...floor })) : [];
     }),
-    // Beside the porch you are outside, and upstairs there is no porch.
-    others: level !== 0 ? [beside(0, wide)] : [beside(0, porch.a0), beside(porch.a1, wide)],
+    others: [...(site.outside[own] ?? [])],
+    ...(cabin && { cabin: plain(cabin) }),
     floor: patchesOf(
       plan.map((line) => line.replace(/[^ ]/g, "R")),
       site,
@@ -268,10 +329,22 @@ export function civicRoom(unit: Unit): Room {
   room.halls = halls;
 
   // --- Furniture ---
-  const put = (thing: ThingName, r: Rect, turn: Turn) => {
+  const put = ({ thing, tone }: Sign, r: Rect, turn: Turn) => {
     const [, , high] = THING_SIZE[thing];
-    const own = { thing, turn, high, dice: rng.next(), tone: undefined, behind: false };
+    const own = { thing, turn, high, dice: rng.next(), tone, behind: false };
     room.things.push({ ...r, ...own } as Placed);
+  };
+  const care: Care = { beds: [], desks: [] };
+  const { wake = "", mend = "", desks = "" } = kit.beds ?? {};
+  /** Floor beside it, and at its ends. */
+  const besideOf = (p: Patch, [long, high]: [number, number]): Point[] => {
+    const spots: [number, number][] = [];
+    for (let l = p.line; l < p.line + high; l++)
+      spots.push([l, p.column - 1], [l, p.column + long]);
+    for (let c = p.column; c < p.column + long; c++)
+      spots.push([p.line - 1, c], [p.line + high, c]);
+    const free = spots.filter(([l, c]) => places.char(l, c) === FREE);
+    return free.map(([l, c]) => spotOf(plan, site, l, c));
   };
   /** How far a thing was moved up to its wall, for who sits or lies on it. */
   const moved = new Map<string, [da: number, db: number]>();
@@ -279,11 +352,20 @@ export function civicRoom(unit: Unit): Room {
     const name = names.at(p.line, p.column) ?? "";
     const sign = { ...kit.signs[p.what], ...kit.inRoom[name]?.[p.what] } as Sign;
     const own = places.stand(p, sign);
-    for (const piece of own.pieces) put(sign.thing, piece, own.turn);
+    for (const piece of own.pieces) put(sign, piece, own.turn);
     const [long, high] = places.cellsOf(p);
     for (let l = p.line; l < p.line + high; l++)
       for (let c = p.column; c < p.column + long; c++) moved.set(`${l},${c}`, own.moved);
+    if (desks.includes(p.what)) care.desks.push(plain(p));
+    const [first, ...others] = mend.includes(p.what) ? besideOf(p, [long, high]) : [];
+    if (!first) continue;
+    const [ma, mb] = own.moved;
+    // The head lies where its back is.
+    const [da, db] = BACKS[own.turn];
+    const at = { a: (p.a0 + p.a1) / 2 + ma, b: (p.b0 + p.b1) / 2 + mb, da, db };
+    care.beds.push({ ...at, outs: [first, ...others], wakes: wake.includes(p.what) });
   }
+  if (care.beds.length > 0) halls.care = care;
 
   // --- Stairs ---
   for (const p of all("z")) {
@@ -303,13 +385,25 @@ export function civicRoom(unit: Unit): Room {
     }
   }
 
-  // --- Lines on the floor: "Stand here", and the places of the cars ---
-  for (const p of all("H")) {
+  // --- Lines on the floor: "Stand here", the places of the cars, and those to follow ---
+  for (const p of all(kit.lines?.before ?? "")) {
     parts.paint.push({ ...plain(p), b0: p.b1 + 0.45, b1: p.b1 + 0.55, colour: YELLOW });
   }
-  for (const p of all("v")) {
+  for (const p of all(kit.lines?.beside ?? "")) {
     for (const b of [p.b0 - 0.12, p.b1 + 0.02])
       parts.paint.push({ ...plain(p), b0: b, b1: b + 0.1, colour: WHITE });
+  }
+  for (const [colour, broad, ...spots] of drawn.lanes ?? []) {
+    const at = spots.map(([line, column]) => walk.spot(line, column, "^"));
+    for (let k = 1; k < at.length; k++) {
+      const [p, q] = [at[k - 1] as Point, at[k] as Point];
+      const [w, h] = [broad / 2, broad / 2];
+      parts.paint.push({
+        ...{ a0: Math.min(p.a, q.a) - w, a1: Math.max(p.a, q.a) + w },
+        ...{ b0: Math.min(p.b, q.b) - h, b1: Math.max(p.b, q.b) + h },
+        colour: LANES[colour],
+      });
+    }
   }
 
   // --- What you can take ---
@@ -362,6 +456,8 @@ export function civicRoom(unit: Unit): Room {
       when: job.when,
       from: job.from === "front" || !works(job.who) ? outside : base,
       look: (turn) => lookFor(job.who, hash(own, passes ? turn : 0, 5, 344), job.item),
+      // Whoever washes their hands first, or gets something, ends there.
+      stares: job.stares ? names.at(...walk.cellOf(stops[stops.length - 1] as Stop)) : null,
     });
   });
   // A window is open when somebody works behind it. Whoever only stands there is "back in 5".

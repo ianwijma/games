@@ -7,6 +7,8 @@ import type { Rgb } from "../drive/vehicles";
 import { type House, ZONE_LABELS } from "../map/index";
 import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
+import { type Bed, civicDoor, civicsOf } from "../shops/civic";
+import type { CivicPlan } from "../shops/civicsite";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
@@ -15,7 +17,7 @@ import { LIFT, type Lift } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { armOf, numberOfArm } from "./arms";
-import { cureOf, Health, mealOf } from "./health";
+import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
@@ -32,6 +34,11 @@ const POCKET = 250;
 const AWAKE = 60;
 /** Seconds they are told that a door stays shut for them. */
 const REFUSED = 2.5;
+/** Seconds after which somebody who woke up can get out of bed, so a thumb that is still down does not do that. */
+const DROWSY = 0.8;
+/** How close to a bed or a desk of a hospital they have to be, in metres. */
+const CARE = 1.1;
+const PATCHED: Goods = { name: "Patched up", price: PATCH_PRICE, does: "patch" };
 /** The building of a floor, without the number of the floor. */
 const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 /** What a gun shop sells that also lies on the street. */
@@ -46,6 +53,8 @@ export abstract class Indoors {
   abstract finds(what: Find): boolean;
   /** Whether this gun is theirs. */
   abstract has(what: Find): boolean;
+  /** The other players, as they are on this page. Who shows the world sets it. */
+  friends: readonly Friend[] = [];
   readonly near: Nearby;
   readonly vitals = new Health();
   score = POCKET;
@@ -306,9 +315,13 @@ export abstract class Indoors {
     const { inside, hero } = this;
     const { vendor } = this.cart() ?? {};
     if (vendor) return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods };
-    if (this.hoist || hero.down > 0) return null;
+    if (this.hoist || this.inBed || hero.down > 0) return null;
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
       return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
+    }
+    if (inside && this.canBePatched(inside)) {
+      const { name } = inside.unit.title;
+      return { shop: name, slogan: `Lie still for ${PATCH_TIME} seconds`, goods: [PATCHED] };
     }
     const at = inside?.toRoom(hero.x, hero.y);
     const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
@@ -337,6 +350,7 @@ export abstract class Indoors {
       return true;
     }
     if (wanted.does === "room" && !this.rent()) return false;
+    if (wanted.does === "patch" && !(this.inside && this.lieDown(this.inside, true))) return false;
     // Nobody pays for bullets they cannot carry.
     if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
     this.score -= wanted.price;
@@ -402,6 +416,117 @@ export abstract class Indoors {
     return [...banksOf(this.flow.city)].sort((a, b) => far(a) - far(b));
   }
 
+  // --- Hospitals ---
+
+  /**
+   * The bed they lie in, and for how many seconds already. `mends`: how much health they had when somebody began to patch
+   * them up. Null: they only woke up there.
+   */
+  inBed: { shop: Inside; bed: Bed; t: number; mends: number | null } | null = null;
+  /** They wear the gown of a hospital, until they are outside again (row 308). */
+  gown = false;
+
+  /** They are hurt, and stand at a bed that is free or at the desk where you ask for one. */
+  private canBePatched(shop: Inside): boolean {
+    const { care } = shop.room.halls ?? {};
+    if (!care || this.vitals.health > FULL - 1) return false;
+    const p = shop.toRoom(this.hero.x, this.hero.y);
+    const desk = care.desks.some((r) => {
+      const [a, b] = [Math.max(r.a0, Math.min(r.a1, p.a)), Math.max(r.b0, Math.min(r.b1, p.b))];
+      return Math.hypot(p.a - a, p.b - b) < CARE;
+    });
+    // A bed is two metres long, so its middle is further away than its side.
+    return desk || care.beds.some((b) => Math.hypot(p.a - b.a, p.b - b.b) < CARE + 0.5);
+  }
+  /**
+   * Into a bed of this hospital that no friend lies in. Who is patched up takes the closest, and who was brought in wakes up
+   * in any of them. False: there is none.
+   */
+  protected lieDown(shop: Inside, mends: boolean): boolean {
+    const { hero, vitals } = this;
+    const free = (shop.room.halls?.care?.beds ?? []).filter((b) => {
+      const [x, y] = shop.toMap(b.a, b.b);
+      const taken = (f: Friend) => f.shop === shop.id && Math.hypot(f.x - x, f.y - y) < 1;
+      return (mends || b.wakes) && !this.friends.some(taken);
+    });
+    const p = shop.toRoom(hero.x, hero.y);
+    const far = (b: Bed) => Math.hypot(b.a - p.a, b.b - p.b);
+    const roll = Math.sin(this.town.now * 37.1) * 0.5 + 0.5;
+    const bed = mends
+      ? free.sort((s, t) => far(s) - far(t))[0]
+      : free[Math.floor(roll * free.length * 0.999)];
+    if (!bed) return false;
+    this.inBed = { shop, bed, t: 0, mends: mends ? vitals.health : null };
+    if (!mends) this.gown = true;
+    this.rest([0, 0, 0]);
+    return true;
+  }
+  /**
+   * One step in bed. Who woke up there gets up when they want to walk, and who is patched up when that is done. `wish`:
+   * which way they push on the map, and how hard.
+   */
+  protected rest([dx, dy, push]: readonly [dx: number, dy: number, push: number]) {
+    const { inBed: on, hero, vitals } = this;
+    if (!on) return;
+    const { shop, bed } = on;
+    this.inside = shop;
+    [hero.x, hero.y] = shop.toMap(bed.a, bed.b);
+    [hero.dx, hero.dy] = shop.wayOnMap(bed.da, bed.db);
+    hero.v = 0;
+    on.t += STEP;
+    if (on.mends === null) {
+      if (on.t > DROWSY && push > 0.3) this.getOutOfBed(dx, dy);
+      return;
+    }
+    // A bit better every moment, and as good as new at the end.
+    const part = Math.min(1, on.t / PATCH_TIME);
+    vitals.health = on.mends + (FULL - on.mends) * part;
+    if (part === 1) this.getOutOfBed();
+  }
+  /**
+   * On their feet beside it, on the side they want to go to: over there on the map. Who does not wait until they are patched
+   * up is only a bit better.
+   */
+  getOutOfBed(dx = 0, dy = 0): boolean {
+    const { inBed: on, hero } = this;
+    if (!on) return false;
+    const { x, y } = hero;
+    const over = ([px, py]: [number, number]) => (px - x) * dx + (py - y) * dy;
+    const [best] = on.bed.outs
+      .map(({ a, b }) => on.shop.toMap(a, b))
+      .sort((p, q) => over(q) - over(p));
+    if (best) [hero.x, hero.y] = best;
+    this.inBed = null;
+    return true;
+  }
+  /** Out of the front door at once, in their own clothes (row 307). */
+  discharge(): boolean {
+    const unit = this.gown ? this.inside?.unit : null;
+    if (!unit) return false;
+    const [x, y] = civicDoor(unit);
+    this.send({ x, y, dx: unit.uy, dy: -unit.ux });
+    this.gown = false;
+    return true;
+  }
+  /** They were brought in, and wake up in there. False: all beds are taken. */
+  protected wakeIn(ward: Unit): boolean {
+    return this.lieDown(this.shops.get(ward.key) ?? this.furnish(ward), false);
+  }
+  /** The buildings where people work that are open, the closest first. */
+  private civics(what: CivicPlan["what"]): Unit[] {
+    const { x, y } = this.hero;
+    const far = (u: Unit) => doorTo(u, x, y);
+    return civicsOf(this.flow.city)
+      .filter((u) => u.mall?.civic?.site.what === what)
+      .sort((a, b) => far(a) - far(b));
+  }
+  get hospitals(): Unit[] {
+    return this.civics("hospital");
+  }
+  get stations(): Unit[] {
+    return this.civics("police");
+  }
+
   // --- To try things: straight to a door ---
 
   private everyMall: Unit[] | null = null;
@@ -416,12 +541,6 @@ export abstract class Indoors {
   }
   get malls(): Unit[] {
     return this.towers.filter(({ mall }) => !mall?.hotel && !mall?.bank && !mall?.civic);
-  }
-  /** The police stations that are open, the closest first. */
-  get stations(): Unit[] {
-    const { x, y } = this.hero;
-    const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
-    return this.towers.filter((u) => u.mall?.civic).sort((a, b) => far(a) - far(b));
   }
   /** One of every kind of hotel: the closest. */
   get hotels(): Unit[] {
@@ -438,7 +557,7 @@ export abstract class Indoors {
   /** Puts them somewhere else: on foot, or in the car they get there. */
   protected send(to: Partial<Hero> & { x: number; y: number }) {
     if (this.travels) this.travels.now = null;
-    this.inside = null;
+    [this.inside, this.inBed] = [null, null];
     Object.assign(this.hero, { v: 0, car: null, ...to });
   }
   /** Before the front door of a mall or hotel, with your face to it. */

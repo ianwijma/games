@@ -223,6 +223,38 @@ export const THING_SIZE = {
   kennel: [2, 2, 1.2],
   rangebooth: [1, 1, 1.4],
   targets: [1, 1, 1.8],
+  // Hospitals: see `draw/hospitalthings.ts`.
+  hospitalbed: [1, 2, 1],
+  stretcher: [1, 2, 0.9],
+  dripstand: [1, 1, 1.8],
+  medcart: [1, 1, 1],
+  crashcart: [1, 1, 1.2],
+  wardmachine: [1, 1, 1.4],
+  optable: [2, 1, 1],
+  optools: [2, 1, 1],
+  carm: [2, 1, 1.5],
+  basin: [1, 1, 1.1],
+  xraytable: [3, 2, 1],
+  ctscanner: [3, 2, 1.9],
+  baycurtain: [3, 1, 2],
+  sterileshelf: [2, 1, 1.8],
+  analyser: [2, 2, 1.4],
+  bloodfridge: [2, 1, 2],
+  passbox: [2, 2, 1.8],
+  bigwasher: [2, 2, 1.8],
+  ironer: [4, 2, 1.2],
+  rollcage: [1, 1, 1.5],
+  hospitalstove: [2, 2, 1.2],
+  foodline: [5, 1, 1],
+  wastebins: [2, 1, 1.1],
+  coldwall: [3, 1, 1.9],
+  morguewall: [3, 2, 1.9],
+  slab: [2, 1, 0.9],
+  numbers: [1, 1, 1.2],
+  wardcounter: [4, 1, 1.1],
+  pillrobot: [6, 2, 1.8],
+  wheelchair: [1, 1, 1],
+  ambulancebay: [6, 2.5, 2.8],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -270,7 +302,9 @@ export type Effect =
   | "bag"
   | "coffee"
   | "room"
-  | "floor";
+  | "floor"
+  // Ten seconds in a bed of a hospital.
+  | "patch";
 export interface Goods {
   name: string;
   price: number;

@@ -6,6 +6,7 @@ import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { windowOf } from "../play/shots";
 import { carOf } from "../play/town";
 import type { Effect, Loose, World } from "../play/world";
+import { GOWN, lookFor } from "../shops/jobs";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
@@ -34,6 +35,8 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
+/** Who patches them up. */
+const NURSE = lookFor("nurse", 12);
 
 /** `mine`: a player drives it. `two`: and another one sits behind them, which shows on a bike. */
 function vehicle(life: Life, flow: Flow, c: Loose, clock: number, mine: boolean, two: boolean) {
@@ -262,11 +265,13 @@ function water(life: Life, j: Jet, clock: number) {
 
 const by = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k];
 
+/** In the gown of a hospital, with bare legs (row 308). */
+const inGown = (look: Look): Look => ({ ...look, top: GOWN, legs: look.skin });
 /** Whoever plays here. What they bought shows. */
-function lookOfMe({ style: { top, hair }, colour }: World): Look {
+function lookOfMe({ style: { top, hair }, colour, gown }: World): Look {
   const look: Look = { ...HERO, top: top ?? colour ?? HERO.top, hair: hair ?? HERO.hair };
   if (hair) look.head = "hair";
-  return look;
+  return gown ? inGown(look) : look;
 }
 
 /** Somebody leans out of the window of a car and shoots that way. On a bike only their arms move. */
@@ -377,6 +382,20 @@ export function drawPlay(life: Life, world: World, clock: number) {
     const from = blow && { x: hero.x, y: hero.y, h, dir: blow.dir };
     if (from) drawFlame(life, flow, world, from, armed, clock);
   };
+  if (world.inBed) {
+    const { shop, bed, mends } = world.inBed;
+    const blanket: Colour = [...(world.style.top ?? world.colour ?? HERO.top)];
+    drawPerson(life.inner, inGown(look), { ...pose, z: 0.05, clock, state: "bed", blanket });
+    if (mends === null) return;
+    // Somebody is busy with them.
+    const [{ a, b }] = bed.outs;
+    const [x, y] = shop.toMap(a, b);
+    const far = Math.hypot(hero.x - x, hero.y - y) || 1;
+    const [dx, dy] = [(hero.x - x) / far, (hero.y - y) / far];
+    const nurse = { x, y, dx, dy, steps: 0, pace: 0, z: 0.05, clock, state: "busy" } as const;
+    drawPerson(life.inner, NURSE, nurse);
+    return;
+  }
   if (world.inside) {
     const up = world.between?.up ?? 0;
     const hands = { arm: armed, blow: hits, flinch };
@@ -426,7 +445,8 @@ export interface Other {
   steps: number;
   state:
     | Pose["state"]
-    | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help");
+    | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help")
+    | "gown";
   burns: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
@@ -488,7 +508,7 @@ function otherTraveller(s: Solids, o: Other, look: Look, z: number, row: number,
 const lookOfOther = (o: Other): Look => {
   const look: Look = { ...HERO, top: o.top ?? o.colour, hair: o.hair ?? HERO.hair };
   if (o.hair) look.head = "hair";
-  return look;
+  return o.state === "bed" || o.state === "gown" ? inGown(look) : look;
 };
 /** A ring of their own colour under them, so you find each other in a crowd. */
 function ringOf(o: Solids, colour: Colour, z: number) {
@@ -513,6 +533,7 @@ function cross(o: Solids, z: number) {
 const standOf = (o: Other): Pose["state"] => {
   if (o.state === "down") return "lie";
   if (o.state === "help") return "kneel";
+  if (o.state === "bed") return "bed";
   if (o.state === "swim") return "stand";
   if (o.shop === 0 && o.state !== "station") return o.state as Pose["state"];
   return o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
@@ -550,7 +571,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     if (o.shop !== 0) {
       const limp = world.town.dolls.of(o);
       if (limp) drawDoll(life.inner, look, limp, false, null);
-      else drawPerson(life.inner, look, { ...pose, z: 0.05, state });
+      else drawPerson(life.inner, look, { ...pose, z: 0.05, state, blanket: o.top ?? o.colour });
       if (o.blow) drawFlame(life, flow, world, { ...o, h: 0 }, o.arm, clock);
       if (o.burns) flames(life.inner.at(o.x, o.y, 1, 0), 0.5, 0.75, clock);
       if (o.state === "down") cross(life.inner.at(o.x, o.y), over);

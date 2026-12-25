@@ -3,7 +3,7 @@
  * up afterwards. A blow or a bang only keeps them for a moment. Who does not work there runs. No screen.
  */
 import type { Crew } from "./civic";
-import { isDue, type Moment, PACE, type Pose } from "./duty";
+import { isDue, LIES, type Moment, PACE, type Pose } from "./duty";
 import type { Person } from "./inside";
 import type { Point, Room } from "./layout";
 
@@ -19,6 +19,8 @@ const PATIENCE = 3;
 export const FLOORED = 9;
 /** Seconds somebody who works there stops for a blow, and for a bang somewhere. */
 const [OFFENDED, STARTLED] = [2.4, 1.4];
+/** Seconds a team round an operating table looks at whoever walks in (row 319). */
+export const STARES = 5;
 const RUNS = 4.2;
 
 export interface Duty {
@@ -33,6 +35,8 @@ export interface Duty {
   /** Seconds they still stand still, and seconds they have been standing in front of somebody. */
   hold: number;
   stuck: number;
+  /** They have seen who walked in on them. */
+  met: boolean;
   /** Which time round it is, for who looks different every time. */
   turn: number;
 }
@@ -44,6 +48,7 @@ export const newDuty = (crew: Crew): Duty => ({
   away: false,
   hold: 0,
   stuck: 0,
+  met: false,
   turn: Number.NaN,
 });
 type Worker = Person & { duty: Duty };
@@ -84,6 +89,7 @@ export class Shift {
       Object.assign(duty, { here: true, leaves: false, away: true });
       Object.assign(p, { a, b, path: [], v: 0 });
     }
+    if (duty.crew.stares) this.stare(p, duty.crew.stares, hero, dt);
     if (duty.hold > 0) {
       duty.hold -= dt;
       p.v = 0;
@@ -95,6 +101,26 @@ export class Shift {
     }
     if (duty.away) this.back(p, dt, now, hero);
     else this.chase(p, dt, now, hero);
+  }
+
+  /** Hands in the air, and a long look at who walks into this room. Once for every time they do. */
+  private stare(p: Worker, name: string, hero: Point | null, dt: number) {
+    const { duty } = p;
+    const placeAt = this.room.halls?.placeAt;
+    const comes = hero !== null && placeAt?.(hero) === name;
+    if (!comes) {
+      duty.met = false;
+      return;
+    }
+    if (!duty.met && !duty.away && duty.hold <= 0 && placeAt?.(p) === name) {
+      duty.met = true;
+      duty.hold = STARES;
+      p.pose = "hands";
+    }
+    if (duty.hold <= 0 || p.pose !== "hands") return;
+    const [da, db] = [hero.a - p.a, hero.b - p.b];
+    const far = Math.hypot(da, db) || 1;
+    facing(p, da / far, db / far, dt);
   }
 
   /** On their round, as close to the time as they can. */
@@ -211,8 +237,8 @@ export class Shift {
     if (!duty.crew.works) return this.flee(p, at);
     if (duty.hold > 0 || duty.stuck < 0) return;
     const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
-    // Asleep, or with somebody on the table: they do not even look.
-    if (p.pose === "sleep") return;
+    // Asleep, in bed or on the table: they do not even look.
+    if (LIES.has(p.pose)) return;
     if (duty.crew.who === "prisoner") p.pose = "hands";
     duty.hold = STARTLED;
     [p.da, p.db] = [(at.a - p.a) / far, (at.b - p.b) / far];
