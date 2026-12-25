@@ -9,6 +9,8 @@ export interface LawSeen extends Law {
   drives: boolean;
   /** The police gave up on them a moment ago. */
   lost: boolean;
+  /** What happened a moment ago: they closed a bridge, or there are spikes in the tyres. */
+  news: "bridge" | "flat" | null;
   /** Caught, and about to wake up in a cell. */
   arrested: boolean;
   /** Whoever calls is off the screen: where at its edge, in pixels, and which way that is. */
@@ -35,9 +37,13 @@ export function edgeOf(
 const PHONE =
   "M6.6 3.2 9.4 8 7.4 9.9c1 2.6 4.1 5.7 6.7 6.7l1.9-2 4.8 2.8-.6 3.1c-.2.8-.9 1.3-1.7 1.2C10.6 21 3 13.4 2.3 5.5c-.1-.8.4-1.5 1.2-1.7z";
 
+/** Whether `LawLine` says something now. Then whatever else would stand there has to wait. */
+export const speaks = ({ grip, caller, heat, lost, cuffs, arrested, news }: LawSeen): boolean =>
+  !cuffs && !arrested && (grip > 0.05 || caller !== null || (heat > 0 ? news !== null : lost));
+
 /** One line at a time: what matters most comes first. */
 export function LawLine({ law }: { law: LawSeen }) {
-  const { grip, caller, heat, lost, drives, cuffs, arrested, edge } = law;
+  const { grip, caller, heat, lost, drives, cuffs, arrested, edge, news } = law;
   if (cuffs || arrested) return null;
   if (grip > 0.05) {
     return (
@@ -69,6 +75,15 @@ export function LawLine({ law }: { law: LawSeen }) {
           </i>
         </p>
       </>
+    );
+  }
+  if (news && heat > 0) {
+    const flat = news === "flat";
+    return (
+      <p className="cod-law" data-kind={news} role="status">
+        <strong>{flat ? "Flat tyres" : "They closed a bridge"}</strong>
+        <span>{flat ? "Take another car, or find a garage" : "The red sign on your map"}</span>
+      </p>
     );
   }
   if (!lost || heat > 0) return null;

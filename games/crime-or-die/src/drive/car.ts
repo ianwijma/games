@@ -68,7 +68,12 @@ export interface Car extends Box {
   trailer: Trailer | null;
   /** 0 is new, 100 is a wreck. */
   damage: number;
+  /** It drives on its rims. */
+  flat: boolean;
 }
+
+/** What flat tyres leave of the grip of a car and of how fast it can go, and how much every second takes off above that. */
+const [FLAT_GRIP, FLAT_TOP, RIMS] = [0.62, 0.5, 5];
 
 const TAU = Math.PI * 2;
 const { abs, atan2, cos, exp, hypot, max, min, sign, sin, sqrt } = Math;
@@ -142,6 +147,7 @@ export function parked(
     braking: false,
     trailer: null,
     damage: 0,
+    flat: false,
   };
   if (trailer) hang(car, trailer, dir);
   return car;
@@ -168,9 +174,10 @@ export function hang(car: Car, kind: TrailerName, dir: number) {
   };
 }
 
-/** One step of `STEP` seconds. `grip` is 1 on a dry road, less on grass, in the rain and on snow. */
-export function drive(car: Car, input: Steering, grip: number, drag = 0, help?: Help) {
+/** One step of `STEP` seconds. `road` is 1 on a dry road, less on grass, in the rain and on snow. */
+export function drive(car: Car, input: Steering, road: number, drag = 0, help?: Help) {
   const p = driveOf(car);
+  const grip = car.flat ? road * FLAT_GRIP : road;
   const { a, b, least, lock } = shapeOf(p, car.wide);
   const { axles } = p;
   const dt = STEP;
@@ -275,7 +282,9 @@ export function drive(car: Car, input: Steering, grip: number, drag = 0, help?: 
     const goal = -(car.trailer ? 3 : min(8, p.top * 0.3)) * (thumb ? input.push : brake);
     if (u > goal) u -= min(u - goal, (u > 0 ? p.brake * grip : pull * 0.7) * dt);
   } else {
-    const goal = p.top * (thumb ? input.push : 1);
+    const goal = p.top * (thumb ? input.push : 1) * (car.flat ? FLAT_TOP : 1);
+    // Rims do not roll.
+    if (car.flat && u > p.top * FLAT_TOP) u = calm(u, RIMS * dt);
     if (gas > 0 && u < goal) {
       const left = max(0, 1 - (max(u, 0) / (1.02 * p.top)) ** 2);
       u += min(goal - u, pull * gas * left * dt);

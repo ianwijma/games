@@ -9,9 +9,9 @@ export interface Mark {
   colour: Colour;
   /**
    * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, a
-   * diamond for the police, and a pin for where you want to be.
+   * diamond for the police, a pin for where you want to be, a bar for a closed bridge, and a triangle for spikes.
    */
-  kind: "dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal";
+  kind: "dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal" | "shut" | "spikes";
 }
 /** The green of the roof of a bank, and the orange of the door of a chop shop. */
 export const VAULT: Colour = [92, 196, 118];
@@ -145,6 +145,28 @@ export function markOn(
       c.lineTo(x, y - r);
       c.lineTo(x + r, y);
       c.lineTo(x, y + r);
+      c.fillStyle = paint;
+      c.fill();
+    }
+    return;
+  }
+  if (kind === "shut") {
+    // As on the sign for a road you cannot go into.
+    round(7.6, "#17101f");
+    round(6.2, own);
+    c.fillStyle = "#fff";
+    c.fillRect(x - 4, y - 1.3, 8, 2.6);
+    return;
+  }
+  if (kind === "spikes") {
+    for (const [r, paint] of [
+      [7, "#17101f"],
+      [4.6, own],
+    ] as const) {
+      c.beginPath();
+      c.moveTo(x, y - r);
+      c.lineTo(x + r, y + r * 0.75);
+      c.lineTo(x - r, y + r * 0.75);
       c.fillStyle = paint;
       c.fill();
     }

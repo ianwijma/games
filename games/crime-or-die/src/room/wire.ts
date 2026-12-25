@@ -9,6 +9,7 @@
 import type { Turned } from "../drive/heft";
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
+import type { Mouth, Strip } from "../play/blocks";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -516,6 +517,8 @@ export interface NearCar {
   doused: boolean;
   /** In the hands of somebody else, such as a buyer. */
   held: boolean;
+  /** It drove over spikes. */
+  flat: boolean;
   /** An officer sits in it, and whether its lights are on. */
   police: "off" | "on" | null;
   /** Which player drives it, or null. */
@@ -581,6 +584,9 @@ export interface Near {
   drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
   /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
   pools: (Pick<Pool, "x" | "y" | "h" | "left"> & { mine: boolean })[];
+  /** Spikes on the road, and the bridges that are closed, wherever those are. */
+  strips: Strip[];
+  closed: Mouth[];
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -672,7 +678,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.turn16(c.dir);
     w.u8(c.damage * 2.55);
     w.u8(c.mends & 255);
-    w.u8((c.tilt ? 1 : 0) | (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0));
+    const law = (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0);
+    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0));
     for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
     if (!still) {
       w.i16(c.vx * 100);
@@ -729,6 +736,19 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.i8(p.h * 10);
     // Seven bits are enough for 7 seconds.
     w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
+  });
+  list(near.strips, most * 0.7, (o) => {
+    w.u8(o.id & 255);
+    spot(o.x, o.y);
+    w.turn16(o.dir);
+    w.u8((Math.min(127, Math.round(o.long * 4)) & 127) | (o.out ? 128 : 0));
+  });
+  list(near.closed, most * 0.72, (m) => {
+    // To the metre: it can be a kilometre away, and it is for the map.
+    w.i16(m.x - ox);
+    w.i16(m.y - oy);
+    w.turn16(Math.atan2(m.dy, m.dx));
+    w.u8(m.half * 10);
   });
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
@@ -875,7 +895,7 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    const now = { h, dir, damage, vx, vy, spin, tilt, police } as const;
+    const now = { h, dir, damage, vx, vy, spin, tilt, police, flat: (more & 8) > 0 } as const;
     return { id, x: cx, y: cy, ...now, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
@@ -908,6 +928,16 @@ export function readNear(text: string): Near {
     const [h, bits] = [r.i8() / 10, r.u8()];
     return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127 };
   });
+  const strips = list((): Strip => {
+    const id = r.u8();
+    const [sx, sy] = spot();
+    const [dir, bits] = [r.turn16(), r.u8()];
+    return { id, x: sx, y: sy, dir, long: (bits & 127) / 4, out: bits > 127 };
+  });
+  const closed = list((): Mouth => {
+    const [mx, my, dir] = [x + r.i16(), y + r.i16(), r.turn16()];
+    return { x: mx, y: my, dx: Math.cos(dir), dy: Math.sin(dir), half: r.u8() / 10 };
+  });
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
     const has = (bit: number) => (bits & bit) > 0;
@@ -931,10 +961,11 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
+  const road = { strips, closed };
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
   const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails };
   const own = { ...who, car, along, load };
-  return { ...own, x, y, ...things };
+  return { ...own, x, y, ...things, ...road };
 }
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;

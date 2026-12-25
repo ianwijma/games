@@ -1,6 +1,6 @@
 # The police
 
-The Patrol comes after whoever breaks the law. The rules come from decision 22 in the [README](README.md) and rows 320 to 324.
+The Patrol comes after whoever breaks the law. The rules come from decision 22 in the [README](README.md) and rows 320 to 326.
 All numbers are first guesses, to be tuned by playing.
 
 ## The three parts (row 320)
@@ -8,10 +8,10 @@ All numbers are first guesses, to be tuned by playing.
 | Part | Heat    | What                                                                        | State |
 | ---- | ------- | --------------------------------------------------------------------------- | ----- |
 | 1    | 1 and 2 | Witnesses, patrol cars, officers on foot, the arrest, losing them, the cell | Built |
-| 2    | 3       | They shoot and ram, bridges closed, spike strips, transit refuses you       | Later |
+| 2    | 3       | They shoot and ram, bridges closed, spike strips, transit refuses you       | Built |
 | 3    | 4 and 5 | Helicopter with a spotlight, armoured vans, riot trucks                     | Later |
 
-In part 1 heat never gets higher than 2.
+For now heat never gets higher than 3.
 
 ## Somebody calls (row 324)
 
@@ -28,34 +28,51 @@ Not everybody calls. How many do depends on the setting, and where nobody walks 
 
 ## What gives heat
 
-| What the police see you do     | Heat | Can somebody call for it |
-| ------------------------------ | ---- | ------------------------ |
-| Take a parked car              | 1    | No                       |
-| Pull a driver out of their car | 1    | Yes                      |
-| Hit somebody, or run them over | 1    | Yes                      |
-| Shoot, or blow something up    | 2    | Yes, from further away   |
-| Three more things at heat 1    | 2    |                          |
+| What the police see you do                  | Heat | Can somebody call for it |
+| ------------------------------------------- | ---- | ------------------------ |
+| Take a parked car                           | 1    | No                       |
+| Pull a driver out of their car              | 1    | Yes                      |
+| Hit somebody, or run them over              | 1    | Yes                      |
+| Shoot, or blow something up                 | 2    | Yes, from further away   |
+| Three more things at heat 1                 | 2    |                          |
+| Shoot or blow up three more times at heat 2 | 3    |                          |
 
 These need nobody to see them, because the police notice it themselves:
 
-| What you do                                                       | Heat |
-| ----------------------------------------------------------------- | ---- |
-| Hit an officer, or ram a patrol car with an officer in it         | 2    |
-| Drive off with a patrol car                                       | 2    |
-| In a station: hit somebody who works there, or shoot              | 2    |
-| In a station: take something from a rack while an officer sees it | 2    |
-| Pick up cash that somebody with heat 2 dropped                    | +1   |
+| What you do                                                              | Heat |
+| ------------------------------------------------------------------------ | ---- |
+| Hit an officer, or ram a patrol car with an officer in it                | 2    |
+| Drive off with a patrol car                                              | 2    |
+| In a station: hit somebody who works there, or shoot                     | 2    |
+| In a station: take something from a rack while an officer sees it        | 2    |
+| At heat 2: wreck a patrol car, or hurt an officer who needs an ambulance | 3    |
+| Pick up cash that somebody with heat 2 dropped                           | +1   |
 
 ## The chase
 
-| Point             | How                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| They come         | Over the road, from out of sight, with lights on. A patrol car that is close by already joins in                         |
-| They see          | In a cone: 55 m from a car, 32 m on foot, all round within 10 m. Never through a building, nor down into a storm channel |
-| They follow       | Straight at you when they see you, and otherwise along the way you went                                                  |
-| They get out      | When you are on foot, or your car stands still                                                                           |
-| Officers run      | A sprint a bit faster than you, for a few seconds. Then they are out of breath, and slower than you                      |
-| They do not shoot | Nor ram on purpose. That is heat 3                                                                                       |
+| Point        | How                                                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| They come    | Over the road, from out of sight, with lights on. A patrol car that is close by already joins in                         |
+| They see     | In a cone: 55 m from a car, 32 m on foot, all round within 10 m. Never through a building, nor down into a storm channel |
+| They follow  | Straight at you when they see you, and otherwise along the way you went                                                  |
+| Head on      | Whoever of them comes at you from the front slows down and gets out of the way. Nobody lives through that                |
+| They get out | When you are on foot, or your car stands still                                                                           |
+| Officers run | A sprint a bit faster than you, for a few seconds. Then they are out of breath, and slower than you                      |
+
+## Heat 3 (rows 42, 57, 98, 325 and 326)
+
+| What             | How                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| They shoot       | Within 10 m, so you see who does it. The first shot of every officer goes past. Out of a car they shoot too, and hit less  |
+| They miss a lot  | About 3 in 10 hit who stands still close by, 1 in 10 who runs. No more than 2 shoot at you at the same time. A hit costs 7 |
+| Who gives up     | Stand still close to them, lie on the ground, or stop the car: then they do not shoot, but arrest you                      |
+| They ram         | One car at a time, into the tail, so you spin. Then they leave you alone for 6 seconds                                     |
+| Closed bridge    | The one ahead of you: cars across the road with spikes in front. A red sign shows it on both maps. All others stay open    |
+| Breaking through | A truck pushes the cars aside, on flat tyres. A motorbike fits past them on the pavement. Two of them come after you       |
+| Spike strip      | Ahead of your car, only across your own half of the road, and rolled out when you are close. Go round it on the other half |
+| Flat tyres       | Half as fast, with a lot less grip, until a garage mends the car or you take another one                                   |
+| Transit          | No tram, bus, train or station lets you in. Whoever is on a platform or on board already can go on                         |
+| No health left   | They leave you alone. A friend can still help you up, but you keep your heat                                               |
 
 ## Losing them
 
@@ -70,7 +87,7 @@ These need nobody to see them, because the police notice it themselves:
 | Point         | How                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | On foot       | An officer holds on to you for 1.5 seconds. A bar on the screen fills up, and much slower while you run       |
-| In a car      | It stands still for 3 seconds with an officer beside it (row 60)                                              |
+| In a car      | It stands still, or only creeps, for 3 seconds with an officer beside it (row 60)                             |
 | Alone         | At once: you wake up in a cell 5 seconds later (row 34)                                                       |
 | With friends  | You ride to the station in their car, 40 seconds at most, or "Skip the ride". Friends free you by wrecking it |
 | Freed         | The officers need 4 seconds to come to their senses. You have heat 1                                          |
@@ -84,19 +101,29 @@ These need nobody to see them, because the police notice it themselves:
 - They catch you like on the street, but there is no drive: you are at the station already.
 - Whoever gets out has two officers after them who come out by the same door.
 - With heat from outside they come after you as well. Whoever does nothing and has no heat can walk around.
+- Nobody shoots in there, also not at heat 3.
 
 ## The setting (row 323)
 
 "Police" is a setting of the world, in both modes. With a quota it stands between the settings of the quota.
 
-| Setting | Who calls | Cars after a call | Patrol cars at heat 1 and 2 | Most at once for the team | First one leaves after | Circle at heat 1 and 2 |
-| ------- | --------- | ----------------- | --------------------------- | ------------------------- | ---------------------- | ---------------------- |
-| Off     | Nobody    | 0                 | 0                           | 0                         |                        |                        |
-| Low     | 1 in 4    | 1                 | 1 and 2                     | 4                         | 6 s                    | 90 and 135 m           |
-| Normal  | 1 in 2    | 1                 | 1 and 3                     | 6                         | 3 s                    | 120 and 180 m          |
-| High    | 3 in 4    | 2                 | 2 and 4                     | 8                         | 1.5 s                  | 150 and 225 m          |
+| Setting | Who calls | Cars after a call | Patrol cars at heat 1, 2 and 3 | Most at once for the team | First one leaves after | Circle at heat 1, 2 and 3 |
+| ------- | --------- | ----------------- | ------------------------------ | ------------------------- | ---------------------- | ------------------------- |
+| Off     | Nobody    | 0                 | 0                              | 0                         |                        |                           |
+| Low     | 1 in 4    | 1                 | 1, 2 and 3                     | 4                         | 6 s                    | 90, 135 and 180 m         |
+| Normal  | 1 in 2    | 1                 | 1, 3 and 4                     | 6                         | 3 s                    | 120, 180 and 240 m        |
+| High    | 3 in 4    | 2                 | 2, 4 and 5                     | 8                         | 1.5 s                  | 150, 225 and 300 m        |
 
-After a call about shots or an explosion one car more comes. A world that was saved before there were police has them at normal.
+At heat 3:
+
+| Setting | A shot hits, close by and standing still | Shoot at the same time | From one ram to the next | Bridges closed | From one spike strip to the next |
+| ------- | ---------------------------------------- | ---------------------- | ------------------------ | -------------- | -------------------------------- |
+| Low     | 20%                                      | 1                      | 9 s                      | 1              | 50 s                             |
+| Normal  | 30%                                      | 2                      | 6 s                      | 1              | 32 s                             |
+| High    | 40%                                      | 3                      | 4 s                      | 2              | 20 s                             |
+
+After a call about shots or an explosion one car more comes. The cars at a bridge and with a spike strip come on top of all this.
+A world that was saved before there were police has them at normal.
 
 ## How it is made
 
@@ -104,21 +131,27 @@ After a call about shots or an explosion one car more comes. A world that was sa
 | ------------------- | ------------------------------------------------------------------------------------ |
 | `play/law.ts`       | The numbers, and what somebody's own screen has to know: heat, the circle, the bar   |
 | `play/police.ts`    | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
-| `play/patrol.ts`    | One patrol car with its two officers: driving, running, getting in and out           |
+| `play/patrol.ts`    | One patrol car with its two officers: driving, running, shooting, standing guard     |
+| `play/blocks.ts`    | Which bridge is closed, and where spikes lie                                         |
 | `play/chase.ts`     | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
-| `traffic/ways.ts`   | A way over the lanes from one spot to another                                        |
+| `traffic/ways.ts`   | A way over the lanes from one spot to another, and where somebody is a bit later     |
 | `shops/shift.ts`    | The officers in a station who go after somebody                                      |
+| `draw/law.ts`       | Their lights, the spikes, sparks from the rims, and what the maps show               |
 | `designer/law.tsx`  | What the screen says                                                                 |
 | `designer/sound.ts` | Who dials, and the sirens. The first sound of the game, made without files           |
 
 - **Only the owner's device thinks about it.** The town there has the police in it, as it has the ambulance. Pages see patrol
   cars as loose cars and officers as people on the street, so nothing new moves over the wire.
-- **What only you know goes with `near`:** your heat, whether they see you, the circle, the bar, and who is calling.
+- **What only you know goes with `near`:** your heat, whether they see you, the circle, the bar, and who is calling. Also the
+  spikes close by, and every closed bridge: the maps show that from far away.
 - **A patrol car is a loose car with an officer at the wheel.** It drives with the same physics as yours, so you can push it off
   the road. On its way to you it is part of the traffic, like an ambulance.
+- **A closed bridge is a few of those cars that stay where they are.** They are only there while somebody is within 230 m.
+- **An officer who aims looks like anybody who fights with a pistol,** so pages need no word more about it.
+- **Only the town says who has flat tyres.** The car itself drives on the page of its driver, a moment later on its rims.
 - **In a station your own page plays the officers,** because only pages know who is in a building. A friend beside you sees them
   at their work.
 
 ## For testing
 
-In the app Cheats, only in previews: "Heat on or off" and "Call the police". "Get a car" has a patrol car too.
+In the app Cheats, only in previews: "One more heat", "No heat" and "Call the police". "Get a car" has a patrol car too.

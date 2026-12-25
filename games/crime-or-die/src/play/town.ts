@@ -55,13 +55,14 @@ import type { Rounder } from "../traffic/rounds";
 import { BRAWLS, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { DAZED, LOUD, numberOfArm } from "./arms";
+import type { Mouth, Strip } from "./blocks";
 import { chopsOf, WALL } from "./chops";
 import { Dealers, type Pad } from "./dealers";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import type { Law } from "./law";
+import { chanceOf, GUN, type Law } from "./law";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
 import {
@@ -77,7 +78,7 @@ import {
 import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
 import { Shells } from "./shells";
-import { type Muzzle, trace } from "./shots";
+import { boxAhead, type Muzzle, trace } from "./shots";
 import { glide } from "./solid";
 import { type Drop, Supplies } from "./supplies";
 
@@ -209,6 +210,8 @@ export interface Guest {
   readonly law?: Law;
   /** On the way to the hospital or to a cell, so nobody can do anything to them. */
   readonly gone?: boolean;
+  /** They lie there without any health, and need a friend. The police leave them alone. */
+  readonly helpless?: boolean;
   /** In the back of a patrol car they do not want to wait until it is at the station. */
   readonly givesIn?: boolean;
   /** They hit number so much of the people in there. */
@@ -303,6 +306,26 @@ export function bangOf(car: Pick<Loose, "vehicle" | "long" | "trailer">): Bang {
 }
 export const TRACTOR = vehicleOf("clodhopper");
 
+type Spot = { x: number; y: number };
+/** Whether a car came over the spikes on its way from one spot to where it is now. One of its wheels is enough. */
+export function crosses(o: Strip, from: Spot, car: Spot & { wide: number; long: number }): boolean {
+  if (!o.out) return false;
+  const [c, s] = [Math.cos(o.dir), Math.sin(o.dir)];
+  /** Metres past the strip, and to its side. */
+  const at = ({ x, y }: Spot): [number, number] => {
+    const [dx, dy] = [x - o.x, y - o.y];
+    return [dx * c + dy * s, dy * c - dx * s];
+  };
+  const [[a0, b0], [a1, b1]] = [at(from), at(car)];
+  // Its wheels are at both ends of it.
+  const reach = car.long * 0.35;
+  if (Math.min(a0, a1) > reach || Math.max(a0, a1) < -reach || Math.hypot(a1 - a0, b1 - b0) > 25) {
+    return false;
+  }
+  const part = a0 === a1 ? 1 : Math.max(0, Math.min(1, -a0 / (a1 - a0)));
+  return Math.abs(b0 + (b1 - b0) * part) < o.long / 2 + car.wide / 2;
+}
+
 export class Town {
   readonly loose: Loose[] = [];
   readonly trailers: Dropped[] = [];
@@ -323,6 +346,9 @@ export class Town {
   /** Off, until whoever runs this town says how strong they are. */
   readonly police = new Police(this);
   readonly guests: Guest[] = [];
+  /** Spikes on the road, and the bridges that the police closed. */
+  readonly strips: Strip[] = [];
+  readonly closed: Mouth[] = [];
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
   /** Seconds since it began. */
@@ -803,8 +829,32 @@ export class Town {
     return this.police.has(car) && this.police.unitOf(car)?.siren === true;
   }
   private heal(car: Loose, damage: number) {
-    [car.damage, car.fuse] = [damage, Infinity];
+    [car.damage, car.fuse, car.flat] = [damage, Infinity, false];
     car.mends++;
+  }
+
+  // --- What the police put on the road ---
+
+  /** A patrol car out of nowhere, where nobody looks. */
+  patrolCar(x: number, y: number, dir: number): Loose {
+    const vehicle = vehicleOf("patrol");
+    return this.free(vehicle, colourOf(vehicle, 0.5), 0.5, x, y, dir);
+  }
+  /** Where every car of a player was a moment ago: it can go a few metres between two reports. */
+  private readonly rolled = new WeakMap<Loose, { x: number; y: number }>();
+  /** Whoever drives over spikes has flat tyres. The police know where they lie. */
+  protected spikes() {
+    for (const { hero } of this.guests) {
+      const { car } = hero;
+      if (!car) continue;
+      const from = this.rolled.get(car) ?? { x: car.x, y: car.y };
+      this.rolled.set(car, { x: car.x, y: car.y });
+      if (car.flat || Math.abs(car.h) > 0.5 || !this.strips.some((o) => crosses(o, from, car))) {
+        continue;
+      }
+      car.flat = true;
+      this.show({ kind: "shatter", x: car.x, y: car.y, h: 0, vx: 0, vy: 0, made: "metal" });
+    }
   }
 
   // --- What a hook or a fork takes ---
@@ -936,6 +986,7 @@ export class Town {
       else if (this.police.has(c)) this.patrols(c);
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
+    this.spikes();
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
@@ -1105,7 +1156,9 @@ export class Town {
     if (!near) return;
     const v = speedOf(car);
     const hurt = (hard: number, other: number) => {
-      driver?.bumped(hard);
+      // Up in a truck you hardly feel a car that you push aside.
+      const heavy = car.mass > 5000 && other > 0;
+      driver?.bumped(heavy ? hard * Math.min(1, (2 * other) / (car.mass + other)) : hard);
       if (hard < 2) return;
       car.damage = Math.min(100, car.damage + harm(hard, car.mass, other));
       if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.018);
@@ -1229,7 +1282,8 @@ export class Town {
   }
   /** Somebody hurt this one, and the police may see that or hear of it. */
   private wrongs(by: Guest | null, w: Walker) {
-    if (w.duty) this.police.provoked(by);
+    if (w.duty && w.hurt) this.police.enraged(by);
+    else if (w.duty) this.police.provoked(by);
     else this.police.crime(by, "blow", w.x, w.y, w);
   }
   /** Something else knocks somebody on foot over. True when they fell. */
@@ -1281,13 +1335,45 @@ export class Town {
     this.bang(w.x, w.y);
     if (friend) foe.mugged(hurts, Math.cos(dir) * push, Math.sin(dir) * push);
   }
+  /**
+   * One of the police shoots at somebody who plays, or at the car they sit in. `aims`: how likely it hits who stands still
+   * close by. `own`: the car it comes out of.
+   */
+  shootsAt(from: Omit<Muzzle, "dir">, at: Guest, aims: number, own: Loose | null) {
+    const { x, y, h } = from;
+    const { hero, near } = at;
+    const car = carOf(hero);
+    const goal = car ?? hero;
+    const far = Math.hypot(goal.x - x, goal.y - y);
+    const chance = chanceOf(aims, far, car ? speedOf(car) : hero.v, car !== null);
+    const [a, b] = [this.dice(), this.dice()];
+    // Past them, by half their width or more: a car is wider than somebody on foot.
+    const wide = (car ? 2.4 : 0.8) + b * 1.8;
+    const off = a < chance ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(wide, Math.max(2, far));
+    const dir = Math.atan2(goal.y - y, goal.x - x) + off;
+    const [c, s] = [Math.cos(dir), Math.sin(dir)];
+    this.crack({ x, y, h, dir }, numberOfArm("pistol"));
+    this.bang(x, y);
+    if (off !== 0) return;
+    const around = { near, flow: this.flow, loose: this.loose, town: this };
+    const muzzle = { x: x + c * 0.6, y: y + s * 0.6, h, dir };
+    const stop = trace(around, muzzle, far + 4, car ? [] : [hero], own);
+    if (stop.friend) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push);
+    if (!car) return;
+    // Only when nothing else was in the way.
+    const door = boxAhead(car, muzzle.x, muzzle.y, c, s);
+    if (door === null || stop.far < door - 0.1 || car.damage >= 100) return;
+    car.damage = Math.min(100, car.damage + GUN.car);
+    this.flash("glass", car.x, car.y);
+  }
   /** Somebody who does not play shoots. Everybody has to see that. */
   protected crack(from: Muzzle, arm: number) {
     for (const g of this.guests) g.glimpse(from, arm);
   }
   private thrown = 0;
+  /** The clock is in it, or every game would begin with the same row of misses. */
   private dice(): number {
-    return unit(hash(this.thrown++, 23, 5, 211));
+    return unit(hash(this.thrown++, Math.round(this.now / STEP), 5, 211));
   }
   /** Out of the walls and the cars round who they are after. */
   private keepOut(w: Walker) {
@@ -1312,7 +1398,7 @@ export class Town {
   /** Somebody beats a car. Enough of it and it burns. */
   dent(car: Loose, much: number, vx: number, vy: number, by: Guest | null) {
     if (this.spares(car, by)) return;
-    if (this.police.has(car)) this.police.provoked(by);
+    if (this.police.owns(car)) this.police.provoked(by, car);
     // It rocks a bit.
     const push = Math.min(0.2, 90 / car.mass);
     [car.vx, car.vy] = [car.vx + vx * push, car.vy + vy * push];
@@ -1538,17 +1624,20 @@ export class Town {
       }
     }
     const driver = this.driverOf(a);
-    if (driver && hard > 3 && this.police.has(b)) {
+    /** What the police drive into themselves costs them less. */
+    let tough = 1;
+    if (driver && hard > 3 && this.police.owns(b)) {
       // Only when they drove into the police, and not the police into them.
       const [ex, ey] = [b.x - a.x, b.y - a.y];
       const far = Math.hypot(ex, ey) || 1;
       const [own, theirs] = [(ax * ex + ay * ey) / far, -(bx * ex + by * ey) / far];
-      if (own > 4 && own > theirs * 1.3) this.police.provoked(driver);
+      if (own > 4 && own > theirs * 1.3) this.police.provoked(driver, b);
+      else tough = 0.25;
     }
     // Whoever chases somebody and pushes a car aside did not break it for money.
     if (!this.driverOf(b) && !this.police.has(b)) b.by = driver ?? a.by ?? b.by;
     const before = b.damage;
-    b.damage = Math.min(100, b.damage + harm(hard, b.mass, a.mass));
+    b.damage = Math.min(100, b.damage + harm(hard, b.mass, a.mass) * tough);
     if (driver && b.damage - before > 4) {
       this.earn(driver, Math.round((b.damage - before) * 3), b.x, b.y);
     }

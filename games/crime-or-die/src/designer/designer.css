@@ -1429,6 +1429,11 @@ body:has(.cod-play) * {
   border-color: #ff6a5e;
   background: rgb(70 18 24 / 0.95);
 }
+.cod-law[data-kind="bridge"],
+.cod-law[data-kind="flat"] {
+  border-color: #e83e3a;
+  background: rgb(54 18 26 / 0.95);
+}
 .cod-law[data-kind="lost"] {
   border-color: #6fbf52;
   background: rgb(24 52 30 / 0.95);

@@ -210,6 +210,9 @@ class Visitor implements Guest {
   get gone(): boolean {
     return this.health <= 0 && this.pose?.state !== "down";
   }
+  get helpless(): boolean {
+    return this.health <= 0;
+  }
   cuffed(car: Loose) {
     [this.givesIn, this.law.cuffs] = [false, true];
     Object.assign(this.hero, { car: null, rides: car });
@@ -1122,6 +1125,9 @@ export class LiveCity {
       pools: closest(town.shells.pools.filter(here), 6, MOST_DROPS).map((p) => {
         return { x: p.x, y: p.y, h: p.h, left: p.left, mine: p.by === v };
       }),
+      // Far enough for the minimap.
+      strips: closest(town.strips, 80, MOST_DROPS),
+      closed: town.closed,
     };
   }
 
@@ -1136,7 +1142,8 @@ export class LiveCity {
     const who = { driver: seat >= 0 ? seat : null, along };
     const { police: law } = this.town;
     const police = !law.has(c) ? null : law.unitOf(c)?.siren ? "on" : "off";
-    const own = { fuse, doused, held: this.town.isHeld(c), police, ...who } as const;
+    const held = this.town.isHeld(c);
+    const own = { fuse, doused, held, flat: c.flat, police, ...who } as const;
     const look = {
       vehicle: fleetAt(c.vehicle.name),
       colour: c.colour,

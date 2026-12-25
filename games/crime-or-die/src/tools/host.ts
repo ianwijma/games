@@ -4,6 +4,7 @@
  */
 import { GameError } from "@games/game";
 import { defineHostTools } from "@games/realtime";
+import { MOST_HEAT } from "../play/law";
 import { isBag } from "../room/checks";
 import { hourAt, type LiveCity } from "../room/city";
 import type { Head, Scratch } from "../room/game";
@@ -36,12 +37,13 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
       case "heat": {
         const { police } = city.town;
         if (police.strength === "off") throw new GameError("There are no police in this world");
-        if (v.law.heat > 0) {
-          police.forgives(v);
-          return { note: `${who} paid off the police` };
-        }
-        police.accuse(v, 2);
-        return { note: `${who} told the police where they are` };
+        const more = Math.min(MOST_HEAT, police.fileOf(v).heat + 1);
+        police.accuse(v, more);
+        return { note: `${who} gave themselves heat ${more}` };
+      }
+      case "calm": {
+        city.town.police.forgives(v);
+        return { note: `${who} paid off the police` };
       }
       case "call": {
         if (city.town.police.strength === "off") {

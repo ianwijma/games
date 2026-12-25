@@ -18,13 +18,13 @@ import { armOf, type Gear } from "../play/arms";
 import { noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
-import { carOf } from "../play/town";
+import { carOf, type Loose } from "../play/town";
 import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
 import { CityMap } from "./citymap";
 import { HitButton, type Strike } from "./hit";
-import { Cuffed, edgeOf, LawLine, type LawSeen } from "./law";
+import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
 import { APP_ICONS, type App, Phone } from "./phone";
 import { Ears } from "./sound";
@@ -62,8 +62,8 @@ type Opened = "apps" | "map" | "navigate" | "transit";
 const OPENS: Partial<Record<string, Opened>> = {
   ...{ Tab: "apps", KeyM: "map", KeyN: "navigate", KeyT: "transit" },
 };
-/** Milliseconds they go on looking at the mouse after a blow, and that it says they lost the police. */
-const [LOOKS, LOST] = [500, 2600];
+/** Milliseconds they go on looking at the mouse after a blow, that it says they lost the police, and what is new. */
+const [LOOKS, LOST, NEWS] = [500, 2600, 4000];
 /** Pixels: nothing happens below the first, and the second is as far as it goes. */
 const [DEAD, FULL] = [8, 62];
 
@@ -74,6 +74,8 @@ interface Seen {
   wheel: boolean;
   /** It lies on its side or its roof. */
   lies: boolean;
+  /** It drove over spikes. */
+  flat: boolean;
   speed: number;
   /** What they can get into, and whether somebody they know drives it. */
   near: string | null;
@@ -150,7 +152,8 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
     return says("Upside down", s.along ? "The driver can roll it back" : how, 100 - s.damage);
   }
   if (s.car !== null) {
-    const about = s.along ? `Riding along in the ${s.car}` : s.car;
+    const what = s.flat ? `${s.car}, flat tyres` : s.car;
+    const about = s.along ? `Riding along in the ${what}` : what;
     return says(`${s.speed} km/h`, about, s.damage > 5 ? 100 - s.damage : null);
   }
   if (s.ride) return says(s.ride.title, s.ride.next);
@@ -269,9 +272,17 @@ export function Play({
     wake();
     /** How much the police wanted them a moment ago, and when they lost them. */
     let [wanted, lostAt] = [0, Number.NEGATIVE_INFINITY];
-    const lawOf = ({ law, arrested, hero, gone, inside, grab }: World): LawSeen => {
+    /** How many bridges were closed a moment ago, the car that had flat tyres already, and what is new since when. */
+    let [shut, limps] = [0, null as Loose | null];
+    let [news, newsAt] = [null as LawSeen["news"], Number.NEGATIVE_INFINITY];
+    const lawOf = ({ law, arrested, hero, gone, inside, grab, town }: World): LawSeen => {
       const now = performance.now();
       const free = !law.cuffs && !arrested && !gone;
+      const own = carOf(hero);
+      if (law.heat > 0 && town.closed.length > shut) [news, newsAt] = ["bridge", now];
+      if (own?.flat && own !== limps) [news, newsAt] = ["flat", now];
+      [shut, limps] = [town.closed.length, own?.flat ? own : null];
+      if (now - newsAt > NEWS) news = null;
       if (wanted > 0 && law.heat === 0 && free && !inside) lostAt = now;
       wanted = free ? law.heat : 0;
       const lost = now - lostAt < LOST;
@@ -283,7 +294,7 @@ export function Play({
           : null;
       // In a station their own page knows who holds on to them.
       const grip = Math.max(law.grip, grab);
-      return { ...law, grip, drives: carOf(hero) !== null, lost, arrested, edge };
+      return { ...law, grip, drives: own !== null, lost, arrested, edge, news };
     };
     const timer = setInterval(() => {
       ears.listen(world);
@@ -298,6 +309,7 @@ export function Play({
         along: rides !== null,
         wheel: world.canTakeWheel(),
         lies: car !== null && lies(car),
+        flat: car?.flat === true,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         near: near?.label ?? null,
         friend: near?.along ?? false,
@@ -606,7 +618,7 @@ export function Play({
           goOutside={() => world?.discharge()}
         />
       )}
-      {seen?.sign && (
+      {seen?.sign && !speaks(seen.law) && (
         // Another place is another label, so it comes up again.
         <p
           className={seen.sign.small ? "cod-play-enter cod-play-room" : "cod-play-enter"}
