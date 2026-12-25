@@ -290,6 +290,12 @@ function lookOfMe({ style: { top, hair }, colour, gown }: World): Look {
   return gown === "gown" ? inGown(look) : gown === "suit" ? inSuit(look) : look;
 }
 
+/** How far their arm is with a blow or a throw. What they hold back to throw it is behind their shoulder. */
+function swingOf({ fight: { blow, arm, winds } }: World): Blow | null {
+  if (blow) return { part: blow.t / arm.every, side: blow.side };
+  return winds ? { part: 0, side: 1 } : null;
+}
+
 /** Somebody leans out of the window of a car and shoots that way. On a bike only their arms move. */
 function drawLean(
   life: Life,
@@ -356,11 +362,10 @@ export function drawPlay(life: Life, world: World, clock: number) {
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
   const car = carOf(hero);
   if (car) {
-    const { leans, armed, blow, arm } = world.fight;
+    const { leans, armed } = world.fight;
     if (leans === null) return;
     drawAim(life, flow, world);
-    const hits = blow && { part: blow.t / arm.every, side: blow.side };
-    drawLean(life, world, car, leans, lookOfMe(world), armed, hits, clock);
+    drawLean(life, world, car, leans, lookOfMe(world), armed, swingOf(world), clock);
     return;
   }
   const { run } = world.machines;
@@ -393,8 +398,8 @@ export function drawPlay(life: Life, world: World, clock: number) {
     traveller(life.solids, world, look, clock, up);
     return;
   }
-  const { armed, blow, arm } = world.fight;
-  const hits = blow && { part: blow.t / arm.every, side: blow.side };
+  const { armed, blow } = world.fight;
+  const hits = swingOf(world);
   const flinch = world.mess.flinching(hero);
   /** What they do with their hands: where it goes, and the fire that comes out. */
   const acts = (h: number) => {

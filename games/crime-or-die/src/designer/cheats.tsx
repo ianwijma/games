@@ -4,7 +4,7 @@
  */
 import { useTestTools } from "@games/react";
 import { useState } from "react";
-import { ARMS } from "../play/arms";
+import { ARMS, mostFor } from "../play/arms";
 import { FULL } from "../play/health";
 import { MOST_HEAT } from "../play/law";
 import { teleport } from "../play/places";
@@ -33,7 +33,7 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
   { name: "Full armour", does: ({ vitals }) => vitals.protect() },
   {
     name: "Every weapon",
-    does: ({ fight }) => fight.wear(ARMS.map(({ gun }) => gun?.most ?? 0)),
+    does: ({ fight, town }) => fight.wear(ARMS.map((_, n) => mostFor(n, town.carry))),
   },
   {
     name: "Car on a highway",

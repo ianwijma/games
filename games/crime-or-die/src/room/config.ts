@@ -4,6 +4,7 @@
  */
 import { mapPart, sameMap } from "../designer/shelf";
 import { defaults, fromQuery, PRESETS, type Preset, type Settings, toQuery } from "../map/index";
+import { CARRIES, type Carry } from "../play/arms";
 import { STRENGTHS, type Strength } from "../play/law";
 import { clockFor, DIFFICULTIES, GROWTHS, LENGTHS, type Rules } from "./run";
 
@@ -31,6 +32,8 @@ export interface Config extends Rules {
   random: boolean;
   /** How strong the police are, in both modes (row 323). */
   police: Strength;
+  /** How many bullets everybody can carry, in both modes (row 336). */
+  ammo: Carry;
   /** Friendly fire: what players do to each other hurts. During the round the owner can still change it. */
   friendly: boolean;
   /** The saved game this lobby goes on with, such as "Quota, day 4". Empty: a new one. */
@@ -61,6 +64,7 @@ export function tidyConfig(raw: unknown): Config {
     seed: words(from.seed, LONGEST_SEED),
     random: from.random === true,
     police: one(STRENGTHS, from.police, "normal"),
+    ammo: one(CARRIES, from.ammo, "normal"),
     friendly: from.friendly !== false,
     difficulty: one(DIFFICULTIES, from.difficulty, "normal"),
     growth: one(GROWTHS, from.growth, "step"),

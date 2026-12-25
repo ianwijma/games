@@ -54,7 +54,7 @@ import { BODY_OF, planesAt } from "../traffic/planes";
 import type { Rounder } from "../traffic/rounds";
 import { BRAWLS, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
-import { DAZED, LOUD, numberOfArm } from "./arms";
+import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
 import type { Mouth, Strip } from "./blocks";
 import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
@@ -374,6 +374,8 @@ export class Town {
   now = 0;
   /** Whether what one player does to another one hurts. The owner decides, also during the round (row 48). */
   friendlyFire = true;
+  /** How many bullets somebody can carry: a setting of the world (row 336). */
+  carry: Carry = "normal";
   /** Loose cars by what they were before. */
   readonly known = new Map<string, Loose>();
   private made = 0;
