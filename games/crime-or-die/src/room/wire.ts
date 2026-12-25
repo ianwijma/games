@@ -1061,7 +1061,8 @@ export type TownEvent =
   | { k: "burn"; to: string; by: string; much: number }
   | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
-  | { k: "boom"; by: string; shop: number; x: number; y: number; h: number }
+  /** `size`: only of fireworks, which are smaller. */
+  | { k: "boom"; by: string; shop: number; x: number; y: number; h: number; size?: number }
   /** Somebody drove into the car that `to` drives: what that did to its speed. `car`: the one that hit it. */
   | { k: "ram"; to: string; car: number; dvx: number; dvy: number; dspin: number; hard: number }
   | ({ k: "shot"; arm: number } & Muzzle)

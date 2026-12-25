@@ -2023,6 +2023,9 @@ section.cod-cuffed > p:first-child {
     bottom: calc(214px + env(safe-area-inset-bottom));
     left: min(calc(100% - 163px), calc(50% + 60px));
   }
+  .cod-play-act + .cod-wheel[data-many] {
+    left: min(calc(100% - 178px), calc(50% + 60px));
+  }
 }
 .cod-play-wheel .cod-sign {
   width: 36px;
@@ -2127,6 +2130,27 @@ section.cod-cuffed > p:first-child {
   border-radius: 50%;
   background: #3a354c;
 }
+/* All weapons: more places than the wheel was made for. See `roundOf`. */
+.cod-wheel[data-many] {
+  width: 344px;
+  height: 344px;
+}
+.cod-designer .cod-play .cod-wheel[data-many] > button:not(.cod-wheel-close) {
+  width: 50px;
+  height: 50px;
+}
+.cod-wheel[data-many] .cod-arm {
+  width: 30px;
+  height: 30px;
+}
+.cod-wheel[data-many] small {
+  font-size: 12px;
+}
+@media (max-height: 370px) {
+  .cod-wheel[data-many] {
+    scale: 0.92;
+  }
+}
 .cod-designer .cod-play .cod-wheel button[data-on] {
   border-color: #ffd34d;
   background: #5c4b14;
@@ -2172,6 +2196,17 @@ section.cod-cuffed > p:first-child {
   fill: #d9d3c6;
   stroke: #17101f;
   stroke-width: 1;
+}
+/* In the middle over it, or it would lie on the name of the next one. */
+.cod-wheel[data-many] button > :is(b, .cod-lock) {
+  top: -6px;
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+}
+.cod-wheel[data-many] button > b {
+  padding: 0 5px;
+  font-size: 12px;
 }
 /* What you picked up, right below you. */
 .cod-play .cod-play-found {

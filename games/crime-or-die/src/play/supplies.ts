@@ -21,6 +21,9 @@ export const FINDS = [
   "rocket",
   "flamer",
   "grenade",
+  "minigun",
+  "launcher",
+  "fireworks",
 ] as const;
 export type Find = (typeof FINDS)[number];
 /** All the others are not something you hold. */
@@ -56,8 +59,11 @@ const OFTEN: readonly [Find, number][] = [
   ["grenade", 5],
   ["shotgun", 4],
   ["smg", 3],
+  ["fireworks", 2],
   ["flamer", 1],
   ["rocket", 1],
+  ["launcher", 1],
+  ["minigun", 0.5],
 ];
 /** Metres of one part of the city, and in how many of those something lies. */
 const [PART, SHARE] = [80, 0.5];

@@ -15,6 +15,13 @@ export const [TAP, REST, SEEN] = [230, 280, 380] as const;
 const STILL = 8;
 const TURN = Math.PI * 2;
 
+/** More places than this need a bigger wheel, with smaller buttons on it. */
+export const MANY = 10;
+export const roundOf = (count: number): number => (count > MANY ? 134 : ROUND);
+/** The key that chooses a place. Behind the tenth there are none left. */
+export const keyOf = (place: number): string | null =>
+  place < 9 ? `${place + 1}` : place === 9 ? "0" : null;
+
 /** Which way a place lies, in radians. The first one is at the top, and then they go with the clock. */
 export const wayOf = (place: number, count: number) => (place / count) * TURN - Math.PI / 2;
 /** The place that lies that way. */
@@ -63,7 +70,7 @@ export class Flick {
     if (ring && now - this.since >= SEEN) {
       const far = farFrom(at, ring);
       if (far < MIDDLE) return null;
-      if (far <= ROUND + EDGE) return placeAt(at.x - ring.x, at.y - ring.y, count);
+      if (far <= roundOf(count) + EDGE) return placeAt(at.x - ring.x, at.y - ring.y, count);
     }
     // Back where it began: they changed their mind.
     if (farFrom(at, from) <= SLIDE) return null;
