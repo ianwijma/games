@@ -29,6 +29,8 @@ export class Ground {
   private readonly piers: Piers;
   private readonly shores: { poly: Poly; box: Bounds }[];
   private readonly rivers: { stream: Stream; box: Bounds }[];
+  /** The box round all islands. */
+  private readonly world: Bounds;
 
   constructor(private readonly flow: Flow) {
     const { city }: { city: City } = flow;
@@ -41,6 +43,10 @@ export class Ground {
       }
       return { poly, box: boundsOf(shore, 2) };
     });
+    this.world = boundsOf(
+      this.shores.flatMap(({ box }) => box),
+      2,
+    );
     this.rivers = city.islands.flatMap(({ waters }) =>
       waters
         .filter((w) => w.kind === "river")
@@ -65,7 +71,7 @@ export class Ground {
     if (deck && !below) return ROAD;
     const built = deck ? null : this.piers.at(x, y);
     if (built !== null) return built ? ROAD : SEA;
-    if (!deck && this.onRoad(x, y)) return ROAD;
+    if (!deck && this.onRoad(x, y, below)) return ROAD;
     if (this.flow.hollows.at(x, y)) return { grip: 0.9, drag: 0.4, water: false };
     for (const { stream, box } of this.rivers) {
       if (x < box[0] - 90 || x > box[2] + 90 || y < box[1] - 90 || y > box[3] + 90) continue;
@@ -82,9 +88,32 @@ export class Ground {
     return land ? { grip: 0.55, drag: 2.5, water: false } : SEA;
   }
 
-  private onRoad(x: number, y: number): boolean {
+  private readonly known = new Map<number, boolean>();
+  /** Water where a boat fits: under a bridge as well. By the metre, because a hull asks for many spots in every step. */
+  wet = (x: number, y: number): boolean => {
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    const key = (i + 5e4) * 1e5 + j + 5e4;
+    const old = this.known.get(key);
+    if (old !== undefined) return old;
+    if (this.known.size > 4e4) this.known.clear();
+    const { water } = this.at(i + 0.5, j + 0.5, true);
+    this.known.set(key, water);
+    return water;
+  };
+  /** Metres that a spot lies outside the box round all islands. */
+  out(x: number, y: number): { x: number; y: number } {
+    const [x0, y0, x1, y1] = this.world;
+    const past = (v: number, lo: number, hi: number) => (v < lo ? v - lo : v > hi ? v - hi : 0);
+    return { x: past(x, x0, x1), y: past(y, y0, y1) };
+  }
+
+  /** `below`: the edge of a bridge is no road for who is in the water beside it. */
+  private onRoad(x: number, y: number, below: boolean): boolean {
     const near = this.flow.roads.stretchesIn(x - 60, y - 60, x + 60, y + 60);
-    return near.some((s) => s.line.nearest(x, y).off < s.half + 1.5);
+    return near.some((s) => {
+      if (s.line.nearest(x, y).off >= s.half + 1.5) return false;
+      return !below || !this.flow.decks.over(x, y, 3);
+    });
   }
 
   /** The way the street runs, to line a car up with. */

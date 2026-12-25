@@ -1,0 +1,50 @@
+# Crime or Die: boats
+
+Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The container ship of feedback 211 needs them too: see
+[jobs.md](jobs.md).
+
+## What you can do
+
+| What              | How                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Find one**      | About 450 lie at the piers, quays and beaches of the city. "Closest boats" is a group in "Go to" on the phone |
+| **Get in**        | From a pier or a beach, over at most 3.6 metres of water. Or climb in while you swim                          |
+| **Sail**          | As you drive a car. The bow turns first, and the boat slides after it. That costs speed                       |
+| **Stop**          | There are no brakes, only the engine the other way. On a phone that is the button "Brake"                     |
+| **Swing**         | Hold the button of the handbrake with gas on: the stern swings round, and you lose more than half your speed  |
+| **Take friends**  | They sit in it, and you see them. Whoever sits in it can take the wheel when that is free                     |
+| **Get out**       | On to the closest pier or shore, at most 3.3 metres away. Otherwise you swim                                  |
+| **Under bridges** | It fits under every bridge. Nothing on the bridge touches it                                                  |
+
+| Boat           | Seats | Top speed | Full turn in | For what                    |
+| -------------- | ----- | --------- | ------------ | --------------------------- |
+| **Bobber**     | 3     | 47 km/h   | 5 s          | Small canals. Turns quickly |
+| **Splashback** | 4     | 83 km/h   | 7 s          | Fast, to get away           |
+| **Aquaholic**  | 6     | 61 km/h   | 11 s         | The whole group. Heavy      |
+
+- **A boat on a beach** slides into the water by itself when somebody takes it.
+- **The shore stops it,** and so do ships at the quay and boats that sail their round. A hard bump costs a bit less than a car
+  against a wall.
+- **On fire it explodes** as a car does, and a wreck goes under after five seconds.
+- **The sea has an end:** 420 metres outside the islands the current takes you back.
+- **Boats on ponds** in parks are only there to look at.
+
+## Not there yet
+
+- **The police on the water.** [map.md](map.md) wants patrol boats from heat 2. Now a boat gets you away from the cars, but not
+  from the helicopter.
+- **Selling a boat,** and buying one (row 143).
+- **The boat at the water door** of a safehouse. That belongs to the safehouses, which wait for ideas of the owner.
+- **Taking a boat that sails its round.** Those do not give way.
+- **Waves:** the weather makes no difference.
+
+## For who builds on it
+
+- `play/afloat.ts` has everything: `paddle` is how a boat goes, `bank` how the shore stops it, `ashore` where somebody steps off,
+  and `hullsBy` what else is on the water.
+- For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles.ts`). So passengers, damage,
+  fire, saves and the wire work without anything new.
+- Its `h` is -1.1, a bit below the street: you can step over and shoot at who stands on a pier. Under a bridge it is -3, so it is
+  out of reach of what drives there. Whoever sits in it counts as standing on the street, or they would land below it.
+- `Ground.wet` says where the water is, by the metre, and remembers it.
+- `draw/boats.ts` draws them. Boats at the piers are drawn the same way, so nothing changes when somebody takes one.

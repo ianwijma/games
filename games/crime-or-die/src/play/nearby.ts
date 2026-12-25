@@ -4,7 +4,7 @@
  * looked up again when that spot moves on. Everybody who plays has one. No screen.
  */
 import type { Box } from "../drive/car";
-import { type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import {
   type City,
   DESIGNS,
@@ -28,6 +28,7 @@ import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
+import { AFLOAT } from "./afloat";
 import { type Bite, biteOf, blocksOf, holeOf } from "./bites";
 import { shopId } from "./company";
 import { type Garage, type Garages, garagesOf } from "./garages";
@@ -217,6 +218,8 @@ export class Stands {
   readonly fences: Fences;
   /** Heaps of earth to jump off. */
   readonly heaps: Ramp[] = [];
+  /** The boats at the piers, also those that somebody took. */
+  readonly moored: Kerb[] = [];
   /** What has a place of its own, by the square of 60 metres it stands in. */
   readonly spots = new Map<string, Kerb[]>();
   private readonly city: City;
@@ -339,6 +342,7 @@ export class Stands {
       [SPOT.petroltruck]: () => "slosher",
       // An ordinary car, as in the car parks of the suburbs.
       [SPOT.car]: () => undefined,
+      [SPOT.boat]: (dice) => mooredBy((dice * 613 * 5) % 1),
     };
     this.city.islands.forEach((island, n) => {
       for (let s = 0; s < island.spotKind.length; s++) {
@@ -353,6 +357,8 @@ export class Stands {
         }
         // What stands on a roof is out of reach.
         if ((!name && !block && !round) || at(4) > 0.5) continue;
+        // One on a pond in a park has nowhere to go: that is only there to look at.
+        if (kind === SPOT.boat && this.flow.finder.blockAt(at(0), at(1))) continue;
         const key = `${Math.floor(at(0) / 60)},${Math.floor(at(1) / 60)}`;
         const dice = this.diceOf(s);
         const own: Kerb = {
@@ -368,7 +374,7 @@ export class Stands {
           pole: kind === SPOT.lamp,
           name: name?.(dice),
           size: block,
-          h: Math.min(0, at(4)),
+          h: kind === SPOT.boat ? AFLOAT : Math.min(0, at(4)),
           made: MADE_SPOT[kind],
           front: mayBeOutOfPlace(kind) ? kind : undefined,
           // As many on top of each other as in `draw/props.ts`.
@@ -377,6 +383,7 @@ export class Stands {
         const list = this.spots.get(key);
         if (list) list.push(own);
         else this.spots.set(key, [own]);
+        if (kind === SPOT.boat) this.moored.push(own);
       }
     });
   }

@@ -152,7 +152,7 @@ there yet.
 | L5  | Play the games of a casino, and win or lose money                                                                                | casinos (71)           |
 | L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there             | arcades (72), fighting |
 | L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                              | industry (61)          |
-| L8  | Sail away with a boat                                                                                                            | boats                  |
+| L8  | Sail away with a boat                                                                                                            | built (row 390)        |
 | L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | an inventory, police   |
 | L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | -                      |
 | L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |

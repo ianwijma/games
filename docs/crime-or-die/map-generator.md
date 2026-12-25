@@ -206,7 +206,8 @@ countryside, settings for everything new.
   metro and buses go to the next one.
 - Nothing of chunk 3 is measured on a phone yet. Traffic takes about 0.2 ms a step
   on a fast desktop.
-- Boats cannot be stolen yet, and nobody drives in the harbour or on the airport.
+- Boats at a pier can be stolen (see [boats.md](boats.md)), those that sail their round cannot. Nobody drives in the harbour or
+  on the airport.
 - In a shop you can only buy. Food, medicine and a vest work
   ([weapons and health](weapons.md)), guns do nothing yet. No holding up. Only
   malls have upper floors.
@@ -215,7 +216,6 @@ countryside, settings for everything new.
   0.6% of all moments a car is looked at.
 - An ambulance needs a road within 80 m. Without one, or when it cannot get there
   in time, somebody gets up by themselves after almost two minutes.
-- Boats at a pier carry you, but they do not sail.
 - `play/height.ts` lets you and loose cars stand, fall and land. The traffic itself
   always stays at street level: nobody else drives through a storm drain.
 - `traffic/fences.ts` turns the fence strips of the map into seven kinds of fence. Where
