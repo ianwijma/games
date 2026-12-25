@@ -4,8 +4,9 @@
  */
 import { inBox, STEP } from "../drive/car";
 import { armOf } from "./arms";
+import { BROAD } from "./chopper";
 import type { Nearby } from "./nearby";
-import { type Muzzle, trace } from "./shots";
+import { type Muzzle, roundAhead, trace } from "./shots";
 import type { Guest, Loose, Town } from "./town";
 
 /** Metres per second. */
@@ -64,6 +65,8 @@ const MOST_POOLS = 24;
 export const ROCKET = { wrecks: 5.5, pushes: 10.5, spreads: false, pays: 0 };
 /** The same for a grenade: smaller, or nobody would ever buy the rocket. */
 export const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
+/** What a rocket does to the police helicopter, of the 100 it can take, and how big that looks up there. */
+const [INTO_IT, IN_THE_AIR] = [50, 5];
 
 export class Shells {
   readonly all: Shell[] = [];
@@ -100,6 +103,11 @@ export class Shells {
       if (s.lies === 0) {
         const from = s.gone;
         s.gone = Math.min(s.far, from + (SPEED[s.what] + s.rush) * STEP);
+        if (this.climbs(s)) {
+          if (real) this.bursts(s);
+          else s.rests = STEP;
+          continue;
+        }
         const stop = this.stops(s, from);
         if (stop !== null) s.gone = stop;
         if (stop === null && s.gone < s.far) continue;
@@ -114,6 +122,28 @@ export class Shells {
       } else s.rests = STEP;
     }
     if (real) this.burn();
+  }
+  /** A rocket that passes below the police helicopter goes up into it. True when it does. */
+  private climbs(s: Shell): boolean {
+    const { town } = this;
+    const { flying } = town;
+    if (s.what !== "rocket" || s.shop !== 0 || !flying || flying.falls) return false;
+    const { x, y } = spotOf(s);
+    return Math.hypot(flying.x - x, flying.y - y) < BROAD;
+  }
+  /** On its way to the helicopter it goes over whatever stands in the street, as a bullet does. */
+  private rises(s: Shell, x: number, y: number, left: number): boolean {
+    const { flying } = this.town;
+    if (s.what !== "rocket" || !flying || flying.falls) return false;
+    const far = roundAhead(flying, BROAD, x, y, Math.cos(s.dir), Math.sin(s.dir));
+    return far !== null && far < left;
+  }
+  private bursts(s: Shell) {
+    const { town } = this;
+    const { x, y, h } = town.flying ?? { ...spotOf(s), h: 0 };
+    this.remove(s);
+    town.show({ kind: "blast", x, y, h, size: IN_THE_AIR });
+    town.hitAir(INTO_IT, s.by);
   }
   private remove(s: Shell) {
     this.all.splice(this.all.indexOf(s), 1);
@@ -133,6 +163,7 @@ export class Shells {
     if (s.shop !== 0) return null;
     const { town } = this;
     const [x, y] = [s.x + Math.cos(s.dir) * from, s.y + Math.sin(s.dir) * from];
+    if (this.rises(s, x, y, s.far - from)) return null;
     const around = { near: s.near, flow: town.flow, loose: town.loose, town };
     // Whoever shot it is right behind it in the beginning.
     const others = town.friendlyFire

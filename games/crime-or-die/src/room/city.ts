@@ -93,6 +93,8 @@ const LATE = 0.5;
 const BLAMED = 4;
 /** How many things that lie on the street somebody hears of. */
 const MOST_DROPS = 12;
+/** Metres outside of somebody's picture from where they hear the police helicopter. */
+const HEARD = 110;
 /** Somebody like this lies on the ground, or will in a moment. */
 const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
@@ -920,6 +922,12 @@ export class LiveCity {
         if (car) town.dent(car, r[2], r[3], r[4], v);
         return;
       }
+      case "air": {
+        const { flying } = town;
+        if (!flying || Math.hypot(flying.x - hero.x, flying.y - hero.y) > this.reachOf(v)) return;
+        town.hitAir(r[1], v);
+        return;
+      }
       case "strike": {
         const [, to, much, vx, vy] = r;
         const o = this.guests.get(to);
@@ -1128,6 +1136,8 @@ export class LiveCity {
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),
       closed: town.closed,
+      // You hear it before you see it.
+      air: town.flying && inside(town.flying, HEARD) ? town.flying : null,
     };
   }
 

@@ -354,6 +354,8 @@ export class CityView {
   /** The shops close to who plays, and who and what moves in the one they are in. */
   private readonly rooms = new Map<string, Mesh>();
   private inner!: Mesh;
+  /** What hangs in the air: see `Life.above`. */
+  private above!: Mesh;
   /** The shop they are in or just left, and how far its building is gone, from 0 to 1. */
   private shop: Inside | null = null;
   private gone = 0;
@@ -464,6 +466,7 @@ export class CityView {
     this.ghost = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
     this.inner = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.above = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.wholeBox = makeShape(gl, wholeBoxShape(), BOX_FIELDS);
     const tipped = () => makeMesh(gl, new Uint8Array(0), TILTED_FIELDS, this.wholeBox);
     this.tipped = { living: tipped(), low: tipped(), inner: tipped() };
@@ -1242,6 +1245,15 @@ export class CityView {
       }
       gl.depthMask(true);
     }
+    if (lively && floor >= 0 && this.above.count > 0) {
+      // The police helicopter hangs over the roofs, and no roof hides it.
+      gl.disable(gl.BLEND);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const p = begin(this.programs.solid);
+      gl.uniform1f(p.at("uCover"), 0);
+      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+      copies(this.above, this.box.count);
+    }
     // From here on it is inside.
     flares = [];
     const room = shop && this.gone > 0 ? this.rooms.get(shop.unit.key) : undefined;
@@ -1679,6 +1691,7 @@ export class CityView {
     // Down in a quarry or a storm drain there is life without a player too.
     this.refill(this.low, alive.low.out.done(), SOLID_BYTES);
     this.refill(this.ghost, alive.ghost.out.done(), SOLID_BYTES);
+    this.refill(this.above, alive.above.out.done(), SOLID_BYTES);
     this.refill(this.living, alive.solids.out.done(), SOLID_BYTES);
     this.refill(this.beams, alive.glows.done(), GLOW_BYTES);
     this.stats.alive = flow.bodies.length + flow.people.walkers.length;

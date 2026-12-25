@@ -142,7 +142,8 @@ describe("people on the street", () => {
     if (!b) throw new Error("No car here");
     const crew = (name: string) => {
       const looks = ridersOf(b, "downtown", 14, vehicleOf(name));
-      expect(looks.length, name).toBe(2);
+      // An armoured van brings more of them.
+      expect(looks.length, name).toBe(name === "patrol-van" ? 4 : 2);
       return new Set(looks.map((l) => l.kind.name));
     };
     expect([...crew("ambulance")]).toEqual(["medic"]);

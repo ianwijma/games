@@ -10,6 +10,7 @@ const FARMER = FOLK.find((k) => k.name === "farmer") as Kind;
 /** How many sit in it, with the driver. */
 function seats(v: Vehicle, dice: number): number {
   if (v.name === "citybus" || v.family === "coach") return 5 + Math.floor(dice * 8);
+  if (v.name === "patrol-van") return 4;
   if (v.family === "emergency") return 2;
   const alone = ["bike", "truck", "lorry", "service", "farm", "van"].includes(v.family);
   if (alone) return dice < 0.8 || v.family !== "van" ? 1 : 2;
