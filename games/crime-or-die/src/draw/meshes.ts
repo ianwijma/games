@@ -199,6 +199,19 @@ export function boxShape(): Float32Array {
   return Float32Array.from(v);
 }
 
+/** The underside of that box. Only who looks up from the street can see it, so from above it is never drawn. */
+export const underside = (): Float32Array =>
+  Float32Array.from(
+    [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ].flatMap(([x, y]) => [x as number, y as number, 0, 0, 0, 1]),
+  );
+
 /** What each spot looks like, in the order of `SPOT`. */
 const SPOTS = (Object.keys(SPOT) as SpotName[]).map((name): Prop => SPOT_PROPS[name]);
 /** Always the same throw for the same spot. */

@@ -37,6 +37,22 @@ export function roomSolids(inside: Inside, design: number, ground: number): Soli
   return s;
 }
 
+/** From above a shop has no ceiling, or you would not see it. Whoever stands in it needs one: with lamps. */
+export function ceiling(s: Solids, { unit }: Inside) {
+  const box = boxesIn(s, unit);
+  const { wide, deep, kind } = unit;
+  // Also over the darkest walls it stays light: from below it gets half of what falls on a floor.
+  const pale = kind.wall.map((c) => c * 0.5 + 95) as unknown as Colour;
+  box({ a0: 0, a1: wide, b0: 0, b1: deep }, [HIGH + 0.04, HIGH + 0.2], pale);
+  const [rows, each] = [Math.max(1, Math.round(deep / 5)), Math.max(1, Math.round(wide / 6))];
+  for (let i = 0; i < rows * each; i++) {
+    const a = (((i % each) + 0.5) / each) * wide;
+    const b = ((Math.floor(i / each) + 0.5) / rows) * deep;
+    const lamp = { a0: a - 0.9, a1: a + 0.9, b0: b - 0.12, b1: b + 0.12 };
+    box(lamp, [HIGH - 0.03, HIGH + 0.05], [255, 244, 214], PATTERN.light);
+  }
+}
+
 /** Boxes in the measures of a room. */
 const boxesIn =
   (s: Solids, u: Unit) =>

@@ -174,6 +174,34 @@ export class Sky {
     gl.uniform3f(p.at("uShadow"), part(0), part(1), part(2));
   }
 
+  /**
+   * The sky itself, for who looks at it from the street. The horizon has the colour that everything far away
+   * fades to. From above none of this is ever seen.
+   */
+  get dome() {
+    const { light, lamps, sun } = this.light;
+    const { clouds, fog } = this.weather;
+    // By day pale blue, at dusk what the light is, at night nearly nothing.
+    const less = 1 - 0.74 * lamps;
+    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+    const of = (r: number, g: number, b: number): Rgb => [
+      light[0] * r * less,
+      light[1] * g * less,
+      light[2] * b * less,
+    ];
+    const clear = of(0.46, 0.51, 0.59);
+    const thick = Math.min(1, fog * 1.5);
+    const horizon = clear.map((c, i) => mix(c, this.haze[i] as number, thick)) as Rgb;
+    const zenith = of(0.13, 0.25, 0.47).map((c, i) =>
+      mix(c, (horizon[i] as number) * 0.9, Math.max(clouds * 0.7, thick)),
+    ) as Rgb;
+    const long = Math.hypot(sun[0], sun[1], 1);
+    const at: Rgb = [-sun[0] / long, -sun[1] / long, 1 / long];
+    const day = lamps < 0.8;
+    const hue: Rgb = day ? [light[0] * 0.7, light[1] * 0.55, light[2] * 0.4] : [0.3, 0.34, 0.44];
+    return { horizon, zenith, at, hue, air: [clouds, lamps, this.drifted * 0.35] as const };
+  }
+
   /** How many drops or flakes this picture has. */
   private drops(eye: Eye): number {
     const { rain, snow } = this.weather;
@@ -193,6 +221,8 @@ export class Sky {
     height: number,
     /** The shop somebody is in: there it stays dry. */
     dry: { x: number; y: number; ux: number; uy: number; wide: number; deep: number } | null,
+    /** Tells the shader through whose eyes this is, when it is not from above. */
+    first?: (p: Program) => void,
   ): number {
     const count = this.drops(eye);
     if (count < 1) return 0;
@@ -226,6 +256,8 @@ export class Sky {
     const faint = Math.min(1, (DROPS - eye.height) / (DROPS - FAINT_DROPS));
     if (snows) gl.uniform4f(p.at("uDrop"), pale, pale * 1.02, pale * 1.08, 0.85 * faint);
     else gl.uniform4f(p.at("uDrop"), pale * 0.82, pale * 0.92, pale * 1.1, 0.42 * faint);
+    gl.uniform1f(p.at("uFirst"), 0);
+    first?.(p);
     gl.bindVertexArray(square.array);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
     gl.depthMask(true);

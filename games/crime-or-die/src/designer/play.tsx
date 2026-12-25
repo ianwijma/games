@@ -62,6 +62,8 @@ const OPENS: Partial<Record<string, Opened>> = {
 const LOOKS = 500;
 /** Pixels: nothing happens below the first, and the second is as far as it goes. */
 const [DEAD, FULL] = [8, 62];
+/** Through their own eyes: how far they turn, in radians, for a pixel of the mouse and for one of a thumb. */
+const [MOUSE_TURN, THUMB_TURN] = [0.0022, 0.0062];
 
 interface Seen {
   /** The car they sit in, whether somebody else drives it, and whether the wheel is free. */
@@ -188,6 +190,31 @@ export function Play({
   const strike = useRef<Strike>({ held: false, aim: null, tapped: false });
   const mouse = useRef({ x: 0, y: 0, here: false, down: false, until: 0 });
   const ease = useRef(0);
+  /** They look through their own eyes. Only in test versions: see docs/crime-or-die/first-person.md. */
+  const [first, setFirst] = useState(false);
+  /** The thumb that turns their head, and where it was. */
+  const gaze = useRef<{ id: number; x: number; y: number } | null>(null);
+  const pad = useRef<HTMLDivElement>(null);
+  /** A mouse has no edge to stop at then. A browser that does not want that says no, and that is fine. */
+  const grab = useCallback(() => {
+    if (window.matchMedia("(pointer: coarse)").matches || document.pointerLockElement) return;
+    Promise.resolve(pad.current?.requestPointerLock?.()).catch(() => {});
+  }, []);
+  const lookThrough = useCallback(
+    (on: boolean) => {
+      view.lookThrough(on);
+      setFirst(on);
+      gaze.current = null;
+      mouse.current.here = false;
+      if (on) grab();
+      else if (document.pointerLockElement) document.exitPointerLock();
+    },
+    [view, grab],
+  );
+  const turnHead = useCallback(
+    (dx: number, dy: number, much = THUMB_TURN) => view.eyes?.turn(dx * much, -dy * much),
+    [view],
+  );
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
   const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
   /** Two fingers on the map: how far apart they were. */
@@ -210,6 +237,38 @@ export function Play({
       const [{ current: s }, { current: m }] = [strike, mouse];
       const fire = s.held || s.tapped || m.down;
       s.tapped = false;
+      const others = {
+        hand: hand.current || keys.has("hand"),
+        run: hand.current || keys.has("run"),
+        special: special.current || keys.has("special"),
+        help: helps.current || keys.has("help"),
+      };
+      const { eyes } = view;
+      if (eyes) {
+        const { car } = world.hero;
+        const [gas, brake] = [keys.has("up") ? 1 : 0, keys.has("down") ? 1 : 0];
+        // Up is where they look, or where their car goes. The rules only know directions on the map.
+        const front = car ? car.dir : eyes.yaw;
+        const walks = !car && !t && (goal !== 0 || gas !== brake);
+        const toward = t ? Math.atan2(t.dx, -t.dy) : Math.atan2(goal, gas - brake);
+        if (fire) {
+          eyes.hold();
+          m.until = performance.now() + LOOKS;
+        }
+        return {
+          ...others,
+          fire,
+          aim: !carOf(world.hero) || performance.now() < m.until ? eyes.yaw : null,
+          exact: true,
+          far: eyes.points,
+          toward: front + toward,
+          // Just below what makes a thumb run: with keys that takes Shift.
+          push: walks ? 0.96 : push,
+          gas,
+          brake,
+          turn: car ? ease.current : goal,
+        };
+      }
       let { aim } = s;
       // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot.
       const exact = m.here && (m.down || !world.hero.car || performance.now() < m.until);
@@ -231,10 +290,7 @@ export function Play({
         gas: keys.has("up") ? 1 : 0,
         brake: keys.has("down") ? 1 : 0,
         turn: world.hero.car ? ease.current : goal,
-        hand: hand.current || keys.has("hand"),
-        run: hand.current || keys.has("run"),
-        special: special.current || keys.has("special"),
-        help: helps.current || keys.has("help"),
+        ...others,
       };
     };
     const post = new Signpost();
@@ -291,7 +347,8 @@ export function Play({
         // Beside a friend who is down it helps for as long as they hold it.
         if (world.patient()) keys.add("help");
         else world.use();
-      } else if (e.code === "KeyX" && !e.repeat) world.giveUp();
+      } else if (CHEATS && e.code === "KeyV" && !e.repeat) lookThrough(!view.firstPerson);
+      else if (e.code === "KeyX" && !e.repeat) world.giveUp();
       else if (e.code === "KeyQ" && !e.repeat) {
         // In a car it first does what is on the screen there. Otherwise it opens the weapon wheel.
         if (!world.takeWheel() && !world.drop()) arms.current?.press();
@@ -323,6 +380,9 @@ export function Play({
       for (const held of [hand, special, helps]) held.current = false;
       Object.assign(strike.current, { held: false, aim: null, tapped: false });
       mouse.current.down = false;
+      gaze.current = null;
+      // The phone needs the mouse.
+      if (document.pointerLockElement) document.exitPointerLock();
     };
     const wheel = (e: WheelEvent) => {
       if ((e.target as Element).closest(".cod-play-board, .cod-phone-back")) return;
@@ -341,9 +401,11 @@ export function Play({
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("blur", away);
+      view.lookThrough(false);
+      if (document.pointerLockElement) document.exitPointerLock();
       if (!begin) view.stopPlay();
     };
-  }, [view, onStop, begin]);
+  }, [view, onStop, begin, lookThrough]);
 
   // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
   // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs.
@@ -388,6 +450,7 @@ export function Play({
   };
   const end = (id: number) => {
     mouse.current.down = false;
+    if (gaze.current?.id === id) gaze.current = null;
     pinch.current.points.delete(id);
     if (touch.current?.id !== id) return;
     touch.current = null;
@@ -427,7 +490,7 @@ export function Play({
       ...{ id: "cheats", name: "Cheats", colour: "#c98bff", icon: APP_ICONS.cheats },
       screen: (close) => (
         <Suspense fallback={<p>One moment</p>}>
-          <Screen world={world} close={close} />
+          <Screen world={world} close={close} first={first} lookThrough={lookThrough} />
         </Suspense>
       ),
     });
@@ -466,10 +529,23 @@ export function Play({
       {vitals && <Hurt v={vitals} />}
       <div
         className="cod-play-pad"
+        ref={pad}
         onPointerDown={(e) => {
           setFingers(e.pointerType !== "mouse");
           if (e.pointerType === "mouse" && e.button !== 0) return;
+          if (view.eyes && e.pointerType === "mouse") {
+            // The first click only takes the mouse.
+            if (!document.pointerLockElement) return grab();
+            mouse.current.down = true;
+            strike.current.tapped = true;
+            return;
+          }
           e.currentTarget.setPointerCapture(e.pointerId);
+          // The left thumb walks, and the right one turns their head.
+          if (view.eyes && (touch.current || e.clientX > window.innerWidth * 0.45)) {
+            gaze.current ??= { id: e.pointerId, x: e.clientX, y: e.clientY };
+            return;
+          }
           if (e.pointerType === "mouse") {
             aimAt(e, true);
             strike.current.tapped = true;
@@ -491,6 +567,16 @@ export function Play({
           show();
         }}
         onPointerMove={(e) => {
+          if (view.eyes && e.pointerType === "mouse") {
+            if (document.pointerLockElement) turnHead(e.movementX, e.movementY, MOUSE_TURN);
+            return;
+          }
+          const { current: g } = gaze;
+          if (g?.id === e.pointerId) {
+            turnHead(e.clientX - g.x, e.clientY - g.y);
+            [g.x, g.y] = [e.clientX, e.clientY];
+            return;
+          }
           if (e.pointerType === "mouse") aimAt(e, mouse.current.down);
           const { points: all } = pinch.current;
           if (all.has(e.pointerId)) all.set(e.pointerId, [e.clientX, e.clientY]);
@@ -511,6 +597,7 @@ export function Play({
         <div className="cod-play-stick" ref={stick} hidden>
           <i ref={knob} />
         </div>
+        {first && armed && <i className="cod-play-cross" aria-hidden="true" />}
       </div>
       {world && squares && (
         <Top
@@ -671,6 +758,7 @@ export function Play({
               idle={seen.idle}
               strike={strike.current}
               small={leans && !seen.along}
+              turn={first ? turnHead : null}
             />
           )}
           {other && (

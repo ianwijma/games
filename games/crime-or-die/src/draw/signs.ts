@@ -203,6 +203,12 @@ void main() {
   float base = land(iPos.xy).x + iSize.z * uTall;
   bool away = hidden(iPos.xy, iSize.z) || elsewhere(overhead(iPos.xy, iPos.zw, iSize.xy * 0.5, base));
   gl_Position = away ? vec4(2.0, 2.0, 2.0, 1.0) : lift(p, base - uGround);
+  if (uFirst > 0.0 && !away) {
+    // Flat on its awning nobody on the street can read it. So it stands up there, and reads from left to right
+    // on whichever side they are.
+    vec2 way = dot(uEye.xy - iPos.xy, vec2(-iPos.w, iPos.z)) < 0.0 ? -iPos.zw : iPos.zw;
+    gl_Position = lift(iPos.xy + way * l.x, base - uGround + iSize.y * (0.5 - aCorner.y));
+  }
 }`;
 
 export const SIGN_FRAGMENT = (light: string) => `${light}

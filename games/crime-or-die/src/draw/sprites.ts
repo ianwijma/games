@@ -612,6 +612,23 @@ const FLAGS: Partial<Record<Picture, number>> = {
 };
 export const cellOf = (name: Picture): number => NAMES.indexOf(name) + 64 * (FLAGS[name] ?? 0);
 
+/**
+ * All of these are seen from above. Through somebody's own eyes a flat one is only a line, so these stand up
+ * and turn along with whoever looks. What is round from above is round from the side too.
+ */
+const UPRIGHT: readonly Picture[] = [
+  ...(["tree", "bush", "palm", "acacia", "gum", "rock", "tuft", "fire"] as const),
+];
+/** And these are painted on the ground or on a roof. Everything else gets sides: see `SPRITE_VERTEX`. */
+const PAINTED: readonly Picture[] = NAMES.filter((n) => n.startsWith("mark"));
+const listed = (names: readonly Picture[]) =>
+  names.map((n) => `c == ${NAMES.indexOf(n)}`).join(" || ");
+export const SPRITE_KINDS = `
+bool upright(int c) { return ${listed(UPRIGHT)}; }
+bool painted(int c) { return ${listed(PAINTED)}; }
+bool person(int c) { return ${listed(["person"])}; }
+`;
+
 export function drawSprites(): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = CELL * COLUMNS;

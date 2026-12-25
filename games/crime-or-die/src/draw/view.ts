@@ -42,6 +42,7 @@ import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { type Flare, flaresOf } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
+import { Eyes, FURNISHED, LIVELY, SIGHT } from "./eyes";
 import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
 import {
   type Bounds,
@@ -81,12 +82,13 @@ import {
   layPatch,
   type PatchEntry,
   type PatchIndex,
+  underside,
 } from "./meshes";
 import { drawPlane } from "./planes";
-import { drawOthers, drawPlay, drawTraveller, type Other, reachOf } from "./play";
+import { drawOthers, drawPlay, drawTraveller, type Other, ownHands, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { type RideId, Rides } from "./rides";
-import { drawInside, roomSolids } from "./room";
+import { ceiling, drawInside, roomSolids } from "./room";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
@@ -105,11 +107,12 @@ import {
   SOLID_FRAGMENT,
   SOLID_SHADOW_VERTEX,
   SOLID_VERTEX,
+  SPRITE_CUTS,
   SPRITE_FRAGMENT,
   SPRITE_VERTEX,
 } from "./shaders";
 import { signSheet } from "./signs";
-import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
+import { DOME_FRAGMENT, DOME_VERTEX, FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES, Solids, solidTiles } from "./solids";
 import { drawSprites } from "./sprites";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
@@ -234,6 +237,21 @@ const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 const KEEP_PATCHES = 700;
 /** From lower than this small things are made ahead, and how far from the middle of the screen, in metres. */
 const [SOON, CLOSE] = [2600, 260];
+/**
+ * Through somebody's own eyes: as if this many metres fit on the screen, for all that is left out from high up.
+ * How far the sea goes on, how far shadows are drawn, and how far the low things have sides.
+ */
+const [NEARBY, SEA, SHADED, ROUNDED] = [100, 3000, 260, 70];
+/** Points of the underside of a box, which come after the rest of it. */
+const UNDERSIDE = 6;
+/** What is right, up and ahead for hands that stay in the same place of the picture. */
+const STRAIGHT = Float32Array.from([0, 1, 0, 0, 0, 1, 1, 0, 0]);
+const around = (x: number, y: number, r: number): Bounds => ({
+  x0: x - r,
+  y0: y - r,
+  x1: x + r,
+  y1: y + r,
+});
 
 function boundsOf(points: Float32Array, margin: number): Bounds {
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -269,7 +287,9 @@ export class CityView {
     | "sprite"
     | "glow"
     | "sign"
-    | "fall",
+    | "fall"
+    | "dome"
+    | "bare",
     Program
   >;
   private box!: Shape;
@@ -337,6 +357,9 @@ export class CityView {
   /** The shops close to who plays, and who and what moves in the one they are in. */
   private readonly rooms = new Map<string, Mesh>();
   private inner!: Mesh;
+  /** The hands of who plays, and what they hold: see `eyes`. */
+  private held!: Mesh;
+  private readonly holds = new Solids();
   /** The shop they are in or just left, and how far its building is gone, from 0 to 1. */
   private shop: Inside | null = null;
   private gone = 0;
@@ -410,8 +433,12 @@ export class CityView {
       glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
       sign: makeProgram(gl, SIGNS_VERTEX, SIGNS_FRAGMENT),
       fall: makeProgram(gl, FALL_VERTEX, FALL_FRAGMENT),
+      dome: makeProgram(gl, DOME_VERTEX, DOME_FRAGMENT),
+      // The ground, only for how far away it is.
+      bare: makeProgram(gl, GROUND_VERTEX, SHADOW_FRAGMENT),
     };
-    this.box = makeShape(gl, boxShape(), BOX_FIELDS);
+    this.box = makeShape(gl, Float32Array.from([...boxShape(), ...underside()]), BOX_FIELDS);
+    this.box.count -= UNDERSIDE;
     const h = 0.5;
     this.square = makeShape(
       gl,
@@ -447,6 +474,7 @@ export class CityView {
     this.ghost = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.square);
     this.inner = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.held = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
   }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
@@ -757,6 +785,29 @@ export class CityView {
     return this.rides.title(id);
   }
 
+  /** Whoever plays looks through their own eyes, once they asked for it. */
+  private sight: Eyes | null = null;
+  /** The eyes they look through now. Null: from above. In a crane nobody could see the hook, so there it is that. */
+  get eyes(): Eyes | null {
+    return this.play && !this.play.machines.run ? this.sight : null;
+  }
+  /** They asked for their own eyes, also when a crane is in between now. */
+  get firstPerson(): boolean {
+    return this.sight !== null;
+  }
+  /** From above, or through their own eyes. */
+  lookThrough(on: boolean) {
+    this.sight = on ? new Eyes() : null;
+    const { hero } = this.play ?? {};
+    if (this.sight && hero) this.sight.yaw = Math.atan2(hero.dy, hero.dx);
+  }
+  /** Where a spot `z` metres above the sea is on the screen, through their eyes. Null: behind them. */
+  inSight(x: number, y: number, z: number): [number, number] | null {
+    const at = this.eyes?.project(x, y, z);
+    const { wide, high } = this.screen;
+    return at ? [at[0] * wide, at[1] * high] : null;
+  }
+
   toScreen(x: number, y: number): [number, number] {
     const { wide, high } = this.screen.high > 0 ? this.screen : this.measured();
     const scale = high / this.camera.height;
@@ -825,38 +876,46 @@ export class CityView {
     const wide = this.width / this.height;
     const halfH = camera.height / 2;
     const halfW = halfH * wide;
-    const eye = this.eye();
     const { terrain } = this;
     const land = heightAt(terrain, camera.x, camera.y);
+    const first = this.eyes;
+    const eye = first ? first.z - land : this.eye();
     const own = floorOf(look);
     // The camera goes up and down with who plays, so they stay as big on every floor. The street keeps
     // its place while you are under it.
     const eyes = land + this.climb;
-    let ground = own < 0 || fading.from < 0 ? land : eyes;
+    let ground = first || own < 0 || fading.from < 0 ? land : eyes;
     // From a hill you look down on more land than fits on the screen when all is flat.
     let deep = 0;
-    for (let k = 0; ground > 0 && k < 24; k++) {
+    for (let k = 0; !first && ground > 0 && k < 24; k++) {
       const [r, a] = [1 + (k % 3) * 0.45, (k / 24) * Math.PI * 2];
       const [x, y] = [camera.x + Math.cos(a) * halfW * r, camera.y + Math.sin(a) * halfH * r];
       deep = Math.max(deep, ground - heightAt(terrain, x, y));
     }
     const more = 1 + deep / eye;
-    const view: Bounds = {
-      x0: camera.x - halfW * more,
-      y0: camera.y - halfH * more,
-      x1: camera.x + halfW * more,
-      y1: camera.y + halfH * more,
-    };
+    const view: Bounds = first
+      ? around(first.x, first.y, LIVELY)
+      : {
+          x0: camera.x - halfW * more,
+          y0: camera.y - halfH * more,
+          x1: camera.x + halfW * more,
+          y1: camera.y + halfH * more,
+        };
     const mpp = camera.height / this.height;
     // Under the ground you do not see the street. A trace of it stays, to know where you are.
     // While somebody walks down, the one fades over into the other: `floor` is what is left of the street.
     const { from, part } = fading;
     const floor = own >= 0 ? own : from >= 0 ? from : own;
     const seen = own < 0 ? (from >= 0 ? 1 - part : 0) : from < 0 ? part : 1;
-    const faint = 0.09 + 0.91 * seen;
+    // Who is down there themselves sees nothing of the street at all.
+    const faint = first && seen === 0 ? 0 : 0.09 + 0.91 * seen;
     const { sky } = this;
-    const above: Eye = { x: camera.x, y: camera.y, height: camera.height, wide, up: eye };
+    // The air round somebody's head is nine metres high: see `around` in the shader of the rain.
+    const above: Eye = first
+      ? { x: first.x, y: first.y, height: 30, wide, up: 11.5 }
+      : { x: camera.x, y: camera.y, height: camera.height, wide, up: eye };
     sky.move(look, this.moment, above, this.seer(), floor < 0);
+    const dome = first ? sky.dome : null;
     let tint = sky.light.light;
     let { dark } = sky;
     if (faint < 1)
@@ -874,6 +933,15 @@ export class CityView {
     const calm = look.lightning !== true || !this.flashes;
     let flares =
       play && floor >= 0 ? flaresOf(play.effects, play.now, calm, sky.dark).filter(onScreen) : [];
+    /** Tells a shader where the eyes are, and which way they look. */
+    const through = (p: Program) => {
+      gl.uniform1f(p.at("uFirst"), first ? SIGHT : 0);
+      if (!first || !dome) return;
+      gl.uniform3f(p.at("uEye"), first.x, first.y, eye);
+      gl.uniform2f(p.at("uZoom"), 1 / first.wide, 1 / first.high);
+      gl.uniformMatrix3fv(p.at("uGaze"), false, first.gaze);
+      gl.uniform3f(p.at("uFogColour"), ...dome.horizon);
+    };
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
       gl.useProgram(p.handle);
@@ -888,6 +956,7 @@ export class CityView {
       gl.uniform1f(p.at("uMpp"), mpp);
       gl.uniform1f(p.at("uZones"), zones);
       sky.tell(gl, p, this.width, this.height);
+      through(p);
       gl.uniform1i(p.at("uFlares"), flares.length);
       flares.forEach((f, i) => {
         const z = heightAt(terrain, f.x, f.y) + f.z - ground;
@@ -910,11 +979,13 @@ export class CityView {
       gl.uniform1f(p.at("uVeiled"), veiled ? 1 : 0);
       return p;
     };
-    const seer = own >= 0 ? this.under() : null;
+    const seer = own >= 0 && !first ? this.under() : null;
     let veiled = false;
     const near = (b: Bounds) =>
-      b.x1 > view.x0 && b.x0 < view.x1 && b.y1 > view.y0 && b.y0 < view.y1;
+      first ? first.sees(b) : b.x1 > view.x0 && b.x0 < view.x1 && b.y1 > view.y0 && b.y0 < view.y1;
     const visible = (b: Bounds) => faint > 0 && near(b);
+    /** Points of a box that somebody can see now. */
+    const faces = this.box.count + (first ? UNDERSIDE : 0);
     const triangles = (mesh: Mesh, first = 0, count = mesh.count) => {
       if (count === 0) return;
       gl.bindVertexArray(mesh.array);
@@ -957,13 +1028,50 @@ export class CityView {
 
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.landSheet);
-    // Flat things lie on top of each other in this order, without depth.
+    this.fillSea(first ? around(first.x, first.y, SEA) : view);
+    /**
+     * From above the ground is behind everything, so it has no depth. From the street a hill hides what is behind
+     * it, and the sea what is below it. A bit further away than it is, or it would hide what lies flat on it.
+     */
+    const bury = () => {
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LESS);
+      gl.colorMask(false, false, false, false);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(4, 100);
+      begin(this.programs.bare);
+      // Down in a storm drain the street is no longer what lies below them.
+      if (this.play && this.play.hero.h > -1) triangles(this.sea);
+      layer(this.hills);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.colorMask(true, true, true, true);
+    };
     gl.disable(gl.DEPTH_TEST);
+    if (first && dome && faint > 0) {
+      const { handle, at } = this.programs.dome;
+      // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
+      gl.useProgram(handle);
+      through(this.programs.dome);
+      gl.uniform2f(at("uScreen"), this.width, this.height);
+      gl.uniform3f(at("uHorizon"), ...dome.horizon);
+      gl.uniform3f(at("uZenith"), ...dome.zenith);
+      gl.uniform4f(at("uSunAt"), ...dome.at, 1);
+      gl.uniform3f(at("uSunHue"), ...dome.hue);
+      gl.uniform3f(at("uAir"), ...dome.air);
+      gl.uniform1f(at("uDim"), dim);
+      gl.disable(gl.BLEND);
+      triangles(this.drop, 0, this.square.count);
+      if (terrain.wide > 0) {
+        bury();
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(false);
+      }
+    }
+    // Flat things lie on top of each other in this order, without depth.
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     begin(this.programs.ground);
-    this.fillSea(view);
-    triangles(this.sea);
+    if (faint > 0) triangles(this.sea);
     layer(this.coasts);
     layer(this.hills);
     layer(this.blocks);
@@ -996,12 +1104,21 @@ export class CityView {
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
+    gl.depthMask(true);
     const grow = (born: number) => {
       const t = Math.min(1, Math.max(0, (now - born) / RISE));
       return 1 - (1 - t) * (1 - t) * (1 - t);
     };
-    const buildings = on("show-buildings") ? this.buildings.filter((b) => visible(b.bounds)) : [];
-    const things = on("show-things") && faint > 0 ? this.visibleThings(view, now) : [];
+    /** Through somebody's eyes nothing leans out, so the room that was kept for that goes off again. */
+    const stands = ({ x0, y0, x1, y1 }: Bounds, far = SIGHT) =>
+      !first ||
+      (faint > 0 && first.sees({ x0: x0 + 190, y0: y0 + 190, x1: x1 - 190, y1: y1 - 190 }, far));
+    const buildings = on("show-buildings")
+      ? this.buildings.filter((b) => visible(b.bounds) && stands(b.bounds))
+      : [];
+    const furnished = first ? around(first.x, first.y, FURNISHED) : view;
+    let things = on("show-things") && faint > 0 ? this.visibleThings(furnished, now) : [];
+    if (first) things = things.filter((t) => first.sees(t.bounds, FURNISHED));
     const solids: Layer[] = things.map((t) => ({ mesh: t.solids, bounds: t.bounds }));
     const stand = (list: readonly Layer[]) => {
       for (const l of list) if (visible(l.bounds)) solids.push(l);
@@ -1065,10 +1182,13 @@ export class CityView {
         const p = begin(program);
         sky.shade(gl, p);
         if (program === this.programs.solidShadow) {
-          for (const { mesh } of solids) copies(mesh, this.box.count);
+          for (const { mesh, bounds } of solids) {
+            if (!first || first.sees(bounds, SHADED)) copies(mesh, this.box.count);
+          }
           continue;
         }
         for (const b of buildings) {
+          if (first && !stands(b.bounds, SHADED)) continue;
           gl.uniform1f(p.at("uGrow"), grow(b.born));
           copies(b.mesh, this.box.count);
         }
@@ -1086,17 +1206,26 @@ export class CityView {
     // Shadows lie at street level. Left in the depth they would hide what stands lower: in a storm
     // channel, or in a quarry.
     gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (first && faint > 0) bury();
     if (things.length > 0) {
       const p = begin(this.programs.sprite);
       gl.uniform1i(p.at("uSheet"), 0);
       gl.disable(gl.BLEND);
       for (const t of things) {
+        const far = first ? first.away(t.bounds) : 0;
         // Anything smaller than a pixel is left out.
+        const least = first ? (far * 2 * first.high) / this.height : mpp;
         let count = 0;
-        for (const u of t.upTo) if (u.size > mpp * 1.2) count = u.count;
+        for (const u of t.upTo) if (u.size > least * 1.2) count = u.count;
         gl.uniform1f(p.at("uGrow"), Math.min(1, 0.4 + (now - t.born) / 500));
         copies(t.sprites, this.square.count, count);
         this.stats.things += count;
+        if (!first || far > ROUNDED) continue;
+        for (let cut = 1; cut <= SPRITE_CUTS; cut++) {
+          gl.uniform1i(p.at("uCut"), cut);
+          copies(t.sprites, this.square.count, count);
+        }
+        gl.uniform1i(p.at("uCut"), 0);
       }
     }
     gl.disable(gl.BLEND);
@@ -1108,7 +1237,7 @@ export class CityView {
       gl.uniform1f(p.at("uLit"), share("lit-windows") * sky.light.windows);
       for (const b of buildings) {
         gl.uniform1f(p.at("uGrow"), grow(b.born));
-        copies(b.mesh, this.box.count);
+        copies(b.mesh, faces);
       }
     }
     if (solids.length > 0) {
@@ -1120,7 +1249,7 @@ export class CityView {
           gl.uniform1f(p.at("uCover"), 0);
           gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
         }
-        copies(mesh, this.box.count);
+        copies(mesh, faces);
         if (!lives) continue;
         gl.uniform1f(p.at("uCover"), 1);
         if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
@@ -1139,7 +1268,7 @@ export class CityView {
       const p = begin(this.programs.solid);
       gl.uniform1f(p.at("uCover"), 0);
       gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-      copies(this.low, this.box.count);
+      copies(this.low, faces);
       if (this.ghost.count > 0) {
         // Below a bridge: through its deck, first only the depth so its boxes do not show each other.
         gl.colorMask(false, false, false, false);
@@ -1235,8 +1364,8 @@ export class CityView {
       gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
       gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
       gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-      copies(room, this.box.count);
-      copies(this.inner, this.box.count);
+      copies(room, faces);
+      copies(this.inner, faces);
     }
     if (this.parking && !room) {
       const { garage, floor, parts } = this.parking;
@@ -1259,23 +1388,26 @@ export class CityView {
       for (const { mesh, on, seen } of parts) {
         if (seen <= 0) continue;
         gl.uniform1f(lit(on).at("uThin"), 1 - seen);
-        copies(mesh, this.box.count);
+        copies(mesh, faces);
       }
       const p = lit(floor);
       gl.uniform1f(p.at("uThin"), 0);
       gl.uniform1f(p.at("uCover"), 0);
-      copies(this.inner, this.box.count);
+      copies(this.inner, faces);
     }
     const covered = this.parking && this.parking.floor < this.parking.garage.floors;
     const dry = shop && this.gone > 0 ? shop.unit : covered ? roofOf(this.parking?.garage) : null;
-    const drops = sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height, dry);
+    const drops = sky.fall(
+      ...([gl, this.programs.fall, this.drop, above, this.width, this.height, dry] as const),
+      through,
+    );
     if (drops > 0) {
       this.stats.calls++;
       this.stats.triangles += drops * 2;
     }
     /** One floor of the metro over all that, in the light of its own lamps. `much`: how far it is there. */
     const under = (floor: number, much: number) => {
-      ground = eyes;
+      ground = first ? land : eyes;
       gl.clear(gl.DEPTH_BUFFER_BIT);
       this.metro();
       const people = on("show-people") && camera.height < numberOf(look, "detail-distance");
@@ -1293,15 +1425,15 @@ export class CityView {
         begin(this.programs.solid);
         melt();
         for (const m of this.below) {
-          if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, this.box.count);
+          if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, faces);
         }
-        if (riding) copies(ride(wanted), this.box.count);
+        if (riding) copies(ride(wanted), faces);
         if (lit && this.play && this.alive && floor === own) {
           gl.disable(gl.BLEND);
           this.alive.inner.out.clear();
           drawTraveller(this.alive, this.others, this.play, this.moment);
           this.refill(this.inner, this.alive.inner.out.done(), SOLID_BYTES);
-          copies(this.inner, this.box.count);
+          copies(this.inner, faces);
           melt();
         }
         if (!people) continue;
@@ -1319,6 +1451,30 @@ export class CityView {
     // Out of the metro it fades away, and from floor to floor the new one comes over the old one.
     if (from < 0) under(from, own < 0 ? 1 : 1 - part);
     if (own < 0) under(own, part);
+    if (first && play) {
+      // Their own hands, over everything, and always in the same place of the picture.
+      const { holds } = this;
+      holds.out.clear();
+      const sway = Math.min(1, play.hero.v / 4) * 0.014;
+      const { steps } = play.hero;
+      const o = holds.at(0, Math.sin(steps * 1.7) * sway, 1, 0, Math.cos(steps * 3.4) * sway * 0.7);
+      if (ownHands(o, play)) {
+        this.refill(this.held, holds.out.done(), SOLID_BYTES);
+        gl.disable(gl.BLEND);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        const p = begin(this.programs.solid);
+        // From a bit behind their own head: from right between the shoulders the sleeves fill half the screen.
+        gl.uniform3f(p.at("uEye"), -0.72, 0, 1.58);
+        gl.uniformMatrix3fv(p.at("uGaze"), false, STRAIGHT);
+        gl.uniform1f(p.at("uGround"), 0);
+        gl.uniform1f(p.at("uCover"), 0);
+        gl.uniform1f(p.at("uDim"), 1);
+        gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
+        gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
+        if (shop && this.gone > 0) gl.uniform3f(p.at("uTint"), ...shop.unit.kind.light);
+        copies(this.held, faces);
+      }
+    }
     gl.bindVertexArray(null);
     this.lookAhead(begun);
   }
@@ -1442,6 +1598,13 @@ export class CityView {
     }
     this.enter(play, passed);
     const { hero } = play;
+    const { eyes } = this;
+    if (eyes) {
+      eyes.follow(play, this.terrain, wide, passed, !this.flashes);
+      Object.assign(this.camera, { x: eyes.x, y: eyes.y, height: NEARBY });
+      this.climb = 0;
+      return;
+    }
     const at = play.focus();
     const { vx, vy } = at;
     // Who aims a gun sees where it goes: a bit from further away, and more of that side.
@@ -1627,6 +1790,7 @@ export class CityView {
     alive.gone = this.play?.taken ?? null;
     alive.mess = this.play?.mess ?? null;
     alive.shop = this.play?.inside ?? null;
+    alive.eyes = this.eyes;
     flow.advance(this.moment, view);
     this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
@@ -1637,6 +1801,7 @@ export class CityView {
         const seen = (x: number, y: number) =>
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
         if (this.gone > 0) drawInside(alive.inner, shop, this.moment, seen, alive.mess);
+        if (this.gone > 0 && this.eyes) ceiling(alive.inner, shop);
       }
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

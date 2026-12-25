@@ -42,13 +42,33 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
   },
 ];
 
-export function Cheats({ world, close }: { world: World; close: () => void }) {
+export function Cheats({
+  world,
+  close,
+  first,
+  lookThrough,
+}: {
+  world: World;
+  close: () => void;
+  /** They look through their own eyes now, and how to change that. A try-out: see `draw/eyes.ts`. */
+  first: boolean;
+  lookThrough: (on: boolean) => void;
+}) {
   const [done, setDone] = useState<string | null>(null);
   // Only in a room. On the map page there is no owner's device to ask.
   const tools = useTestTools();
   return (
     <>
       <div className="cod-gifts">
+        <button
+          type="button"
+          onClick={() => {
+            close();
+            lookThrough(!first);
+          }}
+        >
+          {first ? "Look from above" : "First person"}
+        </button>
         {GIFTS.map(({ name, does }) => (
           <button
             key={name}
