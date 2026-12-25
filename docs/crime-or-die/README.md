@@ -36,7 +36,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 2 (feedback 176 to 178, rows 336 and 337): holding back what you throw, a gun that takes every tap, and how much ammo you carry.        |
 | Built                      | Playtest points, part 3 (feedback 179 to 181, row 338): trams and buses that never go through others on your screen, and jumping off an elevated station.     |
 | Built                      | Playtest points, part 4 (feedback 182 to 186 and 194 to 196, rows 339 to 343 and 345): the action wheel, duffel bags, and both thumbs at the same time.       |
-| Next                       | Icons for what the police know (feedback 193, row 344). Then driving into buildings (feedback 187 and 188).                                                   |
+| Built                      | Playtest points, part 5 (feedback 193, rows 344 and 346): icons for what the police know of you, and clothes that make them forget your face.                 |
+| Next                       | Driving into buildings, and breaking what is inside (feedback 187 and 188).                                                                                   |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -258,6 +259,7 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | Sight cones   | Police see in cones (row 22).                                                                                                           |
 | Search circle | When they lose sight of you, a circle shows on the minimap (row 22). Leave it unseen and heat drops to 0 at once (row 58).              |
 | Your car      | Police remember it for 3 more minutes after you lose them, or until a respray (row 122). If they see it in that time: heat 1 (row 143). |
+| Your face     | The same, once they saw you on foot, until you wear other clothes or other hair (row 344). Icons show what they know.                   |
 | Respray       | About $500 (row 84), from carried cash (row 135).                                                                                       |
 | Transit       | A fair way to escape heat 1 and 2 (row 121). Stops refuse heat 3 or more (row 98).                                                      |
 | Storm channel | Drive into it to lose police (row 89).                                                                                                  |
@@ -577,7 +579,7 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 | ------------------------ | ---------------------------------------------------------------------------------- | -------------------- |
 | Sight cones, search zone | See [Police](#police-decision-22).                                                 | v1 (row 22)          |
 | Witnesses call it in     | A few seconds to stop the call. It brings a car that looks around, and no heat.    | v1 (rows 22, 324)    |
-| Police remember the car  | For 3 minutes, or until a respray.                                                 | v1 (rows 22, 122)    |
+| Police remember the car  | For 3 minutes, or until a respray. The same for your face, with other clothes.     | v1 (rows 122, 344)   |
 | Store hold-ups           | Faster with a teammate at the door.                                                | v1 (rows 20, 135)    |
 | Revive a downed partner  | About 45 s to save them and their cash.                                            | v1 (rows 23, 127)    |
 | In-game phone            | The menu is a phone, opened from the clock.                                        | v1 (rows 74, 139)    |
