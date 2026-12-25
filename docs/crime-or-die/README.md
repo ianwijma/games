@@ -38,6 +38,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 4 (feedback 182 to 186 and 194 to 196, rows 339 to 343 and 345): the action wheel, duffel bags, and both thumbs at the same time.       |
 | Built                      | Playtest points, part 5 (feedback 193, rows 344 and 346): icons for what the police know of you, and clothes that make them forget your face.                 |
 | Built                      | Playtest points, part 6 (feedback 197, 198, 201, 202, 206 and 207, rows 347 to 351): no arrest from heat 3 on, fists in a gown, a calm camera, and bugs.      |
+| Built                      | [People in the metro and on elevated stations](platforms.md) (feedback 199 and 200, rows 352 and 353): they walk and take trains, and you can fight there.    |
 | Next                       | Driving into buildings, and breaking and burning nearly everything (feedback 187, 188, 203, 204 and 209).                                                     |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

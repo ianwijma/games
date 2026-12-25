@@ -45,7 +45,6 @@ import {
 } from "../drive/vehicles";
 import { hash, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
-import type { Inside } from "../shops/inside";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
@@ -58,6 +57,7 @@ import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
 import type { Mouth, Strip } from "./blocks";
 import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
+import type { Company } from "./company";
 import { Dealers, type Pad } from "./dealers";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
@@ -172,10 +172,10 @@ export interface Guest {
   readonly away: boolean;
   /** The other players they see on this page. */
   readonly friends?: readonly Friend[];
-  /** The shop or the floor they are in, as a number (`Inside.id`), or 0 for the street. */
+  /** The shop, the floor or the station they are in, as a number (`Company.id`), or 0 for the street. */
   readonly shop: number;
-  /** That shop itself. Only the page of who plays there knows who is in it. */
-  readonly inside?: Inside | null;
+  /** Who is around them there. Only the page of who plays there knows that. */
+  readonly company?: Company | null;
   /** Breaks the shop windows round a spot. Only a page knows where those are. */
   cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
   /** How much their picture shakes. */
@@ -215,7 +215,7 @@ export interface Guest {
   /** In the back of a patrol car they do not want to wait until it is at the station. */
   readonly givesIn?: boolean;
   /** They hit number so much of the people in there. */
-  offends?(inside: Inside, person: number): void;
+  offends?(place: Company, person: number): void;
   /** They are caught, and go in the back of this car. */
   cuffed?(car: Loose): void;
   /** Somebody stopped that car, so they are free again. */
@@ -239,6 +239,8 @@ export interface Effect {
   size: number;
   /** How high the ground is there. */
   h?: number;
+  /** In which station of the metro it is, or 0: see `Mess.place`. */
+  place?: number;
 }
 /** Seconds that something of it can be seen. */
 export const lastsFor = (e: Effect): number => (e.kind === "blast" ? 11 : 1.6);
@@ -542,7 +544,8 @@ export class Town {
     const before = mess.floor;
     mess.floor = h;
     if ("size" in s) {
-      this.effects.push({ kind: s.kind, x, y, h, since: this.now, size: s.size });
+      const { place } = mess;
+      this.effects.push({ kind: s.kind, x, y, h, place, since: this.now, size: s.size });
       if (s.kind === "blast") {
         mess.wreckage(x, y, s.size);
         this.dolls.blast(x, y, s.size);
@@ -582,8 +585,10 @@ export class Town {
   }
   /** A small one. */
   flash(kind: "money" | "glass" | "shout", x: number, y: number, size = 1) {
-    this.show({ kind, x, y, h: 0, size });
+    this.show({ kind, x, y, h: this.depth, size });
   }
+  /** In a station: how high the floor lies above the street of who does something now. */
+  depth = 0;
   splash(x: number, y: number, vx: number, vy: number, h: number) {
     this.show({ kind: "splash", x, y, h, vx, vy });
   }
@@ -1537,38 +1542,44 @@ export class Town {
     }
     return { down: true, again };
   }
-  /** A blow, a bullet or fire on somebody in a shop. The people there live on every page by themselves. */
-  brawl(inside: Inside, n: number, much: number, blow: Shove, by: Guest) {
-    by.offends?.(inside, n);
-    const { down, again } = this.tally(inside.id, n, much, by);
-    this.brawled(inside, n, down, { ...blow, hurts: blow.hurts || again });
+  /** A blow, a bullet or fire on somebody in a shop or a station. The people there live on every page by themselves. */
+  brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
+    by.offends?.(place, n);
+    const { down, again } = this.tally(place.id, n, much, by);
+    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again });
   }
   /** Shows what it did to them. */
-  brawled(inside: Inside, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
-    const p = inside.people[n];
+  brawled(place: Company, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
+    const p = place.people[n];
     if (!p || p.down > 0) return;
-    const [x, y] = inside.toMap(p.a, p.b);
+    const { mess } = this;
+    const [x, y] = place.toMap(p.a, p.b);
+    const h = place.heightOf(p);
     if (down) {
-      inside.floor(n, vx, vy, hurts, burns);
-      this.splash(x, y, vx, vy, 0);
+      place.floor(n, vx, vy, hurts, burns);
+      this.splash(x, y, vx, vy, h);
       // A pool under them, also when it is not the first time.
-      this.mess.gotUp(p);
-      if (hurts) this.mess.rests(p, x + vx * 0.2, y + vy * 0.2);
+      mess.gotUp(p);
+      if (!hurts) return;
+      const before = mess.floor;
+      mess.floor = h;
+      mess.rests(p, x + vx * 0.2, y + vy * 0.2);
+      mess.floor = before;
       return;
     }
-    inside.stagger(n, vx, vy);
-    this.nick(x, y, vx, vy, 0);
-    this.mess.flinch(p);
-    const [dx, dy] = inside.wayOnMap(p.da, p.db);
-    this.dolls.flinch(p, x, y, SHOP_FLOOR, dx, dy, vx, vy, inside);
+    place.stagger(n, vx, vy);
+    this.nick(x, y, vx, vy, h);
+    mess.flinch(p);
+    const [dx, dy] = place.wayOnMap(p.da, p.db);
+    this.dolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
   }
   /** Whether a weapon of this one does something to that one. */
   private reaches(by: Guest | null, to: Guest): boolean {
     return this.friendlyFire || !by || by === to;
   }
-  /** A rocket goes off in a shop. It stays between those walls. */
-  boom(x: number, y: number, shop: number, by: Guest | null) {
-    this.show({ kind: "blast", x, y, h: 0, size: BOOM });
+  /** A rocket goes off in a shop or a station. It stays between those walls. */
+  boom(x: number, y: number, h: number, shop: number, by: Guest | null) {
+    this.show({ kind: "blast", x, y, h, size: BOOM });
     for (const g of this.guests) {
       if (g.shop === shop && this.reaches(by, g)) g.blasted(x, y, BOOM, null, shop);
     }

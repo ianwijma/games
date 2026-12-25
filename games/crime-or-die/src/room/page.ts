@@ -288,10 +288,10 @@ export class RoomPage {
         const { x, y, h } = ride ?? { ...own, h: high.h };
         if (shop === world.shop) world.fight.seen({ x, y, h, dir: b.dir }, arm, ride);
         const { gun } = armOf(arm);
-        // In a shop every page lets its own people run.
-        const { inside } = world;
+        // In a shop or a station every page lets its own people run.
+        const { company } = world;
         const loud = gun !== undefined && !isThrown(gun);
-        if (inside && shop === inside.id && loud) inside.panic(inside.toRoom(own.x, own.y));
+        if (company && shop === company.id && loud) company.panic(company.toRoom(own.x, own.y));
       }
       // A flame goes on between two messages.
       const { every, gun } = armOf(arm);

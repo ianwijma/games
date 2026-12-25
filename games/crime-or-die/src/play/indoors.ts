@@ -17,6 +17,8 @@ import { LIFT, type Lift } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { armOf, numberOfArm } from "./arms";
+import type { Company } from "./company";
+import type { Concourse } from "./concourse";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
 import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
@@ -66,6 +68,18 @@ export abstract class Indoors {
   /** The shop they are in, and those close by that are ready. */
   inside: Inside | null = null;
   readonly shops = new Map<string, Inside>();
+  /** The station they are in: on a platform, in a hall or on the stairs. */
+  get hall(): Concourse | null {
+    return this.inside ? null : (this.travels?.hall ?? null);
+  }
+  /** Who is around them in a shop or in a station. Null on the street. */
+  get company(): Company | null {
+    return this.inside ?? this.hall;
+  }
+  /** In a train, a tram or a bus. */
+  get aboard(): boolean {
+    return this.travels?.now?.kind === "ride";
+  }
   /** What they bought. Some of it can be seen or felt at once, the rest is carried along. */
   readonly bag: string[] = [];
   readonly style = { top: null as Rgb | null, hair: null as Rgb | null, shoes: 1, awake: 0 };
@@ -130,6 +144,8 @@ export abstract class Indoors {
    * `vx, vy`: which way the glass flies. How many panes that were.
    */
   cracks(x: number, y: number, reach: number, vx: number, vy: number): number {
+    // What happens in a station stays there.
+    if (this.hall) return 0;
     let count = 0;
     // The floors of a mall lie above each other: only the one they are on counts.
     const { inside } = this;
@@ -594,7 +610,7 @@ export abstract class Indoors {
   protected send(to: Partial<Hero> & { x: number; y: number }) {
     if (this.travels) this.travels.now = null;
     [this.inside, this.inBed] = [null, null];
-    Object.assign(this.hero, { v: 0, car: null, ...to });
+    Object.assign(this.hero, { v: 0, h: 0, car: null, ...to });
   }
   /** Before the front door of a mall or hotel, with your face to it. */
   mallDoor(key: string): Before | null {

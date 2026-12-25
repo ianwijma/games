@@ -270,14 +270,14 @@ P1 to P27 is how the playtest thread counts them.
 
 ## 2026-12-26, playing PR 84 on a desktop
 
-P28 to P40 of the playtest thread.
+P28 to P46 of the playtest thread.
 
 | #   | State | Feedback                                                                                                                                                                                                                       |
 | --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 197 | done  | P28. At five stars it is easy to fend off the police, because they try to arrest you. From heat 3 on, when they shoot, they must only shoot and not arrest                                                                     |
 | 198 | done  | P29. Whoever wakes up in a cell or a hospital can use no weapons until they are outside again                                                                                                                                  |
-| 199 | open  | P30. In a metro station nobody walks. They look like the placeholders of long ago                                                                                                                                              |
-| 200 | open  | P31. You must be able to fight and shoot in a metro station. Not in the train itself                                                                                                                                           |
+| 199 | done  | P30. In a metro station nobody walks. They look like the placeholders of long ago                                                                                                                                              |
+| 200 | done  | P31. You must be able to fight and shoot in a metro station. Not in the train itself                                                                                                                                           |
 | 201 | done  | P32. Bug: teleport out of the metro and the world is black, as if you are still below the ground                                                                                                                               |
 | 202 | done  | P33. Bug: in a mall people walk through the shop windows                                                                                                                                                                       |
 | 203 | open  | P34. A molotov in a shop spreads slowly, and in the end the whole shop burns down. The same in a mall                                                                                                                          |
@@ -287,3 +287,9 @@ P28 to P40 of the playtest thread.
 | 207 | done  | P38. On a desktop the picture swings wildly when you look around with a gun. It must stay calm and zoom out a bit, and go back to the zoom you had. The same for everything else that swings it                                |
 | 208 | open  | P39. More extreme guns, such as a minigun                                                                                                                                                                                      |
 | 209 | open  | P40. Nearly everything can be destroyed, everywhere, and it earns you money: that is what the game is about                                                                                                                    |
+| 210 | open  | P41. Later: jobs that need the whole group and pay well. Many, and creative. First look in depth at the missions of GTA Online                                                                                                 |
+| 211 | open  | P42. Such a job: container ships sail around the islands, and one is the target. Get a boat, climb on board, fight the guards, take over the ship, and sail it to where it is wanted                                           |
+| 212 | open  | P43. Such a job: a drug warehouse. Fetch the van of the job, win the shootout, open the big door, drive in and load. The more you take, the more it pays                                                                       |
+| 213 | open  | P44. Later: you can go into the warehouses of the industrial area                                                                                                                                                              |
+| 214 | open  | P45. In a shop you see what something does for you before you buy it: food gives health, clothes change how you look                                                                                                           |
+| 215 | open  | P46. You can play the games of a casino, some of them with friends at one table. First research in depth. Was L5                                                                                                               |

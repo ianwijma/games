@@ -26,6 +26,7 @@ import {
   START,
   threatOf,
 } from "../play/arms";
+import { isHall } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import { type Law, noLaw, type Strength } from "../play/law";
@@ -280,9 +281,9 @@ class OpenTown extends Town {
   protected override crack({ x, y, h, dir }: Muzzle, arm: number) {
     this.events.push({ k: "shot", x: cm(x), y: cm(y), h: cm(h), dir: turned(dir), arm });
   }
-  override boom(x: number, y: number, shop: number, by: Guest | null) {
+  override boom(x: number, y: number, h: number, shop: number, by: Guest | null) {
     const id = by instanceof Visitor ? by.id : "";
-    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y) });
+    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h) });
   }
   /** No sparks for nobody. */
   protected override grinds() {}
@@ -587,8 +588,9 @@ export class LiveCity {
       if (number <= v.done) return;
       v.done = number;
       [this.town.by, this.town.where] = [v.id, v.shop];
+      this.town.depth = isHall(v.shop) ? v.hero.h : 0;
       this.hear(v, r);
-      [this.town.by, this.town.where] = [null, 0];
+      [this.town.by, this.town.where, this.town.depth] = [null, 0, 0];
     });
     const { p, w, g } = c;
     if (g) v.gear = g;

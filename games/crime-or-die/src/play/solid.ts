@@ -4,8 +4,10 @@
  * That second one runs on the owner's device, so everybody agrees on which side of a wall they end up.
  */
 import { type Box, inBox } from "../drive/car";
-import type { Inside } from "../shops/inside";
+import { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
+import type { Company } from "./company";
+import { Concourse } from "./concourse";
 import { APART } from "./height";
 import { boxOfKerb, type Nearby } from "./nearby";
 import { CAR, THING, WALL } from "./ragdoll";
@@ -81,7 +83,12 @@ export function solidsNear(
 
 /** Metres high in a shop: a counter, and everything else that stands there. */
 const [COUNTER, SHELF] = [1.05, 1.3];
-/** The same in a shop, a mall or a hotel. The walls of the building do not count there: everybody is in them. */
+/** The same in a shop or a station, for somebody whose floor lies `h` metres above the street. */
+export function solidsOf(place: Company, x: number, y: number, h: number, reach: number): Solid[] {
+  if (place instanceof Inside) return solidsIn(place, x, y, reach);
+  return place instanceof Concourse ? place.solids(x, y, h, reach) : [];
+}
+/** In a shop, a mall or a hotel. The walls of the building do not count there: everybody is in them. */
 export function solidsIn(inside: Inside, x: number, y: number, reach: number): Solid[] {
   const { room, unit } = inside;
   const { a, b } = inside.toRoom(x, y);
