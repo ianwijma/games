@@ -13,6 +13,7 @@ import { armOf, isThrown } from "../play/arms";
 import { World } from "../play/world";
 import { besideHome, hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
+import { homesOf } from "./homes";
 import { Mirror, MirrorFlow } from "./mirror";
 import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
 import {
@@ -63,6 +64,9 @@ export class RoomPage {
   private drawn = Number.NaN;
   /** Which day it was when this page last looked. Null: it is new here, or there are no days. */
   private day: number | null = null;
+  /** The owner's device asks where they come in (row 306), and they said so. */
+  private asks = false;
+  private said = false;
   /** With Random: which city this is, for the owner's device. */
   private nr = 1;
   /** The last list of what is gone, and the one of the city before this. */
@@ -81,6 +85,7 @@ export class RoomPage {
   /** The settings of the map everybody plays on. After a night with Random that is another one: they leave the old one. */
   use(map: string): Settings {
     [this.world, this.mirror, this.day] = [null, null, null];
+    [this.asks, this.said] = [false, false];
     this.mates.clear();
     this.past = this.known;
     this.settings = { ...defaults(), ...fromQuery(map).settings };
@@ -151,21 +156,35 @@ export class RoomPage {
         const near = readNear(n.d);
         if (!this.world)
           this.enter(near.x, near.y, f.game?.seats.indexOf(this.me ?? "") ?? 0, head);
+        this.asks = near.asks;
         mirror.hear(at(n.tick), near);
       } catch {
         // A message that is cut off. The next one is there in a moment.
       }
     }
   }
+  /** They look at the city and still have to say where they come in. */
+  get choosing(): boolean {
+    return this.world !== null && this.asks && !this.said;
+  }
+  /** Who roams free comes in at that safehouse: the number of it in `homesOf`. */
+  begin(place: number, seat: number) {
+    const spot = this.world && homesOf(this.world.flow.city)[place];
+    if (!spot) return;
+    this.world?.arrive(...besideHome(spot, Math.max(0, seat)));
+    this.said = true;
+  }
   /**
-   * When it is another day than before, they wake up where everybody begins, in a city that is whole again. It goes by
-   * the number of the day and not by news about it, so whoever was away at that moment does it too.
+   * When another day begins, they wake up where everybody does, in a city that is whole again. It goes by the number of
+   * the day and not by news about it, so whoever was away at that moment does it too. As long as they vote about where,
+   * it is still the day before.
    */
   private wakes({ run, home }: Head, seats: readonly string[]) {
     const { mirror, world, day } = this;
     if (!run) return;
-    this.day = run.day;
-    if (!mirror || !world || !home || day === null || run.day <= day) return;
+    const now = run.phase === "wait" ? run.day - 1 : run.day;
+    this.day = now;
+    if (!mirror || !world || !home || day === null || now <= day) return;
     world.dawn(...besideHome(home, Math.max(0, seats.indexOf(this.me ?? ""))));
     mirror.dawn();
     this.mates.clear();
@@ -301,7 +320,9 @@ export class RoomPage {
     const high = camera.height * 0.62;
     // From far above they can see more than the town will ever keep alive round them.
     const own = this.mirror.controls([Math.min(1000, high * wide), Math.min(1000, high)]);
-    return this.nr > 1 ? { ...own, city: this.nr } : own;
+    // Nobody sees them before they came in.
+    const out = this.choosing ? { ...own, p: null, w: null, k: null } : own;
+    return this.nr > 1 ? { ...out, city: this.nr } : out;
   }
 
   /** The screen goes away: gives the graphics memory back. */

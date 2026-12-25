@@ -108,8 +108,7 @@ export function WorldMap({ config, onChange, disabled, roomMeta }: LobbyPart) {
       const { x0, y0, x1, y1 } = big.bounds;
       Object.assign(big.camera, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, height: Infinity });
       // Nobody is in it yet. A square or two at a time, so the page never waits.
-      const nobody = { x: Infinity, y: Infinity, dir: 0 };
-      if (big.draw(c, [wide, high], dense, nobody, [], false)) next = requestAnimationFrame(draw);
+      if (big.draw(c, [wide, high], dense, null, [], false)) next = requestAnimationFrame(draw);
     };
     draw();
     const sizes = new ResizeObserver(() => {

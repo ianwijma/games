@@ -532,6 +532,8 @@ export interface Near {
   armour: number;
   /** How often somebody helped them up, up to 255 and then from 0 again. */
   helped: number;
+  /** Who roams free still has to say at which safehouse they come in. */
+  asks: boolean;
   /** What they had to hit and shoot with. Also only for a page that just came in. */
   gear: Gear;
   /**
@@ -578,6 +580,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   w.u8(Math.ceil(near.health));
   w.u8(Math.ceil(near.armour));
   w.u8(near.helped);
+  w.u8(near.asks ? 1 : 0);
   w.u8(near.gear.length);
   for (const n of near.gear) w.i16(n);
   w.u16(near.car);
@@ -792,6 +795,7 @@ export function readNear(text: string): Near {
   const r = new Reader(text);
   const [ack, cash] = [r.u32(), r.i32()];
   const [health, armour, helped] = [r.u8(), r.u8(), r.u8()];
+  const asks = r.u8() === 1;
   const gear: Gear = Array.from({ length: r.u8() }, () => r.i16());
   const [car, along, load] = [r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
@@ -873,7 +877,7 @@ export function readNear(text: string): Near {
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
-  const own = { ack, money: cash, health, armour, helped, gear, car, along, load };
+  const own = { ack, money: cash, health, armour, helped, asks, gear, car, along, load };
   return { ...own, x, y, ...things };
 }
 

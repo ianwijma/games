@@ -83,9 +83,6 @@
   translate: -50% 0;
   animation: cod-enter 3.4s ease-out both;
 }
-.cod-room-rule[data-stays] {
-  animation: none;
-}
 /* The phone is out. Then it comes up below it, not over what they read. */
 .cod-map:has(.cod-phone-back) .cod-room-rule {
   top: auto;

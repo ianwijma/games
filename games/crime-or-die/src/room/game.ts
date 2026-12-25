@@ -14,6 +14,7 @@ import { count, isBag, num, text } from "./checks";
 import { type Dice, seedOf, slowly } from "./cities";
 import { hourAt, LiveCity, momentAt, POCKET, TICK } from "./city";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
+import { homesOf } from "./homes";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Run } from "./run";
 import * as days from "./run";
@@ -56,8 +57,12 @@ export interface Gone {
  * - friendly: the owner puts friendly fire on or off during the round (row 48).
  * - ready: somebody wants to end the day, or is ready for the next one (rows 84 and 113). Or takes that back.
  * - go: the owner begins the next day without who is not ready (row 84).
+ * - pick: at which safehouse somebody wants the day to begin (row 55).
  */
-export type Action = { type: "friendly" | "ready"; on: boolean } | { type: "go" };
+export type Action =
+  | { type: "friendly" | "ready"; on: boolean }
+  | { type: "go" }
+  | { type: "pick"; place: number };
 
 /** The hour a round begins for who roams free. */
 const MORNING = 9;
@@ -124,10 +129,14 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
   }
 }
 
-/** A save on its way to the city. `moved`: only the players come along, to another city. */
+/**
+ * A save on its way to the city. `again`: another round of who roams free, so everybody comes in again. `moved`: and in
+ * another city, so only the players come along.
+ */
 interface Loaded {
   head: Head;
   world: SavedWorld;
+  again?: boolean;
   moved?: boolean;
 }
 
@@ -173,6 +182,7 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
   scratch.next = null;
   ctx.world.move(value, settings);
   head.dice = dice;
+  if (head.run) head.run.place = 0;
   here(head, ctx);
 }
 /** The days and the quota, after everything that happened in the city this time. */
@@ -196,9 +206,15 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     ctx.emit({ k: "banked", by: id, much });
   }
   const { phase } = run;
-  const what = days.step(run, city.time, team, scratch.forced);
+  const homes = homesOf(city.city).length;
+  const terms = { forced: scratch.forced, homes, owner: ctx.owner };
+  const what = days.step(run, city.time, team, terms);
   scratch.forced = false;
-  if (what === "dawn") city.dawn();
+  if (what === "dawn") {
+    city.place = run.place;
+    city.dawn();
+    here(head, ctx);
+  }
   if (run.phase === "day" && phase !== "day") {
     // It is morning now, however late it was. Only the clock goes ahead.
     head.later = (days.MORNING - hourAt(city.settings, city.time) + 24) % 24;
@@ -232,8 +248,9 @@ export const game = defineRealtimeGame<
   parseControls,
   parseAction(raw) {
     if (isBag(raw)) {
-      const { type, on } = raw;
+      const { type, on, place } = raw;
       if (type === "go") return { type };
+      if (type === "pick" && typeof place === "number") return { type, place };
       if ((type === "friendly" || type === "ready") && typeof on === "boolean") return { type, on };
     }
     throw new GameError("Nothing to do");
@@ -274,6 +291,8 @@ export const game = defineRealtimeGame<
         head.dice = { ...dice, seed: String(city.settings.seed).slice(0, LONGEST_SEED) };
       }
       if (head.run) city.pocket = 0;
+      // With one place to begin at there is nothing to say.
+      else city.asks = homesOf(city.city).length > 1;
       here(head, ctx);
       city.dressed = (id, top, hair) => {
         const p = head.players[id];
@@ -313,6 +332,13 @@ export const game = defineRealtimeGame<
     if (a.type === "ready") {
       const { run } = head;
       if (!run || tomorrow(head) || !days.say(run, actor, a.on)) throw new GameError("Not now");
+      ctx.emit({ k: "run", run });
+      return;
+    }
+    if (a.type === "pick") {
+      const { run } = head;
+      const homes = homesOf(ctx.world.city).length;
+      if (!run || !days.pick(run, actor, a.place, homes)) throw new GameError("Not now");
       ctx.emit({ k: "run", run });
       return;
     }
@@ -370,16 +396,16 @@ export const game = defineRealtimeGame<
       }
       const { map, code } = saved.head;
       const { settings, generator } = fromQuery(map);
-      if (saved.moved) {
-        const next = new LiveCity(makeCity(settings), settings, -1);
-        next.arrive(saved.world.kept);
-        return next;
-      }
+      const { world, again, moved } = saved;
       const file = isOld(map) ? takeOld(code) : null;
       const old = file && { bytes: file.bytes, generator };
       const own = file ? file.level.city : makeCity(settings);
-      const city = new LiveCity(own, settings, saved.world.time, old);
-      city.load(saved.world);
+      const city = new LiveCity(own, settings, moved ? -1 : world.time, old);
+      if (!moved) city.load(world);
+      // The day goes on from where the team began it.
+      const { run } = saved.head;
+      if (run?.phase === "day") city.begins(run.place);
+      if (again) city.arrive(world.kept);
       return city;
     },
     near: (city, _head, id) => city.message(id),
@@ -466,8 +492,10 @@ export const game = defineRealtimeGame<
       }
       const run = saved.head.run && days.reseat(saved.head.run, seats);
       const { dice } = saved.head;
-      // Who roams free with Random begins in another city. After a reload they go on in the one they were in.
-      const moved = dice !== null && run === null && mode === "continue";
+      // Who roams free comes in again at every Start, and with Random in another city. After a reload they go on where
+      // they were.
+      const again = run === null && mode === "continue";
+      const moved = again && dice !== null;
       const head: Head = { ...saved.head, run, players };
       if (moved) {
         head.dice = { ...dice, nr: dice.nr + 1 };
@@ -475,7 +503,7 @@ export const game = defineRealtimeGame<
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
         Object.assign(head, { start: current.start, later: 0, sky: null });
       }
-      const next: Loaded = { head, world: world.world, moved };
+      const next: Loaded = { head, world: world.world, again, moved };
       return { state: { head, world: next as unknown as Json }, refused: [] };
     },
     // Another map maker makes another map. Then the city comes from the file that was kept: see `levels.ts`.

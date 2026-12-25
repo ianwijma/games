@@ -34,6 +34,8 @@ export const clockFor = (minutes: Length): number => (24 * minutes) / (EVENING -
 export const PATIENCE = 60;
 /** The most seconds that the first day waits for a device that still makes the city. */
 const [LATEST, SAMPLE] = [60, 30];
+/** Seconds to say where the day begins (row 55), and how many are left once everybody said so. */
+export const [VOTE, SETTLED] = [15, 2];
 /** More money than this nobody has: it has to fit on the wire and on the screen. */
 const MOST = 1e9;
 /** The most players a report can be about, and the most half minutes. */
@@ -79,9 +81,10 @@ export interface Report {
 }
 
 /**
- * - wait: somebody's device still makes the city. Only before the first day.
+ * - wait: the day is about to begin. The team looks at the city and says at which safehouse. Before the first day it also
+ *   waits for a device that still makes the city.
  * - day: the clock runs.
- * - night: the quota was made. The next day begins when everybody is ready.
+ * - night: the quota was made. The next day comes when everybody is ready.
  * - over: it was not. That is the end of this saved game (row 292).
  */
 export const PHASES = ["wait", "day", "night", "over"] as const;
@@ -90,9 +93,15 @@ export interface Run {
   rules: Rules;
   phase: Phase;
   day: number;
-  /** When this phase began and when the day ends, in seconds on the clock of the city. */
+  /**
+   * When this phase began and when the day ends, in seconds on the clock of the city. While they wait: when the vote ends,
+   * or 0 as long as it has no clock.
+   */
   since: number;
   until: number;
+  /** The safehouse the day begins at, by its number in `homesOf`, and what everybody says before that. */
+  place: number;
+  picks: Record<string, number>;
   /** How many players the quota is for: who was there when the day began. */
   crew: number;
   quota: number;
@@ -109,8 +118,8 @@ export interface Run {
 }
 
 export function newRun(rules: Rules, now: number, crew: number): Run {
-  const until = now + rules.minutes * 60;
-  const own = { day: 1, since: now, until, crew, quota: quotaOf(1, crew, rules) };
+  const vote = { until: 0, place: 0, picks: {} };
+  const own = { day: 1, since: now, ...vote, crew, quota: quotaOf(1, crew, rules) };
   const none = { banked: 0, total: 0, wallet: 0, line: [], yes: [], report: null, sums: [] };
   return { rules: { ...rules }, phase: "wait", ...own, ...none };
 }
@@ -127,6 +136,14 @@ export interface Member {
 }
 /** What happens in the city because of the run. */
 export type Turn = "none" | "changed" | "dawn";
+/** What else counts for how it goes on. */
+export interface Terms {
+  /** The owner goes on without who is not ready. */
+  forced?: boolean;
+  /** How many safehouses there are to begin at. */
+  homes?: number;
+  owner?: string | null;
+}
 
 export const madeIt = ({ banked, quota }: Pick<Run, "banked" | "quota">): boolean =>
   banked >= quota;
@@ -152,12 +169,54 @@ export function say(run: Run, id: string, on: boolean): boolean {
   if (on) run.yes.push(id);
   return true;
 }
+/** Says at which safehouse the day has to begin. The last word counts. False: not now, or there is no such one. */
+export function pick(run: Run, id: string, place: number, homes: number): boolean {
+  if (run.phase !== "wait" || !Number.isInteger(place) || place < 0 || place >= homes) return false;
+  run.picks = { ...run.picks, [id]: place };
+  return true;
+}
+/**
+ * Most votes win. With as many for two of them the owner's counts, or else the first one. Without any vote it is the one
+ * of yesterday (rows 55 and 135).
+ */
+export function elected(
+  { picks, place }: Pick<Run, "picks" | "place">,
+  here: readonly string[],
+  owner: string | null = null,
+): number {
+  const votes = new Map<number, number>();
+  for (const id of here) {
+    const own = picks[id];
+    if (own !== undefined) votes.set(own, (votes.get(own) ?? 0) + 1);
+  }
+  if (votes.size === 0) return place;
+  const most = Math.max(...votes.values());
+  const top = [...votes].filter(([, n]) => n === most).map(([own]) => own);
+  const last = owner === null ? undefined : picks[owner];
+  return last !== undefined && here.includes(owner ?? "") && top.includes(last)
+    ? last
+    : Math.min(...top);
+}
+/** Whether the vote is over. Who plays alone has no clock, because nobody waits for them (row 305). */
+function voted(run: Run, now: number, here: readonly Member[], homes: number): boolean {
+  if (homes < 2) return true;
+  const all = here.length > 0 && here.every(({ id }) => run.picks[id] !== undefined);
+  if (all) run.until = Math.min(run.until || Number.POSITIVE_INFINITY, now + SETTLED);
+  else if (run.until === 0 && here.length !== 1) run.until = now + VOTE;
+  return run.until > 0 && now >= run.until;
+}
+
 /** Whether the owner may begin the next day without who is not ready. */
 export const canForce = (run: Pick<Run, "phase" | "since">, now: number): boolean =>
   run.phase === "night" && now - run.since >= PATIENCE;
 
-/** Lets time pass. `dawn`: another day began, so the city has to be whole again. */
-export function step(run: Run, now: number, team: readonly Member[], forced = false): Turn {
+/** Lets time pass. `dawn`: a day begins at `run.place`, in a city that has to be whole again. */
+export function step(
+  run: Run,
+  now: number,
+  team: readonly Member[],
+  { forced = false, homes = 1, owner = null }: Terms = {},
+): Turn {
   const here = team.filter((m) => m.here);
   const before = run.yes.length;
   // Who is gone does not count, and has no say (row 128).
@@ -166,9 +225,14 @@ export function step(run: Run, now: number, team: readonly Member[], forced = fa
   const less: Turn = run.yes.length === before ? "none" : "changed";
   if (run.phase === "wait") {
     const there = here.length > 0 && here.every((m) => m.arrived);
-    if (!there && now - run.since < LATEST) return less;
-    begin(run, 1, now, team);
-    return "changed";
+    // Once the clock of the vote runs it goes on, also when somebody comes in.
+    if (run.until === 0 && !there && now - run.since < LATEST) return less;
+    const { until } = run;
+    if (!voted(run, now, here, homes)) return run.until === until ? less : "changed";
+    const ids = here.map((m) => m.id);
+    run.place = homes < 2 ? 0 : elected(run, ids, owner);
+    begin(run, now, team);
+    return "dawn";
   }
   if (run.phase === "day") {
     while (run.line.length < Math.floor((Math.min(now, run.until) - run.since) / SAMPLE)) {
@@ -179,17 +243,23 @@ export function step(run: Run, now: number, team: readonly Member[], forced = fa
     return "changed";
   }
   if (run.phase !== "night" || (!all && !(forced && canForce(run, now)))) return less;
-  begin(run, run.day + 1, now, team);
-  return "dawn";
+  // It is the next day, and first they say where it begins.
+  const none = { banked: 0, line: [], yes: [], report: null, picks: {} };
+  Object.assign(run, { phase: "wait", day: run.day + 1, since: now, until: 0 }, none);
+  counts(run, team);
+  return "changed";
 }
 
-function begin(run: Run, day: number, now: number, team: readonly Member[]) {
+/** For how many the quota is. */
+function counts(run: Run, team: readonly Member[]) {
+  run.crew = Math.max(1, team.length);
+  run.quota = quotaOf(run.day, run.crew, run.rules);
+}
+function begin(run: Run, now: number, team: readonly Member[]) {
   // Who comes in or leaves later today changes nothing (row 101).
-  const crew = Math.max(1, team.length);
-  const quota = quotaOf(day, crew, run.rules);
+  counts(run, team);
   const until = now + run.rules.minutes * 60;
-  const own = { phase: "day" as const, day, crew, quota, since: now, until };
-  Object.assign(run, own, { banked: 0, line: [], yes: [], report: null });
+  Object.assign(run, { phase: "day", since: now, until, picks: {} });
   for (const { has } of team) has.tally = noTally();
 }
 function finish(run: Run, now: number, team: readonly Member[]) {
@@ -263,7 +333,7 @@ export function highlights(rows: readonly Row[]): Award[] {
 export function reseat(run: Run, seats: ReadonlyMap<string, string>): Run {
   const moved = (rows: Row[]) => rows.map((r) => ({ ...r, id: seats.get(r.id) ?? r.id }));
   const report = run.report && { ...run.report, rows: moved(run.report.rows) };
-  return { ...run, yes: [], report, sums: moved(run.sums) };
+  return { ...run, yes: [], picks: {}, report, sums: moved(run.sums) };
 }
 
 // --- A save, that can come from a file ---
@@ -298,8 +368,12 @@ export function readRun(raw: unknown): Run {
     day: count(raw.day, 1e6),
     since: num(raw.since),
     until: num(raw.until),
+    // Nor could they say where a day begins. What somebody said is asked again after a load.
+    place: count(raw.place ?? 0, 1000),
+    picks: {},
     crew: count(raw.crew, 100),
   };
+  if (own.phase === "wait") own.until = 0;
   if (own.day < 1 || own.crew < 1) throw new Error("no such day");
   const money = {
     quota: count(raw.quota),
