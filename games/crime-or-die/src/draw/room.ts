@@ -40,7 +40,7 @@ export function roomSolids(inside: Inside, design: number, ground: number): Soli
       nameOnFloor(s, stall.unit, stall.room);
     }
   } else paint(s, unit, room, lost(unit));
-  rubble(s, unit, inside.broken);
+  rubble(s, unit, inside.broken, inside.isAsh);
   return s;
 }
 
@@ -108,11 +108,25 @@ const BITS: Partial<Record<Piece["kind"]["name"], readonly Colour[]>> = {
     [160, 164, 174],
   ],
 };
-/** What lies where those pieces were. Flat, so a car drives over it. */
-function rubble(s: Solids, u: Unit, broken: readonly Piece[], z = 0) {
-  for (const { a0, a1, b0, b1, kind, less, wall, key } of broken) {
-    const colours = BITS[kind.name];
+const ASH: readonly Colour[] = [
+  [34, 31, 34],
+  [56, 51, 52],
+  [24, 22, 26],
+];
+/** What lies where those pieces were. Flat, so a car drives over it. `isAsh`: that one burned. */
+function rubble(s: Solids, u: Unit, broken: readonly Piece[], isAsh?: (p: Piece) => boolean) {
+  const z = 0;
+  for (const piece of broken) {
+    const { a0, a1, b0, b1, kind, less, wall, key } = piece;
+    const ash = isAsh?.(piece) === true;
+    const colours = ash ? ASH : BITS[kind.name];
     if (!colours) continue;
+    if (ash) {
+      // The floor below it is black.
+      const more = 0.25;
+      const spot = { a0: a0 - more, a1: a1 + more, b0: b0 - more, b1: b1 + more };
+      boxesIn(s, u)(spot, [0.05, 0.065], [44, 39, 41]);
+    }
     const [a, b] = [(a0 + a1) / 2, (b0 + b1) / 2];
     const [wide, deep] = [a1 - a0 - less * 2, b1 - b0 - less * 2];
     const seed = key.length * 7.3 + a * 12.9 + b * 78.2;

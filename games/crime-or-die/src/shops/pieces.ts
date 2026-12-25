@@ -100,6 +100,8 @@ export function homeOf(name: string): string | null {
 }
 /** Somebody drove into it, so it is open to the street. */
 export const frontKey = (u: Pick<Unit, "key">): string => `front:${u.key}`;
+/** The same thing, but it burned: then ash lies there. */
+export const ashKey = (stuff: string): string => stuff.replace(/^\w+:/, "ash:");
 /** `u`: whose measures the rectangle is in. In a mall that can be one of its shops, and `of` is the whole floor. */
 export const wallKey = (of: Pick<Unit, "key">, u: Unit, r: Side): string =>
   `wall:${of.key}:${spot(u, r)}`;

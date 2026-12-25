@@ -31,6 +31,7 @@ import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
+import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, isWeapon } from "../play/supplies";
 import { carOf, type Guest, type Hero, type Loose, type Sight, Town, WRECKS } from "../play/town";
@@ -95,6 +96,8 @@ const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boar
 const LATE = 0.5;
 /** How many things that lie on the street somebody hears of. */
 const MOST_DROPS = 12;
+/** And how many flames. A whole shop can burn. */
+const MOST_FLAMES = 18;
 /** Metres outside of somebody's picture from where they hear the police helicopter. */
 const HEARD = 110;
 /** Somebody like this lies on the ground, or will in a moment. */
@@ -987,6 +990,13 @@ export class LiveCity {
         if (k) town.light(k);
         return;
       }
+      case "kindle": {
+        const [, x, y] = r;
+        if (armOf(v.pose?.arm ?? 0).gun?.shot !== "flame") return;
+        if (Math.hypot(x - hero.x, y - hero.y) > this.reachOf(v)) return;
+        town.kindles(x, y, hero.h, v.shop, v);
+        return;
+      }
       case "scald": {
         const [, to, much] = r;
         const o = this.guests.get(to);
@@ -1128,6 +1138,11 @@ export class LiveCity {
     const trees = town.fires.filter((f) => f.tree && inside(f, 20));
     /** On the street they hear of the street, and in a shop of that shop. */
     const here = (o: { shop: number }) => o.shop === v.shop;
+    /** Of a fire in a shop that is closed they only see smoke from the street. */
+    const burns = (p: Pool): Pool[] => {
+      if (town.together(p.shop, v.shop, p.x, p.y)) return [p];
+      return v.shop === 0 && !isHall(p.shop) ? [{ ...p, behind: true }] : [];
+    };
     return {
       ack: v.done,
       money: v.money,
@@ -1157,8 +1172,9 @@ export class LiveCity {
       }),
       missing: flow.stolen(),
       drops: closest(town.supplies.all.filter(here), 4, MOST_DROPS),
-      pools: closest(town.shells.pools.filter(here), 6, MOST_DROPS).map((p) => {
-        return { x: p.x, y: p.y, h: p.h, left: p.left, mine: p.by === v };
+      pools: closest(town.flames.flatMap(burns), 9, MOST_FLAMES).map((p) => {
+        const { x, y, h, wide, behind = false } = p;
+        return { x, y, h, left: Math.min(7, p.left), wide, behind, mine: p.by === v };
       }),
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),

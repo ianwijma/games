@@ -166,13 +166,22 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
   }
 }
 
-/** Fire on the street, where a bottle broke. */
+/** Fire on the ground: where a bottle broke, and one by one what burns in a shop. */
 export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
-  for (const { x, y, h, left, shop } of world.town.shells.pools) {
-    if (shop !== world.shop) continue;
+  const { town } = world;
+  for (const { x, y, h, left, shop, wide, behind } of town.flames) {
+    if (behind) {
+      smokeOver(life, x, y, clock);
+      continue;
+    }
+    if (!town.together(shop, world.shop, x, y)) continue;
     const o = life.layer(flow, x, y, h).at(x, y, 1, 0, h + life.floor(x, y));
     // The last second it goes out.
     const size = Math.min(1, 0.3 + left * 0.7);
+    if (wide < POOL) {
+      burns(life, flow, { x, y, h, wide, size }, clock);
+      continue;
+    }
     puff(o, 0, 0, 0.05, POOL * 1.1, 0.5, 0.9 * size, 0.05);
     for (let k = 0; k < 9; k++) {
       const out = Math.sqrt((k + 0.4) / 9) * POOL * 0.86;
@@ -183,6 +192,37 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
     }
     const beat = Math.sin(clock * 9 + x) * 0.5;
     life.glow(x, y, 9 + beat, [255, 140, 50, 190 * size], h);
+  }
+}
+
+/** One shelf or table that burns: flames over it, and smoke that drifts off. */
+function burns(
+  life: Life,
+  flow: Flow,
+  { x, y, h, wide, size }: { x: number; y: number; h: number; wide: number; size: number },
+  clock: number,
+) {
+  const layer = life.layer(flow, x, y, h);
+  for (let k = 0; k < 4; k++) {
+    const way = k * 1.9 + x * 3;
+    const out = k === 0 ? 0 : wide * 0.55;
+    const [fx, fy] = [x + Math.cos(way) * out, y + Math.sin(way) * out];
+    const high = (0.9 + ((k * 7 + Math.floor(y)) % 3) * 0.3) * size;
+    flames(layer.at(fx, fy, 1, 0, h), 0.5, high, clock + k * 1.7 + x);
+  }
+  for (let k = 0; k < 3; k++) {
+    const t = (clock * 0.5 + k / 3 + x) % 1;
+    const o = layer.at(x + t * 1.1, y + t * 0.5, 1, 0, h);
+    puff(o, 0, 0, 1.6 + t * 2.2, 0.35 + t * 0.7, 0, 0.55 * (1 - t) * size, 0.3);
+  }
+  life.glow(x, y, 6 + Math.sin(clock * 9 + x) * 0.4, [255, 140, 50, 150 * size], h);
+}
+/** What you see of a fire in a building from the street: a column of smoke over the roof. */
+function smokeOver(life: Life, x: number, y: number, clock: number) {
+  for (let k = 0; k < 4; k++) {
+    const t = (clock * 0.28 + k / 4 + Math.abs(x * 0.37)) % 1;
+    const o = life.above.at(x + t * 3.2, y + t * 1.4, 1, 0);
+    puff(o, 0, 0, 4 + t * 5, 0.7 + t * 1.5, 0, 0.6 * (1 - t), 0.25);
   }
 }
 
