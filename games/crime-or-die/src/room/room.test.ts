@@ -4,6 +4,7 @@ import { Rides } from "../draw/rides";
 import { collide, hang, speedOf } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
+import { FULL } from "../play/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import type { SavedCar } from "./saved";
@@ -382,8 +383,12 @@ describe("a room", () => {
     const [before, theirs] = [money("p0"), money("p1")];
     const blasts = new Set<object>();
     room.run(7, () => {
+      // They stay on their feet: whoever lies there earns nothing any more (row 330).
+      a.me.vitals.protect();
+      a.me.vitals.heal(FULL);
       for (const e of b.me.effects) if (e.kind === "blast") blasts.add(e);
     });
+    expect(a.me.vitals.condition).toBe("up");
     expect(blasts.size).toBeGreaterThanOrEqual(3);
     // Who rammed it gets the money, not who stood by.
     expect(money("p0") - before).toBeGreaterThanOrEqual(3 * 600);

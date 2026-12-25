@@ -30,7 +30,7 @@ import { APP_ICONS, type App, Phone } from "./phone";
 import { Ears } from "./sound";
 import { clockOf, type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
-import { Down, HealthBar, Hurt, InBed, type Vitals, vitalsOf } from "./vitals";
+import { Down, Eyes, HealthBar, Hurt, InBed, type Vitals, vitalsOf } from "./vitals";
 import { Ammo, WeaponWheel, type WheelKey } from "./wheel";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
@@ -614,6 +614,7 @@ export function Play({
           close={putAway}
         />
       )}
+      {vitals && <Eyes v={vitals} />}
       {seen && <LawLine law={seen.law} />}
       {seen && <Cuffed law={seen.law} keys={!fingers} yields={() => world?.giveUp()} />}
       {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}

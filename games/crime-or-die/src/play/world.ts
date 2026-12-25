@@ -512,7 +512,10 @@ export class World extends Indoors implements Guest {
     const { x, y } = ward ?? near ?? hero;
     this.wakeAt(x, y);
     if (ward) this.wakeIn(ward);
+    this.woke++;
   }
+  /** How often they woke up after an ambulance or the police took them: for who shows it. */
+  woke = 0;
   /** On their feet on the pavement there, as good as new, out of whatever they were in. */
   private wakeAt(x: number, y: number) {
     const { hero, mess } = this;

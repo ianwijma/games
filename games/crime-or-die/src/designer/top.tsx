@@ -233,7 +233,8 @@ export function Top({
         <div
           className="cod-heat"
           role="img"
-          // They blink while the police do not see you.
+          data-heat={heat > 0 || undefined}
+          // Slow and dim while the police do not see you.
           data-hides={(heat > 0 && !seen) || undefined}
           aria-label={
             heat > 0
@@ -245,6 +246,7 @@ export function Top({
             <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
               <path d="M5 12a7 7 0 0 1 14 0z" />
               <path d="M3 12h18v3H3z" />
+              <path d="M10.6 11 12 7.2 13.4 11z" />
             </svg>
           ))}
         </div>
