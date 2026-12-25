@@ -13,7 +13,15 @@ import { along, noHands, steer, type Way } from "./chase";
 import { MAT, type Pad } from "./dealers";
 import { takenBy } from "./drivers";
 import { type Guard, goHome, guardAt } from "./guards";
-import { type Does, type JobSight, type JobStep, type Jobs, type Running, TICK } from "./jobs";
+import {
+  type Does,
+  type JobSight,
+  type JobStep,
+  type Jobs,
+  NO_SIGHT,
+  type Running,
+  TICK,
+} from "./jobs";
 import { carOf, type Guest, type Loose, type Town } from "./town";
 
 /** Metres per second it drives, and when somebody shot at it or drove into it. */
@@ -127,6 +135,9 @@ export class CashVan implements Running, Haul {
   }
   get lost(): number {
     return this.cargo.lost;
+  }
+  get got(): number {
+    return this.cargo.got;
   }
   get done(): boolean {
     return this.brought + this.lost >= this.total;
@@ -298,9 +309,10 @@ export class CashVan implements Running, Haul {
     marks.push(...cargo.marks(van));
     const can = this.can(who);
     return {
+      ...NO_SIGHT,
       ...cargo.sight(who),
       marks: marks.slice(0, 12),
-      ...{ piles: [], looks: "canvas", part: this.door.part, can },
+      ...{ part: this.door.part, can },
       work: can === "work" ? "open the back door" : null,
     };
   }

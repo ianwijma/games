@@ -4,7 +4,7 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { fromQuery, makeCity } from "../map/index";
-import { type Asked, dealOf } from "../play/jobs";
+import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
 import { seedOf } from "./cities";
 import { hourAt, type LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
@@ -258,17 +258,23 @@ describe("the days and the quota", () => {
   test("everybody hears of a job, and a save only keeps which ones there were", async () => {
     const { t, city } = await begun(2, { minutes: 5 });
     const [ann, bo] = [0, 1].map((i) => must(t.sessions[i]).attach() as Handle);
-    const wants = async (h: Handle | undefined, what: Asked) =>
-      (await t.run(must(h).act({ type: "job", id: "slow-money", what }))).outcome;
+    // Not every job is there every day. The same ones on every device.
+    const { code, police } = must(t.game(1)).game;
+    const cards = cardsOf(code, 1, police !== "off");
+    const id = must(cards.find((o) => o !== "snow-day"));
+    const wants = async (h: Handle | undefined, what: Asked, which: JobId = id) =>
+      (await t.run(must(h).act({ type: "job", id: which, what }))).outcome;
     const jobs = (i: number) => must(t.game(i)).game.jobs;
+    const other = must(JOB_IDS.find((o) => !cards.includes(o)));
+    expect(await wants(bo, "join", other), "not today").toBe("refused");
     expect(await wants(bo, "go")).toBe("refused");
     expect(await wants(bo, "join")).toBe("accepted");
     await t.advance(400);
     expect(jobs(0)).toMatchObject({ now: { phase: "asks", crew: [idOf(t, 1)] }, done: [] });
     expect(await wants(ann, "join")).toBe("accepted");
     await t.advance(400);
-    const { pay } = dealOf("slow-money", runOf(t).quota, false, 2);
-    const done = ["slow-money"];
+    const { pay } = dealOf(id, runOf(t).quota, false, 2);
+    const done = [id];
     for (const i of [0, 1]) expect(jobs(i)).toMatchObject({ now: { phase: "on", pay }, done });
     // The clock on the screen is that of the city.
     expect(must(jobs(1).now).until - city().time).toBeGreaterThan(700);

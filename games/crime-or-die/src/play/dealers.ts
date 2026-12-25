@@ -159,6 +159,12 @@ export class Dealers {
         }
       }
     }
+    // Every city has a press, also one with a small harbour: then it stands where a shed would be.
+    const sheds = out.filter((p) => p.what === "loads");
+    if (!out.some((p) => p.what === "press")) {
+      const [name, slogan] = NAMES.press;
+      Object.assign(sheds[sheds.length - 1] ?? {}, { what: "press", name, slogan });
+    }
     const harbour = [...out];
     for (const { front, x, y, dx, dy } of chopsOf(city, works)) {
       if (harbour.some((p) => Math.hypot(p.x - x, p.y - y) < 40)) continue;

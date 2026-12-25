@@ -353,6 +353,7 @@ export const game = defineRealtimeGame<
     city.mood = head;
     const { casinos, jobs } = city.town;
     jobs.quota = head.run?.quota ?? null;
+    jobs.day = head.run?.day ?? null;
     jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
     // Every city and every day has luck of its own.
     if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
