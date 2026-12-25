@@ -30,6 +30,7 @@ import type { Sits } from "../play/casinos";
 import { isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
+import { DOES } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
 import type { Pool } from "../play/shells";
@@ -507,6 +508,7 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v) return;
     this.town.casinos.stand(v);
+    this.town.jobs.leave(v);
     this.gone.set(id, this.keep(v));
     this.lifts(v, null);
     this.guests.delete(id);
@@ -785,6 +787,11 @@ export class LiveCity {
       case "cough":
         town.cough(v);
         return;
+      case "job": {
+        const what = DOES[r[1]];
+        if (what) town.jobDoes(v, what, r[2]);
+        return;
+      }
       case "in": {
         const car = this.find(v, r[1]);
         // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
@@ -1236,6 +1243,8 @@ export class LiveCity {
       table: town.casinos.view(v),
       watched: town.watched(v),
       barred: town.barred(v),
+      job: town.jobOf(v),
+      locked: town.jobs.locked,
     };
   }
 

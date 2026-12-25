@@ -87,6 +87,8 @@ interface Seen {
   speed: number;
   /** They sit in a crane. */
   working: boolean;
+  /** Both hands are full with something of a job. What the big button does with it then. */
+  hauls: "Put it in" | "Put it down" | null;
   /** What their vehicle can do besides driving. */
   special: string | null;
   damage: number;
@@ -340,6 +342,7 @@ export function Play({
         flat: car?.flat === true,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         working: world.machines.run !== null,
+        hauls: world.hauls ? (world.job?.can === "load" ? "Put it in" : "Put it down") : null,
         special: world.special(),
         damage: car?.damage ?? 0,
         score: world.score,
@@ -382,8 +385,8 @@ export function Play({
         keys.add(k);
         if (k === "hand" && !e.repeat) world.climbOver();
       } else if (USE.has(e.code) && !e.repeat) {
-        // Beside a friend who is down it helps for as long as they hold it.
-        if (world.patient()) keys.add("help");
+        // Beside a friend who is down it helps for as long as they hold it, and at a door it forces that.
+        if (world.patient() || world.job?.can === "work") keys.add("help");
         else if (!world.getOutOfBed()) world.use();
       } else if (e.code === "KeyX" && !e.repeat) {
         if (!world.giveUp()) world.discharge();
@@ -393,7 +396,7 @@ export function Play({
       } else if (e.code === "KeyR" && !e.repeat) {
         if (!world.deposit()) world.sell();
       } else if (e.code === "KeyG" && !e.repeat) {
-        world.putDown();
+        if (!world.hauls || !world.handles()) world.putDown();
       } else if (e.code === "KeyV" && !e.repeat) {
         world.rob();
       } else if (number && !e.repeat) {
@@ -494,7 +497,7 @@ export function Play({
   const world = view.play;
   const inCar = seen?.car !== null && seen !== null;
   const { vitals } = seen ?? {};
-  const patient = vitals?.patient ?? null;
+  const holds = vitals?.holds ?? null;
   // The minimap and the big map draw on the same squares of the city.
   const city = world?.flow.city;
   const squares = useMemo(() => (city ? new Squares(city) : null), [city]);
@@ -537,13 +540,13 @@ export function Play({
   /** Not down, and not in a bed of a hospital. */
   const awake = vitals?.condition === "up" && !vitals.bed;
   /** On their own feet, with their hands free. */
-  const walks = seen !== null && !inCar && !seen.working && awake;
+  const walks = seen !== null && !inCar && !seen.working && !seen.hauls && awake;
   /** In a car the button to shoot is there with a gun, and small for who drives. */
   const leans = seen?.leans === true;
   const armed = walks || leans;
   /** The big button has another job than hitting. */
   const other =
-    fingers && !seen?.along && awake && (!walks || patient !== null || seen.fence !== null);
+    fingers && !seen?.along && awake && (!walks || holds !== null || seen.fence !== null);
   /** For both wheels. */
   const own = {
     armed: seen?.armed ?? 0,
@@ -728,10 +731,10 @@ export function Play({
             {!fingers && <kbd>X</kbd>} Go outside
           </button>
         )}
-        {!fingers && patient && (
+        {!fingers && holds && (
           <button type="button" className="cod-play-help" {...hold(helps)}>
-            <i style={{ scale: `${vitals?.helped ?? 0} 1` }} />
-            <kbd>E</kbd> <span>Hold to help {patient} up</span>
+            <i style={{ scale: `${holds.part} 1` }} />
+            <kbd>E</kbd> <span>{holds.label}</span>
           </button>
         )}
         {seen?.special && (
@@ -765,7 +768,7 @@ export function Play({
               )}
             </div>
           )}
-          {fingers && armed && !patient && !seen.fence && (
+          {fingers && armed && !holds && !seen.fence && (
             <HitButton
               arm={armOf(seen.armed)}
               idle={seen.idle}
@@ -777,26 +780,23 @@ export function Play({
             // Another job is another button, so a thumb that is still down does not run on.
             <button
               type="button"
-              key={patient ? "help" : "main"}
+              key={holds ? "help" : (seen?.hauls ?? "main")}
               className="cod-play-main"
-              data-help={patient !== null || undefined}
-              {...hold(patient ? helps : hand)}
+              data-help={holds !== null || undefined}
+              {...hold(holds ? helps : hand)}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
-                if (patient) helps.current = true;
+                if (holds) helps.current = true;
+                else if (seen?.hauls) world?.handles();
                 // Before a fence it climbs, and does not run on as well.
                 else if (!world?.climbOver()) hand.current = true;
               }}
             >
-              {patient && <i style={{ scale: `1 ${vitals.helped}` }} />}
+              {holds && <i style={{ scale: `1 ${holds.part}` }} />}
               <span>
-                {patient
-                  ? "Hold to help"
-                  : inCar
-                    ? "Hand­brake"
-                    : seen?.working
-                      ? "Lower"
-                      : (seen?.fence ?? "Climb")}
+                {holds?.short ??
+                  seen?.hauls ??
+                  (inCar ? "Hand­brake" : seen?.working ? "Lower" : (seen?.fence ?? "Climb"))}
               </span>
             </button>
           )}

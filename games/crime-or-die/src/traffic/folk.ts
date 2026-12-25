@@ -683,6 +683,18 @@ export const CREW = {
     ["patrolcap"],
     "badge",
   ),
+  // Whoever rides along in a cash van: see `play/guards.ts`.
+  courier: kind(
+    "courier",
+    "Cash guard",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[92, 74, 44]],
+    [[44, 38, 34]],
+    ["drivercap"],
+    "badge",
+  ),
 } as const;
 
 const SKINS: Rgb[] = [

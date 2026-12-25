@@ -11,6 +11,7 @@ import {
 } from "@games/realtime";
 import { type City, fromQuery, makeCity, type Settings, toQuery } from "../map/index";
 import { CARRIES, type Carry } from "../play/arms";
+import { ASKED, type Asked, JOB_IDS, type JobBoard, type JobId, NO_JOBS } from "../play/jobs";
 import { STRENGTHS, type Strength } from "../play/law";
 import { BREAKS, type Breaks } from "../shops/pieces";
 import { count, isBag, num, oneOf, text } from "./checks";
@@ -49,6 +50,8 @@ export interface Head extends Mood, Whereabouts {
   breaks: Breaks;
   /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
   run: Run | null;
+  /** The job that some of them do together. A save only keeps how many there were: after a reload nobody is in one. */
+  jobs: JobBoard;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
@@ -67,9 +70,11 @@ export interface Gone {
  * - ready: somebody wants to end the day, or is ready for the next one (rows 84 and 113). Or takes that back.
  * - go: the owner begins the next day without who is not ready (row 84).
  * - pick: at which safehouse somebody wants the day to begin (row 55).
+ * - job: what somebody wants with this job of the group, see `ASKED`.
  */
 export type Action =
   | { type: "friendly" | "ready"; on: boolean }
+  | { type: "job"; id: JobId; what: Asked }
   | { type: "go" }
   | { type: "pick"; place: number };
 
@@ -101,7 +106,9 @@ function readHead(raw: unknown): Head {
   const ammo = oneOf(CARRIES, raw.ammo ?? "normal");
   const breaks = oneOf(BREAKS, raw.breaks ?? "walls");
   const rules = { friendly, police, ammo, breaks };
-  return { ...map, ...mood, ...rules, since: 0, home: null, dice, run, players };
+  // A job that went on is over. How many there were today still counts.
+  const jobs = { ...NO_JOBS, done: isBag(raw.jobs) ? count(raw.jobs.done, 1e6) : 0 };
+  return { ...map, ...mood, ...rules, since: 0, home: null, dice, run, jobs, players };
 }
 function readDice(raw: unknown): Dice | null {
   if (raw === null) return null;
@@ -238,6 +245,19 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
   if (news || what !== "none") ctx.emit({ k: "run", run });
 }
 
+/** The job of the group, whenever anything about it changed. Its clock is that of the city: the pages know no other. */
+function works(head: Head, ctx: Tick) {
+  const { town, time } = ctx.world;
+  const { jobs } = town;
+  if (head.run && head.run.phase !== "day") jobs.stop();
+  const { now, shut, done } = jobs;
+  if (!jobs.fresh && shut === head.jobs.shut) return;
+  jobs.fresh = false;
+  const until = now ? time + now.until - town.now : 0;
+  head.jobs = { now: now && { ...now, crew: [...now.crew], until }, shut, done };
+  ctx.emit({ k: "jobs", jobs: head.jobs });
+}
+
 export const game = defineRealtimeGame<
   Head,
   Controls,
@@ -263,9 +283,12 @@ export const game = defineRealtimeGame<
   parseControls,
   parseAction(raw) {
     if (isBag(raw)) {
-      const { type, on, place } = raw;
+      const { type, on, place, id, what } = raw;
       if (type === "go") return { type };
       if (type === "pick" && typeof place === "number") return { type, place };
+      const job = JOB_IDS.find((o) => o === id);
+      const asked = ASKED.find((o) => o === what);
+      if (type === "job" && job && asked) return { type, id: job, what: asked };
       if ((type === "friendly" || type === "ready") && typeof on === "boolean") return { type, on };
     }
     throw new GameError("Nothing to do");
@@ -289,6 +312,7 @@ export const game = defineRealtimeGame<
       later: 0,
       sky: null,
       run: quota ? days.newRun({ difficulty, growth, minutes }, start, players.length) : null,
+      jobs: NO_JOBS,
       players: {},
     };
     for (const p of players) {
@@ -308,6 +332,7 @@ export const game = defineRealtimeGame<
       if (dice?.seed === "") {
         head.dice = { ...dice, seed: String(city.settings.seed).slice(0, LONGEST_SEED) };
       }
+      city.town.jobs.done = head.jobs.done;
       if (head.run) city.pocket = 0;
       // With one place to begin at there is nothing to say.
       else city.asks = homesOf(city.city).length > 1;
@@ -325,7 +350,9 @@ export const game = defineRealtimeGame<
     Object.assign(city.town, { friendlyFire: friendly, carry: ammo, breaks });
     city.police = head.police;
     city.mood = head;
-    const { casinos } = city.town;
+    const { casinos, jobs } = city.town;
+    jobs.quota = head.run?.quota ?? null;
+    jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
     // Every city and every day has luck of its own.
     if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
     const { run } = head;
@@ -352,6 +379,7 @@ export const game = defineRealtimeGame<
     }
     for (const e of city.town.events.splice(0)) ctx.emit(e);
     turn(head, scratch, inputs, ctx);
+    works(head, ctx);
     city.seats = ctx.seats;
     scratch.seats = packSeats(ctx.seats.map((id) => city.seen(id)));
   },
@@ -367,6 +395,19 @@ export const game = defineRealtimeGame<
       const homes = homesOf(ctx.world.city).length;
       if (!run || !days.pick(run, actor, a.place, homes)) throw new GameError("Not now");
       ctx.emit({ k: "run", run });
+      return;
+    }
+    if (a.type === "job") {
+      const { jobs } = ctx.world.town;
+      const who = ctx.world.guests.get(actor);
+      const day = !head.run || head.run.phase === "day";
+      if (!who || !day) throw new GameError("Not now");
+      if (a.what === "leave") return jobs.leave(who);
+      const joins = a.what === "join" || a.what === "alone";
+      const did = joins ? jobs.join(who, a.id) : jobs.go(who);
+      if (!did) throw new GameError("Not now");
+      // Whoever is the only one in the city is everybody, and still waits: see `join`.
+      if (a.what === "alone") jobs.go(who, true);
       return;
     }
     if (actor !== ctx.owner) throw new GameError("Only the owner can change this");
@@ -407,6 +448,7 @@ export const game = defineRealtimeGame<
       const { map, code, start, since, home, dice } = e;
       Object.assign(head, { map, code, start, since, home, dice });
     } else if (e.k === "run") head.run = e.run;
+    else if (e.k === "jobs") head.jobs = e.jobs;
     else if (e.k === "rules") head.friendly = e.friendly;
     else if (e.k === "mood") Object.assign(head, { later: e.later, sky: e.sky });
     else if (e.k === "who") {
