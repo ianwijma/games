@@ -105,6 +105,8 @@ const SLOW = 5;
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
 const FURTHEST = 18;
+/** What it costs to be thrown out of a casino. */
+const THROWN_OUT = 8;
 /**
  * Off an elevated station: metres out at once and where they come down at the least, metres per second out and up, and which
  * part it hurts of falling from there.
@@ -1202,6 +1204,7 @@ export class World extends Indoors implements Guest {
     // Somebody sent them elsewhere.
     if (!this.inside) [this.lifting, this.hoist, this.inBed, this.gown] = [null, null, null, null];
     if (hero.down > 0 || hero.z > 0) this.inBed = null;
+    this.keepsOut();
     // Knocked off their stool, or an officer has them.
     if (!this.inside || hero.down > 0 || hero.z > 0 || this.held) this.leaveTable();
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
@@ -1485,6 +1488,12 @@ export class World extends Indoors implements Guest {
     if (!gently) this.hurt(painOf("hit", v));
   }
 
+  protected flies(vx: number, vy: number) {
+    this.knock(vx, vy);
+    this.shake = Math.max(this.shake, 0.5);
+    this.town.flash("shout", this.hero.x, this.hero.y);
+    this.hurt(THROWN_OUT);
+  }
   knock(vx: number, vy: number, most = 14) {
     const v = Math.hypot(vx, vy);
     const keep = Math.min(0.8, most / v);

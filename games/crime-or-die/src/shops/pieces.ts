@@ -73,6 +73,8 @@ export interface Piece extends Rect {
   lock?: Lock;
   /** A pane of a shop window: the wall it is. */
   pane?: Side;
+  /** A rope between two posts, that whoever plays steps over. */
+  rope?: boolean;
 }
 
 /** Metres of one piece of a wall, and how high a counter is. */
@@ -123,7 +125,7 @@ export function piecesOf(unit: Unit, room: Room): Piece[] {
     key: string,
     { a0, a1, b0, b1 }: Rect,
     what: SortName,
-    more: Partial<Pick<Piece, "wall" | "outer" | "less" | "high" | "lock" | "pane">> = {},
+    more: Partial<Pick<Piece, "wall" | "outer" | "less" | "high" | "lock" | "pane" | "rope">> = {},
   ) => {
     // Two walls on the same spot are one.
     if (seen.has(key)) return;
@@ -164,7 +166,8 @@ export function piecesOf(unit: Unit, room: Room): Piece[] {
     const what = TOUGH.has(t.thing) ? "tough" : small || LIGHT.has(t.thing) ? "light" : "stock";
     // Of a table with chairs only the table is in the way.
     const less = t.thing === "cafe" ? 0.5 : 0.06;
-    add(stuffKey(unit, unit, t), t, what, { less, high: t.high });
+    const rope = t.thing === "pitrope";
+    add(stuffKey(unit, unit, t), t, what, { less, high: t.high, rope });
   }
   return out;
 }

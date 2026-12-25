@@ -61,6 +61,12 @@ const SIGNS: Record<Sign, ReactElement> = {
       <circle cx="21" cy="5.500" r="1.800" />
     </>
   ),
+  cough: (
+    <>
+      <path d="M4 20v-3c-1.500-1.500-2-3.300-2-5a7 7 0 0 1 14-.5l1.500 3.500H16v2.500a1.500 1.500 0 0 1-1.500 1.500H12v1z" />
+      <path d="M19 9l3-2M19.500 12H23M19 15l3 2" />
+    </>
+  ),
   wheel: (
     <>
       <circle cx="12" cy="12" r="9" />

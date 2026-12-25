@@ -398,6 +398,8 @@ export class Inside implements Company {
       for (const w of this.pieces) {
         if (w.a0 > a + 1 || w.a1 < a - 1 || w.b0 > b + 1 || w.b1 < b - 1) continue;
         if (w.lock && this.isOpen(w.lock)) continue;
+        // Over a rope they step.
+        if (w.rope) continue;
         const { less } = w;
         [a, b] = outOf(w.a0 + less, w.a1 - less, w.b0 + less, w.b1 - less, a, b, r);
       }
@@ -413,6 +415,27 @@ export class Inside implements Company {
       [a, b] = [q.a - da * 0.55, q.b - db * 0.55];
     }
     return { a, b };
+  }
+
+  /** Those who work here and stopped to look at somebody. */
+  private readonly staring = new Set<Person>();
+  /** Who works close by looks at somebody they do not trust: at 1 the closest, and at 2 everybody around them. 0: no more. */
+  stares(nerves: 0 | 1 | 2, at: Point) {
+    if (nerves === 0 && this.staring.size === 0) return;
+    const far = (p: Person) => Math.hypot(p.a - at.a, p.b - at.b);
+    const all = nerves === 0 ? [] : this.people.filter((p) => p.post && p.down <= 0 && far(p) < 7);
+    const now = new Set(all.sort((p, q) => far(p) - far(q)).slice(0, nerves === 1 ? 1 : 6));
+    for (const p of this.staring) {
+      if (now.has(p)) continue;
+      this.staring.delete(p);
+      if (p.post) p.goal = p.post;
+    }
+    for (const p of now) {
+      const own = far(p) || 1;
+      const { a, b } = p.post as Stand;
+      p.goal = { a, b, da: (at.a - p.a) / own, db: (at.b - p.b) / own };
+      this.staring.add(p);
+    }
   }
 
   /** Somebody who plays sits here, and looks that way. Whoever sat there gets up and looks for something else. */

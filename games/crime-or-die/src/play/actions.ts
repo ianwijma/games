@@ -22,7 +22,7 @@ export type Place = (typeof PLACES)[number];
 /** The picture of an action. */
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
-  | ("crane" | "down" | "trailer" | "wheel" | "play");
+  | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -103,6 +103,12 @@ export function actionsOf(world: World): Action[] {
   if (crane) {
     const says = { label: `Work the ${crane.label}`, short: "Crane" };
     all.push({ place: "machine", sign: "crane", ...says, key: "E", act: () => world.workCrane() });
+  }
+  const { watched } = world;
+  if (watched && (watched.card ?? -1) >= 0) {
+    const says = watched.told ? "They know" : "Cough: tell the table";
+    const own = { label: says, short: watched.told ? "They know" : "Cough", off: watched.told };
+    all.push({ place: "machine", sign: "cough", ...own, key: "E", act: () => world.cough() });
   }
   const game = world.gameHere();
   if (game) {
