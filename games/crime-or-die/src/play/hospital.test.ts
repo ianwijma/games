@@ -4,6 +4,8 @@ import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { type City, defaults, makeCity } from "../map/index";
 import { poseOf } from "../room/mirror";
+import { civicDoor } from "../shops/civic";
+import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import type { Inside } from "../shops/inside";
 import type { Point } from "../shops/layout";
 import { Flow } from "../traffic/flow";
@@ -210,9 +212,63 @@ describe("being patched up", () => {
   });
 });
 
-describe("the building", () => {
+describe.each(HOSPITAL_PLANS.map((p) => p.id))("every hospital: %s", (id) => {
+  /** On the street before the front door of this one. */
+  const outside = () => {
+    const all = start();
+    const { world, hero } = all;
+    const own = world.hospitals.find((u) => u.mall?.civic?.site.id === id);
+    if (!own) throw new Error(`No ${id}`);
+    [hero.x, hero.y] = civicDoor(own);
+    all.run(0.1);
+    return { ...all, own };
+  };
+  /** And inside. */
+  const visit = (health: number) => {
+    const all = outside();
+    const { world, own, run } = all;
+    expect(world.visitMall(own.key)).toBe(true);
+    run(0.3);
+    const [dx, dy] = [-own.uy, own.ux];
+    run(2.2, { toward: Math.atan2(dy, dx), push: 1 });
+    const s = world.inside;
+    if (!s) throw new Error("not in");
+    expect(s.unit.key).toBe(own.key);
+    world.vitals.health = health;
+    return { ...all, s };
+  };
+
+  test("whoever is knocked out before it wakes up in it, and gets outside again", () => {
+    const { world, own, run } = outside();
+    world.hurt(500);
+    run(HOSPITAL + 0.2);
+    expect(world.inside?.unit.key).toBe(own.key);
+    expect(world.whereabouts().shop?.room).toBe("Recovery");
+    expect(world.gown).toBe(true);
+    expect(world.discharge()).toBe(true);
+    run(0.1);
+    expect(world.inside).toBeNull();
+    expect(world.gown).toBe(false);
+  });
+
+  test("every counter sends you to a bed that is free", () => {
+    const desks = visit(FULL).s.room.halls?.care?.desks ?? [];
+    expect(desks.length).toBeGreaterThan(2);
+    const { world, hero, s, run } = visit(30);
+    s.people.length = 0;
+    // The long side that looks at the street of the first long one.
+    const desk = desks.find(({ a0, a1 }) => a1 - a0 > 4);
+    if (!desk) throw new Error("no desk");
+    put(hero, s, { a: (desk.a0 + desk.a1) / 2, b: desk.b0 - 0.6 });
+    run(0.05);
+    expect(world.buy(0)).toBe(true);
+    expect(world.inBed).not.toBeNull();
+    run(PATCH_TIME + 0.2);
+    expect(world.vitals.health).toBe(FULL);
+  });
+
   test("the lift goes to the operating rooms and back", () => {
-    const { world, hero, s, run } = walkIn(FULL);
+    const { world, hero, s, run } = visit(FULL);
     const { cabin } = s.room.halls ?? {};
     if (!cabin) throw new Error("no lift");
     put(hero, s, { a: (cabin.a0 + cabin.a1) / 2, b: (cabin.b0 + cabin.b1) / 2 });

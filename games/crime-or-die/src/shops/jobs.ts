@@ -89,11 +89,26 @@ const CLOTHES = {
   // New Faces (row 317), and somebody who tried to wear their dinner.
   newface: { tops: [GOWN], legs: GOWN, heads: ["bandage"], bare: true },
   pan: { tops: [[214, 120, 60]], legs: DARK as Rgb, heads: ["pan"] },
+  cone: { tops: [[70, 150, 90]], legs: DARK as Rgb, heads: ["cone"] },
+  clown: {
+    tops: [[250, 206, 60]],
+    legs: [214, 44, 48],
+    heads: ["party"],
+    cap: [240, 70, 110],
+    item: "balloons",
+  },
+  director: { tops: [[118, 50, 128]], legs: [84, 36, 94], heads: ["bald"] },
 } as const satisfies Record<string, Clothes>;
 
 export type JobName = keyof typeof CLOTHES | "officer" | "visitor" | "reporter";
 
-const GUESTS: ReadonlySet<JobName> = new Set<JobName>(["visitor", "reporter", "lawyer", "pan"]);
+const GUESTS: ReadonlySet<JobName> = new Set<JobName>([
+  "visitor",
+  "reporter",
+  "lawyer",
+  "pan",
+  "cone",
+]);
 /**
  * Works there, or lies there: they do not run when something bangs, and they get up and go on after a blow.
  */
