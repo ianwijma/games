@@ -120,6 +120,13 @@
   border-top-color: #15101f;
   border-bottom: 0;
 }
+.cod-home[data-below]::after {
+  top: auto;
+  bottom: 100%;
+  border: 7px solid transparent;
+  border-top: 0;
+  border-bottom-color: #15101f;
+}
 .cod-designer .cod-home[aria-pressed="true"] {
   z-index: 1;
   background: #ffc76a;
@@ -173,17 +180,17 @@
   font-weight: 800;
   text-transform: uppercase;
 }
-/* With little height the card lies beside what stands below it. */
-@media (max-height: 520px) {
-  .cod-morning > footer {
-    grid-auto-flow: column;
-    justify-content: center;
-    align-items: center;
-    min-height: 0;
+/* A phone on its side has little height, so the card lies beside the map. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .cod-morning {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 280px;
   }
-  .cod-designer .cod-morning > footer button {
-    width: auto;
-    padding: 0 18px;
+  .cod-morning > header {
+    grid-column: 1 / -1;
+  }
+  .cod-morning > footer {
+    border-top: 0;
+    border-left: 3px solid #5d5a78;
   }
 }
 @media (prefers-reduced-motion: reduce) {

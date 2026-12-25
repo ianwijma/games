@@ -21,8 +21,8 @@ import { dollars } from "./today";
 
 /** Pixels from a safehouse to a finger that still means it, and milliseconds between two pictures. */
 const [FINGER, IDLE] = [44, 100];
-/** Pixels between the names of friends who stand at the same spot, and how close that is. */
-const [LINE, BESIDE] = [21, 50];
+/** Pixels between the names of friends who stand at the same spot, how close that is, and how high a number is. */
+const [LINE, BESIDE, TALL] = [21, 50, 56];
 
 interface Home {
   x: number;
@@ -123,7 +123,12 @@ export function Morning({
       // The number stands above its spot, and friends below theirs. So nobody at a safehouse is hidden.
       homes.forEach(({ x, y }, n) => {
         const pin = pins.current[n];
-        if (pin) put(pin, ...big.toScreen(x, y), " - 100% - 6px");
+        if (!pin) return;
+        const [px, py] = big.toScreen(x, y);
+        // At the top of the map there is no room above it.
+        const below = py < TALL;
+        pin.toggleAttribute("data-below", below);
+        put(pin, px, py, below ? " + 6px" : " - 100% - 6px");
       });
       const taken: [number, number][] = [];
       for (const tag of [...(friends.current?.children ?? [])] as HTMLElement[]) {
