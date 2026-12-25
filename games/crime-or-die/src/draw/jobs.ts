@@ -1,4 +1,5 @@
 /** What a job for the whole group puts in the city: sacks, on the ground and on somebody's back, and where to be. */
+import { CAMERA } from "../play/filming";
 import { APART } from "../play/height";
 import type { JobSight, SPOTS } from "../play/jobs";
 import type { World } from "../play/world";
@@ -68,12 +69,45 @@ const KINDS = {
   goal: { kind: "haul", name: "What you are after", wide: 4.4 },
   door: { kind: "haul", name: "What you are after", wide: 1.1 },
   place: { kind: "hall", name: "This is where it is", wide: 0 },
+  prize: { kind: "haul", name: "One of them", wide: 3 },
   drop: { kind: "drop", name: "Bring it here", wide: 4 },
   loot: { kind: "bag", name: "Some of it", wide: 0 },
 } as const satisfies Record<
   (typeof SPOTS)[number],
   { kind: Mark["kind"]; name: string; wide: number }
 >;
+
+const [REC, IDLE]: readonly Colour[] = [
+  [255, 70, 62],
+  [210, 226, 255],
+];
+/**
+ * What the camera sees, as dots along both sides of it and at its end. Red, and with a lamp on the van, as long as somebody
+ * who counts is in there.
+ */
+function picture(
+  life: Life,
+  { hero, flow, loose }: World,
+  [x, y, dir, on]: NonNullable<JobSight["cone"]>,
+  clock: number,
+) {
+  // Their own page knows better where the van is than the last message.
+  const van = loose.find((c) => Math.hypot(c.x - x, c.y - y) < 8 && c.vehicle.name === "packhorse");
+  const at = van ?? { x, y, dir };
+  if (Math.hypot(at.x - hero.x, at.y - hero.y) > SEEN) return;
+  const o = life.layer(flow, at.x, at.y, 0).at(at.x, at.y, Math.cos(at.dir), Math.sin(at.dir));
+  const colour = (on ? REC : IDLE) as Colour;
+  const dot = (far: number, way: number, half: number) => {
+    const [a, b] = [Math.cos(way) * far, Math.sin(way) * far];
+    o.box([a - half, a + half], [b - half, b + half], [0.05, 0.08], colour, PATTERN.light);
+  };
+  for (let far = 5; far <= CAMERA.far; far += 2.4) {
+    for (const side of [-1, 1]) dot(far, side * CAMERA.wide, 0.13);
+  }
+  for (let way = -CAMERA.wide; way <= CAMERA.wide; way += 0.065) dot(CAMERA.far, way, 0.13);
+  // The lamp on its roof blinks, as every camera does.
+  if (on && clock % 1 < 0.6) o.box([-0.3, 0.3], [-0.3, 0.3], [2.62, 2.8], colour, PATTERN.light);
+}
 
 /** Metres from which it is drawn. */
 const SEEN = 80;
@@ -94,6 +128,7 @@ export function drawJob(life: Life, world: World, clock: number) {
     pile(o, looks, many);
     ring(o, 1.3, clock);
   }
+  if (job.cone) picture(life, world, job.cone, clock);
   for (const [what, x, y] of job.marks) {
     const { wide } = KINDS[what];
     if (wide === 0 || !close(x, y)) continue;

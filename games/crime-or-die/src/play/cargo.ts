@@ -61,6 +61,10 @@ export class Cargo {
   get moves(): boolean {
     return this.carries.size > 0 || this.loads.size > 0;
   }
+  /** And how many. */
+  get got(): number {
+    return [...this.loads.values()].reduce((sum, n) => sum + n, this.carries.size);
+  }
 
   // --- Every look ---
 

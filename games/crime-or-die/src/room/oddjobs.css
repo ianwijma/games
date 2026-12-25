@@ -137,6 +137,11 @@
   border-color: #ffe39a;
   background: #ffd65c;
 }
+/* They have it, and it is not there yet. */
+.cod-job-sacks i[data-got] {
+  border-color: #ffe39a;
+  background: linear-gradient(to top, #cf9a34 50%, transparent 50%);
+}
 .cod-job-sacks i[data-lost] {
   border-color: #6b6280;
   border-style: dashed;
