@@ -53,7 +53,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Jobs for the whole group](jobs.md), part 1 (feedback 210, rows 376 to 382): the app "Odd Jobs", and robbing a cash van that drives 30.                       |
 | Built                      | [Warehouses you can enter](warehouses.md) (feedback 213, row 383): halls with racks, and a big door that opens from inside.                                   |
 | Built                      | Jobs for the whole group, part 2 (feedback 212, rows 384 to 386): Snow Day, a drug warehouse with a van, guards you can sneak past, and a launderette.        |
-| Next                       | Jobs for the whole group, part 3: Swing Shift, a crane and the right container.                                                                               |
+| Built                      | Jobs for the whole group, part 3 (feedback 210, rows 387 to 389): Reality Check, Compact Cars, and three cards every morning.                                 |
+| Next                       | Jobs for the whole group, part 4: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey

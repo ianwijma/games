@@ -9,8 +9,9 @@ Feedback 210 to 213 (P41 to P44): jobs that need the whole group and pay well. T
 | --- | ---------------------------------------------------------------------------------- | ----- |
 | 1   | The app, the pay, and **Slow Money**: rob a cash van that drives 30                | Built |
 | 2   | **Snow Day**: empty a drug warehouse with a van (feedback 212)                     | Built |
-| 3   | **Swing Shift**: find the right container and lift it                              | Next  |
-| 4   | **Ship Happens**: take over a container ship (feedback 211). First boats you steer | Later |
+| 3   | **Reality Check** and **Compact Cars**, and other cards every morning              | Built |
+| 4   | **Swing Shift**: find the right container and lift it                              | Next  |
+| 5   | **Ship Happens**: take over a container ship (feedback 211). First boats you steer | Later |
 
 ## How a job begins
 
@@ -20,6 +21,9 @@ Feedback 210 to 213 (P41 to P44): jobs that need the whole group and pay well. T
 3. **It begins** when everybody is in. Or after 40 seconds with who is in by then, or when one of them presses "Go".
 4. **With two or more** (row 377). Who comes later can still join. Who leaves does not stop it for the others.
 5. **One line at the top** says what to do now, in at most 8 words. Both maps show where.
+
+**Three cards a day** (row 387). In a game with a quota they are other ones every morning, the same for everybody, and at least one
+of them is bigger than quick. Who roams free always has all of them. Without the police there is no Reality Check.
 
 ## Pay
 
@@ -31,11 +35,12 @@ Feedback 210 to 213 (P41 to P44): jobs that need the whole group and pay well. T
 | **How often** (row 379) | Two a day, not twice the same, and the second pays 60%. In free roam the same after 2 minutes |
 | **Then**                | It is cash in your bag. It still has to go to the bank                                        |
 
-| Players on day 1 | Quota   | Slow Money: enough, all | Snow Day: enough, all |
-| ---------------- | ------- | ----------------------- | --------------------- |
-| 2                | $6,250  | $1,600, $2,800          | $2,480, $4,340        |
-| 4                | $8,750  | $2,640, $3,960          | $3,640, $6,160        |
-| 8                | $13,750 | $3,840, $6,240          | $5,280, $9,120        |
+| Enough and all, on day 1 | 2 players, $6,250 | 4 players, $8,750 | 8 players, $13,750 |
+| ------------------------ | ----------------- | ----------------- | ------------------ |
+| Slow Money               | $1,600, $2,800    | $2,640, $3,960    | $3,840, $6,240     |
+| Reality Check            | $1,610, $2,760    | $2,240, $3,840    | $3,640, $6,240     |
+| Compact Cars             | $1,880, $2,820    | $2,500, $4,000    | $3,640, $6,240     |
+| Snow Day                 | $2,480, $4,340    | $3,640, $6,160    | $5,280, $9,120     |
 
 ## Slow Money
 
@@ -77,14 +82,51 @@ machine.
 - **With more than enough the van does not shut** (row 385), and loses a sack in every sharp bend. Going twice is safe, and slow.
 - **It is over** when all sacks are there or lost, or when you brought some and nobody was at the hall for 25 seconds.
 
+## Reality Check
+
+45% of the quota, 5 to 6 minutes (row 388). A TV station has no money for special effects. It has you.
+
+| Who                | What they do                                                                                             |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| **The star**       | Whoever asked first. Makes trouble, on foot or in a car. From 4 players on the first two are both a star |
+| **The camera van** | A blue Packhorse, parked close by. The camera is bolted to the front: 42 metres far, 30 degrees each way |
+| **The rest**       | Drive in front, block the police, or fetch the star when it goes wrong                                   |
+
+- **It counts** when the star is in the picture and somebody else drives the van. Dots on the ground show what the camera sees.
+  They are red when the star is in there. It does not see through walls. Two stars in the picture count double.
+- **More police is a better show.** At three lights a second counts five times as much as with none. In a fast car a quarter more.
+- **The tape is full** after 12 scenes, or after three and a half minutes with the star on it. It stands still while there is
+  nobody to see.
+- **Then it goes to a video shop,** the closest one that is at least 300 metres away, with all the police behind you. Enough
+  scenes? Then you can bring it sooner.
+- **The van burns?** Then the tape burns too.
+
+## Compact Cars
+
+45% of the quota, 5 to 7 minutes (row 389). The gang next door parked its best cars in a row, before a warehouse in the harbour.
+
+| Step      | What you do                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------------- |
+| **Steal** | Any of the purple cars. The gang stands beside them with their backs to it, and knows of nothing         |
+| **Wake**  | A car that leaves the lot wakes all of them. With every car one more comes out of the hall               |
+| **Press** | Drive it on to the mat of the press on your map, and sell it. It has to be a cube: a chop shop is no use |
+| **Again** | Come back for the next one. Two cars at once need two drivers                                            |
+
+- **The gang does not call the police.** But the noise can be heard by others as always.
+- **A car that burns or sinks is lost.** Dents are fine, it becomes a cube anyway.
+- **Whoever sells it gets the scrap price on top,** as for every other wreck.
+- **It is over** when all cars are cubes or lost, or when you pressed some and nobody was at the lot for 25 seconds.
+
 ## The same in every job
 
-| Players | Cash van: sacks, enough, guards | Warehouse: sacks, enough, guards |
-| ------- | ------------------------------- | -------------------------------- |
-| 2       | 7, 4, 2                         | 14, 8, 6                         |
-| 3       | 8, 5, 3                         | 18, 11, 8                        |
-| 4       | 9, 6, 4                         | 22, 13, 10                       |
-| 8       | 13, 8, 5                        | 38, 22, 15                       |
+| Players | Slow Money: sacks, enough, guards | Snow Day: sacks, enough, guards | Compact Cars: cars, enough, gang at first |
+| ------- | --------------------------------- | ------------------------------- | ----------------------------------------- |
+| 2       | 7, 4, 2                           | 14, 8, 6                        | 6, 4, 2                                   |
+| 3       | 8, 5, 3                           | 18, 11, 8                       | 7, 4, 3                                   |
+| 4       | 9, 6, 4                           | 22, 13, 10                      | 8, 5, 3                                   |
+| 8       | 13, 8, 5                          | 38, 22, 15                      | 12, 7, 5                                  |
+
+Reality Check is 12 scenes for everybody, and 7 are enough.
 
 - **With a sack on your back** you walk, and you cannot fight (row 381). When you go down it falls, and somebody else can take it.
 - **Five sacks fit in a car,** and all of them in a van, a lorry or a bus.
@@ -100,7 +142,7 @@ machine.
 
 ## Not there yet
 
-- **Three cards every morning,** from a longer list. There are two jobs now, and both are always there.
+- **The van of the other channel,** from 5 players on, that films your star too.
 - **Less pay with heat** at the drop-off. The research says 10% less for each light. Now it makes no difference.
 - **More guards on a harder world.** Row 53 says that the difficulty only changes the quota.
 - **The boss of the warehouse,** who comes in a long car when it takes too long, and the white cloud out of a sack with a hole.
@@ -111,6 +153,7 @@ machine.
 
 - `play/jobs.ts` has everything that is the same for every job: the crew, the pay, the clock. A job is a class that says it is
   `Running`, as `play/cashvan.ts` and `play/snowday.ts` do, and a card in `JOBS` with its texts.
+- `play/stage.ts` has where a job begins and ends: a car that waits on the place of a parked one, and the closest shop of a kind.
 - `play/cargo.ts` has everything about sacks: carrying, loading, falling, lying there, bringing. Also `Hold`, for a door that takes
   time and hands.
 - `play/guards.ts` has a guard who shoots. It is somebody of the street with a uniform, so nothing new goes over the wire. A group

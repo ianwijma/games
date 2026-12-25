@@ -5,24 +5,33 @@
  * docs/crime-or-die/jobs.md. No screen.
  */
 import { HANDS_OFF, type Steering } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
+import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { roomOf } from "../shops/floors";
-import { doorOf, type Rect } from "../shops/layout";
+import type { Rect } from "../shops/layout";
 import { frontKey, stuffKey } from "../shops/pieces";
-import { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
+import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { beforeGate, type Depot, warehousesOf } from "../shops/warehouse";
 import { between, Cargo, type Haul, Hold, isFree, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
-import { type Does, type JobSight, type JobStep, type Jobs, type Running, TICK } from "./jobs";
+import {
+  type Does,
+  type JobSight,
+  type JobStep,
+  type Jobs,
+  NO_SIGHT,
+  type Running,
+  TICK,
+} from "./jobs";
 import { Rivals } from "./rivals";
+import { beforeDealer, beforeShop, leastOf, parks, parksNear } from "./stage";
 import type { Guest, Loose, Town } from "./town";
 
 /** Metres to the hall from the crew at least, and how many of the closest ones it can be. */
 const [FAR_HALL, CHOICE] = [280, 5] as const;
-/** Metres from somebody in the crew that the van waits, at least and at most. */
-const [CLOSE_VAN, FAR_VAN] = [90, 330] as const;
-/** Metres from the hall to the launderette at least, and how far it looks for one. */
-const [FAR_WASH, LOOKS] = [260, [600, 1200, 2400]] as const;
+/** The colour of the bakery. */
+const PINK: Rgb = [232, 112, 156];
+/** Metres from the hall to the launderette at least. */
+const FAR_WASH = 260;
 /** Metres round the launderette that count as there. */
 const WASH = 7;
 /** Seconds to open the big door, and metres from its chain. */
@@ -87,13 +96,10 @@ export class SnowDay implements Running, Haul {
     const [x, y] = onMapOf(this.hall, a, b);
     return { x, y };
   };
-  private get least() {
-    const crew = this.jobs.members.map((g) => g.hero);
-    return (s: Spot) => Math.min(...crew.map((h) => between(h, s)));
-  }
   /** One of the closest halls that nobody broke into yet. */
   private picks(): Unit {
-    const { town, least } = this;
+    const { town } = this;
+    const least = leastOf(this.jobs);
     const all = warehousesOf(town.flow.city).map((u) => {
       const [x, y] = beforeGate(u, 5);
       return { u, far: least({ x, y }) };
@@ -133,58 +139,22 @@ export class SnowDay implements Running, Haul {
     lay(near, enough);
     lay(far, total - enough);
   }
-  /** The van of a bakery, on the place of a parked car. */
+  /** The van of a bakery, on the place of a parked car. When nothing is parked anywhere, before the hall. */
   private parks(): Loose {
-    const { town, jobs, least } = this;
-    const { stands } = town;
-    const [me] = jobs.members;
-    const vehicle = vehicleOf("breadbox");
-    const make = (x: number, y: number, dir: number) => {
-      const car = town.free(vehicle, [232, 112, 156], jobs.dice(), x, y, dir);
-      return Object.assign(car, { driven: false, aboard: [] });
-    };
-    const { x = 0, y = 0 } = me?.hero ?? {};
-    for (let k = 0; k < 40; k++) {
-      const [way, far] = [jobs.dice() * Math.PI * 2, CLOSE_VAN + jobs.dice() * 180];
-      const from = { x: x + Math.cos(way) * far, y: y + Math.sin(way) * far };
-      const spot = stands
-        .kerbsNear(from.x, from.y)
-        .find(
-          (o) =>
-            o.what === "car" &&
-            Math.abs(o.h) < 0.3 &&
-            !stands.taken.has(o.key) &&
-            least(o) > CLOSE_VAN * 0.7 &&
-            least(o) < FAR_VAN,
-        );
-      if (!spot) continue;
-      stands.clearWay(spot, 4, 4);
-      return make(spot.x, spot.y, Math.atan2(spot.dy, spot.dx));
-    }
-    const at = this.at((this.depot.gate.a0 + this.depot.gate.a1) / 2, -12);
-    return make(at.x, at.y, Math.atan2(this.hall.uy, this.hall.ux));
+    const { town, jobs, hall, depot } = this;
+    const van = [vehicleOf("breadbox"), PINK] as const;
+    const at = this.at((depot.gate.a0 + depot.gate.a1) / 2, -12);
+    return (
+      parksNear(town, jobs, van) ??
+      parks(town, { ...at, dx: hall.ux, dy: hall.uy }, van, jobs.dice())
+    );
   }
   /** The closest launderette that is a bit of a drive away. When there is none, a chop shop takes it. */
   private washes(): Haul["drop"] {
-    const { town } = this;
-    const { finder, city } = town.flow;
-    const { x, y } = this.hall;
-    for (const reach of LOOKS) {
-      let [best, least] = [null as Spot | null, Number.POSITIVE_INFINITY];
-      for (const h of finder.housesIn(x - reach, y - reach, x + reach, y + reach)) {
-        for (const u of unitsOf(city, h)) {
-          if (u.kind.id !== "laundry" || u.face !== "front") continue;
-          const [px, py] = onMapOf(u, doorOf(u.kind, u.wide, u.seed).door, -4.5);
-          const far = between({ x: px, y: py }, this.hall);
-          if (far > FAR_WASH && far < least) [best, least] = [{ x: px, y: py }, far];
-        }
-      }
-      if (best) return { ...best, wide: WASH };
-    }
-    const [pad] = town.dealers.all
-      .filter((p) => p.what === "chop")
-      .sort((a, b) => between(a, this.hall) - between(b, this.hall));
-    return pad ? { x: pad.x, y: pad.y, wide: WASH } : null;
+    const { town, hall } = this;
+    const at =
+      beforeShop(town, hall, "laundry", FAR_WASH) ?? beforeDealer(town, hall, "chop", FAR_WASH);
+    return at && { ...at, wide: WASH };
   }
   /** Two outside, and the others in there, between the racks. Nobody knows of anything yet. */
   private stand(many: number) {
@@ -256,6 +226,9 @@ export class SnowDay implements Running, Haul {
   }
   get lost(): number {
     return this.cargo.lost;
+  }
+  get got(): number {
+    return this.cargo.got;
   }
   get done(): boolean {
     return this.brought + this.lost >= this.total || this.empty > EMPTY;
@@ -368,6 +341,7 @@ export class SnowDay implements Running, Haul {
     if (isShut && between(who.hero, this.front) < ROUND) marks.push(["door", hook.x, hook.y]);
     const near = between(who.hero, this.front) < ROUND;
     return {
+      ...NO_SIGHT,
       ...cargo.sight(who),
       marks: marks.slice(0, 12),
       piles: near ? piles.flatMap((p) => (p.n > 0 ? [[p.x, p.y, p.n] as const] : [])) : [],

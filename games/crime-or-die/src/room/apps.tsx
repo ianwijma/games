@@ -3,7 +3,7 @@ import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useEffect } from "react";
 import { APP_ICONS, type App } from "../designer/phone";
-import { NO_JOBS } from "../play/jobs";
+import { cardsOf, NO_JOBS } from "../play/jobs";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
 import type { useUnread } from "./news";
@@ -157,6 +157,7 @@ export function roomApps(
   const { chat, view, me, players, handle } = props;
   const head = view.game?.game ?? null;
   const [run, jobs] = [head?.run ?? null, head?.jobs ?? NO_JOBS];
+  const cards = cardsOf(head?.code ?? "", run?.day ?? null, head?.police !== "off");
   const name = (id: string) => (id === me ? "You" : (head?.players[id]?.name ?? "Somebody"));
   const here = (view.game?.seats ?? []).filter(
     (id) => players.find((p) => p.id === id)?.connected !== false,
@@ -178,7 +179,7 @@ export function roomApps(
       ...{ id: "jobs", name: "Odd Jobs", colour: "#ffd65c", icon: APP_ICONS.jobs },
       // Somebody wants to do one, and waits for a friend.
       news: jobs.now?.phase === "asks" && me !== null && !jobs.now.crew.includes(me) ? 1 : 0,
-      screen: () => <OddJobs jobs={jobs} run={run} me={me} here={here} name={name} wants={wants} />,
+      screen: () => <OddJobs {...{ jobs, cards, run, me, here, name, wants }} />,
     },
     {
       ...{ id: "team", name: "Team", colour: "#6fbf52", icon: APP_ICONS.team },
