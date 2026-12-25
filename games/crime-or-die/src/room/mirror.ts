@@ -9,6 +9,7 @@ import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
+import type { Strength } from "../play/law";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
@@ -1365,10 +1366,10 @@ export class Mirror extends Town {
   override yields() {
     this.send(["yield"]);
   }
-  /** Whether this world has police. The page says so: here nobody thinks about them. */
-  lawful = false;
-  override policed(): boolean {
-    return this.lawful;
+  /** How strong the police of this world are. The page says so: here nobody thinks about them. */
+  strength: Strength = "off";
+  override forces(): Strength {
+    return this.strength;
   }
   override suspects(_who: Guest, heat: number) {
     this.send(["wanted", heat]);

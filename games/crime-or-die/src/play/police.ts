@@ -571,7 +571,9 @@ export class Police {
   private holds(file: File) {
     const { who, heat } = file;
     const { hero } = who;
-    if (heat === 0 || who.away || who.gone || who.helpless || who.law?.cuffs) {
+    // From heat 3 on they only shoot (feedback 197).
+    const calm = heat === 0 || heat >= WAR;
+    if (calm || who.away || who.gone || who.helpless || who.law?.cuffs) {
       file.grip = 0;
       return;
     }

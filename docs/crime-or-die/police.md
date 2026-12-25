@@ -65,7 +65,8 @@ These need nobody to see them, because the police notice it themselves:
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | They shoot       | Within 10 m, so you see who does it. The first shot of every officer goes past. Out of a car they shoot too, and hit less  |
 | They miss a lot  | About 3 in 10 hit who stands still close by, 1 in 10 who runs. No more than 2 shoot at you at the same time. A hit costs 7 |
-| Who gives up     | Stand still close to them, lie on the ground, or stop the car: then they do not shoot, but arrest you                      |
+| No arrest        | They hold on to nobody any more, also not who stands still or lies there (row 347). They shoot from about 5 m away         |
+| In a car         | A shot costs the car. When it stands still, one from within 6 m also hits whoever sits in it (row 348)                     |
 | They ram         | One car at a time, into the tail, so you spin. Then they leave you alone for 6 seconds                                     |
 | Closed bridge    | The one ahead of you: cars across the road with spikes in front. A red sign shows it on both maps. All others stay open    |
 | Breaking through | A truck pushes the cars aside, on flat tyres. A motorbike fits past them on the pavement. Two of them come after you       |
@@ -116,6 +117,8 @@ can do about it. The first time it says so by itself. After you lost them the ri
 
 ## The arrest
 
+Only at heat 1 and 2 (row 347).
+
 | Point         | How                                                                                                           |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
 | On foot       | An officer holds on to you for 1.5 seconds. A bar on the screen fills up, and much slower while you run       |
@@ -125,6 +128,7 @@ can do about it. The first time it says so by itself. After you lost them the ri
 | Freed         | The officers need 4 seconds to come to their senses. You have heat 1                                          |
 | What it costs | All cash on you, when you arrive at the station. Guns stay (row 135)                                          |
 | Afterwards    | In a cell in an orange suit, with heat 0. Walk out, or press "Go outside" (row 321)                           |
+| In the suit   | Only your fists, until you are outside (row 349)                                                              |
 
 ## In a station (row 322)
 
@@ -133,7 +137,8 @@ can do about it. The first time it says so by itself. After you lost them the ri
 - They catch you like on the street, but there is no drive: you are at the station already.
 - Whoever gets out has two officers after them who come out by the same door.
 - With heat from outside they come after you as well. Whoever does nothing and has no heat can walk around.
-- Nobody shoots in there, also not at heat 3.
+- From heat 3 on they shoot in there too, by the same numbers as on the street, and arrest nobody (row 347).
+- Whoever is shot there stays down for five minutes. After a punch they get up again (row 350).
 
 ## The setting (row 323)
 

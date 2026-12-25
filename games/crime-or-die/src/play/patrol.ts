@@ -422,18 +422,16 @@ export class Patrol {
     else [w.v, w.dx, w.dy] = [0, Math.cos(post.dir), Math.sin(post.dir)];
   }
   /**
-   * At heat 3 they shoot. True while they stand there with a gun in their hands. Whoever lies on the ground, sits in a car
-   * that stands still or is close enough to hold on to gets arrested instead.
+   * At heat 3 they shoot, and arrest nobody any more: not who stands still, lies on the ground or stops the car (feedback
+   * 197). True while they stand there with a gun in their hands.
    */
   private shoots(o: Officer, w: Walker, file: File): boolean {
     const { police } = this;
     const { who } = file;
-    const theirs = carOf(who.hero);
-    const at = theirs ?? who.hero;
+    const at = carOf(who.hero) ?? who.hero;
     const far = between(w, at);
-    const gives = theirs ? speedOf(theirs) < CREEPS : who.hero.down > 0 || far < GUN.near;
     const free = file.heat >= WAR && file.seen && !who.away && !who.gone && !who.helpless;
-    const able = free && !gives && far <= GUN.far && police.clear(w, at);
+    const able = free && far <= GUN.far && police.clear(w, at);
     // Not all of them at once: the others go on after them.
     if (!able || !police.gunsOn(file, w)) {
       o.aims = 0;
@@ -499,8 +497,10 @@ export class Patrol {
     const goal = away ? file.last : hero;
     const theirs = away ? null : carOf(hero);
     const far = between(w, goal);
+    // Who shoots does not have to be any closer, but has to see them.
+    const aims = file.heat >= WAR && !away && far < GUN.keeps && police.clear(w, goal);
     const close = theirs ? inBox(theirs, w.x, w.y, 0.75) : far < (away ? 2.4 : ARM * 0.68);
-    if (close) {
+    if (close || aims) {
       w.v = 0;
       if (far > 0.1) [w.dx, w.dy] = [(goal.x - w.x) / far, (goal.y - w.y) / far];
       this.breathes(o);

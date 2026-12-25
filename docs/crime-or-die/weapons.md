@@ -131,7 +131,8 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
   a weapon, or hold it, point with the mouse and let go.
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.
-- **The camera looks ahead** while you aim, so you see what you hit.
+- **The picture stays on you** while you aim, and is up to 30% further away, so you see more on every side. Two seconds after the
+  last time it goes back to the zoom you had (row 351).
 
 ## Fire and rockets, as built
 
@@ -249,7 +250,7 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 - **Your own car** and who sits in it are never hit. A rocket goes as fast as your car on top of its own speed.
 - **A tap** shoots at who is closest, on every side of the car.
 - **The driver** cannot shoot with the handbrake on (row 151). On a desktop they aim with the mouse button down.
-- **The camera** looks a bit to where you shoot, but the car always stays on the screen.
+- **The camera** looks at the road, and does not move to where you shoot (row 351).
 
 ## Friendly fire, as built
 

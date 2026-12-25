@@ -126,9 +126,14 @@ export class Grid {
 
   /**
    * The shortest way over free floor for somebody a metre wide, as spots between two cells. `null` when
-   * there is none.
+   * there is none. It begins and ends beside who goes and where to, as close as there is room. `clear`: whether nothing
+   * stands between two spots, or that could be on the other side of a wall.
    */
-  path(from: Point, to: Point): Point[] | null {
+  path(
+    from: Point,
+    to: Point,
+    clear: (p: Point, q: Point) => boolean = () => true,
+  ): Point[] | null {
     const { cols, rows } = this;
     const node = (p: Point): [number, number] => [
       Math.max(1, Math.min(cols - 1, Math.round((p.a - this.a0) / CELL))),
@@ -139,8 +144,12 @@ export class Grid {
       this.at(i, j - 1) !== SOLID &&
       this.at(i - 1, j) !== SOLID &&
       this.at(i, j) !== SOLID;
-    const [si, sj] = this.closest(node(from), open);
-    const [ti, tj] = this.closest(node(to), open);
+    const spot = (i: number, j: number) => ({ a: this.a0 + i * CELL, b: this.b0 + j * CELL });
+    const beside = (p: Point) =>
+      this.closest(node(p), (i, j) => open(i, j) && clear(p, spot(i, j)));
+    const [si, sj] = beside(from);
+    const [ti, tj] = beside(to);
+    if (!clear(from, spot(si, sj)) || !clear(to, spot(ti, tj))) return null;
     const width = cols + 1;
     const came = new Int32Array(width * (rows + 1)).fill(-1);
     const start = sj * width + si;

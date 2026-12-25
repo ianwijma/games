@@ -593,8 +593,12 @@ export function drawInside(
     const pose = { x, y, dx, dy, z: 0.05, steps: p.steps, pace: p.v, state, clock } as const;
     const doll = dolls?.of(p);
     // Stars for who gets up again soon.
-    if (doll) drawDoll(s, p.look, doll, false, doll.asleep && p.down <= 5 ? clock : null);
-    else drawPerson(s, p.look, { ...pose, out: p.down > 5, flinch: mess?.flinching(p) ?? 0 });
+    if (doll) drawDoll(s, p.look, doll, false, doll.asleep && !p.hurt ? clock : null);
+    else {
+      // An officer who shoots (feedback 197).
+      const gun = p.duty && p.duty.aims > 0 && p.down <= 0 ? { tool: "pistol" as const } : {};
+      drawPerson(s, p.look, { ...pose, ...gun, out: p.hurt, flinch: mess?.flinching(p) ?? 0 });
+    }
     if (p.burns > 0) flames(s.at(x, y, 1, 0), 0.3, 0.7, clock);
   }
 }
