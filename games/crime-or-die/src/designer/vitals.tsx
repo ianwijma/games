@@ -24,10 +24,12 @@ export interface Vitals {
   gown: World["gown"];
   /** An officer has them, and it is not an ambulance that they wait for. */
   arrested: boolean;
+  /** How often they woke up in a hospital or a cell. */
+  woke: number;
 }
 
 export function vitalsOf(world: World): Vitals {
-  const { vitals, hero, lost, tending, inBed, gown, arrested } = world;
+  const { vitals, hero, lost, tending, inBed, gown, arrested, woke } = world;
   const { health, armour, condition, left, blows } = vitals;
   const helper =
     condition === "down"
@@ -46,6 +48,7 @@ export function vitalsOf(world: World): Vitals {
     },
     gown,
     arrested,
+    woke,
   };
 }
 
@@ -93,6 +96,17 @@ export function Hurt({ v }: { v: Vitals }) {
       {s.flash > 0 && <div className="cod-hurt" key={s.flash} aria-hidden="true" />}
     </>
   );
+}
+
+/** Seconds before they wake up that their eyes close. */
+const CLOSES = 1;
+/** It gets black while they are brought away, and light again where they wake up (feedback 189). */
+export function Eyes({ v }: { v: Vitals }) {
+  if (v.condition === "gone") {
+    return <div className="cod-eyes" data-shut={v.left < CLOSES || undefined} aria-hidden="true" />;
+  }
+  // Every time is another one, so it begins again.
+  return v.woke > 0 && <div className="cod-eyes" data-opens key={v.woke} aria-hidden="true" />;
 }
 
 /** What they see in a bed of a hospital: they woke up there, or they are patched up. */

@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF } from "../drive/car";
-import { type City, defaults, makeCity, titleOf } from "../map/index";
+import { type City, defaults, makeCity, onMap, titleOf } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { Guide } from "./guide";
 import type { Friend } from "./health";
@@ -53,15 +53,26 @@ function start() {
       for (const s of own) {
         for (const [n, f] of s.floors.entries()) {
           if (f.kind !== "platform") continue;
-          const free = walk.onPlatform(s, n, s.x, s.y);
-          [hero.x, hero.y] = [free.x, free.y];
-          travels.now = { kind: "station", island, stop, walk, at: free.at };
-          if (right()) return true;
+          // A platform between two tracks has another direction on every side.
+          for (const b of [f.b[0] + 0.8, f.b[1] - 0.8]) {
+            const free = walk.onPlatform(s, n, ...onMap(s, 0, b));
+            [hero.x, hero.y] = [free.x, free.y];
+            travels.now = { kind: "station", island, stop, walk, at: free.at };
+            if (right()) return true;
+          }
         }
       }
       return false;
     }
     const s = stops[stop] as (typeof stops)[0];
+    if (line?.system === "tram") {
+      // On the platform, and on no other one.
+      const { step } = transit;
+      const towards = "towards" in step ? step.towards : "";
+      const spot = travels.tramSpot(island, stop, titleOf(line), towards, now);
+      if (spot) Object.assign(hero, spot);
+      return spot !== null && right();
+    }
     const sides = kerbs.filter((k) => k.stop === stop && k.system === line?.system);
     const all = [
       ...sides.map((k) => ({ x: k.x - k.dy * 1.6, y: k.y + k.dx * 1.6 })),
@@ -86,6 +97,9 @@ function start() {
         const { goal } = guide;
         if (travels.now?.kind === "station") travels.now = null;
         if (goal) Object.assign(hero, { x: goal.x, y: goal.y });
+      } else if (step.do === "platform") {
+        if (!toStop(step.ride)) wrong++;
+        if (wrong > 5) throw new Error(`No platform at ${step.ride.from.name}`);
       } else if (step.do === "wait") {
         if (!toStop(step.ride)) wrong++;
         if (wrong > 5) throw new Error(`No way on at ${step.ride.from.name}`);

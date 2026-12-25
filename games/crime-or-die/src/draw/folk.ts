@@ -34,6 +34,8 @@ export interface Pose {
     | "climb"
     // At work: both hands on something, arms crossed, hands on the back, at a desk, and flat in a bed.
     | "busy"
+    // Before a toilet, with both hands where you would expect them.
+    | "relief"
     | "cross"
     | "cuffs"
     | "desk"
@@ -89,6 +91,22 @@ function dog(s: Solids, a: number, b: number, k: number, steps: number) {
   s.box([a - 0.3, a + 0.25], [b - 0.13, b + 0.13], [0.2, 0.48], c);
   s.box([a + 0.2 + hop, a + 0.45 + hop], [b - 0.1, b + 0.1], [0.34, 0.6], c);
   s.box([a - 0.48, a - 0.3], [b - 0.03 + hop, b + 0.03 + hop], [0.42, 0.52], c);
+}
+
+/** A dog that got loose, with its leash behind it. The spot and the direction are set already. */
+export function drawStray(o: Solids, sort: number, steps: number) {
+  dog(o, 0, 0, sort, steps);
+  const c = DOGS[sort % DOGS.length] as Colour;
+  // It gallops: the front legs and the back legs in turns.
+  const leap = Math.sin(steps * 2.6 + sort);
+  for (const b of [-0.09, 0.09]) {
+    for (const a of [0.18 + leap * 0.16, -0.22 - leap * 0.16]) {
+      o.box([a - 0.04, a + 0.04], [b - 0.04, b + 0.04], [0, 0.24], dark(c, 0.8));
+    }
+  }
+  const drag = Math.sin(steps * 1.3 + sort) * 0.18;
+  o.beam([0.18, 0, 0.5], [-0.55, drag * 0.5, 0.1], 0.035, BLACK as Colour);
+  o.beam([-0.55, drag * 0.5, 0.05], [-1.15, drag, 0.05], 0.035, BLACK as Colour);
 }
 
 /** Draws one person. The spot and the direction come from the pose. */
@@ -280,18 +298,29 @@ function onTable(o: Solids, l: Look, much: "cloth" | "spot" | "open", clock: num
 }
 
 /** What the arms of somebody at work do. */
-function workingArms(o: Solids, l: Look, state: "busy" | "cross" | "cuffs", clock: number) {
+function workingArms(
+  o: Solids,
+  l: Look,
+  state: "busy" | "cross" | "cuffs" | "relief",
+  clock: number,
+) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
   const t = clock * 5 + l.dice * 9;
+  /** Where a hand is, for the one side or the other. */
+  const hands: Record<typeof state, (side: number) => [number, number, number]> = {
+    busy: (side) => [
+      0.44 + Math.sin(t + side) * 0.05,
+      side * 0.17 + Math.cos(t * 0.7) * 0.05,
+      1.02,
+    ],
+    cross: (side) => [0.24, -side * 0.2, 1.12 + side * 0.05],
+    cuffs: (side) => [-0.27, side * 0.07, 0.9],
+    relief: (side) => [0.2, side * 0.07, 0.84],
+  };
   for (const side of [1, -1]) {
     const shoulder: [number, number, number] = [0, side * w * 0.95, 1.26];
-    const hand: [number, number, number] =
-      state === "busy"
-        ? [0.44 + Math.sin(t + side) * 0.05, side * 0.17 + Math.cos(t * 0.7) * 0.05, 1.02]
-        : state === "cross"
-          ? [0.24, -side * 0.2, 1.12 + side * 0.05]
-          : [-0.27, side * 0.07, 0.9];
+    const hand = hands[state](side);
     o.beam(shoulder, hand, 0.16, sleeve);
     const [a, b, z] = hand;
     o.box([a - 0.08, a + 0.08], [b - 0.08, b + 0.08], [z - 0.06, z + 0.09], skin);
@@ -483,7 +512,12 @@ export function figure(
     const blow = p.blow ?? { part: 1, side: 1 as const };
     // A knife is always in the same hand.
     boxer(o, l, tool === "knife" ? { ...blow, side: 1 } : blow, tool === "knife");
-  } else if (p.state === "busy" || p.state === "cross" || p.state === "cuffs") {
+  } else if (
+    p.state === "busy" ||
+    p.state === "cross" ||
+    p.state === "cuffs" ||
+    p.state === "relief"
+  ) {
     workingArms(o, l, p.state, p.clock);
   } else if (!p.plain) {
     const arm = p.state === "hands" ? null : swing * (run ? 0.3 : 0.17);

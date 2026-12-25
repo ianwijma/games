@@ -230,3 +230,36 @@ All of this is about playing with a keyboard and a mouse.
 | 164 | done  | A police station is open everywhere already, with its full interior, and police in it who do police work. For now they do nothing back to you                                               |
 | 165 | done  | First in-depth research into both, before anything is built: how a hospital and a police station are laid out, and everything that is in them                                               |
 | 166 | done  | The police must not be very accurate when they shoot, or it soon becomes impossible                                                                                                         |
+
+## 2026-12-25, playing PR 66 to 80 on an iPhone, also with a partner
+
+P1 to P26 is how the playtest thread counts them.
+
+| #   | State | Feedback                                                                                                                                                                   |
+| --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 167 | done  | P1. At a tram stop you see the departures and "Get on" from the pavement across the road too. You have to be on the platform                                               |
+| 168 | done  | P2. The board there shows both platforms. It has to be only the one you stand on                                                                                           |
+| 169 | done  | P14. The same on the platform of the elevated train: on the left only what stops on the left, on the right only what stops on the right                                    |
+| 170 | done  | P3. Whoever is knocked out earns nothing from explosions that still follow                                                                                                 |
+| 171 | done  | P4. Somebody you knock out with your fists twice in a row needs an ambulance to get up                                                                                     |
+| 172 | done  | P5. Dogs disappear when you attack whoever walks them. They have to get loose and run away                                                                                 |
+| 173 | done  | P6. The blind man must not know where you are. After a knock-down he may get up, but then he runs straight on, swinging his cane                                           |
+| 174 | done  | P7. People in the toilets only stand there. You have to see them pee, and see it hit the toilet                                                                            |
+| 175 | done  | P8. For every game on the site: while you play, the screen of a phone must not lock                                                                                        |
+| 176 | open  | P9. Things you throw: hold the button to aim where it lands, let go to throw. Not at once                                                                                  |
+| 177 | open  | P10. A gun on a phone sometimes does not fire while you hold the button, mostly after a few quick taps                                                                     |
+| 178 | open  | P11. How much ammunition you can carry is a setting in the lobby: low, normal (as now), high (double) and unlimited, where only money limits you                           |
+| 179 | open  | P12. Buses drive straight through cars, sometimes a whole row of them                                                                                                      |
+| 180 | open  | P13. Trams drive through other trams that stand still                                                                                                                      |
+| 181 | open  | P15. You can jump off the elevated tracks. You fall down as a ragdoll and it hurts when you land                                                                           |
+| 182 | open  | P16. You take the money of a mate without wanting to. It must only happen when you choose it                                                                               |
+| 183 | open  | P17. The weapon wheel becomes an action wheel: hold it, and pick what you can do here. Some choices open a second wheel. Weapons is always there, always in the same place |
+| 184 | open  | P18. Cash lies on the ground as a duffel bag, also when you die. It stays until somebody picks it up, so you have to go back for it                                        |
+| 185 | open  | P19. Everybody sees the duffel bags on the maps                                                                                                                            |
+| 186 | open  | P20. Maybe: the button of the wheel shows another icon, by what you can do where you are                                                                                   |
+| 187 | open  | P22. You can drive through the front of a shop, a hospital, and buildings in general                                                                                       |
+| 188 | open  | P23. Most of what is inside such a building can be destroyed                                                                                                               |
+| 189 | done  | P24. When you wake up in a hospital or a cell, it begins very close to you and black, and then slowly goes to the usual height                                             |
+| 190 | done  | P25. Getting in or out of a car sets your zoom back to the usual one, for driving and for walking                                                                          |
+| 191 | done  | P26. The lights of your heat look like a police siren: all that are on have one colour, and change together between two colours                                            |
+| 192 | done  | P21. Happy with the hospital and the police stations                                                                                                                       |

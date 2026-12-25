@@ -90,6 +90,8 @@ const OFF_KERB = new Set<State>(["fly", "lie", "flee", "back", "work", "fight"])
 const BUSY = new Set<State>(["work", "call"]);
 /** Metres per second somebody comes after you, and metres from where they give up. */
 const [CHASES, LOSES] = [3.7, 17];
+/** Metres per second somebody blind runs who has no idea where to. */
+const BLINDLY = 3.4;
 
 export interface Zebra {
   /** From one kerb straight to the other. */
@@ -135,6 +137,8 @@ export class Walker implements Mover {
   /** How many blows they took, up to 100, and when the last one was. `dazed`: one landed just now. */
   bruises = 0;
   struck = Number.NEGATIVE_INFINITY;
+  /** When fists knocked them out the last time: a second time in a row is worse. */
+  floored = Number.NEGATIVE_INFINITY;
   dazed = false;
   /** Who hurt them, for as long as they care, and seconds before they let it be. */
   foe: Foe | null = null;
@@ -815,6 +819,8 @@ export class People {
 
   /** One of them hits back. Whoever keeps the town knows what that does. */
   onBlow: ((w: Walker, foe: Foe) => void) | null = null;
+  /** Somebody gets hurt, however little. `vx, vy`: which way it came. */
+  onHurt: ((w: Walker, vx: number, vy: number) => void) | null = null;
   /** Keeps somebody who walks across the street out of walls and cars. */
   keepOut: ((w: Walker) => void) | null = null;
 
@@ -830,7 +836,38 @@ export class People {
     }
     if (temper === "stares") Object.assign(w, { state: "stand", v: 0, left: 3 + w.look.dice * 3 });
     else Object.assign(w, { state: "fight", rage: 9 + w.look.dice * 6, rests: 0.3 });
+    // Somebody blind has no idea where that came from (feedback 173).
+    if (temper === "fights" && toolOf(w.look) === "cane") this.anyWay(w);
     return true;
+  }
+  private anyWay(w: Walker) {
+    const turn = this.rng.next() * Math.PI * 2;
+    [w.dx, w.dy] = [Math.cos(turn), Math.sin(turn)];
+  }
+  /** Somebody blind: straight on as fast as they can, with the cane round and round, whoever is there. */
+  private flails(w: Walker) {
+    const { foe } = w;
+    w.rage -= TICK;
+    w.rests = Math.max(0, w.rests - TICK);
+    if (!foe || w.rage <= 0) {
+      w.foe = null;
+      this.calm(w);
+      return;
+    }
+    const { reach, every } = BRAWLS.cane;
+    const [x, y] = [w.x, w.y];
+    w.v = BLINDLY;
+    [w.x, w.y] = [x + w.dx * w.v * TICK, y + w.dy * w.v * TICK];
+    w.steps += w.v * TICK;
+    this.keepOut?.(w);
+    // Something is in the way. They only feel that, so any other way will do.
+    if (Math.hypot(w.x - x, w.y - y) < w.v * TICK * 0.6) this.anyWay(w);
+    if (w.rests > 0) return;
+    w.rests = every * (0.85 + 0.3 * this.rng.next());
+    [w.swings, w.swungAt] = [(w.swings + 1) & 255, this.flow.now];
+    const level = Math.abs(foe.hero.h - w.low) < 1;
+    const far = Math.hypot(foe.hero.x - w.x, foe.hero.y - w.y);
+    if (foe.fair && level && far <= reach) this.onBlow?.(w, foe);
   }
   private faces(w: Walker, { hero }: Foe): number {
     const [dx, dy] = [hero.x - w.x, hero.y - w.y];
@@ -840,6 +877,7 @@ export class People {
   }
   /** After them, until they are close enough, and then blow after blow. */
   private fight(w: Walker) {
+    if (toolOf(w.look) === "cane") return this.flails(w);
     const { foe } = w;
     w.rage -= TICK;
     w.rests = Math.max(0, w.rests - TICK);
@@ -858,7 +896,7 @@ export class People {
       return;
     }
     const { reach, every } = BRAWLS[toolOf(w.look)];
-    // Nobody is slower than a cane allows, or they would never get there.
+    // Nobody is slower than that, or they would never get there.
     const fast = CHASES * Math.max(0.55, w.kind.quick ?? 1);
     w.v = far > reach * 0.85 ? Math.min(fast, (far - reach * 0.7) / TICK) : 0;
     w.x += w.dx * w.v * TICK;
@@ -936,6 +974,7 @@ export class People {
   hit(w: Walker, vx: number, vy: number, soft = false, blow: boolean | null = null): boolean {
     const v = Math.hypot(vx, vy);
     if (w.state === "fly" || w.state === "lie" || (blow === null && v < 3)) return false;
+    this.onHurt?.(w, vx, vy);
     w.hurt = blow ?? (v >= HARD && !soft);
     if (w.crossing) this.flow.junctions.leave(w, w.crossing);
     [w.crossing, w.zebra] = [null, null];
@@ -955,6 +994,7 @@ export class People {
   /** A blow that does not knock them over: they stand there for a moment, and then they run. */
   stagger(w: Walker, dx: number, dy: number, seconds: number) {
     if (w.state === "fly" || w.state === "lie") return;
+    this.onHurt?.(w, dx, dy);
     if (w.crossing) this.flow.junctions.leave(w, w.crossing);
     [w.crossing, w.zebra] = [null, null];
     Object.assign(w, { state: "stand", left: seconds, v: 0, dazed: true });

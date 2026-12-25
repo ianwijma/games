@@ -120,7 +120,8 @@ describe("people in a mall", () => {
     victim(0, 1);
     use(0, 1.1);
     room.run(0.3);
-    expect(place(0).people[k]?.down).toBeGreaterThan(0);
+    // The second time in a row they stay there, also for who only looks on.
+    for (const n of [0, 1]) expect(place(n).people[k]?.down, `page ${n}`).toBeGreaterThan(60);
     expect(inTown(0).money).toBe(paid);
   });
 

@@ -100,6 +100,7 @@ describe("in a police station", () => {
     expect(world.heat).toBe(0);
     run(5.5);
     expect(world.arrested).toBe(false);
+    expect(world.woke).toBe(1);
     expect(world.gown).toBe("suit");
     expect(world.inside?.unit.title.name).toBe(MIDDLE);
     expect(world.whereabouts().shop?.room).toMatch(/cell/i);
