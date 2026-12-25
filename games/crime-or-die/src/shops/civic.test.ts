@@ -26,6 +26,7 @@ const others = ["station-1", "station-2", "station-3", "d"].map((seed) => ({
 }));
 const cities = [defaults(), ...others].map((s) => makeCity(s));
 const PLANS = [...STATION_PLANS, ...HOSPITAL_PLANS];
+const IDS = PLANS.map((p) => p.id);
 const DRAWN = new Set(PLANS.map((p) => p.design));
 const designOf = (city: City, h: House) =>
   DESIGNS[city.islands[h.island]?.buildingKind[h.index] ?? -1]?.name ?? "";
@@ -46,13 +47,23 @@ const floors = open.flatMap((o) =>
     return { ...o, unit, level, plan: o.site.plans[n] as readonly string[], room: civicRoom(unit) };
   }),
 );
-/** The ground floor of the first one of each kind. */
-const oneOf = (what: CivicPlan["what"]) => {
-  const own = floors.find((f) => f.site.what === what && f.level === 0);
-  if (!own) throw new Error(`No ${what}`);
+/** Without those that are the same drawing in the same size, with the same doors shut. */
+const different = [
+  ...new Map(
+    floors.map((f) => {
+      const { id, mirror, wide, deep } = f.site;
+      return [[id, f.level, mirror, wide.toFixed(2), deep.toFixed(2), ...f.plan].join("\n"), f];
+    }),
+  ).values(),
+];
+/** A police station, and every hospital. */
+const KINDS = ["police", ...HOSPITAL_PLANS.map((p) => p.id)];
+/** One floor of the first one of these. */
+const oneOf = (kind: string, level = 0) => {
+  const own = floors.find((f) => [f.site.what, f.site.id].includes(kind) && f.level === level);
+  if (!own) throw new Error(`No ${kind}`);
   return own;
 };
-const KINDS = ["police", "hospital"] as const;
 
 /** Everywhere somebody gets on foot from a spot, in steps of a quarter of a metre. */
 function flood(inside: Inside, from: Point): Set<string> {
@@ -102,15 +113,16 @@ describe("the drawings", () => {
     for (const p of PLANS) {
       const drawn = p.floors.map((f) => f.plan);
       const across = drawn[0]?.[0]?.length ?? 0;
-      const { wide, deep, behind, middle } = p.stretch ?? {
-        ...{ wide: [across, across], deep: [drawn[0]?.length ?? 0, drawn[0]?.length ?? 0] },
-        ...{ behind: 1, middle: across / 2 },
-      };
+      const down = drawn[0]?.length ?? 0;
+      const { wide, deep } = p.stretch ?? { wide: [across, across], deep: [down, down] };
       const [w0, w1] = wide as [number, number];
       const [d0, d1] = deep as [number, number];
       for (let w = w0; w <= w1; w += 2) {
         for (let d = d0; d <= d1; d += 2) {
-          const fit = fitFloors(drawn, w, d, behind, middle);
+          // One that is drawn whole stays as it is.
+          const fit = p.stretch
+            ? fitFloors(drawn, w, d, p.stretch.behind, p.stretch.middle)
+            : { lines: [...Array(down).keys()], columns: [...Array(across).keys()] };
           expect(fit, `${p.id}: ${w} x ${d}`).not.toBeNull();
           if (!fit) continue;
           const plans = drawn.map((f) => fitted(f, fit));
@@ -174,8 +186,8 @@ describe("police stations and hospitals", () => {
     }
   });
 
-  it("let you walk from the front door into every room, to the stairs and out of every door", () => {
-    for (const { site, unit, room, level, plan } of floors) {
+  it.each(IDS)("let you walk into every room, to the stairs and out of every door: %s", (id) => {
+    for (const { site, unit, room, level, plan } of different.filter((f) => f.site.id === id)) {
       const inside = new Inside(unit, room);
       inside.people.length = 0;
       const { halls } = room;
@@ -373,14 +385,20 @@ describe("who works there", () => {
     expect(Math.hypot(who.a - from.a, who.b - from.b)).toBeGreaterThan(0.5);
   });
 
-  it("looks up with hands in the air when you walk into an operation, and then goes on", () => {
-    const above = floors.find((f) => f.site.what === "hospital" && f.level === 1);
-    if (!above) throw new Error("No theatre");
+  it.each([
+    ["park", "open"],
+    ["cross", "spot"],
+  ])("looks up with hands in the air when you walk into an operation: %s", (id, see) => {
+    const above = oneOf(id, 1);
     const { site, plan, room } = above;
     const { inside, run } = opened(above, 1000);
-    const hero = spotOf(plan, site, 6, 8);
     const name = "Operating room 1";
-    expect(room.halls?.placeAt?.(hero)).toBe(name);
+    // Just inside the door.
+    const spots = plan.flatMap((text, line) =>
+      [...text].flatMap((c, column) => (c === FREE ? [spotOf(plan, site, line, column)] : [])),
+    );
+    const hero = spots.filter((p) => room.halls?.placeAt?.(p) === name).pop();
+    if (!hero) throw new Error("No theatre");
     const team = () => inside.people.filter((p) => p.duty?.crew.stares === name);
     expect(team().length).toBe(5);
     const inRoom = () => team().filter((p) => room.halls?.placeAt?.(p) === name);
@@ -394,7 +412,7 @@ describe("who works there", () => {
       expect(((hero.a - p.a) * p.da + (hero.b - p.b) * p.db) / far).toBeGreaterThan(0.95);
     }
     // Who lies on the table has other things on their mind.
-    expect(inside.people.some((p) => p.pose === "open")).toBe(true);
+    expect(inside.people.some((p) => p.pose === see)).toBe(true);
     // They go on, and do not look up a second time as long as you stay.
     run(STARES + 6, 12, hero);
     expect(inRoom().some((p) => p.pose === "hands")).toBe(false);

@@ -273,7 +273,9 @@ export class Inside {
   push(p: Point, r: number): Point {
     let { a, b } = p;
     const { room } = this;
+    // Out of one thing may be into the next, so it goes on until nothing pushes any more.
     for (let k = 0; k < 3; k++) {
+      const was = { a, b };
       for (const w of room.halls?.dark ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of room.walls) {
         if (!this.isBroken(w)) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
@@ -289,6 +291,7 @@ export class Inside {
         const less = w.thing === "cafe" ? 0.5 : 0.06;
         [a, b] = outOf(w.a0 + less, w.a1 - less, w.b0 + less, w.b1 - less, a, b, r);
       }
+      if (a === was.a && b === was.b) break;
     }
     for (const q of this.people) {
       const far = Math.hypot(a - q.a, b - q.b);
