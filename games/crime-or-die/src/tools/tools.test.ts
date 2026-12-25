@@ -14,6 +14,7 @@ import { pageTools } from "./page";
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, TownEvent>;
+type Handle = RealtimeHandle<Head, Controls, Action, Snapshot, TownEvent>;
 function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("missing");
   return v;
@@ -130,6 +131,12 @@ describe("cheats", () => {
     const p = { x, y, ...still, health: 100, armour: 0, left: 0, arm: 0, blows: 0 };
     for (const i of [0, 1]) t.setControls(i, { ...NEUTRAL, p: { ...p, state: "stand" } });
     await t.advance(400);
+    // They all say where the day begins.
+    for (const i of [0, 1]) {
+      const h = must(t.sessions[i]).attach();
+      await t.run((h as Handle).act({ type: "pick", place: 0 }));
+    }
+    await t.advance(2600);
     const run = () => must(must(t.game(1)).game.run);
     expect(run().phase).toBe("day");
     expect(await ask(1, "bank", { n: 6250 })).toBe("accepted");

@@ -8,6 +8,7 @@ import { seedOf } from "./cities";
 import { hourAt, type LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { type Action, type Gone, game, type Head, lobbyOf, tomorrow } from "./game";
+import { homesOf } from "./homes";
 import type { Run } from "./run";
 import type { Took } from "./saved";
 import {
@@ -137,6 +138,38 @@ describe("the runtime", () => {
     expect(must(t.game(j)).game.players[idOf(t, j)]?.name).toBe("Dana");
   });
 
+  test("who roams free says where they come in, also who joins later, and not after a reload", async () => {
+    const { t, city } = await open(2);
+    const live = city();
+    const asks = (i: number) => readNear(must(live.message(idOf(t, i)))).asks;
+    expect([asks(0), asks(1)]).toEqual([true, true]);
+    // Until then nobody sees them.
+    expect(live.seen(idOf(t, 1))).toBeNull();
+    const [spot] = homesOf(live.city);
+    const { x, y } = must(spot);
+    t.setControls(1, says(pose(x, y)));
+    await t.advance(300);
+    expect([asks(0), asks(1)]).toEqual([true, false]);
+    expect(live.seen(idOf(t, 1))?.x).toBeCloseTo(x, 1);
+    // Whoever left for real comes in again. Their page takes them there, so they are in no car.
+    const bo = idOf(t, 1);
+    live.leave(bo);
+    expect(live.join(bo).asks).toBe(true);
+    // The owner's page reloads: everybody is where they were.
+    const world = must(game.world);
+    const data = JSON.parse(JSON.stringify(world.toSave(must(t.hostGame()).game, live)));
+    const saved = (mode: "recover" | "continue") => {
+      const back = world.fromSave(data, {} as never);
+      const { state } = must(world.rejoin)(back, must(t.hostGame()).game, { mode } as never);
+      const own = world.create({ config: tidyConfig({}), seed: 5, save: state.world });
+      // As the first tick of a round does.
+      own.asks = true;
+      return own.join(bo).asks;
+    };
+    expect(saved("recover")).toBe(false);
+    expect(saved("continue"), "another Start").toBe(true);
+  });
+
   test("what does not stand there cannot be broken", async () => {
     const { t, city } = await open(2);
     const { x, y } = must(city().guests.get(idOf(t, 1))).hero;
@@ -200,14 +233,55 @@ describe("the runtime", () => {
 
 describe("the days and the quota", () => {
   const runOf = (t: Table, i = 0) => must(must(t.game(i)).game.run);
+  /** They all say where the day has to begin, and it does. */
+  const votes = async (t: Table, places: number[]) => {
+    for (const [i, place] of places.entries()) {
+      const h = must(t.sessions[i]).attach() as Handle;
+      expect((await t.run(h.act({ type: "pick", place }))).outcome).toBe("accepted");
+    }
+    await t.advance(2600);
+  };
   /** Everybody's device is in the city, so the first day begins. */
   const begun = async (players: number, more: Partial<Config> = {}) => {
     const own = await open(players, { mode: "quota", ...more });
     const { x, y } = own.city().home;
     for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(x + i, y)));
     await own.t.advance(400);
+    await votes(own.t, Array(players).fill(0));
+    const { home } = own.city();
+    for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(home.x + i, home.y)));
+    await own.t.advance(200);
     return own;
   };
+
+  test("the team says where the day begins, and everybody wakes up there", async () => {
+    const { t, city } = await open(2, { mode: "quota" });
+    const live = city();
+    const homes = homesOf(live.city);
+    expect(homes.length).toBeGreaterThan(1);
+    const { x, y } = live.home;
+    for (const i of [0, 1]) t.setControls(i, says(pose(x + i, y)));
+    await t.advance(400);
+    // Everybody can see the city, so the clock of the vote runs.
+    const { until } = runOf(t, 1);
+    expect(until - live.time).toBeGreaterThan(14);
+    const h = must(t.sessions[1]).attach() as Handle;
+    expect((await t.run(h.act({ type: "pick", place: homes.length }))).outcome).toBe("refused");
+    // As many for both, so the owner's vote counts.
+    await votes(t, [1, 0]);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 1, place: 1 });
+    const spot = must(homes[1]);
+    expect(Math.hypot(live.home.x - spot.x, live.home.y - spot.y)).toBeLessThan(90);
+    expect(Math.hypot(live.home.x - x, live.home.y - y)).toBeGreaterThan(100);
+    // The pages wake up there by themselves: they know the place, and that the day began.
+    expect(must(t.game(1)).game.home).toEqual(live.home);
+    // After a load too, for whoever comes in later.
+    const world = must(game.world);
+    const data = JSON.parse(JSON.stringify(world.toSave(must(t.hostGame()).game, live)));
+    const { world: save } = world.fromSave(data, {} as never);
+    const again = world.create({ config: tidyConfig({}), seed: 5, save });
+    expect(again.home).toEqual(live.home);
+  });
 
   test("who roams free has none, and begins with something in their pocket", async () => {
     const { t, city } = await open(1);
@@ -273,7 +347,10 @@ describe("the days and the quota", () => {
     expect((await t.run(must(b).act({ type: "go" }))).outcome).toBe("refused");
     await t.run(must(a).act({ type: "ready", on: true }));
     await t.run(must(b).act({ type: "ready", on: true }));
-    await t.advance(3000);
+    await t.advance(400);
+    // First they look at the city again.
+    expect(runOf(t, 1)).toMatchObject({ phase: "wait", day: 2, quota: 7500, place: 0 });
+    await votes(t, [0, 0]);
     expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, quota: 7500, total: 9000 });
     expect(live.town).not.toBe(before);
     expect(live.town.loose).toEqual([]);
@@ -315,13 +392,16 @@ describe("the days and the quota", () => {
     // Their pages still say where they were in the city of yesterday. Here that is somewhere else.
     const { hero } = must(live.guests.get(bo));
     expect(Math.hypot(hero.x - live.home.x, hero.y - live.home.y)).toBeLessThan(8);
-    t.setControls(1, { ...says(pose(hero.x + 2, hero.y)), city: 2 });
+    for (const i of [0, 1]) t.setControls(i, { ...says(pose(hero.x + 2, hero.y)), city: 2 });
     await t.advance(400);
     expect(must(must(live.guests.get(bo)).pose).x).toBeCloseTo(hero.x, 1);
     await t.run(must(a).act({ type: "ready", on: true }));
     await t.run(must(b).act({ type: "ready", on: true }));
-    await t.advance(1000);
-    expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, total: 9000 });
+    await t.advance(400);
+    await votes(t, [1, 1]);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, total: 9000, place: 1 });
+    const spot = must(homesOf(live.city)[1]);
+    expect(Math.hypot(live.home.x - spot.x, live.home.y - spot.y)).toBeLessThan(90);
     expect(live.city.code, "the city of today stays").toBe(must(t.game(1)).game.code);
     expect(hourAt(live.settings, live.time, must(t.game(1)).game.later)).toBeCloseTo(8, 0);
   });

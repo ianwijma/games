@@ -26,7 +26,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
 | Built                      | [Free roam and Quota](day.md), chunk 7: days, a quota, nights, four kinds of bank you walk into, and chop shops all over the city.                            |
 | Built                      | Worlds in the lobby (rows 293, 294, 299 and 302): made, picked and imported there, with a small map and the map maker. And Random (rows 300 and 304).         |
-| Next                       | A look at the city as the day begins (row 301). Then hospitals and police stations, the police, and a railway (row 183).                                      |
+| Built                      | The morning (rows 301, 305 and 306): the whole city from above, and the safehouse to begin at. Who roams free comes in at one too.                            |
+| Next                       | Hospitals and police stations, the police, and a railway (row 183).                                                                                           |
 
 ## Player journey
 
