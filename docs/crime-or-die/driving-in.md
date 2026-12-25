@@ -8,7 +8,7 @@ car and by weapons, and that is what earns you money.
 | Slice | What                                                                                                     | State |
 | ----- | -------------------------------------------------------------------------------------------------------- | ----- |
 | 1     | Everything you can walk into: shops, malls, hotels, banks, hospitals and police stations. Weapons, money | Built |
-| 2     | Fire that spreads in there until the shop is gone (feedback 203)                                         | Next  |
+| 2     | Fire that spreads in there until the shop is gone (feedback 203)                                         | Built |
 | 3     | Buildings you cannot walk into, such as houses and offices: a front that breaks                          | Next  |
 
 ## Getting in
@@ -46,6 +46,28 @@ car and by weapons, and that is what earns you money.
 - **A bullet** flies over what is lower than a shelf, and breaks the last thing it skims.
 - **On the upper floors** of a mall the outside holds, so nobody falls down.
 - **The next morning** all of it is whole again (row 19). In free roam it stays as it is.
+
+## Fire
+
+A bottle that breaks in a shop burns there for 7 seconds, and then the shop goes on by itself (row 359).
+
+| What                | How it goes                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| How it goes on      | One shelf, table or counter burns 10 to 16 seconds. Meanwhile it can light what stands within 2.6 m |
+| How long a shop has | Half a minute for a small one, up to three and a half for a big one                                 |
+| When it stops       | When nothing is left that burns. What is made of steel stays, and so do the walls                   |
+| At the end          | A shop on the street is a ruin: its windows are gone, and everybody walks and drives in             |
+| In a mall           | The shop it is in burns down. Its walls and windows hold it, until somebody breaks those            |
+
+- **What lights a shop:** a bottle in there, or through its window from the street, a flamethrower, an explosion, and a car
+  that burns in there.
+- **It hurts** whoever stands in the flames, and the people in there run and burn, as in the fire of a bottle.
+- **It pays** as breaking does, for whoever lit it, and it is one crime.
+- **From the street** you see smoke over the roof, until the shop is open.
+- **Water** of a fire engine puts it out, and then the rest still stands. The fire brigade does not come for it by itself yet.
+- **At most** 14 things burn at the same time in one building, and 36 in the whole city. The rest waits.
+- **How:** `play/spread.ts`, only on the owner's device. For the others a flame is a small pool of fire, and ash is one more name
+  in the list of what is broken.
 
 ## How it is made
 

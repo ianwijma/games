@@ -148,7 +148,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  *   what this player has on them falls beside them.
  * - help: they helped this player up.
  * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
- * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
+ * - launch: a rocket or a bottle left their hands. torch, light, scald, kindle: fire on somebody, a tree, another player, a
+ *   spot in the shop they are in or shoot into.
  * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
  * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
  *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
@@ -169,6 +170,7 @@ export type Report =
   | ["run", number, vx: number, vy: number, blow: boolean | null]
   | ["push", number, vx: number, vy: number, soft: boolean]
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
+  | ["kindle", x: number, y: number]
   | ["glass", string, x: number, y: number, vx: number, vy: number]
   | ["gone"]
   | ["drop"]
@@ -362,6 +364,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   launch: [byte, at, at, (v) => num(v, 200), turn, part],
   torch: [handle, speed, speed],
   light: [text],
+  kindle: [at, at],
   scald: [(v) => word(v, 80), part],
   yield: [],
   caught: [],
@@ -600,7 +603,7 @@ export interface Near {
   /** What lies on the street to pick up. */
   drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
   /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
-  pools: (Pick<Pool, "x" | "y" | "h" | "left"> & { mine: boolean })[];
+  pools: (Pick<Pool, "x" | "y" | "h" | "left" | "wide"> & { mine: boolean; behind: boolean })[];
   /** Spikes on the road, and the bridges that are closed, wherever those are. */
   strips: Strip[];
   closed: Mouth[];
@@ -759,6 +762,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.i16(p.h * 100);
     // Seven bits are enough for 7 seconds.
     w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
+    w.u8(Math.min(127, Math.round(p.wide * 20)) | (p.behind ? 128 : 0));
   });
   list(near.strips, most * 0.7, (o) => {
     w.u8(o.id & 255);
@@ -963,8 +967,9 @@ export function readNear(text: string): Near {
   });
   const pools = list(() => {
     const [px, py] = spot();
-    const [h, bits] = [r.i16() / 100, r.u8()];
-    return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127 };
+    const [h, bits, more] = [r.i16() / 100, r.u8(), r.u8()];
+    const own = { left: (bits & 127) / 18, mine: bits > 127 };
+    return { x: px, y: py, h, ...own, wide: (more & 127) / 20, behind: more > 127 };
   });
   const strips = list((): Strip => {
     const id = r.u8();

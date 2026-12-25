@@ -41,7 +41,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [People in the metro and on elevated stations](platforms.md) (feedback 199 and 200, rows 352 and 353): they walk and take trains, and you can fight there.    |
 | Built                      | Playtest points, part 7 (feedback 205 and 214, rows 354 and 355): drivers who race off, sit stunned or go for your car, and shops that say what things do.    |
 | Built                      | [Driving into buildings](driving-in.md), part 1 (feedback 188 and 204, rows 356 to 358): shops, malls, banks and more. Everything in there breaks, and pays.  |
-| Next                       | Driving in, parts 2 and 3: fire that spreads, and the fronts of houses and offices (feedback 187, 203 and 209).                                               |
+| Built                      | Driving into buildings, part 2 (feedback 203, row 359): fire that spreads in a shop until it is a ruin.                                                       |
+| Next                       | Driving into buildings, part 3: the fronts of houses and offices (feedback 187 and 209).                                                                      |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey

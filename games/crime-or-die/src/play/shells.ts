@@ -53,9 +53,19 @@ export interface Pool {
   by: Guest | null;
   /** The shop it burns in, or 0. */
   shop: number;
+  /** Metres from its middle to its side. */
+  wide: number;
+  /** For who is outside a shop that is closed: they only see smoke over the roof. */
+  behind?: boolean;
 }
 /** Metres from its middle to its side, and seconds that it burns. */
 export const [POOL, POOL_BURNS] = [2.6, 7];
+/** The same for one thing in a shop that burns: see `spread.ts`. */
+export const FLAME = 1.1;
+/** How likely something in a shop begins to burn that stands in a pool, in one look. */
+const LIGHTS = 0.05;
+/** Metres from the middle of a pool to what it lights for sure when it goes out. */
+const FINDS = 4.5;
 /** Health a second for who stands in it, on top of what burning does. */
 export const POOL_HURTS = 14;
 /** Seconds between two times that it does something, and what it does to a car, a second. */
@@ -183,9 +193,10 @@ export class Shells {
       else town.boom(x, y, s.h, s.shop, s.by);
       return;
     }
-    this.pools.push({ x, y, h: s.h, left: POOL_BURNS, by: s.by, shop: s.shop });
+    this.pools.push({ x, y, h: s.h, left: POOL_BURNS, by: s.by, shop: s.shop, wide: POOL });
     if (this.pools.length > MOST_POOLS) this.pools.shift();
     if (s.shop !== 0) return;
+    town.throughWindow(x, y, s.h, s.by);
     town.flash("glass", x, y);
     town.flow.people.alarm(x, y, 12);
     this.scorch(this.pools[this.pools.length - 1] as Pool);
@@ -193,15 +204,20 @@ export class Shells {
 
   /** Whether somebody stands in the fire here. `by`: only the fire of this one counts. */
   holds(x: number, y: number, h: number, shop: number, by: Guest | null = null): boolean {
-    const near = (p: Pool) => Math.abs(p.h - h) < 1 && Math.hypot(p.x - x, p.y - y) < POOL;
-    return this.pools.some((p) => p.shop === shop && (!by || p.by === by) && near(p));
+    const near = (p: Pool) => Math.abs(p.h - h) < 1 && Math.hypot(p.x - x, p.y - y) < p.wide;
+    const { town } = this;
+    const theirs = (p: Pool) => !p.behind && (!by || p.by === by);
+    return town.flames.some((p) => theirs(p) && near(p) && town.together(p.shop, shop, p.x, p.y));
   }
   private burn() {
     const now = ++this.ticks % Math.round(EVERY / STEP) === 0;
     for (const p of [...this.pools]) {
       p.left -= STEP;
-      if (p.left <= 0) this.pools.splice(this.pools.indexOf(p), 1);
-      else if (now) this.scorch(p);
+      if (p.left <= 0) {
+        this.pools.splice(this.pools.indexOf(p), 1);
+        // On a bare floor it still finds something that burns.
+        this.town.spread.catches(p.x, p.y, p.h, p.shop, FINDS, p.by);
+      } else if (now) this.scorch(p);
     }
   }
   /** Everything that is in it burns. */
@@ -209,6 +225,7 @@ export class Shells {
     const { town } = this;
     const near = (o: { x: number; y: number }, more = 0) =>
       Math.hypot(o.x - p.x, o.y - p.y) < POOL + more;
+    town.spread.light(p.x, p.y, p.h, p.shop, p.wide * 0.6, LIGHTS, p.by);
     // The people in a shop burn on the page of who threw it: see `World`.
     if (p.shop !== 0) return;
     for (const w of town.flow.people.walkers) {

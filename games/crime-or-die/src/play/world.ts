@@ -48,7 +48,7 @@ import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
-import { POOL, POOL_HURTS } from "./shells";
+import { POOL_HURTS } from "./shells";
 import type { Muzzle } from "./shots";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
 import {
@@ -318,17 +318,19 @@ export class World extends Indoors implements Guest {
   }
   /** Their own fire on the floor of the shop or the station they are in: whoever stands in it burns. */
   private smoulder() {
-    const { company, town } = this;
+    const { town } = this;
+    const company = this.company ?? this.hole;
     if (!company) return;
-    for (const p of town.shells.pools) {
-      if (p.shop !== company.id) continue;
+    for (const p of town.flames) {
+      if (p.behind || !company.covers(p.x, p.y)) continue;
+      if (!town.together(p.shop, this.shop, p.x, p.y)) continue;
       company.panic(company.toRoom(p.x, p.y));
       if (p.by !== this) continue;
       company.people.forEach((q, n) => {
         const [x, y] = company.toMap(q.a, q.b);
         const [dx, dy] = [x - p.x, y - p.y];
         const far = Math.hypot(dx, dy) || 1;
-        if (far >= POOL || q.down > 0 || Math.abs(company.heightOf(q) - p.h) > 1) return;
+        if (far >= p.wide || q.down > 0 || Math.abs(company.heightOf(q) - p.h) > 1) return;
         const blow = { vx: (dx / far) * 3, vy: (dy / far) * 3, hurts: true, burns: true };
         town.brawl(company, n, 100, blow, this);
       });

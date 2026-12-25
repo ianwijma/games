@@ -8,7 +8,7 @@ import { LIES, type Pose } from "./duty";
 import type { Lock } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
-import { frontKey, type Piece, piecesOf, shutIn } from "./pieces";
+import { ashKey, frontKey, type Piece, piecesOf, shutIn } from "./pieces";
 import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
@@ -467,6 +467,8 @@ export class Inside implements Company {
     this.look();
     return this.lost;
   }
+  /** Whether something that is gone burned. */
+  isAsh = (p: Piece): boolean => this.taken.has(ashKey(p.key));
   /** What broke here since somebody asked last. */
   news(): Piece[] {
     this.look();

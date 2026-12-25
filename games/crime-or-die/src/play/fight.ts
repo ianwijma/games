@@ -591,7 +591,11 @@ export class Fight {
     this.bang();
     me.shake = Math.max(me.shake, 0.04);
     const shop = stop.place ?? me.inside;
-    for (const p of [stop.piece, stop.grazed]) if (shop && p) this.wreck(shop, p, arm.car, vx, vy);
+    // It does not break what stands there. It burns.
+    if (shop) {
+      const [ex, ey] = [Math.cos(dir) * stop.far, Math.sin(dir) * stop.far];
+      town.kindles(hero.x + ex, hero.y + ey, hero.h, me.inside ? shop.id : 0, me);
+    }
     if (company) return;
     const trees = near.kerbs.filter((k) => k.what === "tree");
     for (const k of among(trees, (o) => o.h, 0.5)) town.light(k);
