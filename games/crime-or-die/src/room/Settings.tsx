@@ -8,6 +8,7 @@ import { Facts } from "@games/react";
 import { useEffect, useId } from "react";
 import { newSeed } from "../designer/surprise";
 import { defaults, toQuery } from "../map/index";
+import { CARRIES, type Carry } from "../play/arms";
 import { STRENGTHS, type Strength } from "../play/law";
 import {
   type Config,
@@ -44,6 +45,13 @@ const LEVELS: Record<Difficulty, string> = { easy: "Easy", normal: "Normal", har
 const GROWS: Record<Growth, string> = { step: "of the first day", stack: "of the day before" };
 /** How strong the police are, in both modes (row 323). */
 const POLICE: Record<Strength, string> = { off: "Off", low: "Low", normal: "Normal", high: "High" };
+/** How many bullets everybody can carry, in both modes (row 336). */
+const AMMO: Record<Carry, string> = {
+  low: "Low, half",
+  normal: "Normal",
+  high: "High, double",
+  unlimited: "Unlimited",
+};
 /** The days that the lobby shows the quota of. */
 const DAYS = [1, 2, 5, 10];
 
@@ -61,7 +69,7 @@ export interface LobbyPart {
 
 /** What a saved world was made with. Nothing of it can change. */
 function Made({ config }: { config: Config }) {
-  const { mode, minutes, difficulty, growth, map, seed, random, police, goesOn } = config;
+  const { mode, minutes, difficulty, growth, map, seed, random, police, ammo, goesOn } = config;
   const facts: [string, string][] = [
     ["Mode", goesOn || MODE_NAMES[mode]],
     ["City", map],
@@ -75,7 +83,7 @@ function Made({ config }: { config: Config }) {
       ["The quota goes up by", `${PERCENT[difficulty]}% ${GROWS[growth]}`],
     );
   }
-  facts.push(["Police", POLICE[police]]);
+  facts.push(["Police", POLICE[police]], ["Ammo to carry", AMMO[ammo]]);
   return <Facts facts={facts} />;
 }
 
@@ -98,23 +106,40 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
 
   if (goesOn !== "") return <Made config={config} />;
   const crew = Math.max(1, seats?.length ?? 1);
-  /** With a quota it stands between the rules of that, and for who roams free by itself. */
-  const police = (
-    <div className="cod-lobby-wide">
-      <label htmlFor={`${id}-police`}>Police</label>
-      <select
-        id={`${id}-police`}
-        disabled={disabled}
-        value={config.police}
-        onChange={(e) => change({ police: e.target.value as Strength })}
-      >
-        {STRENGTHS.map((s) => (
-          <option key={s} value={s}>
-            {POLICE[s]}
-          </option>
-        ))}
-      </select>
-    </div>
+  /** What counts in both modes. With a quota it stands below the rules of that, and for who roams free by itself. */
+  const both = (
+    <>
+      <div>
+        <label htmlFor={`${id}-police`}>Police</label>
+        <select
+          id={`${id}-police`}
+          disabled={disabled}
+          value={config.police}
+          onChange={(e) => change({ police: e.target.value as Strength })}
+        >
+          {STRENGTHS.map((s) => (
+            <option key={s} value={s}>
+              {POLICE[s]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor={`${id}-ammo`}>Ammo to carry</label>
+        <select
+          id={`${id}-ammo`}
+          disabled={disabled}
+          value={config.ammo}
+          onChange={(e) => change({ ammo: e.target.value as Carry })}
+        >
+          {CARRIES.map((c) => (
+            <option key={c} value={c}>
+              {AMMO[c]}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
   );
   /** Your own map begins as the one that was picked. */
   const toCustom = () => {
@@ -195,7 +220,7 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
           </label>
         ))}
       </div>
-      {config.mode === "roam" && <div className="cod-lobby-pair">{police}</div>}
+      {config.mode === "roam" && <div className="cod-lobby-pair">{both}</div>}
       {config.mode === "quota" && (
         <>
           <div className="cod-lobby-pair">
@@ -244,7 +269,7 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
                 ))}
               </select>
             </div>
-            {police}
+            {both}
           </div>
           <table className="cod-lobby-quota">
             <caption>

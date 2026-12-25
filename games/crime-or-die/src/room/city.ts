@@ -20,6 +20,7 @@ import {
   armOf,
   type Gear,
   isThrown,
+  mostFor,
   NONE,
   numberOfArm,
   START,
@@ -247,10 +248,10 @@ class Visitor implements Guest {
     if (!pose || health <= 0) return false;
     if (what === "health" && health >= FULL) return false;
     if (what === "armour" && armour >= FULL) return false;
-    if (what === "bullets" && !needsBullets(gear)) return false;
+    if (what === "bullets" && !needsBullets(gear, town.carry)) return false;
     if (isWeapon(what)) {
       const number = numberOfArm(what);
-      if ((gear[number] ?? NONE) >= (armOf(number).gun?.most ?? 0)) return false;
+      if ((gear[number] ?? NONE) >= mostFor(number, town.carry)) return false;
     }
     town.events.push({ k: "got", to: id, what });
     return true;

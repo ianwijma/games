@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type Box, turnTo } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, armOf, NONE, numberOfArm } from "../play/arms";
+import { ARMS, armOf, CARRIES, mostFor, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { boxAhead, roundAhead, trace } from "../play/shots";
 import { type Drop, FIRST_AID, Supplies } from "../play/supplies";
@@ -113,6 +113,53 @@ describe("shooting", () => {
     at(0).finds("pistol");
     expect(at(0).fight.armed).toBe(0);
     expect(at(0).fight.gear[PISTOL]).toBe(2 * boxOf(PISTOL));
+  });
+
+  test("every tap is a shot, also when it comes too soon after the last one", () => {
+    at(0).finds("pistol");
+    room.run(0.3);
+    const { fight } = at(0);
+    const before = fight.left ?? 0;
+    // Four taps in half a second. A pistol needs more than a quarter of a second for each.
+    for (let k = 0; k < 4; k++) {
+      (pages[0] as Page).wish = { fire: true, tap: true, aim: null };
+      room.run(0.02);
+      (pages[0] as Page).wish = {};
+      room.run(0.12);
+    }
+    room.run(0.6);
+    const shots = before - (fight.left ?? 0);
+    // One of them waits at the most, so it never goes on shooting by itself.
+    expect(shots).toBeGreaterThanOrEqual(3);
+    expect(shots).toBeLessThanOrEqual(4);
+    const { left } = fight;
+    room.run(1);
+    expect(fight.left).toBe(left);
+  });
+
+  test("how many bullets somebody can carry is up to the world", () => {
+    const most = armOf(PISTOL).gun?.most ?? 0;
+    expect(CARRIES.map((c) => mostFor(PISTOL, c))).toEqual([most / 2, most, most * 2, 9999]);
+    // Whatever it is, what they just bought always fits.
+    for (const c of CARRIES) {
+      for (const [n, { gun }] of ARMS.entries()) {
+        expect(mostFor(n, c), `${n} ${c}`).toBeGreaterThanOrEqual(gun?.box ?? 0);
+      }
+    }
+    const { fight, town } = at(0);
+    for (const carry of ["low", "high", "unlimited"] as const) {
+      Object.assign(town, { carry });
+      Object.assign(room.live.town, { carry });
+      fight.wear(ARMS.map((a) => (a.gun ? NONE : 0)));
+      let boxes = 0;
+      while (boxes < 60 && at(0).finds("pistol")) boxes++;
+      const full = mostFor(PISTOL, carry);
+      expect(fight.gear[PISTOL], carry).toBe(Math.min(full, 60 * boxOf(PISTOL)));
+      room.run(0.3);
+      // The town lets them have another box from the street only when there is room for it.
+      const drop = { what: "bullets" } as Drop;
+      expect(inTown(0).takes(drop), carry).toBe(carry === "unlimited");
+    }
   });
 
   test("two shots of a pistol knock somebody over from far away, and it pays", () => {

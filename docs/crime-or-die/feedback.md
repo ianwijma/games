@@ -246,9 +246,9 @@ P1 to P26 is how the playtest thread counts them.
 | 173 | done  | P6. The blind man must not know where you are. After a knock-down he may get up, but then he runs straight on, swinging his cane                                           |
 | 174 | done  | P7. People in the toilets only stand there. You have to see them pee, and see it hit the toilet                                                                            |
 | 175 | done  | P8. For every game on the site: while you play, the screen of a phone must not lock                                                                                        |
-| 176 | open  | P9. Things you throw: hold the button to aim where it lands, let go to throw. Not at once                                                                                  |
-| 177 | open  | P10. A gun on a phone sometimes does not fire while you hold the button, mostly after a few quick taps                                                                     |
-| 178 | open  | P11. How much ammunition you can carry is a setting in the lobby: low, normal (as now), high (double) and unlimited, where only money limits you                           |
+| 176 | done  | P9. Things you throw: hold the button to aim where it lands, let go to throw. Not at once                                                                                  |
+| 177 | done  | P10. A gun on a phone sometimes does not fire while you hold the button, mostly after a few quick taps                                                                     |
+| 178 | done  | P11. How much ammunition you can carry is a setting in the lobby: low, normal (as now), high (double) and unlimited, where only money limits you                           |
 | 179 | open  | P12. Buses drive straight through cars, sometimes a whole row of them                                                                                                      |
 | 180 | open  | P13. Trams drive through other trams that stand still                                                                                                                      |
 | 181 | open  | P15. You can jump off the elevated tracks. You fall down as a ragdoll and it hurts when you land                                                                           |

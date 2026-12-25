@@ -23,11 +23,12 @@ import type { Choice, Departure } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
 import { CityMap } from "./citymap";
-import { HitButton, type Strike } from "./hit";
+import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
 import { APP_ICONS, type App, Phone } from "./phone";
 import { Ears } from "./sound";
+import { Thumb } from "./thumb";
 import { clockOf, type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
 import { Down, Eyes, HealthBar, Hurt, InBed, type Vitals, vitalsOf } from "./vitals";
@@ -212,7 +213,7 @@ export function Play({
   /** The button to help somebody up is held. */
   const helps = useRef(false);
   /** Hitting, with the big button, and with the mouse: where it is, and until when they still look there. */
-  const strike = useRef<Strike>({ held: false, aim: null, tapped: false });
+  const [thumb] = useState(() => new Thumb());
   const mouse = useRef({ x: 0, y: 0, here: false, down: false, until: 0 });
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
@@ -234,10 +235,10 @@ export function Play({
       const most = STEP / (goal === 0 ? 0.08 : 0.12);
       ease.current += Math.max(-most, Math.min(most, goal - ease.current));
       const push = t ? Math.min(1, Math.max(0, Math.hypot(t.dx, t.dy) - DEAD) / FULL) : 0;
-      const [{ current: s }, { current: m }] = [strike, mouse];
-      const fire = s.held || s.tapped || m.down;
-      s.tapped = false;
-      let { aim } = s;
+      const { current: m } = mouse;
+      const { fire: pushed, tap, out, off, ...pushes } = thumb.read(performance.now());
+      const fire = pushed || m.down;
+      let { aim } = pushes;
       // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot.
       const exact = m.here && (m.down || !world.hero.car || performance.now() < m.until);
       let far = Number.POSITIVE_INFINITY;
@@ -250,9 +251,12 @@ export function Play({
       }
       return {
         fire,
+        tap,
         aim,
         exact,
         far,
+        out,
+        off,
         toward: t ? Math.atan2(t.dy, t.dx) : 0,
         push,
         gas: keys.has("up") ? 1 : 0,
@@ -395,7 +399,7 @@ export function Play({
       keys.clear();
       touch.current = null;
       for (const held of [hand, special, helps]) held.current = false;
-      Object.assign(strike.current, { held: false, aim: null, tapped: false });
+      thumb.cancel();
       mouse.current.down = false;
     };
     const wheel = (e: WheelEvent) => {
@@ -421,7 +425,7 @@ export function Play({
       window.removeEventListener("blur", away);
       if (!begin) view.stopPlay();
     };
-  }, [view, onStop, begin]);
+  }, [view, onStop, begin, thumb]);
 
   // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
   // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs.
@@ -547,7 +551,7 @@ export function Play({
           e.currentTarget.setPointerCapture(e.pointerId);
           if (e.pointerType === "mouse") {
             aimAt(e, true);
-            strike.current.tapped = true;
+            thumb.click();
             return;
           }
           // A finger: whatever mouse there was does not count any more.
@@ -785,7 +789,7 @@ export function Play({
             <HitButton
               arm={armOf(seen.armed)}
               idle={seen.idle}
-              strike={strike.current}
+              thumb={thumb}
               small={leans && !seen.along}
             />
           )}

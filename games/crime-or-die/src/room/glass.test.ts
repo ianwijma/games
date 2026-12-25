@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
-import { FUSE } from "../play/shells";
+import { FUSE, spotOf } from "../play/shells";
 import { testSpot } from "../play/testspot";
 import type { World } from "../play/world";
 import type { Inside } from "../shops/inside";
@@ -196,8 +196,10 @@ describe("a grenade", () => {
     room.run(0.5);
     arm(0, "grenade");
     use(0, 0, 0.1, 12);
-    expect(at(0).fight.left).toBe(2);
+    // They only let go of the button now.
+    expect(at(0).fight.left).toBe(3);
     room.run(1);
+    expect(at(0).fight.left).toBe(2);
     for (const n of [0, 1]) {
       expect(
         at(n).town.shells.all.map((s) => s.what),
@@ -210,6 +212,87 @@ describe("a grenade", () => {
       expect(bangs(n), `page ${n}`).toBe(1);
       expect(at(n).town.shells.all).toHaveLength(0);
     }
+  });
+
+  /** A thumb on the button, pushed out so far that way. */
+  const thumb = (aim: number, out: number, more = {}) => {
+    (pages[0] as Page).wish = { fire: true, aim, out, ...more };
+  };
+  const ready = () => {
+    Object.assign(at(0).hero, { x: HERE.x - 6, y: HERE.y, dx: 1, dy: 0, ...STILL });
+    room.run(0.3);
+    arm(0, "grenade");
+  };
+  test("is held back while they aim, and goes where the mark was when they let go", () => {
+    ready();
+    const { fight, hero } = at(0);
+    thumb(0, 0.2);
+    room.run(0.5);
+    const near = fight.winds?.far ?? 0;
+    thumb(0.3, 0.8);
+    room.run(1.5);
+    expect(fight.left).toBe(3);
+    expect(at(0).town.shells.all).toHaveLength(0);
+    const { winds } = fight;
+    if (!winds) throw new Error("Nothing in their hand");
+    expect(winds.far).toBeGreaterThan(near + 5);
+    expect(winds.dir).toBeCloseTo(0.3);
+    // The mark is drawn where it comes down.
+    const mark = fight.sight(winds.dir).far;
+    const goal = { x: hero.x + Math.cos(0.3) * mark, y: hero.y + Math.sin(0.3) * mark };
+    (pages[0] as Page).wish = {};
+    room.run(1.4);
+    expect(fight.left).toBe(2);
+    expect(fight.winds).toBeNull();
+    for (const n of [0, 1]) {
+      const [s] = at(n).town.shells.all;
+      if (!s) throw new Error(`Page ${n} sees no grenade`);
+      const { x, y } = spotOf(s);
+      expect(Math.hypot(x - goal.x, y - goal.y), `page ${n}`).toBeLessThan(0.6);
+    }
+  });
+
+  test("stays in their hand when they change their mind, fall over, or take something else", () => {
+    ready();
+    const { fight } = at(0);
+    thumb(0, 0.6);
+    room.run(0.3);
+    expect(fight.winds).not.toBeNull();
+    (pages[0] as Page).wish = { fire: false, off: true };
+    room.run(0.1);
+    (pages[0] as Page).wish = {};
+    room.run(0.5);
+    expect([fight.left, fight.winds]).toEqual([3, null]);
+
+    thumb(0, 0.6);
+    room.run(0.3);
+    at(0).hero.down = 0.4;
+    room.run(0.1);
+    (pages[0] as Page).wish = {};
+    room.run(0.8);
+    expect([fight.left, fight.winds]).toEqual([3, null]);
+
+    thumb(0, 0.6);
+    room.run(0.3);
+    fight.take(1);
+    (pages[0] as Page).wish = {};
+    room.run(0.8);
+    expect(at(0).town.shells.all).toHaveLength(0);
+    expect(fight.gear[numberOfArm("grenade")]).toBe(3);
+  });
+
+  test("a second one waits for their arm, and is not forgotten", () => {
+    ready();
+    const { fight } = at(0);
+    for (let k = 0; k < 2; k++) {
+      thumb(0, 0.9);
+      room.run(0.1);
+      (pages[0] as Page).wish = {};
+      room.run(0.1);
+    }
+    expect(fight.left).toBe(2);
+    room.run(1);
+    expect(fight.left).toBe(1);
   });
 
   test("in a mall it breaks the windows round it", () => {
