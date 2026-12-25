@@ -1,0 +1,83 @@
+/** In every casino of the city: that people can really get to the machines and the tables, and that all games are there. */
+import { describe, expect, test, vi } from "vitest";
+import { defaults, Finder, makeCity } from "../map/index";
+import { roomOf } from "../shops/floors";
+import { Inside } from "../shops/inside";
+import type { Point } from "../shops/layout";
+import { doorOf } from "../shops/layout";
+import { type Unit, unitsOf } from "../shops/units";
+import { levelOf } from "./house";
+import { besideStool, type GameName, placesOf } from "./seats";
+
+vi.setConfig({ testTimeout: 60_000 });
+const city = makeCity(defaults());
+const casinos: Unit[] = [...new Finder(city).everyHouse()]
+  .flatMap((h) => unitsOf(city, h))
+  .filter((u) => !u.mall && levelOf(u) !== null);
+/** Metres from a stool from which somebody can sit down on it: see `STOOL` in `play/indoors.ts`. */
+const NEAR = 1.25;
+
+/** Everywhere somebody gets on foot from the door, in steps of a quarter of a metre. */
+function floorOf(inside: Inside): Point[] {
+  const STEP = 0.25;
+  const { door } = doorOf(inside.unit.kind, inside.unit.wide, inside.unit.seed);
+  const queue: Point[] = [{ a: door, b: 1 }];
+  const seen = new Set<string>();
+  for (let head = 0; head < queue.length; head++) {
+    const p = queue[head] as Point;
+    for (const [da, db] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const q = { a: p.a + da * STEP, b: p.b + db * STEP };
+      const key = `${Math.round(q.a / STEP)},${Math.round(q.b / STEP)}`;
+      if (seen.has(key) || !inside.holds(q)) continue;
+      const pushed = inside.push(q, 0.3);
+      if (Math.hypot(pushed.a - q.a, pushed.b - q.b) > 0.12) continue;
+      seen.add(key);
+      queue.push(q);
+    }
+  }
+  return queue;
+}
+
+describe("the stools of every casino", () => {
+  test("can be reached, and whoever gets up stands on a free spot", () => {
+    expect(casinos.length).toBeGreaterThan(20);
+    const [all, far] = [new Map<string, number>(), new Map<string, number>()];
+    for (const unit of casinos) {
+      const inside = new Inside(unit, roomOf(unit));
+      // Only who works there or plays there moves, and nobody is in the way for ever.
+      const spots = floorOf(inside);
+      for (const { game, stools } of placesOf(inside.room)) {
+        const free = stools.filter((s) =>
+          spots.some((p) => Math.hypot(p.a - s.a, p.b - s.b) < NEAR - 0.05),
+        );
+        all.set(game, (all.get(game) ?? 0) + stools.length);
+        far.set(game, (far.get(game) ?? 0) + stools.length - free.length);
+        expect(free.length, `${unit.title.name}: ${game}`).toBeGreaterThan(0);
+        for (const s of free) {
+          const up = inside.push(besideStool(s), 0.3);
+          expect(inside.holds(up), `${unit.title.name}: ${game}`).toBe(true);
+        }
+      }
+    }
+    // Here and there a stool stands with its back to another table.
+    for (const [game, many] of all) {
+      expect((far.get(game) ?? 0) / many, `${game}, ${many} stools`).toBeLessThan(0.1);
+    }
+  });
+
+  test("have all the games between them, and the bigger ones a race", () => {
+    const has = (u: Unit, game: GameName) => placesOf(roomOf(u)).some((p) => p.game === game);
+    const games = ["slots", "blackjack", "roulette", "dice", "craps", "poker", "race"] as const;
+    for (const game of games) {
+      expect(casinos.filter((u) => has(u, game)).length, game).toBeGreaterThan(2);
+    }
+    const big = casinos.filter((u) => (levelOf(u) ?? 0) >= 2);
+    const race = big.filter((u) => has(u, "race"));
+    expect(race.length / big.length).toBeGreaterThan(0.6);
+  });
+});

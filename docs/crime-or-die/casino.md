@@ -10,8 +10,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | 1   | Sitting down, the purse of a house, and the slot machine | Built |
 | 2   | Blackjack, up to five friends at one table               | Built |
 | 3   | One board for roulette and all tables like it            | Built |
-| 4   | A tin race, dice, and fast poker against each other      | Next  |
-| 5   | Cheating together, and being thrown out for it           | Later |
+| 4   | A tin race, dice, and fast poker against each other      | Built |
+| 5   | Cheating together, and being thrown out for it           | Next  |
 
 ## The purse of a house
 
@@ -93,6 +93,46 @@ for all of them. The rules of a round are in `casino/board.ts`, and what there i
 - **The wheel and the ball** really stop on what came out. For who does not want movement they only stand there.
 - **At a money wheel and at the dice** you stand, because there are no stools.
 
+## Two dice
+
+What casinos call craps, with three of its bets and in plain words. It goes over the same board as roulette, but one of you
+throws, and a bet can stay on the table for more than one throw.
+
+| Field      | First throw                                  | When there is a number         | The house keeps |
+| ---------- | -------------------------------------------- | ------------------------------ | --------------- |
+| With       | 7 or 11 wins, and 2, 3 or 12 loses           | Wins on that number before a 7 | 1.4%            |
+| Against    | 2 or 3 wins, 7 or 11 loses, and 12 is a draw | Wins on a 7 before that number | 1.4%            |
+| This throw | 2 to 4 and 9 to 12 win: 2 pays 2, 12 pays 3  | The same                       | 2.8%            |
+
+- **Any other first throw is the number.** Every field always says what it hopes for now, such as "6 before a 7".
+- **With and Against go down before the number.** After that nobody can add to them or take them back.
+- **One friend has the dice.** Their button says "Throw", and that of the others "Ready". After a 7 that loses the dice go to
+  the next one.
+- **Whoever gets up in between** gets half of what lies there. Otherwise everybody would leave when the number is a bad one.
+
+## Tin Crooks, a race
+
+- **Six tin figures run to a car, and a tin cop comes after them.** You bet on who gets there first.
+- **Every race has other odds,** from 1 to 1 up to 39 to 1. The house always keeps 8.4%.
+- **Who wins is drawn first,** and then they run for ten seconds in a way that fits. The winner comes from behind, some of them
+  trip, and everybody at the machine sees the same race. How they run is in `casino/race.ts`.
+- **Where:** one machine in the bigger casinos, beside the tables, and in some slot halls.
+
+## Fast poker
+
+The only game against each other. The cards and the hands are those of Hold'em, but the betting is ours.
+
+- **Everybody chooses at the same moment,** three times: after your own two cards, after three on the table, and after the last
+  two. Stay, double, or out. When somebody doubles, the others follow or go, once in every step.
+- **A step costs 1, 2 and 4 times the first one,** so a hand costs at most 14 times that. You need that much to begin, and so
+  nobody is ever all in.
+- **It says what you have,** such as "Two pair". You do not need to know the list.
+- **Guests of the casino** fill the table up to four, with money of the house. They choose by their cards alone, now and then
+  one of them bluffs, and they never know what you chose.
+- **What somebody chose** you only hear when all of them did, and it does not show in the pot either. The cards of others go to
+  your page at the end, and only of who did not go out.
+- **With friends** there are 12 seconds to choose. Alone there is no clock.
+
 ## Who decides
 
 - **The owner's device** draws every result, and knows what everybody has. A page only says "this stool" and "this bet".
@@ -104,5 +144,5 @@ for all of them. The rules of a round are in `casino/board.ts`, and what there i
 
 ## Not decided by the owner yet
 
-All of this is the advice of the research, built to be tried (rows 363 to 367): that playing honestly loses in the long run,
+All of this is the advice of the research, built to be tried (rows 363 to 370): that playing honestly loses in the long run,
 how much is in a purse, with how much heat you get in, and the order of the games.

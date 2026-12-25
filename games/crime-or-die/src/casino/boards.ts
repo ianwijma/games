@@ -1,8 +1,10 @@
 /**
- * The tables where everybody bets on one result: roulette, the money wheel, three dice and baccarat. Which fields there are,
- * what each pays, and how the result is drawn. How a round goes is the same for all of them: see `board.ts`. Pure.
+ * The tables where everybody bets on one result: roulette, the money wheel, three dice, baccarat, two dice and the race of the
+ * tin crooks. Which fields there are, what each pays, and how the result is drawn. How a round goes is the same for all of
+ * them: see `board.ts`. Pure.
  */
 import type { Rng } from "../map/index";
+import { NAMES, ODDS } from "./race";
 
 /** Something to bet on. */
 export interface Field {
@@ -12,19 +14,29 @@ export interface Field {
   /** For somebody who cannot see the colours: what else tells it apart. */
   sign?: "red" | "black" | "green";
 }
+/** What everybody knows before they bet, when it is not always the same: the odds of a race, or the number of the dice. */
+export type State = readonly number[];
 /** How big a bet can be: on something simple, on one number, or in between. Parts of the most on something simple. */
 export interface Board {
   name: string;
   fields: readonly Field[];
   /** The most on this field, as a part of the most at the table. */
-  part: (field: number) => number;
+  part: (field: number, state: State) => number;
+  /** What is new for the next round. `last`: the result before it, or null for the first one. */
+  begin?: (rng: Rng, last: readonly number[] | null) => number[];
+  /** Whether a chip can go on it now. Without it: always. */
+  open?: (field: number, state: State) => boolean;
+  /** What this field pays now, besides the dollar itself. Without it: what stands in `fields`. */
+  pays?: (field: number, state: State) => number;
   /** Draws one result: a list of numbers, that says everything a page needs to show it. */
-  draw: (rng: Rng) => number[];
+  draw: (rng: Rng, state: State) => number[];
   /**
    * What a dollar on this field is worth with that result, with the dollar itself: 0 when it is lost, and 1 when they get it
-   * back.
+   * back. Null: nothing is decided yet, and it stays where it is.
    */
-  worth: (field: number, result: readonly number[]) => number;
+  worth: (field: number, result: readonly number[]) => number | null;
+  /** One of them throws, and with this result somebody else gets the dice. Without it nobody does. */
+  passes?: (result: readonly number[]) => boolean;
   /** Seconds from "no more bets" until everybody has seen it. */
   shows: number;
 }
@@ -182,10 +194,102 @@ const BACCARAT: Board = {
   shows: 6,
 };
 
+// --- Two dice ---
+
+export const [WITH, AGAINST, ONCE] = [0, 1, 2] as const;
+/** What the two dice are together, and the number they had to throw again: 0 when there was none. */
+export const thrown = ([a = 1, b = 1, point = 0]: readonly number[]) => ({ sum: a + b, point });
+/**
+ * What casinos call craps, with three of its bets and in plain words. The first throw: 7 or 11 wins for who is with the
+ * thrower, and 2, 3 or 12 loses. Anything else is the number, and then the only question is what comes first: that number,
+ * or a 7.
+ */
+const CRAPS: Board = {
+  name: "Two dice",
+  fields: [
+    { label: "With", pays: 1 },
+    { label: "Against", pays: 1 },
+    { label: "This throw", pays: 1 },
+  ],
+  part: (f) => (f === ONCE ? 0.4 : 1),
+  begin: (_rng, last) => {
+    if (!last) return [0];
+    const { sum, point } = thrown(last);
+    if (point > 0) return [sum === point || sum === 7 ? 0 : point];
+    return [[2, 3, 7, 11, 12].includes(sum) ? 0 : sum];
+  },
+  // Whoever knows the number knows the odds, so these two go down before it.
+  open: (f, [point = 0]) => f === ONCE || point === 0,
+  draw: (rng, [point = 0]) => [rng.int(6) + 1, rng.int(6) + 1, point],
+  worth: (f, result) => {
+    const { sum, point } = thrown(result);
+    if (f === ONCE) {
+      if (sum === 2 || sum === 12) return sum === 2 ? 3 : 4;
+      return [3, 4, 9, 10, 11].includes(sum) ? 2 : 0;
+    }
+    if (point > 0) {
+      if (sum !== point && sum !== 7) return null;
+      return (sum === point) === (f === WITH) ? 2 : 0;
+    }
+    if (sum === 7 || sum === 11) return f === WITH ? 2 : 0;
+    // Against the thrower a 12 is a draw. That is what the house lives on.
+    if (sum === 12) return f === WITH ? 0 : 1;
+    if (sum < 4) return f === WITH ? 0 : 2;
+    return null;
+  },
+  passes: (result) => {
+    const { sum, point } = thrown(result);
+    return point > 0 && sum === 7;
+  },
+  shows: 3,
+};
+
+// --- The race of the tin crooks ---
+
+/** The places in a result of a race: first who came in, from the first to the last, and then these two. */
+const [PAID, LUCK] = [6, 7];
+/** Where the runners are at every moment follows from this one number. */
+export const luckOf = (result: readonly number[]): number => result[LUCK] ?? 0;
+const RACE: Board = {
+  name: "Tin Crooks",
+  fields: NAMES.map((label) => ({ label, pays: 1 })),
+  part: (f, odds) => Math.min(1, 3 / ((odds[f] ?? 40) - 1)),
+  // Another list of odds every time, and other runners who get them. `odds`: what comes back for a dollar, with that dollar.
+  begin: (rng) => {
+    const odds = [...(ODDS[rng.int(ODDS.length)] ?? [])];
+    for (let k = odds.length - 1; k > 0; k--) {
+      const o = rng.int(k + 1);
+      [odds[k], odds[o]] = [odds[o] as number, odds[k] as number];
+    }
+    return odds;
+  },
+  pays: (f, odds) => (odds[f] ?? 2) - 1,
+  // Who pays half as much wins twice as often. Who comes second is drawn from the others in the same way, and so on.
+  draw: (rng, odds) => {
+    const left = NAMES.map((_, k) => k);
+    const order: number[] = [];
+    while (left.length > 0) {
+      let at = rng.next() * left.reduce((sum, k) => sum + 1 / (odds[k] ?? 1), 0);
+      const n = left.findIndex((k) => {
+        at -= 1 / (odds[k] ?? 1);
+        return at < 0;
+      });
+      order.push(...left.splice(n < 0 ? left.length - 1 : n, 1));
+    }
+    return [...order, odds[order[0] ?? 0] ?? 0, rng.int(1_000_000)];
+  },
+  worth: (f, result) => (result[0] === f ? (result[PAID] ?? 0) : 0),
+  shows: 10.5,
+};
+
 export const BOARDS = {
   roulette: ROULETTE,
   moneywheel: MONEY,
   dice: DICE,
   baccarat: BACCARAT,
-} as const;
+  craps: CRAPS,
+  race: RACE,
+} as const satisfies Record<string, Board>;
 export type BoardName = keyof typeof BOARDS;
+/** As a board of any kind, with everything that only some of them have. */
+export const boardOf = (name: BoardName): Board => BOARDS[name];
