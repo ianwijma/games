@@ -1,0 +1,261 @@
+/**
+ * The button of the action wheel, for who plays with their thumbs (rows 339 to 341). It shows what a short tap does. Hold it
+ * or slide away from it for everything else. What a thumb on it means is in `flick.ts`, and what there is to do in
+ * `play/actions.ts`.
+ */
+import { type ReactElement, useEffect, useRef, useState } from "react";
+import { type Action, PLACES, type Sign, wanted } from "../play/actions";
+import { armOf, type Gear } from "../play/arms";
+import { Flick, TAP } from "./flick";
+import { ArmIcon } from "./hit";
+import { Dots, type Place, Ring, weaponsIn } from "./wheel";
+
+/** A duffel bag from the side: two handles, and a strap on each end. */
+const BAG =
+  "M8 11V8a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v3h-2V8a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3zM3 10h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM7 10v10M17 10v10";
+const SIGNS: Record<Sign, ReactElement> = {
+  tram: (
+    <>
+      <path d="M8 2h8v2h-3v2h-2V4H8zM7 6h10a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2l2 3h-3l-2-3h-4l-2 3H5l2-3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+      <path d="M8 9h8v4H8zM8 16h1M15 16h1" />
+    </>
+  ),
+  car: (
+    <>
+      <path d="M2 16v-4l3-1 3-4h8l3 4 3 1v4zM9 7v4M5 11h14" />
+      <circle cx="7" cy="16" r="2" />
+      <circle cx="17" cy="16" r="2" />
+    </>
+  ),
+  seat: <path d="M6 3h4l2 9h6a2 2 0 0 1 2 2v5h-1v2h-2v-2h-6v2H9v-2a3 3 0 0 1-3-3z" />,
+  out: <path d="M3 3h10v18H3zM10 12h1M15 10V7l7 5-7 5v-3h-4v-4z" />,
+  sell: (
+    <path d="M3 11l8-8h9a1 1 0 0 1 1 1v9l-8 8a1 1 0 0 1-2 0l-8-8a1 1 0 0 1 0-2zM17 7h1M14 11l-4 4" />
+  ),
+  bank: <path d="M2 9l10-6 10 6zM4 9h3v8H4zM11 9h2v8h-2zM17 9h3v8h-3zM2 17h20v4H2z" />,
+  bag: <path d={BAG} />,
+  put: (
+    <>
+      <path d={BAG} transform="translate(2.4 7) scale(.8)" />
+      <path d="M10 1h4v4h3l-5 5-5-5h3z" />
+    </>
+  ),
+  rob: (
+    <>
+      <path d={BAG} transform="translate(7 4) scale(.7)" />
+      <path d="M1 12l5-5v3h5v4H6v3z" />
+    </>
+  ),
+  crane: <path d="M4 21V3h4l13 3v3H8v12zM4 8h4M4 14h4M16 9h2v4h2v3a3 3 0 0 1-6 0v-3h2z" />,
+  down: <path d="M4 2h2v3h5V2h2v20h-2v-3H6v3H4zM6 8v3h5V8zM6 14v2h5v-2zM17 4h3v9h3l-5 6-4-6h3z" />,
+  trailer: (
+    <>
+      <path d="M2 5h14v9h6v2H2z" />
+      <circle cx="6" cy="17" r="2.5" />
+      <circle cx="12" cy="17" r="2.5" />
+    </>
+  ),
+  wheel: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="6" />
+      <path d="M6 11h12v3h-4v4h-4v-4H6z" />
+    </>
+  ),
+};
+export const SignIcon = ({ sign }: { sign: Sign }) => (
+  <svg className="cod-arm cod-sign" viewBox="0 0 24 24" aria-hidden="true">
+    {SIGNS[sign]}
+  </svg>
+);
+
+/** The wheel itself, all weapons, or what there is more of at one place. */
+type Which = "actions" | "weapons" | "more";
+interface Open {
+  which: Which;
+  /** The thumb is still down. Otherwise it waits until they tap something. */
+  held: boolean;
+}
+/** Somewhere to point at: what it does, or which wheel it opens. */
+interface Way extends Place {
+  opens?: Which;
+  act: () => void;
+}
+const nothing = () => {};
+
+export function ActionWheel({
+  actions,
+  armed,
+  gear,
+  guns,
+  take,
+  tap,
+}: {
+  actions: readonly Action[];
+  armed: number;
+  gear: Gear;
+  /** Only what shoots: they sit in a car. */
+  guns: boolean;
+  /** Takes this weapon in their hands. */
+  take: (number: number) => void;
+  /** Does what they want most at this moment. False: there is nothing. */
+  tap: () => boolean;
+}) {
+  const [open, setOpen] = useState<Open | null>(null);
+  const [pick, setPick] = useState<number | null>(null);
+  const [flick] = useState(() => new Flick());
+  const ring = useRef<HTMLFieldSetElement>(null);
+  const finger = useRef<{ id: number; timer: number; closes: boolean } | null>(null);
+  /** The same as `open`, for what happens before React draws it. */
+  const now = useRef<Open | null>(null);
+  const go = (next: Open | null) => {
+    now.current = next;
+    setOpen(next);
+    setPick(null);
+  };
+
+  const several = actions.find((a) => a.more);
+  const waysOf = (which: Which): (Way | null)[] => {
+    if (which === "weapons") {
+      return weaponsIn(gear, guns).map((p, n) => ({ ...p, act: () => take(n) }));
+    }
+    if (which === "more") {
+      const icon = <SignIcon sign={several?.sign ?? "tram"} />;
+      return (several?.more ?? []).map(({ label, act }) => {
+        const [, to] = label.split(" to ");
+        return { key: label, icon, label, short: to ?? label, act };
+      });
+    }
+    return PLACES.map((place): Way | null => {
+      if (place === "weapons") {
+        const own = { key: place, label: "Weapons", short: "Weapons", act: nothing };
+        return { ...own, icon: <ArmIcon id={armOf(armed).id} />, opens: "weapons" };
+      }
+      const a = actions.find((o) => o.place === place);
+      if (!a) return null;
+      const { label, short, act, off = false } = a;
+      const own = { key: place, icon: <SignIcon sign={a.sign} />, label, short, off, act };
+      return a.more ? { ...own, opens: "more" } : own;
+    });
+  };
+  const ways = waysOf(open?.which ?? "actions");
+  /** What the thumb points at now, on the wheel that is open. */
+  const pointed = (): [number, Way] | null => {
+    const all = waysOf(now.current?.which ?? "actions");
+    const r = ring.current?.getBoundingClientRect();
+    const middle = r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    const n = flick.points(all.length, middle, performance.now());
+    const way = n === null ? null : all[n];
+    return n !== null && way && !way.off ? [n, way] : null;
+  };
+  const choose = (way: Way) => {
+    if (way.off) return;
+    if (way.opens) go({ which: way.opens, held: false });
+    else {
+      way.act();
+      go(null);
+    }
+  };
+  const held = open?.held === true;
+  // Whoever rests on a place that has a wheel of its own gets that one, without letting go.
+  useEffect(() => {
+    if (!held) return;
+    const timer = setInterval(() => {
+      const opens = pointed()?.[1].opens;
+      if (!opens || !flick.rests(performance.now())) return;
+      flick.again(performance.now());
+      go({ which: opens, held: true });
+    }, 60);
+    return () => clearInterval(timer);
+  });
+  useEffect(() => () => clearTimeout(finger.current?.timer), []);
+
+  const end = () => {
+    clearTimeout(finger.current?.timer);
+    finger.current = null;
+  };
+  const first = wanted(actions);
+  /** Why something here does not work now, such as a buyer who does not want this car. */
+  const why = actions.find((a) => a.off)?.label;
+  return (
+    <>
+      {open === null && (first || why) && (
+        <p className="cod-tap" aria-hidden="true">
+          {why && <small>{why}</small>}
+          {first?.label}
+        </p>
+      )}
+      <button
+        type="button"
+        className="cod-play-wheel cod-play-act"
+        aria-label={first ? `${first.label}. Hold for more` : "What you can do"}
+        aria-expanded={open !== null}
+        data-tap={(first !== null && open === null) || undefined}
+        onPointerDown={(e) => {
+          // A second finger on it changes nothing.
+          if (finger.current) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          flick.press(e.clientX, e.clientY, performance.now());
+          const timer = window.setTimeout(() => {
+            if (now.current === null) go({ which: "actions", held: true });
+          }, TAP);
+          finger.current = { id: e.pointerId, timer, closes: now.current !== null };
+        }}
+        onPointerMove={(e) => {
+          if (finger.current?.id !== e.pointerId) return;
+          flick.move(e.clientX, e.clientY, performance.now());
+          if (!flick.moved) return;
+          if (!now.current?.held) go({ which: now.current?.which ?? "actions", held: true });
+          setPick(pointed()?.[0] ?? null);
+        }}
+        onPointerUp={(e) => {
+          if (finger.current?.id !== e.pointerId) return;
+          const { closes } = finger.current;
+          end();
+          if (flick.moved) {
+            const way = pointed()?.[1];
+            if (way) choose(way);
+            else go(null);
+          } else if (closes) go(null);
+          else if (now.current) go({ ...now.current, held: false });
+          else if (!tap()) go({ which: "actions", held: false });
+        }}
+        onPointerCancel={(e) => {
+          if (finger.current?.id !== e.pointerId) return;
+          end();
+          go(null);
+        }}
+        // From a keyboard or a switch, which send no pointer at all.
+        onClick={(e) => {
+          if (e.detail === 0 && !tap()) go({ which: "actions", held: false });
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {first && open === null ? (
+          <>
+            <SignIcon sign={first.sign} />
+            <i>
+              <Dots />
+            </i>
+          </>
+        ) : (
+          <Dots />
+        )}
+      </button>
+      {open !== null && (
+        <Ring
+          name={open.which === "weapons" ? "Weapons" : "What you can do"}
+          places={ways}
+          on={pick ?? (open.which === "weapons" ? armed : null)}
+          says={pick === null ? "" : (ways[pick]?.label ?? "")}
+          ring={ring}
+          choose={(n) => {
+            const way = ways[n];
+            if (way) choose(way);
+          }}
+          close={held ? undefined : () => go(null)}
+        />
+      )}
+    </>
+  );
+}

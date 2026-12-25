@@ -64,7 +64,6 @@ export const PATROL: Guest = {
   holds: () => false,
   struck() {},
   blasted() {},
-  harmed() {},
   quake() {},
   mugged() {},
   glimpse() {},

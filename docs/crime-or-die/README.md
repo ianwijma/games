@@ -35,7 +35,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 1 (feedback 167 to 175 and 189 to 191, rows 330 to 335): boards per platform, dogs, toilets, waking up, zoom, heat lights.              |
 | Built                      | Playtest points, part 2 (feedback 176 to 178, rows 336 and 337): holding back what you throw, a gun that takes every tap, and how much ammo you carry.        |
 | Built                      | Playtest points, part 3 (feedback 179 to 181, row 338): trams and buses that never go through others on your screen, and jumping off an elevated station.     |
-| Next                       | The other playtest points (feedback 182 to 188): an action wheel with duffel bags, and driving into buildings.                                                |
+| Built                      | Playtest points, part 4 (feedback 182 to 186 and 194 to 196, rows 339 to 343 and 345): the action wheel, duffel bags, and both thumbs at the same time.       |
+| Next                       | Icons for what the police know (feedback 193, row 344). Then driving into buildings (feedback 187 and 188).                                                   |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -46,7 +47,7 @@ One run, end to end. Each step links to its section.
 2. **Run start**: everyone has fists and a bat, $0 and no car ([Lobby and settings](#lobby-and-settings)).
 3. **Morning**: a 15 s vote picks the team's safehouse; bought cars wait there. Then the clock starts ([The day](#the-day)).
 4. **Day, 15 min**: earn by damage, car theft, jobs and store hold-ups ([Earning: damage to cash](#earning-damage-to-cash), [Earning routes](#earning-routes)); move on foot, by car, bike, boat or transit ([Getting around](#getting-around-decision-24)); use weapons and pickups ([Weapons and pickups](#weapons-and-pickups)).
-5. **Carry and bank**: cash is at risk until banked; you can hand your bag to a runner ([Carried cash and banking](#carried-cash-and-banking)).
+5. **Carry and bank**: cash is at risk until banked; you can drop your bag for a runner ([Carried cash and banking](#carried-cash-and-banking)).
 6. **Heat**: police chase, and shoot from heat 3; get out of the search circle unseen to lose them ([Police](#police-decision-22)). Downed or arrested: a teammate can save you ([Downed, arrested, respawn](#downed-arrested-respawn-decision-23)).
 7. **Last call** at 2 min left. Or, once the quota is banked, everyone taps "End day" ([The day](#the-day)).
 8. **Day end**: quota hit or failed, graphs, best moments and "worst" awards ([Day end](#day-end)).
@@ -181,8 +182,9 @@ The core tension of a day: greed against getting home (row 18).
 | Two numbers    | **Carried** (mine, at risk) and **banked today / quota** (team), in one HUD element (rows 72, 139).                                                                         |
 | Banking        | Walk in and stand at a teller: one button moves your whole bag to the team wallet (row 295).                                                                                |
 | Together       | Everybody brings their own cash to a teller (row 295). Not from a car any more.                                                                                             |
-| One bag        | You hand over or drop the whole bag, or nothing (row 120).                                                                                                                  |
-| Handing over   | Stand close and use Hand over (rows 32, 84). Allowed while chased (row 97). The receiver gets +1 heat only if the giver is at heat 2 or more (row 143).                     |
+| One bag        | All your cash is one duffel bag. You drop it whole, or not at all (rows 120, 342).                                                                                          |
+| Dropping it    | On foot, or out of the window of a car. It stays until somebody chooses to pick it up, and everybody sees it on the maps (row 342).                                         |
+| Heat           | If you had any heat, whoever picks up your bag gets +1 (row 343). Your own bag gives you nothing extra, as long as they are after you.                                      |
 | Big bag        | Over $2,000 your cash is visible: police and witnesses notice faster (row 84). The cash bag upgrade raises that line, for example to $5,000, $15,000 and $40,000 (row 131). |
 | Theft and jobs | Car, till and job pay is carried cash too (row 51).                                                                                                                         |
 | Leaving        | Leave on purpose mid-day: you lose your bag (row 84). Connection drops: you stay in place, idle, and keep it (row 107).                                                     |
@@ -268,7 +270,7 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | Players      | Heat is per player (row 49).                                                                                                                        |
 | In a vehicle | It carries the highest heat of anyone inside. You keep your own heat when you get out. A shot heats the shooter (row 100).                          |
 | Witnesses    | A call of 3 s brings a patrol car that looks around. Only what the police see gives heat (row 324).                                                 |
-| Taking a bag | +1 heat, by handover (row 97) or by picking up a bag dropped after a teammate's attack (row 119). Only if the giver is at heat 2 or more (row 143). |
+| Taking a bag | +1 heat when you pick up the bag of someone who had any heat (row 343). Your own bag gives you one only if the police had lost you in the meantime. |
 | Police cars  | Stealing one: heat 2 at once (row 59). Also the armoured vans and the riot trucks (row 209).                                                        |
 | Bigger crews | More wanted players means more police, up to a team maximum (row 135).                                                                              |
 | Arrest       | Only players with heat can be arrested (row 135).                                                                                                   |
@@ -285,11 +287,10 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | Point           | Rule                                                                                                                                             |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Give up         | A button to skip the wait (row 23).                                                                                                              |
-| Nobody helps    | You lose all the cash you carry (row 23). It is gone, not dropped. (proposed)                                                                    |
 | Respawn         | 5 s, and heat clears (row 84).                                                                                                                   |
 | Kept            | Bought gear (row 23), and today's guns and ammo (row 135).                                                                                       |
-| By a teammate   | Your cash drops at once as a pickup anyone can grab (rows 93, 108). Whoever grabs it gets +1 heat if you were at heat 2 or more (rows 119, 143). |
-| Solo            | No window: you lose carried cash at once and respawn (row 34).                                                                                   |
+| Nobody helps    | Your bag with cash stays where you fell, for you or for somebody else (row 342). Before that only a teammate beside you can take it, on purpose. |
+| Solo            | No window: you respawn at once, and your bag stays where you fell (rows 34, 342).                                                                |
 | One player left | Co-op rules stay for that day, window included (row 112). Solo or co-op rules are set again each morning (row 135).                              |
 
 ## Getting around (decision 24)
@@ -466,32 +467,40 @@ A short summary. The full recipe is in [map.md](map.md), the study behind it in
 | ------------------ | ------------------------------------------------------------------------------------- |
 | Stick              | Left thumb in landscape, at the bottom in portrait (row 13).                          |
 | Main button        | Large. It changes with the situation (row 142).                                       |
-| Wheel button       | Smaller, above or beside the main button: press and swipe a way (row 142).            |
-| Weapon wheel       | Swipe up on the wheel button, then swipe on to the weapon, in one movement (row 142). |
+| Wheel button       | Smaller, beside the main button. Its picture is what a short tap does (row 340).      |
+| Action wheel       | Hold that button, or slide away from it. Every action has its own place (row 339).    |
+| Weapon wheel       | Weapons are at the top of it. Rest there and slide on, or lift and tap one (row 339). |
 | Small shoot button | Only for a driver in solo play, beside the main button (rows 148, 150).               |
-| Only what works    | An action shows only when it is possible (row 105).                                   |
+| Only what works    | An action shows only when it is possible (row 105). Elsewhere there is a small dot.   |
+| Both thumbs        | One walks or drives, the other one shoots or uses the wheel (row 345).                |
 
 **Shooting** (row 147): the shoot button is an aim stick. Push to aim, push past the ring to fire. Fists and bat work the same way. (proposed)
 
 What each control does. A dash means nothing.
 
-| Phone              | On foot                                                                            | Driver                                                                                          | Passenger               | Boat driver                               | Downed or arrested   |
-| ------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------- | -------------------- |
-| Stick              | Walk (row 13). Push to the edge: sprint (proposed)                                 | Direction; push further to go faster (row 145). From standstill, pull back to reverse (row 151) | - (proposed)            | Same as a car (proposed)                  | - (proposed)         |
-| Main button        | Shoot, punch or swing. Beside something: Pick up, Help (row 142), Enter (proposed) | Handbrake (row 148)                                                                             | Shoot (row 148)         | Hard brake (proposed)                     | - (proposed)         |
-| Small shoot button | -                                                                                  | Shoot, solo play only (row 150)                                                                 | -                       | Shoot, solo play only (proposed)          | -                    |
-| Swipe up           | Weapon wheel (row 142)                                                             | Weapon wheel (row 145)                                                                          | Weapon wheel (proposed) | Weapon wheel (proposed)                   | - (proposed)         |
-| Swipe left         | Hand over (proposed)                                                               | Exit (row 145)                                                                                  | Exit (proposed)         | Exit, ashore or into the water (proposed) | - (proposed)         |
-| Swipe right        | Last weapon (proposed)                                                             | Nitro (row 148)                                                                                 | Last weapon (proposed)  | - (proposed)                              | - (proposed)         |
-| Swipe down         | - (proposed)                                                                       | Horn (row 151)                                                                                  | Hand over (proposed)    | Horn (proposed)                           | Give up (proposed)   |
-| Tap the clock      | Phone menu (row 139)                                                               | Phone menu (row 139)                                                                            | Phone menu (row 139)    | Phone menu (row 139)                      | Phone menu (row 139) |
+| Phone                 | On foot                                                                                 | Driver                                                                                          | Passenger                  | Boat driver                      | Downed or arrested   |
+| --------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | -------------------- |
+| Stick                 | Walk (row 13). Push to the edge: sprint (proposed)                                      | Direction; push further to go faster (row 145). From standstill, pull back to reverse (row 151) | - (proposed)               | Same as a car (proposed)         | - (proposed)         |
+| Main button           | Shoot, punch or swing. Beside a friend who is down: hold to help. Before a fence: climb | Handbrake (row 148)                                                                             | Shoot (row 148)            | Hard brake (proposed)            | - (proposed)         |
+| Small shoot button    | -                                                                                       | Shoot, solo play only (row 150)                                                                 | -                          | Shoot, solo play only (proposed) | -                    |
+| Tap the wheel button  | The first that is there: pick up a bag, get on, bank, steal, work a crane (row 340)     | Sell on a mat, or get out. At speed it opens the wheel                                          | Take the wheel, or get out | As a driver (proposed)           | - (proposed)         |
+| Hold the wheel button | The action wheel (row 339)                                                              | The action wheel                                                                                | The action wheel           | The action wheel (proposed)      | - (proposed)         |
+| Tap the clock         | Phone menu (row 139)                                                                    | Phone menu (row 139)                                                                            | Phone menu (row 139)       | Phone menu (row 139)             | Phone menu (row 139) |
 
-**Shoot or pick up?** Both are on the main button. (all proposed)
+**The action wheel** (row 339). The places never change, so you can learn them and only flick your thumb that way:
 
-- Tap does what the label says: Pick up, Enter. Hold for Help.
-- Push past the ring always shoots. Something to throw goes when you let go (row 337).
-- After a shot, the label stays on Shoot for 1 second.
-- Bag, car and downed friend together: Help first, then Pick up, then Enter.
+| Place        | What                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| Top          | Weapons, always. They open a wheel of their own                                                     |
+| Top right    | Get on or off a tram, a train or a bus. With one on each side of a platform it opens a second wheel |
+| Right        | Steal a car, ride along, get out                                                                    |
+| Bottom right | Sell the car you sit in, or bank at a teller                                                        |
+| Bottom       | Pick up a bag                                                                                       |
+| Bottom left  | Drop your bag                                                                                       |
+| Left         | Take the cash of a friend who is down. It falls beside them, and never happens by a tap             |
+| Top left     | A crane, the trailer, or the wheel when nobody drives                                               |
+
+Nitro (row 148) and the horn (row 151) get a place when they are built.
 
 **Desktop**
 
@@ -500,11 +509,13 @@ What each control does. A dash means nothing.
 | Move                   | WASD or arrows (row 84)                                    | WASD or arrows (row 84)                | - (proposed)                | WASD or arrows (proposed)               | - (proposed)          |
 | Aim and shoot          | Mouse, click (row 84)                                      | Mouse, click, solo play only (row 150) | Mouse, click (rows 84, 146) | Mouse, click, solo play only (proposed) | - (proposed)          |
 | Space                  | - (proposed)                                               | Handbrake (row 84: brake)              | - (proposed)                | Hard brake (proposed)                   | - (proposed)          |
-| E                      | Enter (row 84). Also Pick up, and hold for Help (proposed) | Exit (proposed)                        | Exit (proposed)             | Exit (proposed)                         | - (proposed)          |
+| E                      | What a tap does on a phone (row 340), and hold it for Help | Exit                                   | Exit                        | Exit (proposed)                         | - (proposed)          |
 | Shift                  | Sprint (proposed)                                          | Nitro (proposed)                       | - (proposed)                | - (proposed)                            | - (proposed)          |
 | 1 to 8, or mouse wheel | Pick a weapon (proposed)                                   | Pick a weapon (proposed)               | Pick a weapon (proposed)    | Pick a weapon (proposed)                | - (proposed)          |
 | Q                      | Weapon wheel: tap, or hold and point (feedback 133)        | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
-| F                      | Hand over (proposed)                                       | - Get out first (row 151)              | Hand over (proposed)        | - Get out first (proposed)              | - (proposed)          |
+| G                      | Drop your bag (row 342)                                    | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
+| V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
+| R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
 | H                      | - (proposed)                                               | Horn (proposed)                        | - (proposed)                | Horn (proposed)                         | - (proposed)          |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |
 | Tab                    | Phone menu (proposed)                                      | Phone menu (proposed)                  | Phone menu (proposed)       | Phone menu (proposed)                   | Phone menu (proposed) |

@@ -20,15 +20,15 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | ------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
 | The bar       | Blue armour over red health in one bar. Armour goes first                                                | 139, 144    |
 | Downed        | At zero. A friend has about 45 seconds, holds Help beside you for 3, and you stand again                 | 23, 127     |
-| Nobody comes  | You lose the cash you carry, and come back at the nearest hospital after 5 seconds. Giving up skips that | 23, 84, 135 |
+| Nobody comes  | Your bag with cash stays there, and you come back at the nearest hospital after 5 seconds                | 23, 84, 342 |
 | Alone         | No waiting for help: the hospital at once                                                                | 34          |
-| By a friend   | Your cash drops where you lie, for anyone to grab                                                        | 93, 108     |
+| By a friend   | The same. While you lie there, anybody beside you can take your cash, but only when they choose to do it | 342         |
 | Eight weapons | Fists, bat, pistol, SMG, shotgun, molotov or grenade, rocket launcher, flamethrower                      | 65          |
 | At the start  | Fists and a bat                                                                                          | 54          |
 | Aim, phone    | The main button is a stick: push to aim, past the ring to fire. What you throw goes when you let go      | 147, 337    |
 | Ammo          | How much you can carry is a setting of the world: low, normal, high or unlimited                         | 336         |
 | Aim, desktop  | The mouse                                                                                                | 84          |
-| Choosing one  | Swipe up on the wheel button and on to the weapon, in one movement                                       | 142         |
+| Choosing one  | At the top of the action wheel, in one movement or with taps                                             | 339         |
 | In a car      | Who rides along shoots. The driver only when they play alone                                             | 150         |
 | Friendly fire | On, and the owner can switch it during the round. It never hits who sits in the same car                 | 48, 99      |
 | Buying        | In the gun shop, by day too                                                                              | 211         |
@@ -57,7 +57,7 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 | The chemist, and stitches       | 42 for painkillers, all of it for a first aid kit                 |
 | A vest from the gun shop        | Full armour                                                       |
 | A friend who holds Help for 3 s | You get up with 40, and keep your cash                            |
-| The hospital                    | All of it, without armour and without the cash you had on you     |
+| The hospital                    | All of it, without armour. Your bag still lies where you fell     |
 
 - **No help can come** in the water, under a train, or when you are the only one in the city. Then it is the
   hospital at once.
@@ -126,9 +126,9 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
   you aim (feedback 142).
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
 - **Whoever hears a shot runs**, up to 16 metres away.
-- **The weapon wheel** opens when you swipe up on the button with the dots. Slide on to a weapon and lift your
-  thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142). On a desktop Q does it: tap
-  it and click a weapon, or hold it, point with the mouse and let go.
+- **The weapon wheel** is at the top of the action wheel (row 339): slide up from the button and let go there, and tap a
+  weapon. Or rest your thumb there for a moment, slide on to a weapon and lift it. On a desktop Q does it: tap it and click
+  a weapon, or hold it, point with the mouse and let go.
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.
 - **The camera looks ahead** while you aim, so you see what you hit.
@@ -284,6 +284,8 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 | A launcher      | 1%        | With 2 rockets               |
 
 - **Walk over it** and it is yours. What you cannot use stays there.
+- **A bag with the cash of a player** is the one thing you only take when you choose to (rows 342 and 343). It lies still,
+  and the rest floats. `play/supplies.ts` has the rules, and `room/bags.test.ts` plays them.
 - **No guns within 200 metres of where everybody begins**, or nobody would ever buy one.
 - **A reload brings nothing back:** a save knows what was taken.
 - **Guns for today only** (row 68) come with the day. Until then you keep what you find.

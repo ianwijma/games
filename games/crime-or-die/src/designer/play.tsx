@@ -14,18 +14,21 @@ import type { CityView } from "../draw/index";
 import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
+import { type Action, actionsOf, wanted } from "../play/actions";
 import { armOf, type Gear } from "../play/arms";
 import { AIR, ALL_OUT, noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
-import type { Board, Choice } from "../play/travel";
+import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
+import { ActionWheel } from "./actionwheel";
 import { CityMap } from "./citymap";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
+import { DEAD, FULL, Pad } from "./pad";
 import { APP_ICONS, type App, Phone } from "./phone";
 import { Ears } from "./sound";
 import { Thumb } from "./thumb";
@@ -65,28 +68,22 @@ const OPENS: Partial<Record<string, Opened>> = {
 };
 /** Milliseconds they go on looking at the mouse after a blow, that it says they lost the police, and what is new. */
 const [LOOKS, LOST, NEWS] = [500, 2600, 4000];
-/** Pixels: nothing happens below the first, and the second is as far as it goes. */
-const [DEAD, FULL] = [8, 62];
 
 interface Seen {
   /** The car they sit in, whether somebody else drives it, and whether the wheel is free. */
   car: string | null;
   along: boolean;
-  wheel: boolean;
+  /** Everything they can do here: see `play/actions.ts`. */
+  actions: Action[];
   /** It lies on its side or its roof. */
   lies: boolean;
   /** It drove over spikes. */
   flat: boolean;
   speed: number;
-  /** What they can get into, and whether somebody they know drives it. */
-  near: string | null;
-  friend: boolean;
-  /** A crane they can climb into, and whether they sit in one now. */
-  crane: string | null;
+  /** They sit in a crane. */
   working: boolean;
   /** What their vehicle can do besides driving. */
   special: string | null;
-  trailer: boolean;
   damage: number;
   score: number;
   day: DayNow | null;
@@ -100,14 +97,9 @@ interface Seen {
   /** What the big button does right before a fence that they can climb, or at the edge of an elevated station. */
   fence: "Climb" | "Jump off" | null;
   goods: readonly Goods[];
-  bag: number;
-  /** The sign of the stop they stand at, and what they can do there. */
+  /** The sign of the stop they stand at. */
   board: Board | null;
-  choices: Choice[];
-  /** What the buyer pays on whose mat they stand, or why nothing. */
-  sale: { label: string; open: boolean } | null;
-  /** What they can hand to the teller they stand at, and whether a door was just kept shut for them. */
-  teller: number | null;
+  /** A door was just kept shut for them. */
   unwanted: boolean;
   law: LawSeen;
   /** The tram or train they are in, and where it stops next. */
@@ -128,11 +120,24 @@ interface Seen {
 }
 /** What it says when they pick something up. */
 const FOUND: Record<Find, string> = {
-  ...{ cash: "Cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
+  ...{ cash: "Bag of cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
   ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
   grenade: "Grenades",
 };
+
+/** The order of the buttons with words, for who has keys. The one they need most is closest to the corner. */
+const ORDER: Action["place"][] = ["transit", "deal", "machine", "friend", "pick up", "vehicle"];
+/** Dropping your bag is always possible, so it is no button but only a key, beside the cash. */
+const wordsOf = (all: readonly Action[]): Action[] =>
+  all
+    .filter((a) => a.place !== "put down")
+    .sort((a, b) => ORDER.indexOf(a.place) - ORDER.indexOf(b.place))
+    .flatMap(({ key, more, ...a }) =>
+      more
+        ? more.map((o, i) => ({ ...a, ...o, ...(i === 0 && key && { key }) }))
+        : [{ ...a, ...(key && { key }) }],
+    );
 
 /** "now", "40 s", "3 min". */
 const waitText = (seconds: number) =>
@@ -203,7 +208,8 @@ export function Play({
   const whole = useRef<HTMLElement>(null);
   const stick = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLElement>(null);
-  const touch = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
+  /** The fingers on the map: one steers, two zoom. */
+  const [pad] = useState(() => new Pad());
   const held = useRef(new Set<string>());
   /** The key of the weapon wheel, while there is one. */
   const arms = useRef<WheelKey | null>(null);
@@ -218,18 +224,13 @@ export function Play({
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
   const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
-  /** Two fingers on the map: how far apart they were. */
-  const pinch = useRef<{ points: Map<number, [number, number]>; far: number }>({
-    points: new Map(),
-    far: 0,
-  });
 
   useEffect(() => {
     const world = begin ? begin() : view.startPlay();
     if (!world) return;
     const { current: keys } = held;
     view.wish = (): Wish => {
-      const t = touch.current;
+      const t = pad.stick;
       const goal = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
       // Keys are all or nothing, so the wheel turns there in a moment instead of at once.
       const most = STEP / (goal === 0 ? 0.08 : 0.12);
@@ -313,21 +314,15 @@ export function Play({
       const car = carOf(world.hero);
       // Who gets out with the button still down does not come back with it held.
       if (!world.special()) special.current = false;
-      const sale = world.sale();
-      const near = world.within();
       setSeen({
         car: car?.vehicle.label ?? null,
         along: rides !== null,
-        wheel: world.canTakeWheel(),
+        actions: actionsOf(world),
         lies: car !== null && lies(car),
         flat: car?.flat === true,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
-        near: near?.label ?? null,
-        friend: near?.along ?? false,
-        crane: world.crane()?.label ?? null,
         working: world.machines.run !== null,
         special: world.special(),
-        trailer: !rides && Boolean(car?.trailer) && car !== null && speedOf(car) < 2,
         damage: car?.damage ?? 0,
         score: world.score,
         day: today.current?.() ?? null,
@@ -337,11 +332,7 @@ export function Play({
         sign: post.look(world.whereabouts(), performance.now() / 1000),
         fence: world.canLeap() ? "Jump off" : world.canClimb() ? "Climb" : null,
         goods: world.offer()?.goods ?? [],
-        bag: world.bag.length,
         board: world.board(),
-        choices: world.choices(),
-        sale: sale && { label: sale.label, open: sale.price !== null },
-        teller: world.teller(),
         unwanted: world.unwanted,
         law: lawOf(world),
         ride: rideOf(world, view),
@@ -374,6 +365,10 @@ export function Play({
         if (!world.takeWheel() && !world.drop()) arms.current?.press();
       } else if (e.code === "KeyR" && !e.repeat) {
         if (!world.deposit()) world.sell();
+      } else if (e.code === "KeyG" && !e.repeat) {
+        world.putDown();
+      } else if (e.code === "KeyV" && !e.repeat) {
+        world.rob();
       } else if (number && !e.repeat) {
         // At a till they buy, anywhere else they take something in their hands.
         if (world.offer()) world.buy(Number(number) - 1);
@@ -397,7 +392,7 @@ export function Play({
     };
     const away = () => {
       keys.clear();
-      touch.current = null;
+      pad.clear();
       for (const held of [hand, special, helps]) held.current = false;
       thumb.cancel();
       mouse.current.down = false;
@@ -425,16 +420,17 @@ export function Play({
       window.removeEventListener("blur", away);
       if (!begin) view.stopPlay();
     };
-  }, [view, onStop, begin, thumb]);
+  }, [view, onStop, begin, thumb, pad]);
 
   // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
-  // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs.
+  // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs, but not those for the
+  // right thumb: a finger that stays down there ends the touch of the other one as well (feedback 194).
   useEffect(() => {
     const el = whole.current;
     if (!el) return;
     const stop = (e: TouchEvent) => {
       const on = e.target as Element;
-      const main = on.closest(".cod-play-main") !== null;
+      const main = on.closest(".cod-play-thumb, .cod-play-held, .cod-wheel") !== null;
       if (on.closest(".cod-phone-back")) return;
       if (e.cancelable && (main || !on.closest("button, select"))) e.preventDefault();
     };
@@ -444,7 +440,7 @@ export function Play({
 
   /** Shows the stick where the thumb went down. */
   const show = () => {
-    const t = touch.current;
+    const t = pad.stick;
     const [box, dot] = [stick.current, knob.current];
     if (!box || !dot) return;
     box.hidden = t === null;
@@ -453,11 +449,6 @@ export function Play({
     box.style.translate = `${t.x - (area?.left ?? 0)}px ${t.y - (area?.top ?? 0)}px`;
     const far = Math.max(1, Math.hypot(t.dx, t.dy) / FULL);
     dot.style.translate = `${t.dx / far}px ${t.dy / far}px`;
-  };
-  /** Metres between two fingers on the map, or 0. */
-  const apart = () => {
-    const [p, q] = [...pinch.current.points.values()];
-    return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0;
   };
   /** The mouse is here, and its button is down or not. */
   const aimAt = (e: PointerEvent, down: boolean) => {
@@ -469,9 +460,7 @@ export function Play({
   };
   const end = (id: number) => {
     mouse.current.down = false;
-    pinch.current.points.delete(id);
-    if (touch.current?.id !== id) return;
-    touch.current = null;
+    pad.lift(id);
     show();
   };
   const world = view.play;
@@ -527,6 +516,19 @@ export function Play({
   /** The big button has another job than hitting. */
   const other =
     fingers && !seen?.along && awake && (!walks || patient !== null || seen.fence !== null);
+  /** For both wheels. */
+  const own = {
+    armed: seen?.armed ?? 0,
+    gear: seen?.gear ?? [],
+    guns: inCar,
+    take: (n: number) => world?.fight.take(n),
+  };
+  /** Does what they want most, as it is at this moment. */
+  const most = () => {
+    const a = world && wanted(actionsOf(world));
+    a?.act();
+    return Boolean(a);
+  };
   /** For a button that counts as long as somebody holds it. */
   const hold = (what: { current: boolean }) => ({
     onPointerDown: (e: PointerEvent) => {
@@ -557,32 +559,13 @@ export function Play({
           }
           // A finger: whatever mouse there was does not count any more.
           mouse.current.here = false;
-          const { points: all } = pinch.current;
-          all.set(e.pointerId, [e.clientX, e.clientY]);
-          if (all.size === 2) {
-            // A second finger: no more walking, but closer or further away.
-            pinch.current.far = apart();
-            touch.current = null;
-            show();
-            return;
-          }
-          if (touch.current) return;
-          touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+          pad.press(e.pointerId, e.clientX, e.clientY, performance.now());
           show();
         }}
         onPointerMove={(e) => {
           if (e.pointerType === "mouse") aimAt(e, mouse.current.down);
-          const { points: all } = pinch.current;
-          if (all.has(e.pointerId)) all.set(e.pointerId, [e.clientX, e.clientY]);
-          const far = apart();
-          if (far > 0) {
-            if (pinch.current.far > 0) view.zoomBy(pinch.current.far / far);
-            pinch.current.far = far;
-            return;
-          }
-          const t = touch.current;
-          if (t?.id !== e.pointerId) return;
-          [t.dx, t.dy] = [e.clientX - t.x, e.clientY - t.y];
+          const closer = pad.move(e.pointerId, e.clientX, e.clientY);
+          if (closer !== 1) view.zoomBy(closer);
           show();
         }}
         onPointerUp={(e) => end(e.pointerId)}
@@ -597,6 +580,7 @@ export function Play({
           world={world}
           squares={squares}
           cash={seen?.score ?? 0}
+          drops={!fingers && seen?.actions.some((a) => a.place === "put down") === true}
           day={seen?.day ?? null}
           law={seen?.law ?? CALM}
           hour={seen?.hour ?? view.sky.hour}
@@ -708,35 +692,9 @@ export function Play({
         </section>
       )}
       <footer>
-        {seen?.choices.map((c, i) => (
-          <button key={c.label} type="button" onClick={c.act}>
-            {!fingers && i === 0 && <kbd>E</kbd>} {c.label}
-          </button>
-        ))}
         {vitals?.gown && !vitals.bed && (
           <button type="button" onClick={() => world?.discharge()}>
             {!fingers && <kbd>X</kbd>} Go outside
-          </button>
-        )}
-        {seen != null && seen.teller !== null && (
-          <button
-            type="button"
-            className="cod-play-bank"
-            disabled={seen.teller === 0}
-            onClick={() => world?.deposit()}
-          >
-            {!fingers && seen.teller > 0 && <kbd>R</kbd>}{" "}
-            {seen.teller > 0 ? `Bank $${seen.teller.toLocaleString("en")}` : "No cash on you"}
-          </button>
-        )}
-        {seen?.sale && (
-          <button type="button" disabled={!seen.sale.open} onClick={() => world?.sell()}>
-            {!fingers && seen.sale.open && <kbd>R</kbd>} {seen.sale.label}
-          </button>
-        )}
-        {seen?.trailer && (
-          <button type="button" onClick={() => world?.drop()}>
-            {!fingers && <kbd>Q</kbd>} Drop trailer
           </button>
         )}
         {!fingers && patient && (
@@ -746,27 +704,17 @@ export function Play({
           </button>
         )}
         {seen?.special && (
-          <button type="button" {...hold(special)}>
+          <button type="button" className="cod-play-held" {...hold(special)}>
             {!fingers && <kbd>F</kbd>} {seen.special}
           </button>
         )}
-        {!inCar && !seen?.near && (seen?.working || seen?.crane) && (
-          <button type="button" onClick={() => world?.use()}>
-            {!fingers && !seen.choices.length && <kbd>E</kbd>}{" "}
-            {seen.working ? "Climb down" : `Work the ${seen.crane}`}
-          </button>
-        )}
-        {seen?.wheel && (
-          <button type="button" onClick={() => world?.takeWheel()}>
-            {!fingers && <kbd>Q</kbd>} Take the wheel
-          </button>
-        )}
-        {(inCar || seen?.near) && !seen?.law.cuffs && (
-          <button type="button" onClick={() => world?.use()}>
-            {!fingers && !seen?.choices.length && <kbd>E</kbd>}{" "}
-            {inCar ? "Get out" : `${seen?.friend ? "Ride along in" : "Steal"} ${seen?.near}`}
-          </button>
-        )}
+        {/* With thumbs all of these are on the wheel (row 341). */}
+        {!fingers &&
+          wordsOf(seen?.actions ?? []).map(({ key, sign, label, off, act }) => (
+            <button key={label} type="button" data-sign={sign} disabled={off} onClick={act}>
+              {key && <kbd>{key}</kbd>} {label}
+            </button>
+          ))}
         {!fingers && seen?.fence && (
           <button type="button" onClick={() => world?.climbOver()}>
             <kbd>Space</kbd> {seen.fence}
@@ -774,20 +722,16 @@ export function Play({
         )}
         {/* These stay together, so whatever comes up beside them never moves them from under a thumb. */}
         <div className="cod-play-thumb">
-          {armed && (
+          {seen && awake && !seen.law.cuffs && (
             <div className="cod-play-hands">
-              {(!fingers || seen.left !== null) && (
+              {armed && (!fingers || seen.left !== null) && (
                 <Ammo armed={seen.armed} left={seen.left} clicks={seen.clicks} />
               )}
-              <WeaponWheel
-                armed={seen.armed}
-                gear={seen.gear}
-                keys={!fingers}
-                guns={leans}
-                handle={arms}
-                take={(n) => world?.fight.take(n)}
-                last={() => world?.fight.take(world.fight.last)}
-              />
+              {fingers ? (
+                <ActionWheel {...own} actions={seen.actions} tap={most} />
+              ) : (
+                <WeaponWheel {...own} handle={arms} />
+              )}
             </div>
           )}
           {fingers && armed && !patient && !seen.fence && (

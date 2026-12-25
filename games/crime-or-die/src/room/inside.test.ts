@@ -305,7 +305,7 @@ describe("fire and rockets inside", () => {
 });
 
 describe("a friend inside", () => {
-  test("in the same hall you can hit them, and their cash lies there", () => {
+  test("in the same hall you can hit them, and their bag stays there when nobody helps", () => {
     enter(1, 3);
     victim(0, -1);
     arm(0, "pistol");
@@ -318,11 +318,17 @@ describe("a friend inside", () => {
     use(0, 0.05);
     room.run(0.8);
     expect(at(1).vitals.condition).toBe("down");
-    const cash = room.live.town.supplies.all.find((d) => d.what === "cash");
-    expect(cash).toMatchObject({ much: money, shop: at(0).shop });
+    expect(room.live.town.bags).toHaveLength(0);
+    at(1).giveUp();
+    room.run(0.4);
+    const [bag] = room.live.town.supplies.bags;
+    expect(bag).toMatchObject({ much: money, shop: at(0).shop });
     const before = inTown(0).money;
-    Object.assign(at(0).hero, { x: cash?.x, y: cash?.y });
+    Object.assign(at(0).hero, { x: bag?.x, y: bag?.y });
     room.run(0.5);
+    expect(inTown(0).money).toBe(before);
+    expect(at(0).pickUp()).toBe(true);
+    room.run(0.3);
     expect(inTown(0).money).toBe(before + money);
   });
 

@@ -142,6 +142,8 @@ export interface Friend {
   shop: number;
   /** "down" when they need help: see `PoseState`. */
   state: string;
+  /** They have cash on them. */
+  cash?: boolean;
   /** Which way they look, and how fast they go over the ground: for their ragdoll. */
   dir?: number;
   vx?: number;

@@ -201,7 +201,7 @@ describe("after a punch", () => {
     room.run(0.8);
     expect(at(0).vitals.condition).toBe("down");
     expect(w.state).not.toBe("fight");
-    // It was no friend, so the cash stays with them.
+    // Somebody can still help them up, so the cash stays with them.
     expect(room.live.guests.get("p0")?.money).toBe(money);
     expect(room.live.town.supplies.all.some((d) => d.what === "cash")).toBe(false);
   });

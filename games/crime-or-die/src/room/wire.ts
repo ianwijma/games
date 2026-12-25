@@ -141,8 +141,10 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - run: their car runs somebody over. push: something else knocks somebody over.
  * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
- * - pay: they bought something. lose: it is gone, because nobody helped them up. bank: all they have on them goes
- *   to the bank, at a teller. mend: the garage made their car whole. look: other clothes or hair.
+ * - pay: they bought something. lose: the police took it. bank: all they have on them goes to the bank, at a teller. mend:
+ *   the garage made their car whole. look: other clothes or hair.
+ * - bag: all they have on them lies there now, in a bag. `lost`: they did not choose to. grab: they pick up this one. rob:
+ *   what this player has on them falls beside them.
  * - help: they helped this player up.
  * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
  * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
@@ -173,9 +175,11 @@ export type Report =
   | ["sell"]
   | ["pay" | "lose", number]
   | ["bank"]
+  | ["bag", x: number, y: number, lost: boolean]
+  | ["grab", number]
   | ["mend", string]
   | ["look", Rgb | null, Rgb | null]
-  | ["help", string]
+  | ["help" | "rob", string]
   | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
   | ["dent" | "strike", string, much: number, vx: number, vy: number]
   | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
@@ -341,6 +345,9 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   pay: [money],
   lose: [money],
   bank: [],
+  bag: [at, at, flag],
+  grab: [handle],
+  rob: [(v) => word(v, 80)],
   glass: [(v) => word(v) && /^glass:[\w:-]+$/.test(v), at, at, speed, speed],
   mend: [text],
   look: [paint, paint],
@@ -398,6 +405,8 @@ export interface Snapshot {
 export interface Seen extends Pose {
   /** The number of the loose car they sit in, or 0. */
   car: number;
+  /** They have cash on them. */
+  cash: boolean;
 }
 
 export function packSeats(list: readonly (Seen | null)[]): string {
@@ -405,7 +414,7 @@ export function packSeats(list: readonly (Seen | null)[]): string {
   for (const s of list) {
     w.u8(s ? POSES.indexOf(s.state) + 1 : 0);
     if (!s) continue;
-    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0));
+    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | (s.cash ? 4 : 0));
     w.i32(s.x * 100);
     w.i32(s.y * 100);
     w.i16(s.h * 100);
@@ -436,8 +445,8 @@ export function readSeats(text: string): (Seen | null)[] {
     const [x, y, h, z] = [r.i32() / 100, r.i32() / 100, r.i16() / 100, r.i16() / 100];
     const [dir, v, car, shop] = [r.turn16(), r.u8() / 4, r.u16(), r.u32()];
     const [health, armour, left, arm, blows] = [r.u8(), r.u8(), r.u8(), r.u8(), r.u8()];
-    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, health, armour, left };
-    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, arm, blows });
+    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, cash: (flags & 4) > 0 };
+    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, health, armour, left, arm, blows });
   }
   return out;
 }
@@ -591,6 +600,8 @@ export interface Near {
   /** Spikes on the road, and the bridges that are closed, wherever those are. */
   strips: Strip[];
   closed: Mouth[];
+  /** All bags with cash, wherever they lie: for the maps. */
+  bags: readonly { x: number; y: number }[];
   /** The police helicopter, when it is close enough to see or hear. */
   air: Flying | null;
 }
@@ -755,6 +766,11 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.i16(m.y - oy);
     w.turn16(Math.atan2(m.dy, m.dx));
     w.u8(m.half * 10);
+  });
+  // The same. Even the most there can be take 160 bytes.
+  list(near.bags, most * 0.8, (b) => {
+    w.i16(b.x - ox);
+    w.i16(b.y - oy);
   });
   const { air } = near;
   w.u8(air ? 1 | (air.sees ? 2 : 0) | (air.falls ? 4 : 0) : 0);
@@ -953,6 +969,7 @@ export function readNear(text: string): Near {
     const [mx, my, dir] = [x + r.i16(), y + r.i16(), r.turn16()];
     return { x: mx, y: my, dx: Math.cos(dir), dy: Math.sin(dir), half: r.u8() / 10 };
   });
+  const bags = list(() => ({ x: x + r.i16(), y: y + r.i16() }));
   const up = r.u8();
   let air: Flying | null = null;
   if (up > 0) {
@@ -983,7 +1000,7 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
-  const road = { strips, closed, air };
+  const road = { strips, closed, bags, air };
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
   const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails };
   const own = { ...who, car, along, load };
