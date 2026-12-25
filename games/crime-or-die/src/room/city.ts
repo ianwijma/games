@@ -606,7 +606,7 @@ export class LiveCity {
       const { x, y } = v.focus();
       near.look(x, y);
       // Their page was loaded again, and does not know that they sat down.
-      v.idle = pose?.state === "plays" ? 0 : v.idle + TICK;
+      v.idle = pose?.state === "plays" || pose?.state === "bets" ? 0 : v.idle + TICK;
       if (v.idle > LEFT_TABLE) town.casinos.stand(v);
       // Whoever walks through a crowd pushes people aside.
       if (!carOf(hero) && !away && !rig && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {

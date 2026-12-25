@@ -4,22 +4,19 @@
  * docs/crime-or-die/casino.md.
  */
 import { useLayoutEffect, useRef } from "react";
+import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Slots } from "./slots";
 import "./casino.css";
 
-/** The game itself. Null: the owner's device did not say yet how it stands. */
+/** The game itself. Without a table the owner's device did not say yet how it stands. */
 function Game(props: CasinoProps) {
   const { table } = props;
-  switch (table?.game) {
-    case "slots":
-      return <Slots {...props} table={table} />;
-    case "blackjack":
-      return <Blackjack {...props} table={table} />;
-    default:
-      return <p role="status">One moment</p>;
-  }
+  if (!table) return <p role="status">One moment</p>;
+  if (table.game === "slots") return <Slots {...props} table={table} />;
+  if (table.game === "blackjack") return <Blackjack {...props} table={table} />;
+  return <BetBoard {...props} table={table} />;
 }
 
 export function Casino(props: CasinoProps) {
