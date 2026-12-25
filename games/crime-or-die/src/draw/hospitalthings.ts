@@ -633,6 +633,208 @@ export const HOSPITAL = {
     o.round(0, 0.05, 0.13, [1.78, 1.84], RED);
     o.round(0, 0.05, 0.06, [1.84, 1.96], YELLOW);
   },
+  /** The saint of whoever comes back: gold, on crutches, in a basin where everybody throws a coin. */
+  saint({ o, l, d, dice, clock }) {
+    const r = Math.min(l, d) - 0.05;
+    o.round(0, 0, r, [0, 0.42], [206, 200, 192]);
+    o.round(0, 0, r - 0.22, [0.42, 0.46], [74, 150, 196]);
+    for (let k = 0; k < 14; k++) {
+      const [way, far] = [roll(dice, k) * 6.3, 0.8 + roll(dice, k + 20) * (r - 1.15)];
+      const [a, b] = [Math.cos(way) * far, Math.sin(way) * far];
+      const glint = Math.floor(clock * 2 + k) % 9 === 0;
+      const coin: Colour = k % 3 ? [236, 190, 70] : [206, 214, 226];
+      o.round(a, b, 0.06, [0.46, 0.48], glint ? WHITE : coin, glint ? PATTERN.light : undefined);
+    }
+    o.round(0, 0, 0.66, [0.42, 0.9], [186, 180, 174]);
+    const gold: Colour = [236, 186, 66];
+    o.round(0, 0.02, 0.4, [0.9, 1.9], gold);
+    o.beam([-0.42, 0, 1.85], [0.42, 0, 1.85], 0.24, gold);
+    for (const s of [-1, 1]) {
+      // A crutch under each arm, and a hand that says: it is not so bad.
+      o.beam([s * 0.5, 0.06, 1.72], [s * 0.72, -0.2, 0.46], 0.08, [150, 104, 62]);
+      o.box([s * 0.5 - 0.14, s * 0.5 + 0.14], [0, 0.12], [1.7, 1.78], [150, 104, 62]);
+      o.beam([s * 0.42, 0, 1.8], [s * 0.5, -0.4, 1.5], 0.13, by(gold, 0.9));
+    }
+    o.round(0, -0.04, 0.2, [1.9, 2.3], by(gold, 1.12));
+    for (let k = 0; k < 12; k++) {
+      const way = (k / 12) * Math.PI * 2;
+      const [a, b] = [Math.cos(way) * 0.36, -0.04 + Math.sin(way) * 0.36];
+      o.box([a - 0.07, a + 0.07], [b - 0.07, b + 0.07], [2.42, 2.48], GLOW, PATTERN.light);
+    }
+  },
+  /** A ring that is a magnet. It has a wheelchair already, and most of the cutlery. */
+  magnet({ o, l, d, clock }) {
+    o.box([-l, l * 0.5], [-0.28, 0.28], [0, 0.56], DULL);
+    o.box([-l + 0.05, l * 0.6], [-0.34, 0.34], [0.56, 0.66], WHITE);
+    const [a0, a1] = [-l * 0.02, l - 0.05];
+    const mid = (a0 + a1) / 2;
+    for (const s of [-1, 1]) {
+      const side = s * (d - 0.28);
+      o.box([a0, a1], [side - 0.24, side + 0.24], [0, 1.6], [228, 232, 240]);
+      o.beam(
+        [mid, s * (d - 0.4), 1.5],
+        [mid, s * d * 0.32, 1.92],
+        a1 - a0,
+        [236, 240, 246],
+        PATTERN.plain,
+        0.26,
+      );
+    }
+    o.box([a0, a1], [-d * 0.36, d * 0.36], [1.8, 2.02], WHITE);
+    const beat = 0.55 + 0.45 * Math.sin(clock * 2.2);
+    const hum: Colour = [70 + 60 * beat, 150 + 60 * beat, 255];
+    o.box([a0 - 0.05, a0 + 0.06], [-d * 0.8, d * 0.8], [1.2, 1.9], hum, PATTERN.light);
+    // What it caught: a wheelchair on its side, a tray, scissors and forks. They tremble.
+    const t = Math.sin(clock * 31) * 0.012;
+    o.round(mid - 0.2 + t, -d + 0.1, 0.32, [0.9, 0.98], DARK);
+    o.round(mid - 0.2 + t, -d + 0.1, 0.24, [0.98, 1], STEEL);
+    o.box([mid - 0.46 + t, mid + 0.06 + t], [-d + 0.02, -d + 0.3], [1, 1.66], [60, 90, 150]);
+    o.round(mid + 0.5, d * 0.4 + t, 0.2, [2.02, 2.05], STEEL);
+    for (let k = 0; k < 6; k++) {
+      const [a, b] = [a0 + 0.2 + k * 0.24, (k % 2 ? 0.2 : -0.24) + t];
+      o.beam([a, b - 0.12, 2.04], [a + 0.08, b + 0.12, 2.04], 0.035, [214, 222, 234]);
+      o.round(a + 0.08, b + 0.12, 0.05, [2.03, 2.07], [196, 206, 220]);
+    }
+  },
+  /** Four arms over a table, and nobody near it. */
+  oprobot({ o, l, d, clock }) {
+    o.box([-0.34, 0.34], [-0.2, 0.2], [0, 0.7], DULL);
+    o.box([-l, l], [-d + 0.1, d - 0.1], [0.7, 0.8], STEEL);
+    o.box([-l + 0.03, l - 0.03], [-d + 0.12, d - 0.12], [0.8, 0.9], [34, 104, 78]);
+    o.box([-l - 0.4, l + 0.4], [-d - 0.42, d + 0.42], [0.006, 0.012], [196, 224, 240]);
+    // The foot stands behind the table.
+    o.box([-0.3, 0.42], [d + 0.02, d + 0.42], [0, 1.9], WHITE);
+    o.box([-0.18, 0.3], [d + 0.1, d + 0.34], [1.9, 1.94], [110, 200, 255], PATTERN.light);
+    for (let k = 0; k < 4; k++) {
+      const from: [number, number, number] = [-0.24 + k * 0.2, d + 0.12, 1.9];
+      const way = clock * (0.7 + k * 0.13) + k * 1.7;
+      const a = -0.3 + k * 0.2 + Math.sin(way) * 0.12;
+      const b = 0.02 + Math.cos(way * 1.3) * 0.12;
+      const elbow: [number, number, number] = [from[0] * 1.9 + a * 0.2, d * 0.72, 2.24];
+      o.beam(from, elbow, 0.11, [226, 230, 238]);
+      o.beam(elbow, [a, b, 1.5], 0.08, [206, 212, 224]);
+      o.round(elbow[0], elbow[1], 0.08, [2.2, 2.32], [70, 78, 98]);
+      o.beam([a, b, 1.5], [a, b, 1.18], 0.04, IRON);
+      const lamp = k % 2 ? LIT : RED;
+      o.box([a - 0.03, a + 0.03], [b - 0.03, b + 0.03], [1.5, 1.54], lamp, PATTERN.light);
+    }
+  },
+  /** Somebody turned forty. The table was free. */
+  partytable({ o, l, d, clock }) {
+    o.box([-0.34, 0.34], [-0.2, 0.2], [0, 0.7], DULL);
+    o.box([-l, l], [-d + 0.06, d - 0.06], [0.7, 0.84], [250, 238, 244]);
+    for (let k = 0; k < 8; k++) {
+      const a = -l + ((k + 0.5) * 2 * l) / 8;
+      o.box([a - 0.05, a + 0.05], [-d + 0.05, d - 0.05], [0.84, 0.85], pick(CAPS, k));
+    }
+    o.round(0, 0, 0.34, [0.85, 1.1], [240, 150, 186]);
+    o.round(0, 0, 0.3, [1.1, 1.13], WHITE);
+    for (let k = 0; k < 6; k++) {
+      const way = (k / 6) * Math.PI * 2;
+      const [a, b] = [Math.cos(way) * 0.2, Math.sin(way) * 0.2];
+      o.round(a, b, 0.025, [1.13, 1.3], pick(CAPS, k + 1));
+      const flame = 0.035 + 0.012 * Math.sin(clock * 9 + k * 2);
+      const fire: Colour = [255, 214, 110];
+      o.box([a - flame, a + flame], [b - flame, b + flame], [1.3, 1.38], fire, PATTERN.light);
+    }
+    for (const s of [-1, 1]) {
+      o.round(s * l * 0.68, 0.12, 0.13, [0.85, 0.87], WHITE);
+      o.round(s * l * 0.7, 0.12, 0.07, [0.87, 0.94], [240, 150, 186]);
+      o.round(s * l * 0.62, -0.2, 0.05, [0.85, 1], pick(CAPS, s + 3));
+    }
+  },
+  /** Behind glass: a fork, a phone that still rings, a duck, keys, a light bulb and one boot. */
+  finds({ o, l, d, dice, clock }) {
+    o.box([-l, l], [-d + 0.04, d - 0.04], [0, 0.86], [70, 52, 62]);
+    o.box([-l + 0.05, l - 0.05], [-d + 0.1, d - 0.1], [0.86, 0.9], [232, 224, 208]);
+    const count = Math.max(2, Math.round(l * 2));
+    for (let k = 0; k < count; k++) {
+      const a = -l + ((k + 0.5) * 2 * l) / count;
+      const what = Math.floor(roll(dice, k) * 6);
+      if (what === 0) {
+        o.beam([a, -0.2, 0.93], [a, 0.1, 0.93], 0.05, STEEL);
+        for (const s of [-0.05, 0, 0.05])
+          o.beam([a + s, 0.1, 0.93], [a + s, 0.26, 0.93], 0.02, STEEL);
+      } else if (what === 1) {
+        const rings = (clock * 0.4 + roll(dice, k + 5)) % 1 < 0.35;
+        o.box([a - 0.1, a + 0.1], [-0.19, 0.19], [0.9, 0.94], DARK);
+        const lit: Colour = rings ? [130, 255, 180] : [30, 60, 60];
+        o.box([a - 0.08, a + 0.08], [-0.15, 0.15], [0.94, 0.95], lit, PATTERN.light);
+      } else if (what === 2) {
+        o.round(a, 0, 0.17, [0.9, 1.04], [252, 214, 60]);
+        o.round(a, -0.12, 0.1, [1.04, 1.16], [252, 220, 80]);
+        o.box([a - 0.05, a + 0.05], [-0.28, -0.2], [1.06, 1.1], [240, 130, 40]);
+      } else if (what === 3) {
+        o.round(a, 0.12, 0.09, [0.9, 0.93], [226, 182, 70]);
+        for (const s of [-0.07, 0.03])
+          o.beam([a + s * 0.4, 0.06, 0.93], [a + s, -0.22, 0.93], 0.04, [206, 164, 60]);
+      } else if (what === 4) {
+        o.round(a, -0.05, 0.13, [0.9, 1.1], [255, 246, 200], PATTERN.light);
+        o.box([a - 0.05, a + 0.05], [0.06, 0.2], [0.92, 1], STEEL);
+      } else {
+        o.box([a - 0.09, a + 0.09], [-0.24, 0.2], [0.9, 1], [96, 64, 44]);
+        o.round(a, 0.12, 0.1, [1, 1.24], [84, 56, 40]);
+      }
+      // A little card that explains nothing.
+      o.box([a - 0.09, a + 0.09], [-d + 0.1, -d + 0.18], [0.9, 0.91], WHITE);
+    }
+    for (const b of [-d + 0.05, d - 0.09])
+      o.box([-l, l], [b, b + 0.04], [0.86, 1.3], [176, 220, 232], PATTERN.lattice);
+    for (const a of [-l, l - 0.05]) o.box([a, a + 0.05], [-d + 0.05, d - 0.05], [1.26, 1.3], STEEL);
+  },
+  /** A belt that goes on, whether you do or not. */
+  treadmill({ o, l, d, clock }) {
+    o.box([-l, l], [-d + 0.08, d - 0.08], [0, 0.18], IRON);
+    o.box([-l + 0.08, l * 0.62], [-d + 0.16, d - 0.16], [0.18, 0.2], DARK);
+    for (let k = 0; k < 5; k++) {
+      const a = l * 0.6 - ((clock * 0.8 + k / 5) % 1) * (l * 1.5);
+      o.box([a - 0.03, a + 0.03], [-d + 0.18, d - 0.18], [0.2, 0.21], [92, 98, 116]);
+    }
+    for (const b of [-d + 0.12, d - 0.12])
+      o.beam([l * 0.66, b, 0.18], [l * 0.8, b, 1.1], 0.06, STEEL);
+    o.box([l * 0.7, l * 0.92], [-d + 0.1, d - 0.1], [1.1, 1.18], WHITE);
+    o.box([l * 0.74, l * 0.88], [-0.18, 0.18], [1.18, 1.2], LIT, PATTERN.light);
+  },
+  /** One of two bars to hold on to while you learn to walk again. */
+  walkbars({ o, l }) {
+    o.box([-l, l], [-0.04, 0.04], [0.92, 1], [214, 170, 110]);
+    for (let a = -l + 0.1; a <= l; a += (2 * l - 0.2) / Math.max(1, Math.round(l))) {
+      o.box([a - 0.04, a + 0.04], [-0.04, 0.04], [0, 0.92], STEEL);
+      o.box([a - 0.12, a + 0.12], [-0.16, 0.16], [0, 0.04], DULL);
+    }
+  },
+  /** The letters get smaller and smaller. You see it from above, so it leans. */
+  eyechart({ o, l, d }) {
+    o.box([-l, l], [d - 0.12, d], [0.5, 1.9], WHITE);
+    o.beam([0, d - 0.1, 1.9], [0, -d, 1.2], 2 * l, WHITE, PATTERN.plain, 0.04);
+    for (let row = 0; row < 3; row++) {
+      const [count, size] = [row * 2 + 1, 0.11 - row * 0.03];
+      const b = d - 0.12 - row * 0.09;
+      for (let k = 0; k < count; k++) {
+        const a = (k - (count - 1) / 2) * size * 3;
+        o.box([a - size, a + size], [b - 0.03, b + 0.03], [1.94, 1.96 - row * 0.01], DARK);
+      }
+    }
+  },
+  /** For one person, with gold on all four posts. The other wards have ten beds for ten. */
+  goldbed({ o, l, d, clock }) {
+    const gold: Colour = [232, 184, 70];
+    o.box([-l + 0.04, l - 0.04], [-d + 0.04, d - 0.04], [0, 0.4], [96, 44, 52]);
+    o.box([-l + 0.1, l - 0.1], [-d + 0.1, d - 0.1], [0.4, 0.6], [250, 246, 240]);
+    o.box([-l + 0.08, l - 0.08], [-d + 0.08, d * 0.28], [0.6, 0.7], [130, 40, 70]);
+    o.box([-l + 0.08, l - 0.08], [d * 0.2, d * 0.32], [0.7, 0.74], gold);
+    for (const s of [-1, 1]) {
+      o.box([s * l * 0.5 - 0.34, s * l * 0.5 + 0.34], [d - 0.5, d - 0.14], [0.6, 0.74], WHITE);
+      for (const t of [-1, 1]) {
+        o.box([s * l - 0.07, s * l + 0.07], [t * d - 0.07, t * d + 0.07], [0, 1.2], gold);
+        o.round(s * l, t * d, 0.1, [1.2, 1.34], by(gold, 1.1));
+      }
+    }
+    o.box([-l, l], [d - 0.08, d], [0.4, 1.2], gold);
+    // It purrs a bit: it gives a massage.
+    const t = Math.sin(clock * 24) * 0.01;
+    o.box([l - 0.4, l - 0.26], [-d + 0.2 + t, -d + 0.3 + t], [0.7, 0.72], LIT, PATTERN.light);
+  },
 } satisfies Record<string, Drawing>;
 
 /** Those that move. */
@@ -651,4 +853,9 @@ export const HOSPITAL_MOVES = [
   "morguewall",
   "pillrobot",
   "lightwell",
+  "saint",
+  "magnet",
+  "oprobot",
+  "partytable",
+  "treadmill",
 ] as const satisfies readonly (keyof typeof HOSPITAL)[];

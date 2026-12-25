@@ -7,7 +7,7 @@ import { poseOf } from "../room/mirror";
 import { civicDoor } from "../shops/civic";
 import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import type { Inside } from "../shops/inside";
-import type { Point } from "../shops/layout";
+import type { Point, Stand } from "../shops/layout";
 import { Flow } from "../traffic/flow";
 import { FULL, HOSPITAL, PATCH_PRICE, PATCH_TIME } from "./health";
 import { PLAIN, testSpot } from "./testspot";
@@ -91,10 +91,10 @@ describe("waking up in a hospital", () => {
     expect(Math.hypot(p.a - a, p.b - b)).toBeLessThan(2);
     expect(poseOf(world)).toBe("gown");
     // Out by a door of the ward itself.
-    const before = (e: { a: number; b: number; db: number }) => ({ a: e.a, b: e.b - e.db });
-    const out = s.room.halls?.exits.find((e) => s.placeAt(before(e)) === "Recovery");
+    const behind = (e: Stand) => ({ a: e.a - e.da * 1.2, b: e.b - e.db * 1.2 });
+    const out = s.room.halls?.exits.find((e) => s.placeAt(behind(e)) === "Recovery");
     if (!out) throw new Error("no way out of the ward");
-    put(hero, s, { a: out.a - out.da * 1.2, b: out.b - out.db * 1.2 });
+    put(hero, s, behind(out));
     run(0.1);
     expect(world.gown).toBe(true);
     go(out.da, out.db, 1.2);
@@ -106,11 +106,16 @@ describe("waking up in a hospital", () => {
   test("you get out on the side you push to, and never against your own bed", () => {
     for (const way of [1, -1]) {
       const { world, hero, s, run, go } = brought();
-      const { a } = s.toRoom(hero.x, hero.y);
+      const { a, b } = s.toRoom(hero.x, hero.y);
+      const { bed } = world.inBed ?? {};
+      if (!bed) throw new Error("no bed");
+      // One of its long sides.
+      const [da, db] = [-bed.db * way, bed.da * way];
       run(1);
-      go(way, 0, 0.4);
+      go(da, db, 0.4);
       expect(world.inBed).toBeNull();
-      expect((s.toRoom(hero.x, hero.y).a - a) * way).toBeGreaterThan(0.9);
+      const p = s.toRoom(hero.x, hero.y);
+      expect((p.a - a) * da + (p.b - b) * db).toBeGreaterThan(0.9);
     }
   });
 
@@ -273,13 +278,16 @@ describe.each(HOSPITAL_PLANS.map((p) => p.id))("every hospital: %s", (id) => {
     if (!cabin) throw new Error("no lift");
     put(hero, s, { a: (cabin.a0 + cabin.a1) / 2, b: (cabin.b0 + cabin.b1) / 2 });
     run(0.05);
-    expect(world.offer()?.goods.map((g) => g.name)).toEqual(["Floor 2"]);
-    world.buy(0);
-    run(4);
-    expect(world.inside?.unit.mall).toMatchObject({ level: 1 });
-    expect(world.offer()?.goods.map((g) => g.name)).toEqual(["Lobby"]);
-    world.buy(0);
-    run(4);
+    const all = ["Lobby", "Floor 2", "Floor 3"].slice(0, s.unit.mall?.levels);
+    // To every floor, one after the other, and down again.
+    for (const [level, name] of [...all.entries()].slice(1).concat([[0, "Lobby"]])) {
+      const names = world.offer()?.goods.map((g) => g.name) ?? [];
+      const here = world.inside?.unit.mall?.level ?? 0;
+      expect(names).toEqual(all.filter((_, n) => n !== here));
+      world.buy(names.indexOf(name));
+      run(4);
+      expect(world.inside?.unit.mall).toMatchObject({ level });
+    }
     expect(world.inside).toBe(s);
   });
 });

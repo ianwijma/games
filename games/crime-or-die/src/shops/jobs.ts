@@ -98,6 +98,14 @@ const CLOTHES = {
     item: "balloons",
   },
   director: { tops: [[118, 50, 128]], legs: [84, 36, 94], heads: ["bald"] },
+  // A surgeon with a paper hat on, and somebody who only comes at night and looks at the blood.
+  partier: {
+    tops: [GREEN as Rgb],
+    legs: [38, 128, 94],
+    heads: ["party"],
+    cap: [246, 196, 60],
+  },
+  count: { tops: [[96, 14, 26]], legs: BLACK as Rgb, heads: ["hood"] },
 } as const satisfies Record<string, Clothes>;
 
 export type JobName = keyof typeof CLOTHES | "officer" | "visitor" | "reporter";
