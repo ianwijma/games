@@ -5,13 +5,13 @@ the game from above is as it was.
 
 **Turn it on**: phone, Cheats, "First person". On a keyboard: V.
 
-|                | Keys and mouse              | Thumbs                                     |
-| -------------- | --------------------------- | ------------------------------------------ |
-| Walk           | WASD, forwards is your nose | Left side of the screen                    |
-| Look           | Mouse, after one click      | Right side of the screen                   |
-| Hit and shoot  | Click                       | The red button. Dragging on it looks too   |
-| Drive          | WASD                        | Left side: up is gas, sideways steers      |
-| Look in a car  | Mouse. Goes back by itself  | Right side of the screen. Goes back itself |
+|               | Keys and mouse              | Thumbs                                     |
+| ------------- | --------------------------- | ------------------------------------------ |
+| Walk          | WASD, forwards is your nose | Left side of the screen                    |
+| Look          | Mouse, after one click      | Right side of the screen                   |
+| Hit and shoot | Click                       | The red button. Dragging on it looks too   |
+| Drive         | WASD                        | Left side: up is gas, sideways steers      |
+| Look in a car | Mouse. Goes back by itself  | Right side of the screen. Goes back itself |
 
 ## The answer
 
@@ -23,17 +23,17 @@ game knows which one somebody uses, so in one room some can play from above and 
 
 ### Solved in the try-out
 
-| What                                                 | Now                                                                |
-| ---------------------------------------------------- | ------------------------------------------------------------------ |
-| Trees, bushes and rocks are flat pictures from above | They stand up and turn to whoever looks                            |
-| Benches, bins and planters are flat too              | They get sides, cut out of their own picture                       |
-| Signs lie flat on awnings                            | They stand up, and read from both sides                            |
-| Boxes have no underside                              | They have one, only drawn in first person                          |
-| There was no sky                                     | A sky with sun, clouds and stars, from the same clock and weather  |
-| Shops have no ceiling, cars no inside                | A ceiling with lamps, and one simple cockpit for every vehicle     |
-| Traffic lights shine upwards                         | They also shine at the driver                                      |
-| Rain falls at the camera                             | It falls round your head                                           |
-| You can see to the horizon                           | Everything ends in haze at 520 m                                   |
+| What                                                 | Now                                                               |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| Trees, bushes and rocks are flat pictures from above | They stand up and turn to whoever looks                           |
+| Benches, bins and planters are flat too              | They get sides, cut out of their own picture                      |
+| Signs lie flat on awnings                            | They stand up, and read from both sides                           |
+| Boxes have no underside                              | They have one, only drawn in first person                         |
+| There was no sky                                     | A sky with sun, clouds and stars, from the same clock and weather |
+| Shops have no ceiling, cars no inside                | A ceiling with lamps, and one simple cockpit for every vehicle    |
+| Traffic lights shine upwards                         | They also shine at the driver                                     |
+| Rain falls at the camera                             | It falls round your head                                          |
+| You can see to the horizon                           | Everything ends in haze at 520 m                                  |
 
 ### Limits that stay, from big to small
 
@@ -59,13 +59,13 @@ game knows which one somebody uses, so in one room some can play from above and 
 
 Measured on a PC with a Radeon, the same spot, in turns. Not measured on an iPhone yet.
 
-| On foot, downtown      | From above | First person |
-| ---------------------- | ---------- | ------------ |
-| One picture            | 1.6 ms     | 2.5 ms       |
-| Triangles              | 199,000    | 375,000      |
-| Draw calls             | 89         | 194          |
-| Cars alive             | 36         | 80           |
-| People alive           | 157        | 839          |
+| On foot, downtown | From above | First person |
+| ----------------- | ---------- | ------------ |
+| One picture       | 1.6 ms     | 2.5 ms       |
+| Triangles         | 199,000    | 375,000      |
+| Draw calls        | 89         | 194          |
+| Cars alive        | 36         | 80           |
+| People alive      | 157        | 839          |
 
 In a room, on the owner's device and over the line, in a test without a screen:
 
@@ -80,13 +80,13 @@ The game from above did not change: of 24 pictures, 2.7 million pixels, one diff
 
 ## If it becomes real
 
-| Step                                                     | Size   |
-| -------------------------------------------------------- | ------ |
-| Walls, ceilings and tunnels for the metro and car parks  | Middle |
-| Aiming up and down, in the rules and on the wire         | Middle |
-| Insides for trams, buses and trains                      | Middle |
-| More people further away in a room                       | Middle |
-| Faces, backs of cars, shop windows, doors                | Big    |
+| Step                                                    | Size   |
+| ------------------------------------------------------- | ------ |
+| Walls, ceilings and tunnels for the metro and car parks | Middle |
+| Aiming up and down, in the rules and on the wire        | Middle |
+| Insides for trams, buses and trains                     | Middle |
+| More people further away in a room                      | Middle |
+| Faces, backs of cars, shop windows, doors               | Big    |
 
 ## Where it is in the code
 
