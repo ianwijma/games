@@ -2,7 +2,15 @@
  * What every small thing on the map is made of: flat pictures, solid boxes, or both, and the light it
  * gives. A solid is described from its own place, looking along its own direction.
  */
-import { colourOf, type Rgb, TRUCKS, trafficIn, type Vehicle, vehicleOf } from "../drive/vehicles";
+import {
+  colourOf,
+  mooredBy,
+  type Rgb,
+  TRUCKS,
+  trafficIn,
+  type Vehicle,
+  vehicleOf,
+} from "../drive/vehicles";
 import { type SpotName, THINGS, type ThingKind, ZONES, type ZoneName } from "../map/index";
 import { kindFor, type Look, lookOf } from "../traffic/folk";
 import { figure } from "./folk";
@@ -104,6 +112,12 @@ const oneOf = (names: readonly string[]) =>
     const vehicle = vehicleOf(names[Math.floor(again(dice, 5) * names.length)] as string);
     return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
   });
+
+/** A boat at a pier: the same one that `play/nearby.ts` says somebody can take. */
+const MOORED = standing((dice) => {
+  const vehicle = vehicleOf(mooredBy(again(dice, 5)));
+  return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
+});
 
 /** Somebody who stands on the pavement, as fits the zone. */
 export function standingIn(zone: ZoneName, dice: number): Look | null {
@@ -379,7 +393,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
       }
     },
   },
-  boat: { sprites: [flat("boat", 7.6, 2.9, { height: 0.6, vary: 0.2, colours: CLOTH })] },
+  boat: MOORED,
   bollard: { sprites: [flat("bollard", 0.9, 0.9, { height: 0.6 })] },
   towel: { sprites: [flat("towel", 2.5, 1.3, { height: 0.05, vary: 0.08, colours: CLOTH })] },
   parasol: {

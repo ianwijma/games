@@ -275,19 +275,6 @@ const PICTURES = {
     pen("#0f0d14", 1, 6, 30, 20);
     for (let i = 0; i < 7; i++) pen(i % 2 ? "#4c4756" : "#6a6476", 3 + i * 4, 8, 2, 16);
   },
-  boat: (pen: Pen) => {
-    for (let y = 0; y < 32; y++) {
-      // A pointed bow on the right.
-      const side = Math.abs(y - 15.5) / 15.5;
-      const nose = Math.round(31 - side * side * 13);
-      pen("#17131f", 1, y, nose, 1);
-      if (y > 1 && y < 30) pen("#ffffff", 2, y, nose - 2, 1);
-      if (y > 6 && y < 25) pen("#a2784e", 4, y, Math.round(20 - side * 9), 1);
-    }
-    pen("#1a2233", 14, 8, 3, 16);
-    pen("#4c6a86", 15, 9, 1, 8);
-    pen("#c9b28c", 5, 9, 4, 14);
-  },
   bollard: (pen: Pen) => {
     disc(pen, 15, 15, 12, "#0c0a10");
     disc(pen, 14, 14, 9, "#2b2833");

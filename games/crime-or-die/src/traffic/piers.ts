@@ -1,6 +1,6 @@
 /**
- * What people built out into the water, and where they dug water into the land: piers, quays, jetties and
- * the boats beside them. It says where you can walk. What you see on top counts, as in the picture.
+ * What people built out into the water, and where they dug water into the land: piers, quays and jetties. It says
+ * where you can walk. What you see on top counts, as in the picture.
  */
 import { type City, holds, PATH, type Poly, polyAt, SPOT, SPOT_STRIDE } from "../map/index";
 
@@ -26,8 +26,6 @@ const JETTY: readonly Floor[] = [
   [10, 14, -6, 6],
   [4, 9.6, 2, 4.3],
 ];
-/** A small boat, and the bit of water between it and its pier. */
-const BOAT: readonly Floor[] = [[-3.4, 3.4, -1.7, 1.7]];
 const CELL = 60;
 
 interface Piece {
@@ -45,12 +43,11 @@ export class Piers {
         if (HARD.has(kind) || WET.has(kind)) this.add(polyAt(paths, i), HARD.has(kind));
       }
       for (let n = 0; n < spotKind.length; n++) {
-        const kind = spotKind[n];
-        const floors = kind === SPOT.waterdoor ? JETTY : kind === SPOT.boat ? BOAT : null;
-        if (!floors) continue;
+        // Into a boat at a pier you get in, so that is no floor: see `play/afloat.ts`.
+        if (spotKind[n] !== SPOT.waterdoor) continue;
         const at = (k: number) => spots[n * SPOT_STRIDE + k] as number;
         const [x, y, dx, dy] = [at(0), at(1), at(2), at(3)];
-        for (const [a0, a1, b0, b1] of floors) {
+        for (const [a0, a1, b0, b1] of JETTY) {
           const poly: Poly = { x: [], y: [], tag: [] };
           for (const [a, b] of [
             [a0, b0],

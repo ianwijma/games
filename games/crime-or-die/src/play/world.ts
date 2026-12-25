@@ -16,7 +16,7 @@ import {
   turnTo,
 } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { isBoat, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
 import type { Inside } from "../shops/inside";
 import { type Point, WALL } from "../shops/layout";
@@ -24,6 +24,7 @@ import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS } from "../traffic/people";
+import { ashore, LEAPS } from "./afloat";
 import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
 import type { Concourse } from "./concourse";
 import type { Dealer, Pad } from "./dealers";
@@ -48,7 +49,7 @@ import type { JobSight } from "./jobs";
 import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
-import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
+import { boxOfKerb, type Kerb, type Panel, type ParkedLook, pushOut } from "./nearby";
 import { POOL_HURTS } from "./shells";
 import type { Muzzle } from "./shots";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
@@ -928,6 +929,30 @@ export class World extends Indoors implements Guest {
     this.send({ x: pad.x - pad.dx * back, y: pad.y - pad.dy * back, dx: pad.dx, dy: pad.dy });
     return true;
   }
+  /** The closest boats that still lie at a pier, and from where they can get in. */
+  boats(most = 4): { key: string; label: string; x: number; y: number }[] {
+    const { hero, town } = this;
+    const { stands } = town;
+    const far = (k: Kerb) => Math.hypot(k.x - hero.x, k.y - hero.y);
+    const out: ReturnType<World["boats"]> = [];
+    const all = stands.moored.filter((k) => !stands.taken.has(k.key));
+    for (const k of all.sort((p, q) => far(p) - far(q))) {
+      const at = town.berth(k);
+      if (at) out.push({ key: k.key, label: stands.vehicleAt(k).label, ...at });
+      if (out.length >= most) break;
+    }
+    return out;
+  }
+  boatAt(key: string): { x: number; y: number } | null {
+    const k = this.town.stands.moored.find((o) => o.key === key);
+    return k ? this.town.berth(k) : null;
+  }
+  /** Puts them on the pier beside a boat. */
+  visitBoat(key: string): boolean {
+    const at = this.boatAt(key);
+    if (at) this.send({ ...at });
+    return at !== null;
+  }
   /** Puts them at the closest stop of a tram, a bus, the metro or the elevated train. */
   visitStop(system: System): boolean {
     const { hero, travels } = this;
@@ -1032,20 +1057,31 @@ export class World extends Indoors implements Guest {
     if (carOf(this.hero) || down > 0 || z > 0 || this.machines.run) return null;
     if (this.held || (this.away && !drovenIn)) return null;
     let [best, least] = [null as Door | null, 1.9];
-    const try_ = (b: Box, label: string, get: Door["get"], along = false, line = false) => {
+    const try_ = (
+      b: Box,
+      label: string,
+      get: Door["get"],
+      along = false,
+      line = false,
+      leaps = 0,
+    ) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
-      const out = Math.hypot(
+      const far = Math.hypot(
         Math.max(0, Math.abs(dx * c + dy * s) - b.long / 2),
         Math.max(0, Math.abs(dy * c - dx * s) - b.wide / 2),
       );
+      const out = Math.max(0, far - leaps);
       if (out < least) [best, least] = [{ label, get, along, line }, out];
     };
     for (const c of this.loose) {
       if (Machines.isBox(c) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
-      if (c.damage >= 100 || Math.abs(c.h - h) >= APART || !town.hasSeat(c)) continue;
+      const floats = isBoat(c);
+      // Out of the water they climb in under a bridge too.
+      const level = (floats && this.hero.swims) || Math.abs(c.h - h) < APART;
+      if (c.damage >= 100 || !level || !town.hasSeat(c)) continue;
       const along = town.driverOf(c) !== null;
       if (along && speedOf(c) > SLOW) continue;
-      try_(c, c.vehicle.label, () => c, along);
+      try_(c, c.vehicle.label, () => c, along, false, floats ? LEAPS : 0);
     }
     if (drovenIn) return best;
     for (const r of town.tractors(x, y)) {
@@ -1059,7 +1095,8 @@ export class World extends Indoors implements Guest {
     for (const k of this.near.kerbs) {
       if (k.what !== "car" || Math.abs(k.h - h) > APART) continue;
       const v = town.stands.vehicleAt(k);
-      try_(boxOfKerb(k, v), v.label, () => town.unpark(k));
+      const leaps = v.family === "boat" ? LEAPS : 0;
+      try_(boxOfKerb(k, v), v.label, () => town.unpark(k), false, false, leaps);
     }
     for (const b of this.flow.bodies) {
       if (!b.vehicle || b.v > SLOW || Math.abs(b.x - x) + Math.abs(b.y - y) > 30) continue;
@@ -1122,7 +1159,7 @@ export class World extends Indoors implements Guest {
   }
   private drives(car: Loose) {
     this.town.board(this, car);
-    Object.assign(this.hero, { car, rides: null });
+    Object.assign(this.hero, { car, rides: null, swims: false });
     this.last = car;
   }
 
@@ -1148,9 +1185,11 @@ export class World extends Indoors implements Guest {
     const drove = car === hero.car;
     const at = this.beside(car, drove);
     if (!at) return false;
-    const { x, y, side } = at;
-    Object.assign(hero, { x, y, car: null, rides: null, dx: c, dy: s, v: 0, h: car.h });
-    if (v <= JUMP) return true;
+    const { x, y, side, swims } = at;
+    const h = isBoat(car) ? 0 : car.h;
+    Object.assign(hero, { x, y, car: null, rides: null, dx: c, dy: s, v: 0, h, swims });
+    // Out of a boat they jump in the water, however fast it goes.
+    if (v <= JUMP || swims) return true;
     // Out of a car that drives: over the ground beside it, while the car goes on without them.
     const keep = Math.min(0.85, 15 / v);
     const [vx, vy] = [car.vx * keep - s * side * 3, car.vy * keep + c * side * 3];
@@ -1161,13 +1200,21 @@ export class World extends Indoors implements Guest {
     return true;
   }
   /** Beside their own door, or the one on the other side when there is a wall. */
-  private beside(car: Loose, drove: boolean): { x: number; y: number; side: number } | null {
+  private beside(
+    car: Loose,
+    drove: boolean,
+  ): { x: number; y: number; side: number; swims: boolean } | null {
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const walls = this.near.wallsAt(car.h).filter((w) => !w.bar);
+    if (isBoat(car)) {
+      const free = (x: number, y: number) => !walls.some((w) => inBox(w, x, y, BODY));
+      const { x, y, dry } = ashore(car, this.town.ground, free);
+      return { x, y, side: -1, swims: !dry };
+    }
     for (const side of drove ? [-1, 1] : [1, -1]) {
       const off = side * (car.wide / 2 + 0.6);
       const [x, y] = [car.x - s * off, car.y + c * off];
-      if (!walls.some((w) => inBox(w, x, y, BODY))) return { x, y, side };
+      if (!walls.some((w) => inBox(w, x, y, BODY))) return { x, y, side, swims: false };
     }
     return null;
   }
@@ -1252,7 +1299,8 @@ export class World extends Indoors implements Guest {
       this.steer(hero.car, wish);
     } else if (hero.rides) {
       // They go where the car goes.
-      const { x, y, h, dir } = hero.rides;
+      const { x, y, dir } = hero.rides;
+      const h = isBoat(hero.rides) ? 0 : hero.rides.h;
       Object.assign(hero, { x, y, h, dx: Math.cos(dir), dy: Math.sin(dir), v: 0, swims: false });
     } else if (this.machines.run) {
       const [ax, ay, push] = this.towards(wish);
@@ -1686,7 +1734,24 @@ export class World extends Indoors implements Guest {
 
   // --- At the wheel ---
 
+  /** At the wheel of a boat: see `afloat.ts`. */
+  private helm(car: Loose, wish: Wish) {
+    const { hero, town } = this;
+    this.hardest = 0;
+    const [vx, vy] = [car.vx, car.vy];
+    town.sails(car, car.damage >= 100 ? HANDS_OFF : wish);
+    car.idle = 0;
+    // They themselves count as high as the street, so whoever is thrown out of it lands on a pier or in the water.
+    [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
+    [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
+    this.holdOn(car, vx, vy);
+    if (hero.car === car) this.hurt(painOf("crash", this.hardest));
+  }
   private steer(car: Loose, wish: Wish) {
+    if (isBoat(car)) {
+      this.helm(car, wish);
+      return;
+    }
     const { hero, town } = this;
     const wreck = car.damage >= 100;
     const under = this.ground(car.x, car.y, car.h < -APART, car.h);

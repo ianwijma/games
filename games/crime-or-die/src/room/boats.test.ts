@@ -1,0 +1,134 @@
+/** Several players in one boat: over the wire, with the town on the device of the owner. */
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { speedOf } from "../drive/car";
+import { type City, defaults, makeCity } from "../map/index";
+import { testSpot } from "../play/testspot";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+const settings = {
+  ...defaults(),
+  ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
+};
+const city: City = makeCity(settings);
+const HERE = testSpot(city);
+let room: TestRoom;
+let pages: Page[];
+const at = (n: number) => (pages[n] as Page).me;
+const inTown = (n: number) => {
+  const v = room.live.guests.get(`p${n}`);
+  if (!v) throw new Error(`p${n} is not here`);
+  return v.hero;
+};
+/** Puts them somewhere, on their page and in the town. */
+const put = (n: number, spot: { x: number; y: number }) => {
+  Object.assign(at(n).hero, spot, { h: 0, v: 0, z: 0 });
+  Object.assign(inTown(n), spot, { h: 0, v: 0, z: 0 });
+};
+
+/** Both on the pier beside a boat that lies in the water. The first one takes it. */
+function open() {
+  room = new TestRoom(city, settings, 2);
+  pages = room.pages as Page[];
+  room.run(1);
+  for (const k of [0, 1]) put(k, { x: HERE.x + k, y: HERE.y });
+  room.run(0.5);
+  const { stands, ground } = at(0).town;
+  const berth = at(0)
+    .boats(200)
+    .find(({ key }) => {
+      const k = stands.moored.find((o) => o.key === key);
+      return k && ground.wet(k.x, k.y);
+    });
+  if (!berth) throw new Error("no boat");
+  const { x, y } = berth;
+  for (const k of [0, 1]) put(k, { x, y });
+  room.run(1);
+  expect(at(0).within()?.label).toBe(berth.label);
+  at(0).use();
+  room.run(0.6);
+}
+
+describe("a boat with two in it", () => {
+  beforeEach(open);
+
+  test("one steers, the other one rides along, and everybody sees them in the same place", () => {
+    expect(at(0).hero.car?.vehicle.family).toBe("boat");
+    expect(inTown(0).car?.vehicle.family).toBe("boat");
+    expect(at(1).within()?.along).toBe(true);
+    at(1).use();
+    room.run(0.6);
+    expect(at(1).hero.rides).not.toBeNull();
+    expect(inTown(1).rides).toBe(inTown(0).car);
+    // To the open side.
+    const { ground } = at(0).town;
+    const { x, y } = at(0).hero;
+    let [best, most] = [0, 0];
+    for (let k = 0; k < 24; k++) {
+      const way = (k / 24) * Math.PI * 2;
+      let far = 4;
+      while (far < 200 && ground.wet(x + Math.cos(way) * far, y + Math.sin(way) * far)) far += 2;
+      if (far > most) [best, most] = [way, far];
+    }
+    (pages[0] as Page).wish = { push: 1, toward: best };
+    room.run(3);
+    const own = at(0).hero.car;
+    expect(own && speedOf(own)).toBeGreaterThan(2);
+    expect(Math.hypot((own?.x ?? x) - x, (own?.y ?? y) - y)).toBeGreaterThan(5);
+    const [here, there] = [at(0).hero, inTown(0)];
+    expect(Math.hypot(here.x - there.x, here.y - there.y)).toBeLessThan(4);
+    expect(Math.hypot(at(1).hero.x - here.x, at(1).hero.y - here.y)).toBeLessThan(6);
+    // It never sank.
+    expect(inTown(0).car).not.toBeNull();
+  });
+
+  test("who jumps out at full speed leaves a boat that glides on, on every page", () => {
+    const { ground } = at(0).town;
+    const own = at(0).hero.car;
+    if (!own) throw new Error("no boat");
+    // Out at sea, where nothing stops it.
+    const free = (x: number, y: number) => {
+      for (let a = -60; a <= 60; a += 12) {
+        for (let b = -60; b <= 60; b += 12) if (!ground.wet(x + a, y + b)) return false;
+      }
+      return true;
+    };
+    let [x, y] = [own.x, own.y];
+    search: for (let far = 60; far < 4000; far += 60) {
+      for (let k = 0; k < 24; k++) {
+        const way = (k / 24) * Math.PI * 2;
+        [x, y] = [own.x + Math.cos(way) * far, own.y + Math.sin(way) * far];
+        if (free(x, y)) break search;
+      }
+    }
+    Object.assign(own, { x, y });
+    room.run(0.3);
+    (pages[0] as Page).wish = { gas: 1 };
+    room.run(2);
+    expect(speedOf(own)).toBeGreaterThan(5);
+    expect(at(0).leave()).toBe(true);
+    const from = { x: own.x, y: own.y };
+    room.run(1);
+    expect(Math.hypot(own.x - from.x, own.y - from.y)).toBeGreaterThan(3);
+    expect(at(0).hero.swims).toBe(true);
+  });
+
+  test("the one at the wheel jumps out and swims, and the other one can take the wheel", () => {
+    at(1).use();
+    room.run(0.6);
+    const car = at(0).hero.car;
+    expect(car).not.toBeNull();
+    expect(at(0).leave()).toBe(true);
+    room.run(0.6);
+    expect(inTown(0).car).toBeNull();
+    expect(at(1).canTakeWheel()).toBe(true);
+    expect(at(1).takeWheel()).toBe(true);
+    room.run(0.6);
+    expect(inTown(1).car?.vehicle.family).toBe("boat");
+    // And back in, beside them.
+    expect(at(0).within()?.along).toBe(true);
+    at(0).use();
+    room.run(0.6);
+    expect(inTown(0).rides).toBe(inTown(1).car);
+  });
+});

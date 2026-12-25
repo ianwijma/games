@@ -9,7 +9,7 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import type { Turned } from "../drive/heft";
-import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
+import { CARGO, FLOATS, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
 import type { Mouth, Strip } from "../play/blocks";
 import type { Flying } from "../play/chopper";
@@ -484,7 +484,7 @@ export function readSeats(text: string): (Seen | null)[] {
 // --- Down: what is close to one player ---
 
 /** Everything that drives, by number. New ones go at the end of the lists in `drive/vehicles.ts`. */
-export const FLEET = [...VEHICLES, ...CARGO];
+export const FLEET = [...VEHICLES, ...CARGO, ...FLOATS];
 const FLEET_AT = new Map(FLEET.map((v, i) => [v.name, i]));
 const TRAILER_NAMES = Object.keys(TRAILERS) as TrailerName[];
 const KINDS: Kind[] = [
