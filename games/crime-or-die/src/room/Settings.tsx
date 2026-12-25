@@ -10,6 +10,7 @@ import { newSeed } from "../designer/surprise";
 import { defaults, toQuery } from "../map/index";
 import { CARRIES, type Carry } from "../play/arms";
 import { STRENGTHS, type Strength } from "../play/law";
+import { BREAKS, type Breaks } from "../shops/pieces";
 import {
   type Config,
   CUSTOM,
@@ -52,6 +53,12 @@ const AMMO: Record<Carry, string> = {
   high: "High, double",
   unlimited: "Unlimited",
 };
+/** What of a building a car can go through, in both modes (row 375). */
+const THROUGH: Record<Breaks, string> = {
+  walls: "Through walls and windows",
+  windows: "Only through windows and doors",
+  nothing: "Off",
+};
 /** The days that the lobby shows the quota of. */
 const DAYS = [1, 2, 5, 10];
 
@@ -69,7 +76,8 @@ export interface LobbyPart {
 
 /** What a saved world was made with. Nothing of it can change. */
 function Made({ config }: { config: Config }) {
-  const { mode, minutes, difficulty, growth, map, seed, random, police, ammo, goesOn } = config;
+  const { mode, minutes, difficulty, growth, map, seed, random, goesOn } = config;
+  const { police, ammo, breaks } = config;
   const facts: [string, string][] = [
     ["Mode", goesOn || MODE_NAMES[mode]],
     ["City", map],
@@ -84,6 +92,7 @@ function Made({ config }: { config: Config }) {
     );
   }
   facts.push(["Police", POLICE[police]], ["Ammo to carry", AMMO[ammo]]);
+  facts.push(["Driving into buildings", THROUGH[breaks]]);
   return <Facts facts={facts} />;
 }
 
@@ -135,6 +144,21 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
           {CARRIES.map((c) => (
             <option key={c} value={c}>
               {AMMO[c]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="cod-lobby-wide">
+        <label htmlFor={`${id}-breaks`}>Driving into buildings</label>
+        <select
+          id={`${id}-breaks`}
+          disabled={disabled}
+          value={config.breaks}
+          onChange={(e) => change({ breaks: e.target.value as Breaks })}
+        >
+          {BREAKS.map((b) => (
+            <option key={b} value={b}>
+              {THROUGH[b]}
             </option>
           ))}
         </select>

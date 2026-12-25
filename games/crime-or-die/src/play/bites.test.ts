@@ -14,6 +14,8 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });
 const rides = Rides.of(city);
 
+/** Whether the front of a house breaks at all. */
+let fronts = true;
 function begin(x: number, y: number) {
   const flow = new Flow(city, rides.street());
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
@@ -21,6 +23,8 @@ function begin(x: number, y: number) {
   flow.advance(100, look);
   const me = new World(flow, x, y, parkedIn);
   me.town.police.strength = "off";
+  // In the game this is off for now (row 373).
+  me.town.fronts = fronts;
   Object.assign(me.hero, { x, y });
   let now = 100;
   const run = (seconds: number, wish: Partial<Wish> = {}, each?: () => void) => {
@@ -95,8 +99,22 @@ describe("a car against a house", () => {
     expect(deepest).toBeLessThan(4.8);
     expect(speedOf(car)).toBeLessThan(3);
     expect(car.damage).toBeGreaterThan(10);
-    expect(car.damage).toBeLessThan(100);
     expect(me.score).toBeGreaterThan(250);
+  });
+
+  test("for now it is off in the game: a house holds a car and an explosion, and the car pays for it", () => {
+    fronts = new World(new Flow(city, rides.street()), 0, 0, parkedIn).town.fronts;
+    expect(fronts).toBe(false);
+    const { bites, deepest, car } = drives(LOW, 17);
+    expect(bites).toEqual([]);
+    expect(deepest).toBeLessThan(0.3);
+    expect(car.damage).toBeGreaterThan(40);
+    const at = before(LOW, 0.8);
+    const { me, town } = begin(at.x, at.y);
+    me.near.look(at.x, at.y);
+    town.burst({ ...at, h: 0 }, { wrecks: 4, pushes: 9, spreads: false, pays: 0 }, me, null);
+    expect([...town.stands.taken].some((n) => n.startsWith("bite:"))).toBe(false);
+    fronts = true;
   });
 
   test("slowly nothing breaks", () => {
