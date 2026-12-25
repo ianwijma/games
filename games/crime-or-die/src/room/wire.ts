@@ -139,7 +139,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - hit: their car runs into this one.
  * - pull: it comes loose, without a blow of their car.
  * - run: their car runs somebody over. push: something else knocks somebody over.
- * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window.
+ * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window, or another
+ *   piece of a building or of what stands in it.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
  * - pay: they bought something. lose: the police took it. bank: all they have on them goes to the bank, at a teller. mend:
  *   the garage made their car whole. look: other clothes or hair.
@@ -348,7 +349,10 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   bag: [at, at, flag],
   grab: [handle],
   rob: [(v) => word(v, 80)],
-  glass: [(v) => word(v) && /^glass:[\w:-]+$/.test(v), at, at, speed, speed],
+  glass: [
+    (v) => word(v) && /^(?:glass|front|wall|stuff):[\w:-]+$/.test(v),
+    ...[at, at, speed, speed],
+  ],
   mend: [text],
   look: [paint, paint],
   help: [(v) => word(v, 80)],

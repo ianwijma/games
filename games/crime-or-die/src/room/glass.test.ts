@@ -183,7 +183,7 @@ describe("shop windows", () => {
     at(0).town.tearDown("glass:0:1:2:f0", hero.x + 500, hero.y, 0, 0, "glass");
     room.run(0.5);
     expect([...room.live.town.stands.taken].some((k) => k.startsWith("glass:"))).toBe(false);
-    at(0).town.tearDown("tree:1:2", hero.x, hero.y, 0, 0, "glass");
+    at(0).town.tearDown("glass:0:1:not a name", hero.x, hero.y, 0, 0, "glass");
     expect(() => room.run(0.5)).toThrow("refuses");
   });
 });

@@ -56,7 +56,7 @@ function vehicle(
   { mine, two, law }: { mine: boolean; two: boolean; law: boolean },
 ) {
   const { h } = c;
-  const s = life.layer(flow, c.x, c.y, h);
+  const s = life.layerOf(flow, c);
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
   const dress = {
     colour: c.damage >= 100 ? ([44, 38, 40] as const) : c.colour,
@@ -582,7 +582,10 @@ const highOf = (world: World, o: Other) => o.h + heightAt(world.flow.city.terrai
 
 /** Whether whoever plays can see another player, or what they are in, from where they are. */
 export function sees(world: World, o: Other): boolean {
-  const { shop } = world;
+  const { shop, hole, inside } = world;
+  // A shop that somebody drove into is a part of the street.
+  if (hole && o.shop === hole.id) return true;
+  if (inside?.open && !inShop(o.shop) && !isHall(o.shop)) return true;
   // An elevated platform lies open: you see who is on it from the street, and the street from there.
   if (inShop(o.shop) || inShop(shop)) return o.shop === shop;
   const own = metroOf(world);

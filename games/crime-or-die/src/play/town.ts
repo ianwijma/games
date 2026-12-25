@@ -46,6 +46,9 @@ import {
 } from "../drive/vehicles";
 import { hash, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
+import type { Rect } from "../shops/layout";
+import { frontKey, paysFor, SORTS, shutIn } from "../shops/pieces";
+import { onMapOf } from "../shops/units";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
@@ -58,7 +61,7 @@ import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
 import type { Mouth, Strip } from "./blocks";
 import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
-import type { Company } from "./company";
+import { type Company, isHall } from "./company";
 import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
 import { Dolls, SHOP_FLOOR } from "./dolls";
@@ -291,6 +294,13 @@ const [FORGETS, PAYS_AGAIN] = [6, 20];
 const IN_A_ROW = 45;
 /** Metres a rocket reaches between the walls of a shop. */
 export const BOOM = 7;
+/** Metres per second from which a car goes in through a shop window or a door. Through a wall: see `SORTS`. */
+const WEAK = 8;
+/** Dollars for what somebody breaks on the street (feedback 209). What a building pays is in `shops/pieces.ts`. */
+const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40 } as const;
+/** Metres from an explosion that things in a shop break. Of its walls less. */
+export const WRECKS = 3.9;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 /** Which way and how hard something hits somebody, whether they stay down for long, and whether they burn. */
 export interface Shove {
   vx: number;
@@ -1078,6 +1088,7 @@ export class Town {
     this.supplies.step();
     this.shells.step(true);
     this.fall();
+    this.paysOut();
     this.drivers.step(STEP);
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.
@@ -1265,9 +1276,12 @@ export class Town {
       if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.018);
       if (hard > 6) this.flash("glass", car.x, car.y);
     };
+    this.breakIn(car, near, driver);
     for (const w of near.wallsAt(car.h)) {
       if (w.bar && car.vehicle.high < 2.75) continue;
       if (w.low && this.over(car, w, driver)) continue;
+      // Of an open building that is a panel: see `ram`.
+      if (w.piece) continue;
       const { vx, vy } = car;
       const hard = collide(car, w);
       hurt(hard, 0);
@@ -1283,7 +1297,7 @@ export class Town {
     for (const c of near.carts) {
       if (v < 2 || !inBox(car, c.x, c.y, 0.9)) continue;
       // Lunch is over.
-      this.trample(c, car.vx, car.vy);
+      this.trample(c, car.vx, car.vy, driver);
       if (driver) driver.shake = Math.min(0.35, driver.shake + 0.12);
       const keep = car.mass > 5000 ? 0.97 : 0.85;
       [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
@@ -1305,7 +1319,7 @@ export class Town {
         hurt(collide(car, { x: k.x, y: k.y, long: 0.7, wide: 0.7, ...still }), 0);
       } else if (v > 2) {
         // It breaks, and costs a bit of speed. A lamp falls over.
-        this.smash(k, car.vx, car.vy);
+        this.smash(k, car.vx, car.vy, driver);
         const keep = car.mass > 5000 ? 0.985 : 0.93;
         [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
       }
@@ -1627,6 +1641,7 @@ export class Town {
       if (g.shop === shop && this.reaches(by, g)) g.blasted(x, y, BOOM, null, shop);
     }
     by?.quake(x, y, BOOM);
+    this.wrecks(x, y, h, shop, WRECKS, by);
   }
   /** Who runs around on fire, until when, and who did it. */
   private readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
@@ -1667,14 +1682,16 @@ export class Town {
   }
 
   /** Something small breaks and flies on with what hit it. A street lamp falls over. */
-  smash(k: Kerb, vx: number, vy: number) {
+  smash(k: Kerb, vx: number, vy: number, by: Guest | null = null) {
     const { x, y, h } = k;
+    if (!this.stands.taken.has(k.key)) this.rubble(by, k.pole ? SMASHED.pole : SMASHED.small, x, y);
     this.stands.take(k.key, x, y);
     if (k.pole) this.show({ kind: "topple", x, y, h, vx, vy });
     else this.show({ kind: "shatter", x, y, h, vx, vy, made: k.made ?? "metal" });
   }
   /** Somebody drives through a food cart. */
-  trample({ key, x, y }: Cart, vx: number, vy: number) {
+  trample({ key, x, y }: Cart, vx: number, vy: number, by: Guest | null = null) {
+    if (!this.flow.carts.smashed.has(key)) this.rubble(by, SMASHED.cart, x, y);
     this.stands.smashCart(key, x, y);
     for (const made of ["wood", "metal", "bags"]) {
       this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
@@ -1700,6 +1717,75 @@ export class Town {
     return true;
   }
 
+  /**
+   * Fast enough against the outside of something you can walk into: what the nose hits breaks, and from then on that shop is
+   * open to the street (feedback 187). Everything after that goes by `ram`. See docs/crime-or-die/driving-in.md.
+   */
+  private breakIn(car: Loose, near: Nearby, driver: Guest | null) {
+    const big = car.mass > 5000;
+    /** Metres per second that it takes. A shop window, or the door, gives way sooner than a wall. */
+    const [wall, weak] = [SORTS.wall.breaks / (big ? 2 : 1), WEAK / (big ? 2 : 1)];
+    if (Math.abs(car.h) > APART || speedOf(car) < weak) return;
+    const { stands } = this;
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const ahead = (Math.sign(car.vx * c + car.vy * s) || 1) * (car.long / 2 + 0.3);
+    const nose = [-0.45, 0, 0.45].map((k) => {
+      const aside = k * car.wide;
+      return [car.x + c * ahead - s * aside, car.y + s * ahead + c * aside] as const;
+    });
+    for (const u of near.doors) {
+      const inRoom = nose.map(([x, y]) => {
+        const [dx, dy] = [x - u.x, y - u.y];
+        return [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy] as const;
+      });
+      const at = (r: Rect, more: number) =>
+        inRoom.some(
+          ([a, b]) => a > r.a0 - more && a < r.a1 + more && b > r.b0 - more && b < r.b1 + more,
+        );
+      if (!at({ a0: 0, a1: u.wide, b0: 0, b1: u.deep }, 0.4) || stands.isOpen(u)) continue;
+      const [va, vb] = [car.vx * u.ux + car.vy * u.uy, car.vy * u.ux - car.vx * u.uy];
+      const { room, pieces } = stands.roomIn(u);
+      const hits = pieces.filter((p) => {
+        if (!p.wall || !at(p, 0.25)) return false;
+        return Math.abs(p.a1 - p.a0 > p.b1 - p.b0 ? vb : va) >= (p.pane ? weak : wall);
+      });
+      // Right through the door there is nothing to break but the door.
+      const doors = room.halls?.exits ?? [{ a: room.door, b: 0, da: 0, db: -1, half: room.half }];
+      const enters = doors.some(({ a, b, da, db, half }) => {
+        const [w, d] = db === 0 ? [0.7, half] : [half, 0.7];
+        if (-(va * da + vb * db) < weak) return false;
+        return at({ a0: a - w, a1: a + w, b0: b - d, b1: b + d }, 0);
+      });
+      if (hits.length === 0 && !enters) continue;
+      // With a storeroom that nobody gets into right behind it, a wall is as hard as that of a house.
+      const shut = [...shutIn(room), ...(room.halls?.others ?? [])];
+      const on = 1.3 / Math.hypot(va, vb);
+      const inOne = (r: Rect, a: number, b: number) => a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1;
+      const free = inRoom.every(([a, b]) => {
+        const [p, q] = [a + va * on, b + vb * on];
+        const within = inOne({ a0: 0, a1: u.wide, b0: 0, b1: u.deep }, p, q);
+        return within && !shut.some((r) => inOne(r, p, q));
+      });
+      if (!free) continue;
+      const { vx, vy } = car;
+      this.tearDown(frontKey(u), car.x, car.y, vx, vy, "wall", driver);
+      this.police.crime(driver, "wreck", car.x, car.y);
+      for (const p of hits) {
+        const [x, y] = onMapOf(u, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2);
+        this.tearDown(p.key, x, y, vx, vy, p.kind.name, driver);
+      }
+      const stone = hits.some((p) => !p.pane);
+      const keeps = stone ? SORTS.wall.keeps : 0.88;
+      const keep = big ? Math.sqrt(keeps) : keeps;
+      [car.vx, car.vy, car.broke] = [vx * keep, vy * keep, this.now];
+      car.damage = Math.min(84, car.damage + (big ? 3 : stone ? 12 : 5));
+      driver?.bumped((1 - keep) * 16);
+      if (driver) driver.shake = Math.max(driver.shake, 0.4);
+      near.look(car.x, car.y);
+      return;
+    }
+  }
+
   /** A car against the fences. Fast enough it goes through, and otherwise it stops there. */
   private ram(
     car: Loose,
@@ -1714,25 +1800,103 @@ export class Town {
       const probe = { ...car };
       collide(probe, p);
       if (probe.x === car.x && probe.y === car.y) continue;
-      const into = Math.abs(car.vy * Math.cos(p.dir) - car.vx * Math.sin(p.dir));
+      const [c, s] = [Math.cos(p.dir), Math.sin(p.dir)];
+      let into = Math.abs(car.vy * c - car.vx * s);
+      if (p.piece) {
+        // A table also breaks when it is hit on its short side. A fence that long has none.
+        const [dx, dy] = [car.x - p.x, car.y - p.y];
+        const [on, off] = [Math.abs(dx * c + dy * s), Math.abs(dy * c - dx * s)];
+        if (on - p.long / 2 > off - p.wide / 2) into = Math.abs(car.vx * c + car.vy * s);
+      }
       const { breaks, heavy, keeps } = p.kind;
       const big = car.mass > 5000;
       if ((heavy && !big) || into < (big ? breaks / 2 : breaks)) {
         hurt(collide(car, p), 0);
         continue;
       }
-      const keep = big ? Math.sqrt(keeps) : keeps;
+      let keep = big ? Math.sqrt(keeps) : keeps;
+      if (p.piece) {
+        // Two pieces of one wall at the same time are one blow.
+        if (this.now - car.broke < 0.15) keep **= 0.3;
+        car.broke = this.now;
+      }
       [car.vx, car.vy] = [car.vx * keep, car.vy * keep];
       car.damage = Math.min(84, car.damage + (big ? 0.3 : (1 - keeps) * 8));
       driver?.bumped((1 - keeps) * 14);
-      this.tearDown(p.key, p.x, p.y, car.vx, car.vy, p.kind.name);
+      this.tearDown(p.key, p.x, p.y, car.vx, car.vy, p.kind.name, driver);
       if (driver) driver.shake = Math.min(0.35, driver.shake + 0.1);
     }
   }
   /** One panel of a fence goes, or a pane of a shop window: then it is made of "glass". */
-  tearDown(key: string, x: number, y: number, vx: number, vy: number, made: string) {
+  tearDown(
+    key: string,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    made: string,
+    by: Guest | null = null,
+  ) {
+    if (!this.stands.taken.has(key)) this.rubble(by, paysFor(key) || SMASHED.fence, x, y);
     this.stands.take(key, x, y);
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
+  }
+  /** What everybody broke in the last moment, and is not paid for yet: a whole shop at once is one amount. */
+  private readonly broke = new Map<Guest, { much: number; x: number; y: number; since: number }>();
+  /** Breaking things is what pays here (feedback 209). */
+  protected rubble(by: Guest | null, much: number, x: number, y: number) {
+    if (!by || much <= 0) return;
+    const { since = this.now, much: before = 0 } = this.broke.get(by) ?? {};
+    this.broke.set(by, { much: before + much, x, y, since });
+  }
+  private paysOut() {
+    for (const [who, { much, x, y, since }] of this.broke) {
+      if (this.now - since < 0.6) continue;
+      this.broke.delete(who);
+      if (this.guests.includes(who)) this.earn(who, much, x, y);
+    }
+  }
+  /**
+   * An explosion takes what stands round it: in the shop it was in, or of the front of a shop when it was on the street. Then
+   * that is open from now on, as if somebody drove into it.
+   */
+  protected wrecks(x: number, y: number, h: number, shop: number, reach: number, by: Guest | null) {
+    const { stands } = this;
+    if (isHall(shop) || (shop === 0 && Math.abs(h) > APART)) return;
+    const own = shop === 0 ? null : stands.unitOf(shop, x, y);
+    let shown = 0;
+    for (const u of shop === 0 ? (this.nearTo(x, y)?.doors ?? []) : own ? [own] : []) {
+      const [dx, dy] = [x - u.x, y - u.y];
+      const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
+      if (a < -reach || a > u.wide + reach || b < -reach || b > u.deep + reach) continue;
+      const low = (u.mall?.level ?? 0) === 0;
+      const close = stands.roomIn(u).pieces.filter((p) => {
+        // Nobody falls out of the second floor of a mall.
+        const holds = p.outer && !p.pane && !low;
+        if (holds || p.kind.breaks === Number.POSITIVE_INFINITY) return false;
+        const [ea, eb] = [a - clamp(a, p.a0, p.a1), b - clamp(b, p.b0, p.b1)];
+        return Math.hypot(ea, eb) < (p.wall && !p.pane ? reach * 0.65 : reach);
+      });
+      // The windows can be broken a moment earlier: see `cracks`.
+      const front = low && close.some((p) => p.outer);
+      if (shop === 0 && !front && !stands.isOpen(u)) continue;
+      const hits = close.filter((p) => !stands.taken.has(p.key));
+      if (front && !stands.isOpen(u)) {
+        this.tearDown(frontKey(u), x, y, 0, 0, "wall", by);
+        this.police.crime(by, "wreck", x, y);
+      }
+      for (const p of hits) {
+        const [px, py] = onMapOf(u, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2);
+        const far = Math.hypot(px - x, py - y) || 1;
+        const [vx, vy] = [((px - x) / far) * 7, ((py - y) / far) * 7];
+        // A phone would not keep up with the bits of all of them.
+        if (shown++ < 10) this.tearDown(p.key, px, py, vx, vy, p.kind.name, by);
+        else {
+          stands.take(p.key, px, py);
+          this.rubble(by, paysFor(p.key), px, py);
+        }
+      }
+    }
   }
 
   /**
@@ -2061,6 +2225,7 @@ export class Town {
       this.flow.people.hit(w, nx * 16, ny * 16);
       if (w.state === "fly") this.mess.ignite(w, 5.5);
     }
+    this.wrecks(x, y, h, 0, Math.min(WRECKS, pushes * 0.5), by);
     this.flow.people.alarm(x, y, pushes * 2.4);
     this.police.crime(by, "blast", x, y);
     if (pays > 0) this.earn(by, pays, x, y);

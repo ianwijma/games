@@ -173,12 +173,12 @@ Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, 
 | ---------------------------------------- | -------------------------------------------- |
 | Fists, the bat and bullets               | In malls and shops, and from the street      |
 | A rocket, a grenade, a car that blows up | All panes within three quarters of the blast |
-| A car that drives into it                | On the street, from about 15 km/h            |
+| A car that drives into it                | From about 15 km/h, and from 30 it goes in   |
 
 - **Through a broken one** you walk and shoot. So a shop on the street has a second way in.
 - **Everybody sees it**, also who joins later. It is in the save, and nothing repairs it yet.
 - **The people in the shop** run away from it. They never use the hole themselves.
-- **From the street** a bullet breaks the window, but does not hit who is in the shop.
+- **From the street** a bullet breaks the window, but does not hit who is in the shop. Once somebody drove into it, it does.
 - **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
 - The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
 
@@ -253,8 +253,8 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 - **Money:** somebody inside pays once every 20 seconds at most.
 - **Your cash** lies in the shop when a friend's weapon got you down there.
 - **Stations** of the metro and the elevated train work the same way: see [platforms.md](platforms.md).
-- **Not yet:** shelves and counters do not break. In trams and trains, in a lift and on an escalator nobody can use a
-  weapon.
+- **Everything in there breaks**, and that pays: see [driving-in.md](driving-in.md).
+- **Not yet:** in trams and trains, in a lift and on an escalator nobody can use a weapon.
 
 ## Out of the car, as built
 

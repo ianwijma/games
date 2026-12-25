@@ -258,7 +258,7 @@ P1 to P27 is how the playtest thread counts them.
 | 185 | done  | P19. Everybody sees the duffel bags on the maps                                                                                                                            |
 | 186 | done  | P20. Maybe: the button of the wheel shows another icon, by what you can do where you are                                                                                   |
 | 187 | open  | P22. You can drive through the front of a shop, a hospital, and buildings in general                                                                                       |
-| 188 | open  | P23. Most of what is inside such a building can be destroyed                                                                                                               |
+| 188 | done  | P23. Most of what is inside such a building can be destroyed                                                                                                               |
 | 189 | done  | P24. When you wake up in a hospital or a cell, it begins very close to you and black, and then slowly goes to the usual height                                             |
 | 190 | done  | P25. Getting in or out of a car sets your zoom back to the usual one, for driving and for walking                                                                          |
 | 191 | done  | P26. The lights of your heat look like a police siren: all that are on have one colour, and change together between two colours                                            |
@@ -281,7 +281,7 @@ P28 to P46 of the playtest thread.
 | 201 | done  | P32. Bug: teleport out of the metro and the world is black, as if you are still below the ground                                                                                                                               |
 | 202 | done  | P33. Bug: in a mall people walk through the shop windows                                                                                                                                                                       |
 | 203 | open  | P34. A molotov in a shop spreads slowly, and in the end the whole shop burns down. The same in a mall                                                                                                                          |
-| 204 | open  | P35. Not only a car: weapons and the bat must break what is in a shop too                                                                                                                                                      |
+| 204 | done  | P35. Not only a car: weapons and the bat must break what is in a shop too                                                                                                                                                      |
 | 205 | done  | P36. A driver whose car you hit does not always run. They race away, sit there stunned for a bit, or get out and complain, maybe even attack your car. When you shoot at it they race away, or shoot back when they have a gun |
 | 206 | done  | P37. In a police station or a hospital people always get up again. Only after a punch they should. Shot, they stay down as outside. This counts for the whole game                                                             |
 | 207 | done  | P38. On a desktop the picture swings wildly when you look around with a gun. It must stay calm and zoom out a bit, and go back to the zoom you had. The same for everything else that swings it                                |

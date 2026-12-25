@@ -15,7 +15,10 @@ import {
 import { entrancesOf, onWay } from "../shops/entrances";
 
 export interface FenceKind {
-  name: "picket" | "hedge" | "thick" | "boards" | "wire" | "barbed" | "railing";
+  name:
+    | ("picket" | "hedge" | "thick" | "boards" | "wire" | "barbed" | "railing")
+    // What a building is made of, and what stands in it: see `shops/pieces.ts`.
+    | ("wall" | "glass" | "metal");
   high: number;
   /** Metres to each side of its middle. */
   half: number;
@@ -29,6 +32,8 @@ export interface FenceKind {
   climb: number;
   /** It cuts whoever climbs it. */
   sharp?: boolean;
+  /** No bat breaks it. */
+  solid?: boolean;
 }
 const kind = (
   name: FenceKind["name"],

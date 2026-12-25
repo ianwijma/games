@@ -8,6 +8,7 @@ import { LIES, type Pose } from "./duty";
 import type { Lock } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
+import { frontKey, type Piece, piecesOf, shutIn } from "./pieces";
 import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
@@ -390,23 +391,14 @@ export class Inside implements Company {
   /** The hero, pushed out of the walls, of what stands there and of everybody inside. */
   push(p: Point, r: number): Point {
     let { a, b } = p;
-    const { room } = this;
     // Out of one thing may be into the next, so it goes on until nothing pushes any more.
     for (let k = 0; k < 3; k++) {
       const was = { a, b };
-      for (const w of room.halls?.dark ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
-      for (const w of room.walls) {
-        if (!this.isBroken(w)) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
-      }
-      for (const w of room.halls?.locks ?? []) {
-        if (!this.isOpen(w)) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
-      }
-      for (const w of room.belt?.cells ?? []) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
-      for (const w of room.counters) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
-      for (const w of room.things) {
+      for (const w of this.shut) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of this.pieces) {
         if (w.a0 > a + 1 || w.a1 < a - 1 || w.b0 > b + 1 || w.b1 < b - 1) continue;
-        // Of a table with chairs only the table is in the way.
-        const less = w.thing === "cafe" ? 0.5 : 0.06;
+        if (w.lock && this.isOpen(w.lock)) continue;
+        const { less } = w;
         [a, b] = outOf(w.a0 + less, w.a1 - less, w.b0 + less, w.b1 - less, a, b, r);
       }
       if (a === was.a && b === was.b) break;
@@ -433,6 +425,72 @@ export class Inside implements Company {
       [q.a, q.b] = [q.a + ua * 0.07, q.b + ub * 0.07];
       return;
     }
+  }
+
+  // --- What breaks (feedback 187, 188, 204 and 209) ---
+
+  private all: readonly Piece[] | null = null;
+  private left: readonly Piece[] = [];
+  /** What is broken here, in the order of the room. */
+  private lost: readonly Piece[] = [];
+  /** Holes in the outside. */
+  private gaps: readonly Piece[] = [];
+  private known = -1;
+  private fresh: Piece[] = [];
+  /** Looks again when anything in the city broke, or is whole again. */
+  private look() {
+    if (this.known === this.taken.size) return;
+    this.all ??= piecesOf(this.unit, this.room);
+    const gone = this.all.filter((p) => this.taken.has(p.key));
+    if (this.known >= 0) {
+      const before = new Set(this.lost);
+      this.fresh.push(...gone.filter((p) => !before.has(p)));
+    }
+    this.known = this.taken.size;
+    if (gone.length === this.lost.length && this.left.length > 0) return;
+    this.lost = gone;
+    this.left = gone.length > 0 ? this.all.filter((p) => !this.taken.has(p.key)) : this.all;
+    this.gaps = gone.filter((p) => p.outer);
+  }
+  private closed: readonly Rect[] | null = null;
+  /** Storerooms that nobody gets into. They never break. */
+  get shut(): readonly Rect[] {
+    this.closed ??= shutIn(this.room);
+    return this.closed;
+  }
+  /** All that can break here, and still stands. */
+  get pieces(): readonly Piece[] {
+    this.look();
+    return this.left;
+  }
+  get broken(): readonly Piece[] {
+    this.look();
+    return this.lost;
+  }
+  /** What broke here since somebody asked last. */
+  news(): Piece[] {
+    this.look();
+    return this.fresh.splice(0);
+  }
+  /** Somebody drove into it, so it is open to the street: see docs/crime-or-die/driving-in.md. */
+  get open(): boolean {
+    return this.taken.has(frontKey(this.unit));
+  }
+  private readonly worn = new Map<Piece, number>();
+  /** A weapon lands on it: whether it breaks now. What it took before counts too. */
+  wears(p: Piece, much: number): boolean {
+    const worn = (this.worn.get(p) ?? 0) + much;
+    this.worn.set(p, worn);
+    return worn >= p.takes;
+  }
+  /** What still stands within so many metres of a spot, the closest first. */
+  piecesAt({ a, b }: Point, reach: number): Piece[] {
+    const far = (p: Piece) =>
+      Math.hypot(
+        a - Math.max(p.a0 + p.less, Math.min(p.a1 - p.less, a)),
+        b - Math.max(p.b0 + p.less, Math.min(p.b1 - p.less, b)),
+      );
+    return this.pieces.filter((p) => far(p) < reach).sort((p, q) => far(p) - far(q));
   }
 
   /** What a pane of a shop window is called, the same on every device. */
@@ -536,6 +594,7 @@ export class Inside implements Company {
   /** In the shop, or in its doorway: there the walls of the building do not count. */
   holds(p: Point): boolean {
     const { wide, deep, door, half, halls } = this.room;
+    if (this.gap(p)) return true;
     if (halls) {
       if (this.doorway(p) !== null) return true;
       // The shops along the front of a hotel have doors of their own.
@@ -545,17 +604,22 @@ export class Inside implements Company {
       return p.b > WALL && p.b < deep - WALL && p.a > WALL && p.a < wide - WALL;
     }
     if (p.b > WALL && p.b < deep && p.a > 0 && p.a < wide) return true;
-    if (p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1) return true;
-    // Through a broken window. On the street side of it, as far as before a door.
-    return this.room.walls.some((w) => {
-      if (!this.isBroken(w)) return false;
+    return p.b > -1.4 && p.b <= WALL && Math.abs(p.a - door) < half - 0.1;
+  }
+  /** Whether somebody is in a hole in the outside: a broken window or wall. On the street side, as far as before a door. */
+  private gap(p: Point): boolean {
+    const { wide, deep } = this.room;
+    this.look();
+    return this.gaps.some((w) => {
       const flat = w.a1 - w.a0 > w.b1 - w.b0;
+      // Of a window the posts still stand.
+      const post = w.pane ? 0.3 : 0;
       const along = flat
-        ? p.a > w.a0 + 0.3 && p.a < w.a1 - 0.3
-        : p.b > w.b0 + 0.3 && p.b < w.b1 - 0.3;
+        ? p.a > w.a0 + post && p.a < w.a1 - post
+        : p.b > w.b0 + post && p.b < w.b1 - post;
       if (!along) return false;
-      if (flat) return p.b > -1.4 && p.b <= WALL;
-      return w.a0 < 1 ? p.a > -1.4 && p.a <= WALL : p.a >= wide - WALL && p.a < wide + 1.4;
+      const [at, most, low] = flat ? [p.b, deep, w.b0 < 1] : [p.a, wide, w.a0 < 1];
+      return low ? at > -1.4 && at <= WALL : at >= most - WALL && at < most + 1.4;
     });
   }
   /** For who stands in a door to the outside: how many metres out of it they are. Null: they are in none. */
@@ -574,8 +638,8 @@ export class Inside implements Company {
     // Not every door is in the outermost wall.
     const out = halls?.others ? this.doorway(p) : null;
     if (out !== null) return -out;
-    // Out of a shop also through a broken window at the side.
-    return Math.min(p.a, wide - p.a, p.b, halls ? deep - p.b : p.b);
+    // Out of a shop also through a broken window at the side, or through a hole at the back.
+    return Math.min(p.a, wide - p.a, p.b, deep - p.b);
   }
 }
 

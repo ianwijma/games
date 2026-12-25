@@ -22,6 +22,7 @@ import { armOf, type Gear, numberOfArm } from "./arms";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
+import { APART } from "./height";
 import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
@@ -31,6 +32,8 @@ import type { Travels } from "./travel";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
+/** Metres to a shop that somebody drove into, from which it opens up for whoever is outside. A bit more before it closes again. */
+const [NEAR_HOLE, FAR_HOLE] = [7, 9];
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
 /** What you have in your pocket when you begin. */
@@ -52,6 +55,8 @@ const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(do
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
+  /** The time on the clock of the timetable, the same for everybody in a room. */
+  abstract time: number;
   /** Going by public transport. `travels.now` says where, when they do. */
   abstract readonly travels: Travels | null;
   /** They get something of the street or of a gun shop. False when they have no use for it. */
@@ -120,7 +125,8 @@ export abstract class Indoors {
     this.furnish(best);
   }
   private furnish(unit: Unit): Inside {
-    const inside = new Inside(unit, roomOf(unit), this.town.stands.taken);
+    const { stands } = this.town;
+    const inside = new Inside(unit, stands.roomIn(unit).room, stands.taken);
     for (const [key, how] of this.keys) {
       const [floor, number] = key.split("#");
       if (floor === unit.key) inside.opened.set(Number(number), how);
@@ -137,6 +143,26 @@ export abstract class Indoors {
       if (!s.unit.mall?.level && s.holds(s.toRoom(x, y))) return s;
     }
     return null;
+  }
+
+  // --- A shop that somebody drove into: see docs/crime-or-die/driving-in.md ---
+
+  /**
+   * The closest one, for whoever is outside or in there in a car. It is a part of the street now, so they see who is in it,
+   * and can hit them. Null: there is none here, or they are in a shop themselves.
+   */
+  hole: Inside | null = null;
+  /** Looks for it, and lets everybody in there live on. */
+  protected peep() {
+    const { hero, inside, town, hole } = this;
+    const away = inside || this.hall || this.aboard || hero.h < -APART;
+    const unit = away ? null : town.stands.openAt(hero.x, hero.y, hole ? FAR_HOLE : NEAR_HOLE);
+    this.hole = unit ? (this.shops.get(unit.key) ?? this.furnish(unit)) : null;
+    this.hole?.step(STEP, null, this.time, this.flow.hour);
+    const shop = inside ?? this.hole;
+    // Whatever breaks in there, everybody runs from it.
+    const [first] = shop?.news() ?? [];
+    if (first) shop?.panic({ a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 });
   }
 
   // --- Shop windows ---
