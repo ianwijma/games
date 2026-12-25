@@ -7,7 +7,7 @@ import type { Rgb } from "../drive/vehicles";
 import { type House, ZONE_LABELS } from "../map/index";
 import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
-import { levelsOf, roomOf, towerOf } from "../shops/floors";
+import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
 import { doorOf } from "../shops/layout";
@@ -207,7 +207,7 @@ export abstract class Indoors {
   /** By escalator or stairs to another floor. */
   protected ride(from: Inside, lift: Lift) {
     const { mall } = from.unit;
-    const unit = mall && levelsOf(mall)[lift.to];
+    const unit = mall && floorAt(mall, lift.to);
     if (!unit) return;
     const next = this.shops.get(unit.key) ?? this.furnish(unit);
     // From where they are, and from there to the middle of the steps.
@@ -261,11 +261,15 @@ export abstract class Indoors {
   /** Where they are, for the label that says so. */
   whereabouts(): Whereabouts {
     const { inside, hero } = this;
-    const unit = inside?.shopAt(inside.toRoom(hero.x, hero.y));
+    const at = inside?.toRoom(hero.x, hero.y);
+    const unit = at && inside?.shopAt(at);
     const place = unit && this.place();
     const area = this.flow.finder.areaAt(hero.x, hero.y);
+    const name = at && inside ? inside.placeAt(at) : null;
+    // A corridor and stairs are only the way to a room.
+    const room = name && !/^(Corridor|Stairs)/.test(name) ? name : null;
     return {
-      shop: place ? { ...place, sort: sortOf(unit) } : null,
+      shop: place ? { ...place, sort: sortOf(unit), room } : null,
       area: area && { ...area, zone: ZONE_LABELS[area.zone] },
       hidden: Boolean(this.travels?.now),
     };
@@ -274,9 +278,7 @@ export abstract class Indoors {
   place(): { name: string; slogan: string } | null {
     const { inside, hero, rented } = this;
     if (inside) {
-      const p = inside.toRoom(hero.x, hero.y);
-      const { title, key, mall } = inside.shopAt(p);
-      if (mall?.civic) return { name: title.name, slogan: inside.placeAt(p) ?? title.slogan };
+      const { title, key, mall } = inside.shopAt(inside.toRoom(hero.x, hero.y));
       if (!mall?.hotel || !rented || rented.house !== hotelKey(key)) return title;
       const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
       return { name: title.name, slogan: `Your room is ${rented.number}, on ${floor}` };

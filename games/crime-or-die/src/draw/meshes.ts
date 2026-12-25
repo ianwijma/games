@@ -661,7 +661,7 @@ function stationDoorways(station: Mall, solids: Solids, glows: Packer, signs: Pa
   const [ground, ...above] = civicFloors(station);
   const site = station.civic?.site;
   if (!ground || !site) return;
-  const exits = (level: number) => civicExits(site.plans[level] ?? [], site);
+  const exits = (floor: number) => civicExits(site.plans[floor] ?? [], site);
   const [front, ...others] = exits(0);
   if (!front) return;
   canopy(ground, front, Math.min(5.4, site.wide * 0.14 - 0.3), solids, glows, signs);
@@ -685,10 +685,20 @@ function stationDoorways(station: Mall, solids: Solids, glows: Packer, signs: Pa
     for (const a of [-e.half - 0.05, e.half + 0.05])
       o.box([a - 0.14, a + 0.14], [-0.44, -0.16], [3, 3.12], [90, 150, 255], PATTERN.light);
   }
-  for (const [k] of above.entries()) {
+  for (const [k, floor] of above.entries()) {
+    const level = floor.mall?.level ?? 0;
     for (const e of exits(k + 1)) {
       const o = along(ground, e, solids);
-      const high = 3 * (k + 1);
+      if (level < 0) {
+        // Out of the cellar you come up through two doors in the ground.
+        o.box([-1.3, 1.3], [-2.3, -0.2], [0, 0.14], [84, 88, 102]);
+        o.box([-1.1, 1.1], [-2.1, -0.4], [0.14, 0.16], [24, 22, 32]);
+        for (const s of [-1, 1])
+          o.beam([s * 1.2, -1.25, 0.1], [s * 1.75, -1.25, 0.9], 0.1, [150, 156, 172], 0, 1.7);
+        o.box([-0.2, 0.2], [-0.5, -0.35], [0.16, 0.24], [110, 255, 160], PATTERN.light);
+        continue;
+      }
+      const high = 3 * level;
       const steel: Colour = [112, 118, 136];
       o.box([-e.half, e.half], [-0.1, 0.05], [high, high + 2.2], [92, 96, 112]);
       o.box([-e.half - 0.2, e.half + 0.2], [-1.4, 0], [high - 0.12, high], steel, PATTERN.lattice);

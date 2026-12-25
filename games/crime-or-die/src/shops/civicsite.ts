@@ -22,6 +22,9 @@ export interface CivicPlan {
   behind: number;
   middle: number;
   kit: Kit;
+  /** Every flight of stairs: a line of the drawing it lies on, and the floor it goes up from. */
+  stairs: readonly { line: number; from: number }[];
+  /** The ground floor, those above it, and then what lies below it. */
   floors: readonly FloorPlan[];
 }
 export interface CivicSite extends Scale {
@@ -71,6 +74,11 @@ export function civicSiteOf(city: City, house: House): CivicSite | null {
 }
 export const civicPlanOf = (site: CivicSite): CivicPlan =>
   STATION_PLANS.find((p) => p.id === site.id) as CivicPlan;
+/** On which floor each of its drawings is: 0 is the ground, and under it they count down. */
+export function levelsIn({ floors }: CivicPlan): number[] {
+  const above = floors.filter((f) => !f.below).length;
+  return floors.map((_, n) => (n < above ? n : above - 1 - n));
+}
 
 function find(city: City, house: House): CivicSite | null {
   const at = (a: number, b: number) => onHouse(house, a - house.width / 2, b - house.depth / 2);

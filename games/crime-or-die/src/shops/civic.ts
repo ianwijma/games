@@ -6,7 +6,7 @@
 import { type City, type House, hash, hashText, Rng, ZONES, type ZoneName } from "../map/index";
 import type { Item, Look } from "../traffic/folk";
 import { headingOf, nameRooms, Places, plain, thin } from "./civicplace";
-import { civicExits, civicHouses, civicPlanOf, civicSiteOf } from "./civicsite";
+import { civicExits, civicHouses, civicPlanOf, civicSiteOf, levelsIn } from "./civicsite";
 import { Walk } from "./civicwalk";
 import { inWall, wallsOf } from "./civicwalls";
 import { type Hours, type Pose, Round, type Stop } from "./duty";
@@ -42,12 +42,14 @@ export interface Job {
   from?: "front";
 }
 /** What a room is for, as the colour of its floor. */
-export type Zone = "public" | "police" | "prison" | "tiled" | "soft" | "dark";
+export type Zone = "public" | "police" | "prison" | "tiled" | "soft" | "dark" | "yard";
 export type RoomMark = readonly [line: number, column: number, name: string, zone: Zone];
 export interface FloorPlan {
   plan: Plan;
   rooms: readonly RoomMark[];
   jobs: readonly Job[];
+  /** Under the ground. */
+  below?: boolean;
 }
 
 /** What a sign of the drawing stands for. */
@@ -93,14 +95,14 @@ export interface Rack {
 /** What is drawn in a way of its own: see `draw/civicparts.ts`. */
 export interface CivicParts {
   bars: Rect[];
-  /** `up`: the bright side looks to the back. */
-  mirrors: (Rect & { up: boolean })[];
+  /** And which way the bright side looks. Behind the other one somebody watches. */
+  mirrors: (Rect & { da: number; db: number })[];
   windows: Rect[];
   /** `flat`: in a wall along the front. */
   doors: (Rect & { what: "public" | "staff" | "lock"; flat: boolean })[];
   gates: Rect[];
   counters: Rect[];
-  /** Windows in the counter. One has nobody behind it. */
+  /** Windows in the counter: somebody helps you there, or "Back in 5". */
   open: Point[];
   shut: Point[];
   /** Lines on the floor. */
@@ -114,7 +116,12 @@ const ZONE_FLOORS: Record<Zone, { colour: Rgb; pattern: ShopKind["floor"]["patte
   tiled: { colour: [204, 216, 220], pattern: "tiles" },
   soft: { colour: [122, 62, 64], pattern: "plain" },
   dark: { colour: [62, 68, 88], pattern: "tiles" },
+  yard: { colour: [134, 130, 124], pattern: "plain" },
 };
+/** Who helps you at a window. */
+const CLERKS: ReadonlySet<JobName> = new Set<JobName>(["desk", "clerk"]);
+/** The room on the dark side of a mirror. */
+const WATCHERS = "Behind the mirror";
 const YELLOW: Rgb = [250, 206, 60];
 const WHITE: Rgb = [244, 244, 236];
 
@@ -129,13 +136,14 @@ export function civicOf(city: City, house: House): Mall | null {
   return { house, zone, levels: floors.length, seed, title, civic: { site } };
 }
 
-/** Its floors, the ground floor first. */
+/** Its floors, the ground floor first and the cellar last. */
 export function civicFloors(mall: Mall): Unit[] {
-  const { house: h, seed, title, civic, levels } = mall;
+  const { house: h, seed, title, civic } = mall;
   if (!civic) return [];
   const { x, y, wide, deep } = civic.site;
-  const { kind } = civicPlanOf(civic.site).kit;
-  return Array.from({ length: levels }, (_, level) => ({
+  const plan = civicPlanOf(civic.site);
+  const { kind } = plan.kit;
+  return levelsIn(plan).map((level) => ({
     key: `mall:${h.island}:${h.index}:${level}`,
     house: h,
     kind,
@@ -172,11 +180,13 @@ export function civicRoom(unit: Unit): Room {
   const { mall, seed } = unit;
   const site = mall?.civic?.site;
   if (!mall || !site) throw new Error("Not a public building");
-  const { level, levels } = mall;
-  const plan = site.plans[level] as Plan;
+  const { level } = mall;
   const whole = civicPlanOf(site);
   const { kit } = whole;
-  const drawn = whole.floors[level] as FloorPlan;
+  const levels = levelsIn(whole);
+  const own = levels.indexOf(level);
+  const plan = site.plans[own] as Plan;
+  const drawn = whole.floors[own] as FloorPlan;
   const { wide, deep, mirror, porch } = site;
   const rng = new Rng(seed, 9);
   const all = (what: string, flat = false) => patchesOf(plan, site, what, flat);
@@ -189,7 +199,17 @@ export function civicRoom(unit: Unit): Room {
 
   const parts: CivicParts = {
     bars: all("V").map((p) => thin(p, 0.2, places.isFlat(p))),
-    mirrors: all("m").map((p) => ({ ...thin(p, 0.3, places.isFlat(p)), up: false })),
+    mirrors: all("m").map((p) => {
+      const flat = places.isFlat(p);
+      const [long, high] = places.cellsOf(p);
+      // Whoever watches has a desk there. On the other side somebody sits at a steel table.
+      const [before, after] = flat
+        ? [names.at(p.line - 1, p.column), names.at(p.line + high, p.column)]
+        : [names.at(p.line, p.column - 1), names.at(p.line, p.column + long)];
+      const [back, on]: [Way, Way] = flat ? ["^", "v"] : ["<", ">"];
+      const [da, db] = headingOf(before !== WATCHERS && after === WATCHERS ? back : on, mirror);
+      return { ...thin(p, 0.3, flat), da, db };
+    }),
     windows: all("=").map((p) => inWall(plan, site, p, places.isFlat(p))),
     doors: all("edJ").map((p) => ({
       ...plain(p),
@@ -202,9 +222,6 @@ export function civicRoom(unit: Unit): Room {
     shut: [],
     paint: [],
   };
-  all("T", true).forEach((p, k) => {
-    (k === 0 ? parts.open : parts.shut).push({ a: (p.a0 + p.a1) / 2, b: (p.b0 + p.b1) / 2 });
-  });
   const stone = wallsOf(plan, site);
   const room: Room = {
     kind: unit.kind,
@@ -236,7 +253,7 @@ export function civicRoom(unit: Unit): Room {
       return floor ? rects.map((r) => ({ ...r, ...floor })) : [];
     }),
     // Beside the porch you are outside, and upstairs there is no porch.
-    others: level > 0 ? [beside(0, wide)] : [beside(0, porch.a0), beside(porch.a1, wide)],
+    others: level !== 0 ? [beside(0, wide)] : [beside(0, porch.a0), beside(porch.a1, wide)],
     floor: patchesOf(
       plan.map((line) => line.replace(/[^ ]/g, "R")),
       site,
@@ -269,10 +286,12 @@ export function civicRoom(unit: Unit): Room {
   }
 
   // --- Stairs ---
-  all("z").forEach((p, n) => {
+  for (const p of all("z")) {
+    const line = site.fit.lines[p.line];
     for (const to of [level + 1, level - 1]) {
       // One flight of stairs joins two floors.
-      if (to < 0 || to >= levels || Math.min(level, to) !== n) continue;
+      const flight = whole.stairs.find((s) => s.line === line && s.from === Math.min(level, to));
+      if (!flight || !levels.includes(to)) continue;
       const way = to > level ? 1 : -1;
       const [middle, mid] = [(p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2];
       const [low, top] = [middle - LIFT.long / 2, middle + LIFT.long / 2];
@@ -282,7 +301,7 @@ export function civicRoom(unit: Unit): Room {
       const out = { a: end + way * 0.7, ...lane };
       halls.lifts.push({ a: from - way * 0.5, ...lane, to, out, stairs: true });
     }
-  });
+  }
 
   // --- Lines on the floor: "Stand here", and the places of the cars ---
   for (const p of all("H")) {
@@ -345,5 +364,12 @@ export function civicRoom(unit: Unit): Room {
       look: (turn) => lookFor(job.who, hash(own, passes ? turn : 0, 5, 344), job.item),
     });
   });
+  // A window is open when somebody works behind it. Whoever only stands there is "back in 5".
+  const helps = crew.filter((c) => CLERKS.has(c.who)).flatMap((c) => c.round.stops);
+  for (const p of all("T", true)) {
+    const [a, b] = [(p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2];
+    const open = helps.some((s) => s.pose === "busy" && Math.hypot(s.a - a, s.b - b) < 1.6);
+    (open ? parts.open : parts.shut).push({ a, b });
+  }
   return room;
 }
