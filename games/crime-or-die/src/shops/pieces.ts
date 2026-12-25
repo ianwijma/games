@@ -10,6 +10,13 @@ import type { Rect, Room, Side } from "./layout";
 import { LIFT } from "./mall";
 import { onMapOf, type Unit } from "./units";
 
+/**
+ * What of a building a car can go through (row 375): its walls and its windows, only windows and doors, or nothing. A setting
+ * of the world.
+ */
+export const BREAKS = ["walls", "windows", "nothing"] as const;
+export type Breaks = (typeof BREAKS)[number];
+
 /** How a car gets through it: see `FenceKind`. High enough that nothing drives over it. */
 const sort = (
   name: FenceKind["name"],

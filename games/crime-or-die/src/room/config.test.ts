@@ -57,6 +57,10 @@ describe("the map of a world", () => {
       map: usual,
       custom: "",
     });
+    expect(tidyConfig({}).breaks).toBe("walls");
+    expect([tidyConfig({ breaks: "doors" }).breaks, config({ breaks: "nothing" }).breaks]).toEqual([
+      ...["walls", "nothing"],
+    ]);
     // Junk in a link gives a map too: setting by setting the usual one.
     const junk = settings(config({ map: CUSTOM, custom: "?hub-size=banana&nothing=1" }));
     expect(junk["hub-size"]).toBe(defaults()["hub-size"]);

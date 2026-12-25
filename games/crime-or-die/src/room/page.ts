@@ -133,6 +133,7 @@ export class RoomPage {
     mirror.epoch = f.game?.worldEpoch ?? 0;
     mirror.friendlyFire = head.friendly;
     mirror.carry = head.ammo;
+    mirror.breaks = head.breaks;
     mirror.strength = head.police;
     mirror.tellers = head.run?.phase === "day";
     this.later = head.later;
