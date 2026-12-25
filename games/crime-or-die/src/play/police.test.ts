@@ -254,6 +254,18 @@ describe("the chase", () => {
     expect(me.vitals.condition).toBe("up");
   });
 
+  test("when the station of this island is shut they are brought to one that is open", () => {
+    const { me, run } = start();
+    const [open] = me.stations;
+    if (!open) throw new Error("no station");
+    const elsewhere = { ...open, house: { ...open.house, island: 99 } };
+    vi.spyOn(me, "stations", "get").mockReturnValue([elsewhere]);
+    me.jailed();
+    run(5.3);
+    expect(me.gown).toBe("suit");
+    expect(me.inside?.unit.mall?.civic?.site.what).toBe("police");
+  });
+
   test("who runs on is not caught at once, and who gets out of their hands is free", () => {
     const { me, hero, police, until, run, patrol } = start();
     patrol(-40);
