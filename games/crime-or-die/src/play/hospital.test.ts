@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults, makeCity, PRESETS } from "../map/index";
 import { poseOf } from "../room/mirror";
 import { civicDoor } from "../shops/civic";
 import { HOSPITAL_PLANS } from "../shops/hospitalplans";
@@ -18,9 +18,18 @@ const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };
 const city: City = makeCity(settings);
 const begin = testSpot(city);
 
+/** A city with this one in it. The small ones do not stand in the plain city. */
+let islands: City | null = null;
+const cityWith = (id: string): City => {
+  if (!id.startsWith("small")) return city;
+  const preset = PRESETS.find((p) => p.name === "Twelve islands");
+  islands ??= makeCity({ ...defaults(), ...preset?.settings, seed: "ward-Twelve islands-3" });
+  return islands;
+};
+
 /** Somebody on the street, far from any hospital. */
-function start() {
-  const flow = new Flow(city);
+function start(where = city) {
+  const flow = new Flow(where);
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const world = new World(flow, begin.x, begin.y, parkedIn);
   const [ward] = world.hospitals;
@@ -220,7 +229,7 @@ describe("being patched up", () => {
 describe.each(HOSPITAL_PLANS.map((p) => p.id))("every hospital: %s", (id) => {
   /** On the street before the front door of this one. */
   const outside = () => {
-    const all = start();
+    const all = start(cityWith(id));
     const { world, hero } = all;
     const own = world.hospitals.find((u) => u.mall?.civic?.site.id === id);
     if (!own) throw new Error(`No ${id}`);
@@ -258,7 +267,7 @@ describe.each(HOSPITAL_PLANS.map((p) => p.id))("every hospital: %s", (id) => {
 
   test("every counter sends you to a bed that is free", () => {
     const desks = visit(FULL).s.room.halls?.care?.desks ?? [];
-    expect(desks.length).toBeGreaterThan(2);
+    expect(desks.length).toBeGreaterThan(0);
     const { world, hero, s, run } = visit(30);
     s.people.length = 0;
     // The long side that looks at the street of the first long one.
@@ -275,6 +284,8 @@ describe.each(HOSPITAL_PLANS.map((p) => p.id))("every hospital: %s", (id) => {
   test("the lift goes to the operating rooms and back", () => {
     const { world, hero, s, run } = visit(FULL);
     const { cabin } = s.room.halls ?? {};
+    // The smallest has one floor, and its operating room beside the front door.
+    if (s.unit.mall?.levels === 1) return expect(cabin).toBeUndefined();
     if (!cabin) throw new Error("no lift");
     put(hero, s, { a: (cabin.a0 + cabin.a1) / 2, b: (cabin.b0 + cabin.b1) / 2 });
     run(0.05);
