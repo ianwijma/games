@@ -17,6 +17,7 @@ import {
   inBox,
   parked,
   STEP,
+  type Steering,
   speedOf,
   type Trailer,
   turnTo,
@@ -48,10 +49,10 @@ import { type Cart, cartSize } from "../shops/carts";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
-import type { Walker } from "../traffic/people";
+import { sideOf, type Walker } from "../traffic/people";
 import { BODY_OF, planesAt } from "../traffic/planes";
 import type { Rounder } from "../traffic/rounds";
-import { BRAWLS, toolOf } from "../traffic/temper";
+import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
 import type { Mouth, Strip } from "./blocks";
@@ -59,7 +60,9 @@ import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
 import type { Company } from "./company";
 import { Dealers, type Pad } from "./dealers";
+import { detour } from "./detour";
 import { Dolls, SHOP_FLOOR } from "./dolls";
+import { Drivers } from "./drivers";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
@@ -192,6 +195,10 @@ export interface Guest {
   readonly fair: boolean;
   /** What is in their hands, as `threatOf` counts it. */
   readonly threat: number;
+  /** The car they sit in, for who is angry enough to go for that. */
+  readonly sitsIn?: Loose | null;
+  /** They have something in their hands that shoots. */
+  readonly shoots?: boolean;
   /** Somebody they hurt hits back. */
   mugged(much: number, vx: number, vy: number): void;
   /** Somebody who does not play shoots: only to look at. */
@@ -294,6 +301,9 @@ export interface Shove {
 export const BODY = 0.35;
 /** Metres from the trunk of a tree that its leaves hide somebody from the air. */
 const CROWN = 2.4;
+/** What a driver who got out does to your car with every blow, and from how much damage on they only shout. */
+const BASHES: Partial<Record<Tool, number>> = { fists: 1.5, cane: 1.5, knife: 1, bat: 6 };
+const BASHED = 70;
 /** Loose cars for every player: the ones that stood still longest go, when nobody is close. */
 const MOST_LOOSE = 24;
 const TOW = vehicleOf("goliard");
@@ -364,6 +374,8 @@ export class Town {
   readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
   readonly police = new Police(this);
+  /** Whoever drives a car that was hit, and does not get out at once. */
+  readonly drivers = new Drivers(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -397,6 +409,7 @@ export class Town {
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
     flow.people.keepOut = (w) => this.keepOut(w);
+    flow.people.detour = (w, to, but) => this.detour(w, to, but);
     flow.people.onHurt = (w, vx, vy) => this.unleash(w, vx, vy);
     flow.duty = () => this.police.tick();
   }
@@ -1065,10 +1078,12 @@ export class Town {
     this.supplies.step();
     this.shells.step(true);
     this.fall();
+    this.drivers.step(STEP);
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.
       if (this.isHeld(c)) c.heft = null;
-      else if (this.police.has(c)) this.patrols(c);
+      else if (this.police.has(c)) this.manned(c, this.police.unitOf(c)?.wish ?? HANDS_OFF);
+      else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
     this.spikes();
@@ -1076,7 +1091,7 @@ export class Town {
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
-      if (!this.police.has(c)) this.empties(c);
+      if (!this.police.has(c) && !this.drivers.has(c)) this.empties(c);
     }
     this.blaze();
     this.dirty();
@@ -1087,9 +1102,8 @@ export class Town {
     this.tell();
   }
 
-  /** A patrol car with an officer at the wheel. It drives as that of a player does. */
-  private patrols(car: Loose) {
-    const wish = this.police.unitOf(car)?.wish ?? HANDS_OFF;
+  /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
+  private manned(car: Loose, wish: Steering) {
     const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);
     if (under.water) {
       this.sink(car);
@@ -1404,10 +1418,24 @@ export class Town {
     this.wrongs(by, w);
     return false;
   }
+  /** A driver who got out goes for the car that hit theirs (feedback 205). A knife goes into a tyre. */
+  private bashes(w: Walker, car: Loose, tool: Tool) {
+    // They want to make a point, not to blow it up.
+    if (car.damage < BASHED) car.damage = Math.min(BASHED, car.damage + (BASHES[tool] ?? 0));
+    if (tool === "knife") car.flat = true;
+    const { x, y } = sideOf(w, car);
+    this.flash(tool === "bat" ? "glass" : "shout", x, y);
+  }
   /** Somebody on the street hits back, with whatever they have on them. */
   private mugs(w: Walker, foe: Guest) {
     const tool = toolOf(w.look);
     const { hurts, push, aims, reach } = BRAWLS[tool];
+    const { sitsIn } = foe;
+    if (sitsIn) {
+      if (aims === undefined) this.bashes(w, sitsIn, tool);
+      else this.shootsAt({ x: w.x, y: w.y, h: w.low }, foe, aims, null);
+      return;
+    }
     if (aims === undefined) {
       foe.mugged(hurts, w.dx * push, w.dy * push);
       return;
@@ -1467,6 +1495,19 @@ export class Town {
   private dice(): number {
     return unit(hash(this.thrown++, Math.round(this.now / STEP), 5, 211));
   }
+  /** Round the cars between somebody angry and who they are after. */
+  private detour(w: Walker, to: { x: number; y: number }, but: object | null) {
+    const { near } = (w.foe as Guest | null) ?? {};
+    if (!near) return null;
+    const close = (b: { x: number; y: number }) => Math.abs(b.x - w.x) + Math.abs(b.y - w.y) < 24;
+    const level = this.loose.filter((c) => c !== but && Math.abs(c.h - w.low) < 1);
+    const boxes: Box[] = level.flatMap((c) => (c.trailer ? [c, c.trailer] : [c])).filter(close);
+    for (const k of near.kerbs) {
+      if (k.what === "car" && close(k)) boxes.push(boxOfKerb(k, this.stands.vehicleAt(k)));
+    }
+    const walls = near.wallsAt(w.low);
+    return detour(w, to, boxes, BODY, (x, y) => !walls.some((b) => inBox(b, x, y, BODY * 0.8)));
+  }
   /** Out of the walls and the cars round who they are after. */
   private keepOut(w: Walker) {
     const { near } = (w.foe as Guest | null) ?? {};
@@ -1497,6 +1538,8 @@ export class Town {
     car.damage = Math.min(100, car.damage + much * (ARMOUR[car.vehicle.name] ?? 1));
     car.by = by;
     if (much >= 3) this.flash("glass", car.x, car.y);
+    // A fist on the bonnet is a nudge, and a bat is not.
+    if (by) this.drivers.upset(car, by, much, by.shoots === true);
   }
   private banged = Number.NEGATIVE_INFINITY;
   /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that. */
@@ -1748,6 +1791,7 @@ export class Town {
     if (driver && b.damage - before > 4) {
       this.earn(driver, Math.round((b.damage - before) * 3), b.x, b.y);
     }
+    if (driver) this.drivers.upset(b, driver, hard, false);
   }
 
   /** Somebody else drives it, but it was hit a moment ago and moves by itself on this page. */
