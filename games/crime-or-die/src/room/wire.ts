@@ -13,6 +13,7 @@ import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/
 import { type Gear, NONE } from "../play/arms";
 import type { Mouth, Strip } from "../play/blocks";
 import type { Flying } from "../play/chopper";
+import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -67,6 +68,8 @@ export const POSES = [
   // On a stool in a casino, or on their feet at a table there.
   "plays",
   "bets",
+  // On the street with a sack of a job on their back.
+  "hauls",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -160,6 +163,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
  * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
  *   for how many dollars. cough: from behind the dealer they tell the table which card is hidden.
+ * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
  */
 export type Report =
   | ["in", string]
@@ -203,6 +207,7 @@ export type Report =
   | ["paint", string, Rgb]
   | ["sit", shop: number, place: number, stool: number]
   | ["rise" | "cough"]
+  | ["job", what: number, on: boolean]
   | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
@@ -384,6 +389,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   sit: [(v) => num(v, 0xffffffff), handle, byte],
   rise: [],
   cough: [],
+  job: [byte, flag],
   bet: [byte, money],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
@@ -630,8 +636,13 @@ export interface Near {
   /** In a casino: what they see of who works there, and the shops they were thrown out of. */
   watched: Watched | null;
   barred: readonly number[];
+  /** What they see of the job they are in, and the car that is locked because of it, or 0. */
+  job: JobSight | null;
+  locked: number;
 }
 
+/** Half a decimetre is close enough for what goes as text. */
+const short = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 20) / 20 : v);
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
 const UNIT = 50;
 /** A message is never longer than this, before it becomes text: the closest things come first. */
@@ -689,6 +700,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   if (known > 0) w.u8(Math.min(KNOWN, Math.ceil(known)));
   // Every game has another shape, and only who plays has one: so as text.
   w.string(near.table ? JSON.stringify(near.table) : "");
+  w.string(near.job ? JSON.stringify(near.job, short) : "");
+  w.u16(near.locked);
   w.u8(near.barred.length);
   for (const shop of near.barred.slice(0, 255)) w.u32(shop);
   const { nerves = 0, blind = false, card = null, told = false } = near.watched ?? {};
@@ -944,6 +957,9 @@ export function readNear(text: string): Near {
   if (bits & 128) law.known = r.u8();
   const played = r.string();
   const table = played ? (JSON.parse(played) as TableView) : null;
+  const busy = r.string();
+  const job = busy ? (JSON.parse(busy) as JobSight) : null;
+  const locked = r.u16();
   const barred = Array.from({ length: r.u8() }, () => r.u32());
   const eyes = r.u8();
   let watched: Watched | null = null;
@@ -1053,7 +1069,7 @@ export function readNear(text: string): Near {
   const road = { strips, closed, bags, air };
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
   const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails, table };
-  const own = { ...who, watched, barred, car, along, load };
+  const own = { ...who, watched, barred, job, locked, car, along, load };
   return { ...own, x, y, ...things, ...road };
 }
 
@@ -1089,7 +1105,8 @@ export interface PlayerLook {
  * `shop`: only for who is in there too.
  * - who: somebody joined, or looks different now. left: somebody is gone.
  * - rules: the owner put friendly fire on or off. mood: the clock or the weather is another one than it would be.
- * - run: how the days and the quota stand, whole, whenever anything about it changes. banked: who brought how much.
+ * - run: how the days and the quota stand, whole, whenever anything about it changes. banked: who brought how much. jobs:
+ *   the same for the jobs of the group.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
@@ -1110,6 +1127,7 @@ export type TownEvent =
   | { k: "rules"; friendly: boolean }
   | { k: "run"; run: Run }
   | { k: "banked"; by: string; much: number }
+  | { k: "jobs"; jobs: JobBoard }
   | ({ k: "mood" } & Mood)
   | ({ k: "city" } & Whereabouts);
 /** Which city it is, as every device has to know it. With Random it is another one after a night. */

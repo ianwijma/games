@@ -50,7 +50,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playing in a casino, part 4 (feedback 215, rows 368 to 370): two dice, a race of tin crooks, and fast poker against each other.                               |
 | Built                      | Playing in a casino, part 5 (feedback 215, rows 371 and 372): cheating together, and being thrown out for it.                                                 |
 | Built                      | Playtest points, part 6 (feedback 216 to 218, rows 373 to 375): a wall costs your car a crash, houses and offices hold, and a setting for both.               |
-| Next                       | Jobs for the whole group (feedback 210 to 213).                                                                                                               |
+| Built                      | [Jobs for the whole group](jobs.md), part 1 (feedback 210, rows 376 to 382): the app "Odd Jobs", and robbing a cash van that drives 30.                       |
+| Next                       | Jobs for the whole group, part 2 (feedback 212 and 213): a drug warehouse that you drive into.                                                                |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey

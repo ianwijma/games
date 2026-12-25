@@ -3,9 +3,11 @@ import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useEffect } from "react";
 import { APP_ICONS, type App } from "../designer/phone";
+import { NO_JOBS } from "../play/jobs";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
 import type { useUnread } from "./news";
+import { OddJobs, type Wants } from "./oddjobs";
 import { COLOURS, type RoomPage } from "./page";
 import { Today } from "./today";
 import type { Controls, Snapshot, TownEvent } from "./wire";
@@ -144,10 +146,18 @@ function Talk({ chat, news }: { chat: NonNullable<Props["chat"]>; news: News }) 
 }
 type News = ReturnType<typeof useUnread>;
 
-/** In the order of the drawing. A new app is one more entry here. */
-export function roomApps(props: Props, own: Flashes, news: News, page: RoomPage | null): App[] {
+/** In the order of the drawing. A new app is one more entry here. `wants`: in or out of a job for the whole group. */
+export function roomApps(
+  props: Props,
+  own: Flashes,
+  news: News,
+  page: RoomPage | null,
+  wants: Wants,
+): App[] {
   const { chat, view, me, players, handle } = props;
-  const run = view.game?.game.run ?? null;
+  const head = view.game?.game ?? null;
+  const [run, jobs] = [head?.run ?? null, head?.jobs ?? NO_JOBS];
+  const name = (id: string) => (id === me ? "You" : (head?.players[id]?.name ?? "Somebody"));
   const here = (view.game?.seats ?? []).filter(
     (id) => players.find((p) => p.id === id)?.connected !== false,
   );
@@ -164,6 +174,12 @@ export function roomApps(props: Props, own: Flashes, news: News, page: RoomPage 
           },
         ]
       : []),
+    {
+      ...{ id: "jobs", name: "Odd Jobs", colour: "#ffd65c", icon: APP_ICONS.jobs },
+      // Somebody wants to do one, and waits for a friend.
+      news: jobs.now?.phase === "asks" && me !== null && !jobs.now.crew.includes(me) ? 1 : 0,
+      screen: () => <OddJobs jobs={jobs} run={run} me={me} here={here} name={name} wants={wants} />,
+    },
     {
       ...{ id: "team", name: "Team", colour: "#6fbf52", icon: APP_ICONS.team },
       screen: () => <Team {...props} />,

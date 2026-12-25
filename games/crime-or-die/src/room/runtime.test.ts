@@ -4,6 +4,7 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { fromQuery, makeCity } from "../map/index";
+import { type Asked, dealOf } from "../play/jobs";
 import { seedOf } from "./cities";
 import { hourAt, type LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
@@ -253,6 +254,35 @@ describe("the days and the quota", () => {
     await own.t.advance(200);
     return own;
   };
+
+  test("everybody hears of a job, and a save only keeps how many there were", async () => {
+    const { t, city } = await begun(2, { minutes: 5 });
+    const [ann, bo] = [0, 1].map((i) => must(t.sessions[i]).attach() as Handle);
+    const wants = async (h: Handle | undefined, what: Asked) =>
+      (await t.run(must(h).act({ type: "job", id: "slow-money", what }))).outcome;
+    const jobs = (i: number) => must(t.game(i)).game.jobs;
+    expect(await wants(bo, "go")).toBe("refused");
+    expect(await wants(bo, "join")).toBe("accepted");
+    await t.advance(400);
+    expect(jobs(0)).toMatchObject({ now: { phase: "asks", crew: [idOf(t, 1)] }, done: 0 });
+    expect(await wants(ann, "join")).toBe("accepted");
+    await t.advance(400);
+    const { pay } = dealOf("slow-money", runOf(t).quota, false, 2);
+    for (const i of [0, 1]) expect(jobs(i)).toMatchObject({ now: { phase: "on", pay }, done: 1 });
+    // The clock on the screen is that of the city.
+    expect(must(jobs(1).now).until - city().time).toBeGreaterThan(700);
+    const world = must(game.world);
+    const data = JSON.parse(JSON.stringify(world.toSave(must(t.hostGame()).game, city())));
+    const { head } = world.fromSave(data, {} as never) as unknown as { head: Head };
+    expect(head.jobs).toEqual({ now: null, shut: null, done: 1 });
+    // At the end of the day it is over, and what they did is on the screen for a moment.
+    await t.advance(5 * 60_000);
+    expect(runOf(t).phase).not.toBe("day");
+    expect(jobs(1).now?.phase).toBe("over");
+    await t.advance(10_000);
+    expect(jobs(1).now).toBeNull();
+    expect(await wants(bo, "join"), "at night").toBe("refused");
+  });
 
   test("the team says where the day begins, and everybody wakes up there", async () => {
     const { t, city } = await open(2, { mode: "quota" });

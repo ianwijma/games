@@ -184,6 +184,8 @@ export class Walker implements Mover {
   phoning = false;
   /** An officer at work: nothing makes them run off, and when they get up they go on. */
   duty = false;
+  /** The same for a guard of somebody else: not one of the police. */
+  hired = false;
   /** Hangs about in an alley, or works somewhere. */
   hangs = false;
   /** Where they belong and look, and the spot close by they walk to now. `roams`: they walk about there. */

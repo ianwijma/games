@@ -22,7 +22,7 @@ export type Place = (typeof PLACES)[number];
 /** The picture of an action. */
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
-  | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough");
+  | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -53,6 +53,19 @@ export function actionsOf(world: World): Action[] {
   if (world.bagHere()) {
     const says = { label: "Pick up the bag", short: "Pick up" };
     all.push({ place: "pick up", sign: "bag", ...says, key: "E", act: () => world.pickUp() });
+  }
+  const can = carOf(hero) ? "none" : (world.job?.can ?? "none");
+  // What the job is about comes before everything else here.
+  if (can === "take" || can === "load") {
+    const says =
+      can === "take"
+        ? { label: "Take a sack", short: "Take" }
+        : { label: `Put it in the ${world.job?.into ?? "car"}`, short: "Load" };
+    all.push({ place: "pick up", sign: "sack", ...says, key: "E", act: () => world.handles() });
+  }
+  if (can === "put") {
+    const own = { label: "Put the sack down", short: "Put down", rare: true };
+    all.push({ place: "put down", sign: "put", ...own, key: "G", act: () => world.handles() });
   }
   const lines = world.choices();
   const boards = world.boards() !== null;
@@ -133,8 +146,8 @@ export function actionsOf(world: World): Action[] {
     const own = { label: "Drop your bag", short: "Drop bag", rare: true };
     all.push({ place: "put down", sign: "put", ...own, key: "G", act: () => world.putDown() });
   }
-  // Beside a friend who is down that key helps them up.
-  return ownKeys(all, world.patient() ? ["E"] : []);
+  // Beside a friend who is down that key helps them up, and at a door that they have to force it does that.
+  return ownKeys(all, world.patient() || can === "work" ? ["E"] : []);
 }
 
 /** What a short tap on the button does, or null when there is nothing they clearly want. */

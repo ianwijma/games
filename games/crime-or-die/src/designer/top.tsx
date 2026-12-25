@@ -3,6 +3,7 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
+import { jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
 import { CHOP, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
@@ -79,7 +80,7 @@ const Minimap = memo(function Minimap({
       const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
       marks.push(...lawMarks(world).filter(on), ...shutMarks(world));
       // Friends on top: one of them can be the goal.
-      marks.push(...(world.friends as Other[]).map(markOf));
+      marks.push(...jobMarks(world), ...(world.friends as Other[]).map(markOf));
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
     };
     draw();
