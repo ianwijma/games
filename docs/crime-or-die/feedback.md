@@ -226,3 +226,6 @@ All of this is about playing with a keyboard and a mouse.
 | 160 | done  | A world always has the same city, unless Random is picked for it. Then every day is another city. In Free roam, where there are no days, every Start is                                     |
 | 161 | done  | At the start of a day you get to see the city, and you pick the safehouse the team begins at. The owner called it a warehouse, and means the safehouse                                      |
 | 162 | done  | In Free roam everybody picks a safehouse to begin at too: at every Start, and also when they come in later. It is where they spawn. That way it is easier to find your friends              |
+| 163 | open  | A hospital has to look like a full one, with everything in it: an operating room and all the rest. And people who work there have to be busy with their work                                |
+| 164 | open  | A police station is open everywhere already, with its full interior, and police in it who do police work. For now they do nothing back to you                                               |
+| 165 | busy  | First in-depth research into both, before anything is built: how a hospital and a police station are laid out, and everything that is in them                                               |
