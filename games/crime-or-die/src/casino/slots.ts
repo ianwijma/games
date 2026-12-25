@@ -13,7 +13,7 @@ export const SIGNS = [
   { id: "crowbar", label: "Crowbars", pays: 10, chance: 0.013 },
   { id: "tooth", label: "Gold teeth", pays: 25, chance: 0.004 },
   { id: "car", label: "Getaway cars", pays: 50, chance: 0.0014 },
-  // This one empties the house. How often that happens: see `SAFE`.
+  // This one pays all that is in the safe. How often that happens: see `SAFE`.
   { id: "safe", label: "Safes", pays: 0, chance: 0 },
 ] as const;
 export type SignId = (typeof SIGNS)[number]["id"];
@@ -22,12 +22,13 @@ const SAFE_SIGN = SIGNS.length - 1;
 const SAFE = 0.05;
 export type Reels = readonly [number, number, number];
 
-/** Three signs, and how many dollars they are worth. `purse`: what the house has, with this bet in it. */
-export function pull(rng: Rng, bet: number, purse: number): { reels: Reels; worth: number } {
+/** Three signs, and how many dollars they are worth. `safe`: what is in the safe of this house. */
+export function pull(rng: Rng, bet: number, safe: number): { reels: Reels; worth: number } {
   let left = rng.next();
-  const safe = (SAFE * bet) / Math.max(bet, purse);
-  if (left < safe) return { reels: [SAFE_SIGN, SAFE_SIGN, SAFE_SIGN], worth: purse };
-  left -= safe;
+  const most = Math.max(bet, safe);
+  const chance = (SAFE * bet) / most;
+  if (left < chance) return { reels: [SAFE_SIGN, SAFE_SIGN, SAFE_SIGN], worth: most };
+  left -= chance;
   for (const [n, { chance, pays }] of SIGNS.entries()) {
     if (left < chance) return { reels: [n, n, n], worth: bet * pays };
     left -= chance;
@@ -44,8 +45,9 @@ export const TURNS = 2.8;
 
 export interface SlotsView extends View {
   game: "slots";
-  /** The bets there are. */
+  /** The bets there are, and what is in the safe. */
   bets: readonly number[];
+  safe: number;
   /** Goes up with every pull, so a page knows that its reels have to turn. */
   round: number;
   reels: Reels;
@@ -89,10 +91,9 @@ export class Slots implements Game {
     const { house, rng } = this;
     const m = this.at(seat);
     if (what !== PULL || !house.pulls.includes(much) || much > cash) return 0;
-    if (m.left > 0 || house.purse < 1) return 0;
+    if (m.left > 0) return 0;
     house.gets(much);
-    const { reels, worth } = pull(rng, much, house.purse);
-    // Out of the purse at once, so nobody else can win the same dollars.
+    const { reels, worth } = pull(rng, much, house.safe);
     Object.assign(m, { reels, bet: much, won: house.gives(worth), left: TURNS });
     m.round++;
     return much;
@@ -120,6 +121,7 @@ export class Slots implements Game {
   }
   view(seat: number): Own<SlotsView> {
     const { round, reels, bet, won } = this.at(seat);
-    return { game: "slots", bets: this.house.pulls, round, reels, bet, won };
+    const { pulls: bets, safe } = this.house;
+    return { game: "slots", bets, safe, round, reels, bet, won };
   }
 }

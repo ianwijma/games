@@ -125,7 +125,7 @@ describe("a round", () => {
     expect(t.ask(0, UNDO)).toBe(-250);
     expect(t.cash[0]).toBe(1e6);
     expect(t.own()?.bet).toBe(0);
-    // No more than a tenth of the purse, and only chips that there are.
+    // No more than a tenth of the safe, and only chips that there are.
     expect(t.ask(0, BET, 500)).toBe(500);
     expect(t.ask(0, BET, 50)).toBe(0);
     t.ask(0, UNDO);
@@ -197,13 +197,10 @@ describe("a round", () => {
 
 describe("money", () => {
   test("in the long run whoever plays well loses about one dollar of a hundred", () => {
-    const house = new House(3, FREE);
-    const table = new Blackjack(house, new Rng(2026, 7));
+    const table = new Blackjack(new House(3, FREE), new Rng(2026, 7));
     table.sit(0);
     let [put, back] = [0, 0];
     for (let k = 0; k < 250_000; k++) {
-      // A purse that never runs out, for the odds alone.
-      house.purse = 1e6;
       put += table.ask(0, BET, 100, 1e6);
       table.ask(0, DEAL, 0, 1e6);
       table.step(0.01);
@@ -228,9 +225,9 @@ describe("money", () => {
     const rng = new Rng(9, 9);
     const t = sits(5, 1, 21);
     const all = () => {
-      let sum = t.house.purse;
+      let sum = t.house.won;
       for (const c of t.cash) sum += c;
-      // What lies there before the cards is in nobody's purse.
+      // What lies there before the cards is nobody's yet.
       if (t.view().phase === "bet") for (const h of t.view().hands) sum += h.bet;
       return sum;
     };
@@ -248,16 +245,15 @@ describe("money", () => {
       } else t.ask(seat, [HIT, STAND, DOUBLE][roll % 3] as number, t.own(seat)?.bet ?? 0);
       t.run(rng.next() * 1.2);
       expect(all()).toBe(begin);
-      expect(t.house.purse).toBeGreaterThanOrEqual(0);
     }
     expect(t.view().round).toBeGreaterThan(120);
   });
 
-  test("when all of them win more than there is, they share it, and nobody gets less than their bet", () => {
-    let broke = 0;
-    for (let seed = 0; seed < 60 && broke < 3; seed++) {
+  test("when all of them win, everybody gets everything, whatever the house lost before", () => {
+    let wins = 0;
+    for (let seed = 0; seed < 60 && wins < 9; seed++) {
       const t = sits(5, 3, seed);
-      t.house.gives(4999);
+      t.house.gives(1e6);
       for (let s = 0; s < 5; s++) {
         t.ask(s, BET, 500);
         t.ask(s, DEAL);
@@ -265,11 +261,13 @@ describe("money", () => {
       t.run(0.1);
       for (let k = 0; k < 5; k++) t.ask(k, STAND);
       for (let k = 0; k < 400 && t.view().phase !== "paid"; k++) t.run(0.05);
-      const wins = t.view().hands.filter((h) => h.outcome === "won" || h.outcome === "natural");
-      for (const h of wins) expect(h.got).toBeGreaterThanOrEqual(h.bet);
-      if (wins.length >= 3 && t.house.purse < 5) broke++;
+      const times = { lost: 0, draw: 1, won: 2, natural: 2.5 };
+      for (const h of t.view().hands) {
+        expect(h.got).toBe(h.bet * times[h.outcome ?? "lost"]);
+        if (h.got > h.bet) wins++;
+      }
     }
-    expect(broke).toBeGreaterThan(0);
+    expect(wins).toBeGreaterThan(8);
   });
 
   test("before the cards a save has the whole bet, and in the middle of a hand half of it", () => {

@@ -1,7 +1,6 @@
 /**
- * What a casino has to lose, and how much somebody can bet there. Every casino has a purse for the day: wins come out of
- * it and losses go into it, and empty is empty. So whatever trick somebody finds, it can never bring more than that. See
- * docs/crime-or-die/casino.md. Pure.
+ * How much somebody can bet in a casino, and what is in its safe. There is no limit on what a casino can lose (row 407): only
+ * the odds are on its side. See docs/crime-or-die/casino.md. Pure.
  */
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/units";
@@ -15,7 +14,7 @@ const LEVELS: Readonly<Record<string, Level>> = {
 export const levelOf = (u: Pick<Unit, "kind" | "mall">): Level | null =>
   LEVELS[sortOf(u) ?? ""] ?? null;
 
-/** What the purse is of the quota of today, by level. */
+/** What is in the safe, as a part of the quota of today, by level. */
 const SHARE = [0.1, 0.2, 0.5, 1] as const;
 /** The four chips for a table, and the three bets of a slot machine. On the first day, for one player. */
 const CHIPS = [
@@ -30,9 +29,6 @@ const PULLS = [
   [5, 25, 50],
   [10, 50, 100],
 ] as const;
-/** How much heat the door of every level still lets in. A back room asks nothing. */
-const LETS_IN = [5, 1, 0, 0] as const;
-export const letsIn = (level: Level, heat: number): boolean => heat <= LETS_IN[level];
 
 /** Dollars that one player has to bring to the bank on the first day of a normal quota. */
 export const FIRST_DAY = 5000;
@@ -40,53 +36,37 @@ export const FIRST_DAY = 5000;
 export interface Stakes {
   all: number;
   each: number;
-  /** Nobody ends the day here, so the purse fills up again by itself. */
+  /** No day ends here. */
   free: boolean;
 }
 export const FREE: Stakes = { all: FIRST_DAY, each: FIRST_DAY, free: true };
-/** Seconds in which an empty purse is full again, for who roams free. */
-const REFILL = 900;
 
 export class House {
-  /** Dollars it can still lose. */
-  purse: number;
-  private readonly full: number;
+  /** Dollars for whoever cracks the safe of a slot machine. */
+  readonly safe: number;
   readonly chips: readonly number[];
   readonly pulls: readonly number[];
-  constructor(
-    readonly level: Level,
-    private readonly stakes: Stakes,
-    left: number | null = null,
-  ) {
-    this.full = Math.round(stakes.all * SHARE[level]);
-    this.purse = left ?? this.full;
+  /** What it won from everybody so far. Below nothing when it lost more than that. */
+  won = 0;
+  constructor(level: Level, { all, each }: Stakes) {
+    this.safe = Math.round(all * SHARE[level]);
     // When a day asks twice as much, everything costs twice as much.
-    const times = 2 ** Math.max(0, Math.floor(Math.log2(stakes.each / FIRST_DAY)));
+    const times = 2 ** Math.max(0, Math.floor(Math.log2(each / FIRST_DAY)));
     this.chips = CHIPS[level].map((c) => c * times);
     this.pulls = PULLS[level].map((c) => c * times);
   }
-  /** Nobody lost or won anything here that still counts. */
-  get fresh(): boolean {
-    return this.purse === this.full;
-  }
-  /** The most that somebody can put on something simple, such as red: a tenth of a full purse. */
+  /** The most that somebody can put on something simple, such as red: a tenth of what is in the safe. */
   get most(): number {
-    return Math.max(this.chips[3] ?? 0, Math.round(this.full / 10));
+    return Math.max(this.chips[3] ?? 0, Math.round(this.safe / 10));
   }
-  /** Somebody's bet goes into the purse. */
+  /** Somebody's bet is for the house. */
   gets(much: number) {
-    this.purse += much;
+    this.won += much;
   }
-  /** Somebody wins this much. What they really get: never more than there is. */
+  /** Somebody wins this much, in whole dollars. */
   gives(much: number): number {
-    const real = Math.min(this.purse, Math.round(much));
-    this.purse -= real;
+    const real = Math.round(much);
+    this.won -= real;
     return real;
-  }
-  /** `dt` seconds go by. */
-  step(dt: number) {
-    if (this.stakes.free && this.purse < this.full) {
-      this.purse = Math.min(this.full, this.purse + (this.full / REFILL) * dt);
-    }
   }
 }

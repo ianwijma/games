@@ -90,8 +90,6 @@ interface Seen {
   speed: number;
   /** They sit in a crane. */
   working: boolean;
-  /** Both hands are full with something of a job. What the big button does with it then. */
-  hauls: "Put it in" | "Put it down" | null;
   /** What their vehicle can do besides driving. */
   special: string | null;
   damage: number;
@@ -346,7 +344,6 @@ export function Play({
         flat: car?.flat === true && !isBoat(car),
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         working: world.machines.run !== null,
-        hauls: world.hauls ? (world.job?.can === "load" ? "Put it in" : "Put it down") : null,
         special: world.special(),
         damage: car?.damage ?? 0,
         score: world.score,
@@ -546,7 +543,7 @@ export function Play({
   /** Not down, and not in a bed of a hospital. */
   const awake = vitals?.condition === "up" && !vitals.bed;
   /** On their own feet, with their hands free. */
-  const walks = seen !== null && !inCar && !seen.working && !seen.hauls && awake;
+  const walks = seen !== null && !inCar && !seen.working && awake;
   /** In a car the button to shoot is there with a gun, and small for who drives. */
   const leans = seen?.leans === true;
   const armed = walks || leans;
@@ -786,14 +783,13 @@ export function Play({
             // Another job is another button, so a thumb that is still down does not run on.
             <button
               type="button"
-              key={holds ? "help" : (seen?.hauls ?? "main")}
+              key={holds ? "help" : "main"}
               className="cod-play-main"
               data-help={holds !== null || undefined}
               {...hold(holds ? helps : hand)}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 if (holds) helps.current = true;
-                else if (seen?.hauls) world?.handles();
                 // Before a fence it climbs, and does not run on as well.
                 else if (!world?.climbOver()) hand.current = true;
               }}
@@ -801,7 +797,6 @@ export function Play({
               {holds && <i style={{ scale: `1 ${holds.part}` }} />}
               <span>
                 {holds?.short ??
-                  seen?.hauls ??
                   (inCar ? stops : seen?.working ? "Lower" : (seen?.fence ?? "Climb"))}
               </span>
             </button>

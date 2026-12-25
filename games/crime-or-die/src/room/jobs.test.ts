@@ -153,12 +153,15 @@ describe("a cash van in a room", () => {
     expect(a.me.job?.carries).toBe(true);
     expect(b.others[0]?.state).toBe("hauls");
     expect(c.others[0]?.state).toBe("hauls");
-    // With both hands full there is no running, and no shooting.
+    // It is on their back, so they can run and hit with it (row 404).
     a.wish = { push: 1, toward: 0, run: true };
-    const from = a.me.hero.x;
-    room.run(1);
+    room.run(0.8);
+    expect(a.me.hero.v).toBeGreaterThan(5);
+    a.wish = { fire: true, tap: true };
+    room.run(0.1);
+    expect(a.me.fight.blow).not.toBeNull();
     a.wish = {};
-    expect(Math.abs(a.me.hero.x - from)).toBeLessThan(2.4);
+    expect(a.me.job?.carries).toBe(true);
 
     const { town } = room.live;
     const [, px, py] = a.me.job?.marks.find(([what]) => what === "drop") ?? ["", 0, 0];

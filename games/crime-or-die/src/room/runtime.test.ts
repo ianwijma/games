@@ -281,7 +281,8 @@ describe("the days and the quota", () => {
     const world = must(game.world);
     const data = JSON.parse(JSON.stringify(world.toSave(must(t.hostGame()).game, city())));
     const { head } = world.fromSave(data, {} as never) as unknown as { head: Head };
-    expect(head.jobs).toEqual({ now: null, rests: null, done });
+    // After a reload it is over, and they can do it again today (row 405).
+    expect(head.jobs).toEqual({ now: null, rests: null, done: [] });
     // At the end of the day it is over, and what they did is on the screen for a moment.
     await t.advance(5 * 60_000);
     expect(runOf(t).phase).not.toBe("day");

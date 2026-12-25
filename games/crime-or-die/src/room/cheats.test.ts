@@ -189,7 +189,7 @@ describe("a scene", () => {
     expect(a.me.watched?.blind).toBe(true);
     const [number = 0] = table().result;
     expect(table().late).toEqual([number, 10]);
-    const all = () => visitor(a).money + house().purse;
+    const all = () => visitor(a).money + house().won;
     const [before, cash] = [all(), visitor(a).money];
     a.me.bet(3, 10);
     room.run(0.5);
@@ -219,16 +219,16 @@ describe("a scene", () => {
   });
 });
 
-test("a slot machine that breaks spits out coins from the purse, once", () => {
+test("a slot machine that breaks spits out coins, once", () => {
   goes(a, { a: HALL.wide / 2, b: 2.5 });
   room.run(0.4);
   const { thing } = placeOf("slots");
   const key = stuffKey(HALL, HALL, thing);
-  const [cash, purse] = [visitor(a).money, house().purse];
+  const [cash, won] = [visitor(a).money, house().won];
   const [x, y] = onMapOf(HALL, (thing.a0 + thing.a1) / 2, (thing.b0 + thing.b1) / 2);
   room.live.town.tearDown(key, x, y, 0, 0, "steel", visitor(a));
-  expect(house().purse).toBe(purse - 80);
+  expect(house().won).toBe(won - 80);
   expect(visitor(a).money).toBeGreaterThanOrEqual(cash + 80);
   room.live.town.tearDown(key, x, y, 0, 0, "steel", visitor(a));
-  expect(house().purse).toBe(purse - 80);
+  expect(house().won).toBe(won - 80);
 });
