@@ -233,7 +233,7 @@ All of this is about playing with a keyboard and a mouse.
 
 ## 2026-12-25, playing PR 66 to 80 on an iPhone, also with a partner
 
-P1 to P26 is how the playtest thread counts them.
+P1 to P27 is how the playtest thread counts them.
 
 | #   | State | Feedback                                                                                                                                                                   |
 | --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -249,9 +249,9 @@ P1 to P26 is how the playtest thread counts them.
 | 176 | done  | P9. Things you throw: hold the button to aim where it lands, let go to throw. Not at once                                                                                  |
 | 177 | done  | P10. A gun on a phone sometimes does not fire while you hold the button, mostly after a few quick taps                                                                     |
 | 178 | done  | P11. How much ammunition you can carry is a setting in the lobby: low, normal (as now), high (double) and unlimited, where only money limits you                           |
-| 179 | open  | P12. Buses drive straight through cars, sometimes a whole row of them                                                                                                      |
-| 180 | open  | P13. Trams drive through other trams that stand still                                                                                                                      |
-| 181 | open  | P15. You can jump off the elevated tracks. You fall down as a ragdoll and it hurts when you land                                                                           |
+| 179 | done  | P12. Buses drive straight through cars, sometimes a whole row of them                                                                                                      |
+| 180 | done  | P13. Trams drive through other trams that stand still                                                                                                                      |
+| 181 | done  | P15. You can jump off the elevated tracks. You fall down as a ragdoll and it hurts when you land                                                                           |
 | 182 | open  | P16. You take the money of a mate without wanting to. It must only happen when you choose it                                                                               |
 | 183 | open  | P17. The weapon wheel becomes an action wheel: hold it, and pick what you can do here. Some choices open a second wheel. Weapons is always there, always in the same place |
 | 184 | open  | P18. Cash lies on the ground as a duffel bag, also when you die. It stays until somebody picks it up, so you have to go back for it                                        |
@@ -263,3 +263,4 @@ P1 to P26 is how the playtest thread counts them.
 | 190 | done  | P25. Getting in or out of a car sets your zoom back to the usual one, for driving and for walking                                                                          |
 | 191 | done  | P26. The lights of your heat look like a police siren: all that are on have one colour, and change together between two colours                                            |
 | 192 | done  | P21. Happy with the hospital and the police stations                                                                                                                       |
+| 193 | open  | P27. Icons to the left of the heat lights show what the police know: how you look, and your car. Hover over one, or tap it on a phone, and it says what it means           |

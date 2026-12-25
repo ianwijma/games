@@ -19,7 +19,7 @@ import { AIR, ALL_OUT, noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
-import type { Choice, Departure } from "../play/travel";
+import type { Board, Choice } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import type { Goods } from "../shops/kinds";
 import { CityMap } from "./citymap";
@@ -97,12 +97,12 @@ interface Seen {
   shop: { name: string; slogan: string } | null;
   /** The place or area they came into last. */
   sign: Sign | null;
-  /** A fence is right before them that they can climb. */
-  fence: boolean;
+  /** What the big button does right before a fence that they can climb, or at the edge of an elevated station. */
+  fence: "Climb" | "Jump off" | null;
   goods: readonly Goods[];
   bag: number;
   /** The sign of the stop they stand at, and what they can do there. */
-  board: { name: string; list: Departure[] } | null;
+  board: Board | null;
   choices: Choice[];
   /** What the buyer pays on whose mat they stand, or why nothing. */
   sale: { label: string; open: boolean } | null;
@@ -335,7 +335,7 @@ export function Play({
         swims,
         shop: world.place(),
         sign: post.look(world.whereabouts(), performance.now() / 1000),
-        fence: world.canClimb(),
+        fence: world.canLeap() ? "Jump off" : world.canClimb() ? "Climb" : null,
         goods: world.offer()?.goods ?? [],
         bag: world.bag.length,
         board: world.board(),
@@ -525,7 +525,8 @@ export function Play({
   const leans = seen?.leans === true;
   const armed = walks || leans;
   /** The big button has another job than hitting. */
-  const other = fingers && !seen?.along && awake && (!walks || patient !== null || seen.fence);
+  const other =
+    fingers && !seen?.along && awake && (!walks || patient !== null || seen.fence !== null);
   /** For a button that counts as long as somebody holds it. */
   const hold = (what: { current: boolean }) => ({
     onPointerDown: (e: PointerEvent) => {
@@ -699,7 +700,11 @@ export function Play({
               </li>
             ))}
           </ul>
-          {seen.board.list.length === 0 && <span>Nothing comes here now</span>}
+          {seen.board.list.length === 0 && (
+            <span>
+              {seen.board.ends ? "Last stop. Get on at the other side" : "Nothing comes here now"}
+            </span>
+          )}
         </section>
       )}
       <footer>
@@ -764,7 +769,7 @@ export function Play({
         )}
         {!fingers && seen?.fence && (
           <button type="button" onClick={() => world?.climbOver()}>
-            <kbd>Space</kbd> Climb
+            <kbd>Space</kbd> {seen.fence}
           </button>
         )}
         {/* These stay together, so whatever comes up beside them never moves them from under a thumb. */}
@@ -810,7 +815,13 @@ export function Play({
             >
               {patient && <i style={{ scale: `1 ${vitals.helped}` }} />}
               <span>
-                {patient ? "Hold to help" : inCar ? "Hand­brake" : seen?.working ? "Lower" : "Climb"}
+                {patient
+                  ? "Hold to help"
+                  : inCar
+                    ? "Hand­brake"
+                    : seen?.working
+                      ? "Lower"
+                      : (seen?.fence ?? "Climb")}
               </span>
             </button>
           )}

@@ -89,6 +89,11 @@ describe("public transport", () => {
       .filter((s) => t.lines[s.line]?.system === "tram")
       .map((s) => ({ s, half: t.stops[s.stop]?.half ?? 0 })),
   );
+  const lastStop = (s: (typeof tramStops)[0]["s"]) =>
+    city.islands.some(({ transit: t }) => {
+      const stops = t.stations.includes(s) ? (t.lines[s.line]?.stops ?? []) : [];
+      return s.stop === stops[0] || s.stop === stops[stops.length - 1];
+    });
   /** Somebody at a spot of a tram stop. */
   const at = (world: World, s: (typeof tramStops)[0]["s"], a: number, b: number) => {
     const [x, y] = onMap(s, a, b);
@@ -113,6 +118,7 @@ describe("public transport", () => {
           expect(world.choices().filter((c) => c.label.includes(" T"))).toEqual([]);
         }
       }
+      let silent = false;
       const ways = new Map<number, string[]>();
       for (const f of floors) {
         const [a, b] = [(f.a[0] + f.a[1]) / 2, (f.b[0] + f.b[1]) / 2];
@@ -122,9 +128,13 @@ describe("public transport", () => {
           expect(own(board?.name), name).toBe(true);
           const trams = board?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
           ways.set(Math.sign(b + off), trams);
+          silent ||= trams.length === 0;
+          if (trams.length === 0) expect(board?.ends, name).toBe(true);
         }
       }
       const [on, back] = [ways.get(1) ?? [], ways.get(-1) ?? []];
+      // Only at the last stop one side is empty, and then it says so.
+      if (silent) expect(lastStop(s), name).toBe(true);
       expect(on.filter((t) => back.includes(t), name)).toEqual([]);
       seen++;
       if (on.length > 0 && back.length > 0) both++;
@@ -287,6 +297,57 @@ describe("public transport", () => {
     const after = world.travels?.now;
     expect(after?.kind === "station" && after.at.on.kind).toBe("floor");
     expect(world.travels?.level?.high).toBeCloseTo(high);
+  });
+
+  test("off the edge of an elevated station: a fall, a few scratches, and you stand on the street", () => {
+    const { world, run, onPlatform } = start();
+    const { hero } = world;
+    let jumped = 0;
+    for (let which = 0; which < 12 && jumped < 3; which++) {
+      Object.assign(hero, { down: 0, z: 0, vz: 0, vx: 0, vy: 0, h: 0, v: 0 });
+      world.vitals.wake();
+      const s = onPlatform("express", undefined, undefined, which % 6);
+      expect(world.canLeap(), "in the middle of the platform").toBe(false);
+      const high = world.travels?.level?.high ?? 0;
+      // To every side until there is nothing more. Over the tracks when that is the way.
+      for (const turn of [0, Math.PI]) {
+        const way = Math.atan2(s.dx, -s.dy) + turn;
+        for (let t = 0; t < 8 && !world.canLeap(); t += 0.1) run(0.1, { toward: way, push: 0.8 });
+        if (world.canLeap()) break;
+      }
+      if (!world.canLeap()) continue;
+      jumped++;
+      // They never walk off by themselves.
+      expect(world.travels?.now?.kind).toBe("station");
+      const from = { x: hero.x, y: hero.y };
+      expect(world.climbOver()).toBe(true);
+      expect(world.travels?.now).toBeNull();
+      expect(hero.z).toBeGreaterThan(4);
+      let top = 0;
+      for (let t = 0; t < 4; t += 0.05) {
+        run(0.05);
+        top = Math.max(top, hero.z);
+      }
+      // A hop at first, and no more than that.
+      expect(top).toBeLessThan(high + 0.5);
+      expect([hero.z, hero.h < 1.5]).toEqual([0, true]);
+      expect(Math.hypot(hero.x - from.x, hero.y - from.y)).toBeGreaterThan(1.5);
+      expect(world.vitals.condition).toBe("up");
+      expect(world.vitals.health).toBeLessThan(95);
+      expect(world.vitals.health).toBeGreaterThan(35);
+    }
+    expect(jumped).toBe(3);
+  });
+
+  test("in the metro there is nothing to jump off", () => {
+    const { world, run, onPlatform } = start();
+    const s = onPlatform("metro");
+    for (const turn of [0, 1, 2, 3]) {
+      for (let t = 0; t < 4; t += 0.2) {
+        run(0.2, { toward: Math.atan2(s.dy, s.dx) + (turn * Math.PI) / 2, push: 0.8 });
+        expect(world.canLeap()).toBe(false);
+      }
+    }
   });
 
   for (const system of ["tram", "bus"] as System[]) {
