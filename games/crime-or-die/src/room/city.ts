@@ -195,8 +195,15 @@ class Visitor implements Guest {
   get shop(): number {
     return this.pose?.shop ?? 0;
   }
+  /** Nobody sees what they have in their hands in a car. */
   get threat(): number {
-    return threatOf(this.pose?.arm ?? 0);
+    return this.sitsIn ? 0 : threatOf(this.pose?.arm ?? 0);
+  }
+  get sitsIn(): Loose | null {
+    return carOf(this.hero);
+  }
+  get shoots(): boolean {
+    return armOf(this.pose?.arm ?? 0).gun !== undefined;
   }
   get fair(): boolean {
     const { hero, away, health, rig, pose } = this;

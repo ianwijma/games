@@ -10,6 +10,7 @@ import type { Look } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { strollFrom, wayTo } from "../traffic/ways";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
+import { takenBy } from "./drivers";
 import { APART } from "./height";
 import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, GUN, RIDE, SHAKY, WAR } from "./law";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
@@ -578,23 +579,7 @@ export class Patrol {
 
   /** Whether something stands on a spot that their car wants to drive over. */
   private taken(car: Loose, theirs: Loose | null) {
-    const { town } = this.police;
-    const near = town.around(car.x, car.y);
-    const walls = near?.wallsAt(car.h) ?? [];
-    const kerbs = (near?.kerbs ?? []).filter(
-      (k) => between(k, car) < 34 && Math.abs(k.h - car.h) < APART && (k.what === "car" || k.round),
-    );
-    return (x: number, y: number): boolean => {
-      if (walls.some((w) => !w.bar && inBox(w, x, y, 1.1))) return true;
-      for (const k of kerbs) {
-        if (k.what !== "car") {
-          if (k.what === "tree" && Math.hypot(k.x - x, k.y - y) < 1.4) return true;
-        } else if (Math.abs(k.x - x) + Math.abs(k.y - y) < 14) {
-          if (inBox(boxOfKerb(k, town.stands.vehicleAt(k)), x, y, 1)) return true;
-        }
-      }
-      return town.flow.crowd.hit(x, y, 1, (who) => town.isCarOf(who, car, theirs), car.h) !== null;
-    };
+    return takenBy(this.police.town, car, theirs);
   }
 
   private drives(car: Loose): Steering {

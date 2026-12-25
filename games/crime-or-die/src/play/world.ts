@@ -254,6 +254,9 @@ export class World extends Indoors implements Guest {
   takes({ what }: Drop): boolean {
     return this.finds(what);
   }
+  get gear(): Gear {
+    return this.fight.gear;
+  }
   has(what: Find): boolean {
     return ARMS.some((a, n) => a.id === what && this.fight.has(n));
   }
@@ -275,8 +278,16 @@ export class World extends Indoors implements Guest {
     this.found = { what, times: (this.found?.times ?? 0) + 1 };
     return true;
   }
+  /** Nobody sees what they have in their hands in a car, until they lean out of the window with it. */
   get threat(): number {
-    return threatOf(this.fight.armed);
+    const hidden = this.sitsIn !== null && this.fight.leans === null;
+    return hidden ? 0 : threatOf(this.fight.armed);
+  }
+  get sitsIn(): Loose | null {
+    return carOf(this.hero);
+  }
+  get shoots(): boolean {
+    return this.fight.arm.gun !== undefined;
   }
   get fair(): boolean {
     const { hero, vitals } = this;

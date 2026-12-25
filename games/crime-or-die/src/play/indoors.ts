@@ -14,9 +14,11 @@ import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
 import { doorOf } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
+import { withUse } from "../shops/odds";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { armOf, numberOfArm } from "./arms";
+import type { Buyer } from "../shops/uses";
+import { armOf, type Gear, numberOfArm } from "./arms";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
@@ -329,11 +331,26 @@ export abstract class Indoors {
     return null;
   }
 
+  /** The car they drove last, as long as it is still there. */
+  private get theirs(): Loose | null {
+    return this.last && this.town.loose.includes(this.last) ? this.last : null;
+  }
+  /** What a till knows about them, to say what something does for them (feedback 214). */
+  get buyer(): Buyer {
+    const { vitals, town, style } = this;
+    const { health, armour } = vitals;
+    const car = this.theirs?.vehicle.label ?? null;
+    return { health, armour, gear: this.gear, carry: town.carry, car, shoes: style.shoes > 1 };
+  }
+  /** Every weapon they have, with its bullets. */
+  abstract readonly gear: Gear;
   /** What they can buy from here. */
   offer(): { shop: string; slogan: string; goods: readonly Goods[] } | null {
     const { inside, hero } = this;
     const { vendor } = this.cart() ?? {};
-    if (vendor) return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods };
+    if (vendor) {
+      return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods.map(withUse) };
+    }
     if (this.hoist || this.inBed || hero.down > 0) return null;
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
       return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
@@ -346,7 +363,8 @@ export abstract class Indoors {
     const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
     if (!shop) return null;
     const { title, kind } = shop;
-    const goods = kind.goods.map((g) => {
+    const goods = kind.goods.map((odd) => {
+      const g = withUse(odd);
       const own = this.forThem(g);
       // What costs nothing never does: whoever has the gun takes what goes in it.
       return g.price === 0 && !own.theirs ? { ...own, price: 0 } : own;
@@ -370,9 +388,9 @@ export abstract class Indoors {
     }
     if (wanted.does === "room" && !this.rent()) return false;
     if (wanted.does === "patch" && !(this.inside && this.lieDown(this.inside, true))) return false;
-    // Nor to paint a car that is not there.
-    const car = this.last && this.town.loose.includes(this.last) ? this.last : null;
-    if (wanted.does === "paint" && !car) return false;
+    // Nor for a car that is not there.
+    const car = this.theirs;
+    if ((wanted.does === "paint" || wanted.does === "plates") && !car) return false;
     // Nobody pays for bullets they cannot carry.
     if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
     // What costs nothing was not for sale: they take it out of a rack.
@@ -391,6 +409,8 @@ export abstract class Indoors {
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
     else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
     else if (wanted.does === "paint" && car) this.town.respray(car, this.newPaint(car));
+    // The same colour as it had: only the police do not know it any more.
+    else if (wanted.does === "plates" && car) this.town.respray(car, [...car.colour]);
     else if (wanted.does === "snack") this.vitals.heal(mealOf(wanted.price));
     else if (wanted.does === "cure") this.vitals.heal(cureOf(wanted.price));
     else if (wanted.does === "vest") this.vitals.protect();
