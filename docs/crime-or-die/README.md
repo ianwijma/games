@@ -55,6 +55,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Jobs for the whole group, part 2 (feedback 212, rows 384 to 386): Snow Day, a drug warehouse with a van, guards you can sneak past, and a launderette.        |
 | Built                      | Jobs for the whole group, part 3 (feedback 210, rows 387 to 389): Reality Check, Compact Cars, and three cards every morning.                                 |
 | Built                      | [Boats you steer](boats.md) (row 24, feedback L8, rows 390 to 392): three kinds at the piers, with your friends in it.                                        |
+| Built                      | [Container ships](ships.md) (feedback 211, rows 393 to 395): climb on board, walk over the deck while they sail, and take the wheel.                          |
 | Next                       | Jobs for the whole group, part 4: Ship Happens, taking over a container ship (feedback 211).                                                                  |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |

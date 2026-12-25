@@ -24,7 +24,7 @@ import {
 import type { Decks } from "./decks";
 
 export type Implement = "plough" | "drill" | "sprayer" | "mower" | "cart";
-export type BoatName = "speedboat" | "sailboat" | "trawler" | "ferry" | "barge" | "tug";
+export type BoatName = "speedboat" | "sailboat" | "trawler" | "ferry" | "barge" | "tug" | "boxship";
 
 /** What each does: metres it works at once, and metres per second. */
 const WORK: Record<Implement, [wide: number, speed: number]> = {
@@ -41,6 +41,8 @@ export const BOATS: Record<BoatName, { long: number; wide: number; speed: number
   ferry: { long: 34, wide: 10, speed: 7 },
   barge: { long: 38, wide: 7.5, speed: 3.5 },
   tug: { long: 13, wide: 5, speed: 5 },
+  /** Full of containers, and with a deck you can walk on: see `play/vessel.ts`. */
+  boxship: { long: 106, wide: 22, speed: 4.6 },
 };
 
 /** A closed way, as points with the metres up to each. */
@@ -73,6 +75,13 @@ interface Actor {
   loop: () => Loop | null;
 }
 
+/** The closed way of one of them, in metres. */
+export interface Course {
+  long: number;
+  at: (now: number) => number;
+  spot: (s: number) => [x: number, y: number];
+}
+
 /** Paths that are water, so a boat may go there. */
 const WET = new Set<number>([PATH.water, PATH.basin, PATH.river, PATH.puddle]);
 /** Metres a boat keeps from what is built in the water, with room for a ship that lies there. */
@@ -94,8 +103,10 @@ const REACH = 700;
 const WORKED = 0.34;
 /** How many paths of an island are looked at in one go. */
 const BITE = 100;
-/** Metres of open water between two boats of one round. */
-const [SEA_GAP, RIVER_GAP] = [420, 380];
+/** Metres of open water between two boats of one round. And between two big ships. */
+const [SEA_GAP, RIVER_GAP, SHIP_GAP] = [420, 380, 2600];
+/** Metres from the outermost shores to where the big ships sail: outside everybody who goes round one island. */
+const OFFSHORE = 340;
 
 const TOOLS: Partial<Record<number, readonly Implement[]>> = {
   [PATH.soil]: ["plough", "plough", "drill"],
@@ -129,6 +140,8 @@ export class Rounds {
       const wide: Actor["box"] = [box[0] - REACH, box[1] - REACH, box[2] + REACH, box[3] + REACH];
       this.later.push({ box: wide, work: this.island(n, shores) });
     });
+    const loop = roundAll(shores.flatMap((s) => s.points));
+    this.fleet(loop, hash(city.thingSeed, 0, 3, 409), SHIP_GAP, ["boxship"]);
   }
 
   /** All that is left to work out, in small bites for who has a moment to spare. */
@@ -257,25 +270,40 @@ export class Rounds {
         continue;
       const loop = a.loop();
       if (!loop) continue;
-      const s = (a.dice * loop.long + now * a.speed) % loop.long;
-      const [x, y] = spotOn(loop, s);
-      if (x < x0 - 25 || x > x1 + 25 || y < y0 - 25 || y > y1 + 25) continue;
-      // It looks from its tail to its nose, so it swings round a corner instead of jumping.
-      const reach = a.boat ? BOATS[a.boat].long * 0.5 : 2.2;
-      const [px, py] = spotOn(loop, s - reach);
-      const [qx, qy] = spotOn(loop, s + reach);
-      const len = Math.hypot(qx - px, qy - py) || 1;
-      const { id, dice, tractor, boat, speed } = a;
-      const [dx, dy] = [(qx - px) / len, (qy - py) / len];
-      const [mx, my] = [(px + qx) / 2, (py + qy) / 2];
-      out.push({ id, x: mx, y: my, dx, dy, v: speed, dice: (dice * 97) % 1, tractor, boat });
+      const [x, y] = spotOn(loop, whereOf(a, loop, now));
+      const more = Math.max(25, reachOf(a));
+      if (x < x0 - more || x > x1 + more || y < y0 - more || y > y1 + more) continue;
+      out.push(rounderOf(a, loop, now));
     }
     return out;
+  }
+  /** The big ships, wherever they are. Nothing else has to be worked out for them. */
+  ships(now: number): Rounder[] {
+    return this.actors.flatMap((a) => {
+      if (a.boat !== "boxship" || this.taken.has(a.id)) return [];
+      const loop = a.loop();
+      return loop ? [rounderOf(a, loop, now)] : [];
+    });
   }
   /** Somebody drives off with a tractor, or hit it. What it pulled stays where it is. */
   take(r: Rounder) {
     this.taken.add(r.id);
     this.left.push(r);
+  }
+  /** Somebody comes close to a big ship: from now on it is a real one, and not on its round any more. */
+  leave(r: Rounder) {
+    this.taken.add(r.id);
+  }
+  /** The way of one that goes round: how long it is, where on it that is at a moment, and what lies there. */
+  courseOf(id: string): Course | null {
+    const actor = this.actors.find((a) => a.id === id);
+    const loop = actor?.loop();
+    if (!actor || !loop) return null;
+    return {
+      long: loop.long,
+      at: (now) => whereOf(actor, loop, now),
+      spot: (s) => spotOn(loop, s),
+    };
   }
   /** Tells for a boat which spots lie under a bridge. Nothing when there is none close by. */
   under(r: Rounder): ((x: number, y: number) => boolean) | null {
@@ -295,6 +323,59 @@ function stretch(b: Actor["box"], { xy }: Loop, i: number) {
   const [x, y] = [xy[i] as number, xy[i + 1] as number];
   [b[0], b[1]] = [Math.min(b[0], x), Math.min(b[1], y)];
   [b[2], b[3]] = [Math.max(b[2], x), Math.max(b[3], y)];
+}
+
+const whereOf = (a: Actor, loop: Loop, now: number): number =>
+  (a.dice * loop.long + now * a.speed) % loop.long;
+/** Metres from its middle to its nose. */
+const reachOf = (a: Actor): number => (a.boat ? BOATS[a.boat].long * 0.5 : 2.2);
+/** One of them, at a moment. It looks from its tail to its nose, so it swings round a corner instead of jumping. */
+function rounderOf(a: Actor, loop: Loop, now: number): Rounder {
+  const [s, reach] = [whereOf(a, loop, now), reachOf(a)];
+  const [px, py] = spotOn(loop, s - reach);
+  const [qx, qy] = spotOn(loop, s + reach);
+  const len = Math.hypot(qx - px, qy - py) || 1;
+  const { id, dice, tractor, boat, speed } = a;
+  const [dx, dy] = [(qx - px) / len, (qy - py) / len];
+  const [x, y] = [(px + qx) / 2, (py + qy) / 2];
+  return { id, x, y, dx, dy, v: speed, dice: (dice * 97) % 1, tractor, boat };
+}
+
+/** Round all islands at once, with a wide bend at every corner. There it meets no bridge, no quay and no pier. */
+function roundAll(points: readonly [number, number][]): Loop | null {
+  if (points.length < 3) return null;
+  // The outermost ones, as a string that is pulled tight round all of them.
+  const sorted = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const side = (list: readonly [number, number][]) => {
+    const out: [number, number][] = [];
+    for (const p of list) {
+      for (;;) {
+        const [a, b] = [out[out.length - 2], out[out.length - 1]];
+        if (!a || !b) break;
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  const outer = [...side(sorted), ...side([...sorted].reverse())];
+  const n = outer.length;
+  const way = (i: number) => {
+    const [p, q] = [outer[(i + n) % n], outer[(i + 1) % n]] as [[number, number], [number, number]];
+    return Math.atan2(q[1] - p[1], q[0] - p[0]);
+  };
+  const out: [number, number][] = [];
+  outer.forEach(([x, y], i) => {
+    const [from, to] = [way(i - 1), way(i)];
+    const turn = (((to - from) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const steps = Math.max(1, Math.ceil(turn / 0.12));
+    for (let k = 0; k <= steps; k++) {
+      const a = from + (turn * k) / steps - Math.PI / 2;
+      out.push([x + Math.cos(a) * OFFSHORE, y + Math.sin(a) * OFFSHORE]);
+    }
+  });
+  return closed(out);
 }
 
 function closed(points: [number, number][]): Loop | null {

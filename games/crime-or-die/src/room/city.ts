@@ -46,6 +46,7 @@ import {
   Town,
   wrecksIn,
 } from "../play/town";
+import { isShip, lookoutOf } from "../play/vessel";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -78,6 +79,8 @@ export const TICK = 1 / 30;
 const [MORE_CARS, MORE_FOLK] = [28, 9];
 /** The most cars and people one player hears of. */
 const [MOST_BODIES, MOST_FOLK, MOST_CARS] = [90, 130, 40];
+/** Metres in which they hear of a container ship. */
+const SHIPS = 260;
 /** How often something new comes with its looks, and after how many seconds again. */
 const [TELL, AGAIN] = [3, 3];
 /** The most of each that come with their looks in one message. */
@@ -206,6 +209,7 @@ class Visitor implements Guest {
   /** Who works a crane looks at its hook, and that can hang 40 metres away from them. */
   focus() {
     const { rig, hero } = this;
+    if (hero.car && isShip(hero.car)) return lookoutOf(hero.car);
     return rig?.crane ? { x: rig.x, y: rig.y, vx: 0, vy: 0 } : hero;
   }
   holds(car: Loose): boolean {
@@ -531,12 +535,14 @@ export class LiveCity {
   save(): SavedWorld {
     const { time, log, gone, guests, town } = this;
     const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
+    // A ship is on its round again after a load. Who stood on it swims beside it.
+    const ships = new Set(town.loose.filter(isShip).map((c) => c.from));
     return {
       time,
-      log: log.slice(-MOST_GONE),
+      log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
       kept: Object.fromEntries([...gone, ...here]),
       // What a buyer is busy with is paid already.
-      cars: town.loose.filter((c) => !town.dealers.has(c)).map(savedCar),
+      cars: town.loose.filter((c) => !town.dealers.has(c) && !isShip(c)).map(savedCar),
       trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
         return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
       }),
@@ -1191,7 +1197,9 @@ export class LiveCity {
       const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
       return { id: at, x: p.x, y: p.y, z, low, dir, v: speed, state, hurt, burns, look };
     });
-    const own = [car, rides, load].filter((c) => c !== null);
+    // A ship is so long that its middle can be far outside the picture. And who hears of none does not know where they stand.
+    const ships = town.loose.filter((c) => isShip(c) && Math.hypot(c.x - x, c.y - y) < SHIPS);
+    const own = [...new Set([car, rides, load, ...ships].filter((c) => c !== null))];
     const cars = [
       ...own,
       ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),

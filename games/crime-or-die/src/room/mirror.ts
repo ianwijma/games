@@ -1498,6 +1498,7 @@ export class Mirror extends Town {
       if (c !== car && f.own > this.shownAt && !this.isHeld(c)) this.roll(c);
     }
     this.shells.step(false);
+    this.ships.drags();
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];

@@ -10,13 +10,15 @@ export interface Mark {
   /**
    * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, a
    * diamond for the police, a pin for where you want to be, a bar for a closed bridge, a triangle for spikes, a bag for a bag
-   * with cash, and for a job of the whole group a lorry for what they are after, a hall for where that is, and an arrow for
-   * where it has to go.
+   * with cash, a ship, and for a job of the whole group a lorry for what they are after, a hall for where that is, and an
+   * arrow for where it has to go.
    */
   kind:
     | ("dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal")
-    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall");
+    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship");
 }
+/** The hull of a container ship. */
+export const HULL: Colour = [226, 150, 110];
 /** The bags with cash that lie somewhere. */
 export const SACK: Colour = [255, 222, 110];
 /** The green of the roof of a bank, and the orange of the door of a chop shop. */
@@ -185,6 +187,25 @@ export function markOn(
     c.font = "bold 10px system-ui, sans-serif";
     [c.textAlign, c.textBaseline] = ["center", "middle"];
     c.fillText("$", x, y + 0.5);
+    return;
+  }
+  if (kind === "ship") {
+    // From the side, with two rows of containers and its bridge.
+    const hull = (grow: number, paint: string) => {
+      c.fillStyle = paint;
+      c.beginPath();
+      c.moveTo(x - 9 - grow, y + 0.5 - grow);
+      c.lineTo(x + 9 + grow, y + 0.5 - grow);
+      c.lineTo(x + 5.5 + grow, y + 6 + grow);
+      c.lineTo(x - 7.5 - grow, y + 6 + grow);
+      c.fill();
+      c.fillRect(x - 8 - grow, y - 6 - grow, 3.5 + grow * 2, 7 + grow);
+      c.fillRect(x - 3 - grow, y - 3.5 - grow, 9 + grow * 2, 4.5 + grow);
+    };
+    hull(1.2, "#17101f");
+    hull(0, own);
+    c.fillStyle = "#17101f";
+    for (const a of [0, 3]) c.fillRect(x + a - 0.5, y - 3.5, 1, 4);
     return;
   }
   if (kind === "bag") {

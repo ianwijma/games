@@ -4,6 +4,7 @@
  */
 import { speedOf } from "../drive/car";
 import { carOf } from "./town";
+import { isShip } from "./vessel";
 import { JUMP, type World } from "./world";
 
 /** With the clock, from the top. Weapons are always there, and open a wheel of their own. */
@@ -22,7 +23,7 @@ export type Place = (typeof PLACES)[number];
 /** The picture of an action. */
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
-  | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate");
+  | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -67,6 +68,10 @@ export function actionsOf(world: World): Action[] {
     const own = { label: "Put the sack down", short: "Put down", rare: true };
     all.push({ place: "put down", sign: "put", ...own, key: "G", act: () => world.handles() });
   }
+  if (world.ladder()) {
+    const own = { label: "Climb on board", short: "Climb up", key: "E" } as const;
+    all.push({ place: "transit", sign: "ladder", ...own, act: () => world.climbAboard() });
+  }
   if (world.gateHere()) {
     const own = { label: "Open the big door", short: "Open", key: "E" } as const;
     all.push({ place: "machine", sign: "gate", ...own, act: () => world.openGate() });
@@ -102,17 +107,19 @@ export function actionsOf(world: World): Action[] {
   }
   const car = carOf(hero);
   if (car) {
-    // Out of a car that drives it hurts.
-    const rare = speedOf(car) > JUMP;
-    const label = rare ? "Jump out" : "Get out";
+    // Out of a car that drives it hurts. From the wheel of a ship they only step on its deck.
+    const ship = isShip(car);
+    const rare = speedOf(car) > JUMP && !ship;
+    const label = ship ? "Let go" : rare ? "Jump out" : "Get out";
     const own = { label, short: label, rare };
     all.push({ place: "vehicle", sign: "out", ...own, key: "E", act: () => world.leave() });
   }
   const door = world.within();
   if (door) {
-    const short = door.along ? "Ride along" : "Steal";
-    const label = `${door.along ? "Ride along in" : "Steal"} ${door.label}`;
-    const sign = door.along ? "seat" : "car";
+    const short = door.helm ? "Steer" : door.along ? "Ride along" : "Steal";
+    const what = `${door.along ? "Ride along in" : "Steal"} ${door.label}`;
+    const label = door.helm ? "Take the wheel" : what;
+    const sign = door.helm ? "wheel" : door.along ? "seat" : "car";
     all.push({ place: "vehicle", sign, label, short, key: "E", act: () => world.getIn() });
   }
   if (!boards) all.push(...rides());

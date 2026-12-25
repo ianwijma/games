@@ -53,10 +53,32 @@ function outward(wet: Ground["wet"], x: number, y: number): [number, number] | n
   return len < 0.4 ? null : [nx / len, ny / len];
 }
 
+/** Of a ship the bow and the stern alone are too far apart: then there is one every eight metres along both sides too. */
+const rims = new Map<number, readonly (readonly [number, number])[]>();
+function rimOf(long: number): readonly (readonly [number, number])[] {
+  if (long < 20) return RIM;
+  let own = rims.get(long);
+  if (!own) {
+    const steps = Math.ceil(long / 8);
+    const sides = Array.from({ length: steps + 1 }, (_, k) => {
+      const i = k / steps - 0.5;
+      // The same bow as in the picture: narrow from a third of its half on.
+      const j = i < 0.34 ? 0.5 : 0.5 * Math.sqrt(Math.max(0, 1 - ((i - 0.34) / 0.16) ** 2 * 0.94));
+      return [
+        [i, j],
+        [i, -j],
+      ] as const;
+    });
+    own = [[0.5, 0], ...sides.flat()];
+    rims.set(long, own);
+  }
+  return own;
+}
+
 /** The shore stops a boat, and pushes it back into the water. Says how hard it was, in metres per second. */
 export function bank(wet: Ground["wet"], b: Box): number {
   let hard = 0;
-  for (const [i, j] of RIM) {
+  for (const [i, j] of rimOf(b.long)) {
     const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
     const [ox, oy] = [c * i * b.long - s * j * b.wide, s * i * b.long + c * j * b.wide];
     const [x, y] = [b.x + ox, b.y + oy];
@@ -143,7 +165,9 @@ export function paddle(b: Car, input: Steering, dt: number) {
     const stops = gas > 0 ? 0 : Math.max(input.brake, input.hand ? 1 : 0);
     if (stops > 0) u = eased(u, p.brake * stops * dt);
   }
-  if (gas === 0 || u < 0) u = eased(u, (0.8 + 0.06 * speed + 0.008 * speed * speed) * dt);
+  // Something heavy glides on for much longer.
+  const slows = Math.min(1, p.pull / 4) * (0.8 + 0.06 * speed + 0.008 * speed * speed);
+  if (gas === 0 || u < 0) u = eased(u, slows * dt);
   v *= Math.exp(-dt * p.gripRear * (input.hand ? LOOSE : 1));
 
   b.vx = c * u - s * v;
