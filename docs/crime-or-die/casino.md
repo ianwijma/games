@@ -8,8 +8,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | #   | Part                                                     | State |
 | --- | -------------------------------------------------------- | ----- |
 | 1   | Sitting down, the purse of a house, and the slot machine | Built |
-| 2   | Blackjack, up to five friends at one table               | Next  |
-| 3   | One board for roulette and all tables like it            | Later |
+| 2   | Blackjack, up to five friends at one table               | Built |
+| 3   | One board for roulette and all tables like it            | Next  |
 | 4   | A tin race, dice, and fast poker against each other      | Later |
 | 5   | Cheating together, and being thrown out for it           | Later |
 
@@ -55,6 +55,22 @@ empty: then the house is closed until tomorrow. So no trick can ever bring more 
 - **No win is smaller than the bet,** the reels never show "nearly" on purpose, and nothing plays by itself.
 - **A pull takes 2.8 seconds.** The bet is gone at once, and the money comes when the last reel stands still.
 
+## Blackjack
+
+- **Everybody plays against the dealer,** not against each other. When the dealer goes over 21, the whole table wins.
+- **Nobody waits for one player after the other.** At every step all of them choose at the same moment, and then the cards
+  come. With friends there are 10 seconds to bet and 9 to choose, and it goes on as soon as everybody did. Alone there is no
+  clock.
+- **You can** hit, stand, and double with your first two cards: twice the bet for one more card. No splitting yet.
+- **The dealer** draws up to 16 and stands on 17. An ace with a ten pays 3 to 2. A draw is your money back.
+- **Whoever plays well** loses about 1% of what they bet in the long run.
+- **At most a tenth of the purse** on one hand, in chips. "Again" is the same bet as the last time.
+- **Four decks in a shoe,** shuffled again when a quarter is left. Whoever remembers what is gone knows something. That is
+  allowed, and hard.
+- **When the house has less than all of you win,** everybody first gets their own bet back, and then you share the rest.
+- **Whoever gets up in the middle of a hand** gets half of the bet back. Somebody new is in from the next round.
+- **The hidden card** never goes to anybody's page before the dealer turns it. So nobody can find it in there.
+
 ## Who decides
 
 - **The owner's device** draws every result, and knows what everybody has. A page only says "this stool" and "this bet".
@@ -62,9 +78,9 @@ empty: then the house is closed until tomorrow. So no trick can ever bring more 
   by anybody, so nobody can work out what comes next from that.
 - **A save** has the purses in it. A win that still turns is counted as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
-  `designer/casino.tsx`. A new game is one class with the six functions of `Game` in `casino/table.ts`.
+  `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
 
 ## Not decided by the owner yet
 
-All of this is the advice of the research, built to be tried (rows 363 to 365): that playing honestly loses in the long run,
+All of this is the advice of the research, built to be tried (rows 363 to 366): that playing honestly loses in the long run,
 how much is in a purse, with how much heat you get in, and the order of the games.

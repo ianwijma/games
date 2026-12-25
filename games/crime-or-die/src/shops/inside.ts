@@ -415,11 +415,13 @@ export class Inside implements Company {
     return { a, b };
   }
 
-  /** Somebody who plays sits down here. Whoever stood there looks for something else. */
-  clear(at: Point) {
+  /** Somebody who plays sits here, and looks that way. Whoever sat there gets up and looks for something else. */
+  clear({ a, b, da, db }: Stand) {
     for (const p of this.people) {
-      if (p.staff || hasDuty(p) || p.down > 0 || Math.hypot(p.a - at.a, p.b - at.b) > 0.7) continue;
-      Object.assign(p, { wait: 0, path: [], goal: this.browse() });
+      if (p.staff || hasDuty(p) || p.down > 0 || Math.hypot(p.a - a, p.b - b) > 0.5) continue;
+      // A step back, or they would stand there until there is room.
+      const back = { a: a - da * 0.75, b: b - db * 0.75 };
+      Object.assign(p, back, { wait: 0, path: [], goal: this.browse() });
     }
   }
 

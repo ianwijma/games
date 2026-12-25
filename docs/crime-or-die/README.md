@@ -45,6 +45,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Driving into buildings, part 3 (feedback 187 and 209, row 360): a car or an explosion takes a bite out of the front of a house or an office.                  |
 | Built                      | [Three more extreme guns](weapons.md#more-extreme-guns-as-built) (feedback 208, rows 361 and 362): a minigun, a grenade launcher and fireworks.               |
 | Built                      | [Playing in a casino](casino.md), part 1 (feedback 215, rows 363 to 365): sitting down, the purse of a house, and the slot machine.                           |
+| Built                      | Playing in a casino, part 2 (feedback 215, row 366): blackjack, with up to five friends at one table.                                                         |
 | Next                       | More games in the casino (feedback 215), and jobs for the whole group (feedback 210 to 213).                                                                  |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

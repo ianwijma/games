@@ -197,6 +197,16 @@ describe("fireworks", () => {
     expect(car.damage).toBeLessThan(60);
   });
 
+  test("straight at a car it only dents it", () => {
+    const car = carAt(12);
+    gets(0, FIREWORKS);
+    holds(0, 0.05, { exact: true, far: 20 });
+    room.run(1.2);
+    expect(car.damage).toBeGreaterThan(10);
+    expect(car.damage).toBeLessThan(60);
+    expect(at(0).vitals.health).toBe(FULL);
+  });
+
   test("right beside a friend it hurts, and does not kill", () => {
     put(1, 15);
     room.run(0.5);

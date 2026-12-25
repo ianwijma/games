@@ -83,15 +83,18 @@ const MOST_POOLS = 24;
 export const ROCKET = { wrecks: 5.5, pushes: 10.5, spreads: false, pays: 0 };
 /** The same for a grenade: smaller, or nobody would ever buy the rocket. */
 const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
-/** Out of the launcher they are smaller again, because six of them come in three seconds. And fireworks mostly scare. */
+/**
+ * Out of the launcher they are smaller again, because six of them come in three seconds. And fireworks mostly scare: they
+ * dent a car, and never blow it up at once.
+ */
 const BOMB = { wrecks: 2.7, pushes: 6, spreads: false, pays: 0 };
-const PARTY = { wrecks: 1.2, pushes: 3.8, spreads: false, pays: 0 };
+const PARTY = { wrecks: 0, pushes: 3.8, spreads: false, pays: 0 };
 const BANGS: Record<Exclude<Shell["what"], "molotov">, typeof ROCKET> = {
   ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY },
 };
 /** Metres round the spot where it comes down: the fire of a bottle, or what the bang wrecks. */
 export const wideOf = (what: Gun["shot"]): number =>
-  what in BANGS ? BANGS[what as keyof typeof BANGS].wrecks : POOL;
+  what in BANGS ? Math.max(1.2, BANGS[what as keyof typeof BANGS].wrecks) : POOL;
 /** What a rocket does to the police helicopter, of the 100 it can take, and how big that looks up there. */
 const [INTO_IT, IN_THE_AIR] = [50, 5];
 
