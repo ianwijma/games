@@ -990,8 +990,10 @@ export class World extends Indoors implements Guest {
   within(): Door | null {
     const { x, y, down, z, h } = this.hero;
     const { town } = this;
-    if (carOf(this.hero) || down > 0 || z > 0 || this.away || this.machines.run) return null;
-    if (this.held) return null;
+    // In a shop there only is one when somebody drove in.
+    const drovenIn = this.inside?.open === true;
+    if (carOf(this.hero) || down > 0 || z > 0 || this.machines.run) return null;
+    if (this.held || (this.away && !drovenIn)) return null;
     let [best, least] = [null as Door | null, 1.9];
     const try_ = (b: Box, label: string, get: Door["get"], along = false, line = false) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
@@ -1008,6 +1010,7 @@ export class World extends Indoors implements Guest {
       if (along && speedOf(c) > SLOW) continue;
       try_(c, c.vehicle.label, () => c, along);
     }
+    if (drovenIn) return best;
     for (const r of town.tractors(x, y)) {
       try_(boxOfTractor(r), TRACTOR.label, () => town.offField(r));
     }
@@ -1196,6 +1199,7 @@ export class World extends Indoors implements Guest {
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
     // By the clock of the timetable: that is the same for everybody in the room.
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
+    this.peep();
     this.crowds(sent);
     this.dodges();
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
@@ -1345,6 +1349,13 @@ export class World extends Indoors implements Guest {
       // In a shop only its own walls count, and those of the building do not.
       const p = shop.push(shop.toRoom(x, y), 0.3);
       [hero.x, hero.y] = shop.toMap(p.a, p.b);
+      if (shop.open) {
+        // Somebody drove in here, so there are cars as on the street.
+        const cars = this.loose.filter((c) => Math.abs(c.h - hero.h) < APART);
+        for (const c of cars) [hero.x, hero.y] = pushOut(c, hero.x, hero.y, BODY);
+        for (const c of cars) if (inBox(c, hero.x, hero.y, 0.4)) this.meetsCar(c);
+        if (hero.z > 0) return;
+      }
       const over = shop.within(p);
       const stays = this.inside === shop && over > -0.5;
       this.inside = over > WALL || stays ? shop : null;
@@ -1420,9 +1431,7 @@ export class World extends Indoors implements Guest {
     if (this.heat < WAR && travels?.enter(hero)) return;
     // Somebody drives into them.
     for (const c of this.loose) {
-      if (Math.abs(c.h - hero.h) >= APART || !inBox(c, x, y, 0.4)) continue;
-      // Without friendly fire a friend still throws them over, but it costs nothing.
-      this.runOver(c, c.vx, c.vy, !town.friendlyFire && town.driverOf(c) !== null);
+      if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) this.meetsCar(c);
     }
     for (const p of town.planes(x, y)) if (inBox(p, x, y, 0.4)) this.runOver(p, p.vx, p.vy);
     for (const b of this.flow.bodies) {
@@ -1433,6 +1442,11 @@ export class World extends Indoors implements Guest {
     }
   }
 
+  private meetsCar(c: Loose) {
+    const { town } = this;
+    // Without friendly fire a friend still throws them over, but it costs nothing.
+    this.runOver(c, c.vx, c.vy, !town.friendlyFire && town.driverOf(c) !== null);
+  }
   /** Something that drives touches them. Along its side nothing happens, in front of it they fly. */
   private runOver(b: Box, vx: number, vy: number, gently = false) {
     const { hero } = this;
@@ -1652,10 +1666,27 @@ export class World extends Indoors implements Guest {
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
     const [vx, vy] = [car.vx, car.vy];
     town.crash(car);
+    this.mows(car);
     town.couple(car);
     this.holdOn(car, vx, vy);
     // Who flies out of it feels nothing yet: that comes with what they land on.
     if (hero.car === car) this.hurt(painOf("crash", this.hardest));
+  }
+
+  /** Whoever stands in the way of their car in a shop they drove into. */
+  private mows(car: Loose) {
+    const { hole, town } = this;
+    const v = speedOf(car);
+    if (!hole || v < HIT) return;
+    hole.people.forEach((p, n) => {
+      const [x, y] = hole.toMap(p.a, p.b);
+      if (p.down > 0 || !inBox(car, x, y, 0.4)) return;
+      town.dolls.because(p, "car");
+      const keep = Math.min(1, 14 / v);
+      const shove = { vx: car.vx * keep, vy: car.vy * keep, hurts: v > 5, burns: false };
+      town.brawl(hole, n, 100, shove, this);
+      this.shake = Math.max(this.shake, 0.25);
+    });
   }
 
   /** The hardest blow to the own car in this step, in metres per second. */

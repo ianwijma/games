@@ -1,0 +1,68 @@
+# Crime or Die: driving into buildings
+
+Feedback 187, 188, 204 and 209: you can drive through the front of a building, most of what is inside can be destroyed, by a
+car and by weapons, and that is what earns you money.
+
+## Slices
+
+| Slice | What                                                                                                     | State |
+| ----- | -------------------------------------------------------------------------------------------------------- | ----- |
+| 1     | Everything you can walk into: shops, malls, hotels, banks, hospitals and police stations. Weapons, money | Built |
+| 2     | Fire that spreads in there until the shop is gone (feedback 203)                                         | Next  |
+| 3     | Buildings you cannot walk into, such as houses and offices: a front that breaks                          | Next  |
+
+## Getting in
+
+| Through                                 | A car needs   | A lorry or a bus | It costs you                    |
+| --------------------------------------- | ------------- | ---------------- | ------------------------------- |
+| A window or the front door              | About 30 km/h | Half of that     | 12% of your speed, some damage  |
+| A wall                                  | About 40 km/h | Half of that     | A third of your speed, and more |
+| A wall with a storeroom right behind it | Never         | Never            | A crash, as before              |
+
+- **From then on it is a part of the street** (row 356). Cars drive in and out, and you walk through every hole.
+- **What you see:** within 7 metres its roof is gone, also for who only passes by. From further away it is a building with dark
+  holes and stones before them.
+- **In there** you get out of your car and in again, on the spot where it stands. The people run, and who does not get away goes
+  down.
+- **From the street** your bullets hit who is in there, and the other way round you see your friends outside.
+- **It is a crime** (row 358): one heat when somebody saw it, and people call from 45 metres away.
+
+## Breaking what is in there
+
+| What                                         | A car breaks it from | With a weapon                      | Pays |
+| -------------------------------------------- | -------------------- | ---------------------------------- | ---- |
+| Dummies, plants, chairs, lamps               | 7 km/h               | One blow with a bat, or one bullet | $15  |
+| Shelves, racks, tables, doors of hotel rooms | 13 km/h              | Three                              | $15  |
+| A piece of counter                           | 18 km/h              | Six or seven                       | $15  |
+| Ovens, washing machines, safes, fountains    | 22 km/h              | A dozen                            | $15  |
+| A wall between two rooms                     | 25 km/h              | Only an explosion                  | $20  |
+| A piece of the outside                       | 40 km/h              | Only an explosion                  | $20  |
+| A shop window                                | 11 km/h              | One                                | $5   |
+| Stairs and escalators                        | Never                | Never                              |      |
+
+- **The first time** a building is opened pays $100 more. All of it comes in one amount, half a second later.
+- **On the street** too (row 357): a food cart $40, a lamp post $10, a bin, a bench or a sign $4, a piece of fence $3.
+- **An explosion** takes everything within 4 metres. On the street that opens the front of a shop.
+- **A bullet** flies over what is lower than a shelf, and breaks the last thing it skims.
+- **On the upper floors** of a mall the outside holds, so nobody falls down.
+- **The next morning** all of it is whole again (row 19). In free roam it stays as it is.
+
+## How it is made
+
+- **Every building is cut in pieces** of about 1.6 metres (`shops/pieces.ts`). Each has a name made of where it stands, such as
+  `wall:<shop>:<spot>` and `stuff:<shop>:<spot>`. All that is broken is one list for the whole city, `Stands.taken`, that lamps
+  and windows were in already. So it is the same for everybody, it is in a save, and whoever comes in later hears of it.
+- **Until something breaks nothing changes.** A building is a solid block for cars, bullets and the eyes of the police. With the
+  name `front:<shop>` in the list it is hollow (`hollow` in `play/nearby.ts`): the walls that are left stand round it, and for a
+  car all that stands in there is a fence with its own strength.
+- **Whoever plays** has the shop they are in, or the open one close by: `inside` and `hole` in `play/indoors.ts`. The drawer shows
+  either of them the same way, and cuts every box where a piece is gone (`draw/room.ts`).
+- **Closed strips** of a metre between the wall of a mall and its shops break with that wall.
+
+## Not decided by the owner yet
+
+These are the first guesses. Every one of them is a number or a line to change.
+
+1. The whole roof goes, and not only a hole round the car.
+2. The speeds above.
+3. What everything pays.
