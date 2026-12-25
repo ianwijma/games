@@ -568,10 +568,14 @@ export function Play({
       {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}
       {seen?.sign && (
         // Another place is another label, so it comes up again.
-        <p className="cod-play-enter" key={seen.sign.key} role="status">
-          <small>{seen.sign.over}</small>
+        <p
+          className={seen.sign.small ? "cod-play-enter cod-play-room" : "cod-play-enter"}
+          key={seen.sign.key}
+          role="status"
+        >
+          {!seen.sign.small && <small>{seen.sign.over}</small>}
           <strong>{seen.sign.name}</strong>
-          <span>{seen.sign.under}</span>
+          {seen.sign.under && <span>{seen.sign.under}</span>}
         </p>
       )}
       {seen?.unwanted && (

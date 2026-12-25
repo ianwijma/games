@@ -24,7 +24,14 @@ const SKINS: Colour[] = [
   [198, 144, 102],
   [120, 78, 54],
 ];
-const PATROL = VEHICLES.find((v) => v.name === "patrol") as (typeof VEHICLES)[number];
+const FURS: Colour[] = [
+  [150, 104, 62],
+  [70, 54, 46],
+  [214, 180, 130],
+];
+const vehicle = (name: string) =>
+  VEHICLES.find((v) => v.name === name) as (typeof VEHICLES)[number];
+const [PATROL, VAN] = [vehicle("patrol"), vehicle("patrol-van")];
 
 const roll = (dice: number, k: number): number => {
   const v = Math.sin(dice * 917.3 + k * 78.233) * 43758.5453;
@@ -348,9 +355,52 @@ export const POLICE = {
       o.box([-0.2, 0.2], [0.5, 0.6], [1.12, 1.18], [120, 255, 170], PATTERN.light);
     }
   },
-  /** One of our own cars, standing still. */
-  parked({ o, dice }) {
-    drawVehicle(o, PATROL, { colour: [236, 238, 246], dice });
+  /** One of our own cars, standing still. In a longer place there is a van. */
+  parked({ o, l, dice }) {
+    if (l > 3) drawVehicle(o, VAN, { colour: [38, 52, 96], dice });
+    else drawVehicle(o, PATROL, { colour: [236, 238, 246], dice });
+  },
+  /** A low cage with straw, and somebody asleep in it. */
+  kennel({ o, dice, clock }) {
+    o.box([-0.94, 0.94], [-0.94, 0.94], [0, 0.06], [118, 112, 108]);
+    o.box([-0.7, 0.3], [-0.1, 0.8], [0.06, 0.14], [226, 196, 112]);
+    const fur = pick(FURS, dice * 9);
+    const breath = Math.sin(clock * 1.6 + dice * 9) * 0.015;
+    o.round(-0.2, 0.32, 0.3, [0.14, 0.38 + breath], fur);
+    o.round(0.12, 0.2, 0.16, [0.14, 0.44], fur);
+    o.box([0.2, 0.36], [0.12, 0.24], [0.2, 0.32], fur);
+    o.box([-0.52, -0.42], [0.1, 0.3], [0.14, 0.24], fur);
+    o.round(0.6, -0.6, 0.16, [0.06, 0.18], [190, 60, 60]);
+    o.round(0.6, -0.6, 0.11, [0.18, 0.19], [120, 180, 220]);
+    for (const s of [-0.94, 0.94]) {
+      o.beam([-0.94, s, 1.1], [0.94, s, 1.1], 0.05, STEEL);
+      o.beam([s, -0.94, 1.1], [s, 0.94, 1.1], 0.05, STEEL);
+    }
+    for (let k = 0; k <= 8; k++) {
+      const p = -0.94 + k * 0.235;
+      for (const s of [-0.94, 0.94]) {
+        o.box([p - 0.015, p + 0.015], [s - 0.015, s + 0.015], [0, 1.1], STEEL);
+        o.box([s - 0.015, s + 0.015], [p - 0.015, p + 0.015], [0, 1.1], STEEL);
+      }
+    }
+  },
+  /** Two low walls and a shelf with ears on it, for who shoots. */
+  rangebooth({ o, l, d }) {
+    for (const a of [-l, l - 0.08]) o.box([a, a + 0.08], [-d, d], [0, 1.35], [70, 76, 94]);
+    o.box([-l, l], [d - 0.4, d - 0.1], [0.92, 0.98], [150, 156, 172]);
+    o.box([-0.1, 0.1], [d - 0.34, d - 0.16], [0.98, 1.05], [240, 190, 50]);
+    o.box([l - 0.36, l - 0.14], [d - 0.34, d - 0.18], [0.98, 1.1], [190, 146, 96]);
+  },
+  /** A man of paper on black rubber, with holes everywhere but in the middle. */
+  targets({ o, l, d, dice }) {
+    o.box([-l, l], [0.1, d], [0, 1.7], [38, 38, 46]);
+    o.box([-0.3, 0.3], [-0.24, 0.1], [1.5, 1.54], WHITE);
+    o.box([-0.18, 0.18], [-0.2, -0.02], [1.54, 1.56], DARK);
+    o.round(0, 0.04, 0.08, [1.54, 1.56], DARK);
+    for (let k = 0; k < 5; k++) {
+      const a = (k % 2 ? 1 : -1) * (0.2 + roll(dice, k) * 0.08);
+      o.round(a, -0.2 + roll(dice, k + 5) * 0.24, 0.02, [1.56, 1.57], RED);
+    }
   },
   sink({ o, l, d }) {
     o.box([-l + 0.06, l - 0.06], [-0.1, d], [0, 0.84], WHITE);

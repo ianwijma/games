@@ -60,17 +60,15 @@ export function civicSolids(box: Box, unit: Unit, civic: CivicParts, high: numbe
   for (const m of civic.mirrors) {
     box(m, [0, 0.95], [58, 60, 74]);
     box(middle(m, 0.1), [0.95, 2.2], [120, 150, 170], PATTERN.lattice);
-    const [front, back] = m.up
-      ? [
-          { ...m, b0: m.b1 - 0.1 },
-          { ...m, b1: m.b0 + 0.16 },
-        ]
-      : [
-          { ...m, b1: m.b0 + 0.1 },
-          { ...m, b0: m.b1 - 0.16 },
-        ];
-    box(front, [2.2, 2.26], [214, 240, 250], PATTERN.light);
-    box(back, [2.2, 2.26], [30, 32, 44]);
+    /** The side of it that looks that way, so many metres deep. */
+    const side = (da: number, db: number, deep: number): Rect => ({
+      a0: da > 0 ? m.a1 - deep : m.a0,
+      a1: da < 0 ? m.a0 + deep : m.a1,
+      b0: db > 0 ? m.b1 - deep : m.b0,
+      b1: db < 0 ? m.b0 + deep : m.b1,
+    });
+    box(side(m.da, m.db, 0.1), [2.2, 2.26], [214, 240, 250], PATTERN.light);
+    box(side(-m.da, -m.db, 0.16), [2.2, 2.26], [30, 32, 44]);
   }
 
   for (const d of civic.doors) {

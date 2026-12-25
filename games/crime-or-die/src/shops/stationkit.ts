@@ -63,8 +63,15 @@ const SIGNS: Record<string, Sign> = {
   h: { thing: "shower" },
   k: { thing: "labbench" },
   A: { thing: "bed" },
-  j: { thing: "copier" },
+  r: { thing: "copier" },
   p: { thing: "plant" },
+  N: { thing: "longtable", along: true },
+  y: { thing: "kennel", along: true },
+  X: { thing: "hoops", look: "v" },
+  j: { thing: "bikes", along: true },
+  $: { thing: "safe", every: 1 },
+  R: { thing: "targets", every: 1 },
+  Y: { thing: "rangebooth", look: ">", every: 1 },
 };
 /** In a cell it is of steel, and it is all there is. */
 const CELL = { w: { thing: "steeltoilet" } } as const;
@@ -78,9 +85,15 @@ export const STATION: Kit = {
     Laboratory: { h: { thing: "dryer" } },
     Doctor: { w: { thing: "sink" } },
     Evidence: { k: { thing: "worktop" } },
+    "Strong room": { k: { thing: "worktop" } },
+    "Kit room": { K: { thing: "wallrail" }, k: { thing: "worktop" } },
+    "Special unit": { k: { thing: "worktop" } },
+    Armoury: { k: { thing: "ammoisle" } },
+    "Incident room": { n: { look: "v" } },
     "Cell 1": CELL,
     "Cell 2": CELL,
     "Cell 3": CELL,
+    "Cell 4": CELL,
     "Group cell": CELL,
   },
   // Nobody stops you yet, and you take as much as you can carry (row 312).
@@ -106,6 +119,38 @@ export const STATION: Kit = {
         free("Bullets", "bullets"),
         free("A rubber duck", "bag"),
       ],
+    },
+    // In the small one everything lies in one room: one key, one problem.
+    "Strong room": {
+      signs: "SK",
+      slogan: "One key, one problem",
+      goods: [
+        free("Pistol", "pistol"),
+        free("Shotgun", "shotgun"),
+        free("Molotovs", "molotov"),
+        free("Bullets", "bullets"),
+        free("Vest", "vest"),
+      ],
+    },
+    "Special unit": {
+      signs: "K",
+      slogan: "Knock first",
+      goods: [
+        free("Submachine gun", "smg"),
+        free("Grenades", "grenade"),
+        free("Bullets", "bullets"),
+        free("Vest", "vest"),
+      ],
+    },
+    "Kit room": {
+      signs: "K",
+      slogan: "One size fits nobody",
+      goods: [free("Vest", "vest"), free("A radio", "bag")],
+    },
+    "Lost property": {
+      signs: "S",
+      slogan: "Is it yours? It is now",
+      goods: [free("An umbrella", "bag"), free("One glove", "bag"), free("A tuba", "bag")],
     },
   },
 };

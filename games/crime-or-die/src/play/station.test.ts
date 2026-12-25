@@ -17,12 +17,13 @@ const put = (hero: World["hero"], s: Inside, p: Point) => {
   [hero.x, hero.y] = s.toMap(p.a, p.b);
 };
 
-/** Before the door of the closest station that is open. */
-function start(hour = 14) {
+const [MIDDLE, BIG] = ["District Police", "Police Headquarters"];
+/** Before the door of a police station. */
+function start(name = MIDDLE) {
   const flow = new Flow(city);
-  Object.assign(flow, { cars: 0, walkers: 0, hour });
+  Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const world = new World(flow, 0, 0, parkedIn);
-  const [unit] = world.stations;
+  const unit = world.stations.find((u) => u.title.name === name);
   if (!unit) throw new Error("No station");
   const run = (seconds: number, wish: Partial<Wish> = {}) => {
     for (let t = 0; t < seconds; t += STEP) {
@@ -62,7 +63,7 @@ describe("in a police station", () => {
     expect(world.inside).toBeNull();
     const s = go(0, 1, 4);
     expect(s?.unit.key).toBe(unit.key);
-    expect(world.whereabouts().shop).toMatchObject({ sort: "Police station", slogan: "Hall" });
+    expect(world.whereabouts().shop).toMatchObject({ sort: "Police station", room: "Hall" });
     // Also when the police want you: nobody in there does anything yet.
     const wanted = start();
     wanted.world.heat = 4;
@@ -82,20 +83,27 @@ describe("in a police station", () => {
     expect(at(porch.a1 + 1.2, porch.deep / 2)).toBeNull();
   });
 
-  test("the stairs go up and down again", () => {
-    const { world, hero, run, go } = start();
-    const s = go(0, 1, 3);
-    const [up] = s?.room.halls?.lifts ?? [];
-    if (!s || !up) throw new Error("no stairs");
-    put(hero, s, { a: up.a - up.da * 0.7, b: up.b });
-    const above = go(up.da, 0, 7);
-    expect(above?.unit.mall).toMatchObject({ level: 1 });
-    const [down] = above?.room.halls?.lifts ?? [];
-    if (!above || !down) throw new Error("no way down");
-    run(0.2);
-    put(hero, above, { a: down.a - down.da * 0.7, b: down.b });
-    expect(go(down.da, 0, 7)?.unit.key).toBe(s.unit.key);
-    expect(world.inside?.unit.mall).toMatchObject({ level: 0 });
+  test("the stairs go to every floor and back again, also to a cellar", () => {
+    const found = new Map<string, number[]>();
+    for (const name of [MIDDLE, BIG] as string[]) {
+      const { world, hero, run, go } = start(name);
+      const s = go(0, 1, 3);
+      if (!s) throw new Error("not in");
+      for (const there of s.room.halls?.lifts ?? []) {
+        put(hero, s, { a: there.a - there.da * 0.7, b: there.b });
+        const other = go(there.da, 0, 7);
+        expect(other?.unit.mall).toMatchObject({ level: there.to });
+        found.set(name, [...(found.get(name) ?? []), there.to]);
+        const back = other?.room.halls?.lifts.find((l) => l.to === 0);
+        if (!other || !back) throw new Error("no way back");
+        run(0.2);
+        put(hero, other, { a: back.a - back.da * 0.7, b: back.b });
+        expect(go(back.da, 0, 7)?.unit.key).toBe(s.unit.key);
+        expect(world.inside?.unit.mall).toMatchObject({ level: 0 });
+      }
+    }
+    expect(found.get(MIDDLE as string)).toEqual([1]);
+    expect(found.get(BIG as string)?.sort()).toEqual([-1, 1]);
   });
 
   test("you take as much out of the armoury as you can carry, for nothing", () => {
@@ -171,19 +179,20 @@ describe("in a police station", () => {
     });
   });
 
-  test("every way out leads outside, also the one upstairs", () => {
-    const { world, hero, run, go } = start();
+  test("every way out leads outside, also upstairs and out of the cellar", () => {
+    const { world, hero, run, go } = start(BIG);
     const ground = go(0, 1, 3);
     if (!ground) throw new Error("not in");
-    const [up] = ground.room.halls?.lifts ?? [];
-    for (const level of [0, 1]) {
-      if (level === 1 && up) {
+    for (const way of [null, ...(ground.room.halls?.lifts ?? [])]) {
+      if (way) {
         world.inside = ground;
-        put(hero, ground, { a: up.a - up.da * 0.7, b: up.b });
-        go(up.da, 0, 7);
+        put(hero, ground, { a: way.a - way.da * 0.7, b: way.b });
+        go(way.da, 0, 7);
       }
       const s = world.inside ?? ground;
+      const level = way?.to ?? 0;
       expect(s.unit.mall).toMatchObject({ level });
+      expect(s.room.halls?.exits.length, `floor ${level}`).toBeGreaterThan(0);
       for (const e of s.room.halls?.exits ?? []) {
         world.inside = s;
         put(hero, s, { a: e.a - e.da * 1.2, b: e.b - e.db * 1.2 });

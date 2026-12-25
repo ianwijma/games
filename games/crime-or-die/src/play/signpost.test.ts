@@ -22,6 +22,22 @@ describe("the label that says where you are", () => {
     expect(at(null, "Quince Plaza", 20)?.key).toBe((inside ?? 0) + 1);
   });
 
+  test("shows every room of a big building in a small label, but not the one you come in at", () => {
+    const post = new Signpost();
+    const station = { name: "District Police", slogan: "Your call is in a queue.", sort: "Police" };
+    const at = (room: string | null, now: number) =>
+      post.look({ shop: { ...station, room }, area: null, hidden: false }, now);
+    expect(at(null, 0)).toMatchObject({ name: station.name, small: false });
+    const first = at("Hall", 1)?.key;
+    expect(at("Hall", 5)?.key).toBe(first);
+    // Over the corridor, that has no name, into a room and back.
+    expect(at(null, 6)?.key).toBe(first);
+    expect(at("Evidence", 8)).toMatchObject({ name: "Evidence", small: true });
+    expect(at(null, 9)?.name).toBe("Evidence");
+    expect(at("Evidence", 10)?.key).toBe((first ?? 0) + 1);
+    expect(at("Hall", 12)).toMatchObject({ name: "Hall", small: true });
+  });
+
   test("shows a new area once you are really in it, and nothing under the ground", () => {
     const post = new Signpost();
     const at = (name: string | null, now: number, hidden = false) =>

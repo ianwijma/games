@@ -8,20 +8,15 @@
  * seats, `n` rows of chairs, `C` sofa, `O` table with chairs, `l` lectern, `a` coffee, `q` kitchen, `t` lockers, `S` racks
  * with evidence, `K` guns, `M` cabinets, `U` screens, `E` case board, `W` wanted board, `F` press wall, `g` weights, `v` car,
  * `b` bed in a cell, `w` toilet, `u` bench, `H` custody desk, `f` fingerprints, `P` photo wall, `I` steel table, `h` shower,
- * `z` stairs, `k` work table, `A` bed of the doctor, `j` printer, `p` plant.
+ * `z` stairs, `k` work table, `A` bed of the doctor, `r` printer, `p` plant, `N` long table, `y` kennel, `X` basket to throw
+ * at, `j` bicycles, `$` safe, `R` targets, `Y` booth of the shooting range, `x` a room with machines that stays shut.
  */
 import type { CivicPlan } from "./civicsite";
+import { HEADQUARTERS } from "./stationbig";
+import { DAY, NIGHT, NOON, OUT, SHIFT } from "./stationhours";
 import { STATION } from "./stationkit";
+import { POST, POST_WIDE } from "./stationsmall";
 
-/** Where somebody comes in and goes home: the staff door, the front door, and out of the release door. */
-const OUT = 99;
-const [DAY, NIGHT] = [[[7, 21]], [[21, 7]]] as const;
-/** The change of the shift, three times a day: everybody sits in the briefing for a while. */
-const SHIFT = [
-  [7.5, 9],
-  [15.5, 17],
-  [22.5, 24],
-] as const;
 /** Seconds from one arrest to the next. */
 const ARREST = 280;
 
@@ -36,6 +31,7 @@ export const DISTRICT: CivicPlan = {
   behind: 18,
   middle: 17,
   kit: STATION,
+  stairs: [{ line: 13, from: 0 }],
   floors: [
     {
       plan: [
@@ -56,7 +52,7 @@ export const DISTRICT: CivicPlan = {
         "#...J.......d.......d..zzzzzzzz..#",
         "#...V.HHHH..#.......d..zzzzzzzz..#",
         "#####.......#..ii.ii#..zzzzzzzz..#",
-        "#bbw#......f#j......###########dd#",
+        "#bbw#......f#r......###########dd#",
         "#...J......P#GGTGTdd####w.#CC....#",
         "#...V.uu...P#..........e..#...OO.#",
         "#####JJ######W.........e.w#CC.OO.#",
@@ -373,7 +369,7 @@ export const DISTRICT: CivicPlan = {
         },
         {
           who: "chief",
-          when: [[11.5, 14]],
+          when: NOON,
           stops: [
             [24, 31, "<", "busy", 12],
             [24, 31, "<", "cross", 5],
@@ -386,7 +382,7 @@ export const DISTRICT: CivicPlan = {
           [25, 27.8],
         ].map(([line, column]) => ({
           who: "reporter" as const,
-          when: [[11.5, 14]] as const,
+          when: NOON,
           from: "front" as const,
           stops: [
             [line as number, column as number, ">", "sit", 9],
@@ -432,10 +428,10 @@ export const DISTRICT: CivicPlan = {
         "B................................#",
         "#dd############dd##############dd#",
         "#..UUUUUUUU.#....qqqq..zzzzzzzz..#",
-        "#...........#..........zzzzzzzz..#",
-        "#.ss.ss.ss..#..OO.OO...zzzzzzzz..#",
+        "#.ss.ss.ss..#..........zzzzzzzz..#",
         "#...........#..OO.OO...zzzzzzzz..#",
-        "#.ss.ss.ii..#......aa..########dd#",
+        "#.ss.ss.oo..#..OO.OO...zzzzzzzz..#",
+        "#...........#......aa..########dd#",
         "##########dd####dd#####..........#",
         "#................................#",
         "#................................#",
@@ -531,23 +527,23 @@ export const DISTRICT: CivicPlan = {
         {
           who: "dispatcher",
           stops: [
-            [16, 2.5, "^", "desk", 22],
-            [16, 2.5, "^", "sit", 6],
+            [15, 2.5, "^", "desk", 22],
+            [15, 2.5, "^", "sit", 6],
           ],
         },
         {
           who: "dispatcher",
           stops: [
-            [16, 5.5, "^", "desk", 17],
-            [16, 5.5, "^", "hands", 2],
-            [16, 5.5, "^", "sit", 9],
+            [15, 5.5, "^", "desk", 17],
+            [15, 5.5, "^", "hands", 2],
+            [15, 5.5, "^", "sit", 9],
           ],
         },
         {
           who: "dispatcher",
           when: DAY,
           stops: [
-            [16, 8.5, "^", "desk", 20],
+            [15, 8.5, "^", "desk", 20],
             [14, 7, "^", "cross", 9],
           ],
         },
@@ -640,4 +636,4 @@ export const DISTRICT: CivicPlan = {
 };
 
 /** The biggest first. */
-export const STATION_PLANS: readonly CivicPlan[] = [DISTRICT];
+export const STATION_PLANS: readonly CivicPlan[] = [HEADQUARTERS, DISTRICT, POST_WIDE, POST];
