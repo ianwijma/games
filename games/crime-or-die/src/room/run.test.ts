@@ -5,19 +5,23 @@ import {
   best,
   canForce,
   clockFor,
+  elected,
   highlights,
   LENGTHS,
   type Member,
   newRun,
   noTally,
   PATIENCE,
+  pick,
   quotaOf,
   type Row,
   type Run,
   readRun,
   reseat,
+  SETTLED,
   say,
   step,
+  VOTE,
   worst,
 } from "./run";
 
@@ -31,7 +35,7 @@ const member = (id: string, more: Partial<Member> = {}): Member => {
 /** A run on its first day, that began at 100 seconds. */
 function open(team: Member[]): Run {
   const run = newRun(NORMAL, 100, team.length);
-  expect(step(run, 100, team)).toBe("changed");
+  expect(step(run, 100, team)).toBe("dawn");
   expect(run.phase).toBe("day");
   return run;
 }
@@ -64,7 +68,7 @@ describe("a day", () => {
     expect(step(run, 130, [ann, bo])).toBe("none");
     expect(run.phase).toBe("wait");
     bo.arrived = true;
-    expect(step(run, 131, [ann, bo])).toBe("changed");
+    expect(step(run, 131, [ann, bo])).toBe("dawn");
     expect(run).toMatchObject({ phase: "day", day: 1, quota: 6250, since: 131, until: 131 + DAY });
     const slow = newRun(NORMAL, 100, 2);
     bo.arrived = false;
@@ -83,6 +87,7 @@ describe("a day", () => {
       expect(run.report?.line).toHaveLength(minutes * 2 + 1);
       expect(readRun(JSON.parse(JSON.stringify(run)))).toEqual(run);
       say(run, "ann", true);
+      expect(step(run, 5000, [ann])).toBe("changed");
       expect(step(run, 5000, [ann])).toBe("dawn");
       expect(run.until).toBe(5000 + minutes * 60);
       // From 8:00 to 23:00, on a clock that goes round in so many minutes.
@@ -112,7 +117,7 @@ describe("a day", () => {
     expect(run.phase).toBe("over");
     expect(say(run, "ann", true)).toBe(false);
     expect(brings(run, ann, 5000)).toBe(0);
-    expect(step(run, 5000 + DAY, [ann], true)).toBe("none");
+    expect(step(run, 5000 + DAY, [ann], { forced: true })).toBe("none");
     expect(run).toMatchObject({ phase: "over", day: 1 });
   });
 
@@ -171,7 +176,10 @@ describe("a night", () => {
     expect(step(run, from + 5, [ann, bo])).toBe("none");
     say(run, "bo", true);
     const cy = member("cy", { here: false });
-    expect(step(run, from + 6, [ann, bo, cy])).toBe("dawn");
+    expect(step(run, from + 6, [ann, bo, cy])).toBe("changed");
+    // It is the next day already, and they know what for.
+    expect(run).toMatchObject({ phase: "wait", day: 2, crew: 3, quota: 9000, yes: [] });
+    expect(step(run, from + 7, [ann, bo, cy])).toBe("dawn");
     expect(run).toMatchObject({ phase: "day", day: 2, crew: 3, banked: 0, total: 9000 });
     expect(run.quota).toBe(9000);
     expect(ann.has.tally).toEqual(noTally());
@@ -181,8 +189,97 @@ describe("a night", () => {
   test("the owner can go on without who is not ready, but not in the first minute", () => {
     const { run, ann, bo, from } = night();
     expect(canForce(run, from + PATIENCE - 1)).toBe(false);
-    expect(step(run, from + PATIENCE - 1, [ann, bo], true)).toBe("none");
-    expect(step(run, from + PATIENCE, [ann, bo], true)).toBe("dawn");
+    expect(step(run, from + PATIENCE - 1, [ann, bo], { forced: true })).toBe("none");
+    expect(step(run, from + PATIENCE, [ann, bo], { forced: true })).toBe("changed");
+    expect(run).toMatchObject({ phase: "wait", day: 2 });
+  });
+});
+
+describe("where a day begins", () => {
+  /** Four safehouses, and Ann made the room. */
+  const four = { homes: 4, owner: "ann" };
+
+  test("the vote takes 15 seconds, and begins when everybody can see the city", () => {
+    const [ann, bo] = [member("ann"), member("bo", { arrived: false })];
+    const run = newRun(NORMAL, 100, 2);
+    expect(step(run, 110, [ann, bo], four)).toBe("none");
+    expect(run.until).toBe(0);
+    // Who is there already can say so meanwhile.
+    expect(pick(run, "ann", 2, 4)).toBe(true);
+    bo.arrived = true;
+    expect(step(run, 120, [ann, bo], four)).toBe("changed");
+    expect(run.until).toBe(120 + VOTE);
+    expect(step(run, 134, [ann, bo], four)).toBe("none");
+    expect(step(run, 135, [ann, bo], four)).toBe("dawn");
+    expect(run).toMatchObject({ phase: "day", place: 2, picks: {}, since: 135, until: 135 + DAY });
+  });
+
+  test("once everybody said so it goes on, and until then they can change their mind", () => {
+    const [ann, bo] = [member("ann"), member("bo")];
+    const run = newRun(NORMAL, 100, 2);
+    step(run, 100, [ann, bo], four);
+    pick(run, "ann", 1, 4);
+    pick(run, "bo", 3, 4);
+    expect(step(run, 104, [ann, bo], four)).toBe("changed");
+    expect(run.until).toBe(104 + SETTLED);
+    pick(run, "ann", 3, 4);
+    expect(step(run, 105, [ann, bo], four)).toBe("none");
+    expect(step(run, 104 + SETTLED, [ann, bo], four)).toBe("dawn");
+    expect(run.place).toBe(3);
+  });
+
+  test("who plays alone has no clock", () => {
+    const ann = member("ann");
+    const run = newRun(NORMAL, 100, 1);
+    expect(step(run, 100, [ann], four)).toBe("none");
+    expect(step(run, 900, [ann], four)).toBe("none");
+    pick(run, "ann", 1, 4);
+    step(run, 901, [ann], four);
+    expect(step(run, 901 + SETTLED, [ann], four)).toBe("dawn");
+    expect(run).toMatchObject({ phase: "day", place: 1, until: 901 + SETTLED + DAY });
+  });
+
+  test("most votes win, the owner's counts when it is a tie, and without votes it is the one of yesterday", () => {
+    const all = ["ann", "bo", "cy", "di"];
+    const won = (picks: Record<string, number>, here = all, owner: string | null = "ann") =>
+      elected({ picks, place: 2 }, here, owner);
+    expect(won({ ann: 0, bo: 3, cy: 3, di: 1 })).toBe(3);
+    expect(won({ ann: 1, bo: 0, cy: 0, di: 1 })).toBe(1);
+    // The owner said something else, or nothing: then the first of those two.
+    expect(won({ ann: 2, bo: 3, cy: 3, di: 1 })).toBe(3);
+    expect(won({ bo: 3, cy: 1 })).toBe(1);
+    expect(won({ ann: 3, bo: 1 }, all, null)).toBe(1);
+    // Who is gone does not count.
+    expect(won({ ann: 0, bo: 3, cy: 3 }, ["ann"])).toBe(0);
+    expect(won({})).toBe(2);
+  });
+
+  test("only before a day, and only for a safehouse that is there", () => {
+    const ann = member("ann");
+    const run = newRun(NORMAL, 100, 1);
+    for (const odd of [-1, 4, 1.5, Number.NaN]) expect(pick(run, "ann", odd, 4)).toBe(false);
+    expect(run.picks).toEqual({});
+    expect(pick(run, "ann", 3, 4)).toBe(true);
+    step(run, 100, [ann], four);
+    step(run, 100 + SETTLED, [ann], four);
+    expect(run.phase).toBe("day");
+    expect(pick(run, "ann", 1, 4)).toBe(false);
+  });
+
+  test("after a load they say it again, and the day still begins where it did", () => {
+    const [ann, bo] = [member("ann"), member("bo")];
+    const run = newRun(NORMAL, 100, 2);
+    step(run, 100, [ann, bo], four);
+    pick(run, "ann", 1, 4);
+    const back = readRun(JSON.parse(JSON.stringify(run)));
+    expect(back).toMatchObject({ phase: "wait", until: 0, picks: {} });
+    pick(run, "bo", 1, 4);
+    step(run, 101, [ann, bo], four);
+    step(run, 101 + SETTLED, [ann, bo], four);
+    expect(readRun(JSON.parse(JSON.stringify(run)))).toMatchObject({ phase: "day", place: 1 });
+    // A save of before there was a choice.
+    const { place: _, picks: __, ...old } = JSON.parse(JSON.stringify(run));
+    expect(readRun(old)).toMatchObject({ phase: "day", place: 0, picks: {} });
   });
 });
 
@@ -205,6 +302,7 @@ describe("what they did", () => {
       step(run, 200 * day, [ann]);
       say(run, "ann", true);
       step(run, 200 * day + 5, [ann]);
+      step(run, 200 * day + 6, [ann]);
     }
     expect(run.sums).toEqual([row("ann", { name: "ANN", banked: 13_500, haul: 7000, crashes: 6 })]);
   });

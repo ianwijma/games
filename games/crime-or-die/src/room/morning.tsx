@@ -1,0 +1,234 @@
+/**
+ * Before a day begins, and before somebody who roams free comes in: the whole city from above, and the safehouses to
+ * begin at. As drawn in `mockups/morning.webp`, option B (rows 305 and 306): only the map, and a card for the one you
+ * tapped. With a quota that is a vote of the team, and else everybody says it for themselves.
+ */
+import "./morning.css";
+import type { PlayerId } from "@games/game";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { attachHands } from "../designer/hands";
+import { countdown } from "../designer/top";
+import { BigMap } from "../draw/bigmap";
+import { Squares } from "../draw/squares";
+import { ZONE_LABELS } from "../map/index";
+import { farText } from "../play/places";
+import type { World } from "../play/world";
+import { bankDoor } from "../shops/bank";
+import { homesOf } from "./homes";
+import type { RoomPage } from "./page";
+import { type Run, VOTE } from "./run";
+import { dollars } from "./today";
+
+/** Pixels from a safehouse to a finger that still means it, and milliseconds between two pictures. */
+const [FINGER, IDLE] = [44, 100];
+/** Pixels between the names of friends who stand at the same spot, and how close that is. */
+const [LINE, BESIDE] = [21, 50];
+
+interface Home {
+  x: number;
+  y: number;
+  name: string;
+  /** The kind of district, and the island. */
+  about: string;
+  /** How far the first things are that you need. */
+  near: string;
+}
+function homesIn(world: World): Home[] {
+  const { flow, banks, dealers } = world;
+  const doors = banks.map(bankDoor);
+  const shops = dealers.all.filter((d) => d.front).map((d) => [d.x, d.y] as const);
+  return homesOf(flow.city).map(({ x, y }) => {
+    const area = flow.finder.areaAt(x, y);
+    const closest = (what: string, all: readonly (readonly [number, number])[]) => {
+      const far = Math.min(...all.map(([ax, ay]) => Math.hypot(ax - x, ay - y)));
+      return Number.isFinite(far) ? [`${what} ${farText(far)}`] : [];
+    };
+    return {
+      ...{ x, y, name: area?.name ?? "Safehouse" },
+      about: area ? `${ZONE_LABELS[area.zone]}, on ${area.island}` : "",
+      near: [...closest("Bank", doors), ...closest("chop shop", shops)].join(" · "),
+    };
+  });
+}
+
+/** Seconds left, on the clock of the city. */
+function Clock({ page, until }: { page: RoomPage; until: number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(timer);
+  }, []);
+  // The picture is a moment behind the owner's device, so at first there would be more than all of it.
+  const left = Math.min(VOTE, Math.max(0, until - page.now));
+  return <time>{countdown(Number.isNaN(left) ? 0 : left)}</time>;
+}
+
+export function Morning({
+  page,
+  world,
+  run,
+  me,
+  here,
+  colour,
+  pick,
+  begin,
+}: {
+  page: RoomPage;
+  world: World;
+  /** Null: they roam free. */
+  run: Run | null;
+  me: PlayerId | null;
+  /** Who is connected now, and whether their device is in the city yet. */
+  here: readonly { id: PlayerId; name: string; there: boolean }[];
+  colour: (id: string) => string;
+  /** With a quota: their vote. */
+  pick: (place: number) => void;
+  /** Who roams free: they come in there. */
+  begin: (place: number) => void;
+}) {
+  const homes = useMemo(() => homesIn(world), [world]);
+  /** What they tapped. With a quota that is their vote at once, and the town says it back a moment later. */
+  const [tapped, setTapped] = useState<number | null>(homes.length === 1 ? 0 : null);
+  const choose = useRef((_n: number) => {});
+  choose.current = (n) => {
+    setTapped(n);
+    if (run) pick(n);
+  };
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const pins = useRef<(HTMLButtonElement | null)[]>([]);
+  const friends = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = canvas.current;
+    const c = el?.getContext("2d");
+    if (!el || !c) return;
+    const { city } = world.flow;
+    const big = new BigMap(city, new Squares(city));
+    const { x0, y0, x1, y1 } = big.bounds;
+    Object.assign(big.camera, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, height: Infinity });
+    let [next, soon, last] = [0, true, 0];
+    const loop = (now: number) => {
+      next = requestAnimationFrame(loop);
+      if (!soon && now - last < IDLE) return;
+      last = now;
+      const [wide, high] = [el.clientWidth, el.clientHeight];
+      if (wide === 0 || high === 0) return;
+      const dense = Math.min(2, window.devicePixelRatio || 1);
+      const [w, h] = [Math.round(wide * dense), Math.round(high * dense)];
+      if (el.width !== w || el.height !== h) [el.width, el.height] = [w, h];
+      soon = big.draw(c, [wide, high], dense, null, [], false);
+      const put = (tag: HTMLElement, px: number, py: number, up: string) => {
+        tag.style.translate = `calc(${px.toFixed(1)}px - 50%) calc(${py.toFixed(1)}px${up})`;
+      };
+      // The number stands above its spot, and friends below theirs. So nobody at a safehouse is hidden.
+      homes.forEach(({ x, y }, n) => {
+        const pin = pins.current[n];
+        if (pin) put(pin, ...big.toScreen(x, y), " - 100% - 6px");
+      });
+      const taken: [number, number][] = [];
+      for (const tag of [...(friends.current?.children ?? [])] as HTMLElement[]) {
+        const mate = page.mate(tag.dataset.player ?? "");
+        tag.hidden = !mate;
+        if (!mate) continue;
+        const [px, py] = big.toScreen(mate.x, mate.y);
+        const row = taken.filter(([ax, ay]) => Math.hypot(ax - px, ay - py) < BESIDE).length;
+        taken.push([px, py]);
+        put(tag, px, py + row * LINE, " - 7px");
+      }
+    };
+    next = requestAnimationFrame(loop);
+    const stop = attachHands(
+      el,
+      big,
+      () => {
+        big.stay();
+        soon = true;
+      },
+      (px, py) => {
+        const far = homes.map(({ x, y }) => {
+          const [hx, hy] = big.toScreen(x, y);
+          // Somewhere on the number, or on the spot below it.
+          return Math.hypot(hx - px, hy - 16 - py);
+        });
+        const least = Math.min(...far);
+        if (least < FINGER) choose.current(far.indexOf(least));
+      },
+      () => false,
+    );
+    return () => {
+      cancelAnimationFrame(next);
+      stop();
+    };
+  }, [page, world, homes]);
+
+  const votes = (n: number) => (run ? here.filter(({ id }) => run.picks[id] === n) : []);
+  const mine = run && me !== null ? (run.picks[me] ?? tapped) : tapped;
+  const home = mine === null ? null : homes[mine];
+  const others = here.filter((p) => p.id !== me);
+  const away = others.filter((p) => !p.there).map((p) => p.name);
+  const says = !run
+    ? others.length > away.length
+      ? "Tap a safehouse. Your friends are on the map"
+      : "Tap a safehouse on the map"
+    : away.length > 0 && run.until === 0
+      ? `Waiting for ${away.join(" and ")}`
+      : here.length > 1
+        ? "Most votes wins. With a tie the owner's vote counts"
+        : "Tap a safehouse, and the day begins there";
+  const title = run ? `Day ${run.day}` : "Welcome";
+  return (
+    <div className="cod-morning" role="dialog" aria-label={`${title}: where do you begin?`}>
+      <header>
+        <h2>{title}</h2>
+        <p>Where do you begin?{run && ` Quota ${dollars(run.quota)}`}</p>
+        {run && run.until > 0 && <Clock page={page} until={run.until} />}
+      </header>
+      <div className="cod-morning-map">
+        <canvas ref={canvas} role="img" aria-label="Map of the whole city" />
+        {/* With a vote they are all at the same spot still. */}
+        <div className="cod-morning-friends" ref={friends}>
+          {(run ? [] : others).map(({ id, name }) => (
+            <span key={id} data-player={id} style={{ color: colour(id) }} hidden>
+              <i /> {name}
+            </span>
+          ))}
+        </div>
+        {homes.map(({ name, about, x, y }, n) => (
+          <button
+            key={`${x} ${y}`}
+            type="button"
+            className="cod-home"
+            aria-pressed={mine === n}
+            aria-label={`${n + 1}. ${name}. ${about}. ${votes(n).length} votes`}
+            ref={(el) => {
+              pins.current[n] = el;
+            }}
+            onClick={() => choose.current(n)}
+          >
+            {n + 1}
+            {votes(n).map(({ id }) => (
+              <i key={id} style={{ background: colour(id) }} />
+            ))}
+          </button>
+        ))}
+      </div>
+      <footer>
+        {home && mine !== null ? (
+          <div className="cod-morning-card" role="status">
+            <b>
+              {mine + 1}. {home.name}
+            </b>
+            <span>{home.about}</span>
+            <span>{home.near}</span>
+          </div>
+        ) : null}
+        {!run && mine !== null && (
+          <button type="button" onClick={() => begin(mine)}>
+            Begin here
+          </button>
+        )}
+        <p>{says}</p>
+      </footer>
+    </div>
+  );
+}

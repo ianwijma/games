@@ -16,6 +16,7 @@ import { roomApps } from "./apps";
 import type { Config } from "./config";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
 import { isOld, keepLevel, keptLevel } from "./levels";
+import { Morning } from "./morning";
 import { useUnread } from "./news";
 import { Night } from "./night";
 import { COLOURS, RoomPage } from "./page";
@@ -58,6 +59,8 @@ export function Board(props: Props) {
     part: 0,
   });
   const [inside, setInside] = useState(false);
+  /** They roam free, and still have to say where they come in. */
+  const [choosing, setChoosing] = useState(false);
   const names = useRef<HTMLDivElement>(null);
 
   const head = round.game?.game ?? null;
@@ -207,6 +210,7 @@ export function Board(props: Props) {
       page.draw(frame.now / 1000);
       handle.setControls(page.controls());
       if (page.world) setInside(true);
+      setChoosing(page.choosing);
       label(page, names.current);
     };
     next = requestAnimationFrame(loop);
@@ -259,9 +263,14 @@ export function Board(props: Props) {
   const here = seats
     .filter((id) => players.find((p) => p.id === id)?.connected !== false)
     .map((id) => ({ id, name: nameOf(id) }));
-  const notice = useNotices(inside && !busy ? page : null, run, nameOf, () =>
-    here.filter(({ id }) => id !== me && !page?.mate(id)).map(({ name }) => name),
-  );
+  const notice = useNotices(inside && !busy ? page : null, run, nameOf);
+  const colourOf = (id: string) => {
+    const i = seats.indexOf(id);
+    return i < 0 ? "#c4b8d4" : `rgb(${COLOURS[i % COLOURS.length]?.join(" ")})`;
+  };
+  // They look at the city from above and say where to begin: the team before every day, and who roams free for themselves.
+  const picks = run ? run.phase === "wait" : choosing;
+  const world = page && inside && !busy ? page.world : null;
   // The city of tomorrow, while it is made here or still has to come from the owner's device.
   const making = head && tomorrow(head) ? 0 : (busy?.part ?? null);
   // Refused only when it is not the time any more. Then the screen follows in a moment.
@@ -280,16 +289,11 @@ export function Board(props: Props) {
             ),
           )}
         </div>
-        {page && inside && !busy && !asleep && (
+        {page && inside && !busy && !asleep && !picks && (
           <Play view={page.view} apps={apps} begin={begin} day={day} />
         )}
         {notice && inside && (
-          <p
-            className="cod-room-rule"
-            key={notice.key}
-            data-stays={notice.stays || undefined}
-            role="status"
-          >
+          <p className="cod-room-rule" key={notice.key} role="status">
             <strong>{notice.title}</strong>
             <span>{notice.about}</span>
           </p>
@@ -311,14 +315,26 @@ export function Board(props: Props) {
           me={me}
           here={here}
           isOwner={isOwner}
-          colour={(id) => {
-            const i = seats.indexOf(id);
-            return i < 0 ? "#c4b8d4" : `rgb(${COLOURS[i % COLOURS.length]?.join(" ")})`;
-          }}
+          colour={colourOf}
           chat={props.chat?.inline()}
           say={(on) => act({ type: "ready", on })}
           go={() => act({ type: "go" })}
           again={() => void props.backToLobby().catch(() => {})}
+        />
+      )}
+      {page && world && picks && (
+        <Morning
+          page={page}
+          world={world}
+          run={run}
+          me={me}
+          here={here.map((p) => ({ ...p, there: p.id === me || page.mate(p.id) !== null }))}
+          colour={colourOf}
+          pick={(place) => act({ type: "pick", place })}
+          begin={(place) => {
+            page.begin(place, seats.indexOf(me ?? ""));
+            setChoosing(false);
+          }}
         />
       )}
       {(busy || !inside) && !problem && !asleep && (

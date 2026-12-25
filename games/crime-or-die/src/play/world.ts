@@ -412,15 +412,19 @@ export class World extends Indoors implements Guest {
   }
   /** Another day begins, in a city that is whole again. What they wear, their armour and their weapons they keep. */
   dawn(x: number, y: number) {
-    const { machines, vitals } = this;
-    const { armour } = vitals;
+    const { machines } = this;
     machines.stop();
     machines.holds = null;
     [this.climbing, this.above, this.tending, this.last] = [null, 0, null, null];
     this.shops.clear();
-    this.wakeAt(x, y);
-    vitals.armour = armour;
+    this.arrive(x, y);
     this.score = 0;
+  }
+  /** They come into the city there, with all they had. */
+  arrive(x: number, y: number) {
+    const { armour } = this.vitals;
+    this.wakeAt(x, y);
+    this.vitals.armour = armour;
   }
 
   /** The friend beside them who cannot get up alone. */

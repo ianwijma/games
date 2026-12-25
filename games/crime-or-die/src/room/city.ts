@@ -13,7 +13,7 @@ import { Rides } from "../draw/rides";
 import { type Box, hang, harm, STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { TRAILERS, type TrailerName } from "../drive/vehicles";
-import { type City, hash, hashText, numberOf, type Settings, ZONES } from "../map/index";
+import { type City, hash, hashText, numberOf, type Settings } from "../map/index";
 import {
   ARMS,
   ARMS_INSIDE,
@@ -34,6 +34,7 @@ import { BOOM, carOf, type Guest, type Hero, type Loose, type Sight, Town } from
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import { homesOf, middleOf, type Spot } from "./homes";
 import { noTally, type Tally } from "./run";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import {
@@ -152,6 +153,8 @@ class Visitor implements Guest {
   gear: Gear;
   /** When a friend hit them last, on the clock of the town. */
   beaten = Number.NEGATIVE_INFINITY;
+  /** They still have to say where they come in. Until then their device does not say where they are. */
+  asks = false;
   /** What they did today, and when they had their last crash. */
   tally: Tally;
   crashed = Number.NEGATIVE_INFINITY;
@@ -292,8 +295,15 @@ export class LiveCity {
   readonly log: Took[] = [];
   /** Who was here before, by their name on the list of players. */
   readonly gone = new Map<string, Kept>();
-  /** Where everybody begins. */
-  home: { x: number; y: number };
+  /** Where everybody begins, and which safehouse that is. Below zero: none was picked yet. */
+  home: Spot;
+  place = -1;
+  /**
+   * Who roams free says at which safehouse they come in (row 306). Not after a reload of the owner's page: `back` are
+   * those who were here already.
+   */
+  asks = false;
+  private readonly back = new Set<string>();
   /** What a cheat did to the clock and the weather: see `Head`. */
   mood: Mood = { later: 0, sky: null };
   private readonly handles = new WeakMap<object, number>();
@@ -335,16 +345,26 @@ export class LiveCity {
   }
   /** Overnight they went to another city (row 300). The buyers there never bought anything of them. */
   move(city: City, settings: Settings) {
-    [this.city, this.settings, this.old] = [city, settings, null];
+    [this.city, this.settings, this.old, this.place] = [city, settings, null, -1];
     this.renew();
   }
-  /** Whoever was in the city before this one comes with their cash and their guns, and stands at the beginning. */
+  /**
+   * A new round of who roams free: everybody comes in again with their cash and their guns, on foot, and stands at the
+   * beginning until they said where. In the same city their cars stay where they are.
+   */
   arrive(all: Readonly<Record<string, Kept>>) {
+    this.back.clear();
     const well = { health: FULL, car: 0, along: 0 };
     Object.entries(all).forEach(([id, kept], n) => {
       const at = this.town.ground.pavement(...besideHome(this.home, n));
       this.gone.set(id, { ...kept, ...at, ...well });
     });
+  }
+  /** After a load: the safehouse this day began at. */
+  begins(place: number) {
+    this.place = place;
+    this.home = this.start();
+    this.town.supplies.home = this.home;
   }
   /** The same city without anything that happened in it, and everybody at the beginning. */
   private renew() {
@@ -386,11 +406,13 @@ export class LiveCity {
   }
   private readonly used = new Map<number, WeakRef<object>>();
 
-  /** On the pavement in the middle of downtown: there is always something to see, and to steal. */
-  private start(): { x: number; y: number } {
-    const hub = this.city.islands[0] as City["islands"][0];
-    const { x, y } = hub.districts.find((d) => ZONES[d.zone] === "downtown") ?? hub;
-    return this.town.ground.pavement(x, y, "downtown", 300);
+  /** On the pavement before the safehouse they picked, or else in the middle of downtown. */
+  private start(): Spot {
+    const { ground } = this.town;
+    const picked = homesOf(this.city)[this.place];
+    if (picked) return ground.pavement(picked.x, picked.y);
+    const { x, y } = middleOf(this.city);
+    return ground.pavement(x, y, "downtown", 300);
   }
 
   // --- Who is here ---
@@ -401,10 +423,11 @@ export class LiveCity {
     const whole = { health: FULL, armour: 0, gear: START, tally: noTally() };
     const fresh = () => ({ ...this.beside(), money: this.pocket, car: 0, along: 0, ...whole });
     const visitor = new Visitor(id, this.town, kept ?? fresh());
+    visitor.asks = this.asks && !this.back.delete(id);
     this.guests.set(id, visitor);
     this.town.guests.push(visitor);
     this.gone.delete(id);
-    if (kept) this.seat(visitor, kept);
+    if (kept && !visitor.asks) this.seat(visitor, kept);
     return visitor;
   }
   /** Back in the car they sat in, when it still stands there and nobody else took their seat. */
@@ -468,7 +491,10 @@ export class LiveCity {
     // Now they count as taken at this moment. When it really was says when a new one comes.
     for (const [name, when] of yards) flow.works.taken.set(name, when);
     flow.keepAway(traffic);
-    for (const [id, k] of Object.entries(kept)) this.gone.set(id, k);
+    for (const [id, k] of Object.entries(kept)) {
+      this.gone.set(id, k);
+      this.back.add(id);
+    }
     for (const { id, name, trailer, fuse, ...state } of cars) {
       const vehicle = FLEET.find((v) => v.name === name);
       if (!vehicle || town.loose.some((c) => c.id === id)) continue;
@@ -547,6 +573,7 @@ export class LiveCity {
     const { p, w, g } = c;
     if (g) v.gear = g;
     if (!p) return;
+    v.asks = false;
     // A bottle makes no sound until it breaks.
     const { gun } = armOf(p.arm);
     const loud = gun !== undefined && !isThrown(gun);
@@ -1021,6 +1048,7 @@ export class LiveCity {
       health: v.health,
       armour: v.armour,
       helped: v.helped,
+      asks: v.asks,
       gear: v.gear,
       car: car?.id ?? 0,
       along: rides?.id ?? 0,

@@ -81,8 +81,6 @@ export interface Notice {
   key: string;
   title: string;
   about: string;
-  /** It stays until it is not true any more. */
-  stays?: boolean;
 }
 /** Milliseconds between two looks at the clock. */
 const LOOK = 400;
@@ -92,12 +90,10 @@ export function useNotices(
   page: RoomPage | null,
   run: Run | null,
   name: (id: PlayerId) => string,
-  /** The names of who is not in the city yet. */
-  waiting: () => readonly string[],
 ): Notice | null {
   const [notice, setNotice] = useState<Notice | null>(null);
-  const now = useRef({ run, name, waiting });
-  now.current = { run, name, waiting };
+  const now = useRef({ run, name });
+  now.current = { run, name };
   useEffect(() => {
     if (!page) return;
     page.onBanked = (by, much) => {
@@ -115,16 +111,6 @@ export function useNotices(
   }, [page]);
   const { day = 0, phase = null, quota = 0 } = run ?? {};
   const made = run !== null && phase === "day" && madeIt(run);
-  useEffect(() => {
-    if (phase !== "wait") return;
-    const about = "The first day begins when everybody is in the city";
-    const timer = setInterval(() => {
-      const who = now.current.waiting();
-      const title = `Waiting for ${who.join(" and ")}`;
-      setNotice(who.length > 0 ? { key: "wait", title, about, stays: true } : null);
-    }, LOOK);
-    return () => clearInterval(timer);
-  }, [phase]);
   useEffect(() => {
     if (phase !== "day") return;
     const about = `Bring ${dollars(quota)} to the bank before ${clockOf(EVENING)}`;
@@ -153,5 +139,5 @@ export function useNotices(
     }, LOOK);
     return () => clearInterval(timer);
   }, [page, phase]);
-  return phase === "day" || phase === "wait" ? notice : null;
+  return phase === "day" ? notice : null;
 }

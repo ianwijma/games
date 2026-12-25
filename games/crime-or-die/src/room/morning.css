@@ -1,0 +1,193 @@
+/* Where a day begins: the map of the whole city between a bar and a card, in the colours of the night. */
+.cod-morning {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #16264a;
+  animation: cod-morning 0.4s ease-out both;
+}
+@keyframes cod-morning {
+  from {
+    opacity: 0;
+  }
+}
+.cod-morning :is(h2, p) {
+  margin: 0;
+}
+.cod-morning > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 14px;
+  padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px
+    max(14px, env(safe-area-inset-left));
+  border-bottom: 3px solid #5d5a78;
+  background: #3a2a14;
+}
+.cod-morning h2 {
+  color: #ffc76a;
+  font-family: inherit;
+  font-size: 25px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.cod-morning > header time {
+  margin-left: auto;
+  color: #ffc76a;
+  font-size: 25px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+/* On a phone the question gets a line of its own, so the clock stays beside the day. */
+@media (max-width: 560px) {
+  .cod-morning > header p {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+.cod-morning-map {
+  position: relative;
+  overflow: hidden;
+}
+/* A friend: a dot where they are, and their name beside it. */
+.cod-morning-friends span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px 0 4px;
+  border-radius: 9px;
+  background: rgb(18 12 28 / 0.86);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cod-morning-friends span[hidden] {
+  display: none;
+}
+.cod-morning-friends i {
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: currentcolor;
+}
+.cod-morning-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.cod-morning-map canvas:active {
+  cursor: grabbing;
+}
+/* A safehouse: its number, and a dot for everybody who wants to begin there. */
+.cod-designer .cod-home {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 11px;
+  border: 3px solid #15101f;
+  border-radius: 10px;
+  background: #f3ecf7;
+  color: #1d1428;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.45);
+}
+/* It points at the spot. */
+.cod-home::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  border: 7px solid transparent;
+  border-top-color: #15101f;
+  border-bottom: 0;
+}
+.cod-designer .cod-home[aria-pressed="true"] {
+  z-index: 1;
+  background: #ffc76a;
+  outline: 3px solid #fff;
+}
+.cod-home i {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #15101f;
+  border-radius: 50%;
+}
+.cod-morning > footer {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  min-height: 116px;
+  align-content: center;
+  padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  border-top: 3px solid #5d5a78;
+  background: #171121;
+}
+.cod-morning > footer p {
+  color: #c9bfd8;
+  font-size: 14px;
+  text-align: center;
+}
+.cod-morning-card {
+  display: grid;
+  width: min(100%, 460px);
+  padding: 8px 12px;
+  border: 3px solid #ffc76a;
+  background: #3b2f1c;
+}
+.cod-morning-card b {
+  color: #ffeeb8;
+  font-size: 18px;
+}
+.cod-morning-card span {
+  color: #e6dcf2;
+  font-size: 14px;
+}
+.cod-designer .cod-morning > footer button {
+  width: min(100%, 460px);
+  min-height: 52px;
+  border: 3px solid #5d5a78;
+  border-radius: 0;
+  background: #5a4a20;
+  color: #ffd98a;
+  font-size: 19px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+/* With little height the card lies beside what stands below it. */
+@media (max-height: 520px) {
+  .cod-morning > footer {
+    grid-auto-flow: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+  }
+  .cod-designer .cod-morning > footer button {
+    width: auto;
+    padding: 0 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-morning {
+    animation: none;
+  }
+}
