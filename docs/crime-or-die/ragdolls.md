@@ -3,6 +3,17 @@
 Whoever is punched, shot, blown up or driven into goes limp and falls by real physics (row 289). This page has the
 analysis, what was picked and why, how it works, and what is still open.
 
+## See it move
+
+Private pages of the owner, so the links open only for them.
+
+| Page                                                                     | What you can do there                                                         |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| [How bodies fall](https://artifact.wijma.cloud/page/yc9pt9bv)            | Throw people, pull at a ragdoll, and see what hurts. Runs the game's own code |
+| [Cars with real weight](https://artifact.wijma.cloud/page/fg1j46lf)      | Read the research behind [the cars](car-physics.md), and what was chosen      |
+| [Car physics yard](https://artifact.wijma.cloud/page/dubbn51p)           | Drive the first test of those cars                                            |
+| [Why cars drove through you](https://artifact.wijma.cloud/page/fjbvbarc) | Replay a crash before and after the fix, and see what goes over the wire      |
+
 ## In short
 
 | Question                      | Answer                                                                                           |
