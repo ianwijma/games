@@ -58,7 +58,8 @@ export class Shift {
 
   /** Before the people of this floor do their step. */
   begin(now: number, hour: number, people: readonly Person[]) {
-    const fresh = !(now >= this.last && now - this.last < 3);
+    // The clock of a room is set right now and then, so a small step back is nothing.
+    const fresh = !(Math.abs(now - this.last) < 3);
     this.last = now;
     if (!fresh) return;
     // Nobody saw them for a while: they are where they should be by now.
