@@ -6,6 +6,7 @@
  * Down: where all players are (`Snapshot`), what is close to one of them (`Near`), and what happened
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
  */
+import type { TableView } from "../casino/table";
 import type { Turned } from "../drive/heft";
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
@@ -62,6 +63,8 @@ export const POSES = [
   "bunk",
   "suit",
   "caught",
+  // On a stool in a casino.
+  "plays",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -153,6 +156,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
  * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
  *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
+ * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
+ *   for how many dollars.
  */
 export type Report =
   | ["in", string]
@@ -194,6 +199,9 @@ export type Report =
   /** Bullets that went into the police helicopter. */
   | ["air", much: number]
   | ["paint", string, Rgb]
+  | ["sit", shop: number, place: number, stool: number]
+  | ["rise"]
+  | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
       ...[vx: number, vy: number, hurts: boolean, burns: boolean],
@@ -371,6 +379,9 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   wanted: [(v) => num(v, MOST_HEAT) && Number.isInteger(v) && v >= 1],
   air: [part],
   paint: [text, isRgb],
+  sit: [(v) => num(v, 0xffffffff), handle, byte],
+  rise: [],
+  bet: [byte, money],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
 function isReport(v: unknown): v is Report {
@@ -611,6 +622,8 @@ export interface Near {
   bags: readonly { x: number; y: number }[];
   /** The police helicopter, when it is close enough to see or hear. */
   air: Flying | null;
+  /** How it stands at the machine or the table they play at. */
+  table: TableView | null;
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -668,6 +681,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u8(caller.left * 50);
   }
   if (known > 0) w.u8(Math.min(KNOWN, Math.ceil(known)));
+  // Every game has another shape, and only who plays has one: so as text.
+  w.string(near.table ? JSON.stringify(near.table) : "");
   /** As many as fit below `upTo` bytes. */
   const list = <T>(all: readonly T[], upTo: number, write: (one: T) => void): number => {
     const count = w.length;
@@ -915,6 +930,8 @@ export function readNear(text: string): Near {
     law.caller = { x: cx, y: cy, left: r.u8() / 50 };
   }
   if (bits & 128) law.known = r.u8();
+  const played = r.string();
+  const table = played ? (JSON.parse(played) as TableView) : null;
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
   const cars = list((): NearCar => {
     const [id, bits] = [r.u16(), r.u8()];
@@ -1014,7 +1031,7 @@ export function readNear(text: string): Near {
   });
   const road = { strips, closed, bags, air };
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
-  const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails };
+  const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails, table };
   const own = { ...who, car, along, load };
   return { ...own, x, y, ...things, ...road };
 }

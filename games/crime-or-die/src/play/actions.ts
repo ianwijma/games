@@ -22,7 +22,7 @@ export type Place = (typeof PLACES)[number];
 /** The picture of an action. */
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
-  | ("crane" | "down" | "trailer" | "wheel");
+  | ("crane" | "down" | "trailer" | "wheel" | "play");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -47,7 +47,8 @@ const dollars = (n: number) => `$${n.toLocaleString("en")}`;
 export function actionsOf(world: World): Action[] {
   const { hero, machines } = world;
   const all: Action[] = [];
-  if (world.helpless || world.held) return all;
+  // While they play the whole screen is about that: see `designer/casino.tsx`.
+  if (world.helpless || world.held || world.seat) return all;
 
   if (world.bagHere()) {
     const says = { label: "Pick up the bag", short: "Pick up" };
@@ -102,6 +103,12 @@ export function actionsOf(world: World): Action[] {
   if (crane) {
     const says = { label: `Work the ${crane.label}`, short: "Crane" };
     all.push({ place: "machine", sign: "crane", ...says, key: "E", act: () => world.workCrane() });
+  }
+  const game = world.gameHere();
+  if (game) {
+    const { label } = game.place;
+    const says = { label: `Play: ${label.toLowerCase()}`, short: "Play" };
+    all.push({ place: "machine", sign: "play", ...says, key: "E", act: () => world.play() });
   }
   if (machines.run) {
     const says = { label: "Climb down", short: "Climb down" };

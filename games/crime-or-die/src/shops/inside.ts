@@ -7,7 +7,7 @@ import type { Crew } from "./civic";
 import { LIES, type Pose } from "./duty";
 import type { Lock } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
-import type { Lift } from "./mall";
+import { type Lift, stallAt } from "./mall";
 import { ashKey, frontKey, type Piece, piecesOf, shutIn } from "./pieces";
 import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
@@ -415,6 +415,14 @@ export class Inside implements Company {
     return { a, b };
   }
 
+  /** Somebody who plays sits down here. Whoever stood there looks for something else. */
+  clear(at: Point) {
+    for (const p of this.people) {
+      if (p.staff || hasDuty(p) || p.down > 0 || Math.hypot(p.a - at.a, p.b - at.b) > 0.7) continue;
+      Object.assign(p, { wait: 0, path: [], goal: this.browse() });
+    }
+  }
+
   /** Somebody who is walked into steps back, or aside when there is something behind them. */
   private giveWay(q: Person, da: number, db: number) {
     if (q.staff) return;
@@ -556,10 +564,7 @@ export class Inside implements Company {
   }
   /** The shop somebody is in: in a mall one of its shops, or the mall itself when they are in the hall. */
   shopAt(p: Point): Unit {
-    const stall = this.room.halls?.stalls.find(
-      ({ rect: r }) => p.a > r.a0 && p.a < r.a1 && p.b > r.b0 && p.b < r.b1,
-    );
-    return stall?.unit ?? this.unit;
+    return stallAt(this.room, p) ?? this.unit;
   }
   /** The escalator somebody steps on, when they walk this way. */
   liftAt(p: Point, da: number, db: number): Lift | null {

@@ -26,7 +26,8 @@ import {
   START,
   threatOf,
 } from "../play/arms";
-import { isHall } from "../play/company";
+import type { Sits } from "../play/casinos";
+import { isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { BESIDE, FULL } from "../play/health";
 import { type Law, noLaw, type Strength } from "../play/law";
@@ -82,6 +83,8 @@ const [TELL, AGAIN] = [3, 3];
 const LOOKS = { cars: 10, bodies: 14, walkers: 20 };
 /** Metres from a player to what they can say they did something to. */
 const REACH = 110;
+/** Seconds before somebody whose page does not play any more has left the table. */
+const LEFT_TABLE = 3;
 /** What everybody has in their pocket when they begin to roam free. With a quota that is nothing (row 54). */
 export const POCKET = 250;
 /** Metres from the middle of a bank to somebody at one of its tellers. */
@@ -177,6 +180,14 @@ class Visitor implements Guest {
   readonly law: Law = noLaw();
   jails = 0;
   givesIn = false;
+  /** Seconds that they sit at a table in a casino and their own page says that they do not. */
+  idle = 0;
+  get cash(): number {
+    return this.money;
+  }
+  spends(much: number) {
+    this.money -= much;
+  }
 
   constructor(
     readonly id: string,
@@ -307,6 +318,13 @@ class OpenTown extends Town {
     const small = size < BOOM && { size };
     this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...small });
     this.wrecks(x, y, h, shop, wrecksIn(size), by);
+  }
+  override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {
+    // Only who is in there sees it.
+    const { where } = this;
+    this.where = shopId(hashText(at.unit.key));
+    super.wins(by, much, at);
+    this.where = where;
   }
   /** No sparks for nobody. */
   protected override grinds() {}
@@ -488,6 +506,7 @@ export class LiveCity {
   leave(id: string) {
     const v = this.guests.get(id);
     if (!v) return;
+    this.town.casinos.stand(v);
     this.gone.set(id, this.keep(v));
     this.lifts(v, null);
     this.guests.delete(id);
@@ -497,7 +516,9 @@ export class LiveCity {
   keep(v: Visitor): Kept {
     const { car, rides } = v.hero;
     const { x, y } = rides ?? v.hero;
-    const { money, health, armour, gear, tally } = v;
+    const { health, armour, gear, tally } = v;
+    // What they won and still turns is theirs, or a reload would take it away again.
+    const money = v.money + this.town.casinos.owed(v);
     const own = { money, health: cm(health), armour: cm(armour), gear, tally: { ...tally } };
     return { x: cm(x), y: cm(y), ...own, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
@@ -523,12 +544,14 @@ export class LiveCity {
         return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(hot && { hot }) };
       }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
+      purses: town.casinos.purses(),
     };
   }
   /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards, cash, found }: SavedWorld) {
+  load({ log, kept, cars, trailers, traffic, yards, cash, found, purses }: SavedWorld) {
     const { town, flow } = this;
     town.supplies.keepAway(found);
+    town.casinos.load(purses);
     for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
     for (const [name, x, y] of log) town.stands.gone(name, x, y);
     // Now they count as taken at this moment. When it really was says when a new one comes.
@@ -582,6 +605,9 @@ export class LiveCity {
       const { hero, near, away, pose, rig } = v;
       const { x, y } = v.focus();
       near.look(x, y);
+      // Their page was loaded again, and does not know that they sat down.
+      v.idle = pose?.state === "plays" ? 0 : v.idle + TICK;
+      if (v.idle > LEFT_TABLE) town.casinos.stand(v);
       // Whoever walks through a crowd pushes people aside.
       if (!carOf(hero) && !away && !rig && pose && hero.down <= 0 && Math.abs(hero.h) < 1) {
         flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);
@@ -744,6 +770,18 @@ export class LiveCity {
         if (car) town.respray(car, r[2]);
         return;
       }
+      case "sit": {
+        const [, shop, place, stool] = r;
+        const unit = town.stands.unitOf(shop, hero.x, hero.y);
+        if (unit && town.casinos.sit(v, unit, place, stool)) v.idle = 0;
+        return;
+      }
+      case "rise":
+        town.casinos.stand(v);
+        return;
+      case "bet":
+        town.casinos.ask(v, r[1], r[2]);
+        return;
       case "in": {
         const car = this.find(v, r[1]);
         // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
@@ -1192,6 +1230,7 @@ export class LiveCity {
       bags: town.bags,
       // You hear it before you see it.
       air: town.flying && inside(town.flying, HEARD) ? town.flying : null,
+      table: town.casinos.view(v),
     };
   }
 

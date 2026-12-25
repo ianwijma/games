@@ -3,10 +3,12 @@
  * But what the player touches moves at once: a car they hit flies off here first, and a moment later the
  * version of the owner's device takes over. What they did goes there as reports. No screen.
  */
+import type { TableView } from "../casino/table";
 import { hang } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
+import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Company } from "../play/company";
 import type { Pad } from "../play/dealers";
@@ -403,7 +405,7 @@ export class Mirror extends Town {
       if (near.ack < this.first - 1) {
         this.reports.length = 0;
         [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
-        this.joined = 0;
+        [this.joined, this.sat] = [0, 0];
         this.grabbed.clear();
         // That they got into this one never arrived, and it has no number to ask for.
         const own = me?.hero.car;
@@ -434,6 +436,7 @@ export class Mirror extends Town {
       this.first++;
     }
     if (me && near.ack >= this.paid) me.score = near.money;
+    if (near.ack >= this.sat) this.table = me?.seat ? near.table : null;
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
     for (const b of near.bodies) this.body(t, b);
@@ -1392,6 +1395,28 @@ export class Mirror extends Town {
     super.respray(car, colour);
     this.send(["paint", this.refTo(car), colour]);
   }
+
+  // --- In a casino ---
+
+  /** How it stands where they play, and the report with which they sat down: what came before that is old. */
+  private table: TableView | null = null;
+  private sat = 0;
+  override sitDown(_by: Guest, { place, stool }: Sits) {
+    this.table = null;
+    this.sat = this.send(["sit", this.me?.shop ?? 0, place.n, stool]);
+  }
+  override standUp() {
+    this.table = null;
+    this.paid = this.send(["rise"]);
+  }
+  /** The owner's device draws what comes of it. Here the money goes at once. */
+  override bets(_by: Guest, what: number, much: number) {
+    this.me?.spends(much);
+    this.paid = this.send(["bet", what, much]);
+  }
+  override tableOf(): TableView | null {
+    return this.table;
+  }
   override helpUp(friend: string) {
     this.send(["help", friend]);
   }
@@ -1466,6 +1491,7 @@ export function poseOf(w: World): Pose["state"] {
   if (travels?.now) return travels.now.kind;
   if (w.tending) return "help";
   if (w.inBed) return w.gown === "suit" ? "bunk" : "bed";
+  if (w.seat) return "plays";
   if (w.inside) return w.gown ?? "inside";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;

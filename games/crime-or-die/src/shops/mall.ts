@@ -153,6 +153,11 @@ export interface Stall {
   rect: Rect;
   flip: boolean;
 }
+/** The shop of a mall that this spot lies in. Null: it lies in the hall, or this is no mall. */
+export function stallAt({ halls }: Room, { a, b }: Point): Unit | null {
+  const own = halls?.stalls.find(({ rect: r }) => a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1);
+  return own?.unit ?? null;
+}
 /** Metres long and wide, from its middle to the middle of each half, and how high the next floor is. */
 export const LIFT = { long: 8, wide: 3.6, lane: 0.9, high: 2.6 } as const;
 /** An escalator: where you step on, and where you come off on the other floor. */

@@ -1,0 +1,68 @@
+/**
+ * Where somebody can sit down to play: the stools before the machines of a casino, exactly where `draw/gamethings.ts` draws
+ * them. Pure.
+ */
+import type { ThingName } from "../shops/kinds";
+import type { Placed, Room, Stand } from "../shops/layout";
+import type { TableView } from "./table";
+
+export type GameName = TableView["game"];
+/** A machine or a table, with its stools. */
+export interface Place {
+  /** Its number among all that stands in the room, the same on every device. */
+  n: number;
+  thing: Placed;
+  game: GameName;
+  /** What it says on the button. */
+  label: string;
+  stools: Stand[];
+}
+
+/** From the middle of the thing: metres along it, and away from who works behind it. And which way they look. */
+type Stool = readonly [along: number, off: number, da: number, db: number];
+const BEFORE: readonly Stool[] = [[0, -0.42, 0, 1]];
+/** So many in a circle, `r` metres from the middle, the first one at so many radians. */
+const round = (count: number, r: number, from = 0): Stool[] =>
+  Array.from({ length: count }, (_, k): Stool => {
+    const t = (k / count) * Math.PI * 2 + from;
+    return [Math.cos(t) * r, Math.sin(t) * r, -Math.cos(t), -Math.sin(t)];
+  });
+const GAMES: Partial<
+  Record<ThingName, { game: GameName; label: string; stools: readonly Stool[] }>
+> = {
+  bandit: { game: "slots", label: "Slot machine", stools: BEFORE },
+  slot: { game: "slots", label: "Slot machine", stools: BEFORE },
+  slotring: { game: "slots", label: "Slot machine", stools: round(6, 1.68) },
+};
+const TURNS = [
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+  [0, -1],
+] as const;
+
+const known = new WeakMap<Room, Place[]>();
+/** Everything in a room that somebody can play at. */
+export function placesOf(room: Room): Place[] {
+  const old = known.get(room);
+  if (old) return old;
+  const all = room.things.flatMap((thing, n): Place[] => {
+    const own = GAMES[thing.thing];
+    if (!own) return [];
+    const [da, db] = TURNS[thing.turn];
+    const [a, b] = [(thing.a0 + thing.a1) / 2, (thing.b0 + thing.b1) / 2];
+    // As the drawing turns it: see `thing` in `draw/room.ts`.
+    const stools = own.stools.map(([along, off, wa, wb]): Stand => {
+      return {
+        ...{ a: a + along * da - off * db, b: b + along * db + off * da },
+        ...{ da: wa * da - wb * db, db: wa * db + wb * da },
+      };
+    });
+    return [{ n, thing, game: own.game, label: own.label, stools }];
+  });
+  known.set(room, all);
+  return all;
+}
+/** Metres beside a stool that somebody stands who gets up: away from what they looked at. */
+const OFF = 0.62;
+export const besideStool = (s: Stand) => ({ a: s.a - s.da * OFF, b: s.b - s.db * OFF });
