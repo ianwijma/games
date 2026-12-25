@@ -2,6 +2,9 @@
  * Somebody and the shops they go into: which one they are in, what they can buy there, the floors of a mall
  * and the rooms of a hotel. Also the food carts outside. How they walk is in `world.ts`. No screen.
  */
+import { letsIn, levelOf } from "../casino/house";
+import { besideStool, type Place, placesOf } from "../casino/seats";
+import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import type { Rgb } from "../drive/vehicles";
 import { type House, ZONE_LABELS } from "../map/index";
@@ -12,9 +15,10 @@ import type { CivicPlan } from "../shops/civicsite";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
-import { doorOf } from "../shops/layout";
+import { doorOf, type Stand } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
 import { withUse } from "../shops/odds";
+import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import type { Buyer } from "../shops/uses";
@@ -27,7 +31,7 @@ import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
-import { carOf, type Hero, type Loose, type Town } from "./town";
+import { carOf, type Guest, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
 
 /** From how far a shop is furnished, and how many stay so. */
@@ -46,6 +50,8 @@ const REFUSED = 2.5;
 const DROWSY = 0.8;
 /** How close to a bed or a desk of a hospital they have to be, in metres. */
 const CARE = 1.1;
+/** How close to a stool to sit down, and seconds without any word from the machine before they get up again. */
+const [STOOL, NOBODY] = [1.25, 3];
 const PATCHED: Goods = { name: "Patched up", price: PATCH_PRICE, does: "patch" };
 /** The building of a floor, without the number of the floor. */
 const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
@@ -377,7 +383,7 @@ export abstract class Indoors {
     if (vendor) {
       return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods.map(withUse) };
     }
-    if (this.hoist || this.inBed || hero.down > 0) return null;
+    if (this.hoist || this.inBed || this.seat || hero.down > 0) return null;
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
       return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
     }
@@ -465,9 +471,12 @@ export abstract class Indoors {
   private refused = Number.NEGATIVE_INFINITY;
   /** This door stays shut for them. Whoever is in there already can always get out. */
   protected refuses(shop: Inside): boolean {
-    if (this.heat <= 0 || shop === this.inside || !shop.unit.mall?.bank) return false;
-    this.turnsAway();
-    return true;
+    if (this.heat <= 0 || shop === this.inside) return false;
+    // A casino looks the other way for a while, and a back room for ever.
+    const level = levelOf(shop.unit);
+    const minds = shop.unit.mall?.bank || (level !== null && !letsIn(level, this.heat));
+    if (minds) this.turnsAway();
+    return Boolean(minds);
   }
   /** They are not coming in here now, because of the police. */
   protected turnsAway() {
@@ -499,6 +508,96 @@ export abstract class Indoors {
     const { x, y } = this.hero;
     const far = (u: Unit) => doorTo(u, x, y);
     return [...banksOf(this.flow.city)].sort((a, b) => far(a) - far(b));
+  }
+
+  // --- Casinos ---
+
+  /** The stool they sit on to play, and for how many seconds already. `idle`: how long nobody said that they sit there. */
+  seat: { shop: Inside; place: Place; stool: number; t: number; idle: number } | null = null;
+  /** A free stool right beside them, and what they can play there. */
+  gameHere(): { place: Place; stool: number } | null {
+    const { inside, hero, town } = this;
+    if (!inside || hero.down > 0) return null;
+    if (this.seat || this.inBed || this.hoist || this.lifting) return null;
+    const p = inside.toRoom(hero.x, hero.y);
+    if (levelOf(inside.shopAt(p)) === null) return null;
+    let [best, least] = [null as { place: Place; stool: number } | null, STOOL];
+    for (const place of placesOf(inside.room)) {
+      const { thing } = place;
+      if (Math.abs(thing.a0 - p.a) > 6 || Math.abs(thing.b0 - p.b) > 6) continue;
+      if (town.stands.taken.has(stuffKey(inside.unit, inside.unit, thing))) continue;
+      for (const [stool, at] of place.stools.entries()) {
+        const far = Math.hypot(at.a - p.a, at.b - p.b);
+        if (far >= least) continue;
+        const [x, y] = inside.toMap(at.a, at.b);
+        const taken = (f: Friend) => f.shop === inside.id && Math.hypot(f.x - x, f.y - y) < 0.5;
+        if (!this.friends.some(taken)) [best, least] = [{ place, stool }, far];
+      }
+    }
+    return best;
+  }
+  /** Sits down there. */
+  play(): boolean {
+    const { inside } = this;
+    const game = this.gameHere();
+    if (!inside || !game) return false;
+    this.seat = { shop: inside, ...game, t: 0, idle: 0 };
+    const at = game.place.stools[game.stool] as Stand;
+    this.town.sitDown(this.self, { unit: inside.unit, ...game });
+    inside.clear(at);
+    this.playing(0);
+    return true;
+  }
+  /** How it stands at their machine or their table. */
+  get table(): TableView | null {
+    return this.seat ? this.town.tableOf(this.self) : null;
+  }
+  /** A bet, a pull, another card: what the numbers mean says the game. */
+  bet(what: number, much: number): boolean {
+    if (!this.seat || much > this.score) return false;
+    this.town.bets(this.self, what, much);
+    return true;
+  }
+  /** On their feet again, beside the stool. */
+  getUpFromTable(): boolean {
+    const { seat, hero } = this;
+    if (!seat) return false;
+    const { shop, place, stool } = seat;
+    this.leaveTable();
+    const p = shop.push(besideStool(place.stools[stool] as Stand), 0.3);
+    [hero.x, hero.y] = shop.toMap(p.a, p.b);
+    return true;
+  }
+  /** They do not play any more, wherever they are now. */
+  protected leaveTable() {
+    if (!this.seat) return;
+    this.seat = null;
+    this.town.standUp(this.self);
+  }
+  /** One step on the stool. `push`: how hard they push to walk. */
+  protected playing(push: number) {
+    const { seat, hero } = this;
+    if (!seat) return;
+    const { shop, place, stool } = seat;
+    this.inside = shop;
+    const at = place.stools[stool] as Stand;
+    [hero.x, hero.y] = shop.toMap(at.a, at.b);
+    [hero.dx, hero.dy] = shop.wayOnMap(at.da, at.db);
+    hero.v = 0;
+    seat.t += STEP;
+    // Somebody else was quicker, or the machine is broken now.
+    seat.idle = this.table ? 0 : seat.idle + STEP;
+    const gone = this.town.stands.taken.has(stuffKey(shop.unit, shop.unit, place.thing));
+    if (gone || seat.idle > NOBODY || (seat.t > DROWSY && push > 0.3)) this.getUpFromTable();
+  }
+  /** Themselves, as the town knows them. */
+  protected abstract readonly self: Guest;
+  /** For who asks what they have on them. */
+  get cash(): number {
+    return this.score;
+  }
+  spends(much: number) {
+    this.score -= much;
   }
 
   // --- Hospitals ---
