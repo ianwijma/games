@@ -792,6 +792,11 @@ export class LiveCity {
         if (what) town.jobDoes(v, what, r[2]);
         return;
       }
+      case "gate": {
+        const unit = town.stands.unitOf(r[1], hero.x, hero.y);
+        if (unit) town.liftGate(v, unit);
+        return;
+      }
       case "in": {
         const car = this.find(v, r[1]);
         // Somebody else was first, or it exploded: `near.car` tells them they are not in it.

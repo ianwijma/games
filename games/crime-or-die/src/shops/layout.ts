@@ -26,6 +26,8 @@ export interface Side extends Rect {
   glass?: string;
   /** The colour of the shop it belongs to. */
   tone?: Rgb;
+  /** The big door of a warehouse, as long as it is shut. */
+  gate?: boolean;
 }
 export interface Placed extends Rect {
   thing: ThingName;

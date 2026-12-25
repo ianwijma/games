@@ -8,7 +8,7 @@ import { LIES, type Pose } from "./duty";
 import type { Lock } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import { type Lift, stallAt } from "./mall";
-import { ashKey, frontKey, type Piece, piecesOf, shutIn } from "./pieces";
+import { ashKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
 import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
@@ -507,8 +507,10 @@ export class Inside implements Company {
   /** What broke here since somebody asked last. */
   news(): Piece[] {
     this.look();
-    return this.fresh.splice(0);
+    return this.fresh.splice(0).filter((p) => !this.isUp(p));
   }
+  /** Whether this is a piece of a big door that somebody opened: then it is gone, and nothing broke. */
+  isUp = (p: Piece): boolean => p.gate === true && this.taken.has(liftKey(this.unit));
   /** Somebody drove into it, so it is open to the street: see docs/crime-or-die/driving-in.md. */
   get open(): boolean {
     return this.taken.has(frontKey(this.unit));

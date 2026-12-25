@@ -35,6 +35,7 @@ import {
 import { type MallPlan, planOf, type Row, shapeOf, waysIn } from "./mallplan";
 import { type Title, titleFor } from "./names";
 import { onMapOf, pickKind, type Unit } from "./units";
+import type { Depot, WarehouseSite } from "./warehouse";
 
 export interface Mall {
   house: House;
@@ -48,6 +49,8 @@ export interface Mall {
   bank?: { site: BankSite };
   /** Or a building where people work, such as a police station: see `civic.ts`. */
   civic?: { site: CivicSite };
+  /** Or a hall with racks: see `warehouse.ts`. */
+  warehouse?: { site: WarehouseSite };
 }
 
 /** What the halls look like. Nobody sells anything there. */
@@ -195,6 +198,8 @@ export interface Halls {
   desk?: Rect & { colour: Rgb };
   /** Only in a bank: its counters, its vault and the doors nobody gets through. */
   bank?: BankParts;
+  /** Only in a warehouse: its big door, and the room behind that. */
+  depot?: Depot;
   /** Where somebody works who is not at a till, and where a guard stands. */
   posts?: Stand[];
   guards?: Stand[];

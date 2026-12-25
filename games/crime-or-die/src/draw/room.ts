@@ -12,6 +12,7 @@ import { onMapOf, type Unit } from "../shops/units";
 import { bankSolids } from "./bankthings";
 import { flames } from "./blast";
 import { civicSolids } from "./civicparts";
+import { depotSolids } from "./depot";
 import { drawDoll } from "./doll";
 import { drawPerson, type Pose } from "./folk";
 import { drawThing, MOVES } from "./shopthings";
@@ -117,6 +118,8 @@ const ASH: readonly Colour[] = [
 function rubble(s: Solids, u: Unit, broken: readonly Piece[], isAsh?: (p: Piece) => boolean) {
   const z = 0;
   for (const piece of broken) {
+    // Of a big door that went up or fell in nothing is left on the ground.
+    if (piece.gate) continue;
     const { a0, a1, b0, b1, kind, less, wall, key } = piece;
     const ash = isAsh?.(piece) === true;
     const colours = ash ? ASH : BITS[kind.name];
@@ -168,6 +171,7 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls, lost: Lost) {
   for (const l of halls.locks ?? []) roomNumber(s, unit, l);
   if (halls.bank) bankSolids(box, s, unit, room, halls.bank, HIGH);
   if (halls.civic) civicSolids(box, unit, halls.civic, HIGH);
+  if (halls.depot) depotSolids(box, unit, room, halls.depot, HIGH);
   if (halls.cabin) {
     const c = halls.cabin;
     box(c, [0.04, 0.08], [120, 124, 138], PATTERN.tiles);
