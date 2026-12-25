@@ -265,6 +265,24 @@ describe("at the wheel", () => {
     expect(speedOf(ship.car)).toBeGreaterThan(v * 0.7);
   });
 
+  test("one that somebody steered away and left is on its round again", () => {
+    const { boards, put, world, run, town, hero, ships } = start();
+    const before = ships().length;
+    const ship = boards();
+    put(ship, HELM.a, HELM.b);
+    run(STEP);
+    world.getIn();
+    run(5, { gas: 1, turn: 1 });
+    expect(town.loose).toContain(ship.car);
+    expect(ships()).toHaveLength(before - 1);
+    world.leave();
+    run(0.1);
+    Object.assign(hero, { x: SPOT.x, y: SPOT.y, h: 0 });
+    run(1.5);
+    expect(town.loose).not.toContain(ship.car);
+    expect(ships()).toHaveLength(before);
+  });
+
   test("no land under it: the shore stops the whole length of it", () => {
     const { boards, put, world, run, town, hero } = start();
     const ship = boards();
