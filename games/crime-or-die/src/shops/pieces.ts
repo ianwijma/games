@@ -33,6 +33,8 @@ export const SORTS = {
   light: sort("boards", 2, 0.97),
   stock: sort("boards", 3.5, 0.92),
   tough: sort("metal", 6, 0.8),
+  /** The big door of a warehouse: thin steel, and very loud. */
+  gate: sort("metal", 8, 0.72, { solid: true }),
   /** Nothing breaks it. */
   fixed: sort("wall", Number.POSITIVE_INFINITY, 1, { solid: true }),
 } as const;
@@ -82,6 +84,8 @@ export interface Piece extends Rect {
   pane?: Side;
   /** A rope between two posts, that whoever plays steps over. */
   rope?: boolean;
+  /** A piece of the big door of a warehouse. */
+  gate?: boolean;
 }
 
 /** Metres of one piece of a wall, and how high a counter is. */
@@ -116,6 +120,8 @@ export function homeOf(name: string): string | null {
 }
 /** Somebody drove into it, so it is open to the street. */
 export const frontKey = (u: Pick<Unit, "key">): string => `front:${u.key}`;
+/** Somebody opened its big door, so that did not break: see `warehouse.ts`. */
+export const liftKey = (u: Pick<Unit, "key">): string => `lift:${u.key}`;
 /** The same thing, but it burned: then ash lies there. */
 export const ashKey = (stuff: string): string => stuff.replace(/^\w+:/, "ash:");
 /** `u`: whose measures the rectangle is in. In a mall that can be one of its shops, and `of` is the whole floor. */
@@ -132,7 +138,7 @@ export function piecesOf(unit: Unit, room: Room): Piece[] {
     key: string,
     { a0, a1, b0, b1 }: Rect,
     what: SortName,
-    more: Partial<Pick<Piece, "wall" | "outer" | "less" | "high" | "lock" | "pane" | "rope">> = {},
+    more: Partial<Omit<Piece, "key" | "kind" | "takes" | keyof Rect>> = {},
   ) => {
     // Two walls on the same spot are one.
     if (seen.has(key)) return;
@@ -147,6 +153,10 @@ export function piecesOf(unit: Unit, room: Room): Piece[] {
     const more = { wall: true, outer, high: 9 };
     if (w.glass) {
       add(`glass:${unit.key}:${w.glass}`, w, "glass", { ...more, pane: w });
+      continue;
+    }
+    if (w.gate) {
+      for (const p of cut(w)) add(wallKey(unit, unit, p), p, "gate", { ...more, gate: true });
       continue;
     }
     for (const p of cut(w)) add(wallKey(unit, unit, p), p, outer ? "wall" : "inner", more);

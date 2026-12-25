@@ -10,6 +10,7 @@ import { civicDoor } from "../shops/civic";
 import { SHOP_KINDS } from "../shops/kinds";
 import { GROUPS, sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/units";
+import { beforeGate } from "../shops/warehouse";
 import type { Dealer } from "./dealers";
 import type { World } from "./world";
 
@@ -44,7 +45,7 @@ const STOPS: readonly (readonly [System, string])[] = [
   ["metro", "Metro"],
   ["express", "Elevated train"],
 ];
-/** How many banks are in the list. Further away nobody brings their cash. */
+/** How many banks and warehouses are in the list. Further away nobody brings their cash. */
 const MOST_BANKS = 4;
 const floors = (n: number | undefined) => `${n ?? 1} floor${n === 1 ? "" : "s"}`;
 
@@ -76,7 +77,7 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
  * All places but the friends, what you visit most at the top. Which hotels are the closest changes while they walk.
  */
 export function placesOf(
-  world: Pick<World, "malls" | "hotels" | "banks" | "stations" | "hospitals"> & {
+  world: Pick<World, "malls" | "hotels" | "banks" | "stations" | "hospitals" | "warehouses"> & {
     hero: { x: number; y: number };
   },
 ): PlaceGroup[] {
@@ -108,6 +109,10 @@ export function placesOf(
     list(
       "Sell what you stole",
       BUYERS.map(([what, name]) => ({ id: `buyer-${what}`, name })),
+    ),
+    list(
+      "Closest warehouses",
+      world.warehouses.slice(0, MOST_BANKS).map(by((u) => beforeGate(u, 4))),
     ),
     ...shops,
     list(

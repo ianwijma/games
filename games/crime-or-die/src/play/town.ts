@@ -49,7 +49,15 @@ import {
 import { hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Rect } from "../shops/layout";
-import { type Breaks, frontKey, paysFor, SORTS, shutIn } from "../shops/pieces";
+import {
+  type Breaks,
+  frontKey,
+  liftKey,
+  type Piece,
+  paysFor,
+  SORTS,
+  shutIn,
+} from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
@@ -569,6 +577,19 @@ export class Town {
   /** They do something for it, or hold on to something for as long as `on`. */
   jobDoes(by: Guest, what: Does, on = true) {
     this.jobs.does(by, what, on);
+  }
+
+  // --- In a warehouse ---
+
+  /** Somebody pulls the chain of its big door. Up it goes, and until the night the hall is a part of the street. */
+  liftGate(_by: Guest, unit: Unit) {
+    const { stands } = this;
+    const gate = stands.roomIn(unit).pieces.filter((p) => p.gate && !stands.taken.has(p.key));
+    if (gate.length === 0) return;
+    for (const key of [liftKey(unit), frontKey(unit)]) stands.take(key, unit.x, unit.y);
+    for (const p of gate) {
+      stands.take(p.key, ...onMapOf(unit, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2));
+    }
   }
 
   // --- In a casino: see `casinos.ts` ---
@@ -1878,7 +1899,9 @@ export class Town {
       const { room, pieces } = stands.roomIn(u);
       /** How fast the car goes into this one, and not along it. */
       const into = (p: Rect) => Math.abs(p.a1 - p.a0 > p.b1 - p.b0 ? vb : va);
-      const hits = pieces.filter((p) => p.wall && at(p, 0.25) && into(p) >= (p.pane ? weak : wall));
+      const steel = SORTS.gate.breaks / (big ? 2 : 1);
+      const needs = (p: Piece) => (p.pane ? weak : p.gate ? steel : wall);
+      const hits = pieces.filter((p) => p.wall && at(p, 0.25) && into(p) >= needs(p));
       // Right through the door there is nothing to break but the door.
       const doors = room.halls?.exits ?? [{ a: room.door, b: 0, da: 0, db: -1, half: room.half }];
       const enters = doors.some(({ a, b, da, db, half }) => {
@@ -1995,7 +2018,9 @@ export class Town {
       const big = car.mass > 5000;
       /** A wall of a building that somebody drove into. */
       const stone = Boolean(p.piece && p.kind.solid);
-      const holds = stone && this.breaks !== "walls";
+      // The big door of a warehouse is a door.
+      const may = p.kind === SORTS.gate ? this.breaks !== "nothing" : this.breaks === "walls";
+      const holds = stone && !may;
       if (holds || (heavy && !big) || into < (big ? breaks / 2 : breaks)) {
         hurt(collide(car, p), 0);
         continue;
