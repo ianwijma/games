@@ -16,8 +16,6 @@ const LOST = 25;
 const [HURRY, SKIP] = [1.4, 6];
 /** Seconds they wait for somebody in their way, and then as many to squeeze past. */
 const PATIENCE = 3;
-/** Seconds on the floor after something worse than a punch. They all get up again (row 313). */
-export const FLOORED = 9;
 /** Seconds somebody who works there stops for a blow, and for a bang somewhere. */
 const [OFFENDED, STARTLED] = [2.4, 1.4];
 /** Seconds a team round an operating table looks at whoever walks in (row 319). */
@@ -56,6 +54,9 @@ export interface Duty {
   /** Seconds they still go after whoever plays (row 322), and until they look for another way there. */
   hunts: number;
   again: number;
+  /** Seconds they already aim a gun at who they go after, and until their next shot. */
+  aims: number;
+  shot: number;
   /** They have seen who walked in on them. */
   met: boolean;
   /** Which time round it is, for who looks different every time. */
@@ -71,6 +72,8 @@ export const newDuty = (crew: Crew): Duty => ({
   stuck: 0,
   hunts: 0,
   again: 0,
+  aims: 0,
+  shot: 0,
   met: false,
   turn: Number.NaN,
 });
@@ -79,6 +82,8 @@ type Worker = Person & { duty: Duty };
 export class Shift {
   /** When this floor was seen last. */
   private last = Number.NaN;
+  /** From so many metres away they shoot, instead of holding on to somebody (feedback 197). 0: they do not. */
+  range = 0;
   constructor(private readonly room: Room) {}
   private way(from: Point, to: Point): Point[] {
     return this.room.halls?.way?.(from, to) ?? [to];
@@ -87,13 +92,20 @@ export class Shift {
   /** Before the people of this floor do their step. */
   begin(now: number, hour: number, people: readonly Person[]) {
     // The clock of a room is set right now and then, so a small step back is nothing.
-    const fresh = !(Math.abs(now - this.last) < 3);
+    const away = now - this.last;
+    const fresh = !(Math.abs(away) < 3);
     this.last = now;
     if (!fresh) return;
     // Nobody saw them for a while: they are where they should be by now.
     for (const p of people) {
       const { duty } = p;
       if (!duty) continue;
+      // But whoever was shot still lies there (feedback 206).
+      if (p.hurt) {
+        p.down -= Math.max(0, away);
+        if (p.down > 0) continue;
+        p.hurt = false;
+      }
       const here = isDue(duty.crew.when, hour);
       const calm = { hold: 0, stuck: 0, hunts: 0, again: 0 };
       Object.assign(duty, { here, leaves: false, away: false, clock: now, ...calm });
@@ -140,14 +152,16 @@ export class Shift {
     }
     const [ha, hb] = [hero.a - p.a, hero.b - p.b];
     const far = Math.hypot(ha, hb) || 1;
-    if (far < ARM * 0.8) {
-      p.v = 0;
-      facing(p, ha / far, hb / far, dt);
-      return;
-    }
     if (duty.again <= 0 || p.path.length === 0) {
       p.path = this.way(p, hero);
       duty.again = 0.4;
+    }
+    // Straight there, so nothing stands in between.
+    const close = p.path.length < 2 && far < this.range;
+    if (far < ARM * 0.8 || duty.aims > 0 || close) {
+      p.v = 0;
+      facing(p, ha / far, hb / far, dt);
+      return;
     }
     const there = (q: Point | undefined) => q && Math.hypot(q.a - p.a, q.b - p.b) < 0.1;
     while (p.path.length > 1 && there(p.path[0])) p.path.shift();
@@ -273,6 +287,12 @@ export class Shift {
 
   // --- When somebody gets violent ---
 
+  /** They lay there long enough. Somebody else comes in for them, by the way they all come in. */
+  replace(p: Worker) {
+    Object.assign(p, { hurt: false, down: 0, va: 0, vb: 0, rush: 0 });
+    Object.assign(p.duty, { here: false, leaves: false, away: false, hold: 0, stuck: 0, hunts: 0 });
+    hide(p);
+  }
   /** They were floored, and can get up again. */
   up(p: Worker) {
     const { duty } = p;

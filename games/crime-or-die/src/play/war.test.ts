@@ -116,6 +116,52 @@ describe("shots", () => {
     expect(me.vitals.condition).toBe("up");
   });
 
+  test("they arrest nobody, whatever somebody does: they only shoot (feedback 197)", () => {
+    const stays = (how: "stands" | "lies" | "sits") => {
+      const own = start();
+      const { me, police, town, run, patrol } = own;
+      const car = how === "sits" ? own.seat() : null;
+      const fired = vi.spyOn(town, "shootsAt");
+      vi.spyOn(me, "hurt").mockImplementation(() => {});
+      const unit = patrol(-9);
+      police.accuse(me, WAR);
+      unit.leaveCar();
+      unit.chase(police.fileOf(me));
+      let [grip, least] = [0, Number.POSITIVE_INFINITY];
+      run(12, {}, () => {
+        if (how === "lies") me.hero.down = 1;
+        if (car) car.damage = 0;
+        grip = Math.max(grip, me.law.grip);
+        for (const w of unit.onStreet) {
+          least = Math.min(least, Math.hypot(w.x - me.hero.x, w.y - me.hero.y));
+        }
+      });
+      expect(me.arrested, how).toBe(false);
+      expect(grip, how).toBe(0);
+      expect(fired.mock.calls.length, how).toBeGreaterThan(8);
+      // They keep a few steps away.
+      expect(least, how).toBeGreaterThan(2.5);
+    };
+    stays("stands");
+    stays("lies");
+    stays("sits");
+  });
+
+  test("close by they also hit who sits in a car that stands still, but not in one that drives", () => {
+    const own = start();
+    const { me, town } = own;
+    const car = own.seat();
+    vi.spyOn(town as unknown as { dice: () => number }, "dice").mockReturnValue(0);
+    const from = { x: HERE.x - 5, y: HERE.y, h: 0 };
+    town.shootsAt(from, me, 1, null);
+    expect(me.vitals.health).toBe(100 - GUN.hurts);
+    expect(me.hero.car).toBe(car);
+    car.vx = 9;
+    town.shootsAt(from, me, 1, null);
+    expect(me.vitals.health).toBe(100 - GUN.hurts);
+    expect(car.damage).toBe(2 * GUN.car);
+  });
+
   test("only so many of them shoot at the same time", () => {
     const { me, police, patrol } = start();
     const all = [-8, -10, -12, -14].map((x) => {

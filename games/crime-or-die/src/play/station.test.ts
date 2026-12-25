@@ -208,11 +208,50 @@ describe("in a police station", () => {
     const p = s.people[n];
     if (!p) throw new Error("nobody at the desk");
     const at = { a: p.a, b: p.b };
-    world.town.brawl(s, n, 100, { vx: 4, vy: 0, hurts: true, burns: false }, world);
+    world.town.brawl(s, n, 100, { vx: 4, vy: 0, hurts: false, burns: false }, world);
     expect(p.down).toBeGreaterThan(0);
     run(30);
     expect(p.down).toBe(0);
     expect(Math.hypot(p.a - at.a, p.b - at.b)).toBeLessThan(3);
+    // But not after a bullet (feedback 206).
+    world.town.brawl(s, n, 100, { vx: 4, vy: 0, hurts: true, burns: false }, world);
+    run(60);
+    expect(p.down).toBeGreaterThan(200);
+  });
+
+  test("at heat 3 the officers in there shoot too, and arrest nobody (feedback 197)", () => {
+    const { world, run, go } = start();
+    const { town, fight } = world;
+    town.police.strength = "normal";
+    const s = go(0, 1, 4);
+    if (!s) throw new Error("not in");
+    town.police.accuse(world, 3);
+    town.police.tick();
+    expect(world.heat).toBe(3);
+    // Nobody can stand there for ever, and this is not about how long.
+    const hurt = vi.spyOn(world, "hurt").mockImplementation(() => {});
+    const seen = vi.spyOn(fight, "seen");
+    let least = Number.POSITIVE_INFINITY;
+    for (let t = 0; t < 25; t += 0.1) {
+      run(0.1);
+      const at = s.toRoom(world.hero.x, world.hero.y);
+      for (const p of s.people) {
+        if ((p.duty?.aims ?? 0) > 0) least = Math.min(least, Math.hypot(p.a - at.a, p.b - at.b));
+      }
+      expect(s.people.filter((p) => (p.duty?.aims ?? 0) > 0).length).toBeLessThanOrEqual(2);
+    }
+    expect(seen.mock.calls.length).toBeGreaterThan(8);
+    expect(hurt.mock.calls.length).toBeGreaterThan(0);
+    // They miss a lot.
+    expect(hurt.mock.calls.length).toBeLessThan(seen.mock.calls.length * 0.6);
+    expect(least).toBeGreaterThan(1.5);
+    expect(world.arrested).toBe(false);
+    expect(world.grab).toBe(0);
+    // With less heat they put it away again.
+    town.police.forgives(world);
+    town.police.tick();
+    run(0.1);
+    expect(s.people.some((p) => (p.duty?.aims ?? 0) > 0)).toBe(false);
   });
 
   test("a bang makes visitors run, and officers only look up", () => {

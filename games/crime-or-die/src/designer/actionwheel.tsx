@@ -8,7 +8,7 @@ import { type Action, PLACES, type Sign, wanted } from "../play/actions";
 import { armOf, type Gear } from "../play/arms";
 import { Flick, TAP } from "./flick";
 import { ArmIcon } from "./hit";
-import { Dots, type Place, Ring, weaponsIn } from "./wheel";
+import { Dots, NOT_HERE, type Only, type Place, Ring, weaponsIn } from "./wheel";
 
 /** A duffel bag from the side: two handles, and a strap on each end. */
 const BAG =
@@ -87,15 +87,14 @@ export function ActionWheel({
   actions,
   armed,
   gear,
-  guns,
+  only,
   take,
   tap,
 }: {
   actions: readonly Action[];
   armed: number;
   gear: Gear;
-  /** Only what shoots: they sit in a car. */
-  guns: boolean;
+  only: Only;
   /** Takes this weapon in their hands. */
   take: (number: number) => void;
   /** Does what they want most at this moment. False: there is nothing. */
@@ -117,7 +116,7 @@ export function ActionWheel({
   const several = actions.find((a) => a.more);
   const waysOf = (which: Which): (Way | null)[] => {
     if (which === "weapons") {
-      return weaponsIn(gear, guns).map((p, n) => ({ ...p, act: () => take(n) }));
+      return weaponsIn(gear, only).map((p, n) => ({ ...p, act: () => take(n) }));
     }
     if (which === "more") {
       const icon = <SignIcon sign={several?.sign ?? "tram"} />;
@@ -174,6 +173,8 @@ export function ActionWheel({
     clearTimeout(finger.current?.timer);
     finger.current = null;
   };
+  /** In the middle as long as they point at nothing. */
+  const calm = open?.which === "weapons" && only === "fists" ? NOT_HERE : "";
   const first = wanted(actions);
   /** Why something here does not work now, such as a buyer who does not want this car. */
   const why = actions.find((a) => a.off)?.label;
@@ -247,7 +248,7 @@ export function ActionWheel({
           name={open.which === "weapons" ? "Weapons" : "What you can do"}
           places={ways}
           on={pick ?? (open.which === "weapons" ? armed : null)}
-          says={pick === null ? "" : (ways[pick]?.label ?? "")}
+          says={(pick === null ? null : ways[pick]?.label) ?? calm}
           ring={ring}
           choose={(n) => {
             const way = ways[n];

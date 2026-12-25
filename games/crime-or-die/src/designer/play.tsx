@@ -521,7 +521,7 @@ export function Play({
   const own = {
     armed: seen?.armed ?? 0,
     gear: seen?.gear ?? [],
-    guns: inCar,
+    only: inCar ? ("guns" as const) : vitals?.gown ? ("fists" as const) : null,
     take: (n: number) => world?.fight.take(n),
   };
   /** Does what they want most, as it is at this moment. */

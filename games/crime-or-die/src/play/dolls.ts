@@ -205,7 +205,7 @@ export class Dolls {
       const v = Math.hypot(vx, vy);
       this.follow(p, {
         ...{ x, y, h: SHOP_FLOOR, vx, vy, vz: Math.min(1.5, v * 0.3), dx, dy },
-        ...{ moves: down && v > 0.4, down, hurt: p.down > 5, inside },
+        ...{ moves: down && v > 0.4, down, hurt: p.hurt, inside },
       });
     }
   }

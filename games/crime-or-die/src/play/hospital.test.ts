@@ -9,6 +9,7 @@ import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import type { Inside } from "../shops/inside";
 import type { Point, Stand } from "../shops/layout";
 import { Flow } from "../traffic/flow";
+import { numberOfArm } from "./arms";
 import { FULL, HOSPITAL, PATCH_PRICE, PATCH_TIME } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { type Wish, World } from "./world";
@@ -86,6 +87,29 @@ describe("waking up in a hospital", () => {
     expect(world.whereabouts().shop).toMatchObject({ sort: "Hospital", room: "Recovery" });
     // That is how the others see them.
     expect(poseOf(world)).toBe("bed");
+  });
+
+  test("with nothing but your fists, until you are outside (feedback 198)", () => {
+    const all = start();
+    const { world, run } = all;
+    const { fight } = world;
+    const [bat, pistol] = [numberOfArm("bat"), numberOfArm("pistol")];
+    fight.give("pistol");
+    expect(fight.armed).toBe(pistol);
+    world.hurt(500);
+    run(HOSPITAL + 0.2);
+    expect(world.gown).toBe("gown");
+    expect(fight.armed).toBe(0);
+    for (const n of [bat, pistol]) expect(fight.take(n)).toBe(false);
+    // They are still theirs, and what they had in their hands comes back outside.
+    expect(fight.has(pistol)).toBe(true);
+    world.getOutOfBed();
+    run(0.1, { fire: true });
+    expect(fight.blow).not.toBeNull();
+    expect(world.discharge()).toBe(true);
+    run(0.1);
+    expect(fight.armed).toBe(pistol);
+    expect(fight.take(bat)).toBe(true);
   });
 
   test("you walk out yourself, and have your own clothes again when you are outside", () => {

@@ -242,6 +242,8 @@ const RESTS = 0.15;
  * later the camera goes up, and it takes so many seconds for that.
  */
 const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
+/** Seconds after somebody aimed that the camera stays further away. */
+const STAYS = 2;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -832,9 +834,13 @@ export class CityView {
     if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
     const begun = performance.now();
     this.moment = now / 1000;
-    // Who takes the metro sees the floor they are on.
-    const level = this.play?.travels?.level;
-    if (level) this.look = { ...this.look, "show-level": level.value };
+    // Who takes the metro sees the floor they are on, and the street again once they are out of it: up the stairs, or put
+    // somewhere else in one step (feedback 201).
+    const level = this.play?.travels?.level?.value ?? null;
+    if (level !== null || this.level !== null) {
+      this.look = { ...this.look, "show-level": level ?? "all" };
+    }
+    this.level = level;
     const { look } = this;
     const fading = this.changeFloor(floorOf(look));
     const with_ = this.follow && this.rides.where(this.follow, this.moment);
@@ -1383,6 +1389,8 @@ export class CityView {
   /** The traffic with nothing left to work out ahead. */
   private ready: Flow | null = null;
 
+  /** The floor of a station whoever plays is on, as the setting `show-level`. Null: they are not in one. */
+  private level: string | null = null;
   /** The floor before this one, and since when they are on this one. */
   private storey = { now: Number.NaN, from: Number.NaN, since: 0 };
   /** How far the camera is above the ground, or below it, because of who plays. */
@@ -1474,6 +1482,8 @@ export class CityView {
     // Whoever does it themselves does not wait for the camera to come up.
     this.wakes = Number.NEGATIVE_INFINITY;
   }
+  /** How much further away the camera hangs for who aims a gun, and when they did that last. */
+  private aimed = { times: 1, at: Number.NEGATIVE_INFINITY };
   /** Whether they sat in something a moment ago. Another height belongs to that, so their own zoom ends there. */
   private drove = false;
   /** How often they woke up in a bed or a cell, and when that was the last time. */
@@ -1505,30 +1515,22 @@ export class CityView {
     const { hero } = play;
     const at = play.focus();
     const { vx, vy } = at;
-    // Who aims a gun sees where it goes: a bit from further away, and more of that side.
-    const watch = play.inside ? null : play.fight.watch;
     // From a car they see far enough already.
     const drives = carOf(hero) !== null;
+    // Whoever aims a gun sees a bit more, to every side. They stay in the middle: a picture that moves along to where they
+    // aim swings with every move of the mouse (feedback 207).
+    const watch = play.inside || drives ? null : play.fight.watch;
+    if (watch) this.aimed = { times: 1 + Math.min(0.3, watch.reach / 90), at: this.moment };
     if (drives !== this.drove) [this.drove, this.zoom] = [drives, 1];
     if (play.woke !== this.woke) {
       [this.woke, this.zoom] = [play.woke, 1];
       if (this.flashes) this.wakes = this.moment;
     }
-    const further = watch && !drives ? 1 + Math.min(0.25, watch.reach / 130) : 1;
+    // For a moment after the last shot too, or every tap would pump the picture in and out.
+    const aims = !drives && !play.inside && Math.abs(this.moment - this.aimed.at) < STAYS;
     const usual = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
-    const short = usual * this.zoom * further;
+    const short = usual * this.zoom * (aims ? this.aimed.times : 1);
     const goal = short * Math.max(1, 1 / wide);
-    let [ax, ay] = [0, 0];
-    if (watch) {
-      const [c, s] = [Math.cos(watch.dir), Math.sin(watch.dir)];
-      // Metres to the edge of the screen on that side.
-      const edge = Math.min(
-        goal / 2 / Math.max(0.01, Math.abs(s)),
-        (goal * wide) / 2 / Math.max(0.01, Math.abs(c)),
-      );
-      const lead = Math.min(edge * (drives ? 0.28 : 0.5), Math.max(0, watch.reach - edge * 0.8));
-      [ax, ay] = [c * lead, s * lead];
-    }
     const { camera } = this;
     // Out quickly, in slowly, so a short brake does not make the picture jump.
     // Who turns the wheel wants to see it at once.
@@ -1538,15 +1540,14 @@ export class CityView {
     const speed = Math.hypot(vx, vy);
     // In a shop the camera hangs right above you, so no wall leans over the floor.
     // In a fast car you see mostly what comes.
-    // Both together, looking ahead and to where they shoot, may never push the car off the screen.
-    const [most, more] = drives ? [watch ? 0.24 : 0.38, 0.75] : [0.12, 0.3];
+    const [most, more] = drives ? [0.38, 0.75] : [0.12, 0.3];
     const ahead = Math.min(short * most, speed * more);
     const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
     // To another shop or stop the camera jumps along, instead of flying over the whole city.
     const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;
     const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
-    camera.x += (at.x + vx * look + ax - camera.x) * pull;
-    camera.y += (at.y + vy * look + ay - camera.y) * pull;
+    camera.x += (at.x + vx * look - camera.x) * pull;
+    camera.y += (at.y + vy * look - camera.y) * pull;
     const { level } = play.travels ?? {};
     // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
     const low = Math.min(0, hero.h);

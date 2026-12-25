@@ -102,7 +102,9 @@ stairs joins them on every floor.
 - In the tower: a porter who pulls at a wheelchair that sticks to the MRI, a doctor asleep in the canteen, somebody who
   looks at the blood every night, a prisoner with two police officers before the bars, somebody rich in a golden bed with a cook
   and a pianist, and two people in the broom cupboard.
-- Who works there gets up after a blow and goes on. Visitors run when something bangs. Patients stay in bed.
+- Who works there gets up after a punch and goes on. Whoever is shot stays down for five minutes, and then somebody else comes
+  in (row 350). Visitors run when something bangs. Patients stay in bed.
+- In your gown you have only your fists. What you had in your hands comes back when you are outside (row 349).
 
 ## How it is made
 

@@ -87,9 +87,13 @@ export const [AGAIN_IS_WORSE, ONCE] = [3, 2.5];
 /**
  * How an officer shoots at heat 3: metres to who they shoot at, at most and at least, seconds to draw and from one shot to
  * the next, and what a hit costs somebody of their 100, or their car. From further away they would shoot from outside the
- * picture: on foot it is ten metres to its closest edge, on a phone and on a computer.
+ * picture: on foot it is ten metres to its closest edge, on a phone and on a computer. `keeps`: so far away they stay, because
+ * they arrest nobody then. `window`: from less than this a hit on a car that stands still also costs who sits in it.
  */
-export const GUN = { far: 10, near: 3, draws: 0.6, every: 1, hurts: 7, car: 3, push: 1 } as const;
+export const GUN = {
+  ...{ far: 10, near: 3, draws: 0.6, every: 1, hurts: 7, car: 3, push: 1 },
+  ...{ keeps: 5, window: 6 },
+} as const;
 /** Out of a car that drives they hit less often, and rather not from further away than this. */
 export const [SHAKY, FROM_WINDOW] = [0.6, 12];
 /** What is left of their chance from the furthest they shoot, and at who runs or drives as fast as this. */

@@ -378,7 +378,11 @@ describe("who works there", () => {
         inside.step(1 / 60, hero, now, hour);
       }
     };
-    return { inside, run, clock: () => now };
+    /** So many seconds in which nobody is on this floor. */
+    const later = (seconds: number) => {
+      now += seconds;
+    };
+    return { inside, run, later, clock: () => now };
   };
 
   it.each(KINDS)("goes home at night, and comes back in the morning: %s", (kind) => {
@@ -399,7 +403,7 @@ describe("who works there", () => {
     const { inside, run, clock } = opened(oneOf(kind), 100);
     run(1);
     const hit = inside.people.filter((p) => p.pose !== "gone");
-    for (const p of hit) inside.floor(inside.people.indexOf(p), 3, 1, true, false);
+    for (const p of hit) inside.floor(inside.people.indexOf(p), 3, 1, false, false);
     run(3);
     expect(inside.people.filter((p) => p.down > 0).length).toBeGreaterThan(hit.length / 3);
     // Whoever ran away is back too, from the other end of the biggest building.
@@ -412,6 +416,28 @@ describe("who works there", () => {
       if (at.pose === "gone" || p.pose === "gone") continue;
       expect(Math.hypot(p.a - at.a, p.b - at.b), `${duty.crew.who} ${n}`).toBeLessThan(1.5);
     }
+  });
+
+  it.each(KINDS)("stays down when they are shot, also when nobody looks: %s", (kind) => {
+    const { inside, run, later } = opened(oneOf(kind), 100);
+    run(1);
+    const hit = inside.people.filter((p) => p.pose !== "gone").slice(0, 6);
+    expect(hit.length).toBe(6);
+    const down = () => hit.filter((p) => p.down > 0).length;
+    for (const p of hit) inside.floor(inside.people.indexOf(p), 3, 1, true, false);
+    run(60);
+    expect(down()).toBe(6);
+    // Somebody goes to another floor, and comes back after a minute.
+    later(60);
+    run(1);
+    expect(down()).toBe(6);
+    expect(hit.every((p) => p.pose !== "gone")).toBe(true);
+    // After five minutes somebody else is there for each of them.
+    later(200);
+    run(60);
+    expect(down()).toBe(0);
+    const there = hit.filter((p) => p.duty?.here && p.pose !== "gone");
+    expect(there.length).toBeGreaterThan(0);
   });
 
   it("waits for you when you stand in the way, and then squeezes past", () => {
