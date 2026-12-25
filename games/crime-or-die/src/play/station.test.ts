@@ -1,0 +1,197 @@
+/** A visit to a police station: in at the front, up the stairs, something out of the evidence, and out at the back. */
+import { describe, expect, test, vi } from "vitest";
+import { parkedIn } from "../draw/props";
+import { HANDS_OFF, STEP } from "../drive/car";
+import { type City, defaults, makeCity } from "../map/index";
+import type { Inside } from "../shops/inside";
+import type { Point } from "../shops/layout";
+import { Flow } from "../traffic/flow";
+import { PLAIN } from "./testspot";
+import { type Wish, World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000 });
+const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };
+const city: City = makeCity(settings);
+
+const put = (hero: World["hero"], s: Inside, p: Point) => {
+  [hero.x, hero.y] = s.toMap(p.a, p.b);
+};
+
+/** Before the door of the closest station that is open. */
+function start(hour = 14) {
+  const flow = new Flow(city);
+  Object.assign(flow, { cars: 0, walkers: 0, hour });
+  const world = new World(flow, 0, 0, parkedIn);
+  const [unit] = world.stations;
+  if (!unit) throw new Error("No station");
+  const run = (seconds: number, wish: Partial<Wish> = {}) => {
+    for (let t = 0; t < seconds; t += STEP) {
+      // The page keeps this clock, and it is the same on every device.
+      world.time += STEP;
+      world.step({ ...HANDS_OFF, run: false, ...wish });
+    }
+  };
+  expect(world.visitMall(unit.key)).toBe(true);
+  run(0.3);
+  /** Walks a way of the building: along its front, and inwards. */
+  const go = (da: number, db: number, seconds: number) => {
+    const [dx, dy] = [da * unit.ux - db * unit.uy, da * unit.uy + db * unit.ux];
+    run(seconds, { toward: Math.atan2(dy, dx), push: 1 });
+    return world.inside;
+  };
+  return { world, hero: world.hero, unit, run, go };
+}
+/** The closest spot before a rack in this room, on the side where you can stand. */
+function reachOf(s: Inside, name: string): Point {
+  const rack = s.room.halls?.racks?.find((r) => r.unit.title.name === name);
+  if (!rack) throw new Error(`No ${name}`);
+  const { a0, a1, b0, b1 } = rack.rect;
+  for (const p of [
+    { a: a0 - 0.6, b: (b0 + b1) / 2 },
+    { a: a1 + 0.6, b: (b0 + b1) / 2 },
+  ]) {
+    const pushed = s.push(p, 0.3);
+    if (Math.hypot(pushed.a - p.a, pushed.b - p.b) < 0.05 && s.placeAt(p) === name) return p;
+  }
+  throw new Error(`Nowhere to stand in the ${name}`);
+}
+
+describe("in a police station", () => {
+  test("you walk in at the front, and the label says which room you are in", () => {
+    const { world, unit, go } = start();
+    expect(world.inside).toBeNull();
+    const s = go(0, 1, 4);
+    expect(s?.unit.key).toBe(unit.key);
+    expect(world.whereabouts().shop).toMatchObject({ sort: "Police station", slogan: "Hall" });
+    // Also when the police want you: nobody in there does anything yet.
+    const wanted = start();
+    wanted.world.heat = 4;
+    expect(wanted.go(0, 1, 4)?.unit.key).toBe(unit.key);
+  });
+
+  test("beside the porch you are still outside", () => {
+    const { world, hero, unit, run } = start();
+    const { porch } = unit.mall?.civic?.site ?? {};
+    if (!porch) throw new Error("no porch");
+    const at = (a: number, b: number) => {
+      [hero.x, hero.y] = [unit.x + a * unit.ux - b * unit.uy, unit.y + a * unit.uy + b * unit.ux];
+      run(0.1);
+      return world.inside;
+    };
+    expect(at(porch.a0 - 1.2, porch.deep / 2)).toBeNull();
+    expect(at(porch.a1 + 1.2, porch.deep / 2)).toBeNull();
+  });
+
+  test("the stairs go up and down again", () => {
+    const { world, hero, run, go } = start();
+    const s = go(0, 1, 3);
+    const [up] = s?.room.halls?.lifts ?? [];
+    if (!s || !up) throw new Error("no stairs");
+    put(hero, s, { a: up.a - up.da * 0.7, b: up.b });
+    const above = go(up.da, 0, 7);
+    expect(above?.unit.mall).toMatchObject({ level: 1 });
+    const [down] = above?.room.halls?.lifts ?? [];
+    if (!above || !down) throw new Error("no way down");
+    run(0.2);
+    put(hero, above, { a: down.a - down.da * 0.7, b: down.b });
+    expect(go(down.da, 0, 7)?.unit.key).toBe(s.unit.key);
+    expect(world.inside?.unit.mall).toMatchObject({ level: 0 });
+  });
+
+  test("you take as much out of the armoury as you can carry, for nothing", () => {
+    const { world, hero, run, go } = start();
+    const s = go(0, 1, 3);
+    if (!s) throw new Error("not in");
+    s.people.length = 0;
+    put(hero, s, reachOf(s, "Armoury"));
+    run(0.1);
+    expect(world.offer()?.shop).toBe("Armoury");
+    const cash = world.score;
+    const names = () => world.offer()?.goods.map((g) => g.name) ?? [];
+    expect(world.buy(names().indexOf("Pistol"))).toBe(true);
+    // Whoever has the gun takes bullets, until there is no more room for them.
+    let count = 0;
+    while (count < 200 && world.buy(names().indexOf("Bullets"))) count++;
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(200);
+    expect(world.score).toBe(cash);
+    for (const g of world.offer()?.goods ?? []) expect(g.price).toBe(0);
+    put(hero, s, reachOf(s, "Evidence"));
+    run(0.1);
+    expect(world.offer()?.shop).toBe("Evidence");
+    // In the middle of the hall there is nothing to take.
+    put(hero, s, { a: s.room.door, b: 6 });
+    run(0.1);
+    expect(world.offer()).toBeNull();
+  });
+
+  test("an officer you hit falls, gets up, and goes on with their work", () => {
+    const { world, run, go } = start();
+    const s = go(0, 1, 4);
+    if (!s) throw new Error("not in");
+    const n = s.people.findIndex((p) => p.duty?.crew.who === "desk" && p.pose !== "gone");
+    const p = s.people[n];
+    if (!p) throw new Error("nobody at the desk");
+    const at = { a: p.a, b: p.b };
+    world.town.brawl(s, n, 100, { vx: 4, vy: 0, hurts: true, burns: false }, world);
+    expect(p.down).toBeGreaterThan(0);
+    run(30);
+    expect(p.down).toBe(0);
+    expect(Math.hypot(p.a - at.a, p.b - at.b)).toBeLessThan(3);
+  });
+
+  test("a bang makes visitors run, and officers only look up", () => {
+    const { run, go } = start();
+    const s = go(0, 1, 4);
+    if (!s) throw new Error("not in");
+    run(20);
+    s.panic({ a: s.room.door, b: 8 });
+    const seen = s.people.filter((p) => p.pose !== "gone" && p.duty?.here);
+    const runs = seen.filter((p) => p.rush > 0);
+    expect(runs.length).toBeGreaterThan(0);
+    for (const p of runs) expect(p.duty?.crew.works, p.duty?.crew.who).toBe(false);
+    run(45);
+    expect(s.people.filter((p) => p.rush > 0)).toEqual([]);
+  });
+
+  test("two who came at another moment see everybody at the same spot", () => {
+    const [one, two] = [start(), start()];
+    // The second one plays longer already. Only the clock of the room is the same for both.
+    two.run(7);
+    for (const { world, go } of [one, two]) {
+      world.time = 1000;
+      expect(go(0, 1, 6)).not.toBeNull();
+    }
+    expect(Math.abs(one.world.town.now - two.world.town.now)).toBeGreaterThan(5);
+    const [here, there] = [one.world.inside?.people ?? [], two.world.inside?.people ?? []];
+    expect(here.length).toBeGreaterThan(20);
+    here.forEach((p, n) => {
+      const q = there[n] as typeof p;
+      expect(Math.hypot(p.a - q.a, p.b - q.b), `${p.duty?.crew.who} ${n}`).toBeLessThan(0.05);
+    });
+  });
+
+  test("every way out leads outside, also the one upstairs", () => {
+    const { world, hero, run, go } = start();
+    const ground = go(0, 1, 3);
+    if (!ground) throw new Error("not in");
+    const [up] = ground.room.halls?.lifts ?? [];
+    for (const level of [0, 1]) {
+      if (level === 1 && up) {
+        world.inside = ground;
+        put(hero, ground, { a: up.a - up.da * 0.7, b: up.b });
+        go(up.da, 0, 7);
+      }
+      const s = world.inside ?? ground;
+      expect(s.unit.mall).toMatchObject({ level });
+      for (const e of s.room.halls?.exits ?? []) {
+        world.inside = s;
+        put(hero, s, { a: e.a - e.da * 1.2, b: e.b - e.db * 1.2 });
+        run(0.05);
+        expect(world.inside, `level ${level}`).toBe(s);
+        go(e.da, e.db, 1.6);
+        expect(world.inside, `out at ${e.a.toFixed(0)}, ${e.b.toFixed(0)} of ${level}`).toBeNull();
+      }
+    }
+  });
+});

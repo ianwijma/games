@@ -6,8 +6,10 @@
 import type { System } from "../map/index";
 import { bankDoor } from "../shops/bank";
 import { VENDORS } from "../shops/carts";
+import { civicDoor } from "../shops/civic";
 import { SHOP_KINDS } from "../shops/kinds";
 import { GROUPS, sortOf } from "../shops/sorts";
+import type { Unit } from "../shops/units";
 import type { Dealer } from "./dealers";
 import type { World } from "./world";
 
@@ -74,17 +76,21 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
  * All places but the friends, what you visit most at the top. Which hotels are the closest changes while they walk.
  */
 export function placesOf(
-  world: Pick<World, "malls" | "hotels" | "banks"> & { hero: { x: number; y: number } },
+  world: Pick<World, "malls" | "hotels" | "banks" | "stations"> & {
+    hero: { x: number; y: number };
+  },
 ): PlaceGroup[] {
   const [guns, ...shops] = SHOPS as [PlaceGroup, ...PlaceGroup[]];
   const list = (name: string, places: Place[]): PlaceGroup => ({ name, places });
   const { malls, hotels, hero } = world;
-  const banks = world.banks.slice(0, MOST_BANKS).map((u) => {
-    const [x, y] = bankDoor(u);
+  /** One of these, with how far its front door is. */
+  const by = (door: (u: Unit) => [number, number]) => (u: Unit) => {
+    const [x, y] = door(u);
     return { id: u.key, name: u.title.name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
-  });
+  };
   return [
-    list("Closest banks", banks),
+    list("Closest banks", world.banks.slice(0, MOST_BANKS).map(by(bankDoor))),
+    list("Police stations", world.stations.map(by(civicDoor))),
     list(
       "Malls",
       malls.map((u) => ({ id: u.key, name: u.title.name, sort: floors(u.mall?.levels) })),

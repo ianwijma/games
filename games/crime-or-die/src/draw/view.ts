@@ -836,7 +836,7 @@ export class CityView {
     else if (this.peeked) {
       const passed = Math.min(0.1, Math.max(0, this.moment - this.peekedAt));
       this.peekedAt = this.moment;
-      this.peeked.inside?.step(passed, null);
+      this.peeked.inside?.step(passed, null, this.moment, this.sky.hour);
       this.enter(this.peeked, passed);
     }
     this.resize();
