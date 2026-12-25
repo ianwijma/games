@@ -108,6 +108,28 @@ export function placesOf(room: Room): Place[] {
   known.set(room, all);
   return all;
 }
+/** At these somebody works, and how far behind the edge of their table they stand: see `casinoFloor`. */
+const DEALT: Partial<Record<ThingName, number>> = {
+  ...{ blackjack: 0.35, roulette: 0.35, baccarat: 0.35, craps: 0.35, sicbo: 0.35, poker: -0.05 },
+};
+const dealt = new WeakMap<Room, { place: Place; a: number; b: number }[]>();
+/** Where the dealer of every table stands. */
+export function dealersOf(room: Room): { place: Place; a: number; b: number }[] {
+  const old = dealt.get(room);
+  if (old) return old;
+  const all = placesOf(room).flatMap((place) => {
+    const { thing } = place;
+    const more = DEALT[thing.thing];
+    if (more === undefined) return [];
+    const [da, db] = TURNS[thing.turn];
+    const [a, b] = [(thing.a0 + thing.a1) / 2, (thing.b0 + thing.b1) / 2];
+    const deep = thing.turn % 2 === 0 ? thing.b1 - thing.b0 : thing.a1 - thing.a0;
+    const off = deep / 2 + more;
+    return [{ place, a: a - off * db, b: b + off * da }];
+  });
+  dealt.set(room, all);
+  return all;
+}
 /** Metres beside a stool that somebody stands who gets up: away from what they looked at. */
 const OFF = 0.62;
 export const besideStool = (s: Stand) => ({ a: s.a - s.da * OFF, b: s.b - s.db * OFF });

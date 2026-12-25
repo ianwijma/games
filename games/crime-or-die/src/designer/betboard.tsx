@@ -3,7 +3,7 @@
  * the tin crooks. The rules are in `casino/board.ts`, and what comes out is shown by `betshow.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
-import { AGAIN, type BoardView, FIELD, GO, mostOn, type Stake, UNDO } from "../casino/board";
+import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
 import { AGAINST, type BoardName, boardOf, NUMBERS, ONCE, WITH } from "../casino/boards";
 import { Before, Mark, resultText, Show } from "./betshow";
 import { Clock } from "./blackjack";
@@ -78,7 +78,11 @@ export function BetBoard({
     const real = [...chips].reverse().find((c) => c <= chip && c <= fits);
     if (real !== undefined) bet(FIELD + field, real);
   };
+  /** Nobody looks: one more chip on what came out already, the biggest that they have and that fits. */
+  const [lateField, lateMost] = table.late ?? [0, 0];
+  const late = table.late && [...chips].reverse().find((c) => c <= lateMost && c <= cash);
   const go = () => {
+    if (late) bet(LATE, late);
     if (!open) return;
     if (repeats) bet(AGAIN, again);
     if (sum > 0 || repeats) bet(GO, 0);
@@ -163,11 +167,15 @@ export function BetBoard({
           <button
             type="button"
             className="cod-casino-go"
-            disabled={!open || (sum === 0 && !repeats)}
+            disabled={!late && (!open || (sum === 0 && !repeats))}
             onClick={go}
           >
-            {repeats ? `Again ${dollars(again)}` : goes}
-            {keys && open && (sum > 0 || repeats) && <kbd>Space</kbd>}
+            {late
+              ? `Slip ${dollars(late)} on ${board.fields[lateField]?.label.split(",")[0]}`
+              : repeats
+                ? `Again ${dollars(again)}`
+                : goes}
+            {keys && (late || (open && (sum > 0 || repeats))) && <kbd>Space</kbd>}
           </button>
         </div>
       )}

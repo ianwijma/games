@@ -62,6 +62,11 @@ export const onMapOf = (
   a: number,
   b: number,
 ): [number, number] => [u.x + a * u.ux - b * u.uy, u.y + a * u.uy + b * u.ux];
+/** And back again. */
+export const inUnit = (u: Pick<Unit, "x" | "y" | "ux" | "uy">, x: number, y: number) => {
+  const [dx, dy] = [x - u.x, y - u.y];
+  return { a: dx * u.ux + dy * u.uy, b: dy * u.ux - dx * u.uy };
+};
 
 /** How many of the places for a shop have one that is open. */
 const OPEN = 0.88;

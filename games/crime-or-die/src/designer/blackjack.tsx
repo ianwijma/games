@@ -75,6 +75,10 @@ export function Blackjack({
     return true;
   });
 
+  /** A friend behind the dealer coughed, so here it lies open. The dealer does not know that. */
+  const [spy, told] = (phase === "turn" && table.hint) || [null, -1];
+  const shown = dealer.map((c) => (c < 0 && spy !== null ? told : c));
+  const cougher = mates.find((m) => m.id === spy)?.name ?? "Somebody";
   const others = hands.filter((h) => h.seat !== seat);
   const waits = phase === "turn" && plays && own?.done && hands.some((h) => h.bet > 0 && !h.done);
   const says =
@@ -98,7 +102,7 @@ export function Blackjack({
   return (
     <div className="cod-blackjack">
       <div className="cod-felt">
-        <Hand label="Dealer" cards={dealer} />
+        <Hand label={spy === null ? "Dealer" : `Dealer, says ${cougher}`} cards={shown} />
         {others.length > 0 && (
           <ul className="cod-mates">
             {others.map((h) => (

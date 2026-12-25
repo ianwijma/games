@@ -2,6 +2,7 @@
  * Somebody and the shops they go into: which one they are in, what they can buy there, the floors of a mall
  * and the rooms of a hotel. Also the food carts outside. How they walk is in `world.ts`. No screen.
  */
+import type { Watched } from "../casino/eyes";
 import { letsIn, levelOf } from "../casino/house";
 import { besideStool, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
@@ -52,6 +53,8 @@ const DROWSY = 0.8;
 const CARE = 1.1;
 /** How close to a stool to sit down, and seconds without any word from the machine before they get up again. */
 const [STOOL, NOBODY] = [1.25, 3];
+/** Metres per second with which somebody is thrown out of a casino, and for how many seconds they are told why. */
+const [FLUNG, TOLD_WHY] = [7.5, 6];
 const PATCHED: Goods = { name: "Patched up", price: PATCH_PRICE, does: "patch" };
 /** The building of a floor, without the number of the floor. */
 const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
@@ -472,20 +475,26 @@ export abstract class Indoors {
   private refused = Number.NEGATIVE_INFINITY;
   /** This door stays shut for them. Whoever is in there already can always get out. */
   protected refuses(shop: Inside): boolean {
-    if (this.heat <= 0 || shop === this.inside) return false;
+    if (shop === this.inside) return false;
+    if (this.town.barred(this.self).includes(shop.id)) {
+      this.turnsAway("cheat");
+      return true;
+    }
+    if (this.heat <= 0) return false;
     // A casino looks the other way for a while, and a back room for ever.
     const level = levelOf(shop.unit);
     const minds = shop.unit.mall?.bank || (level !== null && !letsIn(level, this.heat));
     if (minds) this.turnsAway();
     return Boolean(minds);
   }
-  /** They are not coming in here now, because of the police. */
-  protected turnsAway() {
-    this.refused = this.town.now;
+  private because: "heat" | "cheat" = "heat";
+  /** They are not coming in here now, because of the police, or of what they did in there. */
+  protected turnsAway(why: "heat" | "cheat" = "heat") {
+    [this.refused, this.because] = [this.town.now, why];
   }
-  /** They were just told that they are not coming in. */
-  get unwanted(): boolean {
-    return this.town.now - this.refused < REFUSED;
+  /** They were just told that they are not coming in, and why. */
+  get unwanted(): "heat" | "cheat" | null {
+    return this.town.now - this.refused < REFUSED ? this.because : null;
   }
 
   /** What they can hand to the teller they stand at. Null: there is none here, or not now. */
@@ -575,6 +584,42 @@ export abstract class Indoors {
     this.seat = null;
     this.town.standUp(this.self);
   }
+  /** What they see of who works in here, and of a hidden card when they stand behind the dealer. */
+  get watched(): Watched | null {
+    return this.inside ? this.town.watched(this.self) : null;
+  }
+  /** They cough, so the table knows which card is hidden. */
+  cough(): boolean {
+    const { watched } = this;
+    if (!watched || (watched.card ?? -1) < 0 || watched.told) return false;
+    this.town.cough(this.self);
+    this.town.flash("shout", this.hero.x, this.hero.y);
+    return true;
+  }
+  /** When they were thrown out last. */
+  private flung = Number.NEGATIVE_INFINITY;
+  /** They were just thrown out for cheating. */
+  get evicted(): boolean {
+    return this.town.now - this.flung < TOLD_WHY;
+  }
+  /** Whoever cheated too much lands on the street, before the door they came in through. And until then they are stared at. */
+  protected keepsOut() {
+    const { inside } = this;
+    if (!inside) return;
+    if (this.town.barred(this.self).includes(inside.id)) {
+      const { unit } = inside;
+      this.leaveTable();
+      const [x, y] = onMapOf(unit, inside.room.door, -1.2);
+      this.send({ x, y, dx: unit.uy, dy: -unit.ux });
+      this.flung = this.town.now;
+      this.flies(unit.uy * FLUNG, -unit.ux * FLUNG);
+      return;
+    }
+    const { nerves = 0, blind = false } = this.watched ?? {};
+    inside.stares(blind ? 0 : nerves, inside.toRoom(this.hero.x, this.hero.y));
+  }
+  /** Somebody throws them this way. */
+  protected abstract flies(vx: number, vy: number): void;
   /** Friends who play get their stool for themselves, on every page. */
   private makesRoom() {
     const { inside } = this;

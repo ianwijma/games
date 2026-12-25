@@ -25,6 +25,7 @@ import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { ActionWheel } from "./actionwheel";
 import { Casino } from "./casino";
+import { CasinoEyes, type CasinoSeen, minded } from "./casinoeyes";
 import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
@@ -103,8 +104,10 @@ interface Seen {
   goods: readonly Offered[];
   /** The sign of the stop they stand at. */
   board: Board | null;
-  /** A door was just kept shut for them. */
-  unwanted: boolean;
+  /** A door was just kept shut for them, and why. */
+  unwanted: "heat" | "cheat" | null;
+  /** In a casino: what they see of who works there, whether they play, and whether they were just thrown out. */
+  casino: CasinoSeen;
   law: LawSeen;
   /** The tram or train they are in, and where it stops next. */
   ride: { title: string; next: string; stops: { name: string; seconds: number }[] } | null;
@@ -349,6 +352,7 @@ export function Play({
         goods: offered(world.offer()?.goods ?? [], world.buyer),
         board: world.board(),
         unwanted: world.unwanted,
+        casino: { watched: world.watched, plays: world.seat !== null, evicted: world.evicted },
         law: lawOf(world),
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
@@ -639,7 +643,7 @@ export function Play({
           goOutside={() => world?.discharge()}
         />
       )}
-      {seen?.sign && !speaks(seen.law) && (
+      {seen?.sign && !speaks(seen.law) && !minded(seen.casino) && (
         // Another place is another label, so it comes up again.
         <p
           className={seen.sign.small ? "cod-play-enter cod-play-room" : "cod-play-enter"}
@@ -653,10 +657,17 @@ export function Play({
       )}
       {seen?.unwanted && (
         <p className="cod-play-refused" role="alert">
-          <strong>You have heat. You are not coming in.</strong>
-          <span>Lose the police first</span>
+          <strong>
+            {seen.unwanted === "heat"
+              ? "You have heat. You are not coming in."
+              : "They know your face. You are not coming in."}
+          </strong>
+          <span>
+            {seen.unwanted === "heat" ? "Lose the police first" : "Wear something else, or wait"}
+          </span>
         </p>
       )}
+      {seen && !seen.unwanted && !speaks(seen.law) && <CasinoEyes {...seen.casino} />}
       {seen?.found && (
         <p className="cod-play-found" key={`found ${seen.found.times}`} role="status">
           + {FOUND[seen.found.what]}
