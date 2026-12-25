@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type BoardView, FIELD, GO } from "../casino/board";
 import { BOARDS, NUMBERS } from "../casino/boards";
 import { HIDDEN } from "../casino/cards";
-import { FREE, levelOf } from "../casino/house";
+import { levelOf } from "../casino/house";
 import { IN, type PokerView, STAY } from "../casino/poker";
 import { type Place, placesOf } from "../casino/seats";
 import { PULL, type SlotsView, TURNS } from "../casino/slots";
@@ -67,7 +67,7 @@ describe("sitting down", () => {
     expect(wanted(actionsOf(a.me))?.label).toBe("Play: slot machine");
     wanted(actionsOf(a.me))?.act();
     room.run(0.5);
-    expect(slots(a)).toMatchObject({ game: "slots", round: 0, sum: 0, purse: 1000 });
+    expect(slots(a)).toMatchObject({ game: "slots", round: 0, sum: 0, safe: 1000 });
     expect(b.others[0]?.state).toBe("plays");
     // The friend comes to the same machine.
     stands(b, 0);
@@ -103,7 +103,7 @@ describe("playing", () => {
   test("the owner's device draws, and every dollar is somewhere", () => {
     a.me.play();
     room.run(0.6);
-    const all = visitor(a).money + house().purse;
+    const all = visitor(a).money + house().won;
     for (let k = 1; k <= 12; k++) {
       const before = a.me.score;
       expect(a.me.bet(PULL, 5)).toBe(true);
@@ -116,7 +116,7 @@ describe("playing", () => {
       room.run(TURNS + 0.4);
       expect(a.me.score).toBe(before - 5 + won);
       expect(visitor(a).money).toBe(a.me.score);
-      expect(visitor(a).money + house().purse).toBe(all);
+      expect(visitor(a).money + house().won).toBe(all);
     }
     expect(slots(a).sum).toBe(a.me.score - 250);
   });
@@ -154,18 +154,12 @@ describe("playing", () => {
     expect(a.me.score).toBe(before + won);
   });
 
-  test("after a reload of the owner the purse is as empty as it was, and nobody sits there", () => {
+  test("after a reload of the owner nobody sits there any more", () => {
     b.me.play();
     room.run(0.6);
     expect(room.live.town.casinos.has(visitor(b))).toBe(true);
-    house().gives(600);
-    const kept = room.save();
-    expect(kept.purses).toEqual([[HALL.key, 400]]);
-    room.reload(kept);
-    room.run(2);
-    expect(house().purse).toBeGreaterThanOrEqual(400);
-    expect(house().purse).toBeLessThan(420);
-    room.run(3);
+    room.reload(room.save());
+    room.run(5);
     // Their page still thought that they sat there.
     expect(b.me.seat).toBeNull();
     expect(room.live.town.casinos.has(visitor(b))).toBe(false);
@@ -175,8 +169,6 @@ describe("playing", () => {
 describe("one table for two", () => {
   /** At a table where everybody bets on the same ball. */
   const both = () => {
-    // With a quota, so the purse does not fill up again by itself.
-    room.live.town.casinos.stakes = { ...FREE, free: false };
     const place = placesOf(shop.room).findIndex((p) => p.thing.thing === "roulette");
     stands(a, place, 0);
     stands(b, place, 2);
@@ -200,7 +192,7 @@ describe("one table for two", () => {
     ]);
     // Not before the last bet.
     expect([board(a).result, board(b).result]).toEqual([[], []]);
-    const all = visitor(a).money + visitor(b).money + house().purse + 85;
+    const all = visitor(a).money + visitor(b).money + house().won + 85;
     a.me.bet(GO, 0);
     b.me.bet(GO, 0);
     room.run(0.6);
@@ -213,7 +205,7 @@ describe("one table for two", () => {
     expect(a.me.score).toBe(before);
     room.run(BOARDS.roulette.shows + 1);
     expect(board(a).phase).toBe("paid");
-    expect(visitor(a).money + visitor(b).money + house().purse).toBe(all);
+    expect(visitor(a).money + visitor(b).money + house().won).toBe(all);
     expect(a.me.score).toBe(visitor(a).money);
   });
 
@@ -233,7 +225,6 @@ describe("one table for two", () => {
 
 test("fast poker: a friend's cards are never on your page before the end, and no dollar is lost", () => {
   const { casinos } = room.live.town;
-  casinos.stakes = { ...FREE, free: false };
   const unit = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))
     .find((u) => levelOf(u) === 0 && placesOf(roomOf(u)).some((p) => p.game === "poker")) as Unit;
@@ -248,7 +239,7 @@ test("fast poker: a friend's cards are never on your page before the end, and no
   sits(a, 0);
   sits(b, 1);
   const table = (p: Page) => casinos.view(visitor(p)) as PokerView;
-  const all = () => visitor(a).money + visitor(b).money + casinos.houseOf(unit, 0).purse;
+  const all = () => visitor(a).money + visitor(b).money + casinos.houseOf(unit, 0).won;
   const begin = all();
   let hands = 0;
   for (let k = 0; k < 4000 && hands < 6; k++) {
@@ -272,7 +263,7 @@ test("fast poker: a friend's cards are never on your page before the end, and no
   expect(table(a).seats.filter((s) => s.guest)).toHaveLength(2);
 });
 
-test("with heat 2 a slot hall keeps its door shut, and a back room does not", () => {
+test("a casino lets everybody in, however much the police want them (row 408)", () => {
   const [x, y] = onMapOf(HALL, shop.room.door, -1);
   const walks = (heat: number) => {
     visitor(a).law.heat = heat;
@@ -284,7 +275,6 @@ test("with heat 2 a slot hall keeps its door shut, and a back room does not", ()
     a.wish = {};
     return a.me.inside !== null;
   };
-  expect(walks(2)).toBe(false);
-  expect(a.me.unwanted).toBe("heat");
-  expect(walks(1)).toBe(true);
+  for (const heat of [0, 2, 5]) expect(walks(heat), `heat ${heat}`).toBe(true);
+  expect(a.me.unwanted).toBeNull();
 });

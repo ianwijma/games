@@ -12,8 +12,6 @@ export interface Paid {
 }
 /** What a page shows of any game. */
 export interface View {
-  /** Dollars in the purse of the house. */
-  purse: number;
   /** Won minus lost since they sat down. */
   sum: number;
   /** Who else sits at it, and on which stool. */

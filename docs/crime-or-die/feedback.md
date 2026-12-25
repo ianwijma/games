@@ -210,7 +210,7 @@ All of this is about playing with a keyboard and a mouse.
 | 144 | done  | A car park before a big shop lies well over the road: its bays go on over the pavement and the street                                                                                       |
 | 145 | done  | A game mode "Free roam", picked in the lobby where you start the game: no days and no quota, just make a mess of the town. The other mode is the one with the days and the quota            |
 | 146 | done  | Go into banks, hospitals, police stations and buildings like that. First in-depth research into how they are laid out, in real life and in GTA. You can go into all three now               |
-| 147 | open  | Safehouses: leave them for now, the owner has ideas of their own. You can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several       |
+| 147 | open  | Safehouses: you can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several. The ideas of the owner came later: see 219                 |
 | 148 | done  | More chop shops, all over the city. A safehouse is only one of the places where you sell cars and trucks                                                                                    |
 | 149 | done  | You bring your cash into the bank yourself, to a teller. With heat (a wanted level) you cannot go in: at the door they say that you have heat, and are not allowed inside                   |
 | 150 | done  | Making a new world, going on with one and importing one is a screen of its own before the lobby. All of that belongs in the lobby, in its World part. A core change, so for every game      |
@@ -296,3 +296,12 @@ P28 to P46 of the playtest thread.
 | 216 | done  | P47. Driving through buildings with no inside, such as houses and offices, does not make much sense. Off for now, for explosions too                                                                                           |
 | 217 | done  | P48. Driving through a solid wall does the same damage as a crash against it did before, with every vehicle. You only break the wall, and your car burns soon. Glass is a different story                                      |
 | 218 | done  | P49. Driving into buildings has to be a setting                                                                                                                                                                                |
+
+## 2026-12-26, the safehouse and the missions
+
+Said while answering questions about Quota. The owner calls a safehouse a warehouse.
+
+| #   | State | Feedback                                                                                                                                                                                                       |
+| --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 219 | open  | The inside of the safehouse: shops where you can buy things, a mission control with how the day before went, and a spot everybody has to walk to to begin the next day. The owner can begin without the others |
+| 220 | open  | Missions begin at a place: in the safehouse, or with people you run into in the city who need them done. Not on the phone                                                                                      |
