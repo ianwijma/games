@@ -312,8 +312,9 @@ export type Effect =
   | "clothes"
   | "shoes"
   | "repair"
-  // Another colour for the car they drove last, so the police do not know it any more.
+  // Another colour for the car they drove last, so the police do not know it any more. Or only other number plates.
   | "paint"
+  | "plates"
   | "bag"
   | "coffee"
   | "room"

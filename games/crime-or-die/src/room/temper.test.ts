@@ -191,7 +191,7 @@ describe("after a punch", () => {
     expect(far(w)).toBeGreaterThan(3);
   });
 
-  test("nobody goes on hitting who lies there, or sits in a car", () => {
+  test("nobody goes on hitting who lies there", () => {
     const w = bystander(sort("walker", "fights", "bat"));
     punch();
     room.run(0.8);
