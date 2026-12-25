@@ -82,6 +82,37 @@ describe("a boat with two in it", () => {
     expect(inTown(0).car).not.toBeNull();
   });
 
+  test("who jumps out at full speed leaves a boat that glides on, on every page", () => {
+    const { ground } = at(0).town;
+    const own = at(0).hero.car;
+    if (!own) throw new Error("no boat");
+    // Out at sea, where nothing stops it.
+    const free = (x: number, y: number) => {
+      for (let a = -60; a <= 60; a += 12) {
+        for (let b = -60; b <= 60; b += 12) if (!ground.wet(x + a, y + b)) return false;
+      }
+      return true;
+    };
+    let [x, y] = [own.x, own.y];
+    search: for (let far = 60; far < 4000; far += 60) {
+      for (let k = 0; k < 24; k++) {
+        const way = (k / 24) * Math.PI * 2;
+        [x, y] = [own.x + Math.cos(way) * far, own.y + Math.sin(way) * far];
+        if (free(x, y)) break search;
+      }
+    }
+    Object.assign(own, { x, y });
+    room.run(0.3);
+    (pages[0] as Page).wish = { gas: 1 };
+    room.run(2);
+    expect(speedOf(own)).toBeGreaterThan(5);
+    expect(at(0).leave()).toBe(true);
+    const from = { x: own.x, y: own.y };
+    room.run(1);
+    expect(Math.hypot(own.x - from.x, own.y - from.y)).toBeGreaterThan(3);
+    expect(at(0).hero.swims).toBe(true);
+  });
+
   test("the one at the wheel jumps out and swims, and the other one can take the wheel", () => {
     at(1).use();
     room.run(0.6);

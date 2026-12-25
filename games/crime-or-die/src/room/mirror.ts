@@ -219,10 +219,16 @@ interface Followed {
 }
 /** A crane that another player works, at the moments that were heard. */
 type CraneTrack = Track<Sample & NearCrane>;
-/** Whoever drives a car that is not the player's. */
+/**
+ * Whoever drives a car that is not the player's. What stands round them only their own page knows, so here that is nothing.
+ * A boat that somebody just jumped out of asks for it.
+ */
 const STRANGER: Guest = {
   hero: { x: 0, y: 0 } as Hero,
-  near: { doors: [] } as never,
+  near: {
+    ...{ doors: [], houses: [], walls: [], kerbs: [], carts: [], panels: [], rails: [] },
+    wallsAt: () => [],
+  } as never,
   away: false,
   shake: 0,
   focus: () => ({ x: Number.POSITIVE_INFINITY, y: 0 }),
