@@ -269,7 +269,8 @@ export class People {
     blocks.sort((a, b) => a.island - b.island || a.block - b.block);
     this.near = blocks;
     this.walkers = this.walkers.filter((w) => {
-      if (within(area, w.x, w.y, 12)) return true;
+      // An officer at a closed bridge stands there before anybody sees it.
+      if (w.duty || within(area, w.x, w.y, 12)) return true;
       this.drop(w);
       return false;
     });
@@ -595,6 +596,8 @@ export class People {
         w.v = 0;
         return;
       case "fight":
+        // An officer who aims: that is up to the police.
+        if (w.duty) return;
         return this.fight(w);
       case "dodge":
       case "flee":
@@ -1021,7 +1024,7 @@ export class People {
       if (car.v < 5) continue;
       for (const w of this.walkers) {
         if (w.state === "fly" || w.state === "lie" || w.state === "dodge") continue;
-        if (w.state === "work") continue;
+        if (w.state === "work" || w.duty) continue;
         const [dx, dy] = [w.x - o.x, w.y - o.y];
         const ahead = dx * car.dx + dy * car.dy;
         if (ahead < 0 || ahead > car.v * 1.1 + 3) continue;

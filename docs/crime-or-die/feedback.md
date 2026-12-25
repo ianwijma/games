@@ -229,3 +229,4 @@ All of this is about playing with a keyboard and a mouse.
 | 163 | done  | A hospital has to look like a full one, with everything in it: an operating room and all the rest. And people who work there have to be busy with their work. All of them are open now      |
 | 164 | done  | A police station is open everywhere already, with its full interior, and police in it who do police work. For now they do nothing back to you                                               |
 | 165 | done  | First in-depth research into both, before anything is built: how a hospital and a police station are laid out, and everything that is in them                                               |
+| 166 | done  | The police must not be very accurate when they shoot, or it soon becomes impossible                                                                                                         |

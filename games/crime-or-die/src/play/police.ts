@@ -7,16 +7,19 @@ import { inBox, speedOf } from "../drive/car";
 import { hash, unit } from "../map/index";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
+import { Blocks } from "./blocks";
 import {
   AGAIN_IS_WORSE,
   ALL_ROUND,
   ARM,
   CALL,
+  CREEPS,
   CRIMES,
   type Crime,
   FORCES,
   type Force,
   FROM_CAR,
+  forHeat,
   HOLD,
   KNOWN,
   MOST_HEAT,
@@ -27,6 +30,7 @@ import {
   SLIPS,
   type Strength,
   UNSEEN,
+  WAR,
   WINDOW,
   WORN,
 } from "./law";
@@ -43,7 +47,7 @@ interface Crumb extends Spot {
 export interface File {
   readonly who: Guest;
   heat: number;
-  /** What else they did at heat 1. */
+  /** What else they did that is as bad as the heat they have. */
   more: number;
   seen: boolean;
   /** Seconds that nobody saw them. */
@@ -58,6 +62,12 @@ export interface File {
   car: Loose | null;
   /** When the next patrol car can leave for them. */
   next: number;
+  /** When spikes can lie on their way again, when they can be rammed again, and who is about to do that. */
+  strip: number;
+  ram: number;
+  rammer: Patrol | null;
+  /** Who aims at them, on foot or out of a car, and until when that counts. */
+  guns: Map<Walker | Loose, number>;
   /** When they did each thing last, and until when nobody calls for them again. */
   did: Map<Crime, number>;
   quiet: number;
@@ -92,6 +102,8 @@ const [HURRY, CLOSEST] = [14, 4];
 const [JOINS, HEARS] = [130, 220];
 /** Two calls about spots this close to each other are one. */
 const SAME = 70;
+/** Seconds from heat 3 to the first spikes on somebody's way, and that somebody who aimed still has their turn. */
+const [FIRST_STRIP, TURN] = [8, 0.5];
 /** Metres from one piece of a trail to the next, and how many are kept. */
 const [PIECE, PIECES] = [2.5, 70];
 /** Whoever goes this many metres below the street cannot be seen from there. */
@@ -105,6 +117,8 @@ const NOT_THEM = new Set(["cane", "statue"]);
 export class Police {
   strength: Strength = "off";
   readonly units: Patrol[] = [];
+  /** Closed bridges and spikes on the road. */
+  readonly blocks = new Blocks(this);
   private readonly files = new Map<Guest, File>();
   private readonly calls: Call[] = [];
   private readonly jobs: Job[] = [];
@@ -131,7 +145,8 @@ export class Police {
       const { x, y, h } = who.hero;
       const calm = { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 };
       const trail = { crumbs: [], made: 0, last: { x, y, h, vx: 0, vy: 0 }, car: null };
-      own = { who, ...calm, ...trail, next: 0, quiet: 0, did: new Map() };
+      const war = { strip: 0, ram: 0, rammer: null, guns: new Map() };
+      own = { who, ...calm, ...trail, ...war, next: 0, quiet: 0, did: new Map() };
       this.files.set(who, own);
     }
     return own;
@@ -164,17 +179,59 @@ export class Police {
     const { force } = this;
     if (!force || who.police || who.law?.cuffs) return;
     const file = this.fileOf(who);
-    if (file.heat === 0) Object.assign(file, { more: 0, next: this.now + force.wait, crumbs: [] });
-    else if (heat <= file.heat) file.more++;
-    const worse = file.heat === 1 && file.more >= AGAIN_IS_WORSE ? 2 : 0;
-    file.heat = Math.min(MOST_HEAT, Math.max(file.heat, heat, worse));
+    const before = file.heat;
+    if (before === 0) Object.assign(file, { more: 0, next: this.now + force.wait, crumbs: [] });
+    // Somebody they want for shooting does not get worse by taking a car.
+    else if (heat === before) file.more++;
+    const worse = file.more >= AGAIN_IS_WORSE ? before + 1 : 0;
+    file.heat = Math.min(MOST_HEAT, Math.max(before, heat, worse));
+    if (file.heat > before) file.more = 0;
+    if (file.heat >= WAR && before < WAR) file.strip = this.now + FIRST_STRIP;
     this.spots(file);
   }
-  /** Somebody hits an officer, shoots at their car or rams it. Nobody has to see that. */
-  provoked(by: Guest | null) {
+  /** Somebody hits an officer, shoots at their car or rams it. Nobody has to see that. `car`: which one it was. */
+  provoked(by: Guest | null, car: Loose | null = null) {
     if (!by || by.police) return;
+    const unit = car && this.unitOf(car);
+    if (unit) unit.foe = by;
     const file = this.fileOf(by);
     if (file.heat < 2) this.accuse(by, 2);
+  }
+  /** Somebody they want wrecked one of their cars, or put an officer in the hospital. From here on they shoot (row 57). */
+  enraged(by: Guest | null) {
+    if (!by || by.police) return;
+    const { heat } = this.fileOf(by);
+    this.accuse(by, heat >= 2 ? WAR : 2);
+  }
+  /**
+   * One of them shoots at somebody who plays, or at the car they sit in. `shaky`: which part of the usual chance they have.
+   * `own`: the car it comes out of.
+   */
+  fires(from: Spot & { h: number }, who: Guest, shaky: number, own: Loose | null) {
+    this.town.shootsAt(from, who, (this.force?.aims ?? 0) * shaky, own);
+  }
+  /**
+   * Whether this officer, or whoever sits in this car, can shoot at them now. Only a few do at the same time (row 325), and
+   * whoever began goes on until they have to run again.
+   */
+  gunsOn({ guns }: File, from: Walker | Loose): boolean {
+    for (const [who, until] of guns) if (until < this.now) guns.delete(who);
+    if (!guns.has(from) && guns.size >= (this.force?.guns ?? 0)) return false;
+    guns.set(from, this.now + TURN);
+    return true;
+  }
+  /** Whether this car drives into theirs now. One of them at a time, and then they leave them alone for a moment. */
+  rams(file: File, unit: Patrol): boolean {
+    if (file.heat < WAR || this.now < file.ram) return false;
+    const other = file.rammer;
+    if (other !== unit && other?.file === file && !other.gone && other.car) {
+      if (between(other.car, file.who.hero) < between(unit.spot, file.who.hero) + 4) return false;
+    }
+    file.rammer = unit;
+    return true;
+  }
+  rammed(file: File) {
+    [file.ram, file.rammer] = [this.now + (this.force?.rams ?? 0), null];
   }
   /** One step more, for who picks up what somebody the police want had on them (rows 119 and 143). */
   handed(to: Guest) {
@@ -362,6 +419,7 @@ export class Police {
     for (const who of guests) this.holds(this.fileOf(who));
     this.follows();
     this.sends(force);
+    this.blocks.tick([...this.files.values()], force);
     for (const u of [...this.units]) {
       u.tick();
       if (u.gone) this.units.splice(this.units.indexOf(u), 1);
@@ -374,6 +432,7 @@ export class Police {
   /** Nobody is wanted any more, and whoever is on the street goes home. */
   private rest() {
     if (this.files.size === 0 && this.units.length === 0) return;
+    this.blocks.rest();
     for (const u of this.units) {
       for (const who of u.prisoners.splice(0)) who.freed?.();
       u.leaveCar();
@@ -416,7 +475,7 @@ export class Police {
     if (file.hidden < UNSEEN) return;
     if (!file.circle) {
       const { x, y, vx, vy } = file.last;
-      const r = (this.force as Force).circle[Math.min(1, file.heat - 1)] as number;
+      const r = forHeat((this.force as Force).circle, file.heat);
       file.circle = { x: x + vx, y: y + vy, r };
     }
     // On a train nothing changes. Where they come out of the ground it counts again.
@@ -444,7 +503,7 @@ export class Police {
   private holds(file: File) {
     const { who, heat } = file;
     const { hero } = who;
-    if (heat === 0 || who.away || who.gone || who.law?.cuffs) {
+    if (heat === 0 || who.away || who.gone || who.helpless || who.law?.cuffs) {
       file.grip = 0;
       return;
     }
@@ -453,7 +512,7 @@ export class Police {
     const officers = this.units.flatMap((u) => u.onStreet).filter(level);
     if (car) {
       const by = officers.some((w) => inBox(car, w.x, w.y, WINDOW));
-      file.grip += by && speedOf(car) < 1 ? TICK / HOLD.sits : -TICK;
+      file.grip += by && speedOf(car) < CREEPS ? TICK / HOLD.sits : -TICK;
     } else {
       const by = !hero.swims && officers.some((w) => between(w, hero) < ARM);
       const long = hero.down > 0 ? HOLD.lies : HOLD.stands / (hero.v > RUNS ? SLIPS : 1);
@@ -497,16 +556,17 @@ export class Police {
     const wanted = [...this.files.values()]
       .filter((f) => f.heat > 0)
       .sort((a, b) => b.heat - a.heat);
+    // Those at a closed bridge or with a spike strip come on top.
+    const busy = () => units.filter((u) => !u.post).length;
     for (const file of wanted) {
-      const own = units.filter((u) => u.file === file).length;
-      const want = force.cars[Math.min(1, file.heat - 1)] as number;
-      if (own >= want) continue;
+      const own = units.filter((u) => u.file === file && !u.post).length;
+      if (own >= forHeat(force.cars, file.heat)) continue;
       const close = this.joins(file.last, JOINS);
       if (close) {
         close.chase(file);
         continue;
       }
-      if (now < file.next || units.length >= force.most) continue;
+      if (now < file.next || busy() >= force.most) continue;
       file.next = now + NEXT;
       this.dispatch(file.last)?.chase(file);
     }
@@ -514,7 +574,7 @@ export class Police {
       if (now < job.next) continue;
       job.next = now + NEXT;
       const { place } = job;
-      const more = () => (units.length < force.most ? this.dispatch(place) : null);
+      const more = () => (busy() < force.most ? this.dispatch(place) : null);
       const unit = this.joins(place, HEARS) ?? more();
       if (!unit) continue;
       unit.look(place);

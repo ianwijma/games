@@ -16,7 +16,7 @@ import { drawBlast, FIRE, flames } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
-import { drawSiren } from "./law";
+import { drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -78,6 +78,7 @@ function vehicle(
   } else drawVehicle(s.at(c.x, c.y, dx, dy, h), c.vehicle, dress);
   if (mine && (!heft || upOf(heft) > 0.6)) life.beams(c.x, c.y, dx, dy, c.long, c.braking, h);
   if (law) drawSiren(life, c, clock);
+  if (c.flat) drawRims(s, c, clock);
   if (c.damage < 60) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;
@@ -348,6 +349,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   }
   drawFinds(life, flow, world, clock);
   drawPools(life, flow, world, clock);
+  for (const o of world.town.strips) drawStrip(life, o, clock);
   drawShells(life, flow, world, clock);
   drawShots(life, flow, world);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.

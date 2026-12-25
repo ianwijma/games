@@ -6,6 +6,7 @@ import { useTestTools } from "@games/react";
 import { useState } from "react";
 import { ARMS } from "../play/arms";
 import { FULL } from "../play/health";
+import { MOST_HEAT } from "../play/law";
 import { teleport } from "../play/places";
 import type { World } from "../play/world";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
@@ -45,14 +46,14 @@ const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
 /** On the map page there is no owner's device, and no police until somebody asks for them. */
 const LAW: readonly { id: string; name: string; does: (w: World) => void }[] = [
   {
-    ...{ id: "heat", name: "Heat on or off" },
+    ...{ id: "heat", name: "One more heat" },
     does: (w) => {
       const { police } = w.town;
       police.strength = "normal";
-      if (w.heat > 0) police.forgives(w);
-      else police.accuse(w, 2);
+      police.accuse(w, Math.min(MOST_HEAT, w.heat + 1));
     },
   },
+  { ...{ id: "calm", name: "No heat" }, does: (w) => w.town.police.forgives(w) },
   {
     ...{ id: "call", name: "Call the police" },
     does: ({ town, hero }) => {

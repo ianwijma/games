@@ -184,6 +184,10 @@ export class Travels {
   blocks(x: number, y: number): boolean {
     return this.around(x, y).some(({ walk }) => !walk.open(x, y));
   }
+  /** Whether the first stair of a station lies there. */
+  leadsIn(x: number, y: number): boolean {
+    return this.around(x, y).some(({ walk }) => walk.enter(x, y) !== null);
+  }
   /** Somebody walks onto the first stair, down or up. From there on they are in the station. */
   enter(me: Traveller): boolean {
     for (const s of this.around(me.x, me.y)) {
