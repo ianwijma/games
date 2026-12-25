@@ -23,7 +23,7 @@ export function wake(o: Solids, long: number, wide: number, v: number, clock: nu
     const t = (k + ((clock * 1.2) % 1)) / steps;
     const a = -long / 2 - t * (long * 0.9 + v * 2);
     const b = wide * 0.4 + t * (wide * 0.6 + v * 0.35);
-    const size = (0.28 + 0.03 * long) * (1.2 - t);
+    const size = (0.28 + 0.03 * Math.min(long, 46)) * (1.2 - t);
     for (const s of [-1, 1]) {
       o.box([a - size * 2, a + size], [s * b - size, s * b + size], [0.02, 0.05], FOAM);
     }

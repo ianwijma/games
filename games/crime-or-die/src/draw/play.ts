@@ -9,6 +9,7 @@ import { APART } from "../play/height";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { windowOf } from "../play/shots";
 import { carOf, STARS } from "../play/town";
+import { isShip, SHIP } from "../play/vessel";
 import type { Effect, Loose, World } from "../play/world";
 import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import type { Jet } from "../traffic/brigade";
@@ -26,6 +27,7 @@ import { drawChopper, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { drawParty } from "./party";
 import { stateIn } from "./room";
+import { drawShip, LAMPS } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
 
@@ -67,6 +69,16 @@ function boat(life: Life, flow: Flow, c: Loose, clock: number, colour: Rgb, mine
   if (under) o.covered = (x, y) => flow.decks.over(x, y) !== null;
   const v = speedOf(c);
   if (v > 1.2) wake(o, long, wide, v * 0.7, clock);
+  if (isShip(c)) {
+    drawShip(o, { colour, dice: c.dice });
+    o.covered = null;
+    if (life.dark < 0.2) return;
+    for (const [a, b, size] of LAMPS) {
+      const [x, y] = [c.x + dx * a - dy * b, c.y + dy * a + dx * b];
+      life.glow(x, y, size, [255, 226, 176, 150 * life.dark], SHIP.deck);
+    }
+    return;
+  }
   drawVehicle(o, c.vehicle, { colour, dice: c.dice, steer: c.steer, ...(mine && { clock }) });
   o.covered = null;
   if (!mine || life.dark < 0.2) return;
@@ -812,6 +824,8 @@ export function reachOf(world: World): number {
   // From the cab of a crane you look out over the whole place.
   if (world.machines.run) return 48;
   if (!car) return 20;
+  // A hundred metres of ship, and some water before it.
+  if (isShip(car)) return 96;
   const big = car.trailer ? 1.35 : car.long > 6.9 ? 1.15 : 1;
   return (44 + Math.min(1, speedOf(car) / 38) * 14) * big;
 }

@@ -3,6 +3,7 @@ import { colourOf, vehicleOf } from "../drive/vehicles";
 import { BOATS, type BoatName, type Implement, type Rounder } from "../traffic/rounds";
 import { hull, wake } from "./boats";
 import type { Life } from "./life";
+import { drawShip } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 
@@ -12,6 +13,7 @@ const WHITE: Colour = [234, 234, 238];
 const WOOD: Colour = [168, 120, 76];
 const RED: Colour = [196, 60, 50];
 const TRACTOR = vehicleOf("clodhopper");
+const BOXSHIP = vehicleOf("debtor");
 
 /** What hangs behind a tractor. `o` stands in the middle of the tractor. */
 function implement(o: Solids, kind: Implement, clock: number) {
@@ -151,6 +153,10 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
     o.box([-1, 3], [-1.6, 1.6], [1.8, 4.6], [222, 120, 50]);
     o.box([-0.6, 2.6], [-1.2, 1.2], [4.6, 4.7], WHITE);
     o.round(-2, 0, 0.7, [1.8, 5.4], [220, 70, 50]);
+  },
+  boxship(o, dice) {
+    // From this far you do not see its railing. Close by it is a real one: see `draw/play.ts`.
+    drawShip(o, { colour: colourOf(BOXSHIP, dice), dice, plain: true });
   },
 };
 const GOLD: Colour = [226, 178, 70];
