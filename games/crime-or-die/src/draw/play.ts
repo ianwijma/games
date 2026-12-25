@@ -16,7 +16,7 @@ import { drawBlast, FIRE, flames } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
-import { drawRims, drawSiren, drawStrip } from "./law";
+import { drawChopper, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -350,6 +350,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   drawFinds(life, flow, world, clock);
   drawPools(life, flow, world, clock);
   for (const o of world.town.strips) drawStrip(life, o, clock);
+  if (world.town.flying && !world.away) drawChopper(life, world.town.flying, clock);
   drawShells(life, flow, world, clock);
   drawShots(life, flow, world);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.

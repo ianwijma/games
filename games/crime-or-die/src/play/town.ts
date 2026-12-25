@@ -56,13 +56,14 @@ import { BRAWLS, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { DAZED, LOUD, numberOfArm } from "./arms";
 import type { Mouth, Strip } from "./blocks";
+import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
 import { Dealers, type Pad } from "./dealers";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import { chanceOf, GUN, type Law } from "./law";
+import { ARMOUR, chanceOf, GUN, type Law } from "./law";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
 import {
@@ -277,6 +278,8 @@ export interface Shove {
   burns: boolean;
 }
 export const BODY = 0.35;
+/** Metres from the trunk of a tree that its leaves hide somebody from the air. */
+const CROWN = 2.4;
 /** Loose cars for every player: the ones that stood still longest go, when nobody is close. */
 const MOST_LOOSE = 24;
 const TOW = vehicleOf("goliard");
@@ -833,6 +836,26 @@ export class Town {
     car.mends++;
   }
 
+  // --- The police in the air ---
+
+  /** Their helicopter, when there is one. */
+  get flying(): Flying | null {
+    return this.police.chopper.flying;
+  }
+  /** Whether something hangs over somebody, so nobody sees them from the air: a roof, a bridge or a tree. */
+  covered({ near }: Guest, x: number, y: number, h: number): boolean {
+    if (this.floors.covered(x, y, h)) return true;
+    const under = (k: Kerb) => Math.hypot(k.x - x, k.y - y) < CROWN && Math.abs(k.h - h) < 2;
+    return near.kerbs.some((k) => k.what === "tree" && under(k));
+  }
+  /** A bullet or a rocket hits the helicopter. */
+  hitAir(much: number, by: Guest | null) {
+    const { flying } = this;
+    if (!flying || flying.falls) return;
+    this.show({ kind: "glass", x: flying.x, y: flying.y, h: flying.h, size: 1 });
+    this.police.chopper.hit(much, by);
+  }
+
   // --- What the police put on the road ---
 
   /** A patrol car out of nowhere, where nobody looks. */
@@ -987,6 +1010,7 @@ export class Town {
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
     this.spikes();
+    this.police.fly(STEP);
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
@@ -1402,7 +1426,7 @@ export class Town {
     // It rocks a bit.
     const push = Math.min(0.2, 90 / car.mass);
     [car.vx, car.vy] = [car.vx + vx * push, car.vy + vy * push];
-    car.damage = Math.min(100, car.damage + much);
+    car.damage = Math.min(100, car.damage + much * (ARMOUR[car.vehicle.name] ?? 1));
     car.by = by;
     if (much >= 3) this.flash("glass", car.x, car.y);
   }
@@ -1877,7 +1901,13 @@ export class Town {
         c.spin += (c.dice - 0.5) * 6;
       }
       if (!car && this.spares(c, by)) continue;
-      if (far < wrecks) {
+      const armour = ARMOUR[c.vehicle.name];
+      if (this.police.owns(c)) this.police.provoked(by, c);
+      if (armour && far < wrecks) {
+        // It takes more than one.
+        c.damage = Math.min(100, c.damage + 110 * armour);
+        if (c.damage >= 100) c.fuse = Math.min(c.fuse, 0.4 + c.dice * 0.6);
+      } else if (far < wrecks) {
         c.by = by ?? c.by;
         c.damage = 100;
         // One after the other, so you see it roll on.

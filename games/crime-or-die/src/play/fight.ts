@@ -20,11 +20,12 @@ import {
   numberOfArm,
   START,
 } from "./arms";
+import { BROAD } from "./chopper";
 import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb } from "./nearby";
 import { FUSE, SPEED } from "./shells";
-import { endOf, type Muzzle, outOf, type Stop, trace, traceInside } from "./shots";
+import { endOf, type Muzzle, outOf, roundAhead, type Stop, trace, traceInside } from "./shots";
 import { boxesOf, carOf, type Loose, type Shove } from "./town";
 import type { Wish, World } from "./world";
 
@@ -57,6 +58,10 @@ const OUT_FIRST: readonly ArmId[] = [
   "grenade",
   "rocket",
 ];
+
+/** Whether a bullet stopped in somebody or in a car, and not in a wall or in nothing. */
+const isSomebody = ({ walker, friend, car, person }: Stop): boolean =>
+  walker !== undefined || friend !== undefined || car !== undefined || person !== undefined;
 
 /** The way a bullet went, for who shows it. */
 export interface Trace extends Muzzle {
@@ -307,7 +312,11 @@ export class Fight {
   /** Everybody who stands on this floor, and how far away and which way that is. */
   private targets(reach: number): { far: number; to: number }[] {
     const { hero } = this.me;
-    const all = [...this.folk, ...this.mates];
+    const { flying } = this.me.town;
+    // Whoever aims at the helicopter with a thumb gets some help too.
+    const air = flying && !flying.falls && !this.me.inside && this.arm.gun ? [flying] : [];
+    const up = air.map(({ x, y }) => ({ x, y, h: hero.h }));
+    const all = [...this.folk, ...this.mates, ...up];
     return all.flatMap(({ x, y, h }) => {
       const [dx, dy] = [x - hero.x, y - hero.y];
       const [far, to] = [Math.hypot(dx, dy), Math.atan2(dy, dx)];
@@ -391,9 +400,17 @@ export class Fight {
     const own = carOf(hero);
     /** What every one of them has to take, together. Two bullets in one are one blow. */
     const hits = new Map<unknown, { n: number; dir: number; stop: Stop }>();
+    let air = 0;
     this.ways(dir, gun).forEach((way, k) => {
       const from = { x, y, h, dir: way };
       const stop = this.way(from, arm.reach + this.rim(way), this.mates, own);
+      const up = this.upTo(from, arm.reach);
+      if (up !== null && (up < stop.far || !isSomebody(stop))) {
+        // Over all that stands in the street, into the helicopter.
+        this.trail(from, { far: up }, k === 0, own);
+        air++;
+        return;
+      }
       this.trail(from, stop, k === 0, own);
       if (stop.glass) {
         const [c, s] = [Math.cos(way), Math.sin(way)];
@@ -419,8 +436,16 @@ export class Fight {
       else if (stop.cart) town.trample(stop.cart, vx, vy);
       else town.dent(what as Parameters<typeof town.dent>[0], much(arm.car), vx, vy, me);
     }
+    if (air > 0) town.hitAir(air * arm.car, me);
     this.bang();
     me.shake = Math.max(me.shake, 0.05 + arm.push * 0.008);
+  }
+  /** Metres over the ground to the police helicopter, when a bullet goes that way. Null: it goes past, or there is none. */
+  private upTo({ x, y, dir }: Muzzle, reach: number): number | null {
+    const { flying } = this.me.town;
+    if (!flying || flying.falls || this.me.inside) return null;
+    const far = roundAhead(flying, BROAD, x, y, Math.cos(dir), Math.sin(dir));
+    return far !== null && far < reach ? far : null;
   }
   /** Whoever hears it runs. In a shop only those who are in there. */
   private bang() {

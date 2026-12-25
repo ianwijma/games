@@ -10,6 +10,7 @@ import type { Turned } from "../drive/heft";
 import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
 import type { Mouth, Strip } from "../play/blocks";
+import type { Flying } from "../play/chopper";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -183,6 +184,8 @@ export type Report =
   | ["scald", string, much: number]
   | ["yield" | "caught"]
   | ["wanted", heat: number]
+  /** Bullets that went into the police helicopter. */
+  | ["air", much: number]
   | ["paint", string, Rgb]
   | [
       ...["inside", shop: number, n: number, much: number],
@@ -352,6 +355,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   yield: [],
   caught: [],
   wanted: [(v) => num(v, MOST_HEAT) && Number.isInteger(v) && v >= 1],
+  air: [part],
   paint: [text, isRgb],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
@@ -587,6 +591,8 @@ export interface Near {
   /** Spikes on the road, and the bridges that are closed, wherever those are. */
   strips: Strip[];
   closed: Mouth[];
+  /** The police helicopter, when it is close enough to see or hear. */
+  air: Flying | null;
 }
 
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
@@ -750,6 +756,15 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.turn16(Math.atan2(m.dy, m.dx));
     w.u8(m.half * 10);
   });
+  const { air } = near;
+  w.u8(air ? 1 | (air.sees ? 2 : 0) | (air.falls ? 4 : 0) : 0);
+  if (air) {
+    spot(air.x, air.y);
+    spot(air.lx, air.ly);
+    w.u8(air.h * 10);
+    w.turn16(air.dir);
+    w.u8(air.whole * 255);
+  }
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
     const high = Math.abs(b.h) > 0.04;
@@ -938,6 +953,13 @@ export function readNear(text: string): Near {
     const [mx, my, dir] = [x + r.i16(), y + r.i16(), r.turn16()];
     return { x: mx, y: my, dx: Math.cos(dir), dy: Math.sin(dir), half: r.u8() / 10 };
   });
+  const up = r.u8();
+  let air: Flying | null = null;
+  if (up > 0) {
+    const [[ax, ay], [lx, ly]] = [spot(), spot()];
+    const [h, dir, whole] = [r.u8() / 10, r.turn16(), r.u8() / 255];
+    air = { x: ax, y: ay, lx, ly, h, dir, whole, sees: (up & 2) > 0, falls: (up & 4) > 0 };
+  }
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
     const has = (bit: number) => (bits & bit) > 0;
@@ -961,7 +983,7 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
-  const road = { strips, closed };
+  const road = { strips, closed, air };
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
   const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails };
   const own = { ...who, car, along, load };

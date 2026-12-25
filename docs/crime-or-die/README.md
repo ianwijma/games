@@ -31,7 +31,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Hospitals](hospitals.md) (rows 307 to 310 and 316 to 319): all of them, in five plans with ten operating rooms. You wake up in a bed there.                  |
 | Built                      | [The police](police.md) (rows 320 to 324), part 1: who calls them, what they see, the chase, the search, the arrest and the cell. Heat 1 and 2.               |
 | Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations refuse you.                    |
-| Next                       | The police at heat 4 and 5: the helicopter, armoured vans and riot trucks (row 320). And a railway (row 183).                                                 |
+| Built                      | The police, part 3 (rows 327 to 329): heat 4 and 5. A helicopter that follows you with its light, armoured vans, riot trucks, and heat 5 pays.                |
+| Next                       | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
 
@@ -233,7 +234,7 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 
 ## Police (decision 22)
 
-Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed. **Heat 1 to 3 are built:** see [The police](police.md).
+Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed. **All five are built:** see [The police](police.md).
 
 | Heat | Trigger (examples)                                   | Response                                                                             | Bank at a normal spot? |
 | ---- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |

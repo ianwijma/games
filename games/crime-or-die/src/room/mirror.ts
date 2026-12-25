@@ -7,6 +7,7 @@ import { hang } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
+import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
@@ -414,6 +415,7 @@ export class Mirror extends Town {
     if (me) Object.assign(me.law, near.law);
     this.strips.splice(0, this.strips.length, ...near.strips);
     this.closed.splice(0, this.closed.length, ...near.closed);
+    this.told = near.air;
     if (near.jails !== this.jails) {
       this.jails = near.jails;
       me?.jailed();
@@ -853,6 +855,7 @@ export class Mirror extends Town {
       }
     }
     for (const [car, f] of [...this.cars]) this.rolls(car, f, now, known);
+    this.flies(passed);
     this.swings(now);
   }
 
@@ -1294,6 +1297,31 @@ export class Mirror extends Town {
   }
   /** Only the town says who has flat tyres. */
   protected override spikes() {}
+  /** The police helicopter as this page shows it, and as the town said last. It flies there softly. */
+  private air: Flying | null = null;
+  private told: Flying | null = null;
+  override get flying(): Flying | null {
+    return this.air;
+  }
+  private flies(passed: number) {
+    const { told } = this;
+    if (!told || !this.air || Math.hypot(told.x - this.air.x, told.y - this.air.y) > 40) {
+      this.air = told && { ...told };
+      return;
+    }
+    const { air } = this;
+    const k = 1 - Math.exp(-passed * 9);
+    const soft = (key: "x" | "y" | "h" | "lx" | "ly") => {
+      air[key] += (told[key] - air[key]) * k;
+    };
+    for (const key of ["x", "y", "h", "lx", "ly"] as const) soft(key);
+    air.dir = mixTurn(air.dir, told.dir, k);
+    Object.assign(air, { sees: told.sees, falls: told.falls, whole: told.whole });
+  }
+  override hitAir(much: number) {
+    if (this.air) this.flash("glass", this.air.x, this.air.y);
+    this.send(["air", Math.min(100, much)]);
+  }
   override mend(car: Loose) {
     super.mend(car);
     this.send(["mend", this.refTo(car)]);

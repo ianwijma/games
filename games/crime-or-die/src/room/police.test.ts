@@ -220,6 +220,41 @@ describe("the police in a room", () => {
     for (const { me } of pages) expect(me.fight.traces.length).toBeGreaterThan(0);
   });
 
+  test("the helicopter flies on every page, and everybody can shoot at it", () => {
+    const { town } = room.live;
+    vi.spyOn(town.police as unknown as { sends: () => void }, "sends").mockImplementation(() => {});
+    town.police.accuse(visitor(0), 4);
+    expect(until(40, () => town.flying?.sees === true)).toBeLessThan(40);
+    room.run(1.5);
+    const air = town.flying;
+    if (!air) throw new Error("no helicopter");
+    for (const { mirror } of pages) {
+      const own = mirror.flying;
+      if (!own) throw new Error("not on this page");
+      expect(Math.hypot(own.x - air.x, own.y - air.y)).toBeLessThan(2.5);
+      expect(Math.hypot(own.lx - air.lx, own.ly - air.ly)).toBeLessThan(2.5);
+      expect(own.sees).toBe(true);
+      expect(own.whole).toBe(1);
+    }
+    // The other one shoots it down for them.
+    const friend = pages[1] as Page;
+    friend.me.fight.wear([0, 0, 400]);
+    friend.me.fight.take(2);
+    for (let k = 0; k < 90 && !air.falls; k++) {
+      const { hero } = friend.me;
+      const own = friend.mirror.flying ?? air;
+      const aim = Math.atan2(own.y - hero.y, own.x - hero.x);
+      friend.wish = { fire: true, exact: true, aim };
+      room.run(0.3);
+    }
+    friend.wish = {};
+    expect(air.falls).toBe(true);
+    // Whoever does that is wanted too.
+    expect(visitor(1).law.heat).toBeGreaterThanOrEqual(2);
+    room.run(3);
+    for (const { mirror } of pages) expect(mirror.flying).toBeNull();
+  });
+
   test("whoever comes back after a night is wanted no more", () => {
     room.live.town.police.accuse(visitor(0), 2);
     room.run(0.4);

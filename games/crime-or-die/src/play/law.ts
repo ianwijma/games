@@ -7,19 +7,21 @@
 export const STRENGTHS = ["off", "low", "normal", "high"] as const;
 export type Strength = (typeof STRENGTHS)[number];
 
+/** A number for every heat. */
+type Levels = readonly [number, number, number, number, number];
 export interface Force {
   /** Which part of what somebody sees they call for, from 0 to 1. */
   calls: number;
   /** Patrol cars that look around after a call. */
   sent: number;
-  /** Patrol cars after one player at heat 1, 2 and 3, and the most of all of them together. */
-  cars: readonly [number, number, number];
+  /** Cars of theirs after one player at heat 1 to 5, and the most of all of them together. */
+  cars: Levels;
   most: number;
   /** Seconds before the first one leaves. */
   wait: number;
-  /** Metres from the middle to the side of the circle they search, at heat 1, 2 and 3. */
-  circle: readonly [number, number, number];
-  /** At heat 3: how often a shot hits somebody who stands still close by, and how many of them shoot at one player at once. */
+  /** Metres from the middle to the side of the circle they search, at heat 1 to 5. */
+  circle: Levels;
+  /** From heat 3 on: how often a shot hits somebody who stands still close by, and how many of them shoot at one player at once. */
   aims: number;
   guns: number;
   /** Seconds from one time that they drive into somebody to the next. */
@@ -30,22 +32,33 @@ export interface Force {
 }
 export const FORCES: Record<Exclude<Strength, "off">, Force> = {
   low: {
-    ...{ calls: 0.25, sent: 1, cars: [1, 2, 3], most: 4, wait: 6, circle: [90, 135, 180] },
+    ...{ calls: 0.25, sent: 1, cars: [1, 2, 3, 3, 4], most: 4, wait: 6 },
+    circle: [90, 135, 180, 200, 220],
     ...{ aims: 0.2, guns: 1, rams: 9, closes: 1, strips: 50 },
   },
   normal: {
-    ...{ calls: 0.5, sent: 1, cars: [1, 3, 4], most: 6, wait: 3, circle: [120, 180, 240] },
+    ...{ calls: 0.5, sent: 1, cars: [1, 3, 4, 4, 5], most: 6, wait: 3 },
+    circle: [120, 180, 240, 260, 280],
     ...{ aims: 0.3, guns: 2, rams: 6, closes: 1, strips: 32 },
   },
   high: {
-    ...{ calls: 0.75, sent: 2, cars: [2, 4, 5], most: 8, wait: 1.5, circle: [150, 225, 300] },
+    ...{ calls: 0.75, sent: 2, cars: [2, 4, 5, 6, 7], most: 9, wait: 1.5 },
+    circle: [150, 225, 300, 320, 340],
     ...{ aims: 0.4, guns: 3, rams: 4, closes: 2, strips: 20 },
   },
 };
-/** As high as heat gets for now (row 320). */
-export const MOST_HEAT = 3;
+/** As high as heat gets. */
+export const MOST_HEAT = 5;
 /** From here on they shoot, ram and close bridges, and no tram or station lets somebody in (rows 42, 57 and 98). */
 export const WAR = 3;
+/** From here on there is a helicopter, and armoured vans (row 327). At the last one riot trucks come, and it pays (row 329). */
+export const [AIR, ALL_OUT] = [4, 5];
+/** At heat 3 and at heat 4: so many of their cars, helicopters and officers more, and it is one more heat. */
+export const WORSE: Readonly<Record<number, number>> = { 3: 3, 4: 5 };
+/** Seconds that they see somebody at heat 5, and what that pays. */
+export const [LASTS, PAYS] = [10, 150];
+/** What gets through the armour of what they drive, of a blow, a bullet or an explosion. */
+export const ARMOUR: Readonly<Record<string, number>> = { "patrol-van": 0.5, "patrol-riot": 0.35 };
 /** What belongs to this heat, of numbers that go up with it. */
 export const forHeat = (of: readonly number[], heat: number): number =>
   of[Math.max(0, Math.min(of.length, heat) - 1)] as number;

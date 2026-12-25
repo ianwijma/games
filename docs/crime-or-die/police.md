@@ -1,6 +1,6 @@
 # The police
 
-The Patrol comes after whoever breaks the law. The rules come from decision 22 in the [README](README.md) and rows 320 to 326.
+The Patrol comes after whoever breaks the law. The rules come from decision 22 in the [README](README.md) and rows 320 to 329.
 All numbers are first guesses, to be tuned by playing.
 
 ## The three parts (row 320)
@@ -9,9 +9,7 @@ All numbers are first guesses, to be tuned by playing.
 | ---- | ------- | --------------------------------------------------------------------------- | ----- |
 | 1    | 1 and 2 | Witnesses, patrol cars, officers on foot, the arrest, losing them, the cell | Built |
 | 2    | 3       | They shoot and ram, bridges closed, spike strips, transit refuses you       | Built |
-| 3    | 4 and 5 | Helicopter with a spotlight, armoured vans, riot trucks                     | Later |
-
-For now heat never gets higher than 3.
+| 3    | 4 and 5 | Helicopter with a spotlight, armoured vans, riot trucks                     | Built |
 
 ## Somebody calls (row 324)
 
@@ -46,6 +44,8 @@ These need nobody to see them, because the police notice it themselves:
 | In a station: hit somebody who works there, or shoot                     | 2    |
 | In a station: take something from a rack while an officer sees it        | 2    |
 | At heat 2: wreck a patrol car, or hurt an officer who needs an ambulance | 3    |
+| At heat 3: cost them three more cars, officers or helicopters            | 4    |
+| At heat 4: cost them five more                                           | 5    |
 | Pick up cash that somebody with heat 2 dropped                           | +1   |
 
 ## The chase
@@ -73,6 +73,23 @@ These need nobody to see them, because the police notice it themselves:
 | Flat tyres       | Half as fast, with a lot less grip, until a garage mends the car or you take another one                                   |
 | Transit          | No tram, bus, train or station lets you in. Whoever is on a platform or on board already can go on                         |
 | No health left   | They leave you alone. A friend can still help you up, but you keep your heat                                               |
+
+## Heat 4 and 5 (rows 327 to 329)
+
+All of heat 3 goes on, and this comes on top. The officers do not shoot better, and no more of them shoot at once.
+
+| What             | How                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The helicopter   | From heat 4 on, one for the whole team, after whoever is wanted most. It never shoots                                     |
+| Its light        | A ring of 7 m on the street that follows you, as fast as 86 km/h. Yellow: it sees you, so all of them know where you are  |
+| Hiding from it   | Under a bridge, in a car park, in a shop or under a tree. Then its light looks around, wider and wider                    |
+| Shooting it down | Two rockets, or 17 bullets of a pistol, over everything that stands in the street. It pays $1,000, and counts as one more |
+| A new one        | A minute and a half later                                                                                                 |
+| Armoured van     | One at heat 4 and two at heat 5, with four officers. Half of every blow does nothing                                      |
+| Riot truck       | One at heat 5. Heavy, and it goes on ramming without a rest. A third of every blow gets through                           |
+| Heat 5 pays      | $150 for every 10 seconds that they see you. While you hide it pays nothing, and an arrest costs all you carry            |
+
+You can steal the vans and riot trucks too (row 209), with their armour. For the rest it is as every patrol car.
 
 ## Losing them
 
@@ -107,14 +124,14 @@ These need nobody to see them, because the police notice it themselves:
 
 "Police" is a setting of the world, in both modes. With a quota it stands between the settings of the quota.
 
-| Setting | Who calls | Cars after a call | Patrol cars at heat 1, 2 and 3 | Most at once for the team | First one leaves after | Circle at heat 1, 2 and 3 |
-| ------- | --------- | ----------------- | ------------------------------ | ------------------------- | ---------------------- | ------------------------- |
-| Off     | Nobody    | 0                 | 0                              | 0                         |                        |                           |
-| Low     | 1 in 4    | 1                 | 1, 2 and 3                     | 4                         | 6 s                    | 90, 135 and 180 m         |
-| Normal  | 1 in 2    | 1                 | 1, 3 and 4                     | 6                         | 3 s                    | 120, 180 and 240 m        |
-| High    | 3 in 4    | 2                 | 2, 4 and 5                     | 8                         | 1.5 s                  | 150, 225 and 300 m        |
+| Setting | Who calls | Cars after a call | Their cars at heat 1 to 5 | Most at once for the team | First one leaves after | Circle at heat 1 to 5     |
+| ------- | --------- | ----------------- | ------------------------- | ------------------------- | ---------------------- | ------------------------- |
+| Off     | Nobody    | 0                 | 0                         | 0                         |                        |                           |
+| Low     | 1 in 4    | 1                 | 1, 2, 3, 3, 4             | 4                         | 6 s                    | 90, 135, 180, 200, 220 m  |
+| Normal  | 1 in 2    | 1                 | 1, 3, 4, 4, 5             | 6                         | 3 s                    | 120, 180, 240, 260, 280 m |
+| High    | 3 in 4    | 2                 | 2, 4, 5, 6, 7             | 9                         | 1.5 s                  | 150, 225, 300, 320, 340 m |
 
-At heat 3:
+From heat 3 on:
 
 | Setting | A shot hits, close by and standing still | Shoot at the same time | From one ram to the next | Bridges closed | From one spike strip to the next |
 | ------- | ---------------------------------------- | ---------------------- | ------------------------ | -------------- | -------------------------------- |
@@ -133,12 +150,13 @@ A world that was saved before there were police has them at normal.
 | `play/police.ts`    | Who saw what, who calls, heat, the search, the arrest, and how many patrol cars come |
 | `play/patrol.ts`    | One patrol car with its two officers: driving, running, shooting, standing guard     |
 | `play/blocks.ts`    | Which bridge is closed, and where spikes lie                                         |
+| `play/chopper.ts`   | The helicopter and its light                                                         |
 | `play/chase.ts`     | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
 | `traffic/ways.ts`   | A way over the lanes from one spot to another, and where somebody is a bit later     |
 | `shops/shift.ts`    | The officers in a station who go after somebody                                      |
 | `draw/law.ts`       | Their lights, the spikes, sparks from the rims, and what the maps show               |
 | `designer/law.tsx`  | What the screen says                                                                 |
-| `designer/sound.ts` | Who dials, and the sirens. The first sound of the game, made without files           |
+| `designer/sound.ts` | Who dials, the sirens and the rotor. The first sounds of the game, without files     |
 
 - **Only the owner's device thinks about it.** The town there has the police in it, as it has the ambulance. Pages see patrol
   cars as loose cars and officers as people on the street, so nothing new moves over the wire.
@@ -148,6 +166,8 @@ A world that was saved before there were police has them at normal.
   the road. On its way to you it is part of the traffic, like an ambulance.
 - **A closed bridge is a few of those cars that stay where they are.** They are only there while somebody is within 230 m.
 - **An officer who aims looks like anybody who fights with a pistol,** so pages need no word more about it.
+- **The helicopter hangs over the street, and counts there as a spot on the ground.** A bullet that goes that way hits it, over
+  everything in between. It is drawn after everything else, so no roof hides it.
 - **Only the town says who has flat tyres.** The car itself drives on the page of its driver, a moment later on its rims.
 - **In a station your own page plays the officers,** because only pages know who is in a building. A friend beside you sees them
   at their work.
