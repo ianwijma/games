@@ -13,6 +13,7 @@ that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone]
 | 6D  | More cheats       | Cash, the time, the weather, and a car out of thin air. These need the owner's device            | Built |
 | 6E  | Navigate          | The way along the streets to a place, a point of your own, or a friend who moves (rows 281, 282) | Built |
 | 6F  | Transit           | What to take and where to walk, to the same places. For a friend: to the area they are in        | Built |
+| 6G  | The action wheel  | Everything you can do where you are, on one wheel with fixed places (rows 339 to 341, 345)       | Built |
 
 ## The top of the screen
 
@@ -23,11 +24,36 @@ that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone]
 | Under it      | How fast you drive, in what, and how whole it is. Or the tram you are in, and the next stop                |
 | Minimap       | North is up. Streets, water, parks, bridges and highways on legs. 230 m wide on foot, up to 520 m in a car |
 | Friends       | A dot in their own colour. Out of sight they stay at the edge, on their side. A red cross needs help       |
+| Bags          | A yellow bag for every bag with cash close by, and the closest one at the edge. On the big map all of them |
 | Clock         | Shaped like a phone. It says how late it is in the city, and opens the phone (row 139)                     |
 | Police lights | Five, and all dark until there are police (row 79)                                                         |
 
 - **The minimap** is drawn from the city itself, in squares that stay (`draw/squares.ts`). It makes one square at most in
   a picture, so a phone does not wait for it. It draws itself 11 times a second, apart from the rest of the controls.
+
+## The action wheel
+
+On a phone one button does everything besides walking, driving and hitting. What is where is in the
+[README](README.md#controls). Who has keys sees buttons with words instead, and Q for the weapons.
+
+| Thumb                                   | What happens                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| A short tap                             | What the picture on the button shows, and what it says above it. With nothing to do it opens the wheel |
+| Hold it, let go                         | The wheel stays, and you tap what you want. The button or the middle closes it                         |
+| Flick it some way                       | That action at once, without looking: the direction counts, not how far                                |
+| Hold it, slide onto a picture           | That action when you let go. Back to the middle: nothing                                               |
+| Rest on a place with a wheel of its own | That wheel comes up under your thumb: the weapons, or two trains at one platform                       |
+
+- **Rare things never happen by a tap** (`rare` in `play/actions.ts`): dropping your bag, taking the cash of a friend, the
+  trailer, and jumping out of a car that drives.
+- **Both thumbs** (row 345). The first finger on the city steers, and one that comes later beside it does nothing. So a
+  thumb that misses a button does not stop you. Two that come down together, within a quarter of a second, zoom
+  (`designer/pad.ts`).
+- **Safari** ends the touch of both thumbs when one stays down on a button. So `play.tsx` stops that touch for everything
+  the right thumb uses. While one finger is down a tap with another one gives no click either: see `tapped` in `wheel.tsx`.
+- **On a phone that stands up** the wheel lies to the right of the middle, away from the thumb that steers.
+- **How:** `play/actions.ts` lists what is possible, `designer/flick.ts` says what a thumb means, and
+  `designer/actionwheel.tsx` draws it. A new action is one entry in the list, with its place and its picture.
 
 ## The phone
 
@@ -57,7 +83,7 @@ upright it stays upright. An app asks for that with `wide` in its entry.
 - **Move it** as on the page of the map maker: drag, scroll, pinch, the arrow keys, + and -. From 90 metres high up to
   the whole city.
 - **What is on it:** streets, water, parks, from close by the buildings, the lines of trams and trains, names, hospitals,
-  and everybody who plays.
+  bags with cash, and everybody who plays.
 - **Buttons:** closer, further away, back to me, the whole city, and lines on or off. It stays with you until you drag it
   away.
 - **How:** the same squares as the minimap, in eight sizes (`draw/squares.ts`). As long as a sharp one is not there yet

@@ -284,15 +284,15 @@ describe("shooting", () => {
 });
 
 describe("a friend", () => {
-  test("a bullet costs them a bit. Down by you, their cash lies there for anybody", () => {
+  test("a bullet costs them a bit. Down by you, their cash is still theirs", () => {
     put(1, 6);
     at(0).finds("pistol");
     room.run(0.4);
     shoot(0, 0.05, 0);
     room.run(0.4);
     expect(at(1).vitals.health).toBe(FULL - (ARMS[PISTOL]?.player ?? 0));
-    const [own, theirs] = [inTown(0).money, inTown(1).money];
-    expect(theirs).toBeGreaterThan(0);
+    const { money } = inTown(1);
+    expect(money).toBeGreaterThan(0);
     for (let k = 0; k < 12 && at(1).vitals.condition === "up"; k++) {
       put(1, 6);
       room.run(0.15);
@@ -301,38 +301,33 @@ describe("a friend", () => {
     }
     room.run(1);
     expect(at(1).vitals.condition).toBe("down");
-    expect(inTown(1).money).toBe(0);
-    expect(at(1).score).toBe(0);
-    const [cash] = room.live.town.supplies.all.filter((d) => d.what === "cash");
-    expect(cash?.much).toBe(theirs);
-    // It is still there after a reload of the owner's page.
-    expect(room.save().cash).toHaveLength(1);
-    Object.assign(at(0).hero, { x: cash?.x, y: cash?.y });
-    room.run(0.6);
-    expect(inTown(0).money).toBe(own + theirs);
-    expect(at(0).score).toBe(own + theirs);
-    expect(room.save().cash).toHaveLength(0);
+    expect(inTown(1).money).toBe(money);
+    expect(room.live.town.bags).toHaveLength(0);
   });
 
-  test("who gets hurt by something else keeps the cash until the hospital, and the guns after it", () => {
+  test("who goes to the hospital leaves a bag with their cash, and keeps the guns", () => {
     at(1).finds("pistol");
     const { money } = inTown(1);
     at(1).hurt(200);
     room.run(1);
     expect(at(1).vitals.condition).toBe("down");
     expect(inTown(1).money).toBe(money);
-    expect(room.live.town.supplies.all.some((d) => d.what === "cash")).toBe(false);
+    expect(room.live.town.bags).toHaveLength(0);
+    const { x, y } = at(1).hero;
     at(1).giveUp();
     room.run(6);
     expect(at(1).vitals.condition).toBe("up");
     expect(inTown(1).money).toBe(0);
     expect(at(1).fight.gear[PISTOL]).toBe(boxOf(PISTOL));
+    const [bag] = room.live.town.supplies.bags;
+    expect(bag).toMatchObject({ much: money, hot: false });
+    expect(Math.hypot((bag?.x ?? 0) - x, (bag?.y ?? 0) - y)).toBeLessThan(0.5);
   });
 });
 
 describe("what lies on the street", () => {
   const drop = (what: Parameters<typeof room.live.town.supplies.drop>[0], x: number) =>
-    room.live.town.supplies.drop(what, HERE.x + x, HERE.y, 0);
+    room.live.town.supplies.drop(what, { x: HERE.x + x, y: HERE.y, h: 0 });
   const lies = (what: string) =>
     room.live.town.supplies.all.some((d) => d.from === "" && d.what === what);
 

@@ -209,11 +209,6 @@ export class Shells {
     const { town } = this;
     const near = (o: { x: number; y: number }, more = 0) =>
       Math.hypot(o.x - p.x, o.y - p.y) < POOL + more;
-    for (const g of town.guests) {
-      const { hero } = g;
-      const there = g.shop === p.shop && near(hero) && Math.abs(hero.h - p.h) < 1;
-      if (town.friendlyFire && p.by && g !== p.by && there) g.harmed();
-    }
     // The people in a shop burn on the page of who threw it: see `World`.
     if (p.shop !== 0) return;
     for (const w of town.flow.people.walkers) {

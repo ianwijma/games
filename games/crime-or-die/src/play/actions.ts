@@ -1,0 +1,139 @@
+/**
+ * What somebody can do where they are, besides walking, driving and hitting. Every action has a place of its own on the
+ * wheel, always the same one (row 339). No screen: `designer/actionwheel.tsx` has that.
+ */
+import { speedOf } from "../drive/car";
+import { carOf } from "./town";
+import { JUMP, type World } from "./world";
+
+/** With the clock, from the top. Weapons are always there, and open a wheel of their own. */
+export const PLACES = [
+  "weapons",
+  "transit",
+  "vehicle",
+  "deal",
+  "pick up",
+  "put down",
+  "friend",
+  "machine",
+] as const;
+export type Place = (typeof PLACES)[number];
+
+/** The picture of an action. */
+export type Sign =
+  | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
+  | ("crane" | "down" | "trailer" | "wheel");
+
+export interface Action {
+  place: Exclude<Place, "weapons">;
+  sign: Sign;
+  /** What it says in full, and what fits below its picture on the wheel. */
+  label: string;
+  short: string;
+  act: () => void;
+  /** The key that does it, for who has a keyboard. */
+  key?: "E" | "R" | "Q" | "G" | "V";
+  /** More than one of the same, such as a train on each side of a platform. They open a wheel of their own. */
+  more?: { label: string; act: () => void }[];
+  /** It is there, but not now: the label says why. */
+  off?: boolean;
+  /** Never by a short tap: it is rare, or they would be sorry. */
+  rare?: boolean;
+}
+
+const dollars = (n: number) => `$${n.toLocaleString("en")}`;
+
+/** Everything they can do now. What they most likely want comes first (row 340). */
+export function actionsOf(world: World): Action[] {
+  const { hero, machines } = world;
+  const all: Action[] = [];
+  if (world.helpless || world.held) return all;
+
+  if (world.bagHere()) {
+    const says = { label: "Pick up the bag", short: "Pick up" };
+    all.push({ place: "pick up", sign: "bag", ...says, key: "E", act: () => world.pickUp() });
+  }
+  const lines = world.choices();
+  const boards = world.boards() !== null;
+  const [line] = lines;
+  const rides = (): Action[] => {
+    if (!line) return [];
+    const off = line.label === "Get off";
+    const says = { label: line.label, short: off ? "Get off" : "Get on" };
+    const more = lines.length > 1 && { more: lines };
+    const sign = off ? "out" : "tram";
+    return [{ place: "transit", sign, ...says, key: "E", act: line.act, ...more }];
+  };
+  if (boards) all.push(...rides());
+  const much = world.teller();
+  if (much !== null) {
+    const off = much === 0;
+    const label = off ? "No cash on you" : `Bank ${dollars(much)}`;
+    const says = { label, short: off ? "Bank" : label };
+    all.push({ place: "deal", sign: "bank", ...says, key: "R", off, act: () => world.deposit() });
+  }
+  const sale = world.sale();
+  if (sale) {
+    const off = sale.price === null;
+    const says = { label: sale.label, short: sale.price === null ? "Sell" : dollars(sale.price) };
+    all.push({ place: "deal", sign: "sell", ...says, key: "R", off, act: () => world.sell() });
+  }
+  if (world.canTakeWheel()) {
+    const says = { label: "Take the wheel", short: "Drive" };
+    all.push({ place: "machine", sign: "wheel", ...says, key: "Q", act: () => world.takeWheel() });
+  }
+  const car = carOf(hero);
+  if (car) {
+    // Out of a car that drives it hurts.
+    const rare = speedOf(car) > JUMP;
+    const label = rare ? "Jump out" : "Get out";
+    const own = { label, short: label, rare };
+    all.push({ place: "vehicle", sign: "out", ...own, key: "E", act: () => world.leave() });
+  }
+  const door = world.within();
+  if (door) {
+    const short = door.along ? "Ride along" : "Steal";
+    const label = `${door.along ? "Ride along in" : "Steal"} ${door.label}`;
+    const sign = door.along ? "seat" : "car";
+    all.push({ place: "vehicle", sign, label, short, key: "E", act: () => world.getIn() });
+  }
+  if (!boards) all.push(...rides());
+  const crane = world.crane();
+  if (crane) {
+    const says = { label: `Work the ${crane.label}`, short: "Crane" };
+    all.push({ place: "machine", sign: "crane", ...says, key: "E", act: () => world.workCrane() });
+  }
+  if (machines.run) {
+    const says = { label: "Climb down", short: "Climb down" };
+    all.push({ place: "machine", sign: "down", ...says, key: "E", act: () => world.leave() });
+  }
+  if (hero.car?.trailer && speedOf(hero.car) < 2) {
+    const own = { label: "Drop the trailer", short: "Trailer", rare: true };
+    all.push({ place: "machine", sign: "trailer", ...own, key: "Q", act: () => world.drop() });
+  }
+  const friend = world.purse();
+  if (friend) {
+    const own = { label: `Take ${friend.name}'s cash`, short: "Take cash", rare: true };
+    all.push({ place: "friend", sign: "rob", ...own, key: "V", act: () => world.rob() });
+  }
+  if (world.canPutDown()) {
+    const own = { label: "Drop your bag", short: "Drop bag", rare: true };
+    all.push({ place: "put down", sign: "put", ...own, key: "G", act: () => world.putDown() });
+  }
+  // Beside a friend who is down that key helps them up.
+  return ownKeys(all, world.patient() ? ["E"] : []);
+}
+
+/** What a short tap on the button does, or null when there is nothing they clearly want. */
+export const wanted = (all: readonly Action[]): Action | null =>
+  all.find((a) => !a.off && !a.rare) ?? null;
+
+/** One key does one thing: the first that has it. */
+function ownKeys(all: Action[], used: string[]): Action[] {
+  const taken = new Set(used);
+  return all.map(({ key, ...a }) => {
+    if (!key || a.off || taken.has(key)) return a;
+    taken.add(key);
+    return { ...a, key };
+  });
+}

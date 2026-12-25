@@ -97,7 +97,7 @@ const [WALK, RUN, SWIM] = [4, 7, 1.7];
 /** A thumb stick pushed all the way runs. A key is always all the way, so there it takes Shift. */
 const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
-const JUMP = 4;
+export const JUMP = 4;
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 const SLOW = 5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
@@ -118,6 +118,8 @@ interface Door {
   get: () => Loose | null;
   /** Somebody else has the wheel, so they sit down beside them. */
   along: boolean;
+  /** It is a bus that drives by a timetable. */
+  line: boolean;
 }
 
 export class World extends Indoors implements Guest {
@@ -272,8 +274,6 @@ export class World extends Indoors implements Guest {
     this.found = { what, times: (this.found?.times ?? 0) + 1 };
     return true;
   }
-  /** Only the town has to know: see `LiveCity`. */
-  harmed() {}
   get threat(): number {
     return threatOf(this.fight.armed);
   }
@@ -360,8 +360,8 @@ export class World extends Indoors implements Guest {
     if (this.friends.length === 0 || this.travels?.now || wet) this.giveUp();
   }
   /**
-   * They do not wait for help. What they carry is gone, and a moment later they are in the hospital. In the back of a
-   * patrol car they do not wait for that either.
+   * They do not wait for help. All their cash stays there in a bag (row 342), and a moment later they are in the hospital. In
+   * the back of a patrol car they do not wait for that either.
    */
   giveUp(): boolean {
     if (this.law.cuffs && !this.givesIn) {
@@ -371,13 +371,59 @@ export class World extends Indoors implements Guest {
     }
     if (this.vitals.condition !== "down") return false;
     this.vitals.leave();
-    this.empties();
+    const { x, y } = this.hero;
+    this.lost = this.score;
+    if (this.score > 0) this.town.leaveBag(this, this.score, x, y, true);
+    this.score = 0;
     return true;
   }
-  private empties() {
-    this.lost = this.score;
-    if (this.score > 0) this.town.lose(this.score);
+
+  // --- The bag with cash ---
+
+  /** The bag beside them that they could pick up. */
+  bagHere(): Drop | null {
+    const { vitals, machines } = this;
+    if (vitals.condition !== "up" || this.held || this.inBed || machines.run) return null;
+    return this.town.supplies.bagBy(this);
+  }
+  pickUp(): boolean {
+    const bag = this.bagHere();
+    if (bag) this.town.grab(this, bag);
+    return bag !== null;
+  }
+  /** Whether they can put down all they have on them. Not where it would drive or float away. */
+  canPutDown(): boolean {
+    const { hero, vitals, machines } = this;
+    if (this.score <= 0 || vitals.condition !== "up" || this.held || this.inBed) return false;
+    if (this.travels?.now || machines.run || this.lifting || this.hoist) return false;
+    return hero.down <= 0 && hero.z <= 0 && !hero.swims;
+  }
+  putDown(): boolean {
+    if (!this.canPutDown()) return false;
+    const { x, y } = this.bagSpot();
+    this.town.leaveBag(this, this.score, x, y);
     this.score = 0;
+    return true;
+  }
+  /** Right before their feet, or out of the window of the car they sit in. */
+  private bagSpot(): { x: number; y: number } {
+    const { hero, near } = this;
+    const car = carOf(hero);
+    if (car) return this.beside(car, hero.car !== null) ?? hero;
+    const at = { x: hero.x + hero.dx * 0.7, y: hero.y + hero.dy * 0.7 };
+    const free = !this.inside && !near.wallsAt(hero.h).some((w) => inBox(w, at.x, at.y, BODY));
+    return free ? at : hero;
+  }
+  /** The friend beside them who is down and has cash on them. */
+  purse(): Friend | null {
+    const down = this.patient();
+    return down?.cash ? down : null;
+  }
+  /** Takes what that friend has on them. It falls beside them, so picking it up is a choice of its own. */
+  rob(): boolean {
+    const friend = this.purse();
+    if (friend) this.town.rob(friend.id);
+    return friend !== null;
   }
 
   // --- Caught ---
@@ -418,7 +464,9 @@ export class World extends Indoors implements Guest {
     this.letsGo();
     this.arrested = true;
     vitals.leave(true);
-    this.empties();
+    this.lost = this.score;
+    if (this.score > 0) this.town.lose(this.score);
+    this.score = 0;
   }
   /** How far an officer in a station has them, from 0 to 1. Who is in there only this page knows. */
   grab = 0;
@@ -900,13 +948,13 @@ export class World extends Indoors implements Guest {
     if (carOf(this.hero) || down > 0 || z > 0 || this.away || this.machines.run) return null;
     if (this.held) return null;
     let [best, least] = [null as Door | null, 1.9];
-    const try_ = (b: Box, label: string, get: Door["get"], along = false) => {
+    const try_ = (b: Box, label: string, get: Door["get"], along = false, line = false) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
       const out = Math.hypot(
         Math.max(0, Math.abs(dx * c + dy * s) - b.long / 2),
         Math.max(0, Math.abs(dy * c - dx * s) - b.wide / 2),
       );
-      if (out < least) [best, least] = [{ label, get, along }, out];
+      if (out < least) [best, least] = [{ label, get, along, line }, out];
     };
     for (const c of this.loose) {
       if (Machines.isBox(c) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
@@ -932,37 +980,54 @@ export class World extends Indoors implements Guest {
       if (!b.vehicle || b.v > SLOW || Math.abs(b.x - x) + Math.abs(b.y - y) > 30) continue;
       if (Math.abs(b.h - h) > APART) continue;
       const v = b.vehicle;
-      for (const box of boxesOf(b)) try_(box, v.label, () => town.outOfTraffic(b));
+      const line = b.service !== undefined;
+      for (const box of boxesOf(b)) try_(box, v.label, () => town.outOfTraffic(b), false, line);
     }
     return best;
   }
+  /**
+   * What stands at their stop, when they want that more than what they can get into. On a platform they always do. But a car
+   * right beside them comes before a bus that stands a few steps away.
+   */
+  boards(): Choice | null {
+    const [first] = this.choices();
+    const door = first?.bus ? this.within() : null;
+    return first && (!door || door.line) ? first : null;
+  }
 
-  /** Gets into the car next to them, or out of the one they are in. */
+  /**
+   * Out of what they are in. Otherwise what they want most here (row 340): the bag beside them, the tram or the train at
+   * their platform, the car next to them, or a crane.
+   */
   use(): boolean {
+    if (this.held) return false;
+    if (this.leave() || this.pickUp()) return true;
+    const line = this.boards();
+    line?.act();
+    return line !== null || this.getIn() || this.workCrane();
+  }
+  /** Out of the car they sit in, or down from the crane. */
+  leave(): boolean {
     const { hero, machines } = this;
     if (this.held) return false;
-    if (machines.run) {
-      machines.stop();
-      return true;
-    }
-    if (carOf(hero)) return this.getOut();
-    // At a stop the same key gets you on or off.
-    const [first] = this.choices();
-    if (first && (this.travels?.now || !this.within())) {
-      first.act();
-      return true;
-    }
+    if (!machines.run) return carOf(hero) !== null && this.getOut();
+    machines.stop();
+    return true;
+  }
+  /** Into the car next to them. */
+  getIn(): boolean {
     const near = this.within();
-    const crane = near ? null : this.crane();
-    if (crane) {
-      machines.start(crane.machine);
-      [hero.v, hero.dx, hero.dy] = [0, crane.machine.dx, crane.machine.dy];
-      return true;
-    }
     const car = near?.get();
     if (!car) return false;
     if (near?.along) this.town.rideAlong(this, car);
     else this.drives(car);
+    return true;
+  }
+  workCrane(): boolean {
+    const crane = this.crane();
+    if (!crane) return false;
+    this.machines.start(crane.machine);
+    Object.assign(this.hero, { v: 0, dx: crane.machine.dx, dy: crane.machine.dy });
     return true;
   }
   private drives(car: Loose) {
@@ -991,24 +1056,30 @@ export class World extends Indoors implements Guest {
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const v = speedOf(car);
     const drove = car === hero.car;
-    // On their own side, or the other side when there is a wall.
+    const at = this.beside(car, drove);
+    if (!at) return false;
+    const { x, y, side } = at;
+    Object.assign(hero, { x, y, car: null, rides: null, dx: c, dy: s, v: 0, h: car.h });
+    if (v <= JUMP) return true;
+    // Out of a car that drives: over the ground beside it, while the car goes on without them.
+    const keep = Math.min(0.85, 15 / v);
+    const [vx, vy] = [car.vx * keep - s * side * 3, car.vy * keep + c * side * 3];
+    Object.assign(hero, { vx, vy, vz: 1.6, z: 0.05, down: 0.5 + Math.min(0.9, v * 0.05) });
+    hero.flails = false;
+    this.shake = Math.max(this.shake, Math.min(0.3, v / 60));
+    if (drove) car.wild = true;
+    return true;
+  }
+  /** Beside their own door, or the one on the other side when there is a wall. */
+  private beside(car: Loose, drove: boolean): { x: number; y: number; side: number } | null {
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const walls = this.near.wallsAt(car.h).filter((w) => !w.bar);
     for (const side of drove ? [-1, 1] : [1, -1]) {
       const off = side * (car.wide / 2 + 0.6);
       const [x, y] = [car.x - s * off, car.y + c * off];
-      if (this.near.wallsAt(car.h).some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
-      Object.assign(hero, { x, y, car: null, rides: null, dx: c, dy: s, v: 0, h: car.h });
-      if (v > JUMP) {
-        // Out of a car that drives: over the ground beside it, while the car goes on without them.
-        const keep = Math.min(0.85, 15 / v);
-        const [vx, vy] = [car.vx * keep - s * side * 3, car.vy * keep + c * side * 3];
-        Object.assign(hero, { vx, vy, vz: 1.6, z: 0.05, down: 0.5 + Math.min(0.9, v * 0.05) });
-        hero.flails = false;
-        this.shake = Math.max(this.shake, Math.min(0.3, v / 60));
-        if (drove) car.wild = true;
-      }
-      return true;
+      if (!walls.some((w) => inBox(w, x, y, BODY))) return { x, y, side };
     }
-    return false;
+    return null;
   }
 
   /** Leaves the trailer behind. Only when they stand still. */

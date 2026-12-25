@@ -109,6 +109,14 @@ export function Eyes({ v }: { v: Vitals }) {
   return v.woke > 0 && <div className="cod-eyes" data-opens key={v.woke} aria-hidden="true" />;
 }
 
+/** The police keep it. Otherwise the bag still lies where they fell, and they can go back for it (row 342). */
+const lostText = ({ lost, arrested, gown }: Vitals): string => {
+  const much = `$${lost.toLocaleString("en")}`;
+  return arrested || gown === "suit"
+    ? `You lost ${much}`
+    : `Your bag with ${much} is where you fell`;
+};
+
 /** What they see in a bed of a hospital: they woke up there, or they are patched up. */
 export function InBed({
   v,
@@ -133,7 +141,7 @@ export function InBed({
           {mends
             ? "Somebody is patching you up"
             : v.lost > 0
-              ? `You lost $${v.lost.toLocaleString("en")}. Walk out, or be outside at once`
+              ? `${lostText(v)}. Walk out, or be outside at once`
               : "Walk out, or be outside at once"}
         </span>
       </p>
@@ -162,7 +170,7 @@ export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: ()
         <span>
           {gone
             ? v.lost > 0
-              ? `You lost $${v.lost.toLocaleString("en")}`
+              ? lostText(v)
               : "You had nothing to lose"
             : v.helper
               ? `${v.helper} is helping you up`

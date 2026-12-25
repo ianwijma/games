@@ -9,10 +9,13 @@ export interface Mark {
   colour: Colour;
   /**
    * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, a
-   * diamond for the police, a pin for where you want to be, a bar for a closed bridge, and a triangle for spikes.
+   * diamond for the police, a pin for where you want to be, a bar for a closed bridge, a triangle for spikes, and a bag for
+   * a bag with cash.
    */
-  kind: "dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal" | "shut" | "spikes";
+  kind: "dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal" | "shut" | "spikes" | "bag";
 }
+/** The bags with cash that lie somewhere. */
+export const SACK: Colour = [255, 222, 110];
 /** The green of the roof of a bank, and the orange of the door of a chop shop. */
 export const VAULT: Colour = [92, 196, 118];
 export const CHOP: Colour = [255, 150, 60];
@@ -179,6 +182,18 @@ export function markOn(
     c.font = "bold 10px system-ui, sans-serif";
     [c.textAlign, c.textBaseline] = ["center", "middle"];
     c.fillText("$", x, y + 0.5);
+    return;
+  }
+  if (kind === "bag") {
+    // From the side, with its handle.
+    c.fillRect(x - 4, y - 7, 8, 5);
+    c.fillRect(x - 8, y - 4, 16, 10);
+    c.fillStyle = own;
+    c.fillRect(x - 3, y - 6, 6, 2);
+    c.fillRect(x - 7, y - 3, 14, 8);
+    c.fillStyle = "#17101f";
+    c.fillRect(x - 4, y - 3, 1, 8);
+    c.fillRect(x + 3, y - 3, 1, 8);
     return;
   }
   if (kind === "chop") {

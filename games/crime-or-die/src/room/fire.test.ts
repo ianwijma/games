@@ -122,16 +122,15 @@ describe("a rocket", () => {
     expect(at(0).vitals.health).toBeLessThan(FULL / 2);
   });
 
-  test("a friend it knocks down drops their cash", () => {
+  test("a friend it knocks down keeps their cash", () => {
     put(1, 12);
     room.run(0.4);
     const { money } = inTown(1);
     use(0, "rocket", 0.1);
     room.run(8);
     expect(at(1).vitals.condition).toBe("down");
-    expect(inTown(1).money).toBe(0);
-    const cash = room.live.town.supplies.all.find((d) => d.what === "cash");
-    expect(cash?.much).toBe(money);
+    expect(inTown(1).money).toBe(money);
+    expect(room.live.town.bags).toHaveLength(0);
   });
 
   test("the town does not believe who has none", () => {
@@ -191,23 +190,19 @@ describe("a molotov", () => {
     expect(at(1).vitals.health).toBeLessThan(health);
   });
 
-  test("a friend who goes down in it drops their cash. In your own fire nobody is to blame", () => {
-    const burn = (by: number) => {
-      const spot = { x: HERE.x - 20, y: HERE.y, h: 0, shop: 0 };
-      put(1, -20);
-      Object.assign(at(1).vitals, { health: 15 });
-      room.live.town.shells.pools.push({ ...spot, left: 6, by: inTown(by) });
-      room.run(2.5);
-      expect(at(1).vitals.condition).toBe("down");
-      return room.live.town.supplies.all.some((d) => d.what === "cash");
-    };
-    expect(burn(1)).toBe(false);
-    expect(inTown(1).money).toBeGreaterThan(0);
-    room.live.town.shells.pools.length = 0;
-    at(1).getUp();
-    room.run(5);
-    expect(burn(0)).toBe(true);
+  test("a friend who goes down in it keeps their cash, until nobody helps them", () => {
+    const { money } = inTown(1);
+    const spot = { x: HERE.x - 20, y: HERE.y, h: 0, shop: 0 };
+    put(1, -20);
+    Object.assign(at(1).vitals, { health: 15 });
+    room.live.town.shells.pools.push({ ...spot, left: 6, by: inTown(0) });
+    room.run(2.5);
+    expect(at(1).vitals.condition).toBe("down");
+    expect(inTown(1).money).toBe(money);
+    at(1).giveUp();
+    room.run(0.5);
     expect(inTown(1).money).toBe(0);
+    expect(room.live.town.supplies.bags).toMatchObject([{ much: money }]);
   });
 
   test("the water of a fire engine puts it out", () => {

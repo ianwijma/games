@@ -92,6 +92,8 @@ type InStation = Extract<Travel, { kind: "station" }>;
 export interface Choice {
   label: string;
   act: () => void;
+  /** It is a bus at the kerb, and they are not on a platform. */
+  bus?: boolean;
 }
 /** What the choice to get on something says. */
 export const getOn = (title: string, towards: string): string =>
@@ -372,7 +374,7 @@ export class Travels {
       const at = vehicles.where(tram.id, time);
       if (side && at && at.dx * side[0] + at.dy * side[1] < 0) return [];
     }
-    return [board(tram)];
+    return [{ ...board(tram), bus: tram.system === "bus" }];
   }
 
   /** The trains that stand along the platform somebody is on, one on each side at most. */

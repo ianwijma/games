@@ -46,7 +46,7 @@ These need nobody to see them, because the police notice it themselves:
 | At heat 2: wreck a patrol car, or hurt an officer who needs an ambulance | 3    |
 | At heat 3: cost them three more cars, officers or helicopters            | 4    |
 | At heat 4: cost them five more                                           | 5    |
-| Pick up cash that somebody with heat 2 dropped                           | +1   |
+| Pick up the bag with cash of somebody who had any heat (row 343)         | +1   |
 
 ## The chase
 
