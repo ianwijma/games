@@ -1,5 +1,9 @@
-/** What the owner picks in the lobby: the mode, which kind of map, its seed, and the rules of the quota. */
-import { defaults, PRESETS, type Preset, type Settings } from "../map/index";
+/**
+ * What a world is made with (row 299): the mode, the map with its seed, and the rules of the quota. The owner picks it in
+ * the lobby for a new world. Every save of that world has it, so the lobby can show it again.
+ */
+import { mapPart, sameMap } from "../designer/shelf";
+import { defaults, fromQuery, PRESETS, type Preset, type Settings, toQuery } from "../map/index";
 import { clockFor, DIFFICULTIES, GROWTHS, LENGTHS, type Rules } from "./run";
 
 /**
@@ -16,16 +20,21 @@ export const MODE_NAMES: Record<Mode, string> = { roam: "Free roam", quota: "Quo
  */
 export interface Config extends Rules {
   mode: Mode;
-  /** The name of a preset of the map page. */
+  /** The name of a preset of the map page, or `CUSTOM`. */
   map: string;
-  /** Empty: another city every time. */
+  /** With `CUSTOM`: every setting of the map that is not the usual one, as a link of the map page. Else empty. */
+  custom: string;
+  /** The same seed gives the same city. Empty until the page of the owner threw one. */
   seed: string;
   /** Friendly fire: what players do to each other hurts. During the round the owner can still change it. */
   friendly: boolean;
   /** The saved game this lobby goes on with, such as "Quota, day 4". Empty: a new one. */
   goesOn: string;
 }
-const [LONGEST_SEED, LONGEST_NAME] = [24, 40];
+/** A map of your own, made in the map maker (row 294). */
+export const CUSTOM = "Custom";
+export const LONGEST_SEED = 24;
+const [LONGEST_NAME, LONGEST_MAP] = [40, 12_000];
 /** Not everything that is fun to look at is a map to play on. */
 const NOT_HERE = new Set(["A million hydrants"]);
 export const MAPS: readonly Preset[] = PRESETS.filter((p) => !NOT_HERE.has(p.name));
@@ -33,13 +42,17 @@ export const MAPS: readonly Preset[] = PRESETS.filter((p) => !NOT_HERE.has(p.nam
 /** Whatever came in as a config. Anything odd becomes the default. */
 export function tidyConfig(raw: unknown): Config {
   const from = typeof raw === "object" && raw !== null ? (raw as Partial<Config>) : {};
-  const map = MAPS.find((p) => p.name === from.map) ?? (MAPS[0] as Preset);
   const words = (v: unknown, most: number) =>
     typeof v === "string" ? v.trim().slice(0, most) : "";
   const one = <T>(all: readonly T[], v: unknown, or: T): T => all.find((o) => o === v) ?? or;
+  // A link is read setting by setting, and everything odd in it becomes the usual value.
+  const own = typeof from.custom === "string" && from.custom.length <= LONGEST_MAP;
+  const custom = from.map === CUSTOM && own ? (from.custom as string) : "";
+  const map = MAPS.find((p) => p.name === from.map) ?? (MAPS[0] as Preset);
   return {
     mode: one(MODES, from.mode, "roam"),
-    map: map.name,
+    map: custom === "" ? map.name : CUSTOM,
+    custom,
     seed: words(from.seed, LONGEST_SEED),
     friendly: from.friendly !== false,
     difficulty: one(DIFFICULTIES, from.difficulty, "normal"),
@@ -49,15 +62,31 @@ export function tidyConfig(raw: unknown): Config {
   };
 }
 
-/** All settings of the map. `random` gives a number when the owner left the seed empty. */
+/** The settings of a map before its seed: those of a preset, or of the map you made. */
+const mapOf = ({ map, custom }: Pick<Config, "map" | "custom">): Settings =>
+  map === CUSTOM
+    ? fromQuery(custom).settings
+    : { ...defaults(), ...MAPS.find((p) => p.name === map)?.settings };
+
+/** All settings of the map. `random` gives a number when there is no seed yet. */
 export function settingsOf(config: Config, random: () => number): Settings {
-  const { map, seed, mode, minutes } = tidyConfig(config);
-  const preset = MAPS.find((p) => p.name === map);
+  const tidy = tidyConfig(config);
   return {
-    ...defaults(),
-    ...preset?.settings,
+    ...mapOf(tidy),
     // A day of the quota goes from morning to evening in the city, whatever the preset says. The map stays the same.
-    ...(mode === "quota" && { "day-length": clockFor(minutes) }),
-    seed: seed || `city-${random()}`,
+    ...(tidy.mode === "quota" && { "day-length": clockFor(tidy.minutes) }),
+    seed: tidy.seed || `city-${random()}`,
   };
+}
+
+/** The other way round: which map and seed these settings are, for the lobby. */
+export function chosenFor(settings: Settings): Pick<Config, "map" | "custom" | "seed"> {
+  const seed = String(settings.seed ?? "").slice(0, LONGEST_SEED);
+  const own = { ...settings, seed: "" };
+  const preset = MAPS.find((p) =>
+    sameMap({ ...mapOf({ map: p.name, custom: "" }), seed: "" }, own),
+  );
+  if (preset) return { map: preset.name, custom: "", seed };
+  const custom = toQuery({ ...defaults(), ...mapPart(settings) }, { changedOnly: true });
+  return { map: CUSTOM, custom, seed };
 }

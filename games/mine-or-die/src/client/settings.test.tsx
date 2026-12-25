@@ -16,7 +16,7 @@ import { saves } from "../saves";
 import type { Config, SavedLobby } from "../types";
 import { CHAT_THEME } from "./chat-theme";
 import { OWNER_THEME } from "./owner-theme";
-import { drawSeed, parseSeed, Settings } from "./Settings";
+import { drawSeed, parseSeed, RoomSettings, Settings } from "./Settings";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -45,10 +45,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(config: Config, disabled: boolean) {
+function mount(config: Config, disabled: boolean, Part = Settings as typeof RoomSettings) {
   const onChange = vi.fn();
   const render = (c: Config) =>
-    act(() => root.render(<Settings config={c} onChange={onChange} disabled={disabled} />));
+    act(() => root.render(<Part config={c} onChange={onChange} disabled={disabled} />));
   render(config);
   return { onChange, render };
 }
@@ -78,6 +78,26 @@ describe("lobby settings: the seed (d160)", () => {
   it("draws again for a seed that was not typed, so the next lobby has a new map", () => {
     const { onChange } = mount({ seed: 5, seedTyped: false }, false);
     expect(onChange).toHaveBeenCalledWith({ seed: 1111, seedTyped: false });
+  });
+
+  it("beside a World part the seed belongs to the world: opening it again draws no other one", () => {
+    const onChange = vi.fn();
+    const show = (config: Config) =>
+      act(() =>
+        root.render(
+          <Settings
+            config={config}
+            onChange={onChange}
+            disabled={false}
+            roomMeta={{ saveBytes: null }}
+          />,
+        ),
+      );
+    show({ seed: 5 });
+    expect(onChange).not.toHaveBeenCalled();
+    // A new world has none yet.
+    show({});
+    expect(onChange).toHaveBeenCalledWith({ seed: 1111 });
   });
 
   it("a guest who becomes the owner keeps the seed everyone saw; with none it draws", () => {
@@ -176,8 +196,9 @@ describe("lobby settings: the rest", () => {
   });
 
   it("the owner's wait (1, 2, 5, 10 minutes, default 2) and approval go into the config (2A, d130)", () => {
-    const { onChange } = mount({ seed: 3, seedTyped: true }, false);
-    const wait = [...host.querySelectorAll("select")].find((s) => s.id.endsWith("-wait"));
+    // It belongs to the room, not to the world (decision 299 of Crime or Die).
+    const { onChange } = mount({ seed: 3, seedTyped: true }, false, RoomSettings);
+    const wait = host.querySelector("select");
     expect([...(wait as HTMLSelectElement).options].map((o) => o.value)).toEqual([
       "1",
       "2",
@@ -197,8 +218,8 @@ describe("lobby settings: the rest", () => {
   });
 
   it("a guest's copy shows the wait read-only", () => {
-    mount({ seed: 1, seedTyped: true, ownerWait: 5 }, true);
-    const wait = [...host.querySelectorAll("select")].find((s) => s.id.endsWith("-wait"));
+    mount({ seed: 1, seedTyped: true, ownerWait: 5 }, true, RoomSettings);
+    const wait = host.querySelector("select");
     expect((wait as HTMLSelectElement).value).toBe("5");
     expect((wait as HTMLSelectElement).disabled).toBe(true);
   });

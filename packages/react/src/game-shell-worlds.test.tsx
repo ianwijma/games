@@ -27,6 +27,7 @@ import {
 } from "./save-test-util";
 import type { AnyGameModule } from "./types";
 import { useWorldSave } from "./world-context";
+import { STILL_OLD_HELP } from "./worlds";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,6 +47,8 @@ interface Fake {
   leaveConfirmed: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
   setRoomMeta: ReturnType<typeof vi.fn>;
+  pickSave: ReturnType<typeof vi.fn>;
+  configure: ReturnType<typeof vi.fn>;
   capture: ReturnType<typeof vi.fn>;
   calls: CaptureOptions[];
   fenceHandle: {
@@ -122,6 +125,8 @@ function makeFake(options: Record<string, unknown>): Fake {
   f.setRoomMeta = vi.fn((meta: Json) => {
     f.set({ roomMeta: meta });
   });
+  f.pickSave = vi.fn(() => f.snap.phase === "lobby");
+  f.configure = vi.fn(async (config: unknown) => f.set({ config }));
   f.capture = vi.fn(async (o: CaptureOptions = {}) => {
     f.calls.push(o);
     order.push(`capture:${o.kind ?? "leave"}`);
@@ -162,7 +167,7 @@ function makeFake(options: Record<string, unknown>): Fake {
     },
     act: vi.fn(async () => {}),
     setReady: vi.fn(async () => {}),
-    configure: vi.fn(async () => {}),
+    configure: f.configure,
     start: vi.fn(async () => {}),
     backToLobby: vi.fn(async () => {
       order.push("backToLobby");
@@ -178,6 +183,7 @@ function makeFake(options: Record<string, unknown>): Fake {
       order.push("fence");
       return fenceHandle;
     }),
+    pickSave: f.pickSave,
     retryLoad: vi.fn(),
     kept: { get: () => ({ state: "missing" }), keys: () => [] },
     approveJoiners: () => false,
@@ -315,13 +321,18 @@ async function mount(game: AnyGameModule, extra: ShellExtra = {}) {
   await wait();
 }
 
-/** New world -> lobby. */
+/** A room with a new world -> its lobby. */
 async function newWorld(game = savesModule, extra: ShellExtra = {}) {
   await mount(game, extra);
-  await click(button("New world"));
-  await click(button("Create world"));
+  await click(button("Create a room"));
   await wait(100);
 }
+/** The lobby's list of worlds. */
+async function myWorlds() {
+  await click(button("My worlds"));
+  await wait(60);
+}
+const picked = () => host.querySelector("[data-testid=world-picked]")?.textContent;
 
 /** Plays: the lobby becomes a round whose board is the test board. */
 async function startPlaying() {
@@ -412,12 +423,30 @@ describe("New world", () => {
     expect(deviceId).toMatch(/^[0-9a-f-]{36}$/);
     expect(last().create).toHaveBeenCalledWith({ name: "Ann", meta: { device: deviceId } });
     // The lobby says the size is unavailable (null), never 0.
-    expect(last().setRoomMeta).toHaveBeenCalledWith({ saveBytes: null });
-    expect(host.querySelector("[data-testid=world-save-size]")?.textContent).toBe(
-      "Save size: unavailable",
-    );
-    expect(button("Save and leave")).toBeTruthy();
-    expect(button("New room from last save")?.disabled).toBe(true);
+    const told = { saveBytes: null, name: expect.stringMatching(/^World of Ann, /) };
+    expect(last().setRoomMeta).toHaveBeenCalledWith(told);
+    expect(picked()).toMatch(/^World of Ann, .*New$/);
+    // Nobody changed anything: there is nothing on the device to come back to.
+    expect(await store.list("toy")).toEqual([]);
+  });
+
+  test("another name puts it on the device with the settings of the lobby, before any round", async () => {
+    await newWorld();
+    await act(async () => last().set({ config: { seed: "dusk" } }));
+    const field = host.querySelector(".world-form input") as HTMLInputElement;
+    await act(async () => {
+      const own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      own?.set?.call(field, "Ravenport");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await wait(900);
+    const [row] = await store.list("toy");
+    expect(row).toMatchObject({ name: "Ravenport", unplayed: true });
+    const read = await store.readEnvelope("toy", row?.worldId ?? "");
+    expect(read.ok && read.envelope.setup).toEqual({ seed: "dusk" });
+    expect(picked()).toBe("RavenportNew");
+    await myWorlds();
+    expect(text()).toContain("Nobody played in it yet");
   });
 
   test("the room's marks name the world so a reload finds it", async () => {
@@ -434,42 +463,97 @@ describe("New world", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.kind).toBe("dayEnd");
     expect(rows[0]?.name).toMatch(/^World of Ann, /);
-    expect(last().setRoomMeta).toHaveBeenLastCalledWith({ saveBytes: rows[0]?.sizeBytes });
+    const told = { saveBytes: rows[0]?.sizeBytes, name: rows[0]?.name };
+    expect(last().setRoomMeta).toHaveBeenLastCalledWith(told);
   });
 });
 
-describe("Continue", () => {
-  test("starts the room from the stored save and shows its size in the lobby", async () => {
+describe("another world, picked in the lobby (decision 293)", () => {
+  const open = () => click(host.querySelector(".world-open") as HTMLElement);
+
+  test("the same room goes on with the stored save, and says so", async () => {
     await seedRow();
     const row = (await store.list("toy"))[0];
-    await mount(savesModule);
-    await click(button("Continue"));
-    await click(host.querySelector(".world-open") as HTMLElement);
+    await newWorld();
+    await myWorlds();
+    await open();
     await wait(150);
-    expect(last().options.fromSave).toMatchObject({ worldId: "w-old", name: "Old world" });
-    expect(last().setRoomMeta).toHaveBeenCalledWith({ saveBytes: row?.sizeBytes });
-    expect(host.querySelector("[data-testid=world-save-size]")?.textContent).toMatch(
-      /^Save size: [\d.]+ [KB]/,
-    );
+    expect(fakes).toHaveLength(1);
+    const old = expect.objectContaining({ worldId: "w-old", name: "Old world" });
+    expect(last().pickSave).toHaveBeenLastCalledWith(old);
+    const told = { saveBytes: row?.sizeBytes, name: "Old world" };
+    expect(last().setRoomMeta).toHaveBeenLastCalledWith(told);
+    expect(picked()).toMatch(/^Old worldGoes on where it stopped · [\d.]+ [KB]/);
+    // A reload finds that world, not the one the room began with.
+    expect(localStorage.getItem("games:world:toy:ABC234")).toBe("w-old");
   });
 
-  test("a world another tab holds is refused with the message and nothing is claimed", async () => {
+  test("the lobby shows what a saved world was made with, and a new world starts afresh", async () => {
+    const opened = await store.open(toyGame, "w-old");
+    if (!opened.ok) throw new Error(opened.message);
+    const envelope = toyEnvelope(opened.writer, { worldId: "w-old", name: "Old world" });
+    await opened.writer.save({ ...envelope, setup: { seed: "dusk" } });
+    opened.writer.release();
+    await newWorld();
+    await myWorlds();
+    await open();
+    await wait(150);
+    expect(last().configure).toHaveBeenLastCalledWith({ seed: "dusk" });
+    await click(button("New world"));
+    await wait(150);
+    expect(last().configure).toHaveBeenLastCalledWith(savesModule.definition.defaultConfig);
+    expect(last().pickSave).toHaveBeenLastCalledWith(null);
+    expect(picked()).toMatch(/^World of Ann, .*New$/);
+  });
+
+  test("a world another tab holds is refused with the message, and the room keeps its own", async () => {
     await seedRow();
     const other = await store.open(toyGame, "w-old");
     expect(other.ok).toBe(true);
-    await mount(savesModule);
-    await click(button("Continue"));
-    await click(host.querySelector(".world-open") as HTMLElement);
+    await newWorld();
+    await myWorlds();
+    await open();
     expect(text()).toContain("This world is open in another tab.");
-    expect(fakes).toHaveLength(0);
+    expect(last().pickSave).not.toHaveBeenCalled();
+    expect(picked()).toMatch(/^World of Ann, .*New$/);
   });
 
-  test("an ended world cannot be opened", async () => {
+  test("an ended world cannot be picked", async () => {
     await seedRow("w-ended", { ended: true, name: "Gone" });
-    await mount(savesModule);
-    await click(button("Continue"));
-    expect(host.querySelector(".world-open")).toBeNull();
+    await newWorld();
+    await myWorlds();
+    await open();
+    expect(last().pickSave).not.toHaveBeenCalled();
     expect(text()).toContain("Ended");
+  });
+
+  test("back in the lobby after a round it goes on with the world that was played", async () => {
+    await newWorld();
+    await startPlaying();
+    await click(button("board-dayend"));
+    const [row] = await store.list("toy");
+    await act(async () => last().set({ phase: "lobby", view: null }));
+    await wait(200);
+    const played = expect.objectContaining({ worldId: row?.worldId });
+    expect(last().pickSave).toHaveBeenLastCalledWith(played);
+    expect(picked()).toContain("Goes on where it stopped");
+  });
+
+  test("after a world that ended the lobby has a new one ready", async () => {
+    await newWorld();
+    await startPlaying();
+    await click(button("board-dayend"));
+    const [row] = await store.list("toy");
+    const opened = await store.open(toyGame, row?.worldId ?? "", { steal: true });
+    if (!opened.ok) throw new Error(opened.message);
+    const { writer } = opened;
+    await writer.save(toyEnvelope(writer, { worldId: row?.worldId ?? "", ended: true }));
+    writer.release();
+    await act(async () => last().set({ phase: "lobby", view: null }));
+    await wait(250);
+    expect(last().pickSave).toHaveBeenLastCalledWith(null);
+    expect(localStorage.getItem("games:world:toy:ABC234")).not.toBe(row?.worldId);
+    expect(picked()).toMatch(/New$/);
   });
 });
 
@@ -516,9 +600,9 @@ describe("Leave (Final capture)", () => {
     expect((await store.list("toy"))[0]?.kind).toBe("leave");
   });
 
-  test("Save and leave in the lobby leaves without freezing anything", async () => {
+  test("Leave in the lobby leaves without freezing anything", async () => {
     await newWorld();
-    await click(button("Save and leave"));
+    await click(button("Leave"));
     await wait(200);
     expect(last().leaveConfirmed).toHaveBeenCalledTimes(1);
     expect(last().fenceHandle.release).not.toHaveBeenCalled();
@@ -708,8 +792,12 @@ describe("the move", () => {
     await click(button("board-move"));
     await wait(200);
     expect(sessionStorage.getItem("games:move:toy")).toBeNull();
-    expect(text()).toContain("Still the old version");
+    expect(text()).toContain(STILL_OLD_HELP);
     expect(fakes).toHaveLength(1);
+    // The lobby of the next room has that world on top.
+    await click(button("Create a room"));
+    await wait(150);
+    expect(host.querySelector(".world-row")?.textContent).toContain("Still the old version");
   });
 
   test("tapped while reconnecting: no leave, the move goes on", async () => {
@@ -791,7 +879,7 @@ describe("the handoff on load", () => {
     handoff();
     await mount(savesModule, { siteVersion: "v1" });
     expect(fakes).toHaveLength(0);
-    expect(text()).toContain("Still the old version");
+    expect(text()).toContain(STILL_OLD_HELP);
     expect(sessionStorage.getItem("games:move:toy")).toBeNull();
   });
 
@@ -1127,8 +1215,7 @@ describe("review fixes (2B)", () => {
       made.session.create.mockRejectedValueOnce(mismatch("game not allowed on this relay"));
       return made.session as never;
     }) as never);
-    await click(button("New world"));
-    await click(button("Create world"));
+    await click(button("Create a room"));
     await wait(100);
     expect(text()).not.toContain("A new version is out");
   });

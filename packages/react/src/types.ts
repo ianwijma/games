@@ -36,10 +36,10 @@ export type SettingsComponent<C> = ComponentType<{
   // biome-ignore lint/suspicious/noExplicitAny: the shape is whatever the game's `savedLobby` returns
   saved?: any;
   /**
-   * 2C, the room's published meta (host-set, for example `{ saveBytes }`), or null when the room has
-   * none. Absent only where the shell has no room.
+   * 2C, the room's published meta (host-set, for example `{ saveBytes, name }` of the world), or null
+   * when the room has none. Absent only where the shell has no room.
    */
-  roomMeta?: { saveBytes?: number | null; moved?: boolean } | null;
+  roomMeta?: { saveBytes?: number | null; name?: string; moved?: boolean } | null;
   /**
    * 2C, the editor reports that its draft cannot start a game (a typed value it refused, say):
    * a reason line while it holds, null once it is fine again. The shell disables Start meanwhile.
@@ -250,6 +250,17 @@ export interface RealtimeGameModule<
    * Online, the worker loads the tools itself (`runRealtimeWorker(game, { tools })`).
    */
   hostTools?: () => Promise<AnyHostTools>;
+  /**
+   * With `definition.saves`, `Settings` is about the world: it goes in the World part of the lobby, and
+   * a saved world keeps what was picked there. What belongs to the room and may change for every round,
+   * such as friendly fire, goes here.
+   */
+  RoomSettings?: SettingsComponent<C>;
+  /**
+   * With `definition.saves`: a small map of the world, beside its settings in the lobby. For everybody;
+   * `disabled` for all but the owner. The game may open its own map maker from it.
+   */
+  WorldMap?: SettingsComponent<C>;
   /** With `definition.saves`: the version of a seeded generator, put on the saves of a new world. */
   generatorVersion?: number;
   /**

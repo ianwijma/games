@@ -272,6 +272,11 @@ function makeFake(options: Options) {
     }),
     resumeCapture: vi.fn(),
     fence: vi.fn(() => ({ release() {}, cancel() {}, setError() {} })),
+    pickSave: vi.fn((envelope: SaveEnvelope | null) => {
+      if (room.phase !== "lobby") return false;
+      startSave = envelope;
+      return true;
+    }),
     retryLoad: vi.fn(),
     kept: { get: () => ({ state: "missing" }), keys: () => [] },
     approveJoiners: () => false,
@@ -475,17 +480,16 @@ async function untilLobby() {
 }
 async function newWorld() {
   await openTab();
-  await click("New world");
-  await click("Create world");
+  await click("Create a room");
   await untilLobby();
   await wait(100);
 }
 async function continueWorld() {
-  await openTab();
-  await click("Continue");
+  await newWorld();
+  await click("My worlds");
+  await wait(60);
   await act(async () => (tab().host.querySelector(".world-open") as HTMLElement).click());
-  await untilLobby();
-  await wait(100);
+  await wait(200);
 }
 async function start(f = last()) {
   await act(async () => f.start());
@@ -575,9 +579,11 @@ describe("finding 4: an unbound run leaves no world key to another run, and the 
     await start(); // from the save
     expect(room.lineage).toBe("LS");
     playDay();
+    await dayEnd(true);
+    // That world is over, and no other one can be opened: the lobby has nothing to go on with.
+    store.open = async () => ({ ok: false, code: "unavailable", message: "No worlds today" });
     await click("board-lobby");
-    faults.failTx = 100;
-    await start(); // without the save: a new world that cannot be opened
+    await start(); // without a save: a new world that cannot be opened
     await wait(150);
     expect(text()).toContain("The world could not be saved.");
     expect(localStorage.getItem(WORLD_KEY)).not.toBe("w-old");
@@ -739,16 +745,35 @@ describe("invariants over every moment", () => {
     expectI1();
   });
 
-  test("Start without save (after a Start from save)", async () => {
+  test("Back to lobby, then Start: on with the same world", async () => {
     await seedRow("w-old", 12, "LS");
     await continueWorld();
     await start();
     playDay();
     await click("board-lobby");
+    await wait(100);
+    await start();
+    expect(room.lineage).toBe("LS");
+    await expectI2();
+    expect(new Set(writes.map((w) => w.worldId))).toEqual(new Set(["w-old"]));
+    expectI1();
+  });
+
+  test("Back to lobby, New world, then Start: a world of its own, and the old one stays", async () => {
+    await seedRow("w-old", 12, "LS");
+    await continueWorld();
+    await start();
+    playDay();
+    await click("board-lobby");
+    await wait(100);
+    const old = await store.get("toy", "w-old");
+    await click("New world");
+    await wait(100);
     await start();
     expect(room.lineage).not.toBe("LS");
     await expectI2();
     expect(writes.at(-1)?.worldId).not.toBe("w-old");
+    expect((await store.get("toy", "w-old"))?.revision).toBe(old?.revision);
     expectI1();
   });
 

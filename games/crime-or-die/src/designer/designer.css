@@ -2644,6 +2644,8 @@ body:has(.cod-play) * {
   }
   .cod-bottom {
     position: absolute;
+    display: flex;
+    gap: 8px;
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
   }

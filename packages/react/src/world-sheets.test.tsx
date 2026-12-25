@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Closed } from "./Room";
 import { UpdateNoticeView } from "./UpdateNotice";
 import { FencedBar, SaveSheet, WorldSlips } from "./WorldSheets";
-import { ExportBackupButton, WorldSaveProvider } from "./world-context";
+import { ExportBackupButton, type LobbyWorlds, WorldSaveProvider } from "./world-context";
 import type { WorldController, WorldState } from "./world-controller";
 import { FENCED_LEAVE_CLOSES, FENCED_MESSAGE, FENCED_STOPPED, MOVED_TEXT } from "./worlds";
 
@@ -226,6 +226,7 @@ describe("Export backup on the day-end screen (d120)", () => {
   const wrap = (ios: boolean, child: React.ReactNode) => (
     <WorldSaveProvider
       controller={controller()}
+      worlds={{} as LobbyWorlds}
       ios={ios}
       actions={{
         saveAndLeave: async () => {},

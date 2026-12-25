@@ -595,8 +595,15 @@ export type Action =
 export interface SavedLobby {
   /** Every character of the world, the played ones first. */
   characters: Character[];
-  /** The world's own price mode: the lobby shows it, and it never changes. */
+  /** What the world was made with, and how long its days are now. The lobby shows it to everybody. */
+  made: WorldMade;
+}
+/** The settings that belong to a world, and not to the room it is played in. */
+export interface WorldMade extends WorldSettings {
+  seed: number;
+  difficulty: Difficulty;
   priceMode: PriceMode;
+  dayMinutes: number;
 }
 
 /** Lobby settings. All optional; the lobby `Settings` fills them in. */

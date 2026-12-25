@@ -1175,12 +1175,12 @@ fieldset.paper {
   }
 }
 @media (min-width: 560px) {
-  .actions.sticky-bar.crowded:has(.chat-fab) {
+  .actions.sticky-bar.crowded:has(.chat-slot:not(.in-bar) .chat-fab) {
     padding-right: 72px;
   }
 }
 @media (min-width: 560px) and (max-height: 520px) {
-  .actions.sticky-bar:has(.chat-fab) {
+  .actions.sticky-bar:has(.chat-slot:not(.in-bar) .chat-fab) {
     padding-right: 72px;
   }
 }
@@ -1604,6 +1604,20 @@ fieldset.paper {
     height: 48px;
   }
 }
+/* Beside a World part it is one of the row on every screen: the chat is closed there at first. */
+.chat-slot.in-bar .chat-fab {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+/* With the height for it, the open chat stays clear of that row, so the owner can still press Start. */
+@media (min-width: 560px) and (min-height: 700px) {
+  .with-chat:has(.chat-slot.in-bar) > .chat.sheet {
+    bottom: 124px;
+  }
+}
 /* Unread messages: brass, the thing to notice. */
 .chat-badge {
   position: absolute;
@@ -1725,7 +1739,126 @@ fieldset.paper {
 }
 
 /*
- * Worlds (2B). The Continue list on the entry screen, and the owner's save slips: "Saving…", the
+ * The World part of the lobby (decisions 293 and 299 of Crime or Die): which world a Start is from. It
+ * takes the whole row, because the settings of the game and a small map lie side by side in it.
+ */
+.lobby > .world-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.lobby-side.in-row {
+  grid-column: 1 / -1;
+}
+.lobby-side.in-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.world-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.world-picked strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+.world-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 2px solid var(--paper-edge);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.world-tabs button {
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-left: 2px solid var(--paper-edge);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.world-tabs button:first-child {
+  border-left: 0;
+}
+/* What is picked has a line under it, not only another colour. */
+.world-tabs button[aria-selected="true"] {
+  background: var(--felt);
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+.world-tabs button:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -5px;
+}
+/* On a phone "New" says enough, and stays on one line. */
+@media (max-width: 559px) {
+  .world-tabs .more {
+    display: none;
+  }
+  .world-tabs button {
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+}
+.world-body {
+  display: grid;
+  gap: 16px;
+}
+.world-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* What a saved world was made with (`Facts`): to read, not to change. */
+.facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--paper-edge);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* On a phone the map comes first: it says at once which city it is. */
+.world-map {
+  order: -1;
+  min-width: 0;
+}
+@media (min-width: 720px) {
+  .world-body.with-map {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .world-map {
+    order: 0;
+    position: sticky;
+    top: 12px;
+  }
+  .lobby-side.in-row {
+    flex-direction: row;
+  }
+}
+
+/*
+ * Worlds (2B). The list of this device's worlds, and the owner's save slips: "Saving…", the
  * save error (Retry, Export backup, Leave without saving) and the fenced bar. The slips are
  * `.owner-slip`s, so a game's `ownerTheme` skins them; they sit above the board (100) and the
  * update notice (200) keeps its place on top. A sheet never scrolls the page: a tall one (a phone on
@@ -1768,6 +1901,15 @@ fieldset.paper {
 }
 .world-open:active {
   transform: translateY(1px);
+}
+/* The picked one has a thick edge and says so, and an ended one has no edge at all. */
+.world-row.picked .world-open {
+  border-color: var(--felt);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--felt);
+}
+.world-row.ended .world-open {
+  border-style: dashed;
 }
 .world-name {
   overflow-wrap: anywhere;

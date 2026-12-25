@@ -22,7 +22,7 @@ import {
   type WorldInfo,
   type WorldSession,
 } from "./world-controller";
-import type { WorldStart } from "./world-ops";
+import { infoOf, type WorldStart } from "./world-ops";
 import { defaultWorldName } from "./worlds";
 
 export const RECOVERED_NAME = "Recovered world";
@@ -37,6 +37,8 @@ export interface WiringSession extends WorldSession {
     me: string | null;
     fixedOwner: { creator: string } | null;
   };
+  /** The next Start begins from this save, or null for a fresh world. False: not now, not here. */
+  pickSave(envelope: unknown): boolean;
 }
 
 export interface WorldWiringOptions {
@@ -94,6 +96,18 @@ export interface WorldWiring {
    * lock, no claim). Null on a guest's page and when there is nothing usable.
    */
   lobbySave(): Promise<Json | null>;
+  /**
+   * The owner picks another world in the lobby (decision 293). The room stays as it is: this world
+   * takes the place of the one before, which is let go, and the next Start is from it. False, with
+   * the lock of `start` given back, when that cannot be now: outside the lobby, or not the owner.
+   */
+  pickWorld(start: WorldStart): boolean;
+  /**
+   * Back in the lobby after a round: the next Start goes on with the world that was just played,
+   * from its save. Its data, for the lobby, or null when there is nothing to go on with (it ended, or
+   * its save cannot be read): then a Start is a new world, unless another one is picked.
+   */
+  keepWorld(): Promise<Json | null>;
   /** The page goes. A teardown capture that comes later is still written (it lingers). */
   dispose(options?: { immediate?: boolean }): void;
 }
@@ -112,6 +126,8 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   const lateWriteMs = options.lateWriteMs ?? 4000;
   const newWorldId = options.newWorldId ?? (() => crypto.randomUUID());
   let cancelled = false;
+  /** Goes up when the owner picks another world: a recovery that began before that adopts nothing. */
+  let picks = 0;
   /** The controller of the current run, cleared when the page goes. */
   let controller: WorldController | null = null;
   /** This session's controller. Unlike `controller` it survives `dispose` (the teardown capture). */
@@ -172,12 +188,24 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
   /** The world of a recovery whose row was read as missing: the runtime may ask again (a late write). */
   let recovering: { worldId: string; writer: WorldController["writer"] } | null = null;
 
+  /**
+   * The room's own world when nobody played in it yet, for a page reloaded in the lobby: its name, as
+   * the room was told. Such a world has no row, so there is none to wait for, and nothing to recover.
+   */
+  const unplayedName = (): string | null => {
+    const snap = options.session()?.getSnapshot();
+    const meta = snap?.roomMeta as { saveBytes?: unknown; name?: unknown } | null | undefined;
+    if (snap?.phase !== "lobby" || meta?.saveBytes !== null) return null;
+    return typeof meta.name === "string" && meta.name !== "" ? meta.name : null;
+  };
+
   /** Reads the row of `worldId` with the writer this page holds. The writer is released on an error. */
   const readRow = async (
     worldId: string,
     writer: WorldController["writer"],
     first: boolean,
   ): Promise<RestoreOutcome> => {
+    const pick = picks;
     let loaded: Awaited<ReturnType<SaveStore["load"]>>;
     try {
       loaded = await store.load(saveGame, worldId);
@@ -185,8 +213,9 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       if (first) writer.release();
       return loadError("unreadable");
     }
-    // The page went during the read: no controller is adopted for it, its lock goes back.
-    if (cancelled) {
+    // The page went during the read, or another world was picked: no controller is adopted for it,
+    // its lock goes back.
+    if (cancelled || pick !== picks) {
       if (first) writer.release();
       return loadError("unreadable");
     }
@@ -195,7 +224,13 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       // is never replaced: no writer is adopted, so nothing of this page can overwrite it.
       if (loaded.code === "missing") {
         if (first) {
-          adopt(writer, recoveredInfo(worldId, now()));
+          const name = unplayedName();
+          const made = adopt(writer, {
+            ...recoveredInfo(worldId, now()),
+            ...(name !== null && { name }),
+          });
+          // The first round of a world nobody played in is that world, not one more.
+          if (name !== null) made.roomCreated(null);
           recovering = { worldId, writer };
         }
         return { status: "missing" };
@@ -210,17 +245,18 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       return loadError(loadErrorKind(playable.code));
     }
     const { envelope } = loaded;
-    const info: WorldInfo = {
-      worldId,
-      name: envelope.name,
-      createdAt: envelope.createdAt,
-      ...(envelope.generatorVersion !== undefined && {
-        generatorVersion: envelope.generatorVersion,
-      }),
-    };
+    const info = infoOf(envelope);
+    // Read before the controller is there: it is what the room was told about the world.
+    const lobby = options.session()?.getSnapshot().phase === "lobby";
     // A later read found the row (a write that was late): the world is the saved one, not "Recovered".
     if (first) adopt(writer, info);
     else controller?.setInfo(info);
+    if (envelope.unplayed) {
+      // Only its name and settings are there. In the lobby its first round is still to come; a round
+      // that runs already goes on from the room's copy, saved under it.
+      if (lobby) controller?.roomCreated(null);
+      return { status: "missing" };
+    }
     return { status: "save", envelope };
   };
 
@@ -228,12 +264,14 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
    * No row yet: the old tab's last write may still be on its way, and `open` fences that tab (its
    * claim is replaced), so a write that comes later is refused and no re-read could ever find it.
    * So the row is waited for first, before anything is opened or fenced: up to `lateWriteMs`,
-   * looking every 100 ms. A row that is there (the normal case) costs one read.
+   * looking every 100 ms. A row that is there (the normal case) costs one read. A world nobody played
+   * in has none to wait for, but the page may hear that a moment after this began.
    */
-  const awaitLateRow = async (worldId: string) => {
+  const awaitLateRow = async (worldId: string, gone: () => boolean) => {
     const end = Date.now() + lateWriteMs;
+    const over = () => gone() || unplayedName() !== null;
     try {
-      while (!cancelled && (await store.get(saveGame.id, worldId)) === null) {
+      while (!over() && (await store.get(saveGame.id, worldId)) === null) {
         if (Date.now() >= end) return;
         await new Promise<void>((resolve) => setTimeout(resolve, 100));
       }
@@ -249,13 +287,15 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
    * `lockWaitMs` the lock is stolen).
    */
   const recover = async (worldId: string): Promise<RestoreOutcome> => {
+    const pick = picks;
+    const gone = () => cancelled || pick !== picks;
     const lingers = awaitLingering(saveGame.id, worldId);
     if (lingers) await lingers;
     // A page that went during a wait opens nothing: `open` claims the world and so fences the tab
-    // that plays it now.
-    if (cancelled) return loadError("unreadable");
-    await awaitLateRow(worldId);
-    if (cancelled) return loadError("unreadable");
+    // that plays it now. Nor does one whose owner picked another world meanwhile.
+    if (gone()) return loadError("unreadable");
+    await awaitLateRow(worldId, gone);
+    if (gone()) return loadError("unreadable");
     let opened: Awaited<ReturnType<SaveStore["open"]>>;
     try {
       opened = await store.open(saveGame, worldId, { steal: true, waitMs: lockWaitMs });
@@ -263,7 +303,7 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
       return loadError("unreadable");
     }
     if (!opened.ok) return loadError(opened.code === "newer" ? "newer" : "unreadable");
-    if (cancelled) {
+    if (gone()) {
       opened.writer.release();
       return loadError("unreadable");
     }
@@ -351,6 +391,36 @@ export function createWorldWiring(options: WorldWiringOptions): WorldWiring {
         // An ended world is not started from again: nothing to pick from.
         const loaded = await store.load(saveGame, worldId, { refuseEnded: true });
         return loaded.ok ? loaded.data : null;
+      } catch {
+        return null;
+      }
+    },
+    pickWorld(start) {
+      const taken = !cancelled && options.session()?.pickSave(start.envelope) === true;
+      if (!taken) {
+        start.writer.release();
+        return false;
+      }
+      picks++;
+      recovering = null;
+      // Nothing of the world before is still to come: in the lobby its last save is written. What
+      // still runs is waited for before its lock goes back.
+      controller?.dispose({ immediate: true });
+      adopt(start.writer, start.info).roomCreated(start.sizeBytes);
+      return true;
+    },
+    async keepWorld() {
+      const mine = controller;
+      const pick = picks;
+      const worldId = mine?.boundWorldId;
+      if (!mine || !worldId) return null;
+      try {
+        await mine.writer.settled();
+        const loaded = await store.load(saveGame, worldId, { refuseEnded: true });
+        // The page went, a round began or another world was picked while it was read.
+        if (cancelled || pick !== picks || controller !== mine || !loaded.ok) return null;
+        if (loaded.envelope.unplayed) return null;
+        return options.session()?.pickSave(loaded.envelope) ? loaded.data : null;
       } catch {
         return null;
       }

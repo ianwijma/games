@@ -12,7 +12,7 @@ import { game } from "../game";
 import { emptyInventory } from "../inventory";
 import type { Character, Config, SavedLobby } from "../types";
 import { LobbySeatSlot } from "./LobbyCharacters";
-import { Settings } from "./Settings";
+import { RoomSettings, Settings } from "./Settings";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,7 +38,14 @@ const character = (id: string, name: string, lastDevice: string): Character => (
 });
 const saved: SavedLobby = {
   characters: [character("c5", "Rook", "dev-b"), character("c6", "Sable", "dev-c")],
-  priceMode: "fixed",
+  made: {
+    seed: 1,
+    side: 128,
+    orePlenty: "normal",
+    difficulty: "normal",
+    priceMode: "fixed",
+    dayMinutes: 30,
+  },
 };
 
 /** What the page needs of the owner's session. */
@@ -69,6 +76,7 @@ function Page({
   return (
     <>
       <Settings {...props} />
+      <RoomSettings {...props} />
       {seats.map((seat) => (
         <div key={seat.id} data-seat={seat.id}>
           <LobbySeatSlot {...props} seat={seat} />
@@ -126,16 +134,17 @@ describe("the lobby on a slow relay", () => {
     await t.settle();
     await t.tap(1);
     await t.tap(2);
-    const ore = host.querySelector('select[id$="-ore"]') as HTMLSelectElement;
+    // The room's own setting: those of a saved world cannot change.
+    const wait = host.querySelector("select") as HTMLSelectElement;
     act(() => {
-      ore.value = "rich";
-      ore.dispatchEvent(new Event("change", { bubbles: true }));
+      wait.value = "10";
+      wait.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await t.settle();
     const picks = t.seen().picks ?? {};
     expect(picks[t.seats[1]!.id]?.c).toBe("c5");
     expect(picks[t.seats[2]!.id]?.c).toBe("c6");
     expect(Object.keys(t.seen().played ?? {}).sort()).toEqual(["c5", "c6"]);
-    expect(t.seen().orePlenty).toBe("rich");
+    expect(t.seen().ownerWait).toBe(10);
   });
 });

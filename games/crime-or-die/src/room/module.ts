@@ -13,8 +13,9 @@ import {
   type Scratch,
 } from "./game";
 import { COLOURS } from "./page";
-import { Settings } from "./Settings";
+import { RoomSettings, Settings } from "./Settings";
 import type { Controls, Snapshot, TownEvent } from "./wire";
+import { WorldMap } from "./worldmap";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -47,6 +48,8 @@ export const crimeOrDie: RealtimeGameModule<
   description: "One city, up to 8 friends, and every car is yours. 1 to 8 players.",
   Board,
   Settings,
+  RoomSettings,
+  WorldMap,
   lobby: { seats: MOST_PLAYERS, minPlayers: () => 1 },
   savedLobby: lobbyOf,
   generatorVersion: GENERATOR_VERSION,

@@ -1,0 +1,64 @@
+/** What a world is made with: it gives the same map again, also from a save, whatever somebody put in it. */
+import { describe, expect, test } from "vitest";
+import { mapPart, sameMap } from "../designer/shelf";
+import { defaults, fromQuery, toQuery } from "../map/index";
+import { type Config, CUSTOM, chosenFor, MAPS, settingsOf, tidyConfig } from "./config";
+
+const config = (more: Partial<Config> = {}): Config => tidyConfig({ seed: "dusk-4821", ...more });
+const settings = (c: Config) => settingsOf(c, () => 7);
+/** As a save keeps it: a link with what is not the usual value. */
+const saved = (c: Config) => fromQuery(toQuery(settings(c), { changedOnly: true })).settings;
+
+describe("the map of a world", () => {
+  test("every preset is found again from a save, with its seed, in both modes", () => {
+    for (const { name } of MAPS) {
+      for (const mode of ["roam", "quota"] as const) {
+        const made = config({ map: name, mode, minutes: 5 });
+        expect(chosenFor(saved(made)), `${name}, ${mode}`).toEqual({
+          map: name,
+          custom: "",
+          seed: "dusk-4821",
+        });
+      }
+    }
+  });
+
+  test("a map of your own is found again as Custom, and is the same map", () => {
+    const own = { ...defaults(), "island-count": 2, "hub-size": 3 };
+    const made = config({ map: CUSTOM, custom: toQuery(own, { changedOnly: true }) });
+    expect(made.map).toBe(CUSTOM);
+    expect(settings(made)["island-count"]).toBe(2);
+    const again = config(chosenFor(saved(made)));
+    expect(again.map).toBe(CUSTOM);
+    expect(sameMap(mapPart(settings(again)), mapPart(settings(made)))).toBe(true);
+  });
+
+  test("the seed is the one of the world, not one inside a link", () => {
+    const custom = toQuery({ ...defaults(), "hub-size": 3, seed: "other" }, { changedOnly: true });
+    expect(settings(config({ map: CUSTOM, custom })).seed).toBe("dusk-4821");
+    expect(settings(tidyConfig({})).seed).toBe("city-7");
+  });
+
+  test("how long a day lasts changes the clock and never the city", () => {
+    const [short, long] = ([5, 30] as const).map((minutes) =>
+      settings(config({ mode: "quota", minutes })),
+    );
+    expect(short?.["day-length"]).toBe(8);
+    expect(long?.["day-length"]).toBe(48);
+    expect(sameMap(short ?? {}, long ?? {})).toBe(true);
+  });
+
+  test("anything odd becomes the usual: a missing link, an endless one, an unknown map", () => {
+    const usual = MAPS[0]?.name;
+    expect(tidyConfig({ map: CUSTOM }).map).toBe(usual);
+    expect(tidyConfig({ map: CUSTOM, custom: 5 }).map).toBe(usual);
+    expect(tidyConfig({ map: CUSTOM, custom: "x".repeat(20_000) }).map).toBe(usual);
+    expect(tidyConfig({ map: "Atlantis", custom: "?hub-size=3" })).toMatchObject({
+      map: usual,
+      custom: "",
+    });
+    // Junk in a link gives a map too: setting by setting the usual one.
+    const junk = settings(config({ map: CUSTOM, custom: "?hub-size=banana&nothing=1" }));
+    expect(junk["hub-size"]).toBe(defaults()["hub-size"]);
+  });
+});

@@ -13,7 +13,7 @@ import { fixedPrices } from "../prices";
 import { saves, toSave } from "../saves";
 import { createRig } from "../testing";
 import { PIT_VALUES } from "../tuning";
-import type { Config, PriceMode, SavedLobby } from "../types";
+import type { Config, PriceMode, SavedLobby, WorldMade } from "../types";
 import { formatMoney } from "./format";
 import { PriceList, PriceSlip, priceChange } from "./Hud";
 import { PRICE_CHOICES, Settings } from "./Settings";
@@ -147,41 +147,56 @@ describe("the price mode setting", () => {
     expect(select().value).toBe("random");
   });
 
-  it("is locked on Continue and for everyone but the owner", () => {
-    mount({ seed: 1, priceMode: "demand" }, false, { characters: [], priceMode: "demand" });
-    expect(select().disabled).toBe(true);
-    expect(select().value).toBe("demand");
-    expect(host.textContent).toContain("It cannot change");
+  const made: WorldMade = {
+    seed: 77,
+    side: 256,
+    orePlenty: "rich",
+    difficulty: "hard",
+    priceMode: "random",
+    dayMinutes: 45,
+  };
+  const facts = () =>
+    [...host.querySelectorAll(".facts > div")].map((row) =>
+      [...row.children].map((c) => c.textContent).join(": "),
+    );
+  const ALL = [
+    "World seed: 77",
+    "Map size: Large · 256",
+    "Ore: Rich",
+    "Difficulty: Hard",
+    "Price mode: Random",
+    "Day length: 45 minutes",
+  ];
+
+  it("is locked for everyone but the owner", () => {
     mount({ seed: 1 }, true);
     expect(select().disabled).toBe(true);
   });
 
-  it("a Continue lobby shows the saved world's mode and its help line, whatever the config says", () => {
-    const onChange = mount({ seed: 1, seedTyped: true }, false, {
-      characters: [],
-      priceMode: "random",
-    });
-    expect(select().value).toBe("random");
-    const help = host.querySelector(`#${select().getAttribute("aria-describedby")}`);
-    expect(help?.textContent).toContain(PRICE_CHOICES[1]?.help);
-    expect(help?.textContent).toContain("It cannot change");
-    // The owner's copy writes the mode into the config, where the guests read it.
+  it("a Continue lobby says what the saved world was made with, whatever the config says", () => {
+    const onChange = mount({ seed: 1, seedTyped: true, side: 64 }, false, { characters: [], made });
+    expect(facts()).toEqual(ALL);
+    // Nothing that looks as if it can be changed.
+    expect(host.querySelector("select, input, button")).toBeNull();
+    // The owner's copy writes it all into the config, where the guests read it.
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenLastCalledWith({ seed: 1, seedTyped: true, priceMode: "random" });
+    expect(onChange).toHaveBeenLastCalledWith({ ...made, seedTyped: true });
   });
 
-  it("writes the saved mode together with the seed, and not at all when the config has it", () => {
-    const onChange = mount({}, false, { characters: [], priceMode: "demand" });
+  it("writes the saved world's own seed and draws none, and nothing when the config has it all", () => {
+    const onChange = mount({}, false, { characters: [], made });
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenLastCalledWith({ seed: 5, priceMode: "demand" });
-    onChange.mockClear();
+    expect(onChange).toHaveBeenLastCalledWith({ ...made, seedTyped: true });
     act(() => root.unmount());
     root = createRoot(host);
-    const again = mount({ seed: 5, seedTyped: true, priceMode: "demand" }, false, {
-      characters: [],
-      priceMode: "demand",
-    });
+    const again = mount({ ...made, seedTyped: true }, false, { characters: [], made });
     expect(again).not.toHaveBeenCalled();
+  });
+
+  it("a guest reads the same list from the config, and writes nothing", () => {
+    const onChange = mount({ ...made, seedTyped: true, played: {} }, true);
+    expect(facts()).toEqual(ALL);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("a guest reads the mode the owner wrote, and writes nothing", () => {
@@ -199,12 +214,12 @@ describe("the price mode setting", () => {
     // Saved as the worker writes it, then loaded as the shell does.
     const data = JSON.parse(JSON.stringify(toSave(rig.head, rig.world)));
     const lobby = mineOrDie.savedLobby?.(data) as SavedLobby;
-    expect(lobby.priceMode).toBe("demand");
+    expect(lobby.made).toMatchObject({ seed: 7, priceMode: "demand" });
     // A new room's config knows nothing of it: the lobby still shows the saved world's mode.
     const onChange = mount({ seed: 1, seedTyped: true }, false, lobby);
-    expect(select().value).toBe("demand");
-    expect(select().disabled).toBe(true);
-    expect(onChange).toHaveBeenLastCalledWith({ seed: 1, seedTyped: true, priceMode: "demand" });
+    expect(facts()).toContain("World seed: 7");
+    expect(facts()).toContain("Price mode: Demand");
+    expect(onChange).toHaveBeenLastCalledWith({ ...lobby.made, seedTyped: true });
     // The world runs with the saved mode, not with the room's config.
     const loaded = saves.fromSave(data, { gameVersion: game.version });
     expect(loaded.head.settings.priceMode).toBe("demand");

@@ -40,12 +40,12 @@ const fileOf = async (over: Parameters<typeof toyEnvelope>[1] = {}) =>
   (await exportEnvelope(toyEnvelope(null, over))).bytes;
 
 describe("export", () => {
-  test("the file is the gzip of the whole envelope, named <world name>.mod.json.gz", async () => {
+  test("the file is the gzip of the whole envelope, named <world name>.<game>.json.gz", async () => {
     const { store } = setup();
     await stored(store, "w1", { name: "Ann's world", kept: { "day:1": { a: 1 } } });
     const file = await exportWorld(store, "toy", "w1");
     if (!file.ok) throw new Error(file.message);
-    expect(file.fileName).toBe("Ann's world.mod.json.gz");
+    expect(file.fileName).toBe("Ann's world.toy.json.gz");
     expect(file.bytes[0]).toBe(0x1f);
     expect(file.bytes[1]).toBe(0x8b);
     const envelope = JSON.parse(dec(await gunzipBytes(file.bytes, 1e6)));
@@ -61,16 +61,21 @@ describe("export", () => {
     expect(envelope.data.day).toBe(3);
   });
 
-  test("without gzip the file is plain .mod.json", async () => {
+  test("without gzip the file is plain .json", async () => {
     const file = await exportEnvelope(toyEnvelope(null), { gzip: false });
-    expect(file.fileName).toBe("My world.mod.json");
+    expect(file.fileName).toBe("My world.toy.json");
     expect(JSON.parse(dec(file.bytes)).worldId).toBe("world-1");
   });
 
   test("file names are safe", () => {
-    expect(exportFileName("a/b\\c:d*e?")).toBe("a b c d e.mod.json.gz");
-    expect(exportFileName("  ..hidden  ")).toBe("hidden.mod.json.gz");
-    expect(exportFileName("///")).toBe("world.mod.json.gz");
+    expect(exportFileName("a/b\\c:d*e?", "toy")).toBe("a b c d e.toy.json.gz");
+    expect(exportFileName("  ..hidden  ", "toy")).toBe("hidden.toy.json.gz");
+    expect(exportFileName("///", "toy")).toBe("world.toy.json.gz");
+  });
+
+  test("the file says of which game it is", () => {
+    expect(exportFileName("Ravenport", "mine-or-die")).toBe("Ravenport.mod.json.gz");
+    expect(exportFileName("Ravenport", "crime-or-die")).toBe("Ravenport.cod.json.gz");
   });
 
   test("after a crash the file holds the newest recovery copy, not the full save of minutes ago", async () => {

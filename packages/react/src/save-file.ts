@@ -1,7 +1,7 @@
 /**
  * Export and import of a world (2B spec "Save store" and "Security"). The file is the gzip of the
- * UTF-8 JSON of the full `SaveEnvelope`, named `<world name>.mod.json.gz` (plain `.mod.json` when
- * `CompressionStream` is missing). Not encrypted, not signed.
+ * UTF-8 JSON of the full `SaveEnvelope`, named `<world name>.<game>.json.gz`, such as `.mod.json.gz`
+ * for Mine or Die (without `.gz` when `CompressionStream` is missing). Not encrypted, not signed.
  *
  * Import is always a copy (d151): a new `worldId`, revision 1, `meta` recomputed from the state the
  * game's `fromSave` returned. The original row, its claim and its lock are never touched.
@@ -26,7 +26,7 @@ const failure = (code: StoreFailureCode): StoreFailure => ({
 
 export interface ExportFile {
   bytes: Uint8Array;
-  /** `<world name>.mod.json.gz`, or `.mod.json` without gzip. */
+  /** `<world name>.<game>.json.gz`, or `.<game>.json` without gzip. */
   fileName: string;
   mime: string;
 }
@@ -35,10 +35,17 @@ export interface ExportFile {
 // biome-ignore lint/suspicious/noControlCharactersInRegex: a file name has none
 const UNSAFE_IN_NAME = /[\u0000-\u001f\u007f/\\:*?"<>|]/g;
 
+/** What a game is called in a file name: `mine-or-die` is "mod". An id of one word stays that word. */
+const shortOf = (gameId: string) => {
+  const words = gameId.split("-");
+  return words.length > 1 ? words.map((w) => w[0] ?? "").join("") : gameId;
+};
+
 /** A name that is safe as a file name on every platform; the world name otherwise as typed. */
-export function exportFileName(worldName: string, gzip = hasGzip()): string {
+export function exportFileName(worldName: string, gameId: string, gzip = hasGzip()): string {
   const clean = worldName.replace(UNSAFE_IN_NAME, " ").replace(/\s+/g, " ").trim();
-  return `${clean.replace(/^\.+/, "") || "world"}.mod.json${gzip ? ".gz" : ""}`;
+  const name = clean.replace(/^\.+/, "") || "world";
+  return `${name}.${shortOf(gameId)}.json${gzip ? ".gz" : ""}`;
 }
 
 /** The export file of an envelope (a stored world, or a capture for "Export backup"). */
@@ -50,7 +57,7 @@ export async function exportEnvelope(
   const json = new TextEncoder().encode(JSON.stringify(envelope));
   return {
     bytes: gzip ? await gzipBytes(json) : json,
-    fileName: exportFileName(envelope.name, gzip),
+    fileName: exportFileName(envelope.name, envelope.gameId, gzip),
     mime: gzip ? "application/gzip" : "application/json",
   };
 }

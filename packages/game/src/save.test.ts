@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createEnvelope,
+  createUnplayed,
   type GameSaves,
   isCleanJson,
   loadSave,
@@ -301,6 +302,57 @@ describe("save envelope: load", () => {
   it("never throws on garbage", () => {
     for (const junk of [undefined, null, 5, "x", [], {}, { format: 1 }]) {
       expect(loadSave(game(), junk).ok).toBe(false);
+    }
+  });
+});
+
+describe("save envelope: what a world was made with (decision 299 of Crime or Die)", () => {
+  const setup = { seed: "dusk-4821", mode: "quota", minutes: 15 };
+  const fresh = () =>
+    createUnplayed(game(), {
+      worldId: "w-1",
+      name: " Ravenport ",
+      createdAt: 10,
+      savedAt: 20,
+      revision: 1,
+      setup,
+    });
+
+  it("the settings are in every save, and come back as they were", () => {
+    const made = createEnvelope(game(), {
+      worldId: "w-1",
+      name: "Ravenport",
+      createdAt: 10,
+      savedAt: 20,
+      kind: "leave",
+      ended: false,
+      revision: 2,
+      run: { rng: 1, tick: 2, round: 3, acts: {} },
+      state: { day: 4, money: 9, names: ["Bo"] },
+      setup,
+    });
+    const loaded = loadSave(game(), JSON.parse(JSON.stringify(made)));
+    expect(loaded.ok && loaded.envelope.setup).toEqual(setup);
+    // A save of before there were any still loads.
+    expect(loadSave(game(), envelope()).ok).toBe(true);
+  });
+
+  it("a world nobody played in has its name and settings, and no state", () => {
+    const loaded = loadSave(game(), JSON.parse(JSON.stringify(fresh())));
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(loaded.envelope).toMatchObject({ name: "Ravenport", setup, unplayed: true, data: null });
+    expect(loaded.state).toBeNull();
+    expect(loaded.meta).toEqual({ day: 0, money: 0, players: [] });
+  });
+
+  it("is refused when it says it is new and is not, or when the settings are enormous", () => {
+    for (const odd of [
+      { ...fresh(), data: { day: 1, money: 2, names: [] } },
+      { ...fresh(), ended: true },
+      { ...fresh(), unplayed: "yes" },
+      { ...fresh(), setup: "x".repeat(70_000) },
+    ]) {
+      expect(validateEnvelope(odd, { gameId: "demo" })).toMatchObject({ code: "invalid" });
     }
   });
 });

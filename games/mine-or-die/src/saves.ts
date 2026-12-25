@@ -1091,13 +1091,16 @@ export function migrate(data: Json, from: number, kept?: Record<string, Json>): 
 
 /**
  * What a Continue lobby shows of a saved world: its characters for the pick before the room starts
- * (played ones first) and its price mode, which the lobby cannot change (3A, d130).
+ * (played ones first) and what it was made with, which the lobby cannot change (3A, d130).
  */
 export function lobbyOfSave(data: Json): SavedLobby {
-  const saved = fromSave(data, { gameVersion: GAME_VERSION });
+  const { head, world } = fromSave(data, { gameVersion: GAME_VERSION });
+  const { side, orePlenty, difficulty, priceMode } = head.settings;
+  // The length of a day can change at the end of one, so it is the one of the next.
+  const dayMinutes = head.nextDayMinutes;
   return {
-    characters: charactersIn(joinState(saved.head, saved.world as unknown as WorldData)),
-    priceMode: saved.head.settings.priceMode,
+    characters: charactersIn(joinState(head, world as unknown as WorldData)),
+    made: { seed: head.seed, side, orePlenty, difficulty, priceMode, dayMinutes },
   };
 }
 

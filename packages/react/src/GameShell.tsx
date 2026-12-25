@@ -1,6 +1,7 @@
 "use client";
 import { createSession, type Session } from "@games/game";
 import { browserStorage, localTransport, type TokenStorage, webSocketTransport } from "@games/net";
+import type { Json } from "@games/protocol";
 import { createRealtimeSession, type Visibility, workerPort } from "@games/realtime";
 import { Hub } from "@games/relay-core";
 import {
@@ -15,7 +16,7 @@ import {
 import { parseCode } from "./code";
 import { deviceMeta } from "./device";
 import { downloadFile, sharedSaveStore } from "./download";
-import { Entry, OLD_BROWSER_TEXT } from "./Entry";
+import { Entry, type EntryWorlds, OLD_BROWSER_TEXT } from "./Entry";
 import { createLeaver, finishLeave, isLeaving, seatKey } from "./leave";
 import { type LobbySave, watchLobbySave } from "./lobby-save";
 import {
@@ -36,6 +37,7 @@ import {
   sweepRoomMarks,
   worldKey,
 } from "./room-mark";
+import { exportWorld } from "./save-file";
 import type { AnySaveGame, SaveStore } from "./save-store";
 import { TestToolsGate } from "./tools/Gate";
 import type { ToolSession } from "./tools/types";
@@ -43,19 +45,25 @@ import { type AnyGameModule, isRealtimeModule } from "./types";
 import { UpdateNotice } from "./UpdateNotice";
 import { Button, cardClass } from "./ui";
 import { useSession } from "./useSession";
-import type { WorldsApi } from "./WorldEntry";
 import { WorldSlips } from "./WorldSheets";
-import { WorldSaveProvider } from "./world-context";
+import { type LobbyWorlds, WorldSaveProvider } from "./world-context";
 import type { WorldController } from "./world-controller";
-import { startContinue, startImport, startNewWorld, type WorldStart } from "./world-ops";
+import {
+  startContinue,
+  startImport,
+  startNewWorld,
+  type WorldOutcome,
+  type WorldStart,
+} from "./world-ops";
 import {
   createWorldWiring,
   finalizeBackToLobby,
   finalizeLeave,
   finalizeMove,
   type WiringSession,
+  type WorldWiring,
 } from "./world-wiring";
-import { isIos, isIosOutsideStandalone, readPlatform } from "./worlds";
+import { defaultWorldName, isIos, isIosOutsideStandalone, readPlatform } from "./worlds";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_TEST_TOOLS`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -73,7 +81,14 @@ interface Run {
   id: number;
   name: string;
   op: Op;
+  /** A world the lobby shows on top with "Still the old version". */
+  stillOld: string | null;
 }
+
+/** The world can only be another one in the lobby, for whoever made the room. */
+const NOT_NOW = "Another world can only be picked in the lobby.";
+/** What the owner changed in a new world goes to the device when the changing stops for so long, ms. */
+const EDITED = 600;
 
 export interface GameShellProps {
   game: AnyGameModule;
@@ -150,14 +165,16 @@ export function GameShell({
   );
   const initial = handoff.action !== "none" ? null : (fromLink ?? remembered);
   const [run, setRun] = useState<Run | null>(() =>
-    initial && relayUrl ? { id: 0, name: "", op: { kind: "auto", code: initial } } : null,
+    initial && relayUrl
+      ? { id: 0, name: "", op: { kind: "auto", code: initial }, stillOld: null }
+      : null,
   );
   const [prefill, setPrefill] = useState(initialCode ?? "");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** The relay refused because this page is older than it (or it is being replaced): reload. */
   const [outdated, setOutdated] = useState(false);
-  /** A world to show on top of the Continue list with "Still the old version". */
+  /** A world to show on top of the list in the lobby with "Still the old version". */
   const [stillOld, setStillOld] = useState<string | null>(
     handoff.action === "stillOld" ? handoff.worldId : null,
   );
@@ -170,7 +187,7 @@ export function GameShell({
     setNotice(null);
     setOutdated(false);
     setStillOld(null);
-    setRun({ id: nextId.current++, name, op });
+    setRun({ id: nextId.current++, name, op, stillOld });
   };
   const startWorld = (name: string, world: WorldStart) => start(name, { kind: "world", world });
 
@@ -272,35 +289,22 @@ export function GameShell({
     })();
   };
 
-  const worlds: WorldsApi | undefined = saves
+  // A room of a game with saves begins with a new world. In its lobby the owner picks another one.
+  const worlds: EntryWorlds | undefined = saves
     ? {
         homeScreenHint: platform !== null && isIosOutsideStandalone(platform),
-        stillOld,
-        list: () => store().list(gameId),
-        newWorld: async (worldName, owner) => {
-          const outcome = await startNewWorld(store(), saves, worldName, {
-            ...(isRealtimeModule(game) &&
-              game.generatorVersion !== undefined && { generatorVersion: game.generatorVersion }),
-          });
+        stillOld: stillOld !== null,
+        create: async (owner) => {
+          const outcome = await startNewWorld(
+            store(),
+            saves,
+            defaultWorldName(owner),
+            generatorOf(game),
+          );
           if (!outcome.ok) return outcome.message;
           startWorld(owner, outcome.start);
           return null;
         },
-        open: async (entry, owner) => {
-          const outcome = await startContinue(store(), saves, entry.worldId, {
-            sizeBytes: entry.sizeBytes,
-          });
-          if (!outcome.ok) return outcome.message;
-          startWorld(owner, outcome.start);
-          return null;
-        },
-        importFile: async (file, owner) => {
-          const outcome = await startImport(store(), saves, file);
-          if (!outcome.ok) return outcome.message;
-          startWorld(owner, outcome.start);
-          return null;
-        },
-        remove: (entry) => store().delete(gameId, entry.worldId),
       }
     : undefined;
 
@@ -342,6 +346,12 @@ export function GameShell({
   );
 }
 
+/** The version of its generator, for the saves of a new world. */
+const generatorOf = (game: AnyGameModule) =>
+  isRealtimeModule(game) && game.generatorVersion !== undefined
+    ? { generatorVersion: game.generatorVersion }
+    : {};
+
 /** Owns exactly one session, created when it mounts and destroyed when it unmounts. */
 function Active({
   game,
@@ -375,6 +385,8 @@ function Active({
   const latest = useRef({ onExit, onPause, onCodeChange, onMoved });
   latest.current = { onExit, onPause, onCodeChange, onMoved };
   const leaver = useRef<ReturnType<typeof createLeaver> | null>(null);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
   const roomCode = useRef<string | null>(null);
   /** The owner's world of this room (2B), once there is one. */
   const [world, setWorld] = useState<WorldController | null>(null);
@@ -387,6 +399,14 @@ function Active({
     () => undefined,
   );
   const worldRef = useRef<WorldController | null>(null);
+  const wiringRef = useRef<WorldWiring | null>(null);
+  /**
+   * The save a Start goes on with, as the lobby shows it: `data` is null for a new world. Null when
+   * nothing was picked on this page: then it is what a page reloaded in the lobby read.
+   */
+  const [picked, setPicked] = useState<{ data: Json | null } | null>(() =>
+    run.op.kind === "world" ? { data: run.op.world.savedData } : null,
+  );
   /** What the lobby may show of a save (2B, `watchLobbySave`). */
   const [lobbySave, setLobbySave] = useState<LobbySave>({ data: null, spent: false });
   /** The leave or the move finished: the world's lock goes back at once. */
@@ -435,6 +455,7 @@ function Active({
             },
           })
         : null;
+    wiringRef.current = wiring;
 
     // The owner page's visibility: the background save asks the worker before the run stops.
     const ownerVisibility: Visibility = {
@@ -556,8 +577,63 @@ function Active({
       // The teardown capture of `destroy` answers within a second; the world's lock waits for it.
       wiring?.dispose({ immediate: finished.current });
       worldRef.current = null;
+      wiringRef.current = null;
     };
   }, []);
+
+  /** The World part of the lobby: every way to another world, in the same room (decision 293). */
+  const lobbyWorlds = useMemo((): LobbyWorlds | null => {
+    const gameId = game.definition.id;
+    if (!isRealtimeModule(game) || game.definition.saves === undefined || !store) return null;
+    const saveGame = game.definition as unknown as AnySaveGame;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const swap = async (outcome: WorldOutcome): Promise<string | null> => {
+      if (!outcome.ok) return outcome.message;
+      const { start } = outcome;
+      if (!wiringRef.current?.pickWorld(start)) return NOT_NOW;
+      clearTimeout(timer);
+      setPicked({ data: start.savedData });
+      // The room shows what that world was made with. A new one begins with the settings of the game.
+      const setup = start.info.setup ?? (start.envelope ? null : game.definition.defaultConfig);
+      if (setup !== null) await sessionRef.current?.configure(setup).catch(() => {});
+      return null;
+    };
+    return {
+      pickedId: null,
+      stillOld: run.stillOld,
+      list: () => store.list(gameId),
+      pick: async ({ worldId, sizeBytes }) =>
+        swap(await startContinue(store, saveGame, worldId, { sizeBytes })),
+      create: async () => {
+        // A reloaded page came back by itself, without a name on the entry screen: the room knows it.
+        const me = sessionRef.current?.getSnapshot().players.find((p) => p.isYou);
+        const name = defaultWorldName(me?.name ?? run.name);
+        return swap(await startNewWorld(store, saveGame, name, generatorOf(game)));
+      },
+      importFile: async (file) => swap(await startImport(store, saveGame, file)),
+      rename(name) {
+        const world = worldRef.current;
+        if (world) world.setInfo({ ...world.info, name });
+      },
+      edited() {
+        clearTimeout(timer);
+        timer = setTimeout(() => void worldRef.current?.saveUnplayed().catch(() => {}), EDITED);
+      },
+      remove: ({ worldId }) => store.delete(gameId, worldId),
+      async exportFile({ worldId }) {
+        const file = await exportWorld(store, gameId, worldId, { game: saveGame });
+        if (file.ok) downloadFile(file);
+        return file.ok;
+      },
+    };
+  }, [game, store, run]);
+  /** Back in the lobby after a round: it goes on with the world that was played, or with a new one. */
+  const onLobby = useCallback(async () => {
+    const data = (await wiringRef.current?.keepWorld()) ?? null;
+    if (data !== null) setPicked({ data });
+    else await lobbyWorlds?.create();
+  }, [lobbyWorlds]);
+  const onRound = useCallback(() => setPicked({ data: null }), []);
 
   const code = useSyncCode(session);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `run` is constant for a mounted Active
@@ -698,7 +774,6 @@ function Active({
         session={session}
         onExit={(left) => onExit(undefined, undefined, left)}
         onReload={onReload}
-        lobbySave={lobbySave}
         chat={run.op.kind !== "local"}
         {...(leaver.current && { onLeave: leave })}
       />
@@ -711,23 +786,25 @@ function Active({
       {world && (
         <>
           <WorldSlips controller={world} theme={game.ownerTheme} />
-          <WorldWatchers session={session} controller={world} />
+          <WorldWatchers session={session} controller={world} onRound={onRound} onLobby={onLobby} />
         </>
       )}
     </>
   );
-  const room = world ? (
-    <WorldSaveProvider
-      controller={world}
-      ios={ios}
-      savedData={run.op.kind === "world" ? run.op.world.savedData : null}
-      actions={actions}
-    >
-      {inner}
-    </WorldSaveProvider>
-  ) : (
-    inner
-  );
+  const room =
+    world && lobbyWorlds ? (
+      <WorldSaveProvider
+        controller={world}
+        worlds={lobbyWorlds}
+        ios={ios}
+        savedData={picked ? picked.data : lobbySave.spent ? null : lobbySave.data}
+        actions={actions}
+      >
+        {inner}
+      </WorldSaveProvider>
+    ) : (
+      inner
+    );
   // Test tools (cheats): the literal check keeps the gate, and the panel it loads, out of a release.
   if (process.env.NEXT_PUBLIC_TEST_TOOLS === "1" && game.testTools) {
     return (
@@ -775,15 +852,42 @@ function ToolsAround({
 function WorldWatchers({
   session,
   controller,
+  onRound,
+  onLobby,
 }: {
   // biome-ignore lint/suspicious/noExplicitAny: generic over every game
   session: Session<any, any, any>;
   controller: WorldController;
+  /** A round began. */
+  onRound(): void;
+  /** It is over, and the room is back in the lobby. */
+  onLobby(): Promise<void>;
 }) {
   const snap = useSession(session);
   useEffect(() => {
     controller.onDrain(snap.drainAt);
   }, [controller, snap.drainAt]);
+  const lobby = snap.phase === "lobby" && snap.isOwner && snap.closed === null;
+  // Only a round this page saw: a page that is reloaded in the lobby finds its world by itself.
+  const played = useRef(false);
+  useEffect(() => {
+    if (snap.phase === "playing" || snap.phase === "ended") {
+      if (!played.current) onRound();
+      played.current = true;
+    } else if (lobby && played.current) {
+      played.current = false;
+      void onLobby();
+    }
+  }, [snap.phase, lobby, onRound, onLobby]);
+  // A world nobody played in is made with what the lobby says now. After that it keeps what it has.
+  const fresh = (snap.roomMeta as { saveBytes?: unknown } | null)?.saveBytes === null;
+  const { config } = snap;
+  useEffect(() => {
+    if (!lobby || !fresh || config === null) return;
+    const { info } = controller;
+    if (JSON.stringify(info.setup) === JSON.stringify(config)) return;
+    controller.setInfo({ ...info, setup: config });
+  }, [controller, lobby, fresh, config]);
   const running = snap.isOwner && snap.phase === "playing" && snap.closed === null;
   useEffect(() => {
     if (!running) return;
