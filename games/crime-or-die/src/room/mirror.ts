@@ -1417,7 +1417,7 @@ export class Mirror extends Town {
   }
 
   /** The owner's device opens it, and says so to everybody. */
-  override liftGate(_by: Guest, unit: Unit) {
+  override liftGate(_by: Guest | null, unit: Unit) {
     this.send(["gate", shopId(hashText(unit.key))]);
   }
 
@@ -1530,7 +1530,7 @@ export function poseOf(w: World): Pose["state"] {
   if (w.tending) return "help";
   if (w.inBed) return w.gown === "suit" ? "bunk" : "bed";
   if (w.seat) return w.seat.place.stands ? "bets" : "plays";
-  if (w.inside) return w.gown ?? "inside";
+  if (w.inside) return w.gown ?? (w.hauls ? "hauls" : "inside");
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;
   if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";
