@@ -3,8 +3,9 @@
  * real one of these: pages say what they want, and hear how it stands. So nobody can say themselves what they won. See
  * docs/crime-or-die/casino.md. No screen.
  */
+import { Blackjack } from "../casino/blackjack";
 import { FREE, House, type Level, levelOf, type Stakes } from "../casino/house";
-import { type Place, placesOf } from "../casino/seats";
+import { type GameName, type Place, placesOf } from "../casino/seats";
 import { Slots } from "../casino/slots";
 import type { Game, TableView } from "../casino/table";
 import { STEP } from "../drive/car";
@@ -14,6 +15,10 @@ import { stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import type { Guest, Town } from "./town";
 
+const GAMES: Record<GameName, new (house: House, rng: Rng) => Game> = {
+  slots: Slots,
+  blackjack: Blackjack,
+};
 /** Metres to a stool from which somebody can sit down on it. A bit more than on their page: that can be ahead. */
 const REACH = 6;
 /** Where they sit: in which shop or on which floor, at which thing in it, and on which stool. */
@@ -61,7 +66,7 @@ export class Casinos {
     const old = this.games.get(key);
     if (old) return old;
     // Every table has dice of its own, so nobody changes the luck of somebody else.
-    const own = new Slots(house, new Rng(this.secret, hashText(key), 71));
+    const own = new GAMES[place.game](house, new Rng(this.secret, hashText(key), 71));
     this.games.set(key, own);
     return own;
   }
@@ -95,7 +100,9 @@ export class Casinos {
     this.stand(by);
     const sits: Sits = { unit, place, stool };
     const house = this.houseOf(shop, level);
-    this.seated.set(by, { ...sits, house, game: this.gameOf(sits, house), sum: 0, x, y });
+    const game = this.gameOf(sits, house);
+    game.sit(stool);
+    this.seated.set(by, { ...sits, house, game, sum: 0, x, y });
     return true;
   }
   /** They get up. What still turned for them they get now. */
@@ -106,17 +113,14 @@ export class Casinos {
     const much = s.game.leave(s.stool);
     if (much > 0) by.earned(much, true);
   }
-  /** A bet, a pull, another card. True when it happened. */
-  ask(by: Guest, what: number, much: number): boolean {
+  /** A bet, a pull, another card. */
+  ask(by: Guest, what: number, much: number) {
     const s = this.seated.get(by);
-    if (!s || by.cash === undefined) return false;
-    const { round } = s.game.view(s.stool);
+    if (!s || by.cash === undefined) return;
     const costs = s.game.ask(s.stool, what, much, Math.floor(by.cash));
-    if (costs > 0) {
-      s.sum -= costs;
-      by.spends?.(costs);
-    }
-    return costs > 0 || s.game.view(s.stool).round !== round;
+    s.sum -= costs;
+    // Less than nothing when they take their chips back.
+    if (costs !== 0) by.spends?.(costs);
   }
   step() {
     for (const h of this.houses.values()) h.step(STEP);
@@ -136,7 +140,10 @@ export class Casinos {
   view(by: Guest): TableView | null {
     const s = this.seated.get(by);
     if (!s) return null;
-    return { ...s.game.view(s.stool), purse: Math.floor(s.house.purse), sum: s.sum };
+    const mates = [...this.seated].flatMap(([who, o]): [number, string][] =>
+      who !== by && o.game === s.game ? [[o.stool, who.id ?? ""]] : [],
+    );
+    return { ...s.game.view(s.stool), purse: Math.floor(s.house.purse), sum: s.sum, mates };
   }
   /** What is theirs and still turns, for a save. */
   owed(by: Guest): number {

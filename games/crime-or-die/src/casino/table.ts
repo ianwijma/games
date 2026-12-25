@@ -1,4 +1,5 @@
 /** What every game in a casino has in common, for `play/casinos.ts`. A slot machine is a table for one. Pure. */
+import type { BlackjackView } from "./blackjack";
 import type { SlotsView } from "./slots";
 
 /** Money for who sits there: what they won, and what they had bet for it. */
@@ -13,15 +14,19 @@ export interface View {
   purse: number;
   /** Won minus lost since they sat down. */
   sum: number;
+  /** Who else sits at it, and on which stool. */
+  mates: [seat: number, id: string][];
 }
-export type TableView = SlotsView;
+export type TableView = SlotsView | BlackjackView;
 /** Without what is the same for all of them. */
-type Own<T> = T extends View ? Omit<T, keyof View> : never;
+export type Own<T> = T extends View ? Omit<T, keyof View> : never;
 
 export interface Game {
+  /** Somebody takes this seat. */
+  sit(seat: number): void;
   /**
-   * Somebody wants something: a bet, a pull, another card. `cash`: what they have on them. Gives back what it costs them,
-   * or 0 when it is not possible now, or free.
+   * They want something: a bet, a pull, another card. `cash`: what they have on them. Gives back what it costs them: 0 when it
+   * is not possible now or free, and less than that when they get something back.
    */
   ask(seat: number, what: number, much: number, cash: number): number;
   /** `dt` seconds later. Who gets money now. */

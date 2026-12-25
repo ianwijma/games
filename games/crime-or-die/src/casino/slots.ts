@@ -4,7 +4,7 @@
  */
 import type { Rng } from "../map/index";
 import type { House } from "./house";
-import type { Game, Paid, View } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 export const SIGNS = [
   { id: "donut", label: "Donuts", pays: 2, chance: 0.12 },
@@ -82,6 +82,9 @@ export class Slots implements Game {
     this.machines.set(seat, one);
     return one;
   }
+  sit(seat: number) {
+    this.at(seat);
+  }
   ask(seat: number, what: number, much: number, cash: number): number {
     const { house, rng } = this;
     const m = this.at(seat);
@@ -115,7 +118,7 @@ export class Slots implements Game {
     this.machines.delete(seat);
     return much;
   }
-  view(seat: number): Omit<SlotsView, keyof View> & { game: "slots" } {
+  view(seat: number): Own<SlotsView> {
     const { round, reels, bet, won } = this.at(seat);
     return { game: "slots", bets: this.house.pulls, round, reels, bet, won };
   }
