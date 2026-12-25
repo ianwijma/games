@@ -67,15 +67,15 @@ These need nobody to see them, because the police notice it themselves:
 
 ## The arrest
 
-| Point         | How                                                                                                             |
-| ------------- | --------------------------------------------------------------------------------------------------------------- |
-| On foot       | An officer holds on to you for a second. A bar on the screen fills up: get away from them before it is full     |
-| In a car      | It stands still for 3 seconds with an officer beside it (row 60)                                                |
-| Alone         | At once: you wake up in a cell 5 seconds later (row 34)                                                         |
-| With friends  | You ride to the station in the back of their car, 40 seconds at most. Friends free you by wrecking it (row 135) |
-| Freed         | The officers need 4 seconds to come to their senses. You have heat 1                                            |
-| What it costs | All cash on you, when you arrive at the station. Guns stay (row 135)                                            |
-| Afterwards    | In a cell in an orange suit, with heat 0. Walk out, or press "Go outside" (row 321)                             |
+| Point         | How                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| On foot       | An officer holds on to you for 1.5 seconds. A bar on the screen fills up, and much slower while you run       |
+| In a car      | It stands still for 3 seconds with an officer beside it (row 60)                                              |
+| Alone         | At once: you wake up in a cell 5 seconds later (row 34)                                                       |
+| With friends  | You ride to the station in their car, 40 seconds at most, or "Skip the ride". Friends free you by wrecking it |
+| Freed         | The officers need 4 seconds to come to their senses. You have heat 1                                          |
+| What it costs | All cash on you, when you arrive at the station. Guns stay (row 135)                                          |
+| Afterwards    | In a cell in an orange suit, with heat 0. Walk out, or press "Go outside" (row 321)                           |
 
 ## In a station (row 322)
 

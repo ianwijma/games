@@ -132,6 +132,25 @@ describe("the police in a room", () => {
     expect(at(0).law.grip).toBe(0);
   });
 
+  test("caught a second time, and at once they do not want to wait", () => {
+    const { police } = room.live.town;
+    const first = patrol(-40);
+    police.accuse(visitor(0), 1);
+    until(40, () => at(0).law.cuffs);
+    until(15, () => speedOf(first) > 5);
+    first.damage = 70;
+    room.run(0.8);
+    expect(at(0).law.cuffs).toBe(false);
+    // In a wreck they bring nobody anywhere, so it takes another car.
+    const second = patrol(-30);
+    expect(until(60, () => at(0).law.cuffs)).toBeLessThan(60);
+    expect(visitor(0).hero.rides).toBe(second);
+    // Before their page even knows which car they sit in.
+    expect(at(0).giveUp()).toBe(true);
+    expect(until(3, () => at(0).arrested)).toBeLessThan(3);
+    expect(visitor(0).tally.arrests).toBe(1);
+  });
+
   test("a shot of one player gives heat to that one, when an officer hears it", () => {
     patrol(-35);
     at(1).fight.wear([0, 0, 12]);

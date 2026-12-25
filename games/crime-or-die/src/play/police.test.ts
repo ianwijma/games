@@ -267,6 +267,24 @@ describe("the chase", () => {
     expect(me.arrested).toBe(false);
   });
 
+  test("an officer right behind somebody who runs gets hold of them much slower", () => {
+    const grips = (v: number) => {
+      const { me, hero, police, run, patrol } = start();
+      const unit = patrol(-40);
+      police.accuse(me, 1);
+      unit.leaveCar();
+      // As close as they get, for a second.
+      run(1, {}, () => {
+        for (const { w } of unit.officers) if (w) Object.assign(w, { x: hero.x - 0.8, y: hero.y });
+        hero.v = v;
+      });
+      return me.law.grip;
+    };
+    expect(grips(0)).toBeGreaterThan(0.45);
+    expect(grips(7)).toBeLessThan(0.35);
+    expect(grips(7)).toBeGreaterThan(0);
+  });
+
   test("a car that stands still for three seconds with an officer beside it", () => {
     const own = start();
     const { me, police, until, patrol } = own;
@@ -411,6 +429,19 @@ describe("with friends", () => {
     expect(me.hero.rides).toBeNull();
     expect(me.score).toBe(500);
     expect(me.heat).toBe(1);
+  });
+
+  test("nor does anybody stay in that car when no officer is left to drive it", () => {
+    const { me, run, unit } = caught();
+    // Somebody ran them over while they walked back to it.
+    unit.leaveCar();
+    run(0.2);
+    for (const { w } of unit.officers) if (w) Object.assign(w, { state: "lie", hurt: true });
+    run(0.3);
+    expect(me.law.cuffs).toBe(false);
+    expect(me.hero.rides).toBeNull();
+    expect(me.arrested).toBe(false);
+    expect(unit.gone).toBe(true);
   });
 
   test("who does not want to wait is there at once", () => {

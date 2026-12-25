@@ -53,8 +53,11 @@ const Minimap = memo(function Minimap({
       const { hero } = world;
       const { x, y } = world.focus();
       const car = carOf(hero);
+      const { heat, circle } = world.law;
+      const hunt = heat > 0 ? circle : null;
       const goal = CLOSE + (WIDE - CLOSE) * Math.min(1, (car ? 8 + speedOf(car) : 0) / 32);
-      metres += (goal - metres) * 0.08;
+      // Far enough out to see where the circle ends.
+      metres += (Math.max(goal, hunt ? hunt.r * 2.5 : 0) - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
       const to = guide?.goal;
       const marks: Mark[] = [];
@@ -70,12 +73,10 @@ const Minimap = memo(function Minimap({
       if (car) point(chops, { colour: CHOP, kind: "chop" });
       point(vaults, { colour: VAULT, kind: "bank" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
-      const { heat, circle } = world.law;
       const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
       marks.push(...lawMarks(world).filter(on));
       // Friends on top: one of them can be the goal.
       marks.push(...(world.friends as Other[]).map(markOf));
-      const hunt = heat > 0 ? circle : null;
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
     };
     draw();
