@@ -144,7 +144,7 @@ export function Blackjack({
         </>
       ) : (
         <>
-          <div className="cod-choices">
+          <div className="cod-moves">
             <button type="button" disabled={!choosing} onClick={() => bet(STAND, 0)}>
               Stand {keys && <kbd>2</kbd>}
             </button>

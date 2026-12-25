@@ -63,8 +63,9 @@ export const POSES = [
   "bunk",
   "suit",
   "caught",
-  // On a stool in a casino.
+  // On a stool in a casino, or on their feet at a table there.
   "plays",
+  "bets",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
