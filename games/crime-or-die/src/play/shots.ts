@@ -25,9 +25,9 @@ export interface Stop<F = Friend> {
   cart?: Cart;
   /** Somebody in a shop, by their number. */
   person?: number;
-  /** Something in a shop that can break, and what it flew over so low that it breaks too. */
+  /** Something in a shop that can break, and what it flew over so low that it breaks too: the furthest one first. */
   piece?: Piece;
-  grazed?: Piece;
+  grazed?: readonly Piece[];
   /** The shop those are in, when whoever shot is not in there themselves. */
   place?: Inside;
   /** It hit something hard, so there are sparks. */
@@ -149,9 +149,8 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
     const { a, b } = inside.toRoom(friend.x, friend.y);
     meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { friend });
   }
-  // The last thing it skims before it stops: what somebody aims at on a table, and not the table before them.
-  const [grazed] = low.filter((l) => l.far < best.far).sort((p, q) => q.far - p.far);
-  return grazed ? { ...best, grazed: grazed.piece } : best;
+  const under = low.filter((l) => l.far < best.far).sort((p, q) => q.far - p.far);
+  return under.length > 0 ? { ...best, grazed: under.map((l) => l.piece) } : best;
 }
 
 /**

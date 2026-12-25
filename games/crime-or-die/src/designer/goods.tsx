@@ -2,6 +2,7 @@
 import type { ReactElement } from "react";
 import type { Goods } from "../shops/kinds";
 import { type Buyer, doesFor, type Use, type UseIcon } from "../shops/uses";
+import { keyOf } from "./flick";
 
 const ICONS: Record<UseIcon, ReactElement> = {
   health: (
@@ -48,7 +49,7 @@ export function GoodsList({
         <li key={g.name}>
           <button type="button" disabled={g.price > score || g.theirs} onClick={() => buy(i)}>
             <span>
-              {keys && <kbd>{i + 1}</kbd>} {g.name}
+              {keys && keyOf(i) && <kbd>{keyOf(i)}</kbd>} {g.name}
             </span>{" "}
             {g.does !== "floor" && (
               <b>{g.theirs ? "Yours" : g.price === 0 ? "Take" : `$${g.price}`}</b>

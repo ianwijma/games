@@ -349,7 +349,8 @@ export class World extends Indoors implements Guest {
     if (this.inside) hero.down = Math.max(hero.down, 1.4);
     else this.knock((dx / far) * push, (dy / far) * push);
     this.mess.ignite(hero, 5);
-    this.hurt(own ? OWN_BLAST : painOfBlast(far, reach));
+    // Fireworks are the only ones that small.
+    this.hurt(own ? OWN_BLAST : painOfBlast(far, reach) * Math.min(1, reach / 6));
   }
 
   // --- Health ---
@@ -1335,7 +1336,10 @@ export class World extends Indoors implements Guest {
     hero.swims = water;
     if (water) hero.h *= 0.9;
     const quick = this.style.shoes * (town.now < this.style.awake ? 1.12 : 1);
-    const goal = push * (water ? SWIM : runs(wish) ? RUN * quick : WALK);
+    // With something that heavy nobody runs.
+    const { slow } = this.fight.arm;
+    const pace = slow ? WALK * slow : runs(wish) ? RUN * quick : WALK;
+    const goal = push * (water ? SWIM : pace);
     hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
     if (push > 0) {
       const turn = turnTo(Math.atan2(hero.dy, hero.dx), Math.atan2(ay, ax));

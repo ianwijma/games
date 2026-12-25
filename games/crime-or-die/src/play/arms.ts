@@ -11,12 +11,15 @@ export type ArmId =
   | "molotov"
   | "rocket"
   | "flamer"
-  | "grenade";
+  | "grenade"
+  | "minigun"
+  | "launcher"
+  | "fireworks";
 
 /** What only something that shoots has. */
 export interface Gun {
   /** Bullets are there at once, a flame is a cone in front of you, and the others fly: see `shells.ts`. */
-  shot: "bullets" | "flame" | "molotov" | "rocket" | "grenade";
+  shot: "bullets" | "flame" | "molotov" | "rocket" | "grenade" | "bomb" | "party";
   /** Bullets that one shot sends off, and how far to each side they can go, in radians. */
   pellets: number;
   spread: number;
@@ -57,6 +60,12 @@ export interface Arm {
   /** Things on the street, wooden fences and food carts break. */
   breaks: boolean;
   gun?: Gun;
+  /** So heavy that they only walk with it, and this much slower than usual. */
+  slow?: number;
+  /** Seconds they hold the button before the first bullet comes: its barrels have to turn. */
+  spins?: number;
+  /** In a shop it breaks everything low on its way, and not only the last thing. */
+  tears?: boolean;
 }
 
 /** A new one goes at the end: they go over the wire by their number. */
@@ -129,10 +138,47 @@ export const ARMS: readonly Arm[] = [
       again: { name: "3 grenades", price: 150 },
     },
   },
+  // More extreme ones (feedback 208).
+  {
+    // Fifteen bullets a second. A car lasts two seconds, and a shop not much longer.
+    ...{ id: "minigun", label: "Minigun", verb: "Shoot" },
+    ...{ every: 0.066, lands: 0, reach: 28, wide: 0.14, most: 1, slow: 0.85, spins: 0.55 },
+    ...{ people: 45, player: 5, car: 4, push: 3.2, hurts: true, breaks: true, tears: true },
+    gun: {
+      ...{ shot: "bullets", pellets: 1, spread: 0.07, box: 300, most: 1200 },
+      again: { name: "300 for the minigun", price: 250 },
+    },
+  },
+  {
+    // It goes off where it lands, or in whatever is in the way.
+    ...{ id: "launcher", label: "Launcher", verb: "Fire" },
+    ...{ every: 0.55, lands: 0, reach: 25, wide: 0.12, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
+    gun: {
+      ...{ shot: "bomb", pellets: 1, spread: 0, box: 6, most: 24 },
+      again: { name: "6 for the launcher", price: 320 },
+    },
+  },
+  {
+    // More noise than anything else. But it burns, and so does what it lands in.
+    ...{ id: "fireworks", label: "Fireworks", verb: "Light" },
+    ...{ every: 0.3, lands: 0, reach: 23, wide: 0.12, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: false, breaks: true },
+    gun: {
+      ...{ shot: "party", pellets: 1, spread: 0, box: 10, most: 40 },
+      again: { name: "10 fireworks", price: 120 },
+    },
+  },
 ];
 /** Thrown by hand: it makes no noise on its way, and comes down where they point. */
 export const isThrown = (gun: Gun | undefined): boolean =>
   gun?.shot === "molotov" || gun?.shot === "grenade";
+/** It comes down where they point. Everything else goes on until something stops it. */
+export const comesDown = (gun: Gun | undefined): boolean =>
+  isThrown(gun) || gun?.shot === "bomb" || gun?.shot === "party";
+/** A box of bullets is for these. The minigun eats belts of its own. */
+export const takesBullets = (gun: Gun | undefined): boolean =>
+  gun?.shot === "bullets" && gun.again === undefined;
 export const FISTS = ARMS[0] as Arm;
 export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
 export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);

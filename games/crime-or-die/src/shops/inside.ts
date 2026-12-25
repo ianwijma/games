@@ -407,8 +407,10 @@ export class Inside implements Company {
       const far = Math.hypot(a - q.a, b - q.b);
       // You step over who lies there.
       if (far > 0.55 || far === 0 || q.down > 0) continue;
-      this.giveWay(q, (q.a - a) / far, (q.b - b) / far);
-      [a, b] = [q.a + ((a - q.a) / far) * 0.55, q.b + ((b - q.b) / far) * 0.55];
+      const [da, db] = [(q.a - a) / far, (q.b - b) / far];
+      this.giveWay(q, da, db);
+      // They moved, so how far away they were says nothing any more: on the same spot that threw somebody out of the city.
+      [a, b] = [q.a - da * 0.55, q.b - db * 0.55];
     }
     return { a, b };
   }

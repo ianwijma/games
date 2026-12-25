@@ -120,6 +120,7 @@ export const STATION: Kit = {
         free("Grenades", "grenade"),
         free("Molotovs", "molotov"),
         free("Flamethrower", "flamer"),
+        free("Confiscated fireworks", "fireworks"),
         free("Bullets", "bullets"),
         free("A rubber duck", "bag"),
       ],

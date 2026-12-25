@@ -43,7 +43,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Driving into buildings](driving-in.md), part 1 (feedback 188 and 204, rows 356 to 358): shops, malls, banks and more. Everything in there breaks, and pays.  |
 | Built                      | Driving into buildings, part 2 (feedback 203, row 359): fire that spreads in a shop until it is a ruin.                                                       |
 | Built                      | Driving into buildings, part 3 (feedback 187 and 209, row 360): a car or an explosion takes a bite out of the front of a house or an office.                  |
-| Next                       | More extreme guns (feedback 208), games in the casino (feedback 215), and jobs for the whole group (feedback 210 to 213).                                     |
+| Built                      | [Three more extreme guns](weapons.md#more-extreme-guns-as-built) (feedback 208, rows 361 and 362): a minigun, a grenade launcher and fireworks.               |
+| Next                       | Games in the casino (feedback 215), and jobs for the whole group (feedback 210 to 213).                                                                       |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -335,6 +336,8 @@ The 8 weapons of v1 (row 65). Notes are proposed unless numbered.
 | Molotov / grenade | Area damage, chain reactions.                                              |
 | Flamethrower      | Short cone, sets cars and props on fire.                                   |
 | Rocket launcher   | Late shop item. About 2 free rockets each morning; buy the rest (row 103). |
+
+After the playtests came a separate grenade, a minigun, a grenade launcher and fireworks (row 361).
 
 | Point         | Rule                                                                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |

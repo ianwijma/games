@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { Flick, placeAt, REST, ROUND, SEEN, SLIDE, TAP, wayOf } from "./flick";
+import { ARMS } from "../play/arms";
+import { Flick, keyOf, placeAt, REST, ROUND, roundOf, SEEN, SLIDE, TAP, wayOf } from "./flick";
 import { DEAD, FULL, Pad } from "./pad";
 
 /** The middle of the wheel, above the button at 300, 800. */
@@ -64,6 +65,22 @@ describe("the button of the wheel", () => {
     expect(f.points(8, RING, SEEN + 300)).toBeNull();
     f.move(X + 3, Y, SEEN + 400);
     expect(f.points(8, RING, SEEN + 400)).toBeNull();
+  });
+
+  test("with all weapons the wheel is bigger, and every place still fits beside the next one", () => {
+    const f = down();
+    const count = ARMS.length;
+    const far = roundOf(count);
+    expect(far).toBeGreaterThan(ROUND);
+    expect(roundOf(8)).toBe(ROUND);
+    for (let n = 0; n < count; n++) {
+      const way = wayOf(n, count);
+      f.move(RING.x + Math.cos(way) * far, RING.y + Math.sin(way) * far, SEEN + 200);
+      expect(f.points(count, RING, SEEN + 200)).toBe(n);
+    }
+    // A button of 50 pixels, with its name below it.
+    expect(2 * far * Math.sin(Math.PI / count)).toBeGreaterThan(50 + 14);
+    expect([keyOf(0), keyOf(8), keyOf(9), keyOf(10)]).toEqual(["1", "9", "0", null]);
   });
 
   test("resting on a place opens what is behind it, and then nothing is chosen until they move on", () => {

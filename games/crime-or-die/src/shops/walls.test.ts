@@ -73,6 +73,18 @@ test("in hotels and banks", () => {
   expect(all.length).toBe(12);
   expect(all.flatMap((u) => watch(new Inside(u, roomOf(u)), 60))).toEqual([]);
 });
+test("whoever stands on the spot of a customer steps aside, and does not fly out of the city", () => {
+  const [u] = houses.flatMap((h) => unitsOf(city, h)).filter((o) => !o.mall && o.wide > 9);
+  if (!u) throw new Error("No shop");
+  const shop = new Inside(u, roomOf(u));
+  const [q] = shop.people.filter((p) => !p.staff);
+  if (!q) throw new Error("Nobody shops here");
+  for (const off of [1e-9, 1e-6, 1e-3, 0.02, 0.3]) {
+    const at = { a: q.a + off, b: q.b };
+    const to = shop.push(at, 0.3);
+    expect(Math.hypot(to.a - at.a, to.b - at.b), `${off}`).toBeLessThan(1.2);
+  }
+});
 test("in shops on the street", () => {
   const kinds = new Map(houses.flatMap((h) => unitsOf(city, h)).map((u) => [u.kind.id, u]));
   expect(kinds.size).toBeGreaterThan(40);

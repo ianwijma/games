@@ -15,6 +15,7 @@ import {
   type ArmId,
   armOf,
   type Carry,
+  comesDown,
   FLOORS,
   type Gear,
   type Gun,
@@ -23,6 +24,7 @@ import {
   NONE,
   numberOfArm,
   START,
+  takesBullets,
 } from "./arms";
 import { BROAD } from "./chopper";
 import type { Company } from "./company";
@@ -64,13 +66,8 @@ export const [FLASH, MOST_TRACES] = [0.09, 24];
 
 /** In a car: which gun comes out by itself, the first of these that they have bullets for. */
 const OUT_FIRST: readonly ArmId[] = [
-  "smg",
-  "pistol",
-  "shotgun",
-  "flamer",
-  "molotov",
-  "grenade",
-  "rocket",
+  ...(["smg", "pistol", "shotgun", "minigun", "flamer", "molotov"] as const),
+  ...(["grenade", "fireworks", "launcher", "rocket"] as const),
 ];
 
 /** Whether a bullet stopped in somebody or in a car, and not in a wall or in nothing. */
@@ -119,6 +116,8 @@ export class Fight {
   clicks = 0;
   /** Seconds before they can hit again. */
   private rests = 0;
+  /** Seconds that the barrels of a minigun turn already: see `Arm.spins`. */
+  spun = 0;
   private rolled = 0;
 
   constructor(private readonly me: World) {}
@@ -203,7 +202,7 @@ export class Fight {
     // Out of a window they only shoot.
     if (carOf(this.me.hero) && !(this.fromCar && armOf(number).gun)) return false;
     [this.before, this.armed, this.blow, this.kept] = [this.armed, number, null, null];
-    [this.winds, this.lets] = [null, false];
+    [this.winds, this.lets, this.spun] = [null, false, 0];
     // Nobody shoots sooner by changing.
     this.rests = Math.max(this.rests, 0.2);
     return true;
@@ -231,7 +230,7 @@ export class Fight {
   }
   /** A box of bullets: some for every gun they have. */
   refill(): boolean {
-    const own = ARMS.flatMap((a, n) => (a.gun?.shot === "bullets" && this.has(n) ? [n] : []));
+    const own = ARMS.flatMap((a, n) => (takesBullets(a.gun) && this.has(n) ? [n] : []));
     return own.map((n) => this.load(n)).some((done) => done);
   }
 
@@ -245,7 +244,7 @@ export class Fight {
     this.rests = Math.max(0, this.rests - STEP);
     this.aims = null;
     if (!this.ready) {
-      [this.blow, this.winds, this.lets] = [null, null, false];
+      [this.blow, this.winds, this.lets, this.spun] = [null, null, false, 0];
       return;
     }
     const wanted = wish.aim ?? null;
@@ -283,9 +282,15 @@ export class Fight {
   /** Hits or shoots as long as they hold the button, and once for every tap (feedback 177). */
   private shooting(wish: Wish, aim: number | null, busy: boolean) {
     const { late } = this;
-    late.left = wish.tap ? LATE : Math.max(0, late.left - STEP);
+    const { spins = 0 } = this.arm;
+    // After a tap the barrels turn just long enough for one bullet.
+    late.left = wish.tap ? Math.max(LATE, spins + STEP * 3) : Math.max(0, late.left - STEP);
     if (wish.tap) late.aim = aim;
-    if ((!wish.fire && late.left === 0) || busy || this.rests > 0) return;
+    const wants = (wish.fire || late.left > 0) && !busy;
+    this.spun = Math.max(0, Math.min(spins, this.spun + (wants ? STEP : -STEP * 1.5)));
+    if (!wants || this.rests > 0) return;
+    // Without anything in it, it clicks at once.
+    if (this.left !== 0 && this.spun < spins) return;
     this.begin(aim ?? (wish.fire ? null : late.aim) ?? this.facing());
     late.left = 0;
   }
@@ -454,7 +459,7 @@ export class Fight {
     const rim = this.rim(dir);
     const reach = this.arm.reach + rim;
     // A bottle comes down where they point. Everything else goes on.
-    const far = isThrown(gun) ? Math.max(CLOSE_BY + rim, Math.min(reach, points)) : reach;
+    const far = comesDown(gun) ? Math.max(CLOSE_BY + rim, Math.min(reach, points)) : reach;
     return this.way({ x, y, h, dir }, far, this.mates, carOf(hero));
   }
   /** How far the fire of a flamethrower goes from there. For who shows it. */
@@ -517,7 +522,10 @@ export class Fight {
       const shop = stop.place ?? me.inside;
       if (shop) {
         const [vx, vy] = [Math.cos(way) * 4, Math.sin(way) * 4];
-        for (const p of [stop.piece, stop.grazed]) if (p) this.wreck(shop, p, arm.car, vx, vy);
+        const { piece, grazed = [] } = stop;
+        // The last thing it skims: what they aim at on a table, and not the table before them. Or all of it.
+        const low = arm.tears ? grazed : grazed.slice(0, 1);
+        for (const p of piece ? [piece, ...low] : low) this.wreck(shop, p, arm.car, vx, vy);
       }
       const who = stop.walker ?? stop.friend ?? stop.person;
       const what = who ?? stop.thing ?? stop.cart ?? stop.car?.();
@@ -568,11 +576,13 @@ export class Fight {
     const rocket = arm.gun?.shot === "rocket";
     const from = outOf(carOf(me.hero), { x, y, h, dir }, far);
     me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
-    if (rocket) this.bang();
+    const thrown = isThrown(arm.gun);
+    if (!thrown) this.bang();
     // Until it came down, and long enough to see what it did.
-    const what = rocket ? "rocket" : arm.gun?.shot === "grenade" ? "grenade" : "molotov";
+    const shot = arm.gun?.shot;
+    const what = shot === undefined || shot === "bullets" || shot === "flame" ? "rocket" : shot;
     this.look(dir, far / SPEED[what] + 1.1 + (what === "grenade" ? FUSE : 0));
-    me.shake = Math.max(me.shake, rocket ? 0.3 : 0.06);
+    me.shake = Math.max(me.shake, rocket ? 0.3 : thrown ? 0.06 : 0.16);
   }
   /** Everything in the cone of a flamethrower burns. */
   private spew(dir: number) {
@@ -749,5 +759,5 @@ export class Fight {
 export const needsBullets = (gear: Gear, carry: Carry): boolean =>
   ARMS.some(({ gun }, n) => {
     const own = gear[n] ?? NONE;
-    return gun?.shot === "bullets" && own >= 0 && own < mostFor(n, carry);
+    return takesBullets(gun) && own >= 0 && own < mostFor(n, carry);
   });

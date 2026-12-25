@@ -3,20 +3,24 @@
  * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
  */
 import { inBox, STEP } from "../drive/car";
-import { armOf } from "./arms";
+import { armOf, type Gun } from "./arms";
 import { BROAD } from "./chopper";
 import type { Nearby } from "./nearby";
 import { type Muzzle, roundAhead, trace } from "./shots";
 import type { Guest, Loose, Town } from "./town";
 
 /** Metres per second. */
-export const SPEED: Record<Shell["what"], number> = { rocket: 27, molotov: 13, grenade: 14 };
+export const SPEED: Record<Shell["what"], number> = {
+  ...{ rocket: 27, molotov: 13, grenade: 14 },
+  ...{ bomb: 24, party: 19 },
+};
 /** Seconds a grenade lies there before it goes off: long enough to run from it. */
 export const FUSE = 1.2;
 /** Seconds it stays where it came down on a page, until the news of the bang is there. */
 const WAITS = 0.45;
 export interface Shell extends Muzzle {
-  what: "rocket" | "molotov" | "grenade";
+  /** `bomb`: out of a grenade launcher. `party`: fireworks. */
+  what: "rocket" | "molotov" | "grenade" | "bomb" | "party";
   /** Seconds a grenade has been lying there. */
   lies: number;
   by: Guest | null;
@@ -33,13 +37,17 @@ export interface Shell extends Muzzle {
   out: Loose | null;
   rush: number;
 }
+/** How high something that comes down is, on that part of its way. Out of a tube it goes flatter than out of a hand. */
+export function highAt(what: Gun["shot"], part: number, far: number): number {
+  const flat = what === "bomb" || what === "party";
+  return 1.3 * (1 - part) + Math.sin(part * Math.PI) * (flat ? 0.2 + far * 0.05 : 0.5 + far * 0.15);
+}
 /** Where it is now, and how high above the ground it began. */
 export function spotOf(s: Shell): { x: number; y: number; z: number } {
   const part = s.far > 0 ? s.gone / s.far : 1;
-  const arc = Math.sin(part * Math.PI) * (0.5 + s.far * 0.15);
   // It bounces twice where it comes down.
   const hop = Math.abs(Math.sin(s.lies * 9)) * Math.max(0, 0.32 - s.lies * 0.45);
-  const z = s.what === "rocket" ? 1.15 : s.lies > 0 ? 0.08 + hop : 1.3 * (1 - part) + arc;
+  const z = s.what === "rocket" ? 1.15 : s.lies > 0 ? 0.08 + hop : highAt(s.what, part, s.far);
   return { x: s.x + Math.cos(s.dir) * s.gone, y: s.y + Math.sin(s.dir) * s.gone, z };
 }
 
@@ -74,7 +82,16 @@ const MOST_POOLS = 24;
 /** What a rocket does: see `Bang` in `town.ts`. It pays nothing itself, only for what explodes after it. */
 export const ROCKET = { wrecks: 5.5, pushes: 10.5, spreads: false, pays: 0 };
 /** The same for a grenade: smaller, or nobody would ever buy the rocket. */
-export const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
+const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
+/** Out of the launcher they are smaller again, because six of them come in three seconds. And fireworks mostly scare. */
+const BOMB = { wrecks: 2.7, pushes: 6, spreads: false, pays: 0 };
+const PARTY = { wrecks: 1.2, pushes: 3.8, spreads: false, pays: 0 };
+const BANGS: Record<Exclude<Shell["what"], "molotov">, typeof ROCKET> = {
+  ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY },
+};
+/** Metres round the spot where it comes down: the fire of a bottle, or what the bang wrecks. */
+export const wideOf = (what: Gun["shot"]): number =>
+  what in BANGS ? BANGS[what as keyof typeof BANGS].wrecks : POOL;
 /** What a rocket does to the police helicopter, of the 100 it can take, and how big that looks up there. */
 const [INTO_IT, IN_THE_AIR] = [50, 5];
 
@@ -161,7 +178,8 @@ export class Shells {
   /** A page heard the bang, or sees the fire: what came down there is gone. */
   over(x: number, y: number, far: number) {
     // A page can be a bit behind, so a rocket can still be on its way there.
-    const late = (o: Shell) => o.what === "rocket" || o.lies > FUSE / 2;
+    const byHand = (o: Shell) => o.what === "grenade" || o.what === "molotov";
+    const late = (o: Shell) => !byHand(o) || o.lies > FUSE / 2;
     for (const s of this.all.filter((o) => o.rests > 0 || late(o))) {
       const at = spotOf(s);
       if (Math.hypot(at.x - x, at.y - y) < far) this.remove(s);
@@ -188,9 +206,15 @@ export class Shells {
     const { town } = this;
     const { x, y } = spotOf(s);
     if (s.what !== "molotov") {
-      const bang = s.what === "rocket" ? ROCKET : GRENADE;
-      if (s.shop === 0) town.burst({ x, y, h: s.h }, bang, s.by, null);
-      else town.boom(x, y, s.h, s.shop, s.by);
+      const party = s.what === "party";
+      const { h, shop, by } = s;
+      if (shop === 0) {
+        if (party) town.show({ kind: "party", x, y, h, size: PARTY.pushes });
+        if (party) town.throughWindow(x, y, h, by);
+        town.burst({ x, y, h }, BANGS[s.what], by, null);
+      } else town.boom(x, y, h, shop, by, party ? PARTY.pushes : undefined);
+      // Whatever is left there burns.
+      if (party) town.spread.catches(x, y, h, shop, 4, by);
       return;
     }
     this.pools.push({ x, y, h: s.h, left: POOL_BURNS, by: s.by, shop: s.shop, wide: POOL });

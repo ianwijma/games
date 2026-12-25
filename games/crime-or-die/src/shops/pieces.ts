@@ -42,9 +42,10 @@ const LIGHT = new Set<ThingName>([
 
 /**
  * What it takes to break one with a weapon, in what the weapon does to a car (`Arm.car`): a bat does 7 a blow, a pistol 6 a
- * bullet. Without a number only a car or an explosion breaks it. The first guess of every number, to be tuned by playing.
+ * bullet, an SMG 2.5. Without a number only a car or an explosion breaks it. To be tuned by playing: with more than this a
+ * whole magazine broke almost nothing.
  */
-const TAKES: Partial<Record<SortName, number>> = { counter: 42, light: 6, stock: 18, tough: 80 };
+const TAKES: Partial<Record<SortName, number>> = { counter: 24, light: 2.5, stock: 10, tough: 50 };
 /** Dollars for whoever breaks one, by the first word of its name. */
 const PAYS: Readonly<Record<string, number>> = {
   ...{ front: 100, wall: 20, stuff: 15, glass: 5 },

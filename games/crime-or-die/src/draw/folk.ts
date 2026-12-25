@@ -438,6 +438,16 @@ export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
     drawGun(o, id, -0.5 - back * 2, 0.24, 1.44);
     return;
   }
+  if (id === "minigun") {
+    // On the hip, one hand behind it and one on top. It trembles, and the barrels go round one place for every shot.
+    const [kick, turn] = [back * 0.35, ((blow?.part ?? 0) * Math.PI) / 3];
+    o.beam([0, w * 0.95, 1.22], [0.16 - kick, 0.3, 0.98], 0.17, sleeve);
+    o.beam([0, -w * 0.95, 1.22], [0.46 - kick, 0.12, 1.08], 0.17, sleeve);
+    o.box([0.08 - kick, 0.26 - kick], [0.2, 0.4], [0.9, 1.06], skin);
+    o.box([0.38 - kick, 0.56 - kick], [0.04, 0.24], [1.04, 1.18], skin);
+    drawGun(o, id, 0.2 - kick, 0.24, 0.86, 1, turn);
+    return;
+  }
   if (id === "flamer") {
     // Two bottles on the back.
     for (const s of [0.16, -0.16]) o.round(-0.34, s, 0.15, [0.8, 1.5], [206, 66, 52]);

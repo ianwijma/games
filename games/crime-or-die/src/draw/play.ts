@@ -6,7 +6,7 @@ import { isHall } from "../play/company";
 import type { Concourse } from "../play/concourse";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { windowOf } from "../play/shots";
-import { carOf } from "../play/town";
+import { carOf, STARS } from "../play/town";
 import type { Effect, Loose, World } from "../play/world";
 import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import type { Jet } from "../traffic/brigade";
@@ -20,6 +20,7 @@ import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import { drawChopper, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
+import { drawParty } from "./party";
 import { stateIn } from "./room";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -306,8 +307,10 @@ function lookOfMe({ style: { top, hair }, colour, gown }: World): Look {
 }
 
 /** How far their arm is with a blow or a throw. What they hold back to throw it is behind their shoulder. */
-function swingOf({ fight: { blow, arm, winds } }: World): Blow | null {
+function swingOf({ fight: { blow, arm, winds, spun } }: World): Blow | null {
   if (blow) return { part: blow.t / arm.every, side: blow.side };
+  // The barrels of a minigun turn already, faster and faster.
+  if (spun > 0) return { part: 1 + spun * spun * 40, side: 1 };
   return winds ? { part: 0, side: 1 } : null;
 }
 
@@ -411,8 +414,9 @@ function drawEffects(life: Life, world: World) {
   const young = effects.filter((e) => e.kind === "blast" && now - e.since < 4).length;
   const share = Math.min(1, 7 / Math.max(1, young));
   for (const e of effects) {
-    if ((e.place ?? 0) !== here) continue;
+    if ((e.place ?? 0) !== here || (e.kind === "blast" && e.size < STARS)) continue;
     if (e.kind === "blast") drawBlast(life, flow, e, now, share, hero);
+    else if (e.kind === "party") drawParty(life, flow, e, now, share);
     else small(life.below || life.shop?.covers(e.x, e.y) ? life.inner : life.solids, e, now);
   }
 }
