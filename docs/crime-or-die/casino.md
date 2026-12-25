@@ -9,8 +9,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | --- | -------------------------------------------------------- | ----- |
 | 1   | Sitting down, the purse of a house, and the slot machine | Built |
 | 2   | Blackjack, up to five friends at one table               | Built |
-| 3   | One board for roulette and all tables like it            | Next  |
-| 4   | A tin race, dice, and fast poker against each other      | Later |
+| 3   | One board for roulette and all tables like it            | Built |
+| 4   | A tin race, dice, and fast poker against each other      | Next  |
 | 5   | Cheating together, and being thrown out for it           | Later |
 
 ## The purse of a house
@@ -71,6 +71,28 @@ empty: then the house is closed until tomorrow. So no trick can ever bring more 
 - **Whoever gets up in the middle of a hand** gets half of the bet back. Somebody new is in from the next round.
 - **The hidden card** never goes to anybody's page before the dealer turns it. So nobody can find it in there.
 
+## Roulette, the money wheel, three dice and baccarat
+
+One screen for four games, because they go the same way: everybody bets at the same moment, one result comes, and it counts
+for all of them. The rules of a round are in `casino/board.ts`, and what there is to bet on in `casino/boards.ts`.
+
+| Game        | What you bet on                                                     | Pays          | The house keeps     |
+| ----------- | ------------------------------------------------------------------- | ------------- | ------------------- |
+| Roulette    | Red, black, odd, even, a half, a dozen, or one of 37 numbers        | 1, 2 or 35    | 2.7%                |
+| Money wheel | One of five signs on a wheel with 50 stops                          | 1 to 23       | 4%                  |
+| Three dice  | Small, big, one number, or a triple                                 | 1 to 30       | 2.8%, 7.9% or 13.9% |
+| Baccarat    | Player, Banker or a tie. The cards are drawn by their own old rules | 0.95, 1, or 8 | 1.1%, 1.2% or 14.4% |
+
+- **Choose a chip, tap a field.** Another tap puts one more down, and "Undo" takes the last one back. "Again" is the same as
+  the last time.
+- **The numbers of roulette** are one tap further, behind "Numbers", so whoever does not want them is not bothered.
+- **You see the chips of friends** on the fields: a token in their colour, with their first letter.
+- **With friends there are 12 seconds to bet.** It begins sooner when everybody is ready. Alone there is no clock.
+- **At most a tenth of the purse** on something simple, a tenth of that on a number, and ten fields at once.
+- **"No more bets" comes first,** and only then the result is drawn. So nobody can bet on something that is known already.
+- **The wheel and the ball** really stop on what came out. For who does not want movement they only stand there.
+- **At a money wheel and at the dice** you stand, because there are no stools.
+
 ## Who decides
 
 - **The owner's device** draws every result, and knows what everybody has. A page only says "this stool" and "this bet".
@@ -82,5 +104,5 @@ empty: then the house is closed until tomorrow. So no trick can ever bring more 
 
 ## Not decided by the owner yet
 
-All of this is the advice of the research, built to be tried (rows 363 to 366): that playing honestly loses in the long run,
+All of this is the advice of the research, built to be tried (rows 363 to 367): that playing honestly loses in the long run,
 how much is in a purse, with how much heat you get in, and the order of the games.

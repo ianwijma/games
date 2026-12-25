@@ -16,6 +16,8 @@ export interface Place {
   /** What it says on the button. */
   label: string;
   stools: Stand[];
+  /** There are no stools: they stand at it. */
+  stands: boolean;
 }
 
 /** From the middle of the thing: metres along it, and away from who works behind it. And which way they look. */
@@ -34,13 +36,31 @@ const HALF: readonly Stool[] = Array.from({ length: 5 }, (_, k): Stool => {
   const far = Math.hypot(along, off - 0.3);
   return [along, off, -along / far, (0.3 - off) / far];
 });
-const GAMES: Partial<
-  Record<ThingName, { game: GameName; label: string; stools: readonly Stool[] }>
-> = {
+/** Next to each other along the front, so many metres before its middle. */
+const row = (at: readonly number[], off: number): Stool[] =>
+  at.map((along): Stool => [along, off, 0, 1]);
+interface Kind {
+  game: GameName;
+  label: string;
+  stools: readonly Stool[];
+  stands?: boolean;
+}
+const GAMES: Partial<Record<ThingName, Kind>> = {
   bandit: { game: "slots", label: "Slot machine", stools: BEFORE },
   slot: { game: "slots", label: "Slot machine", stools: BEFORE },
   slotring: { game: "slots", label: "Slot machine", stools: round(6, 1.68) },
   blackjack: { game: "blackjack", label: "Blackjack", stools: HALF },
+  roulette: { game: "roulette", label: "Roulette", stools: row([-1.05, -0.5, 0.05, 0.6], -0.78) },
+  robotroulette: { game: "roulette", label: "Roulette", stools: round(8, 1.32, 0.2) },
+  baccarat: { game: "baccarat", label: "Baccarat", stools: row([-1.4, -0.7, 0, 0.7, 1.4], -0.72) },
+  moneywheel: {
+    ...{ game: "moneywheel", label: "Money wheel", stands: true },
+    stools: row([-0.75, -0.25, 0.25, 0.75], -1.05),
+  },
+  sicbo: {
+    ...{ game: "dice", label: "Three dice", stands: true },
+    stools: row([-0.9, -0.3, 0.3, 0.9], -0.95),
+  },
 };
 const TURNS = [
   [1, 0],
@@ -66,7 +86,8 @@ export function placesOf(room: Room): Place[] {
         ...{ da: wa * da - wb * db, db: wa * db + wb * da },
       };
     });
-    return [{ n, thing, game: own.game, label: own.label, stools }];
+    const { game, label, stands = false } = own;
+    return [{ n, thing, game, label, stools, stands }];
   });
   known.set(room, all);
   return all;

@@ -1491,7 +1491,7 @@ export function poseOf(w: World): Pose["state"] {
   if (travels?.now) return travels.now.kind;
   if (w.tending) return "help";
   if (w.inBed) return w.gown === "suit" ? "bunk" : "bed";
-  if (w.seat) return "plays";
+  if (w.seat) return w.seat.place.stands ? "bets" : "plays";
   if (w.inside) return w.gown ?? "inside";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;
