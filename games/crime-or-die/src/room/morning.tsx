@@ -6,8 +6,8 @@
 import "./morning.css";
 import type { PlayerId } from "@games/game";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { countdown } from "../designer/clock";
 import { attachHands } from "../designer/hands";
-import { countdown } from "../designer/top";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
 import { ZONE_LABELS } from "../map/index";

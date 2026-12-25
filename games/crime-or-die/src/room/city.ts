@@ -900,6 +900,7 @@ export class LiveCity {
         return;
       }
       case "look":
+        town.police.forgetsLooks(v);
         this.dressed?.(v.id, r[1], r[2]);
         return;
       case "help": {

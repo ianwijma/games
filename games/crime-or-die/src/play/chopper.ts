@@ -68,7 +68,8 @@ export class Chopper {
     if (!flying || flying.falls || who.away || who.gone) return false;
     const { x, y, h } = who.hero;
     if (Math.hypot(x - flying.lx, y - flying.ly) > LIGHT) return false;
-    return !this.police.town.covered(who, x, y, h);
+    // From up there it is only another car, or somebody else.
+    return this.police.recognises(who) && !this.police.town.covered(who, x, y, h);
   }
 
   tick(files: readonly File[], dt: number) {

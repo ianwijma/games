@@ -13,6 +13,8 @@ import type { Law } from "../play/law";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
+import { clockOf, countdown } from "./clock";
+import { Knows } from "./knows";
 import type { Going } from "./navigate";
 import { APP_ICONS, News } from "./phone";
 
@@ -87,15 +89,6 @@ const Minimap = memo(function Minimap({
   return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
 });
 
-const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
-/** An hour of the day as a clock says it: 14.5 is "14:30". */
-export const clockOf = (hour: number): string => {
-  const h = ((hour % 24) + 24) % 24;
-  // In whole minutes, or it can say 13:60.
-  const minutes = Math.floor(h * 60 + 1e-6);
-  return `${two(minutes / 60)}:${two(minutes % 60)}`;
-};
-
 /** How the day stands, for a game with a quota. Without one there is only the time in the city. */
 export interface DayNow {
   day: number;
@@ -106,11 +99,6 @@ export interface DayNow {
 }
 /** Seconds left from which on the clock warns. */
 const LATE = 120;
-/** "12:05", minutes and seconds. */
-export const countdown = (seconds: number): string => {
-  const whole = Math.max(0, Math.ceil(seconds));
-  return `${Math.floor(whole / 60)}:${two(whole % 60)}`;
-};
 
 /** What the team has in the bank of what it needs, and behind that what this player still has on them. */
 function Quota({ cash, day: { banked, quota } }: { cash: number; day: DayNow }) {
@@ -154,8 +142,8 @@ export function Top({
   drops: boolean;
   /** Null: they roam free. */
   day: DayNow | null;
-  /** How many of the police lights are on, whether they look for them, and for how long they still know this car. */
-  law: Pick<Law, "heat" | "seen" | "known">;
+  /** How many of the police lights are on, whether they see them, and for how long they still know this car and this face. */
+  law: Pick<Law, "heat" | "seen" | "known" | "looks">;
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
@@ -172,7 +160,7 @@ export function Top({
   openGuide: (app: Going["by"]) => void;
   keys: boolean;
 }) {
-  const { heat, seen, known } = law;
+  const { heat, seen } = law;
   const clock = clockOf(hour);
   const counts = day !== null && day.left !== null;
   const time = counts ? countdown(day.left ?? 0) : clock;
@@ -196,11 +184,7 @@ export function Top({
             </text>
           </svg>
           <b>${cash.toLocaleString("en")}</b>
-          {drops && (
-            <span className="cod-drops">
-              <kbd>G</kbd>drop
-            </span>
-          )}
+          {drops && <kbd title="Drop your bag">G</kbd>}
           {day && <Quota cash={cash} day={day} />}
         </output>
         {health}
@@ -241,29 +225,29 @@ export function Top({
         </button>
         <div
           className="cod-heat"
-          role="img"
           data-heat={heat > 0 || undefined}
           // Slow and dim while the police do not see you.
           data-hides={(heat > 0 && !seen) || undefined}
-          aria-label={
-            heat > 0
-              ? `Heat ${heat} of 5. ${seen ? "They see you" : "They look for you"}`
-              : "No police after you"
-          }
         >
-          {LIGHTS.map((n) => (
-            <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
-              <path d="M5 12a7 7 0 0 1 14 0z" />
-              <path d="M3 12h18v3H3z" />
-              <path d="M10.6 11 12 7.2 13.4 11z" />
-            </svg>
-          ))}
+          <Knows law={law} />
+          <div
+            className="cod-lights"
+            role="img"
+            aria-label={
+              heat > 0
+                ? `Heat ${heat} of 5. ${seen ? "They see you" : "They look for you"}`
+                : "No police after you"
+            }
+          >
+            {LIGHTS.map((n) => (
+              <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
+                <path d="M5 12a7 7 0 0 1 14 0z" />
+                <path d="M3 12h18v3H3z" />
+                <path d="M10.6 11 12 7.2 13.4 11z" />
+              </svg>
+            ))}
+          </div>
         </div>
-        {known > 0 && heat === 0 && (
-          <p className="cod-known">
-            They know this car <time>{countdown(known)}</time>
-          </p>
-        )}
         {going && (
           <button
             type="button"

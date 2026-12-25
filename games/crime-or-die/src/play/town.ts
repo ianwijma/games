@@ -505,7 +505,11 @@ export class Town {
   tellers = false;
   /** Somebody hands a teller all they have on them. */
   deposit() {}
-  dress(_top: Rgb | null, _hair: Rgb | null) {}
+  /** Other clothes or other hair, so the police do not know them any more (row 344). Here only one plays. */
+  dress(_top: Rgb | null, _hair: Rgb | null) {
+    const [who] = this.guests;
+    if (who) this.police.forgetsLooks(who);
+  }
   /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
   yields() {}
   /** Whether there are police here at all. */

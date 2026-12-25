@@ -1,7 +1,8 @@
 /** The day while it goes on: the app on the phone about it, and the notices that come up by themselves. */
 import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
-import { clockOf, countdown, type DayNow } from "../designer/top";
+import { clockOf, countdown } from "../designer/clock";
+import type { DayNow } from "../designer/top";
 import type { RoomPage } from "./page";
 import { EVENING, LAST_CALL, madeIt, type Run } from "./run";
 

@@ -648,6 +648,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
       (known > 0 ? 128 : 0),
   );
   w.u8(near.jails);
+  w.u8(Math.min(KNOWN, Math.ceil(near.law.looks)));
   if (heat > 0) w.u8(grip * 255);
   if (circle) {
     // It can be on the other side of the city, and a metre is close enough.
@@ -897,6 +898,7 @@ export function readNear(text: string): Near {
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
   const [bits, jails] = [r.u8(), r.u8()];
   const law: Law = { ...noLaw(), heat: bits & 7, seen: (bits & 8) > 0, cuffs: (bits & 64) > 0 };
+  law.looks = r.u8();
   if (law.heat > 0) law.grip = r.u8() / 255;
   if (bits & 16) law.circle = { x: x + r.i16(), y: y + r.i16(), r: r.u16() };
   if (bits & 32) {

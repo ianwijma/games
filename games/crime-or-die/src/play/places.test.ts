@@ -1,6 +1,6 @@
 /** The one list of places, the search in it, and where they are. */
 import { describe, expect, test, vi } from "vitest";
-import { clockOf } from "../designer/top";
+import { clockOf } from "../designer/clock";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { defaults, makeCity } from "../map/index";
