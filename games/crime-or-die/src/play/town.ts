@@ -1205,6 +1205,8 @@ export class Town {
       if (Math.abs(w.x - car.x) + Math.abs(w.y - car.y) > car.long + 2) continue;
       const boxes = car.trailer ? [car, car.trailer] : [car];
       if (!boxes.some((b) => inBox(b, w.x, w.y, 0.3))) continue;
+      // Officers know where the others drive, and step aside.
+      if (w.duty && this.police.has(car)) continue;
       if (!this.runDown(w, car.vx, car.vy, driver ?? car.by)) continue;
       const keep = car.mass / (car.mass + 75);
       [car.vx, car.vy] = [car.vx * keep, car.vy * keep];

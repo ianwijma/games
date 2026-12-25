@@ -55,14 +55,21 @@ export const CALL = 3;
 export const UNSEEN = 1.5;
 /** Seconds the police know a car after they lost it (row 122), and what another colour costs (row 84). */
 export const [KNOWN, RESPRAY] = [180, 500];
-/** Seconds an officer has to hold on to somebody: on their feet, on the ground, and in a car that stands still. */
-export const HOLD = { stands: 1, lies: 0.6, sits: 3 };
+/**
+ * Seconds an officer has to hold on to somebody: on their feet, on the ground, and in a car that stands still. Of who runs
+ * they only get this part of a grip, from this many metres per second on.
+ */
+export const HOLD = { stands: 1.5, lies: 0.7, sits: 3 };
+export const [SLIPS, RUNS] = [0.35, 5.5];
 /** Metres from an officer to who they hold, and to the side of the car somebody sits in. */
 export const [ARM, WINDOW] = [1.25, 1.7];
 /** The most seconds that the drive to the station takes: as long as friends have to stop it (row 135). */
 export const RIDE = 40;
-/** This much damage to the car, of 100, and whoever sits in the back of it is free. */
-export const FREES = 60;
+/**
+ * This much more damage to the car on the way, of 100, and whoever sits in the back of it is free. In one that is worse than
+ * the second number already they bring nobody anywhere.
+ */
+export const [FREES, WORN] = [45, 40];
 
 /** How far and how wide somebody of the police sees: metres, and the angle to each side. */
 export interface Sight {

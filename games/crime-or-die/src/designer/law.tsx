@@ -89,7 +89,7 @@ export function Cuffed({ law, keys, yields }: { law: LawSeen; keys: boolean; yie
         <span>A friend can wreck this car before it is at the station</span>
       </p>
       <button type="button" onClick={yields}>
-        {keys && <kbd>X</kbd>} Do not wait
+        {keys && <kbd>X</kbd>} Skip the ride
       </button>
     </section>
   );

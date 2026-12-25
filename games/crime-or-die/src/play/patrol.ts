@@ -113,6 +113,8 @@ export class Patrol {
   private arrived = 0;
   /** Until when they do nothing, because somebody drove into them with a friend in the back. */
   private dazed = 0;
+  /** How damaged the car was when somebody got in the back. */
+  private before = 0;
 
   constructor(private readonly police: Police) {
     this.since = police.now;
@@ -253,6 +255,8 @@ export class Patrol {
       return !w.hurt;
     });
     if (this.officers.length === 0) {
+      // Nobody is left to bring somebody anywhere.
+      for (const who of this.prisoners.splice(0)) police.frees(who);
       // Whoever wants it can have the car.
       if (this.car) Object.assign(this.car, { aboard: [], by: null });
       this.gone = true;
@@ -566,13 +570,16 @@ export class Patrol {
     this.prisoners.push(who);
     [this.file, this.place, this.way] = [null, null, null];
     this.since = this.police.now;
-    if (this.car) who.cuffed?.(this.car);
+    if (!this.car) return;
+    if (this.prisoners.length === 1) this.before = this.car.damage;
+    who.cuffed?.(this.car);
   }
   private hauls(out: readonly Officer[]) {
     const { car, police, prisoners } = this;
     const passed = police.now - this.since;
     // Wrecked, or nobody is left to drive it: whoever sat in it is free.
-    if (!car || car.damage >= FREES || !this.officers.some((o) => !o.w || o.w.state === "work")) {
+    const able = this.officers.some((o) => !o.w || o.w.state === "work");
+    if (!car || car.damage - this.before >= FREES || !able) {
       for (const who of prisoners.splice(0)) police.frees(who);
       this.done();
       // They have to come to their senses first, so whoever is free has a chance.

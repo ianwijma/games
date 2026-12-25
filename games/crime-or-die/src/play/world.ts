@@ -43,7 +43,7 @@ import {
 } from "./health";
 import { APART } from "./height";
 import { type Before, Indoors } from "./indoors";
-import { HOLD } from "./law";
+import { HOLD, RUNS, SLIPS } from "./law";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
@@ -438,7 +438,8 @@ export class World extends Indoors implements Guest {
       this.looks = 0.5;
       inside.alert(at);
     }
-    const more = inside.holdsOn(at) ? STEP / HOLD.stands : -STEP / 0.7;
+    const firm = this.hero.v > RUNS ? SLIPS : 1;
+    const more = inside.holdsOn(at) ? (STEP / HOLD.stands) * firm : -STEP / 0.7;
     this.grab = Math.max(0, this.grab + more);
     if (this.grab < 1) return;
     this.grab = 0;

@@ -22,10 +22,13 @@ import {
   MOST_HEAT,
   ON_FOOT,
   ONCE,
+  RUNS,
   type Sight,
+  SLIPS,
   type Strength,
   UNSEEN,
   WINDOW,
+  WORN,
 } from "./law";
 import { Patrol, type Place, TICK } from "./patrol";
 import { boxAhead } from "./shots";
@@ -453,7 +456,7 @@ export class Police {
       file.grip += by && speedOf(car) < 1 ? TICK / HOLD.sits : -TICK;
     } else {
       const by = !hero.swims && officers.some((w) => between(w, hero) < ARM);
-      const long = hero.down > 0 ? HOLD.lies : HOLD.stands;
+      const long = hero.down > 0 ? HOLD.lies : HOLD.stands / (hero.v > RUNS ? SLIPS : 1);
       file.grip += by ? TICK / long : -TICK / 0.7;
     }
     file.grip = Math.max(0, file.grip);
@@ -465,7 +468,8 @@ export class Police {
     // Alone there is nobody to wait for (row 34).
     const car = carOf(who.hero) ?? who.hero;
     const [own] = this.units
-      .filter((u) => u.car && u.prisoners.length < SEATS && between(u.car, car) < 60)
+      .filter((u) => u.car && u.car.damage < WORN && u.prisoners.length < SEATS)
+      .filter((u) => between(u.spot, car) < 60)
       .sort((a, b) => between(a.spot, car) - between(b.spot, car));
     if (this.town.guests.length < 2 || !own || !who.cuffed) {
       this.jails(who);
