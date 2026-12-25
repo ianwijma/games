@@ -607,6 +607,13 @@ function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
       o.round(a, 0, 0.24, [1.92, 1.95], [104, 110, 126]);
       o.box([a - 0.86, a - 0.28], [-0.05, 0.05], [1.78, 1.86], [40, 40, 50]);
       break;
+    case "cone":
+      // The square foot of it lies on their shoulders. It does not come off.
+      o.box([a - 0.34, a + 0.34], [-0.34, 0.34], [1.5, 1.56], [226, 88, 26]);
+      o.round(a, 0, 0.25, [1.56, 1.8], [250, 112, 36]);
+      o.round(a, 0, 0.18, [1.8, 2], WHITE as Colour);
+      o.round(a, 0, 0.1, [2, 2.2], [250, 112, 36]);
+      break;
   }
 }
 
@@ -793,6 +800,16 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
     case "flowers":
       o.box([0.26, 0.38], [w - 0.12, w + 0.02], [0.96, 1.26], [86, 150, 84]);
       for (const [a, b, c] of FLOWERS) o.round(0.32 + a, w - 0.05 + b, 0.08, [1.26, 1.38], c);
+      break;
+    case "balloons":
+      // They pull at their strings, each a bit differently.
+      for (const [k, [a, b, c]] of FLOWERS.entries()) {
+        const [sa, sb] = [Math.sin(p.clock * 1.3 + k * 2) * 0.06, Math.cos(p.clock + k) * 0.06];
+        const [x, y] = [0.3 + a * 3 + sa, w + 0.25 + b * 3 + sb];
+        o.beam([0.3, w, 1.1], [x, y, 2.2], 0.02, WHITE as Colour);
+        o.round(x, y, 0.2, [2.2 + k * 0.05, 2.5 + k * 0.05], c);
+        o.round(x + 0.06, y + 0.06, 0.05, [2.5 + k * 0.05, 2.52 + k * 0.05], WHITE as Colour);
+      }
       break;
     default:
       break;

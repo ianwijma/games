@@ -527,6 +527,112 @@ export const HOSPITAL = {
   ambulancebay({ o, dice }) {
     drawVehicle(o, AMBULANCE, { colour: [240, 242, 246], dice });
   },
+  /**
+   * A hole in the floor with glass round it, over the round desk downstairs. What you see down there is a painting, smaller
+   * because it is further away, on the same places as the real thing: see the hall in `shops/hospitalcross.ts`.
+   */
+  lightwell({ o, l, d, clock }) {
+    const FAR = 0.82;
+    const [w, h] = [l * FAR, d * FAR];
+    const [u, v] = [(2 * w) / 9, (2 * h) / 7];
+    /** So many signs of the drawing from the left and from the back. */
+    const at = (column: number, line: number): [number, number] => [-w + column * u, h - line * v];
+    const patch = (c0: number, l0: number, c1: number, l1: number, z: number, c: Colour) => {
+      const [[a0, b1], [a1, b0]] = [at(c0, l0), at(c1, l1)];
+      o.box([a0, a1], [b0, b1], [z, z + 0.01], c);
+    };
+    // The walls go down to it, and the light does not reach all of them.
+    o.box([-l, l], [-d, d], [0.06, 0.07], [46, 58, 72]);
+    for (const s of [-1, 1]) o.box([-w, w], [s > 0 ? h : -d, s > 0 ? d : -h], [0.07, 0.08], IRON);
+    const edge: Colour = [28, 34, 46];
+    for (const s of [-1, 1])
+      for (const t of [-1, 1])
+        o.beam([s * l, t * d, 0.08], [s * w, t * h, 0.08], 0.06, edge, PATTERN.plain, 0.01);
+    patch(0, 0, 9, 7, 0.09, [104, 114, 126]);
+    for (let c = 0; c < 9; c += 1.5)
+      for (let n = 0; n < 7; n += 1.4)
+        patch(c + 0.04, n + 0.04, c + 1.46, Math.min(7, n + 1.36), 0.1, [134, 146, 156]);
+    // The desk, open at the back, with a table for each of the two who sit there.
+    const teal: Colour = [30, 134, 140];
+    for (const [c0, l0, c1, l1] of [
+      [1, 1, 3, 2],
+      [6, 1, 8, 2],
+      [1, 2, 2, 5],
+      [7, 2, 8, 5],
+      [1, 5, 8, 6],
+    ] as const)
+      patch(c0 + 0.1, l0 + 0.1, c1 - 0.1, l1 - 0.1, 0.12, teal);
+    for (const c of [2.1, 5.1]) patch(c, 3.2, c + 1.8, 3.8, 0.12, [140, 100, 66]);
+    /** Somebody down there: `turned` when they walk along the front. */
+    const small = (c: number, n: number, top: Colour, turned = false) => {
+      const [a, b] = at(c, n);
+      const [p, q] = turned ? [0.12, 0.26] : [0.26, 0.12];
+      o.box([a - p, a + p], [b - q, b + q], [0.14, 0.2], top);
+      o.round(a, b, 0.14, [0.2, 0.26], [84, 58, 44]);
+    };
+    small(3, 2.5 + Math.sin(clock * 0.7) * 0.06, [146, 188, 226]);
+    small(6, 2.4 + Math.sin(clock * 0.5 + 1) * 0.05, [146, 188, 226]);
+    // Somebody walks past it now and then, and does not look up.
+    for (const k of [0, 1]) {
+      const t = (clock * 0.055 + k * 0.45) % 1;
+      if (t > 0.6) continue;
+      if (k) small(t * 15, 6.5, [110, 160, 84], true);
+      else small(9 - t * 15, 0.5, [190, 84, 78], true);
+    }
+    // The edge of the floor, and the glass with a rail on it.
+    for (const s of [-1, 1]) {
+      o.box([-l, l], [s * (d - 0.05) - 0.05, s * (d - 0.05) + 0.05], [0, 1.1], GLASS);
+      o.box([s * (l - 0.05) - 0.05, s * (l - 0.05) + 0.05], [-d, d], [0, 1.1], GLASS);
+      for (const b of [-d, d])
+        o.box([s * l - 0.08, s * l + 0.08], [b - 0.08, b + 0.08], [0, 1.16], STEEL);
+    }
+  },
+  /** Grapes, hearts and small bears. All of it is twice as much as across the street. */
+  giftshelf({ o, l, d, dice }) {
+    o.box([-l, l], [-d + 0.06, d - 0.06], [0, 0.9], [236, 214, 226]);
+    o.box([-l, l], [-d + 0.06, d - 0.06], [0.9, 0.95], [244, 236, 242]);
+    const count = Math.max(2, Math.round(l * 3.6));
+    for (let k = 0; k < count; k++) {
+      const a = -l + ((k + 0.5) * 2 * l) / count;
+      const what = Math.floor(roll(dice, k) * 4);
+      if (what === 0) {
+        const fur: Colour = roll(dice, k + 40) > 0.5 ? [176, 118, 72] : [240, 226, 210];
+        o.round(a, 0.04, 0.17, [0.95, 1.2], fur);
+        o.round(a, -0.08, 0.12, [1.2, 1.4], by(fur, 1.08));
+        for (const s of [-0.1, 0.1]) o.round(a + s, -0.02, 0.05, [1.36, 1.44], by(fur, 0.8));
+      } else if (what === 1) {
+        o.box([a - 0.16, a + 0.16], [-0.1, 0.16], [0.95, 1.1], [226, 40, 84]);
+        o.beam([a - 0.14, 0.02, 1.02], [a, -0.22, 1.02], 0.14, [226, 40, 84]);
+        o.beam([a + 0.14, 0.02, 1.02], [a, -0.22, 1.02], 0.14, [226, 40, 84]);
+      } else if (what === 2) {
+        const grape: Colour = [124, 60, 150];
+        for (let n = 0; n < 6; n++)
+          o.round(a - 0.1 + (n % 3) * 0.1, n < 3 ? 0.08 : -0.04, 0.07, [0.95, 1.06], grape);
+        o.box([a - 0.03, a + 0.03], [0.12, 0.24], [1, 1.06], [90, 150, 80]);
+      } else {
+        // A box with a bow on it.
+        const c = pick(CAPS, roll(dice, k + 9) * 6);
+        o.box([a - 0.17, a + 0.17], [-0.17, 0.17], [0.95, 1.2], c);
+        o.box([a - 0.17, a + 0.17], [-0.03, 0.03], [1.2, 1.22], WHITE);
+        o.box([a - 0.03, a + 0.03], [-0.17, 0.17], [1.2, 1.22], WHITE);
+      }
+    }
+  },
+  /** Everybody's favourite teacher. Somebody gave it a hat, and it waves. */
+  skeleton({ o }) {
+    const bone: Colour = [240, 236, 220];
+    o.round(0, 0.1, 0.32, [0, 0.08], IRON);
+    o.box([-0.02, 0.02], [0.14, 0.18], [0.08, 1.4], STEEL);
+    o.beam([-0.3, 0, 1.4], [0.3, 0, 1.4], 0.08, bone);
+    for (const b of [-0.12, -0.04, 0.04]) o.box([-0.2, 0.2], [b, b + 0.04], [1.2, 1.28], bone);
+    o.beam([-0.3, 0, 1.38], [-0.38, -0.3, 0.9], 0.07, bone);
+    o.beam([0.3, 0, 1.38], [0.48, -0.16, 1.7], 0.07, bone);
+    for (const a of [0.42, 0.5, 0.58]) o.beam([0.48, -0.16, 1.7], [a, -0.32, 1.84], 0.03, bone);
+    o.round(0, -0.04, 0.17, [1.5, 1.78], bone);
+    for (const a of [-0.07, 0.07]) o.box([a - 0.035, a + 0.035], [-0.2, -0.13], [1.7, 1.79], DARK);
+    o.round(0, 0.05, 0.13, [1.78, 1.84], RED);
+    o.round(0, 0.05, 0.06, [1.84, 1.96], YELLOW);
+  },
 } satisfies Record<string, Drawing>;
 
 /** Those that move. */
@@ -544,4 +650,5 @@ export const HOSPITAL_MOVES = [
   "foodline",
   "morguewall",
   "pillrobot",
+  "lightwell",
 ] as const satisfies readonly (keyof typeof HOSPITAL)[];

@@ -25,7 +25,8 @@ export type Head =
   | "patrolcap"
   // Only in a hospital.
   | "bandage"
-  | "pan";
+  | "pan"
+  | "cone";
 export type Item =
   | "none"
   | "case"
@@ -60,12 +61,13 @@ export type Item =
   | "medkit"
   | "airtank"
   | "badge"
-  // Only in a hospital: a drip on wheels, a bed with somebody in it, a trolley, a cage with laundry and flowers.
+  // Only in a hospital: a drip on wheels, a bed with somebody in it, a trolley, a cage with laundry, flowers, balloons.
   | "drip"
   | "sickbed"
   | "trolley"
   | "cage"
-  | "flowers";
+  | "flowers"
+  | "balloons";
 
 export interface Kind {
   name: string;
