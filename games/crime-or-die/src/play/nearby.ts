@@ -9,6 +9,7 @@ import {
   type City,
   DESIGNS,
   type House,
+  hashText,
   measure,
   SPOT,
   SPOT_STRIDE,
@@ -18,14 +19,16 @@ import {
   type ZoneName,
 } from "../map/index";
 import type { Cart } from "../shops/carts";
-import { doorsOf } from "../shops/floors";
+import { doorsOf, levelsOf, roomOf } from "../shops/floors";
 import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
-import { doorOf } from "../shops/layout";
-import type { Unit } from "../shops/units";
+import { doorOf, type Rect, type Room } from "../shops/layout";
+import { floorIn, frontKey, homeOf, minus, type Piece, piecesOf } from "../shops/pieces";
+import { onMapOf, type Unit } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
+import { shopId } from "./company";
 import { type Garage, type Garages, garagesOf } from "./garages";
 import { APART, EARTH_RAMP, type Ramp } from "./height";
 
@@ -79,10 +82,11 @@ const MADE_SPOT: Partial<Record<number, string>> = {
   [SPOT.wheelie]: "bags",
   [SPOT.trash]: "bags",
 };
-/** One panel of a fence. */
+/** One panel of a fence. `piece`: it belongs to a building that is open to the street, or stands in there. */
 export interface Panel extends Box {
   key: string;
   kind: FenceKind;
+  piece?: boolean;
 }
 /** A wall that stands on ground of its own. Without a height it goes for everybody. */
 export interface Wall extends Box {
@@ -90,6 +94,8 @@ export interface Wall extends Box {
   /** In a car park building: see `GarageWall`. */
   low?: boolean;
   bar?: boolean;
+  /** What is left of a wall of an open building. For a car that is a panel, because it can break. */
+  piece?: boolean;
 }
 /**
  * Small things you walk round, by the setting that counts them on the street and by their name on a place
@@ -175,6 +181,8 @@ const BREAKS = new Set([
 /** Metres round a spot where walls and parked cars are looked at. */
 export const CLOSE = 34;
 const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
+/** Shops whose furniture is kept ready. */
+const MOST_ROOMS = 48;
 
 /** The name of a small thing, the same for the drawer. */
 export const keyOf = (kind: number, x: number, y: number): string =>
@@ -212,9 +220,13 @@ export class Stands {
   readonly spots = new Map<string, Kerb[]>();
   private readonly city: City;
   private readonly totals: Totals;
-  private readonly walls = new Map<House, Wall[]>();
+  /** By the name of the building: see `idOf`. */
+  private readonly walls = new Map<string, Wall[]>();
   private readonly kerbs = new Map<string, Kerb[]>();
   private readonly units = new Map<House, Unit[]>();
+  /** Buildings somebody drove into, and the rooms in there with all that can break. */
+  private readonly opened = new Set<string>();
+  private readonly rooms = new Map<string, { room: Room; pieces: Piece[] }>();
   /** Where somebody looked already whether the things before the shops fit those. */
   private readonly sorted = new Set<string>();
   private readonly watched = new Set<Nearby>();
@@ -248,6 +260,7 @@ export class Stands {
     if (this.taken.has(key)) return;
     this.taken.add(key);
     this.changed.push({ x, y });
+    this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);
   }
@@ -278,8 +291,21 @@ export class Stands {
     if (kind === "cart") this.flow.carts.smashed.delete(key);
     else if (kind === "field") this.flow.rounds.taken.delete(key);
     else if (kind === "yard") this.flow.works.taken.delete(key);
-    else if (this.taken.delete(name)) this.changed.push({ x, y });
+    else if (this.taken.delete(name)) {
+      this.changed.push({ x, y });
+      this.rebuild(name);
+    }
     // Everybody looks round again.
+    for (const near of this.watched) near.x = Infinity;
+  }
+  /** Something of a building broke, or is whole again: its walls are others now. */
+  private rebuild(name: string) {
+    const home = homeOf(name);
+    if (!home) return;
+    if (name.startsWith("front:")) this.opened.add(home);
+    // Of a closed building only the glass can break, and that was never in the way of a car.
+    if (!this.opened.has(home)) return;
+    this.walls.delete(home);
     for (const near of this.watched) near.x = Infinity;
   }
 
@@ -375,12 +401,13 @@ export class Stands {
 
   /** The walls of a building: every part of it that touches the ground. */
   wallsOf(h: House): Wall[] {
-    const old = this.walls.get(h);
+    const home = idOf(h);
+    const old = this.walls.get(home);
     if (old) return old;
     const garage = this.garages.of(h);
     if (garage) {
       const own = garage.walls();
-      this.walls.set(h, own);
+      this.walls.set(home, own);
       return own;
     }
     const { buildingKind } = this.city.islands[h.island] as City["islands"][0];
@@ -394,8 +421,9 @@ export class Stands {
       const [long, wide] = [(p.x1 - p.x0) * h.width, (p.y1 - p.y0) * h.depth];
       return [{ x, y, dir, vx: 0, vy: 0, spin: 0, long, wide, mass: 0 }];
     });
-    this.walls.set(h, made);
-    return made;
+    const own = this.opened.has(home) ? this.hollow(h, made) : made;
+    this.walls.set(home, own);
+    return own;
   }
   /** The shops of a building with a door on the street. */
   unitsOf(h: House): Unit[] {
@@ -405,6 +433,140 @@ export class Stands {
       this.units.set(h, units);
     }
     return units;
+  }
+
+  // --- Buildings somebody drove into: see docs/crime-or-die/driving-in.md ---
+
+  /** Somebody drove into this shop, so it is a part of the street now. */
+  isOpen(u: Unit): boolean {
+    return this.taken.has(frontKey(u));
+  }
+  /** The shop or the floor with this number (`Company.id`), close to a spot. */
+  unitOf(shop: number, x: number, y: number, reach = 2): Unit | null {
+    const [x0, y0, x1, y1] = [x - reach, y - reach, x + reach, y + reach];
+    for (const h of this.flow.finder.housesIn(x0, y0, x1, y1)) {
+      for (const u of this.unitsOf(h)) {
+        const own = (u.mall ? levelsOf(u.mall) : [u]).find((f) => shopId(hashText(f.key)) === shop);
+        if (own) return own;
+      }
+    }
+    return null;
+  }
+  /** Whether this shop is open to the street, and no more than so many metres from a spot. */
+  isOpenAt(shop: number, x: number, y: number, more: number): boolean {
+    const own = this.opened.size > 0 ? this.unitOf(shop, x, y, more) : null;
+    return own !== null && this.isOpen(own);
+  }
+  /** The shop that somebody drove into and that this spot lies in, or at most so many metres from. */
+  openAt(x: number, y: number, more = 0): Unit | null {
+    if (this.opened.size === 0) return null;
+    const by = 1 + more;
+    let [best, least] = [null as Unit | null, more + 1e-6];
+    for (const h of this.flow.finder.housesIn(x - by, y - by, x + by, y + by)) {
+      if (!this.opened.has(idOf(h))) continue;
+      for (const u of this.unitsOf(h)) {
+        if (!this.isOpen(u)) continue;
+        const [dx, dy] = [x - u.x, y - u.y];
+        const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
+        const off = Math.hypot(Math.max(0, -a, a - u.wide), Math.max(0, -b, b - u.deep));
+        if (off < least) [best, least] = [u, off];
+      }
+    }
+    return best;
+  }
+  private readonly wounds = new Map<string, { size: number; broken: Piece[] }>();
+  /** The shops within so many metres that somebody drove into, and all that is broken there: for who shows them from afar. */
+  openNear(x: number, y: number, reach: number): { unit: Unit; broken: readonly Piece[] }[] {
+    if (this.opened.size === 0) return [];
+    const out: { unit: Unit; broken: readonly Piece[] }[] = [];
+    for (const h of this.flow.finder.housesIn(x - reach, y - reach, x + reach, y + reach)) {
+      if (!this.opened.has(idOf(h))) continue;
+      for (const unit of this.unitsOf(h)) {
+        if (!this.isOpen(unit)) continue;
+        let own = this.wounds.get(unit.key);
+        if (!own || own.size !== this.taken.size) {
+          const broken = this.roomIn(unit).pieces.filter((p) => this.taken.has(p.key));
+          own = { size: this.taken.size, broken };
+          this.wounds.set(unit.key, own);
+        }
+        out.push({ unit, broken: own.broken });
+      }
+    }
+    return out;
+  }
+  /** What is in it, and all pieces of it that can break. */
+  roomIn(u: Unit): { room: Room; pieces: Piece[] } {
+    let own = this.rooms.get(u.key);
+    if (!own) {
+      const room = roomOf(u);
+      own = { room, pieces: piecesOf(u, room) };
+      // The ones somebody was at longest ago go first, or a long game would remember every shop of the city.
+      if (this.rooms.size >= MOST_ROOMS) {
+        for (const key of [...this.rooms.keys()].slice(0, MOST_ROOMS / 2)) this.rooms.delete(key);
+      }
+      this.rooms.set(u.key, own);
+    }
+    return own;
+  }
+  private boxOf(u: Unit, { a0, a1, b0, b1 }: Rect): Box {
+    const [x, y] = onMapOf(u, (a0 + a1) / 2, (b0 + b1) / 2);
+    const flat = a1 - a0 >= b1 - b0;
+    const dir = Math.atan2(u.uy, u.ux) + (flat ? 0 : Math.PI / 2);
+    const [long, wide] = flat ? [a1 - a0, b1 - b0] : [b1 - b0, a1 - a0];
+    return { x, y, dir, long, wide, ...STILL };
+  }
+  /** The walls of a building without the floors of its open shops, and what is left of the walls round those. */
+  private hollow(h: House, solid: readonly Box[]): Wall[] {
+    const open = this.unitsOf(h).filter((u) => this.isOpen(u));
+    const local = (x: number, y: number) => {
+      const [dx, dy] = [x - h.x, y - h.y];
+      return [dx * h.ux + dy * h.uy, dy * h.ux - dx * h.uy] as const;
+    };
+    const whole = solid.map(({ x, y, long, wide }): Rect => {
+      const [a, b] = local(x, y);
+      return { a0: a - long / 2, a1: a + long / 2, b0: b - wide / 2, b1: b + wide / 2 };
+    });
+    const floors = open.flatMap((u) =>
+      floorIn(this.roomIn(u).room).map((r): Rect => {
+        const [p, q] = [local(...onMapOf(u, r.a0, r.b0)), local(...onMapOf(u, r.a1, r.b1))];
+        return {
+          ...{ a0: Math.min(p[0], q[0]), a1: Math.max(p[0], q[0]) },
+          ...{ b0: Math.min(p[1], q[1]), b1: Math.max(p[1], q[1]) },
+        };
+      }),
+    );
+    const dir = Math.atan2(h.uy, h.ux);
+    const rest = minus(whole, floors).map(({ a0, a1, b0, b1 }): Wall => {
+      const [a, b] = [(a0 + a1) / 2, (b0 + b1) / 2];
+      const at = { x: h.x + a * h.ux - b * h.uy, y: h.y + a * h.uy + b * h.ux };
+      return { ...at, dir, long: a1 - a0, wide: b1 - b0, ...STILL };
+    });
+    for (const u of open) {
+      for (const p of this.roomIn(u).pieces) {
+        if (p.wall && !this.taken.has(p.key)) rest.push({ ...this.boxOf(u, p), piece: true });
+      }
+    }
+    return rest;
+  }
+  /** What still stands in the open shops round a spot, and of their walls. */
+  private piecesNear(x: number, y: number): Panel[] {
+    const out: Panel[] = [];
+    if (this.opened.size === 0) return out;
+    for (const h of this.flow.finder.housesIn(x - CLOSE, y - CLOSE, x + CLOSE, y + CLOSE)) {
+      if (!this.opened.has(idOf(h))) continue;
+      for (const u of this.unitsOf(h)) {
+        if (!this.isOpen(u)) continue;
+        for (const p of this.roomIn(u).pieces) {
+          if (this.taken.has(p.key)) continue;
+          const { a0, a1, b0, b1, less, key, kind } = p;
+          const r = { a0: a0 + less, a1: a1 - less, b0: b0 + less, b1: b1 - less };
+          const box = this.boxOf(u, r);
+          if (Math.abs(box.x - x) > CLOSE || Math.abs(box.y - y) > CLOSE) continue;
+          out.push({ ...box, key, kind, piece: true });
+        }
+      }
+    }
+    return out;
   }
 
   /** Parked cars, trees and small things along the kerb of the blocks around. */
@@ -492,10 +654,12 @@ export class Stands {
         out.push({ key, kind: f.kind, x: px, y: py, dir, ...size, ...STILL });
       }
     }
-    return out;
+    return [...out, ...this.piecesNear(x, y)];
   }
 }
 
+/** The name of a building, as `homeOf` gives it. */
+const idOf = (h: House): string => `${h.island}:${h.index}`;
 /** A name such as `cart:sand:0:3` in what it is and the rest. */
 const split = (name: string): [string, string] => {
   const at = name.indexOf(":");

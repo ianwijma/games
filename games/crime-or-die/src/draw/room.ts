@@ -7,6 +7,7 @@ import type { Lock } from "../shops/hotel";
 import type { Inside, Person } from "../shops/inside";
 import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
 import { type Halls, LIFT, type Lift } from "../shops/mall";
+import { minus, type Piece, stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import { bankSolids } from "./bankthings";
 import { flames } from "./blast";
@@ -26,30 +27,118 @@ const by = (c: readonly [number, number, number], k: number): Colour => [
   Math.min(255, c[2] * k),
 ];
 
-/** Everything that never moves. Made once, when somebody comes near the door. */
+/** Everything that never moves. Made once when somebody comes near the door, and again when something in there broke. */
 export function roomSolids(inside: Inside, design: number, ground: number): Solids {
   const { unit, room } = inside;
   const s = new Solids(() => ground);
   rest(inside, design, s);
+  const lost = lostIn(inside);
   if (room.halls) {
-    hall(s, unit, room, room.halls);
+    hall(s, unit, room, room.halls, lost(unit));
     for (const stall of room.halls.stalls) {
-      paint(s, stall.unit, stall.room);
+      paint(s, stall.unit, stall.room, lost(stall.unit));
       nameOnFloor(s, stall.unit, stall.room);
     }
-  } else paint(s, unit, room);
+  } else paint(s, unit, room, lost(unit));
+  rubble(s, unit, inside.broken);
   return s;
 }
 
-/** Boxes in the measures of a room. */
+/** What is broken in a shop, for one of the shops in there, in the measures of that one. */
+interface Lost {
+  holes: readonly Rect[];
+  /** Whether this thing is gone. */
+  gone: (r: Rect) => boolean;
+}
+const NOTHING: Lost = { holes: [], gone: () => false };
+/** Worked out once for every list of what is broken: that is another list as soon as something else breaks. */
+const LOST = new WeakMap<readonly Piece[], Map<Unit, Lost>>();
+function lostIn({ unit, broken }: Inside): (u: Unit) => Lost {
+  if (broken.length === 0) return () => NOTHING;
+  const known = LOST.get(broken) ?? new Map<Unit, Lost>();
+  LOST.set(broken, known);
+  return (u) => {
+    const old = known.get(u);
+    if (old) return old;
+    const names = new Set(broken.map((p) => p.key));
+    const own = (a: number, b: number) => {
+      const [x, y] = onMapOf(unit, a, b);
+      const [dx, dy] = [x - u.x, y - u.y];
+      return [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy] as const;
+    };
+    const holes = broken.map((r): Rect => {
+      const [p, q] = [own(r.a0, r.b0), own(r.a1, r.b1)];
+      return {
+        ...{ a0: Math.min(p[0], q[0]) - 0.01, a1: Math.max(p[0], q[0]) + 0.01 },
+        ...{ b0: Math.min(p[1], q[1]) - 0.01, b1: Math.max(p[1], q[1]) + 0.01 },
+      };
+    });
+    const lost = { holes, gone: (r: Rect) => names.has(stuffKey(unit, u, r)) };
+    known.set(u, lost);
+    return lost;
+  };
+}
+
+/** Boxes in the measures of a room. Out of what stands higher than the floor everything broken is cut. */
 const boxesIn =
-  (s: Solids, u: Unit) =>
-  (r: Rect, z: [number, number], c: Colour, pattern: number = PATTERN.plain) =>
-    s.at(u.x, u.y, u.ux, u.uy).box([r.a0, r.a1], [r.b0, r.b1], z, c, pattern);
+  (s: Solids, u: Unit, { holes }: Lost = NOTHING) =>
+  (r: Rect, z: [number, number], c: Colour, pattern: number = PATTERN.plain) => {
+    const over = z[1] > 0.12 ? holes.filter((h) => meets(h, r)) : [];
+    for (const { a0, a1, b0, b1 } of over.length > 0 ? minus([r], over) : [r]) {
+      s.at(u.x, u.y, u.ux, u.uy).box([a0, a1], [b0, b1], z, c, pattern);
+    }
+  };
+const meets = (p: Rect, q: Rect) => p.a0 < q.a1 && p.a1 > q.a0 && p.b0 < q.b1 && p.b1 > q.b0;
+
+/** What a piece leaves behind on the floor: stones of a wall, planks, and bits of metal. */
+const BITS: Partial<Record<Piece["kind"]["name"], readonly Colour[]>> = {
+  wall: [
+    [168, 160, 156],
+    [132, 124, 124],
+    [196, 188, 180],
+  ],
+  boards: [
+    [150, 112, 78],
+    [112, 82, 60],
+    [196, 170, 130],
+  ],
+  metal: [
+    [122, 126, 138],
+    [88, 92, 104],
+    [160, 164, 174],
+  ],
+};
+/** What lies where those pieces were. Flat, so a car drives over it. */
+function rubble(s: Solids, u: Unit, broken: readonly Piece[], z = 0) {
+  for (const { a0, a1, b0, b1, kind, less, wall, key } of broken) {
+    const colours = BITS[kind.name];
+    if (!colours) continue;
+    const [a, b] = [(a0 + a1) / 2, (b0 + b1) / 2];
+    const [wide, deep] = [a1 - a0 - less * 2, b1 - b0 - less * 2];
+    const seed = key.length * 7.3 + a * 12.9 + b * 78.2;
+    const dice = (k: number) => {
+      const v = Math.sin(seed + k * 37.7) * 43758.5;
+      return v - Math.floor(v);
+    };
+    const count = Math.min(9, 3 + Math.round(wide * deep * 1.5 + (wall ? 3 : 0)));
+    for (let k = 0; k < count; k++) {
+      const [x, y] = onMapOf(
+        u,
+        a + (dice(k) - 0.5) * (wide + (wall ? 0.9 : 0.2)),
+        b + (dice(k + 20) - 0.5) * (deep + (wall ? 0.9 : 0.2)),
+      );
+      const turn = dice(k + 40) * Math.PI;
+      const [l, d] = [0.08 + dice(k + 60) * (wall ? 0.16 : 0.34), 0.05 + dice(k + 80) * 0.1];
+      const high = z + 0.07 + dice(k + 99) * (wall ? 0.2 : 0.1);
+      const o = s.at(x, y, Math.cos(turn), Math.sin(turn));
+      o.box([-l, l], [-d, d], [z + 0.04, high], colours[k % colours.length] as Colour);
+    }
+  }
+}
 
 /** The hall of a mall: floor, outer walls, storerooms, the doors to the street and the escalators. */
-function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
-  const box = boxesIn(s, unit);
+function hall(s: Solids, unit: Unit, room: Room, halls: Halls, lost: Lost) {
+  const box = boxesIn(s, unit, lost);
   const { kind, wide, deep } = unit;
   const letters = kind.colours[1] as Colour;
   for (const r of halls.floor ?? [{ a0: 0, a1: wide, b0: 0, b1: deep }])
@@ -124,7 +213,7 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls) {
       o.beam([0, b, 0.45], [LIFT.long, b, 0.45 + rise], 0.1, [150, 190, 210], PATTERN.plain, 0.9);
     }
   }
-  for (const t of halls.things) if (!MOVES.has(t.thing)) thing(s, unit, t, 0);
+  for (const t of halls.things) if (!MOVES.has(t.thing) && !lost.gone(t)) thing(s, unit, t, 0);
 }
 
 function arrow(s: Solids, u: Unit, p: Stand, c: Colour) {
@@ -158,10 +247,12 @@ function roomNumber(s: Solids, u: Unit, l: Lock) {
 /** The doors of the rooms: shut with a red light, green when it is yours, or open against the wall. */
 function roomDoors(s: Solids, inside: Inside, locks: readonly Lock[]) {
   const box = boxesIn(s, inside.unit);
+  const { gone } = lostIn(inside)(inside.unit);
   const wood = by(inside.unit.kind.colours[0], 1.1);
   for (const l of locks) {
     const { db } = l.before;
     const how = inside.opened.get(l.number);
+    if (gone(l)) continue;
     if (!inside.isOpen(l)) {
       box(l, [0, 2.3], wood);
       box(grow(l, -0.03), [2.3, 2.64], by(wood, 1.25));
@@ -215,9 +306,9 @@ function nameOnFloor(s: Solids, u: Unit, room: Room) {
 }
 
 /** One shop: what you see when you stand in it. */
-function paint(s: Solids, unit: Unit, room: Room) {
+function paint(s: Solids, unit: Unit, room: Room, lost: Lost) {
   const { kind } = unit;
-  const box = boxesIn(s, unit);
+  const box = boxesIn(s, unit, lost);
   const { wide, deep, door, half, split } = room;
   const floor = kind.floor.colour as Colour;
   box({ a0: 0, a1: wide, b0: 0, b1: split }, [-0.4, 0.05], floor, PATTERN[kind.floor.pattern]);
@@ -290,13 +381,13 @@ function paint(s: Solids, unit: Unit, room: Room) {
       PATTERN.light,
     );
   }
-  if (room.belt) beltSolids(s, unit, room.belt);
-  for (const t of room.things) if (!MOVES.has(t.thing)) thing(s, unit, t, 0);
+  if (room.belt) beltSolids(s, unit, room.belt, lost);
+  for (const t of room.things) if (!MOVES.has(t.thing) && !lost.gone(t)) thing(s, unit, t, 0);
 }
 
 /** The island of a sushi train: a counter all round with the belt on it, the kitchen in it, and stools. */
-function beltSolids(s: Solids, u: Unit, belt: Belt) {
-  const box = boxesIn(s, u);
+function beltSolids(s: Solids, u: Unit, belt: Belt, lost: Lost) {
+  const box = boxesIn(s, u, lost);
   const board = u.kind.colours[0] as Colour;
   for (const c of belt.cells) box(c, [0.05, 0.08], [120, 116, 120], PATTERN.tiles);
   belt.path.forEach((p, k) => {
@@ -490,19 +581,25 @@ function panes(s: Solids, inside: Inside, seen: (x: number, y: number) => boolea
     shards(s, x, y, dx, dy, long, 0);
   }
 }
-/** The same from the street: a dark hole in the front of the building. The rest of it is not there then. */
-export function drawHoles(s: Solids, inside: Inside) {
-  const { unit: u, room } = inside;
-  if (u.mall) return;
-  for (const w of room.walls) {
-    if (!inside.isBroken(w)) continue;
+/**
+ * The same from the street: dark holes in the front of the building, with stones before them where a wall was. The rest of it
+ * is not there then.
+ */
+export function drawHoles(s: Solids, u: Unit, broken: readonly Piece[]) {
+  for (const w of broken) {
+    if (!w.outer || (w.pane && u.mall)) continue;
     const flat = w.a1 - w.a0 > w.b1 - w.b0;
+    const [mid, across] = [(w.a0 + w.a1) / 2, (w.b0 + w.b1) / 2];
     // The spot on the outside of that wall.
-    const out = flat ? [(w.a0 + w.a1) / 2, 0] : [w.a0 < 1 ? 0 : room.wide, (w.b0 + w.b1) / 2];
+    const out = flat ? [mid, w.b0 < 1 ? 0 : u.deep] : [w.a0 < 1 ? 0 : u.wide, across];
     const [x, y] = onMapOf(u, out[0] as number, out[1] as number);
     const [dx, dy] = flat ? [u.ux, u.uy] : [-u.uy, u.ux];
     const half = (flat ? w.a1 - w.a0 : w.b1 - w.b0) / 2;
     const o = s.at(x, y, dx, dy);
+    if (!w.pane) {
+      o.box([-half - 0.02, half + 0.02], [-0.2, 0.2], [0, 2.5 + (mid % 0.4)], [20, 17, 28]);
+      continue;
+    }
     o.box([-half, half], [-0.16, 0.16], [0.15, 2.3], [20, 17, 28]);
     for (let a = -half + 0.15; a < half; a += 0.3) {
       const high = 0.2 + Math.abs(Math.sin(a * 9 + x)) * 0.35;
@@ -511,6 +608,8 @@ export function drawHoles(s: Solids, inside: Inside) {
     }
     shards(s, x, y, dx, dy, half * 2, 0.02);
   }
+  const walls = broken.filter((p) => p.outer && !p.pane);
+  if (walls.length > 0) rubble(s, u, walls);
 }
 
 /** How somebody in a shop or a station is drawn now. */
@@ -564,24 +663,24 @@ export function drawInside(
   dolls: Dolls | null = null,
 ) {
   const { unit, room } = inside;
-  const moving = (u: Unit, things: readonly Placed[]) => {
+  const lost = lostIn(inside);
+  const moving = (u: Unit, things: readonly Placed[], belt?: Belt) => {
+    const { gone, holes } = lost(u);
     for (const t of things) {
-      if (MOVES.has(t.thing) && seen(...onMapOf(u, t.a0, t.b0))) thing(s, u, t, clock);
+      if (!MOVES.has(t.thing) || gone(t)) continue;
+      if (seen(...onMapOf(u, t.a0, t.b0))) thing(s, u, t, clock);
     }
+    const [mid] = belt?.cells ?? [];
+    // With a piece out of it no belt runs any more.
+    const runs = belt?.cells.every((c) => !holes.some((h) => meets(h, c)));
+    if (belt && mid && runs && seen(...onMapOf(u, mid.a0, mid.b0))) plates(s, u, belt, clock);
   };
   if (room.halls) {
     moving(unit, room.halls.things);
     for (const l of room.halls.lifts) steps(s, unit, l, clock);
     roomDoors(s, inside, room.halls.locks ?? []);
-    for (const { unit: u, room: own } of room.halls.stalls) {
-      moving(u, own.things);
-      const [mid] = own.belt?.cells ?? [];
-      if (own.belt && mid && seen(...onMapOf(u, mid.a0, mid.b0))) plates(s, u, own.belt, clock);
-    }
-  } else {
-    moving(unit, room.things);
-    if (room.belt) plates(s, unit, room.belt, clock);
-  }
+    for (const { unit: u, room: own } of room.halls.stalls) moving(u, own.things, own.belt);
+  } else moving(unit, room.things, room.belt);
   panes(s, inside, seen);
   for (const p of inside.people) {
     const [x, y] = inside.toMap(p.a, p.b);

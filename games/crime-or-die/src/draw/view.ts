@@ -244,6 +244,8 @@ const RESTS = 0.15;
 const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
 /** Seconds after somebody aimed that the camera stays further away. */
 const STAYS = 2;
+/** Seconds between two times that a shop is drawn anew because something broke, and metres from which its holes are seen. */
+const [AGAIN, FAR_HOLES] = [0.12, 70];
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -359,7 +361,7 @@ export class CityView {
   /** Words on awnings and roofs. */
   private signs!: WebGLTexture;
   /** The shops close to who plays, and who and what moves in the one they are in. */
-  private readonly rooms = new Map<string, Mesh>();
+  private readonly rooms = new Map<string, { mesh: Mesh; broken: number; since: number }>();
   private inner!: Mesh;
   /** What hangs in the air: see `Life.above`. */
   private above!: Mesh;
@@ -901,7 +903,7 @@ export class CityView {
     const bright =
       share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
     const zones = on("show-zones") ? 0.7 : 0;
-    const dim = 1 - 0.55 * this.gone;
+    const dim = 1 - 0.55 * this.within;
 
     const { play } = this;
     const onScreen = ({ x, y, reach }: Flare) =>
@@ -1267,7 +1269,7 @@ export class CityView {
     }
     // From here on it is inside.
     flares = [];
-    const room = shop && this.gone > 0 ? this.rooms.get(shop.unit.key) : undefined;
+    const room = shop && this.gone > 0 ? this.rooms.get(shop.unit.key)?.mesh : undefined;
     if (shop && room) {
       gl.disable(gl.BLEND);
       // Only their own building could stand over the shop, and that is gone. So the shop wins from all.
@@ -1287,6 +1289,8 @@ export class CityView {
       gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
       copies(room, this.box.count);
       copies(this.inner, this.box.count);
+      // A car in there leans and jumps as on the street.
+      copies(this.tipped.inner, this.wholeBox.count);
     }
     if (this.parking && !room) {
       const { garage, floor, parts } = this.parking;
@@ -1577,14 +1581,14 @@ export class CityView {
       return;
     }
     const inside = new Inside(unit, roomOf(unit));
-    this.peeked = { inside, shops: new Map([[unit.key, inside]]) };
+    this.peeked = { inside, hole: null, shops: new Map([[unit.key, inside]]) };
   }
-  private peeked: Pick<World, "inside" | "shops"> | null = null;
+  private peeked: Pick<World, "inside" | "hole" | "shops"> | null = null;
   private peekedAt = 0;
   private leaveShop() {
     this.shop = null;
-    this.gone = 0;
-    for (const mesh of this.rooms.values()) dropMesh(this.gl, mesh);
+    [this.gone, this.within] = [0, 0];
+    for (const { mesh } of this.rooms.values()) dropMesh(this.gl, mesh);
     this.rooms.clear();
   }
 
@@ -1658,30 +1662,39 @@ export class CityView {
   }
 
   /** Takes the building over their head away, and has the shops close by ready before they walk in. */
-  private enter(play: Pick<World, "inside" | "shops">, passed: number) {
-    if (play.inside && this.shop !== play.inside) {
+  private enter(play: Pick<World, "inside" | "hole" | "shops">, passed: number) {
+    // One that somebody drove into is open for whoever stands before it too (feedback 187).
+    const here = play.inside ?? play.hole;
+    if (here && this.shop !== here) {
       // From floor to floor in a mall the roof stays off.
-      if (this.shop?.unit.house !== play.inside.unit.house) this.gone = 0;
-      this.shop = play.inside;
+      if (this.shop?.unit.house !== here.unit.house) this.gone = 0;
+      this.shop = here;
     }
-    this.gone = Math.min(1, Math.max(0, this.gone + (play.inside ? passed : -passed) / 0.25));
-    if (this.gone === 0 && !play.inside) this.shop = null;
-    for (const [key, mesh] of this.rooms) {
+    this.gone = Math.min(1, Math.max(0, this.gone + (here ? passed : -passed) / 0.25));
+    this.within = Math.min(1, Math.max(0, this.within + (play.inside ? passed : -passed) / 0.25));
+    if (this.gone === 0 && !here) this.shop = null;
+    for (const [key, { mesh }] of this.rooms) {
       if (play.shops.has(key)) continue;
       dropMesh(this.gl, mesh);
       this.rooms.delete(key);
     }
-    const here = play.inside;
     for (const shop of here ? [here, ...play.shops.values()] : play.shops.values()) {
-      // One in every picture, and the one they stand in before all others.
+      // One in every picture, and the one they stand in before all others. Where something broke it is made again, but not
+      // ten times a second.
       const { house, key } = shop.unit;
-      if (this.rooms.has(key)) continue;
+      const old = this.rooms.get(key);
+      const broken = shop.broken.length;
+      if (old && (old.broken === broken || this.moment - old.since < AGAIN)) continue;
       const design = this.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
       const data = roomSolids(shop, design, this.levelOf(shop)).out.done();
-      this.rooms.set(key, makeMesh(this.gl, data, SOLID_FIELDS, this.box));
+      if (old) dropMesh(this.gl, old.mesh);
+      const mesh = makeMesh(this.gl, data, SOLID_FIELDS, this.box);
+      this.rooms.set(key, { mesh, broken, since: this.moment });
       break;
     }
   }
+  /** How much they are in a shop themselves, from 0 to 1: then the street gets darker. */
+  private within = 0;
 
   /** Lets the streets live up to this moment, and hands them to the graphics card. */
   private enliven(view: Bounds, floor: number): boolean {
@@ -1704,7 +1717,7 @@ export class CityView {
     alive.dolls = this.play?.town.dolls ?? null;
     alive.strays = this.play?.town.strays ?? null;
     alive.mess = this.play?.mess ?? null;
-    alive.shop = this.play?.inside ?? null;
+    alive.shop = this.play?.inside ?? this.play?.hole ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
@@ -1717,7 +1730,15 @@ export class CityView {
         if (this.gone > 0)
           drawInside(alive.inner, shop, this.moment, seen, alive.mess, alive.dolls);
       }
-      for (const s of this.play?.shops.values() ?? []) if (s !== shop) drawHoles(alive.solids, s);
+      for (const s of this.play?.shops.values() ?? []) {
+        if (s !== shop && !s.open) drawHoles(alive.solids, s.unit, s.broken);
+      }
+      if (this.play) {
+        const { x, y } = this.play.hero;
+        for (const { unit, broken } of this.play.town.stands.openNear(x, y, FAR_HOLES)) {
+          if (unit.key !== shop?.unit.key) drawHoles(alive.solids, unit, broken);
+        }
+      }
       if (this.play) drawPlay(alive, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);

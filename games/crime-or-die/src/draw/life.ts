@@ -117,7 +117,15 @@ export class Life {
     this.above = new Solids((x, y) => heightAt(terrain, x, y));
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
-  shop: Pick<Inside, "covers"> | null = null;
+  shop: Pick<Inside, "covers" | "open"> | null = null;
+  /** The same for a car: with its nose in a shop that is open to the street, all of it belongs there. */
+  layerOf(flow: Flow, c: { x: number; y: number; h: number; dir: number; long: number }): Solids {
+    if (this.shop?.open && Math.abs(c.h) < 1) {
+      const [dx, dy] = [(Math.cos(c.dir) * c.long) / 2, (Math.sin(c.dir) * c.long) / 2];
+      for (const k of [1, -1]) if (this.shop.covers(c.x + dx * k, c.y + dy * k)) return this.inner;
+    }
+    return this.layer(flow, c.x, c.y, c.h);
+  }
   /** How far the floor there lies above the ground: the tiles of a shop would hide what lies flat on it. */
   floor(x: number, y: number): number {
     return this.shop?.covers(x, y) ? 0.05 : 0;
