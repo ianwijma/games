@@ -907,7 +907,8 @@ export class World extends Indoors implements Guest {
     // Somebody sent them elsewhere.
     if (!this.inside) [this.lifting, this.hoist] = [null, null];
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
-    this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.town.now, this.flow.hour);
+    // By the clock of the timetable: that is the same for everybody in the room.
+    this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
       this.steer(hero.car, wish);

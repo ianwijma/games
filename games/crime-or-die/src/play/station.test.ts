@@ -25,7 +25,11 @@ function start(hour = 14) {
   const [unit] = world.stations;
   if (!unit) throw new Error("No station");
   const run = (seconds: number, wish: Partial<Wish> = {}) => {
-    for (let t = 0; t < seconds; t += STEP) world.step({ ...HANDS_OFF, run: false, ...wish });
+    for (let t = 0; t < seconds; t += STEP) {
+      // The page keeps this clock, and it is the same on every device.
+      world.time += STEP;
+      world.step({ ...HANDS_OFF, run: false, ...wish });
+    }
   };
   expect(world.visitMall(unit.key)).toBe(true);
   run(0.3);
@@ -148,6 +152,23 @@ describe("in a police station", () => {
     for (const p of runs) expect(p.duty?.crew.works, p.duty?.crew.who).toBe(false);
     run(45);
     expect(s.people.filter((p) => p.rush > 0)).toEqual([]);
+  });
+
+  test("two who came at another moment see everybody at the same spot", () => {
+    const [one, two] = [start(), start()];
+    // The second one plays longer already. Only the clock of the room is the same for both.
+    two.run(7);
+    for (const { world, go } of [one, two]) {
+      world.time = 1000;
+      expect(go(0, 1, 6)).not.toBeNull();
+    }
+    expect(Math.abs(one.world.town.now - two.world.town.now)).toBeGreaterThan(5);
+    const [here, there] = [one.world.inside?.people ?? [], two.world.inside?.people ?? []];
+    expect(here.length).toBeGreaterThan(20);
+    here.forEach((p, n) => {
+      const q = there[n] as typeof p;
+      expect(Math.hypot(p.a - q.a, p.b - q.b), `${p.duty?.crew.who} ${n}`).toBeLessThan(0.05);
+    });
   });
 
   test("every way out leads outside, also the one upstairs", () => {
