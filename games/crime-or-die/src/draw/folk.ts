@@ -37,7 +37,12 @@ export interface Pose {
     | "cross"
     | "cuffs"
     | "desk"
-    | "sleep";
+    | "sleep"
+    // In a hospital: under a blanket, and on an operating table with more or less to see.
+    | "bed"
+    | "cloth"
+    | "spot"
+    | "open";
   /** For who climbs over a fence: how far they are, from 0 to 1. */
   part?: number;
   /** Seconds on the clock. */
@@ -53,6 +58,8 @@ export interface Pose {
   flinch?: number;
   /** For who does not play and hits back: what with. */
   tool?: Tool;
+  /** For a player in a hospital bed: their own colour, so you find them. */
+  blanket?: Colour;
 }
 /** A blow, from 0 when it begins to 1, and with which hand. */
 export interface Blow {
@@ -92,6 +99,10 @@ export function drawPerson(s: Solids, l: Look, p: Pose) {
   else if (p.state === "climb") climb(s, l, p);
   else if (p.state === "sit" || p.state === "desk") seated(s, l, p);
   else if (p.state === "sleep") asleep(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
+  else if (p.state === "bed")
+    tuckedIn(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p.clock, p.blanket ?? WARD);
+  else if (p.state === "cloth" || p.state === "spot" || p.state === "open")
+    onTable(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p.state, p.clock);
   else figure(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p);
 }
 
@@ -182,6 +193,90 @@ function asleep(o: Solids, l: Look, p: Pose) {
   o.box([0.1, 0.5], [-0.26, 0.26], [z, z + 0.24 + breath], l.top as Colour);
   o.box([-0.86, 0.26], [-0.33, 0.33], [z, z + 0.28 + breath], [112, 122, 140]);
   o.box([0.14, 0.28], [-0.34, 0.34], [z, z + 0.3 + breath], [206, 212, 224]);
+}
+
+/** The head of who lies on their back, at the end they look at. */
+function headOnPillow(o: Solids, l: Look, z: number) {
+  const [skin, hair] = [l.skin as Colour, l.hair as Colour];
+  o.box([0.44, 0.78], [-0.17, 0.17], [z, z + 0.28], skin);
+  if (l.head === "bandage") {
+    // Only the nose and two eyes look out.
+    o.box([0.42, 0.81], [-0.2, 0.2], [z, z + 0.32], [246, 246, 250]);
+    o.box([0.5, 0.56], [-0.04, 0.04], [z + 0.32, z + 0.35], skin);
+    for (const b of [-0.09, 0.09])
+      o.box([0.59, 0.63], [b - 0.03, b + 0.03], [z + 0.32, z + 0.34], BLACK);
+    return;
+  }
+  o.box([0.62, 0.84], [-0.19, 0.19], [z, z + 0.3], l.head === "bald" ? skin : hair);
+  if (l.head === "long") o.box([0.44, 0.8], [-0.24, 0.24], [z, z + 0.08], hair);
+}
+/** The blanket of who lives there by now. */
+const WARD: Colour = [116, 190, 192];
+/** In a hospital bed: a blanket up to the chest, and both arms on top of it. */
+function tuckedIn(o: Solids, l: Look, clock: number, blanket: Colour) {
+  const breath = Math.sin(clock * 1.3 + l.dice * 9) * 0.02;
+  const z = 0.68;
+  headOnPillow(o, l, z + 0.06);
+  o.box([0.08, 0.44], [-0.27, 0.27], [z, z + 0.24 + breath], l.top as Colour);
+  o.box([-0.84, 0.22], [-0.36, 0.36], [z, z + 0.27 + breath], blanket);
+  o.box([0.12, 0.24], [-0.37, 0.37], [z, z + 0.29 + breath], [240, 244, 248]);
+  for (const s of [1, -1]) {
+    o.beam([0.34, s * 0.27, z + 0.24], [-0.04, s * 0.2, z + 0.32], 0.12, l.top as Colour);
+    o.box(
+      [-0.12, 0],
+      [s * 0.2 - 0.06, s * 0.2 + 0.06],
+      [z + 0.28, z + 0.4 + breath],
+      l.skin as Colour,
+    );
+  }
+}
+const [CLOTH, FOLD, BLOOD]: Colour[] = [
+  [56, 156, 118],
+  [40, 124, 92],
+  [168, 16, 24],
+];
+/** Under a green cloth with a hole in it. How much there is to see through that is not the same in every theatre. */
+function onTable(o: Solids, l: Look, much: "cloth" | "spot" | "open", clock: number) {
+  const breath = Math.sin(clock * 1.1 + l.dice * 9) * 0.015;
+  const z = 0.92;
+  headOnPillow(o, l, z);
+  o.box([0.36, 0.44], [-0.3, 0.3], [z, z + 0.42], FOLD as Colour);
+  o.box([-0.92, 0.38], [-0.42, 0.42], [z, z + 0.24 + breath], CLOTH as Colour);
+  for (const a of [-0.62, -0.38])
+    o.box([a, a + 0.03], [-0.42, 0.42], [z + 0.24, z + 0.26 + breath], FOLD as Colour);
+  // A mask, and a hose to the machine.
+  o.box([0.46, 0.6], [-0.09, 0.09], [z + 0.28, z + 0.36], [214, 238, 246]);
+  o.beam([0.52, 0.06, z + 0.34], [0.9, 0.3, z + 0.2], 0.05, [190, 214, 224]);
+  if (much === "cloth") return;
+  const top = z + 0.25 + breath;
+  const red = BLOOD as Colour;
+  if (much === "spot") {
+    o.box([-0.16, 0.08], [-0.12, 0.12], [top, top + 0.02], l.skin as Colour);
+    o.round(-0.04, 0, 0.06, [top + 0.02, top + 0.035], red);
+    return;
+  }
+  // As much as with the guns: over the cloth, over the edge, and on the floor on both sides.
+  o.box([-0.24, 0.14], [-0.18, 0.18], [top, top + 0.02], red);
+  o.box([-0.15, 0.06], [-0.1, 0.1], [top + 0.02, top + 0.03], [92, 6, 14]);
+  const beat = Math.max(0, Math.sin(clock * 7)) * 0.035;
+  o.round(-0.05, 0.01, 0.07 + beat, [top + 0.03, top + 0.07], [216, 36, 52]);
+  const drops: [number, number, number][] = [
+    [-0.36, 0.22, 0.09],
+    [0.2, -0.26, 0.07],
+    [-0.44, -0.16, 0.06],
+    [0.1, 0.3, 0.05],
+    [-0.02, -0.32, 0.08],
+  ];
+  for (const [a, b, r] of drops) o.round(a, b, r, [top, top + 0.012], red);
+  const floor: [number, number, number][] = [
+    [-0.1, 0.72, 0.3],
+    [0.24, 0.94, 0.15],
+    [-0.46, 0.9, 0.12],
+    [-0.02, -0.7, 0.24],
+    [-0.5, -0.86, 0.16],
+    [0.36, -0.98, 0.1],
+  ];
+  for (const [a, b, r] of floor) o.round(a, b, r, [0.012, 0.02], [138, 14, 22]);
 }
 
 /** What the arms of somebody at work do. */
@@ -499,6 +594,19 @@ function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
     case "hood":
       cap(dark(l.top, 0.9), 0, 0.04);
       break;
+    case "bandage":
+      // White all round, with a pin. The nose still looks out.
+      o.box([a - r - 0.03, a + r + 0.03], [-r - 0.03, r + 0.03], [1.44, 1.88], [246, 246, 250]);
+      for (const b of [-0.1, 0.06])
+        o.box([a - r - 0.03, a + r + 0.03], [b, b + 0.03], [1.88, 1.89], [206, 212, 224]);
+      o.box([a + r, a + r + 0.1], [-0.05, 0.05], [1.55, 1.63], skin);
+      break;
+    case "pan":
+      // Down to the ears, with the handle to the back.
+      o.round(a, 0, 0.3, [1.6, 1.92], [74, 78, 92]);
+      o.round(a, 0, 0.24, [1.92, 1.95], [104, 110, 126]);
+      o.box([a - 0.86, a - 0.28], [-0.05, 0.05], [1.78, 1.86], [40, 40, 50]);
+      break;
   }
 }
 
@@ -661,9 +769,62 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       o.box([-0.35, 0.2], [w - 0.03, w + 0.03], [2.1, 2.5], [240, 196, 60]);
       o.box([-0.35, 0.2], [w - 0.18, w + 0.18], [2.5, 2.53], [240, 196, 60]);
       break;
+    case "drip":
+      o.beam([0.36, w, 0.05], [0.36, w, 1.86], 0.05, STEEL as Colour);
+      o.box([0.18, 0.54], [w - 0.18, w + 0.18], [0.02, 0.08], STEEL as Colour);
+      o.box([0.28, 0.44], [w - 0.03, w + 0.2], [1.6, 1.9], [206, 236, 246]);
+      o.beam([0.36, w + 0.1, 1.6], [0.1, w * 0.8, 1.1], 0.03, [236, 180, 180]);
+      break;
+    case "sickbed":
+      pushed(o, "bed", l, p.clock);
+      break;
+    case "trolley":
+      pushed(o, "empty", l, p.clock);
+      break;
+    case "cage":
+      o.box([0.42, 1.22], [-0.36, 0.36], [0.12, 0.2], STEEL as Colour);
+      o.box([0.48, 1.16], [-0.3, 0.3], [0.2, 1.1], [240, 242, 246]);
+      o.box([0.56, 0.9], [-0.2, 0.16], [1.1, 1.3], [120, 170, 214]);
+      for (const a of [0.44, 1.2])
+        o.box([a - 0.03, a + 0.03], [-0.36, 0.36], [0.2, 1.5], STEEL as Colour);
+      for (const b of [-0.35, 0.35])
+        o.box([0.42, 1.22], [b - 0.02, b + 0.02], [1.42, 1.5], STEEL as Colour);
+      break;
+    case "flowers":
+      o.box([0.26, 0.38], [w - 0.12, w + 0.02], [0.96, 1.26], [86, 150, 84]);
+      for (const [a, b, c] of FLOWERS) o.round(0.32 + a, w - 0.05 + b, 0.08, [1.26, 1.38], c);
+      break;
     default:
       break;
   }
+}
+const FLOWERS: [number, number, Colour][] = [
+  [0.08, 0.06, [240, 96, 130]],
+  [-0.07, 0.05, [250, 210, 80]],
+  [0.02, -0.08, [246, 246, 250]],
+  [-0.06, -0.07, [186, 110, 230]],
+];
+/** What a porter pushes before them: a bed with somebody in it, or a trolley. */
+function pushed(o: Solids, what: "bed" | "empty", l: Look, clock: number) {
+  const [from, to] = [0.42, 2.5];
+  const w = what === "bed" ? 0.48 : 0.38;
+  for (const a of [from + 0.14, to - 0.14])
+    for (const b of [-w + 0.08, w - 0.08])
+      o.box([a - 0.07, a + 0.07], [b - 0.04, b + 0.04], [0, 0.16], BLACK as Colour);
+  o.box([from, to], [-w, w], [0.44, 0.52], STEEL as Colour);
+  o.box([from + 0.05, to - 0.05], [-w + 0.05, w - 0.05], [0.52, 0.66], WHITE as Colour);
+  if (what === "empty") {
+    for (const a of [1, 1.7]) o.box([a, a + 0.07], [-w, w], [0.66, 0.68], [240, 130, 40]);
+    o.box([from + 0.1, from + 0.44], [-0.26, 0.26], [0.66, 0.76], [246, 248, 252]);
+    return;
+  }
+  // The head is at the side of who pushes: that is who they look up at.
+  const breath = Math.sin(clock * 1.3 + l.dice * 9) * 0.02;
+  o.box([from + 0.06, from + 0.48], [-0.3, 0.3], [0.66, 0.76], [246, 248, 252]);
+  o.box([from + 0.12, from + 0.44], [-0.17, 0.17], [0.74, 1.02], [214, 166, 128]);
+  o.box([from + 0.1, from + 0.28], [-0.19, 0.19], [0.74, 1.05], [84, 62, 50]);
+  o.box([from + 0.56, to - 0.08], [-w + 0.06, w - 0.06], [0.66, 0.94 + breath], WARD);
+  o.box([from + 0.52, from + 0.66], [-w + 0.05, w - 0.05], [0.66, 0.96 + breath], [240, 244, 248]);
 }
 
 /** Head first through the air: the arms go round like windmills, and the legs kick. */

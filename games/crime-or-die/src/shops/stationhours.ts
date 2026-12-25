@@ -1,4 +1,4 @@
-/** When somebody is in a police station, and where they go when they leave it. */
+/** When somebody is in a police station or a hospital, and where they go when they leave it. */
 
 /** As a line of the drawing: out of the door that is under that column, and a bit further. */
 export const OUT = 99;

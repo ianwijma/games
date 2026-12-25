@@ -109,7 +109,8 @@ export function civicSolids(box: Box, unit: Unit, civic: CivicParts, high: numbe
       box(lamp, [2.2, 2.25], [...colour], PATTERN.light);
     }
   }
-  for (const p of civic.paint) box(p, [0.05, 0.06], p.colour as Colour);
+  // Where two lines cross, the last one lies on top.
+  for (const [k, p] of civic.paint.entries()) box(p, [0.05, 0.06 + k * 0.0008], p.colour as Colour);
 }
 
 /** Open, square to its wall. A door of a metre has one leaf, a wider one two. */

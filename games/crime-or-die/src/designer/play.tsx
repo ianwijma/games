@@ -27,7 +27,7 @@ import { Navigate, useGuide } from "./navigate";
 import { APP_ICONS, type App, Phone } from "./phone";
 import { clockOf, type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
-import { Down, HealthBar, Hurt, type Vitals, vitalsOf } from "./vitals";
+import { Down, HealthBar, Hurt, InBed, type Vitals, vitalsOf } from "./vitals";
 import { Ammo, WeaponWheel, type WheelKey } from "./wheel";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
@@ -313,9 +313,10 @@ export function Play({
       } else if (USE.has(e.code) && !e.repeat) {
         // Beside a friend who is down it helps for as long as they hold it.
         if (world.patient()) keys.add("help");
-        else world.use();
-      } else if (e.code === "KeyX" && !e.repeat) world.giveUp();
-      else if (e.code === "KeyQ" && !e.repeat) {
+        else if (!world.getOutOfBed()) world.use();
+      } else if (e.code === "KeyX" && !e.repeat) {
+        if (!world.giveUp()) world.discharge();
+      } else if (e.code === "KeyQ" && !e.repeat) {
         // In a car it first does what is on the screen there. Otherwise it opens the weapon wheel.
         if (!world.takeWheel() && !world.drop()) arms.current?.press();
       } else if (e.code === "KeyR" && !e.repeat) {
@@ -462,17 +463,15 @@ export function Play({
     const icon = APP_ICONS.leave;
     all.push({ id: "stop", name: "To the map", colour: "#ff8a6a", icon, act: onStop });
   }
+  /** Not down, and not in a bed of a hospital. */
+  const awake = vitals?.condition === "up" && !vitals.bed;
   /** On their own feet, with their hands free. */
-  const walks = seen !== null && !inCar && !seen.working && vitals?.condition === "up";
+  const walks = seen !== null && !inCar && !seen.working && awake;
   /** In a car the button to shoot is there with a gun, and small for who drives. */
   const leans = seen?.leans === true;
   const armed = walks || leans;
   /** The big button has another job than hitting. */
-  const other =
-    fingers &&
-    !seen?.along &&
-    vitals?.condition === "up" &&
-    (!walks || patient !== null || seen.fence);
+  const other = fingers && !seen?.along && awake && (!walks || patient !== null || seen.fence);
   /** For a button that counts as long as somebody holds it. */
   const hold = (what: { current: boolean }) => ({
     onPointerDown: (e: PointerEvent) => {
@@ -566,6 +565,14 @@ export function Play({
         />
       )}
       {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}
+      {vitals && (
+        <InBed
+          v={vitals}
+          keys={!fingers}
+          getUp={() => world?.getOutOfBed()}
+          goOutside={() => world?.discharge()}
+        />
+      )}
       {seen?.sign && (
         // Another place is another label, so it comes up again.
         <p
@@ -644,6 +651,11 @@ export function Play({
             {!fingers && i === 0 && <kbd>E</kbd>} {c.label}
           </button>
         ))}
+        {vitals?.gown && !vitals.bed && (
+          <button type="button" onClick={() => world?.discharge()}>
+            {!fingers && <kbd>X</kbd>} Go outside
+          </button>
+        )}
         {seen != null && seen.teller !== null && (
           <button
             type="button"

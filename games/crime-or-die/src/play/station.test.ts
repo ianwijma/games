@@ -72,15 +72,15 @@ describe("in a police station", () => {
 
   test("beside the porch you are still outside", () => {
     const { world, hero, unit, run } = start();
-    const { porch } = unit.mall?.civic?.site ?? {};
-    if (!porch) throw new Error("no porch");
+    const [left, right] = unit.mall?.civic?.site.outside[0] ?? [];
+    if (!left || !right) throw new Error("no porch");
     const at = (a: number, b: number) => {
       [hero.x, hero.y] = [unit.x + a * unit.ux - b * unit.uy, unit.y + a * unit.uy + b * unit.ux];
       run(0.1);
       return world.inside;
     };
-    expect(at(porch.a0 - 1.2, porch.deep / 2)).toBeNull();
-    expect(at(porch.a1 + 1.2, porch.deep / 2)).toBeNull();
+    expect(at(left.a1 - 1.2, left.b1 / 2)).toBeNull();
+    expect(at(right.a0 + 1.2, right.b1 / 2)).toBeNull();
   });
 
   test("the stairs go to every floor and back again, also to a cellar", () => {

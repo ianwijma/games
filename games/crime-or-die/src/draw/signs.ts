@@ -3,6 +3,7 @@
  * wall you hardly see anything. All words are on one sheet, so a whole street of neon is one call.
  */
 import { BANK_SIGNS } from "../shops/bank";
+import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import { HOTEL_SIGNS } from "../shops/hotel";
 import { SHOP_KINDS } from "../shops/kinds";
 import { ownSign } from "../shops/names";
@@ -130,7 +131,8 @@ function rowsOf(word: string): string[] {
     x += w + 1;
   };
   const shops = SHOP_KINDS.flatMap((k) => [k.sign, ...(k.family?.owners ?? []).map(ownSign)]);
-  const doors = [...HOTEL_SIGNS, ...BANK_SIGNS, ...STATION_PLANS.map((p) => p.sign)];
+  const civic = [...STATION_PLANS, ...HOSPITAL_PLANS].map((p) => p.sign);
+  const doors = [...HOTEL_SIGNS, ...BANK_SIGNS, ...civic];
   for (const word of new Set([...shops, ...doors, ...WORDS])) put(word, rowsOf(word));
   for (const [name, rows] of Object.entries(ICONS)) put(`:${name}`, rows.split(" "));
   if (y + 12 > HIGH) throw new Error("The sheet with signs is full");

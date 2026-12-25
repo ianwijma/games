@@ -16,7 +16,7 @@ import {
   type ZoneName,
 } from "../map/index";
 import type { BankParts, BankSite } from "./bank";
-import type { CivicParts, Crew, Rack } from "./civic";
+import type { Care, CivicParts, Crew, Rack } from "./civic";
 import type { CivicSite } from "./civicsite";
 import type { FindWay } from "./duty";
 import type { Hotel, Lock } from "./hotel";
@@ -198,6 +198,8 @@ export interface Halls {
   civic?: CivicParts;
   crew?: Crew[];
   racks?: Rack[];
+  /** Only in a hospital: beds for whoever plays. */
+  care?: Care;
   way?: FindWay;
   placeAt?: (p: Point) => string | null;
 }

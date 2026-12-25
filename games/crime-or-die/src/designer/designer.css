@@ -1961,6 +1961,19 @@ body:has(.cod-play) * {
 .cod-down button {
   grid-column: 1 / -1;
 }
+/* In a bed of a hospital, in its own colour: nothing is wrong any more. */
+.cod-bed {
+  border-color: #58c8c6;
+  background: rgb(12 38 44 / 0.92);
+}
+.cod-bed p:first-child {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-play .cod-bed [data-first] {
+  border-color: #58c8c6;
+  background: #17565a;
+  font-weight: 800;
+}
 /* The name of the street would lie right over you. */
 .cod-play:has(.cod-down) .cod-play-enter {
   display: none;

@@ -28,7 +28,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Worlds in the lobby (rows 293, 294, 299 and 302): made, picked and imported there, with a small map and the map maker. And Random (rows 300 and 304).         |
 | Built                      | The morning (rows 301, 305 and 306): the whole city from above, and the safehouse to begin at. Who roams free comes in at one too.                            |
 | Built                      | [Police stations](stations.md) (rows 310 to 315): four plans, up to three floors, every room open, and people who do their work by the clock.                 |
-| Next                       | Hospitals (rows 307 to 309 and 316 to 319), the police, and a railway (row 183).                                                                              |
+| Built                      | [Hospitals](hospitals.md) (rows 307 to 310 and 316 to 319): the park whole, with two operating rooms. You wake up there in a bed, or are patched up for $40.  |
+| Next                       | The other hospitals (row 316): the cross, the tower and the small ones. Then the police, and a railway (row 183).                                             |
 
 ## Player journey
 

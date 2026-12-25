@@ -5,6 +5,7 @@
 import type { Rgb, ThingName } from "../shops/kinds";
 import { BANK } from "./bankthings";
 import { type Ask, GAMES, GAMES_STILL } from "./gamethings";
+import { HOSPITAL, HOSPITAL_MOVES } from "./hospitalthings";
 import { HOTEL } from "./hotelthings";
 import { POLICE } from "./policethings";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -87,6 +88,7 @@ const DRAW: Record<ThingName, Drawing> = {
   ...HOTEL,
   ...BANK,
   ...POLICE,
+  ...HOSPITAL,
   smallstage: GAMES.stage,
   shelf(k) {
     const { o, l, d } = k;
@@ -1310,5 +1312,6 @@ export const MOVES = new Set<ThingName>([
   "pod",
   "screenwall",
   "console",
+  ...HOSPITAL_MOVES,
   ...(Object.keys(GAMES) as (keyof typeof GAMES)[]).filter((k) => !GAMES_STILL.has(k)),
 ]);
