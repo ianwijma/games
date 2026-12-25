@@ -67,6 +67,7 @@ const SIGNS: Record<Sign, ReactElement> = {
       <path d="M19 9l3-2M19.500 12H23M19 15l3 2" />
     </>
   ),
+  gate: <path d="M3 21V4h18v17M6 13h12V8H6zM6 10.500h12M12 21v-5M9 18.500l3-3 3 3" />,
   sack: (
     <path d="M9 2h6l-1.200 3.500C18.500 7.500 21 12 21 16a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5c0-4 2.500-8.500 7.200-10.500zM9 6h6M12 10v7M10 12h4M10 15h4" />
   ),

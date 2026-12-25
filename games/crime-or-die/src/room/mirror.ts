@@ -11,7 +11,7 @@ import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
-import type { Company } from "../play/company";
+import { type Company, shopId } from "../play/company";
 import type { Pad } from "../play/dealers";
 import { DOES, type Does, type JobSight } from "../play/jobs";
 import type { Strength } from "../play/law";
@@ -32,6 +32,7 @@ import {
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { homeOf } from "../shops/pieces";
+import type { Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
 import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
 import { Line } from "../traffic/line";
@@ -1413,6 +1414,11 @@ export class Mirror extends Town {
     if (this.job && what !== "work") {
       this.job = { ...this.job, carries: what === "take", can: "none" };
     }
+  }
+
+  /** The owner's device opens it, and says so to everybody. */
+  override liftGate(_by: Guest, unit: Unit) {
+    this.send(["gate", shopId(hashText(unit.key))]);
   }
 
   // --- In a casino ---
