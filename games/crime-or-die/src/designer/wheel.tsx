@@ -150,12 +150,19 @@ const LOCK = (
     <path d="M7 11V8a5 5 0 0 1 10 0v3h1.5v10h-13V11zm2.4 0h5.2V8a2.6 2.6 0 0 0-5.2 0z" />
   </svg>
 );
-/** Every weapon there is. `guns`: only what shoots, because they sit in a car. */
-export function weaponsIn(gear: Gear, guns: boolean): Place[] {
+/**
+ * What of all they have they can use now. "guns": only what shoots, because they sit in a car. "fists": nothing else, because
+ * they woke up in here and are not outside yet.
+ */
+export type Only = "guns" | "fists" | null;
+/** In the middle of the wheel, for who woke up in there. */
+export const NOT_HERE = "Only outside";
+/** Every weapon there is. */
+export function weaponsIn(gear: Gear, only: Only): Place[] {
   return ARMS.map((a, n) => {
     const own = (gear[n] ?? NONE) >= 0;
-    const off = !own || (guns && a.gun === undefined);
-    const why = own ? "not in a car" : "not yours yet";
+    const off = !own || (only === "guns" && a.gun === undefined) || (only === "fists" && n > 0);
+    const why = !own ? "not yours yet" : only === "guns" ? "not in a car" : "only outside";
     return {
       ...{ key: a.id, icon: <ArmIcon id={a.id} />, label: a.label, short: a.label, off },
       aria: off ? `${a.label}, ${why}` : a.label,
@@ -168,14 +175,13 @@ export function weaponsIn(gear: Gear, guns: boolean): Place[] {
 export function WeaponWheel({
   armed,
   gear,
-  guns = false,
+  only,
   take,
   handle,
 }: {
   armed: number;
   gear: Gear;
-  /** Only what shoots: they sit in a car. */
-  guns?: boolean;
+  only: Only;
   take: (number: number) => void;
   /** Its key goes down, and up again. */
   handle: RefObject<WheelKey | null>;
@@ -186,7 +192,7 @@ export function WeaponWheel({
   const ring = useRef<HTMLFieldSetElement>(null);
   /** Since when the key is down, and where the mouse was when it moved first after that. */
   const key = useRef<{ at: number; x: number; y: number } | null>(null);
-  const places = weaponsIn(gear, guns);
+  const places = weaponsIn(gear, only);
 
   // Hold it, point the mouse at a weapon and let go. A tap leaves it open, and another one closes it.
   useImperativeHandle(handle, () => ({
@@ -255,7 +261,8 @@ export function WeaponWheel({
             {...tapped(() => setOpen(null))}
           />
           <Ring
-            {...{ name: "Weapons", places, on: shown, says: armOf(shown).label, keys: true, ring }}
+            {...{ name: "Weapons", places, on: shown, keys: true, ring }}
+            says={only === "fists" ? NOT_HERE : armOf(shown).label}
             choose={(n) => {
               take(n);
               setOpen(null);

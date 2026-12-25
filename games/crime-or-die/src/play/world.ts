@@ -17,14 +17,14 @@ import {
 } from "../drive/car";
 import { hasHeft } from "../drive/heft";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
-import { hashText, type System } from "../map/index";
+import { hash, hashText, type System, unit } from "../map/index";
 import type { Inside } from "../shops/inside";
-import { WALL } from "../shops/layout";
+import { type Point, WALL } from "../shops/layout";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS } from "../traffic/people";
-import { ARMS, type Gear, threatOf } from "./arms";
+import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
 import type { Garage, Garages } from "./garages";
@@ -43,7 +43,7 @@ import {
 } from "./health";
 import { APART } from "./height";
 import { type Before, Indoors } from "./indoors";
-import { HOLD, RUNS, SLIPS, WAR } from "./law";
+import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { lowers, Machines } from "./machines";
 import type { Mess } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
@@ -500,6 +500,12 @@ export class World extends Indoors implements Guest {
       this.looks = 0.5;
       inside.alert(at);
     }
+    if (this.heat >= WAR) {
+      this.grab = 0;
+      this.underFire(inside, at);
+      return;
+    }
+    inside.lowers();
     const firm = this.hero.v > RUNS ? SLIPS : 1;
     const more = inside.holdsOn(at) ? (STEP / HOLD.stands) * firm : -STEP / 0.7;
     this.grab = Math.max(0, this.grab + more);
@@ -508,6 +514,28 @@ export class World extends Indoors implements Guest {
     inside.calm();
     this.town.caught(this);
     this.jailed();
+  }
+  /** How many shots that were already, for the dice. */
+  private shots = 0;
+  /** The officers in there shoot, as well and as often as those on the street. Only this page knows where they stand. */
+  private underFire(inside: Inside, at: Point) {
+    const { hero, town } = this;
+    const strength = town.forces();
+    if (strength === "off") return;
+    const { aims, guns } = FORCES[strength];
+    for (const p of inside.shoots(at, STEP, guns)) {
+      const [x, y] = inside.toMap(p.a, p.b);
+      const [dx, dy] = [hero.x - x, hero.y - y];
+      const far = Math.hypot(dx, dy);
+      const [a, b] = [0, 1].map((k) => unit(hash(this.shots, k, 13, 97))) as [number, number];
+      this.shots++;
+      const hits = a < chanceOf(aims, far, hero.v, false);
+      const off = hits ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(0.8 + b * 1.8, Math.max(2, far));
+      const dir = Math.atan2(dy, dx) + off;
+      const [c, s] = [Math.cos(dir), Math.sin(dir)];
+      this.fight.seen({ x: x + c * 0.6, y: y + s * 0.6, h: hero.h, dir }, numberOfArm("pistol"));
+      if (hits) this.fight.beaten(GUN.hurts, c * GUN.push, s * GUN.push);
+    }
   }
   /** Whatever they were busy with. */
   private letsGo() {

@@ -63,7 +63,7 @@ import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import { ARMOUR, chanceOf, GUN, type Law } from "./law";
+import { ARMOUR, CREEPS, chanceOf, GUN, type Law, type Strength } from "./law";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
 import {
@@ -512,9 +512,12 @@ export class Town {
   }
   /** Whoever sits in the back of a patrol car does not want to wait until it is there. */
   yields() {}
-  /** Whether there are police here at all. */
+  /** How strong the police are here, and whether there are any at all. */
+  forces(): Strength {
+    return this.police.strength;
+  }
   policed(): boolean {
-    return this.police.strength !== "off";
+    return this.forces() !== "off";
   }
   /** An officer in a station saw what somebody did there. Only the page of who plays there knows that. */
   suspects(who: Guest, heat: number) {
@@ -1447,6 +1450,8 @@ export class Town {
     if (door === null || stop.far < door - 0.1 || car.damage >= 100) return;
     car.damage = Math.min(100, car.damage + GUN.car);
     this.flash("glass", car.x, car.y);
+    // Whoever just sits there gets it through the window.
+    if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(GUN.hurts, 0, 0);
   }
   /** Somebody who does not play shoots. Everybody has to see that. */
   protected crack(from: Muzzle, arm: number) {

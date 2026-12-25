@@ -1,12 +1,13 @@
 /** Who is in a shop: they look at things, queue up, pay and make room for you. No screen. */
 import { hashText, Rng } from "../map/index";
+import { GUN } from "../play/law";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Crew } from "./civic";
 import { LIES, type Pose } from "./duty";
 import type { Lock } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
-import { ARM, type Duty, FLOORED, isHunter, newDuty, Shift, sendAfter } from "./shift";
+import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
 export interface Person extends Point {
@@ -134,8 +135,8 @@ export class Inside {
     const { ux, uy } = this.unit;
     // They slide as far as on the street, but nobody flies through a shop.
     const [va, vb] = [(vx * ux + vy * uy) * 0.8, (vy * ux - vx * uy) * 0.8];
-    const down = hurts ? (p.duty ? FLOORED : HURT) : DAZED;
-    Object.assign(p, { down, hurt: hurts && !p.duty, va, vb, v: 0, path: [], rush: 0 });
+    const down = hurts ? HURT : DAZED;
+    Object.assign(p, { down, hurt: hurts, va, vb, v: 0, path: [], rush: 0 });
     if (burns) p.burns = 5;
   }
   /** A blow that leaves them standing: they turn to who did it, and after a moment they run. */
@@ -166,16 +167,28 @@ export class Inside {
         .sort((s, t) => Math.hypot(t.a - at.a, t.b - at.b) - Math.hypot(s.a - at.a, s.b - at.b));
       if (!away) continue;
       p.goal = away;
-      p.path = this.room.grid.path(p, away) ?? [];
+      p.path = this.way(p, away) ?? [];
     }
   }
+  /**
+   * How somebody walks there, round everything and through the doors. Also not through a window that is broken, which only
+   * whoever plays does. Null: they cannot get there.
+   */
+  private way(from: Point, to: Point): Point[] | null {
+    return this.room.grid.path(from, to, (p, q) => !this.walled(p, q, true));
+  }
+
   // --- In a station ---
 
   /** Whether nothing but glass and furniture stands between two spots. */
   private sees(p: Point, q: Point): boolean {
+    return !this.walled(p, q, false);
+  }
+  /** Whether a wall stands between two spots. `glass`: or a window. */
+  private walled(p: Point, q: Point, glass: boolean): boolean {
     const [da, db] = [q.a - p.a, q.b - p.b];
-    return !this.room.walls.some((w) => {
-      if (w.glass !== undefined) return false;
+    return this.room.walls.some((w) => {
+      if (w.glass !== undefined && !glass) return false;
       let [from, to] = [0, 1];
       for (const [at, way, lo, hi] of [
         [p.a, da, w.a0, w.a1],
@@ -218,8 +231,40 @@ export class Inside {
         Math.hypot(p.a - at.a, p.b - at.b) < ARM,
     );
   }
+  /**
+   * One step of `dt` seconds in which those who go after somebody shoot at them, as on the street (feedback 197): no more
+   * than `many` at the same time. Which of them shoot now.
+   */
+  shoots(at: Point, dt: number, many: number): Person[] {
+    this.shift.range = GUN.keeps;
+    const now: Person[] = [];
+    let busy = 0;
+    // Whoever has a gun out already goes on.
+    const all = this.people.filter(hasDuty).sort((p, q) => q.duty.aims - p.duty.aims);
+    for (const p of all) {
+      const { duty } = p;
+      const free = duty.hunts > 0 && duty.hold <= 0 && p.down <= 0 && busy < many;
+      if (!free || Math.hypot(p.a - at.a, p.b - at.b) > GUN.far || !this.sees(p, at)) {
+        duty.aims = 0;
+        continue;
+      }
+      busy++;
+      [duty.aims, duty.shot] = [duty.aims + dt, duty.shot - dt];
+      if (duty.aims < GUN.draws || duty.shot > 0) continue;
+      duty.shot = GUN.every * (0.8 + this.rng.next() * 0.5);
+      now.push(p);
+    }
+    return now;
+  }
+  /** Nobody shoots any more. */
+  lowers() {
+    if (this.shift.range === 0) return;
+    this.shift.range = 0;
+    for (const { duty } of this.people) if (duty) duty.aims = 0;
+  }
   /** Back to work, everybody. */
   calm() {
+    this.lowers();
     for (const p of this.people) if (p.duty) p.duty.hunts = 0;
   }
 
@@ -237,7 +282,7 @@ export class Inside {
       [p.va, p.vb] = [p.va * keep, p.vb * keep];
     }
     if (p.down > 0) return;
-    if (hasDuty(p)) return this.shift.up(p);
+    if (hasDuty(p)) return p.hurt ? this.shift.replace(p) : this.shift.up(p);
     if (p.hurt) {
       // Not the same one: somebody else comes in, and has not seen a thing.
       const door = { a: this.room.door, b: 2 };
@@ -299,13 +344,16 @@ export class Inside {
           const there = Math.hypot(p.a - p.post.a, p.b - p.post.b) < 0.4;
           p.goal = p.post;
           // A way ends in front of a counter. The last bit goes round it, to their own place.
-          p.path = there ? [] : [...(room.grid.path(p, p.post) ?? []), p.post];
+          const way = there
+            ? []
+            : (this.way(p, p.post) ?? (this.walled(p, p.post, true) ? [] : [p]));
+          p.path = way.length > 0 ? [...way, p.post] : [];
           p.wait = there ? Number.POSITIVE_INFINITY : 3;
           continue;
         }
         const till = room.tills[rng.int(room.tills.length)];
         p.goal = rng.next() < 0.2 && till ? till.pay : this.browse();
-        p.path = room.grid.path(p, p.goal) ?? [];
+        p.path = this.way(p, p.goal) ?? [];
         // A way ends before the door of a toilet, so there is one more step.
         if (p.goal.uses && p.path.length > 0) p.path.push({ a: p.goal.a, b: p.goal.b });
         p.wait = 3 + rng.next() * 9;

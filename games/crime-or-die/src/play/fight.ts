@@ -150,9 +150,20 @@ export class Fight {
   }
   /** What they had in their hands before a gun came out by itself. */
   private kept: number | null = null;
-  /** Fists and a bat are of no use in a car, so there a gun comes out. On their feet again they have the bat back. */
+  /** In the gown or the suit they woke up in they have only their fists, until they are outside (feedback 198). */
+  get bare(): boolean {
+    return this.me.gown !== null;
+  }
+  /**
+   * Fists and a bat are of no use in a car, so there a gun comes out. On their feet again they have the bat back. The same
+   * for what they had in their hands before they woke up somewhere.
+   */
   private changes() {
     const { hero } = this.me;
+    if (this.bare) {
+      if (this.armed !== 0) [this.kept, this.armed, this.blow] = [this.armed, 0, null];
+      return;
+    }
     if (!carOf(hero)) {
       if (this.kept !== null && this.has(this.kept)) [this.armed, this.blow] = [this.kept, null];
       this.kept = null;
@@ -179,7 +190,7 @@ export class Fight {
   }
   /** Takes something else in their hands. */
   take(number: number): boolean {
-    if (!this.has(number) || number === this.armed) return false;
+    if (!this.has(number) || number === this.armed || this.bare) return false;
     // Out of a window they only shoot.
     if (carOf(this.me.hero) && !(this.fromCar && armOf(number).gun)) return false;
     [this.before, this.armed, this.blow, this.kept] = [this.armed, number, null, null];
@@ -663,7 +674,13 @@ export class Fight {
   beaten(much: number, vx: number, vy: number) {
     const { me } = this;
     const { hero } = me;
-    if (me.travels?.now || carOf(hero) || me.vitals.condition !== "up") return;
+    if (me.travels?.now || me.vitals.condition !== "up") return;
+    if (carOf(hero)) {
+      // Through the window: nobody falls over in there.
+      me.shake = Math.max(me.shake, 0.2);
+      me.hurt(much);
+      return;
+    }
     if (much >= FLOORS) {
       // Nobody flies through the wall of a shop.
       if (!me.inside) me.knock(vx, vy);
