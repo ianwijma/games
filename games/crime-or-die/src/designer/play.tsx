@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { TableView } from "../casino/table";
 import type { CityView } from "../draw/index";
 import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
@@ -23,6 +24,7 @@ import { carOf, type Loose } from "../play/town";
 import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { ActionWheel } from "./actionwheel";
+import { Casino, type CasinoKeys } from "./casino";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
 import { GoodsList, type Offered, offered } from "./goods";
@@ -118,6 +120,8 @@ interface Seen {
   clicks: number;
   /** What they picked up last. */
   found: World["found"];
+  /** They sit in a casino to play, in this one, and how it stands there. */
+  plays: { name: string; table: TableView | null } | null;
 }
 /** What it says when they pick something up. */
 const FOUND: Record<Find, string> = {
@@ -215,6 +219,14 @@ export function Play({
   const held = useRef(new Set<string>());
   /** The key of the weapon wheel, while there is one. */
   const arms = useRef<WheelKey | null>(null);
+  /** The keys of the machine or the table they play at. */
+  const casino = useRef<CasinoKeys | null>(null);
+  const covers = useCallback(
+    (right: number, bottom: number) => {
+      view.covered = { right, bottom };
+    },
+    [view],
+  );
   const hand = useRef(false);
   /** The button for what a vehicle can do besides driving is held. */
   const special = useRef(false);
@@ -347,10 +359,18 @@ export function Play({
         left: world.fight.left,
         clicks: world.fight.clicks,
         found: world.found,
+        plays: world.seat && { name: world.place()?.name ?? "Casino", table: world.table },
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || busy.current) return;
+      if (world.seat && !e.repeat && (e.code === "Escape" || casino.current?.(e.code))) {
+        if (e.code === "Escape") world.getUpFromTable();
+        setFingers(false);
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const k = KEYS[e.code];
       const number = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
       if (k) {
@@ -640,6 +660,14 @@ export function Play({
         <p className="cod-play-found" key={`found ${seen.found.times}`} role="status">
           + {FOUND[seen.found.what]}
         </p>
+      )}
+      {seen?.plays && (
+        <Casino
+          {...seen.plays}
+          {...{ covers, cash: seen.score, keys: !fingers, handle: casino }}
+          bet={(what, much) => world?.bet(what, much)}
+          leave={() => world?.getUpFromTable()}
+        />
       )}
       {seen && seen.goods.length > 0 && (
         <GoodsList

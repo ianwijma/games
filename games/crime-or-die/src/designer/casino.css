@@ -1,0 +1,323 @@
+/* The machine or the table of who plays in a casino. A phone that stands up: over the lower part. Otherwise beside the city. */
+.cod-designer .cod-casino {
+  --gold: #ffc76a;
+  --edge: #5d5a78;
+  --reel: clamp(64px, 27vw, 112px);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  padding: 12px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  border-top: 4px solid var(--edge);
+  background: #221a31;
+  text-shadow: none;
+  pointer-events: auto;
+  animation: cod-casino 0.28s ease-out both;
+}
+@keyframes cod-casino {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+.cod-casino :is(h2, p, ul, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+.cod-play .cod-casino p {
+  text-shadow: none;
+}
+.cod-casino > :is(header, footer) {
+  position: static;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.cod-casino h2 {
+  overflow: hidden;
+  color: var(--gold);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-casino > :is(header, footer) p {
+  flex: none;
+  color: #c4b8d4;
+  font-size: 14px;
+}
+.cod-casino :is(header, footer) b {
+  color: #fff;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-casino footer p[data-won] b {
+  color: #8fe388;
+}
+.cod-casino footer p[data-lost] b {
+  color: #ff9a8a;
+}
+.cod-designer .cod-play .cod-casino button {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 3px solid var(--edge);
+  border-radius: 8px;
+  color: #f3ecf7;
+  background: #352a4a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* --- The slot machine --- */
+.cod-slots {
+  display: grid;
+  gap: 10px;
+}
+.cod-reels {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, var(--reel));
+  /* Also when the paper lies there. */
+  grid-template-rows: var(--reel);
+  gap: 8px;
+  justify-content: center;
+  padding: 10px 0;
+  border: 4px solid #b98a3a;
+  border-radius: 10px;
+  background: #6b1f2c;
+}
+.cod-reels[data-won] {
+  border-color: #ffe08a;
+  background: #a32c33;
+}
+.cod-reel {
+  overflow: hidden;
+  border: 3px solid #160f22;
+  border-radius: 6px;
+  /* Round, as a real reel is. */
+  background: linear-gradient(#b8ad9a, #fbf4e4 22% 78%, #b8ad9a);
+}
+.cod-reel > div {
+  --sign: calc(var(--reel) - 6px);
+}
+.cod-reel svg {
+  display: block;
+  box-sizing: border-box;
+  width: var(--sign);
+  height: var(--sign);
+  padding: 9%;
+}
+@keyframes cod-reel {
+  from {
+    translate: 0 calc(var(--steps) * var(--sign) * -1);
+  }
+  93% {
+    translate: 0 calc(var(--sign) * 0.09);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes cod-reel-fade {
+  from {
+    opacity: 0;
+  }
+}
+.cod-reel > div[data-turns] {
+  animation: cod-reel var(--lasts) cubic-bezier(0.16, 0.6, 0.35, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-designer .cod-casino {
+    animation: none;
+  }
+  /* It turns nothing: the sign is there when the reel would stand still. */
+  .cod-reel > div[data-turns] {
+    animation: cod-reel-fade 0.25s calc(var(--lasts) - 0.25s) both;
+  }
+}
+.cod-casino-says {
+  min-height: 24px;
+  color: #c4b8d4;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+.cod-casino-says[data-won] {
+  color: #ffe08a;
+  font-size: 20px;
+}
+.cod-chips,
+.cod-chips fieldset {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.cod-chips fieldset {
+  flex: 1;
+}
+.cod-designer .cod-play .cod-casino .cod-chips fieldset button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+/* Which key it is, without a frame: there is not much room. */
+.cod-designer .cod-play .cod-casino .cod-chips kbd {
+  margin-left: 5px;
+  padding: 0;
+  border: 0;
+  color: #c4b8d4;
+  background: none;
+  font-size: 13px;
+}
+.cod-designer .cod-play .cod-casino .cod-chips button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #5c4b14;
+}
+.cod-designer .cod-play .cod-casino .cod-chips button[data-poor] {
+  color: #a7a1bb;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-paper {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-go {
+  min-height: 60px;
+  border-color: #ffe6a8;
+  color: #2a1c04;
+  background: #f0b13c;
+  font-size: 21px;
+  font-weight: 800;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-go:disabled {
+  border-color: var(--edge);
+  color: #c4b8d4;
+  background: #352a4a;
+  opacity: 1;
+}
+.cod-casino kbd {
+  margin-left: 6px;
+}
+.cod-casino footer kbd {
+  margin: 0 4px 0 0;
+}
+/* What pays, on paper, where the reels were. */
+.cod-paper {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  padding: 4px 10px;
+  color: #2b211a;
+  background: #f7f0e1;
+}
+.cod-paper ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+.cod-paper li {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.cod-paper svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.cod-paper p {
+  font-size: 14px;
+  text-align: center;
+}
+
+/* There is nothing else to do with your hands now. */
+.cod-play:has(.cod-casino) > footer {
+  display: none;
+}
+.cod-play:has(.cod-casino) .cod-play-enter {
+  display: none;
+}
+
+/* A phone on its side, and everything wide: beside the city. */
+@media (min-aspect-ratio: 1 / 1) {
+  .cod-play {
+    --beside: calc(min(388px, 54vw) + env(safe-area-inset-right));
+  }
+  .cod-designer .cod-casino {
+    --reel: clamp(56px, 21vh, 104px);
+    top: 0;
+    left: auto;
+    align-content: center;
+    width: var(--beside);
+    border-top: 0;
+    border-left: 4px solid var(--edge);
+  }
+  @keyframes cod-casino {
+    from {
+      opacity: 0;
+      translate: 40px 0;
+    }
+  }
+  .cod-play:has(.cod-casino) .cod-hud {
+    margin-right: var(--beside);
+  }
+}
+/* Whoever sits there knows where they are, so the cash and the clock get that room. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .cod-designer .cod-play:has(.cod-casino) .cod-minimap {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 400px) {
+  .cod-designer .cod-casino,
+  .cod-slots {
+    gap: 6px;
+  }
+  .cod-designer .cod-casino {
+    --reel: 21vh;
+    padding-block: 8px;
+  }
+  .cod-designer .cod-play .cod-casino .cod-casino-go {
+    min-height: 50px;
+  }
+  .cod-designer .cod-play .cod-casino button {
+    min-height: 44px;
+  }
+  .cod-play .cod-casino :is(header, footer) p {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+}
+/* On a big screen it is as high as it needs, in the corner. */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 640px) {
+  .cod-designer .cod-casino {
+    top: auto;
+    right: 14px;
+    bottom: 14px;
+    border: 4px solid var(--edge);
+    border-radius: 12px;
+  }
+  .cod-play:has(.cod-casino) .cod-hud {
+    margin-right: 0;
+  }
+}

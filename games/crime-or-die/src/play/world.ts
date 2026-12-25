@@ -398,8 +398,8 @@ export class World extends Indoors implements Guest {
 
   /** The bag beside them that they could pick up. */
   bagHere(): Drop | null {
-    const { vitals, machines } = this;
-    if (vitals.condition !== "up" || this.held || this.inBed || machines.run) return null;
+    const { vitals, machines, seat } = this;
+    if (vitals.condition !== "up" || this.held || this.inBed || seat || machines.run) return null;
     return this.town.supplies.bagBy(this);
   }
   pickUp(): boolean {
@@ -413,7 +413,7 @@ export class World extends Indoors implements Guest {
     if (this.score <= 0 || vitals.condition !== "up" || this.held || this.inBed) return false;
     // Under the next train it would be gone.
     if (this.aboard || this.travels?.onRails) return false;
-    if (machines.run || this.lifting || this.hoist) return false;
+    if (machines.run || this.lifting || this.hoist || this.seat) return false;
     return hero.down <= 0 && hero.z <= 0 && !hero.swims;
   }
   putDown(): boolean {
@@ -653,7 +653,7 @@ export class World extends Indoors implements Guest {
   patient(): Friend | null {
     const { hero, vitals, shop, machines } = this;
     if (carOf(hero) || hero.down > 0 || hero.z > 0 || hero.swims || machines.run) return null;
-    if (vitals.condition !== "up" || this.aboard || this.inBed) return null;
+    if (vitals.condition !== "up" || this.aboard || this.inBed || this.seat) return null;
     let [best, least] = [null as Friend | null, BESIDE];
     for (const f of this.friends) {
       if (f.state !== "down" || f.shop !== shop || Math.abs(f.h - hero.h) > APART) continue;
@@ -1052,10 +1052,13 @@ export class World extends Indoors implements Guest {
    */
   use(): boolean {
     if (this.held) return false;
-    if (this.leave() || this.pickUp()) return true;
+    if (this.getUpFromTable() || this.leave() || this.pickUp()) return true;
     const line = this.boards();
     line?.act();
-    return line !== null || this.getIn() || this.workCrane();
+    return line !== null || this.getIn() || this.workCrane() || this.play();
+  }
+  protected get self(): this {
+    return this;
   }
   /** Out of the car they sit in, or down from the crane. */
   leave(): boolean {
@@ -1199,6 +1202,8 @@ export class World extends Indoors implements Guest {
     // Somebody sent them elsewhere.
     if (!this.inside) [this.lifting, this.hoist, this.inBed, this.gown] = [null, null, null, null];
     if (hero.down > 0 || hero.z > 0) this.inBed = null;
+    // Knocked off their stool, or an officer has them.
+    if (!this.inside || hero.down > 0 || hero.z > 0 || this.held) this.leaveTable();
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
     // By the clock of the timetable: that is the same for everybody in the room.
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
@@ -1218,14 +1223,16 @@ export class World extends Indoors implements Guest {
     } else if (this.hoist) this.hoisted();
     else if (this.lifting) this.carry(this.along(wish));
     else if (this.inBed) this.rest(this.towards(wish));
+    else if (this.seat) this.playing(this.towards(wish)[2]);
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // An officer has them.
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
     else if (!this.tend(wish) && !this.travel(wish)) this.walk(wish);
-    // Nobody fights in bed, nor in cuffs.
-    this.fight.step(this.inBed || this.held ? { ...wish, fire: false } : wish);
+    // Nobody fights in bed, nor in cuffs, nor while they play.
+    const calm = this.inBed || this.seat || this.held;
+    this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     this.smoulder();
     this.act(wish);
     this.bleed();

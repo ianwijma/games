@@ -46,6 +46,11 @@ export class Writer {
   colour(c: readonly [number, number, number]) {
     for (const part of c) this.u8(part);
   }
+  /** Plain letters and signs only, such as JSON. */
+  string(text: string) {
+    this.u16(text.length);
+    for (let i = 0; i < text.length; i++) this.u8(text.charCodeAt(i));
+  }
   /** Writes a number over an old one, for a count that is only known later. */
   patch16(at: number, v: number) {
     this.view.setUint16(at, clamp(v, 0, 65535));
@@ -92,6 +97,11 @@ export class Reader {
   turn8 = () => (this.u8() / 256) * TAU;
   turn16 = () => (this.u16() / 65536) * TAU;
   colour = (): [number, number, number] => [this.u8(), this.u8(), this.u8()];
+  string = (): string => {
+    let text = "";
+    for (let left = this.u16(); left > 0; left--) text += String.fromCharCode(this.u8());
+    return text;
+  };
 }
 
 const TAU = Math.PI * 2;

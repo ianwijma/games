@@ -55,6 +55,12 @@ const SIGNS: Record<Sign, ReactElement> = {
       <circle cx="12" cy="17" r="2.5" />
     </>
   ),
+  play: (
+    <>
+      <path d="M3 4h15v16H3zM5.500 8h2.500v5H5.500zM9.300 8h2.500v5H9.300zM13 8h2.500v5H13zM6 16h9M18 14h3V7" />
+      <circle cx="21" cy="5.500" r="1.800" />
+    </>
+  ),
   wheel: (
     <>
       <circle cx="12" cy="12" r="9" />

@@ -317,6 +317,13 @@ export const game = defineRealtimeGame<
     Object.assign(city.town, { friendlyFire: head.friendly, carry: head.ammo });
     city.police = head.police;
     city.mood = head;
+    const { casinos } = city.town;
+    // Every city and every day has luck of its own.
+    if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
+    const { run } = head;
+    if (run) {
+      casinos.stakes = { all: run.quota, each: days.quotaOf(run.day, 1, run.rules), free: false };
+    }
     for (const id of ctx.seats) city.join(id);
     const nr = head.dice?.nr ?? 1;
     city.step(

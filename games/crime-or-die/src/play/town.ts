@@ -4,6 +4,7 @@
  * one with weight. It knows who plays as `guests`, but not how they walk or drive. No screen, no keys and no
  * dice of its own, so the device of one player can run it for all of them.
  */
+import type { TableView } from "../casino/table";
 import {
   type Box,
   type Car,
@@ -60,6 +61,7 @@ import type { Hauler } from "../traffic/works";
 import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
+import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
 import { type Company, isHall, shopId } from "./company";
@@ -214,6 +216,9 @@ export interface Guest {
   bumped(hard: number): void;
   /** Money for them. `found`: it is what somebody else lost. */
   earned(much: number, found?: boolean): void;
+  /** What they have on them, for who runs a casino. And they pay so much of it. */
+  readonly cash?: number;
+  spends?(much: number): void;
   /** They walk over something. True when they can use it, and then it is theirs. */
   takes(drop: Drop): boolean;
   /** An officer, and nobody who plays. */
@@ -399,6 +404,8 @@ export class Town {
   readonly police = new Police(this);
   /** Whoever drives a car that was hit, and does not get out at once. */
   readonly drivers = new Drivers(this);
+  /** Who plays in a casino, and what those have to lose. */
+  readonly casinos = new Casinos(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -543,6 +550,28 @@ export class Town {
   tellers = false;
   /** Somebody hands a teller all they have on them. */
   deposit() {}
+
+  // --- In a casino: see `casinos.ts` ---
+
+  /** They sit down there to play. */
+  sitDown(by: Guest, at: Sits) {
+    this.casinos.sit(by, at.unit, at.place.n, at.stool);
+  }
+  standUp(by: Guest) {
+    this.casinos.stand(by);
+  }
+  /** What they want at the table or the machine they sit at, and for how many dollars. */
+  bets(by: Guest, what: number, much: number) {
+    this.casinos.ask(by, what, much);
+  }
+  /** How it stands there. Null: they do not sit anywhere, or nobody heard of it yet. */
+  tableOf(by: Guest): TableView | null {
+    return this.casinos.view(by);
+  }
+  /** Somebody won so much. Everybody in there sees it. */
+  wins(_by: Guest, much: number, { x, y }: Sits & { x: number; y: number }) {
+    this.show({ kind: "money", x, y, h: 0, size: much });
+  }
   /** Other clothes or other hair, so the police do not know them any more (row 344). Here only one plays. */
   dress(_top: Rgb | null, _hair: Rgb | null) {
     const [who] = this.guests;
@@ -1104,6 +1133,7 @@ export class Town {
     this.spread.step(STEP);
     this.paysOut();
     this.drivers.step(STEP);
+    this.casinos.step();
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.
       if (this.isHeld(c)) c.heft = null;

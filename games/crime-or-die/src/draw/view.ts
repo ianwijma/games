@@ -1509,6 +1509,8 @@ export class CityView {
     // Whoever does it themselves does not wait for the camera to come up.
     this.wakes = Number.NEGATIVE_INFINITY;
   }
+  /** How much of the screen lies under a panel, from its right side and from below: from 0 to 1. */
+  covered = { right: 0, bottom: 0 };
   /** How much further away the camera hangs for who aims a gun, and when they did that last. */
   private aimed = { times: 1, at: Number.NEGATIVE_INFINITY };
   /** Whether they sat in something a moment ago. Another height belongs to that, so their own zoom ends there. */
@@ -1573,8 +1575,11 @@ export class CityView {
     // To another shop or stop the camera jumps along, instead of flying over the whole city.
     const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;
     const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
-    camera.x += (at.x + vx * look - camera.x) * pull;
-    camera.y += (at.y + vy * look - camera.y) * pull;
+    // They stay in the middle of what is left to see.
+    const { right, bottom } = this.covered;
+    const [besides, below] = [(right / 2) * camera.height * wide, (bottom / 2) * camera.height];
+    camera.x += (at.x + vx * look + besides - camera.x) * pull;
+    camera.y += (at.y + vy * look + below - camera.y) * pull;
     const { level } = play.travels ?? {};
     // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
     const low = Math.min(0, hero.h);
