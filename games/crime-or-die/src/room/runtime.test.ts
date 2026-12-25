@@ -255,7 +255,7 @@ describe("the days and the quota", () => {
     return own;
   };
 
-  test("everybody hears of a job, and a save only keeps how many there were", async () => {
+  test("everybody hears of a job, and a save only keeps which ones there were", async () => {
     const { t, city } = await begun(2, { minutes: 5 });
     const [ann, bo] = [0, 1].map((i) => must(t.sessions[i]).attach() as Handle);
     const wants = async (h: Handle | undefined, what: Asked) =>
@@ -264,17 +264,18 @@ describe("the days and the quota", () => {
     expect(await wants(bo, "go")).toBe("refused");
     expect(await wants(bo, "join")).toBe("accepted");
     await t.advance(400);
-    expect(jobs(0)).toMatchObject({ now: { phase: "asks", crew: [idOf(t, 1)] }, done: 0 });
+    expect(jobs(0)).toMatchObject({ now: { phase: "asks", crew: [idOf(t, 1)] }, done: [] });
     expect(await wants(ann, "join")).toBe("accepted");
     await t.advance(400);
     const { pay } = dealOf("slow-money", runOf(t).quota, false, 2);
-    for (const i of [0, 1]) expect(jobs(i)).toMatchObject({ now: { phase: "on", pay }, done: 1 });
+    const done = ["slow-money"];
+    for (const i of [0, 1]) expect(jobs(i)).toMatchObject({ now: { phase: "on", pay }, done });
     // The clock on the screen is that of the city.
     expect(must(jobs(1).now).until - city().time).toBeGreaterThan(700);
     const world = must(game.world);
     const data = JSON.parse(JSON.stringify(world.toSave(must(t.hostGame()).game, city())));
     const { head } = world.fromSave(data, {} as never) as unknown as { head: Head };
-    expect(head.jobs).toEqual({ now: null, shut: null, done: 1 });
+    expect(head.jobs).toEqual({ now: null, rests: null, done });
     // At the end of the day it is over, and what they did is on the screen for a moment.
     await t.advance(5 * 60_000);
     expect(runOf(t).phase).not.toBe("day");

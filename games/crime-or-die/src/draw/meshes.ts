@@ -30,9 +30,15 @@ import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
 import { type Exit, exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
-import { frontKey } from "../shops/pieces";
+import { frontKey, piecesOf } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { beforeGate, warehouseExits, warehouseFloor, warehouseOf } from "../shops/warehouse";
+import {
+  beforeGate,
+  warehouseExits,
+  warehouseFloor,
+  warehouseOf,
+  warehouseRoom,
+} from "../shops/warehouse";
 import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
 import { drawAlleyItem } from "./alleys";
@@ -510,7 +516,12 @@ export function* layPatch(
       if (design?.name === "distribution-hall") {
         const hall = warehouseOf(city, house);
         const [ground] = hall ? warehouseFloor(hall) : [];
-        if (ground) warehouseDoors(ground, solids, glows, signs, !taken?.has(frontKey(ground)));
+        if (!ground) continue;
+        // Only for one that somebody got into it is worth a look at every piece.
+        const isOpen =
+          taken?.has(frontKey(ground)) &&
+          piecesOf(ground, warehouseRoom(ground)).some((p) => p.gate && taken.has(p.key));
+        warehouseDoors(ground, solids, glows, signs, !isOpen);
         continue;
       }
       const front = design?.parts[0]?.y0 ?? 0;
