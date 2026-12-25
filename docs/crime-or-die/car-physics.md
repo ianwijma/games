@@ -5,7 +5,8 @@ game with the ragdolls (row 289).
 
 The research behind it, with pictures and a yard to drive in, is on two private pages of the owner:
 [Cars with real weight](https://artifact.wijma.cloud/page/fg1j46lf) and
-[Car physics yard](https://artifact.wijma.cloud/page/dubbn51p).
+[Car physics yard](https://artifact.wijma.cloud/page/dubbn51p). An older one shows the driving itself:
+[How our cars drive](https://artifact.wijma.cloud/page/3jctx8ux). The other pages are in [ragdolls.md](ragdolls.md#see-it-move).
 
 ## The one rule
 
