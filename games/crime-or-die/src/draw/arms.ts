@@ -235,6 +235,11 @@ export function drawAim(life: Life, flow: Flow, world: World) {
 }
 
 const GREEN: Colour = [112, 206, 120];
+/** The cloth of a duffel bag, and the straps round it. */
+const [CANVAS, STRAP]: [Colour, Colour] = [
+  [72, 94, 152],
+  [226, 176, 104],
+];
 const RING: Partial<Record<Find, Colour>> = {
   cash: GREEN,
   crate: GREEN,
@@ -272,10 +277,15 @@ function drawFind(o: Solids, what: Find, z: number) {
       box(0.2, 0.13, 0.5, 0.54, GREEN, true);
       return;
     case "cash":
-      box(0.4, 0.22, 0, 0.1, [84, 164, 94]);
-      o.box([-0.3, 0.46], [-0.1, 0.32], [z + 0.1, z + 0.2], GREEN);
-      o.box([-0.44, 0.28], [-0.32, 0.08], [z + 0.2, z + 0.28], [134, 222, 140]);
-      box(0.1, 0.1, 0.28, 0.32, [226, 246, 214], true);
+      // A duffel bag that lies there half open, with the straps over it and money sticking out.
+      box(0.68, 0.3, 0, 0.34, CANVAS);
+      box(0.76, 0.2, 0.04, 0.28, CANVAS);
+      box(0.6, 0.22, 0.34, 0.4, [92, 118, 182]);
+      for (const a of [-0.34, 0.34]) {
+        o.box([a - 0.05, a + 0.05], [-0.36, 0.36], [z, z + 0.43], STRAP);
+      }
+      box(0.24, 0.1, 0.4, 0.46, GREEN);
+      o.box([-0.2, 0.06], [-0.05, 0.14], [z + 0.46, z + 0.5], [178, 240, 176], PATTERN.light);
       return;
     default: {
       const long = SIZE[what]?.[0] ?? 0.5;
@@ -289,9 +299,11 @@ function drawFind(o: Solids, what: Find, z: number) {
 export function drawFinds(life: Life, flow: Flow, world: World, clock: number) {
   for (const { id, what, x, y, h, shop } of world.town.supplies.all) {
     if (shop !== world.shop) continue;
-    const turn = clock * 1.4 + id;
+    // A bag lies where it fell. All the rest floats, because it is yours when you walk over it.
+    const lies = what === "cash";
+    const turn = lies ? id : clock * 1.4 + id;
     const layer = life.layer(flow, x, y, h);
-    const z = 0.3 + Math.sin(clock * 2.6 + id) * 0.09;
+    const z = lies ? life.floor(x, y) + 0.02 : 0.3 + Math.sin(clock * 2.6 + id) * 0.09;
     drawFind(layer.at(x, y, Math.cos(turn), Math.sin(turn), h), what, z);
     const o = layer.at(x, y, 1, 0, h + life.floor(x, y));
     const ring = RING[what] ?? BRASS;

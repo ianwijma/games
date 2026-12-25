@@ -188,10 +188,6 @@ export class Fight {
     this.rests = Math.max(this.rests, 0.2);
     return true;
   }
-  /** What they had in their hands before this. */
-  get last(): number {
-    return this.has(this.before) && this.before !== this.armed ? this.before : 0;
-  }
   /** Bullets for a gun, up to what they can carry. False when there is no room for a single one. */
   private load(number: number): boolean {
     const { gun } = armOf(number);

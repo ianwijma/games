@@ -4,7 +4,7 @@
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
 import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, drawMinimap, type Mark, VAULT, WAY } from "../draw/minimap";
+import { CHOP, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
@@ -72,6 +72,7 @@ const Minimap = memo(function Minimap({
       // On foot there is nothing to sell.
       if (car) point(chops, { colour: CHOP, kind: "chop" });
       point(vaults, { colour: VAULT, kind: "bank" });
+      point(world.town.bags, { colour: SACK, kind: "bag" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
       marks.push(...lawMarks(world).filter(on), ...shutMarks(world));
@@ -132,6 +133,7 @@ export function Top({
   world,
   squares,
   cash,
+  drops,
   day,
   law,
   hour,
@@ -148,6 +150,8 @@ export function Top({
   world: World;
   squares: Squares;
   cash: number;
+  /** They have a keyboard, and can put it down here with a key. */
+  drops: boolean;
   /** Null: they roam free. */
   day: DayNow | null;
   /** How many of the police lights are on, whether they look for them, and for how long they still know this car. */
@@ -192,6 +196,11 @@ export function Top({
             </text>
           </svg>
           <b>${cash.toLocaleString("en")}</b>
+          {drops && (
+            <span className="cod-drops">
+              <kbd>G</kbd>drop
+            </span>
+          )}
           {day && <Quota cash={cash} day={day} />}
         </output>
         {health}

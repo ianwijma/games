@@ -1,0 +1,213 @@
+/** Bags with cash (rows 342 and 343): who drops them, who picks them up, and what everybody sees of them. */
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { actionsOf, wanted } from "../play/actions";
+import { MOST_DROPPED } from "../play/supplies";
+import { testSpot } from "../play/testspot";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+const settings = {
+  ...defaults(),
+  ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
+};
+const city: City = makeCity(settings);
+const HERE = testSpot(city);
+let room: TestRoom;
+let pages: Page[];
+const at = (n: number) => (pages[n] as Page).me;
+const inTown = (n: number) => {
+  const v = room.live.guests.get(`p${n}`);
+  if (!v) throw new Error(`p${n} is not here`);
+  return v;
+};
+/** On the road, so many metres to the east, looking that way. */
+function put(n: number, x: number, y = 0) {
+  const still = { y: HERE.y + y, h: 0, z: 0, vz: 0, vx: 0, vy: 0, down: 0, v: 0, dx: 1, dy: 0 };
+  Object.assign(at(n).hero, { x: HERE.x + x, ...still });
+}
+const labels = (n: number) => actionsOf(at(n)).map((a) => a.label);
+const tap = (n: number) => wanted(actionsOf(at(n)));
+beforeEach(() => {
+  room = new TestRoom(city, settings, 2);
+  pages = room.pages as Page[];
+  room.live.guests.forEach((v) => {
+    Object.assign(v.hero, { x: HERE.x, y: HERE.y });
+  });
+  room.run(1);
+  put(0, 0);
+  put(1, -8);
+  room.run(0.5);
+});
+
+describe("your own bag", () => {
+  test("you put it down, everybody sees it, and it stays until somebody chooses to take it", () => {
+    const [mine, theirs] = [inTown(0).money, inTown(1).money];
+    expect(mine).toBeGreaterThan(0);
+    expect(labels(0)).toContain("Drop your bag");
+    expect(at(0).putDown()).toBe(true);
+    expect(at(0).score).toBe(0);
+    room.run(0.4);
+    expect(inTown(0).money).toBe(0);
+    expect(at(0).score).toBe(0);
+    expect(labels(0)).not.toContain("Drop your bag");
+    for (const p of pages) expect(p.mirror.bags).toHaveLength(1);
+    // Walking over it changes nothing.
+    put(1, 0.6);
+    room.run(1);
+    expect(inTown(1).money).toBe(theirs);
+    expect(tap(1)?.label).toBe("Pick up the bag");
+    tap(1)?.act();
+    // Here it is gone at once, and it does not come back while the news is on its way.
+    for (let k = 0; k < 10; k++) {
+      expect(at(1).bagHere()).toBeNull();
+      room.run(0.05);
+    }
+    expect(inTown(1).money).toBe(theirs + mine);
+    expect(at(1).score).toBe(theirs + mine);
+    expect(at(1).found?.what).toBe("cash");
+    for (const p of pages) expect(p.mirror.bags).toHaveLength(0);
+    // It was earned before, and dropping it by choice is not losing it.
+    expect(inTown(1).tally.earned).toBe(0);
+    expect(inTown(0).tally.lost).toBe(0);
+  });
+
+  test("two want it at the same moment: one has it", () => {
+    const [mine, theirs] = [inTown(0).money, inTown(1).money];
+    at(0).putDown();
+    room.run(0.4);
+    put(1, 1);
+    room.run(0.3);
+    expect(at(0).pickUp()).toBe(true);
+    expect(at(1).pickUp()).toBe(true);
+    room.run(0.5);
+    const got = [0, 1].filter((n) => at(n).found?.what === "cash");
+    expect(got).toHaveLength(1);
+    expect(inTown(0).money).toBe(got[0] === 0 ? mine : 0);
+    expect(inTown(1).money).toBe(got[0] === 1 ? theirs + mine : theirs);
+    expect(room.live.town.bags).toHaveLength(0);
+  });
+
+  test("far away it is still on the map, to the metre, and after a save it still knows about heat", () => {
+    room.live.police = "normal";
+    room.live.town.police.fileOf(inTown(0)).heat = 1;
+    at(0).putDown();
+    room.run(0.4);
+    const [bag] = room.live.town.supplies.bags;
+    expect(bag?.hot).toBe(true);
+    put(1, -8, 900);
+    room.run(0.5);
+    const [seen] = (pages[1] as Page).mirror.bags;
+    expect(Math.abs((seen?.x ?? 0) - (bag?.x ?? 0))).toBeLessThan(1.5);
+    expect(Math.abs((seen?.y ?? 0) - (bag?.y ?? 0))).toBeLessThan(1.5);
+    const { cash } = room.save();
+    expect(cash).toMatchObject([{ hot: true, much: bag?.much }]);
+    const late = new TestRoom(city, settings, 1);
+    late.live.load(room.save());
+    expect(late.live.town.supplies.bags).toMatchObject([{ hot: true, much: bag?.much }]);
+  });
+
+  test("out of a car it falls beside it, on the other side of the door", () => {
+    const { x, y } = at(0).hero;
+    const car = room.live.town.free(vehicleOf("merrow"), [200, 60, 50], 0.4, x + 2.2, y, 0);
+    car.driven = false;
+    room.run(0.5);
+    expect(at(0).use()).toBe(true);
+    room.run(0.5);
+    expect(at(0).hero.car).not.toBeNull();
+    expect(tap(0)?.label).toBe("Get out");
+    expect(at(0).putDown()).toBe(true);
+    room.run(0.4);
+    const [bag] = room.live.town.supplies.bags;
+    const off = Math.abs((bag?.y ?? 0) - car.y);
+    expect(off).toBeGreaterThan(car.wide / 2);
+    expect(off).toBeLessThan(car.wide / 2 + 1);
+    // From behind the wheel nobody can reach it.
+    expect(labels(0)).not.toContain("Pick up the bag");
+    // At speed a short tap throws nobody out of their car. They have to choose that.
+    Object.assign(at(0).hero.car ?? {}, { vx: 12 });
+    expect(labels(0)).toContain("Jump out");
+    expect(tap(0)).toBeNull();
+  });
+
+  test("a bag lies closer to your heart than a car: first the one, then the other", () => {
+    const { x, y } = at(0).hero;
+    const car = room.live.town.free(vehicleOf("merrow"), [200, 60, 50], 0.4, x + 2.4, y + 1.6, 0);
+    car.driven = false;
+    room.live.town.supplies.drop("cash", { x: x + 0.5, y, h: 0 }, { much: 60 });
+    room.run(0.5);
+    expect(tap(0)?.place).toBe("pick up");
+    // With keys E does the same.
+    at(0).use();
+    expect(at(0).hero.car).toBeNull();
+    expect(tap(0)?.label).toBe("Steal Merrow");
+    at(0).use();
+    expect(at(0).hero.car).not.toBeNull();
+  });
+
+  test("with too many of them the one with the least in it goes", () => {
+    const { supplies } = room.live.town;
+    for (let k = 0; k <= MOST_DROPPED; k++) {
+      const much = k === 7 ? 1 : 100 + k;
+      supplies.drop("cash", { x: HERE.x + 40, y: HERE.y + k, h: 0 }, { much });
+    }
+    expect(supplies.bags).toHaveLength(MOST_DROPPED);
+    expect(supplies.bags.some((b) => b.much === 1)).toBe(false);
+    room.run(0.4);
+    for (const p of pages) expect(p.mirror.bags).toHaveLength(MOST_DROPPED);
+  });
+});
+
+describe("the bag of a friend", () => {
+  test("only when they are down you can take their cash, and it falls between you", () => {
+    const [mine, theirs] = [inTown(0).money, inTown(1).money];
+    put(1, 1);
+    room.run(0.4);
+    expect(at(0).purse()).toBeNull();
+    expect(at(0).rob()).toBe(false);
+    at(1).hurt(200);
+    room.run(0.6);
+    const take = actionsOf(at(0)).find((a) => a.place === "friend");
+    expect(take?.label).toBe("Take p1's cash");
+    // A tap never does that.
+    expect(tap(0)?.place).not.toBe("friend");
+    take?.act();
+    room.run(0.5);
+    expect(inTown(1).money).toBe(0);
+    expect(at(1).score).toBe(0);
+    expect(inTown(0).money).toBe(mine);
+    expect(at(0).purse()).toBeNull();
+    expect(tap(0)?.label).toBe("Pick up the bag");
+    tap(0)?.act();
+    room.run(0.4);
+    expect(inTown(0).money).toBe(mine + theirs);
+    expect(inTown(1).tally.lost).toBe(theirs);
+  });
+
+  test("the town does not believe who asks for it from far away, or from somebody on their feet", () => {
+    const { money } = inTown(1);
+    const { mirror } = pages[0] as Page;
+    put(1, 1);
+    room.run(0.4);
+    mirror.rob("p1");
+    room.run(0.4);
+    expect(inTown(1).money).toBe(money);
+    put(1, -30);
+    room.run(0.4);
+    at(1).hurt(200);
+    room.run(0.6);
+    mirror.rob("p1");
+    room.run(0.4);
+    expect(inTown(1).money).toBe(money);
+    // Nor a bag that lies somewhere else.
+    at(1).giveUp();
+    room.run(0.5);
+    const [bag] = room.live.town.supplies.bags;
+    if (!bag) throw new Error("no bag");
+    mirror.grab(at(0), bag);
+    room.run(0.4);
+    expect(room.live.town.bags).toHaveLength(1);
+  });
+});

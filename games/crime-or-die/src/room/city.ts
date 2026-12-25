@@ -32,7 +32,7 @@ import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
 import { type Drop, isWeapon } from "../play/supplies";
-import { BOOM, carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
+import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -90,8 +90,6 @@ const [BELIEVED, MOST_LATE] = [14, 0.6];
 const PANES = 55;
 /** Seconds that news from a slow phone can be on its way. */
 const LATE = 0.5;
-/** Seconds after a blow of a friend in which it is their fault that somebody goes down. */
-const BLAMED = 4;
 /** How many things that lie on the street somebody hears of. */
 const MOST_DROPS = 12;
 /** Metres outside of somebody's picture from where they hear the police helicopter. */
@@ -155,8 +153,6 @@ class Visitor implements Guest {
   helped = 0;
   /** What they have to hit and shoot with, as their device last said. */
   gear: Gear;
-  /** When a friend hit them last, on the clock of the town. */
-  beaten = Number.NEGATIVE_INFINITY;
   /** They still have to say where they come in. Until then their device does not say where they are. */
   asks = false;
   /** What they did today, and when they had their last crash. */
@@ -195,9 +191,6 @@ class Visitor implements Guest {
     const { hero } = this;
     if (car && carOf(hero) === car) Object.assign(hero, { car: null, rides: null });
   }
-  harmed() {
-    this.beaten = this.town.now;
-  }
   get shop(): number {
     return this.pose?.shop ?? 0;
   }
@@ -231,7 +224,6 @@ class Visitor implements Guest {
     this.tally.arrests++;
   }
   mugged(much: number, vx: number, vy: number) {
-    // By nobody who plays, so no cash falls when this gets them down.
     this.town.events.push({ k: "blow", to: this.id, by: "", much, vx: cm(vx), vy: cm(vy) });
   }
   glimpse(_from: Muzzle, _arm: number) {}
@@ -289,10 +281,6 @@ class OpenTown extends Town {
     this.events.push({ k: "shot", x: cm(x), y: cm(y), h: cm(h), dir: turned(dir), arm });
   }
   override boom(x: number, y: number, shop: number, by: Guest | null) {
-    for (const g of this.guests) {
-      const near = g.shop === shop && Math.hypot(g.hero.x - x, g.hero.y - y) < BOOM;
-      if (by && g !== by && near) g.harmed();
-    }
     const id = by instanceof Visitor ? by.id : "";
     this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y) });
   }
@@ -507,9 +495,9 @@ export class LiveCity {
       }),
       traffic: this.flow.away(),
       yards: [...this.flow.works.taken],
-      cash: town.supplies.all
-        .filter((d) => d.what === "cash")
-        .map(({ x, y, h, much, shop }) => ({ x: cm(x), y: cm(y), h: cm(h), much, shop })),
+      cash: town.supplies.bags.map(({ x, y, h, much, shop, hot }) => {
+        return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(hot && { hot }) };
+      }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
     };
   }
@@ -517,7 +505,7 @@ export class LiveCity {
   load({ log, kept, cars, trailers, traffic, yards, cash, found }: SavedWorld) {
     const { town, flow } = this;
     town.supplies.keepAway(found);
-    for (const { x, y, h, much, shop } of cash) town.supplies.drop("cash", x, y, h, much, shop);
+    for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
     for (const [name, x, y] of log) town.stands.gone(name, x, y);
     // Now they count as taken at this moment. When it really was says when a new one comes.
     for (const [name, when] of yards) flow.works.taken.set(name, when);
@@ -611,15 +599,7 @@ export class LiveCity {
     const loud = gun !== undefined && !isThrown(gun);
     // Nor does anybody on the street hear what goes on in a shop.
     if (loud && v.pose && v.pose.blows !== p.blows && p.shop === 0) this.town.bang(p.x, p.y, v);
-    const fell = p.state === "down" && v.pose?.state !== "down";
     v.pose = p;
-    // A friend did it, so what they had on them lies there, for anybody (rows 93 and 108).
-    if (fell && v.money > 0 && this.town.now - v.beaten < BLAMED) {
-      const hot = this.town.police.fileOf(v).heat > 1;
-      this.town.supplies.drop("cash", p.x, p.y, p.h, v.money, p.shop, hot);
-      v.tally.lost += Math.round(v.money);
-      v.money = 0;
-    }
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
     // They woke up in the hospital. Who was helped up by a friend is not that well (row 84).
@@ -888,6 +868,24 @@ export class LiveCity {
         if (r[0] === "lose") v.tally.lost += Math.round(much);
         return;
       }
+      case "bag": {
+        const [, x, y, lost] = r;
+        // From where they are, and no further than they can throw it out of a car.
+        const near = Math.hypot(x - hero.x, y - hero.y) < this.armOf(v);
+        this.empty(v, near ? { x, y } : hero, lost);
+        return;
+      }
+      case "grab":
+        town.supplies.grab(v, r[1]);
+        return;
+      case "rob": {
+        const o = this.guests.get(r[1]);
+        // Only of who cannot do a thing about it, and it is not theirs yet: it falls between the two of them.
+        if (!o || o === v || o.pose?.state !== "down" || o.shop !== v.shop) return;
+        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > BESIDE * 2) return;
+        this.empty(o, { x: (o.hero.x + hero.x) / 2, y: (o.hero.y + hero.y) / 2 }, true);
+        return;
+      }
       case "bank": {
         // Where its tellers are only the pages know. Inside of something, and close to a bank, it has to be.
         const near = this.city.islands.some(({ places }) =>
@@ -934,7 +932,6 @@ export class LiveCity {
         const o = this.guests.get(to);
         if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
         if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
-        o.beaten = town.now;
         town.events.push({ k: "blow", to, by: v.id, much, vx, vy });
         town.flash("shout", o.hero.x, o.hero.y);
         return;
@@ -978,10 +975,15 @@ export class LiveCity {
         const o = this.guests.get(to);
         if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
         if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
-        o.beaten = town.now;
         town.events.push({ k: "burn", to, by: v.id, much });
       }
     }
+  }
+  /** All they have on them lies there now, in a bag. */
+  private empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
+    this.town.leaveBag(v, v.money, x, y);
+    if (lost) v.tally.lost += Math.round(v.money);
+    v.money = 0;
   }
   /** Metres from where somebody is here to where they were when they hit. In a fast car that is a lot more. */
   private armOf({ hero }: Visitor): number {
@@ -1010,7 +1012,7 @@ export class LiveCity {
     const { rides } = v.hero;
     // Which way they look stays: they can shoot out of the window.
     const at = rides && { x: rides.x, y: rides.y, h: rides.h };
-    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0 };
+    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0, cash: v.money > 0 };
   }
 
   /** The message for one player, packed. Null: they do not play. */
@@ -1144,6 +1146,7 @@ export class LiveCity {
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),
       closed: town.closed,
+      bags: town.bags,
       // You hear it before you see it.
       air: town.flying && inside(town.flying, HEARD) ? town.flying : null,
     };
