@@ -288,8 +288,11 @@ test("what somebody knows about the police survives the wire", () => {
   expect(there({})).toEqual(noLaw());
   const circle = { x: near.x + 1200, y: near.y - 900, r: 180 };
   const caller = { x: near.x + 9, y: near.y - 4, left: 1.5 };
-  const read = there({ heat: 2, seen: true, grip: 0.5, circle, caller, known: 171.2, cuffs: true });
-  expect(read).toMatchObject({ heat: 2, seen: true, known: 172, cuffs: true });
+  const knows = { known: 171.2, looks: 12.3 };
+  const read = there({ heat: 2, seen: true, grip: 0.5, circle, caller, ...knows, cuffs: true });
+  expect(read).toMatchObject({ heat: 2, seen: true, known: 172, looks: 13, cuffs: true });
+  // Also without anything else.
+  expect(there({ looks: 180 })).toEqual({ ...noLaw(), looks: 180 });
   expect(read.grip).toBeCloseTo(0.5, 1);
   const { x = 0, y = 0, r } = read.circle ?? {};
   expect(Math.hypot(x - circle.x, y - circle.y)).toBeLessThan(1.5);

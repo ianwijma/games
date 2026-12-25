@@ -106,7 +106,7 @@ export function chanceOf(aims: number, far: number, speed: number, drives: boole
 export const CALL = 3;
 /** Seconds that nobody of the police sees somebody, before they begin to search. */
 export const UNSEEN = 1.5;
-/** Seconds the police know a car after they lost it (row 122), and what another colour costs (row 84). */
+/** Seconds the police know a car or a face after they lost it (rows 122 and 344), and what another colour costs (row 84). */
 export const [KNOWN, RESPRAY] = [180, 500];
 /**
  * Seconds an officer has to hold on to somebody: on their feet, on the ground, and in a car that stands still. Of who runs
@@ -133,8 +133,10 @@ export interface Sight {
 }
 export const FROM_CAR: Sight = { far: 55, wide: 1.05 };
 export const ON_FOOT: Sight = { far: 32, wide: 1.3 };
-/** Metres within which they notice somebody on every side. */
+/** Metres within which they notice somebody on every side. That close they also know somebody who looks different now. */
 export const ALL_ROUND = 10;
+/** Metres from which they know a face again that they lost before. */
+export const FACE = 20;
 
 /** What somebody who plays knows about the police: their own device shows it. */
 export interface Law {
@@ -148,12 +150,16 @@ export interface Law {
   grip: number;
   /** Somebody calls because of them: where, and how many seconds they still need. */
   caller: { x: number; y: number; left: number } | null;
-  /** Seconds that the police still know the car they sit in. 0: they do not. */
+  /**
+   * Seconds that the police still know the car they sit in, and how they look themselves. As long as they are after them that
+   * does not count down. 0: they do not know it.
+   */
   known: number;
+  looks: number;
   /** In the back of a patrol car, on the way to the station. */
   cuffs: boolean;
 }
 export const noLaw = (): Law => {
-  const none = { circle: null, grip: 0, caller: null, known: 0, cuffs: false };
+  const none = { circle: null, grip: 0, caller: null, known: 0, looks: 0, cuffs: false };
   return { heat: 0, seen: false, ...none };
 };
