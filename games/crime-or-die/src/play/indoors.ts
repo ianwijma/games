@@ -169,6 +169,7 @@ export abstract class Indoors {
     // Whatever breaks in there, everybody runs from it.
     const [first] = shop?.news() ?? [];
     if (first) shop?.panic({ a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 });
+    this.makesRoom();
   }
 
   // --- Shop windows ---
@@ -573,6 +574,19 @@ export abstract class Indoors {
     if (!this.seat) return;
     this.seat = null;
     this.town.standUp(this.self);
+  }
+  /** Friends who play get their stool for themselves, on every page. */
+  private makesRoom() {
+    const { inside } = this;
+    if (!inside) return;
+    for (const f of this.friends) {
+      if (f.state !== "plays" || f.shop !== inside.id) continue;
+      const { a, b } = inside.toRoom(f.x, f.y);
+      const [stool] = placesOf(inside.room)
+        .flatMap((p) => p.stools)
+        .filter((s) => Math.hypot(s.a - a, s.b - b) < 0.4);
+      if (stool) inside.clear(stool);
+    }
   }
   /** One step on the stool. `push`: how hard they push to walk. */
   protected playing(push: number) {

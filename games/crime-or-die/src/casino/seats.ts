@@ -27,12 +27,20 @@ const round = (count: number, r: number, from = 0): Stool[] =>
     const t = (k / count) * Math.PI * 2 + from;
     return [Math.cos(t) * r, Math.sin(t) * r, -Math.cos(t), -Math.sin(t)];
   });
+/** Five on the round side of half a table, as `half` in `draw/gamethings.ts`. They look at the dealer. */
+const HALF: readonly Stool[] = Array.from({ length: 5 }, (_, k): Stool => {
+  const t = Math.PI * (0.14 + k * 0.18);
+  const [along, off] = [-Math.cos(t) * 1.02, -Math.sin(t) * 0.86 - 0.02];
+  const far = Math.hypot(along, off - 0.3);
+  return [along, off, -along / far, (0.3 - off) / far];
+});
 const GAMES: Partial<
   Record<ThingName, { game: GameName; label: string; stools: readonly Stool[] }>
 > = {
   bandit: { game: "slots", label: "Slot machine", stools: BEFORE },
   slot: { game: "slots", label: "Slot machine", stools: BEFORE },
   slotring: { game: "slots", label: "Slot machine", stools: round(6, 1.68) },
+  blackjack: { game: "blackjack", label: "Blackjack", stools: HALF },
 };
 const TURNS = [
   [1, 0],

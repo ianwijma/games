@@ -175,6 +175,8 @@ export const carOf = ({ car, rides }: Pick<Hero, "car" | "rides">): Loose | null
 
 /** Somebody who plays, as the town sees them. */
 export interface Guest {
+  /** In a room: their name on the list of players. */
+  readonly id?: string;
   readonly hero: Hero;
   /** What stands round them. */
   readonly near: Nearby;
