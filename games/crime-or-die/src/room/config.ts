@@ -26,6 +26,8 @@ export interface Config extends Rules {
   custom: string;
   /** The same seed gives the same city. Empty until the page of the owner threw one. */
   seed: string;
+  /** Another city every day of the quota, or at every Start for who roams free (row 300). `seed` is the next one. */
+  random: boolean;
   /** Friendly fire: what players do to each other hurts. During the round the owner can still change it. */
   friendly: boolean;
   /** The saved game this lobby goes on with, such as "Quota, day 4". Empty: a new one. */
@@ -54,6 +56,7 @@ export function tidyConfig(raw: unknown): Config {
     map: custom === "" ? map.name : CUSTOM,
     custom,
     seed: words(from.seed, LONGEST_SEED),
+    random: from.random === true,
     friendly: from.friendly !== false,
     difficulty: one(DIFFICULTIES, from.difficulty, "normal"),
     growth: one(GROWTHS, from.growth, "step"),
