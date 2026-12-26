@@ -2,15 +2,24 @@
  * What the screen says about the police: somebody calls them, an officer has you, you lost them, or you sit in the back of
  * their car. The lights and the circle are in `top.tsx`. See docs/crime-or-die/police.md.
  */
-import { CALL, type Law } from "../play/law";
+import { CALL, LASTS, type Law, PAYS } from "../play/law";
+
+/** They closed a bridge, spikes in the tyres, the helicopter has somebody in its light, and heat 5. */
+export type News = "bridge" | "flat" | "air" | "pays";
+const SAYS: Record<News, readonly [title: string, more: string]> = {
+  bridge: ["They closed a bridge", "The red sign on your map"],
+  flat: ["Flat tyres", "Take another car, or find a garage"],
+  air: ["The helicopter sees you", "Hide under a roof, or shoot it down"],
+  pays: [`$${PAYS} every ${LASTS} seconds`, "For as long as they see you"],
+};
 
 export interface LawSeen extends Law {
   /** They sit in a car, so holding on to them is about that. */
   drives: boolean;
   /** The police gave up on them a moment ago. */
   lost: boolean;
-  /** What happened a moment ago: they closed a bridge, or there are spikes in the tyres. */
-  news: "bridge" | "flat" | null;
+  /** What happened a moment ago. */
+  news: News | null;
   /** Caught, and about to wake up in a cell. */
   arrested: boolean;
   /** Whoever calls is off the screen: where at its edge, in pixels, and which way that is. */
@@ -78,11 +87,11 @@ export function LawLine({ law }: { law: LawSeen }) {
     );
   }
   if (news && heat > 0) {
-    const flat = news === "flat";
+    const [title, more] = SAYS[news];
     return (
-      <p className="cod-law" data-kind={news} role="status">
-        <strong>{flat ? "Flat tyres" : "They closed a bridge"}</strong>
-        <span>{flat ? "Take another car, or find a garage" : "The red sign on your map"}</span>
+      <p className="cod-law" data-kind={news === "pays" ? "pays" : "news"} role="status">
+        <strong>{title}</strong>
+        <span>{more}</span>
       </p>
     );
   }

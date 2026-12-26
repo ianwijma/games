@@ -89,6 +89,8 @@ export class Life {
   /** What is down in a storm drain, and what is below a bridge there: you see that through the deck. */
   readonly low: Solids;
   readonly ghost: Solids;
+  /** What hangs in the air over everything else. */
+  readonly above: Solids;
   /** The car park building whoever plays is in, and between which heights things are seen there. */
   garage: Garage | null = null;
   storey = { low: 0, high: 0 };
@@ -107,6 +109,7 @@ export class Life {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
     this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
+    this.above = new Solids((x, y) => heightAt(terrain, x, y));
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
   shop: Pick<Inside, "covers"> | null = null;
@@ -128,7 +131,10 @@ export class Life {
 
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
-    for (const s of [this.solids, this.low, this.ghost, this.inner, this.unseen]) {
+    for (const s of [
+      ...[this.solids, this.low, this.ghost, this.above],
+      ...[this.inner, this.unseen],
+    ]) {
       s.out.clear();
       s.tips.clear();
     }

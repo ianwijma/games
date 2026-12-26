@@ -1409,7 +1409,8 @@ body:has(.cod-play) * {
 /* What the police do now: somebody calls them, an officer has you, or they gave up. */
 .cod-play .cod-law {
   position: absolute;
-  bottom: calc(150px + env(safe-area-inset-bottom));
+  /* Above the buttons to get in and out, which come and go. */
+  bottom: calc(214px + env(safe-area-inset-bottom));
   left: 50%;
   z-index: 1;
   display: grid;
@@ -1429,10 +1430,13 @@ body:has(.cod-play) * {
   border-color: #ff6a5e;
   background: rgb(70 18 24 / 0.95);
 }
-.cod-law[data-kind="bridge"],
-.cod-law[data-kind="flat"] {
+.cod-law[data-kind="news"] {
   border-color: #e83e3a;
   background: rgb(54 18 26 / 0.95);
+}
+.cod-law[data-kind="pays"] {
+  border-color: #ffd84d;
+  background: rgb(58 46 12 / 0.95);
 }
 .cod-law[data-kind="lost"] {
   border-color: #6fbf52;

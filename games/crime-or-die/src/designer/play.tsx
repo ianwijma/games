@@ -15,7 +15,7 @@ import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import { armOf, type Gear } from "../play/arms";
-import { noLaw } from "../play/law";
+import { AIR, ALL_OUT, noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
@@ -274,6 +274,8 @@ export function Play({
     let [wanted, lostAt] = [0, Number.NEGATIVE_INFINITY];
     /** How many bridges were closed a moment ago, the car that had flat tyres already, and what is new since when. */
     let [shut, limps] = [0, null as Loose | null];
+    /** Whether the helicopter found them before, since it came, and how much heat they had a moment ago. */
+    let [found, hot] = [false, 0];
     let [news, newsAt] = [null as LawSeen["news"], Number.NEGATIVE_INFINITY];
     const lawOf = ({ law, arrested, hero, gone, inside, grab, town }: World): LawSeen => {
       const now = performance.now();
@@ -282,6 +284,11 @@ export function Play({
       if (law.heat > 0 && town.closed.length > shut) [news, newsAt] = ["bridge", now];
       if (own?.flat && own !== limps) [news, newsAt] = ["flat", now];
       [shut, limps] = [town.closed.length, own?.flat ? own : null];
+      const lit = town.flying?.sees === true && law.heat >= AIR && law.seen;
+      if (lit && !found) [news, newsAt] = ["air", now];
+      found = (found && town.flying !== null) || lit;
+      if (law.heat >= ALL_OUT && hot < ALL_OUT) [news, newsAt] = ["pays", now];
+      hot = law.heat;
       if (now - newsAt > NEWS) news = null;
       if (wanted > 0 && law.heat === 0 && free && !inside) lostAt = now;
       wanted = free ? law.heat : 0;
