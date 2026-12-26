@@ -18,12 +18,7 @@ const at = (island: Island, n: number) => {
   return { x: d.x, y: d.y };
 };
 const rides = (j: Journey) => j.legs.filter((l): l is Ride => l.kind === "ride");
-const pathLong = (path: Float32Array): number => {
-  let sum = 0;
-  const v = (i: number) => path[i] as number;
-  for (let i = 2; i < path.length; i += 2) sum += Math.hypot(v(i) - v(i - 2), v(i + 1) - v(i - 1));
-  return sum;
-};
+type Point = readonly [number, number];
 
 /** Whether someone could really do this: every step begins where the one before it ended. */
 function follow(
@@ -155,7 +150,7 @@ describe("planning a trip", () => {
     expect(seen).toBeGreaterThan(2);
   });
 
-  test("you get to every island, through the tunnel or on foot over the bridge", () => {
+  test("you get to every island, through the tunnel or by bus over the bridge", () => {
     for (const settings of [ALL, { "transit-mix": "none" }]) {
       const city = cityOf({ ...settings, seed: "b" });
       const trips = tripsOf(city);
@@ -168,17 +163,16 @@ describe("planning a trip", () => {
           if (!j) throw new Error(`no way from ${a.name} to ${b.name}`);
           follow(city, j, from, to);
           expect(j.onFoot).toBeNull();
-          // A bus turns round before the bridge, so nobody sits in one until the other side.
-          const through = rides(j).filter((r) => r.paths.length > 1);
-          for (const r of through) {
-            expect(city.islands[r.island]?.transit.lines[r.line]?.system).not.toBe("bus");
-          }
-          const bridges = j.legs.filter((l) => l.kind === "walk" && l.from.island !== l.to.island);
-          expect(through.length + bridges.length).toBeGreaterThan(0);
-          for (const l of bridges) {
-            const { path, metres } = l as Walk;
-            const long = pathLong(path);
-            expect(Math.abs(long - metres) / metres).toBeLessThan(0.25);
+          // On board you stay, over the bridge as well as through the sea.
+          const over = rides(j).filter((r) => r.paths.length > 1);
+          expect(over.length).toBeGreaterThan(0);
+          // What is drawn has no hole where the water is.
+          for (const { paths } of over) {
+            const ends = paths.flatMap((p) => [p.slice(0, 2), p.slice(-2)]) as unknown as Point[];
+            const off = (p: Point, q: Point) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+            // Only where you get on and get off a piece ends with nothing next to it.
+            const alone = ends.filter((p) => ends.filter((q) => off(p, q) < 60).length < 2);
+            expect(alone.length).toBeLessThanOrEqual(2);
           }
         }
       }

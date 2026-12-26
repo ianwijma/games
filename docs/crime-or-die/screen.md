@@ -97,8 +97,8 @@ Open the app, or press T. The same list and the same map as Navigate. Only one o
 - **A friend:** it brings you to the part of the city they are in. When they go somewhere else it is another trip.
 - **How:** `play/transit.ts` keeps an eye on what you do. The test has a robot that only does what the phone says, and
   has to arrive.
-- **Not yet:** a bus to another island turns round before the bridge. So Transit lets you walk over it, and take the bus
-  there. Trains do go through the tunnel.
+- **To another island** you stay on board: the train goes through the tunnel, and the bus over the bridge (row 288). For
+  the traffic that bus is one line that goes round over both islands (`draw/overbridge.ts`).
 
 ## Cheats
 

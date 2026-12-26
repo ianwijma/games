@@ -206,3 +206,5 @@ All of this is about playing with a keyboard and a mouse.
 | 140 | done  | The Cheese Wagon, the school bus, should have a giant wheel of cheese on the back. Upright, like a display piece for who sees it drive by                                                   |
 | 141 | done  | When the Cheese Wagon is on fire or wrecked, the cheese should be molten. It sags and drips in the fire, and on the wreck all of it ran down the sides                                      |
 | 142 | done  | Hold the button to shoot and turn round: you only turn at the moment of a shot. You should always look at the cursor, and shoot as soon as you can                                          |
+| 143 | done  | A bridge gets right onto an intersection: its edge and its shadow lie over the road and the corner. Bridges should stop well before any intersection                                        |
+| 144 | done  | A car park before a big shop lies well over the road: its bays go on over the pavement and the street                                                                                       |

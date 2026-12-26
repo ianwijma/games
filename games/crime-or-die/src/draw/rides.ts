@@ -1,5 +1,6 @@
 /** What drives on the lines: trams, elevated trains, the metro and buses, each with its timetable. */
 import {
+  type Bridge,
   boardOf,
   type City,
   DRIVE,
@@ -19,6 +20,7 @@ import {
 import type { Departure, Standing, Vehicles } from "../play/travel";
 import type { Flow, Service as StreetLine } from "../traffic/flow";
 import type { Bounds } from "./gl";
+import { overBridge, Round } from "./overbridge";
 import { DARK, PAPER } from "./palette";
 import { type Halt, type Leg, legsOf } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -45,7 +47,7 @@ const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.
 const ARRIVES = 1;
 
 /** What it does from one moment on: stand at a stop, or ride to the next one. */
-interface Phase {
+export interface Phase {
   /** Seconds since the start of its round. */
   time: number;
   leg: number;
@@ -64,25 +66,30 @@ interface Call {
   at: number;
 }
 
-/** One line with its timetable. */
-interface Service {
-  /** A place in the list of islands, and in `Transit.lines` there. */
-  island: number;
-  index: number;
+/** What one drives in a round, and when. */
+interface Plan {
   line: TransitLine;
-  colour: Colour;
   legs: Leg[];
   phases: Phase[];
   /** When it comes in at every stop, in seconds since the start of its round. */
   calls: Call[];
   /** Seconds it drives here. */
   own: number;
+}
+/** One line with its timetable. */
+export interface Service extends Plan {
+  /** A place in the list of islands, and in `Transit.lines` there. */
+  island: number;
+  index: number;
+  colour: Colour;
   /** Seconds until it is back where it was. Longer when it goes to the next island in between. */
   round: number;
   /** When in that round the part on this island starts. */
   begin: number;
-  /** The other half of a line through the sea. The same trains drive there. */
+  /** The other half of a line to another island. The same trains or buses drive there. */
   other?: Service;
+  /** For a bus: both halves as the traffic knows them, by the number of the first one. */
+  whole?: { id: number; round: Round };
   count: number;
   /** From 0 to 1: how far the first one is on its way to where the next one starts. */
   start: number;
@@ -110,6 +117,42 @@ export interface RideSpot {
 /** What is left of `a` after as many times `b` as fit in it. Never below zero. */
 const rest = (a: number, b: number): number => ((a % b) + b) % b;
 
+/** Works out what a line drives, and when. Null when it stops nowhere. */
+function planOf(t: Transit, line: TransitLine): Plan | null {
+  const legs = legsOf(t, line);
+  if (legs.some((l) => l.halts.length === 0)) return null;
+  const { system } = line;
+  const { wait } = DRIVE[system];
+  const phases: Phase[] = [];
+  const calls: Call[] = [];
+  let time = 0;
+  legs.forEach((leg, n) => {
+    const { halts, route, ring } = leg;
+    const [first, last] = [(halts[0] as Halt).at, (halts[halts.length - 1] as Halt).at];
+    const stand = ({ at, stop, way }: Halt) => {
+      phases.push({ time, leg: n, from: at, to: at });
+      calls.push({ time, stop, way, leg: n, at });
+      time += wait;
+    };
+    const ride = (from: number, to: number, half?: Phase["half"]) => {
+      phases.push({ time, leg: n, from, to, ...(half ? { half } : {}) });
+      const metres = to - from;
+      time += (half ? rideTime(system, metres * 2) / 2 : rideTime(system, metres)) * SPARE[system];
+    };
+    if (leg.from === "sea") ride(0, first, "from");
+    halts.forEach((halt, k) => {
+      stand(halt);
+      const next = halts[k + 1];
+      if (next) ride(halt.at, next.at);
+    });
+    if (leg.to === "sea") ride(last, route.long, "to");
+    if (ring) ride(last, first + route.long);
+  });
+  return { line, legs, phases, calls, own: time };
+}
+/** Where a line stops being on this island: in the middle of the sea, or of a bridge. */
+const farEnd = (line: TransitLine) => line.path.slice(-2) as unknown as [number, number];
+
 /** Examples of what drives on the lines. Only to look at: the game runs its own. */
 export class Rides implements Timetable, Vehicles {
   private readonly services: Service[] = [];
@@ -121,56 +164,25 @@ export class Rides implements Timetable, Vehicles {
   /** Everything that drives in a whole city. */
   static of(city: City): Rides {
     const rides = new Rides();
-    for (const { transit } of city.islands) rides.add(transit, city.terrain);
+    for (const { transit } of city.islands) rides.add(transit, city.terrain, city.bridges);
     return rides;
   }
 
-  /** Adds the lines of the next island. */
-  add(t: Transit, terrain: Terrain) {
+  /** Adds the lines of the next island. Without the bridges no bus goes over them. */
+  add(t: Transit, terrain: Terrain, bridges: readonly Bridge[] = []) {
     const island = this.islands++;
     this.names[island] = t.stops.map((s) => s.name);
     t.lines.forEach((line, index) => {
-      const legs = legsOf(t, line);
-      if (legs.some((l) => l.halts.length === 0)) return;
+      const plan = planOf(t, line);
+      if (!plan) return;
       const { system } = line;
-      const { wait } = DRIVE[system];
-      const phases: Phase[] = [];
-      const calls: Service["calls"] = [];
-      let time = 0;
-      legs.forEach((leg, n) => {
-        const { halts, route, ring } = leg;
-        const [first, last] = [(halts[0] as Halt).at, (halts[halts.length - 1] as Halt).at];
-        const stand = ({ at, stop, way }: Halt) => {
-          phases.push({ time, leg: n, from: at, to: at });
-          calls.push({ time, stop, way, leg: n, at });
-          time += wait;
-        };
-        const ride = (from: number, to: number, half?: Phase["half"]) => {
-          phases.push({ time, leg: n, from, to, ...(half ? { half } : {}) });
-          const metres = to - from;
-          time += half
-            ? rideTime(system, metres * 2) / 2
-            : rideTime(system, metres) * SPARE[system];
-        };
-        if (leg.from === "sea") ride(0, first, "from");
-        halts.forEach((halt, k) => {
-          stand(halt);
-          const next = halts[k + 1];
-          if (next) ride(halt.at, next.at);
-        });
-        if (leg.to === "sea") ride(last, route.long, "to");
-        if (ring) ride(last, first + route.long);
-      });
+      const { own: time } = plan;
       const names = boardOf(t, line.stops[0] as number).lines.find((l) => l.line === index)?.stops;
       const service: Service = {
+        ...plan,
         island,
         index,
-        line,
         colour: lineColour(line, t.lines),
-        legs,
-        phases,
-        calls,
-        own: time,
         round: time,
         begin: 0,
         count: Math.max(1, Math.round(time / t.every[system])),
@@ -180,29 +192,60 @@ export class Rides implements Timetable, Vehicles {
         towards: names ? `${names[0]?.name} – ${names[names.length - 1]?.name}` : "",
         ground: (x, y) => heightAt(terrain, x, y),
       };
-      this.join(service, t.every[system]);
       this.services.push(service);
+      const over = overBridge(line, island, bridges);
+      const far = over && planOf(t, over);
+      if (far) this.meet(service, far, t.every[system]);
+      else if (line.ends[1].kind === "sea") {
+        const half = this.halfAt(this.services, service);
+        if (half) this.join(half, service, t.every[system]);
+      }
     });
   }
 
-  /** The two halves of a line through the sea have the same trains: first here, then there. */
-  private join(s: Service, every: number) {
-    if (s.line.ends[1].kind !== "sea") return;
-    const [x, y] = s.line.path.slice(-2) as unknown as [number, number];
-    const half = this.services.find((o) => {
-      if (o.other || o.line.ends[1].kind !== "sea") return false;
-      const [ox, oy] = o.line.path.slice(-2) as unknown as [number, number];
-      return Math.hypot(ox - x, oy - y) < 1;
+  /** Another line of the same kind that ends at the same spot at sea, and has no other half yet. */
+  private halfAt(all: readonly Service[], { line }: Pick<Service, "line">): Service | undefined {
+    const [x, y] = farEnd(line);
+    return all.find((o) => {
+      if (o.line === line || o.other || o.line.system !== line.system) return false;
+      const [ox, oy] = farEnd(o.line);
+      return o.line.ends[1].kind === "sea" && Math.hypot(ox - x, oy - y) < 1;
     });
-    if (!half) return;
+  }
+  /** The two halves of a line have the same trains: first here, then there. */
+  private join(half: Service, s: Service, every: number) {
     const round = half.own + s.own;
     const count = Math.max(1, Math.round(round / every));
     Object.assign(half, { other: s, round, count });
     Object.assign(s, { other: half, round, count, start: half.start, begin: half.own });
   }
 
+  /** Buses that could go on over a bridge, with what they drive then. They wait for the half over there. */
+  private readonly waits: { service: Service; far: Plan }[] = [];
+  /** Only when there is a bus on the other side as well they go over. Otherwise they turn round here. */
+  private meet(service: Service, far: Plan, every: number) {
+    const [x, y] = farEnd(far.line);
+    const n = this.waits.findIndex(({ far: { line } }) => {
+      const [ox, oy] = farEnd(line);
+      return Math.hypot(ox - x, oy - y) < 1;
+    });
+    const [there] = n < 0 ? [] : this.waits.splice(n, 1);
+    if (!there) {
+      this.waits.push({ service, far });
+      return;
+    }
+    const { service: half } = there;
+    Object.assign(half, there.far);
+    Object.assign(service, far);
+    this.join(half, service, every);
+    const whole = { id: this.services.indexOf(half), round: new Round(half, service) };
+    Object.assign(half, { whole });
+    Object.assign(service, { whole });
+  }
+
   clear() {
     this.services.length = 0;
+    this.waits.length = 0;
     this.names = [];
     this.islands = 0;
   }
@@ -220,7 +263,7 @@ export class Rides implements Timetable, Vehicles {
     return { every, round: s.round, comes, leaves: comes.map((time) => time + wait) };
   }
 
-  /** Only trains go on to the next island. A bus turns round at its last stop before the bridge. */
+  /** Trains go on through the sea, and buses over the bridge, when the line there has another half. */
   crosses(island: number, line: number): boolean {
     return this.services.some((s) => s.island === island && s.index === line && s.other);
   }
@@ -234,6 +277,20 @@ export class Rides implements Timetable, Vehicles {
       const { system } = s.line;
       if (system !== "tram" && system !== "bus") return [];
       const { cars, long, wide } = CARS[system];
+      const { whole, other } = s;
+      if (whole && other) {
+        // Both halves are one line there. The other half is in it already.
+        if (whole.id !== id) return [];
+        const place = (number: number, now: number) => {
+          for (const half of [s, other]) {
+            const [, at] = this.planned(half, number, now) ?? [];
+            if (at !== undefined) return { half, at };
+          }
+          return null;
+        };
+        const looks = { id, kind: system, long: cars * long, wide };
+        return [whole.round.street(looks, (number, now) => this.timeOf(s, number, now), place)];
+      }
       const legs = s.legs.map(({ route, ring }) => ({
         long: route.long,
         ring,
@@ -253,12 +310,22 @@ export class Rides implements Timetable, Vehicles {
     return rest(now + ((number + s.start) * s.round) / s.count - s.begin, s.round);
   }
 
+  /** Whether it is not there, because somebody drove off with it. */
+  private missing(s: Service, number: number): boolean {
+    return this.live?.missing(s.whole?.id ?? this.services.indexOf(s), number) ?? false;
+  }
+  /** Where it really drives, when it is near the camera. `half`: on which half of the line that is. */
+  private real(s: Service, number: number, now: number) {
+    const real = this.live?.riding(s.whole?.id ?? this.services.indexOf(s), number, now);
+    if (!real) return null;
+    return s.whole ? { ...s.whole.round.off(real.at), leg: 0 } : { ...real, half: s };
+  }
+
   /** On which leg one is at this moment, and how far along it. Null when it is on the other island. */
   private state(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
-    const id = this.services.indexOf(s);
-    if (this.live?.missing(id, number)) return null;
-    const real = this.live?.riding(id, number, now);
-    if (real) return [s.legs[real.leg] as Leg, real.at];
+    if (this.missing(s, number)) return null;
+    const real = this.real(s, number, now);
+    if (real) return real.half === s ? [s.legs[real.leg] as Leg, real.at] : null;
     return this.planned(s, number, now);
   }
 
@@ -275,14 +342,14 @@ export class Rides implements Timetable, Vehicles {
     const { leg, from, to, half, time: since } = phases[lo] as Phase;
     const { system } = s.line;
     const metres = to - from;
-    const seconds = time - since;
+    const seconds = (time - since) / SPARE[system];
     const own = s.legs[leg] as Leg;
     if (half === "to") return [own, from + rideAt(system, metres * 2, seconds)];
     if (half === "from") {
       const later = rideTime(system, metres * 2) / 2;
       return [own, from + rideAt(system, metres * 2, seconds + later) - metres];
     }
-    return [own, from + (metres > 0 ? rideAt(system, metres, seconds / SPARE[system]) : 0)];
+    return [own, from + (metres > 0 ? rideAt(system, metres, seconds) : 0)];
   }
 
   /**
@@ -453,11 +520,13 @@ export class Rides implements Timetable, Vehicles {
    * where it is. NaN when somebody drove off with it.
    */
   private really(s: Service, number: number, now: number): number {
-    const id = this.services.indexOf(s);
-    if (this.live?.missing(id, number)) return Number.NaN;
-    const real = this.live?.riding(id, number, now);
+    if (this.missing(s, number)) return Number.NaN;
+    const real = this.real(s, number, now);
     const planned = this.timeOf(s, number, now);
     if (!real) return planned;
+    const { half } = real;
+    // On the other half: what its clock says, on this one.
+    if (half !== s) return rest(this.really(half, number, now) + half.begin - s.begin, s.round);
     const k = s.phases.findIndex(
       (p) => p.leg === real.leg && real.at >= p.from - 0.5 && real.at <= p.to + 0.5,
     );

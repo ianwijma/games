@@ -108,6 +108,39 @@ function placeOf(map: City, n: number): { island: number; index: number } {
   return { island, index };
 }
 
+test("a bus to another island drives over the bridge, without a jump, and comes back", () => {
+  const city = makeCity(defaults());
+  const rides = Rides.of(city);
+  const lines = city.islands.flatMap(({ transit: t }, i) => t.lines.map((line) => ({ line, i })));
+  let seen = 0;
+  lines.forEach(({ line, i }, service) => {
+    if (line.system !== "bus" || line.to === undefined) return;
+    const o = city.islands.findIndex((island) => island.name === line.to);
+    const id = { service, number: 0 };
+    const [visits, step] = [new Set<string>(), 0.2];
+    const near = (n: number, p: { x: number; y: number }) =>
+      (city.islands[n] as City["islands"][0]).transit.stops.some(
+        (s) => s.system === "bus" && Math.hypot(s.x - p.x, s.y - p.y) < 16,
+      );
+    let last = rides.where(id, 0);
+    let [most, turned] = [0, 0];
+    for (let t = step; t < 3000; t += step) {
+      const now = rides.where(id, t);
+      if (!now || !last) throw new Error(`It is gone at ${t}`);
+      most = Math.max(most, Math.hypot(now.x - last.x, now.y - last.y) / step);
+      if (now.dx * last.dx + now.dy * last.dy < 0.6) turned++;
+      if (rides.stands(id, t)) for (const n of [i, o]) if (near(n, now)) visits.add(String(n));
+      last = now;
+    }
+    seen++;
+    expect(most, `${line.to}: metres per second`).toBeLessThan(DRIVE.bus.speed * 1.4);
+    // Only where it really turns round, at both ends of the line.
+    expect(turned, `${line.to}: sharp corners`).toBeLessThan(40);
+    expect([...visits].sort(), line.to).toEqual([String(i), String(o)].sort());
+  });
+  expect(seen).toBeGreaterThan(1);
+});
+
 test("the front says where it goes next, from the moment it stands still", () => {
   const city = makeCity(defaults());
   const rides = Rides.of(city);
@@ -145,7 +178,7 @@ test("the front says where it goes next, from the moment it stands still", () =>
   expect(seas).toBeGreaterThan(5);
 });
 
-test("the board at the last station before the sea has the train to the other island, and no bus", () => {
+test("the board at the last stop before the water has what goes to the other island", () => {
   const city = makeCity(defaults());
   const rides = Rides.of(city);
   const kinds = new Set<string>();
@@ -158,9 +191,8 @@ test("the board at the last station before the sea has the train to the other is
       const over = city.islands.find((o) => o.name === line.to)?.transit;
       const other = over?.lines.find((o) => o.system === line.system && o.to === transitName(i));
       const first = over?.stops[other?.stops[other.stops.length - 1] ?? -1]?.name;
-      expect(rides.crosses(i, l)).toBe(line.system !== "bus");
-      if (line.system === "bus") expect(there).toBeUndefined();
-      else expect(there?.via[0]).toBe(first);
+      expect(rides.crosses(i, l), `${line.system} to ${line.to}`).toBe(first !== undefined);
+      expect(there?.via[0], `${line.system} to ${line.to}`).toBe(first);
     });
   });
   expect([...kinds]).toEqual(expect.arrayContaining(["bus"]));

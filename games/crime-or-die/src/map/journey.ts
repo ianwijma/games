@@ -566,6 +566,11 @@ export class Trips {
         const [lo, hi] = [Math.min(from, to), i === now.island && i === off.island ? 0 : Infinity];
         paths.push(pieceOf(path, lo, Math.max(from, to, hi)));
       }
+      // A bus line stops where the bridge begins, and goes on where it ends.
+      const [p, q] = paths;
+      if (line.system === "bus" && p && q) {
+        paths.push(Float32Array.from([...p.slice(-2), ...q.slice(-2)]));
+      }
       // How you got on says when it leaves.
       const ways = this.edges[(chain[k - 1] as Moment).node] as Edge[];
       const on = ways.find((o) => o.to === chain[k]?.node) as Edge;
