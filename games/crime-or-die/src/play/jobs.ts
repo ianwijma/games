@@ -28,7 +28,7 @@ export type JobId = (typeof JOB_IDS)[number];
 /** What the screen says to do now: see `room/oddjobs.tsx`. */
 export type JobStep =
   | ("find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate")
-  | ("camera" | "film" | "act" | "studio" | "yard" | "press")
+  | ("camera" | "film" | "act" | "solo" | "studio" | "yard" | "press")
   | ("boat" | "sea" | "climb" | "deck" | "bridge" | "wheel" | "steer" | "watch" | "park")
   | ("seek" | "lift" | "stack" | "haul");
 export interface JobCard {
@@ -37,9 +37,10 @@ export interface JobCard {
   size: "quick" | "medium" | "big";
   /** Without the police there is nothing to it. */
   needs?: "police";
-  /** What it is about, more than one of them, and where those are that nobody brought yet. */
+  /** What it is about, more than one of them. */
   things: string;
-  held: string;
+  /** Where all of it has to go: enough of it there, and they passed. */
+  to: string;
   /** What it is, in one or two lines. */
   about: string;
   minutes: readonly [from: number, to: number];
@@ -56,7 +57,7 @@ export interface JobCard {
 }
 export const JOBS: Readonly<Record<JobId, JobCard>> = {
   "slow-money": {
-    ...{ name: "Slow Money", size: "quick", things: "sacks", held: "on the way" },
+    ...{ name: "Slow Money", size: "quick", things: "sacks", to: "to the chop shop" },
     about: "A cash van drives 30 all day. Stop it, open it, and bring the sacks to a chop shop.",
     minutes: [5, 6],
     loud: "Guards, and then the police",
@@ -71,7 +72,7 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
     },
   },
   "snow-day": {
-    ...{ name: "Snow Day", size: "medium", things: "sacks", held: "on the way" },
+    ...{ name: "Snow Day", size: "medium", things: "sacks", to: "to the launderette" },
     about:
       "Sacks of washing powder, in a warehouse without a washing machine. Empty it with the van of a bakery, and bring it to a launderette.",
     minutes: [7, 9],
@@ -87,7 +88,7 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
     },
   },
   "reality-check": {
-    ...{ name: "Reality Check", size: "quick", things: "scenes", held: "on the tape" },
+    ...{ name: "Reality Check", size: "quick", things: "scenes", to: "to the video shop" },
     needs: "police",
     about:
       "A TV station has no money for special effects. It has you. One is the star and makes trouble, the others film it.",
@@ -99,11 +100,12 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
       camera: "Get the blue camera van",
       film: "Keep {star} in the picture",
       act: "You are the star. Make trouble",
+      solo: "Make trouble with this van",
       studio: "Bring the tape to the video shop",
     },
   },
   "compact-cars": {
-    ...{ name: "Compact Cars", size: "quick", things: "cars", held: "on the way" },
+    ...{ name: "Compact Cars", size: "quick", things: "cars", to: "to the press" },
     about: "The gang next door parked its best cars in a row. The press in the harbour is open.",
     minutes: [5, 7],
     loud: "The gang. They do not call the police",
@@ -115,7 +117,7 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
     },
   },
   "ship-happens": {
-    ...{ name: "Ship Happens", size: "big", things: "containers", held: "on board" },
+    ...{ name: "Ship Happens", size: "big", things: "containers", to: "to the quay" },
     about:
       "The “Unsinkable Debt” sails round the islands, because nobody paid the harbour. Take it over, and park it where somebody pays.",
     ...{ minutes: [9, 13], lasts: 1200 },
@@ -135,7 +137,7 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
     },
   },
   "swing-shift": {
-    ...{ name: "Swing Shift", size: "medium", things: "containers", held: "on the way" },
+    ...{ name: "Swing Shift", size: "medium", things: "containers", to: "to the shoe shop" },
     about:
       "One of hundreds of containers is full of fake designer shoes. Each of you knows something else about it. Find it, lift it on a lorry, and bring it to a shoe shop.",
     minutes: [7, 9],
@@ -150,6 +152,29 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
     },
   },
 };
+/** Steps of one of them, while the rest is at another one. */
+const ASIDE: Partial<Record<JobStep, JobStep>> = { act: "film", solo: "film", watch: "steer" };
+export interface Todo {
+  step: JobStep;
+  is: "done" | "now" | "next";
+}
+/** Everything there is to do in a job, one after the other, and how far they are. `step`: theirs now, or null before it begins. */
+export function listOf(id: JobId, step: JobStep | null): Todo[] {
+  const all = (Object.keys(JOBS[id].says) as JobStep[]).filter((s) => ASIDE[s] === undefined);
+  const now = step === null ? -1 : all.indexOf(ASIDE[step] ?? step);
+  return all.map((s, k) => ({ step: s, is: k < now ? "done" : k === now ? "now" : "next" }));
+}
+/**
+ * How close they are to the goal (feedback 269). - goes: not there yet. has: they have enough, and it still has to be brought.
+ * passed: enough of it is there. fails: so much is lost that it can never be enough.
+ */
+export type Close = "goes" | "has" | "passed" | "fails";
+type Counted = Pick<JobNow, "enough" | "total" | "brought" | "got" | "lost">;
+export function goalOf({ enough, total, brought, got, lost }: Counted): Close {
+  if (brought >= enough) return "passed";
+  if (total - lost < enough) return "fails";
+  return brought + got >= enough ? "has" : "goes";
+}
 /** Seconds that somebody waits for a friend to join, that a job lasts at most, and that its end stays on the screen. */
 export const [ASKS, LASTS, ENDS] = [40, 840, 9] as const;
 /** So many a day in a game with a quota, and what is left of the pay from the second one on. */
@@ -214,13 +239,18 @@ export interface JobNow {
   pay: number;
   each: number;
 }
-/** What the phone shows of it: how one stands, which were done today, and which one is not back yet for who roams free. */
+/**
+ * What the phone shows of it: how one stands, which were done today, which of those they passed, and which one is not back yet for
+ * who roams free.
+ */
 export interface JobBoard {
   now: JobNow | null;
   done: JobId[];
+  /** A save does not know this. Then it only says that they did it. */
+  won: JobId[];
   rests: JobId | null;
 }
-export const NO_JOBS: JobBoard = { now: null, done: [], rests: null };
+export const NO_JOBS: JobBoard = { now: null, done: [], won: [], rests: null };
 /** Why nobody can begin this one now: no more today, not this one again, or not yet. `days`: there is a quota. */
 export function shutOf(
   id: JobId,
@@ -341,6 +371,8 @@ export class Jobs {
   better = 0;
   /** Which were done today, and which one comes back at what time for who roams free. */
   done: JobId[] = [];
+  /** Those they passed the last time they did them. */
+  private readonly passed = new Set<JobId>();
   private back: { id: JobId; at: number } | null = null;
   private run: Running | null = null;
   private crew: Guest[] = [];
@@ -359,6 +391,9 @@ export class Jobs {
   /** Those who are in it and still here. */
   get members(): readonly Guest[] {
     return this.crew;
+  }
+  get won(): JobId[] {
+    return JOB_IDS.filter((id) => this.passed.has(id) && this.done.includes(id));
   }
   get rests(): JobId | null {
     return this.back && this.town.now < this.back.at ? this.back.id : null;
@@ -452,6 +487,8 @@ export class Jobs {
       return;
     }
     Object.assign(state, { phase: "over", until: town.now + ENDS });
+    if (goalOf(state) === "passed") this.passed.add(state.id);
+    else this.passed.delete(state.id);
     this.back = { id: state.id, at: town.now + REST };
   }
 

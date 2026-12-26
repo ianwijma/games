@@ -139,7 +139,7 @@
 }
 /* What everybody has to know for a moment comes below the line, not over it. */
 .cod-room .cod-map:has(.cod-job) {
-  --cod-note: 72px;
+  --cod-note: 96px;
 }
 .cod-room .cod-map:has(.cod-job button) {
   --cod-note: 126px;
@@ -187,6 +187,135 @@
   display: flex;
   gap: 8px;
 }
+/* The goal, on the screen and in the app. Green, with a tick, from the moment that they have enough (feedback 269). */
+.cod-designer :is(.cod-job, .cod-jobs) .cod-job-goal {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-jobs .cod-job-goal {
+  justify-content: flex-start;
+  font-size: 17px;
+}
+.cod-job-goal svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.cod-designer .cod-job-goal[data-is="has"],
+.cod-designer .cod-job-goal[data-is="passed"] {
+  color: #8fe07a;
+}
+.cod-designer .cod-job-goal[data-is="fails"] {
+  color: #ff9d92;
+}
+/* In the app: everything there is to do, one after the other. */
+.cod-job-steps {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #2d2440;
+  list-style: none;
+}
+.cod-job-steps li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 9px;
+  align-items: center;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.cod-job-steps svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #6b6280;
+  stroke-width: 2.5;
+}
+.cod-job-steps li[data-is="done"] svg {
+  fill: #8fe07a;
+  stroke: none;
+}
+.cod-job-steps li[data-is="now"] {
+  color: #ffd65c;
+  font-weight: 800;
+}
+.cod-job-steps li[data-is="now"] svg {
+  fill: #ffd65c;
+  stroke: none;
+}
+/* They passed, or they did not: in the middle of the screen, so nobody has to look for it. */
+.cod-room .cod-job-end {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  z-index: 11;
+  display: grid;
+  gap: 4px 14px;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  width: max-content;
+  max-width: min(420px, calc(100% - 28px));
+  padding: 12px 22px 12px 14px;
+  border: 3px solid #e2574a;
+  border-radius: 16px;
+  background: rgb(24 18 36 / 0.95);
+  pointer-events: none;
+  translate: -50% 0;
+  animation: cod-verdict 0.32s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+.cod-room .cod-job-end[data-won] {
+  border-color: #7fce62;
+}
+@keyframes cod-verdict {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-room .cod-job-end {
+    animation: none;
+  }
+}
+.cod-job-end svg {
+  width: 74px;
+  height: 74px;
+  grid-row: span 2;
+  fill: #ff7d70;
+}
+.cod-job-end[data-won] svg {
+  fill: #8fe07a;
+}
+.cod-job-end strong {
+  display: block;
+  font-size: 32px;
+  line-height: 1.05;
+}
+.cod-job-end span {
+  color: #ffd65c;
+  font-size: 17px;
+  font-weight: 700;
+}
+.cod-room .cod-job-end p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.cod-job-end b {
+  display: block;
+  color: #ffe39a;
+  font-size: 19px;
+}
 .cod-designer.cod-room .cod-job button {
   min-width: 96px;
   min-height: 46px;
@@ -207,10 +336,10 @@
   font-weight: 800;
 }
 .cod-room .cod-job ~ .cod-errand {
-  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 92px);
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 100px);
 }
 .cod-room .cod-map:has(.cod-job ~ .cod-errand) {
-  --cod-note: 158px;
+  --cod-note: 168px;
 }
 /* What only this one knows of a container. */
 .cod-job-clues {
@@ -246,13 +375,13 @@
   border-radius: 2px;
 }
 .cod-room .cod-map:has(.cod-job-clues) {
-  --cod-note: 142px;
+  --cod-note: 168px;
 }
 .cod-room .cod-job:has(.cod-job-clues) ~ .cod-errand {
-  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 150px);
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 174px);
 }
 .cod-room .cod-map:has(.cod-job .cod-job-clues):has(.cod-job ~ .cod-errand) {
-  --cod-note: 216px;
+  --cod-note: 240px;
 }
 /* A sack each. The green line behind one of them says that this is enough. */
 .cod-job-sacks {
