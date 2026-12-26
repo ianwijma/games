@@ -118,23 +118,53 @@ describe("your own bag", () => {
     expect(room.live.town.bags).toHaveLength(0);
   });
 
-  test("far away it is still on the map, to the metre, and after a save it still knows about heat", () => {
+  test("it is hot for a friend as long as the police are after whoever dropped it, and free after that", () => {
     room.live.police = "normal";
-    room.live.town.police.fileOf(inTown(0)).heat = 1;
+    for (const p of pages) p.mirror.strength = "normal";
+    room.run(0.1);
+    const { police } = room.live.town;
+    const heat = () => [0, 1].map((n) => police.fileOf(inTown(n)).heat);
+    const passed = () => {
+      at(0).putDown();
+      room.run(0.4);
+      put(1, 1);
+      room.run(0.3);
+      expect(at(1).pickUp()).toBe(true);
+      room.run(0.4);
+    };
+    police.accuse(inTown(0), 2);
+    passed();
+    expect(heat()).toEqual([2, 1]);
+    for (const n of [0, 1]) police.forgives(inTown(n));
+    Object.assign(inTown(0), { money: 500 });
+    police.accuse(inTown(0), 2);
+    put(1, -8);
+    room.run(0.4);
+    at(0).putDown();
+    room.run(0.4);
+    // They lose the police, or wake up in a hospital: nobody remembers the bag.
+    police.forgives(inTown(0));
+    put(1, 1);
+    room.run(0.3);
+    expect(at(1).pickUp()).toBe(true);
+    room.run(0.4);
+    expect(heat()).toEqual([0, 0]);
+  });
+
+  test("far away it is still on the map, to the metre, and it is there after a save", () => {
     at(0).putDown();
     room.run(0.4);
     const [bag] = room.live.town.supplies.bags;
-    expect(bag?.hot).toBe(true);
     put(1, -8, 900);
     room.run(0.5);
     const [seen] = (pages[1] as Page).mirror.bags;
     expect(Math.abs((seen?.x ?? 0) - (bag?.x ?? 0))).toBeLessThan(1.5);
     expect(Math.abs((seen?.y ?? 0) - (bag?.y ?? 0))).toBeLessThan(1.5);
     const { cash } = room.save();
-    expect(cash).toMatchObject([{ hot: true, much: bag?.much }]);
+    expect(cash).toMatchObject([{ much: bag?.much }]);
     const late = new TestRoom(city, settings, 1);
     late.live.load(room.save());
-    expect(late.live.town.supplies.bags).toMatchObject([{ hot: true, much: bag?.much }]);
+    expect(late.live.town.supplies.bags).toMatchObject([{ much: bag?.much }]);
   });
 
   test("out of a car it falls beside it, on the other side of the door", () => {

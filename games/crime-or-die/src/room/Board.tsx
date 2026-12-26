@@ -13,7 +13,7 @@ import type { FromWorker, Job } from "../designer/worker";
 import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
-import { roomApps } from "./apps";
+import { quitOf, roomApps } from "./apps";
 import type { Config } from "./config";
 import { floats, Gains } from "./gains";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
@@ -338,7 +338,7 @@ export function Board(props: Props) {
         <Gains box={gains} />
         {page && inside && !busy && !asleep && !picks && !reading && !asking && (
           <>
-            <Play view={page.view} apps={apps} begin={begin} day={day} />
+            <Play view={page.view} apps={apps} quit={quitOf(props)} begin={begin} day={day} />
             {head && !night && (
               <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
             )}

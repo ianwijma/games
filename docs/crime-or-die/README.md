@@ -68,7 +68,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The hit list](day.md#the-hit-list) (rows 50, 62, 110, 126, 129, 133 and 135): three jobs a day for everybody, on land, on the water and from the police.     |
 | Built                      | [Cash that shows](day.md#cash-that-shows) (rows 75, 84 and 131): a bag that is too full, a bigger one for sale, and the police in the report of the day.      |
 | Built                      | [Nitro and tyres](safehouses.md#the-garage) for a car of the team (rows 71, 104, 135 and 148).                                                                |
-| Next                       | Playtest points, part 7: feedback 226 to 260. First the bugs and small ones, then the police, and drawings of the stats and the weapon wheel.                 |
+| Built                      | Playtest points, part 8 (feedback 226, 227, 236, 238, 242 to 244, 250 and 256): begin inside, shoot in there, quit on the phone, endless cheats, bugs.        |
+| Next                       | Playtest points, part 9: the police (feedback 255 and 257 to 260). Then seatbelts and helmets, the weapon wheel and new guns, stats, and the army.            |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -217,7 +218,7 @@ The core tension of a day: greed against getting home (row 18).
 | Together       | Everybody brings their own cash to a teller (row 295). Not from a car any more.                                                                                             |
 | One bag        | All your cash is one duffel bag. You drop it whole, or not at all (rows 120, 342).                                                                                          |
 | Dropping it    | On foot, or out of the window of a car. It stays until somebody chooses to pick it up, and everybody sees it on the maps (row 342).                                         |
-| Heat           | If you had any heat, whoever picks up your bag gets +1 (row 343). Your own bag gives you nothing extra, as long as they are after you.                                      |
+| Heat           | As long as the police are after you, whoever picks up your bag gets +1. After that it is free, and your own bag never gives you any (row 417).                              |
 | Big bag        | Over $2,000 your cash is visible: police and witnesses notice faster (row 84). The cash bag upgrade raises that line, for example to $5,000, $15,000 and $40,000 (row 131). |
 | Theft and jobs | Car, till and job pay is carried cash too (row 51).                                                                                                                         |
 | Leaving        | Leave on purpose mid-day: you lose your bag (row 84). Connection drops: you stay in place, idle, and keep it (row 107).                                                     |
@@ -304,7 +305,7 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | Players      | Heat is per player (row 49).                                                                                                                        |
 | In a vehicle | It carries the highest heat of anyone inside. You keep your own heat when you get out. A shot heats the shooter (row 100).                          |
 | Witnesses    | A call of 3 s brings a patrol car that looks around. Only what the police see gives heat (row 324).                                                 |
-| Taking a bag | +1 heat when you pick up the bag of someone who had any heat (row 343). Your own bag gives you one only if the police had lost you in the meantime. |
+| Taking a bag | +1 heat when you pick up the bag of somebody who still has heat. Once they fell, were caught, got away or left, it is free for everybody (row 417). |
 | Police cars  | Stealing one: heat 2 at once (row 59). Also the armoured vans and the riot trucks (row 209).                                                        |
 | Bigger crews | More wanted players means more police, up to a team maximum (row 135).                                                                              |
 | Arrest       | Only players with heat can be arrested (row 135).                                                                                                   |

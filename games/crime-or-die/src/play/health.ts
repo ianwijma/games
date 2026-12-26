@@ -73,6 +73,8 @@ export class Health {
   /** So many times as much as others they can take, and their vest too: see `upgrades.ts`. */
   tough = 1;
   thick = 1;
+  /** What never runs out. Only a cheat sets it: see `designer/cheats.tsx`. */
+  readonly endless = { health: false, armour: false };
 
   /** Something hurts them. True when that was the last bit. */
   hurt(much: number): boolean {
@@ -83,6 +85,8 @@ export class Health {
     const caught = Math.min(this.armour, much / this.thick);
     this.armour -= caught;
     this.health = Math.max(0, this.health - (much - caught * this.thick) / this.tough);
+    if (this.endless.armour) this.armour = FULL;
+    if (this.endless.health) this.health = FULL;
     return this.health <= 0;
   }
   /** Better, but never more than whole. False when they were whole already. */
@@ -115,7 +119,8 @@ export class Health {
   }
   /** They wake up in the hospital, as good as new. */
   wake() {
-    Object.assign(this, { health: FULL, armour: 0, condition: "up", left: 0 });
+    const armour = this.endless.armour ? FULL : 0;
+    Object.assign(this, { health: FULL, armour, condition: "up", left: 0 });
     this.calm = Number.POSITIVE_INFINITY;
   }
 

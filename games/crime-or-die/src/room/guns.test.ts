@@ -320,7 +320,7 @@ describe("a friend", () => {
     expect(inTown(1).money).toBe(0);
     expect(at(1).fight.gear[PISTOL]).toBe(boxOf(PISTOL));
     const [bag] = room.live.town.supplies.bags;
-    expect(bag).toMatchObject({ much: money, hot: false });
+    expect(bag?.much).toBe(money);
     expect(Math.hypot((bag?.x ?? 0) - x, (bag?.y ?? 0) - y)).toBeLessThan(0.5);
   });
 });

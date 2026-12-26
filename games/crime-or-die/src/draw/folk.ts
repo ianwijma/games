@@ -203,6 +203,30 @@ function seated(s: Solids, l: Look, p: Pose) {
   head(s.at(p.x, p.y, p.dx, p.dy, p.z - 0.34), l, 0.04 + lean, p);
 }
 
+/**
+ * On a bike, measured from the middle of it: they sit `a` metres ahead, and hold something `far` metres before them. That is
+ * null for who has a gun in their hands: see `gunner`.
+ */
+export function astride(o: Solids, l: Look, a: number, far: number | null) {
+  const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
+  const w = 0.42 * l.size;
+  for (const side of [1, -1]) {
+    // Around the tank, with their feet on the pegs.
+    o.beam([a - 0.05, side * 0.16, 0.86], [a + 0.36, side * 0.3, 0.76], 0.2, legs);
+    o.beam([a + 0.36, side * 0.3, 0.76], [a + 0.16, side * 0.3, 0.3], 0.16, legs);
+    o.box([a + 0.06, a + 0.34], [side * 0.3 - 0.08, side * 0.3 + 0.08], [0.2, 0.32], BLACK);
+  }
+  o.box([a - 0.2, a + 0.16], [-w, w], [0.84, 1.42], top);
+  if (far !== null) {
+    for (const side of [1, -1]) {
+      const [x, y] = [a + far, side * 0.32];
+      o.beam([a, side * w * 0.95, 1.24], [x, y, 1.1], 0.15, dark(l.top, 0.9));
+      o.box([x - 0.08, x + 0.08], [y - 0.08, y + 0.08], [1.04, 1.18], skin);
+    }
+  }
+  head(o, l, a + 0.04, {});
+}
+
 /** On their back on a bed, with a blanket up to the chin. The head lies where they look. */
 function asleep(o: Solids, l: Look, p: Pose) {
   const skin = l.skin as Colour;

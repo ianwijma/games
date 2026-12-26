@@ -142,6 +142,14 @@ export class Fight {
     this.bullets = ARMS.map((_, n) => gear[n] ?? NONE);
     if (!this.has(this.armed)) this.armed = 0;
   }
+  /** Their guns never run out of bullets. Only a cheat does that: see `designer/cheats.tsx`. */
+  endless = false;
+  never(on: boolean) {
+    this.endless = on;
+    if (!on) return;
+    const { carry } = this.me.town;
+    this.bullets = this.bullets.map((left, n) => (left < 0 ? left : mostFor(n, carry)));
+  }
   /**
    * Whether they can shoot from the car they sit in: whoever rides along can, and whoever drives only when they
    * play alone (row 150).
@@ -340,7 +348,9 @@ export class Fight {
       this.rests = 0.35;
       return;
     }
-    if (arm.gun) this.bullets[this.armed] = (this.bullets[this.armed] ?? 1) - 1;
+    if (arm.gun && !this.endless) {
+      this.bullets[this.armed] = (this.bullets[this.armed] ?? 1) - 1;
+    }
     this.blows = (this.blows + 1) & 255;
     // One hand after the other.
     const side = this.blows % 2 === 1 ? 1 : -1;
@@ -350,8 +360,8 @@ export class Fight {
 
   /** The other players that something can land on. Never who sits in the same car: that counts as one (row 99). */
   private get mates(): Friend[] {
-    const { friends, shop, town } = this.me;
-    if (!town.friendlyFire) return [];
+    const { friends, shop, town, safe } = this.me;
+    if (!town.friendlyFire || safe) return [];
     return friends.filter((f) => STANDS.has(f.state) && f.shop === shop);
   }
   /** Metres from their middle to where their own car ends that way. On their feet: none. */
@@ -383,6 +393,8 @@ export class Fight {
   ) {
     const { me } = this;
     const { town } = me;
+    // In a safehouse everybody is on the same side.
+    if (me.safe) return;
     const company = place ?? me.company;
     // Their ragdoll wants to know what hit them.
     const { gun, id } = this.arm;
@@ -515,7 +527,7 @@ export class Fight {
         return;
       }
       this.trail(from, stop, k === 0, own);
-      if (stop.glass) {
+      if (stop.glass && !me.safe) {
         const [c, s] = [Math.cos(way), Math.sin(way)];
         me.cracks(x + c * stop.far, y + s * stop.far, me.inside ? 0.2 : 0.9, c * 4, s * 4);
       }
@@ -560,7 +572,9 @@ export class Fight {
   }
   /** Whoever hears it runs. In a shop or a station only those who are in there. */
   private bang() {
-    const { town, inside, company, hero } = this.me;
+    const { town, inside, company, hero, safe } = this.me;
+    // Whoever works in a safehouse is used to it.
+    if (safe) return;
     if (company) company.panic(company.toRoom(hero.x, hero.y));
     else town.bang(hero.x, hero.y, this.me);
     if (inside) this.me.offends(inside, null, true);
@@ -663,7 +677,7 @@ export class Fight {
     // Somebody in between catches it all.
     if (hits === 0 && !company) hits += this.beats(c, s);
     // The street over their head has windows too, but not for them.
-    if (hits === 0 && !hall) {
+    if (hits === 0 && !hall && !me.safe) {
       const { x, y } = me.hero;
       hits += me.cracks(x + c * arm.reach * 0.7, y + s * arm.reach * 0.7, 0.55, c * 4, s * 4);
     }
