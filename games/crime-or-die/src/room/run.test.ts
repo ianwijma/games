@@ -6,6 +6,7 @@ import {
   canForce,
   clockFor,
   elected,
+  GOES,
   highlights,
   LENGTHS,
   type Member,
@@ -20,6 +21,7 @@ import {
   reseat,
   SETTLED,
   say,
+  spend,
   step,
   VOTE,
   worst,
@@ -87,6 +89,7 @@ describe("a day", () => {
       expect(run.report?.line).toHaveLength(minutes * 2 + 1);
       expect(readRun(JSON.parse(JSON.stringify(run)))).toEqual(run);
       say(run, "ann", true);
+      step(run, 5000 - GOES, [ann]);
       expect(step(run, 5000, [ann])).toBe("changed");
       expect(step(run, 5000, [ann])).toBe("dawn");
       expect(run.until).toBe(5000 + minutes * 60);
@@ -176,14 +179,40 @@ describe("a night", () => {
     expect(step(run, from + 5, [ann, bo])).toBe("none");
     say(run, "bo", true);
     const cy = member("cy", { here: false });
+    // For a moment they all have to stay there.
     expect(step(run, from + 6, [ann, bo, cy])).toBe("changed");
+    expect(run).toMatchObject({ phase: "night", until: from + 6 + GOES });
+    expect(step(run, from + 7, [ann, bo, cy])).toBe("none");
+    expect(step(run, from + 6 + GOES, [ann, bo, cy])).toBe("changed");
     // It is the next day already, and they know what for.
     expect(run).toMatchObject({ phase: "wait", day: 2, crew: 3, quota: 9000, yes: [] });
-    expect(step(run, from + 7, [ann, bo, cy])).toBe("dawn");
+    expect(step(run, from + 10, [ann, bo, cy])).toBe("dawn");
     expect(run).toMatchObject({ phase: "day", day: 2, crew: 3, banked: 0, total: 9000 });
     expect(run.quota).toBe(9000);
     expect(ann.has.tally).toEqual(noTally());
-    expect(run.report).toBeNull();
+    // How yesterday went can be read all day.
+    expect(run.report).toMatchObject({ day: 1, banked: 9000 });
+  });
+
+  test("whoever steps away in time stops it", () => {
+    const { run, ann, bo, from } = night();
+    for (const id of ["ann", "bo"]) say(run, id, true);
+    step(run, from + 5, [ann, bo]);
+    say(run, "bo", false);
+    expect(step(run, from + 6, [ann, bo])).toBe("changed");
+    expect(run).toMatchObject({ phase: "night", until: 0 });
+    step(run, from + 30, [ann, bo]);
+    say(run, "bo", true);
+    step(run, from + 31, [ann, bo]);
+    expect(run.until).toBe(from + 31 + GOES);
+  });
+
+  test("what somebody buys is paid by the team, and never more than there is", () => {
+    const { run } = night();
+    spend(run, 3500);
+    expect(run).toMatchObject({ wallet: 5500, banked: 9000, total: 9000 });
+    spend(run, 6500);
+    expect(run.wallet).toBe(0);
   });
 
   test("the owner can go on without who is not ready, but not in the first minute", () => {
@@ -301,8 +330,7 @@ describe("what they did", () => {
       say(run, "ann", true);
       step(run, 200 * day, [ann]);
       say(run, "ann", true);
-      step(run, 200 * day + 5, [ann]);
-      step(run, 200 * day + 6, [ann]);
+      for (const later of [1, 1 + GOES, 2 + GOES]) step(run, 200 * day + later, [ann]);
     }
     expect(run.sums).toEqual([row("ann", { name: "ANN", banked: 13_500, haul: 7000, crashes: 6 })]);
   });

@@ -68,7 +68,7 @@ describe("the label that says where you are", () => {
     const hotels = [{ ...one, key: "mall:2" }];
     const hero = { x: 0, y: 0 };
     const others = { banks: [], stations: [], hospitals: [], warehouses: [], boats: () => [] };
-    const groups = placesOf({ malls: [one], hotels, ...others, hero });
+    const groups = placesOf({ malls: [one], hotels, dens: [], ...others, hero });
     expect(groups.slice(0, 3).map((g) => g.name)).toEqual(["Malls", "Closest hotels", "Guns"]);
     expect(groups[0]?.places).toEqual([{ id: "mall:1", name: "Loot", sort: "2 floors" }]);
     const places = groups.flatMap((g) => g.places.map((p) => p.id));

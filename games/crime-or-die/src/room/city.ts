@@ -47,6 +47,8 @@ import {
   wrecksIn,
 } from "../play/town";
 import { isShip, lookoutOf } from "../play/vessel";
+import { denDoor, densOf, isAtGo } from "../shops/den";
+import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -353,6 +355,8 @@ export class LiveCity {
   readonly guests = new Map<string, Visitor>();
   /** Who handed their cash to a teller, since the run last looked. */
   readonly tellers: string[] = [];
+  /** What was bought in a safehouse with the money of the team since then, in dollars. */
+  readonly bought: number[] = [];
   /** What somebody who is new has on them. */
   pocket = POCKET;
   /** Every small thing that is gone, in the order they went. */
@@ -519,9 +523,28 @@ export class LiveCity {
     this.town.guests.splice(this.town.guests.indexOf(v), 1);
     this.town.stands.leave(v.near);
   }
+  /** The safehouse they are in. */
+  private denOf({ shop }: Visitor): Unit | null {
+    if (shop === 0) return null;
+    return densOf(this.city).find((u) => shopId(hashText(u.key)) === shop) ?? null;
+  }
+  /** Whether somebody stands where the next day begins. Null: this city has no safehouse to stand in. */
+  isAtGo(id: string): boolean | null {
+    if (densOf(this.city).length === 0) return null;
+    const v = this.guests.get(id);
+    const den = v && this.denOf(v);
+    return Boolean(den && isAtGo(inUnit(den, v.hero.x, v.hero.y)));
+  }
+  /** The night begins: nobody is after anybody any more. */
+  rests() {
+    for (const v of this.guests.values()) this.town.police.forgives(v);
+  }
   keep(v: Visitor): Kept {
     const { car, rides } = v.hero;
-    const { x, y } = rides ?? v.hero;
+    // A safehouse goes on below the houses beside it, and maybe below the water. They come back before its door.
+    const den = this.denOf(v);
+    const [dx, dy] = den ? denDoor(den, 2) : [0, 0];
+    const { x, y } = den ? { x: dx, y: dy } : (rides ?? v.hero);
     const { health, armour, gear, tally } = v;
     // What they won and still turns is theirs, or a reload would take it away again.
     const money = v.money + this.town.casinos.owed(v);
@@ -946,6 +969,9 @@ export class LiveCity {
         v.earned(price);
         return;
       }
+      case "spend":
+        if (this.denOf(v)) this.bought.push(r[1]);
+        return;
       case "pay":
       case "lose": {
         const much = Math.min(v.money, r[1]);
@@ -976,7 +1002,7 @@ export class LiveCity {
         const near = this.city.islands.some(({ places }) =>
           places.some((p) => p.kind === "bank" && Math.hypot(p.x - hero.x, p.y - hero.y) < BANKS),
         );
-        if (v.shop !== 0 && near) this.tellers.push(v.id);
+        if ((v.shop !== 0 && near) || this.denOf(v)) this.tellers.push(v.id);
         return;
       }
       case "mend": {

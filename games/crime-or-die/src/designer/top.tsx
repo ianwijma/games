@@ -5,7 +5,7 @@
 import { memo, type ReactNode, useEffect, useRef } from "react";
 import { jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
@@ -14,6 +14,7 @@ import type { Law } from "../play/law";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
+import { denDoor } from "../shops/den";
 import { clockOf, countdown } from "./clock";
 import { Knows } from "./knows";
 import type { Going } from "./navigate";
@@ -51,6 +52,7 @@ const Minimap = memo(function Minimap({
     if (!c) return;
     let metres = CLOSE;
     const vaults = banks ? world.banks.map(bankDoor).map(([x, y]) => ({ x, y })) : [];
+    const dens = world.dens.map((u) => denDoor(u)).map(([x, y]) => ({ x, y }));
     const chops = world.dealers.all.filter((p) => p.what === "chop");
     const draw = () => {
       const { hero } = world;
@@ -75,6 +77,7 @@ const Minimap = memo(function Minimap({
       // On foot there is nothing to sell.
       if (car) point(chops, { colour: CHOP, kind: "chop" });
       point(vaults, { colour: VAULT, kind: "bank" });
+      point(dens, { colour: DEN, kind: "den" });
       point(world.town.bags, { colour: SACK, kind: "bag" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;

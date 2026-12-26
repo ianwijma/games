@@ -144,8 +144,10 @@ export function piecesOf(unit: Unit, room: Room): Piece[] {
     if (seen.has(key)) return;
     seen.add(key);
     const plain = { wall: false, outer: false, less: 0, high: COUNTER };
-    const takes = TAKES[what] ?? Number.POSITIVE_INFINITY;
-    out.push({ key, a0, a1, b0, b1, kind: SORTS[what], takes, ...plain, ...more });
+    // In a safehouse nothing breaks: it has to be there again every night.
+    const sort = unit.mall?.den ? "fixed" : what;
+    const takes = TAKES[sort] ?? Number.POSITIVE_INFINITY;
+    out.push({ key, a0, a1, b0, b1, kind: SORTS[sort], takes, ...plain, ...more });
   };
   const { wide, deep } = room;
   for (const w of room.walls) {

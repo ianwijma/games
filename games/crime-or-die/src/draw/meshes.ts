@@ -26,6 +26,7 @@ import { keyOf } from "../play/world";
 import { bankExits, bankFloor, bankOf } from "../shops/bank";
 import { civicFloors, civicOf } from "../shops/civic";
 import { civicExits, civicPlanOf } from "../shops/civicsite";
+import { denExits, denFloor, denOf } from "../shops/den";
 import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
@@ -281,7 +282,7 @@ export function indexPatches(city: City): PatchIndex {
     // Not every design with a door of its own has shops.
     const open = new Set(
       island.places.flatMap((p) =>
-        p.kind === "bank" || p.kind === "police" || p.kind === "hospital" ? p.building : [],
+        ["bank", "police", "hospital", "safehouse"].includes(p.kind) ? p.building : [],
       ),
     );
     for (let b = 0; b < island.buildingKind.length; b++) {
@@ -522,6 +523,15 @@ export function* layPatch(
           taken?.has(frontKey(ground)) &&
           piecesOf(ground, warehouseRoom(ground)).some((p) => p.gate && taken.has(p.key));
         warehouseDoors(ground, solids, glows, signs, !isOpen);
+        continue;
+      }
+      if (design?.name === "safehouse") {
+        const den = denOf(city, house);
+        const [ground] = den ? denFloor(den) : [];
+        const [door] = denExits();
+        // Over the two porches of its front, or its name would be lost between them.
+        const wide = Math.max(1.6, Math.min(4.6, width / 2 - 0.4));
+        if (ground && door) canopy(ground, door, wide, solids, glows, signs, { up: 3.5 });
         continue;
       }
       const front = design?.parts[0]?.y0 ?? 0;

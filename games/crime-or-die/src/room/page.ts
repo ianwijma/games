@@ -11,6 +11,8 @@ import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { armOf, isThrown } from "../play/arms";
 import { World } from "../play/world";
+import { densOf } from "../shops/den";
+import type { Unit } from "../shops/units";
 import { besideHome, hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
 import { homesOf } from "./homes";
@@ -136,6 +138,7 @@ export class RoomPage {
     mirror.breaks = head.breaks;
     mirror.strength = head.police;
     mirror.tellers = head.run?.phase === "day";
+    mirror.wallet = head.run?.wallet ?? null;
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
@@ -165,6 +168,22 @@ export class RoomPage {
         // A message that is cut off. The next one is there in a moment.
       }
     }
+    this.sleeps(head, f.game?.seats ?? []);
+  }
+  /** Whether they are in a safehouse for the night. Null: this city has none, or they are not in it yet. */
+  get home(): boolean | null {
+    const { world } = this;
+    return world && densOf(world.flow.city).length > 0 ? world.shut !== null : null;
+  }
+  /** At night everybody stands in the safehouse of that day (row 397), also who comes in later and after a reload. */
+  private sleeps({ run }: Head, seats: readonly string[]) {
+    const { world } = this;
+    if (!world || world.shut || run?.phase !== "night") return;
+    const { city } = world.flow;
+    const spot = homesOf(city)[run.place] ?? world.hero;
+    const far = ({ house: h }: Unit) => Math.hypot(h.x - spot.x, h.y - spot.y);
+    const [den] = [...densOf(city)].sort((a, b) => far(a) - far(b));
+    if (den) world.comeHome(den, Math.max(0, seats.indexOf(this.me ?? "")));
   }
   /** They look at the city and still have to say where they come in. */
   get choosing(): boolean {

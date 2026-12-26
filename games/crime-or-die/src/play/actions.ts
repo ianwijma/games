@@ -23,7 +23,8 @@ export type Place = (typeof PLACES)[number];
 /** The picture of an action. */
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
-  | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder");
+  | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder")
+  | "report";
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -94,6 +95,10 @@ export function actionsOf(world: World): Action[] {
     const label = off ? "No cash on you" : `Bank ${dollars(much)}`;
     const says = { label, short: off ? "Bank" : label };
     all.push({ place: "deal", sign: "bank", ...says, key: "R", off, act: () => world.deposit() });
+  }
+  if (world.canRead()) {
+    const says = { label: "See how the day went", short: "The day", key: "E" } as const;
+    all.push({ place: "machine", sign: "report", ...says, act: () => world.reads() });
   }
   const sale = world.sale();
   if (sale) {

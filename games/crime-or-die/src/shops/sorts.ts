@@ -240,6 +240,7 @@ export const WORDS: ReadonlySet<string> = new Set(known.values());
 export function sortOf({ kind, mall }: Pick<Unit, "kind" | "mall">): string | null {
   if (mall?.bank) return "Bank";
   if (mall?.warehouse) return "Warehouse";
+  if (mall?.den) return "Safehouse";
   if (mall?.civic) return mall.civic.site.what === "police" ? "Police station" : "Hospital";
   if (mall?.hotel) return HOTELS[mall.hotel.site.style];
   return mall ? "Shopping mall" : (known.get(kind.id) ?? null);

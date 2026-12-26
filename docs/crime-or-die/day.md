@@ -6,17 +6,17 @@ its rows in [decisions.md](decisions.md).
 
 ## Slices
 
-| #   | Slice             | What you get                                                                                   | State           |
-| --- | ----------------- | ---------------------------------------------------------------------------------------------- | --------------- |
-| 7A  | Two modes         | Free roam or Quota, picked in the lobby. The saved game keeps it                               | Built           |
-| 7B  | The day           | A clock that runs out, the quota at the top of the screen, a warning, and ending it early      | Built           |
-| 7C  | The night         | How the day went, everybody ready, a city that is whole again. Or the end of the run           | Built           |
-| 7D  | The bank          | Walk in, and hand your cash to a teller. Four kinds of bank, by the part of town               | Built           |
-| 7E  | Selling cars      | Chop shops all over the city, beside the buyers in the harbour (feedback 148)                  | Built           |
-| 7F  | Random            | Another city every day, or every time you start in Free roam (row 300)                         | Built           |
-| 7G  | The morning       | The whole city from above, and a vote about the safehouse. Free roam: say where you come in    | Built           |
-| -   | Hospitals, police | Going into them too. The research is there: [46 and 47](research/README.md) (feedback 146)     | Later           |
-| -   | Safehouses        | The owner has ideas of their own for them (feedback 147). Upgrades and the night shop go there | Waits for those |
+| #   | Slice             | What you get                                                                                | State        |
+| --- | ----------------- | ------------------------------------------------------------------------------------------- | ------------ |
+| 7A  | Two modes         | Free roam or Quota, picked in the lobby. The saved game keeps it                            | Built        |
+| 7B  | The day           | A clock that runs out, the quota at the top of the screen, a warning, and ending it early   | Built        |
+| 7C  | The night         | How the day went, everybody ready, a city that is whole again. Or the end of the run        | Built        |
+| 7D  | The bank          | Walk in, and hand your cash to a teller. Four kinds of bank, by the part of town            | Built        |
+| 7E  | Selling cars      | Chop shops all over the city, beside the buyers in the harbour (feedback 148)               | Built        |
+| 7F  | Random            | Another city every day, or every time you start in Free roam (row 300)                      | Built        |
+| 7G  | The morning       | The whole city from above, and a vote about the safehouse. Free roam: say where you come in | Built        |
+| -   | Hospitals, police | Going into them too: [hospitals](hospitals.md), [police stations](stations.md)              | Built        |
+| -   | Safehouses        | A place you walk around in, also at night: [inside a safehouse](safehouses.md)              | Part 1 built |
 
 ## Two modes
 
@@ -50,10 +50,12 @@ All of it is in `room/run.ts`, without a screen and with tests.
 
 ## A night
 
-- **The report:** what is in the bank against the quota, over the day as a line, what everybody earned, and who did
-  best and worst. Cash counts for who earned it, not for who brought it to the bank (row 135).
+- **Everybody stands in the safehouse** and shops with the money of the team. The door stays shut. See
+  [At night](safehouses.md#at-night) (rows 396 and 397).
+- **The report** is at mission control there: what is in the bank against the quota, over the day as a line, what
+  everybody earned, and who did best and worst. Cash counts for who earned it, not for who brought it to the bank (row 135).
 - **Not in it yet:** heat over time and the longest jump. No made-up numbers (row 278). How often somebody was arrested is.
-- **Everybody ready**, and the next day begins. After a minute the owner can go on without the others (row 84).
+- **Everybody on NEXT DAY**, and the next day begins. After a minute the owner can go on without the others (row 84).
 - **The next morning** everybody stands at the safehouse they picked, healthy, on foot and with $0. Armour, weapons,
   bullets and clothes stay.
 - **Buyers in the harbour** want a bit more again of what they had enough of (row 143).
@@ -78,7 +80,7 @@ part of town, and how far the closest bank and chop shop are. Drawn first, and t
 
 - **On the line** a safehouse is only a number: every device finds the same ones in the same order (`room/homes.ts`).
 - **Before the first day** the vote waits for a device that still makes the city, at most a minute.
-- **What you can do in a safehouse** waits for the ideas of the owner (feedback 147). For now it is only where you begin.
+- **What you can do in a safehouse** is in [a page of its own](safehouses.md).
 
 ## Random
 
@@ -95,7 +97,7 @@ A switch in the World part of the lobby, for a new world only (rows 300 and 304)
 - **Which city it is** follows from the seed that was picked and a number (`room/cities.ts`). So nobody can throw again
   until they like it, and the seed of a day can be typed for a world of its own.
 - **At night** the owner's device makes the next city a part at a time (`travel` in `room/game.ts`), so it goes on
-  meanwhile. Then every page makes it too, behind the report. "Ready" waits for that.
+  meanwhile. Then every page makes it too, while they are in the safehouse. The next day waits for that.
 - **What is still on its way** from the last city does not count: a page says which city it is in (`Controls.city`), and
   a page skips what is older than `Head.since`.
 

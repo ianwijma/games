@@ -1288,6 +1288,11 @@ export class CityView {
       gl.disable(gl.BLEND);
       // Only their own building could stand over the shop, and that is gone. So the shop wins from all.
       if (this.gone >= 1) gl.clear(gl.DEPTH_BUFFER_BIT);
+      // A safehouse lies below the street, so round it there is nothing to see. Not even while they come in.
+      if (shop.unit.mall?.den) {
+        gl.clearColor(0.03, 0.02, 0.05, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      }
       // It has light of its own, and no weather.
       const p = begin(this.programs.solid);
       const { light } = shop.unit.kind;
@@ -1337,7 +1342,11 @@ export class CityView {
     }
     const covered = this.parking && this.parking.floor < this.parking.garage.floors;
     const dry = shop && this.gone > 0 ? shop.unit : covered ? roofOf(this.parking?.garage) : null;
-    const drops = sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height, dry);
+    // No rain below the street, in the dark round a safehouse.
+    const sunk = this.gone > 0 && shop?.unit.mall?.den;
+    const drops = sunk
+      ? 0
+      : sky.fall(gl, this.programs.fall, this.drop, above, this.width, this.height, dry);
     if (drops > 0) {
       this.stats.calls++;
       this.stats.triangles += drops * 2;
