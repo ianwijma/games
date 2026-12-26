@@ -7,12 +7,17 @@ import type { City } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
+import { QUIET_BEAT } from "./law";
 import { Patrol } from "./patrol";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
-export function policeTown(city: City, spot: { x: number; y: number } = testSpot(city)) {
+export function policeTown(
+  city: City,
+  spot: { x: number; y: number } = testSpot(city),
+  downtown = false,
+) {
   const rides = Rides.of(city);
   const flow = new Flow(city, rides.street());
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
@@ -27,6 +32,8 @@ export function policeTown(city: City, spot: { x: number; y: number } = testSpot
   const { town } = me;
   const { police } = town;
   police.strength = "normal";
+  // The spot lies downtown, and there they are stricter: see `beatOf`. All but one of the tests want the usual numbers.
+  if (!downtown) Object.assign(police, { beat: () => QUIET_BEAT });
   let now = 100;
   const run = (seconds: number, wish: Partial<Wish> = {}, each?: () => void) => {
     for (let t = 0; t < seconds; t += STEP) {

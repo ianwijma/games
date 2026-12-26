@@ -39,6 +39,7 @@ import { warehousesOf } from "../shops/warehouse";
 import { armOf, type Gear, numberOfArm } from "./arms";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
+import { feels, isTooMuch, oneMore } from "./drink";
 import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
 import { type Giver, TALKS } from "./givers";
 import type { Goal } from "./guide";
@@ -141,7 +142,17 @@ export abstract class Indoors {
   }
   /** What they bought. Some of it can be seen or felt at once, the rest is carried along. */
   readonly bag: string[] = [];
-  readonly style = { top: null as Rgb | null, hair: null as Rgb | null, shoes: 1, awake: 0 };
+  readonly style = {
+    ...{ top: null as Rgb | null, hair: null as Rgb | null, shoes: 1 },
+    // When the coffee stops working, and when they are sober again.
+    ...{ awake: 0, sober: 0 },
+  };
+  /** How many drinks they still feel, from 0 to 3: see `drink.ts`. */
+  get drinks(): number {
+    return feels(this.style.sober, this.town.now);
+  }
+  /** One too many: they fall over. */
+  protected abstract topples(): void;
   /** In a room: the colour the others know them by, as long as they buy nothing else to wear. */
   colour: Rgb | null = null;
   /** The car they drove last. */
@@ -596,7 +607,11 @@ export abstract class Indoors {
     else if (wanted.does === "hair") style.hair = [roll(4), roll(5), roll(6)];
     else if (wanted.does === "shoes") style.shoes = 1.12;
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
-    else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
+    else if (wanted.does === "booze") {
+      this.vitals.heal(mealOf(wanted.price));
+      if (isTooMuch(style.sober, now)) this.topples();
+      style.sober = oneMore(style.sober, now);
+    } else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
     else if (wanted.does === "paint" && car) this.town.respray(car, this.newPaint(car));
     // The same colour as it had: only the police do not know it any more.
     else if (wanted.does === "plates" && car) this.town.respray(car, [...car.colour]);

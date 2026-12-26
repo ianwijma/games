@@ -2,6 +2,7 @@
  * The numbers of the police, and what the screen of one player has to know about them: see
  * docs/crime-or-die/police.md. Every number is a first guess, to be tuned by playing. No screen.
  */
+import type { ZoneName } from "../map/index";
 
 /** How strong the police are is a setting of the world (rows 92 and 323). */
 export const STRENGTHS = ["off", "low", "normal", "high"] as const;
@@ -115,8 +116,24 @@ export const CRIMES: Record<
   // Into the front of a shop with a car. Nobody in the street misses that.
   wreck: { heat: 1, call: 45, loud: true },
 };
-/** So many more things, seen by the police, make it one more heat. And seconds in which the same thing counts once. */
-export const [AGAIN_IS_WORSE, ONCE] = [3, 2.5];
+/** Seconds in which the same thing, seen by the police, counts once. */
+export const ONCE = 2.5;
+/**
+ * How the police are in a part of the city (L4). In the crowd downtown there is the most to earn, so there they are closest by.
+ * `calls`: so many times as often somebody calls. `wait`: which part of the usual time it takes before the first car leaves.
+ * `again`: so many more things, seen by the police, make it one more heat.
+ */
+export interface Beat {
+  calls: number;
+  wait: number;
+  again: number;
+}
+export const [QUIET_BEAT, DOWNTOWN]: readonly [Beat, Beat] = [
+  { calls: 1, wait: 1, again: 3 },
+  { calls: 1.5, wait: 0.5, again: 2 },
+];
+export const beatOf = (zone: ZoneName | null): Beat =>
+  zone === "downtown" ? DOWNTOWN : QUIET_BEAT;
 
 /**
  * How an officer shoots at heat 3: metres to who they shoot at, at most and at least, seconds to draw and from one shot to

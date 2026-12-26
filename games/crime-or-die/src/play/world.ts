@@ -33,6 +33,7 @@ import { CHAINS, type Gain } from "./combo";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import type { Dealer, Pad } from "./dealers";
+import { aimsOff, drivesOff, feltOf, swayAt } from "./drink";
 import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import type { Garage, Garages } from "./garages";
@@ -451,7 +452,7 @@ export class World extends Indoors implements Guest {
   }
   /** Something hurts them, so much. `how`: what it is called when it is the last bit. */
   hurt(much: number, how: End = "other") {
-    if (!this.vitals.hurt(much)) return;
+    if (!this.vitals.hurt(much * feltOf(this.drinks))) return;
     this.how = how;
     this.collapse();
   }
@@ -737,6 +738,7 @@ export class World extends Indoors implements Guest {
     mess.fires.delete(hero);
     mess.gotUp(hero);
     this.vitals.wake();
+    this.style.sober = 0;
   }
   /** Another day begins, in a city that is whole again. What they wear, their armour and their weapons they keep. */
   dawn(x: number, y: number) {
@@ -745,6 +747,7 @@ export class World extends Indoors implements Guest {
     machines.holds = null;
     [this.climbing, this.above, this.tending, this.last] = [null, 0, null, null];
     this.shut = null;
+    this.style.sober = 0;
     this.shops.clear();
     this.arrive(x, y);
     this.score = 0;
@@ -1488,9 +1491,32 @@ export class World extends Indoors implements Guest {
   /** They lean on the horn of it (row 151), and which station its radio is on: see `sound/dial.ts`. 0 is off. */
   horn = false;
   radio = 0;
+  /** How far off their way a drink takes them now, in radians. */
+  private sway = 0;
+  /** What becomes of what they want after a drink or two (L2): behind the wheel, and with a gun. On foot: see `towards`. */
+  private swayed(wish: Wish): Wish {
+    this.sway = swayAt(this.drinks, this.town.now);
+    const { sway } = this;
+    if (sway === 0) return wish;
+    const off = drivesOff(sway);
+    const drives = this.hero.car && {
+      toward: wish.toward + off,
+      turn: Math.max(-1, Math.min(1, wish.turn + off)),
+    };
+    const { aim } = wish;
+    const aims = aim !== null && aim !== undefined && { aim: aim + aimsOff(sway) };
+    return { ...wish, ...drives, ...aims };
+  }
+  protected topples() {
+    const { dx, dy } = this.hero;
+    this.knock(dx * 3, dy * 3);
+    this.town.flash("shout", this.hero.x, this.hero.y);
+  }
+
   /** One step for them alone. */
-  move(wish: Wish) {
+  move(asked: Wish) {
     const { hero } = this;
+    const wish = this.swayed(asked);
     this.foot = hero.car ? Math.max(wish.gas, wish.push, wish.brake * 0.35) : 0;
     this.horn = wish.horn === true && hero.car !== null && hero.car.damage < 100;
     this.shake *= Math.exp(-STEP * 12);
@@ -1639,11 +1665,15 @@ export class World extends Indoors implements Guest {
 
   /** Where somebody on foot wants to go, and how eagerly from 0 to 1. */
   private towards(wish: Wish): [ax: number, ay: number, push: number] {
-    if (wish.push > 0) return [Math.cos(wish.toward), Math.sin(wish.toward), wish.push];
     // On foot the keys go up, down, left and right on the screen.
-    const [ax, ay] = [wish.turn, wish.brake - wish.gas];
+    const [ax, ay] =
+      wish.push > 0
+        ? [Math.cos(wish.toward) * wish.push, Math.sin(wish.toward) * wish.push]
+        : [wish.turn, wish.brake - wish.gas];
     const len = Math.hypot(ax, ay);
-    return len > 0 ? [ax / len, ay / len, Math.min(1, len)] : [0, 0, 0];
+    if (len === 0) return [0, 0, 0];
+    const [c, s] = [Math.cos(this.sway), Math.sin(this.sway)];
+    return [(ax * c - ay * s) / len, (ax * s + ay * c) / len, Math.min(1, len)];
   }
   /** How fast they walk along an escalator that goes that way. */
   private along(wish: Wish) {

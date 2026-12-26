@@ -59,6 +59,9 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 | A friend who holds Help for 3 s | You get up with 40, and keep your cash                            |
 | The hospital                    | All of it, without armour. Your bag still lies where you fell     |
 
+- **A drink** (L2, question 234): beer, wine and the like count as food, and for 45 seconds everything hurts 10% less. But you do
+  not go where you want to: on foot, at the wheel and with a gun. Up to three of them count at the same time. With one more you
+  fall over. After a night in a cell or a hospital you are sober. The rules are in `play/drink.ts`.
 - **A seatbelt** (row 426): whoever drives a car can put it on, with B or on the action wheel. Then no crash throws you out of
   it. You feel the crash itself as before. It is off again as soon as you get out. Tap the button while you drive, and it is on.
 - **A helmet** (row 427): put it on when you sit on a bike, or behind who drives it. A fall costs 40% of what it does without.

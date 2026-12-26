@@ -52,6 +52,17 @@ These need nobody to see them, because the police notice it themselves:
 | Still be around when they come for a [hold-up](day.md#store-hold-ups)    | 2    |
 | Pick up the bag with cash of somebody who still has heat (row 417)       | +1   |
 
+### Downtown (question 235)
+
+In the crowd there is the most to earn, so there the police are closest by. `beatOf` in `play/law.ts` has the numbers.
+
+|                                   | Downtown | Anywhere else |
+| --------------------------------- | -------- | ------------- |
+| Patrol cars in every 100 cars     | 3        | About 1       |
+| Somebody calls, on Normal         | 75%      | 50%           |
+| Before the first car leaves       | 1.5 s    | 3 s           |
+| Things they see for one heat more | 2        | 3             |
+
 ## The chase
 
 | Point        | How                                                                                                                      |

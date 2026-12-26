@@ -2,12 +2,24 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults, Finder, makeCity } from "../map/index";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
 import { HOSPITAL } from "./health";
-import { ALL_ROUND, CALL, FACE, FORCES, FULL_BAG, HIDES, KNOWN, noLaw } from "./law";
+import {
+  ALL_ROUND,
+  beatOf,
+  CALL,
+  DOWNTOWN,
+  FACE,
+  FORCES,
+  FULL_BAG,
+  HIDES,
+  KNOWN,
+  noLaw,
+  QUIET_BEAT,
+} from "./law";
 import { TICK } from "./patrol";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
@@ -210,6 +222,32 @@ describe("what the police see", () => {
       police.crime(me, "blow", HERE.x, HERE.y);
     }
     expect(police.fileOf(me).heat).toBe(2);
+  });
+
+  test("downtown two more are enough, more people call, and the first car leaves sooner (L4)", () => {
+    const at = (downtown: boolean) => {
+      const { me, police, run, patrol } = policeTown(city, HERE, downtown);
+      const { car } = patrol(-30);
+      const still = { x: HERE.x - 30, y: HERE.y, dir: 0, vx: 0, vy: 0 };
+      police.crime(me, "blow", HERE.x, HERE.y);
+      let more = 0;
+      for (; more < 6 && police.fileOf(me).heat < 2; more++) {
+        run(2.7, {}, () => Object.assign(car as Loose, still));
+        police.crime(me, "blow", HERE.x, HERE.y);
+      }
+      const other = policeTown(city, HERE, downtown);
+      other.police.reported({ x: HERE.x + 14, y: HERE.y }, false);
+      return { more, comes: other.until(60, () => other.police.units.length > 0) };
+    };
+    const [quiet, busy] = [at(false), at(true)];
+    expect(new Finder(city).zoneAt(HERE.x, HERE.y)).toBe("downtown");
+    expect(quiet.more).toBe(QUIET_BEAT.again);
+    expect(busy.more).toBe(DOWNTOWN.again);
+    expect(busy.more).toBeLessThan(quiet.more);
+    expect(busy.comes).toBeLessThan(quiet.comes - 1);
+    expect(FORCES.high.calls * DOWNTOWN.calls).toBeGreaterThan(1);
+    expect(beatOf("suburbs")).toBe(QUIET_BEAT);
+    expect(beatOf("downtown")).toBe(DOWNTOWN);
   });
 
   test("hitting an officer, their car, or driving off with it: nobody has to see that", () => {

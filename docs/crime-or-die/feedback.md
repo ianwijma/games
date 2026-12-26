@@ -147,7 +147,7 @@ there yet.
 | #   | Idea                                                                                                                             | Waits for              |
 | --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
 | L1  | You become the supplier of a coffee shop, and have to bring the goods without drawing heat                                       | missions               |
-| L2  | You can drink what you bought in the alcohol store                                                                               | an inventory           |
+| L2  | You can drink what you bought in the alcohol store                                                                               | built (question 234)   |
 | L3  | You can punch people                                                                                                             | built                  |
 | L5  | Play the games of a casino, and win or lose money                                                                                | built (feedback 215)   |
 | L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there             | built, part 1 of three |
@@ -156,7 +156,7 @@ there yet.
 | L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | an inventory, police   |
 | L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | -                      |
 | L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |
-| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | police                 |
+| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | built (question 235)   |
 
 ## 2026-12-24, playing in a room on an iPhone
 

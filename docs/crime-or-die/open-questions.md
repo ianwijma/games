@@ -248,6 +248,12 @@ About [the army](army.md). Built like this so that it can be played.
 - 233 GAME: How do you [play in an arcade](arcade.md) (L6)? **Proposed:** a claw machine for $5 where aiming well wins, and a coin
   pusher that gives back 88%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
   tickets to save up would be one more kind of money, and one more thing to remember in a save.
+- 234 GAME: What does [a drink](weapons.md) do (L2)? **Proposed:** you drink it at the till. It is food, everything hurts 10% less for 45
+  seconds, and you sway on foot, at the wheel and with a gun. The fourth one throws you over. Why: carrying bottles needs an
+  inventory, and that is a screen of its own.
+- 235 GAME: How much [stricter are the police downtown](police.md#downtown-question-235) (L4)? **Proposed:** three times the patrol cars,
+  people call one and a half times as often, the first car leaves in half the time, and two more things are one more heat instead of
+  three. Why: you notice it, and everywhere else stays as you know it.
 
 ## Watch in the playtest
 
