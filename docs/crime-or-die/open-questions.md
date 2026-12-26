@@ -172,6 +172,14 @@ About [the army](army.md). Built like this so that it can be played.
   police on low one carrier, and on high three. Why: more do not fit in a street, and then nobody lives longer than a minute.
 - 202 GAME: How dangerous is the sharpshooter? **Proposed:** a red line for 2 seconds, and then a third of your health. Whoever runs is
   mostly missed. Why: you have to be able to see it coming.
+- 203 GAME: What does a tank cost in the garage? **Proposed:** $60,000, and $12,000 to repair a wreck. Why: more than twice the fastest
+  car, so it is something to save for with everybody.
+- 204 GAME: How many tanks does the army have? **Proposed:** three in one war, one at a time, 40 seconds after the last one is gone. With
+  the police on low two, and on high four. Why: a few, and not without end.
+- 205 GAME: Whoever drives a car cannot shoot while a friend is in the city (row 150). May who drives a tank do that? **Proposed:** yes.
+  Why: a tank without its cannon is only a slow car, and in there one thumb is enough for both.
+- 206 GAME: Can the police get you out of a tank? **Proposed:** no, nobody arrests you in there. It is rockets that stop you, or you get
+  out yourself. Why: otherwise two officers end it at heat 2.
 
 ## Watch in the playtest
 

@@ -5,7 +5,7 @@
 import { isSoldier, ofArmy, shooterFor } from "../play/army";
 import type { Strip } from "../play/blocks";
 import { type Flying, LIGHT } from "../play/chopper";
-import { trace } from "../play/shots";
+import { outOf, trace } from "../play/shots";
 import type { Loose } from "../play/town";
 import type { World } from "../play/world";
 import type { Life } from "./life";
@@ -119,6 +119,18 @@ export function drawLasers(life: Life, world: World, clock: number) {
     const o = life.roomAt(flow, from.x, from.y, from.h).at(from.x, from.y, c, s, from.h);
     o.box([0, stop], [-thick, thick], [1.18, 1.21], [255, 44, 40], PATTERN.light);
     o.box([stop - 0.2, stop + 0.1], [-0.16, 0.16], [1.95, 2.02], [255, 90, 80], PATTERN.light);
+  }
+  // The same for a tank (feedback 230): wider, and only while its turret holds still, because then a shell comes.
+  if (shop !== 0) return;
+  for (const c of world.loose) {
+    if (!c.locks) continue;
+    const dir = c.dir + (c.arm ?? 0);
+    const from = outOf(c, { x: c.x, y: c.y, h: c.h, dir }, 40);
+    const stop = trace(world, from, from.far, [hero], c).far;
+    const o = life.roomAt(flow, from.x, from.y, c.h);
+    o.at(from.x, from.y, Math.cos(dir), Math.sin(dir), c.h);
+    const wide = 0.13 + Math.sin(clock * 30) * 0.05;
+    o.box([0, stop], [-wide, wide], [1.86, 1.9], [255, 52, 40], PATTERN.light);
   }
 }
 

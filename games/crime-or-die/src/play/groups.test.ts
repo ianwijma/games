@@ -14,7 +14,10 @@ const of = numberOfArm;
 
 test("every weapon is in exactly one group, and there are as many groups as keys for them", () => {
   const all = GROUPS.flatMap((g) => g.arms);
-  expect([...all].sort()).toEqual(ARMS.map((a) => a.id).sort());
+  // But not the cannon of a tank: nobody carries that.
+  const carried = ARMS.filter((a) => !a.mounted).map((a) => a.id);
+  expect([...all].sort()).toEqual(carried.sort());
+  expect(groupOf(of("cannon"))).toBe(-1);
   expect(GROUPS).toHaveLength(8);
   expect(groupOf(of("revolver"))).toBe(PISTOLS);
   expect(groupOf(of("fireworks"))).toBe(HEAVY);

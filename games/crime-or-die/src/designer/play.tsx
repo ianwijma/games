@@ -142,6 +142,8 @@ interface Seen {
   /** Bullets left in it, or null when it needs none, and how often it only clicked. */
   left: number | null;
   clicks: number;
+  /** In a tank: see `Fight.loads`. */
+  loads: number | null;
   /** What they picked up last. */
   found: World["found"];
   /** They sit in a casino to play, in this one, and how it stands there. */
@@ -294,8 +296,10 @@ export function Play({
       const { fire: pushed, tap, out, off, ...pushes } = thumb.read(performance.now());
       const fire = pushed || m.down;
       let { aim } = pushes;
-      // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot.
-      const exact = m.here && (m.down || !world.hero.car || performance.now() < m.until);
+      // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot. The turret of a
+      // tank follows the mouse all the time.
+      const looks = !world.hero.car || world.fight.tank !== null;
+      const exact = m.here && (m.down || looks || performance.now() < m.until);
       let far = Number.POSITIVE_INFINITY;
       if (exact) {
         const { x: hx, y: hy } = world.hero;
@@ -408,6 +412,7 @@ export function Play({
         leans: car !== null && world.fight.ready,
         left: world.fight.left,
         clicks: world.fight.clicks,
+        loads: world.fight.loads,
         found: world.found,
         plays: world.seat && { name: world.place()?.name ?? "Casino", table: world.table },
       });
@@ -818,8 +823,11 @@ export function Play({
         <div className="cod-play-thumb">
           {seen && awake && !seen.law.cuffs && (
             <div className="cod-play-hands">
-              {armed && (!fingers || seen.left !== null) && (
-                <Ammo armed={seen.weapons.armed} left={seen.left} clicks={seen.clicks} />
+              {armed && (!fingers || seen.left !== null || seen.loads !== null) && (
+                <Ammo
+                  armed={seen.weapons.armed}
+                  {...{ left: seen.left, clicks: seen.clicks, loads: seen.loads }}
+                />
               )}
               {fingers ? (
                 <ActionWheel

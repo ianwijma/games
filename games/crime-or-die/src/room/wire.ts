@@ -619,6 +619,10 @@ export interface NearCar {
   flat: boolean;
   /** Its nitro burns. */
   burst: boolean;
+  /** How far its turret or its arm is turned. Null: it has none, or it hangs still. */
+  arm: number | null;
+  /** That turret holds still, because a shell comes. */
+  locks: boolean;
   /** An officer sits in it, and whether its lights are on. */
   police: "off" | "on" | null;
   /** Which player drives it, or null. */
@@ -808,8 +812,10 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u8(c.damage * 2.55);
     w.u8(c.mends & 255);
     const law = (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0);
-    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0) | (c.burst ? 16 : 0));
+    const turret = (c.arm !== null ? 32 : 0) | (c.locks ? 64 : 0);
+    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0) | (c.burst ? 16 : 0) | turret);
     for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
+    if (c.arm !== null) w.turn16(c.arm);
     if (!still) {
       w.i16(c.vx * 100);
       w.i16(c.vy * 100);
@@ -1043,6 +1049,7 @@ export function readNear(text: string): Near {
     const more = r.u8();
     const tilt =
       (more & 1) > 0 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
+    const turret = { arm: (more & 32) > 0 ? r.turn16() : null, locks: (more & 64) > 0 };
     const police = (more & 4) > 0 ? "on" : (more & 2) > 0 ? "off" : null;
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
@@ -1058,7 +1065,7 @@ export function readNear(text: string): Near {
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
     const now = { h, dir, damage, vx, vy, spin, tilt, police } as const;
     const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };
-    return { id, x: cx, y: cy, ...now, ...wheels, ...seats, trailer, look, ...own };
+    return { id, x: cx, y: cy, ...now, ...wheels, ...turret, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
     const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];

@@ -3,6 +3,7 @@ import { forwards, speedOf } from "../drive/car";
 import { buildOf, turned, upOf } from "../drive/heft";
 import { isBoat, type Rgb } from "../drive/vehicles";
 import { hashText, heightAt } from "../map/index";
+import { isTank } from "../play/army";
 import { isHall } from "../play/company";
 import type { Concourse } from "../play/concourse";
 import { APART } from "../play/height";
@@ -517,6 +518,8 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
     const { leans, armed } = world.fight;
     if (leans === null) return;
     drawAim(life, flow, world);
+    // Nobody leans out of a tank: its turret does that.
+    if (isTank(car)) return;
     drawLean(life, world, car, leans, lookOfMe(world), armed, swingOf(world), clock);
     return;
   }
@@ -846,7 +849,9 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     // In a car you see the car, until they lean out of it to shoot. And in a crane you see its hook.
     if (o.state === "drive" || o.state === "along") {
       const car = o.leans && !life.below && world.town.numbered(o.car);
-      if (car) drawLean(life, world, car, o.dir, lookOfOther(o), o.arm, o.blow, clock);
+      if (car && !isTank(car)) {
+        drawLean(life, world, car, o.dir, lookOfOther(o), o.arm, o.blow, clock);
+      }
       continue;
     }
     if (o.state === "crane") continue;

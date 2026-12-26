@@ -23,7 +23,8 @@ function seats(v: Vehicle, dice: number): number {
 /** Who works in it, each in clothes of their own. `seat`: in a carrier of the army everybody has a job of their own. */
 function crewOf({ name, family }: Vehicle, seat: number): Kind {
   if (family !== "emergency") return CREW.driver;
-  if (ofArmy(name)) return CREW[SQUAD[seat] ?? "soldier"];
+  if (name === CARRIER) return CREW[SQUAD[seat] ?? "soldier"];
+  if (ofArmy(name)) return CREW.soldier;
   if (name === "ambulance") return CREW.medic;
   if (name === "fire-engine") return CREW.firefighter;
   return name === "patrol" ? CREW.officer : CREW.agent;
