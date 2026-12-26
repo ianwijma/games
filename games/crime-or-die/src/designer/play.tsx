@@ -166,7 +166,7 @@ const FOUND: Record<Find, string> = {
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
   ...{ grenade: "Grenades", launcher: "Grenade launcher" },
   ...{ minigun: "Minigun", fireworks: "Fireworks", revolver: "Revolver" },
-  ...{ rifle: "Assault rifle", sniper: "Sniper rifle" },
+  ...{ rifle: "Assault rifle", sniper: "Sniper rifle", teddy: "Boom Bear" },
 };
 
 /** What it says when a door stays shut for them. */

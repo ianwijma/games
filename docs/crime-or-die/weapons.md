@@ -173,7 +173,7 @@ in `designer/gunwheel.tsx`.
 | 5   | Rifles  | Assault rifle                                                       |
 | 6   | Sniper  | Sniper rifle                                                        |
 | 7   | Heavy   | Minigun, rocket launcher, grenade launcher, flamethrower, fireworks |
-| 8   | Throw   | Molotov, grenade                                                    |
+| 8   | Throw   | Molotov, grenade, [Boom Bear](arcade.md#the-boom-bear)              |
 
 - **A slice gives you** what you used last of it. The dots say how many you have of it, and the middle says which one it is.
 - **On a desktop** hold Q, point with the mouse and let go. The wheel of the mouse takes the next one in that slice. Or tap Q

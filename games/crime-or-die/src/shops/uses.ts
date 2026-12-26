@@ -53,6 +53,7 @@ const FEELS: Partial<Record<ArmId, string>> = {
   revolver: "Slow, but one is enough",
   rifle: "Keeps on shooting, and far",
   sniper: "Further than you can see. Slow",
+  teddy: "Throw it, and run far",
 };
 /** What goes in a weapon. */
 const FILLS: Partial<Record<ArmId, string>> = {
@@ -63,6 +64,7 @@ const FILLS: Partial<Record<ArmId, string>> = {
   flamer: "fuel",
   launcher: "grenades",
   fireworks: "fireworks",
+  teddy: "bears",
 };
 const fill = (id: ArmId) => FILLS[id] ?? "bullets";
 const together = (names: string[]) =>

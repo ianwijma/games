@@ -31,6 +31,8 @@ export const PRIZES = [
   { id: "grenades", label: "Grenades, pins still in", pays: 100, find: "grenade", slips: 0.8 },
   { id: "bigbear", label: "Bear as big as you", pays: 90, slips: 0.75 },
   { id: "sandwich", label: "Somebody's sandwich", pays: 1, slips: 0.3 },
+  // The only place in the city where you find one.
+  { id: "teddy", label: "Boom Bear, it ticks", pays: 120, find: "teddy", slips: 0.6 },
 ] as const satisfies readonly Prize[];
 export type PrizeId = (typeof PRIZES)[number]["id"];
 export const prizeOf = (n: number): Prize => PRIZES[n] ?? PRIZES[0];
@@ -39,11 +41,11 @@ const numberOf = (id: PrizeId): number => PRIZES.findIndex((p) => p.id === id);
 /** How often each of them is in there, compared with the others. */
 type Bag = Partial<Record<PrizeId, number>>;
 /** For children, and one thing that somebody hid in there. */
-const BRIGHT: Bag = { spider: 3, duck: 4, bear: 4, watch: 0.6, vest: 0.3, grenades: 0.25 };
+const BRIGHT: Bag = { spider: 3, duck: 4, bear: 4, watch: 0.6, vest: 0.3, teddy: 0.3 };
 /** In a dark hall nobody asks who filled the machine. */
 const SHADY: Bag = {
   ...{ spider: 2, duck: 1.5, bear: 1.5, tooth: 1.2, watch: 0.8 },
-  ...{ bullets: 2, vest: 1, bottles: 1, pistol: 0.7, grenades: 0.7 },
+  ...{ bullets: 2, vest: 1, bottles: 1, pistol: 0.7, grenades: 0.5, teddy: 0.8 },
 };
 const HELD: Bag = {
   ...{ sandwich: 3, tooth: 1.5, watch: 1.5, bullets: 2 },

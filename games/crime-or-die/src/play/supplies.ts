@@ -27,6 +27,8 @@ export const FINDS = [
   "revolver",
   "rifle",
   "sniper",
+  // Never on the street: it is not in `OFTEN`.
+  "teddy",
 ] as const;
 export type Find = (typeof FINDS)[number];
 /** All the others are not something you hold. */

@@ -387,8 +387,8 @@ class OpenTown extends Town {
   }
   override boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
     const id = by instanceof Visitor ? by.id : "";
-    const small = size < BOOM && { size };
-    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...small });
+    const other = size !== BOOM && { size };
+    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...other });
     this.wrecks(x, y, h, shop, wrecksIn(size), by);
   }
   override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {

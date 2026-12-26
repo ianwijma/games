@@ -150,7 +150,7 @@ there yet.
 | L2  | You can drink what you bought in the alcohol store                                                                               | built (question 234)   |
 | L3  | You can punch people                                                                                                             | built                  |
 | L5  | Play the games of a casino, and win or lose money                                                                                | built (feedback 215)   |
-| L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there             | built, part 1 of three |
+| L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there             | built (questions 233+) |
 | L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                              | built (question 238)   |
 | L8  | Sail away with a boat                                                                                                            | built (row 390)        |
 | L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | built (question 236)   |

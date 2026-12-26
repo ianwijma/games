@@ -14,16 +14,19 @@ import type { Guest, Loose, Town } from "./town";
 /** Metres per second. */
 export const SPEED: Record<Shell["what"], number> = {
   ...{ rocket: 27, molotov: 13, grenade: 14 },
-  ...{ bomb: 24, party: 19, shell: 62 },
+  ...{ bomb: 24, party: 19, shell: 62, teddy: 11 },
 };
-/** Seconds a grenade lies there before it goes off: long enough to run from it. */
+/** Seconds a grenade lies there before it goes off: long enough to run from it. A bear reaches further, so it waits longer. */
 export const FUSE = 1.2;
+const FUSES: Partial<Record<Gun["shot"], number>> = { grenade: FUSE, teddy: 2.4 };
+/** The same for anything: 0 for what goes off where it lands. */
+export const fuseOf = (what: Gun["shot"]): number => FUSES[what] ?? 0;
 /** Seconds it stays where it came down on a page, until the news of the bang is there. */
 const WAITS = 0.45;
 export interface Shell extends Muzzle {
   /** `bomb`: out of a grenade launcher. `party`: fireworks. `shell`: out of a tank. */
-  what: "rocket" | "molotov" | "grenade" | "bomb" | "party" | "shell";
-  /** Seconds a grenade has been lying there. */
+  what: "rocket" | "molotov" | "grenade" | "bomb" | "party" | "shell" | "teddy";
+  /** Seconds a grenade or a bear has been lying there. */
   lies: number;
   by: Guest | null;
   /** Metres it goes, and has gone. */
@@ -100,9 +103,13 @@ const BOMB = { wrecks: 2.7, pushes: 6, spreads: false, pays: 0 };
 const PARTY = { wrecks: 0, pushes: 3.8, spreads: false, pays: 0 };
 /** Out of a tank: no bigger than a rocket, but made to go through armour. */
 const SHELL = { wrecks: 4.6, pushes: 9, spreads: false, pays: 0, pierces: 2.2 };
+/** Out of a bear: more than a rocket, because it is slow and nobody can buy one. */
+const TEDDY = { wrecks: 6.5, pushes: 12, spreads: false, pays: 0 };
 const BANGS: Record<Exclude<Shell["what"], "molotov">, typeof ROCKET & { pierces?: number }> = {
-  ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY, shell: SHELL },
+  ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY, shell: SHELL, teddy: TEDDY },
 };
+/** How far those reach between the walls of a shop. All the others: see `BOOM` in `town.ts`. */
+const INSIDE: Partial<Record<Shell["what"], number>> = { party: PARTY.pushes, teddy: 9 };
 /** Metres round the spot where it comes down: the fire of a bottle, or what the bang wrecks. */
 export const wideOf = (what: Gun["shot"]): number =>
   what in BANGS ? Math.max(1.2, BANGS[what as keyof typeof BANGS].wrecks) : POOL;
@@ -153,9 +160,10 @@ export class Shells {
         if (stop !== null) s.gone = stop;
         if (stop === null && s.gone < s.far) continue;
       }
-      if (s.what === "grenade") {
+      const fuse = fuseOf(s.what);
+      if (fuse > 0) {
         s.lies += STEP;
-        if (s.lies < FUSE) continue;
+        if (s.lies < fuse) continue;
       }
       if (real) {
         this.remove(s);
@@ -194,8 +202,8 @@ export class Shells {
   /** A page heard the bang, or sees the fire: what came down there is gone. */
   over(x: number, y: number, far: number) {
     // A page can be a bit behind, so a rocket can still be on its way there.
-    const byHand = (o: Shell) => o.what === "grenade" || o.what === "molotov";
-    const late = (o: Shell) => !byHand(o) || o.lies > FUSE / 2;
+    const waits = (o: Shell) => (o.what === "molotov" ? FUSE : fuseOf(o.what));
+    const late = (o: Shell) => waits(o) === 0 || o.lies > waits(o) - FUSE / 2;
     for (const s of this.all.filter((o) => o.rests > 0 || late(o))) {
       const at = spotOf(s);
       if (Math.hypot(at.x - x, at.y - y) < far) this.remove(s);
@@ -232,7 +240,7 @@ export class Shells {
         if (party) town.show({ kind: "party", x, y, h, size: PARTY.pushes });
         if (party) town.throughWindow(x, y, h, by);
         town.burst({ x, y, h }, BANGS[s.what], by, null, s.out);
-      } else town.boom(x, y, h, shop, by, party ? PARTY.pushes : undefined);
+      } else town.boom(x, y, h, shop, by, INSIDE[s.what]);
       // Whatever is left there burns.
       if (party) town.spread.catches(x, y, h, shop, 4, by);
       return;

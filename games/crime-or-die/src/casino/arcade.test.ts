@@ -142,7 +142,14 @@ describe("what falls out", () => {
     expect(shady("bright")).toBeLessThan(0.08);
     expect(shady("bright")).toBeGreaterThan(0.01);
     expect(shady("shady")).toBeGreaterThan(0.35);
-    for (const bag of Object.values(BAGS)) expect(Object.keys(bag)).toContain("grenades");
+    // And one thing in every machine goes off.
+    const bangs = (bag: object) => Object.keys(bag).filter((id) => /^(grenades|teddy)$/.test(id));
+    for (const bag of Object.values(BAGS)) expect(bangs(bag).length).toBeGreaterThan(0);
+  });
+  test("a bear that ticks is only in the machines with a claw", () => {
+    expect(BAGS.bright).toHaveProperty("teddy");
+    expect(BAGS.shady).toHaveProperty("teddy");
+    expect(BAGS.coins).not.toHaveProperty("teddy");
   });
 });
 

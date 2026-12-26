@@ -263,6 +263,10 @@ About [the army](army.md). Built like this so that it can be played.
 - 238 GAME: How do you [steal supplies](day.md#supplies-and-machines) (L7)? **Proposed:** stop a truck beside them and tap for each
   one: 8 on a flatbed, $80 for each. The load is not in a save. Why: a full flatbed is $640 for a minute of work, about as much as
   one job of the hit list. And a save would need a new field for something that lasts five minutes.
+- 239 GAME: What is in the [other machines of an arcade](arcade.md#quick-hands) (L6)? **Proposed:** three small games of our own for $2:
+  a road without brakes, police heads to hit, and cans to shoot. A record pays $75, once a day for each machine. And one thing you find
+  nowhere else, the [Boom Bear](arcade.md#the-boom-bear). Why: you go to an arcade for fun and not to get rich, and the bear is the
+  reason to go back.
 
 ## Watch in the playtest
 

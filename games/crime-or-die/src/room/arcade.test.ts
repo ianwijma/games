@@ -7,6 +7,7 @@ import { type GameName, placesOf } from "../casino/seats";
 import { type City, defaults, Finder, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { NONE, numberOfArm } from "../play/arms";
+import { GROUPS, groupOf, ownIn } from "../play/groups";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/layout";
@@ -105,6 +106,20 @@ test("beside a claw machine the button says so, and grenades that fall out are y
   expect(claw(a)?.sold).toBeUndefined();
   expect(a.me.gear[grenade]).toBeGreaterThan(0);
   expect(b.me.gear[grenade] ?? NONE).toBeLessThan(1);
+});
+
+test("a bear that ticks is yours too, and it lies with what you throw", () => {
+  sits(a, "claw");
+  a.me.play();
+  room.run(0.5);
+  filledWith("teddy");
+  const teddy = numberOfArm("teddy");
+  wins(a);
+  room.run(0.5);
+  expect(a.me.gear[teddy]).toBe(1);
+  const group = groupOf(teddy);
+  expect(GROUPS[group]?.id).toBe("throw");
+  expect(ownIn(group, a.me.gear)).toEqual([teddy]);
 });
 
 test("a toy is money at once, and so is what you cannot carry", () => {
