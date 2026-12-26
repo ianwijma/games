@@ -83,6 +83,8 @@ const isSomebody = ({ walker, friend, car, person }: Stop): boolean =>
 
 /** The way a bullet went, for who shows it. */
 export interface Trace extends Muzzle {
+  /** What it came out of, by its number in `ARMS`. */
+  arm: number;
   far: number;
   /** The car it came out of. It drives on, and the window with it: see `outOf`. */
   car: Loose | null;
@@ -584,7 +586,7 @@ export class Fight {
     this.ways(from.dir, gun).forEach((dir, k) => {
       const own = { ...from, dir };
       const goes = reach + (car ? endOf(car, dir) : 0);
-      this.trail(own, this.way(own, goes, [], car), k === 0, car);
+      this.trail(number, own, this.way(own, goes, [], car), k === 0, car);
     });
   }
   /** Which way every bullet of one shot goes. */
@@ -597,12 +599,14 @@ export class Fight {
     });
   }
   private trail(
-    from: Muzzle,
+    arm: number,
+    { x: fx, y: fy, h, dir }: Muzzle,
     { far, hard = false }: Stop,
     first: boolean,
     car: Loose | null = null,
   ) {
-    this.traces.push({ ...from, far, hard, first, car, since: this.me.now });
+    const from = { x: fx, y: fy, h, dir };
+    this.traces.push({ ...from, arm, far, hard, first, car, since: this.me.now });
     if (this.traces.length > MOST_TRACES) this.traces.shift();
     const [x, y] = [from.x + Math.cos(from.dir) * far, from.y + Math.sin(from.dir) * far];
     if (hard) this.me.mess.ping(x, y, from.h);
@@ -621,11 +625,11 @@ export class Fight {
       const up = this.upTo(from, arm.reach);
       if (up !== null && (up < stop.far || !isSomebody(stop))) {
         // Over all that stands in the street, into the helicopter.
-        this.trail(from, { far: up }, k === 0, own);
+        this.trail(this.armed, from, { far: up }, k === 0, own);
         air++;
         return;
       }
-      this.trail(from, stop, k === 0, own);
+      this.trail(this.armed, from, stop, k === 0, own);
       if (stop.glass && !me.safe) {
         const [c, s] = [Math.cos(way), Math.sin(way)];
         me.cracks(x + c * stop.far, y + s * stop.far, me.inside ? 0.2 : 0.9, c * 4, s * 4);
@@ -802,7 +806,11 @@ export class Fight {
       for (const cart of carts) town.trample(cart, vx, vy, me);
       hits += things.length + boards.length + carts.length;
     }
-    if (hits > 0) me.shake = Math.max(me.shake, arm.breaks ? 0.22 : 0.07);
+    if (hits === 0) return;
+    me.shake = Math.max(me.shake, arm.breaks ? 0.22 : 0.07);
+    const { x, y, h } = me.hero;
+    const somebody = folk.length + mates.length > 0;
+    me.mess.noise(somebody ? (arm.breaks ? "whack" : "punch") : "bump", x + c, y + s, 1, h);
   }
 
   /** Beats the car right in front of them. How many: one, or none. */

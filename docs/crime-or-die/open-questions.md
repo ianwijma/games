@@ -193,6 +193,14 @@ About [the army](army.md). Built like this so that it can be played.
 - 212 GAME: Is [Swing Shift](jobs.md#swing-shift) right? **Proposed:** four clues that are dealt out, knock to be sure, lift, and bring by
   lorry. It pays 70% of the quota, and three wrong knocks wake the guards. Why: it is the job where you have to talk the most, and
   shoot the least.
+- 213 GAME: Who picks the station of a [radio](sound.md#the-radio) with friends in the car? **Proposed:** who drives. The others hear
+  the same and can read which one it is. Why: otherwise two of you turn the same knob.
+- 214 GAME: Where is the horn on a phone? Row 151 says: swipe down on the wheel. **Proposed:** a button of its own, beside the one for
+  nitro. Why: down on the wheel is your seatbelt by now, and you want to hold a horn for as long as you like.
+- 215 GAME: What does the horn do? **Proposed:** people right in front of your car jump aside, also when you hardly move. Cars do not
+  care. Why: it is a use for it that you see at once, and with cars it would be a way through every red light.
+- 216 GAME: Is one tune for every station enough? **Proposed:** for now. After you heard them: a second one for those you like, and
+  somebody who talks in between. Why: nobody has heard them yet, and one that you do not like can still be another.
 
 ## Watch in the playtest
 

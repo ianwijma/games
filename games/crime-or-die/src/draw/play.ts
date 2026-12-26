@@ -723,6 +723,9 @@ export interface Other {
   shop: number;
   /** The number of the car they sit in, or 0. */
   car: number;
+  /** They lean on the horn of the car they drive, and the number of the station on its radio. */
+  horn?: boolean;
+  radio?: number;
 }
 /** Deeper than this below the street somebody is in the metro. */
 const DEEP = -3;

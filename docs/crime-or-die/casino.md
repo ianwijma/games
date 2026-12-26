@@ -164,7 +164,4 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-
-## Not there yet
-
-The sound of a casino waits for the sound of the whole game (row 77).
+- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md).

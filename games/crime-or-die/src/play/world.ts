@@ -89,6 +89,8 @@ export interface Wish extends Steering {
   run: boolean;
   /** The special thing of what they drive, such as a water cannon. */
   special?: boolean;
+  /** They lean on the horn. */
+  horn?: boolean;
   /** Helps up the friend beside them, for as long as it is held. */
   help?: boolean;
   /** Hits with what they have in their hands, and which way. Null: at whatever is in front of them. */
@@ -265,6 +267,8 @@ export class World extends Indoors implements Guest {
   }
   bumped(hard: number) {
     this.hardest = Math.max(this.hardest, hard);
+    const { x, y, h } = this.hero;
+    if (hard > 1) this.mess.noise("crash", x, y, hard, h);
   }
   /** Another player drove into their car, so hard in metres per second. */
   rammed(hard: number) {
@@ -1415,9 +1419,16 @@ export class World extends Indoors implements Guest {
     this.town.step();
   }
 
+  /** How hard they push the gas of what they drive now, from 0 to 1: for who listens to it. */
+  foot = 0;
+  /** They lean on the horn of it (row 151), and which station its radio is on: see `sound/dial.ts`. 0 is off. */
+  horn = false;
+  radio = 0;
   /** One step for them alone. */
   move(wish: Wish) {
     const { hero } = this;
+    this.foot = hero.car ? Math.max(wish.gas, wish.push, wish.brake * 0.35) : 0;
+    this.horn = wish.horn === true && hero.car !== null && hero.car.damage < 100;
     this.shake *= Math.exp(-STEP * 12);
     for (const tank of this.tanks.values()) tank.step(STEP);
     // Whoever drives it on says so again in this step.

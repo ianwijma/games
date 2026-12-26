@@ -119,6 +119,8 @@ describe("a controller (feedback 252)", () => {
     expect(buttonFor("use")).toBe("y");
     expect([buttonFor("leave"), buttonFor("special")]).toEqual(["b", "b"]);
     expect(buttonFor("apps")).toBe("menu");
+    // Only at the wheel. On foot they do something else.
+    expect([buttonFor("horn"), buttonFor("radio")]).toEqual(["l3", "up"]);
     expect(buttonFor("stats")).toBeNull();
     expect((["xbox", "sony", "nintendo"] as const).map((b) => writtenOn("y", b))).toEqual([
       "Y",

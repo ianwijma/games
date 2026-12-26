@@ -161,6 +161,7 @@ export function Top({
   hour,
   health,
   line,
+  radio,
   news,
   guide,
   going,
@@ -193,6 +194,8 @@ export function Top({
     /** How full the tank with nitro is, from 0 to 1. Null: there is none in this car. */
     nitro: number | null;
   } | null;
+  /** The radio of that car, below it. */
+  radio: ReactNode;
   /** How many new things there are on the phone. It shakes for every one that comes in. */
   news: number;
   /** Where the phone leads them, and what there is to say about it. */
@@ -267,6 +270,7 @@ export function Top({
             )}
           </p>
         )}
+        {radio}
       </div>
       <div className="cod-hud-city">
         <button
