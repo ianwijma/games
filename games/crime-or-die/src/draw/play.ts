@@ -28,6 +28,7 @@ import {
 } from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
 import { seatOf, wake } from "./boats";
+import { drawHoses } from "./burning";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
@@ -510,6 +511,7 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   for (const hall of world.halls) if (!hall.deep) drawHall(life, life.solids, hall, world, clock);
   drawFinds(life, flow, world, clock);
   drawPools(life, flow, world, clock);
+  drawHoses(life, flow, world.town.hosesFor(world), clock);
   drawTill(life, world, clock);
   for (const o of world.town.strips) drawStrip(life, o, clock);
   drawLasers(life, world, clock);

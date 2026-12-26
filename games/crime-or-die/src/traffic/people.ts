@@ -141,6 +141,8 @@ interface Ring {
 /** The floor of a shop: see `play/floor.ts`. */
 export interface Indoors {
   readonly id: number;
+  /** Which floor of the building it is: 0 is the one at the street. */
+  readonly level: number;
   /** Whether nothing is in the way between two spots. */
   passes(from: { x: number; y: number }, to: { x: number; y: number }): boolean;
 }

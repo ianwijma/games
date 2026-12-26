@@ -4,7 +4,7 @@
  * is somebody on the street with other walls round them. What they do in there is in `patrol.ts`. No screen.
  */
 import type { Point, Rect, Room } from "../shops/layout";
-import type { Exit } from "../shops/mall";
+import type { Exit, Lift } from "../shops/mall";
 import { type Piece, shutIn } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import type { Indoors } from "../traffic/people";
@@ -14,6 +14,11 @@ import { boxAhead } from "./shots";
 export interface Spot {
   x: number;
   y: number;
+}
+/** A door in the wall, with a spot on both sides of it. */
+export interface Door extends Spot {
+  out: Spot;
+  in: Spot;
 }
 /** Metres: what is lower than this they see over, such as a counter. */
 const TALL = 1.15;
@@ -60,19 +65,33 @@ export class Floor implements Indoors {
     });
   }
 
-  /** The door closest to a spot: where they stand before it, and where they are when they went through. */
-  door(at: Spot): { out: Spot; in: Spot } {
+  /** All doors to the street: where they stand before one, and where they are when they went through. */
+  doors(): Door[] {
     const { room, unit } = this;
     const own: Exit = { a: room.door, b: 0, da: 0, db: -1, half: room.half };
     const exits = room.halls?.exits ?? [];
-    const { a, b } = inUnit(unit, at.x, at.y);
-    const far = (e: Exit) => Math.hypot(e.a - a, e.b - b);
-    const [best = own] = [...exits].sort((e, f) => far(e) - far(f));
-    const spot = (much: number): Spot => {
-      const [x, y] = onMapOf(unit, best.a + best.da * much, best.b + best.db * much);
-      return { x, y };
-    };
-    return { out: spot(BEFORE), in: spot(-BEHIND) };
+    return (exits.length > 0 ? exits : [own]).map((e) => {
+      const spot = (much: number): Spot => {
+        const [x, y] = onMapOf(unit, e.a + e.da * much, e.b + e.db * much);
+        return { x, y };
+      };
+      const [x, y] = onMapOf(unit, e.a, e.b);
+      return { x, y, out: spot(BEFORE), in: spot(-BEHIND) };
+    });
+  }
+  /** The one closest to a spot. */
+  door(at: Spot): Door {
+    const far = (d: Spot) => Math.hypot(d.x - at.x, d.y - at.y);
+    const [best] = this.doors().sort((d, e) => far(d) - far(e));
+    if (!best) throw new Error(`No door in ${this.unit.key}`);
+    return best;
+  }
+  /** Which floor of the building it is, and the stairs and lifts from there to others. */
+  get level(): number {
+    return this.unit.mall?.level ?? 0;
+  }
+  get lifts(): readonly Lift[] {
+    return this.room.halls?.lifts ?? [];
   }
 
   /** Whether somebody can walk straight on from one spot to another. */
@@ -108,11 +127,24 @@ export class Floor implements Indoors {
   way(from: Spot, to: Spot): Spot[] {
     const { unit, room } = this;
     const [p, q] = [inUnit(unit, from.x, from.y), inUnit(unit, to.x, to.y)];
-    const line = room.grid.path(p, q);
-    if (!line) return [];
-    // From every spot straight on to the furthest one they can walk to, and not along the squares.
+    return this.straight(p, room.grid.path(p, q) ?? []);
+  }
+  /** The way to the first spot from where they see it, no more than so many metres away. Empty: there is none. */
+  wayNear(from: Spot, to: Spot, far: number): Spot[] {
+    const { unit, room } = this;
+    const [p, q] = [inUnit(unit, from.x, from.y), inUnit(unit, to.x, to.y)];
+    const sees = (o: Point) => {
+      if (Math.hypot(o.a - q.a, o.b - q.b) > far) return false;
+      const [x, y] = onMapOf(unit, o.a, o.b);
+      return this.clear({ x, y }, to);
+    };
+    return this.straight(p, room.grid.pathTo(p, sees) ?? []);
+  }
+  /** From every spot straight on to the furthest one they can walk to, and not along the squares. */
+  private straight(from: Point, line: readonly Point[]): Spot[] {
+    const { unit } = this;
     const out: Point[] = [];
-    let at = p;
+    let at = from;
     for (let k = 0; k < line.length; ) {
       let next = line.length - 1;
       while (next > k && !this.walks(at, line[next] as Point)) next--;

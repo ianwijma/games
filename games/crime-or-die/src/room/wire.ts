@@ -24,6 +24,7 @@ import type { Flying } from "../play/chopper";
 import type { Gain } from "../play/combo";
 import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
 import type { Hit, HitList, What } from "../play/hitlist";
+import type { HoseLine } from "../play/hoses";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
@@ -702,6 +703,8 @@ export interface Near {
   drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
   /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
   pools: (Pick<Pool, "x" | "y" | "h" | "left" | "wide" | "behind" | "out"> & { mine: boolean })[];
+  /** Hoses of firefighters in a building, as far as they lie on the floor this player looks at. */
+  hoses: readonly HoseLine[];
   /** Spikes on the road, and the bridges that are closed, wherever those are. */
   strips: Strip[];
   closed: Mouth[];
@@ -723,6 +726,8 @@ export interface Near {
 const short = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 20) / 20 : v);
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
 const UNIT = 50;
+/** A hose with more bends than this is only drawn from there on. */
+const MOST_BENDS = 24;
 /** A message is never longer than this, before it becomes text: the closest things come first. */
 export const NEAR_MOST = 2_100;
 
@@ -890,6 +895,13 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     // Seven bits are enough for 7 seconds.
     w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
     w.u8(Math.min(127, Math.round(p.wide * 20)));
+  });
+  list(near.hoses, most * 0.7, ({ line, spray }) => {
+    // The end in their hands is the one that matters.
+    const shown = line.slice(-MOST_BENDS);
+    w.u8(shown.length | (spray ? 128 : 0));
+    for (const p of shown) spot(p.x, p.y);
+    if (spray) spot(spray.x, spray.y);
   });
   list(near.strips, most * 0.7, (o) => {
     w.u8(o.id & 255);
@@ -1120,6 +1132,15 @@ export function readNear(text: string): Near {
     }
     return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127, wide: more / 20 };
   });
+  const hoses = list((): HoseLine => {
+    const bits = r.u8();
+    const at = () => {
+      const [hx, hy] = spot();
+      return { x: hx, y: hy };
+    };
+    const line = Array.from({ length: bits & 127 }, at);
+    return { line, spray: bits > 127 ? at() : null };
+  });
   const strips = list((): Strip => {
     const id = r.u8();
     const [sx, sy] = spot();
@@ -1165,7 +1186,8 @@ export function readNear(text: string): Near {
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
   const road = { strips, closed, bags, air };
-  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
+  const burning = { fires, jets, pools, hoses };
+  const things = { bodies, walkers, cars, trailers, ...burning, cranes, missing, drops };
   const who = { ack, money: cash, health, armour, helped, asks, gear, ups, law, jails, table };
   const own = { ...who, watched, barred, job, locked, car, along, load };
   return { ...own, x, y, ...things, ...road };
