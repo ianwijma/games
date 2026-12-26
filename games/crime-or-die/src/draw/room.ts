@@ -681,8 +681,9 @@ export function drawHoles(s: Solids, u: Unit, broken: readonly Piece[]) {
 }
 
 /** How somebody in a shop or a station is drawn now. */
-export function stateIn({ down, v, pose }: Person): Pose["state"] {
+export function stateIn({ down, v, pose, up }: Person): Pose["state"] {
   if (down > 0) return "lie";
+  if (up) return "surrender";
   // Hands in cuffs stay on the back, also on the way.
   if (pose === "cuffs") return pose;
   if (v > 0.1) return v > 2.5 ? "run" : "walk";

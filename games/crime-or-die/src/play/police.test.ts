@@ -87,6 +87,31 @@ describe("somebody calls the police", () => {
     expect(me.heat).toBe(0);
     expect(police.units).toHaveLength(0);
   });
+
+  test("after a hold-up they come, and want whoever is still around for it", () => {
+    const { me, police, run, until } = start();
+    police.heldUp(me, HERE.x + 10, HERE.y);
+    run(2.5);
+    expect(police.units).toHaveLength(0);
+    // They wait there. Nobody told them before that car came.
+    const when = until(60, () => me.heat > 0);
+    expect(when).toBeGreaterThan(FORCES.normal.wait - 1);
+    expect(when).toBeLessThan(60);
+    expect(me.heat).toBe(2);
+  });
+
+  test("after a hold-up nobody wants who ran in time", () => {
+    const { me, hero, police, run, until } = start();
+    police.heldUp(me, HERE.x + 10, HERE.y);
+    run(2);
+    const far = { x: HERE.x + 300, y: HERE.y };
+    Object.assign(hero, me.town.ground.pavement(far.x, far.y));
+    expect(until(80, () => me.heat > 0)).toBe(Number.POSITIVE_INFINITY);
+    // Later they do not look for them any more.
+    Object.assign(hero, { x: HERE.x, y: HERE.y });
+    run(1);
+    expect(me.heat).toBe(0);
+  });
 });
 
 describe("what the police see", () => {

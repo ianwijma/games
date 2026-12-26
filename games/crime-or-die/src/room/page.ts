@@ -80,6 +80,8 @@ export class RoomPage {
   onBanked: ((by: string, much: number) => void) | null = null;
   /** Somebody sold a car that was wanted today. */
   onWish: ((by: string, name: string, much: number) => void) | null = null;
+  /** Somebody emptied the till of a shop. */
+  onTill: ((by: string, name: string, much: number) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new CityView(canvas);
@@ -162,6 +164,7 @@ export class RoomPage {
       if (old(tick)) continue;
       if (event.k === "banked") this.onBanked?.(event.by, event.much);
       else if (event.k === "wish") this.onWish?.(event.by, event.name, event.much);
+      else if (event.k === "till") this.onTill?.(event.by, event.name, event.much);
       else mirror.happened(event, this.me);
     }
     for (const n of f.near) {

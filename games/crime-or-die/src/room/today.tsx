@@ -117,8 +117,14 @@ export function useNotices(
       const about = `${dollars(much)}. Somebody is very happy`;
       setNotice({ key, title: `${own} sold a wanted ${labelOf(model)}`, about });
     };
+    page.onTill = (by, shop, much) => {
+      const own = by === page.me ? "You" : now.current.name(by);
+      const about = "It is closed for today";
+      const key = `till ${shop} ${page.now.toFixed(0)}`;
+      setNotice({ key, title: `${own} took ${dollars(much)} from ${shop}`, about });
+    };
     return () => {
-      [page.onBanked, page.onWish] = [null, null];
+      [page.onBanked, page.onWish, page.onTill] = [null, null, null];
     };
   }, [page]);
   const { day = 0, phase = null, quota = 0 } = run ?? {};
