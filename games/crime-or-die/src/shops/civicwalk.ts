@@ -6,7 +6,7 @@ import type { Way } from "./civic";
 import { type CivicSite, DOORS } from "./civicsite";
 import type { FindWay } from "./duty";
 import type { Point } from "./layout";
-import { FREE, type Plan, spotOf } from "./plan";
+import { type Fit, FREE, type Plan, spotOf } from "./plan";
 
 type Cell = readonly [line: number, column: number];
 /** What nobody walks through. */
@@ -22,6 +22,7 @@ export class Walk {
   constructor(
     private readonly plan: Plan,
     private readonly site: CivicSite,
+    private readonly fit: Fit,
   ) {
     this.across = plan[0]?.length ?? 1;
     this.down = plan.length;
@@ -42,12 +43,18 @@ export class Walk {
     return c === FREE || (c !== undefined && DOORS.includes(c));
   }
 
+  /** Whether this building has this place of the drawing. */
+  has(line: number, column: number): boolean {
+    const { lines, columns } = this.fit;
+    const own = line >= OUTSIDE || lines.includes(Math.round(line));
+    return own && columns.includes(Math.round(column));
+  }
   /**
    * Where a spot of the drawing is in this building. Of floor that got wider it is the end closest to what they look
    * at. Past the last line it is out of the door under it.
    */
   spot(line: number, column: number, way: Way): Point {
-    const { lines, columns } = this.site.fit;
+    const { lines, columns } = this.fit;
     const copy = (list: readonly number[], n: number, side: -1 | 0 | 1) => {
       const own = Math.round(n);
       const [first, last] = [list.indexOf(own), list.lastIndexOf(own)];

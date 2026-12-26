@@ -8,7 +8,7 @@ import type { FloorPlan, Kit } from "./civic";
 import { HOSPITAL_PLANS } from "./hospitalplans";
 import type { Rect } from "./layout";
 import type { Exit } from "./mall";
-import { type Fit, fitFloors, fitted, type Patch, patchesOf, type Scale } from "./plan";
+import { type Fit, FREE, fitFloors, fitted, type Patch, patchesOf, type Scale } from "./plan";
 import { around, onHouse } from "./sides";
 import { STATION_PLANS } from "./stationplans";
 
@@ -25,12 +25,27 @@ export interface CivicPlan {
    * bigger by the same.
    */
   stretch?: Stretch;
+  /**
+   * For one that is drawn whole: which columns are left out on every floor when its building is too narrow for all of it.
+   * What is in there is gone, with who works there.
+   */
+  narrow?: readonly Strip[];
+  /**
+   * And which lines when it is not deep enough. That is not the same on every floor, but the stairs and the lift have to
+   * stay above each other.
+   */
+  shallow?: readonly (readonly Strip[])[];
   kit: Kit;
-  /** Every flight of stairs: a line of the drawing it lies on, and the floor it goes up from. */
-  stairs: readonly { line: number; from: number }[];
+  /**
+   * Every flight of stairs: a line of the drawing it lies on, and the floor it goes up from. `column`: where it begins, when
+   * the others on that line go somewhere else.
+   */
+  stairs: readonly { line: number; column?: number; from: number }[];
   /** The ground floor, those above it, and then what lies below it. */
   floors: readonly FloorPlan[];
 }
+/** The first and the last line or column of it. */
+type Strip = readonly [from: number, to: number];
 interface Stretch {
   /** The least and the most signs it can be wide and deep, without the porch. */
   wide: readonly [number, number];
@@ -47,8 +62,8 @@ export interface CivicSite extends Scale {
   y: number;
   /** Every floor as it is in this building, with the porch under it. A space is outside. */
   plans: readonly (readonly string[])[];
-  /** Which line and column of the drawing each of those was. */
-  fit: Fit;
+  /** For every floor which line and column of the drawing each of those was. */
+  fits: readonly Fit[];
   /** For every floor what lies between its walls but is outside, such as the ground beside the porch. */
   outside: readonly (readonly Rect[])[];
 }
@@ -62,7 +77,7 @@ const PORCH = { x0: 0.36, x1: 0.64, deep: 0.1 } as const;
  */
 const [LEAST, BIGGER, MOST] = [0.94, 1.1, 1.13];
 /** The same for one that is drawn whole. */
-const WHOLE = [0.8, 1.17] as const;
+const WHOLE = [0.78, 1.18] as const;
 /** Every sign you can walk through. */
 export const DOORS = "DBQedJ";
 /** How much the ground may climb under it, in metres. */
@@ -119,22 +134,54 @@ function find(city: City, house: House, plans: readonly CivicPlan[]): CivicSite 
 
 function whole(house: House, plan: CivicPlan, free: IsFree): CivicSite | null {
   const { width: wide, depth: deep } = house;
-  const drawn = plan.floors.map((f) => f.plan);
-  const [down, across] = [drawn[0]?.length ?? 1, drawn[0]?.[0]?.length ?? 1];
-  const [a, b] = [wide / across, deep / down];
-  const [least, most] = WHOLE;
-  if (Math.min(a, b) < least || Math.max(a, b) > most) return null;
+  const floors = plan.floors.map((f) => f.plan);
+  const [down, across] = [floors[0]?.length ?? 1, floors[0]?.[0]?.length ?? 1];
+  const left = (count: number, strips: readonly Strip[] = []) =>
+    [...Array(count).keys()].filter((k) => !strips.some(([from, to]) => k >= from && k <= to));
+  /** Of these the one with signs closest to a metre, when so many of them have to fit in there. */
+  const best = (metres: number, ways: number[][]): number[] | undefined => {
+    const off = (own: readonly number[]) => Math.abs(Math.log(metres / own.length));
+    const [least, most] = WHOLE;
+    const good = ways.filter((w) => metres / w.length >= least && metres / w.length <= most);
+    return good.sort((v, w) => off(v) - off(w))[0];
+  };
+  const columns = best(wide, [left(across), left(across, plan.narrow)]);
+  const [every, some] = [left(down), left(down, plan.shallow?.[0])];
+  const lines = best(deep, [every, some]);
+  if (!columns || !lines) return null;
+  const fits = floors.map((_, n): Fit => {
+    return { lines: lines === some ? left(down, plan.shallow?.[n]) : every, columns };
+  });
+  const drawn = floors.map((f, n) => mended(fitted(f, fits[n] as Fit), fits[n] as Fit));
   // Its building is not the same on both sides, so it never turns round.
   const scale = { wide, deep, mirror: false };
   const [x, y] = onHouse(house, -wide / 2, -deep / 2);
   return {
     ...{ id: plan.id, what: plan.what, x, y, ...scale },
     plans: drawn.map((f) => closed(f, scale, free)),
-    fit: { lines: [...Array(down).keys()], columns: [...Array(across).keys()] },
+    fits,
     outside: drawn.map((f) =>
       patchesOf(f, scale, " ").map(({ a0, a1, b0, b1 }) => ({ a0, a1, b0, b1 })),
     ),
   };
+}
+/**
+ * The walls where lines were left out. A door in what is the outer wall now goes outside, and one that ends against
+ * something is no door any more.
+ */
+function mended(plan: readonly string[], { lines }: Fit): string[] {
+  const char = (line: number, column: number) => plan[line]?.[column] ?? " ";
+  return plan.map((text, l) => {
+    const own = lines[l] as number;
+    if (l === 0 && own !== 0) return text.replace(/[ed]/g, "B");
+    // Only beside a line that is gone.
+    const [before, after] = [lines[l - 1] ?? own - 1, lines[l + 1] ?? own + 1];
+    if (own - before === 1 && after - own === 1) return text;
+    return text.replace(/[ed]/g, (door, c: number) => {
+      const through = char(l - 1, c) === FREE && char(l + 1, c) === FREE;
+      return through || (char(l, c - 1) === FREE && char(l, c + 1) === FREE) ? door : "#";
+    });
+  });
 }
 
 function stretched(house: House, plan: CivicPlan, most: Stretch, free: IsFree): CivicSite | null {
@@ -170,8 +217,9 @@ function stretched(house: House, plan: CivicPlan, most: Stretch, free: IsFree): 
     [beside(0, wide)],
   ];
   return {
-    ...{ id: plan.id, what: plan.what, x, y, ...scale, fit },
+    ...{ id: plan.id, what: plan.what, x, y, ...scale },
     plans: all.map((f) => closed(f, scale, free)),
+    fits: all.map(() => fit),
     outside: all.map((_, n) => (n === 0 ? ground : above)),
   };
 }

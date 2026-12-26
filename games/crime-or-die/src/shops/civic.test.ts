@@ -3,7 +3,15 @@
  * work.
  */
 import { describe, expect, it, vi } from "vitest";
-import { type City, DESIGNS, defaults, finderOf, type House, makeCity } from "../map/index";
+import {
+  type City,
+  DESIGNS,
+  defaults,
+  finderOf,
+  type House,
+  makeCity,
+  PRESETS,
+} from "../map/index";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { type CivicPlan, civicPlanOf, civicSiteOf, DOORS, levelsIn } from "./civicsite";
 import { LIES } from "./duty";
@@ -19,12 +27,15 @@ import { onMapOf } from "./units";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-// Together these have a building for every plan. The hospital in the park is 76 metres wide in most, and 64 in one.
-const others = ["station-1", "station-2", "station-3", "d"].map((seed) => ({
+// Together these have a building for every plan. The hospital in the park is 76 metres wide in most, and 64 in one. The tower
+// is narrow in the second, shallow in the sixth and both in the last.
+const others = ["station-1", "station-2", "station-3", "d", "ward-14"].map((seed) => ({
   ...defaults(),
   seed,
 }));
-const cities = [defaults(), ...others].map((s) => makeCity(s));
+const river = PRESETS.find((p) => p.name === "Smoke and river");
+const small = { ...defaults(), ...river?.settings, seed: "ward-Smoke and river-3" };
+const cities = [defaults(), ...others, small].map((s) => makeCity(s));
 const PLANS = [...STATION_PLANS, ...HOSPITAL_PLANS];
 const IDS = PLANS.map((p) => p.id);
 const DRAWN = new Set(PLANS.map((p) => p.design));
@@ -97,6 +108,13 @@ const near = (seen: Set<string>, p: Point, reach = 2): boolean => {
   return false;
 };
 
+/** In which columns a flight of stairs of eight signs begins on this line. */
+const flightsAt = (plan: readonly string[], line: number): number[] =>
+  [...(plan[line] ?? "")].flatMap((_, c) => {
+    const first = plan[line - 1]?.[c] !== "z" && plan[line]?.[c - 1] !== "z";
+    return first && plan[line]?.slice(c, c + 8) === "zzzzzzzz" ? [c] : [];
+  });
+
 describe("the drawings", () => {
   it("are whole, and every floor has the same size", () => {
     for (const p of PLANS) {
@@ -128,12 +146,15 @@ describe("the drawings", () => {
           const plans = drawn.map((f) => fitted(f, fit));
           // Every flight of stairs lies on both floors at the same spot, and the front door in the middle.
           const levels = levelsIn(p);
-          for (const { line, from } of p.stairs) {
+          for (const { line, column, from } of p.stairs) {
             const row = fit.lines.indexOf(line);
-            const [low, high] = [from, from + 1].map((l) => plans[levels.indexOf(l)]?.[row] ?? "");
-            expect(low, `${p.id}: stairs on line ${line}`).toContain("zzzzzzzz");
-            expect(high?.indexOf("z")).toBe(low?.indexOf("z"));
-            expect(high?.lastIndexOf("z")).toBe(low?.lastIndexOf("z"));
+            const [low, high] = [from, from + 1].map((l) =>
+              flightsAt(plans[levels.indexOf(l)] ?? [], row).filter(
+                (c) => fit.columns[c] === (column ?? fit.columns[c]),
+              ),
+            );
+            expect(low?.length, `${p.id}: stairs on line ${line}`).toBeGreaterThan(0);
+            expect(high).toEqual(low);
           }
           const front = plans[0]?.find((text) => text.includes("D")) ?? "";
           const door = (front.indexOf("D") + front.lastIndexOf("D") + 1) / 2;
@@ -178,6 +199,15 @@ describe("police stations and hospitals", () => {
       expect(room, `${house.width} x ${house.depth}`).toBeLessThan(1.1);
     }
     expect(new Set(open.map((o) => o.site.id)).size).toBe(PLANS.length);
+    // The tower in all its sizes, with the stairs and the lift at the same place on every floor.
+    const towers = open.filter((o) => o.site.id === "tower");
+    const signs = towers.map((o) => `${o.site.plans[0]?.[0]?.length} x ${o.site.plans[0]?.length}`);
+    expect([...new Set(signs)].sort()).toEqual(["76 x 40", "76 x 58", "96 x 40", "96 x 58"]);
+    for (const { site } of towers) {
+      const lifts = site.plans.map((p) => p.findIndex((text) => text.includes("L")));
+      expect(new Set(lifts).size).toBe(1);
+      expect(new Set(site.plans.map((p) => p.length)).size).toBe(1);
+    }
     for (const { house, site } of open) {
       const { stretch } = civicPlanOf(site);
       if (!stretch) continue;
@@ -250,15 +280,17 @@ describe("the beds of a hospital", () => {
       const inside = new Inside(unit, room);
       // Whoever makes the bed may stand there. That is no furniture.
       inside.people.length = 0;
-      for (const { a, b, outs } of beds) {
+      for (const { a, b, da, db, outs } of beds) {
         for (const out of outs) {
           // Beside it or at its foot, on free floor.
           expect(Math.hypot(out.a - a, out.b - b)).toBeLessThan(2.2);
           const pushed = inside.push(out, 0.3);
           expect(Math.hypot(pushed.a - out.a, pushed.b - out.b), `${a}, ${b}`).toBeLessThan(0.25);
         }
-        // On both sides.
-        expect(outs.some((o) => o.a > a + 0.5) && outs.some((o) => o.a < a - 0.5)).toBe(true);
+        // On both of its long sides.
+        const aside = outs.map((o) => (o.b - b) * da - (o.a - a) * db);
+        expect(Math.max(...aside), `${a}, ${b}`).toBeGreaterThan(0.5);
+        expect(Math.min(...aside), `${a}, ${b}`).toBeLessThan(-0.5);
         const taken = (room.halls?.crew ?? []).some((c) =>
           c.round.stops.some((s) => LIES.has(s.pose) && Math.hypot(s.a - a, s.b - b) < 1),
         );
@@ -357,7 +389,8 @@ describe("who works there", () => {
     });
     run(3);
     expect(inside.people.filter((p) => p.down > 0).length).toBeGreaterThan(12);
-    run(65);
+    // Whoever ran away is back too, from the other end of the biggest building.
+    run(90);
     for (const [n, p] of inside.people.entries()) {
       const { duty } = p;
       if (!duty) continue;

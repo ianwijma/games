@@ -94,6 +94,13 @@ const SIGNS: Record<string, Sign> = {
   "+": { thing: "piano", look: "v" },
   "@": { thing: "skeleton", look: "v" },
   $: { thing: "safe" },
+  // And in the tower.
+  "^": { thing: "saint", look: "v" },
+  "?": { thing: "finds", along: true },
+  "&": { thing: "barberchair", look: "v" },
+  "<": { thing: "treadmill", look: "v" },
+  ">": { thing: "walkbars", along: true },
+  "|": { thing: "eyechart", slim: 0.5 },
 };
 
 export const HOSPITAL: Kit = {
@@ -104,6 +111,14 @@ export const HOSPITAL: Kit = {
     Morgue: { M: { thing: "morguewall" } },
     Laboratory: { K: { thing: "labbench", every: 3 } },
     Café: { E: { thing: "fridge", look: "v" } },
+    Goods: { M: { thing: "pallet" } },
+    Canteen: { F: { thing: "traybar", every: 3 } },
+    Records: { S: { thing: "cabinets", look: "v", every: 2, along: false } },
+    MRI: { H: { thing: "magnet" } },
+    "Blood bank": { E: { look: "v", every: 2 } },
+    "Operating room 3": { O: { thing: "partytable" } },
+    "Operating room 4": { O: { thing: "oprobot" } },
+    "The suite": { b: { thing: "goldbed", look: "v" } },
   },
   racks: {},
 };
