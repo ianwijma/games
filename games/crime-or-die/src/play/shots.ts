@@ -117,6 +117,8 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   { x, y, dir }: Muzzle,
   reach: number,
   friends: readonly F[],
+  /** Who came in from the street. */
+  others: readonly Walker[] = [],
 ): Stop<F> {
   const { unit, people } = inside;
   const from = inside.toRoom(x, y);
@@ -148,6 +150,11 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   for (const friend of friends) {
     const { a, b } = inside.toRoom(friend.x, friend.y);
     meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { friend });
+  }
+  for (const walker of others) {
+    if (walker.state === "fly" || walker.state === "lie") continue;
+    const { a, b } = inside.toRoom(walker.x, walker.y);
+    meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { walker });
   }
   const under = low.filter((l) => l.far < best.far).sort((p, q) => q.far - p.far);
   return under.length > 0 ? { ...best, grazed: under.map((l) => l.piece) } : best;

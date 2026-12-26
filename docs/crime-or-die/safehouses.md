@@ -56,7 +56,7 @@ way in every one. The look follows from the part of town, and no two in a city a
 - **You begin in there** (row 418), every morning and in Free roam too. By day the door is open.
 - **You can shoot in there** (row 419), with everything you have. Nothing breaks or burns, and nobody gets hurt (proposed,
   question 156).
-- **The police wait outside** (row 420). You keep your heat.
+- **The police wait outside** (row 420). You keep your heat until you were [hidden](police.md#losing-them) long enough.
 - **The street above** goes on over your head: you see nothing of it (feedback 236).
 
 ## Upgrades

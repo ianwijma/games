@@ -1,0 +1,143 @@
+/**
+ * The floor of a shop for officers who come in after somebody (feedback 257 and 259): what they can see from where they stand,
+ * the way from one spot to the next, and where they look. A shop lies on the map where its building is, so who walks in there
+ * is somebody on the street with other walls round them. What they do in there is in `patrol.ts`. No screen.
+ */
+import type { Point, Rect, Room } from "../shops/layout";
+import type { Exit } from "../shops/mall";
+import { type Piece, shutIn } from "../shops/pieces";
+import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Indoors } from "../traffic/people";
+import type { Stands } from "./nearby";
+import { boxAhead } from "./shots";
+
+export interface Spot {
+  x: number;
+  y: number;
+}
+/** Metres: what is lower than this they see over, such as a counter. */
+const TALL = 1.15;
+/** Metres before the door and behind it, for who goes through. */
+const [BEFORE, BEHIND] = [1.1, 1];
+/** How likely an officer looks in the room behind the shop, every time they look somewhere. */
+const BACK = 0.06;
+/** Metres to each side that somebody needs, and between two looks at whether there is room. */
+const [HALF, LOOK] = [0.32, 0.25];
+
+export class Floor implements Indoors {
+  constructor(
+    readonly unit: Unit,
+    /** The number of it: see `Company.id`. */
+    readonly id: number,
+    private readonly stands: Stands,
+  ) {}
+  private get room(): Room {
+    return this.stands.roomIn(this.unit).room;
+  }
+  private get pieces(): readonly Piece[] {
+    return this.stands.roomIn(this.unit).pieces;
+  }
+
+  /** What stands there now, and nobody walks through. */
+  private there(p: Piece): boolean {
+    return !this.stands.taken.has(p.key) && !p.rope;
+  }
+  /** Whether nothing as tall as they are stands between two spots. A window hides nobody. */
+  clear(from: Spot, to: Spot): boolean {
+    const [p, q] = [inUnit(this.unit, from.x, from.y), inUnit(this.unit, to.x, to.y)];
+    const blocks = (o: Piece) => o.high >= TALL && !o.pane && this.there(o);
+    return this.open(p, q, [...this.pieces.filter(blocks), ...shutIn(this.room)]);
+  }
+  private open(p: Point, q: Point, things: readonly Rect[]): boolean {
+    const far = Math.hypot(q.a - p.a, q.b - p.b);
+    if (far < 0.05) return true;
+    const [c, s] = [(q.a - p.a) / far, (q.b - p.b) / far];
+    return things.every(({ a0, a1, b0, b1 }) => {
+      const still = { vx: 0, vy: 0, spin: 0, mass: 0 };
+      const box = { x: (a0 + a1) / 2, y: (b0 + b1) / 2, dir: 0, long: a1 - a0, wide: b1 - b0 };
+      const at = boxAhead({ ...box, ...still }, p.a, p.b, c, s);
+      return at === null || at > far;
+    });
+  }
+
+  /** The door closest to a spot: where they stand before it, and where they are when they went through. */
+  door(at: Spot): { out: Spot; in: Spot } {
+    const { room, unit } = this;
+    const own: Exit = { a: room.door, b: 0, da: 0, db: -1, half: room.half };
+    const exits = room.halls?.exits ?? [];
+    const { a, b } = inUnit(unit, at.x, at.y);
+    const far = (e: Exit) => Math.hypot(e.a - a, e.b - b);
+    const [best = own] = [...exits].sort((e, f) => far(e) - far(f));
+    const spot = (much: number): Spot => {
+      const [x, y] = onMapOf(unit, best.a + best.da * much, best.b + best.db * much);
+      return { x, y };
+    };
+    return { out: spot(BEFORE), in: spot(-BEHIND) };
+  }
+
+  /** Whether somebody can walk straight on from one spot to another. */
+  private walks(p: Point, q: Point): boolean {
+    const { grid } = this.room;
+    const far = Math.hypot(q.a - p.a, q.b - p.b);
+    const steps = Math.ceil(far / LOOK);
+    for (let k = 0; k <= steps; k++) {
+      const t = steps === 0 ? 0 : k / steps;
+      const [a, b] = [p.a + (q.a - p.a) * t, p.b + (q.b - p.b) * t];
+      for (const [da, db] of [
+        [HALF, HALF],
+        [-HALF, HALF],
+        [HALF, -HALF],
+        [-HALF, -HALF],
+      ] as const) {
+        if (!grid.isOpen(a + da, b + db)) return false;
+      }
+    }
+    return true;
+  }
+  passes(from: Spot, to: Spot): boolean {
+    const { unit } = this;
+    return this.walks(inUnit(unit, from.x, from.y), inUnit(unit, to.x, to.y));
+  }
+  /** Whether this spot is in there. */
+  holds({ x, y }: Spot): boolean {
+    const { a, b } = inUnit(this.unit, x, y);
+    const { wide, deep } = this.room;
+    return a > 0 && a < wide && b > 0 && b < deep;
+  }
+  /** The way to a spot, or as close to it as they can get. Empty: there is none. */
+  way(from: Spot, to: Spot): Spot[] {
+    const { unit, room } = this;
+    const [p, q] = [inUnit(unit, from.x, from.y), inUnit(unit, to.x, to.y)];
+    const line = room.grid.path(p, q);
+    if (!line) return [];
+    // From every spot straight on to the furthest one they can walk to, and not along the squares.
+    const out: Point[] = [];
+    let at = p;
+    for (let k = 0; k < line.length; ) {
+      let next = line.length - 1;
+      while (next > k && !this.walks(at, line[next] as Point)) next--;
+      at = line[next] as Point;
+      out.push(at);
+      k = next + 1;
+    }
+    return out.map(({ a, b }) => {
+      const [x, y] = onMapOf(unit, a, b);
+      return { x, y };
+    });
+  }
+  /**
+   * Somewhere to look for somebody. `dice`: from 0 to 1. Mostly between the shelves, and hardly ever in the room behind the
+   * shop: that is a good place to hide.
+   */
+  corner(dice: number): Spot {
+    const { room, unit } = this;
+    const { spots, tills, split, deep, wide } = room;
+    const back = split < deep - 1.5 && dice < BACK;
+    const all: Point[] = [...spots, ...tills.map((t) => t.pay)];
+    const some = all[Math.floor(((dice - BACK) / (1 - BACK)) * all.length)];
+    const middle = { a: wide / 2, b: (back ? split + deep : Math.min(split, deep)) / 2 };
+    const { a, b } = (back ? null : some) ?? middle;
+    const [x, y] = onMapOf(unit, a, b);
+    return { x, y };
+  }
+}
