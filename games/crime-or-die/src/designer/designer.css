@@ -980,6 +980,38 @@ body:has(.cod-play) * {
   height: 32px;
   padding: 0 5px;
 }
+/* Whether they see you. Out of sight it fills up from the left, and then they give up. */
+.cod-play .cod-sight {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  height: 26px;
+  margin: 0;
+  border: 2px solid #ff8a7c;
+  border-radius: 9px;
+  color: #fff;
+  background: #a3231d;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cod-play .cod-sight[data-hidden] {
+  border-color: #9fc0ff;
+  background: linear-gradient(90deg, #3f6fd1 calc(var(--hides) * 100%), rgb(26 34 66 / 0.94) 0);
+}
+.cod-sight svg {
+  width: 20px;
+  height: 20px;
+  fill: #fff;
+}
+.cod-sight-shut {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
 /* What the police know of you. The rim runs empty while they forget. */
 .cod-designer .cod-play .cod-knows {
   position: relative;
@@ -1021,6 +1053,10 @@ body:has(.cod-play) * {
   background: rgb(18 26 54 / 0.96);
   font-size: 14px;
   line-height: 1.3;
+}
+/* Not over the line that says whether they see you. */
+.cod-play .cod-heat[data-heat] .cod-knows-says {
+  top: calc(100% + 37px);
 }
 .cod-play .cod-knows-says strong {
   font-size: 15px;

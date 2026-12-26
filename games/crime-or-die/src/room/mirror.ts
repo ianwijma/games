@@ -834,7 +834,7 @@ export class Mirror extends Town {
     if (e.k === "holdup" && e.by !== myself) this.me?.seesHoldup(e.shop, e.stall);
     if (e.k === "gain" && e.to === myself) this.me?.gains(e, e.x, e.y);
     if (e.k === "ram" && e.to === myself) this.felt(e);
-    if (e.k === "shot") this.me?.glimpse(e, e.arm);
+    if (e.k === "shot") this.me?.glimpse(e, e.arm, e.shop);
     if (e.k === "boom" && this.me?.shop === e.shop) {
       const { x, y, h, size = BOOM } = e;
       this.shells.over(x, y, 5);

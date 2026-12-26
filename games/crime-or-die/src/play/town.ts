@@ -81,6 +81,7 @@ import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
+import type { Floor } from "./floor";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
@@ -212,6 +213,8 @@ export interface Guest {
   readonly shop: number;
   /** Who is around them there. Only the page of who plays there knows that. */
   readonly company?: Company | null;
+  /** The shop they are in, when this one came in there from the street. Also only on their page. */
+  shares?(w: Walker): Company | null;
   /** Breaks the shop windows round a spot. Only a page knows where those are. */
   cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
   /** How much their picture shakes. */
@@ -236,8 +239,8 @@ export interface Guest {
   readonly flashy?: boolean;
   /** Somebody they hurt hits back. */
   mugged(much: number, vx: number, vy: number): void;
-  /** Somebody who does not play shoots: only to look at. */
-  glimpse(from: Muzzle, arm: number): void;
+  /** Somebody who does not play shoots: only to look at. `shop`: in there, or 0 for the street. */
+  glimpse(from: Muzzle, arm: number, shop?: number): void;
   /** Their own rocket goes off in the shop they are in. Only their page knows who stands there. */
   quake(x: number, y: number, reach: number): void;
   /** Their own car hits something, so hard in metres per second. */
@@ -479,7 +482,15 @@ export class Town {
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.supplies = new Supplies(this);
-    flow.people.glide = (w, dt) => glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
+    flow.people.glide = (w, dt) => {
+      const { indoors } = w;
+      if (!indoors) return glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
+      // In a shop they slide until something is in the way.
+      const to = { x: w.x + w.vx * dt, y: w.y + w.vy * dt };
+      if (indoors.passes(w, to)) Object.assign(w, to);
+      else Object.assign(w, { vx: 0, vy: 0 });
+      return 0;
+    };
     flow.people.deckAt = (x, y, h) => (this.ships.under(x, y, h) ? SHIP.deck : null);
     flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
@@ -1701,9 +1712,15 @@ export class Town {
   }
   /**
    * One of the police shoots at somebody who plays, or at the car they sit in. `aims`: how likely it hits who stands still
-   * close by. `own`: the car it comes out of.
+   * close by. `own`: the car it comes out of. `floor`: the shop both of them are in.
    */
-  shootsAt(from: Omit<Muzzle, "dir">, at: Guest, aims: number, own: Loose | null) {
+  shootsAt(
+    from: Omit<Muzzle, "dir">,
+    at: Guest,
+    aims: number,
+    own: Loose | null,
+    floor: Floor | null = null,
+  ) {
     const { x, y, h } = from;
     const { hero, near } = at;
     const car = carOf(hero);
@@ -1716,9 +1733,13 @@ export class Town {
     const off = a < chance ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(wide, Math.max(2, far));
     const dir = Math.atan2(goal.y - y, goal.x - x) + off;
     const [c, s] = [Math.cos(dir), Math.sin(dir)];
-    this.crack({ x, y, h, dir }, numberOfArm("pistol"));
-    this.bang(x, y);
+    this.crack({ x, y, h, dir }, numberOfArm("pistol"), floor?.id);
+    if (!floor) this.bang(x, y);
     if (off !== 0) return;
+    if (floor) {
+      if (floor.clear(from, hero)) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push);
+      return;
+    }
     const around = { near, flow: this.flow, loose: this.loose, town: this };
     const muzzle = { x: x + c * 0.6, y: y + s * 0.6, h, dir };
     const stop = trace(around, muzzle, far + 4, car ? [] : [hero], own);
@@ -1732,9 +1753,9 @@ export class Town {
     // Whoever just sits there gets it through the window.
     if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(GUN.hurts, 0, 0);
   }
-  /** Somebody who does not play shoots. Everybody has to see that. */
-  protected crack(from: Muzzle, arm: number) {
-    for (const g of this.guests) g.glimpse(from, arm);
+  /** Somebody who does not play shoots. Everybody has to see that. `shop`: in there, or 0 for the street. */
+  protected crack(from: Muzzle, arm: number, shop = 0) {
+    for (const g of this.guests) g.glimpse(from, arm, shop);
   }
   private thrown = 0;
   /** The clock is in it, or every game would begin with the same row of misses. */
@@ -2219,6 +2240,15 @@ export class Town {
       if (this.guests.includes(who)) this.harms(who, all, x, y);
     }
   }
+  /** Everybody of the police in this shop falls who is so close to a spot. */
+  throwsDown(x: number, y: number, shop: number, reach: number, by: Guest | null) {
+    for (const w of [...this.flow.people.walkers]) {
+      const [dx, dy] = [w.x - x, w.y - y];
+      const far = Math.hypot(dx, dy) || 1;
+      if (w.indoors?.id !== shop || far > reach) continue;
+      this.runDown(w, (dx / far) * 5, (dy / far) * 5, by, true);
+    }
+  }
   /**
    * An explosion takes what stands round it: in the shop it was in, or of the front of a shop when it was on the street. Then
    * that is open from now on, as if somebody drove into it.
@@ -2227,6 +2257,8 @@ export class Town {
     const { stands } = this;
     if (isHall(shop) || stands.isDen(shop) || (shop === 0 && Math.abs(h) > APART)) return;
     const own = shop === 0 ? null : stands.unitOf(shop, x, y);
+    // Officers who came in after somebody. The others in there are for the page of who did it.
+    if (shop !== 0) this.throwsDown(x, y, shop, reach + 1.5, by);
     this.spread.light(x, y, h, shop, reach + 1.2, 0.3, by);
     if (shop === 0) this.blowsOpen(x, y, reach * 0.65, by);
     let shown = 0;

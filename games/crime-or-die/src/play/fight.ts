@@ -378,11 +378,12 @@ export class Fight {
         const [x, y] = place.toMap(p.a, p.b);
         return [{ x, y, h: place.heightOf(p), person, ...more }];
       });
-    if (company) return within(company);
-    const out = flow.people.walkers.flatMap((walker): Somebody[] => {
+    const onFeet = (walker: Walker): Somebody[] => {
       const { state, x, y, low } = walker;
       return state === "fly" || state === "lie" ? [] : [{ x, y, h: low, walker }];
-    });
+    };
+    if (company) return [...within(company), ...this.me.raiders.flatMap(onFeet)];
+    const out = flow.people.walkers.flatMap(onFeet);
     return hole ? [...out, ...within(hole, { place: hole })] : out;
   }
   /** Something of theirs lands on somebody who does not play. */
@@ -408,7 +409,7 @@ export class Fight {
   /** The first thing on the way of a bullet, wherever they are. `car`: the one it comes out of. */
   private way(from: Muzzle, reach: number, mates: readonly Friend[], car: Loose | null): Stop {
     const { me } = this;
-    if (me.inside) return traceInside(me.inside, from, reach, mates);
+    if (me.inside) return traceInside(me.inside, from, reach, mates, me.raiders);
     const stop = me.hall?.trace(from, reach, mates) ?? trace(me, from, reach, mates, car);
     const { hole } = me;
     if (!hole || me.hall) return stop;

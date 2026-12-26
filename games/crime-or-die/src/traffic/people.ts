@@ -133,6 +133,12 @@ interface Ring {
   zebras: Zebra[];
 }
 
+/** The floor of a shop: see `play/floor.ts`. */
+export interface Indoors {
+  readonly id: number;
+  /** Whether nothing is in the way between two spots. */
+  passes(from: { x: number; y: number }, to: { x: number; y: number }): boolean;
+}
 export class Walker implements Mover {
   /** Where on the ring, or on the zebra. */
   s = 0;
@@ -184,6 +190,8 @@ export class Walker implements Mover {
   phoning = false;
   /** An officer at work: nothing makes them run off, and when they get up they go on. */
   duty = false;
+  /** The shop an officer went into: then the walls of that room count, and not those of the building. */
+  indoors: Indoors | null = null;
   /** The same for a guard of somebody else: not one of the police. */
   hired = false;
   /** Hangs about in an alley, or works somewhere. */

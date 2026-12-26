@@ -153,7 +153,12 @@ export class Dolls {
       if (!flies && !this.all.has(w)) continue;
       const { x, y, low: h, vx, vy, vz, dx, dy, hurt } = w;
       const down = flies || w.state === "lie";
-      this.follow(w, { x, y, h, vx, vy, vz, dx, dy, moves: flies, down, hurt });
+      // An officer who came into the shop of whoever plays here falls on that floor.
+      const inside = town.guests.reduce<Company | null>(
+        (own, g) => own ?? g.shares?.(w) ?? null,
+        null,
+      );
+      this.follow(w, { x, y, h, vx, vy, vz, dx, dy, moves: flies, down, hurt, inside });
     }
     for (const g of town.guests) {
       this.player(g);

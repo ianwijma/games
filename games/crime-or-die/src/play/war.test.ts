@@ -5,10 +5,10 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { aheadOf } from "../traffic/ways";
 import type { Strip } from "./blocks";
-import { chanceOf, FORCES, GUN, WAR } from "./law";
+import { chanceOf, FORCES, GUN, noLaw, WAR } from "./law";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import { crosses, type Loose } from "./town";
+import { crosses, type Guest, type Loose } from "./town";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });
@@ -111,8 +111,8 @@ describe("shots", () => {
     });
     // They do shoot, also when a few of them stand close together.
     expect(fired.mock.calls.length).toBeGreaterThan(10);
-    expect(fired.mock.calls.length).toBeLessThan(30);
-    expect(me.vitals.health).toBeGreaterThan(35);
+    expect(fired.mock.calls.length).toBeLessThan(70);
+    expect(me.vitals.health).toBeGreaterThan(25);
     expect(me.vitals.condition).toBe("up");
   });
 
@@ -162,18 +162,58 @@ describe("shots", () => {
     expect(car.damage).toBe(2 * GUN.car);
   });
 
-  test("only so many of them shoot at the same time", () => {
-    const { me, police, patrol } = start();
-    const all = [-8, -10, -12, -14].map((x) => {
-      const unit = patrol(x);
+  test("every one of them shoots, and the more there are the less each of them hits (feedback 255)", () => {
+    const { me, police, town, run, patrol } = start();
+    const all = [-5, -6, -7].map((x) => {
+      const unit = patrol(x, x + 6);
       unit.leaveCar();
       unit.chase(police.fileOf(me));
       return unit;
     });
-    const file = police.fileOf(me);
-    const able = all.flatMap((u) => u.onStreet).filter((w) => police.gunsOn(file, w));
-    expect(able.length).toBeGreaterThan(0);
-    expect(able.length).toBeLessThanOrEqual(FORCES.normal.guns);
+    const from = new Set<string>();
+    const aims: number[] = [];
+    vi.spyOn(town, "shootsAt").mockImplementation((at, _who, much) => {
+      from.add(`${at.x.toFixed(1)},${at.y.toFixed(1)}`);
+      aims.push(much);
+    });
+    police.accuse(me, WAR);
+    const stay = all.flatMap((u) => u.onStreet).map((w) => ({ w, x: w.x, y: w.y }));
+    run(5, {}, () => {
+      for (const { w, x, y } of stay) Object.assign(w, { x, y });
+    });
+    expect(stay).toHaveLength(6);
+    expect(from.size).toBe(6);
+    const most = Math.max(...aims);
+    expect(most).toBeLessThan(FORCES.normal.aims * 0.7);
+    // All together that is still more than two of them, but not three times as much.
+    expect(most * 6).toBeGreaterThan(FORCES.normal.aims * 2.2);
+    expect(most * 6).toBeLessThan(FORCES.normal.aims * 4);
+  });
+
+  test("they shoot at whoever is closest, also when they came for somebody else", () => {
+    const { me, police, town, run, patrol } = start();
+    const { x, y } = me.hero;
+    const other = {
+      ...{ away: false, shop: 0, near: me.near, law: noLaw(), police: undefined },
+      hero: { ...me.hero, x: x - 16, y },
+      focus: () => ({ x: x - 16, y }),
+      holds: () => false,
+      ...{ struck() {}, blasted() {}, quake() {}, mugged() {}, glimpse() {}, bumped() {} },
+      earned() {},
+    } as unknown as Guest;
+    town.guests.push(other);
+    const unit = patrol(-13);
+    unit.leaveCar();
+    unit.chase(police.fileOf(me));
+    const at = new Set<Guest>();
+    vi.spyOn(town, "shootsAt").mockImplementation((_from, who) => at.add(who) && undefined);
+    police.accuse(me, WAR);
+    run(1.5);
+    expect(at.has(other)).toBe(false);
+    police.accuse(other, WAR);
+    at.clear();
+    run(2.5);
+    expect(at.has(other)).toBe(true);
   });
 
   test("a hit costs the car, and not who sits in it", () => {

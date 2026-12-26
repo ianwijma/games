@@ -14,14 +14,17 @@ export interface Force {
   calls: number;
   /** Patrol cars that look around after a call. */
   sent: number;
-  /** Cars of theirs after one player at heat 1 to 5, and the most of all of them together. */
+  /** Cars of theirs after one player at heat 1 to 5, and the most of all of them together for every player they want. */
   cars: Levels;
   most: number;
   /** Seconds before the first one leaves. */
   wait: number;
   /** Metres from the middle to the side of the circle they search, at heat 1 to 5. */
   circle: Levels;
-  /** From heat 3 on: how often a shot hits somebody who stands still close by, and how many of them shoot at one player at once. */
+  /**
+   * From heat 3 on: how often a shot hits somebody who stands still close by, and for how many of them at once that counts.
+   * All of them shoot (feedback 255), but with more than this they stand in each other's way: see `crowdOf`.
+   */
   aims: number;
   guns: number;
   /** Seconds from one time that they drive into somebody to the next. */
@@ -32,21 +35,32 @@ export interface Force {
 }
 export const FORCES: Record<Exclude<Strength, "off">, Force> = {
   low: {
-    ...{ calls: 0.25, sent: 1, cars: [1, 2, 3, 3, 4], most: 4, wait: 6 },
+    ...{ calls: 0.25, sent: 1, cars: [1, 2, 4, 4, 5], most: 5, wait: 6 },
     circle: [90, 135, 180, 200, 220],
     ...{ aims: 0.2, guns: 1, rams: 9, closes: 1, strips: 50 },
   },
   normal: {
-    ...{ calls: 0.5, sent: 1, cars: [1, 3, 4, 4, 5], most: 6, wait: 3 },
+    ...{ calls: 0.5, sent: 1, cars: [1, 3, 5, 5, 6], most: 7, wait: 3 },
     circle: [120, 180, 240, 260, 280],
     ...{ aims: 0.3, guns: 2, rams: 6, closes: 1, strips: 32 },
   },
   high: {
-    ...{ calls: 0.75, sent: 2, cars: [2, 4, 5, 6, 7], most: 9, wait: 1.5 },
+    ...{ calls: 0.75, sent: 2, cars: [2, 4, 6, 7, 8], most: 10, wait: 1.5 },
     circle: [150, 225, 300, 320, 340],
     ...{ aims: 0.4, guns: 3, rams: 4, closes: 2, strips: 20 },
   },
 };
+/** The most of their cars at once, however many players they want: more do not fit in the streets around them. */
+export const TEAM = 14;
+/** Which part of the usual chance one of them has when so many shoot at the same player. Twice as many is not twice as bad. */
+export const crowdOf = (many: number, guns: number): number =>
+  many <= guns ? 1 : Math.sqrt(guns / many);
+/**
+ * Seconds that somebody has to stay out of sight before they give up, at heat 1 to 5 (feedback 259). And how many officers go
+ * into one shop after them.
+ */
+export const HIDES: Levels = [20, 30, 45, 60, 75];
+export const GO_IN: Levels = [2, 3, 4, 5, 6];
 /** As high as heat gets. */
 export const MOST_HEAT = 5;
 /** From here on they shoot, ram and close bridges, and no tram or station lets somebody in (rows 42, 57 and 98). */
@@ -148,6 +162,8 @@ export interface Sight {
 }
 export const FROM_CAR: Sight = { far: 55, wide: 1.05 };
 export const ON_FOOT: Sight = { far: 32, wide: 1.3 };
+/** In a shop, and from how close by somebody there notices who is behind them. */
+export const [IN_SHOP, BEHIND]: readonly [Sight, number] = [{ far: 28, wide: 1.4 }, 3];
 /** Metres within which they notice somebody on every side. That close they also know somebody who looks different now. */
 export const ALL_ROUND = 10;
 /** Metres from which they know a face again that they lost before. */
@@ -159,6 +175,8 @@ export interface Law {
   heat: number;
   /** One of the police sees them now. */
   seen: boolean;
+  /** How far they are with hiding, from 0 to 1. Then the police give up. */
+  hides: number;
   /** Where they are looked for, when nobody sees them. */
   circle: { x: number; y: number; r: number } | null;
   /** How far an officer has them, from 0 to 1. */
@@ -176,5 +194,5 @@ export interface Law {
 }
 export const noLaw = (): Law => {
   const none = { circle: null, grip: 0, caller: null, known: 0, looks: 0, cuffs: false };
-  return { heat: 0, seen: false, ...none };
+  return { heat: 0, seen: false, hides: 0, ...none };
 };

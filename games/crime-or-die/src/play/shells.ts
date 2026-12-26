@@ -253,8 +253,11 @@ export class Shells {
     const near = (o: { x: number; y: number }, more = 0) =>
       Math.hypot(o.x - p.x, o.y - p.y) < POOL + more;
     town.spread.light(p.x, p.y, p.h, p.shop, p.wide * 0.6, LIGHTS, p.by);
-    // The people in a shop burn on the page of who threw it: see `World`.
-    if (p.shop !== 0) return;
+    // The people in a shop burn on the page of who threw it: see `World`. But not who came in from the street.
+    if (p.shop !== 0) {
+      town.throwsDown(p.x, p.y, p.shop, POOL * 0.7, p.by);
+      return;
+    }
     for (const w of town.flow.people.walkers) {
       if (near(w) && Math.abs(w.low - p.h) < 1) town.torch(w, w.x - p.x, w.y - p.y, p.by);
     }

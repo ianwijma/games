@@ -118,9 +118,13 @@ export class Life {
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
   shop: Pick<Inside, "covers" | "open" | "unit"> | null = null;
-  /** A safehouse goes on below the street, so what drives and walks up there is not in it (feedback 236). */
-  private get sunk(): boolean {
-    return this.shop?.unit.mall?.den !== undefined;
+  /**
+   * A safehouse goes on below the street, so what drives and walks up there is not in it (feedback 236). And an officer in
+   * the hall of a mall is not on the floor above it.
+   */
+  private get apart(): boolean {
+    const { den, level = 0 } = this.shop?.unit.mall ?? {};
+    return den !== undefined || level !== 0;
   }
   /** The same for a car: with its nose in a shop that is open to the street, all of it belongs there. */
   layerOf(flow: Flow, c: { x: number; y: number; h: number; dir: number; long: number }): Solids {
@@ -136,7 +140,7 @@ export class Life {
   }
   /** Where something at this height belongs. */
   layer(flow: Flow | null, x: number, y: number, h: number): Solids {
-    if (this.below || (!this.sunk && this.shop?.covers(x, y))) return this.inner;
+    if (this.below || (!this.apart && this.shop?.covers(x, y))) return this.inner;
     // In a car park building only what is on the floor you see, or on its ramp.
     if (this.garage?.holds(x, y)) {
       const { low, high } = this.storey;
@@ -145,9 +149,9 @@ export class Life {
     if (h > -1.2) return this.solids;
     return flow?.decks.over(x, y) ? this.ghost : this.low;
   }
-  /** The same for what is in the room with them, also in a safehouse: shots, and a bag on the floor. */
+  /** The same for what is in the room with them, wherever that is: shots, and a bag on the floor. */
   roomAt(flow: Flow, x: number, y: number, h: number): Solids {
-    return this.sunk && this.shop?.covers(x, y) ? this.inner : this.layer(flow, x, y, h);
+    return this.apart && this.shop?.covers(x, y) ? this.inner : this.layer(flow, x, y, h);
   }
 
   /** Begins a new picture. */

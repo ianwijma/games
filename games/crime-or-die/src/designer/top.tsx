@@ -124,6 +124,30 @@ function Quota({ cash, day: { banked, quota } }: { cash: number; day: DayNow }) 
   );
 }
 
+const EYE =
+  "M12 5c5 0 8.800 3.600 10.500 7-1.700 3.400-5.500 7-10.500 7S3.200 15.400 1.500 12C3.200 8.600 7 5 12 5zm0 2.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400zm0 2.200a2 2 0 1 1 0 4 2 2 0 0 1 0-4z";
+/**
+ * Whether the police see them (feedback 258), below their lights. Out of sight it fills up while they stay there, and when it is
+ * full the police give up (feedback 259). It begins together with the circle on the map.
+ */
+function Sight({ law: { heat, circle, hides } }: { law: Pick<Law, "heat" | "circle" | "hides"> }) {
+  if (heat === 0) return null;
+  const hidden = circle !== null;
+  return (
+    <p
+      className="cod-sight"
+      data-hidden={hidden || undefined}
+      style={{ "--hides": hidden ? hides : 0 } as CSSProperties}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fillRule="evenodd" d={EYE} />
+        {hidden && <path className="cod-sight-shut" d="M3.500 21 20.500 3" />}
+      </svg>
+      <span role="status">{hidden ? "Hidden" : "They see you"}</span>
+    </p>
+  );
+}
+
 export function Top({
   world,
   squares,
@@ -156,7 +180,7 @@ export function Top({
   /** Null: they roam free. */
   day: DayNow | null;
   /** How many of the police lights are on, whether they see them, and for how long they still know this car and this face. */
-  law: Pick<Law, "heat" | "seen" | "known" | "looks">;
+  law: Pick<Law, "heat" | "seen" | "known" | "looks" | "circle" | "hides">;
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
@@ -208,10 +232,7 @@ export function Top({
           {drops && <kbd title="Drop your bag">G</kbd>}
           {loaded && (
             <svg className="cod-eye" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fillRule="evenodd"
-                d="M12 5c5 0 8.800 3.600 10.500 7-1.700 3.400-5.500 7-10.500 7S3.200 15.400 1.500 12C3.200 8.600 7 5 12 5zm0 2.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400zm0 2.200a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"
-              />
+              <path fillRule="evenodd" d={EYE} />
             </svg>
           )}
           {day && <Quota cash={cash} day={day} />}
@@ -281,11 +302,7 @@ export function Top({
           <div
             className="cod-lights"
             role="img"
-            aria-label={
-              heat > 0
-                ? `Heat ${heat} of 5. ${seen ? "They see you" : "They look for you"}`
-                : "No police after you"
-            }
+            aria-label={heat > 0 ? `Heat ${heat} of 5` : "No police after you"}
           >
             {LIGHTS.map((n) => (
               <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
@@ -296,6 +313,7 @@ export function Top({
             ))}
           </div>
         </div>
+        <Sight law={law} />
         {going && (
           <button
             type="button"
