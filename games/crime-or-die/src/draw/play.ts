@@ -190,6 +190,7 @@ function vehicle(
     steer: c.steer,
     damage: c.damage,
     arm: c.arm,
+    load: c.load,
     ...{ rider, pillion },
   };
   if (c.trailer) {

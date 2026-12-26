@@ -57,11 +57,12 @@ import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import type { End, Past } from "./lives";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
-import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
+import { boxOfKerb, type Kerb, type Panel, type ParkedLook, pushOut } from "./nearby";
 import { HELMET, type Safety, safetyOf } from "./safety";
 import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Muzzle } from "./shots";
+import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
 import {
   BODY,
@@ -1342,6 +1343,7 @@ export class World extends Indoors implements Guest {
     if (this.leave() || this.pickUp()) return true;
     // Down again goes with another key.
     if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
+    if (this.loadsUp()) return true;
     if (this.reads() || this.talks()) return true;
     const line = this.boards();
     line?.act();
@@ -1450,12 +1452,18 @@ export class World extends Indoors implements Guest {
   // --- Who buys what they stole ---
 
   /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
-  sale(): { pad: Pad; price: number | null; label: string } | null {
+  sale(): { pad: Pad; price: number | null; label: string; load?: true } | null {
     const { car } = this.hero;
     // A boat has no brakes, so it never lies quite still.
     if (!car || speedOf(car) > (isBoat(car) ? 2.5 : 1)) return null;
     const pad = this.dealers.at(car);
     if (!pad || this.dealers.on(pad)) return null;
+    // First what is on it, and then they can still sell the truck.
+    const load = this.dealers.loadOf(pad, car);
+    if (load !== null) {
+      const label = `Sell the ${car.load} on it for $${load.toLocaleString("en")}`;
+      return { pad, price: load, label, load: true };
+    }
     const offer = this.dealers.offer(pad, car);
     if ("no" in offer) return { pad, price: null, label: offer.no };
     const verb = pad.what === "press" ? "Crush it" : pad.what === "export" ? "Ship it" : "Sell it";
@@ -1465,6 +1473,13 @@ export class World extends Indoors implements Guest {
     const { hero } = this;
     const { car } = hero;
     const sale = this.sale();
+    if (car && sale?.load) {
+      const paid = this.town.unloads(car, sale.pad);
+      if (paid === null) return false;
+      this.earned(paid);
+      this.town.flash("money", hero.x, hero.y, 2);
+      return true;
+    }
     if (!car || !sale || sale.price === null || !this.getOut()) return false;
     const price = this.town.sell(car, sale.pad);
     if (price === null) return false;
@@ -1473,6 +1488,35 @@ export class World extends Indoors implements Guest {
     this.earned(price);
     this.town.flash("money", hero.x, hero.y, 2);
     return true;
+  }
+
+  // --- Supplies out of a yard: see `stock.ts` ---
+
+  /** What they can put on a truck that stands close by. Null: there is nothing here, or no truck with room. */
+  stockHere(): { k: Kerb; car: Loose; label: string } | null {
+    const { hero, town } = this;
+    if (carOf(hero) || this.away || hero.down > 0 || hero.z > 0 || hero.swims) return null;
+    const { city } = this.flow;
+    let [best, least] = [null as { k: Kerb; name: string } | null, AT_HAND as number];
+    for (const k of this.near.kerbs) {
+      const far = Math.hypot(k.x - hero.x, k.y - hero.y);
+      if (far >= least || !k.key.startsWith("spot:") || Math.abs(k.h - hero.h) > 1) continue;
+      const name = town.stands.taken.has(k.key) ? null : stockOf(city, k.key);
+      if (name) [best, least] = [{ k, name }, far];
+    }
+    if (!best) return null;
+    const { k, name } = best;
+    const away = (c: Loose) => Math.hypot(c.x - k.x, c.y - k.y);
+    const [car] = this.loose
+      .filter((c) => hasRoom(c) && speedOf(c) < 1 && away(c) < TRUCK_NEAR && !town.isHeld(c))
+      .sort((a, b) => away(a) - away(b));
+    if (!car) return null;
+    const { load = 0, vehicle } = car;
+    return { k, car, label: `Load the ${name}: ${load + 1} of ${bedOf(vehicle)}` };
+  }
+  loadsUp(): boolean {
+    const here = this.stockHere();
+    return here !== null && this.town.loadsUp(this, here.k, here.car);
   }
 
   // --- Every step ---

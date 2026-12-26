@@ -119,6 +119,7 @@ import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
 import { glide } from "./solid";
 import { Spread } from "./spread";
+import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
 import { type Trains, takesAlong } from "./tracks";
@@ -167,6 +168,8 @@ export interface Loose extends Car {
   heft: Heft | null;
   /** Its nitro burns now. */
   burst?: boolean;
+  /** Supplies that somebody stole and put on it: how many. See `stock.ts`. */
+  load?: number;
 }
 /** A trailer that nobody pulls. */
 export interface Dropped extends Trailer {
@@ -2669,6 +2672,23 @@ export class Town {
     this.putOut(car);
     this.dealers.start(pad, car);
     return offer.price;
+  }
+  /** They put this thing out of a yard on that truck (L7). False: it does not go. */
+  loadsUp(by: Guest, k: Kerb, car: Loose): boolean {
+    const near = Math.hypot(car.x - k.x, car.y - k.y) < TRUCK_NEAR * 1.3;
+    if (!near || !hasRoom(car) || this.stands.taken.has(k.key)) return false;
+    if (!stockOf(this.flow.city, k.key)) return false;
+    this.stands.take(k.key, k.x, k.y);
+    car.load = (car.load ?? 0) + 1;
+    // Nobody calls the police for a pallet. But they mind when they see it.
+    this.police.crime(by, "theft", k.x, k.y);
+    return true;
+  }
+  /** What is on it is sold, and they keep the truck. Gives back what that pays, or null. */
+  unloads(car: Loose, pad: Pad): number | null {
+    const price = this.dealers.loadOf(pad, car);
+    if (price !== null) car.load = 0;
+    return price;
   }
   protected trade() {
     for (const { car, pad } of this.dealers.step(STEP)) {

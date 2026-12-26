@@ -10,6 +10,7 @@ import type { Machine, Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
 import { type Dock, ON_WATER } from "./docks";
 import { placeOf } from "./garage";
+import { EACH } from "./stock";
 import { raised } from "./upgrades";
 import { NOTHING_WANTED, paysFor, sellsOne, type Wanted, wishFor } from "./wanted";
 import type { Loose } from "./world";
@@ -234,6 +235,12 @@ export class Dealers {
     const load = (car.trailer ? 1.5 : 1) * (chop || pad.what === "dock" ? NEARBY : 1);
     const whole = (WORTH[vehicle.worth] * (heavy ? 1.3 : 1) * load * (100 - damage)) / 100;
     return { price: this.less(vehicle, whole) };
+  }
+  /** What they pay for the supplies on it, without the truck itself (L7). Null: there is nothing on it, or they do not want that. */
+  loadOf({ what }: Pad, { load = 0 }: Loose): number | null {
+    if (load === 0 || (what !== "loads" && what !== "chop")) return null;
+    const price = load * EACH * (what === "chop" ? NEARBY : 1);
+    return Math.round(raised(price, this.better) / 10) * 10;
   }
   /** What all of them pay for a car that somebody wants today. Null: nobody asks for this one. */
   wish({ vehicle, damage, from }: Loose): number | null {

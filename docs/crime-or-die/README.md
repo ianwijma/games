@@ -96,6 +96,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Playing in an arcade](arcade.md) (L6), part 1: a claw machine and a coin pusher, with prizes such as a bear with one eye, a pistol, or grenades.             |
 | Built                      | From the list for later: [drinks](weapons.md) that make you sway (L2), and [stricter police downtown](police.md#downtown-question-235) (L4).                  |
 | Built                      | From the list for later: [hotel rooms](burglary.md) with a lock to pick (L9), and [supplying a coffee shop](day.md#the-hit-list) that sells no coffee (L1).   |
+| Built                      | From the list for later: [supplies](day.md#supplies-and-machines) from building sites, onto your own truck and sold (L7).                                     |
 | Next                       | The railway, part 4: a tunnel below the platforms, shops in the main hall, and goods trains that drive.                                                       |
 
 ## Player journey

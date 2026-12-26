@@ -66,6 +66,11 @@ export function actionsOf(world: World): Action[] {
         : { label: `Put it in the ${world.job?.into ?? "car"}`, short: "Load" };
     all.push({ place: "pick up", sign: "sack", ...says, key: "use", act: () => world.handles() });
   }
+  const stock = can === "none" ? world.stockHere() : null;
+  if (stock) {
+    const says = { label: stock.label, short: "Load", key: "use" } as const;
+    all.push({ place: "pick up", sign: "sack", ...says, act: () => world.loadsUp() });
+  }
   if (can === "put") {
     const own = { label: "Put the sack down", short: "Put down", rare: true };
     all.push({ place: "put down", sign: "put", ...own, key: "drop", act: () => world.handles() });

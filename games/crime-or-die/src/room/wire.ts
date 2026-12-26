@@ -248,6 +248,8 @@ export type Report =
   | ["gate", shop: number]
   | ["door", shop: number, room: number, kicked: boolean]
   | ["search", shop: number, room: number]
+  /** They put this thing out of a yard on that truck. */
+  | ["stock", thing: string, car: string]
   /** `stall`: which shop of that floor of a mall, or -1. */
   | ["holdup", shop: number, stall: number]
   /** They let go of the till. Of a hundred: how much of it is in their bag. */
@@ -456,6 +458,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   gate: [(v) => num(v, 0xffffffff)],
   door: [(v) => num(v, 0xffffffff), handle, flag],
   search: [(v) => num(v, 0xffffffff), handle],
+  stock: [text, text],
   holdup: [(v) => num(v, 0xffffffff), (v) => num(v, 500) && Number.isInteger(v) && Number(v) >= -1],
   till: [part],
   jump: [part],
@@ -642,6 +645,8 @@ export interface NearCar {
   arm: number | null;
   /** That turret holds still, because a shell comes. */
   locks: boolean;
+  /** How many stolen supplies lie on it. */
+  load: number;
   /** An officer sits in it, and whether its lights are on. */
   police: "off" | "on" | null;
   /** Which player drives it, or null. */
@@ -836,9 +841,11 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u8(c.mends & 255);
     const law = (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0);
     const turret = (c.arm !== null ? 32 : 0) | (c.locks ? 64 : 0);
-    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0) | (c.burst ? 16 : 0) | turret);
+    const load = c.load > 0 ? 128 : 0;
+    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0) | (c.burst ? 16 : 0) | turret | load);
     for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
     if (c.arm !== null) w.turn16(c.arm);
+    if (load) w.u8(c.load);
     if (!still) {
       w.i16(c.vx * 100);
       w.i16(c.vy * 100);
@@ -1087,6 +1094,7 @@ export function readNear(text: string): Near {
     const tilt =
       (more & 1) > 0 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
     const turret = { arm: (more & 32) > 0 ? r.turn16() : null, locks: (more & 64) > 0 };
+    const load = (more & 128) > 0 ? r.u8() : 0;
     const police = (more & 4) > 0 ? "on" : (more & 2) > 0 ? "off" : null;
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
@@ -1100,7 +1108,7 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    const now = { h, dir, damage, vx, vy, spin, tilt, police } as const;
+    const now = { h, dir, damage, vx, vy, spin, tilt, police, load } as const;
     const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };
     return { id, x: cx, y: cy, ...now, ...wheels, ...turret, ...seats, trailer, look, ...own };
   });
