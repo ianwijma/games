@@ -252,11 +252,11 @@ P1 to P27 is how the playtest thread counts them.
 | 179 | done  | P12. Buses drive straight through cars, sometimes a whole row of them                                                                                                      |
 | 180 | done  | P13. Trams drive through other trams that stand still                                                                                                                      |
 | 181 | done  | P15. You can jump off the elevated tracks. You fall down as a ragdoll and it hurts when you land                                                                           |
-| 182 | open  | P16. You take the money of a mate without wanting to. It must only happen when you choose it                                                                               |
-| 183 | open  | P17. The weapon wheel becomes an action wheel: hold it, and pick what you can do here. Some choices open a second wheel. Weapons is always there, always in the same place |
-| 184 | open  | P18. Cash lies on the ground as a duffel bag, also when you die. It stays until somebody picks it up, so you have to go back for it                                        |
-| 185 | open  | P19. Everybody sees the duffel bags on the maps                                                                                                                            |
-| 186 | open  | P20. Maybe: the button of the wheel shows another icon, by what you can do where you are                                                                                   |
+| 182 | done  | P16. You take the money of a mate without wanting to. It must only happen when you choose it                                                                               |
+| 183 | done  | P17. The weapon wheel becomes an action wheel: hold it, and pick what you can do here. Some choices open a second wheel. Weapons is always there, always in the same place |
+| 184 | done  | P18. Cash lies on the ground as a duffel bag, also when you die. It stays until somebody picks it up, so you have to go back for it                                        |
+| 185 | done  | P19. Everybody sees the duffel bags on the maps                                                                                                                            |
+| 186 | done  | P20. Maybe: the button of the wheel shows another icon, by what you can do where you are                                                                                   |
 | 187 | open  | P22. You can drive through the front of a shop, a hospital, and buildings in general                                                                                       |
 | 188 | open  | P23. Most of what is inside such a building can be destroyed                                                                                                               |
 | 189 | done  | P24. When you wake up in a hospital or a cell, it begins very close to you and black, and then slowly goes to the usual height                                             |
@@ -264,3 +264,6 @@ P1 to P27 is how the playtest thread counts them.
 | 191 | done  | P26. The lights of your heat look like a police siren: all that are on have one colour, and change together between two colours                                            |
 | 192 | done  | P21. Happy with the hospital and the police stations                                                                                                                       |
 | 193 | open  | P27. Icons to the left of the heat lights show what the police know: how you look, and your car. Hover over one, or tap it on a phone, and it says what it means           |
+| 194 | done  | You can use the action wheel while you run. Now you stop                                                                                                                   |
+| 195 | done  | The same in a car: the left side of the screen drives, while the other thumb shoots or uses the wheel                                                                      |
+| 196 | done  | You can drop your duffel bag, and anybody can pick it up. If you had any heat, whoever picks it up gets one heat                                                           |

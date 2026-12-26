@@ -484,6 +484,8 @@ export interface Other {
   blow: Blow | null;
   /** They shot out of the window of their car a moment ago. */
   leans?: boolean;
+  /** They have cash on them. */
+  cash?: boolean;
   /** The shop they are in, as a number. */
   shop: number;
   /** The number of the car they sit in, or 0. */

@@ -11,6 +11,7 @@ import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
+import type { Drop } from "../play/supplies";
 import {
   BOOM,
   carOf,
@@ -221,7 +222,6 @@ const STRANGER: Guest = {
   holds: () => false,
   struck() {},
   blasted() {},
-  harmed() {},
   quake() {},
   mugged() {},
   glimpse() {},
@@ -402,6 +402,7 @@ export class Mirror extends Town {
         this.reports.length = 0;
         [this.first, this.boarded, this.outed, this.paid] = [near.ack + 1, 0, 0, 0];
         this.joined = 0;
+        this.grabbed.clear();
         // That they got into this one never arrived, and it has no number to ask for.
         const own = me?.hero.car;
         if (own && this.cars.get(own)?.id === 0) this.stepOut(own, near);
@@ -459,7 +460,10 @@ export class Mirror extends Town {
     const { all } = this.supplies;
     // It only comes with what is on the street, or in the shop they are in.
     const shop = me?.shop ?? 0;
-    all.splice(0, all.length, ...near.drops.map((d) => ({ ...d, much: 0, from: "", shop })));
+    for (const [id, when] of this.grabbed) if (near.ack >= when) this.grabbed.delete(id);
+    const drops = near.drops.filter((d) => !this.grabbed.has(d.id));
+    all.splice(0, all.length, ...drops.map((d) => ({ ...d, much: 0, from: "", shop })));
+    this.sacks = near.bags;
     const { pools } = this.shells;
     const burns = near.pools.map(({ mine, ...p }) => ({ ...p, by: mine ? me : null, shop }));
     pools.splice(0, pools.length, ...burns);
@@ -533,6 +537,7 @@ export class Mirror extends Town {
       later(this.paid),
       later(this.joined),
     ];
+    for (const [id, when] of this.grabbed) this.grabbed.set(id, later(when));
     this.first += more;
   }
 
@@ -1337,6 +1342,25 @@ export class Mirror extends Town {
   }
   override deposit() {
     this.paid = this.send(["bank"]);
+  }
+  /** Bags they picked up here, and the report of it. Until the town knows that they still come in. */
+  private readonly grabbed = new Map<number, number>();
+  /** All bags there are, as the town said last. */
+  private sacks: Near["bags"] = [];
+  override get bags(): Near["bags"] {
+    return this.sacks;
+  }
+  override leaveBag(_who: Guest, _much: number, x: number, y: number, lost = false) {
+    this.paid = this.send(["bag", x, y, lost]);
+  }
+  /** What is in it the town says a moment later. */
+  override grab(_who: Guest, bag: Drop) {
+    const { all } = this.supplies;
+    all.splice(0, all.length, ...all.filter((d) => d !== bag));
+    this.grabbed.set(bag.id, this.send(["grab", bag.id]));
+  }
+  override rob(friend: string) {
+    this.send(["rob", friend]);
   }
   override yields() {
     this.send(["yield"]);

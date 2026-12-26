@@ -2,8 +2,10 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, onMap, type System } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { actionsOf, wanted } from "./actions";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -270,6 +272,28 @@ describe("public transport", () => {
     }
     expect(pairs).toBeGreaterThan(5);
     run(0.1);
+  });
+
+  test("a tap gets you on the bus that stands there, but a car right beside you comes first", () => {
+    const { world, run } = start();
+    const { hero, town } = world;
+    expect(world.visitStop("bus")).toBe(true);
+    for (let t = 0; t < 900 && !world.choices()[0]?.bus; t += 0.25) run(0.25);
+    expect(world.choices()[0]?.bus).toBe(true);
+    // Also when the bus itself is the closest thing to steal.
+    const tap = () => wanted(actionsOf(world));
+    expect(tap()).toMatchObject({ place: "transit", key: "E" });
+    const long = Math.atan2(hero.dy, hero.dx);
+    const car = town.free(vehicleOf("merrow"), [9, 9, 9], 0.4, hero.x, hero.y, long);
+    Object.assign(car, { driven: false, h: hero.h });
+    hero.x -= Math.sin(long) * (car.wide / 2 + 0.4);
+    hero.y += Math.cos(long) * (car.wide / 2 + 0.4);
+    expect(world.choices()).toHaveLength(1);
+    expect(tap()).toMatchObject({ label: "Steal Merrow", key: "E" });
+    // The bus is still on the wheel.
+    expect(actionsOf(world).find((a) => a.place === "transit")?.key).toBeUndefined();
+    expect(world.use()).toBe(true);
+    expect(hero.car).toBe(car);
   });
 
   test("on the rails a train throws you back onto the platform", () => {

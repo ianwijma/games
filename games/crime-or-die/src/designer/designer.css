@@ -683,6 +683,13 @@ body:has(.cod-play) * {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+/* Which key puts it down. */
+.cod-drops {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #cfc8dc;
+  font-size: 13px;
+}
 /* With a quota: what is in the bank below the cash, and a bar. The yellow part is still on you. */
 .cod-play .cod-cash[data-quota] {
   flex-wrap: wrap;
@@ -1576,7 +1583,7 @@ section.cod-cuffed > p:first-child {
   font-size: 15px;
 }
 /* The one thing you came for. */
-.cod-designer .cod-play .cod-play-bank:not(:disabled) {
+.cod-designer .cod-play footer button[data-sign="bank"]:not(:disabled) {
   border-color: #6fbf52;
   background: #23482a;
   color: #eaffde;
@@ -1816,10 +1823,32 @@ section.cod-cuffed > p:first-child {
   stroke-linejoin: round;
 }
 .cod-play-thumb {
+  position: relative;
   display: flex;
   flex: none;
   gap: 10px;
   align-items: end;
+}
+/* What a tap on the button of the wheel does. It lies over the city, so nothing moves when it comes or goes. */
+.cod-play .cod-tap {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% + 6px);
+  justify-items: end;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  color: #ffe08a;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: right;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 5px #000;
+}
+.cod-tap small {
+  color: #e6dff0;
+  font-size: 14px;
 }
 /* While you choose, nothing else is in the middle of the screen. */
 .cod-play:has(.cod-wheel) :is(.cod-play-enter, .cod-play-found) {
@@ -1870,6 +1899,7 @@ section.cod-cuffed > p:first-child {
   }
 }
 .cod-designer .cod-play .cod-play-wheel {
+  position: relative;
   display: grid;
   place-items: center;
   grid-auto-flow: column;
@@ -1884,6 +1914,53 @@ section.cod-cuffed > p:first-child {
   width: 30px;
   height: 30px;
   fill: currentcolor;
+}
+/* With thumbs it does everything, so it is a bit bigger, and always as big. */
+.cod-designer .cod-play .cod-play-act {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 3px solid #5d5a78;
+  border-radius: 50%;
+}
+/* There is something to do here, and a tap does it. The dots say that there is more. */
+.cod-designer .cod-play .cod-play-act[data-tap] {
+  border-color: #ffd34d;
+  color: #ffe08a;
+}
+/*
+ * Its wheel goes as far from the other thumb as it can on a phone that stands up: that one steers in the corner on the left,
+ * and would choose something when it comes down again.
+ */
+@media (min-height: 521px) {
+  .cod-play-act + .cod-wheel {
+    bottom: calc(214px + env(safe-area-inset-bottom));
+    left: min(calc(100% - 163px), calc(50% + 60px));
+  }
+}
+.cod-play-wheel .cod-sign {
+  width: 36px;
+  height: 36px;
+}
+.cod-play-wheel i {
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #5d5a78;
+  border-radius: 50%;
+  color: #e6dff0;
+  background: #261f36;
+}
+.cod-play-wheel i svg {
+  width: 17px;
+  height: 17px;
+}
+.cod-designer .cod-play :is(.cod-play-held, .cod-wheel button) {
+  touch-action: none;
 }
 /* Anywhere beside the wheel closes it. */
 .cod-designer .cod-play .cod-wheel-away {
@@ -1908,7 +1985,8 @@ section.cod-cuffed > p:first-child {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgb(14 9 24 / 0.84);
+  /* You go on walking and driving below it, so the middle stays open. */
+  background: radial-gradient(rgb(14 9 24 / 0.3) 24%, rgb(14 9 24 / 0.74) 48%);
   translate: -50% 0;
 }
 @media (max-height: 520px) {
@@ -1922,8 +2000,35 @@ section.cod-cuffed > p:first-child {
   grid-area: 1 / 1;
 }
 .cod-play .cod-wheel strong {
+  max-width: 132px;
   color: #ffd76a;
   font-size: 19px;
+  text-align: center;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 5px #000;
+}
+/* Nothing to do there now. */
+.cod-wheel-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #8d89a6;
+  opacity: 0.7;
+}
+.cod-designer .cod-play .cod-wheel .cod-wheel-close {
+  width: 52px;
+  height: 52px;
+  min-height: 0;
+  background: rgb(38 32 54 / 0.8);
+}
+.cod-wheel-close svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #e6dff0;
+  stroke-width: 3;
+  stroke-linecap: round;
 }
 .cod-designer .cod-play .cod-wheel button {
   position: relative;

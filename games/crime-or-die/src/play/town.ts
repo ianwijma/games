@@ -188,8 +188,6 @@ export interface Guest {
   struck(b: Box, vx: number, vy: number): void;
   /** Something explodes here. `car` is what it was, or null. `shop`: where, 0 is the street. */
   blasted(x: number, y: number, reach: number, car: Loose | null, shop?: number): void;
-  /** The rocket or the fire of another player gets them. Not everything that explodes because of it. */
-  harmed(): void;
   /** On their feet on the street, so somebody they hurt can hit back. */
   readonly fair: boolean;
   /** What is in their hands, as `threatOf` counts it. */
@@ -478,8 +476,31 @@ export class Town {
 
   /** Somebody bought something, or has other clothes or hair now. For who keeps count for all of them. */
   pay(_price: number) {}
-  /** All they had on them is gone, because nobody helped them up. */
+  /** The police took all they had on them. */
   lose(_much: number) {}
+  /**
+   * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
+   * remembers whether the police were after them.
+   */
+  leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
+    if (much <= 0) return;
+    const { shop, away, hero } = who;
+    // On a train or a platform nobody could go back for it, so there it ends up on the street.
+    const under = away && shop === 0;
+    const at = under ? { ...this.ground.pavement(x, y), h: 0 } : { x, y, h: hero.h };
+    const hot = this.police.fileOf(who).heat > 0;
+    this.supplies.drop("cash", at, { much, shop, hot, of: who });
+  }
+  /** They pick up this bag. */
+  grab(who: Guest, bag: Drop) {
+    this.supplies.grab(who, bag.id);
+  }
+  /** What a friend who is down has on them falls beside them, in a bag. */
+  rob(_friend: string) {}
+  /** Where all the bags lie, for the maps: everybody sees them, however far. */
+  get bags(): readonly { x: number; y: number }[] {
+    return this.supplies.bags;
+  }
   /** The tellers in the banks take cash now. Only by day, in a game with a quota. */
   tellers = false;
   /** Somebody hands a teller all they have on them. */
@@ -1905,8 +1926,6 @@ export class Town {
       // A car that explodes is nobody's weapon, whoever began it.
       if (!car && !this.reaches(by, g)) continue;
       g.blasted(x, y, pushes, car);
-      const hit = !car && by && g !== by && !g.away;
-      if (hit && away(g.hero.x, g.hero.y)[2] < pushes) g.harmed();
     }
     // Parked cars and those in traffic come loose first, then all of them fly.
     for (const k of this.nearTo(x, y)?.kerbs ?? []) {
