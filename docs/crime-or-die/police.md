@@ -47,6 +47,7 @@ These need nobody to see them, because the police notice it themselves:
 | At heat 2: wreck a patrol car, or hurt an officer who needs an ambulance | 3    |
 | At heat 3: cost them three more cars, officers or helicopters            | 4    |
 | At heat 4: cost them five more                                           | 5    |
+| At heat 5: cost them eight more. Then [the army](army.md) comes          | 6    |
 | Still be around when they come for a [hold-up](day.md#store-hold-ups)    | 2    |
 | Pick up the bag with cash of somebody who still has heat (row 417)       | +1   |
 
@@ -96,6 +97,8 @@ All of heat 3 goes on, and this comes on top. The officers do not shoot better.
 | Heat 5 pays      | $150 for every 10 seconds that they see you. While you hide it pays nothing, and an arrest costs all you carry            |
 
 You can steal the vans and riot trucks too (row 209), with their armour. For the rest it is as every patrol car.
+
+At heat 6 all of them leave, and [the army](army.md) comes.
 
 ## Losing them
 
@@ -173,9 +176,9 @@ Only at heat 1 and 2 (row 347).
 | Setting | Who calls | Cars after a call | Their cars at heat 1 to 5 | Most at once for the team | First one leaves after | Circle at heat 1 to 5     |
 | ------- | --------- | ----------------- | ------------------------- | ------------------------- | ---------------------- | ------------------------- |
 | Off     | Nobody    | 0                 | 0                         | 0                         |                        |                           |
-| Low     | 1 in 4    | 1                 | 1, 2, 3, 3, 4             | 4                         | 6 s                    | 90, 135, 180, 200, 220 m  |
-| Normal  | 1 in 2    | 1                 | 1, 3, 4, 4, 5             | 6                         | 3 s                    | 120, 180, 240, 260, 280 m |
-| High    | 3 in 4    | 2                 | 2, 4, 5, 6, 7             | 9                         | 1.5 s                  | 150, 225, 300, 320, 340 m |
+| Low     | 1 in 4    | 1                 | 1, 2, 4, 4, 5             | 5                         | 6 s                    | 90, 135, 180, 200, 220 m  |
+| Normal  | 1 in 2    | 1                 | 1, 3, 5, 5, 6             | 7                         | 3 s                    | 120, 180, 240, 260, 280 m |
+| High    | 3 in 4    | 2                 | 2, 4, 6, 7, 8             | 10                        | 1.5 s                  | 150, 225, 300, 320, 340 m |
 
 From heat 3 on:
 

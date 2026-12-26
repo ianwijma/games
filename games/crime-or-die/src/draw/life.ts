@@ -2,6 +2,7 @@
 
 import { HITCH } from "../drive/vehicles";
 import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import { ofArmy } from "../play/army";
 import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
 import type { Mess } from "../play/mess";
@@ -292,7 +293,7 @@ export class Life {
     drawVehicle(this.solids, vehicle, dress);
     if (plain) return;
     this.beams(x, y, dx, dy, long, b.braking, b.h);
-    if (b.stop === null) return;
+    if (b.stop === null || ofArmy(vehicle.name)) return;
     // An ambulance on its way lights up the street, red and blue in turn.
     const red = Math.sin(now * 11) > 0;
     this.glow(x + dx * 1.5, y + dy * 1.5, 15, red ? [255, 40, 40, 150] : [50, 90, 255, 170]);

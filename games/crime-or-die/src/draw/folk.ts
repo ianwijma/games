@@ -9,6 +9,8 @@ import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BAT = ARMS.findIndex((a) => a.id === "bat");
+const isGun = (tool: Tool): tool is Tool & ArmId =>
+  ["pistol", "shotgun", "rifle", "sniper"].includes(tool);
 /** Of the letters on their back, and on the roof of their cars. */
 export const FBI_YELLOW: Colour = [255, 208, 50];
 
@@ -523,7 +525,7 @@ export function figure(
   o.box([-0.19 - back, 0.19 - back], [-w, w], [0.8, 1.42], top);
   const { tool } = p;
   const mine = p.arm === undefined ? undefined : GUNS.get(p.arm);
-  const gun = tool === "pistol" || tool === "shotgun" ? tool : mine;
+  const gun = tool && isGun(tool) ? tool : mine;
   if (tool === "cane") {
     // Round and round with it, at whatever is there.
     const turn = Math.sin(p.clock * 11) * 1.5;
@@ -675,6 +677,27 @@ function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
       // Black with a yellow front: from above nobody takes them for the police.
       cap([20, 20, 25], 0.19, 0.03);
       o.box([a + 0.02, a + r + 0.02], [-r + 0.05, r - 0.05], [1.86, 1.89], FBI_YELLOW);
+      break;
+    case "armyhelmet":
+    case "medichelmet":
+      o.round(a, 0, 0.28, [1.66, 1.78], [70, 80, 48]);
+      o.round(a, 0, 0.25, [1.78, 1.93], [88, 100, 58]);
+      if (l.head === "medichelmet") {
+        // A red cross on white: that one helps the others up.
+        o.box([a - 0.17, a + 0.17], [-0.17, 0.17], [1.93, 1.95], [240, 240, 236]);
+        o.box([a - 0.14, a + 0.14], [-0.05, 0.05], [1.95, 1.97], [206, 44, 48]);
+        o.box([a - 0.05, a + 0.05], [-0.14, 0.14], [1.95, 1.97], [206, 44, 48]);
+      } else {
+        o.box([a - 0.12, a + 0.02], [-0.16, -0.02], [1.93, 1.94], [58, 66, 40]);
+        o.box([a - 0.02, a + 0.14], [0.03, 0.16], [1.93, 1.94], [116, 120, 76]);
+      }
+      break;
+    case "ghillie":
+      // Leaves and rags all over it, wider than their head.
+      o.round(a, 0, 0.36, [1.66, 1.76], [96, 104, 54]);
+      o.round(a + 0.03, 0.05, 0.27, [1.76, 1.86], [126, 122, 70]);
+      o.box([a - 0.36, a - 0.16], [-0.14, 0.02], [1.7, 1.82], [74, 82, 44]);
+      o.box([a - 0.08, a + 0.1], [0.2, 0.38], [1.7, 1.82], [74, 82, 44]);
       break;
     case "hood":
       cap(dark(l.top, 0.9), 0, 0.04);
@@ -858,6 +881,18 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
         o.box([-0.24, -0.09], [at - w * 0.16, at + w * 0.16], [1.42, 1.46], FBI_YELLOW);
       }
       o.box([0.04, 0.16], [-w * 0.6, -w * 0.38], [1.44, 1.52], BLACK);
+      break;
+    case "webbing":
+      // Straps, a pack on the back, and pouches in front.
+      for (const at of [-w * 0.42, w * 0.42]) {
+        o.box([-0.2, 0.2], [at - 0.06, at + 0.06], [1.42, 1.45], [56, 62, 38]);
+      }
+      o.box([-0.4, -0.18], [-w * 0.6, w * 0.6], [0.95, 1.42], [70, 76, 46]);
+      break;
+    case "redcross":
+      o.box([-0.42, -0.18], [-w * 0.66, w * 0.66], [0.95, 1.44], [240, 240, 236]);
+      o.box([-0.33, -0.27], [-0.17, 0.17], [1.44, 1.46], [206, 44, 48]);
+      o.box([-0.39, -0.2], [-0.05, 0.05], [1.44, 1.46], [206, 44, 48]);
       break;
     case "umbrella":
       o.round(0.05, 0, 0.72, [2, 2.08], c);

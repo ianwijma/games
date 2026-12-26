@@ -164,6 +164,15 @@ About [the FBI](police.md#heat-4-and-5-rows-327-to-329).
 - 199 GAME: How different is the FBI from the police? **Proposed:** only in what they drive and how they look. They shoot as well as
   before. Why: the army comes after them, and heat 4 was hard enough.
 
+About [the army](army.md). Built like this so that it can be played.
+
+- 200 GAME: How do you get heat 6? **Proposed:** at heat 5 cost them eight more: agents, cars or a helicopter. A bag with cash never does
+  it. Why: three at heat 3, five at heat 4 (row 326), so it goes on like that.
+- 201 GAME: How many soldiers at the same time? **Proposed:** two carriers, so twelve soldiers, and a new one after 16 seconds. With the
+  police on low one carrier, and on high three. Why: more do not fit in a street, and then nobody lives longer than a minute.
+- 202 GAME: How dangerous is the sharpshooter? **Proposed:** a red line for 2 seconds, and then a third of your health. Whoever runs is
+  mostly missed. Why: you have to be able to see it coming.
+
 ## Watch in the playtest
 
 - Wrecking and banking next to a safehouse during a chase (row 117).

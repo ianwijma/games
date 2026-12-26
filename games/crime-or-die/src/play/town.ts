@@ -70,6 +70,7 @@ import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { ashore, rams, sail } from "./afloat";
 import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
+import { OFFICER, paddingOf, type Shooter } from "./army";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Casinos, type Sits } from "./casinos";
@@ -366,6 +367,12 @@ export interface Shove {
   hurts: boolean;
   burns: boolean;
 }
+/** A shot of the police: see `Town.shootsAt`. */
+export interface Shot {
+  own?: Loose | null;
+  floor?: Floor | null;
+  gun?: Shooter;
+}
 export const BODY = 0.35;
 /** Metres from the trunk of a tree that its leaves hide somebody from the air. */
 const CROWN = 2.4;
@@ -485,6 +492,7 @@ export class Town {
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
     this.supplies = new Supplies(this);
+    flow.rescue.avoids = (w) => this.police.inWar(w);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
       if (!indoors) return glide(this, this.nearTo(w.x, w.y), w, w.low, dt);
@@ -1666,7 +1674,7 @@ export class Town {
     if (w.state === "fly" || w.state === "lie") return false;
     // Who was left alone for a while has forgotten the last one.
     if (this.now - w.struck > FORGETS) w.bruises = 0;
-    [w.bruises, w.struck] = [w.bruises + much, this.now];
+    [w.bruises, w.struck] = [w.bruises + much * paddingOf(w.kind.name), this.now];
     if (by) w.foe = by;
     if (w.bruises >= 100) {
       w.bruises = 0;
@@ -1720,46 +1728,46 @@ export class Town {
   }
   /**
    * One of the police shoots at somebody who plays, or at the car they sit in. `aims`: how likely it hits who stands still
-   * close by. `how`: who shoots. `own`: the car it comes out of. `floor`: the shop both of them are in.
+   * close by. `how`: who shoots. `own`: the car it comes out of. `floor`: the shop both of them are in. `gun`: what with.
    */
   shootsAt(
     from: Omit<Muzzle, "dir">,
     at: Guest,
     aims: number,
     how: End,
-    { own = null, floor = null }: { own?: Loose | null; floor?: Floor | null } = {},
+    { own = null, floor = null, gun = OFFICER }: Shot = {},
   ) {
     const { x, y, h } = from;
     const { hero, near } = at;
     const car = carOf(hero);
     const goal = car ?? hero;
     const far = Math.hypot(goal.x - x, goal.y - y);
-    const chance = chanceOf(aims, far, car ? speedOf(car) : hero.v, car !== null);
+    const chance = chanceOf(aims * gun.aims, far, car ? speedOf(car) : hero.v, car !== null, gun);
     const [a, b] = [this.dice(), this.dice()];
     // Past them, by half their width or more: a car is wider than somebody on foot.
     const wide = (car ? 2.4 : 0.8) + b * 1.8;
     const off = a < chance ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(wide, Math.max(2, far));
     const dir = Math.atan2(goal.y - y, goal.x - x) + off;
     const [c, s] = [Math.cos(dir), Math.sin(dir)];
-    this.crack({ x, y, h, dir }, numberOfArm("pistol"), floor?.id);
+    this.crack({ x, y, h, dir }, numberOfArm(gun.arm), floor?.id);
     if (!floor) this.bang(x, y);
     if (off !== 0) return;
     if (floor) {
-      if (floor.clear(from, hero)) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push, how);
+      if (floor.clear(from, hero)) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
       return;
     }
     const around = { near, flow: this.flow, loose: this.loose, town: this };
     const muzzle = { x: x + c * 0.6, y: y + s * 0.6, h, dir };
     const stop = trace(around, muzzle, far + 4, car ? [] : [hero], own);
-    if (stop.friend) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push, how);
+    if (stop.friend) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
     if (!car) return;
     // Only when nothing else was in the way.
     const door = boxAhead(car, muzzle.x, muzzle.y, c, s);
     if (door === null || stop.far < door - 0.1 || car.damage >= 100) return;
-    car.damage = Math.min(100, car.damage + GUN.car * (ARMOUR[car.vehicle.name] ?? 1));
+    car.damage = Math.min(100, car.damage + gun.car * (ARMOUR[car.vehicle.name] ?? 1));
     this.flash("glass", car.x, car.y);
-    // Whoever just sits there gets it through the window.
-    if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(GUN.hurts, 0, 0, how);
+    // Whoever just sits there gets it through the window. Of a long shot there are no pieces of glass left to do that.
+    if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(gun.hurts, 0, 0, how);
   }
   /** Somebody who does not play shoots. Everybody has to see that. `shop`: in there, or 0 for the street. */
   protected crack(from: Muzzle, arm: number, shop = 0) {
@@ -1772,7 +1780,15 @@ export class Town {
   }
   /** Round the cars between somebody angry and who they are after. */
   private detour(w: Walker, to: { x: number; y: number }, but: object | null) {
-    const { near } = (w.foe as Guest | null) ?? {};
+    return this.wayRound(w, to, (w.foe as Guest | null)?.near ?? null, but);
+  }
+  /** The first spot on the way round the cars that stand between somebody and where they go. Null: there are none. */
+  wayRound(
+    w: Walker,
+    to: { x: number; y: number },
+    near: Nearby | null,
+    but: object | null = null,
+  ): { x: number; y: number } | null {
     if (!near) return null;
     const close = (b: { x: number; y: number }) => Math.abs(b.x - w.x) + Math.abs(b.y - w.y) < 24;
     const level = this.loose.filter((c) => c !== but && Math.abs(c.h - w.low) < 1);

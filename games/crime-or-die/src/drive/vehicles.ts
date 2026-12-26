@@ -78,6 +78,8 @@ export const DRIVES = {
   tractor: drive(4500, 2.6, 0.6, 10, 12, 10, 11, 0.6, 4, 10, 0.1, 3, 0),
   /** On tracks: slow, heavy, and it turns nearly on the spot. */
   tracks: drive(21000, 2.6, 0.5, 5, 6.5, 10, 11, 0.6, 3.4, 9, 0.2, 2.6, 0),
+  /** Eight wheels under a lot of steel. */
+  armour: drive(14000, 4.4, 0.5, 16, 24, 13, 14.5, 0.35, 5.5, 13, 0.18, 3.4, 0),
   /** A tram beside its rails: it only slides. */
   derailed: drive(15000, 6, 0.5, 40, 1, 9, 10, 0.6, 0.1, 6, 0.3, 1, 0),
   police: drive(1750, 2.95, 0.48, 11, 36, 24, 25, 0.27, 13.5, 22, 0.05, 7, 0.2),
@@ -118,6 +120,7 @@ const C = {
   pink: [222, 134, 160],
   brown: [116, 78, 56],
   rust: [140, 78, 50],
+  olive: [94, 104, 62],
 } satisfies Record<string, Rgb>;
 type ColourName = keyof typeof C;
 
@@ -708,6 +711,17 @@ export const VEHICLES: Vehicle[] = [
   make("tramcar", "Tram", "coach", [10.3, 2.5, 3.6], "derailed", { orange: 1 }, 0, "low"),
   // Only comes when somebody has heat 4.
   make("patrol-fbi", "FBI car", "emergency", [5.2, 1.95, 1.8], "police", { black: 1 }, 0, "low"),
+  // And this one at heat 6, with six soldiers in it.
+  make(
+    "army-carrier",
+    "Army carrier",
+    "emergency",
+    [7.2, 2.9, 2.7],
+    "armour",
+    { olive: 1 },
+    0,
+    "high",
+  ),
 ];
 /** One car of a tram, once it is loose. */
 export const TRAMCAR = "tramcar";

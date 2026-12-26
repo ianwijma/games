@@ -24,6 +24,9 @@ export type Head =
   | "firehelmet"
   | "patrolcap"
   | "fbicap"
+  | "armyhelmet"
+  | "medichelmet"
+  | "ghillie"
   // Only in a hospital.
   | "bandage"
   | "pan"
@@ -63,6 +66,8 @@ export type Item =
   | "airtank"
   | "badge"
   | "fbi"
+  | "webbing"
+  | "redcross"
   // Only in a hospital: a drip on wheels, a bed with somebody in it, a trolley, a cage with laundry, flowers, balloons.
   | "drip"
   | "sickbed"
@@ -708,6 +713,40 @@ export const CREW = {
     [[38, 38, 46]],
     ["fbicap"],
     "fbi",
+  ),
+  // The army at heat 6: see `play/army.ts`. All in green, and nobody mixes them up with the police.
+  soldier: kind(
+    "soldier",
+    "Soldier",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[92, 104, 62]],
+    [[74, 84, 52]],
+    ["armyhelmet"],
+    "webbing",
+  ),
+  sharpshooter: kind(
+    "sharpshooter",
+    "Sharpshooter",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[116, 112, 66]],
+    [[74, 84, 52]],
+    ["ghillie"],
+    "webbing",
+  ),
+  warmedic: kind(
+    "warmedic",
+    "Army medic",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[92, 104, 62]],
+    [[74, 84, 52]],
+    ["medichelmet"],
+    "redcross",
   ),
 } as const;
 
