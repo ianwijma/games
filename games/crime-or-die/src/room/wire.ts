@@ -893,13 +893,15 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.i16(b.y - oy);
   });
   const { air } = near;
-  w.u8(air ? 1 | (air.sees ? 2 : 0) | (air.falls ? 4 : 0) : 0);
+  const gun = { off: 0, aims: 16, fires: 32 }[air?.gun ?? "off"];
+  w.u8(air ? 1 | (air.sees ? 2 : 0) | (air.falls ? 4 : 0) | (air.army ? 8 : 0) | gun : 0);
   if (air) {
     spot(air.x, air.y);
     spot(air.lx, air.ly);
     w.u8(air.h * 10);
     w.turn16(air.dir);
     w.u8(air.whole * 255);
+    if (gun > 0) spot(air.gx, air.gy);
   }
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
@@ -1114,7 +1116,10 @@ export function readNear(text: string): Near {
   if (up > 0) {
     const [[ax, ay], [lx, ly]] = [spot(), spot()];
     const [h, dir, whole] = [r.u8() / 10, r.turn16(), r.u8() / 255];
-    air = { x: ax, y: ay, lx, ly, h, dir, whole, sees: (up & 2) > 0, falls: (up & 4) > 0 };
+    const gun = (up & 32) > 0 ? "fires" : (up & 16) > 0 ? "aims" : "off";
+    const [gx, gy] = gun === "off" ? [lx, ly] : spot();
+    const does = { sees: (up & 2) > 0, falls: (up & 4) > 0, army: (up & 8) > 0 };
+    air = { x: ax, y: ay, lx, ly, h, dir, whole, ...does, gun, gx, gy };
   }
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];

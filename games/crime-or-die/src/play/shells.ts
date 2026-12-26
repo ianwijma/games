@@ -165,13 +165,15 @@ export class Shells {
     const { town } = this;
     const { flying } = town;
     if (s.what !== "rocket" || s.shop !== 0 || !flying || flying.falls) return false;
+    // It is their own.
+    if (s.by?.police) return false;
     const { x, y } = spotOf(s);
     return Math.hypot(flying.x - x, flying.y - y) < BROAD;
   }
   /** On its way to the helicopter it goes over whatever stands in the street, as a bullet does. */
   private rises(s: Shell, x: number, y: number, left: number): boolean {
     const { flying } = this.town;
-    if (s.what !== "rocket" || !flying || flying.falls) return false;
+    if (s.what !== "rocket" || !flying || flying.falls || s.by?.police) return false;
     const far = roundAhead(flying, BROAD, x, y, Math.cos(s.dir), Math.sin(s.dir));
     return far !== null && far < left;
   }

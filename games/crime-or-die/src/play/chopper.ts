@@ -1,10 +1,12 @@
 /**
  * The police helicopter (rows 327 and 328). It flies round a light on the street, and that light follows whoever is wanted
  * most. Whoever stands in the light is seen, unless something hangs over them. It never shoots. Enough bullets or a few
- * rockets bring it down. See docs/crime-or-die/police.md. No screen.
+ * rockets bring it down. See docs/crime-or-die/police.md. At heat 6 one of the army comes instead, and that one does shoot
+ * (feedback 231): see `gunship.ts`. No screen.
  */
 import { speedOf } from "../drive/car";
-import { AIR } from "./law";
+import { Gunship } from "./gunship";
+import { AIR, ARMY } from "./law";
 import type { File, Police } from "./police";
 import { carOf, type Guest } from "./town";
 
@@ -22,6 +24,11 @@ export interface Flying extends Spot {
   whole: number;
   /** It was hit too often, and comes down. */
   falls: boolean;
+  /** It is one of the army, with a gun: what that does now, and the spot in the street where its bullets come down. */
+  army: boolean;
+  gun: "off" | "aims" | "fires";
+  gx: number;
+  gy: number;
 }
 
 /** How high it flies, in metres. Higher, and on foot it would be outside of the picture. */
@@ -32,8 +39,10 @@ export const LIGHT = 7;
 const [FLIES, FOLLOWS, SWEEPS] = [34, 24, 11];
 /** Metres round the light that it flies: over somebody on foot, and over a car. And radians a second. */
 const [ROUND, WIDE, TURNS] = [6, 11, 0.35];
-/** Seconds from heat 4 until it is there, and until there is a new one. */
-const [FIRST, AGAIN] = [2, 90];
+/** Seconds from heat 4 until it is there, and until there is a new one: of the police, and of the army. */
+const [FIRST, AGAIN, SOONER] = [2, 90, 45];
+/** Which part of a blow gets through the armour of the one of the army. */
+export const PLATED = 0.5;
 /** Metres from where it comes, and where nobody sees it any more. */
 const [FROM, AWAY] = [190, 170];
 /** Seconds that it falls. */
@@ -59,8 +68,11 @@ export class Chopper {
   /** When the next one can come. */
   private next = Number.NEGATIVE_INFINITY;
   private wanted = false;
+  private gunship: Gunship;
 
-  constructor(private readonly police: Police) {}
+  constructor(private readonly police: Police) {
+    this.gunship = new Gunship(police);
+  }
 
   /** Whether somebody is in its light, with nothing over their head. */
   sees(who: Guest): boolean {
@@ -86,20 +98,25 @@ export class Chopper {
       this.drops(own, dt);
       return;
     }
-    this.file = file;
-    if (file) this.lights(own, file, dt);
-    this.moves(own, file ? this.round(own, file, dt) : this.home(own), dt);
-    if (!file && police.alone(own, AWAY)) this.flying = null;
+    // From heat 6 on that of the police leaves, and one of the army takes its place. The same the other way round.
+    const after = file && own.army === file.heat >= ARMY ? file : null;
+    this.file = after;
+    if (after) this.lights(own, after, dt);
+    this.moves(own, after ? this.round(own, after, dt) : this.home(own), dt);
+    if (own.army) this.gunship.tick(own, after && own.sees ? after.who : null, dt);
+    if (!after && police.alone(own, AWAY)) this.flying = null;
   }
   /** From somewhere behind them, where nobody looks. */
-  private comes({ last }: File) {
+  private comes({ last, heat }: File) {
     this.angle = this.police.dice() * Math.PI * 2;
     const [x, y] = [last.x + Math.cos(this.angle) * FROM, last.y + Math.sin(this.angle) * FROM];
     const dir = this.angle + Math.PI;
     [this.vx, this.vy] = [Math.cos(dir) * FLIES, Math.sin(dir) * FLIES];
     [this.health, this.down, this.by] = [100, 0, null];
     const light = { lx: x, ly: y, sees: false };
-    this.flying = { x, y, h: HIGH, dir, ...light, whole: 1, falls: false };
+    const gun = { army: heat >= ARMY, gun: "off", gx: x, gy: y } as const;
+    this.gunship = new Gunship(this.police);
+    this.flying = { x, y, h: HIGH, dir, ...light, whole: 1, falls: false, ...gun };
   }
   /** The light goes to who it is after, or looks around where they were last. */
   private lights(own: Flying, file: File, dt: number) {
@@ -158,13 +175,13 @@ export class Chopper {
   hit(much: number, by: Guest | null) {
     const { flying, police } = this;
     if (!flying || flying.falls) return;
-    this.health -= much;
+    this.health -= much * (flying.army ? PLATED : 1);
     flying.whole = Math.max(0, this.health / 100);
     police.provoked(by);
     if (this.health > 0) return;
-    Object.assign(flying, { falls: true, sees: false });
+    Object.assign(flying, { falls: true, sees: false, gun: "off" });
     this.by = by;
-    this.next = police.now + AGAIN;
+    this.next = police.now + (flying.army ? SOONER : AGAIN);
     police.enraged(by);
   }
   /** Round and round, on the way it was going. */

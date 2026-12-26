@@ -350,7 +350,7 @@ export function Play({
       if (own?.flat && own !== limps) [news, newsAt] = ["flat", now];
       [shut, limps] = [town.closed.length, own?.flat ? own : null];
       const lit = town.flying?.sees === true && law.heat >= AIR && law.seen;
-      if (lit && !found) [news, newsAt] = ["air", now];
+      if (lit && !found) [news, newsAt] = [town.flying?.army ? "guns" : "air", now];
       found = (found && town.flying !== null) || lit;
       if (law.heat >= ALL_OUT && hot < ALL_OUT) [news, newsAt] = ["pays", now];
       if (law.heat >= ARMY && hot < ARMY) [news, newsAt] = ["army", now];
