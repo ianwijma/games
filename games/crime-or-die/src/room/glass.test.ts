@@ -57,8 +57,9 @@ function window(shop: Inside): { pane: Side; into: 1 | -1; a: number; b: number 
     if (!stall) continue;
     const into = stall.flip ? -1 : 1;
     const edge = stall.flip ? pane.b1 : pane.b0;
-    const free = (b: number) => grid.at(grid.col(a), grid.row(b)) !== 1;
-    // Room to stand before it, and to walk on behind it.
+    const free = (b: number) =>
+      [-0.4, 0, 0.4].every((d) => grid.at(grid.col(a + d), grid.row(b)) !== 1);
+    // Room to stand before it, and to walk on behind it, as wide as somebody is.
     if (
       [1, 1.5, 2, 3].every((d) => free(edge - into * d)) &&
       [0.9, 1.4].every((d) => free(edge + into * d))

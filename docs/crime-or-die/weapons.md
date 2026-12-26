@@ -389,10 +389,11 @@ The final look of what is on the screen while you play, and the phone with its a
 [screen.md](screen.md). What the weapons need of it is built in its final look here already: the bar, the aim stick,
 the weapon wheel and the box with ammo.
 
-## Waits for later chunks
+## On other pages
 
-- **The day:** ammo that comes back every morning, free rockets, and the night shop (rows 64, 103).
-- **Holding up a shop** (row 63) needs the till and the police.
+- **After a day** you keep your guns and bullets, and a safehouse sells the big guns and more bullets (row 399, in place of the free
+  refill of rows 64 and 103): see [safehouses.md](safehouses.md).
+- **Holding up a shop** (row 63): see [day.md](day.md#store-hold-ups).
 
 ## How it fits in
 

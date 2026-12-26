@@ -5,7 +5,7 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  * Goes up when the same settings start to give another map. A link stores it, so the page can say
  * that an old link was made by an older generator.
  */
-export const GENERATOR_VERSION = 14;
+export const GENERATOR_VERSION = 15;
 /** What an older link knows nothing of, and the first one that makes it. Without that it still makes the maps of before. */
 const LATER: Readonly<Record<string, number>> = { railway: 13, "grand-casino": 14 };
 

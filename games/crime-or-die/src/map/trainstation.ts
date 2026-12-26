@@ -30,9 +30,14 @@ export interface RailInput {
   path: Float32Array;
   /** How many metres along it the rails begin to climb. */
   climbs: number;
-  /** Half the width of the cutting, and from its middle to the kerb of the road beside it. */
+  /** Half the width of the cutting as it was drawn, and from its middle to the kerb of the road beside it. */
   half: number;
   kerb: number;
+  /**
+   * The map is bent after everything on it was laid out. So a metre across the cutting is a bit more or less in the end: from 0.7
+   * to 1.25, so many metres along the line, on the left (1) or the right of it.
+   */
+  real(d: number, side: 1 | -1): number;
   /** The main island, with the big station, and what the other one is called. */
   main: boolean;
   to: string;
@@ -76,29 +81,34 @@ export interface WayIn {
   kerb: number;
 }
 
-/** The deck over the tracks, with a railing where no stairs begin. */
+/** From the middle of a cutting to its edge, on the left of the line and on the right. */
+export type Edges = readonly [left: number, right: number];
+
+/** The deck over the tracks, from edge to edge, with a railing where no stairs begin. */
 function deck(
   o: Build,
   wide: number,
-  half: number,
+  [left, right]: Edges,
   ends: readonly WayIn[],
   stairs: readonly { s: 1 | -1; b: number }[],
 ) {
-  o.floor("hall", [-wide, wide], [-half, half], 0);
+  const edge = (side: 1 | -1) => (side > 0 ? left : right);
+  o.floor("hall", [-wide, wide], [-right, left], 0);
   for (const { side, kerb } of ends) {
-    o.way("bridge", [0, side * (half + ASHORE), 0], [0, side * (half - 0.4), 0], wide * 2, kerb);
+    const far = edge(side);
+    o.way("bridge", [0, side * (far + ASHORE), 0], [0, side * (far - 0.4), 0], wide * 2, kerb);
   }
   for (const side of SIDES) {
     if (ends.some((e) => e.side === side)) continue;
-    o.thing("fence", [-wide, wide], span(side * half, side * (half - 0.15)), 0);
+    o.thing("fence", [-wide, wide], span(side * edge(side), side * (edge(side) - 0.15)), 0);
   }
   for (const s of SIDES) {
     const gaps = stairs
       .filter((w) => w.s === s)
       .map(({ b }): Span => [b - 1.5, b + 1.5])
       .sort((p, q) => p[0] - q[0]);
-    let from = -half;
-    for (const [b0, b1] of [...gaps, [half, half] as Span]) {
+    let from = -right;
+    for (const [b0, b1] of [...gaps, [left, left] as Span]) {
       if (b0 - from > 0.3)
         o.thing("fence", span(s * (wide - 0.1), s * (wide + 0.05)), [from, b0], 0);
       from = b1;
@@ -116,54 +126,65 @@ export const COACH = { long: 20, wide: 3, floor: 0.4, high: 3.5 };
 const WAGON = { long: 14, wide: 2.8 };
 const GAP = 0.5;
 
-/** Trains that wait on the spare tracks, against the buffers: one for people, and a few wagons with goods. */
-function parked(o: Build) {
+/** Trains that wait on two of the spare tracks, against the buffers: one for people, and a few wagons with goods. */
+function parked(o: Build, train: number, goods: number) {
   const from = -PLATFORM.train.half - 1;
   const { long, wide } = COACH;
   for (let k = 0; k < 4; k++) {
-    o.put("coach", from + long * (k + 0.5), NEXT - TRACK, -DEEP, long - GAP, wide);
+    o.put("coach", from + long * (k + 0.5), train, -DEEP, long - GAP, wide);
   }
   for (let k = 0; k < 5; k++) {
     const at = from + WAGON.long * (k + 0.5);
-    o.put("wagon", at, -NEXT - TRACK, -DEEP, WAGON.long - GAP * 2, WAGON.wide);
+    o.put("wagon", at, goods, -DEEP, WAGON.long - GAP * 2, WAGON.wide);
   }
 }
 
-/** One stop of the railway. `half`: of the cutting. Its middle lies on the line, and `a` runs towards the sea. */
+/** Metres between the last track or platform of the big station and the wall. */
+const BESIDE_WALL = 0.5;
+
+/** One stop of the railway. `edges`: of the cutting right there. Its middle lies on the line, and `a` runs towards the sea. */
 export function digTrainStop(
   plan: Extract<StationPlan, "halt" | "terminus" | "central">,
   base: Pick<Station, "stop" | "line" | "x" | "y" | "dx" | "dy" | "ground">,
-  half: number,
+  edges: Edges,
   ends: readonly WayIn[],
 ): Station {
   const o = new Build();
   const wide = plan === "central" ? DECK.central : DECK.halt;
+  /** The spare tracks, on each side of the line. */
+  const spare: number[] = [];
   if (plan === "central") {
-    const middles = [0, NEXT, -NEXT];
+    const [left, right] = edges;
+    // As many platforms and tracks as there is room for.
+    const room = Math.min(left, right) - BESIDE_WALL;
+    const middles = room > NEXT + WIDE ? [0, NEXT, -NEXT] : [0];
+    spare.push(NEXT - TRACK);
+    if (room > NEXT + TRACK + COACH.wide / 2) spare.push(NEXT + TRACK);
     for (const b of middles) platform(o, b, wide, SIDES);
     deck(
       o,
       wide,
-      half,
+      edges,
       ends,
       middles.flatMap((b) => SIDES.map((s) => ({ s, b }))),
     );
     buffers(
       o,
-      SIDES.flatMap((s) => [TRACK, NEXT - TRACK, NEXT + TRACK].map((b) => b * s)),
+      SIDES.flatMap((s) => [TRACK, ...spare].map((b) => b * s)),
     );
-    parked(o);
+    parked(o, NEXT - TRACK, -(spare[spare.length - 1] as number));
     // On the big deck people wait, buy a ticket and get something to eat.
     for (const s of SIDES) {
+      const edge = s > 0 ? left : right;
       o.put("kiosk", 0, s * 9.5, 0, 6, 3.4);
       o.put("machine", -8, s * 6.5, 0, 0.9, 2.2);
       o.put("board", 8, s * 7.6, 0, 0.3, 3);
-      for (const a of [-4, 4]) o.put("bench", a, s * 17, 0, 2.6, 1.2);
-      o.put("gates", 0, s * (half - 2), 0, 1.2, 6);
+      for (const a of [-4, 4]) o.put("bench", a, s * Math.min(17, edge - 4), 0, 2.6, 1.2);
+      o.put("gates", 0, s * (edge - 2), 0, 1.2, 6);
     }
-    o.thing("roof", [-wide + 1, wide - 1], [-half + 3, half - 3], 4.6);
+    o.thing("roof", [-wide + 1, wide - 1], [-right + 3, left - 3], 4.6);
     for (const s of SIDES) {
-      for (const b of [-half + 5, -8, 8, half - 5])
+      for (const b of [-right + 5, -8, 8, left - 5])
         o.put("column", s * (wide - 2.5), b, 0, 0.6, 0.6);
     }
   } else {
@@ -172,7 +193,7 @@ export function digTrainStop(
     deck(
       o,
       wide,
-      half,
+      edges,
       ends,
       ways.map((s) => ({ s, b: 0 })),
     );
@@ -184,8 +205,8 @@ export function digTrainStop(
     }
   }
   const { floors, ways, things } = o;
-  const spare = SIDES.flatMap((s) => [s * (NEXT - TRACK), s * (NEXT + TRACK)]);
-  const sidings = plan === "central" ? { sidings: spare } : {};
+  const sidings =
+    plan === "central" ? { sidings: SIDES.flatMap((s) => spare.map((b) => s * b)) } : {};
   return { ...base, plan, look: 0, rails: -DEEP, apart: TRACK, ...sidings, floors, ways, things };
 }
 
@@ -213,6 +234,40 @@ export function stopsAt({ climbs, busy }: Pick<RailInput, "climbs" | "busy">): n
       if (at === undefined) continue;
       out.push(at);
       break;
+    }
+  }
+  return out;
+}
+
+/** Metres past the end of a platform over which the line is dead straight, and from the middle to where it lies as it did. */
+const [STRAIGHT, AS_BEFORE] = [8, 135];
+
+/** The line with a straight piece at every stop, or the trains would cut off the ends of a platform. */
+export function straightened(path: Float32Array, stops: readonly number[]): Float32Array {
+  const { half } = PLATFORM.train;
+  const out = Float32Array.from(path);
+  /** Through the middle of every stop, the way the line runs from one end of its platform to the other. */
+  const lines = stops.map((at) => {
+    const [x, y] = pointAt(path, at);
+    const [[ax, ay], [bx, by]] = [pointAt(path, at - half), pointAt(path, at + half)];
+    const len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) || 1;
+    return { at, x, y, dx: (bx - ax) / len, dy: (by - ay) / len };
+  });
+  let run = 0;
+  for (let i = 0; i < path.length; i += 2) {
+    const [px, py] = [path[i] as number, path[i + 1] as number];
+    if (i > 0) {
+      const [ex, ey] = [px - (path[i - 2] as number), py - (path[i - 1] as number)];
+      run += Math.sqrt(ex * ex + ey * ey);
+    }
+    for (const { at, x, y, dx, dy } of lines) {
+      const off = Math.abs(run - at);
+      if (off >= AS_BEFORE) continue;
+      const along = (px - x) * dx + (py - y) * dy;
+      const t = clamp((off - half - STRAIGHT) / (AS_BEFORE - half - STRAIGHT), 0, 1);
+      const keep = t * t * (3 - 2 * t);
+      const [sx, sy] = [x + dx * along, y + dy * along];
+      [out[i], out[i + 1]] = [sx + (px - sx) * keep, sy + (py - sy) * keep];
     }
   }
   return out;

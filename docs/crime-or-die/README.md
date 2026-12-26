@@ -92,7 +92,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | A [grand casino](casino.md#four-kinds-of-house) in every city, on the main island. Before, 4 of 30 cities had none.                                           |
 | Built                      | The railway, part 2: you hear trains, they blow their horn for who stands on the track, and there are trains parked in the main station.                      |
 | Built                      | Somebody who [buys boats](boats.md#selling-one-question-231) at a pier, and [music](sound.md#music-in-clubs-and-shops-question-232) in clubs, bars and shops. |
-| Next                       | The railway, part 3: a tunnel below the platforms, shops in the main hall, and goods trains that drive.                                                       |
+| Built                      | The railway, part 3: every station fits its cutting [in every city](railway.md#how-it-is-made), and its stalls sell coffee, something to eat and papers.      |
+| Next                       | The railway, part 4: a tunnel below the platforms, shops in the main hall, and goods trains that drive.                                                       |
 
 ## Player journey
 
@@ -482,7 +483,7 @@ A short summary. The full recipe is in [map.md](map.md), the study behind it in
 | Blocks        | Big blocks between main roads, with smaller roads inside (row 137). Big blocks are 300 to 700 m a side, by zone. (size proposed) Not a grid (row 37).                                  |
 | Alleys        | Narrow, between some buildings (row 137). For walkers and bikes, not cars (row 143). 3 m wide, never a dead end. (proposed)                                                            |
 | Variety       | A deck of about 20 district themes (row 136).                                                                                                                                          |
-| Buildings     | Big, lined up into real streets. Entering them comes later (row 28).                                                                                                                   |
+| Buildings     | Big, lined up into real streets. You walk into shops, malls, hotels, casinos, banks, police stations, hospitals, warehouses and safehouses (row 28).                                   |
 | Jumps         | 25 to 50 per island, 50 to 100 on the hub (row 135). At least 70% in the city. (proposed)                                                                                              |
 | Transit       | A random mix of the three systems (row 86). Trams: 2 to 3 lines per island, 3 to 5 on the hub. Most of the city is within 800 m of a stop, or 1.2 km without trams. (numbers proposed) |
 | Bank distance | At the default density, 90% of city streets are within 1.4 km of a banking spot, in a straight line. (proposed)                                                                        |
@@ -668,11 +669,7 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 
 ## Open points
 
-No owner question is open now. One small gap has no row yet; the advice is not decided.
-
-| Topic                   | What is missing                                       | Advice (proposed)                      |
-| ----------------------- | ----------------------------------------------------- | -------------------------------------- |
-| Car-relative on a phone | Row 21 names gas and brake; row 145 has no Gas button | Up and down on the stick set the speed |
+Everything that is built on a proposed answer has a number in [open-questions.md](open-questions.md), under "To be confirmed".
 
 **Waits for the playtest (row 96):**
 

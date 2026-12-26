@@ -8,7 +8,7 @@ import { besideStool, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { type House, ZONE_LABELS } from "../map/index";
+import { type House, inStation, ZONE_LABELS } from "../map/index";
 import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { type Bed, civicDoor, civicsOf } from "../shops/civic";
@@ -27,6 +27,7 @@ import {
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
+import { type Stall, stallAt } from "../shops/kiosks";
 import { doorOf, type Stand } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
 import { withUse } from "../shops/odds";
@@ -74,6 +75,8 @@ const REFUSED = 2.5;
 const DROWSY = 0.8;
 /** How close to a bed or a desk of a hospital they have to be, in metres. */
 const CARE = 1.1;
+/** How close to a stall in a station, in metres. */
+const AT_STALL = 1.8;
 /** How close to the chain of a big door. */
 const CHAIN = 1.3;
 /** How close to a stool to sit down, and seconds without any word from the machine before they get up again. */
@@ -392,9 +395,21 @@ export abstract class Indoors {
       const floor = rented.floor === mall.level ? "this floor" : `floor ${rented.floor + 1}`;
       return { name: title.name, slogan: `Your room is ${rented.number}, on ${floor}` };
     }
-    return this.cart()?.vendor ?? null;
+    return this.vendor();
   }
 
+  /** Who sells something out here: at a food cart, or in a stall of a station. */
+  private vendor(): Stall | null {
+    const { hero, travels } = this;
+    const { now } = travels ?? {};
+    if (now?.kind !== "station") return this.cart()?.vendor ?? null;
+    if (hero.down > 0 || this.inside) return null;
+    const near = now.walk.things(hero.x, hero.y, now.at.z, AT_STALL);
+    const kiosk = near.find((t) => t.kind === "kiosk");
+    return kiosk
+      ? stallAt(kiosk.station, kiosk, inStation(kiosk.station, hero.x, hero.y)[0])
+      : null;
+  }
   /** The food cart they stand at. */
   cart(): Cart | null {
     const { hero } = this;
@@ -426,7 +441,7 @@ export abstract class Indoors {
   /** What they can buy from here. */
   offer(): { shop: string; slogan: string; goods: readonly Goods[] } | null {
     const { inside, hero } = this;
-    const { vendor } = this.cart() ?? {};
+    const vendor = this.vendor();
     if (vendor) {
       return { shop: vendor.name, slogan: vendor.slogan, goods: vendor.goods.map(withUse) };
     }
