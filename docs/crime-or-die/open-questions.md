@@ -126,6 +126,15 @@ About [nitro and tyres](safehouses.md#the-garage). Built like this so that it ca
 - 188 GAME: What do they cost, and how strong are they? **Proposed:** nitro $1,500, $4,000 and $10,000 for 1.2 to 2.6 seconds, and
   tyres $1,000, $3,000 and $8,000 for 8 to 25% more grip. Why: the first step is for the second evening (row 83).
 
+About [hiding from the police](police.md#losing-them). Built like this so that it can be played.
+
+- 189 GAME: How long do you have to hide? **Proposed:** 20, 30, 45, 60 and 75 seconds, for heat 1 to 5. Being seen begins it again. Why:
+  long enough for them to come and look, and short enough to sit out.
+- 190 GAME: How bad is it when all of them shoot? **Proposed:** the more of them, the less each of them hits. 6 officers hit about 1.7
+  times as much as 2, and not 3 times. Why: with full odds for everybody nobody would last at heat 3 (row 325).
+- 191 GAME: How good are they at finding you in a shop? **Proposed:** they look where they saw you last and at two more spots each, and
+  hardly ever in the back room. Why: you said that hiding there should work.
+
 ## Watch in the playtest
 
 - Wrecking and banking next to a safehouse during a chase (row 117).

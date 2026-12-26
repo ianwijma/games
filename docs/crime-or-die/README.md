@@ -69,7 +69,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Cash that shows](day.md#cash-that-shows) (rows 75, 84 and 131): a bag that is too full, a bigger one for sale, and the police in the report of the day.      |
 | Built                      | [Nitro and tyres](safehouses.md#the-garage) for a car of the team (rows 71, 104, 135 and 148).                                                                |
 | Built                      | Playtest points, part 8 (feedback 226, 227, 236, 238, 242 to 244, 250 and 256): begin inside, shoot in there, quit on the phone, endless cheats, bugs.        |
-| Next                       | Playtest points, part 9: the police (feedback 255 and 257 to 260). Then seatbelts and helmets, the weapon wheel and new guns, stats, and the army.            |
+| Built                      | Playtest points, part 9 (feedback 255 and 257 to 260, rows 421 to 425): all officers shoot, they come into shops, and you can hide from them.                 |
+| Next                       | Playtest points, part 10: seatbelts and helmets (feedback 245 and 246). Then the weapon wheel and new guns, the stats, and the army.                          |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

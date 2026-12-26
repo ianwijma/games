@@ -24,10 +24,11 @@ import type { Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
-import { CLASH, KEEPS } from "../traffic/people";
+import { CLASH, KEEPS, type Walker } from "../traffic/people";
 import { ashore, LEAPS } from "./afloat";
 import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
 import { CHAINS, type Gain } from "./combo";
+import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
@@ -349,8 +350,19 @@ export class World extends Indoors implements Guest {
   mugged(much: number, vx: number, vy: number) {
     this.fight.beaten(much, vx, vy);
   }
-  glimpse(from: Muzzle, arm: number) {
-    if (this.shop !== 0) return;
+  /** Officers who came into the shop they are in, and are not upstairs or on the street over a safehouse (feedback 257). */
+  get raiders(): Walker[] {
+    const { inside } = this;
+    if (!inside || this.safe || (inside.unit.mall?.level ?? 0) !== 0) return [];
+    return this.flow.people.walkers.filter((w) => inside.holds(inside.toRoom(w.x, w.y)));
+  }
+  /** The shop somebody of the street is in, when that is theirs. */
+  shares(w: Walker): Company | null {
+    return this.raiders.includes(w) ? this.inside : null;
+  }
+  glimpse(from: Muzzle, arm: number, shop = 0) {
+    if (this.shop !== shop) return;
+    if (shop !== 0) this.company?.panic(this.company.toRoom(from.x, from.y));
     // From the end of the gun, or it would stop in whoever holds it.
     const [x, y] = [from.x + Math.cos(from.dir) * 0.6, from.y + Math.sin(from.dir) * 0.6];
     this.fight.seen({ ...from, x, y }, arm);

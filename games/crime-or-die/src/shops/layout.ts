@@ -124,6 +124,8 @@ export class Grid {
   }
   col = (a: number) => Math.floor((a - this.a0) / CELL + 1e-6);
   row = (b: number) => Math.floor((b - this.b0) / CELL + 1e-6);
+  /** Whether nothing stands on this spot. */
+  isOpen = (a: number, b: number) => this.at(this.col(a), this.row(b)) !== SOLID;
   /** The middle of a cell in metres. */
   a = (i: number) => this.a0 + (i + 0.5) * CELL;
   b = (j: number) => this.b0 + (j + 0.5) * CELL;

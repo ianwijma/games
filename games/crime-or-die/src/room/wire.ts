@@ -737,7 +737,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   );
   w.u8(near.jails);
   w.u8(Math.min(KNOWN, Math.ceil(near.law.looks)));
-  if (heat > 0) w.u8(grip * 255);
+  // Nobody has hold of them and does not see them.
+  if (heat > 0) w.u8((seen ? grip : near.law.hides) * 255);
   if (circle) {
     // It can be on the other side of the city, and a metre is close enough.
     w.i16(circle.x - ox);
@@ -1000,7 +1001,7 @@ export function readNear(text: string): Near {
   const [bits, jails] = [r.u8(), r.u8()];
   const law: Law = { ...noLaw(), heat: bits & 7, seen: (bits & 8) > 0, cuffs: (bits & 64) > 0 };
   law.looks = r.u8();
-  if (law.heat > 0) law.grip = r.u8() / 255;
+  if (law.heat > 0) law[law.seen ? "grip" : "hides"] = r.u8() / 255;
   if (bits & 16) law.circle = { x: x + r.i16(), y: y + r.i16(), r: r.u16() };
   if (bits & 32) {
     const [cx, cy] = spot();
@@ -1173,7 +1174,7 @@ export type TownEvent =
   | { k: "boom"; by: string; shop: number; x: number; y: number; h: number; size?: number }
   /** Somebody drove into the car that `to` drives: what that did to its speed. `car`: the one that hit it. */
   | { k: "ram"; to: string; car: number; dvx: number; dvy: number; dspin: number; hard: number }
-  | ({ k: "shot"; arm: number } & Muzzle)
+  | ({ k: "shot"; arm: number; shop?: number } & Muzzle)
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
