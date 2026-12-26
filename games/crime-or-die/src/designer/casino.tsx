@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef } from "react";
 import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
+import { Key, usePad } from "./ownkeys";
 import { Poker } from "./poker";
 import { Slots } from "./slots";
 import "./casino.css";
@@ -24,6 +25,7 @@ function Game(props: CasinoProps) {
 export function Casino(props: CasinoProps) {
   const { table, covers, name, keys, leave } = props;
   const panel = useRef<HTMLElement>(null);
+  const pad = usePad();
   useLayoutEffect(() => {
     const el = panel.current;
     const whole = el?.parentElement;
@@ -56,7 +58,7 @@ export function Casino(props: CasinoProps) {
       <Game {...props} />
       <footer>
         <button type="button" onClick={leave}>
-          {keys && <kbd>E</kbd>} Stand up
+          {(keys || pad) && <Key does={pad ? "leave" : "use"} />} Stand up
         </button>
         {table && (
           <p data-won={table.sum > 0 || undefined} data-lost={table.sum < 0 || undefined}>

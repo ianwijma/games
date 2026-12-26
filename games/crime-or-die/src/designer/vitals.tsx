@@ -4,6 +4,7 @@ import { BESIDE, BLACK, type Condition, FULL, PATCH_TIME } from "../play/health"
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { Bill } from "./bill";
+import { Key } from "./ownkeys";
 
 export interface Vitals {
   health: number;
@@ -172,11 +173,11 @@ export function InBed({
         </span>
       </p>
       <button type="button" onClick={getUp}>
-        {keys && <kbd>E</kbd>} Get up
+        {keys && <Key does="use" />} Get up
       </button>
       {!mends && (
         <button type="button" data-first onClick={goOutside}>
-          {keys && <kbd>X</kbd>} Go outside
+          {keys && <Key does="leave" />} Go outside
         </button>
       )}
     </section>
@@ -209,7 +210,7 @@ export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: ()
       </p>
       {!gone && (
         <button type="button" onClick={giveUp}>
-          {keys && <kbd>X</kbd>} Give up
+          {keys && <Key does="leave" />} Give up
         </button>
       )}
     </section>

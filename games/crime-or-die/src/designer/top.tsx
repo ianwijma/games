@@ -18,6 +18,7 @@ import { denDoor } from "../shops/den";
 import { clockOf, countdown } from "./clock";
 import { Knows } from "./knows";
 import type { Going } from "./navigate";
+import { Key } from "./ownkeys";
 import { APP_ICONS, News } from "./phone";
 
 /** Metres from left to right on the minimap, on foot and in a fast car. */
@@ -229,7 +230,7 @@ export function Top({
             </text>
           </svg>
           <b>${cash.toLocaleString("en")}</b>
-          {drops && <kbd title="Drop your bag">G</kbd>}
+          {drops && <Key does="drop" title="Drop your bag" />}
           {loaded && (
             <svg className="cod-eye" viewBox="0 0 24 24" aria-hidden="true">
               <path fillRule="evenodd" d={EYE} />
@@ -275,7 +276,7 @@ export function Top({
           onClick={openMap}
         >
           <Minimap world={world} squares={squares} guide={guide} banks={day !== null} />
-          {keys && <kbd>M</kbd>}
+          {keys && <Key does="map" />}
         </button>
         <button
           type="button"
@@ -289,7 +290,7 @@ export function Top({
         >
           {counts && <small>Day {day.day}</small>}
           <time>{time}</time>
-          {keys && <kbd>Tab</kbd>}
+          {keys && <Key does="apps" />}
           <News n={news} />
         </button>
         <div

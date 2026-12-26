@@ -1,0 +1,80 @@
+/* Only while somebody uses a controller: what they are at. A browser does not always show that by itself. */
+[data-pad] :is(button, a, input, select, textarea, summary):focus,
+[data-pad] input:focus + .switch-track,
+[data-pad] label:has(input[type="radio"]:focus) {
+  outline: 3px solid #ffd34d;
+  outline-offset: 2px;
+}
+/* These fill a list that cuts off whatever sticks out. */
+[data-pad] .cod-play-goods button:focus,
+[data-pad] .cod-phone-bar button:focus {
+  outline-offset: -3px;
+}
+[data-pad] .cod-guns button:focus {
+  outline: 0;
+}
+/* The big map has the middle of itself, and that is what A picks. */
+[data-pad] .cod-citymap canvas:focus {
+  outline: 0;
+}
+[data-pad] .cod-citymap:has(canvas:focus)::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -16px 0 0 -16px;
+  border: 3px solid #ffd34d;
+  border-radius: 50%;
+  background: radial-gradient(#ffd34d 0 3px, transparent 4px);
+  box-shadow: 0 0 0 2px #14101f;
+  content: "";
+  pointer-events: none;
+}
+
+/* A round button, and not a key. */
+.cod-play kbd[data-pad] {
+  min-width: 22px;
+  padding: 0 6px;
+  border-color: #fff;
+  border-radius: 99px;
+  background: rgb(18 12 28 / 0.8);
+  color: #fff;
+}
+.cod-play .cod-cash > kbd[data-pad] {
+  left: 26px;
+  min-width: 17px;
+  padding: 0;
+}
+/* "Options" is the longest one. */
+.cod-play .cod-clock kbd[data-pad] {
+  padding: 0 3px;
+  font-size: 10px;
+}
+/* What every button does. */
+.cod-pads {
+  flex: none;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.cod-pads :is(th, td) {
+  padding: 8px 6px 8px 0;
+  border-top: 1px solid #3a3050;
+  text-align: left;
+  vertical-align: middle;
+}
+.cod-pads thead th {
+  border-top: 0;
+  color: #ffd76a;
+}
+.cod-pads tbody th {
+  width: 66px;
+  font-weight: 700;
+}
+.cod-play .cod-pads kbd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 22px;
+}

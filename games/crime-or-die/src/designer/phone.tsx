@@ -87,7 +87,8 @@ export function Phone({
   close: () => void;
   lead: (goal: Goal) => void;
 }) {
-  const [id, setId] = useState<string | null>(first);
+  // A key can ask for an app that is not in this kind of game. Then they see all of them.
+  const [id, setId] = useState(() => (apps.some((a) => a.id === first) ? first : null));
   const box = useRef<HTMLDivElement>(null);
   const app = apps.find((a) => a.id === id) ?? null;
   const back = app?.under ?? null;
@@ -103,6 +104,8 @@ export function Phone({
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code !== "Escape") return;
+      // Somebody picks a key there. Then this one says that they do not want to.
+      if (box.current?.querySelector(".cod-key[data-waits]")) return;
       // One step back, and from the first screen out of it.
       if (id === null) close();
       else setId(back);

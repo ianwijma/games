@@ -1494,6 +1494,109 @@ body:has(.cod-play) * {
 .cod-app .cod-app-main {
   flex: none;
 }
+/* The way to a screen below this one. */
+.cod-designer .cod-play .cod-app-next {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 10px 8px 12px;
+  text-align: left;
+  white-space: normal;
+}
+.cod-app-next > span {
+  display: grid;
+  flex: 1;
+}
+.cod-app-next span > span {
+  color: var(--soft);
+  font-size: 14px;
+}
+.cod-app-next svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+}
+/* Which key does what. Two for everything, as wide as "Right Shift" on two lines. */
+.cod-keys {
+  flex: none;
+}
+.cod-keys h3 {
+  padding: 4px 0 6px;
+  color: #ffd76a;
+  font-size: 14px;
+}
+.cod-keys ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-keys li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 52px;
+  border-top: 1px solid #3a3050;
+}
+.cod-keys li > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.cod-designer .cod-play .cod-key {
+  flex: none;
+  width: 60px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-width: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: normal;
+}
+/* None yet. */
+.cod-designer .cod-play .cod-key[data-none] {
+  border-style: dashed;
+  color: var(--soft);
+  background: none;
+}
+.cod-designer .cod-play .cod-key[data-waits] {
+  border-style: solid;
+  border-color: var(--amber);
+  color: #23170a;
+  background: var(--amber);
+}
+/* What it waits for and what just changed, always in sight. */
+.cod-keys-foot {
+  position: sticky;
+  bottom: -14px;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  margin: auto -14px -14px;
+  padding: 8px 14px;
+  border-top: 2px solid #3a3050;
+  background: #1b1524;
+}
+.cod-keys-foot:not(:has(button)):has(p:empty) {
+  display: none;
+}
+.cod-keys-foot p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.cod-designer .cod-play .cod-keys-foot button {
+  flex: none;
+}
 /* Always in the same spot, however many apps there are. */
 .cod-designer .cod-play .cod-quit {
   display: flex;
