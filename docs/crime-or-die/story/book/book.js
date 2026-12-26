@@ -65,8 +65,9 @@ const LINES = [
   [/^door (.+)/, "", (text) => `<details><summary>${rich(text)}</summary><div>`],
   [/^end of door$/, "", () => "</div></details>"],
   [/^title$/, "", () => ""],
+  [/^reader$/, "", () => '<button type="button" class="reader" data-ask hidden></button>'],
   [/^contents$/, "", () => '<ol class="contents"></ol>'],
-  [/^names$/, "", () => '<label class="pick" for="which">Show<select id="which"></select></label><p class="note" id="saved" role="status"></p><div id="ideas"></div>'],
+  [/^names$/, "", () => '<label class="pick" for="which">Show<select id="which"></select></label><button type="button" class="reader" data-ask hidden></button><p class="note" id="saved" role="status"></p><div id="ideas"></div>'],
   [/^([^|]+?) :: (.+)/, "facts", (label, text) => `<div><dt>${rich(label)}</dt><dd>${rich(text)}</dd></div>`],
   [/^(.+)/, "", (text) => `<p>${rich(text)}</p>`],
 ];
@@ -118,24 +119,39 @@ function show() {
   back.disabled = at <= 0;
   next.disabled = last >= leaves.length;
 }
-function go(to) {
+function go(to, behavior = "auto") {
   const step = across();
   goal = Math.max(0, Math.min(leaves.length - step, Math.floor(to / step) * step));
   leaves[to]?.scrollTo({ top: 0 });
-  track.scrollTo({ left: goal * leaves[0].offsetWidth });
+  track.scrollTo({ left: goal * leaves[0].offsetWidth, behavior });
   show();
 }
 let timer;
 track.addEventListener("scroll", () => {
   if (goal === null) show();
   clearTimeout(timer);
-  timer = setTimeout(() => { goal = null; show(); }, 160);
+  timer = setTimeout(() => {
+    goal = null;
+    show();
+    const at = seen();
+    if (reading < at || reading >= at + across()) reading = at;
+    remember();
+  }, 160);
 }, { passive: true });
+// Which page somebody is on. Of two pages side by side that is the one they scrolled last.
+let reading = 0;
+leaves.forEach((leaf, at) => {
+  leaf.addEventListener("scroll", () => {
+    if (at < seen() || at >= seen() + across()) return;
+    reading = at;
+    remember();
+  }, { passive: true });
+});
 back.addEventListener("click", () => go(now() - across()));
 next.addEventListener("click", () => go(now() + across()));
 index.addEventListener("click", () => go(leaves.findIndex((leaf) => leaf.id === "contents")));
 addEventListener("keydown", (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.("select")) return;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.("select, dialog")) return;
   const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
   if (!by) return;
   event.preventDefault();
@@ -160,9 +176,7 @@ show();
 const FIND = { 1: "Easy to find", 2: "Fair to find", 3: "Hard to find" };
 const SITE = { "+": "the .com is free", "-": "the .com is taken" };
 const [ideas, which, saved] = ["ideas", "which", "saved"].map((id) => document.getElementById(id));
-const store = window.pa?.data;
 const liked = new Set();
-const keyOf = (name) => `like:${name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 const rows = [];
 for (const text of window.NAMES.split(/^## /m).slice(1)) {
   const [title, ...lines] = text.trim().split("\n");
@@ -198,17 +212,22 @@ function hearts() {
   for (const { name, heart } of rows) heart.setAttribute("aria-pressed", String(liked.has(name)));
 }
 async function like(name) {
+  if (readers.size && !who) return ask();
   const on = !liked.has(name);
-  if (on) liked.add(name);
-  else liked.delete(name);
-  hearts();
+  const turn = (to) => {
+    if (to) liked.add(name);
+    else liked.delete(name);
+    hearts();
+  };
+  turn(on);
   try {
-    if (!store) throw new Error("no store");
-    if (on) await store.set(keyOf(name), { name });
-    else await store.delete(keyOf(name));
-    saved.textContent = `Saved. Hearts: ${liked.size}`;
+    const key = `like:${who}:${slug(name)}`;
+    if (on) await store.set(key, { name });
+    else await store.delete(key);
+    tell(`Saved. ${readers.get(who)} has ${liked.size} ${liked.size === 1 ? "heart" : "hearts"}.`);
   } catch {
-    saved.textContent = "This heart is not saved: the storage of this page is still off.";
+    turn(!on);
+    tell("That heart is not saved. Try it again in a minute.");
   }
 }
 function toIdea(name) {
@@ -217,10 +236,106 @@ function toIdea(name) {
   const row = rows.find((one) => one.name === name);
   if (row) document.getElementById("hundred").scrollTop = row.item.offsetTop - 16;
 }
-store?.list("like:").then((found) => {
-  for (const { value } of found) if (value?.name) liked.add(value.name);
+
+/* ---- Who is reading. Every reader has a page and hearts of their own ----
+   The page cannot see who looks at it, and a browser keeps nothing for it. So readers have a name, and all of it is
+   in the data store of the page: reader:ian, at:ian, like:ian:OOPS. Whoever can open the page can see and change it. */
+const store = window.pa?.data;
+const [asker, hello, newcomer] = ["asker", "hello", "newcomer"].map((id) => document.getElementById(id));
+const readers = new Map();
+const slug = (text) => text.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || [...text].map((c) => c.codePointAt(0)).join("-");
+let who = null;
+let kept = ""; // The place that is in the store, so the same one is not written twice.
+let quiet;
+function tell(text, askToo = false) {
+  hello.textContent = text;
+  if (askToo) hello.append(askButton("Not you?"));
+  hello.hidden = false;
+  clearTimeout(quiet);
+  quiet = setTimeout(() => { hello.hidden = true; }, askToo ? 8000 : 2500);
+}
+function askButton(text) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = text;
+  button.addEventListener("click", ask);
+  return button;
+}
+function ask() {
+  hello.hidden = true;
+  document.getElementById("readers").replaceChildren(...[...readers].map(([id, name]) => {
+    const button = askButton(name);
+    button.removeEventListener("click", ask);
+    button.addEventListener("click", () => become(id, true));
+    return button;
+  }));
+  if (!asker.open) asker.showModal();
+}
+async function become(id, chosen) {
+  asker.close();
+  who = null; // Nothing is written while the place of this reader is on its way.
+  try {
+    const [place, found] = await Promise.all([store.get(`at:${id}`), store.list(`like:${id}:`)]);
+    liked.clear();
+    for (const { value } of found) if (value?.name) liked.add(value.name);
+    const at = leaves.findIndex((leaf) => leaf.id && leaf.id === place?.page);
+    // Whoever turned a page already is not pulled away from it, unless they just said who they are.
+    if (at >= 0 && (chosen || (seen() === 0 && goal === null))) {
+      go(at, "instant");
+      reading = at;
+      leaves[at].scrollTop = place.down * (leaves[at].scrollHeight - leaves[at].clientHeight);
+    }
+    kept = JSON.stringify(place);
+    who = id;
+  } catch {
+    tell("The book could not find your page and hearts. Open it again to retry.");
+  }
   hearts();
-}).catch(() => {});
+  sift();
+  for (const button of document.querySelectorAll("[data-ask]")) {
+    button.hidden = false;
+    button.textContent = who ? `Reading as ${readers.get(who)}. Not you?` : "Who is reading?";
+  }
+}
+let soon;
+function remember() {
+  clearTimeout(soon);
+  soon = setTimeout(write, 1000);
+}
+function write() {
+  const leaf = leaves[reading];
+  if (!who || !leaf.id) return;
+  const room = leaf.scrollHeight - leaf.clientHeight;
+  const place = { page: leaf.id, down: room > 0 ? Math.round((leaf.scrollTop / room) * 1000) / 1000 : 0 };
+  if (JSON.stringify(place) === kept) return;
+  kept = JSON.stringify(place);
+  store.set(`at:${who}`, place).catch(() => { kept = ""; });
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) write(); });
+for (const button of document.querySelectorAll("[data-ask]")) button.addEventListener("click", ask);
+document.getElementById("nobody").addEventListener("click", () => asker.close());
+newcomer.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = newcomer.elements.name.value.trim();
+  if (!name) return;
+  const id = slug(name).toLowerCase();
+  try {
+    if (!readers.has(id)) await store.set(`reader:${id}`, { name });
+    readers.set(id, readers.get(id) ?? name);
+    newcomer.reset();
+    become(id, true);
+  } catch {
+    asker.close();
+    tell("Your name is not saved. Try it again in a minute.");
+  }
+});
+store?.list("reader:").then(async (found) => {
+  for (const { key, value } of found) if (value?.name) readers.set(key.slice("reader:".length), value.name);
+  if (readers.size !== 1) return ask();
+  const [[id, name]] = readers;
+  await become(id, false);
+  if (who) tell(`Reading as ${name}.`, true);
+}).catch(() => {}); // The storage is off: the book works, it only remembers nothing.
 
 /* ---- The faces, twelve by twelve. A dot is nothing, s is skin, h is hair ---- */
 const FACES = {

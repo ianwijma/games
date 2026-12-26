@@ -5,6 +5,7 @@ price $5,000 | on day 1
 ! You messed up. Now you pay.
 ~ The story book. Draft 4, 26 December 2026.
 ~ The title is a working title: see "The name of the game".
+reader
 
 === contents | In this book
 contents
@@ -45,7 +46,7 @@ Who owns the islands is also the name of the game. It has to be criminal and fun
 
 === +hundred | 100 names
 [open] Open: tap the hearts
-Tap the heart on every name you like. This page is long, so scroll down.
+Tap the heart on every name you like. The book keeps them, for every reader apart. This page is long, so scroll down.
 - **Easy to find:** the name itself is enough.
 - **Fair:** the short form is a normal word, so people need "game" or the full name with it.
 - **Hard:** only the full name works. The short form is everywhere.

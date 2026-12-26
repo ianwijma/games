@@ -19,6 +19,18 @@
   <output id="where" aria-live="polite"></output>
   <button type="button" id="next">Next</button>
 </nav>
+<div class="hello" id="hello" role="status" hidden></div>
+<dialog id="asker" aria-labelledby="asker-title">
+  <h2 id="asker-title">Who is reading?</h2>
+  <p>The book remembers your page and your hearts.</p>
+  <div class="readers" id="readers"></div>
+  <form id="newcomer">
+    <label for="name">Somebody else</label>
+    <input id="name" maxlength="24" autocomplete="off" required>
+    <button>Start</button>
+  </form>
+  <button type="button" id="nobody">Just look around</button>
+</dialog>
 <!-- The text is in story.js and names.js. How to change it: README.md, one folder up. -->
 <script src="story.js"></script>
 <script src="names.js"></script>

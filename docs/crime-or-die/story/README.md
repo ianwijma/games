@@ -43,10 +43,14 @@ One line is one thing. Page numbers and the list of contents are made by the boo
 | `face nana \| Name \| text`            | A face, drawn in `book.js`                                          |
 | `door text` ... `end of door`          | Hidden until you open it                                            |
 | `names`, `contents`                    | The list of names with hearts, the list of contents                 |
+| `reader`                               | A button that says who is reading, to change it                     |
 
 ## Hearts and comments
 
-- **Hearts** on names: `pa data iune4gjm list --json`. For that the page needs its data storage switched on, once, in its settings or
-  with `pa allow iune4gjm data`.
+- **Readers:** the page cannot see who looks at it, and a browser keeps nothing for it. So readers have a name, and the book keeps
+  the page and the hearts of each one. With one reader it opens as that one, with more it asks. Whoever can open the page can see
+  and change all of it.
+- **Read the hearts:** `pa data iune4gjm list --prefix like: --json`. The keys are `reader:ian`, `at:ian` and `like:ian:OOPS`.
+- **Storage:** that needs the data storage of the page. It is on. For a new page: `pa allow <id> data`, with `pa` 0.3.0 or newer.
 - **Comments** in the page: `pa comments iune4gjm --state open --json`.
 - **The pictures** of the city and the islands come from the map maker of the game.
