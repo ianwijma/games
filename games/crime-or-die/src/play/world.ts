@@ -36,7 +36,6 @@ import {
   BURNS,
   type Friend,
   FULL,
-  HELP_TIME,
   HELP_WINDOW,
   OWN_BLAST,
   PAIN,
@@ -72,6 +71,7 @@ import {
   TRACTOR,
 } from "./town";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
+import { aidOf } from "./upgrades";
 import { HELM, isShip, lookoutOf, SHIP, type Vessel } from "./vessel";
 
 export { keyOf, type ParkedLook } from "./nearby";
@@ -670,6 +670,10 @@ export class World extends Indoors implements Guest {
     }
     return best;
   }
+  /** Seconds they need for that. */
+  get aids(): number {
+    return aidOf(this.ups.aid);
+  }
   /** Kneels beside a friend, until they can get up. */
   private tend(wish: Wish): boolean {
     const patient = wish.help ? this.patient() : null;
@@ -684,7 +688,7 @@ export class World extends Indoors implements Guest {
     hero.v = 0;
     if (far > 0.1) [hero.dx, hero.dy] = [dx / far, dy / far];
     this.tending.t += STEP;
-    if (this.tending.t < HELP_TIME) return true;
+    if (this.tending.t < this.aids) return true;
     this.town.helpUp(patient.id);
     this.tending = null;
     return true;

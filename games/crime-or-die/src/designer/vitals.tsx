@@ -1,6 +1,6 @@
 /** How the player is doing: the bar, the red edge when something hurts, and what they see while they lie there. */
 import { useRef } from "react";
-import { BESIDE, type Condition, FULL, HELP_TIME, PATCH_TIME } from "../play/health";
+import { BESIDE, type Condition, FULL, PATCH_TIME } from "../play/health";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 
@@ -46,7 +46,7 @@ export function vitalsOf(world: World): Vitals {
     holds: patient
       ? {
           ...{ short: "Hold to help", label: `Hold to help ${patient.name} up` },
-          part: tending ? Math.min(1, tending.t / HELP_TIME) : 0,
+          part: tending ? Math.min(1, tending.t / world.aids) : 0,
         }
       : job?.work && !carOf(hero)
         ? { short: "Hold to open", label: `Hold to ${job.work}`, part: job.part }

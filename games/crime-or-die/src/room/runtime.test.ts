@@ -6,6 +6,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, fromQuery, hashText, makeCity } from "../map/index";
 import { shopId } from "../play/company";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
+import { noOwn, UPS } from "../play/upgrades";
 import { densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";
 import { seedOf } from "./cities";
@@ -403,10 +404,17 @@ describe("the days and the quota", () => {
     expect(runOf(t, 1)).toMatchObject({ phase: "night", yes: [ann, bo] });
     expect(runOf(t, 1).until - live.time).toBeGreaterThan(1);
     // The guns there are paid with what the team has.
-    Object.assign(must(head().run), { wallet: 4000 });
-    t.setControls(1, says(inDen(live.city), 1, [["spend", 3500]]));
+    Object.assign(must(head().run), { wallet: 6500 });
+    // So are the upgrades. Whoever taps twice does not get two of them.
+    const buys = [
+      ["spend", 3500],
+      ["better", UPS.indexOf("vest"), 1],
+      ["better", UPS.indexOf("cars"), 1],
+      ["better", UPS.indexOf("cars"), 1],
+    ] as Report[];
+    t.setControls(1, says(inDen(live.city), 1, buys));
     await t.advance(400);
-    expect(runOf(t, 0)).toMatchObject({ wallet: 500, total: 9000 });
+    expect(runOf(t, 0)).toMatchObject({ wallet: 500, total: 9000, ups: { cars: 1, jobs: 0 } });
     await t.advance(3000);
     // First they look at the city again.
     expect(runOf(t, 1)).toMatchObject({ phase: "wait", day: 2, quota: 7500, place: 0 });
@@ -419,6 +427,10 @@ describe("the days and the quota", () => {
       expect(must(live.guests.get(id))).toMatchObject({ money: 0, health: 100 });
       expect(must(live.guests.get(id)).hero.car).toBeNull();
     }
+    // What they bought stays, also in the new town.
+    expect(must(live.guests.get(ann)).ups).toEqual(noOwn());
+    expect(must(live.guests.get(bo)).ups).toEqual({ ...noOwn(), vest: 1 });
+    expect(live.town.dealers.better).toBe(1);
     // The pages hear that nothing is gone any more.
     const cache = must(t.sessions[1]).area?.get() as Gone;
     expect(cache.whole).toBe(true);
@@ -523,7 +535,7 @@ describe("a save", () => {
     const world = must(game.world);
     const live = city();
     const [ann, bo] = [idOf(t, 0), idOf(t, 1)];
-    must(live.guests.get(bo)).money = 777;
+    Object.assign(must(live.guests.get(bo)), { money: 777, ups: { body: 2, vest: 0, aid: 1 } });
     const lamp = must(must(live.guests.get(bo)).near.kerbs.find((k) => k.what === "loose"));
     live.town.stands.take(lamp.key, lamp.x, lamp.y);
     live.town.stands.gone("field:some:tractor", 5, 5);
@@ -549,6 +561,7 @@ describe("a save", () => {
     expect(again.time).toBeCloseTo(live.time, 5);
     const back = again.join("b");
     expect(back.money).toBe(777);
+    expect(back.ups).toEqual({ body: 2, vest: 0, aid: 1 });
     // In the car they sat in, also on another seat.
     expect(back.hero.car?.id).toBe(car.id);
     expect(back.hero.car?.colour).toEqual([1, 2, 3]);
@@ -642,6 +655,7 @@ describe("a save", () => {
       holds({ cars: [{ ...car, trailer: { kind: 4, dir: 0 } }] }),
       holds({ trailers: [{ id: 1.5, kind: "box", dice: 0, x: 0, y: 0, dir: 0 }] }),
       holds({ kept: { a: { x: 0, y: 1, money: 2, car: -1 } } }),
+      holds({ kept: { a: { x: 0, y: 1, money: 2, ups: { body: 9 } } } }),
       null,
       [],
       { head },

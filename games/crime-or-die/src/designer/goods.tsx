@@ -1,5 +1,6 @@
 /** What a shop sells, for who stands at its till: the name, the price, and what it does for you (feedback 214). */
 import type { ReactElement } from "react";
+import { STEPS } from "../play/upgrades";
 import type { Goods } from "../shops/kinds";
 import { type Buyer, doesFor, type Use, type UseIcon } from "../shops/uses";
 import { keyOf } from "./flick";
@@ -20,6 +21,9 @@ const ICONS: Record<UseIcon, ReactElement> = {
   key: (
     <path d="M8 3a5.500 5.500 0 0 1 5.300 7H22v4h-2.500v3h-4v-3h-2.200A5.500 5.500 0 1 1 8 3zm0 3.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" />
   ),
+  team: (
+    <path d="M8 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zm8.500 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM1.500 20c0-4 2.500-7 6.500-7s6.500 3 6.500 7zm14.500 0c0-2.700-.8-5-2.300-6.700.8-.2 1.700-.3 2.800-.3 3.500 0 6 2.800 6 7z" />
+  ),
   fun: (
     <path d="m12 2.500 2.900 6.300 6.800.8-5 4.700 1.300 6.800-6-3.400-6 3.400 1.300-6.800-5-4.700 6.800-.8z" />
   ),
@@ -28,7 +32,20 @@ const ICONS: Record<UseIcon, ReactElement> = {
 export type Offered = Goods & { use: Use | null };
 /** Everything on sale, with what it does for whoever stands there now. */
 export const offered = (goods: readonly Goods[], who: Buyer): Offered[] =>
-  goods.map((g) => ({ ...g, use: g.theirs ? null : doesFor(g, who) }));
+  // Of an upgrade that cannot get any better they still want to know what it does.
+  goods.map((g) => ({ ...g, use: g.theirs && !g.up ? null : doesFor(g, who) }));
+
+/** How far an upgrade is: a dot for every step, and a full one for what they have. */
+function Steps({ done }: { done: number }) {
+  return (
+    <i className="cod-steps" role="img" aria-label={`${done} of ${STEPS} bought`}>
+      {Array.from({ length: STEPS }, (_, k) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a dot has nothing else
+        <i key={k} data-on={k < done || undefined} />
+      ))}
+    </i>
+  );
+}
 
 export function GoodsList({
   goods,
@@ -50,9 +67,18 @@ export function GoodsList({
           <button type="button" disabled={g.price > score || g.theirs} onClick={() => buy(i)}>
             <span>
               {keys && keyOf(i) && <kbd>{keyOf(i)}</kbd>} {g.name}
+              {g.up && <Steps done={g.theirs ? STEPS : g.up.step - 1} />}
             </span>{" "}
             {g.does !== "floor" && (
-              <b>{g.theirs ? "Yours" : g.price === 0 ? "Take" : `$${g.price}`}</b>
+              <b>
+                {g.theirs
+                  ? g.up
+                    ? "Done"
+                    : "Yours"
+                  : g.price === 0
+                    ? "Take"
+                    : `$${g.price.toLocaleString("en")}`}
+              </b>
             )}
             {g.use && (
               <small data-idle={g.use.idle || undefined} data-use={g.use.icon}>

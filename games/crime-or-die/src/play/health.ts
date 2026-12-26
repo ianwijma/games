@@ -70,6 +70,9 @@ export class Health {
   /** What it was the last time they got hurt, for who shows it: a number that only grows. */
   blows = 0;
   private calm = Number.POSITIVE_INFINITY;
+  /** So many times as much as others they can take, and their vest too: see `upgrades.ts`. */
+  tough = 1;
+  thick = 1;
 
   /** Something hurts them. True when that was the last bit. */
   hurt(much: number): boolean {
@@ -77,9 +80,9 @@ export class Health {
     this.calm = 0;
     if (much >= 1) this.blows++;
     // Armour goes first.
-    const caught = Math.min(this.armour, much);
+    const caught = Math.min(this.armour, much / this.thick);
     this.armour -= caught;
-    this.health = Math.max(0, this.health - (much - caught));
+    this.health = Math.max(0, this.health - (much - caught * this.thick) / this.tough);
     return this.health <= 0;
   }
   /** Better, but never more than whole. False when they were whole already. */
