@@ -51,6 +51,9 @@ function noticed(roll: number): number {
   return Math.max(0, 0.85 - roll) * 0.7;
 }
 
+/** Metres before a car that stands still from which its horn chases them off. */
+const HORN = 9;
+
 /** How fast they get off a road, in metres per second. */
 function briskOf({ pace, quick = 1 }: Kind): number {
   return quick < 1 ? Math.max(1.2, Math.min(1.9, pace * 1.25)) : Math.max(1.9, Math.min(3, pace));
@@ -1119,23 +1122,27 @@ export class People {
     [w.vx, w.vy] = [tx * on * fast, ty * on * fast];
   }
 
-  /** Whoever stands in the way of something fast jumps aside, if they see it in time: see `noticed`. */
+  /**
+   * Whoever stands in the way of something fast jumps aside, if they see it in time: see `noticed`. A horn they always hear,
+   * also of a car that only crawls.
+   */
   private dodge() {
     for (const o of this.flow.others) {
       const { who: car } = o;
-      if (car.v < 5) continue;
+      const { horns } = car;
+      if (car.v < 5 && !horns) continue;
       for (const w of this.walkers) {
         if (w.state === "fly" || w.state === "lie" || w.state === "dodge") continue;
         if (w.state === "work" || w.duty) continue;
         const [dx, dy] = [w.x - o.x, w.y - o.y];
         const ahead = dx * car.dx + dy * car.dy;
-        if (ahead < 0 || ahead > car.v * 1.1 + 3) continue;
+        if (ahead < 0 || ahead > car.v * 1.1 + (horns ? HORN : 3)) continue;
         const side = dy * car.dx - dx * car.dy;
         if (Math.abs(side) > o.r + 0.9) continue;
         // One throw per person and car, not one every step.
         const roll = unit(hash(this.seed, 40, w.id, Math.floor(this.flow.now / 3)));
         const { quick = 1, nimble } = w.kind;
-        if (!nimble && ahead - o.r > car.v * noticed(roll) * quick) continue;
+        if (!nimble && !horns && ahead - o.r > car.v * noticed(roll) * quick) continue;
         const to = side >= 0 ? 1 : -1;
         const fast = nimble ? 7 : 5 * quick;
         if (w.crossing) this.flow.junctions.leave(w, w.crossing);

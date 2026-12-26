@@ -40,12 +40,14 @@ says A, ✕ or B, as is written on yours. Touch the screen, a mouse or a key, an
 | B                | Give up, or go outside                  | Nitro, water or lift     |
 | X                | Sell, or bank                           | Sell                     |
 | Y                | What you want most, and hold it to help | Get out                  |
-| Menu, or up      | The phone                               | The phone                |
+| Menu             | The phone                               | The phone                |
+| Up               | The phone                               | Next radio station       |
 | View             | The map                                 | The map                  |
 | Hold down        | Put your bag down                       | The same                 |
 | Hold left        | Take a friend's cash                    | -                        |
 | Right            | -                                       | Seatbelt, or a helmet    |
-| Press the sticks | Further away, and closer                | The same                 |
+| Press left stick | Further away                            | Horn                     |
+| Press the right  | Closer                                  | The same                 |
 
 - **It is proposed** what every button does: question 209. You cannot change them yet: question 210.
 - **Two ways to steer** (rows 21 and 52, question 211): the stick turns left and right, or you push it where the car should go, as on

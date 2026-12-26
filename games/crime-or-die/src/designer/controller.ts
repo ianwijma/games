@@ -27,9 +27,13 @@ export const SLOW: ReadonlySet<Button> = new Set<Button>(["down", "left"]);
 export const HELD_FOR = 400;
 /** B is for what they drive, and otherwise to get away from a bed, a cell or the ground: those are never there together. */
 export const ON_B: readonly Does[] = ["special", "leave"];
+/** What two of them do only at the wheel. On foot they do what is on the list above. */
+export const AT_WHEEL: Readonly<Partial<Record<Button, Does>>> = { l3: "horn", up: "radio" };
 /** The button for something, or null. */
 export const buttonFor = (does: Does): Button | null =>
-  ON_B.includes(does) ? "b" : (ORDER.find((b) => b !== "up" && DOES_WHAT[b] === does) ?? null);
+  ON_B.includes(does)
+    ? "b"
+    : (ORDER.find((b) => AT_WHEEL[b] === does || (b !== "up" && DOES_WHAT[b] === does)) ?? null);
 
 export type Brand = "xbox" | "sony" | "nintendo";
 export function brandOf(id: string): Brand {

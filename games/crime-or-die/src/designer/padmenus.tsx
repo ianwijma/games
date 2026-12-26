@@ -170,8 +170,9 @@ const LIST: readonly (readonly [Button | "left stick" | "right stick", string, s
   ["view", "The map", "The map"],
   ["left", "Hold: take a friend's cash", ""],
   ["right", "", "Seatbelt, or helmet"],
+  ["up", "Your phone", "Next radio station"],
   ["down", "Hold: put your bag down", ""],
-  ["l3", "Press the stick: further away", "The same"],
+  ["l3", "Press the stick: further away", "Horn"],
   ["r3", "Press the stick: closer", "The same"],
 ];
 export function PadList() {

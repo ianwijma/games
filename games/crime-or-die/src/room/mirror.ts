@@ -64,6 +64,7 @@ import {
   packControls,
   type Report,
   type Rig,
+  soundOfCar,
   type TownEvent,
 } from "./wire";
 
@@ -369,6 +370,7 @@ export class Mirror extends Town {
       left: me.vitals.left,
       arm: me.fight.armed,
       blows: me.fight.blows,
+      sound: car ? soundOfCar(me.horn, me.radio) : 0,
     };
     const t = car?.trailer;
     const wheels = car && {

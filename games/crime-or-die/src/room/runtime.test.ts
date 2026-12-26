@@ -78,7 +78,7 @@ async function open(players: number, more: Partial<Config> = {}) {
 const idOf = (t: Table, i: number) => must(t.sessions[i]?.getSnapshot().me);
 const pose = (x: number, y: number, more: Partial<Pose> = {}): Pose => {
   const still = { h: 0, z: 0, dir: 0, v: 0, shop: 0, burns: false, sprays: false, helmet: false };
-  const vitals = { health: 100, armour: 0, left: 0, arm: 0, blows: 0 };
+  const vitals = { health: 100, armour: 0, left: 0, arm: 0, blows: 0, sound: 0 };
   return { x, y, state: "walk", ...still, ...vitals, ...more };
 };
 const says = (p: Pose, n = 1, r: Report[] = []): Controls => ({ ...NEUTRAL, p, n, r });

@@ -27,6 +27,7 @@ import {
   readSeats,
   type Seen,
   type Snapshot,
+  soundsOf,
   type TownEvent,
 } from "./wire";
 
@@ -366,7 +367,8 @@ export class RoomPage {
       // Fire hurts bit by bit, and a blow all at once.
       if (m.shown.health - health >= 3) this.world.mess.flinch(m.shown);
       const leans = car > 0 && now - m.since < LEANS;
-      const now_ = { state, burns, shop, v, car, cash, flashy, helmet, health, left, arm };
+      const vitals = { state, burns, shop, v, car, cash, flashy, helmet, health, left, arm };
+      const now_ = { ...vitals, ...soundsOf(b.sound) };
       others.push(Object.assign(m.shown, own, high, now_, { blow, leans, steps: m.steps }));
     }
     this.view.others = others;

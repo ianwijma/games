@@ -12,6 +12,8 @@ export const DOES = {
   run: { group: "Moving", name: "Run", keys: ["ShiftLeft", "ShiftRight"] },
   hand: { group: "Moving", name: "Climb, or handbrake", keys: ["Space"] },
   special: { group: "Moving", name: "Nitro, water or lift", keys: ["KeyF"] },
+  horn: { group: "Moving", name: "Horn", keys: ["KeyH"] },
+  radio: { group: "Moving", name: "Next radio station", keys: ["KeyC"] },
 
   use: { group: "Doing", name: "What you want most, and help", keys: ["KeyE", "Enter"] },
   vehicle: { group: "Doing", name: "Only: get in, or out", keys: [] },
