@@ -3,6 +3,7 @@ import {
   type Bridge,
   boardOf,
   type City,
+  COACH,
   DRIVE,
   floorOfLine,
   heightAt,
@@ -17,12 +18,12 @@ import {
   type TransitLine,
   titleOf,
 } from "../map/index";
-import type { Departure, Standing, Vehicles } from "../play/travel";
+import type { Departure, Passing, Standing, Vehicles } from "../play/travel";
 import type { Flow, Service as StreetLine } from "../traffic/flow";
 import type { Bounds } from "./gl";
 import { overBridge, Round } from "./overbridge";
-import { DARK, PAPER } from "./palette";
-import { SUNK } from "./railway";
+import { DARK } from "./palette";
+import { coach, SUNK } from "./railway";
 import { type Halt, type Leg, legsOf } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { lineColour } from "./transit";
@@ -36,7 +37,7 @@ const CARS: Record<
   express: { cars: 4, long: 16, wide: 2.8, floor: 0.3, high: 3.4 },
   metro: { cars: 5, long: 17, wide: 2.8, floor: 0.4, high: 3.2 },
   bus: { cars: 1, long: 12, wide: 2.55, floor: 0.3, high: 2.9 },
-  train: { cars: 4, long: 20, wide: 3, floor: 0.4, high: 3.5 },
+  train: { cars: 4, ...COACH },
 };
 
 /**
@@ -625,6 +626,55 @@ export class Rides implements Timetable, Vehicles {
     return best;
   }
 
+  /** Metres per second, while it is at this spot of its way. */
+  private speed(s: Service, number: number, now: number, leg: Leg, at: number): number {
+    const [before, was] = this.state(s, number, now - 0.1) ?? [];
+    return before === leg && was !== undefined ? (at - was) / 0.1 : 0;
+  }
+
+  passing(
+    x: number,
+    y: number,
+    reach: number,
+    now: number,
+    systems: readonly System[],
+  ): Passing | null {
+    let [best, least] = [null as Passing | null, reach];
+    for (const [service, s] of this.services.entries()) {
+      const { system } = s.line;
+      if (!systems.includes(system)) continue;
+      const { cars, long } = CARS[system];
+      const half = (cars * long) / 2;
+      for (let number = 0; number < s.count; number++) {
+        const [leg, at] = this.state(s, number, now) ?? [];
+        const middle = leg && at !== undefined ? this.spot(s, leg, at) : null;
+        if (!leg || at === undefined || !middle) continue;
+        if (Math.hypot(middle[0] - x, middle[1] - y) > half + least) continue;
+        for (let k = -half; k <= half; k += long / 4) {
+          const p = this.spot(s, leg, at + k);
+          const far = p ? Math.hypot(p[0] - x, p[1] - y) : least;
+          if (!p || far >= least) continue;
+          least = far;
+          const v = this.speed(s, number, now, leg, at);
+          best = { id: { service, number }, x: p[0], y: p[1], v };
+        }
+      }
+    }
+    return best;
+  }
+
+  nears(id: RideId, x: number, y: number, now: number, most: number): number | null {
+    const s = this.services[id.service];
+    const [leg, at] = (s && this.state(s, id.number, now)) ?? [];
+    if (!s || !leg || at === undefined) return null;
+    const { cars, long, wide } = CARS[s.line.system];
+    for (let ahead = 0; ahead <= most; ahead += 3) {
+      const p = this.spot(s, leg, at + (cars * long) / 2 + ahead);
+      if (p && Math.hypot(p[0] - x, p[1] - y) < wide / 2 + 1.5) return ahead;
+    }
+    return null;
+  }
+
   over(
     x: number,
     y: number,
@@ -644,8 +694,7 @@ export class Rides implements Timetable, Vehicles {
           const p = this.spot(s, leg, at + k);
           if (!p || Math.hypot(p[0] - x, p[1] - y) > wide / 2 + 0.3) continue;
           const q = this.spot(s, leg, at + k + 0.5) ?? p;
-          const [bleg, bat] = this.state(s, number, now - 0.1) ?? [];
-          const v = bleg === leg && bat !== undefined ? (at - bat) / 0.1 : 0;
+          const v = this.speed(s, number, now, leg, at);
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
           const [ux, uy] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
           return { vx: ux * v, vy: uy * v, high: p[2] };
@@ -699,10 +748,7 @@ export class Rides implements Timetable, Vehicles {
       const o = list.at(m.x, m.y, dx / len, dy / len, m.high + floor);
       const half = long / 2 - 0.25;
       const w = wide / 2;
-      o.box([-half, half], [-w, w], [0, high - 0.4], s.colour, PATTERN.windows);
-      // Mostly seen from above, so the roof has the colour of the line too.
-      o.box([-half + 0.2, half - 0.2], [-w + 0.12, w - 0.12], [high - 0.4, high - 0.1], s.colour);
-      o.box([-half * 0.5, half * 0.3], [-w * 0.45, w * 0.45], [high - 0.1, high + 0.2], PAPER);
+      coach(o, high, [-half, half], [-w, w], s.colour);
       if (k < cars - 1) continue;
       o.box([half - 1.2, half + 0.05], [-w + 0.1, w - 0.1], [1.1, high - 0.6], DARK);
       for (const c of [-w + 0.4, w - 0.4]) {

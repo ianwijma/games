@@ -10,7 +10,7 @@ import {
   type WorldSave,
 } from "@games/realtime";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { type City, fromQuery, makeCity, type Settings, toQuery } from "../map/index";
+import { type City, fromQuery, makeCity, renewed, type Settings, toQuery } from "../map/index";
 import { CARRIES, type Carry, LATE } from "../play/arms";
 import {
   costOf,
@@ -177,7 +177,8 @@ export function lobbyOf(data: unknown): SavedLobby | undefined {
     const { difficulty, growth, minutes } = tidyConfig(run?.rules);
     const mode = run ? "quota" : "roam";
     const name = MODE_NAMES[mode] + (run ? `, day ${run.day}` : "");
-    const city = chosenFor(fromQuery(map).settings);
+    // An older one of these maps still has the name of that map.
+    const city = chosenFor(renewed(fromQuery(map)));
     // With Random the lobby shows the city they are about to go to.
     const next = coming(head);
     if (next) city.seed = seedOf(next);
@@ -802,7 +803,7 @@ export const game = defineRealtimeGame<
       const head: Head = { ...saved.head, run, hits, players };
       if (moved) {
         head.dice = { ...dice, nr: dice.nr + 1 };
-        const settings = { ...fromQuery(head.map).settings, seed: seedOf(head.dice) };
+        const settings = { ...renewed(fromQuery(head.map)), seed: seedOf(head.dice) };
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
         // Their own cars come along in the garage. From there they can go out.
         const own = { garage: evening(head.garage), wanted: NOTHING_WANTED, hits: {} };

@@ -41,8 +41,10 @@ export function hornOf({ vehicle: { family, drive }, mass, dice }: Loose): {
 /** Metres from where they can be heard. */
 const REACH = {
   ...{ engine: 46, tank: 90, tram: 48, skid: 48, fire: 42 },
-  ...{ horn: 80, siren: 150, rotor: 150, jet: 420 },
+  ...{ horn: 80, siren: 150, rotor: 150, jet: 420, train: 130 },
 } as const;
+/** Seconds before a train is there that it warns who stands on its track, for how long, and until it does so again. */
+const WARNS = { ahead: 4, long: 1.3, rests: 2.6 } as const;
 /** Engines of others at once: the loudest ones. */
 const ENGINES = 5;
 /** Seconds a place takes to sound like itself, and between two looks round for the sea and who is there. */
@@ -357,6 +359,7 @@ export class Hums {
       all.set("storm", { name: "wind", loud, rate: 0.9 + blows * 0.4 });
     }
     this.rails(world, dt, all);
+    this.train(world, here, all);
 
     if (this.level.sea < 0.25 || here.indoors || sky.hour < 6 || sky.hour > 20) return;
     this.gulls -= dt;
@@ -395,6 +398,27 @@ export class Hums {
     const how = { rate: 0.45 + part * 0.8, dull: 1200 + part * 2500 };
     all.set("train", { name: "rails", loud: 0.25 + part * 0.75, ...how });
   }
+  /** A train that drives by. It does not brake for who stands before it, so it leans on its horn. */
+  private train({ hero, travels, time }: World, here: Here, all: Map<string, Keeps>) {
+    const it = travels?.drivesBy(here, REACH.train, time);
+    if (!it || !travels || it.v < 0.5) return;
+    // In a station there is no wall between them.
+    const inside = travels.now !== null;
+    const how = hearFrom(here, it, REACH.train, 1, inside);
+    if (!how) return;
+    const part = Math.min(1, it.v / 34);
+    const loud = (how.loud ?? 0) * (0.35 + 0.65 * part);
+    all.set("train", { ...how, name: "rails", loud, rate: 0.45 + part * 0.8 });
+    const comes = travels.comesAt(it.id, hero, time, REACH.train);
+    if (comes !== null && comes < it.v * WARNS.ahead && this.now > this.warns + WARNS.rests) {
+      this.warns = this.now;
+    }
+    if (this.now - this.warns > WARNS.long) return;
+    const horn = hearFrom(here, it, REACH.train * 1.4, 1, inside);
+    if (horn) all.set("train:horn", { ...horn, name: "hornBig", rate: 1.45 });
+  }
+  private warns = Number.NEGATIVE_INFINITY;
+
   private look(world: World, { hour, weather }: SkyNow): Record<Place, number> {
     const { hero, flow, company, inside, hall, mess } = world;
     const out = { ...SILENT };

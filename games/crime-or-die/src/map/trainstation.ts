@@ -110,6 +110,25 @@ const buffers = (o: Build, tracks: readonly number[]) => {
   for (const b of tracks) o.put("buffer", -PLATFORM.train.half - BUFFER, b, -DEEP, 1.2, 2.6);
 };
 
+/** One car of a train: metres long and wide, how high its floor lies above the rails, and its roof above that. */
+export const COACH = { long: 20, wide: 3, floor: 0.4, high: 3.5 };
+/** A wagon with a container on it, and between two of them. */
+const WAGON = { long: 14, wide: 2.8 };
+const GAP = 0.5;
+
+/** Trains that wait on the spare tracks, against the buffers: one for people, and a few wagons with goods. */
+function parked(o: Build) {
+  const from = -PLATFORM.train.half - 1;
+  const { long, wide } = COACH;
+  for (let k = 0; k < 4; k++) {
+    o.put("coach", from + long * (k + 0.5), NEXT - TRACK, -DEEP, long - GAP, wide);
+  }
+  for (let k = 0; k < 5; k++) {
+    const at = from + WAGON.long * (k + 0.5);
+    o.put("wagon", at, -NEXT - TRACK, -DEEP, WAGON.long - GAP * 2, WAGON.wide);
+  }
+}
+
 /** One stop of the railway. `half`: of the cutting. Its middle lies on the line, and `a` runs towards the sea. */
 export function digTrainStop(
   plan: Extract<StationPlan, "halt" | "terminus" | "central">,
@@ -133,6 +152,7 @@ export function digTrainStop(
       o,
       SIDES.flatMap((s) => [TRACK, NEXT - TRACK, NEXT + TRACK].map((b) => b * s)),
     );
+    parked(o);
     // On the big deck people wait, buy a ticket and get something to eat.
     for (const s of SIDES) {
       o.put("kiosk", 0, s * 9.5, 0, 6, 3.4);

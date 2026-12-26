@@ -28,7 +28,14 @@ export {
   type Walk,
 } from "./journey";
 export { LANDMARK_SPOT } from "./landmarks";
-export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
+export {
+  type FromLink,
+  fromQuery,
+  GENERATOR_VERSION,
+  type LinkExtras,
+  renewed,
+  toQuery,
+} from "./link";
 export { FLATS_LEVELS, MALL_FLOOR, type MallStyle } from "./malls";
 export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
@@ -62,7 +69,7 @@ export {
   thingsOnBlock,
   thingsOnLot,
 } from "./things";
-export { SEA_BRIDGE } from "./trainstation";
+export { COACH, SEA_BRIDGE } from "./trainstation";
 export { TRAM_HALF } from "./tramstop";
 export { DRIVE, pieceOf, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";

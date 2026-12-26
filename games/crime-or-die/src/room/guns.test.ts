@@ -18,6 +18,8 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
+  // On this map more than one thing lies close to where they begin.
+  ...{ railway: false, "grand-casino": false },
 };
 const city: City = makeCity(settings);
 const HERE = testSpot(city);

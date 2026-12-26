@@ -65,6 +65,13 @@ export interface Passes {
   vy: number;
   high: number;
 }
+/** One that drives by: where it is closest, and how many metres it does in a second. */
+export interface Passing {
+  id: VehicleId;
+  x: number;
+  y: number;
+  v: number;
+}
 export interface Vehicles extends Timetable {
   /** What calls at these stops of an island, the first one first. `side`: only what drives that way. */
   departures(
@@ -83,6 +90,16 @@ export interface Vehicles extends Timetable {
   ): Standing | null;
   /** The one that is over this spot, how it moves in metres per second, and how high its rails lie. */
   over(x: number, y: number, now: number, system: System): Passes | null;
+  /** The closest one, no more than `reach` metres from any part of it. */
+  passing(
+    x: number,
+    y: number,
+    reach: number,
+    now: number,
+    systems: readonly System[],
+  ): Passing | null;
+  /** Metres from the front of one to a spot on its way. Null when that is not on it, or further than `most`. */
+  nears(id: VehicleId, x: number, y: number, now: number, most: number): number | null;
   /** Whether this one stands still now. */
   stands(id: VehicleId, now: number): Standing | null;
   where(
@@ -117,6 +134,8 @@ export interface Traveller {
 }
 
 const STREET: System[] = ["tram", "bus"];
+/** Trains that somebody on the street can see and hear. */
+const OPEN_AIR: System[] = ["express", "train"];
 /** Metres to the doors of a tram, the same from a stop beside the road, and to the stairs of a station. */
 const [DOORS, CROSS, STAIRS] = [3.4, 10, 7];
 /** From the edge of a platform to the middle of a track beside it, at most. */
@@ -615,6 +634,27 @@ export class Travels {
   /** The stops the one they are in still comes to, the next one first. Empty when they ride nothing. */
   ahead(time: number, many = 40): { name: string; seconds: number }[] {
     return this.now?.kind === "ride" ? this.vehicles.ahead(this.now.id, time, many) : [];
+  }
+
+  /**
+   * The closest train that drives by: over the street, down in the cutting of the railway, or in the station they are in.
+   * Null in a train, where they only hear their own.
+   */
+  drivesBy(me: { x: number; y: number }, reach: number, time: number): Passing | null {
+    const { now } = this;
+    if (now?.kind === "ride") return null;
+    const on = now?.at.on;
+    const line =
+      on && on.kind !== "street" ? this.transit(now.island).lines[on.station.line] : null;
+    return this.vehicles.passing(me.x, me.y, reach, time, line ? [line.system] : OPEN_AIR);
+  }
+  /** Metres until that train is where they stand. Null when they are not on its track. */
+  comesAt(id: VehicleId, me: Traveller & { h: number }, time: number, most: number): number | null {
+    const { now } = this;
+    if (now?.kind === "ride" || (now && now.at.on.kind !== "rails")) return null;
+    // On the street above the tracks nothing comes.
+    if (!now && Math.abs(me.h) < 0.3) return null;
+    return this.vehicles.nears(id, me.x, me.y, time, most);
   }
 
   /** Where the closest stop of a system is, for who wants to go there. */

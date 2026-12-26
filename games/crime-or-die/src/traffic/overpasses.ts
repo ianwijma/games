@@ -12,6 +12,7 @@ import {
   RAIL_STRIDE,
   RAMP_HALF,
   SEA_BRIDGE,
+  type Span,
   type Transit,
 } from "../map/index";
 import type { Surface } from "./hollows";
@@ -134,16 +135,21 @@ export class Overpasses {
     }
     for (const s of stations) {
       if (!inCutting(s)) continue;
+      /** Something to drive into down there. In pieces, because a wall is looked up by its middle. */
+      const block = (a: Span, b: Span) => {
+        const long = a[1] - a[0];
+        const parts = Math.ceil(long / 8);
+        for (let k = 0; k < parts; k++) {
+          const [x, y] = onMap(s, a[0] + (long * (k + 0.5)) / parts, (b[0] + b[1]) / 2);
+          const box = { long: long / parts, wide: b[1] - b[0], dir: Math.atan2(s.dy, s.dx) };
+          this.stand({ x, y, ...box, h: s.rails });
+        }
+      };
+      for (const { kind, a, b } of s.things) if (kind === "coach" || kind === "wagon") block(a, b);
       for (const { kind, a, b } of s.floors) {
         const [long, wide] = [a[1] - a[0], b[1] - b[0]];
         if (kind === "platform") {
-          // In pieces, because a wall is looked up by its middle.
-          const parts = Math.ceil(long / 8);
-          for (let k = 0; k < parts; k++) {
-            const [x, y] = onMap(s, a[0] + (long * (k + 0.5)) / parts, (b[0] + b[1]) / 2);
-            const box = { long: long / parts, wide, dir: Math.atan2(s.dy, s.dx) };
-            this.stand({ x, y, ...box, h: s.rails });
-          }
+          block(a, b);
           continue;
         }
         // From the one side of the cutting to the other, and a bit onto the street.
