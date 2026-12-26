@@ -85,6 +85,9 @@ So the work is split.
 - **Near.** What is close to you, the closest first, at most about 2 KB. Cars and people you did not see
   before come with their looks in three messages, and again every few seconds. Only so many looks go in one
   message, and what did not fit counts as not told.
+- **Trams and buses** come before all cars in that message, however far they are. Where a page looks, it only shows those it
+  heard of, and never one by its timetable: that one would drive through the traffic (feedback 179 and 180). Further away
+  there is only the timetable.
 - **Damage.** It only grows, so of two versions the highest is true. When a garage or a fire engine makes a
   car better, a counter on the car goes up, and then the version with the newest counter is true.
 - **What is gone.** Broken lamps, taken cars: as news at once, and in a list that also comes in when you were
