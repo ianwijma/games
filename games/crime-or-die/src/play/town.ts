@@ -75,7 +75,7 @@ import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
-import { chopsOf, WALL } from "./chops";
+import { chopsOf } from "./chops";
 import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
 import { type Company, isHall, shopId } from "./company";
 import { Dealers, type Pad } from "./dealers";
@@ -494,7 +494,7 @@ export class Town {
   ) {
     this.stands = new Stands(flow, look, diceOf);
     // Nothing stands on the way into a chop shop.
-    for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, WALL);
+    for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);
     this.ground = new Ground(flow);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);

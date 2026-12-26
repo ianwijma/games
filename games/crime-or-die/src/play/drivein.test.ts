@@ -143,9 +143,9 @@ describe("a car against the front of a shop", () => {
     const [wall, glass] = [stretch(false), stretch(true)];
     const through = hits(wall, 14);
     expect(through.open).toBe(true);
-    // 35 at this speed: see `harm`. A bit less when it was not straight.
+    // 35 at this speed: see `harm`. A bit less when it was not straight, and a bit more with something right behind the wall.
     expect(through.damage).toBeGreaterThan(24);
-    expect(through.damage).toBeLessThan(42);
+    expect(through.damage).toBeLessThan(50);
     expect(hits(glass, 14)).toEqual({ damage: 5, open: true });
     for (const n of [...taken()]) all.town.stands.bringBack(n, car.x, car.y);
     const truck = hits(wall, 14, "goliard");

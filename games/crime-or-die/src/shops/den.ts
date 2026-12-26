@@ -41,10 +41,31 @@ export interface DenSite {
   /** The left end of its front on the map. Its front door is in the middle of the house, whatever its size. */
   x: number;
   y: number;
+  /** Built the other way round, because its garage door lies on the right of the front door (feedback 237). */
+  flip: boolean;
 }
+/** What says how a safehouse is built. */
+type Built = Pick<Unit, "mall">;
 
-/** The same in all of them, in metres: `a` along the front from the left, `b` inwards. */
+/**
+ * On which side of a safehouse its garage door lies: true for the right, seen from the street. `play/chops.ts` finds that out and
+ * tells it here, because this file cannot ask: whoever looks for a garage door looks at the doors of all houses first. The
+ * front door is on the same spot either way, so who only wants that does not have to know.
+ */
+let onRight: (city: City, house: House) => boolean = () => false;
+export const asksSide = (of: typeof onRight) => {
+  onRight = of;
+};
+
+/** The same in all of them, in metres: `a` along the front from the left, `b` inwards. Or all of it the other way round. */
 const [WIDE, DEEP] = [38, 24] as const;
+const isFlipped = ({ mall }: Built): boolean => mall?.den?.flip === true;
+/** From the plan below to this one, and back: that is the same. */
+export const across = (unit: Built, a: number): number => (isFlipped(unit) ? WIDE - a : a);
+export const mirrored = (unit: Built, r: Rect): Rect =>
+  isFlipped(unit) ? { ...r, a0: WIDE - r.a1, a1: WIDE - r.a0 } : r;
+/** Which way the cars look, and what takes everybody to the next day: 1 is to the right. */
+export const noseOf = (unit: Built): 1 | -1 => (isFlipped(unit) ? -1 : 1);
 const DOOR = { a: 14, half: 0.9 } as const;
 /** Everybody in here: then the next day begins. */
 export const GO: Rect = { a0: 21, a1: 33.5, b0: 4.2, b1: 8.6 };
@@ -240,10 +261,12 @@ export function denOf(city: City, house: House): Mall | null {
   // Between the two porches of its front.
   const near = Math.min(...design.parts.filter((p) => !p.cap).map((p) => p.y0));
   const front = (near - 0.5) * house.depth;
-  const [x, y] = onHouse(house, -DOOR.a - house.width * 0.02, front);
+  const flip = onRight(city, house);
+  const [x, y] = onHouse(house, (flip ? DOOR.a - WIDE : -DOOR.a) - house.width * 0.02, front);
   const { name, slogan, sign } = THEMES[style];
   const seed = hash(hashText(city.code), house.island, house.index, 381);
-  return { house, zone, levels: 1, seed, title: { name, slogan, sign }, den: { style, x, y } };
+  const den = { style, x, y, flip };
+  return { house, zone, levels: 1, seed, title: { name, slogan, sign }, den };
 }
 
 const kindOf = (style: DenStyle): ShopKind => {
@@ -255,7 +278,10 @@ const kindOf = (style: DenStyle): ShopKind => {
     ...{ staffRoom: 0, staff: [0, 0], guests: [0, 0], things: [], goods: [] },
   };
 };
-export const denExits = (): Exit[] => [{ a: DOOR.a, b: 0, da: 0, db: -1, half: DOOR.half }];
+export const denExits = ({ den }: Pick<Mall, "den">): Exit[] => {
+  const a = den?.flip ? WIDE - DOOR.a : DOOR.a;
+  return [{ a, b: 0, da: 0, db: -1, half: DOOR.half }];
+};
 
 export function denFloor(mall: Mall): Unit[] {
   const { house: h, seed, title, den } = mall;
@@ -288,7 +314,8 @@ export function densOf(city: City): Unit[] {
   return own;
 }
 /** The spot on the street before its door, so many metres from it. */
-export const denDoor = (unit: Unit, far = 1.5): [number, number] => onMapOf(unit, DOOR.a, -far);
+export const denDoor = (unit: Unit, far = 1.5): [number, number] =>
+  onMapOf(unit, across(unit, DOOR.a), -far);
 
 // --- What is for sale ---
 
@@ -357,17 +384,20 @@ export function denRoom(unit: Unit): Room {
   const { mall, seed } = unit;
   const style = mall?.den?.style;
   if (!style) throw new Error("Not a safehouse");
-  const exits = denExits();
+  // Every spot below is one of the plan, and goes through these two.
+  const m = (r: Rect) => mirrored(unit, r);
+  const on = (a: number) => across(unit, a);
+  const exits = denExits(mall);
   const grid = new Grid(WIDE, DEEP);
   const outer = outerWalls(WIDE, DEEP, exits);
   // Between the shops and mission control: you look over them.
   const inner: Rect[] = [
-    { a0: 12, a1: 12.2, b0: 18.4, b1: DEEP - WALL },
-    { a0: 27.8, a1: 28, b0: 18.4, b1: DEEP - WALL },
+    m({ a0: 12, a1: 12.2, b0: 18.4, b1: DEEP - WALL }),
+    m({ a0: 27.8, a1: 28, b0: 18.4, b1: DEEP - WALL }),
   ];
-  const screens: Rect = { a0: 14.6, a1: 25.4, b0: DEEP - WALL - 0.4, b1: DEEP - WALL };
+  const screens = m({ a0: 14.6, a1: 25.4, b0: DEEP - WALL - 0.4, b1: DEEP - WALL });
   const tills = COUNTERS.map(({ id, title, colours, goods, at }): Till => {
-    const a = (at.a0 + at.a1) / 2;
+    const a = on((at.a0 + at.a1) / 2);
     const kind: ShopKind = { ...unit.kind, ...title, id: `den-${id}`, colours, goods };
     return {
       ...{ a0: a - 0.4, a1: a + 0.4, b0: at.b0 + 0.1, b1: at.b1 - 0.1 },
@@ -378,9 +408,10 @@ export function denRoom(unit: Unit): Room {
   });
   const room: Room = {
     kind: unit.kind,
-    ...{ wide: WIDE, deep: DEEP, door: DOOR.a, half: DOOR.half, split: DEEP, inner: WIDE / 2 },
+    ...{ wide: WIDE, deep: DEEP, split: DEEP, inner: WIDE / 2 },
+    ...{ door: on(DOOR.a), half: DOOR.half },
     walls: [...outer, ...inner],
-    counters: [...COUNTERS.map((c) => c.at), screens, PIG, BOARD],
+    counters: [...COUNTERS.map((c) => m(c.at)), screens, m(PIG), m(BOARD)],
     ...{ tills, things: [], spots: [], grid },
   };
   const halls: Halls = {
@@ -388,17 +419,20 @@ export function denRoom(unit: Unit): Room {
     den: { style, screens },
     // At the screens, and in the garage with a rag.
     posts: [
-      { a: 18.4, b: 21.9, da: 0, db: -1 },
-      { a: 10, b: 8.4, da: -1, db: 0 },
+      { a: on(18.4), b: 21.9, da: 0, db: -1 },
+      { a: on(10), b: 8.4, da: -noseOf(unit), db: 0 },
     ],
   };
   room.halls = halls;
 
   // --- What stands there ---
   const rng = new Rng(seed, 9);
-  const put = (thing: ThingName, a: number, b: number, turn: Turn = 0) => {
-    const [long, across, high] = THING_SIZE[thing];
-    const [w, d] = turn % 2 === 0 ? [long, across] : [across, long];
+  const put = (thing: ThingName, along: number, b: number, way: Turn = 0) => {
+    const [long, broad, high] = THING_SIZE[thing];
+    const [w, d] = way % 2 === 0 ? [long, broad] : [broad, long];
+    // Whatever looks to one side looks to the other.
+    const turn = (way % 2 === 1 && noseOf(unit) < 0 ? 4 - way : way) as Turn;
+    const a = on(along);
     const r = { a0: a - w / 2, a1: a + w / 2, b0: b - d / 2, b1: b + d / 2 };
     const own = { thing, turn, high, dice: rng.next(), tone: undefined, behind: false };
     room.things.push({ ...r, ...own } as Placed);
@@ -420,7 +454,7 @@ export function denRoom(unit: Unit): Room {
 
   // --- Where you can walk ---
   // The lift is a floor to stand on, and everything else that takes them there is in the way.
-  const ride = style === "laundry" ? [] : [RIDE];
+  const ride = style === "laundry" ? [] : [m(RIDE)];
   room.counters.push(...ride);
   const solid = (r: Rect) =>
     grid.fill(
@@ -430,7 +464,7 @@ export function denRoom(unit: Unit): Room {
       grid.row(r.b1 - 0.01) + 1,
       1,
     );
-  for (const r of [...room.walls, ...room.counters, ...room.things, ...BAYS]) solid(r);
+  for (const r of [...room.walls, ...room.counters, ...room.things, ...BAYS.map(m)]) solid(r);
   for (const [a, b] of [
     [14, 3.4],
     [14, 9],
@@ -440,34 +474,44 @@ export function denRoom(unit: Unit): Room {
     [29, 16.8],
     [6, 17],
   ] as const) {
-    room.spots.push({ a, b, da: 0, db: 1 });
+    room.spots.push({ a: on(a), b, da: 0, db: 1 });
   }
   return room;
 }
 
-const inside = (r: Rect, { a, b }: { a: number; b: number }) =>
-  a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1;
+/** A spot in the room of this one. */
+interface At {
+  a: number;
+  b: number;
+}
+const inside = (unit: Built, r: Rect, { a, b }: At) => {
+  const own = mirrored(unit, r);
+  return a > own.a0 && a < own.a1 && b > own.b0 && b < own.b1;
+};
 /** Whether somebody stands where the next day begins. */
-export const isAtGo = (p: { a: number; b: number }): boolean => inside(GO, p);
+export const isAtGo = (unit: Built, p: At): boolean => inside(unit, GO, p);
 /** Whether they stand before the screens. */
-export const isAtControl = (p: { a: number; b: number }): boolean => inside(CONTROL, p);
+export const isAtControl = (unit: Built, p: At): boolean => inside(unit, CONTROL, p);
 /** The place in the garage they stand at or in, or -1. */
-export const bayAt = ({ a, b }: { a: number; b: number }): number =>
-  a > 0.4 && a < 11.2 ? BAYS.findIndex((r) => b > r.b0 - 0.5 && b < r.b1 + 0.5) : -1;
+export const bayAt = (unit: Built, p: At): number => {
+  const [a, { b }] = [across(unit, p.a), p];
+  return a > 0.4 && a < 11.2 ? BAYS.findIndex((r) => b > r.b0 - 0.5 && b < r.b1 + 0.5) : -1;
+};
 /** How much of a place a car takes: in the middle, with its nose to the hall. */
-export function inBay(place: number, { long, wide }: { long: number; wide: number }): Rect {
-  const r = BAYS[place] ?? (BAYS[0] as Rect);
+export function inBay(unit: Built, place: number, size: { long: number; wide: number }): Rect {
+  const r = mirrored(unit, BAYS[place] ?? (BAYS[0] as Rect));
   const [a, b] = [(r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2];
-  return { a0: a - long / 2, a1: a + long / 2, b0: b - wide / 2, b1: b + wide / 2 };
+  const [long, wide] = [size.long / 2, size.wide / 2];
+  return { a0: a - long, a1: a + long, b0: b - wide, b1: b + wide };
 }
 /** Whether they can read what lies on the table with the jobs. */
-export const isAtBoard = ({ a, b }: { a: number; b: number }): boolean =>
-  a > BOARD.a0 - 1.4 && a < BOARD.a1 + 1.4 && b > BOARD.b0 - 2 && b < BOARD.b1 + 1.6;
+export const isAtBoard = (unit: Built, p: At): boolean =>
+  inside(unit, { a0: BOARD.a0 - 1.4, a1: BOARD.a1 + 1.4, b0: BOARD.b0 - 2, b1: BOARD.b1 + 1.6 }, p);
 /** Whether they can feed the pig from there. */
-export const isAtPig = (p: { a: number; b: number }): boolean =>
-  Math.hypot(p.a - FEEDS.a, p.b - FEEDS.b) < 1.9;
+export const isAtPig = (unit: Built, p: At): boolean =>
+  Math.hypot(across(unit, p.a) - FEEDS.a, p.b - FEEDS.b) < 1.9;
 /** Where so many stand when they come in for the night, next to each other before mission control. */
-export const arrivesAt = (n: number): { a: number; b: number } => ({
-  a: 15 + (n % 6) * 1.6,
+export const arrivesAt = (unit: Built, n: number): At => ({
+  a: across(unit, 15 + (n % 6) * 1.6),
   b: 15.6 - Math.floor(n / 6) * 1.2,
 });

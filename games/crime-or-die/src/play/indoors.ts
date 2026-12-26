@@ -490,7 +490,8 @@ export abstract class Indoors {
   /** The place in the garage of a safehouse that they stand at, or -1. */
   private bay(): number {
     const { inside, hero } = this;
-    return inside?.unit.mall?.den ? bayAt(inside.toRoom(hero.x, hero.y)) : -1;
+    if (!inside?.unit.mall?.den) return -1;
+    return bayAt(inside.unit, inside.toRoom(hero.x, hero.y));
   }
   /** The cars of the team that stand somewhere in the city. */
   get ownCars(): LeftCar[] {
@@ -515,8 +516,9 @@ export abstract class Indoors {
   protected keepsCars() {
     const { inside, town } = this;
     if (!inside?.unit.mall?.den) return;
+    const { unit } = inside;
     inside.cars = (town.garage?.places ?? []).flatMap((own, k) =>
-      own && own.stands !== "out" ? [inBay(k, vehicleOf(own.name))] : [],
+      own && own.stands !== "out" ? [inBay(unit, k, vehicleOf(own.name))] : [],
     );
   }
 
@@ -641,7 +643,9 @@ export abstract class Indoors {
     const { mall } = inside.unit;
     const at = inside.toRoom(hero.x, hero.y);
     // A safehouse takes it with the police behind them too (row 31).
-    const takes = mall?.den ? isAtPig(at) : mall?.bank && this.heat === 0 && inside.tillAt(at);
+    const takes = mall?.den
+      ? isAtPig(inside.unit, at)
+      : mall?.bank && this.heat === 0 && inside.tillAt(at);
     return takes ? Math.floor(this.score) : null;
   }
   /** Hands over all they have on them. */
@@ -969,7 +973,7 @@ export abstract class Indoors {
    * then the door is open (feedback 226).
    */
   comeHome(unit: Unit, n: number, night = true) {
-    const { a, b } = arrivesAt(n);
+    const { a, b } = arrivesAt(unit, n);
     const [x, y] = onMapOf(unit, a, b);
     this.arrive(x, y);
     // Not on the pavement up there.
@@ -984,7 +988,7 @@ export abstract class Indoors {
   canRead(): boolean {
     const { inside, hero, report } = this;
     if (!report || !this.safe || !inside || hero.down > 0) return false;
-    return isAtControl(inside.toRoom(hero.x, hero.y));
+    return isAtControl(inside.unit, inside.toRoom(hero.x, hero.y));
   }
   reads(): boolean {
     const can = this.canRead();
@@ -1001,7 +1005,10 @@ export abstract class Indoors {
   offers(): Giver | "board" | null {
     const { inside, hero } = this;
     if (!this.talk || hero.down > 0 || carOf(hero)) return null;
-    if (inside) return this.safe && isAtBoard(inside.toRoom(hero.x, hero.y)) ? "board" : null;
+    if (inside) {
+      const at = inside.toRoom(hero.x, hero.y);
+      return this.safe && isAtBoard(inside.unit, at) ? "board" : null;
+    }
     if (this.aboard || this.hall || hero.swims) return null;
     const far = (g: Giver) => Math.hypot(g.x - hero.x, g.y - hero.y);
     return this.town.givers.find((g) => far(g) < TALKS) ?? null;

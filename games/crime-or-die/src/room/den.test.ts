@@ -2,7 +2,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
 import { noOwn, noShared, UPS } from "../play/upgrades";
-import { denDoor, densOf } from "../shops/den";
+import { across, denDoor, densOf } from "../shops/den";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
@@ -29,9 +29,9 @@ beforeEach(() => {
   for (const v of room.live.guests.values()) Object.assign(v.hero, { x, y });
   room.run(1);
 });
-/** On their feet at this spot in there. */
+/** On their feet at this spot of the plan of it. */
 const goes = (p: Page, sa: number, sb: number) => {
-  const [x, y] = onMapOf(DEN, sa, sb);
+  const [x, y] = onMapOf(DEN, across(DEN, sa), sb);
   Object.assign(p.me.hero, { x, y, v: 0 });
 };
 
@@ -120,5 +120,5 @@ test("after a reload they stand before its door, and not below the house next do
   const { x, y } = room.live.save().kept[a.id] ?? { x: 0, y: 0 };
   const at = inUnit(DEN, x, y);
   expect(at.b).toBeCloseTo(-2, 1);
-  expect(Math.abs(at.a - 14)).toBeLessThan(0.1);
+  expect(Math.abs(across(DEN, at.a) - 14)).toBeLessThan(0.1);
 });

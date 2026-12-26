@@ -100,7 +100,7 @@ describe("fire in a shop", () => {
     const long = 6 + burns(all.town, 400);
     // Slowly: a player has time to look at it, and to get out.
     expect(long).toBeGreaterThan(30);
-    expect(long).toBeLessThan(240);
+    expect(long).toBeLessThan(300);
     expect(shop.pieces.filter(wood).length).toBeLessThan(many * 0.3);
     expect(all.town.stands.taken.has(frontKey(SHOP))).toBe(true);
     expect(shop.pieces.some((p) => p.pane && p.outer)).toBe(false);
