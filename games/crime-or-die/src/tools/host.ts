@@ -99,7 +99,8 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
         const spot = [x - dy * off, y + dx * off] as const;
         const paint = kind.colours[0]?.[0] ?? [200, 200, 200];
         const car = city.town.free(kind, paint, 0.5, ...spot, Math.atan2(dy, dx));
-        Object.assign(car, { driven: false, h: hero.h });
+        // It is theirs, also when it is a police car or a tank.
+        Object.assign(car, { driven: false, h: hero.h, by: v });
         return { note: `${who} got a ${kind.label} out of thin air` };
       }
       default:

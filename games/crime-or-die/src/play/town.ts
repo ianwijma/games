@@ -70,7 +70,7 @@ import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { ashore, rams, sail } from "./afloat";
 import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
-import { OFFICER, paddingOf, type Shooter } from "./army";
+import { isSoldier, isTank, OFFICER, paddingOf, type Shooter } from "./army";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Casinos, type Sits } from "./casinos";
@@ -91,7 +91,7 @@ import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { aimed, type Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
 import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
-import { ARMOUR, CREEPS, chanceOf, GUN, type Law, type Strength } from "./law";
+import { ARMOUR, CREEPS, chanceOf, GUN, type Law, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
@@ -105,6 +105,7 @@ import {
   Stands,
   type Wall,
 } from "./nearby";
+import { PATROL } from "./patrol";
 import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
 import { type Pool, Shells } from "./shells";
@@ -144,8 +145,10 @@ export interface Loose extends Car {
   vh: number;
   /** A wreck that was hosed down. */
   doused: boolean;
-  /** For a digger: how far its arm is turned while it swings, in radians. */
+  /** How far the arm of a digger is turned while it swings, or the turret of a tank, in radians. */
   arm?: number | undefined;
+  /** Its turret holds still now, because a shell comes. Whoever drives it does not play. */
+  locks?: boolean;
   /** Who drove it or pushed it last. They get the money for what it breaks. */
   by: Guest | null;
   /** When it last went through the wall of an upper floor. */
@@ -386,6 +389,8 @@ const TOW = vehicleOf("goliard");
 const TRAM_TOUGH = 6000;
 /** How much of a blow is left when a boat hits a quay or a ship, and seconds until a wreck of one goes under. */
 const [SOFT, GOES_UNDER] = [0.7, 5];
+/** How much more it costs a car when it is a tank that drives into it. */
+const CRUSHES = 2.5;
 /** Longer than this, and an explosion sets everything on fire that it pushes away. */
 const BIG = 6.9;
 
@@ -398,6 +403,8 @@ interface Bang {
   /** What it pushes away burns, and explodes a bit later. */
   spreads: boolean;
   pays: number;
+  /** So many times as much of it gets through armour. */
+  pierces?: number;
 }
 /** The bigger it is, the further it reaches: a motorbike 5 m, a car 9, a bus 18. Fuel beats everything. */
 export function bangOf(car: Pick<Loose, "vehicle" | "long" | "trailer">): Bang {
@@ -553,8 +560,8 @@ export class Town {
   }
   /** Whether one more player fits in it. */
   hasSeat(car: Loose): boolean {
-    // Nobody gets in with the police of their own free will, and a cash van is locked.
-    if (this.police.has(car) || this.jobs.has(car)) return false;
+    // Nobody gets in with the police of their own free will, and a cash van is locked. But a tank has a hatch on top.
+    if ((this.police.has(car) && !isTank(car)) || this.jobs.has(car)) return false;
     if (this.jobs.locked !== 0 && this.jobs.locked === car.id) return false;
     return this.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
   }
@@ -1197,7 +1204,7 @@ export class Town {
       if (car.flat || Math.abs(car.h) > 0.5 || !this.strips.some((o) => crosses(o, from, car))) {
         continue;
       }
-      if (holdsSpikes(this.tuneOf(car))) continue;
+      if (isTank(car) || holdsSpikes(this.tuneOf(car))) continue;
       car.flat = true;
       this.show({ kind: "shatter", x: car.x, y: car.y, h: 0, vx: 0, vy: 0, made: "metal" });
     }
@@ -1525,7 +1532,9 @@ export class Town {
       const heavy = car.mass > 5000 && other > 0;
       driver?.bumped(heavy ? hard * Math.min(1, (2 * other) / (car.mass + other)) : hard);
       if (hard < 2) return;
-      car.damage = Math.min(100, car.damage + harm(hard, car.mass, other));
+      // A house does less to a tank than to anything else.
+      const tough = isTank(car) ? 0.2 : 1;
+      car.damage = Math.min(100, car.damage + harm(hard, car.mass, other) * tough);
       if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.018);
       if (hard > 6) this.flash("glass", car.x, car.y);
     };
@@ -1694,7 +1703,7 @@ export class Town {
   private bashes(w: Walker, car: Loose, tool: Tool) {
     // They want to make a point, not to blow it up.
     if (car.damage < BASHED) car.damage = Math.min(BASHED, car.damage + (BASHES[tool] ?? 0));
-    if (tool === "knife") car.flat = true;
+    if (tool === "knife" && !isTank(car)) car.flat = true;
     const { x, y } = sideOf(w, car);
     this.flash(tool === "bat" ? "glass" : "shout", x, y);
   }
@@ -1767,7 +1776,8 @@ export class Town {
     car.damage = Math.min(100, car.damage + gun.car * (ARMOUR[car.vehicle.name] ?? 1));
     this.flash("glass", car.x, car.y);
     // Whoever just sits there gets it through the window. Of a long shot there are no pieces of glass left to do that.
-    if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(gun.hurts, 0, 0, how);
+    const window = door < GUN.window && !isTank(car);
+    if (speedOf(car) < CREEPS && window) at.mugged(gun.hurts, 0, 0, how);
   }
   /** Somebody who does not play shoots. Everybody has to see that. `shop`: in there, or 0 for the street. */
   protected crack(from: Muzzle, arm: number, shop = 0) {
@@ -1848,6 +1858,11 @@ export class Town {
   launch(by: Guest, arm: number, from: Muzzle, far: number) {
     this.shells.launch(by, arm, from, far, by.near, by.shop, carOf(by.hero));
   }
+  /** The army does that, at somebody who plays. `own`: the tank it comes out of. Every page has to see it. */
+  bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
+    this.shells.launch(PATROL, arm, from, far, at.near, 0, own);
+    this.bang(from.x, from.y);
+  }
 
   // --- In a shop, on a floor of a mall, in a hotel ---
 
@@ -1923,7 +1938,7 @@ export class Town {
   }
   /** Whether a weapon of this one does something to that one. */
   private reaches(by: Guest | null, to: Guest): boolean {
-    return this.friendlyFire || !by || by === to;
+    return this.friendlyFire || !by || by === to || by.police === true;
   }
   /** A rocket goes off in a shop or a station. It stays between those walls. Fireworks are a smaller one. */
   boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
@@ -2381,6 +2396,8 @@ export class Town {
     // Whoever chases somebody and pushes a car aside did not break it for money.
     if (!this.driverOf(b) && !this.police.has(b)) b.by = driver ?? a.by ?? b.by;
     const before = b.damage;
+    // What a tank rolls over is worth nothing after that.
+    if (isTank(a) && !isTank(b)) tough *= CRUSHES;
     b.damage = Math.min(100, b.damage + harm(hard, b.mass, a.mass) * tough);
     if (driver && b.damage - before > 4) {
       this.harms(driver, { what: "dent", much: (b.damage - before) * 3 }, b.x, b.y);
@@ -2619,11 +2636,19 @@ export class Town {
     if (tank) car.trailer = null;
     this.burst({ x, y, h: car.h }, bang, car.by, car);
   }
-  /** An explosion at a spot. `car`: what exploded there, or null for a rocket. */
-  burst(at: { x: number; y: number; h: number }, bang: Bang, by: Guest | null, car: Loose | null) {
-    const { wrecks, pushes, spreads, pays } = bang;
+  /** An explosion at a spot. `car`: what exploded there, or null for a rocket. `safe`: the tank that shot it takes no harm. */
+  burst(
+    at: { x: number; y: number; h: number },
+    bang: Bang,
+    by: Guest | null,
+    car: Loose | null,
+    safe: Loose | null = null,
+  ) {
+    const { wrecks, pushes, spreads, pays, pierces = 1 } = bang;
     const { x, y, h } = at;
     const own = car ? undefined : (by ?? undefined);
+    // Of the army: it leaves their own soldiers and what they drive alone, or one rocket would be the end of a squad.
+    const theirs = !car && by?.police === true;
     this.show({ kind: "blast", x, y, h, size: pushes }, car ?? undefined, own);
     const away = (px: number, py: number): [number, number, number] => {
       const [dx, dy] = [px - x, py - y];
@@ -2670,26 +2695,29 @@ export class Town {
         c.vy += ny * force;
         c.spin += (c.dice - 0.5) * 6;
       }
-      if (!car && this.spares(c, by)) continue;
-      const armour = ARMOUR[c.vehicle.name];
+      if ((!car && this.spares(c, by)) || (c === safe && isTank(c))) continue;
+      if (theirs && this.police.owns(c)) continue;
+      const steel = STEEL[c.vehicle.name];
+      const armour = steel ?? ARMOUR[c.vehicle.name];
       if (this.police.owns(c)) this.police.provoked(by, c);
       if (armour && far < wrecks) {
         // It takes more than one.
-        c.damage = Math.min(100, c.damage + 110 * armour);
+        c.by = by ?? c.by;
+        c.damage = Math.min(100, c.damage + 110 * armour * pierces);
         if (c.damage >= 100) c.fuse = Math.min(c.fuse, 0.4 + c.dice * 0.6);
       } else if (far < wrecks) {
         c.by = by ?? c.by;
         c.damage = 100;
         // One after the other, so you see it roll on.
         c.fuse = Math.min(c.fuse, 0.4 + far / 40 + c.dice * 0.6);
-      } else if (spreads && !this.driverOf(c) && !Machines.isBox(c)) {
+      } else if (spreads && !steel && !this.driverOf(c) && !Machines.isBox(c)) {
         // It flies away on fire. A moment later it goes too, somewhere else.
         c.by = by ?? c.by;
         c.damage = Math.max(c.damage, 92);
         c.fuse = Math.min(c.fuse, 1 + 1.6 * (far / pushes) + c.dice * 1.3);
       } else {
         c.by ??= by;
-        c.damage = Math.min(Math.max(84, c.damage), c.damage + 30);
+        c.damage = Math.min(Math.max(84, c.damage), c.damage + 30 * (armour ?? 1));
       }
     }
     // Whoever was still in there comes out burning, each to another side.
@@ -2702,7 +2730,7 @@ export class Town {
     }
     for (const w of this.flow.people.walkers) {
       const [nx, ny, far] = away(w.x, w.y);
-      if (far >= pushes) continue;
+      if (far >= pushes || (theirs && isSoldier(w.kind.name))) continue;
       this.flow.people.hit(w, nx * 16, ny * 16);
       if (w.state === "fly") this.mess.ignite(w, 5.5);
     }

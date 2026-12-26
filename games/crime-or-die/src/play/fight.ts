@@ -14,6 +14,7 @@ import {
   type Arm,
   type ArmId,
   armOf,
+  CANNON,
   type Carry,
   comesDown,
   FLOORS,
@@ -27,6 +28,7 @@ import {
   sharesWith,
   takesBullets,
 } from "./arms";
+import { isTank, trains } from "./army";
 import { BROAD } from "./chopper";
 import type { Company } from "./company";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
@@ -64,6 +66,8 @@ const LINGERS = 0.35;
 const LATE = 0.35;
 /** The least metres that somebody throws something. */
 const CLOSE_BY = 2;
+/** How fast a player turns the turret of a tank, in radians per second, and seconds that a tap waits for that. */
+const [TURRET, LAYS] = [2.4, 1.6];
 /** The light of a shot, for so many seconds, and how many of those are kept. */
 export const [FLASH, MOST_TRACES] = [0.09, 24];
 
@@ -140,11 +144,17 @@ export class Fight {
   }
   /** Bullets left in what they hold. Null: it needs none. */
   get left(): number | null {
-    return this.arm.gun ? (this.bullets[this.armed] ?? 0) : null;
+    const { gun, mounted } = this.arm;
+    return gun && !mounted ? (this.bullets[this.armed] ?? 0) : null;
+  }
+  /** How far the next shell is in the cannon, from 0 to 1. Null: that is not what they shoot with. */
+  get loads(): number | null {
+    return this.arm.mounted ? 1 - Math.min(1, this.rests / this.arm.every) : null;
   }
   /** What they came in with, after a reload. */
   wear(gear: Gear) {
-    this.bullets = ARMS.map((_, n) => gear[n] ?? NONE);
+    // Nobody carries the cannon of a tank, whatever they came in with.
+    this.bullets = ARMS.map((a, n) => (a.mounted ? NONE : (gear[n] ?? NONE)));
     ARMS.forEach((_, n) => {
       if (this.has(n)) this.put(n, this.pocket(n));
     });
@@ -168,11 +178,17 @@ export class Fight {
   }
   /**
    * Whether they can shoot from the car they sit in: whoever rides along can, and whoever drives only when they
-   * play alone (row 150).
+   * play alone (row 150). In a tank only who drives does, with the cannon.
    */
   get fromCar(): boolean {
     const { hero, friends } = this.me;
+    if (isTank(carOf(hero))) return hero.car !== null;
     return hero.rides !== null || (hero.car !== null && friends.length === 0);
+  }
+  /** The tank they drive, or null. */
+  get tank(): Loose | null {
+    const { car } = this.me.hero;
+    return isTank(car) ? car : null;
   }
   /** Which way somebody in a car leans out of the window with a gun, or null. */
   get leans(): number | null {
@@ -191,8 +207,20 @@ export class Fight {
    */
   private changes() {
     const { hero } = this.me;
+    const { tank } = this;
+    // The cannon stays where it is.
+    if (!tank && this.armed === CANNON) {
+      const { kept } = this;
+      [this.armed, this.kept, this.blow] = [kept !== null && this.has(kept) ? kept : 0, null, null];
+    }
     if (this.bare) {
       if (this.armed !== 0) [this.kept, this.armed, this.blow] = [this.armed, 0, null];
+      return;
+    }
+    if (tank) {
+      if (this.armed === CANNON) return;
+      [this.kept, this.armed, this.blow] = [this.kept ?? this.armed, CANNON, null];
+      this.late = { left: 0, aim: null };
       return;
     }
     if (!carOf(hero)) {
@@ -222,7 +250,7 @@ export class Fight {
   }
   /** Takes something else in their hands. */
   take(number: number): boolean {
-    if (!this.has(number) || number === this.armed || this.bare) return false;
+    if (!this.has(number) || number === this.armed || this.bare || this.tank) return false;
     // Out of a window they only shoot.
     if (carOf(this.me.hero) && !(this.fromCar && armOf(number).gun)) return false;
     [this.before, this.armed, this.blow, this.kept] = [this.armed, number, null, null];
@@ -234,7 +262,8 @@ export class Fight {
   }
   /** What of all they have they can use here: see `Only`. */
   get only(): Only {
-    return this.bare ? "fists" : carOf(this.me.hero) ? "guns" : null;
+    const car = carOf(this.me.hero);
+    return this.bare ? "fists" : isTank(car) ? "cannon" : car ? "guns" : null;
   }
   /** They pick a group: what they used last of it. Or the next one, when they hold something of that group already. */
   swap(group: number): boolean {
@@ -287,6 +316,11 @@ export class Fight {
       [this.blow, this.winds, this.lets, this.spun] = [null, null, false, 0];
       return;
     }
+    const { tank } = this;
+    if (tank) {
+      this.mans(tank, wish);
+      return;
+    }
     const wanted = wish.aim ?? null;
     const thrown = isThrown(arm.gun);
     // A thumb is not a mouse: close by somebody is good enough. Of what they throw they see where it comes down.
@@ -335,6 +369,38 @@ export class Fight {
     late.left = 0;
   }
 
+  /**
+   * They drive a tank (feedback 230): its turret turns to where they aim, slower than anybody on foot does, and the cannon fires
+   * where the barrel points. A tap waits for that. Without aiming the turret stays as it is, and a shell goes straight on.
+   */
+  private mans(tank: Loose, wish: Wish) {
+    const wanted = wish.aim ?? null;
+    const aim = wanted !== null && !wish.exact ? this.helped(wanted) : wanted;
+    if (wish.tap) this.late = { left: LAYS, aim };
+    else this.late.left = Math.max(0, this.late.left - STEP);
+    const { late } = this;
+    const to = aim ?? (late.left > 0 ? late.aim : null);
+    const dir = trains(tank, to, TURRET * STEP);
+    this.points = Number.POSITIVE_INFINITY;
+    if (to !== null) {
+      this.aims = dir;
+      this.look(dir, LINGERS);
+    }
+    const there = to === null || Math.abs(turnTo(dir, to)) < 0.05;
+    if ((wish.fire || late.left > 0) && !wish.hand && there && this.rests === 0) {
+      this.begin(dir);
+      late.left = 0;
+    }
+    const { blow } = this;
+    if (!blow) return;
+    if (!blow.landed) {
+      blow.landed = true;
+      this.send(blow);
+    }
+    blow.t += STEP;
+    if (blow.t >= this.arm.every) this.blow = null;
+  }
+
   /** What they hold back to throw it (feedback 176): which way it goes, and how many metres. */
   winds: { dir: number; far: number } | null = null;
   /** They let go of the button, but their arm is not ready yet. */
@@ -380,7 +446,8 @@ export class Fight {
       this.rests = 0.35;
       return;
     }
-    if (arm.gun && !this.endless) this.put(this.armed, (this.bullets[this.armed] ?? 1) - 1);
+    const { left } = this;
+    if (left !== null && !this.endless) this.put(this.armed, left - 1);
     this.blows = (this.blows + 1) & 255;
     // One hand after the other.
     const side = this.blows % 2 === 1 ? 1 : -1;
@@ -460,7 +527,8 @@ export class Fight {
     const { hero } = this.me;
     const { flying } = this.me.town;
     // Whoever aims at the helicopter with a thumb gets some help too.
-    const air = flying && !flying.falls && !this.me.company && this.arm.gun ? [flying] : [];
+    const { gun, mounted } = this.arm;
+    const air = flying && !flying.falls && !this.me.company && gun && !mounted ? [flying] : [];
     const up = air.map(({ x, y }) => ({ x, y, h: hero.h }));
     const all = [...this.folk, ...this.mates, ...up];
     return all.flatMap(({ x, y, h }) => {
@@ -618,7 +686,7 @@ export class Fight {
     const { far } = this.sight(dir, points);
     // A rocket finds its own way: what drives there now can be gone when it comes. In a shop only this page
     // knows what is in the way.
-    const rocket = arm.gun?.shot === "rocket";
+    const rocket = arm.gun?.shot === "rocket" || arm.mounted === true;
     const from = outOf(carOf(me.hero), { x, y, h, dir }, far);
     me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
     const thrown = isThrown(arm.gun);

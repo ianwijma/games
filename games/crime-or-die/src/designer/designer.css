@@ -2125,6 +2125,24 @@ section.cod-cuffed > p:first-child {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* The next shell of a cannon: it goes from left to right, and is yellow when they can fire. */
+.cod-ammo-loads {
+  overflow: hidden;
+  width: 64px;
+  height: 10px;
+  border-radius: 5px;
+  background: #1b1626;
+}
+.cod-ammo-loads i {
+  display: block;
+  height: 100%;
+  background: #8f8bad;
+  transform-origin: left;
+  transition: scale 0.12s linear;
+}
+.cod-ammo-loads[data-ready] i {
+  background: #ffd84a;
+}
 .cod-ammo[data-empty] {
   border-color: #ff6a5e;
 }

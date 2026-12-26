@@ -10,7 +10,7 @@ import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BAT = ARMS.findIndex((a) => a.id === "bat");
 const isGun = (tool: Tool): tool is Tool & ArmId =>
-  ["pistol", "shotgun", "rifle", "sniper"].includes(tool);
+  ["pistol", "shotgun", "rifle", "sniper", "rocket"].includes(tool);
 /** Of the letters on their back, and on the roof of their cars. */
 export const FBI_YELLOW: Colour = [255, 208, 50];
 

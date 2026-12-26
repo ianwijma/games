@@ -27,6 +27,7 @@ import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
 import { ashore, LEAPS } from "./afloat";
 import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
+import { isTank } from "./army";
 import { CHAINS, type Gain } from "./combo";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
@@ -1226,7 +1227,8 @@ export class World extends Indoors implements Guest {
       const level = (floats && this.hero.swims) || Math.abs(c.h - h) < APART;
       if (c.damage >= 100 || !level || !town.hasSeat(c)) continue;
       const along = town.driverOf(c) !== null;
-      if (along && speedOf(c) > SLOW) continue;
+      // Nobody climbs on top of a tank that drives.
+      if ((along || isTank(c)) && speedOf(c) > SLOW) continue;
       try_(c, c.vehicle.label, () => c, along, false, floats ? LEAPS : 0);
     }
     if (drovenIn) return best;
@@ -2144,7 +2146,7 @@ export class World extends Indoors implements Guest {
   /** Too hard a blow throws them over the bonnet. Off a bike it takes a bit less, and a wild slide does it. */
   private holdOn(car: Loose, vx: number, vy: number) {
     const { hero, hardest } = this;
-    if (hero.car !== car) return;
+    if (hero.car !== car || isTank(car)) return;
     const bike = car.vehicle.family === "bike";
     const slip = Math.abs(vy * Math.cos(car.dir) - vx * Math.sin(car.dir));
     const lost = Math.hypot(vx - car.vx, vy - car.vy);
