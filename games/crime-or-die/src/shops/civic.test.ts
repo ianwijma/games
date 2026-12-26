@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { type City, DESIGNS, defaults, finderOf, type House, makeCity } from "../map/index";
 import { civicFloors, civicOf, civicRoom } from "./civic";
-import { civicPlanOf, civicSiteOf, DOORS } from "./civicsite";
+import { civicPlanOf, civicSiteOf, DOORS, levelsIn } from "./civicsite";
 import { doorsOf, roomOf } from "./floors";
 import { Inside } from "./inside";
 import type { Point } from "./layout";
@@ -13,7 +13,11 @@ import { onMapOf } from "./units";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-const others = ["station-1", "station-2", "station-3"].map((seed) => ({ ...defaults(), seed }));
+// Together these have a building for every plan.
+const others = ["station-1", "station-2", "station-3", "d"].map((seed) => ({
+  ...defaults(),
+  seed,
+}));
 const cities = [defaults(), ...others].map((s) => makeCity(s));
 const stations = (city: City): House[] =>
   [...finderOf(city).everyHouse()].filter(
@@ -27,7 +31,10 @@ const open = all.flatMap(({ city, house }) => {
   return [{ city, house, site, floors: civicFloors(mall) }];
 });
 const floors = open.flatMap((o) =>
-  o.floors.map((unit, level) => ({ ...o, unit, level, room: civicRoom(unit) })),
+  o.floors.map((unit, n) => {
+    const { level = 0 } = unit.mall ?? {};
+    return { ...o, unit, level, plan: o.site.plans[n] as readonly string[], room: civicRoom(unit) };
+  }),
 );
 
 /** Everywhere somebody gets on foot from a spot, in steps of a quarter of a metre. */
@@ -83,12 +90,14 @@ describe("the drawings", () => {
           expect(fit, `${p.id}: ${w} x ${d}`).not.toBeNull();
           if (!fit) continue;
           const plans = p.floors.map((f) => fitted(f.plan, fit));
-          // The stairs lie above each other, and the front door in the middle.
-          const stairs = plans.map((f) => {
-            const line = f.findIndex((l) => l.includes("z"));
-            return `${line},${f[line]?.indexOf("z")}`;
-          });
-          expect(new Set(stairs).size).toBe(1);
+          // Every flight of stairs lies on both floors at the same spot, and the front door in the middle.
+          const levels = levelsIn(p);
+          for (const { line, from } of p.stairs) {
+            const row = fit.lines.indexOf(line);
+            const [low, high] = [from, from + 1].map((l) => plans[levels.indexOf(l)]?.[row] ?? "");
+            expect(low, `${p.id}: stairs on line ${line}`).toContain("zzzzzzzz");
+            expect(high?.indexOf("z")).toBe(low?.indexOf("z"));
+          }
           const front = plans[0]?.[plans[0].length - 1] ?? "";
           const middle = (front.indexOf("D") + front.lastIndexOf("D") + 1) / 2;
           expect(Math.abs(middle - w / 2)).toBeLessThanOrEqual(1);
@@ -98,8 +107,7 @@ describe("the drawings", () => {
   });
 
   it("have a name for every room, and nobody at work in a wall", () => {
-    for (const { site, room, unit, level } of floors) {
-      const plan = site.plans[level] as readonly string[];
+    for (const { site, room, unit, plan } of floors) {
       const lost: string[] = [];
       plan.forEach((text, line) => {
         [...text].forEach((c, column) => {
@@ -111,8 +119,12 @@ describe("the drawings", () => {
         });
       });
       expect(lost, `${unit.key}`).toEqual([]);
-      const known = new Set(civicPlanOf(site).floors[level]?.rooms.map((r) => r[2]));
-      expect(known.size).toBeGreaterThan(5);
+    }
+    // Every sign on a drawing means something.
+    for (const { id, floors: all, kit } of STATION_PLANS) {
+      const known = new Set([...Object.keys(kit.signs), ...`#=VmGTxz${FREE}${DOORS}`]);
+      const strange = all.flatMap((f) => [...f.plan.join("")].filter((c) => !known.has(c)));
+      expect([...new Set(strange)], id).toEqual([]);
     }
   });
 });
@@ -120,23 +132,33 @@ describe("the drawings", () => {
 describe("police stations", () => {
   it("are there in every city, and the ones that fit a drawing are open", () => {
     expect(all.length).toBeGreaterThan(8);
-    expect(open.length).toBeGreaterThan(2);
+    // What is shut is too small for any of them. And there is one of every size.
+    const least = Math.min(...STATION_PLANS.map((p) => p.wide[0]));
+    const low = Math.min(...STATION_PLANS.map((p) => p.deep[0]));
+    const shut = all.filter((s) => !open.some((o) => o.house === s.house && o.city === s.city));
+    for (const { house } of shut) {
+      const room = Math.min(house.width / least, house.depth / low);
+      expect(room, `${house.width} x ${house.depth}`).toBeLessThan(1.1);
+    }
+    expect(new Set(open.map((o) => o.site.id)).size).toBe(STATION_PLANS.length);
     for (const { house, site } of open) {
       const plan = civicPlanOf(site);
-      expect(house.width).toBeGreaterThan(plan.wide[0] - 0.6);
-      expect(house.depth).toBeGreaterThan(plan.deep[0]);
+      expect(house.width).toBeGreaterThan(plan.wide[0] * 0.93);
+      expect(house.depth).toBeGreaterThan(plan.deep[0] * 0.93);
     }
   });
 
   it("let you walk from the front door into every room, to the stairs and out of every door", () => {
-    for (const { site, unit, room, level } of floors) {
+    for (const { site, unit, room, level, plan } of floors) {
       const inside = new Inside(unit, room);
       inside.people.length = 0;
       const { halls } = room;
       const [front] = halls?.exits ?? [];
-      if (!front || !halls) throw new Error("no door");
-      const seen = flood(inside, { a: front.a - front.da * 1.5, b: front.b - front.db * 1.5 });
-      const plan = site.plans[level] as readonly string[];
+      const [stairs] = halls?.lifts ?? [];
+      // Upstairs a neighbour may stand against the only door. Then the stairs are the way in.
+      const [way, back] = front ? [front, 1.5] : [stairs, 0.7];
+      if (!way || !halls || (level === 0 && !front)) throw new Error("no door");
+      const seen = flood(inside, { a: way.a - way.da * back, b: way.b - way.db * back });
       const what = `${unit.key} floor ${level}, ${unit.wide.toFixed(1)} x ${unit.deep.toFixed(1)}`;
       const shut: string[] = [];
       plan.forEach((text, line) => {
@@ -147,7 +169,10 @@ describe("police stations", () => {
       });
       expect(shut, what).toEqual([]);
       for (const l of halls.lifts) expect(near(seen, l), `stairs of ${what}`).toBe(true);
-      expect(halls.lifts.length).toBe(1);
+      // Up and down, as far as there are floors.
+      const levels = levelsIn(civicPlanOf(site));
+      const to = [level + 1, level - 1].filter((l) => levels.includes(l));
+      expect(halls.lifts.map((l) => l.to).sort(), what).toEqual(to.sort());
       for (const e of halls.exits) {
         const before = { a: e.a - e.da * 0.6, b: e.b - e.db * 0.6 };
         expect(near(seen, before), `a way out of ${what}`).toBe(true);

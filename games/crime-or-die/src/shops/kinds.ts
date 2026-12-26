@@ -220,6 +220,9 @@ export const THING_SIZE = {
   gymbench: [2, 2, 1.2],
   parked: [5, 2, 1.6],
   sink: [1, 1, 1],
+  kennel: [2, 2, 1.2],
+  rangebooth: [1, 1, 1.4],
+  targets: [1, 1, 1.8],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 

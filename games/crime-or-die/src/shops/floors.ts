@@ -21,6 +21,10 @@ export function levelsOf(tower: Mall): Unit[] {
   return tower.hotel ? hotelFloors(tower) : floorsOf(tower);
 }
 
+/** The floor with this number. Under the ground they count down from -1. */
+export const floorAt = (tower: Mall, level: number): Unit | undefined =>
+  levelsOf(tower).find((u) => u.mall?.level === level);
+
 /** Its doors to the street, on the ground floor, and what kind of place they lead into. */
 export function waysInto(tower: Mall): {
   what: "mall" | "hotel" | "bank" | "police";

@@ -1,56 +1,61 @@
 # Police stations
 
-You walk into a police station and into every room of it, on two floors, and the people there do their work. The rules come
-from rows 310 to 315, the plans from [research 49](research/49-inside-a-full-police-station.md). The police as an opponent
-come later: in here nobody does anything back.
+You walk into a police station and into every room of it, and the people there do their work. The rules come from rows 310 to
+315, the plans from [research 49](research/49-inside-a-full-police-station.md). The police as an opponent come later: in here
+nobody does anything back.
 
-## Which are open
+## The stations
 
-| Plan         | Size of the building        | Floors                     | State |
-| ------------ | --------------------------- | -------------------------- | ----- |
-| District     | From 32 x 29 m to 50 m wide | Ground, first              | Built |
-| Headquarters | From 49 m wide              | Ground, first and a cellar | Next  |
-| Post         | From 25 x 21 m              | Ground                     | Next  |
+| Plan         | Size of the building | Floors                     | Rooms | People at 14:00 and 03:00 |
+| ------------ | -------------------- | -------------------------- | ----- | ------------------------- |
+| Headquarters | From 46 x 32 m       | Ground, first and a cellar | 48    | 84 and 34                 |
+| District     | From 32 x 29 m       | Ground, first              | 30    | 48 and 23                 |
+| Wide post    | From 34 x 20 m       | Ground                     | 14    | 14 and 8                  |
+| Post         | From 24 x 20 m       | Ground                     | 10    | 9 and 6                   |
 
-A building that has no plan yet stays shut, and has no sign over its door.
+The biggest one that fits is taken. Smaller than a post, and the building stays shut, without a sign over its door: 3 of 24
+stations on eight maps. The wide post is not in the study. Many buildings are long but not deep, and the post looked empty in
+them.
 
 ## What you can do
 
-| What           | How                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| Walk in        | At the front, by a side door, by the garage, or out over the steel stairs upstairs. It is always open           |
-| See where      | The label says "District Police" and the room. The floor too: grey is public, blue police, yellow prisoners     |
-| Take           | Stand at the racks of the armoury or the evidence. All is free, as much as you can carry (row 312)              |
-| Hit an officer | They fall, get up and go on with their work (row 313). Visitors run when something bangs, officers only look up |
-| Find one       | "Go to" has a group "Police stations", the closest first                                                        |
+| What           | How                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Walk in        | At the front, by a side door or by the garage. It is always open                                                 |
+| Get out        | By the same doors. Upstairs over steel stairs along the wall, and out of the cellar by two doors in the ground   |
+| See where      | A small label with the name of every room. The floor too: grey is public, blue police, yellow prisoners          |
+| Take           | Stand at the racks: armoury, evidence, kit room, special unit, lost property. As much as you can carry (row 312) |
+| Hit an officer | They fall, get up and go on with their work (row 313). Visitors run when something bangs, officers only look up  |
+| Find one       | "Go to" has a group "Police stations", the closest first                                                         |
 
 ## Who is there
 
 - **Everybody has a round:** a list of places on the plan, with what they do there and for how long. Where they are follows
-  from the clock of the game, so it is the same on every device, without a word over the wire.
+  from the clock of the room, so it is the same on every device, without a word over the wire.
 - **When you stand in their way** they wait three seconds, squeeze past, and catch up.
-- **Every 280 seconds somebody is brought in:** out of the car, to the desk, fingerprints, photo, a cell, and out by the
-  release door. The officer, the prisoner and the sergeant play it together.
-- **By day about 50 people** on the two floors, at night about 23. Around 08:00, 16:00 and 23:00 the shift sits in the
-  briefing, and at noon the chief says nothing to four reporters.
+- **Every 260 to 300 seconds somebody is brought in:** out of the car, to the desk, fingerprints, photo, a cell, and out by
+  the release door. The officer, the prisoner and the sergeant play it together.
+- In the two big ones the shift sits in the briefing around 08:00, 16:00 and 23:00, and at noon the chief says nothing to the
+  press.
 - People in the cells wear orange (row 314).
 
 ## How it is made
 
-| File                                  | What                                                                                          |
-| ------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `shops/stationplans.ts`               | The plans as text, the names of the rooms, and the rounds                                     |
-| `shops/stationkit.ts`                 | What every sign of a plan stands for, and what lies in the racks                              |
-| `shops/civicsite.ts`                  | Which plan fits a building, on which side the garage lies, and the porch                      |
-| `shops/civic.ts`, `civicplace.ts`     | From a plan to a room with walls, furniture, stairs and people                                |
-| `shops/civicwalk.ts`, `civicwalls.ts` | The way on foot over a plan, and walls thinner than their signs                               |
-| `shops/duty.ts`, `shift.ts`           | A round by the clock, and what happens when somebody disturbs it                              |
-| `draw/policethings.ts`                | The 20 new things: bars, the custody desk, boards, screens, racks, patrol cars standing still |
+| File                                  | What                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `shops/stationplans.ts`               | What the signs mean, and the District. The others: `stationbig.ts` and `stationsmall.ts`     |
+| `shops/stationkit.ts`                 | What every sign of a plan stands for, and what lies in the racks                             |
+| `shops/civicsite.ts`                  | Which plan fits a building, on which side the garage lies, and the porch                     |
+| `shops/civic.ts`, `civicplace.ts`     | From a plan to a room with walls, furniture, stairs and people                               |
+| `shops/civicwalk.ts`, `civicwalls.ts` | The way on foot over a plan, and walls thinner than their signs                              |
+| `shops/duty.ts`, `shift.ts`           | A round by the clock, and what happens when somebody disturbs it                             |
+| `draw/policethings.ts`                | The 23 new things: bars, the custody desk, boards, screens, racks, kennels, a shooting range |
 
 - **Everything but the plans, the kit and the drawings is for any building where people work.** The hospital comes next.
 - **A plan is 1 m for every character, and at most 1.13 m.** A building that is bigger still gets more floor. What is left of
   a very deep one lies dark behind it.
 - **All floors stretch together,** so the stairs stay above each other. The left and the right half stretch apart from each
   other, so the front door stays under the porch.
+- **A cellar has number -1.** It is the last floor in the list of a building, and the ground floor the first.
 - **To look at one:** the map maker, "Buildings", "Police station", "Inside".
-- **Tests** walk through every station of four cities: every room, every way out and every round.
+- **Tests** walk through every station of five cities: every room, every way out and every round.
