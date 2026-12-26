@@ -5,7 +5,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
-import { cardsOf, JOB_IDS, JOBS, type JobId, type JobSight } from "./jobs";
+import { cardsOf, goalOf, JOB_IDS, JOBS, type JobId, type JobSight, listOf } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { World } from "./world";
@@ -53,6 +53,33 @@ function starts(id: JobId, many = 2, police: "normal" | "off" = "off") {
   return { all, a, b, town, jobs, run, sight, flow };
 }
 
+describe("the goal of a job", () => {
+  test("every one says what counts, where it goes, and has a list of what to do", () => {
+    for (const id of JOB_IDS) {
+      const { to, says } = JOBS[id];
+      expect(to).toMatch(/^to the /);
+      const all = listOf(id, null);
+      expect(all.length, id).toBeGreaterThan(1);
+      expect(all.every(({ is }) => is === "next")).toBe(true);
+      const last = listOf(id, all.at(-1)?.step ?? null);
+      expect(last.map(({ is }) => is)).toEqual([...all.slice(1).map(() => "done"), "now"]);
+      for (const text of Object.values(says)) expect(text.split(" ").length, text).toBeLessThan(9);
+    }
+    // Whoever is the star does the same step as who films them.
+    expect(listOf("reality-check", "act")).toEqual(listOf("reality-check", "film"));
+  });
+
+  test("on the way there, enough of it, passed, or too much is lost", () => {
+    const now = { total: 12, enough: 7, brought: 0, got: 0, lost: 0 };
+    expect(goalOf(now)).toBe("goes");
+    expect(goalOf({ ...now, got: 6 })).toBe("goes");
+    expect(goalOf({ ...now, got: 5, brought: 2 })).toBe("has");
+    expect(goalOf({ ...now, brought: 7, got: 0, lost: 5 })).toBe("passed");
+    expect(goalOf({ ...now, lost: 5 })).toBe("goes");
+    expect(goalOf({ ...now, lost: 6 })).toBe("fails");
+  });
+});
+
 describe("the cards on the phone", () => {
   test("three a day, other ones on other days, always with one that is bigger than quick", () => {
     const seen = new Set<string>();
@@ -96,10 +123,37 @@ describe("Reality Check", () => {
   test("the first one is the star, and has another line than who films", () => {
     const t = starts("reality-check", 2, "normal");
     expect(t.jobs.now).toMatchObject({ step: "camera", total: 12, enough: 7 });
-    expect(t.sight(t.a).step).toBe("act");
-    expect(t.sight(t.b).step).toBeNull();
+    // As long as nobody has the van all of them look for that. Trouble without a camera counts for nothing (feedback 269).
+    expect([t.sight(t.a).step, t.sight(t.b).step]).toEqual([null, null]);
+    const filmed = films(0);
+    expect([filmed.sight(filmed.a).step, filmed.sight(filmed.b).step]).toEqual(["act", null]);
     const four = starts("reality-check", 4, "normal");
+    const van = four.town.loose.find((c) => c.vehicle.name === "packhorse") as Loose;
+    (four.all[3] as World).hero.car = van;
+    four.run(0.3);
     expect(four.all.map((w) => four.sight(w).step)).toEqual(["act", "act", null, null]);
+  });
+
+  test("alone, as a test, it says that you have to drive the van yourself", () => {
+    const t = starts("reality-check", 1, "normal");
+    expect(t.jobs.go(t.a, true)).toBe(true);
+    const van = t.town.loose.find((c) => c.vehicle.name === "packhorse") as Loose;
+    const stays = () => {
+      Object.assign(van, { x: SPOT.x, y: SPOT.y, vx: 0, vy: 0, spin: 0, damage: 0 });
+      Object.assign(t.town.police.fileOf(t.a), { heat: 3 });
+    };
+    t.run(0.3);
+    expect(t.jobs.now).toMatchObject({ phase: "on", step: "camera" });
+    // Trouble on foot is not on the tape.
+    t.run(9, stays);
+    expect(t.jobs.now?.got).toBe(0);
+    t.a.hero.car = van;
+    t.run(9, stays);
+    expect(t.sight().step).toBe("solo");
+    expect(t.jobs.now?.got).toBe(1);
+    t.a.hero.car = null;
+    t.run(0.3, stays);
+    expect(t.sight().step).toBe("camera");
   });
 
   test("only what is before the camera counts, and more with more police", () => {
@@ -129,6 +183,7 @@ describe("Reality Check", () => {
     t.run(6, there);
     const { each = 0, brought = 0, phase } = t.jobs.now ?? {};
     expect([brought, phase]).toEqual([12, "over"]);
+    expect(t.jobs.won).toEqual(["reality-check"]);
     expect([t.a.score, t.b.score].map((n, k) => n - (before[k] ?? 0))).toEqual([each, each]);
     expect(each).toBeGreaterThan(100);
   });
@@ -141,6 +196,7 @@ describe("Reality Check", () => {
     t.van.damage = 100;
     t.run(0.3);
     expect(t.jobs.now).toMatchObject({ phase: "over", brought: 0, lost: 12 });
+    expect(t.jobs.won).toEqual([]);
   });
 });
 

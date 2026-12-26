@@ -13,17 +13,20 @@ import {
   A_DAY,
   type Asked,
   dealOf,
+  goalOf,
   JOBS,
   type JobBoard,
   type JobId,
   type JobNow,
   type JobSight,
   type JobStep,
+  listOf,
   shutOf,
   TWO_STARS,
 } from "../play/jobs";
 import { farText } from "../play/places";
 import { raised } from "../play/upgrades";
+import { mixer } from "../sound/mixer";
 import "./oddjobs.css";
 import type { RoomPage } from "./page";
 import { quotaOf, type Run } from "./run";
@@ -84,8 +87,19 @@ const OTHERS = [
 /** What they hear when they knock on one. */
 const heard = (said: number) =>
   said === 0 ? "Shoes! This is the one" : `No. ${OTHERS[(said - 1) % OTHERS.length]}`;
-/** In these steps the pieces are on the screen from the first moment on. */
-const COUNTS = new Set<JobStep>(["load", "bring", "film", "studio"]);
+/** A tick for what they made, and a cross for what they did not. */
+const TICK = (
+  <path
+    fillRule="evenodd"
+    d="M12 1.200a10.800 10.800 0 1 0 0 21.600 10.800 10.800 0 0 0 0-21.600zM18.400 9.100l-7.900 7.900-4.900-4.900 2.200-2.200 2.700 2.700 5.700-5.700z"
+  />
+);
+const CROSS = (
+  <path
+    fillRule="evenodd"
+    d="M12 1.200a10.800 10.800 0 1 0 0 21.600 10.800 10.800 0 0 0 0-21.600zM8.600 6.400l3.400 3.400 3.400-3.400 2.200 2.200-3.400 3.400 3.400 3.400-2.200 2.200-3.400-3.400-3.400 3.400-2.200-2.200 3.400-3.400-3.400-3.400z"
+  />
+);
 /** The rules for the pay of who roams free. */
 const PLAIN = { difficulty: "normal", growth: "step" } as const;
 
@@ -143,7 +157,7 @@ export function OddJobs({
       </>
     );
   };
-  return <Cards {...deck} begins={false} foot={foot} />;
+  return <Cards {...deck} begins={false} foot={foot} sight={world?.job ?? null} />;
 }
 
 /**
@@ -204,11 +218,14 @@ function Cards({
   wants,
   begins,
   foot,
+  sight = null,
 }: Deck & {
   /** They are where a job begins, so there is a button for that. */
   begins: boolean;
   /** Where that is, for who is not. */
   foot?: (id: JobId) => ReactNode;
+  /** What they see of the one that goes on. */
+  sight?: JobSight | null;
 }) {
   const goes = jobs.now && jobs.now.phase !== "over" ? jobs.now : null;
   // As if everybody who is here will be in it.
@@ -219,11 +236,13 @@ function Cards({
   return (
     <div className="cod-jobs">
       {list.map((id) => {
-        const { name: title, about, minutes, loud } = JOBS[id];
+        const { name: title, about, minutes, loud, things, to } = JOBS[id];
         const own = goes?.id === id ? goes : null;
         const mine = own !== null && me !== null && own.crew.includes(me);
         const again = run !== null && jobs.done.length > 0;
-        const { pay, safe } = own ?? dealOf(id, base, again, many);
+        const { pay, safe, total, enough } = own ?? dealOf(id, base, again, many);
+        const on = own?.phase === "on" ? own : null;
+        const won = !own && jobs.won.includes(id);
         const shut = own ? null : shutOf(id, jobs, run !== null);
         const closed = !own && (shut !== null || goes !== null);
         const lonely = here.length < 2;
@@ -244,15 +263,30 @@ function Cards({
               </svg>
               <h3>{title}</h3>
             </header>
+            {won && (
+              <p className="cod-job-goal" data-is="passed">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {TICK}
+                </svg>
+                {run ? "Passed today" : "Passed"}
+              </p>
+            )}
             <p>{about}</p>
+            {on && mine && <Steps now={on} sight={sight} name={name} />}
             <dl>
               <div>
-                <dt>All of it, together</dt>
-                <dd>{dollars(pay)}</dd>
+                <dt>To pass</dt>
+                <dd>
+                  {enough} of {total} {things} {to}
+                </dd>
               </div>
               <div>
-                <dt>Enough of it</dt>
+                <dt>That pays, together</dt>
                 <dd>{dollars(safe)}</dd>
+              </div>
+              <div>
+                <dt>All {total} pay</dt>
+                <dd>{dollars(pay)}</dd>
               </div>
               <div>
                 <dt>Takes</dt>
@@ -303,15 +337,130 @@ function Cards({
   );
 }
 
+type Names = (id: PlayerId) => string;
+/** What one step of it says. */
+function stepText({ id, crew }: JobNow, step: JobStep, name: Names): string {
+  const { says, name: title } = JOBS[id];
+  // Alone, as a test, nobody else films them.
+  const own = step === "film" && crew.length === 1 ? "solo" : step;
+  const stars = crew.slice(0, crew.length >= TWO_STARS ? 2 : 1).map(name);
+  const who = stars.map((n) => (n === "You" ? "you" : n)).join(" and ");
+  return (says[own] ?? title).replace("{star}", who);
+}
 /** What this one can do right now goes before what the whole job is about. */
-function lineOf(now: JobNow, sight: JobSight | null, name: (id: PlayerId) => string): string {
+function lineOf(now: JobNow, sight: JobSight | null, name: Names): string {
   if (sight && sight.said !== null) return heard(sight.said);
   if (sight?.carries) {
     return sight.can === "load" ? `Put it in the ${sight.into ?? "car"}` : "Carry it to a car";
   }
-  const { says, name: title } = JOBS[now.id];
-  const stars = now.crew.slice(0, now.crew.length >= TWO_STARS ? 2 : 1);
-  return (says[sight?.step ?? now.step] ?? title).replace("{star}", stars.map(name).join(" and "));
+  return stepText(now, sight?.step ?? now.step, name);
+}
+/** How close they are, in a few words. */
+function goalText(now: JobNow): string {
+  const { things, to } = JOBS[now.id];
+  const { enough, total, brought, got, lost } = now;
+  // On a phone all of these fit on one line.
+  switch (goalOf(now)) {
+    case "passed":
+      return brought + lost < total ? "Passed! Every extra one pays more" : "Passed!";
+    case "has":
+      return `Enough! Now ${to}`;
+    case "fails":
+      return "Too much is lost to pass";
+    default:
+      return `${brought + got} of ${enough} ${things} to pass`;
+  }
+}
+/** The goal of it, with a tick as soon as they have enough (feedback 269). */
+function GoalLine({ now, more = "" }: { now: JobNow; more?: string }) {
+  const is = goalOf(now);
+  return (
+    <p className="cod-job-goal" data-is={is}>
+      {is !== "goes" && (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          {is === "fails" ? CROSS : TICK}
+        </svg>
+      )}
+      {goalText(now)}
+      {more}
+    </p>
+  );
+}
+/** In the app: everything there is to do, what of it is done, and how close they are. */
+function Steps({ now, sight, name }: { now: JobNow; sight: JobSight | null; name: Names }) {
+  const own = sight?.step ?? now.step;
+  return (
+    <>
+      <GoalLine now={now} />
+      <ol className="cod-job-steps">
+        {listOf(now.id, own).map(({ step, is }) => (
+          <li key={step} data-is={is} aria-current={is === "now" ? "step" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {is === "done" ? TICK : <circle cx="12" cy="12" r={is === "now" ? 6 : 9} />}
+            </svg>
+            <span>
+              {is === "done" && <span className="cod-hidden">Done: </span>}
+              {stepText(now, is === "now" ? own : step, name)}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+/** Seconds that it stays in the middle of the screen that they passed, while the job goes on. */
+const CHEERS = 3.6;
+/**
+ * In the middle of the screen, for a moment: they passed, or how it ended. Whoever only looks at the city for a second has to
+ * know which of the two it is, so it is a big tick or a big cross.
+ */
+function Verdict({ now }: { now: JobNow }) {
+  const { id, phase, brought, total, enough, each, crew } = now;
+  const won = goalOf(now) === "passed";
+  const over = phase === "over";
+  const [cheers, setCheers] = useState(false);
+  // Whoever comes in later did not just pass.
+  const was = useRef(won);
+  useEffect(() => {
+    if (!won || was.current) return;
+    was.current = true;
+    setCheers(true);
+    mixer.play("quota");
+    const timer = setTimeout(() => setCheers(false), CHEERS * 1000);
+    return () => clearTimeout(timer);
+  }, [won]);
+  useEffect(() => {
+    if (over && !won) mixer.play("no");
+  }, [over, won]);
+  if (!over && !cheers) return null;
+  const { name: title, things } = JOBS[id];
+  const pay = each > 0 ? `${dollars(each)} for ${crew.length > 1 ? "each of you" : "you"}` : null;
+  return (
+    <section
+      className="cod-job-end"
+      data-won={won || undefined}
+      // The end of it is another box than the moment they passed, so it comes in again.
+      key={phase}
+      aria-label={title}
+      role="status"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {won ? TICK : CROSS}
+      </svg>
+      <div>
+        <strong>{won ? "Passed" : "Not passed"}</strong>
+        <span>{title}</span>
+      </div>
+      {over ? (
+        <p>
+          {brought} of {total} {things}. You needed{"\u00a0"}
+          {enough}.{pay && <b>{pay}</b>}
+        </p>
+      ) : (
+        <p>Every extra one pays more.</p>
+      )}
+    </section>
+  );
 }
 
 /** At the top of the screen: the question to join, what to do now, or how it ended. */
@@ -334,8 +483,8 @@ export function JobLine({
   // What they hear when they knock on something has to be there at once.
   useBeat(150);
   if (!now || me === null) return null;
-  const { crew, phase, total, enough, brought, lost, got, each } = now;
-  const { name: title, things, held } = JOBS[now.id];
+  const { crew, phase, total, enough, brought, lost, got } = now;
+  const { name: title } = JOBS[now.id];
   const mine = crew.includes(me);
   if (phase === "asks") {
     const left = Math.max(0, Math.ceil(now.until - page.now));
@@ -371,67 +520,53 @@ export function JobLine({
     );
   }
   if (!mine) return null;
-  if (phase === "over") {
-    return (
-      <section className="cod-job" data-kind="over" aria-label={title}>
-        <p role="status">
-          <strong>{brought >= enough ? `${title}: done` : `${title} is over`}</strong>
-          <span>
-            {brought} of {total} {things}
-            {each > 0 ? `, ${dollars(each)} for each of you` : ""}
-          </span>
-        </p>
-      </section>
-    );
-  }
   const sight = page.world?.job ?? null;
   const inCar = sight?.loaded ?? 0;
-  // As soon as there is something to count.
-  const moves = COUNTS.has(now.step) || brought + got > 0;
   return (
-    <section className="cod-job" data-kind="on" aria-label={title}>
-      <p role="status">
-        <strong>{lineOf(now, sight, name)}</strong>
-        {moves && (
-          <span>
-            {brought} of {total} brought
-            {inCar > 0 ? `, ${inCar} in this car` : got > 0 ? `, ${got} ${held}` : ""}
-          </span>
-        )}
-      </p>
-      {sight && sight.clues.length > 0 && (
-        <div className="cod-job-clues">
-          {/* From five of them on, two know the same. And with one found it is about the one after that. */}
-          <small>
-            {crew.length > 1 && crew.length < 5 ? "Only you know" : "You know"}
-            {now.step !== "seek" && " of the next one"}
-          </small>
-          <ul>
-            {sight.clues.map((c) => (
-              <li key={c[0]}>
-                {(c[0] === "colour" || c[0] === "beside") && (
-                  <i style={{ background: `rgb(${(BOX_PAINT[c[1]] ?? []).join(" ")})` }} />
-                )}
-                {clueText(c)}
-              </li>
+    <>
+      <Verdict now={now} />
+      {phase === "on" && (
+        <section className="cod-job" data-kind="on" aria-label={title}>
+          <p role="status">
+            <strong>{lineOf(now, sight, name)}</strong>
+          </p>
+          <GoalLine now={now} more={inCar > 0 ? `, ${inCar} in this car` : ""} />
+          {sight && sight.clues.length > 0 && <Clues now={now} clues={sight.clues} />}
+          <div className="cod-job-sacks" aria-hidden="true">
+            {Array.from({ length: total }, (_, k) => (
+              <i
+                // biome-ignore lint/suspicious/noArrayIndexKey: a sack is its number.
+                key={k}
+                data-in={k < brought || undefined}
+                data-got={(k >= brought && k < brought + got) || undefined}
+                data-lost={k >= total - lost || undefined}
+                data-enough={k === enough - 1 || undefined}
+              />
             ))}
-          </ul>
-        </div>
+          </div>
+        </section>
       )}
-      {moves && (
-        <div className="cod-job-sacks" aria-hidden="true">
-          {Array.from({ length: total }, (_, k) => (
-            <i
-              // biome-ignore lint/suspicious/noArrayIndexKey: a sack is its number.
-              key={k}
-              data-in={k < brought || undefined}
-              data-got={(k >= brought && k < brought + got) || undefined}
-              data-lost={k >= total - lost || undefined}
-              data-enough={k === enough - 1 || undefined}
-            />
-          ))}
-        </div>
-      )}
-    </section>
+    </>
+  );
+}
+function Clues({ now: { crew, step }, clues }: { now: JobNow; clues: readonly Clue[] }) {
+  return (
+    <div className="cod-job-clues">
+      {/* From five of them on, two know the same. And with one found it is about the one after that. */}
+      <small>
+        {crew.length > 1 && crew.length < 5 ? "Only you know" : "You know"}
+        {step !== "seek" && " of the next one"}
+      </small>
+      <ul>
+        {clues.map((c) => (
+          <li key={c[0]}>
+            {(c[0] === "colour" || c[0] === "beside") && (
+              <i style={{ background: `rgb(${(BOX_PAINT[c[1]] ?? []).join(" ")})` }} />
+            )}
+            {clueText(c)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
