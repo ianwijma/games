@@ -151,6 +151,7 @@ const SHUT: Readonly<Record<Because, readonly [what: string, so: string]>> = {
   heat: ["You have heat. You are not coming in.", "Lose the police first"],
   cheat: ["They know your face. You are not coming in.", "Wear something else, or wait"],
   night: ["It is night. This door stays shut.", "Walk to NEXT DAY when you are ready"],
+  shut: ["Closed for today.", "Somebody emptied the till"],
 };
 
 /** The order of the buttons with words, for who has keys. The one they need most is closest to the corner. */
@@ -407,8 +408,10 @@ export function Play({
         keys.add(k);
         if (k === "hand" && !e.repeat) world.climbOver();
       } else if (USE.has(e.code) && !e.repeat) {
-        // Beside a friend who is down it helps for as long as they hold it, and at a door it forces that.
-        if (world.patient() || world.job?.can === "work") keys.add("help");
+        // Beside a friend who is down it helps for as long as they hold it, at a door it forces that, and at a till with a
+        // gun in their hands it empties that.
+        const holds = world.patient() || world.job?.can === "work" || world.tillHere();
+        if (holds) keys.add("help");
         else if (!world.getOutOfBed()) world.use();
       } else if (e.code === "KeyX" && !e.repeat) {
         if (!world.giveUp()) world.discharge();

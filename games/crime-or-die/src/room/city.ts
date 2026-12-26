@@ -680,7 +680,10 @@ export class LiveCity {
     const { town, flow } = this;
     town.supplies.keepAway(found);
     for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
-    for (const [name, x, y] of log) town.stands.gone(name, x, y);
+    for (const [name, x, y] of log) {
+      town.stands.gone(name, x, y);
+      town.holdups.wasShut(name, x, y);
+    }
     // Now they count as taken at this moment. When it really was says when a new one comes.
     for (const [name, when] of yards) flow.works.taken.set(name, when);
     flow.keepAway(traffic);
@@ -921,6 +924,20 @@ export class LiveCity {
       case "gate": {
         const unit = town.stands.unitOf(r[1], hero.x, hero.y);
         if (unit) town.liftGate(v, unit);
+        return;
+      }
+      case "holdup": {
+        const [, shop, stall] = r;
+        const floor = v.shop === shop ? town.stands.unitOf(shop, hero.x, hero.y) : null;
+        if (!floor || !town.holdups.begins(v, floor, stall)) return;
+        town.events.push({ k: "holdup", by: v.id, shop, stall });
+        return;
+      }
+      case "till": {
+        const got = town.holdups.ends(v, r[1] / 100);
+        if (!got) return;
+        const { name } = got.shop.title;
+        town.events.push({ k: "till", by: v.id, name, much: got.much });
         return;
       }
       case "in": {

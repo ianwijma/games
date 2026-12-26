@@ -46,6 +46,7 @@ These need nobody to see them, because the police notice it themselves:
 | At heat 2: wreck a patrol car, or hurt an officer who needs an ambulance | 3    |
 | At heat 3: cost them three more cars, officers or helicopters            | 4    |
 | At heat 4: cost them five more                                           | 5    |
+| Still be around when they come for a [hold-up](day.md#store-hold-ups)    | 2    |
 | Pick up the bag with cash of somebody who had any heat (row 343)         | +1   |
 
 ## The chase

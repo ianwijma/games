@@ -18,7 +18,7 @@ import {
 import { hasHeft } from "../drive/heft";
 import { isBoat, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
-import type { Inside } from "../shops/inside";
+import type { Inside, Person } from "../shops/inside";
 import { type Point, WALL } from "../shops/layout";
 import type { Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
@@ -44,6 +44,7 @@ import {
   painOfBlast,
 } from "./health";
 import { APART } from "./height";
+import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
 import { type Before, Indoors } from "./indoors";
 import type { JobSight } from "./jobs";
 import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
@@ -118,6 +119,8 @@ const THROWN_OUT = 8;
 const LEAP = { first: 0.9, out: 2.6, v: 4, up: 2.2, hurts: 0.45 } as const;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
+/** Seconds after they emptied a till in which nobody tells them that this shop is closed. */
+const KNOWS = 6;
 
 /** Something they can get into. */
 interface Door {
@@ -728,6 +731,65 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
+  // --- A hold-up: see `holdups.ts` ---
+
+  /** The till they have emptied now: how much is in it, and which part of that is in their bag. */
+  holdup: { shop: Inside; till: Unit; clerk: Person; much: number; part: number } | null = null;
+  /** When they let go of the last one: they just heard what they got, and that it is closed. */
+  private letGo = Number.NEGATIVE_INFINITY;
+  protected override get busyAtTill(): boolean {
+    return this.holdup !== null || this.town.now - this.letGo < KNOWS;
+  }
+  /** The till they could have emptied here: with a gun in their hands, and with somebody behind it (row 63). */
+  tillHere(): { shop: Inside; till: Unit; clerk: Person } | null {
+    const { hero, inside, holdup } = this;
+    if (holdup) return holdup;
+    if (!inside || this.helpless || this.held || hero.down > 0 || this.threat < 2) return null;
+    const p = inside.toRoom(hero.x, hero.y);
+    const till = inside.tillAt(p);
+    const clerk = till && inside.clerkAt(p);
+    if (!till || !clerk || !hasTill(inside.unit, till)) return null;
+    return isShut(this.town.stands.taken, inside.unit, till) ? null : { shop: inside, till, clerk };
+  }
+  /** For as long as they hold the button. What is in the bag by then is theirs. */
+  private robs(wish: Wish): boolean {
+    const here = wish.help ? this.tillHere() : null;
+    if (!here || here.clerk.down > 0 || this.inside !== here.shop || this.threat < 2) {
+      this.letsTillGo();
+      return false;
+    }
+    const { shop, till, clerk } = here;
+    const { hero, town } = this;
+    if (!this.holdup) {
+      town.holdsUp(this, shop.unit, stallOf(shop.room, till));
+      this.holdup = { ...here, much: tillOf(this.flow.city, till), part: 0 };
+    }
+    const [x, y] = shop.toMap(clerk.a, clerk.b);
+    const far = Math.hypot(x - hero.x, y - hero.y) || 1;
+    [hero.v, hero.dx, hero.dy] = [0, (x - hero.x) / far, (y - hero.y) / far];
+    shop.handsUp(clerk, shop.toRoom(hero.x, hero.y), 0.4);
+    const helped = this.friends.some((f) => f.shop === shop.id && f.state !== "down");
+    this.holdup.part += STEP / (helped ? HELPED : ALONE);
+    if (this.holdup.part >= 1) this.letsTillGo();
+    return true;
+  }
+  /** A friend holds up the shop they are in too: whoever stands behind that till puts their hands up here as well. */
+  seesHoldup(id: number, stall: number) {
+    const shop = this.inside;
+    if (shop?.id !== id) return;
+    const { room, unit } = shop;
+    const own = stall < 0 ? unit : room.halls?.stalls[stall]?.unit;
+    const till = room.tills.find((t) => (t.of ?? unit).key === own?.key);
+    const clerk = till && shop.clerkAt(till.pay);
+    if (till && clerk) shop.handsUp(clerk, till.pay, HELPED);
+  }
+  private letsTillGo() {
+    const { holdup } = this;
+    if (!holdup) return;
+    [this.holdup, this.letGo] = [null, this.town.now];
+    this.town.letsTillGo(this, Math.min(1, holdup.part));
+  }
+
   /** The car park building they are in now. */
   get garage(): Garage | null {
     const { x, y } = this.hero;
@@ -1330,10 +1392,14 @@ export class World extends Indoors implements Guest {
     // An officer has them.
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
-    else if (!this.tend(wish) && !this.pries(wish) && !this.travel(wish)) this.walk(wish);
-    // Nobody fights in bed, in cuffs, while they play or force a door, or in a safehouse. With a sack on their back they do
-    // (row 404).
-    const calm = this.inBed || this.seat || this.held || this.works || this.safe;
+    else if (!this.tend(wish) && !this.pries(wish) && !this.robs(wish) && !this.travel(wish)) {
+      this.walk(wish);
+    }
+    if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.letsTillGo();
+    // Nobody fights in bed, in cuffs, while they play, force a door or empty a till, or in a safehouse. With a sack on their
+    // back they do (row 404).
+    const busy = this.works || this.holdup !== null;
+    const calm = this.inBed || this.seat || this.held || busy || this.safe;
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     this.smoulder();
     this.act(wish);

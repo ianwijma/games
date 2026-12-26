@@ -177,6 +177,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  *   for how many dollars. cough: from behind the dealer they tell the table which card is hidden.
  * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
  * - gate: they open the big door of the warehouse with this number.
+ * - holdup: they point a gun at whoever stands behind the till of this shop. till: and let go of it again.
  */
 export type Report =
   | ["in", string]
@@ -226,6 +227,10 @@ export type Report =
   | ["rise" | "cough"]
   | ["job", what: number, on: boolean]
   | ["gate", shop: number]
+  /** `stall`: which shop of that floor of a mall, or -1. */
+  | ["holdup", shop: number, stall: number]
+  /** They let go of the till. Of a hundred: how much of it is in their bag. */
+  | ["till", part: number]
   | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
@@ -419,6 +424,8 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   cough: [],
   job: [byte, flag],
   gate: [(v) => num(v, 0xffffffff)],
+  holdup: [(v) => num(v, 0xffffffff), (v) => num(v, 500) && Number.isInteger(v) && Number(v) >= -1],
+  till: [part],
   bet: [byte, money],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
@@ -1165,6 +1172,10 @@ export type TownEvent =
   | { k: "wanted"; wanted: Wanted }
   /** Somebody sold a car that was wanted today, for so much. */
   | { k: "wish"; by: string; name: string; much: number }
+  /** Somebody begins to hold up a shop, or the one with this number on a floor of a mall. */
+  | { k: "holdup"; by: string; shop: number; stall: number }
+  /** And has so much out of its till. `name`: of that shop. */
+  | { k: "till"; by: string; name: string; much: number }
   | ({ k: "mood" } & Mood)
   | ({ k: "city" } & Whereabouts);
 /** Which city it is, as every device has to know it. With Random it is another one after a night. */

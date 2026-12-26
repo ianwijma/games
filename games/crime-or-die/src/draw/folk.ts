@@ -28,6 +28,8 @@ export interface Pose {
     | "flail"
     | "lie"
     | "hands"
+    // The same, with a gun before their nose.
+    | "surrender"
     | "sit"
     | "phone"
     | "kneel"
@@ -533,6 +535,14 @@ export function figure(
     const arm = p.state === "hands" ? null : swing * (run ? 0.3 : 0.17);
     for (const side of [1, -1]) {
       const [b0, b1] = side > 0 ? [w - 0.02, w + 0.13] : [-w - 0.13, -w + 0.02];
+      if (p.state === "surrender") {
+        // Wide, or from above you would only see two dots.
+        const [out, high] = [side * (w + 0.34), 1.82 + Math.sin(p.clock * 9 + side) * 0.05];
+        o.beam([0.02, side * w, 1.3], [0.14, out, high], 0.15, top);
+        const hand = [out - 0.09, out + 0.09] as [number, number];
+        o.box([0.06, 0.24], hand, [high, high + 0.16], l.skin as Colour);
+        continue;
+      }
       if (arm === null) {
         o.box([0.05, 0.22], [b0, b1], [1.3, 2], top);
         o.box([0.03, 0.24], [b0, b1], [2, 2.15], l.skin as Colour);
