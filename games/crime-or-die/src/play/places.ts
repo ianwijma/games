@@ -80,7 +80,8 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
 export function placesOf(
   world: Pick<
     World,
-    "malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats"
+    | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
+    | "ownCars"
   > & {
     hero: { x: number; y: number };
   },
@@ -94,6 +95,12 @@ export function placesOf(
     return { id: u.key, name: u.title.name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
   };
   return [
+    list(
+      "Your cars",
+      world.ownCars.map(({ place, name, x, y }) => {
+        return { id: `own-${place}`, name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
+      }),
+    ),
     list("Safehouses", world.dens.map(by((u) => denDoor(u)))),
     list("Closest banks", world.banks.slice(0, MOST_BANKS).map(by(bankDoor))),
     list("Hospitals", world.hospitals.map(by(civicDoor))),
@@ -159,6 +166,8 @@ export function spotOf(world: World, id: string): Spot | null {
   const { x, y } = world.hero;
   const friend = friendOf(world, id);
   if (friend) return { x: friend.x, y: friend.y, friend: friend.id };
+  const own = world.ownCars.find((c) => `own-${c.place}` === id);
+  if (own) return { x: own.x, y: own.y };
   const stop = STOPS.find(([system]) => `stop-${system}` === id);
   if (stop) return world.travels?.closest(stop[0], x, y) ?? null;
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
@@ -173,6 +182,8 @@ export function spotOf(world: World, id: string): Spot | null {
 export function teleport(world: World, id: string): boolean {
   const friend = friendOf(world, id);
   if (friend) return world.visitPavement(friend.x, friend.y);
+  const own = world.ownCars.find((c) => `own-${c.place}` === id);
+  if (own) return world.visitPavement(own.x, own.y);
   const stop = STOPS.find(([system]) => `stop-${system}` === id);
   if (stop) return world.visitStop(stop[0]);
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);

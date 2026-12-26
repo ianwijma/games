@@ -181,9 +181,16 @@ export function spend(run: Run, much: number) {
   run.wallet = Math.max(0, run.wallet - Math.max(0, Math.round(much)));
 }
 
+/** The team pays, or they do themselves when there is none. False: there is not enough, and nothing happened. */
+export function pays(run: Run | null, has: { money: number }, price: number): boolean {
+  if (price > (run ? run.wallet : has.money)) return false;
+  if (run) run.wallet -= price;
+  else has.money -= price;
+  return true;
+}
 /**
- * Somebody wants this step of an upgrade. The team pays, or they do themselves when there is none. Only the one after what is
- * there: two who tap at the same time get one step, and not two. False: it is not that one, or there is not enough.
+ * Somebody wants this step of an upgrade. Only the one after what is there: two who tap at the same time get one step, and
+ * not two. False: it is not that one, or there is not enough.
  */
 export function better(
   run: Run | null,
@@ -195,9 +202,7 @@ export function better(
   // Without a team nobody earns anything together.
   if (own === undefined || step !== own + 1) return false;
   const price = priceOf(id, own);
-  if (price === null || price > (run ? run.wallet : has.money)) return false;
-  if (run) run.wallet -= price;
-  else has.money -= price;
+  if (price === null || !pays(run, has, price)) return false;
   if (run && isShared(id)) run.ups = { ...run.ups, [id]: step };
   else has.ups = { ...has.ups, [id]: step };
   return true;

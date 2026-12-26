@@ -4,9 +4,11 @@ import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { defaults, finderOf, makeCity } from "../map/index";
+import { homesOf } from "../room/homes";
 import { entrancesOf } from "../shops/entrances";
 import { Flow } from "../traffic/flow";
 import type { Pad } from "./dealers";
+import { badgeOf } from "./garage";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -45,8 +47,10 @@ describe("chop shops", () => {
           const [x, y] = [p.x - p.dx * 4 - p.dy * side, p.y - p.dy * 4 + p.dx * side];
           expect(world.flow.works.isClear(x, y, 0.1), `${p.name} on the street`).toBe(true);
         }
-        for (const q of chops) {
-          if (p !== q) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(550);
+        // That of a safehouse is where the safehouse is.
+        for (const q of p.front === "den" ? [] : chops) {
+          const least = q.front === "den" ? 12 : 550;
+          if (p !== q) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(least);
         }
         for (const h of finder.housesIn(p.x - 9, p.y - 9, p.x + 9, p.y + 9)) {
           for (const e of entrancesOf(city, h)) {
@@ -59,7 +63,26 @@ describe("chop shops", () => {
         Math.min(...chops.map((p) => Math.hypot(p.x - h.x, p.y - h.y))),
       );
       expect(far.filter((d) => d < 500).length / far.length).toBeGreaterThan(0.9);
-      expect(new Set(chops.map((p) => p.front)).size).toBe(3);
+      expect(new Set(chops.map((p) => p.front)).size).toBe(4);
+    }
+  });
+
+  test("every safehouse has a garage door close by, that takes a lorry too, but not a car you paid for", () => {
+    for (const world of worlds) {
+      const dens = chopsIn(world).filter((p) => p.front === "den");
+      const homes = homesOf(world.flow.city);
+      expect(dens).toHaveLength(homes.length);
+      for (const h of homes) {
+        const far = Math.min(...dens.map((p) => Math.hypot(p.x - h.x, p.y - h.y)));
+        expect(far).toBeLessThan(125);
+      }
+      const [pad] = dens as [Pad];
+      const lorry = sit(world, pad, 0, "cratewell");
+      expect(world.dealers.offer(pad, lorry)).toHaveProperty("price");
+      lorry.from = badgeOf(1);
+      expect(world.dealers.offer(pad, lorry)).toHaveProperty("no");
+      world.hero.car = null;
+      world.town.remove(lorry);
     }
   });
 

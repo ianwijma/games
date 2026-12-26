@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, fromQuery, hashText, makeCity } from "../map/index";
 import { shopId } from "../play/company";
+import { STOCK } from "../play/garage";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
 import { noOwn, UPS } from "../play/upgrades";
 import { densOf } from "../shops/den";
@@ -413,6 +414,13 @@ describe("the days and the quota", () => {
       ["better", UPS.indexOf("cars"), 1],
     ] as Report[];
     t.setControls(1, says(inDen(live.city), 1, buys));
+    // A car they already had stands inside for the night, and one is a wreck.
+    const van = { name: "packhorse", colour: [9, 9, 9] as [number, number, number] };
+    const [whole, wreck] = [
+      { ...van, stands: "in" },
+      { ...van, stands: "wreck" },
+    ] as const;
+    head().garage = [whole, wreck, null];
     await t.advance(400);
     expect(runOf(t, 0)).toMatchObject({ wallet: 500, total: 9000, ups: { cars: 1, jobs: 0 } });
     await t.advance(3000);
@@ -421,7 +429,13 @@ describe("the days and the quota", () => {
     await votes(t, [0, 0]);
     expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, quota: 7500, total: 9000 });
     expect(live.town).not.toBe(before);
-    expect(live.town.loose).toEqual([]);
+    // Only the car of the team stands there, close to where they begin. Not the wreck.
+    expect(live.town.loose.map((c) => c.from)).toEqual(["own:0"]);
+    const own = must(live.town.loose[0]);
+    expect(Math.hypot(own.x - live.home.x, own.y - live.home.y)).toBeLessThan(60);
+    const { garage } = must(t.game(1)).game;
+    expect(garage.map((o) => o?.stands)).toEqual(["out", "wreck", undefined]);
+    expect(garage[0]?.at).toEqual([Math.round(own.x), Math.round(own.y)]);
     expect(live.town.stands.taken.has("thing:1")).toBe(false);
     for (const id of [ann, bo]) {
       expect(must(live.guests.get(id))).toMatchObject({ money: 0, health: 100 });
@@ -435,6 +449,44 @@ describe("the days and the quota", () => {
     const cache = must(t.sessions[1]).area?.get() as Gone;
     expect(cache.whole).toBe(true);
     expect(cache.list.map(([name]) => name)).not.toContain("thing:1");
+  });
+
+  test("a car bought by day waits outside at once, and when it burns out it costs a repair", async () => {
+    const { t, city, head } = await begun(2);
+    const live = city();
+    Object.assign(must(head().run), { wallet: 4000 });
+    const [, bo] = [idOf(t, 0), idOf(t, 1)];
+    must(live.guests.get(bo)).money = 50;
+    const VAN = STOCK.findIndex((s) => s.name === "packhorse");
+    const [BUY, , MEND] = [0, 1, 2];
+    let nr = 0;
+    t.setControls(1, says(inDen(live.city, 10, 4)));
+    await t.advance(300);
+    /** What Bo wants with the first place, twice: the second one comes too late. */
+    const wants = async (deal: number, stock = 0) => {
+      const twice = [0, 1].map(() => ["garage", 0, deal, stock]) as Report[];
+      t.setControls(1, says(inDen(live.city, 10, 4), nr + 1, twice));
+      nr += 2;
+      await t.advance(400);
+    };
+    await wants(BUY, VAN);
+    expect(runOf(t, 0).wallet).toBe(1000);
+    expect(live.town.loose.map((c) => c.from)).toEqual(["own:0"]);
+    const first = () => must(t.game(0)).game.garage[0];
+    expect(first()).toMatchObject({ name: "packhorse", stands: "out" });
+    must(live.ownCar(0)).damage = 100;
+    await t.advance(300);
+    expect(first()?.stands).toBe("wreck");
+    await wants(MEND);
+    expect(runOf(t, 0).wallet).toBe(400);
+    // The burnt one is gone, and a new one stands there.
+    expect(live.town.loose.map((c) => [c.from, c.damage])).toEqual([["own:0", 0]]);
+    expect(must(live.guests.get(bo)).money).toBe(50);
+    // There is not enough for another one.
+    const other = says(inDen(live.city, 10, 8), nr + 1, [["garage", 1, BUY, VAN]] as Report[]);
+    t.setControls(1, other);
+    await t.advance(400);
+    expect(must(t.game(0)).game.garage[1]).toBeNull();
   });
 
   test("with Random they wake up in another city, that is made while they look at the report", async () => {

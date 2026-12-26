@@ -80,6 +80,7 @@ import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
+import { type Deal, type Garage, placeOf } from "./garage";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
@@ -597,6 +598,10 @@ export class Town {
   betters(_id: UpId, _step: number): boolean {
     return false;
   }
+  /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
+  garage: { places: Garage; day: boolean } | null = null;
+  /** Somebody wants something with a place in there. For who keeps count for all of them. */
+  deals(_place: number, _deal: Deal) {}
   /** Money for what somebody broke, or for who they hurt. */
   harms(by: Guest | null, much: number, x: number, y: number) {
     this.earn(by, raised(much, this.steps?.damage ?? 0), x, y);
@@ -774,6 +779,8 @@ export class Town {
     if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
       const far = this.loose
         .filter((c) => !this.driverOf(c) && !this.police.owns(c) && !this.jobs.keeps(c))
+        // Nor what somebody paid for.
+        .filter((c) => placeOf(c.from) < 0)
         .filter((c) => (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
         .sort((a, b) => b.idle - a.idle)[0];
       if (far) this.remove(far);

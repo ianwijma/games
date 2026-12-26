@@ -7,6 +7,7 @@ import type { Vehicle } from "../drive/vehicles";
 import { type City, holds, PATH, polyAt, SPOT, SPOT_STRIDE } from "../map/index";
 import type { Machine, Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
+import { placeOf } from "./garage";
 import { raised } from "./upgrades";
 import type { Loose } from "./world";
 
@@ -44,6 +45,7 @@ const CHOPS: Record<Front, Title> = {
   parts: ["Spare Me", "Every part belonged to somebody."],
   dads: ["Dad's Other Garage", "Mum does not know about this one."],
   valet: ["Valet Parking", "You get a ticket. You never get the car."],
+  den: ["Safehouse Garage", "Drive in. Walk out. Forget about it."],
 };
 /** Metres between two of the same, at least, and the most of them on an island. */
 const [APART, MOST] = [420, 3];
@@ -191,12 +193,15 @@ export class Dealers {
   /** What they pay for it, or why they do not want it. */
   offer(pad: Pad, car: Loose): { price: number } | { no: string } {
     const { vehicle, damage } = car;
+    // Nobody pays twice for the same car (row 109).
+    if (placeOf(car.from) >= 0) return { no: "This one is yours. You paid for it" };
     if (pad.what === "press") return { price: this.less(vehicle, SCRAP) };
     const heavy = isHeavy(vehicle);
     const chop = pad.what === "chop";
     if (pad.what === "loads" && !heavy) return { no: "They only take lorries, vans and machines" };
     if (pad.what === "export" && heavy) return { no: "Too heavy for the ship" };
-    if (chop && (vehicle.long > DOOR || car.trailer)) {
+    // A safehouse takes trucks as well (row 398): its door is as deep as the hall behind it.
+    if (chop && pad.front !== "den" && (vehicle.long > DOOR || car.trailer)) {
       return { no: "Too big for this door. Try the harbour" };
     }
     if (damage >= DENTED) return { no: "Too dented. Try the press" };
@@ -242,7 +247,7 @@ export class Dealers {
         car.trailer.x += pad.dx * v * dt;
         car.trailer.y += pad.dy * v * dt;
       }
-      return t >= (pad.what === "chop" ? INDOORS : SWALLOW);
+      return t >= (pad.what === "chop" && car.vehicle.long <= DOOR ? INDOORS : SWALLOW);
     }
     d.gap = Math.max(1.7, 7 - Math.max(0, t - 0.6) * 2.7);
     if (t < CUBE) return false;

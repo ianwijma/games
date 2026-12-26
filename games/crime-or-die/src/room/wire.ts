@@ -21,6 +21,7 @@ import {
 import { type Gear, NONE } from "../play/arms";
 import type { Mouth, Strip } from "../play/blocks";
 import type { Flying } from "../play/chopper";
+import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import type { Pool } from "../play/shells";
@@ -201,6 +202,8 @@ export type Report =
   | ["pay" | "spend" | "lose", number]
   /** They want this step of an upgrade, by its place in `UPS`. */
   | ["better", up: number, step: number]
+  /** They want something with a place in the garage, by its place in `DEALS`. `stock`: which car, for who buys. */
+  | ["garage", place: number, deal: number, stock: number]
   | ["bank"]
   | ["bag", x: number, y: number, lost: boolean]
   | ["grab", number]
@@ -379,6 +382,11 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   better: [
     (v) => handle(v) && UPS[v as number] !== undefined,
     (v) => handle(v) && Number(v) <= STEPS,
+  ],
+  garage: [
+    (v) => handle(v) && Number(v) < PLACES,
+    (v) => handle(v) && DEALS[v as number] !== undefined,
+    (v) => handle(v) && STOCK[v as number] !== undefined,
   ],
   lose: [money],
   bank: [],
@@ -1152,6 +1160,7 @@ export type TownEvent =
   | { k: "run"; run: Run }
   | { k: "banked"; by: string; much: number }
   | { k: "jobs"; jobs: JobBoard }
+  | { k: "garage"; garage: Garage }
   | ({ k: "mood" } & Mood)
   | ({ k: "city" } & Whereabouts);
 /** Which city it is, as every device has to know it. With Random it is another one after a night. */

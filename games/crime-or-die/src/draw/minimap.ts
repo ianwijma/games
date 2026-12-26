@@ -8,10 +8,10 @@ export interface Mark {
   y: number;
   colour: Colour;
   /**
-   * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, a
-   * diamond for the police, a pin for where you want to be, a bar for a closed bridge, a triangle for spikes, a bag for a bag
-   * with cash, a ship, a house for a safehouse, and for a job of the whole group a lorry for what they are after, a hall for
-   * where that is, and an arrow for where it has to go.
+   * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, or in
+   * purple for one of the team, a diamond for the police, a pin for where you want to be, a bar for a closed bridge, a
+   * triangle for spikes, a bag for a bag with cash, a ship, a house for a safehouse, and for a job of the whole group a lorry
+   * for what they are after, a hall for where that is, and an arrow for where it has to go.
    */
   kind:
     | ("dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal")
