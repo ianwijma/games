@@ -22,6 +22,19 @@ Feedback 210 to 213 (P41 to P44): jobs that need the whole group and pay well. T
 4. **With two or more** (row 377). Who comes later can still join. Who leaves does not stop it for the others.
 5. **One line at the top** says what to do now, in at most 8 words. Both maps show where.
 
+### Passed, or not
+
+Asked for in feedback 269: it has to be clear what the goal is, and when you made it.
+
+| When              | What you see                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| From the start    | Below what to do now: "3 of 7 scenes to pass", with a box for every one and a line behind the last one |
+| You have enough   | A green tick, and where it has to go: "Enough! Now to the video shop"                                  |
+| Enough is there   | A big tick in the middle of the screen, "Passed", and a sound. Go on: every extra one pays more        |
+| It is over        | "Passed" with a big tick, or "Not passed" with a big cross. How many, how many you needed, and the pay |
+| In the app        | A list of what to do, with a tick for what is done. A job that you passed keeps its tick               |
+| Too much was lost | "Too much is lost to pass", in red, while it still goes on                                             |
+
 **Three cards a day** (row 387). In a game with a quota they are other ones every morning, the same for everybody, and at least one
 of them is bigger than quick. Who roams free always has all of them. Without the police there is no Reality Check.
 
@@ -121,6 +134,8 @@ machine.
 - **Then it goes to a video shop,** the closest one that is at least 300 metres away, with all the police behind you. Enough
   scenes? Then you can bring it sooner.
 - **The van burns?** Then the tape burns too.
+- **First the van:** as long as nobody drove it, everybody is told to get it, the star too (feedback 269). Alone, as a test, you
+  drive it yourself. Trouble on foot is not on the tape then.
 
 ## Compact Cars
 

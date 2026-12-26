@@ -453,11 +453,11 @@ function works(head: Head, ctx: Tick) {
   const { town, time } = ctx.world;
   const { jobs } = town;
   if (head.run && head.run.phase !== "day") jobs.stop();
-  const { now, done, rests } = jobs;
+  const { now, done, won, rests } = jobs;
   if (!jobs.fresh && rests === head.jobs.rests) return;
   jobs.fresh = false;
   const until = now ? time + now.until - town.now : 0;
-  head.jobs = { now: now && { ...now, crew: [...now.crew], until }, done: [...done], rests };
+  head.jobs = { now: now && { ...now, crew: [...now.crew], until }, done: [...done], won, rests };
   ctx.emit({ k: "jobs", jobs: head.jobs });
 }
 
