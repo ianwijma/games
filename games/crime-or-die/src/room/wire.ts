@@ -100,6 +100,8 @@ export interface Pose {
   burns: boolean;
   /** The cannon of their fire engine is on. */
   sprays: boolean;
+  /** They wear a helmet. */
+  helmet: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
   armour: number;
@@ -309,15 +311,16 @@ const isRgb = (v: unknown): v is Rgb =>
 
 function readPose(v: unknown): Pose | null {
   if (!isBag(v)) return null;
-  const { x, y, h, z, dir, v: speed, state, shop, burns, sprays } = v;
+  const { x, y, h, z, dir, v: speed, state, shop, burns, sprays, helmet } = v;
   if (!num(x, FAR) || !num(y, FAR) || !num(h, 200) || !num(z, 200)) return null;
   if (!num(dir, 1000) || !num(speed, FAST) || !num(shop, 0xffffffff)) return null;
-  if (!POSES.includes(state as PoseState) || !flag(burns) || !flag(sprays)) return null;
+  if (!POSES.includes(state as PoseState)) return null;
+  if (!flag(burns) || !flag(sprays) || !flag(helmet)) return null;
   const { health, armour, left, arm, blows } = v;
   if (!part(health) || !part(armour) || !part(left)) return null;
   if (!byte(arm) || !byte(blows)) return null;
-  const vitals = { health, armour, left, arm, blows };
-  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, burns, sprays, ...vitals };
+  const own = { burns, sprays, helmet, health, armour, left, arm, blows };
+  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, ...own };
 }
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
@@ -486,7 +489,8 @@ export function packSeats(list: readonly (Seen | null)[]): string {
   for (const s of list) {
     w.u8(s ? POSES.indexOf(s.state) + 1 : 0);
     if (!s) continue;
-    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | (s.cash ? 4 : 0) | (s.flashy ? 8 : 0));
+    const has = (s.cash ? 4 : 0) | (s.flashy ? 8 : 0) | (s.helmet ? 16 : 0);
+    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | has);
     w.i32(s.x * 100);
     w.i32(s.y * 100);
     w.i16(s.h * 100);
@@ -517,7 +521,7 @@ export function readSeats(text: string): (Seen | null)[] {
     const [x, y, h, z] = [r.i32() / 100, r.i32() / 100, r.i16() / 100, r.i16() / 100];
     const [dir, v, car, shop] = [r.turn16(), r.u8() / 4, r.u16(), r.u32()];
     const [health, armour, left, arm, blows] = [r.u8(), r.u8(), r.u8(), r.u8(), r.u8()];
-    const has = { cash: (flags & 4) > 0, flashy: (flags & 8) > 0 };
+    const has = { cash: (flags & 4) > 0, flashy: (flags & 8) > 0, helmet: (flags & 16) > 0 };
     const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, ...has };
     out.push({ x, y, h, z, dir, v, state, car, shop, ...own, health, armour, left, arm, blows });
   }

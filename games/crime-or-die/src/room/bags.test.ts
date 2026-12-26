@@ -187,6 +187,8 @@ describe("your own bag", () => {
     // At speed a short tap throws nobody out of their car. They have to choose that.
     Object.assign(at(0).hero.car ?? {}, { vx: 12 });
     expect(labels(0)).toContain("Jump out");
+    expect(tap(0)?.sign).toBe("belt");
+    tap(0)?.act();
     expect(tap(0)).toBeNull();
   });
 

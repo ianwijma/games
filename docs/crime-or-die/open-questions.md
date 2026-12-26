@@ -135,6 +135,11 @@ About [hiding from the police](police.md#losing-them). Built like this so that i
 - 191 GAME: How good are they at finding you in a shop? **Proposed:** they look where they saw you last and at two more spots each, and
   hardly ever in the back room. Why: you said that hiding there should work.
 
+About [the seatbelt and the helmet](weapons.md#health-as-built). Built like this so that it can be played.
+
+- 192 GAME: When does a helmet fall off, and how much does it help? **Proposed:** a fall costs 40% of what it does without, and one in
+  three times it is gone after that. Why: you said by chance now and then, and right after a fall you see why.
+
 ## Watch in the playtest
 
 - Wrecking and banking next to a safehouse during a chase (row 117).
