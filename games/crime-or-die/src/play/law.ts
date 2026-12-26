@@ -114,6 +114,11 @@ export function chanceOf(aims: number, far: number, speed: number, drives: boole
 
 /** Seconds somebody stands there with their phone before the police know. */
 export const CALL = 3;
+/**
+ * On foot with a bag that is too full (row 84): the police see you from so many times as far, somebody always calls, and that
+ * takes this many seconds.
+ */
+export const FULL_BAG = { sight: 1.5, call: 2 } as const;
 /** Seconds that nobody of the police sees somebody, before they begin to search. */
 export const UNSEEN = 1.5;
 /** Seconds the police know a car or a face after they lost it (rows 122 and 344), and what another colour costs (row 84). */

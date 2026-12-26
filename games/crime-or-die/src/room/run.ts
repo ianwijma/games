@@ -3,6 +3,7 @@
  * (rows 15, 16, 82, 84, 101, 113, 115 and 128 of the decisions). Only the rules, on the clock of the city: no screen,
  * no dice and no clock of its own. The owner's device runs it, see `game.ts`.
  */
+import { MOST_HEAT } from "../play/law";
 import {
   isShared,
   noShared,
@@ -95,12 +96,13 @@ export interface Row extends Tally {
   id: string;
   name: string;
 }
-/** How a day went. `line`: what was in the bank at every half minute. */
+/** How a day went. `line`: what was in the bank at every half minute. `heats`: the most heat anybody had in each of them. */
 export interface Report {
   day: number;
   quota: number;
   banked: number;
   line: number[];
+  heats: number[];
   rows: Row[];
 }
 
@@ -136,6 +138,7 @@ export interface Run {
   /** How far what the team earns got better: see `play/upgrades.ts`. */
   ups: SharedSteps;
   line: number[];
+  heats: number[];
   /** Who wants to end the day, or is ready for the next one. */
   yes: string[];
   /** The last day that is over. */
@@ -147,8 +150,9 @@ export interface Run {
 export function newRun(rules: Rules, now: number, crew: number): Run {
   const vote = { until: 0, place: 0, picks: {} };
   const own = { day: 1, since: now, ...vote, crew, quota: quotaOf(1, crew, rules) };
-  const none = { banked: 0, total: 0, wallet: 0, line: [], yes: [], report: null, sums: [] };
-  return { rules: { ...rules }, phase: "wait", ...own, ...none, ups: noShared() };
+  const none = { banked: 0, total: 0, wallet: 0, line: [], heats: [], yes: [] };
+  const past = { report: null, sums: [] };
+  return { rules: { ...rules }, phase: "wait", ...own, ...none, ...past, ups: noShared() };
 }
 
 /** Everything the run needs to know about somebody who plays. */
@@ -158,6 +162,8 @@ export interface Member {
   /** Their device is not gone for a moment, and it is in the city. */
   here: boolean;
   arrived: boolean;
+  /** How much the police want them now. */
+  heat?: number;
   /** What they have on them, and what they did today. Both change here. */
   has: { money: number; tally: Tally };
 }
@@ -294,9 +300,12 @@ export function step(
     return "dawn";
   }
   if (run.phase === "day") {
-    while (run.line.length < Math.floor((Math.min(now, run.until) - run.since) / SAMPLE)) {
-      run.line.push(run.banked);
-    }
+    const halves = (Math.min(now, run.until) - run.since) / SAMPLE;
+    while (run.line.length < Math.floor(halves)) run.line.push(run.banked);
+    // The half minute they are in counts too.
+    const last = Math.max(0, Math.ceil(halves) - 1);
+    while (run.heats.length <= last) run.heats.push(0);
+    run.heats[last] = Math.max(run.heats[last] ?? 0, ...team.map((m) => m.heat ?? 0));
     if (now < run.until && !(all && madeIt(run))) return less;
     finish(run, now, team);
     return "changed";
@@ -309,7 +318,7 @@ export function step(
     if (!all || now < run.until) return run.until === until ? less : "changed";
   }
   // It is the next day, and first they say where it begins.
-  const none = { banked: 0, line: [], yes: [], picks: {} };
+  const none = { banked: 0, line: [], heats: [], yes: [], picks: {} };
   Object.assign(run, { phase: "wait", day: run.day + 1, since: now, until: 0 }, none);
   counts(run, team);
   return "changed";
@@ -333,9 +342,9 @@ function finish(run: Run, now: number, team: readonly Member[]) {
     has.tally.lost += Math.round(has.money);
     has.money = 0;
   }
-  const { day, quota, banked, line } = run;
+  const { day, quota, banked, line, heats } = run;
   const rows = team.map(({ id, name, has }) => ({ id, name, ...has.tally }));
-  const report = { day, quota, banked, line: [...line, banked], rows };
+  const report = { day, quota, banked, line: [...line, banked], heats: [...heats], rows };
   const phase = madeIt(run) ? "night" : "over";
   Object.assign(run, { phase, since: now, until: 0, yes: [], report });
   for (const row of rows) {
@@ -423,8 +432,12 @@ function readReport(raw: unknown): Report {
   if (!isBag(raw)) throw new Error("no report");
   const [day, quota, banked] = [count(raw.day), count(raw.quota), count(raw.banked)];
   const line = list(raw.line, HALVES, (n) => count(n));
-  return { day, quota, banked, line, rows: list(raw.rows, ROWS, row) };
+  const heats = readHeats(raw.heats);
+  return { day, quota, banked, line, heats, rows: list(raw.rows, ROWS, row) };
 }
+/** Older saves have none, and then nobody shows them. */
+const readHeats = (raw: unknown): number[] =>
+  raw === undefined ? [] : list(raw, HALVES, (n) => count(n, MOST_HEAT));
 export function readRun(raw: unknown): Run {
   if (!isBag(raw) || !isBag(raw.rules)) throw new Error("no run");
   const { rules } = raw;
@@ -458,6 +471,7 @@ export function readRun(raw: unknown): Run {
     // Older saves know nothing about upgrades: then nothing was bought (row 401).
     ups: readSteps(raw.ups, noShared()),
     line: list(raw.line, HALVES, (n) => count(n)),
+    heats: readHeats(raw.heats),
     yes: list(raw.yes, ROWS, (id) => text(id, 80)),
     report: raw.report === null ? null : readReport(raw.report),
     sums: list(raw.sums, ROWS, row),

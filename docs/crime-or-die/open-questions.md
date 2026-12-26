@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 184 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 187 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -112,6 +112,14 @@ About [the hit list](day.md#the-hit-list). Built like this so that it can be pla
   car you have to look for, and this one you only have to break. One that drives away can come later.
 - 183 GAME: Are there hit lists in Free roam too? **Proposed:** yes, with new ones a minute after you did all three. Why: it is
   something to do, and it costs nothing to leave it alone.
+
+About [cash that shows](day.md#cash-that-shows). Built like this so that it can be played.
+
+- 184 GAME: What does "noticed faster" (row 84) mean? **Proposed:** the police see you from half as far again, and somebody always
+  calls, in 2 seconds and not in 3. Why: both are things you can see and do something about. It gives no heat by itself.
+- 185 GAME: Does it show in a car? **Proposed:** no, only on foot. Why: then driving to the bank is the answer, and nobody has to
+  bank every few minutes.
+- 186 GAME: Does it show in Free roam? **Proposed:** no. Why: nobody can bring their cash to a bank there, so it would never stop.
 
 ## Watch in the playtest
 

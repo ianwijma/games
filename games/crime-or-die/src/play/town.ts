@@ -229,6 +229,8 @@ export interface Guest {
   readonly sitsIn?: Loose | null;
   /** They have something in their hands that shoots. */
   readonly shoots?: boolean;
+  /** They walk around with so much cash that everybody sees it (row 84). */
+  readonly flashy?: boolean;
   /** Somebody they hurt hits back. */
   mugged(much: number, vx: number, vy: number): void;
   /** Somebody who does not play shoots: only to look at. */

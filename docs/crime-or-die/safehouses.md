@@ -66,19 +66,20 @@ and in the saved game (row 401). The numbers are proposed: questions 160 and 161
 | Tough skin      | You      | 25% more   | 50% more    | 100% more   | $1,000 $5,000 $20,000 |
 | Better vests    | You      | 25% longer | 50% longer  | 100% longer | $1,000 $5,000 $20,000 |
 | First aid       | You      | 2 seconds  | 1.3 seconds | 0.7 seconds | $1,000 $5,000 $20,000 |
+| Bigger bag      | You      | $5,000     | $15,000     | $40,000     | $1,000 $5,000 $20,000 |
 | Car dealer      | The team | +10%       | +20%        | +30%        | $1,500 $4,000 $10,000 |
 | Good contacts   | The team | +10%       | +20%        | +30%        | $1,500 $4,000 $10,000 |
 | Demolition firm | The team | +10%       | +20%        | +30%        | $1,500 $4,000 $10,000 |
 
 - **Tough skin** is how much you can take before you are down. **Better vests** is how much a vest catches. **First aid** is
   how long it takes to help a friend up. Without it that is 3 seconds.
+- **Bigger bag** is how much cash fits in before [everybody sees it](day.md#cash-that-shows) (row 131). Without it that is $2,000.
 - **Car dealer** counts for every car, van and machine you sell. **Good contacts** for group jobs, and the card in Odd Jobs
   shows it. **Demolition firm** for all damage, also to people.
 - **Only in Quota** there is something for the team (proposed, question 162). In Free roam you buy the first three for yourself.
 - **Two of you tap at the same moment:** you get one step, and you pay once. When a friend was just before you, the button waits
   one second, so you do not buy the next and more expensive step by accident.
-- **Not in it yet:** nitro and tyres (row 135) belong to a bought car: part 5. A bigger bag for your cash (row 131) comes when
-  people on the street can see how much you carry.
+- **Not in it yet:** nitro and tyres (row 135) belong to a bought car: part 5.
 
 ## The garage
 

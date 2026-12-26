@@ -128,6 +128,7 @@ export function Top({
   world,
   squares,
   cash,
+  loaded,
   combo,
   drops,
   day,
@@ -146,6 +147,8 @@ export function Top({
   world: World;
   squares: Squares;
   cash: number;
+  /** That is so much that others see it. */
+  loaded: boolean;
   /** How many times as much the next thing pays, and which part of the time for it is left. Null: no combo now. */
   combo: World["combo"];
   /** They have a keyboard, and can put it down here with a key. */
@@ -186,7 +189,8 @@ export function Top({
           className="cod-cash"
           data-quota={day !== null || undefined}
           data-long={cash >= 100_000 || undefined}
-          aria-label={`$${cash.toLocaleString("en")} on you${banked}`}
+          data-shows={loaded || undefined}
+          aria-label={`$${cash.toLocaleString("en")} on you${loaded ? ", and everybody sees it" : ""}${banked}`}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M8 2.5h8l-1.6 4.2c4 1.7 6.6 5.6 6.6 9.4 0 3.7-3.2 5.4-9 5.4s-9-1.7-9-5.4c0-3.8 2.6-7.7 6.6-9.4z" />
@@ -196,6 +200,14 @@ export function Top({
           </svg>
           <b>${cash.toLocaleString("en")}</b>
           {drops && <kbd title="Drop your bag">G</kbd>}
+          {loaded && (
+            <svg className="cod-eye" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fillRule="evenodd"
+                d="M12 5c5 0 8.800 3.600 10.500 7-1.700 3.400-5.500 7-10.500 7S3.200 15.400 1.500 12C3.200 8.600 7 5 12 5zm0 2.800a4.200 4.200 0 1 0 0 8.400 4.200 4.200 0 0 0 0-8.400zm0 2.200a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"
+              />
+            </svg>
+          )}
           {day && <Quota cash={cash} day={day} />}
         </output>
         {combo && (

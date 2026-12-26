@@ -24,6 +24,7 @@ import {
   FORCES,
   type Force,
   FROM_CAR,
+  FULL_BAG,
   forHeat,
   HOLD,
   KNOWN,
@@ -90,8 +91,9 @@ interface Call extends Place {
   about: Guest;
   heavy: boolean;
   since: number;
-  /** Seconds they are on the phone already. */
+  /** Seconds they are on the phone already, and how long it takes. */
   t: number;
+  long: number;
 }
 /** Where a call was about, and how many cars still have to go there. */
 interface Job {
@@ -188,7 +190,7 @@ export class Police {
     const file = this.fileOf(by);
     const { hero } = by;
     const saw = this.eyes().some(
-      (e) => this.sees(e, hero, hero.h, loud) || this.sees(e, { x, y }, hero.h, loud),
+      (e) => this.spies(e, by, loud) || this.sees(e, { x, y }, hero.h, loud),
     );
     if (!saw) {
       this.witness(file, what, x, y, victim);
@@ -338,10 +340,14 @@ export class Police {
     }
     return out;
   }
-  private sees(e: Eye, at: Spot, h: number, loud = false): boolean {
+  /** Whether one of them sees somebody. A bag that is too full they see from further away (row 84). */
+  private spies(e: Eye, { hero, flashy }: Guest, loud = false): boolean {
+    return this.sees(e, hero, hero.h, loud, flashy ? FULL_BAG.sight : 1);
+  }
+  private sees(e: Eye, at: Spot, h: number, loud = false, more = 1): boolean {
     const [dx, dy] = [at.x - e.x, at.y - e.y];
     const far = Math.hypot(dx, dy);
-    if (far > e.sight.far || Math.abs(e.h - h) > 6) return false;
+    if (far > e.sight.far * more || Math.abs(e.h - h) > 6) return false;
     // Down in a storm channel only who is there too sees them, or who stands at its edge.
     if (h < -BELOW && e.h > -BELOW && far > ALL_ROUND) return false;
     if (far > ALL_ROUND && !loud) {
@@ -408,7 +414,8 @@ export class Police {
     const { call, heat } = CRIMES[what];
     if (!force || call === 0 || now < file.quiet) return;
     file.quiet = now + QUIET;
-    if (this.dice() >= force.calls || this.calls.some((c) => c.about === file.who)) return;
+    const calls = file.who.flashy ? 1 : force.calls;
+    if (this.dice() >= calls || this.calls.some((c) => c.about === file.who)) return;
     // Somebody is on their way there already.
     if (this.jobs.some(({ place }) => between(place, { x, y }) < SAME)) return;
     if (this.units.some((u) => u.place && between(u.place, { x, y }) < SAME)) return;
@@ -420,7 +427,8 @@ export class Police {
     // One of those who stood close, so there is a chance to stop them.
     const near = able.sort((p, q) => between(p, { x, y }) - between(q, { x, y })).slice(0, CLOSEST);
     const w = near[Math.floor(this.dice() * near.length)];
-    if (w) this.calls.push({ w, about: file.who, heavy: heat > 1, x, y, since: now, t: 0 });
+    const long = file.who.flashy ? FULL_BAG.call : CALL;
+    if (w) this.calls.push({ w, about: file.who, heavy: heat > 1, x, y, since: now, t: 0, long });
   }
   private phones() {
     const { flow } = this.town;
@@ -435,7 +443,7 @@ export class Police {
       }
       if (w.state === "call") {
         c.t += TICK;
-        if (c.t < CALL) continue;
+        if (c.t < c.long) continue;
         this.calls.splice(this.calls.indexOf(c), 1);
         people.hangUp(w);
         this.reported(c, c.heavy);
@@ -474,7 +482,7 @@ export class Police {
       s.told = true;
       const { hero } = who;
       if (who.away || who.gone || between(hero, s) > HELD.far) continue;
-      if (!eyes.some((e) => this.sees(e, hero, hero.h))) continue;
+      if (!eyes.some((e) => this.spies(e, who))) continue;
       this.sought.delete(who);
       this.accuse(who, HELD.heat);
     }
@@ -549,7 +557,7 @@ export class Police {
     }
     /** Whether one of them sees them from less than so many metres. */
     const within = (far: number) =>
-      !who.away && eyes.some((e) => between(e, hero) < far && this.sees(e, hero, hero.h));
+      !who.away && eyes.some((e) => between(e, hero) < far && this.spies(e, who));
     if (file.heat === 0) {
       const { car, rides } = hero;
       // They still know this car, or this face when it is not too far away.
@@ -808,7 +816,7 @@ export class Police {
       seen: most?.seen ?? false,
       circle: most?.circle ?? null,
       grip: Math.min(1, file?.grip ?? 0),
-      caller: call ? { x: call.w.x, y: call.w.y, left: Math.max(0, CALL - call.t) } : null,
+      caller: call ? { x: call.w.x, y: call.w.y, left: Math.max(0, call.long - call.t) } : null,
       known: chased ? KNOWN : car ? left(this.known.get(car)) : 0,
       looks: file && file.heat > 0 && file.looks ? KNOWN : left(this.faces.get(who)),
       cuffs: this.units.some((u) => u.prisoners.includes(who)),

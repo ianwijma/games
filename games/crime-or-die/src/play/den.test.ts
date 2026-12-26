@@ -166,7 +166,7 @@ describe("walking in", () => {
     t.me.score = 1500;
     expect(t.me.buy(0)).toBe(true);
     expect(t.me.score).toBe(500);
-    expect(t.me.ups).toEqual({ body: 1, vest: 0, aid: 0 });
+    expect(t.me.ups).toEqual({ body: 1, vest: 0, aid: 0, bag: 0 });
     expect(t.me.offer()?.goods[0]?.price).toBe(5000);
     t.goes(guns?.pay.a ?? 0, guns?.pay.b ?? 0);
     const names = (t.me.offer()?.goods ?? []).map((g) => g.does);

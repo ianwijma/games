@@ -59,7 +59,7 @@ import {
   Town,
   wrecksIn,
 } from "../play/town";
-import { noOwn, type OwnSteps, UPS, type UpId } from "../play/upgrades";
+import { noOwn, type OwnSteps, showsFrom, UPS, type UpId } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
@@ -253,6 +253,11 @@ export class Visitor implements Guest {
   }
   get sitsIn(): Loose | null {
     return carOf(this.hero);
+  }
+  /** In a car nobody sees what is in their bag. And without days there is no bank to bring it to. */
+  get flashy(): boolean {
+    const { town, money, ups } = this;
+    return town.shared !== null && !this.sitsIn && money >= showsFrom(ups.bag);
   }
   get shoots(): boolean {
     return armOf(this.pose?.arm ?? 0).gun !== undefined;
@@ -1305,7 +1310,8 @@ export class LiveCity {
     const { rides } = v.hero;
     // Which way they look stays: they can shoot out of the window.
     const at = rides && { x: rides.x, y: rides.y, h: rides.h };
-    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0, cash: v.money > 0 };
+    const has = { cash: v.money > 0, flashy: v.flashy };
+    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
   }
 
   /** The message for one player, packed. Null: they do not play. */

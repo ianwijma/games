@@ -17,7 +17,7 @@ import type { Goods } from "./kinds";
 
 /** The picture before the words. */
 export type UseIcon =
-  | ("health" | "armour" | "gun" | "look" | "speed" | "car" | "key" | "fun")
+  | ("health" | "armour" | "gun" | "look" | "speed" | "car" | "key" | "fun" | "bag")
   // For everybody on the team.
   | "team";
 export interface Use {
@@ -101,7 +101,7 @@ function heals(much: number, { health }: Buyer): Use {
 
 /** The picture before an upgrade. */
 const BETTER: Record<UpId, UseIcon> = {
-  ...{ body: "health", vest: "armour", aid: "health" },
+  ...{ body: "health", vest: "armour", aid: "health", bag: "bag" },
   ...{ cars: "car", jobs: "team", damage: "team" },
 };
 
