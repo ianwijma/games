@@ -478,7 +478,7 @@ export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
     // Two bottles on the back.
     for (const s of [0.16, -0.16]) o.round(-0.34, s, 0.15, [0.8, 1.5], [206, 66, 52]);
   }
-  const long = id !== "pistol";
+  const long = id !== "pistol" && id !== "revolver";
   // A long one lies against the shoulder, with one hand further along it.
   const [near, far] = long ? [0.22 - back, 0.56 - back] : [0.46 - back, 0.46 - back];
   const b = long ? 0.14 : 0;

@@ -30,9 +30,13 @@ const SIZE: Partial<Record<ArmId, readonly [long: number, wide: number]>> = {
   minigun: [0.5, 0.38],
   launcher: [0.86, 0.15],
   fireworks: [0.8, 0.22],
+  revolver: [0.44, 0.09],
+  rifle: [0.92, 0.13],
+  sniper: [1.42, 0.09],
 };
 const BODY: Partial<Record<ArmId, Colour>> = {
   ...{ pistol: STEEL, molotov: GLASS, rocket: OLIVE, grenade: OLIVE, fireworks: RED },
+  ...{ revolver: BRASS },
 };
 
 /** A gun from `a` metres ahead on, `b` to the side and `z` high. `turn`: of the barrels of a minigun, in radians. */
@@ -98,6 +102,26 @@ export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k
     part(0.4, 0.52, 1.06, 0.14, [96, 182, 255]);
     part(0.66, 0.76, 1.06, 0.14, BRASS);
     part(0.8, 0.96, 0.6, 0.13, [255, 246, 214], true);
+  } else if (id === "revolver") {
+    // A round drum in the middle, and a grip of wood.
+    part(-0.1, 0.06, 1.1, 0.12, WOOD);
+    part(0.1, 0.24, 2.1, 0.15, STEEL);
+  } else if (id === "rifle") {
+    // Green, with a bent magazine and a thin barrel.
+    part(-0.14, 0.12, 1.15, 0.13, OLIVE);
+    o.box([a + 0.3 * k, a + 0.42 * k], [b, b + 0.28 * k], [z, z + 0.09 * k], BRASS);
+    part(0.48, 0.74, 1.35, 0.14, OLIVE);
+    part(0.92, 1.12, 0.45, 0.09, STEEL);
+  } else if (id === "sniper") {
+    // Long and thin, with a scope on top that shines and two feet in front.
+    part(-0.16, 0.34, 1.7, 0.13, WOOD);
+    part(0.24, 0.62, 1.5, 0.22, DARK);
+    part(0.62, 0.67, 1.5, 0.23, [120, 210, 255], true);
+    part(1.42, 1.54, 1.7, 0.12, STEEL);
+    for (const side of [1, -1]) {
+      const foot: [number, number, number] = [a + 1.2 * k, b + side * 0.16 * k, z];
+      o.beam([a + 1.02 * k, b, z + 0.05 * k], foot, 0.05 * k, STEEL);
+    }
   }
 }
 

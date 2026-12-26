@@ -298,7 +298,9 @@ const GUNS: readonly Goods[] = [
   item("Bullets for all you have", 60, "bullets"),
   item("Fireworks", 600, "fireworks"),
   item("Flamethrower", 1800, "flamer"),
+  item("Assault rifle", 2200, "rifle"),
   item("Grenade launcher", 2800, "launcher"),
+  item("Sniper rifle", 3000, "sniper"),
   item("Rocket launcher", 3500, "rocket"),
   item("Minigun", 6500, "minigun"),
 ];
