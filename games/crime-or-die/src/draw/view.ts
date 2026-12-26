@@ -44,8 +44,9 @@ import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { fieldsOf } from "./bays";
 import { cutOf, drawBite } from "./bites";
-import { type Flare, flaresOf } from "./blast";
+import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
+import { firelight } from "./burning";
 import { drawGarage } from "./den";
 import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
 import {
@@ -921,8 +922,12 @@ export class CityView {
       x + reach > view.x0 && x - reach < view.x1 && y + reach > view.y0 && y - reach < view.y1;
     // Explosions light up the street and the walls, but not a shop or a station you are in.
     const calm = look.lightning !== true || !this.flashes;
-    let flares =
-      play && floor >= 0 ? flaresOf(play.effects, play.now, calm, sky.dark).filter(onScreen) : [];
+    let flares: Flare[] = [];
+    if (play && floor >= 0) {
+      const blasts = flaresOf(play.effects, play.now, calm, sky.dark);
+      const fires = firelight(play.town.flames, play.now, calm, sky.dark, camera);
+      flares = [...blasts, ...fires].filter(onScreen).slice(0, MOST_FLARES);
+    }
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
       gl.useProgram(p.handle);

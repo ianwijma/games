@@ -16,7 +16,7 @@ import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawDoll } from "./doll";
-import { drawPerson, drawStray, type Pose } from "./folk";
+import { drawPerson, drawStray, fleeOf, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawCall } from "./law";
 import { drawLeft, drawRound } from "./rounds";
@@ -247,18 +247,20 @@ export class Life {
       const state =
         w.state === "fly" || w.state === "lie"
           ? w.state
-          : w.state === "flee" || w.state === "dodge" || w.kind.runs || w.v > RUNS
-            ? "run"
-            : w.v > 0.1
-              ? "walk"
-              : // At a fire they hold up their hands.
-                w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
-                ? "hands"
-                : w.state === "work" && flow.rescue.kneels(w)
-                  ? "kneel"
-                  : w.state === "call"
-                    ? "phone"
-                    : "stand";
+          : w.state === "flee"
+            ? fleeOf(w.look)
+            : w.state === "dodge" || w.kind.runs || w.v > RUNS
+              ? "run"
+              : w.v > 0.1
+                ? "walk"
+                : // At a fire they hold up their hands.
+                  w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
+                  ? "hands"
+                  : w.state === "work" && flow.rescue.kneels(w)
+                    ? "kneel"
+                    : w.state === "call"
+                      ? "phone"
+                      : "stand";
       const layer = this.layer(flow, w.x, w.y, w.low);
       drawPerson(layer, w.look, { ...pose, state });
       if (w.state === "call") drawCall(layer, w.x, w.y, w.low + 2.4, now);

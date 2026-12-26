@@ -3,7 +3,7 @@
  * arms and legs really move and somebody who flies through the air turns over.
  */
 import { ARMS, type ArmId } from "../play/arms";
-import type { Look } from "../traffic/folk";
+import type { Item, Look } from "../traffic/folk";
 import type { Tool } from "../traffic/temper";
 import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -28,6 +28,8 @@ export interface Pose {
     | "stand"
     | "walk"
     | "run"
+    // Runs for their life, with both arms in the air.
+    | "panic"
     | "fly"
     | "flail"
     | "lie"
@@ -505,8 +507,9 @@ export function figure(
   const { size } = l;
   /** How far back a blow throws them: the shoulders a bit, and the head twice as far. */
   const back = (p.flinch ?? 0) * 0.17;
-  const swing = p.pace > 0.1 ? Math.sin(p.steps * (p.state === "run" ? 2.6 : 3.6)) : 0;
-  const run = p.state === "run" || l.kind.runs === true;
+  const panic = p.state === "panic";
+  const swing = p.pace > 0.1 ? Math.sin(p.steps * (p.state === "run" || panic ? 2.6 : 3.6)) : 0;
+  const run = p.state === "run" || panic || l.kind.runs === true;
   const [top, legs] = [l.top as Colour, l.legs as Colour];
   const w = 0.5 * size;
   const shoes: Colour = l.kind.name === "nurse" ? WHITE : BLACK;
@@ -563,12 +566,14 @@ export function figure(
     const arm = p.state === "hands" ? null : swing * (run ? 0.3 : 0.17);
     for (const side of [1, -1]) {
       const [b0, b1] = side > 0 ? [w - 0.02, w + 0.13] : [-w - 0.13, -w + 0.02];
-      if (p.state === "surrender") {
-        // Wide, or from above you would only see two dots.
-        const [out, high] = [side * (w + 0.34), 1.82 + Math.sin(p.clock * 9 + side) * 0.05];
-        o.beam([0.02, side * w, 1.3], [0.14, out, high], 0.15, top);
+      if (p.state === "surrender" || panic) {
+        // Wide, or from above you would only see two dots. Who runs waves them, each in its own time.
+        const wave = panic ? Math.sin(p.clock * 11 + side * 1.4 + l.dice * 9) : 0;
+        const high = 1.82 + (panic ? wave * 0.14 : Math.sin(p.clock * 9 + side) * 0.05);
+        const [on, out] = [0.14 + wave * 0.2, side * (w + 0.34 - wave * 0.1)];
+        o.beam([0.02, side * w, 1.3], [on, out, high], 0.15, top);
         const hand = [out - 0.09, out + 0.09] as [number, number];
-        o.box([0.06, 0.24], hand, [high, high + 0.16], l.skin as Colour);
+        o.box([on - 0.08, on + 0.1], hand, [high, high + 0.16], l.skin as Colour);
         continue;
       }
       if (arm === null) {
@@ -588,9 +593,17 @@ export function figure(
     }
   }
   head(o, l, 0.02 - back * 2, p);
-  // Whoever fights drops what they carry.
-  if (!p.plain && !tool) item(o, l, p, swing);
+  // Whoever fights drops what they carry, and so does who runs with both hands in the air.
+  if (!p.plain && !tool && !(panic && DROPS.has(l.item))) item(o, l, p, swing);
 }
+/** What somebody lets go of when they run for their life. */
+const DROPS: ReadonlySet<Item> = new Set([
+  ...(["case", "phone", "bags", "cup", "foodbag", "map", "towel", "icecream", "camera"] as const),
+]);
+const WORN: ReadonlySet<Item> = new Set(["none", "backpack", "skates"]);
+/** How somebody runs away: most of them wave their arms, but nobody does with a pram or a dog. */
+export const fleeOf = ({ item: carries, dice }: Look): "panic" | "run" =>
+  dice < 0.75 && (DROPS.has(carries) || WORN.has(carries)) ? "panic" : "run";
 
 function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
   const [skin, hair] = [l.skin as Colour, l.hair as Colour];

@@ -1,5 +1,6 @@
 /** People, animals, and what a place sounds like when nothing happens. */
-import { Dice, type Hiss, Tape, type Vowel } from "./dsp";
+import { Dice, Tape, type Vowel } from "./dsp";
+import { bubbles, deep, drops, drumming, howl, hum } from "./soft";
 import { type Bank, once, round } from "./sound";
 
 /** What somebody shouts. `head`: a woman or a child has a smaller one. */
@@ -15,12 +16,6 @@ const shout = (
     .room(0.35, 0.22)
     .finish();
 
-function steady(seconds: number, seed: number, ...all: Omit<Hiss, "lasts">[]): Tape {
-  const lasts = seconds * 1.3;
-  const tape = new Tape(lasts, seed);
-  for (const h of all) tape.hiss({ attack: 0.0001, hold: 999, ...h, lasts });
-  return tape;
-}
 /** Louder and softer without any pattern, but the same at both ends. */
 function gusts(data: Float32Array, deep: number, waves: readonly number[]): Float32Array {
   for (let i = 0; i < data.length; i++) {
@@ -76,6 +71,37 @@ export const PLACES = {
   screamLow: once(0.38, () =>
     shout(0.7, [240, 390, 370, 250], ["a", "a", "a", "o"], { breath: 0.2, seed: 431 }),
   ),
+  shriek: once(0.36, () =>
+    shout(1.1, [620, 980, 940, 860, 640], ["i", "a", "a", "i", "e"], { head: 1.24, seed: 415 }),
+  ),
+  yell: once(0.4, () =>
+    shout(0.9, [260, 420, 440, 400, 300], ["o", "a", "a", "a", "u"], { breath: 0.18, seed: 417 }),
+  ),
+  /** Nobody understands more of it than that they want somebody to come. */
+  help: once(0.4, () =>
+    shout(0.55, [300, 520, 560, 380], ["e", "e", "e", "u"], { head: 1.12, seed: 423 }),
+  ),
+  helpLow: once(0.42, () =>
+    shout(0.55, [170, 290, 310, 200], ["e", "e", "e", "u"], { breath: 0.2, seed: 427 }),
+  ),
+  /** Many people at once who run for their life. */
+  uproar: round(0.3, () => {
+    const seconds = 5;
+    const [tape, dice] = [new Tape(seconds * 1.2, 435), new Dice(437)];
+    const all: readonly Vowel[] = ["a", "a", "e", "i", "o"];
+    for (let n = 0; n < 34; n++) {
+      const high = dice.next() < 0.6;
+      const from = high ? dice.of(420, 820) : dice.of(200, 330);
+      const say = () => all[Math.floor(dice.next() * all.length)] ?? "a";
+      const lasts = dice.of(0.35, 1.1);
+      tape.voice({
+        ...{ at: dice.of(0, seconds * 1.2 - 1.1), lasts, loud: 0.15 + 0.85 * dice.next() ** 2 },
+        ...{ pitch: [from * 0.7, from * dice.of(1, 1.25), from, from * 0.7], says: [say(), say()] },
+        ...{ head: high ? 1.18 : 1, attack: 0.05, hold: lasts * 0.4, falls: 2 },
+      });
+    }
+    return tape.drive(1.2).room(0.8, 0.5).through("low", 3200).loop(seconds);
+  }),
   /** It hurts. Whoever plays. */
   ow: once(0.4, () => shout(0.24, [210, 180, 120], ["a", "o", "u"], { breath: 0.3, seed: 433 })),
   uh: once(0.36, () => shout(0.18, [165, 120], ["o", "u"], { breath: 0.4, seed: 439 })),
@@ -130,58 +156,48 @@ export const PLACES = {
   ),
 
   // What goes on and on.
-  /** The city, far away: thousands of cars that nobody can pick out. */
-  city: round(0.2, () => {
-    const tape = steady(
-      7,
-      467,
-      { loud: 1, pass: "low", from: 190 },
-      { loud: 0.3, pass: "band", from: 420, q: 0.7 },
-    );
-    return gusts(tape.loop(7), 0.4, [1, 2, 5]);
+  /** The city, far away: a hum you rather feel than hear, and now and then a horn or a gate some streets further. */
+  city: round(0.13, () => {
+    const seconds = 10;
+    const [tape, dice] = [new Tape(seconds, 467), new Dice(469)];
+    for (let n = 0; n < 4; n++) {
+      const [at, from] = [0.4 + n * 2.2 + dice.of(0, 1), dice.of(290, 440)];
+      const own = { lasts: dice.of(0.16, 0.5), loud: dice.of(0.1, 0.2), attack: 0.03, hold: 0.1 };
+      for (const up of [1, 1.26]) {
+        tape.tone({ at, ...own, shape: "square", from: from * up, cut: 700, falls: 2 });
+      }
+    }
+    for (let n = 0; n < 5; n++) {
+      const [at, loud] = [dice.of(0.2, seconds - 1.8), dice.of(0.05, 0.12)];
+      tape.ring({ at, lasts: 0.4, loud, notes: [310, 470, 820], spread: 0.1 });
+    }
+    tape.room(1.1, 0.9).through("low", 900);
+    // Louder and softer, and at both ends the same.
+    const low = hum(seconds, [
+      [49, 0.3],
+      [73.5, 0.16],
+      [98, 0.08],
+    ]);
+    return new Tape(seconds)
+      .lay(gusts(low.data, 0.5, [1, 2, 5]))
+      .lay(tape)
+      .finishLoop();
   }),
-  sea: round(0.34, () => {
+  /** Waves that roll in and run back, and water that laps against the quay all the time. */
+  sea: round(0.26, () => {
     const seconds = 9;
-    const tape = steady(
-      seconds,
-      479,
-      { loud: 0.8, pass: "low", from: 520 },
-      { loud: 0.4, pass: "band", from: 1500, q: 0.5 },
-    );
-    const data = tape.loop(seconds);
-    // Two waves that come in, and run back.
-    for (let i = 0; i < data.length; i++) {
-      const u = i / data.length;
-      const roll = (k: number, off: number) => (0.5 - 0.5 * Math.cos((u * k + off) * TAU)) ** 2;
-      data[i] = (data[i] ?? 0) * (0.18 + 0.6 * roll(2, 0.1) + 0.35 * roll(3, 0.6));
-    }
-    return data;
+    const roll = (u: number, k: number, off: number) =>
+      (0.5 - 0.5 * Math.cos((u * k + off) * TAU)) ** 3;
+    const wave = (u: number) => Math.min(1, 0.7 * roll(u, 2, 0.1) + 0.45 * roll(u, 3, 0.6));
+    const data = deep(seconds, 479, 1.3, { loud: 1, pass: "low", from: 210, q: 0.6 }).loop(seconds);
+    for (let i = 0; i < data.length; i++) data[i] = (data[i] ?? 0) * (0.1 + wave(i / data.length));
+    const laps = bubbles(seconds, 40, 481, [190, 620], (u) => 0.25 + 0.75 * wave(u));
+    return new Tape(seconds).lay(data, 0.75).lay(laps.finish(), 0.5).finishLoop();
   }),
-  wind: round(0.26, () => {
-    const tape = steady(
-      8,
-      487,
-      { loud: 0.9, pass: "band", from: 380, q: 1.4 },
-      { loud: 0.24, pass: "band", from: 900, q: 2.4 },
-    );
-    return gusts(tape.loop(8), 0.8, [1, 3, 4, 7]);
-  }),
-  rain: round(0.3, () => {
-    const seconds = 4;
-    const tape = steady(
-      seconds,
-      491,
-      { loud: 0.4, pass: "high", from: 2300 },
-      { loud: 0.3, pass: "band", from: 1100, q: 0.5 },
-    );
-    const dice = new Dice(499);
-    for (let n = 0; n < 260; n++) {
-      const at = dice.of(0, seconds * 1.3 - 0.03);
-      const own = { at, lasts: dice.of(0.004, 0.014), loud: dice.of(0.2, 0.8), q: 3 };
-      tape.hiss({ ...own, pass: "band", from: dice.of(1400, 6200), attack: 0.0006 });
-    }
-    return tape.loop(seconds);
-  }),
+  wind: round(0.17, () => howl(9, 6, 487).finishLoop()),
+  rain: round(0.34, () => drops(6, 95, 491).finish()),
+  /** The same for who sits in a car. */
+  roof: round(0.3, () => drumming(6, 42, 503).finish()),
   birds: round(0.13, () => {
     const seconds = 11;
     const tape = new Tape(seconds, 503);
@@ -214,7 +230,7 @@ export const PLACES = {
   /** Trucks that back up and cranes, somewhere behind the containers. */
   harbour: round(0.15, () => {
     const seconds = 9;
-    const tape = steady(seconds, 541, { loud: 0.5, pass: "low", from: 160 });
+    const tape = new Tape(seconds * 1.2, 541);
     const dice = new Dice(547);
     for (let n = 0; n < 6; n++) {
       const [at, loud] = [dice.of(0.2, seconds - 1.5), dice.of(0.05, 0.16)];
@@ -243,13 +259,8 @@ export const PLACES = {
     return tape.room(0.7, 0.6).finish();
   }),
   /** Below the street. */
-  metro: round(0.2, () => {
-    const tape = steady(
-      6,
-      569,
-      { loud: 1, pass: "low", from: 130 },
-      { loud: 0.14, pass: "band", from: 640, q: 2 },
-    );
+  metro: round(0.18, () => {
+    const tape = deep(6, 569, 1.3, { loud: 1, pass: "low", from: 110 });
     return gusts(tape.loop(6), 0.5, [1, 2, 3]);
   }),
 } as const satisfies Bank;

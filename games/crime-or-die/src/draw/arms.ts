@@ -8,6 +8,7 @@ import { carOf, type Loose } from "../play/town";
 import type { World } from "../play/world";
 import type { Flow } from "../traffic/flow";
 import { flames, puff } from "./blast";
+import { drawOutside } from "./burning";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
@@ -264,9 +265,10 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
   const { town } = world;
   const all = town.flames;
   const sea = all.length > SEA;
-  for (const { x, y, h, left, shop, wide, behind } of all) {
-    if (behind) {
-      smokeOver(life, x, y, h, clock);
+  for (const p of all) {
+    const { x, y, h, left, shop, wide } = p;
+    if (p.behind) {
+      drawOutside(life, p, clock);
       continue;
     }
     if (!town.together(shop, world.shop, x, y)) continue;
@@ -316,15 +318,6 @@ function burns(
   const smoke = layer.at(x + t * 1.1, y + t * 0.5, 1, 0, h);
   puff(smoke, 0, 0, 1.8 + t * 2.4, 0.4 + t * 0.8, 0, 0.5 * (1 - t) * size, 0.22);
   life.glow(x, y, 6 + Math.sin(clock * 9 + x) * 0.4, [255, 140, 50, 150 * size], h);
-}
-/** What you see of a fire in a building from the street: a column of smoke, `h` metres up when it comes out of a window. */
-function smokeOver(life: Life, x: number, y: number, h: number, clock: number) {
-  const from = h > 1 ? h : 4;
-  for (let k = 0; k < 4; k++) {
-    const t = (clock * 0.28 + k / 4 + Math.abs(x * 0.37)) % 1;
-    const o = life.above.at(x + t * 3.2, y + t * 1.4, 1, 0);
-    puff(o, 0, 0, from + t * 5, 0.7 + t * 1.5, 0, 0.6 * (1 - t), 0.25);
-  }
 }
 
 /** Where they would hit now: dots over the ground, and a mark at the end. */

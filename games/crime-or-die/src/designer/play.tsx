@@ -49,7 +49,7 @@ import { doesNow, Key, usePad, walkWord, wordFor } from "./ownkeys";
 import { DEAD, FULL, Pad } from "./pad";
 import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
-import { NOTE, RadioApp, RadioButton } from "./radio";
+import { NOTE, RadioApp, RadioButton, showsRadio } from "./radio";
 import { pointedAt, steersNow, wheelOf } from "./steering";
 import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
@@ -152,7 +152,7 @@ interface Seen {
   /** They sit in a casino to play, in this one, and how it stands there. */
   plays: { name: string; table: TableView | null } | null;
   /** What the radio plays, and whether they are at the wheel of something with a horn. */
-  radio: Plays | null;
+  radio: Plays;
   horn: boolean;
   /** What somebody who is new is told now. */
   hint: HintId | null;
@@ -234,8 +234,8 @@ function rideOf(world: World, view: CityView): Seen["ride"] {
 
 /** Nobody is after them. */
 const CALM = noLaw();
-/** They sit in nothing with a radio. */
-const SILENT: Plays = { station: 0, loud: 0, dull: 0, sits: false, own: false };
+/** The radio of their phone, before anybody turned it on. */
+const SILENT: Plays = { station: 0, loud: 0, dull: 0, from: "phone", own: true };
 /** No apps of its own. One list, or the phone would be drawn again every time. */
 const NONE: readonly App[] = [];
 
@@ -455,7 +455,7 @@ export function Play({
         loads: world.fight.loads,
         found: world.found,
         plays: world.seat && { name: world.place()?.name ?? "Casino", table: world.table },
-        radio: radio.sits ? radio : null,
+        radio,
         horn: world.hero.car !== null && world.hero.car.damage < 100,
       });
     }, BEAT);
@@ -828,7 +828,7 @@ export function Play({
           health={vitals && <HealthBar v={vitals} />}
           line={lineOf(seen, fingers)}
           radio={
-            seen?.radio && awake ? (
+            seen && awake && showsRadio(seen.radio) ? (
               <RadioButton
                 plays={seen.radio}
                 keys={!fingers}

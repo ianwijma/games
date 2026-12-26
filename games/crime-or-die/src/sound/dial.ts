@@ -1,6 +1,8 @@
 /**
- * Which station whoever plays hears. The radio is in the car: who drives it turns the knob, and everybody in there listens to
- * that. Somebody on foot hears the radio of a friend who drives by, through the windows.
+ * Which station whoever plays hears. There are two radios. The one in the car: who drives it turns the knob, and everybody in
+ * there listens to that. And the one on their phone, which plays anywhere and nobody else hears. When that one is on, a car they
+ * drive plays the same, so a song goes on when they get in and out. Somebody without music hears the radio of a friend who
+ * drives by, through the windows.
  */
 import { carOf, type Loose } from "../play/town";
 import type { World } from "../play/world";
@@ -23,13 +25,16 @@ export interface Plays {
   station: number;
   loud: number;
   dull: number;
-  /** They hear it because they sit in that car, and whether the knob is theirs. */
-  sits: boolean;
+  /** What it comes out of: the car they sit in, or their phone. Null: the car of somebody else. */
+  from: "car" | "phone" | null;
+  /** The knob is theirs. */
   own: boolean;
 }
 /** Metres from which they hear the radio of a friend outside, how loud it is there at most, and how dull. */
 const [REACH, LOUD, DULL] = [26, 0.5, 620];
 const OPEN = 20000;
+/** How loud their phone is, compared with a car. They have to hear the street too. */
+const PHONE = 0.8;
 
 /** Nobody hears a radio on a bike, in a boat or in a tank. */
 const NONE: ReadonlySet<string> = new Set([
@@ -44,9 +49,12 @@ export class Dial {
   private readonly picked = new WeakMap<Loose, number>();
   /** They turned it off in the last car, so the next one stays quiet too. */
   private off = false;
+  /** The station on their phone: 0 is off. */
+  private phone = 0;
 
   /** The station of the car they sit in, as if nobody else is in it. */
   private ownOf(car: Loose): number {
+    if (this.phone > 0) return this.phone;
     const picked = this.picked.get(car);
     if (picked !== undefined) return picked;
     const usual = stationOf(car.dice);
@@ -58,18 +66,24 @@ export class Dial {
     const has = hasRadio(car);
     const drives = world.hero.car !== null;
     world.radio = has && drives ? this.ownOf(car) : 0;
+    const sits = { loud: 1, dull: OPEN, from: "car" } as const;
     if (has) {
       const driver = drives ? null : this.driverOf(car, world, mates);
-      const station = driver ? (driver.radio ?? 0) : this.ownOf(car);
-      return { station, loud: 1, dull: OPEN, sits: true, own: driver === null };
+      if (!driver) return { ...sits, station: this.ownOf(car), own: true };
+      // It is off in there: then they can put on their own.
+      if (driver.radio) return { ...sits, station: driver.radio, own: false };
     }
-    let best: Plays = { station: 0, loud: 0, dull: DULL, sits: false, own: false };
-    if (car || world.away) return best;
+    const mine: Plays = {
+      ...{ station: this.phone, loud: PHONE, dull: OPEN, from: "phone", own: true },
+    };
+    if (this.phone > 0 || car || world.away) return mine;
+    let best = mine;
     const here = hereOf(world);
     for (const m of mates) {
       if (!m.radio || m.state !== "drive") continue;
       const loud = (hearFrom(here, m, REACH, LOUD)?.loud ?? 0) as number;
-      if (loud > best.loud) best = { ...best, station: m.radio, loud };
+      const more = loud > (best.from ? 0 : best.loud);
+      if (more) best = { station: m.radio, loud, dull: DULL, from: null, own: true };
     }
     return best;
   }
@@ -81,15 +95,24 @@ export class Dial {
   }
   /** One station further, and after the last one it is off. False when the knob is not theirs. */
   turn(world: World, mates: readonly Listener[]): boolean {
-    const plays = this.now(world, mates);
-    return plays.own && this.pick(world, (plays.station + 1) % (STATIONS.length + 1));
+    const { station, from } = this.now(world, mates);
+    // That of a friend who drives by is not on their phone.
+    const on = from ? station : 0;
+    return this.pick(world, mates, (on + 1) % (STATIONS.length + 1));
   }
   /** This one, or 0 for off. */
-  pick(world: World, station: number): boolean {
+  pick(world: World, mates: readonly Listener[], station: number): boolean {
+    const { own, from } = this.now(world, mates);
+    if (!own) return false;
     const car = carOf(world.hero);
-    if (!hasRadio(car)) return false;
+    if (from !== "car" || !car) {
+      this.phone = station;
+      return true;
+    }
     this.picked.set(car, station);
     this.off = station === 0;
+    // The same song goes on when they get out, and so does the silence.
+    if (this.phone > 0) this.phone = station;
     return true;
   }
 }

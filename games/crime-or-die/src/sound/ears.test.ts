@@ -7,6 +7,7 @@ import { testSpot } from "../play/testspot";
 import { type Page, TestRoom } from "../room/testroom";
 import { soundsOf } from "../room/wire";
 import { weatherAt } from "../sky/weather";
+import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { SkyNow } from "./around";
 import { Dial } from "./dial";
 import { Ears } from "./ears";
@@ -275,11 +276,11 @@ describe("what goes on", () => {
     expect(at(1).hero.rides).not.toBeNull();
     const [a, b] = all as [Player, Player];
     const heard = (n: number) => matesOf((all[n] as Player).page);
-    a.dial.pick(at(0), 2);
+    a.dial.pick(at(0), heard(0), 2);
     run(0.5);
     expect(at(0).radio).toBe(2);
-    expect(a.dial.now(at(0), heard(0))).toMatchObject({ station: 2, sits: true, own: true });
-    expect(b.dial.now(at(1), heard(1))).toMatchObject({ station: 2, sits: true, own: false });
+    expect(a.dial.now(at(0), heard(0))).toMatchObject({ station: 2, from: "car", own: true });
+    expect(b.dial.now(at(1), heard(1))).toMatchObject({ station: 2, from: "car", own: false });
     expect(b.dial.turn(at(1), heard(1))).toBe(false);
     // All the way round, past off.
     for (let k = 0; k < STATIONS.length + 1; k++) expect(a.dial.turn(at(0), heard(0))).toBe(true);
@@ -289,12 +290,65 @@ describe("what goes on", () => {
     run(0.6);
     expect(at(1).hero.rides).toBeNull();
     const outside = b.dial.now(at(1), heard(1));
-    expect(outside).toMatchObject({ station: 2, sits: false });
+    expect(outside).toMatchObject({ station: 2, from: null });
     expect(outside.loud).toBeLessThan(0.6);
     expect(outside.dull).toBeLessThan(1000);
-    a.dial.pick(at(0), 0);
+    a.dial.pick(at(0), heard(0), 0);
     run(0.4);
     expect(b.dial.now(at(1), heard(1)).station).toBe(0);
+  });
+
+  test("the radio on a phone plays anywhere, nobody else hears it, and it goes on in a car", () => {
+    const [a, b] = all as [Player, Player];
+    const plays = (p: Player) => p.dial.now(p.page.me, matesOf(p.page));
+    const pick = (p: Player, n: number) => p.dial.pick(p.page.me, matesOf(p.page), n);
+    expect(plays(a)).toMatchObject({ station: 0, from: "phone", own: true });
+    expect(pick(a, 3)).toBe(true);
+    run(0.4);
+    expect(plays(a)).toMatchObject({ station: 3, from: "phone", own: true });
+    // On their own ears.
+    expect(at(0).radio).toBe(0);
+    expect(plays(b).station).toBe(0);
+    getIn(0);
+    expect(plays(a)).toMatchObject({ station: 3, from: "car", own: true });
+    expect(at(0).radio).toBe(3);
+    // Another station in the car is the one they still hear when they get out.
+    expect(pick(a, 5)).toBe(true);
+    at(0).use();
+    run(0.6);
+    expect(at(0).hero.car).toBeNull();
+    expect(plays(a)).toMatchObject({ station: 5, from: "phone" });
+    // And one key goes on to the next, past the last one to off.
+    for (let k = 5; k <= STATIONS.length; k++) a.dial.turn(at(0), matesOf(a.page));
+    expect(plays(a)).toMatchObject({ station: 0, from: "phone" });
+  });
+
+  test("shots in a crowd: they scream, and go on as long as they run", () => {
+    const { people } = room.live.flow;
+    const [kind] = FOLK.filter((k) => k.name === "walker");
+    for (let k = 0; k < 12; k++) {
+      const [turn, far] = [k * 2.4, 6 + (k % 4) * 3];
+      const [x, y] = [HERE.x + Math.cos(turn) * far, HERE.y + Math.sin(turn) * far];
+      people.join(x, y, lookOf(kind as Kind, k * 7919));
+    }
+    run(0.6);
+    for (const { tin: t } of all) t.played.length = 0;
+    expect(tin(0).loud("uproar")).toBeLessThan(0.05);
+    room.live.town.bang(HERE.x, HERE.y, null);
+    run(3);
+    const screams = () => tin(0).count("scream", "screamLow", "shriek", "yell", "help", "helpLow");
+    const many = screams();
+    expect(many).toBeGreaterThan(8);
+    expect(tin(0).loud("uproar")).toBeGreaterThan(0.3);
+    // Not all of them with the same voice.
+    const voices = tin(0).names();
+    expect(new Set(voices).size).toBeGreaterThan(3);
+    run(9);
+    const last = screams();
+    expect(last).toBeGreaterThan(many);
+    run(3);
+    expect(screams()).toBe(last);
+    expect(tin(0).loud("uproar")).toBeLessThan(0.05);
   });
 
   test("a street has the hum of the city, and rain and night change it", () => {
@@ -307,6 +361,11 @@ describe("what goes on", () => {
     expect(tin(0).loud("city")).toBeLessThan(day);
     expect(tin(0).loud("rain")).toBeGreaterThan(0.3);
     expect(tin(0).loud("birds")).toBeLessThan(0.05);
+    // In a car it falls on the roof.
+    expect(tin(0).loud("roof")).toBe(0);
+    getIn(0);
+    expect(tin(0).loud("rain")).toBe(0);
+    expect(tin(0).loud("roof")).toBeGreaterThan(0.2);
   });
 
   test("fire crackles, and stops when it is out", () => {
