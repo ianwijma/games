@@ -61,6 +61,22 @@ const GAMES: Partial<Record<ThingName, Kind>> = {
     ...{ game: "dice", label: "Three dice", stands: true },
     stools: row([-0.9, -0.3, 0.3, 0.9], -0.95),
   },
+  craps: {
+    ...{ game: "craps", label: "Two dice", stands: true },
+    stools: row([-1.5, -0.9, -0.3, 0.3, 0.9, 1.5], -1.1),
+  },
+  horserace: {
+    ...{ game: "race", label: "Tin Crooks" },
+    stools: row([-2, -1.2, -0.4, 0.4, 1.2, 2], -1),
+  },
+  poker: {
+    ...{ game: "poker", label: "Fast poker" },
+    stools: [
+      ...row([-0.7, 0, 0.7], -0.78),
+      ...[-0.7, 0.7].map((along): Stool => [along, 0.78, 0, -1]),
+      ...[-1.35, 1.35].map((along): Stool => [along, 0, -Math.sign(along), 0]),
+    ],
+  },
 };
 const TURNS = [
   [1, 0],
