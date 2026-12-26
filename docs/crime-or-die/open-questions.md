@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 166 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 169 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -58,6 +58,15 @@ About [the safehouse](safehouses.md), parts 1 to 4. Built like this so that it c
 - 165 GAME: Are the five people with a job right, with their names and what they say ([jobs](jobs.md#who-has-one))? **Proposed:** each
   has one job and stands where it fits, on another spot every day, and nothing hurts them. Why: you run into them, and a job must
   not be gone because a car came by.
+
+About [wanted cars](day.md#wanted-cars). Built like this so that it can be played.
+
+- 166 GAME: How do you find a wanted car? **Proposed:** a green circle on the big map, 90 metres each way, and a ring when you are
+  close. Not the exact spot. Why: looking for it is the fun part, but nobody has to search a whole island.
+- 167 GAME: Are there wanted cars in Free roam too? **Proposed:** yes, with a new list a minute after the last one is sold. Why: it is
+  something to do, and it costs nothing to leave it alone.
+- 168 GAME: Who asks for vans, lorries, bikes and taxis? **Proposed:** nobody, only for cars and pickups. Why: the shed in the harbour
+  is there for the heavy ones.
 
 ## Watch in the playtest
 

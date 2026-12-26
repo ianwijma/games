@@ -29,6 +29,7 @@ import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
 import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
+import type { Wanted } from "../play/wanted";
 import {
   ALLEY_FOLK,
   CREW,
@@ -1161,6 +1162,9 @@ export type TownEvent =
   | { k: "banked"; by: string; much: number }
   | { k: "jobs"; jobs: JobBoard }
   | { k: "garage"; garage: Garage }
+  | { k: "wanted"; wanted: Wanted }
+  /** Somebody sold a car that was wanted today, for so much. */
+  | { k: "wish"; by: string; name: string; much: number }
   | ({ k: "mood" } & Mood)
   | ({ k: "city" } & Whereabouts);
 /** Which city it is, as every device has to know it. With Random it is another one after a night. */

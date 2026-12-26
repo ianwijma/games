@@ -6,12 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
 import { giverMarks, jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
-import { CHOP, DEN, HULL, SACK, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, HULL, PRICE, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
 import { farText } from "../play/places";
 import { carOf } from "../play/town";
+import { AROUND, labelOf } from "../play/wanted";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { civicDoor } from "../shops/civic";
@@ -63,6 +64,12 @@ const buyersOn = (world: World): Pin[] =>
 /** And the cars that the team paid for. */
 const ownOn = (world: World): Pin[] =>
   world.ownCars.map(({ x, y, name }) => ({ x, y, colour: DEN, kind: "chop", name }));
+
+/** And those that somebody wants: the middle of the circle each of them is in. */
+const wantedOn = (world: World): Pin[] =>
+  world.wanted.map(({ x, y, name }) => ({
+    ...{ x, y, colour: PRICE, kind: "chop", name: `Wanted: ${labelOf(name)}` },
+  }));
 
 /** The bags with cash, of anybody (feedback 185). */
 const bagsOn = (world: World): Pin[] =>
@@ -139,7 +146,7 @@ export function CityMap({
       const shut = shutMarks(world).map((m): Pin => ({ ...m, name: "Closed by the police" }));
       const friends = (world.friends as Other[]).map(pinOf);
       const ships = shipsOn(world).filter(inView);
-      const own = [...ownOn(world), ...giverMarks(world), ...bagsOn(world)];
+      const own = [...ownOn(world), ...wantedOn(world), ...giverMarks(world), ...bagsOn(world)];
       pins = [...near, ...ships, ...shut, ...own, ...jobMarks(world), ...friends];
       const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
@@ -149,7 +156,9 @@ export function CityMap({
       // While squares are missing it goes on at once.
       const [me, all] = [{ x, y, dir }, [...pins, ...flag]];
       const hunt = world.law.heat > 0 ? world.law.circle : null;
-      soon = big.draw(c, [wide, high], dense, me, all, rails.current, guide.way, rest, hunt);
+      const areas = world.wanted.map((w) => ({ x: w.x, y: w.y, r: AROUND }));
+      const size = [wide, high] as const;
+      soon = big.draw(c, size, dense, me, all, rails.current, guide.way, rest, hunt, areas);
     };
     next = requestAnimationFrame(loop);
     const moved = () => {

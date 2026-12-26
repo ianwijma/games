@@ -9,6 +9,7 @@ import type { Machine, Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
 import { placeOf } from "./garage";
 import { raised } from "./upgrades";
+import { NOTHING_WANTED, paysFor, sellsOne, type Wanted, wishFor } from "./wanted";
 import type { Loose } from "./world";
 
 export type Dealer = "export" | "press" | "loads" | "chop";
@@ -87,6 +88,8 @@ export class Dealers {
   readonly deals: Deal[] = [];
   /** How many of each vehicle they sold already. */
   readonly sold = new Map<string, number>();
+  /** What they are looking for today: see `wanted.ts`. Whoever runs or shows the world says so. */
+  wanted: Wanted = NOTHING_WANTED;
   /** How many times the team made a better deal with them: see `upgrades.ts`. */
   better = 0;
   /** Cubes that lie beside a press, with their colour. */
@@ -205,9 +208,16 @@ export class Dealers {
       return { no: "Too big for this door. Try the harbour" };
     }
     if (damage >= DENTED) return { no: "Too dented. Try the press" };
+    const wish = this.wish(car);
+    if (wish !== null) return { price: wish };
     const load = (car.trailer ? 1.5 : 1) * (chop ? NEARBY : 1);
     const whole = (WORTH[vehicle.worth] * (heavy ? 1.3 : 1) * load * (100 - damage)) / 100;
     return { price: this.less(vehicle, whole) };
+  }
+  /** What all of them pay for a car that somebody wants today. Null: nobody asks for this one. */
+  wish({ vehicle, damage, from }: Loose): number | null {
+    const one = placeOf(from) < 0 ? wishFor(this.wanted, vehicle.name) : undefined;
+    return one ? Math.round(raised(paysFor(one, damage), this.better) / 10) * 10 : null;
   }
   private less(v: Vehicle, price: number): number {
     const part = Math.max(LEAST, LESS ** (this.sold.get(v.name) ?? 0));
@@ -216,7 +226,10 @@ export class Dealers {
 
   start(pad: Pad, car: Loose) {
     const { name } = car.vehicle;
-    this.sold.set(name, (this.sold.get(name) ?? 0) + 1);
+    // One that somebody wanted is not one too many of its kind.
+    if (pad.what !== "press" && wishFor(this.wanted, name)) {
+      this.wanted = sellsOne(this.wanted, name);
+    } else this.sold.set(name, (this.sold.get(name) ?? 0) + 1);
     this.deals.push({ pad, car, t: 0, gap: 7 });
     Object.assign(car, { vx: 0, vy: 0, spin: 0, wild: false });
   }

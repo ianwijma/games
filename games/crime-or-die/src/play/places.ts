@@ -14,6 +14,7 @@ import type { Unit } from "../shops/units";
 import { beforeGate } from "../shops/warehouse";
 import type { Dealer } from "./dealers";
 import { JOBS } from "./jobs";
+import { labelOf } from "./wanted";
 import type { World } from "./world";
 
 export interface Place {
@@ -82,7 +83,7 @@ export function placesOf(
   world: Pick<
     World,
     | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
-    | ("ownCars" | "givers")
+    | ("ownCars" | "givers" | "wanted")
   > & {
     hero: { x: number; y: number };
   },
@@ -107,6 +108,13 @@ export function placesOf(
       world.givers.map(({ id, name, x, y }) => {
         const far = farText(Math.hypot(x - hero.x, y - hero.y));
         return { id: `giver-${id}`, name: `${name}: ${JOBS[id].name}`, sort: far };
+      }),
+    ),
+    list(
+      "Wanted cars",
+      world.wanted.map(({ name, area, x, y }) => {
+        const far = farText(Math.hypot(x - hero.x, y - hero.y));
+        return { id: `wanted-${name}`, name: labelOf(name), sort: `${area}, ${far}` };
       }),
     ),
     list("Safehouses", world.dens.map(by((u) => denDoor(u)))),
@@ -178,6 +186,8 @@ export function spotOf(world: World, id: string): Spot | null {
   if (own) return { x: own.x, y: own.y };
   const giver = world.givers.find((g) => `giver-${g.id}` === id);
   if (giver) return { x: giver.x, y: giver.y };
+  const wish = world.wanted.find((c) => `wanted-${c.name}` === id);
+  if (wish) return { x: wish.x, y: wish.y };
   const stop = STOPS.find(([system]) => `stop-${system}` === id);
   if (stop) return world.travels?.closest(stop[0], x, y) ?? null;
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
@@ -196,6 +206,8 @@ export function teleport(world: World, id: string): boolean {
   if (own) return world.visitPavement(own.x, own.y);
   const giver = world.givers.find((g) => `giver-${g.id}` === id);
   if (giver) return world.visitPavement(giver.x + giver.dx, giver.y + giver.dy);
+  const wish = world.wanted.find((c) => `wanted-${c.name}` === id);
+  if (wish) return world.visitPavement(wish.x, wish.y);
   const stop = STOPS.find(([system]) => `stop-${system}` === id);
   if (stop) return world.visitStop(stop[0]);
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
