@@ -11,7 +11,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | 2   | Blackjack, up to five friends at one table               | Built |
 | 3   | One board for roulette and all tables like it            | Built |
 | 4   | A tin race, dice, and fast poker against each other      | Built |
-| 5   | Cheating together, and being thrown out for it           | Next  |
+| 5   | Cheating together, and being thrown out for it           | Built |
 
 ## The purse of a house
 
@@ -133,6 +133,31 @@ The only game against each other. The cards and the hands are those of Hold'em, 
   your page at the end, and only of who did not go out.
 - **With friends** there are 12 seconds to choose. Alone there is no clock.
 
+## Cheating
+
+Playing honestly loses slowly. Cheating is how you win, and it takes two of you.
+
+| Trick                | How                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Look over            | Step over the rope and stand behind a dealer of blackjack. Only your screen shows the hidden card                                          |
+| Cough                | One tap tells everybody at that table which card it is. Or say it yourself: that nobody hears                                              |
+| Make a scene         | Knock somebody over. For 6 seconds everybody who works there looks at that, and not at the tables                                          |
+| Slip a chip          | While they look away, one more chip fits on what came out already, at every table with one result. The biggest one that fits on that field |
+| Break a slot machine | It spits out four times its biggest bet, out of the purse. The alarm gives heat 1                                                          |
+| Count cards          | The four decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                              |
+
+**What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card, coughing
+and scenes add to it, a late chip the most. Hearing a cough adds a bit to those who sit there. It goes down when you walk away.
+
+1. **The closest one who works there looks at you.**
+2. **Everybody around you stares.** That is the moment to go.
+3. **They throw you out** through the front door. What you had on a table stays there, and that door stays shut for you. Come
+   back in other clothes, the next day, or in free roam after 15 minutes.
+
+- **A scene does not hide everything.** A chip too many they always find, when they count.
+- **It is about you, and not about the group.** So take turns, or go to another casino.
+- **Nothing of this is in a save.** After a reload nobody knows your face any more.
+
 ## Who decides
 
 - **The owner's device** draws every result, and knows what everybody has. A page only says "this stool" and "this bet".
@@ -144,5 +169,6 @@ The only game against each other. The cards and the hands are those of Hold'em, 
 
 ## Not decided by the owner yet
 
-All of this is the advice of the research, built to be tried (rows 363 to 370): that playing honestly loses in the long run,
-how much is in a purse, with how much heat you get in, and the order of the games.
+All of this is the advice of the research, built to be tried (rows 363 to 372): that playing honestly loses in the long run,
+how much is in a purse, with how much heat you get in, how fast they throw you out, and what kind of poker it is. The sound of
+a casino waits for the sound of the whole game (row 77).

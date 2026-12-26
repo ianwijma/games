@@ -34,7 +34,8 @@
 .cod-play .cod-casino p {
   text-shadow: none;
 }
-.cod-casino > :is(header, footer) {
+/* With `.cod-play` before it: every footer in there has a style of its own, and in the real build that one comes last. */
+.cod-play .cod-casino > :is(header, footer) {
   position: static;
   display: flex;
   gap: 10px;
@@ -811,6 +812,61 @@
   }
 }
 
+/* --- On your feet in a casino: a hidden card, and how much they mind you --- */
+.cod-play .cod-watched {
+  --card: 40px;
+  position: absolute;
+  /* Above the buttons, as what the police do. */
+  bottom: calc(214px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 9px 16px 11px;
+  border: 2px solid #5d5a78;
+  border-radius: 12px;
+  background: rgb(24 18 36 / 0.94);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+/* Whoever plays has the table over the lower part, so there it hangs below the cash and the clock. */
+.cod-play:has(.cod-casino) .cod-watched {
+  top: calc(122px + env(safe-area-inset-top));
+  bottom: auto;
+  padding: 5px 12px 6px;
+}
+.cod-watched[data-kind="seen"] {
+  border-color: #ffb84d;
+}
+.cod-watched[data-kind="blind"] {
+  border-color: #6fbf52;
+  background: rgb(24 50 28 / 0.95);
+}
+.cod-watched[data-kind="out"] {
+  border-color: #ff6a5e;
+  background: rgb(70 18 24 / 0.95);
+}
+.cod-watched > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cod-play .cod-watched strong {
+  font-size: 18px;
+}
+.cod-watched span {
+  font-size: 15px;
+}
+.cod-play .cod-watched .cod-card b {
+  font-size: 17px;
+  line-height: 1;
+}
+
 /* There is nothing else to do with your hands now. */
 .cod-play:has(.cod-casino) > footer {
   display: none;
@@ -841,6 +897,10 @@
   }
   .cod-play:has(.cod-casino) .cod-hud {
     margin-right: var(--beside);
+  }
+  .cod-play:has(.cod-casino) .cod-watched {
+    left: calc((100% - var(--beside)) / 2);
+    max-width: calc(100% - var(--beside) - 24px);
   }
 }
 /* Whoever sits there knows where they are, so the cash and the clock get that room. */

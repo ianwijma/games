@@ -285,6 +285,6 @@ test("with heat 2 a slot hall keeps its door shut, and a back room does not", ()
     return a.me.inside !== null;
   };
   expect(walks(2)).toBe(false);
-  expect(a.me.unwanted).toBe(true);
+  expect(a.me.unwanted).toBe("heat");
   expect(walks(1)).toBe(true);
 });

@@ -7,7 +7,7 @@ import type { Point } from "../shops/layout";
 import { doorOf } from "../shops/layout";
 import { type Unit, unitsOf } from "../shops/units";
 import { levelOf } from "./house";
-import { besideStool, type GameName, placesOf } from "./seats";
+import { besideStool, dealersOf, type GameName, placesOf } from "./seats";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity(defaults());
@@ -68,6 +68,22 @@ describe("the stools of every casino", () => {
     for (const [game, many] of all) {
       expect((far.get(game) ?? 0) / many, `${game}, ${many} stools`).toBeLessThan(0.1);
     }
+  });
+
+  test("somebody can step over the rope and get behind nearly every dealer of blackjack", () => {
+    let [all, closed] = [0, 0];
+    for (const unit of casinos) {
+      const inside = new Inside(unit, roomOf(unit));
+      const deals = dealersOf(inside.room).filter((d) => d.place.game === "blackjack");
+      const spots = deals.length > 0 ? floorOf(inside) : [];
+      for (const d of deals) {
+        all++;
+        // Close enough to see the cards: see `BEHIND` in `play/casinos.ts`.
+        if (!spots.some((p) => Math.hypot(p.a - d.a, p.b - d.b) < 1.1)) closed++;
+      }
+    }
+    expect(all).toBeGreaterThan(20);
+    expect(closed / all).toBeLessThan(0.05);
   });
 
   test("have all the games between them, and the bigger ones a race", () => {
