@@ -85,6 +85,7 @@ import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { Holdups } from "./holdups";
 import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
 import { ARMOUR, CREEPS, chanceOf, GUN, type Law, type Strength } from "./law";
 import { Machines } from "./machines";
@@ -428,6 +429,7 @@ export class Town {
   readonly drivers = new Drivers(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
+  readonly holdups = new Holdups(this);
   readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
@@ -647,6 +649,17 @@ export class Town {
     for (const p of gate) {
       stands.take(p.key, ...onMapOf(unit, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2));
     }
+  }
+
+  // --- A hold-up: see `holdups.ts` ---
+
+  /** They point a gun at whoever stands behind the till of this shop: which one of that floor, or -1 when it has only one. */
+  holdsUp(by: Guest, floor: Unit, stall: number) {
+    this.holdups.begins(by, floor, stall);
+  }
+  /** They let go of it: they have this part of what was in there. */
+  letsTillGo(by: Guest, part: number) {
+    this.holdups.ends(by, part);
   }
 
   // --- In a casino: see `casinos.ts` ---
@@ -1255,6 +1268,7 @@ export class Town {
     this.paysOut();
     this.drivers.step(STEP);
     this.casinos.step();
+    this.holdups.step(STEP);
     this.jobs.step();
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.

@@ -99,6 +99,12 @@ interface Job {
   left: number;
   next: number;
 }
+/** Who held up a shop, and where. They were told what that one looks like, or will be at `at`. */
+interface Sought extends Place {
+  at: number;
+  told: boolean;
+  until: number;
+}
 /** Somebody of the police who can see something. */
 interface Eye extends Spot {
   h: number;
@@ -122,6 +128,11 @@ const [PIECE, PIECES] = [2.5, 70];
 const BELOW = 1.2;
 /** The most players in the back of one car. */
 const SEATS = 2;
+/**
+ * After a hold-up: seconds until somebody in there called, how long they look for who did it, how many metres round the shop,
+ * and how badly they want them then.
+ */
+const HELD = { calls: 3, lasts: 60, far: 90, heat: 2 } as const;
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Who never calls: they see nothing, or are made of stone. */
 const NOT_THEM = new Set(["cane", "statue"]);
@@ -441,6 +452,33 @@ export class Police {
     const left = this.force.sent + (heavy ? 1 : 0);
     this.jobs.push({ place: { x, y }, left, next: this.now + this.force.wait });
   }
+  /** Who held up a shop lately. */
+  private readonly sought = new Map<Guest, Sought>();
+  /**
+   * Somebody points a gun at who works in a shop with its door there. That one calls, and tells what they look like. Only who
+   * is still around when the police come is wanted for it (row 324).
+   */
+  heldUp(who: Guest, x: number, y: number) {
+    if (!this.force || who.police) return;
+    const at = this.now + HELD.calls;
+    this.sought.set(who, { x, y, at, told: false, until: at + HELD.lasts });
+  }
+  private seeks(eyes: readonly Eye[]) {
+    for (const [who, s] of this.sought) {
+      if (this.now > s.until || !this.town.guests.includes(who)) {
+        this.sought.delete(who);
+        continue;
+      }
+      if (this.now < s.at) continue;
+      if (!s.told) this.reported(s, true);
+      s.told = true;
+      const { hero } = who;
+      if (who.away || who.gone || between(hero, s) > HELD.far) continue;
+      if (!eyes.some((e) => this.sees(e, hero, hero.h))) continue;
+      this.sought.delete(who);
+      this.accuse(who, HELD.heat);
+    }
+  }
 
   // --- Every look, ten times a second ---
 
@@ -458,6 +496,7 @@ export class Police {
     }
     const eyes = this.eyes();
     for (const who of guests) this.search(this.fileOf(who), eyes);
+    this.seeks(eyes);
     this.phones();
     for (const who of guests) this.holds(this.fileOf(who));
     this.follows();
@@ -493,6 +532,7 @@ export class Police {
     this.known.clear();
     this.faces.clear();
     this.raids.clear();
+    this.sought.clear();
     this.files.clear();
     for (const who of this.town.guests) this.tells(who);
   }
@@ -563,6 +603,7 @@ export class Police {
   forgives(who: Guest) {
     this.clears(this.fileOf(who));
     this.faces.delete(who);
+    this.sought.delete(who);
     for (const u of [...this.units]) if (u.prisoners.includes(who)) u.loses(who);
   }
 
