@@ -199,6 +199,27 @@ export const THING_SIZE = {
   suitcases: [1, 0.5, 0.7],
   cleancart: [1.5, 1, 1],
   pod: [1, 2, 1.8],
+  // Police stations: see `draw/policethings.ts`.
+  workdesk: [2, 1, 1.2],
+  console: [2, 1, 1.4],
+  lectern: [1, 1, 1.2],
+  cabinets: [2, 1, 1.4],
+  evidencerack: [2, 1, 1.9],
+  screenwall: [4, 0.5, 2],
+  caseboard: [2, 0.5, 2],
+  wantedboard: [2, 0.5, 2],
+  presswall: [4, 0.5, 2.4],
+  custodydesk: [4, 1, 1.3],
+  cuffbench: [2, 0.5, 0.5],
+  fingerprinter: [1, 1, 1.6],
+  heightwall: [2, 0.5, 2.2],
+  cellbed: [2, 1, 0.6],
+  steeltoilet: [1, 1, 0.8],
+  steeltable: [2, 2, 0.8],
+  labbench: [3, 1, 1.3],
+  gymbench: [2, 2, 1.2],
+  parked: [5, 2, 1.6],
+  sink: [1, 1, 1],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 

@@ -63,3 +63,5 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `35-traffic-at-scale.md`                | How other games keep traffic cheap, and what we take from that                                    |
 | `46-banks-and-police-stations.md`       | Banks and police stations from the inside, in real life and in GTA, with plans of nine of ours    |
 | `47-hospitals-and-public-buildings.md`  | The same for hospitals, fire stations, a town hall and a court, and what waking up there is like  |
+| `48-inside-a-full-hospital.md`          | A full hospital: every room and all that is in it, who works there, and ten plans of four of ours |
+| `49-inside-a-full-police-station.md`    | A full station: every room and all that is in it, who works there, and plans of three of ours     |

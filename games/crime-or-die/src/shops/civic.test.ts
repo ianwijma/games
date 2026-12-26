@@ -1,0 +1,273 @@
+/** Every police station of several cities: you get into every room and out again, and everybody can do their work. */
+import { describe, expect, it, vi } from "vitest";
+import { type City, DESIGNS, defaults, finderOf, type House, makeCity } from "../map/index";
+import { civicFloors, civicOf, civicRoom } from "./civic";
+import { civicPlanOf, civicSiteOf, DOORS } from "./civicsite";
+import { doorsOf, roomOf } from "./floors";
+import { Inside } from "./inside";
+import type { Point } from "./layout";
+import { FREE, fitFloors, fitted, spotOf } from "./plan";
+import { around } from "./sides";
+import { STATION_PLANS } from "./stationplans";
+import { onMapOf } from "./units";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
+const others = ["station-1", "station-2", "station-3"].map((seed) => ({ ...defaults(), seed }));
+const cities = [defaults(), ...others].map((s) => makeCity(s));
+const stations = (city: City): House[] =>
+  [...finderOf(city).everyHouse()].filter(
+    (h) => DESIGNS[city.islands[h.island]?.buildingKind[h.index] ?? -1]?.name === "police-station",
+  );
+const all = cities.flatMap((city) => stations(city).map((house) => ({ city, house })));
+const open = all.flatMap(({ city, house }) => {
+  const mall = civicOf(city, house);
+  const site = civicSiteOf(city, house);
+  if (!mall || !site) return [];
+  return [{ city, house, site, floors: civicFloors(mall) }];
+});
+const floors = open.flatMap((o) =>
+  o.floors.map((unit, level) => ({ ...o, unit, level, room: civicRoom(unit) })),
+);
+
+/** Everywhere somebody gets on foot from a spot, in steps of a quarter of a metre. */
+function flood(inside: Inside, from: Point): Set<string> {
+  const STEP = 0.25;
+  const seen = new Set<string>();
+  const queue: Point[] = [from];
+  for (let head = 0; head < queue.length; head++) {
+    const p = queue[head] as Point;
+    for (const [da, db] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const q = { a: p.a + da * STEP, b: p.b + db * STEP };
+      const key = `${Math.round(q.a / STEP)},${Math.round(q.b / STEP)}`;
+      if (seen.has(key) || q.a < -1 || q.b < -1) continue;
+      if (q.a > inside.room.wide + 1 || q.b > inside.room.deep + 1 || !inside.holds(q)) continue;
+      const pushed = inside.push(q, 0.3);
+      if (Math.hypot(pushed.a - q.a, pushed.b - q.b) > 0.12) continue;
+      seen.add(key);
+      queue.push(q);
+    }
+  }
+  return seen;
+}
+const near = (seen: Set<string>, p: Point, reach = 2): boolean => {
+  const [i, j] = [Math.round(p.a / 0.25), Math.round(p.b / 0.25)];
+  for (let di = -reach; di <= reach; di++)
+    for (let dj = -reach; dj <= reach; dj++) if (seen.has(`${i + di},${j + dj}`)) return true;
+  return false;
+};
+
+describe("the drawings", () => {
+  it("are whole, and every floor fits on the one below it in every size", () => {
+    for (const p of STATION_PLANS) {
+      const [first] = p.floors;
+      const wide = first?.plan[0]?.length ?? 0;
+      for (const { plan } of p.floors) {
+        expect(plan.length).toBe(first?.plan.length);
+        for (const line of plan) expect(line.length, `${p.id}: ${line}`).toBe(wide);
+      }
+      for (let w = p.wide[0]; w <= p.wide[1]; w += 2) {
+        for (let d = p.deep[0]; d <= p.deep[1]; d += 2) {
+          const fit = fitFloors(
+            p.floors.map((f) => f.plan),
+            w,
+            d,
+            p.behind,
+            p.middle,
+          );
+          expect(fit, `${p.id}: ${w} x ${d}`).not.toBeNull();
+          if (!fit) continue;
+          const plans = p.floors.map((f) => fitted(f.plan, fit));
+          // The stairs lie above each other, and the front door in the middle.
+          const stairs = plans.map((f) => {
+            const line = f.findIndex((l) => l.includes("z"));
+            return `${line},${f[line]?.indexOf("z")}`;
+          });
+          expect(new Set(stairs).size).toBe(1);
+          const front = plans[0]?.[plans[0].length - 1] ?? "";
+          const middle = (front.indexOf("D") + front.lastIndexOf("D") + 1) / 2;
+          expect(Math.abs(middle - w / 2)).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+
+  it("have a name for every room, and nobody at work in a wall", () => {
+    for (const { site, room, unit, level } of floors) {
+      const plan = site.plans[level] as readonly string[];
+      const lost: string[] = [];
+      plan.forEach((text, line) => {
+        [...text].forEach((c, column) => {
+          if (c !== FREE) return;
+          const p = spotOf(plan, site, line, column);
+          // The porch has none.
+          const behind = p.b > site.porch.deep + 1;
+          if (behind && !room.halls?.placeAt?.(p)) lost.push(`${line},${column}`);
+        });
+      });
+      expect(lost, `${unit.key}`).toEqual([]);
+      const known = new Set(civicPlanOf(site).floors[level]?.rooms.map((r) => r[2]));
+      expect(known.size).toBeGreaterThan(5);
+    }
+  });
+});
+
+describe("police stations", () => {
+  it("are there in every city, and the ones that fit a drawing are open", () => {
+    expect(all.length).toBeGreaterThan(8);
+    expect(open.length).toBeGreaterThan(2);
+    for (const { house, site } of open) {
+      const plan = civicPlanOf(site);
+      expect(house.width).toBeGreaterThan(plan.wide[0] - 0.6);
+      expect(house.depth).toBeGreaterThan(plan.deep[0]);
+    }
+  });
+
+  it("let you walk from the front door into every room, to the stairs and out of every door", () => {
+    for (const { site, unit, room, level } of floors) {
+      const inside = new Inside(unit, room);
+      inside.people.length = 0;
+      const { halls } = room;
+      const [front] = halls?.exits ?? [];
+      if (!front || !halls) throw new Error("no door");
+      const seen = flood(inside, { a: front.a - front.da * 1.5, b: front.b - front.db * 1.5 });
+      const plan = site.plans[level] as readonly string[];
+      const what = `${unit.key} floor ${level}, ${unit.wide.toFixed(1)} x ${unit.deep.toFixed(1)}`;
+      const shut: string[] = [];
+      plan.forEach((text, line) => {
+        [...text].forEach((c, column) => {
+          if (c !== FREE && !DOORS.includes(c)) return;
+          if (!near(seen, spotOf(plan, site, line, column))) shut.push(`${line},${column}`);
+        });
+      });
+      expect(shut, what).toEqual([]);
+      for (const l of halls.lifts) expect(near(seen, l), `stairs of ${what}`).toBe(true);
+      expect(halls.lifts.length).toBe(1);
+      for (const e of halls.exits) {
+        const before = { a: e.a - e.da * 0.6, b: e.b - e.db * 0.6 };
+        expect(near(seen, before), `a way out of ${what}`).toBe(true);
+      }
+    }
+  });
+
+  it("have two ways out that do not end against a wall", () => {
+    for (const { city, unit, room, level } of floors) {
+      const exits = room.halls?.exits ?? [];
+      expect(exits.length, `${unit.key} ${level}`).toBeGreaterThanOrEqual(level === 0 ? 3 : 0);
+      for (const e of exits) {
+        const [x, y] = onMapOf(unit, e.a + e.da * 1.2, e.b + e.db * 1.2);
+        expect(around(city).built(x, y), `${unit.key} ${level}`).toBe(false);
+      }
+    }
+  });
+
+  it("are the same behind the same door on every device", () => {
+    const { city, house, room } = floors[0] as (typeof floors)[number];
+    const [again] = doorsOf(city, house);
+    expect(JSON.stringify(again && roomOf(again))).toBe(JSON.stringify(room));
+  });
+});
+
+describe("who works there", () => {
+  it("walks only over the floor, and is in time for whoever they meet", () => {
+    for (const { unit, room, level } of floors) {
+      const inside = new Inside(unit, room);
+      for (const crew of room.halls?.crew ?? []) {
+        const what = `${crew.who} of ${unit.key} ${level}`;
+        if (crew.round.clock !== null) expect(crew.round.worst, what).toBe(0);
+        expect(crew.round.long, what).toBeLessThan(400);
+        for (let t = 0; t < crew.round.long; t += 0.25) {
+          const at = crew.round.at(t);
+          if (at.v === 0 || at.pose === "gone") continue;
+          // On their way: never through a wall or a pillar of stone.
+          const inWall = room.walls.some(
+            (w) => at.a > w.a0 && at.a < w.a1 && at.b > w.b0 && at.b < w.b1,
+          );
+          expect(inWall, `${what} at ${t}`).toBe(false);
+        }
+      }
+      expect(inside.people.length).toBe(room.halls?.crew?.length);
+    }
+  });
+
+  it("is at the same place on two devices, wherever they begin to look", () => {
+    const { unit, room } = floors[0] as (typeof floors)[number];
+    const [one, two] = [new Inside(unit, room), new Inside(unit, room)];
+    for (let t = 1000; t < 1090; t += 1 / 60) one.step(1 / 60, null, t, 12);
+    for (let t = 1080; t < 1090; t += 1 / 60) two.step(1 / 60, null, t, 12);
+    one.people.forEach((p, n) => {
+      const q = two.people[n] as typeof p;
+      const apart = Math.hypot(p.a - q.a, p.b - q.b);
+      expect(apart, `${p.duty?.crew.who} ${n}`).toBeLessThan(0.1);
+      expect(q.look).toEqual(p.look);
+    });
+  });
+
+  /** The first floor there is, with a clock that runs. */
+  const opened = (begin: number) => {
+    const { unit, room } = floors[0] as (typeof floors)[number];
+    const inside = new Inside(unit, room);
+    let now = begin;
+    const run = (seconds: number, hour = 12, hero: Point | null = null) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        now += 1 / 60;
+        inside.step(1 / 60, hero, now, hour);
+      }
+    };
+    return { inside, run, clock: () => now };
+  };
+
+  it("goes home at night, and comes back in the morning", () => {
+    const { inside, run } = opened(500);
+    const there = () => inside.people.filter((p) => p.duty?.here).length;
+    run(1, 13);
+    const day = there();
+    run(90, 1);
+    const night = there();
+    expect(night).toBeGreaterThan(6);
+    expect(night).toBeLessThan(day - 6);
+    run(60, 13);
+    expect(there()).toBe(day);
+  });
+
+  it("gets up after a blow and goes on with their work", () => {
+    const { inside, run, clock } = opened(100);
+    run(1);
+    inside.people.forEach((p, n) => {
+      if (p.pose !== "gone") inside.floor(n, 3, 1, true, false);
+    });
+    run(3);
+    expect(inside.people.filter((p) => p.down > 0).length).toBeGreaterThan(12);
+    run(45);
+    for (const [n, p] of inside.people.entries()) {
+      const { duty } = p;
+      if (!duty) continue;
+      expect(p.down, `${duty.crew.who} ${n}`).toBe(0);
+      const at = duty.crew.round.at(clock());
+      if (at.pose === "gone" || p.pose === "gone") continue;
+      expect(Math.hypot(p.a - at.a, p.b - at.b), `${duty.crew.who} ${n}`).toBeLessThan(1.5);
+    }
+  });
+
+  it("waits for you when you stand in the way, and then squeezes past", () => {
+    const { inside, run } = opened(200);
+    // Somebody who walks at this moment.
+    let who: (typeof inside.people)[number] | undefined;
+    for (let k = 0; k < 400 && !who; k++) {
+      run(0.5);
+      who = inside.people.find((p) => p.v > 0 && p.pose !== "gone");
+    }
+    if (!who) throw new Error("Nobody walks");
+    const hero = { a: who.a + who.da * 0.6, b: who.b + who.db * 0.6 };
+    const from = { a: who.a, b: who.b };
+    run(1.5, 12, hero);
+    expect(Math.hypot(who.a - from.a, who.b - from.b)).toBeLessThan(0.3);
+    run(12, 12, hero);
+    expect(Math.hypot(who.a - from.a, who.b - from.b)).toBeGreaterThan(0.5);
+  });
+});

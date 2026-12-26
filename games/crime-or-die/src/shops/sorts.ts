@@ -239,6 +239,7 @@ export const WORDS: ReadonlySet<string> = new Set(known.values());
 /** Null for one nobody gave a word. A test sees to it that there is none. */
 export function sortOf({ kind, mall }: Pick<Unit, "kind" | "mall">): string | null {
   if (mall?.bank) return "Bank";
+  if (mall?.civic) return "Police station";
   if (mall?.hotel) return HOTELS[mall.hotel.site.style];
   return mall ? "Shopping mall" : (known.get(kind.id) ?? null);
 }

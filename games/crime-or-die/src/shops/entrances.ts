@@ -11,7 +11,7 @@ import { around } from "./sides";
 import { onMapOf, unitsOf } from "./units";
 
 export interface Entrance {
-  what: "shop" | "mall" | "hotel" | "bank" | "garage";
+  what: "shop" | "mall" | "hotel" | "bank" | "police" | "garage";
   /** Its middle, and the way out of the building. */
   x: number;
   y: number;
