@@ -245,6 +245,9 @@ About [the army](army.md). Built like this so that it can be played.
 - 232 GAME: Is there [music in clubs and shops](sound.md#music-in-clubs-and-shops-question-232)? **Proposed:** yes, the tunes of the
   radio: loud in a club, half in a bar, and hardly in a shop. Your own radio goes first. Why: a club without music feels broken, and
   this costs no download.
+- 233 GAME: How do you [play in an arcade](arcade.md) (L6)? **Proposed:** a claw machine for $5 where aiming well wins, and a coin
+  pusher that gives back 88%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
+  tickets to save up would be one more kind of money, and one more thing to remember in a save.
 
 ## Watch in the playtest
 

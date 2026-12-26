@@ -1,6 +1,6 @@
 /**
- * Where somebody can sit down to play: the stools before the machines of a casino, exactly where `draw/gamethings.ts` draws
- * them. Pure.
+ * Where somebody can sit down to play: the stools before the machines of a casino or an arcade, exactly where
+ * `draw/gamethings.ts` draws them. Pure.
  */
 import type { ThingName } from "../shops/kinds";
 import type { Placed, Room, Stand } from "../shops/layout";
@@ -77,6 +77,14 @@ const GAMES: Partial<Record<ThingName, Kind>> = {
       ...[-1.35, 1.35].map((along): Stool => [along, 0, -Math.sign(along), 0]),
     ],
   },
+  // In an arcade everybody stands.
+  claw: { game: "claw", label: "Claw machine", stands: true, stools: row([0], -0.76) },
+  claws: { game: "claw", label: "Claw machine", stands: true, stools: row([-0.5, 0.5], -0.76) },
+  evidence: { game: "claw", label: "Evidence locker", stands: true, stools: row([0], -0.76) },
+  giantclaw: { game: "claw", label: "Giant claw", stands: true, stools: row([0], -1.52) },
+  pusher: { game: "pusher", label: "Coin pusher", stands: true, stools: row([0], -0.72) },
+  roundpusher: { game: "pusher", label: "Coin pusher", stands: true, stools: round(6, 1.28) },
+  pennycarousel: { game: "pusher", label: "Coin pusher", stands: true, stools: round(12, 2.18) },
 };
 const TURNS = [
   [1, 0],

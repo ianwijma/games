@@ -1,0 +1,97 @@
+/* The machines of an arcade. What is around them is the panel of a casino: see `casino.css`. */
+.cod-claw,
+.cod-pusher {
+  display: grid;
+  gap: 8px;
+}
+/* The name of what fell out fits on one line, so nothing jumps. */
+:is(.cod-claw, .cod-pusher) .cod-casino-says[data-won] {
+  font-size: 17px;
+}
+.cod-clawbox,
+.cod-tray {
+  display: block;
+  width: 100%;
+  max-height: 38vh;
+  margin: 0 auto;
+}
+.cod-finger {
+  fill: none;
+  stroke: #f3ecf7;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* Open they reach further out. */
+  translate: 0 calc(var(--open, 1) * -2px + 3px);
+}
+.cod-tray {
+  border-radius: 8px;
+  background: #0c0713;
+}
+/* From one piece of news to the next one. */
+.cod-lies {
+  transition: transform 0.12s linear;
+}
+@keyframes cod-falls {
+  to {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+.cod-falls {
+  animation: cod-falls var(--lasts) ease-in both;
+}
+.cod-casino .cod-lanes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+.cod-designer .cod-play .cod-casino .cod-lanes button {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0;
+  border-color: #ffe6a8;
+  color: #2a1c04;
+  background: #f0b13c;
+  touch-action: manipulation;
+}
+.cod-designer .cod-play .cod-casino .cod-lanes button:disabled {
+  border-color: var(--edge);
+  color: #c4b8d4;
+  background: #352a4a;
+}
+.cod-lanes svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cod-designer .cod-play .cod-casino .cod-lanes kbd {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-size: 14px;
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  .cod-claw,
+  .cod-pusher {
+    gap: 5px;
+  }
+  .cod-clawbox,
+  .cod-tray {
+    max-height: 46vh;
+  }
+  .cod-designer .cod-play .cod-casino .cod-lanes button {
+    min-height: 44px;
+  }
+}

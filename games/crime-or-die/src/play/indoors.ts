@@ -3,7 +3,7 @@
  * and the rooms of a hotel. Also the food carts outside. How they walk is in `world.ts`. No screen.
  */
 import type { Watched } from "../casino/eyes";
-import { levelOf } from "../casino/house";
+import { levelAt } from "../casino/house";
 import { besideStool, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
@@ -721,7 +721,7 @@ export abstract class Indoors {
     if (!inside || hero.down > 0) return null;
     if (this.seat || this.inBed || this.hoist || this.lifting) return null;
     const p = inside.toRoom(hero.x, hero.y);
-    if (levelOf(inside.shopAt(p)) === null) return null;
+    if (levelAt(inside.shopAt(p)) === null) return null;
     let [best, least] = [null as { place: Place; stool: number } | null, STOOL];
     for (const place of placesOf(inside.room)) {
       const { thing } = place;
