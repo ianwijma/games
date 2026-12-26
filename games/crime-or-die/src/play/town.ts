@@ -1410,9 +1410,11 @@ export class Town {
 
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {
+    const { damage } = car;
     if (isBoat(car)) {
       car.idle = 0;
       this.sails(car, wish);
+      if (this.police.has(car)) car.damage = damage + (car.damage - damage) * 0.25;
       return;
     }
     const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);
@@ -1430,7 +1432,6 @@ export class Town {
       this.land(car, from.x, from.y);
     }
     // They know how to drive: what they run into themselves costs them less.
-    const { damage } = car;
     this.crash(car);
     car.damage = damage + (car.damage - damage) * 0.25;
   }
@@ -2510,6 +2511,15 @@ export class Town {
       this.berths.set(k.key, at);
     }
     return at;
+  }
+  /** The closest place at a pier with water under it, where somebody can step into a boat. */
+  mooringNear(x: number, y: number): Kerb | undefined {
+    const { moored, taken } = this.stands;
+    const far = (k: Kerb) => Math.hypot(k.x - x, k.y - y);
+    return moored
+      .filter((k) => !taken.has(k.key))
+      .sort((p, q) => far(p) - far(q))
+      .find((k) => this.ground.wet(k.x, k.y) && this.berth(k) !== null);
   }
   /** The closest boats at a pier that somebody can step into, and from where. What is easy to miss comes later. */
   boatsNear(x: number, y: number, most: number): (Spot & { label: string; key: string })[] {

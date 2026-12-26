@@ -396,7 +396,8 @@ export function Play({
           : null;
       // In a station their own page knows who holds on to them.
       const grip = Math.max(law.grip, grab);
-      return { ...law, grip, drives: own !== null, lost, arrested, edge, news };
+      const by = own ? (isBoat(own) ? "sails" : "drives") : hero.swims ? "swims" : "walks";
+      return { ...law, grip, by, lost, arrested, edge, news };
     };
     const timer = setInterval(() => {
       const { rides, swims } = world.hero;
