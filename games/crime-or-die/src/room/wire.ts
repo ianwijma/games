@@ -23,6 +23,7 @@ import type { Mouth, Strip } from "../play/blocks";
 import type { Flying } from "../play/chopper";
 import type { Gain } from "../play/combo";
 import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
+import type { Hit, HitList, What } from "../play/hitlist";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import type { Pool } from "../play/shells";
@@ -1174,6 +1175,10 @@ export type TownEvent =
   | { k: "jobs"; jobs: JobBoard }
   | { k: "garage"; garage: Garage }
   | { k: "wanted"; wanted: Wanted }
+  /** The jobs of today of one player, whole, whenever anything about them changes. */
+  | { k: "hits"; id: string; list: HitList }
+  /** What just became of one of them. `hit`: as it was before that. */
+  | { k: "hit"; to: string; hit: Hit; what: What }
   /** Somebody sold a car that was wanted today, for so much. */
   | { k: "wish"; by: string; name: string; much: number }
   /** Somebody begins to hold up a shop, or the one with this number on a floor of a mall. */

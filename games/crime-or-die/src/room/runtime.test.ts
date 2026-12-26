@@ -6,6 +6,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, fromQuery, hashText, makeCity } from "../map/index";
 import { shopId } from "../play/company";
 import { STOCK } from "../play/garage";
+import { aimed, type Hit, type HitKind } from "../play/hitlist";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
 import { noOwn, UPS } from "../play/upgrades";
 import { AROUND, whichOf } from "../play/wanted";
@@ -39,8 +40,9 @@ function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("missing");
   return v;
 }
-/** The loose cars, without those that are hidden because somebody wants them. */
-const looseIn = (live: LiveCity) => live.town.loose.filter((c) => whichOf(c.from) < 0);
+/** The loose cars, without those that are parked somewhere because somebody wants them, or wants them gone. */
+const looseIn = (live: LiveCity) =>
+  live.town.loose.filter((c) => whichOf(c.from) < 0 && aimed(c.from) < 0);
 /** The game, the city its worker made last, and the head as that worker has it. */
 function tracked() {
   const made: LiveCity[] = [];
@@ -521,6 +523,125 @@ describe("the days and the quota", () => {
     const { x, y } = must(list(1).cars[1]);
     expect(Math.hypot(now.x - x, now.y - y)).toBeLessThan(AROUND);
     expect([x, y]).not.toEqual([must(second).x, must(second).y]);
+  });
+
+  test("everybody has three jobs of their own a day, and what becomes of them they hear at once", async () => {
+    const { t, city, head } = await begun(2);
+    const live = city();
+    const [ann, bo] = [idOf(t, 0), idOf(t, 1)];
+    const list = (id: string, i = 1) => must(must(t.game(i)).game.hits[id]).hits;
+    for (const id of [ann, bo]) {
+      expect(list(id, 0)).toEqual(list(id, 1));
+      expect(list(id).length).toBe(3);
+      expect(new Set(list(id).map((h) => h.kind)).size).toBe(3);
+      // Nobody has a gun yet.
+      expect(list(id).map((h) => h.kind)).not.toContain("store");
+    }
+    const keys = [...list(ann), ...list(bo)].flatMap((h) => h.key ?? []);
+    expect(new Set(keys).size).toBe(keys.length);
+    // On the island where they begin the day, apart from the last one now and then.
+    const isle = (x: number, y: number) => live.flow.finder.areaAt(x, y, true)?.island;
+    for (const { kind, x, y } of [ann, bo].flatMap((id) => list(id).slice(0, 2))) {
+      if (kind !== "escape") expect(isle(x, y)).toBe(isle(live.home.x, live.home.y));
+    }
+
+    // One of each kind for Bo, as the owner's device would make them.
+    const v = must(live.guests.get(bo));
+    let seed = 7;
+    const dice = () => {
+      seed = (seed * 16_807) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    };
+    const made = (kind: HitKind) => {
+      const known = Object.values(head().hits).flatMap((l) => [...l.hits]);
+      return must(live.aims.again({ kind } as Hit, v, known, dice));
+    };
+    const h = must(t.sessions[1]).attach() as Handle;
+    const news = () =>
+      h.frame().events.flatMap(({ event: e }) => (e.k === "hit" && e.to === bo ? [e.what] : []));
+    const gets = async (hit: Hit) => {
+      head().hits[bo] = { nr: 1, hits: [hit] };
+      await t.advance(200);
+      news();
+    };
+    const now = () => must(list(bo)[0]);
+
+    // A parcel: he stops there, and brings it to the other door.
+    const parcel = made("parcel");
+    const [tx, ty] = must(parcel.to);
+    expect(Math.hypot(tx - parcel.x, ty - parcel.y)).toBeGreaterThan(400);
+    expect(must(parcel.seconds)).toBeGreaterThan(60);
+    await gets(parcel);
+    const before = v.money;
+    t.setControls(1, says(pose(parcel.x, parcel.y)));
+    await t.advance(400);
+    expect(now()).toMatchObject({ kind: "parcel", state: "on" });
+    expect(now().until - live.time).toBeGreaterThan(must(parcel.seconds) - 2);
+    t.setControls(1, says(pose(tx, ty)));
+    await t.advance(400);
+    expect(news()).toEqual(["on", "done"]);
+    expect(now().state).toBe("done");
+    expect(v.money - before).toBe(parcel.pays);
+    expect(v.tally).toMatchObject({ hits: 1 });
+    // Nobody else did anything.
+    expect(list(ann).map((o) => o.state)).toEqual(["open", "open", "open"]);
+
+    // A car: Ann takes it to another street, and it is still his. Then he wrecks it.
+    const wreck = made("wreck");
+    await gets(wreck);
+    const car = must(live.town.known.get(must(wreck.key)));
+    expect(car.vehicle.name).toBe(wreck.name);
+    expect(Math.hypot(car.x - wreck.x, car.y - wreck.y)).toBeLessThan(1);
+    Object.assign(car, { x: car.x + 40 });
+    await t.advance(300);
+    expect(now().x).toBe(Math.round(car.x));
+    Object.assign(car, { damage: 100, by: v });
+    await t.advance(300);
+    expect(news()).toEqual(["done"]);
+    expect(v.tally.hits).toBe(2);
+
+    // Ann wrecks the next one, so there is another one for him (row 135).
+    const other = made("wreck");
+    await gets(other);
+    const second = must(live.town.known.get(must(other.key)));
+    Object.assign(second, { damage: 100, by: live.guests.get(ann) });
+    await t.advance(300);
+    expect(news()).toEqual(["gone"]);
+    expect(now()).toMatchObject({ kind: "wreck", state: "open" });
+    expect(now().key).not.toBe(other.key);
+    expect(v.tally.hits).toBe(2);
+
+    // A shop: he has to empty most of the till himself.
+    const store = made("store");
+    expect(store.name).toBeTruthy();
+    await gets(store);
+    live.robbed.push({ by: v, key: must(store.key), most: true });
+    await t.advance(300);
+    expect(news()).toEqual(["done"]);
+    const shut = made("store");
+    await gets(shut);
+    live.town.stands.take(`shut:${shut.key}`, shut.x, shut.y);
+    await t.advance(300);
+    expect(news()).toEqual(["gone"]);
+    expect(now().key).not.toBe(shut.key);
+
+    // Over the water: by boat, and nothing else.
+    const boat = made("boat");
+    expect(boat.kind).toBe("boat");
+    const [px, py] = must(boat.to);
+    await gets(boat);
+    t.setControls(1, says(pose(boat.x, boat.y)));
+    await t.advance(400);
+    expect(now()).toMatchObject({ kind: "boat", state: "on" });
+    t.setControls(1, says(pose(px, py)));
+    await t.advance(400);
+    expect(now().state).toBe("on");
+    // The police bring him to a station: what he had with him lies at the pier again.
+    v.jailed();
+    await t.advance(300);
+    expect(news()).toEqual(["on", "lost"]);
+    expect(now()).toEqual(boat);
+    h.detach();
   });
 
   test("a car somebody wants and a car of the team stay where they are, however far away everybody is", async () => {
