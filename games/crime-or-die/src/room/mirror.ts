@@ -828,6 +828,7 @@ export class Mirror extends Town {
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k === "inside") this.within(e, myself);
     if (e.k === "holdup" && e.by !== myself) this.me?.seesHoldup(e.shop, e.stall);
+    if (e.k === "gain" && e.to === myself) this.me?.gains(e, e.x, e.y);
     if (e.k === "ram" && e.to === myself) this.felt(e);
     if (e.k === "shot") this.me?.glimpse(e, e.arm);
     if (e.k === "boom" && this.me?.shop === e.shop) {
@@ -1503,6 +1504,13 @@ export class Mirror extends Town {
   /** The money itself comes from the owner's device. Here it only flies up. */
   override earn(_who: Guest | null, much: number, x: number, y: number) {
     this.flash("money", x, y, much);
+  }
+  /** How much it is the owner's device says: only there is a combo. See `gain` in `wire.ts`. */
+  override harms(_who: Guest | null, _hits: unknown, x: number, y: number) {
+    this.flash("money", x, y);
+  }
+  override jumped(_by: Guest, seconds: number) {
+    this.send(["jump", Math.min(100, Math.round(seconds * 10))]);
   }
 
   /** One step for what moves by itself here. All the rest is placed once for every picture. */

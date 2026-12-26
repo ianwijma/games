@@ -64,7 +64,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Wanted cars](day.md#wanted-cars) (rows 74, 135, 143 and 410): three to five models a day that pay well once, and an app that says about where.               |
 | Built                      | [Fire in a whole building](driving-in.md#fire) (row 411, feedback 221 to 224): over the floor, through walls and up the stairs, until the brigade is there.   |
 | Built                      | [Store hold-ups](day.md#store-hold-ups) (rows 20, 63, 126 and 135): a gun, a till, and a shop that is closed for the rest of the day.                         |
-| Next                       | The hit list and combos (row 410).                                                                                                                            |
+| Built                      | [Combos](day.md#what-damage-pays) (rows 41, 80, 81, 123 and 135): different things right after each other pay more, and jumps pay too.                        |
+| Next                       | The hit list (row 410): three jobs a day for everybody.                                                                                                       |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

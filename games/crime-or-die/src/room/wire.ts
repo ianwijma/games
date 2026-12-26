@@ -21,6 +21,7 @@ import {
 import { type Gear, NONE } from "../play/arms";
 import type { Mouth, Strip } from "../play/blocks";
 import type { Flying } from "../play/chopper";
+import type { Gain } from "../play/combo";
 import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
@@ -231,6 +232,8 @@ export type Report =
   | ["holdup", shop: number, stall: number]
   /** They let go of the till. Of a hundred: how much of it is in their bag. */
   | ["till", part: number]
+  /** Their car landed, after so many tenths of a second in the air. */
+  | ["jump", tenths: number]
   | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
@@ -426,6 +429,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   gate: [(v) => num(v, 0xffffffff)],
   holdup: [(v) => num(v, 0xffffffff), (v) => num(v, 500) && Number.isInteger(v) && Number(v) >= -1],
   till: [part],
+  jump: [part],
   bet: [byte, money],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };
@@ -1176,6 +1180,8 @@ export type TownEvent =
   | { k: "holdup"; by: string; shop: number; stall: number }
   /** And has so much out of its till. `name`: of that shop. */
   | { k: "till"; by: string; name: string; much: number }
+  /** What damage just brought somebody, there, and how their combo stands. */
+  | ({ k: "gain"; to: string; x: number; y: number } & Gain)
   | ({ k: "mood" } & Mood)
   | ({ k: "city" } & Whereabouts);
 /** Which city it is, as every device has to know it. With Random it is another one after a night. */

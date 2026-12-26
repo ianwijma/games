@@ -75,6 +75,7 @@ import type { Mouth, Strip } from "./blocks";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, WALL } from "./chops";
+import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
 import { type Company, isHall, shopId } from "./company";
 import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
@@ -237,6 +238,8 @@ export interface Guest {
   bumped(hard: number): void;
   /** Money for them. `found`: it is what somebody else lost. */
   earned(much: number, found?: boolean): void;
+  /** What damage just brought them, there: to show it. */
+  gains?(gain: Gain, x: number, y: number): void;
   /** What they have on them, for who runs a casino. And they pay so much of it. */
   readonly cash?: number;
   spends?(much: number): void;
@@ -329,6 +332,10 @@ export const STARS = 4.5;
 const WEAK = 8;
 /** Dollars for what somebody breaks on the street (feedback 209). What a building pays is in `shops/pieces.ts`. */
 const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40 } as const;
+/** And for somebody who is knocked over (row 14). */
+const PERSON = 25;
+/** Which sort of piece of a building this is, by its name. */
+const sortOf = (key: string): string => key.slice(0, key.indexOf(":"));
 /** Metres from an explosion that things in a shop break. Of its walls less. */
 const WRECKS = 3.9;
 /** The same for one of this size in there. */
@@ -606,9 +613,25 @@ export class Town {
   garage: { places: Garage; day: boolean } | null = null;
   /** Somebody wants something with a place in there. For who keeps count for all of them. */
   deals(_place: number, _deal: Deal) {}
-  /** Money for what somebody broke, or for who they hurt. */
-  harms(by: Guest | null, much: number, x: number, y: number) {
-    this.earn(by, raised(much, this.steps?.damage ?? 0), x, y);
+  /** What damage pays by now: see `combo.ts`. */
+  readonly combos = new Combos<Guest>();
+  /** Money for what somebody broke, or for who they hurt. All of it at once is one amount. */
+  harms(by: Guest | null, hits: Hit | readonly Hit[], x: number, y: number) {
+    const who = by ?? (this.guests.length === 1 ? (this.guests[0] ?? null) : null);
+    if (!who || who.police || who.helpless) return;
+    const area = this.flow.finder.areaAt(x, y);
+    const all = "what" in hits ? [hits] : hits;
+    const name = area ? `${area.island} ${area.name}` : "";
+    const gain = this.combos.pays(who, all, this.now, who.law?.heat ?? 0, name);
+    const much = raised(gain.much, this.steps?.damage ?? 0);
+    if (much <= 0) return;
+    this.earn(who, much, x, y);
+    who.gains?.({ ...gain, much }, x, y);
+  }
+  /** Their car was in the air for so many seconds, and has all its wheels on the ground again. */
+  jumped(by: Guest, seconds: number) {
+    const hit = jumpOf(seconds);
+    if (hit) this.harms(by, hit, by.hero.x, by.hero.y);
   }
 
   // --- A job for the whole group: see `jobs.ts` ---
@@ -1583,7 +1606,7 @@ export class Town {
       this.splash(w.x, w.y, vx, vy, w.low);
       this.wrongs(by, w);
     }
-    if (counts) this.harms(by, 25, w.x, w.y);
+    if (counts) this.harms(by, { what: "person", much: PERSON }, w.x, w.y);
     return counts;
   }
   /** Somebody hurt this one, and the police may see that or hear of it. */
@@ -1792,7 +1815,7 @@ export class Town {
     [own.bruises, own.floored] = [0, now];
     if (now - own.paid > PAYS_AGAIN) {
       own.paid = now;
-      this.harms(by, 25, by.hero.x, by.hero.y);
+      this.harms(by, { what: "person", much: PERSON }, by.hero.x, by.hero.y);
     }
     return { down: true, again };
   }
@@ -1882,14 +1905,15 @@ export class Town {
   /** Something small breaks and flies on with what hit it. A street lamp falls over. */
   smash(k: Kerb, vx: number, vy: number, by: Guest | null = null) {
     const { x, y, h } = k;
-    if (!this.stands.taken.has(k.key)) this.rubble(by, k.pole ? SMASHED.pole : SMASHED.small, x, y);
+    const what = k.pole ? "pole" : "small";
+    if (!this.stands.taken.has(k.key)) this.rubble(by, what, SMASHED[what], x, y);
     this.stands.take(k.key, x, y);
     if (k.pole) this.show({ kind: "topple", x, y, h, vx, vy });
     else this.show({ kind: "shatter", x, y, h, vx, vy, made: k.made ?? "metal" });
   }
   /** Somebody drives through a food cart. */
   trample({ key, x, y }: Cart, vx: number, vy: number, by: Guest | null = null) {
-    if (!this.flow.carts.smashed.has(key)) this.rubble(by, SMASHED.cart, x, y);
+    if (!this.flow.carts.smashed.has(key)) this.rubble(by, "cart", SMASHED.cart, x, y);
     this.stands.smashCart(key, x, y);
     for (const made of ["wood", "metal", "bags"]) {
       this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
@@ -2146,7 +2170,8 @@ export class Town {
     by: Guest | null = null,
   ) {
     if (!this.stands.taken.has(key)) {
-      this.rubble(by, paysFor(key) || SMASHED.fence, x, y);
+      const own = paysFor(key);
+      this.rubble(by, own > 0 ? sortOf(key) : "fence", own || SMASHED.fence, x, y);
       // A slot machine has coins in it, and an alarm on it.
       const coins = by ? this.casinos.broken(key, by) : 0;
       if (by && coins > 0) {
@@ -2158,18 +2183,23 @@ export class Town {
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
   }
   /** What everybody broke in the last moment, and is not paid for yet: a whole shop at once is one amount. */
-  private readonly broke = new Map<Guest, { much: number; x: number; y: number; since: number }>();
-  /** Breaking things is what pays here (feedback 209). */
-  protected rubble(by: Guest | null, much: number, x: number, y: number) {
+  private readonly broke = new Map<
+    Guest,
+    { hits: Map<string, number>; x: number; y: number; since: number }
+  >();
+  /** Breaking things is what pays here (feedback 209). `what`: which sort of thing it was. */
+  protected rubble(by: Guest | null, what: string, much: number, x: number, y: number) {
     if (!by || much <= 0) return;
-    const { since = this.now, much: before = 0 } = this.broke.get(by) ?? {};
-    this.broke.set(by, { much: before + much, x, y, since });
+    const { since = this.now, hits = new Map<string, number>() } = this.broke.get(by) ?? {};
+    hits.set(what, (hits.get(what) ?? 0) + much);
+    this.broke.set(by, { hits, x, y, since });
   }
   private paysOut() {
-    for (const [who, { much, x, y, since }] of this.broke) {
+    for (const [who, { hits, x, y, since }] of this.broke) {
       if (this.now - since < 0.6) continue;
       this.broke.delete(who);
-      if (this.guests.includes(who)) this.harms(who, much, x, y);
+      const all = [...hits].map(([what, much]): Hit => ({ what, much }));
+      if (this.guests.includes(who)) this.harms(who, all, x, y);
     }
   }
   /**
@@ -2211,7 +2241,7 @@ export class Town {
         if (shown++ < 10) this.tearDown(p.key, px, py, vx, vy, p.kind.name, by);
         else {
           stands.take(p.key, px, py);
-          this.rubble(by, paysFor(p.key), px, py);
+          this.rubble(by, sortOf(p.key), paysFor(p.key), px, py);
         }
       }
     }
@@ -2271,7 +2301,7 @@ export class Town {
     const before = b.damage;
     b.damage = Math.min(100, b.damage + harm(hard, b.mass, a.mass) * tough);
     if (driver && b.damage - before > 4) {
-      this.harms(driver, (b.damage - before) * 3, b.x, b.y);
+      this.harms(driver, { what: "dent", much: (b.damage - before) * 3 }, b.x, b.y);
     }
     if (driver) this.drivers.upset(b, driver, hard, false);
   }
@@ -2597,7 +2627,8 @@ export class Town {
     this.wrecks(x, y, h, 0, Math.min(WRECKS, pushes * 0.5), by);
     this.flow.people.alarm(x, y, pushes * 2.4);
     this.police.crime(by, "blast", x, y);
-    if (pays > 0) this.harms(by, pays, x, y);
+    const what = car ? wreckOf(car.vehicle.name) : "blast";
+    if (pays > 0) this.harms(by, { what, much: pays }, x, y);
   }
 }
 

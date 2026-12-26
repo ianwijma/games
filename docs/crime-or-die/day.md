@@ -54,7 +54,7 @@ All of it is in `room/run.ts`, without a screen and with tests.
   [At night](safehouses.md#at-night) (rows 396 and 397).
 - **The report** is at mission control there: what is in the bank against the quota, over the day as a line, what
   everybody earned, and who did best and worst. Cash counts for who earned it, not for who brought it to the bank (row 135).
-- **Not in it yet:** heat over time and the longest jump. No made-up numbers (row 278). How often somebody was arrested is.
+- **Not in it yet:** heat over time. No made-up numbers (row 278).
 - **Everybody on NEXT DAY**, and the next day begins. After a minute the owner can go on without the others (row 84).
 - **The next morning** everybody stands at the safehouse they picked, healthy, on foot and with $0. Armour, weapons,
   bullets and clothes stay.
@@ -193,6 +193,31 @@ your bag fills for as long as you hold it.
 - **How it works:** `play/holdups.ts`. The page counts the seconds and shows what is in the bag. The owner's device checks that
   they stand there with a gun, that it is open, and that nobody was faster than they can be, and pays. A closed shop is one more
   name in the list of what is gone, `shut:<shop>`, so everybody knows it, it is in a save, and it is over the next morning.
+
+### What damage pays
+
+Everything you break and everybody you knock over pays something (rows 18, 41, 80, 81, 123 and 135). The amount floats up from
+where it happened. What it comes to depends on five things:
+
+| What             | For whom | How it works                                                                                          |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| Combo            | You      | Something else within 4 seconds makes it a quarter more, up to ×3. The same thing only keeps it alive |
+| Boring           | You      | The same thing again pays 15% less every time, down to a quarter. After a minute it is as new         |
+| Heat             | You      | Every light adds 20%, so at heat 5 everything pays twice                                              |
+| A tired district | The team | After $2,500 in one part of town it pays a quarter less there. It gets over $150 of that a minute     |
+| The same car     | The team | A wreck of the same model again pays 20% less, down to a third. One is forgotten every four minutes   |
+
+- **The badge on your cash** says how much a combo is. It runs empty until the next hit.
+- **Different things** are: somebody on foot, a dent in a car, a wreck, a small thing on the street, a lamp post, a fence, a food
+  cart, a window, a wall, furniture, a front, an explosion and a jump.
+- **What breaks at once** is one amount, with one step of the combo for every sort of thing. So a rocket into a shop can be at
+  ×1.75 already: the front, a window, a wall and what stands there.
+- **A wreck** adds a step to a combo, but does not pay more because of it. Otherwise two wrecks beat a stolen car (row 143).
+- **A jump** pays $20 for every half second without a wheel on the ground, from half a second on, and is a step of the combo.
+- **Grey amounts** are of things you did too often.
+- **The report of the day** has the best combo and the longest jump.
+- **How it works:** the rules are in `play/combo.ts`, and only the owner's device counts. A page hears what every hit came to
+  (`gain` in `room/wire.ts`), and `room/gains.tsx` lets it float.
 
 ## How it fits in
 

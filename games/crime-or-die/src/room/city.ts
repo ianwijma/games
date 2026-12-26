@@ -35,6 +35,7 @@ import {
   threatOf,
 } from "../play/arms";
 import type { Sits } from "../play/casinos";
+import type { Gain } from "../play/combo";
 import { isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, type Owned, placeOf } from "../play/garage";
@@ -288,6 +289,14 @@ class Visitor implements Guest {
     this.money += much;
     // Whoever earned it first has the honour (row 135).
     if (!found) this.tally.earned += Math.round(much);
+  }
+  /** When their car landed last, on the clock of the ticks. */
+  leapt = Number.NEGATIVE_INFINITY;
+  gains(gain: Gain, x: number, y: number) {
+    const { much, times, left, bored } = gain;
+    if (times > 1) this.tally.combo = Math.max(this.tally.combo, Math.round(times * 100));
+    const own = { much, times, left: cm(left), bored, x: cm(x), y: cm(y) };
+    this.town.events.push({ k: "gain", to: this.id, ...own });
   }
   /** Two can walk over it at once, so the town says who has it. What it does is for their own device. */
   takes({ what }: Drop): boolean {
@@ -940,6 +949,16 @@ export class LiveCity {
         town.events.push({ k: "till", by: v.id, name, much: got.much });
         return;
       }
+      case "jump": {
+        const seconds = r[1] / 10;
+        const now = this.ticks * TICK;
+        // Nobody flies while they stand on the ground: two jumps can never overlap.
+        if (!hero.car || town.driverOf(hero.car) !== v || now - v.leapt < seconds * 0.8) return;
+        v.leapt = now;
+        v.tally.jump = Math.max(v.tally.jump, Math.round(r[1]));
+        town.jumped(v, seconds);
+        return;
+      }
       case "in": {
         const car = this.find(v, r[1]);
         // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
@@ -1003,7 +1022,8 @@ export class LiveCity {
         target.damage = Math.min(100, before + harm(hard, target.mass, car.mass));
         target.by = v;
         if (target.damage - before > 4) {
-          town.harms(v, (target.damage - before) * 3, target.x, target.y);
+          const hit = { what: "dent", much: (target.damage - before) * 3 };
+          town.harms(v, hit, target.x, target.y);
         }
         // Only their own page moves what somebody drives, so that has to hear what it did to them.
         town.events.push({ k: "ram", to: driver.id, car: car.id, dvx, dvy, dspin, hard });

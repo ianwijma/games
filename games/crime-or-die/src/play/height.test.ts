@@ -152,6 +152,8 @@ describe("above and below the street", () => {
     Object.assign(own, { vx: dx * 24, vy: dy * 24 });
     world.hero.car = own;
     Object.assign(world.hero, { x: own.x, y: own.y });
+    const jumped = vi.spyOn(world.town, "jumped");
+    const { score } = world;
     let [highest, air] = [0, 0];
     run(5, { gas: 0.4 }, () => {
       highest = Math.max(highest, own.h);
@@ -163,6 +165,12 @@ describe("above and below the street", () => {
     expect(own.damage).toBeLessThan(60);
     expect(speedOf(own)).toBeGreaterThan(2);
     expect((own.x - p.x) * dx + (own.y - p.y) * dy).toBeGreaterThan(18);
+    // A jump pays, once (row 81). It counts for as long as no wheel touches anything.
+    expect(jumped).toHaveBeenCalledTimes(1);
+    const seconds = jumped.mock.calls[0]?.[1] ?? 0;
+    expect(seconds).toBeGreaterThan(air * 0.8);
+    expect(seconds).toBeLessThan(air * 1.6);
+    expect(world.score - score).toBeGreaterThanOrEqual(20);
   });
 
   test("ramp trucks drive around in the traffic", () => {
