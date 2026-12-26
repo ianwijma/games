@@ -17,7 +17,7 @@ import { STEP, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import { isBoat } from "../drive/vehicles";
 import { type Action, actionsOf, wanted } from "../play/actions";
-import { armOf, type Gear } from "../play/arms";
+import { armOf } from "../play/arms";
 import type { Because } from "../play/indoors";
 import { AIR, ALL_OUT, noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
@@ -32,6 +32,7 @@ import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
 import { GoodsList, type Offered, offered } from "./goods";
+import { type Weapons, WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
@@ -42,7 +43,7 @@ import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
 import { Down, Eyes, HealthBar, Hurt, InBed, type Vitals, vitalsOf } from "./vitals";
-import { Ammo, WeaponWheel, type WheelKey } from "./wheel";
+import { Ammo } from "./wheel";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: Record<string, string | undefined> };
@@ -134,8 +135,7 @@ interface Seen {
   station: boolean;
   vitals: Vitals;
   /** What is in their hands, everything they have, and whether there is anything to hit here. */
-  armed: number;
-  gear: Gear;
+  weapons: Weapons;
   idle: boolean;
   /** They sit in a car and can shoot out of it. */
   leans: boolean;
@@ -153,7 +153,8 @@ const FOUND: Record<Find, string> = {
   ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
   ...{ grenade: "Grenades", launcher: "Grenade launcher" },
-  ...{ minigun: "Minigun", fireworks: "Fireworks" },
+  ...{ minigun: "Minigun", fireworks: "Fireworks", revolver: "Revolver" },
+  ...{ rifle: "Assault rifle", sniper: "Sniper rifle" },
 };
 
 /** What it says when a door stays shut for them. */
@@ -401,8 +402,7 @@ export function Play({
         ride: rideOf(world, view),
         station: world.travels?.now?.kind === "station",
         vitals: vitalsOf(world),
-        armed: world.fight.armed,
-        gear: world.fight.gear,
+        weapons: weaponsOf(world.fight),
         idle: !world.fight.ready,
         leans: car !== null && world.fight.ready,
         left: world.fight.left,
@@ -445,10 +445,10 @@ export function Play({
       } else if (e.code === "KeyB" && !e.repeat) {
         world.wear();
       } else if (number && !e.repeat) {
-        // At a till they buy, anywhere else they take something in their hands. The 0 is the tenth: see `keyOf`.
+        // At a till they buy, anywhere else they pick a group of weapons. The 0 is the tenth: see `keyOf`.
         const place = (Number(number) + 9) % 10;
         if (world.offer()) world.buy(place);
-        else world.fight.take(place);
+        else world.fight.swap(place);
       } else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
       else if (e.key === "-") view.zoomBy(1 / 0.85);
       else if (OPENS[e.code] || (e.code === "Escape" && !onStop)) {
@@ -478,6 +478,8 @@ export function Play({
       e.preventDefault();
       // A mouse counts in lines in some browsers, a touchpad always in pixels.
       const pixels = e.deltaMode === 1 ? e.deltaY * 24 : e.deltaY;
+      // While the weapons are open it is for those.
+      if (arms.current?.turn(pixels)) return;
       view.zoomBy(Math.exp(Math.max(-120, Math.min(120, pixels)) * (e.ctrlKey ? 0.008 : 0.0016)));
     };
     window.addEventListener("wheel", wheel, { passive: false });
@@ -609,13 +611,7 @@ export function Play({
   /** The big button has another job than hitting. */
   const other =
     fingers && !seen?.along && awake && (!walks || holds !== null || seen.fence !== null);
-  /** For both wheels. */
-  const own = {
-    armed: seen?.armed ?? 0,
-    gear: seen?.gear ?? [],
-    only: inCar ? ("guns" as const) : vitals?.gown ? ("fists" as const) : null,
-    take: (n: number) => world?.fight.take(n),
-  };
+  const swap = (group: number) => world?.fight.swap(group);
   /** Does what they want most, as it is at this moment. */
   const most = () => {
     const a = world && wanted(actionsOf(world));
@@ -822,18 +818,26 @@ export function Play({
           {seen && awake && !seen.law.cuffs && (
             <div className="cod-play-hands">
               {armed && (!fingers || seen.left !== null) && (
-                <Ammo armed={seen.armed} left={seen.left} clicks={seen.clicks} />
+                <Ammo armed={seen.weapons.armed} left={seen.left} clicks={seen.clicks} />
               )}
               {fingers ? (
-                <ActionWheel {...own} actions={seen.actions} tap={most} />
+                <ActionWheel
+                  {...{ swap, weapons: seen.weapons }}
+                  actions={seen.actions}
+                  tap={most}
+                />
               ) : (
-                <WeaponWheel {...own} handle={arms} />
+                <WeaponWheel
+                  {...{ swap, weapons: seen.weapons }}
+                  take={(n) => world?.fight.take(n)}
+                  handle={arms}
+                />
               )}
             </div>
           )}
           {fingers && armed && !holds && !seen.fence && (
             <HitButton
-              arm={armOf(seen.armed)}
+              arm={armOf(seen.weapons.armed)}
               idle={seen.idle}
               thumb={thumb}
               small={leans && !seen.along}

@@ -140,6 +140,16 @@ About [the seatbelt and the helmet](weapons.md#health-as-built). Built like this
 - 192 GAME: When does a helmet fall off, and how much does it help? **Proposed:** a fall costs 40% of what it does without, and one in
   three times it is gone after that. Why: you said by chance now and then, and right after a fall you see why.
 
+About [the three new guns](weapons.md#three-more-guns-as-built). Built like this so that they can be played.
+
+- 193 GAME: What do they cost, and who sells them? **Proposed:** a revolver $700, an assault rifle $2,200 and a sniper rifle $3,000, all
+  in the gun shop. The two rifles also in the safehouse. Why: between the SMG and the rocket launcher, and in a safehouse you only
+  buy the big ones (row 399).
+- 194 GAME: Which other weapons share their bullets? **Proposed:** none. Only the pistol and the revolver do. Why: of every other kind
+  there is only one now.
+- 195 GAME: How far do you see with a sniper rifle? **Proposed:** while you aim the picture goes almost twice as far away, and with any
+  other gun up to 30%. Why: it shoots 58 metres, and otherwise you would shoot at what is not on the screen.
+
 ## Watch in the playtest
 
 - Wrecking and banking next to a safehouse during a chase (row 117).

@@ -1565,7 +1565,9 @@ export class CityView {
     // Whoever aims a gun sees a bit more, to every side. They stay in the middle: a picture that moves along to where they
     // aim swings with every move of the mouse (feedback 207).
     const watch = play.inside || drives ? null : play.fight.watch;
-    if (watch) this.aimed = { times: 1 + Math.min(0.3, watch.reach / 90), at: this.moment };
+    // With a sniper rifle a lot more, or they would shoot at what is not on the screen.
+    const wider = watch ? Math.min(0.3, watch.reach / 90) + Math.max(0, watch.reach - 34) / 40 : 0;
+    if (watch) this.aimed = { times: 1 + wider, at: this.moment };
     if (drives !== this.drove) [this.drove, this.zoom] = [drives, 1];
     if (play.woke !== this.woke) {
       [this.woke, this.zoom] = [play.woke, 1];

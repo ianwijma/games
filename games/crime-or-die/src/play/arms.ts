@@ -14,7 +14,10 @@ export type ArmId =
   | "grenade"
   | "minigun"
   | "launcher"
-  | "fireworks";
+  | "fireworks"
+  | "revolver"
+  | "rifle"
+  | "sniper";
 
 /** What only something that shoots has. */
 export interface Gun {
@@ -26,6 +29,8 @@ export interface Gun {
   /** Bullets that come with it and out of a box, and the most somebody can carry. */
   box: number;
   most: number;
+  /** It uses the bullets of this one: whoever has both has one pocket for them (feedback 240). */
+  eats?: ArmId;
   /** What the gun shop sells to who has it already. Without this a box of bullets does it. */
   again?: { name: string; price: number };
 }
@@ -169,6 +174,27 @@ export const ARMS: readonly Arm[] = [
       again: { name: "10 fireworks", price: 120 },
     },
   },
+  // Three more kinds (feedback 229, 233 and 241).
+  {
+    // One bullet is enough for anybody on the street.
+    ...{ id: "revolver", label: "Revolver", verb: "Shoot" },
+    ...{ every: 0.55, lands: 0, reach: 28, wide: 0.13, most: 1 },
+    ...{ people: 100, player: 27, car: 12, push: 4, hurts: true, breaks: true },
+    gun: { shot: "bullets", pellets: 1, spread: 0.012, box: 48, most: 240, eats: "pistol" },
+  },
+  {
+    ...{ id: "rifle", label: "Rifle", verb: "Shoot" },
+    ...{ every: 0.12, lands: 0, reach: 31, wide: 0.12, most: 1 },
+    ...{ people: 50, player: 9, car: 4, push: 3, hurts: true, breaks: true },
+    gun: { shot: "bullets", pellets: 1, spread: 0.035, box: 60, most: 360 },
+  },
+  {
+    // Further than the walls around them are known: see `trace` in `shots.ts`. They see further with it too.
+    ...{ id: "sniper", label: "Sniper", verb: "Shoot" },
+    ...{ every: 1.5, lands: 0, reach: 58, wide: 0.05, most: 1 },
+    ...{ people: 100, player: 62, car: 34, push: 6, hurts: true, breaks: true },
+    gun: { shot: "bullets", pellets: 1, spread: 0, box: 10, most: 50 },
+  },
 ];
 /** Thrown by hand: it makes no noise on its way, and comes down where they point. */
 export const isThrown = (gun: Gun | undefined): boolean =>
@@ -182,6 +208,12 @@ export const takesBullets = (gun: Gun | undefined): boolean =>
 export const FISTS = ARMS[0] as Arm;
 export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
 export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);
+const pocketOf = ({ id, gun }: Arm): ArmId => gun?.eats ?? id;
+const SHARED: readonly (readonly number[])[] = ARMS.map((a) =>
+  ARMS.flatMap((b, n) => (pocketOf(a) === pocketOf(b) ? [n] : [])),
+);
+/** Every weapon that uses the same bullets as this one, and this one too. */
+export const sharesWith = (number: number): readonly number[] => SHARED[number] ?? [];
 
 /** How many bullets somebody can carry: a setting of the world (row 336). Unlimited: only money stops them. */
 export const CARRIES = ["low", "normal", "high", "unlimited"] as const;

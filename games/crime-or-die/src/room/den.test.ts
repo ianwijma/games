@@ -60,7 +60,7 @@ test("by day the pig takes their cash, and what is bought there the team pays", 
   a.mirror.wallet = 5000;
   goes(a, 6, 17.8);
   room.run(0.3);
-  expect(a.me.buy(4)).toBe(true);
+  expect(a.me.buy(6)).toBe(true);
   // Whoever is on the street cannot pay with it.
   b.mirror.spends(900);
   room.run(0.5);

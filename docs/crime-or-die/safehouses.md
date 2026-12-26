@@ -47,7 +47,9 @@ way in every one. The look follows from the part of town, and no two in a city a
 | Bullets for all you have | $60    |
 | Fireworks                | $600   |
 | Flamethrower             | $1,800 |
+| Assault rifle            | $2,200 |
 | Grenade launcher         | $2,800 |
+| Sniper rifle             | $3,000 |
 | Rocket launcher          | $3,500 |
 | Minigun                  | $6,500 |
 

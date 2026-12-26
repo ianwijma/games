@@ -50,6 +50,9 @@ const FEELS: Partial<Record<ArmId, string>> = {
   minigun: "Hold it: it needs a moment. No running",
   launcher: "Six grenades, as fast as you can",
   fireworks: "Pretty, and it burns",
+  revolver: "Slow, but one is enough",
+  rifle: "Keeps on shooting, and far",
+  sniper: "Further than you can see. Slow",
 };
 /** What goes in a weapon. */
 const FILLS: Partial<Record<ArmId, string>> = {
