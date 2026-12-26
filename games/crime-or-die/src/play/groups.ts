@@ -21,17 +21,18 @@ export const GROUPS: readonly Group[] = [
   { id: "throw", label: "Throw", arms: ["molotov", "grenade"] },
 ];
 const IN: readonly number[] = ARMS.map((a) => GROUPS.findIndex((g) => g.arms.includes(a.id)));
-/** In which group a weapon is, by both of their numbers. */
+/** In which group a weapon is, by both of their numbers. The cannon of a tank is in none of them, so that is -1. */
 export const groupOf = (arm: number): number => IN[arm] ?? 0;
 
 /**
  * What of all they have they can use now. "guns": only what shoots, because they sit in a car. "fists": nothing else, because
- * they woke up in here and are not outside yet.
+ * they woke up in here and are not outside yet. "cannon": none of it, because they sit in a tank.
  */
-export type Only = "guns" | "fists" | null;
+export type Only = "guns" | "fists" | "cannon" | null;
 /** Everything of a group that is theirs and that they can use now, in the order of the group. */
 export function ownIn(group: number, gear: Gear, only: Only = null): number[] {
   const { arms = [] } = GROUPS[group] ?? {};
+  if (only === "cannon") return [];
   return arms.map(numberOfArm).filter((n) => {
     if ((gear[n] ?? NONE) < 0) return false;
     return only === null || (only === "guns" ? armOf(n).gun !== undefined : n === 0);

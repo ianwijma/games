@@ -739,6 +739,53 @@ const SHAPES: Record<string, Draw> = {
     s.box([-l + 0.3, -l + 0.5], [-0.9, 0.9], [v.high - 0.15, v.high - 0.1], [226, 224, 208]);
     lamps(s, v, d, 0.85);
   },
+  // A track on each side, a low hull, and a turret with a long barrel that turns on its own.
+  "army-tank": (s, v, d, c) => {
+    const [l, w] = [v.long / 2, v.wide / 2];
+    const turn = d.arm ?? 0;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    /** A spot that turns with the turret. */
+    const p = (a: number, b: number, z: number) =>
+      [a * cos - b * sin, a * sin + b * cos, z] as const;
+    for (const side of [-1, 1]) {
+      const [b0, b1] = side < 0 ? [-w, -w + 0.7] : [w - 0.7, w];
+      s.box([-l, l - 0.2], [b0, b1], [0, 1], [52, 48, 54], PATTERN.ribs);
+      // A narrow plate over it, so you see the track on the outside.
+      const [c0, c1] = side < 0 ? [b0 + 0.36, b1] : [b0, b1 - 0.36];
+      s.box([-l + 0.35, l - 0.75], [c0, c1], [0.98, 1.14], dark(c, 0.84));
+    }
+    s.box([-l + 0.1, l - 1], [-w + 0.66, w - 0.66], [0.4, 1.3], c);
+    // The nose goes down in two steps.
+    s.box([l - 1.05, l - 0.45], [-w + 0.66, w - 0.66], [0.4, 1.12], dark(c, 0.94));
+    s.box([l - 0.5, l], [-w + 0.66, w - 0.66], [0.5, 0.86], dark(c, 0.8));
+    if (!d.plain) {
+      // The engine behind, and patches of another green.
+      s.box([-l + 0.3, -l + 1.55], [-0.72, 0.72], [1.3, 1.38], dark(c, 0.55), PATTERN.ribs);
+      s.box([1.3, 2.3], [-0.85, -0.2], [1.3, 1.32], [70, 80, 46]);
+      s.box([-1.9, -1.5], [0.3, 0.9], [1.3, 1.32], [122, 120, 76]);
+      lamps(s, v, d, 0.7);
+      // What the turret stands on.
+      s.round(0, 0, 1.22, [1.3, 1.36], dark(c, 0.42));
+    }
+    s.beam(p(-1.5, 0, 1.7), p(0.95, 0, 1.7), 2.05, pale(c, 0.1), PATTERN.plain, 0.8);
+    s.beam(p(0.9, 0, 1.66), p(1.55, 0, 1.66), 1.25, dark(c, 0.92), PATTERN.plain, 0.7);
+    s.beam(p(1.5, 0, 1.78), p(4.6, 0, 1.82), 0.26, dark(c, 0.68));
+    s.beam(p(4.5, 0, 1.82), p(5, 0, 1.82), 0.42, FRAME);
+    if (d.plain) return;
+    // Two hatches, boxes at the back of it, and a white star.
+    for (const [a, b, r] of [
+      [-0.45, 0.5, 0.36],
+      [0.15, -0.5, 0.28],
+    ] as const) {
+      const [x, y] = p(a, b, 0);
+      s.round(x, y, r, [2.1, 2.22], dark(c, 0.76));
+      s.round(x, y, r * 0.45, [2.22, 2.26], FRAME);
+    }
+    s.beam(p(-2, 0, 1.75), p(-1.5, 0, 1.75), 1.7, dark(c, 0.74), PATTERN.ribs, 0.5);
+    const star: Colour = [226, 224, 208];
+    s.beam(p(-1.25, -0.42, 2.12), p(-0.65, -0.42, 2.12), 0.16, star, PATTERN.plain, 0.04);
+    s.beam(p(-0.95, -0.72, 2.12), p(-0.95, -0.12, 2.12), 0.16, star, PATTERN.plain, 0.04);
+  },
   ambulance: (s, v, d, c) => {
     box(s, v, d, c);
     s.box([-3.3, 1.4], [-1.18, 1.18], [0.6, v.high], c);

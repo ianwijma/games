@@ -17,12 +17,13 @@ export type ArmId =
   | "fireworks"
   | "revolver"
   | "rifle"
-  | "sniper";
+  | "sniper"
+  | "cannon";
 
 /** What only something that shoots has. */
 export interface Gun {
   /** Bullets are there at once, a flame is a cone in front of you, and the others fly: see `shells.ts`. */
-  shot: "bullets" | "flame" | "molotov" | "rocket" | "grenade" | "bomb" | "party";
+  shot: "bullets" | "flame" | "molotov" | "rocket" | "grenade" | "bomb" | "party" | "shell";
   /** Bullets that one shot sends off, and how far to each side they can go, in radians. */
   pellets: number;
   spread: number;
@@ -71,6 +72,8 @@ export interface Arm {
   spins?: number;
   /** In a shop it breaks everything low on its way, and not only the last thing. */
   tears?: boolean;
+  /** It is part of what they drive. Nobody carries it, buys it or finds it, and it never runs out. */
+  mounted?: boolean;
 }
 
 /** A new one goes at the end: they go over the wire by their number. */
@@ -195,6 +198,13 @@ export const ARMS: readonly Arm[] = [
     ...{ people: 100, player: 62, car: 34, push: 6, hurts: true, breaks: true },
     gun: { shot: "bullets", pellets: 1, spread: 0, box: 10, most: 50 },
   },
+  {
+    // The gun of a tank (feedback 230). It goes where the barrel points: see `Fight.trains`.
+    ...{ id: "cannon", label: "Cannon", verb: "Fire", mounted: true },
+    ...{ every: 2.4, lands: 0, reach: 46, wide: 0.06, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
+    gun: { shot: "shell", pellets: 1, spread: 0, box: 0, most: 0 },
+  },
 ];
 /** Thrown by hand: it makes no noise on its way, and comes down where they point. */
 export const isThrown = (gun: Gun | undefined): boolean =>
@@ -208,6 +218,7 @@ export const takesBullets = (gun: Gun | undefined): boolean =>
 export const FISTS = ARMS[0] as Arm;
 export const armOf = (number: number): Arm => ARMS[number] ?? FISTS;
 export const numberOfArm = (id: ArmId): number => ARMS.findIndex((a) => a.id === id);
+export const CANNON = numberOfArm("cannon");
 const pocketOf = ({ id, gun }: Arm): ArmId => gun?.eats ?? id;
 const SHARED: readonly (readonly number[])[] = ARMS.map((a) =>
   ARMS.flatMap((b, n) => (pocketOf(a) === pocketOf(b) ? [n] : [])),
@@ -228,9 +239,10 @@ const TIMES: Record<Carry, number> = {
 const ENDLESS = 9999;
 /** The most bullets for one weapon. `Gun.most` is the normal amount. */
 export function mostFor(number: number, carry: Carry): number {
-  const { gun } = armOf(number);
+  const { gun, mounted } = armOf(number);
   // Whatever the setting is, what is in one box always fits.
-  return gun ? Math.min(ENDLESS, Math.max(gun.box, Math.round(gun.most * TIMES[carry]))) : 0;
+  if (!gun || mounted) return 0;
+  return Math.min(ENDLESS, Math.max(gun.box, Math.round(gun.most * TIMES[carry])));
 }
 /** How it looks to somebody who thinks about hitting back: 0 fists, 1 something to hit with, 2 a gun or worse. */
 export function threatOf(number: number): number {

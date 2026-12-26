@@ -4,15 +4,17 @@ import { armOf } from "../play/arms";
 import { MANY, roundOf, wayOf } from "./flick";
 import { ArmIcon } from "./hit";
 
-/** What they hold, with its bullets. */
+/** What they hold, with its bullets. `loads`: how far the next shell of a cannon is in it, from 0 to 1. */
 export function Ammo({
   armed,
   left,
   clicks,
+  loads = null,
 }: {
   armed: number;
   left: number | null;
   clicks: number;
+  loads?: number | null;
 }) {
   const { id, label } = armOf(armed);
   return (
@@ -26,6 +28,11 @@ export function Ammo({
     >
       <ArmIcon id={id} />
       {left !== null && <b>{left}</b>}
+      {loads !== null && (
+        <span className="cod-ammo-loads" data-ready={loads >= 1 || undefined}>
+          <i style={{ scale: `${loads} 1` }} />
+        </span>
+      )}
     </output>
   );
 }

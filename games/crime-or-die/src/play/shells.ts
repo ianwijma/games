@@ -3,7 +3,9 @@
  * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
  */
 import { inBox, STEP } from "../drive/car";
+import type { Walker } from "../traffic/people";
 import { armOf, type Gun } from "./arms";
+import { isSoldier } from "./army";
 import { BROAD } from "./chopper";
 import type { Nearby } from "./nearby";
 import { type Muzzle, roundAhead, trace } from "./shots";
@@ -12,15 +14,15 @@ import type { Guest, Loose, Town } from "./town";
 /** Metres per second. */
 export const SPEED: Record<Shell["what"], number> = {
   ...{ rocket: 27, molotov: 13, grenade: 14 },
-  ...{ bomb: 24, party: 19 },
+  ...{ bomb: 24, party: 19, shell: 62 },
 };
 /** Seconds a grenade lies there before it goes off: long enough to run from it. */
 export const FUSE = 1.2;
 /** Seconds it stays where it came down on a page, until the news of the bang is there. */
 const WAITS = 0.45;
 export interface Shell extends Muzzle {
-  /** `bomb`: out of a grenade launcher. `party`: fireworks. */
-  what: "rocket" | "molotov" | "grenade" | "bomb" | "party";
+  /** `bomb`: out of a grenade launcher. `party`: fireworks. `shell`: out of a tank. */
+  what: "rocket" | "molotov" | "grenade" | "bomb" | "party" | "shell";
   /** Seconds a grenade has been lying there. */
   lies: number;
   by: Guest | null;
@@ -42,12 +44,15 @@ export function highAt(what: Gun["shot"], part: number, far: number): number {
   const flat = what === "bomb" || what === "party";
   return 1.3 * (1 - part) + Math.sin(part * Math.PI) * (flat ? 0.2 + far * 0.05 : 0.5 + far * 0.15);
 }
+/** How high the barrel of a tank lies. */
+export const BARREL = 1.95;
 /** Where it is now, and how high above the ground it began. */
 export function spotOf(s: Shell): { x: number; y: number; z: number } {
   const part = s.far > 0 ? s.gone / s.far : 1;
   // It bounces twice where it comes down.
   const hop = Math.abs(Math.sin(s.lies * 9)) * Math.max(0, 0.32 - s.lies * 0.45);
-  const z = s.what === "rocket" ? 1.15 : s.lies > 0 ? 0.08 + hop : highAt(s.what, part, s.far);
+  const flat = s.what === "rocket" ? 1.15 : s.what === "shell" ? BARREL : null;
+  const z = flat ?? (s.lies > 0 ? 0.08 + hop : highAt(s.what, part, s.far));
   return { x: s.x + Math.cos(s.dir) * s.gone, y: s.y + Math.sin(s.dir) * s.gone, z };
 }
 
@@ -89,8 +94,10 @@ const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
  */
 const BOMB = { wrecks: 2.7, pushes: 6, spreads: false, pays: 0 };
 const PARTY = { wrecks: 0, pushes: 3.8, spreads: false, pays: 0 };
-const BANGS: Record<Exclude<Shell["what"], "molotov">, typeof ROCKET> = {
-  ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY },
+/** Out of a tank: no bigger than a rocket, but made to go through armour. */
+const SHELL = { wrecks: 4.6, pushes: 9, spreads: false, pays: 0, pierces: 2.2 };
+const BANGS: Record<Exclude<Shell["what"], "molotov">, typeof ROCKET & { pierces?: number }> = {
+  ...{ rocket: ROCKET, grenade: GRENADE, bomb: BOMB, party: PARTY, shell: SHELL },
 };
 /** Metres round the spot where it comes down: the fire of a bottle, or what the bang wrecks. */
 export const wideOf = (what: Gun["shot"]): number =>
@@ -196,13 +203,17 @@ export class Shells {
     const [x, y] = [s.x + Math.cos(s.dir) * from, s.y + Math.sin(s.dir) * from];
     if (this.rises(s, x, y, s.far - from)) return null;
     const around = { near: s.near, flow: town.flow, loose: town.loose, town };
-    // Whoever shot it is right behind it in the beginning.
-    const others = town.friendlyFire
-      ? town.guests.filter((g) => g !== s.by && !g.away && !g.hero.car && !g.hero.rides)
-      : [];
+    // Whoever shot it is right behind it in the beginning. What the army fires hits a player whatever the rules say, and goes
+    // past their own soldiers: they stand all over the place.
+    const theirs = s.by?.police === true;
+    const others =
+      theirs || town.friendlyFire
+        ? town.guests.filter((g) => g !== s.by && !g.away && !g.hero.car && !g.hero.rides)
+        : [];
     const folk = others.map(({ hero }) => ({ id: "", x: hero.x, y: hero.y, h: hero.h }));
     const goes = s.gone - from;
-    const { far } = trace(around, { x, y, h: s.h, dir: s.dir }, goes, folk, s.out);
+    const past = (w: Walker) => theirs && isSoldier(w.kind.name);
+    const { far } = trace(around, { x, y, h: s.h, dir: s.dir }, goes, folk, s.out, past);
     return far < goes ? from + far : null;
   }
   private lands(s: Shell) {
@@ -214,7 +225,7 @@ export class Shells {
       if (shop === 0) {
         if (party) town.show({ kind: "party", x, y, h, size: PARTY.pushes });
         if (party) town.throughWindow(x, y, h, by);
-        town.burst({ x, y, h }, BANGS[s.what], by, null);
+        town.burst({ x, y, h }, BANGS[s.what], by, null, s.out);
       } else town.boom(x, y, h, shop, by, party ? PARTY.pushes : undefined);
       // Whatever is left there burns.
       if (party) town.spread.catches(x, y, h, shop, 4, by);

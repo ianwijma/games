@@ -8,7 +8,7 @@ playing. How [the police](police.md) see you, follow you and lose you stays the 
 | Part | What                                                                 | State |
 | ---- | -------------------------------------------------------------------- | ----- |
 | 1    | A sixth light, carriers with six soldiers, their medic, no ambulance | Built |
-| 2    | Tanks: theirs, and one for you to buy or to steal                    | Next  |
+| 2    | Tanks: theirs, and one for you to buy or to steal. A rocket launcher | Built |
 | 3    | Attack helicopters that shoot                                        | Next  |
 
 ## Heat 6
@@ -42,20 +42,59 @@ behind you and never rams, and somebody shoots from its roof.
   through its armour.
 - **In your bill and in Stats** soldiers count on their own.
 
+## Their tanks (feedback 230)
+
+| What            | How                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------- |
+| How many        | Three in one war, one at a time: the first after 25 seconds, the next 40 seconds after one is gone |
+| Where it stands | About 27 metres away, as soon as it sees you. Its crew of two stays inside                         |
+| How it shoots   | Its turret turns slowly to you, holds still with a thick red line for 0.8 seconds, and then fires  |
+| Where to be     | Not where you were when it held still. Within 8 metres of the tank it cannot hit you at all        |
+| How often       | A shell every 4.5 seconds                                                                          |
+
+- **What stops it:** five rockets, or three shells of another tank. Bullets do nearly nothing. When it burns its crew gets out, and
+  goes on with rifles.
+- **Steal it:** climb on it while it stands still, with the same button as for a car. The crew flies out, and you have a tank.
+- **Their rockets and shells** never hurt their own soldiers or what those drive. They do hurt you, also without friendly fire.
+
+## Your own tank
+
+Stolen from the army, or $60,000 in [the garage](safehouses.md#the-garage) of a safehouse.
+
+| What           | How                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| Desktop        | The turret follows the mouse, and a click fires                                                         |
+| Phone          | The red button, as with any gun: push it to a side to aim. A tap fires where the barrel points          |
+| The cannon     | A shell every 2.4 seconds, up to 46 metres, without end. A bar beside its picture shows the next one    |
+| What it breaks | A car or a truck at once, a carrier in two, another tank in three. It costs a tank nothing itself       |
+| Driving        | 54 km/h at most. What it drives into takes 2.5 times as much. No spikes, no seatbelt, nobody falls out  |
+| With friends   | Up to three ride along inside. Only who drives has the cannon, also while friends are in the city (205) |
+| The police     | Cannot get you out of it (206), and their bullets do nothing                                            |
+
+**A rocket launcher for one of every six** (feedback 235): as soon as you sit in a tank, one of the four rifles of every squad takes
+one. A rocket every 6 seconds from up to 34 metres, so slow that you see it come. The first one goes past you. Get out, and they
+still have it.
+
 ## How it is made
 
-| File                | What                                                                             |
-| ------------------- | -------------------------------------------------------------------------------- |
-| `play/army.ts`      | Who is in a squad, how each of them shoots, and the other numbers                |
-| `play/patrol.ts`    | A carrier is a patrol: how it stops, who gets out, and what the medic does       |
-| `play/police.ts`    | `mobilises`: the others leave and carriers come. `casualty`: who the medic helps |
-| `draw/law.ts`       | The red line, and the marks on the minimap                                       |
-| `play/army.test.ts` | Plays all of this                                                                |
+| File                | What                                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `play/army.ts`      | Who is in a squad, how each of them shoots, and the other numbers. `trains` turns a turret               |
+| `play/patrol.ts`    | A carrier is a patrol: how it stops, who gets out, what the medic does. `rolls`: how a tank drives       |
+| `play/turret.ts`    | The gun of their tank: turning, holding still and firing                                                 |
+| `play/police.ts`    | `mobilises`: the others leave and carriers come. `rollsOut`: tanks. `casualty`: who the medic helps      |
+| `play/fight.ts`     | `mans`: your own cannon. It is a weapon with `mounted`, so nobody carries, buys or finds it              |
+| `play/shells.ts`    | How fast a shell flies and what it does. `STEEL` in `play/law.ts`: what of that gets through             |
+| `draw/law.ts`       | The red lines, and the marks on the minimap                                                              |
+| `play/army.test.ts` | Plays the squads. `play/tanks.test.ts` and `room/tank.test.ts`: the tanks, in one town and over the wire |
 
 - **What somebody has in their hands follows from who they are** (`toolOf` in `traffic/temper.ts`), so a page needs no word more
   about it. The red line too: a page draws it for every sharpshooter who aims.
 - **Soldiers walk round cars** and officers do not: they get out behind their own carrier (`Town.wayRound`).
+- **How far a turret is turned** goes over the wire with its car (`arm` in `NearCar`), and whether it holds still (`locks`). A page
+  sees the shells of the army as those of any player, but `by` nobody.
 
 ## For testing
 
-In the app Cheats, only in previews: "One more heat", six times. "Endless health" helps.
+In the app Cheats, only in previews: "One more heat", six times. "Endless health" helps. "Get a car" has a tank, and nobody wants you
+for that one.

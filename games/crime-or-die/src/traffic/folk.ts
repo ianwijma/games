@@ -748,6 +748,18 @@ export const CREW = {
     ["medichelmet"],
     "redcross",
   ),
+  // With a rocket launcher, for who sits in a tank.
+  rocketeer: kind(
+    "rocketeer",
+    "Rocket soldier",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[82, 90, 58]],
+    [[74, 84, 52]],
+    ["armyhelmet"],
+    "webbing",
+  ),
 } as const;
 
 const SKINS: Rgb[] = [

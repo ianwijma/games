@@ -87,8 +87,8 @@ export function GunWheel({
   const own = ownIn(lit, gear, only);
   const { label, gun } = armOf(shown ?? 0);
   const middle =
-    only === "fists" ? (
-      <strong>{NOT_HERE}</strong>
+    only === "fists" || only === "cannon" ? (
+      <strong>{only === "fists" ? NOT_HERE : "Not in a tank"}</strong>
     ) : shown === null ? (
       <>
         <strong>{GROUPS[lit]?.label}</strong>

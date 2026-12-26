@@ -57,7 +57,8 @@ describe("heat 6", () => {
     const most = forHeat(FORCES.normal.cars, ARMY);
     let highest = 0;
     run(70, {}, () => {
-      const all = police.units.filter((u) => u.file?.who === me);
+      // Tanks come on top of these: see `tanks.test.ts`.
+      const all = police.units.filter((u) => u.file?.who === me && !u.tank);
       highest = Math.max(highest, all.length);
       for (const u of all) if (u.body ?? u.car) expect(u.name).toBe(CARRIER);
     });
@@ -180,6 +181,24 @@ describe("their medic", () => {
     expect(kneels).toBe(true);
     expect(unit.officers.some((o) => o.w === down)).toBe(true);
     expect(until(10, () => down.state === "work" || down.state === "fight")).toBeLessThan(10);
+  });
+
+  test("helps who lies under their carrier from beside it", () => {
+    const own = start();
+    const { me, police, run, until, town } = own;
+    Object.assign(me.vitals.endless, { health: true });
+    const unit = carrier(own, -22);
+    police.accuse(me, ARMY);
+    unit.chase(police.fileOf(me));
+    expect(until(20, () => unit.onStreet.length === SQUAD.length)).toBeLessThan(20);
+    const [down] = soldiers(own).filter((w) => w.kind.name === "soldier");
+    const { car } = unit;
+    if (!down || !car) throw new Error("no soldier, or no carrier");
+    town.runDown(down, 2, 0, null, true);
+    run(1.2);
+    expect(down.state).toBe("lie");
+    Object.assign(down, { x: car.x, y: car.y });
+    expect(until(30, () => !down.hurt)).toBeLessThan(30);
   });
 
   test("without one they stay down", () => {

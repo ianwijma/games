@@ -339,6 +339,8 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 - **A tap** shoots at who is closest, on every side of the car.
 - **The driver** cannot shoot with the handbrake on (row 151). On a desktop they aim with the mouse button down.
 - **The camera** looks at the road, and does not move to where you shoot (row 351).
+- **In a tank** there is only its cannon, for who drives, also with friends in the city: see
+  [your own tank](army.md#your-own-tank).
 
 ## Friendly fire, as built
 

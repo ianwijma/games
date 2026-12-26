@@ -5,11 +5,11 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import { hang } from "../drive/car";
+import { hang, turnTo } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
-import { paddingOf } from "../play/army";
+import { isTank, paddingOf } from "../play/army";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import { type Company, shopId } from "../play/company";
@@ -20,6 +20,7 @@ import { DOES, type Does, type JobSight } from "../play/jobs";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
+import { PATROL } from "../play/patrol";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
 import {
@@ -774,7 +775,7 @@ export class Mirror extends Town {
     car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
     car.doused = c.doused;
     if (mine) return;
-    [car.braking, car.burst] = [c.braking, c.burst];
+    [car.braking, car.burst, car.locks] = [c.braking, c.burst, c.locks];
     if (!c.trailer) car.trailer = null;
     else if (!car.trailer && c.look?.trailer) hang(car, c.look.trailer, c.trailer.dir);
   }
@@ -832,7 +833,9 @@ export class Mirror extends Town {
     if (e.k === "burn" && e.to === myself) this.me?.fight.scalded(e.much);
     if (e.k === "shell" && e.by !== myself && this.me) {
       const car = this.byId.get(e.car) ?? null;
-      this.shells.launch(null, e.arm, e, e.far, this.me.near, e.shop, car);
+      // Of nobody who plays: then it is of the army.
+      const by = e.by === "" ? PATROL : null;
+      this.shells.launch(by, e.arm, e, e.far, this.me.near, e.shop, car);
     }
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k === "inside") this.within(e, myself);
@@ -1012,6 +1015,7 @@ export class Mirror extends Town {
     car.dir = dir + f.off.dir * left;
     [car.vx, car.vy] = [mix(a.vx, b.vx, inside), mix(a.vy, b.vy, inside)];
     [car.spin, car.h] = [b.spin, mix(a.h, b.h, inside)];
+    car.arm = b.arm === null ? undefined : turnTo(0, mixTurn(a.arm ?? b.arm, b.arm, inside));
     const tilt = tiltBetween([a.tilt, a.dir], [b.tilt, b.dir], inside);
     if (tilt) giveHeft(car, tilt);
     else car.heft = null;
@@ -1080,7 +1084,9 @@ export class Mirror extends Town {
   }
   override hasSeat(car: Loose): boolean {
     const { driver = null, along = 0, police = null } = this.cars.get(car) ?? {};
-    if (police || (this.locked > 0 && this.cars.get(car)?.id === this.locked)) return false;
+    // Through the hatch of a tank they get in anyway.
+    if (police && !isTank(car)) return false;
+    if (this.locked > 0 && this.cars.get(car)?.id === this.locked) return false;
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
   }
   override hasSiren(car: Loose): boolean {

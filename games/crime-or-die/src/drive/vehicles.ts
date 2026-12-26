@@ -80,6 +80,8 @@ export const DRIVES = {
   tracks: drive(21000, 2.6, 0.5, 5, 6.5, 10, 11, 0.6, 3.4, 9, 0.2, 2.6, 0),
   /** Eight wheels under a lot of steel. */
   armour: drive(14000, 4.4, 0.5, 16, 24, 13, 14.5, 0.35, 5.5, 13, 0.18, 3.4, 0),
+  /** Slower than anything that comes after it, heavier than all of that, and on tracks it turns in its own length. */
+  tank: drive(42000, 3.6, 0.5, 7, 15, 12, 13, 0.6, 4.8, 11, 0.16, 3, 0),
   /** A tram beside its rails: it only slides. */
   derailed: drive(15000, 6, 0.5, 40, 1, 9, 10, 0.6, 0.1, 6, 0.3, 1, 0),
   police: drive(1750, 2.95, 0.48, 11, 36, 24, 25, 0.27, 13.5, 22, 0.05, 7, 0.2),
@@ -722,6 +724,8 @@ export const VEHICLES: Vehicle[] = [
     0,
     "high",
   ),
+  // Comes at heat 6 too, or out of the garage of a safehouse. It is as big as fits in there.
+  make("army-tank", "Tank", "emergency", [7, 3.2, 2.4], "tank", { olive: 1 }, 0, "high"),
 ];
 /** One car of a tram, once it is loose. */
 export const TRAMCAR = "tramcar";

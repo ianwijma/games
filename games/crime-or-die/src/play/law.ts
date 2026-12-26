@@ -84,8 +84,12 @@ export const ARMOUR: Readonly<Record<string, number>> = {
   "patrol-van": 0.5,
   "patrol-riot": 0.35,
   "army-carrier": 0.25,
+  // A bullet is of no use against a tank.
+  "army-tank": 0.03,
   debtor: 0.01,
 };
+/** The same for an explosion, where that is not as much. Five rockets for a tank, or three shells of another one. */
+export const STEEL: Readonly<Record<string, number>> = { "army-tank": 0.16 };
 /** What belongs to this heat, of numbers that go up with it. */
 export const forHeat = (of: readonly number[], heat: number): number =>
   of[Math.max(0, Math.min(of.length, heat) - 1)] as number;

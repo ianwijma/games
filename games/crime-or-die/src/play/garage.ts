@@ -5,6 +5,7 @@
  */
 import type { Rgb } from "../drive/vehicles";
 import type { Goods } from "../shops/kinds";
+import { TANK } from "./army";
 import {
   PARTS,
   type Part,
@@ -51,6 +52,8 @@ export const STOCK: readonly Stock[] = [
   { name: "packhorse", label: "Packhorse", price: 3000, says: "A van, with room for loot" },
   { name: "thrumm", label: "Thrumm", price: 9000, says: "A muscle car. Loud and fast" },
   { name: "fulmine", label: "Fulmine Nove", price: 25_000, says: "The fastest there is" },
+  // The most expensive thing there is (feedback 230).
+  { name: TANK, label: "Tank", price: 60_000, says: "Slow, with a cannon. Hard to stop" },
 ];
 const stockOf = (name: string): Stock | undefined => STOCK.find((s) => s.name === name);
 const labelOf = (name: string): string => stockOf(name)?.label ?? name;
@@ -96,7 +99,9 @@ export function dealsAt(garage: Garage, place: number, day: boolean): Deal[] {
   if (own === null) return STOCK.map((_, stock) => ({ what: "buy", stock }));
   // Burnt out, it has to be whole first.
   if (own.stands === "wreck") return [{ what: "mend", stock: 0 }];
-  const parts = PARTS.map((what): Deal => ({ what, stock: tuneOf(own)[what] + 1 }));
+  // Nothing of what they sell fits a tank.
+  const fits = own.name === TANK ? [] : PARTS;
+  const parts = fits.map((what): Deal => ({ what, stock: tuneOf(own)[what] + 1 }));
   // At night nobody goes out. In the morning they all stand there by themselves.
   return own.stands === "in" && day ? [{ what: "out", stock: 0 }, ...parts] : parts;
 }

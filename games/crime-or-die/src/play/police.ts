@@ -7,11 +7,24 @@ import { inBox, speedOf } from "../drive/car";
 import { hash, unit } from "../map/index";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
-import { CALLED, CARRIER, isSoldier, NEXT_SQUAD, ofArmy, WAR_ZONE } from "./army";
+import {
+  CALLED,
+  CARRIER,
+  FIRST_TANK,
+  isSoldier,
+  isTank,
+  NEXT_SQUAD,
+  NEXT_TANK,
+  ofArmy,
+  TANK,
+  TANKS,
+  WAR_ZONE,
+} from "./army";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
 import { isHall } from "./company";
 import { Floor } from "./floor";
+import { placeOf } from "./garage";
 import {
   AGAIN_IS_WORSE,
   AIR,
@@ -88,6 +101,9 @@ export interface File {
   looks: boolean;
   /** When the next patrol car can leave for them. */
   next: number;
+  /** How many tanks came for them in this war, and when the next one can. */
+  tanks: number;
+  tank: number;
   /** When spikes can lie on their way again, when they can be rammed again, and who is about to do that. */
   strip: number;
   ram: number;
@@ -191,7 +207,8 @@ export class Police {
       const trail = { crumbs: [], made: 0, last, car: null, looks: false };
       const war = { strip: 0, ram: 0, rammer: null, guns: new Map(), angry: 0, lasts: 0 };
       const went = { shop: who.shop, inside: null };
-      own = { who, ...calm, ...trail, ...war, ...went, next: 0, quiet: 0, did: new Map() };
+      const waits = { next: 0, tanks: 0, tank: 0, quiet: 0 };
+      own = { who, ...calm, ...trail, ...war, ...went, ...waits, did: new Map() };
       this.files.set(who, own);
     }
     return own;
@@ -231,7 +248,9 @@ export class Police {
     const worse = file.more >= AGAIN_IS_WORSE ? before + 1 : 0;
     file.heat = Math.min(MOST_HEAT, Math.max(before, heat, worse));
     if (file.heat > before) Object.assign(file, { more: 0, angry: 0, lasts: 0 });
-    if (file.heat >= ARMY && before < ARMY) file.next = this.now + force.wait;
+    if (file.heat >= ARMY && before < ARMY) {
+      Object.assign(file, { next: this.now + force.wait, tanks: 0, tank: this.now + FIRST_TANK });
+    }
     if (file.heat >= WAR && before < WAR) file.strip = this.now + FIRST_STRIP;
     this.spots(file);
   }
@@ -315,10 +334,11 @@ export class Police {
    * and does not run off.
    */
   stolen(car: Loose, by: Guest): boolean {
-    if (!this.force || !isTheirs(car.vehicle.name)) return false;
-    // One that was stolen before is just a car.
-    if (car.by && !car.by.police) return false;
+    // Out of the garage of a safehouse it is theirs, whatever it is.
+    if (!this.force || !isTheirs(car.vehicle.name) || placeOf(car.from) >= 0) return false;
     let own = this.units.find((u) => u.car === car);
+    // One that was stolen before is just a car.
+    if (!own && car.by && !car.by.police) return false;
     if (!own && car.aboard.length > 0) {
       own = new Patrol(this);
       own.adopt(car);
@@ -361,8 +381,9 @@ export class Police {
     const out: Eye[] = [];
     for (const u of this.units) {
       if (u.car && u.manned) {
-        const { x, y, h, dir } = u.car;
-        out.push({ x, y, h, dir, sight: FROM_CAR });
+        const { x, y, h, dir, arm = 0 } = u.car;
+        // The crew of a tank looks where its turret points.
+        out.push({ x, y, h, dir: dir + arm, sight: FROM_CAR });
       }
       for (const w of u.inShop(0)) {
         const dir = Math.atan2(w.dy, w.dx);
@@ -718,7 +739,8 @@ export class Police {
     const level = (w: Walker) => Math.abs(w.low - hero.h) < 1.5;
     const officers = this.units.flatMap((u) => u.inShop(who.shop)).filter(level);
     if (car) {
-      const by = officers.some((w) => inBox(car, w.x, w.y, WINDOW));
+      // The hatch of a tank does not open from the outside for them.
+      const by = !isTank(car) && officers.some((w) => inBox(car, w.x, w.y, WINDOW));
       file.grip += by && speedOf(car) < CREEPS ? TICK / HOLD.sits : -TICK;
     } else {
       const by = !hero.swims && officers.some((w) => between(w, hero) < ARM);
@@ -799,10 +821,27 @@ export class Police {
   private mobilises(file: File, force: Force) {
     const { now, units } = this;
     for (const u of units) if (u.file === file && !u.army && !u.post) u.done();
-    const own = units.filter((u) => u.file === file && !u.post).length;
-    if (own >= forHeat(force.cars, file.heat) || now < file.next) return;
+    const own = units.filter((u) => u.file === file && !u.post);
+    this.rollsOut(file, own);
+    const squads = own.filter((u) => !u.tank).length;
+    if (squads >= forHeat(force.cars, file.heat) || now < file.next) return;
     file.next = now + NEXT_SQUAD;
     this.dispatch(file.last, CARRIER)?.chase(file);
+  }
+  /** One tank at a time, and only so many of them (feedback 230). `own`: everybody who is after this one now. */
+  private rollsOut(file: File, own: readonly Patrol[]) {
+    const { now, strength } = this;
+    if (own.some((u) => u.tank && (u.body ?? u.car))) {
+      file.tank = now + NEXT_TANK;
+      return;
+    }
+    if (strength === "off" || file.tanks >= TANKS[strength] || now < file.tank) return;
+    // When there is no way for it now, it tries again in a moment.
+    file.tank = now + NEXT;
+    const unit = this.dispatch(file.last, TANK);
+    if (!unit) return;
+    file.tanks++;
+    unit.chase(file);
   }
   /**
    * Whom a medic of the army helps now: whoever of them lies closest by, and nobody else is busy with. `task`: whom they were busy
@@ -860,7 +899,7 @@ export class Police {
     const route = flow.rescue.routeTo(x, y);
     if (!route) return null;
     const unit = new Patrol(this);
-    unit.army = ofArmy(name);
+    unit.is(name);
     unit.body = flow.dispatch(name, route);
     this.units.push(unit);
     return unit;
