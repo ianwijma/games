@@ -6,10 +6,10 @@
 import { type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { armOf, type Gear, NONE, numberOfArm } from "../play/arms";
 import type { Fight } from "../play/fight";
-import { GROUPS, groupOf, nextOf, type Only, ownIn, pickOf } from "../play/groups";
+import { GROUPS, groupOf, nextOf, nextOfAll, type Only, ownIn, pickOf } from "../play/groups";
 import { MIDDLE, placeAt, SLIDE, wayOf } from "./flick";
 import { ArmIcon } from "./hit";
-import { Key } from "./ownkeys";
+import { Key, usePad } from "./ownkeys";
 import { Dots, tapped } from "./wheel";
 
 /** Pixels from the middle to where a slice begins and ends, and to its picture. All around the wheel is so big. */
@@ -174,7 +174,10 @@ const [NOTCH, PAUSE] = [40, 110] as const;
 /** The key of the wheel, for who listens to the keyboard. */
 export interface WheelKey {
   press: () => void;
-  release: () => void;
+  /** `next`: a tap gives them the next weapon. Otherwise it leaves the wheel open. */
+  release: (next?: boolean) => void;
+  /** With the stick of a controller, in radians. It stays with the last slice when they let go of the stick. */
+  point: (way: number) => void;
   /** They turn the wheel of the mouse, so many pixels. False: this is not open, so it is not for this. */
   turn: (pixels: number) => boolean;
 }
@@ -202,6 +205,7 @@ export function WeaponWheel({
   const turned = useRef({ sum: 0, at: 0 });
   const away = useRef(0);
   const { armed, gear, only } = weapons;
+  const pad = usePad();
   const go = (next: "key" | "stays" | null) => {
     clearTimeout(away.current);
     setOpen(next);
@@ -215,7 +219,10 @@ export function WeaponWheel({
       key.current = open === null ? { at: performance.now(), x: Number.NaN, y: 0 } : null;
       go(open === null ? "key" : null);
     },
-    release() {
+    point(way) {
+      if (open === "key") setPick(placeAt(Math.cos(way), Math.sin(way), GROUPS.length));
+    },
+    release(next = false) {
       const { current: k } = key;
       key.current = null;
       if (!k || open !== "key") return;
@@ -223,7 +230,8 @@ export function WeaponWheel({
       if (arm !== null) take(arm);
       // Whoever turned the wheel of the mouse has what they want.
       const tap = pick === null && k.at > turned.current.at && performance.now() - k.at < TAP;
-      go(tap ? "stays" : null);
+      if (tap && next) take(nextOfAll(armed, gear, only));
+      go(tap && !next ? "stays" : null);
     },
     turn(pixels) {
       if (open === null) return false;
@@ -286,7 +294,7 @@ export function WeaponWheel({
           />
           <GunWheel
             {...{ weapons, on: pick, ring }}
-            keys
+            keys={pad === null}
             choose={(n) => {
               swap(n);
               if (open !== "stays") return;

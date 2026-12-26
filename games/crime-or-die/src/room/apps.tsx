@@ -3,6 +3,7 @@ import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { lazy, Suspense, useEffect } from "react";
 import { KeyList } from "../designer/ownkeys";
+import { PadList } from "../designer/padmenus";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
 import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
@@ -55,6 +56,12 @@ export const quitOf = ({ isOwner, leave }: Pick<Props, "isOwner" | "leave">): Qu
   },
 });
 
+/** An arrow: this one goes to another screen. */
+const NEXT = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m9.5 5 7 7-7 7" />
+  </svg>
+);
 function Settings({
   view,
   isOwner,
@@ -63,8 +70,9 @@ function Settings({
   flashes,
   setFlashes,
   openKeys,
+  openPad,
 }: Pick<Props, "view" | "isOwner" | "handle" | "backToLobby"> &
-  Flashes & { openKeys: () => void }) {
+  Flashes & { openKeys: () => void; openPad: () => void }) {
   const friendly = view.game?.game.friendly ?? true;
   const hurts = friendly ? "You can hurt each other" : "You cannot hurt each other";
   const [sound, setSound] = useSound();
@@ -104,9 +112,14 @@ function Settings({
           <strong>Your own keys</strong>
           <span>For a keyboard. Everything can have one</span>
         </span>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m9.5 5 7 7-7 7" />
-        </svg>
+        {NEXT}
+      </button>
+      <button type="button" className="cod-app-next" onClick={openPad}>
+        <span>
+          <strong>Controller</strong>
+          <span>What every button on it does</span>
+        </span>
+        {NEXT}
       </button>
       {isOwner && (
         <button type="button" className="cod-round-ends" onClick={() => backToLobby()}>
@@ -216,7 +229,17 @@ export function roomApps(
       : []),
     {
       ...{ id: "settings", name: "Settings", colour: "#a5a3b3", icon: APP_ICONS.settings },
-      screen: (_close, open) => <Settings {...props} {...own} openKeys={() => open("keys")} />,
+      screen: (_close, open) => (
+        <Settings
+          {...{ ...props, ...own }}
+          openKeys={() => open("keys")}
+          openPad={() => open("pad")}
+        />
+      ),
+    },
+    {
+      ...{ id: "pad", name: "Controller", colour: "#a5a3b3", icon: APP_ICONS.settings },
+      ...{ under: "settings", screen: () => <PadList /> },
     },
     {
       ...{ id: "keys", name: "Your own keys", colour: "#a5a3b3", icon: APP_ICONS.settings },
