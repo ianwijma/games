@@ -186,7 +186,8 @@ export function lawMarks({ town, flow, loose }: World): Mark[] {
       .map((b) => at(b)),
     ...(town.flying ? [at(town.flying)] : []),
     ...flow.people.walkers
-      .filter((w) => w.kind.name === "officer" && (w.state === "work" || w.state === "fight"))
+      .filter((w) => ["officer", "agent"].includes(w.kind.name))
+      .filter((w) => w.state === "work" || w.state === "fight")
       .map((w) => at(w)),
     ...town.strips
       .filter((o) => o.out)

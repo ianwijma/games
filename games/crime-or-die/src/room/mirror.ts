@@ -17,6 +17,7 @@ import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
 import { aimOf, MOST_AIMS } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobs";
 import type { Strength } from "../play/law";
+import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
@@ -824,7 +825,9 @@ export class Mirror extends Town {
       }
       return;
     }
-    if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy);
+    if (e.k === "blow" && e.to === myself) this.me?.fight.beaten(e.much, e.vx, e.vy, e.how);
+    if (e.k === "bill" && e.to === myself && this.me) this.me.bill = e.bill;
+    if (e.k === "stats" && e.to === myself) this.stats = e.stats;
     if (e.k === "burn" && e.to === myself) this.me?.fight.scalded(e.much);
     if (e.k === "shell" && e.by !== myself && this.me) {
       const car = this.byId.get(e.car) ?? null;
@@ -1278,7 +1281,7 @@ export class Mirror extends Town {
     if (!p || p.down > 0) return;
     by.offends?.(place, n);
     const { vx, vy, hurts, burns } = blow;
-    this.send(["inside", place.id, n, much, vx, vy, hurts, burns]);
+    this.send(["inside", place.id, n, much, vx, vy, hurts, burns, p.look.kind.name]);
     this.brawled(place, n, much >= 100, blow);
   }
   /** What this page set on fire a moment ago. Once is enough for the town. */
@@ -1395,6 +1398,15 @@ export class Mirror extends Town {
   }
   override lose(much: number) {
     this.paid = this.send(["lose", Math.min(1e7, Math.round(much))]);
+  }
+  /** The bill of that life comes back a moment later. */
+  override ends(how: End) {
+    this.send(["end", ENDS.indexOf(how)]);
+  }
+  /** What they did in all their lives, as it was when they asked last. Null: they did not, or it is on its way. */
+  stats: Stats | null = null;
+  asksStats() {
+    this.send(["stats"]);
   }
   override deposit() {
     this.paid = this.send(["bank"]);

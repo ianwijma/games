@@ -233,6 +233,13 @@ export const APP_ICONS = {
   team: (
     <path d="M7.5 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm9 0a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM2 20v-4.5C2 13 4 11.500 7.500 11.500c1.800 0 3.400.500 4.500 1.400 1.100-.900 2.700-1.400 4.500-1.400 3.500 0 5.500 1.500 5.500 4V20z" />
   ),
+  // A receipt with a few lines on it.
+  stats: (
+    <path
+      fillRule="evenodd"
+      d="M4 1.500h16v21l-2.700-2-2.600 2-2.700-2-2.700 2-2.600-2-2.700 2zM7.500 6v2.200h9V6zm0 4.500v2.200h9v-2.200zm4 4.500v2.200h5V15z"
+    />
+  ),
   chat: (
     <path
       fillRule="evenodd"

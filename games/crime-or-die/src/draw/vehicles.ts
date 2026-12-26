@@ -6,7 +6,7 @@
 import { boxPaint, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import type { Look } from "../traffic/folk";
 import { drawBoat, hasHull } from "./boats";
-import { astride } from "./folk";
+import { astride, FBI_YELLOW } from "./folk";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** Somebody who plays, on a bike. */
@@ -312,6 +312,41 @@ function beacon(
   s.box([a - 0.14, a + 0.14], [-w, -0.08], [z + 0.1, z + 0.24], one, on === 0 ? PATTERN.light : 0);
   s.box([a - 0.14, a + 0.14], [0.08, w], [z + 0.1, z + 0.24], two, on === 1 ? PATTERN.light : 0);
 }
+
+/** One line of a letter, in a square of one by one: from and to, from its left side and from its top down. */
+type Stroke = readonly [x0: number, x1: number, y0: number, y1: number];
+const FBI: readonly (readonly Stroke[])[] = [
+  [
+    [0, 0.24, 0, 1],
+    [0, 0.92, 0, 0.2],
+    [0, 0.76, 0.42, 0.6],
+  ],
+  [
+    [0, 0.24, 0, 1],
+    [0, 0.8, 0, 0.2],
+    [0, 0.84, 0.4, 0.6],
+    [0, 0.8, 0.8, 1],
+    [0.7, 0.94, 0.1, 0.44],
+    [0.7, 0.94, 0.56, 0.9],
+  ],
+  [[0.36, 0.62, 0, 1]],
+];
+/** Big yellow letters on a roof `z` high, round `a`, each `k` metres high. You read them when the car looks to the right. */
+function letters(s: Solids, a: number, z: number, k: number) {
+  FBI.forEach((strokes, n) => {
+    const from = a + (n - 1.5) * k * 0.98 + (n === 2 ? -k * 0.12 : 0);
+    for (const [x0, x1, y0, y1] of strokes) {
+      s.box(
+        [from + x0 * k * 0.82, from + x1 * k * 0.82],
+        [(y0 - 0.5) * k, (y1 - 0.5) * k],
+        [z, z + 0.03],
+        FBI_YELLOW,
+      );
+    }
+  });
+}
+/** Whether it is painted like the FBI does. Those in a police station are not. */
+const isBlack = (c: Colour) => Math.max(c[0], c[1], c[2]) < 60;
 
 const box: Draw = (s, v, d, c) => {
   const l = v.long / 2;
@@ -657,17 +692,26 @@ const SHAPES: Record<string, Draw> = {
     s.box([-0.75, 0.75], [-v.wide / 2 - 0.01, v.wide / 2 + 0.01], [0.3, 0.8], c);
     beacon(s, d, -0.35, 0.62, v.high);
   },
+  // Black from nose to tail, and a short bar of lights right behind the front window.
+  "patrol-fbi": (s, v, d, c) => {
+    saloon(s, v, d, c, { cabin: [1.05, -2.2], slope: [0.7, 0.3], roof: c, belt: 0.95 });
+    if (d.plain) return;
+    letters(s, -0.95, v.high, 0.72);
+    beacon(s, d, 0.42, 0.5, v.high);
+  },
   "patrol-van": (s, v, d, c) => {
     box(s, v, d, c);
     s.box([-3.2, 1.35], [-1.12, 1.12], [0.7, v.high], c);
-    if (!d.plain) s.box([-1.4, -0.4], [-0.45, 0.45], [v.high, v.high + 0.1], dark(c, 0.6));
+    if (!d.plain && isBlack(c)) letters(s, -0.9, v.high, 1.35);
+    else if (!d.plain) s.box([-1.4, -0.4], [-0.45, 0.45], [v.high, v.high + 0.1], dark(c, 0.6));
     beacon(s, d, 2, 0.8, 2.5);
   },
   "patrol-riot": (s, v, d, c) => {
     box(s, v, d, c);
     s.box([-4, 2.1], [-1.22, 1.22], [0.7, v.high], c);
-    s.round(-1, 0, 0.45, [v.high, v.high + 0.4], FRAME);
-    s.beam([-1, 0, v.high + 0.3], [1, 0, v.high + 0.5], 0.2, CHROME);
+    if (!d.plain) letters(s, -2.1, v.high, 1.35);
+    s.round(0.9, 0, 0.45, [v.high, v.high + 0.4], FRAME);
+    s.beam([0.9, 0, v.high + 0.3], [2.9, 0, v.high + 0.5], 0.2, CHROME);
     s.box([4, 4.35], [-1.3, 1.3], [0.2, 1.2], FRAME, PATTERN.stripes);
     beacon(s, d, 2.8, 0.8, 2.5);
   },

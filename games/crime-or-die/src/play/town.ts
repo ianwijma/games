@@ -91,6 +91,7 @@ import { aimed, type Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
 import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
 import { ARMOUR, CREEPS, chanceOf, GUN, type Law, type Strength } from "./law";
+import { type End, shooterOf } from "./lives";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
 import {
@@ -237,8 +238,8 @@ export interface Guest {
   readonly shoots?: boolean;
   /** They walk around with so much cash that everybody sees it (row 84). */
   readonly flashy?: boolean;
-  /** Somebody they hurt hits back. */
-  mugged(much: number, vx: number, vy: number): void;
+  /** Somebody they hurt hits back, or the police shoot at them. `how`: what it is called when it is the last bit. */
+  mugged(much: number, vx: number, vy: number, how: End): void;
   /** Somebody who does not play shoots: only to look at. `shop`: in there, or 0 for the street. */
   glimpse(from: Muzzle, arm: number, shop?: number): void;
   /** Their own rocket goes off in the shop they are in. Only their page knows who stands there. */
@@ -249,6 +250,8 @@ export interface Guest {
   earned(much: number, found?: boolean): void;
   /** What damage just brought them, there: to show it. */
   gains?(gain: Gain, x: number, y: number): void;
+  /** Somebody does not get up again because of them. `who`: what kind of person. */
+  kills?(who: string): void;
   /** What they have on them, for who runs a casino. And they pay so much of it. */
   readonly cash?: number;
   spends?(much: number): void;
@@ -581,6 +584,8 @@ export class Town {
   pay(_price: number) {}
   /** The police took all they had on them. */
   lose(_much: number) {}
+  /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
+  ends(_how: End) {}
   /**
    * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
    * remembers whose it was.
@@ -644,6 +649,7 @@ export class Town {
     if (!who || who.police || who.helpless) return;
     const area = this.flow.finder.areaAt(x, y);
     const all = "what" in hits ? [hits] : hits;
+    for (const hit of all) if (hit.who) who.kills?.(hit.who);
     const name = area ? `${area.island} ${area.name}` : "";
     const gain = this.combos.pays(who, all, this.now, who.law?.heat ?? 0, name);
     const much = raised(gain.much, this.steps?.damage ?? 0);
@@ -1634,7 +1640,8 @@ export class Town {
       this.splash(w.x, w.y, vx, vy, w.low);
       this.wrongs(by, w);
     }
-    if (counts) this.harms(by, { what: "person", much: PERSON }, w.x, w.y);
+    const dead = w.hurt ? { who: w.kind.name } : {};
+    if (counts) this.harms(by, { what: "person", much: PERSON, ...dead }, w.x, w.y);
     return counts;
   }
   /** Somebody hurt this one, and the police may see that or hear of it. */
@@ -1688,13 +1695,14 @@ export class Town {
     const tool = toolOf(w.look);
     const { hurts, push, aims, reach } = BRAWLS[tool];
     const { sitsIn } = foe;
+    const how = shooterOf(w.kind.name);
     if (sitsIn) {
       if (aims === undefined) this.bashes(w, sitsIn, tool);
-      else this.shootsAt({ x: w.x, y: w.y, h: w.low }, foe, aims, null);
+      else this.shootsAt({ x: w.x, y: w.y, h: w.low }, foe, aims, how);
       return;
     }
     if (aims === undefined) {
-      foe.mugged(hurts, w.dx * push, w.dy * push);
+      foe.mugged(hurts, w.dx * push, w.dy * push, how);
       return;
     }
     // Not everybody who has a gun can shoot.
@@ -1708,18 +1716,18 @@ export class Town {
     const arm = numberOfArm(tool === "shotgun" ? tool : "pistol");
     this.crack({ x: w.x, y: w.y, h: w.low, dir }, arm);
     this.bang(w.x, w.y);
-    if (friend) foe.mugged(hurts, Math.cos(dir) * push, Math.sin(dir) * push);
+    if (friend) foe.mugged(hurts, Math.cos(dir) * push, Math.sin(dir) * push, how);
   }
   /**
    * One of the police shoots at somebody who plays, or at the car they sit in. `aims`: how likely it hits who stands still
-   * close by. `own`: the car it comes out of. `floor`: the shop both of them are in.
+   * close by. `how`: who shoots. `own`: the car it comes out of. `floor`: the shop both of them are in.
    */
   shootsAt(
     from: Omit<Muzzle, "dir">,
     at: Guest,
     aims: number,
-    own: Loose | null,
-    floor: Floor | null = null,
+    how: End,
+    { own = null, floor = null }: { own?: Loose | null; floor?: Floor | null } = {},
   ) {
     const { x, y, h } = from;
     const { hero, near } = at;
@@ -1737,13 +1745,13 @@ export class Town {
     if (!floor) this.bang(x, y);
     if (off !== 0) return;
     if (floor) {
-      if (floor.clear(from, hero)) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push);
+      if (floor.clear(from, hero)) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push, how);
       return;
     }
     const around = { near, flow: this.flow, loose: this.loose, town: this };
     const muzzle = { x: x + c * 0.6, y: y + s * 0.6, h, dir };
     const stop = trace(around, muzzle, far + 4, car ? [] : [hero], own);
-    if (stop.friend) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push);
+    if (stop.friend) at.mugged(GUN.hurts, c * GUN.push, s * GUN.push, how);
     if (!car) return;
     // Only when nothing else was in the way.
     const door = boxAhead(car, muzzle.x, muzzle.y, c, s);
@@ -1751,7 +1759,7 @@ export class Town {
     car.damage = Math.min(100, car.damage + GUN.car * (ARMOUR[car.vehicle.name] ?? 1));
     this.flash("glass", car.x, car.y);
     // Whoever just sits there gets it through the window.
-    if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(GUN.hurts, 0, 0);
+    if (speedOf(car) < CREEPS && door < GUN.window) at.mugged(GUN.hurts, 0, 0, how);
   }
   /** Somebody who does not play shoots. Everybody has to see that. `shop`: in there, or 0 for the street. */
   protected crack(from: Muzzle, arm: number, shop = 0) {
@@ -1836,7 +1844,14 @@ export class Town {
    * Counts a blow on somebody in a shop: whether they go down, and whether that is the second time in a row. The same
    * one does not pay twice in a row.
    */
-  tally(shop: number, n: number, much: number, by: Guest): { down: boolean; again: boolean } {
+  tally(
+    shop: number,
+    n: number,
+    much: number,
+    by: Guest,
+    /** What kind of person that is, and whether this blow is one that nobody gets up from. */
+    { who, hurts }: { who: string; hurts: boolean },
+  ): { down: boolean; again: boolean } {
     const { now } = this;
     if (this.brawls.size > 600) this.brawls.clear();
     const key = `${shop}:${n}`;
@@ -1853,14 +1868,16 @@ export class Town {
     [own.bruises, own.floored] = [0, now];
     if (now - own.paid > PAYS_AGAIN) {
       own.paid = now;
-      this.harms(by, { what: "person", much: PERSON }, by.hero.x, by.hero.y);
+      const dead = hurts || again ? { who } : {};
+      this.harms(by, { what: "person", much: PERSON, ...dead }, by.hero.x, by.hero.y);
     }
     return { down: true, again };
   }
   /** A blow, a bullet or fire on somebody in a shop or a station. The people there live on every page by themselves. */
   brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
     by.offends?.(place, n);
-    const { down, again } = this.tally(place.id, n, much, by);
+    const who = place.people[n]?.look.kind.name ?? "";
+    const { down, again } = this.tally(place.id, n, much, by, { who, hurts: blow.hurts });
     this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again });
   }
   /** Shows what it did to them. */

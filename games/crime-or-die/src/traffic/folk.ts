@@ -23,6 +23,7 @@ export type Head =
   | "drivercap"
   | "firehelmet"
   | "patrolcap"
+  | "fbicap"
   // Only in a hospital.
   | "bandage"
   | "pan"
@@ -61,6 +62,7 @@ export type Item =
   | "medkit"
   | "airtank"
   | "badge"
+  | "fbi"
   // Only in a hospital: a drip on wheels, a bed with somebody in it, a trolley, a cage with laundry, flowers, balloons.
   | "drip"
   | "sickbed"
@@ -694,6 +696,18 @@ export const CREW = {
     [[44, 38, 34]],
     ["drivercap"],
     "badge",
+  ),
+  // Whoever comes from heat 4 on. All in black, with yellow on their cap and their back.
+  agent: kind(
+    "agent",
+    "FBI agent",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[26, 27, 33]],
+    [[38, 38, 46]],
+    ["fbicap"],
+    "fbi",
   ),
 } as const;
 

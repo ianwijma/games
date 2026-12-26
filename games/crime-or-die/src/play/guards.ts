@@ -96,7 +96,7 @@ export class Guard {
     if (this.aims < DRAWS || town.now < this.shot) return;
     this.shot = town.now + EVERY * (0.8 + dice() * 0.5);
     [w.swings, w.swungAt] = [(w.swings + 1) & 255, town.flow.now];
-    town.shootsAt({ x: w.x, y: w.y, h: w.low }, who, AIMS, null);
+    town.shootsAt({ x: w.x, y: w.y, h: w.low }, who, AIMS, "street");
   }
   /** Nothing is wrong yet: they look from side to side, and need a moment to be sure of what they see. */
   private looks(town: Town, others: readonly Guest[], dt: number, clear: Clear) {

@@ -75,6 +75,7 @@ At a till, a counter or a stall every button says three things: what it is, what
 | Map      | The whole city: see below                                               | Everybody                   |
 | Navigate | The way along the streets to a place, a friend or a spot: see below     | Everybody                   |
 | Transit  | What to take to the same places, and where to get off: see below        | Everybody                   |
+| Stats    | All you did, and your last 20 lives: see below                          | Everybody                   |
 | Team     | Everybody in the city, in their own colour, and who is away             | Everybody                   |
 | Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
 | Settings | Sound, flashes, friendly fire, and "End this round" for whoever owns it | The owner changes the rules |
@@ -89,6 +90,27 @@ At a till, a counter or a stall every button says three things: what it is, what
 - **A new app** is one entry in a list: an id, a name, a colour, a picture and a screen. For a room that is
   `roomApps` in `room/apps.tsx`. The tiles make room by themselves.
 - **Flashes** is for this device, and it stays. Who told their device that they want less movement has it off.
+
+## The bill and Stats
+
+What you did in one life is on a bill at the end of it, from the hospital or from the police (rows 412 to 414). The app has all of
+them. Who counts is `play/lives.ts`, and it is on the owner's device for everybody.
+
+| On the bill      | What counts                                                               |
+| ---------------- | ------------------------------------------------------------------------- |
+| How it ended     | The last bit that hurt you: shot by the FBI, run over, a bad fall         |
+| People           | Who does not get up again by themselves, also in shops (question 197)     |
+| Of them police   | Officers, also those in a station                                         |
+| Of them FBI      | Agents: see [the police](police.md#heat-4-and-5-rows-327-to-329)          |
+| Bullets          | Shots of every gun that shoots bullets. No rockets, no fire               |
+| Damage, in total | All that your wrecks, blows and jumps paid, with the combo (question 198) |
+
+- **It is there for 4 seconds**, while it is black on the way. Nobody can skip it. Half a second longer than before you see
+  yourself lie there first.
+- **A life begins when you wake up.** Whoever a friend helps up goes on with the same one.
+- **The app** has your totals on top, then the life that goes on now, and then the last 20. The code and the numbers both only
+  load when you open it.
+- **In a save** (question 196): the totals, this life and the last 20. A save from before this begins with nothing.
 
 ## The big map
 

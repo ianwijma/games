@@ -9,7 +9,7 @@ All numbers are first guesses, to be tuned by playing.
 | ---- | ------- | --------------------------------------------------------------------------- | ----- |
 | 1    | 1 and 2 | Witnesses, patrol cars, officers on foot, the arrest, losing them, the cell | Built |
 | 2    | 3       | They shoot and ram, bridges closed, spike strips, transit refuses you       | Built |
-| 3    | 4 and 5 | Helicopter with a spotlight, armoured vans, riot trucks                     | Built |
+| 3    | 4 and 5 | Helicopter with a spotlight, and the FBI with vans and riot trucks          | Built |
 
 ## Somebody calls (row 324)
 
@@ -90,8 +90,9 @@ All of heat 3 goes on, and this comes on top. The officers do not shoot better.
 | Hiding from it   | Under a bridge, in a car park, in a shop or under a tree. Then its light looks around, wider and wider                    |
 | Shooting it down | Two rockets, or 17 bullets of a pistol, over everything that stands in the street. It pays $1,000, and counts as one more |
 | A new one        | A minute and a half later                                                                                                 |
-| Armoured van     | One at heat 4 and two at heat 5, with four officers. Half of every blow does nothing                                      |
-| Riot truck       | One at heat 5. Heavy, and it goes on ramming without a rest. A third of every blow gets through                           |
+| Who comes        | The FBI: black cars, and agents in black with yellow letters on their back. The police who were there already stay        |
+| Armoured van     | Of the FBI. One at heat 4 and two at heat 5, with four agents. Half of every blow does nothing                            |
+| Riot truck       | Of the FBI, one at heat 5. Heavy, and it goes on ramming without a rest. A third of every blow gets through               |
 | Heat 5 pays      | $150 for every 10 seconds that they see you. While you hide it pays nothing, and an arrest costs all you carry            |
 
 You can steal the vans and riot trucks too (row 209), with their armour. For the rest it is as every patrol car.

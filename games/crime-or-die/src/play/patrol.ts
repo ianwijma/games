@@ -14,6 +14,7 @@ import { takenBy } from "./drivers";
 import type { Floor } from "./floor";
 import { APART } from "./height";
 import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, GUN, RIDE, SHAKY, WAR } from "./law";
+import { shooterOf } from "./lives";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
 import type { File, Police } from "./police";
 import { windowOf } from "./shots";
@@ -111,8 +112,8 @@ interface Officer {
   shot: number;
   warned: boolean;
 }
-/** Everything that the police drive. */
-export type PatrolName = "patrol" | "patrol-van" | "patrol-riot";
+/** Everything that the police drive. All but the first are of the FBI (feedback 249). */
+export type PatrolName = "patrol" | "patrol-van" | "patrol-riot" | "patrol-fbi";
 /** Somewhere to look around, because somebody called. */
 export interface Place {
   x: number;
@@ -588,7 +589,8 @@ export class Patrol {
     o.shot = police.now + GUN.every * (0.8 + police.dice() * 0.5);
     [w.swings, w.swungAt] = [(w.swings + 1) & 255, police.town.flow.now];
     // The first one always goes past: that is the warning (row 325).
-    police.fires({ x: w.x, y: w.y, h: w.low }, who, o.warned ? 1 : 0, { floor });
+    const from = { x: w.x, y: w.y, h: w.low };
+    police.fires(from, who, o.warned ? 1 : 0, shooterOf(w.kind.name), { floor });
     o.warned = true;
     return true;
   }
@@ -602,7 +604,8 @@ export class Patrol {
     const at = carOf(who.hero) ?? who.hero;
     this.shot = police.now + GUN.every * (1 + police.dice() * 0.8);
     const window = windowOf(car, Math.atan2(at.y - car.y, at.x - car.x));
-    police.fires({ ...window, h: car.h }, who, SHAKY, { own: car });
+    const how = this.name === "patrol" ? "police" : "fbi";
+    police.fires({ ...window, h: car.h }, who, SHAKY, how, { own: car });
   }
 
   /** They are where somebody called about, and did not see enough of it yet. */

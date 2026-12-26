@@ -20,7 +20,7 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | ------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
 | The bar       | Blue armour over red health in one bar. Armour goes first                                                | 139, 144    |
 | Downed        | At zero. A friend has about 45 seconds, holds Help beside you for 3, and you stand again                 | 23, 127     |
-| Nobody comes  | Your bag with cash stays there, and you come back at the nearest hospital after 5 seconds                | 23, 84, 342 |
+| Nobody comes  | Your bag with cash stays there, and you come back at the nearest hospital after 5.5 seconds              | 23, 84, 342 |
 | Alone         | No waiting for help: the hospital at once                                                                | 34          |
 | By a friend   | The same. While you lie there, anybody beside you can take your cash, but only when they choose to do it | 342         |
 | Eight weapons | Fists, bat, pistol, SMG, shotgun, molotov or grenade, rocket launcher, flamethrower                      | 65          |

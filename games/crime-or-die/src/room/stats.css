@@ -1,0 +1,70 @@
+/* The app Stats: see `stats.tsx`. */
+.cod-stats dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+}
+.cod-stats dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 9px 12px 10px;
+  border: 1px solid #4a4266;
+  border-radius: 10px;
+  background: #2b2138;
+}
+.cod-stats dl > [data-wide] {
+  grid-column: 1 / -1;
+}
+.cod-stats dt {
+  color: #cfc6dc;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.cod-stats dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.cod-stats [data-wide] dd {
+  color: #8fe08f;
+  font-size: 30px;
+}
+.cod-stats h4 {
+  margin-top: 8px;
+}
+.cod-stats ol {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-stats li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 10px;
+  padding: 8px 12px;
+  border: 1px solid #42395c;
+  border-radius: 9px;
+  background: #241c33;
+}
+.cod-stats li[data-now] {
+  border-color: #b98a2c;
+}
+.cod-stats li strong {
+  font-size: 16px;
+}
+.cod-stats li b {
+  color: #8fe08f;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-stats li span {
+  grid-column: 1 / -1;
+  color: #cfc6dc;
+  font-size: 14px;
+}
