@@ -7,6 +7,7 @@ import type { System } from "../map/index";
 import { bankDoor } from "../shops/bank";
 import { VENDORS } from "../shops/carts";
 import { civicDoor } from "../shops/civic";
+import { denDoor } from "../shops/den";
 import { SHOP_KINDS } from "../shops/kinds";
 import { GROUPS, sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/units";
@@ -79,7 +80,7 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
 export function placesOf(
   world: Pick<
     World,
-    "malls" | "hotels" | "banks" | "stations" | "hospitals" | "warehouses" | "boats"
+    "malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats"
   > & {
     hero: { x: number; y: number };
   },
@@ -93,6 +94,7 @@ export function placesOf(
     return { id: u.key, name: u.title.name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
   };
   return [
+    list("Safehouses", world.dens.map(by((u) => denDoor(u)))),
     list("Closest banks", world.banks.slice(0, MOST_BANKS).map(by(bankDoor))),
     list("Hospitals", world.hospitals.map(by(civicDoor))),
     list("Police stations", world.stations.map(by(civicDoor))),

@@ -658,6 +658,7 @@ export class Inside implements Company {
       return low ? at > -1.4 && at <= WALL : at >= most - WALL && at < most + 1.4;
     });
   }
+  isInDoor = (p: Point): boolean => this.doorway(p) !== null;
   /** For who stands in a door to the outside: how many metres out of it they are. Null: they are in none. */
   private doorway(p: Point): number | null {
     for (const e of this.room.halls?.exits ?? []) {

@@ -57,8 +57,9 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Boats you steer](boats.md) (row 24, feedback L8, rows 390 to 392): three kinds at the piers, with your friends in it.                                        |
 | Built                      | [Container ships](ships.md) (feedback 211, rows 393 to 395): climb on board, walk over the deck while they sail, and take the wheel.                          |
 | Built                      | Jobs for the whole group, part 4 (feedback 211, question 154): Ship Happens, taking over a container ship and parking it at a quay.                           |
-| Next                       | The inside of a safehouse (feedback 219, rows 396 to 401): shops, mission control, and the spot where everybody begins the next day.                          |
-| Later                      | Missions that begin at a place (feedback 220, row 402), and after that wanted cars, store hold-ups, the hit list and combos (row 410).                        |
+| Built                      | [Inside a safehouse](safehouses.md), part 1 (feedback 219, rows 396 to 399): shops, mission control, your cash, and the walk to the next day.                 |
+| Next                       | Inside a safehouse, the other parts (rows 400 to 402): upgrades, the garage, and missions that begin there or with people in the city.                        |
+| Later                      | Wanted cars, and after that store hold-ups, the hit list and combos (row 410).                                                                                |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -374,7 +375,8 @@ When the clock runs out, or the team ends the day, a sequence plays (row 75):
 
 ## The night: shop screen (decision 25)
 
-After the day end comes a shop screen, not a walkable place (row 25).
+This was a shop screen first (row 25). Now you walk around in [a safehouse](safehouses.md) and buy it all there (row 396). What
+it sells of guns is in row 399. The rest of these tables still stands.
 
 | Tab      | Rule                                                                                                                                                             |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

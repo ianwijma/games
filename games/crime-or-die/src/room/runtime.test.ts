@@ -3,8 +3,11 @@ import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { fromQuery, makeCity } from "../map/index";
+import { type City, fromQuery, hashText, makeCity } from "../map/index";
+import { shopId } from "../play/company";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
+import { densOf } from "../shops/den";
+import { onMapOf } from "../shops/units";
 import { seedOf } from "./cities";
 import { hourAt, type LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
@@ -242,6 +245,12 @@ describe("the days and the quota", () => {
     }
     await t.advance(2600);
   };
+  /** On their feet in the first safehouse: at the spot where the next day begins, or `a` and `b` metres into it. */
+  const inDen = (city: City, a = 27, b = 6.4) => {
+    const den = must(densOf(city)[0]);
+    const [x, y] = onMapOf(den, a, b);
+    return pose(x, y, { shop: shopId(hashText(den.key)), state: "inside" });
+  };
   /** Everybody's device is in the city, so the first day begins. */
   const begun = async (players: number, more: Partial<Config> = {}) => {
     const own = await open(players, { mode: "quota", ...more });
@@ -383,9 +392,22 @@ describe("the days and the quota", () => {
     expect(runOf(t, 1)).toMatchObject({ phase: "night", day: 1, yes: [] });
     expect(must(runOf(t, 1).report).rows.map((r) => r.lost)).toEqual([0, 90]);
     expect((await t.run(must(b).act({ type: "go" }))).outcome).toBe("refused");
-    await t.run(must(a).act({ type: "ready", on: true }));
-    await t.run(must(b).act({ type: "ready", on: true }));
+    // Nobody is ready by saying so: they have to walk there, and stay for a moment.
+    expect((await t.run(must(b).act({ type: "ready", on: true }))).outcome).toBe("refused");
+    t.setControls(0, says(inDen(live.city)));
+    t.setControls(1, says(inDen(live.city, 20, 12)));
+    await t.advance(5000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "night", yes: [ann], until: 0 });
+    t.setControls(1, says(inDen(live.city)));
+    await t.advance(1000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "night", yes: [ann, bo] });
+    expect(runOf(t, 1).until - live.time).toBeGreaterThan(1);
+    // The guns there are paid with what the team has.
+    Object.assign(must(head().run), { wallet: 4000 });
+    t.setControls(1, says(inDen(live.city), 1, [["spend", 3500]]));
     await t.advance(400);
+    expect(runOf(t, 0)).toMatchObject({ wallet: 500, total: 9000 });
+    await t.advance(3000);
     // First they look at the city again.
     expect(runOf(t, 1)).toMatchObject({ phase: "wait", day: 2, quota: 7500, place: 0 });
     await votes(t, [0, 0]);
@@ -433,9 +455,8 @@ describe("the days and the quota", () => {
     for (const i of [0, 1]) t.setControls(i, { ...says(pose(hero.x + 2, hero.y)), city: 2 });
     await t.advance(400);
     expect(must(must(live.guests.get(bo)).pose).x).toBeCloseTo(hero.x, 1);
-    await t.run(must(a).act({ type: "ready", on: true }));
-    await t.run(must(b).act({ type: "ready", on: true }));
-    await t.advance(400);
+    for (const i of [0, 1]) t.setControls(i, { ...says(inDen(live.city)), city: 2 });
+    await t.advance(4000);
     await votes(t, [1, 1]);
     expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, total: 9000, place: 1 });
     const spot = must(homesOf(live.city)[1]);

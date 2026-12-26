@@ -13,6 +13,7 @@ import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { type Bed, civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicsite";
+import { arrivesAt, denDoor, densOf, isAtControl, isAtPig } from "../shops/den";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
@@ -64,6 +65,9 @@ const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 /** What a gun shop sells that also lies on the street. */
 type Arms = Extract<Effect, Find>;
 const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
+
+/** Why a door stays shut for somebody: the police, what they did in there, or it is night and they are in a safehouse. */
+export type Because = "heat" | "cheat" | "night";
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
@@ -152,7 +156,10 @@ export abstract class Indoors {
     // The floors of a mall lie above each other: you stay on yours.
     if (inside?.holds(inside.toRoom(x, y))) return inside;
     for (const s of this.shops.values()) {
-      if (!s.unit.mall?.level && s.holds(s.toRoom(x, y))) return s;
+      const { mall } = s.unit;
+      const p = s.toRoom(x, y);
+      // A safehouse goes on below the street and the houses beside it, so only its door leads into it.
+      if (!mall?.level && (mall?.den ? s.isInDoor(p) : s.holds(p))) return s;
     }
     return null;
   }
@@ -417,10 +424,18 @@ export abstract class Indoors {
     return again ? { ...again, does: g.does } : { ...g, theirs: true };
   }
 
+  /** What the team has, for who is in a safehouse. Null: here they pay with what they have on them. */
+  get team(): number | null {
+    return this.safe ? this.town.wallet : null;
+  }
+  /** What they can pay with here. */
+  get funds(): number {
+    return this.team ?? this.score;
+  }
   /** Buys number so much of the shop they are in. False when they cannot pay for it. */
   buy(index: number): boolean {
     const wanted = this.offer()?.goods[index];
-    if (!wanted || wanted.theirs || wanted.price > this.score) return false;
+    if (!wanted || wanted.theirs || wanted.price > this.funds) return false;
     if (wanted.does === "floor") {
       this.goTo(wanted.name);
       return true;
@@ -435,8 +450,11 @@ export abstract class Indoors {
     // What costs nothing was not for sale: they take it out of a rack.
     const { inside } = this;
     if (inside?.rackAt(inside.toRoom(this.hero.x, this.hero.y))) this.offends(inside, null);
-    this.score -= wanted.price;
-    this.town.pay(wanted.price);
+    if (this.team !== null) this.town.spends(wanted.price);
+    else {
+      this.score -= wanted.price;
+      this.town.pay(wanted.price);
+    }
     const { style, hero } = this;
     const { now } = this.town;
     // Another look every time: the dice are the clock.
@@ -488,22 +506,25 @@ export abstract class Indoors {
     if (minds) this.turnsAway();
     return minds;
   }
-  private because: "heat" | "cheat" = "heat";
-  /** They are not coming in here now, because of the police, or of what they did in there. */
-  protected turnsAway(why: "heat" | "cheat" = "heat") {
+  private because: Because = "heat";
+  /** They do not get through here now. */
+  protected turnsAway(why: Because = "heat") {
     [this.refused, this.because] = [this.town.now, why];
   }
-  /** They were just told that they are not coming in, and why. */
-  get unwanted(): "heat" | "cheat" | null {
+  /** They were just told that this door stays shut, and why. */
+  get unwanted(): Because | null {
     return this.town.now - this.refused < REFUSED ? this.because : null;
   }
 
-  /** What they can hand to the teller they stand at. Null: there is none here, or not now. */
+  /** What they can hand to the teller they stand at, or feed to the pig of a safehouse. Null: there is none here, or not now. */
   teller(): number | null {
     const { inside, hero } = this;
-    if (!this.town.tellers || hero.down > 0 || this.heat > 0) return null;
-    if (!inside?.unit.mall?.bank || !inside.tillAt(inside.toRoom(hero.x, hero.y))) return null;
-    return Math.floor(this.score);
+    if (!this.town.tellers || hero.down > 0 || !inside) return null;
+    const { mall } = inside.unit;
+    const at = inside.toRoom(hero.x, hero.y);
+    // A safehouse takes it with the police behind them too (row 31).
+    const takes = mall?.den ? isAtPig(at) : mall?.bank && this.heat === 0 && inside.tillAt(at);
+    return takes ? Math.floor(this.score) : null;
   }
   /** Hands over all they have on them. */
   deposit(): boolean {
@@ -819,8 +840,44 @@ export abstract class Indoors {
     return this.everyMall;
   }
   get malls(): Unit[] {
-    const other = ({ mall }: Unit) => mall?.hotel || mall?.bank || mall?.civic || mall?.warehouse;
+    const other = ({ mall }: Unit) =>
+      mall?.hotel || mall?.bank || mall?.civic || mall?.warehouse || mall?.den;
     return this.towers.filter((u) => !other(u));
+  }
+  /** The safehouse they are in for the night: its door stays shut (row 397). */
+  shut: Unit | null = null;
+  /** They come in for the night, as number `n`: on their own feet, as good as new, with all they had. */
+  comeHome(unit: Unit, n: number) {
+    const { a, b } = arrivesAt(n);
+    const [x, y] = onMapOf(unit, a, b);
+    this.arrive(x, y);
+    // Not on the pavement up there.
+    Object.assign(this.hero, { x, y, dx: -unit.uy, dy: unit.ux });
+    [this.shut, this.inside] = [unit, this.shops.get(unit.key) ?? this.furnish(unit)];
+  }
+  /** They come into the city there, with all they had. */
+  abstract arrive(x: number, y: number): void;
+  /** For who stands before the screens of mission control: shows how the last day went. Null: there is nothing to read. */
+  report: (() => void) | null = null;
+  canRead(): boolean {
+    const { inside, hero, report } = this;
+    if (!report || !this.safe || !inside || hero.down > 0) return false;
+    return isAtControl(inside.toRoom(hero.x, hero.y));
+  }
+  reads(): boolean {
+    const can = this.canRead();
+    if (can) this.report?.();
+    return can;
+  }
+  /** In a safehouse nobody fights. */
+  get safe(): boolean {
+    return this.inside?.unit.mall?.den !== undefined;
+  }
+  /** The safehouses, the closest first. */
+  get dens(): Unit[] {
+    const { x, y } = this.hero;
+    const far = (u: Unit) => doorTo(u, x, y);
+    return [...densOf(this.flow.city)].sort((a, b) => far(a) - far(b));
   }
   /** The warehouses that are open, the closest first. */
   get warehouses(): Unit[] {
@@ -949,6 +1006,10 @@ function beforeDoor(unit: Unit): Before {
 
 /** Metres from a spot to the front of a shop. */
 function doorTo(u: Unit, x: number, y: number): number {
+  if (u.mall?.den) {
+    const [ex, ey] = denDoor(u, 0);
+    return Math.hypot(x - ex, y - ey);
+  }
   const [dx, dy] = [x - u.x, y - u.y];
   const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
   const beside = a - Math.max(0, Math.min(u.wide, a));

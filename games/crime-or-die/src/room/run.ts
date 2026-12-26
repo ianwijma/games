@@ -32,6 +32,8 @@ export const [MORNING, EVENING] = [8, 23];
 export const clockFor = (minutes: Length): number => (24 * minutes) / (EVENING - MORNING);
 /** Seconds after which the owner can begin the next day without who is not ready. */
 export const PATIENCE = 60;
+/** Seconds that everybody has to be ready before the next day really begins. */
+export const GOES = 3;
 /** The most seconds that the first day waits for a device that still makes the city. */
 const [LATEST, SAMPLE] = [60, 30];
 /** Seconds to say where the day begins (row 55), and how many are left once everybody said so. */
@@ -85,7 +87,7 @@ export interface Report {
  * - wait: the day is about to begin. The team looks at the city and says at which safehouse. Before the first day it also
  *   waits for a device that still makes the city.
  * - day: the clock runs.
- * - night: the quota was made. The next day comes when everybody is ready.
+ * - night: the quota was made. They are in the safehouse, and the next day comes when everybody stands at the spot for that.
  * - over: it was not. That is the end of this saved game (row 292).
  */
 export const PHASES = ["wait", "day", "night", "over"] as const;
@@ -96,7 +98,7 @@ export interface Run {
   day: number;
   /**
    * When this phase began and when the day ends, in seconds on the clock of the city. While they wait: when the vote ends,
-   * or 0 as long as it has no clock.
+   * and at night when the next day begins. Both are 0 as long as there is no clock for that.
    */
   since: number;
   until: number;
@@ -113,6 +115,7 @@ export interface Run {
   line: number[];
   /** Who wants to end the day, or is ready for the next one. */
   yes: string[];
+  /** The last day that is over. */
   report: Report | null;
   /** What everybody did on all days that are over. `haul` is the best one of those. */
   sums: Row[];
@@ -160,6 +163,11 @@ export function bank(run: Run, { has }: Pick<Member, "has">): number {
     run[pot] = Math.min(MOST, run[pot] + much);
   }
   return much;
+}
+
+/** Somebody buys something in a safehouse with the money of the team. It never goes below nothing. */
+export function spend(run: Run, much: number) {
+  run.wallet = Math.max(0, run.wallet - Math.max(0, Math.round(much)));
 }
 
 /** Says yes, or takes it back: to end the day early, or to begin the next one. False: not now. */
@@ -243,9 +251,15 @@ export function step(
     finish(run, now, team);
     return "changed";
   }
-  if (run.phase !== "night" || (!all && !(forced && canForce(run, now)))) return less;
+  if (run.phase !== "night") return less;
+  if (!(forced && canForce(run, now))) {
+    const { until } = run;
+    // Whoever steps back in time stops it.
+    run.until = all ? until || now + GOES : 0;
+    if (!all || now < run.until) return run.until === until ? less : "changed";
+  }
   // It is the next day, and first they say where it begins.
-  const none = { banked: 0, line: [], yes: [], report: null, picks: {} };
+  const none = { banked: 0, line: [], yes: [], picks: {} };
   Object.assign(run, { phase: "wait", day: run.day + 1, since: now, until: 0 }, none);
   counts(run, team);
   return "changed";
@@ -272,7 +286,8 @@ function finish(run: Run, now: number, team: readonly Member[]) {
   const { day, quota, banked, line } = run;
   const rows = team.map(({ id, name, has }) => ({ id, name, ...has.tally }));
   const report = { day, quota, banked, line: [...line, banked], rows };
-  Object.assign(run, { phase: madeIt(run) ? "night" : "over", since: now, yes: [], report });
+  const phase = madeIt(run) ? "night" : "over";
+  Object.assign(run, { phase, since: now, until: 0, yes: [], report });
   for (const row of rows) {
     const old = run.sums.find((o) => o.id === row.id);
     if (!old) {
@@ -376,7 +391,7 @@ export function readRun(raw: unknown): Run {
     picks: {},
     crew: count(raw.crew, 100),
   };
-  if (own.phase === "wait") own.until = 0;
+  if (own.phase !== "day") own.until = 0;
   if (own.day < 1 || own.crew < 1) throw new Error("no such day");
   const money = {
     quota: count(raw.quota),

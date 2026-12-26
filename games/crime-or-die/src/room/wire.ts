@@ -158,8 +158,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window, or another
  *   piece of a building or of what stands in it.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
- * - pay: they bought something. lose: the police took it. bank: all they have on them goes to the bank, at a teller. mend:
- *   the garage made their car whole. look: other clothes or hair.
+ * - pay: they bought something. spend: in a safehouse, with the money of the team. lose: the police took it. bank: all they
+ *   have on them goes to the bank, at a teller. mend: the garage made their car whole. look: other clothes or hair.
  * - bag: all they have on them lies there now, in a bag. `lost`: they did not choose to. grab: they pick up this one. rob:
  *   what this player has on them falls beside them.
  * - help: they helped this player up.
@@ -196,7 +196,7 @@ export type Report =
   | ["drop"]
   | ["hook", number]
   | ["sell"]
-  | ["pay" | "lose", number]
+  | ["pay" | "spend" | "lose", number]
   | ["bank"]
   | ["bag", x: number, y: number, lost: boolean]
   | ["grab", number]
@@ -371,6 +371,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   hook: [handle],
   sell: [],
   pay: [money],
+  spend: [money],
   lose: [money],
   bank: [],
   bag: [at, at, flag],
