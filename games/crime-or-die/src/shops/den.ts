@@ -60,6 +60,8 @@ export const BAYS: readonly Rect[] = [0, 1, 2].map((k) => ({
 /** A pig as big as a car engine, for all your cash. And where you stand to feed it. */
 export const PIG: Rect = { a0: 17.2, a1: 18.9, b0: 0.6, b1: 1.8 };
 const FEEDS: Stand = { a: 18, b: 2.6, da: 0, db: -1 };
+/** A table between the sofas, with the jobs of the day on it (row 402). */
+export const BOARD: Rect = { a0: 18.7, a1: 21.1, b0: 11.9, b1: 13.4 };
 
 /** What is drawn in a way of its own: see `draw/den.ts`. */
 export interface Den {
@@ -376,7 +378,7 @@ export function denRoom(unit: Unit): Room {
     kind: unit.kind,
     ...{ wide: WIDE, deep: DEEP, door: DOOR.a, half: DOOR.half, split: DEEP, inner: WIDE / 2 },
     walls: [...outer, ...inner],
-    counters: [...COUNTERS.map((c) => c.at), screens, PIG],
+    counters: [...COUNTERS.map((c) => c.at), screens, PIG, BOARD],
     ...{ tills, things: [], spots: [], grid },
   };
   const halls: Halls = {
@@ -407,9 +409,8 @@ export function denRoom(unit: Unit): Room {
   put("hospitalbed", 36.6, 22.4);
   put("medcart", 34.6, 21.2);
   for (const a of [17.2, 20, 22.8]) put("console", a, 20.6);
-  put("sofa", 17.6, 12.6, 1);
-  put("sofa", 22.2, 12.6, 3);
-  put("rugs", 19.9, 12.6, 0);
+  put("sofa", 17, 12.6, 1);
+  put("sofa", 22.8, 12.6, 3);
   put("tyres", 1.2, 15.6);
   put("tyres", 2.3, 15.6);
   put("engine", 4.2, 15.6);
@@ -457,6 +458,9 @@ export function inBay(place: number, { long, wide }: { long: number; wide: numbe
   const [a, b] = [(r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2];
   return { a0: a - long / 2, a1: a + long / 2, b0: b - wide / 2, b1: b + wide / 2 };
 }
+/** Whether they can read what lies on the table with the jobs. */
+export const isAtBoard = ({ a, b }: { a: number; b: number }): boolean =>
+  a > BOARD.a0 - 1.4 && a < BOARD.a1 + 1.4 && b > BOARD.b0 - 2 && b < BOARD.b1 + 1.6;
 /** Whether they can feed the pig from there. */
 export const isAtPig = (p: { a: number; b: number }): boolean =>
   Math.hypot(p.a - FEEDS.a, p.b - FEEDS.b) < 1.9;

@@ -11,11 +11,11 @@ export interface Mark {
    * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, or in
    * purple for one of the team, a diamond for the police, a pin for where you want to be, a bar for a closed bridge, a
    * triangle for spikes, a bag for a bag with cash, a ship, a house for a safehouse, and for a job of the whole group a lorry
-   * for what they are after, a hall for where that is, and an arrow for where it has to go.
+   * for what they are after, a hall for where that is, an arrow for where it has to go, and an exclamation mark for who has one.
    */
   kind:
     | ("dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal")
-    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship" | "den");
+    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship" | "den" | "talk");
 }
 /** The purple of the roof of a safehouse. */
 export const DEN: Colour = [206, 156, 255];
@@ -282,6 +282,15 @@ export function markOn(
     c.fillRect(x - 2, y - 2.5, 4, 2);
     c.fillRect(x - 3, y + 2, 2, 1);
     c.fillRect(x + 1, y + 2, 2, 1);
+    return;
+  }
+  if (kind === "talk") {
+    // An exclamation mark: somebody has something for them.
+    round(7, "#17101f");
+    round(5.6, own);
+    c.fillStyle = "#17101f";
+    c.fillRect(x - 1, y - 4, 2, 5);
+    c.fillRect(x - 1, y + 2, 2, 2);
     return;
   }
   round(5, "#17101f");

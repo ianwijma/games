@@ -212,6 +212,18 @@ export function shutOf(
   if (done.length >= A_DAY) return "today";
   return done.includes(id) ? "done" : null;
 }
+/** The jobs of a day, and which of those can still begin: the same on every device. */
+export function jobsOf(
+  code: string,
+  day: number | null,
+  police: boolean,
+  board: Pick<JobBoard, "done" | "rests">,
+): { jobs: JobId[]; open: JobId[] } {
+  const jobs = cardsOf(code, day, police);
+  // Who roams free finds the same person again in a moment, so there they stay.
+  const open = jobs.filter((id) => day === null || shutOf(id, board, true) === null);
+  return { jobs, open };
+}
 /** What somebody wants with a job. - go: not wait for the rest. alone: begin without anybody else, only to try it. */
 export const ASKED = ["join", "leave", "go", "alone"] as const;
 export type Asked = (typeof ASKED)[number];

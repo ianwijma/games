@@ -30,8 +30,9 @@ import type { Sits } from "../play/casinos";
 import { isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, type Owned, placeOf } from "../play/garage";
+import { TALKS } from "../play/givers";
 import { BESIDE, FULL } from "../play/health";
-import { DOES } from "../play/jobs";
+import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
 import type { Pool } from "../play/shells";
@@ -50,7 +51,7 @@ import {
 } from "../play/town";
 import { noOwn, type OwnSteps, UPS, type UpId } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
-import { denDoor, densOf, isAtGo } from "../shops/den";
+import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
@@ -543,6 +544,16 @@ export class LiveCity {
     const v = this.guests.get(id);
     const den = v && this.denOf(v);
     return Boolean(den && isAtGo(inUnit(den, v.hero.x, v.hero.y)));
+  }
+  /** Whether somebody stands where this job begins: at the table in a safehouse, or with whoever has it (row 402). */
+  mayAsk(id: string, job: JobId): boolean {
+    const v = this.guests.get(id);
+    if (!v) return false;
+    const den = this.denOf(v);
+    if (den) return isAtBoard(inUnit(den, v.hero.x, v.hero.y));
+    // What they see is a moment older than what the town knows.
+    const far = (g: { x: number; y: number }) => Math.hypot(g.x - v.hero.x, g.y - v.hero.y);
+    return this.town.givers.some((g) => g.id === job && far(g) < TALKS + 3);
   }
   /**
    * A car of the team goes out: it takes the place of the closest parked one to a safehouse. `by`: whoever sent it out, or

@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
-import { jobMarks } from "../draw/jobs";
+import { giverMarks, jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
 import { CHOP, DEN, HULL, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
@@ -139,7 +139,7 @@ export function CityMap({
       const shut = shutMarks(world).map((m): Pin => ({ ...m, name: "Closed by the police" }));
       const friends = (world.friends as Other[]).map(pinOf);
       const ships = shipsOn(world).filter(inView);
-      const own = [...ownOn(world), ...bagsOn(world)];
+      const own = [...ownOn(world), ...giverMarks(world), ...bagsOn(world)];
       pins = [...near, ...ships, ...shut, ...own, ...jobMarks(world), ...friends];
       const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
