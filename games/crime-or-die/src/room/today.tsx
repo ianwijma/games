@@ -89,8 +89,8 @@ export interface Notice {
   title: string;
   about: string;
 }
-/** Milliseconds between two looks at the clock. */
-const LOOK = 400;
+/** Milliseconds between two looks at the clock, and seconds until it says again that everybody sees their cash. */
+const [LOOK, QUIET] = [400, 60];
 
 /** What everybody has to know at that moment: the day begins, somebody was at the bank, it is almost over. */
 export function useNotices(
@@ -155,6 +155,22 @@ export function useNotices(
     }, 3400);
     return () => clearTimeout(later);
   }, [made, day]);
+  useEffect(() => {
+    if (!page || phase !== "day") return;
+    // Once every time their bag gets too full. Not again for a few dollars more or less.
+    let [before, last] = [page.world?.loaded === true, Number.NEGATIVE_INFINITY];
+    const timer = setInterval(() => {
+      const { world } = page;
+      const full = world?.loaded === true;
+      if (full && !before && page.now - last > QUIET) {
+        last = page.now;
+        const about = "On foot the police see you sooner. Drive, or go to a bank";
+        setNotice({ key: `full ${last.toFixed(0)}`, title: "Everybody sees your cash", about });
+      }
+      before = full;
+    }, LOOK);
+    return () => clearInterval(timer);
+  }, [page, phase]);
   useEffect(() => {
     if (!page || phase !== "day") return;
     let said = false;

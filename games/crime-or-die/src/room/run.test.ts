@@ -227,7 +227,7 @@ describe("a night", () => {
     expect(better(run, has, "body", 2)).toBe(false);
     expect(better(run, has, "body", 1)).toBe(true);
     expect(better(run, has, "body", 2)).toBe(true);
-    expect(has).toEqual({ money: 700, ups: { body: 2, vest: 0, aid: 0 } });
+    expect(has).toEqual({ money: 700, ups: { ...noOwn(), body: 2 } });
     expect(run.wallet).toBe(1500);
     // The next one costs more than there is.
     expect(better(run, has, "cars", 2)).toBe(false);
@@ -239,7 +239,7 @@ describe("a night", () => {
     expect(better(null, has, "cars", 1)).toBe(false);
     expect(better(null, has, "aid", 1)).toBe(true);
     expect(better(null, has, "aid", 2)).toBe(false);
-    expect(has).toEqual({ money: 200, ups: { body: 0, vest: 0, aid: 1 } });
+    expect(has).toEqual({ money: 200, ups: { ...noOwn(), aid: 1 } });
   });
 
   test("the owner can go on without who is not ready, but not in the first minute", () => {
@@ -365,6 +365,34 @@ describe("what they did", () => {
     // A save of before there were any.
     const { jump: _, combo: __, ...old } = noTally();
     expect(readTally(old)).toEqual(noTally());
+  });
+
+  test("the report knows the most heat of anybody in every half minute", () => {
+    const [ann, bo] = [member("ann"), member("bo")];
+    const run = open([ann, bo]);
+    const at = (seconds: number, a: number, b: number) => {
+      Object.assign(ann, { heat: a });
+      Object.assign(bo, { heat: b });
+      step(run, 100 + seconds, [ann, bo]);
+    };
+    at(5, 1, 0);
+    at(20, 0, 3);
+    at(28, 1, 0);
+    // Nobody looks for a while: then nobody knows of anything.
+    at(95, 0, 2);
+    expect(run.heats).toEqual([3, 0, 0, 2]);
+    // A reload in the middle of the day keeps it, and an older save has none.
+    const copy = JSON.parse(JSON.stringify(run));
+    expect(readRun(copy).heats).toEqual([3, 0, 0, 2]);
+    const { heats: _, ...old } = copy;
+    expect(readRun(old).heats).toEqual([]);
+    expect(() => readRun({ ...copy, heats: [9] })).toThrow();
+    brings(run, ann, 9000);
+    at(DAY, 0, 0);
+    expect(run.phase).toBe("night");
+    // One for every half minute of the day, and no more than that.
+    expect(run.report?.heats).toHaveLength(DAY / 30);
+    expect(run.report?.heats.slice(0, 5)).toEqual([3, 0, 0, 2, 0]);
   });
 
   test("adds up over the days, but for the best haul", () => {

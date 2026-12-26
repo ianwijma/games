@@ -6,11 +6,12 @@ import { type City, defaults, makeCity } from "../map/index";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
-import { ALL_ROUND, CALL, FACE, FORCES, KNOWN, noLaw } from "./law";
+import { ALL_ROUND, CALL, FACE, FORCES, FULL_BAG, KNOWN, noLaw } from "./law";
 import { TICK } from "./patrol";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import type { Guest, Loose } from "./town";
+import { noOwn, noShared } from "./upgrades";
 import type { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -58,6 +59,29 @@ describe("somebody calls the police", () => {
     expect(saw.state).not.toBe("call");
     expect(me.law.caller).toBeNull();
     expect(me.heat).toBe(0);
+  });
+
+  test("with a bag that is too full somebody always calls, and is faster", () => {
+    const calls = (cash: number) => {
+      const { me, police, town, run, until, somebody } = start();
+      // Nobody would call this time.
+      vi.spyOn(police, "dice").mockReturnValue(0.99);
+      const reported = vi.spyOn(police, "reported");
+      Object.assign(me, { score: cash });
+      town.shared = noShared();
+      const [hit, saw] = [somebody(2), somebody(9)];
+      town.runDown(hit, 6, 0, me, true);
+      const at = until(12, () => saw.state === "call");
+      if (at === Infinity) return null;
+      const before = reported.mock.calls.length;
+      run(FULL_BAG.call - 0.4);
+      expect(reported).toHaveBeenCalledTimes(before);
+      run(0.8);
+      return reported.mock.calls.length - before;
+    };
+    expect(calls(1500)).toBeNull();
+    expect(calls(2500)).toBe(1);
+    expect(FULL_BAG.call).toBeLessThan(CALL);
   });
 
   test("whoever is stopped in time did not call", () => {
@@ -130,6 +154,30 @@ describe("what the police see", () => {
     expect(at(-70, 0, "shots")).toBe(0);
     // Right beside them they notice everything.
     expect(at(-7, Math.PI, "blow")).toBe(1);
+  });
+
+  test("somebody on foot with a bag that is too full they see from further away", () => {
+    /** Whether an officer in a car sees them from so many metres. */
+    const sees = (x: number, cash: number, step = 0, drives = false) => {
+      const { me, police, run, patrol, town, seat } = start();
+      patrol(-x, 0, 0);
+      // With days there is a team, and then it matters how much somebody carries.
+      town.shared = step < 0 ? null : noShared();
+      Object.assign(me, { score: cash, ups: { ...noOwn(), bag: Math.max(0, step) } });
+      if (drives) seat();
+      police.crime(me, "blow", HERE.x + 400, HERE.y);
+      run(0.15);
+      return me.heat > 0;
+    };
+    expect(sees(50, 0)).toBe(true);
+    expect(sees(70, 1999)).toBe(false);
+    expect(sees(70, 2000)).toBe(true);
+    expect(sees(90, 9000)).toBe(false);
+    // A bigger bag closes, in a car nobody looks into it, and without days nobody minds.
+    expect(sees(70, 4999, 1)).toBe(false);
+    expect(sees(70, 5000, 1)).toBe(true);
+    expect(sees(70, 9000, 0, true)).toBe(false);
+    expect(sees(70, 9000, -1)).toBe(false);
   });
 
   test("not through a building", () => {

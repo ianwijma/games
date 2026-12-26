@@ -473,8 +473,9 @@ export interface Snapshot {
 export interface Seen extends Pose {
   /** The number of the loose car they sit in, or 0. */
   car: number;
-  /** They have cash on them. */
+  /** They have cash on them, and so much that everybody sees it. */
   cash: boolean;
+  flashy: boolean;
 }
 
 export function packSeats(list: readonly (Seen | null)[]): string {
@@ -482,7 +483,7 @@ export function packSeats(list: readonly (Seen | null)[]): string {
   for (const s of list) {
     w.u8(s ? POSES.indexOf(s.state) + 1 : 0);
     if (!s) continue;
-    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | (s.cash ? 4 : 0));
+    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | (s.cash ? 4 : 0) | (s.flashy ? 8 : 0));
     w.i32(s.x * 100);
     w.i32(s.y * 100);
     w.i16(s.h * 100);
@@ -513,7 +514,8 @@ export function readSeats(text: string): (Seen | null)[] {
     const [x, y, h, z] = [r.i32() / 100, r.i32() / 100, r.i16() / 100, r.i16() / 100];
     const [dir, v, car, shop] = [r.turn16(), r.u8() / 4, r.u16(), r.u32()];
     const [health, armour, left, arm, blows] = [r.u8(), r.u8(), r.u8(), r.u8(), r.u8()];
-    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, cash: (flags & 4) > 0 };
+    const has = { cash: (flags & 4) > 0, flashy: (flags & 8) > 0 };
+    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, ...has };
     out.push({ x, y, h, z, dir, v, state, car, shop, ...own, health, armour, left, arm, blows });
   }
   return out;
