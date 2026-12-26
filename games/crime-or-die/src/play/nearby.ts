@@ -532,6 +532,12 @@ export class Stands {
     // A safehouse goes on far beyond its building.
     return densOf(this.city).find((u) => shopId(hashText(u.key)) === shop) ?? null;
   }
+  private dens: ReadonlySet<number> | null = null;
+  /** Whether this is a safehouse: they can shoot in there, but nothing breaks or burns and nobody gets hurt (feedback 227). */
+  isDen(shop: number): boolean {
+    this.dens ??= new Set(densOf(this.city).map((u) => shopId(hashText(u.key))));
+    return this.dens.has(shop);
+  }
   /** Whether this shop is open to the street, and no more than so many metres from a spot. */
   isOpenAt(shop: number, x: number, y: number, more: number): boolean {
     const own = this.opened.size > 0 ? this.unitOf(shop, x, y, more) : null;

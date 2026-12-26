@@ -703,8 +703,8 @@ export class LiveCity {
       }),
       traffic: this.flow.away(),
       yards: [...this.flow.works.taken],
-      cash: town.supplies.bags.map(({ x, y, h, much, shop, hot }) => {
-        return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(hot && { hot }) };
+      cash: town.supplies.bags.map(({ x, y, h, much, shop }) => {
+        return { x: cm(x), y: cm(y), h: cm(h), much, shop };
       }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
     };

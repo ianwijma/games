@@ -77,10 +77,12 @@ At a till, a counter or a stall every button says three things: what it is, what
 | Transit  | What to take to the same places, and where to get off: see below        | Everybody                   |
 | Team     | Everybody in the city, in their own colour, and who is away             | Everybody                   |
 | Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
-| Settings | Flashes on or off, friendly fire, "End this round" and "Leave the city" | The owner changes the rules |
+| Settings | Sound, flashes, friendly fire, and "End this round" for whoever owns it | The owner changes the rules |
 | Cheats   | See below                                                               | Previews and `next dev`     |
 
 - **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.
+- **To stop** (feedback 238): "Save and quit" is always below the apps. For friends of the owner it says "Quit". It takes two
+  taps, so nobody leaves by accident.
 - **News** (row 287): the clock shakes and shows a red number, and so does the app that has it. An app says so with
   `news` in its entry. Now that is only the chat, for messages of others. Whoever wants less movement gets no shaking.
 - **The city goes on** while you look at it. You stand still, and a car rolls out.
@@ -148,7 +150,9 @@ Only in PR previews and `next dev`. The app is a piece of code of its own that a
 
 - **Teleport** has all friends, malls, hotels, shops, stops and buyers: the one list of `play/places.ts` that Navigate
   and Transit have too (row 283). The search looks at the name, at what a shop is, and at its group: "gun" also finds
-  gun shops with another name.
+  gun shops with another name. It has a screen of its own, so the cheats are there at once (feedback 243). An app is such
+  a screen of another one with `under` in its entry: then it has no tile, and "back" goes to that app.
+- **Endless** bullets, health and armour are switches (feedback 242). They stay on until you turn them off or reload.
 - **Health, armour and weapons** are for you alone: your own device keeps count of those.
 - **Cash, the time, the weather and a car** go through the owner's device, because everybody has to agree on them. The
   chat says who asked. They are host tools (`tools/host.ts`), as in Mine or Die. A new one is a case there, and an entry

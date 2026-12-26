@@ -15,7 +15,7 @@ const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 /** Everything one blast shows at some moment, as numbers: ten for every box. */
 function shown(e: Effect, t: number, share = 1, hero = FAR) {
   const solids = new Solids();
-  const life = { layer: () => solids, glow: () => {} } as unknown as Life;
+  const life = { roomAt: () => solids, glow: () => {} } as unknown as Life;
   drawBlast(life, null as unknown as Flow, e, t, share, hero);
   const bytes = solids.out.done();
   const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);

@@ -36,7 +36,7 @@ import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
 import { DEAD, FULL, Pad } from "./pad";
-import { APP_ICONS, type App, Phone } from "./phone";
+import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { Ears } from "./sound";
 import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
@@ -50,6 +50,10 @@ declare const process: { env: Record<string, string | undefined> };
 const CHEATS =
   process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
     ? lazy(() => import("./cheats").then(({ Cheats }) => ({ default: Cheats })))
+    : null;
+const TELEPORT =
+  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
+    ? lazy(() => import("./cheats").then(({ Teleport }) => ({ default: Teleport })))
     : null;
 
 const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "special"> = {
@@ -131,8 +135,6 @@ interface Seen {
   armed: number;
   gear: Gear;
   idle: boolean;
-  /** They are in a safehouse, where nobody fights. */
-  safe: boolean;
   /** They sit in a car and can shoot out of it. */
   leans: boolean;
   /** Bullets left in it, or null when it needs none, and how often it only clicked. */
@@ -222,6 +224,7 @@ export function Play({
   view,
   onStop,
   apps = NONE,
+  quit = null,
   begin,
   day,
 }: {
@@ -230,6 +233,8 @@ export function Play({
   onStop?: () => void;
   /** What is on the phone here. The cheats come by themselves. */
   apps?: readonly App[];
+  /** The way out of a room, below all apps. */
+  quit?: Quit | null;
   /** In a room somebody walks around already. Then this gives who, and it goes on when this closes. */
   begin?: () => World | null;
   /** For a game with a quota: how the day stands now. */
@@ -396,7 +401,6 @@ export function Play({
         armed: world.fight.armed,
         gear: world.fight.gear,
         idle: !world.fight.ready,
-        safe: world.safe,
         leans: car !== null && world.fight.ready,
         left: world.fight.left,
         clicks: world.fight.clicks,
@@ -560,16 +564,31 @@ export function Play({
   }
   all.push(...apps);
   const news = all.reduce((sum, a) => sum + (a.news ?? 0), 0);
-  if (CHEATS && world) {
-    const Screen = CHEATS;
-    all.push({
-      ...{ id: "cheats", name: "Cheats", colour: "#c98bff", icon: APP_ICONS.cheats },
-      screen: (close) => (
-        <Suspense fallback={<p>One moment</p>}>
-          <Screen world={world} quota={seen?.day != null} close={close} />
-        </Suspense>
-      ),
-    });
+  if (CHEATS && TELEPORT && world) {
+    const [Screen, List] = [CHEATS, TELEPORT];
+    const one = { colour: "#c98bff", icon: APP_ICONS.cheats };
+    const wait = <p>One moment</p>;
+    all.push(
+      {
+        ...{ id: "cheats", name: "Cheats", ...one },
+        screen: (close, open) => (
+          <Suspense fallback={wait}>
+            <Screen
+              {...{ world, close, quota: seen?.day != null }}
+              teleport={() => open("teleport")}
+            />
+          </Suspense>
+        ),
+      },
+      {
+        ...{ id: "teleport", name: "Teleport", ...one, under: "cheats" },
+        screen: (close) => (
+          <Suspense fallback={wait}>
+            <List world={world} close={close} />
+          </Suspense>
+        ),
+      },
+    );
   }
   if (onStop) {
     const icon = APP_ICONS.leave;
@@ -581,7 +600,7 @@ export function Play({
   const walks = seen !== null && !inCar && !seen.working && awake;
   /** In a car the button to shoot is there with a gun, and small for who drives. */
   const leans = seen?.leans === true;
-  const armed = (walks && !seen.safe) || leans;
+  const armed = walks || leans;
   /** The big button has another job than hitting. */
   const other =
     fingers && !seen?.along && awake && (!walks || holds !== null || seen.fence !== null);
@@ -670,6 +689,7 @@ export function Play({
         <Phone
           apps={all}
           first={phone === "apps" ? null : phone}
+          quit={quit}
           clock={clockOf(seen?.hour ?? 0)}
           close={putAway}
           lead={(goal) => {

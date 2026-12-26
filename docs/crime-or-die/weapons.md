@@ -328,7 +328,7 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 | A launcher      | 1%        | With 2 rockets               |
 
 - **Walk over it** and it is yours. What you cannot use stays there.
-- **A bag with the cash of a player** is the one thing you only take when you choose to (rows 342 and 343). It lies still,
+- **A bag with the cash of a player** is the one thing you only take when you choose to (rows 342 and 417). It lies still,
   and the rest floats. `play/supplies.ts` has the rules, and `room/bags.test.ts` plays them.
 - **No guns within 200 metres of where everybody begins**, or nobody would ever buy one.
 - **A reload brings nothing back:** a save knows what was taken.

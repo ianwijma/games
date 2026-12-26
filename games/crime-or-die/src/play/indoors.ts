@@ -964,14 +964,18 @@ export abstract class Indoors {
   }
   /** The safehouse they are in for the night: its door stays shut (row 397). */
   shut: Unit | null = null;
-  /** They come in for the night, as number `n`: on their own feet, as good as new, with all they had. */
-  comeHome(unit: Unit, n: number) {
+  /**
+   * They come in as number `n`: on their own feet, as good as new, with all they had. For the night, or in the morning, and
+   * then the door is open (feedback 226).
+   */
+  comeHome(unit: Unit, n: number, night = true) {
     const { a, b } = arrivesAt(n);
     const [x, y] = onMapOf(unit, a, b);
     this.arrive(x, y);
     // Not on the pavement up there.
     Object.assign(this.hero, { x, y, dx: -unit.uy, dy: unit.ux });
-    [this.shut, this.inside] = [unit, this.shops.get(unit.key) ?? this.furnish(unit)];
+    this.shut = night ? unit : null;
+    this.inside = this.shops.get(unit.key) ?? this.furnish(unit);
   }
   /** They come into the city there, with all they had. */
   abstract arrive(x: number, y: number): void;

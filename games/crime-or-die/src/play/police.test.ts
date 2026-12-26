@@ -566,7 +566,7 @@ describe("with friends", () => {
     expect(me.arrested).toBe(true);
   });
 
-  test("the bag of somebody with any heat gives whoever picks it up one light", () => {
+  test("no bag of their own makes anybody hotter, nor one of nobody", () => {
     const { me, town, police, run } = start();
     const { score } = me;
     const spot = { x: me.hero.x, y: me.hero.y, h: 0 };
@@ -577,23 +577,19 @@ describe("with friends", () => {
     expect(me.pickUp()).toBe(true);
     expect(me.score).toBe(score + 80);
     expect(police.fileOf(me).heat).toBe(0);
-    town.supplies.drop("cash", spot, { much: 80, hot: true });
-    expect(me.pickUp()).toBe(true);
-    expect(police.fileOf(me).heat).toBe(1);
-    // Nobody gets hotter from their own bag, however often they put it down.
+    police.accuse(me, 1);
     for (let k = 0; k < 2; k++) {
       expect(me.putDown()).toBe(true);
       expect(me.score).toBe(0);
-      expect(town.supplies.bags).toMatchObject([{ hot: true }]);
       expect(me.pickUp()).toBe(true);
     }
     expect(police.fileOf(me).heat).toBe(1);
-    expect(me.score).toBe(score + 160);
-    // But when the police gave up on them long ago, it does.
+    expect(me.score).toBe(score + 80);
+    // Also not when the police gave up on them in the meantime.
     me.putDown();
     police.forgives(me);
     me.pickUp();
-    expect(police.fileOf(me).heat).toBe(1);
+    expect(police.fileOf(me).heat).toBe(0);
   });
 });
 

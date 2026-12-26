@@ -38,8 +38,6 @@ export interface SavedCash {
   much: number;
   /** The shop it lies in, or 0. */
   shop: number;
-  /** The police were after whoever it belonged to. */
-  hot?: boolean;
 }
 /** A loose car. It stands still: whoever drove it says where it is as soon as they are back. */
 export interface SavedCar {
@@ -173,9 +171,8 @@ export function readWorld(raw: unknown): SavedWorld {
     const c = bag(v);
     const much = num(c.much);
     if (much < 0) throw new Error("less than nothing");
-    // Older saves know nothing about heat.
-    const own = { much, shop: num(c.shop ?? 0, 0xffffffff), ...(c.hot === true && { hot: true }) };
-    return { ...spot(c), h: num(c.h, HIGH), ...own };
+    // Some saves say whether it was hot. After a load the police are after nobody, so that means nothing any more.
+    return { ...spot(c), h: num(c.h, HIGH), much, shop: num(c.shop ?? 0, 0xffffffff) };
   };
   const taken = (v: unknown): [number, number] => {
     const [id, until] = pair(v);

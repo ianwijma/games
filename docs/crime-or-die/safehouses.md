@@ -53,8 +53,11 @@ way in every one. The look follows from the part of town, and no two in a city a
 
 - **Who pays:** in Quota the team, with what is in the bank (rows 25 and 69). The line under your health says how much that
   is. In Free roam you pay with your own cash (proposed, question 155).
-- **Nobody fights in there** (proposed, question 156), and nothing breaks.
-- **The police wait outside** (proposed, question 157). You keep your heat.
+- **You begin in there** (row 418), every morning and in Free roam too. By day the door is open.
+- **You can shoot in there** (row 419), with everything you have. Nothing breaks or burns, and nobody gets hurt (proposed,
+  question 156).
+- **The police wait outside** (row 420). You keep your heat.
+- **The street above** goes on over your head: you see nothing of it (feedback 236).
 
 ## Upgrades
 

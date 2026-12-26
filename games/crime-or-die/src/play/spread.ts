@@ -124,6 +124,8 @@ export class Spread {
   /** The shop with this number, or on the street the one there that is open to it, and where in it that spot is. */
   private place(x: number, y: number, shop: number, reach: number): [Unit, Point] | null {
     const { stands } = this.town;
+    // A safehouse never burns.
+    if (stands.isDen(shop)) return null;
     const u = shop === 0 ? stands.openAt(x, y, reach) : stands.unitOf(shop, x, y);
     return u && [u, inUnit(u, x, y)];
   }
