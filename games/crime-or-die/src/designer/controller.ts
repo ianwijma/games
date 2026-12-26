@@ -70,6 +70,17 @@ const stickOf = (x = 0, y = 0): Stick => {
   const part = out > 0 ? far / out : 0;
   return { x: x * part, y: y * part, far, way: Math.atan2(y, x) };
 };
+/** How sharp it turns towards where the stick points: all the way from a third of a radian on. No car wobbles with this. */
+const SHARP = 3;
+/**
+ * What the stick makes of the wheel of a car, from -1 to 1. `dir`: which way the car looks, when they push the stick where it
+ * should go. Null: left and right is left and right, and a little is very little.
+ */
+export function steerOf({ x, far, way }: Stick, dir: number | null): number {
+  if (dir === null) return x * (0.4 + 0.6 * Math.abs(x));
+  const off = Math.atan2(Math.sin(way - dir), Math.cos(way - dir));
+  return far > 0.3 ? Math.max(-1, Math.min(1, off * SHARP)) : 0;
+}
 /** A trigger is pressed from the first on, and up again below the second. So it does not flutter in between. */
 const [PULLED, LOOSE] = [0.35, 0.2] as const;
 /** Enough of a push to say that this is the one they play with. */

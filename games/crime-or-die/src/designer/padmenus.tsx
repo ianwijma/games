@@ -5,8 +5,9 @@
 import "./pads.css";
 import { useEffect } from "react";
 import { type Box, type Button, type Controller, nextTo, type Way, writtenOn } from "./controller";
-import { usePad } from "./ownkeys";
+import { usePad, usePoints } from "./ownkeys";
 import { listenPad, type Now, padUsed } from "./pads";
+import { Switch } from "./switch";
 
 /** What can lie over the game and has the whole controller then, the top one first. */
 const OVER = [
@@ -175,6 +176,7 @@ const LIST: readonly (readonly [Button | "left stick" | "right stick", string, s
 ];
 export function PadList() {
   const brand = usePad();
+  const [points, setPoints] = usePoints();
   return (
     <>
       <p className="cod-app-note">
@@ -182,6 +184,17 @@ export function PadList() {
           ? "Up, down, left and right walk over a screen like this one."
           : "Plug it in, or pair it with this device, and press a button on it."}
       </p>
+      <Switch
+        id="cod-stick"
+        name="Push where the car should go"
+        about={
+          points
+            ? `As a thumb does. ${writtenOn("rt", brand ?? "xbox")} is still the gas`
+            : "Now the stick turns left and right"
+        }
+        on={points}
+        set={setPoints}
+      />
       <table className="cod-pads">
         <thead>
           <tr>

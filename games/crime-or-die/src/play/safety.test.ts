@@ -71,7 +71,7 @@ describe("a seatbelt", () => {
     for (let k = 0; k < 20; k++) {
       const car = seat("merrow");
       expect(world.belted).toBe(false);
-      expect(own()).toMatchObject({ label: "Put your seatbelt on", key: "B", rare: false });
+      expect(own()).toMatchObject({ label: "Put your seatbelt on", key: "wear", rare: false });
       own()?.act();
       expect(world.belted).toBe(true);
       run(0.1);

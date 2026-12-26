@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { drive, HANDS_OFF, parked, STEP, turnTo } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
 import {
   type Box,
   type Button,
@@ -7,6 +9,7 @@ import {
   Controller,
   nextTo,
   type PadState,
+  steerOf,
   writtenOn,
 } from "./controller";
 
@@ -69,6 +72,41 @@ describe("a controller (feedback 252)", () => {
     expect([...(c.read([pad(), pad({ x: 1 })])?.pressed ?? [])]).toEqual(["x"]);
     c.read([pad(), pad()]);
     expect([...(c.read([pad({ y: 1 }), pad()])?.pressed ?? [])]).toEqual(["y"]);
+  });
+
+  test("turns the wheel left and right, or towards where the stick points", () => {
+    const c = new Controller();
+    const steers = (x: number, y: number, dir: number | null) => {
+      c.read([pad({}, [x, y, 0, 0])]);
+      return steerOf(c.left, dir);
+    };
+    expect(steers(1, 0, null)).toBeCloseTo(1);
+    expect(steers(-1, 0, null)).toBeCloseTo(-1);
+    expect(steers(0.5, 0, null)).toBeLessThan(0.35);
+    // A car that drives down the screen: right on the screen is its left.
+    expect(steers(1, 0, Math.PI / 2)).toBe(-1);
+    expect(steers(0, 1, Math.PI / 2)).toBeCloseTo(0);
+    // The short way round, also past half a turn.
+    expect(steers(-1, 0.1, -3)).toBeLessThan(0);
+    // A stick at rest does not turn anything.
+    expect(steers(0, 0, 2)).toBe(0);
+  });
+
+  test("pushing the stick where the car should go really brings it there, and keeps it straight", () => {
+    const c = new Controller();
+    for (const name of ["merrow", "fulmine", "citybus", "gravelgrin"]) {
+      for (const way of [0.6, -2, 3]) {
+        const car = parked(vehicleOf(name), 0, 0, 0);
+        c.read([pad({}, [Math.cos(way), Math.sin(way), 0, 0])]);
+        let most = 0;
+        for (let t = 0; t < 12; t += STEP) {
+          drive(car, { ...HANDS_OFF, gas: 0.5, turn: steerOf(c.left, car.dir) }, 1);
+          // A bus needs its time to turn round.
+          if (t > 9) most = Math.max(most, Math.abs(turnTo(car.dir, way)));
+        }
+        expect(most, `${name} to ${way}`).toBeLessThan(0.12);
+      }
+    }
   });
 
   test("shows what is written on it", () => {
