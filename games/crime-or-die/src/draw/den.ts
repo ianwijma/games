@@ -1,7 +1,7 @@
 /** What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. */
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { Garage } from "../play/garage";
-import { BAYS, CONTROL, type Den, type DenStyle, GO, inBay, PIG, RIDE } from "../shops/den";
+import { BAYS, BOARD, CONTROL, type Den, type DenStyle, GO, inBay, PIG, RIDE } from "../shops/den";
 import type { Rect, Room } from "../shops/layout";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -52,6 +52,7 @@ export function denSolids(
     box(w, [high * 0.8, high * 0.8 + 0.05], LIT, PATTERN.light);
   }
   pig(box);
+  board(box, write);
   spot(box, write);
   RIDES[style](box, s, unit);
 }
@@ -132,6 +133,43 @@ function control(box: Box, screens: Rect, high: number) {
   }
 }
 
+/** The table with the jobs: a map of the city, photos on it, and red thread from one to the next. */
+function board(box: Box, write: Write) {
+  const mat = { a0: 17.6, a1: 22.2, b0: 9.9, b1: 11.7 };
+  box(mat, [0.04, 0.06], [70, 52, 24]);
+  write("JOBS", (mat.a0 + mat.a1) / 2, 10.8, 0.17, LIT);
+  for (const a of [BOARD.a0 + 0.1, BOARD.a1 - 0.3])
+    for (const b of [BOARD.b0 + 0.1, BOARD.b1 - 0.3])
+      box({ a0: a, a1: a + 0.2, b0: b, b1: b + 0.2 }, [0, 0.8], [74, 52, 38]);
+  box(BOARD, [0.8, 0.88], [128, 92, 62]);
+  const map = around(BOARD, -0.14);
+  box(map, [0.88, 0.9], [226, 216, 188]);
+  // Water along one side, and streets.
+  box({ ...map, b0: map.b1 - 0.3 }, [0.9, 0.905], [120, 164, 196]);
+  for (const a of [0.45, 1.05, 1.6]) {
+    box({ ...map, a0: map.a0 + a, a1: map.a0 + a + 0.05 }, [0.905, 0.91], [170, 156, 130]);
+  }
+  box({ ...map, b0: map.b0 + 0.55, b1: map.b0 + 0.6 }, [0.905, 0.91], [170, 156, 130]);
+  const photos: [number, number, Colour][] = [
+    [0.2, 0.15, [230, 190, 76]],
+    [0.85, 0.7, [206, 92, 84]],
+    [1.5, 0.2, [110, 170, 210]],
+    [1.75, 0.75, [150, 200, 130]],
+  ];
+  for (const [n, [a, b, c]] of photos.entries()) {
+    const at = { a0: map.a0 + a, a1: map.a0 + a + 0.32, b0: map.b0 + b, b1: map.b0 + b + 0.26 };
+    box(at, [0.91, 0.92], [246, 244, 238]);
+    box(around(at, -0.04), [0.92, 0.925], c);
+    const next = photos[n + 1];
+    if (!next) continue;
+    // In two straight pieces: along, and then across.
+    const [x, y] = [map.a0 + a + 0.16, map.b0 + b + 0.13];
+    const [p, q] = [map.a0 + next[0] + 0.16, map.b0 + next[1] + 0.13];
+    box({ a0: x, a1: p, b0: y - 0.015, b1: y + 0.015 }, [0.93, 0.94], [220, 40, 50]);
+    const [b0, b1] = [Math.min(y, q), Math.max(y, q)];
+    box({ a0: p - 0.015, a1: p + 0.015, b0, b1 }, [0.93, 0.94], [220, 40, 50]);
+  }
+}
 /** The biggest one there is. It has eaten the savings of a whole street. */
 function pig(box: Box) {
   const [a, b] = [(PIG.a0 + PIG.a1) / 2, (PIG.b0 + PIG.b1) / 2];

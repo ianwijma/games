@@ -24,7 +24,7 @@ export type Place = (typeof PLACES)[number];
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
   | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder")
-  | "report";
+  | ("report" | "talk");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -99,6 +99,12 @@ export function actionsOf(world: World): Action[] {
   if (world.canRead()) {
     const says = { label: "See how the day went", short: "The day", key: "E" } as const;
     all.push({ place: "machine", sign: "report", ...says, act: () => world.reads() });
+  }
+  const offers = world.offers();
+  if (offers) {
+    const label = offers === "board" ? "Look at the jobs" : `Talk to ${offers.name}`;
+    const says = { label, short: offers === "board" ? "Jobs" : "Talk", key: "E" } as const;
+    all.push({ place: "machine", sign: "talk", ...says, act: () => world.talks() });
   }
   const sale = world.sale();
   if (sale) {

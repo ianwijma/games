@@ -19,6 +19,7 @@ import {
   denDoor,
   densOf,
   inBay,
+  isAtBoard,
   isAtControl,
   isAtPig,
   UPGRADES_TILL,
@@ -38,8 +39,10 @@ import { armOf, type Gear, numberOfArm } from "./arms";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
+import { type Giver, TALKS } from "./givers";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
 import { APART } from "./height";
+import type { JobId } from "./jobs";
 import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
@@ -927,6 +930,26 @@ export abstract class Indoors {
     const can = this.canRead();
     if (can) this.report?.();
     return can;
+  }
+  /** Shows what somebody has to say about their job, or the table in a safehouse with all of them. Null: nobody shows that. */
+  talk: ((at: JobId | "board") => void) | null = null;
+  /** The people in the city who have a job for the group today. */
+  get givers(): Giver[] {
+    return this.town.givers;
+  }
+  /** Who has a job for them here, or that table (row 402). */
+  offers(): Giver | "board" | null {
+    const { inside, hero } = this;
+    if (!this.talk || hero.down > 0 || carOf(hero)) return null;
+    if (inside) return this.safe && isAtBoard(inside.toRoom(hero.x, hero.y)) ? "board" : null;
+    if (this.aboard || this.hall || hero.swims) return null;
+    const far = (g: Giver) => Math.hypot(g.x - hero.x, g.y - hero.y);
+    return this.town.givers.find((g) => far(g) < TALKS) ?? null;
+  }
+  talks(): boolean {
+    const at = this.offers();
+    if (at) this.talk?.(at === "board" ? at : at.id);
+    return at !== null;
   }
   /** In a safehouse nobody fights. */
   get safe(): boolean {

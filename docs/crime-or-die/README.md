@@ -60,8 +60,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Inside a safehouse](safehouses.md), part 1 (feedback 219, rows 396 to 399): shops, mission control, your cash, and the walk to the next day.                 |
 | Built                      | Inside a safehouse, part 2 (rows 71, 124 and 401): three upgrades for yourself and three for the team, that stay.                                             |
 | Built                      | Inside a safehouse, part 3 (rows 104, 130, 398 and 400): cars that wait every morning, repairs, and a garage door for what you stole.                         |
-| Next                       | Inside a safehouse, part 4 (row 402, feedback 220): missions that begin there or with people in the city.                                                     |
-| Later                      | Wanted cars, and after that store hold-ups, the hit list and combos (row 410).                                                                                |
+| Built                      | Inside a safehouse, part 4 (row 402, feedback 220): [missions that begin](jobs.md#how-a-job-begins) there or with people in the city.                         |
+| Next                       | Wanted cars, and after that store hold-ups, the hit list and combos (row 410).                                                                                |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

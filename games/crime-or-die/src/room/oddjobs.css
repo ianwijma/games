@@ -76,6 +76,62 @@
   background: #f0b03c;
 }
 
+/* What somebody has to say about their job, or the table in a safehouse: over the city, that goes on behind it. */
+.cod-talk {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  background: rgb(10 7 16 / 0.66);
+}
+.cod-talk > div {
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  width: min(100%, 460px);
+  padding: 16px;
+  border: 2px solid #8a6f2c;
+  border-radius: 14px;
+  background: rgb(24 18 36 / 0.97);
+}
+.cod-designer .cod-talk > div > header :is(h2, p) {
+  margin: 0;
+}
+.cod-designer .cod-talk :is(h2, h3) {
+  font-family: inherit;
+}
+.cod-designer .cod-talk h2 {
+  color: #ffd65c;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.cod-designer .cod-talk > div > header p {
+  margin-top: 6px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.cod-designer .cod-talk .cod-talk-back {
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: 800;
+}
+/* With room for it the cards of the table lie beside each other. */
+@media (min-width: 900px) {
+  .cod-talk > div:has(article + article) {
+    width: min(100%, 1080px);
+  }
+  .cod-talk .cod-jobs {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: start;
+  }
+}
+
 /* How far from the top the lines in the middle begin: below the cash, the map and the clock. */
 .cod-room .cod-map {
   --cod-lines: 122px;

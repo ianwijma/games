@@ -1130,7 +1130,8 @@ export class World extends Indoors implements Guest {
     if (this.held) return false;
     if (this.getUpFromTable() || this.climbAboard() || this.leave() || this.pickUp()) return true;
     // Down again goes with another key.
-    if ((this.job?.can !== "put" && this.handles()) || this.openGate() || this.reads()) return true;
+    if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
+    if (this.reads() || this.talks()) return true;
     const line = this.boards();
     line?.act();
     return line !== null || this.getIn() || this.workCrane() || this.play();

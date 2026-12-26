@@ -31,7 +31,7 @@ import { count, isBag, num, oneOf, text } from "./checks";
 import { type Dice, seedOf, slowly } from "./cities";
 import { hourAt, LiveCity, momentAt, POCKET, TICK } from "./city";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
-import { homesOf } from "./homes";
+import { homesOf, todayOf } from "./homes";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Run } from "./run";
 import * as days from "./run";
@@ -429,6 +429,7 @@ export const game = defineRealtimeGame<
     jobs.quota = head.run?.quota ?? null;
     jobs.day = head.run?.day ?? null;
     jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
+    city.town.today = todayOf(city.city, head);
     // Every city and every day has luck of its own.
     if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
     const { run } = head;
@@ -485,6 +486,9 @@ export const game = defineRealtimeGame<
       if (!who || !day) throw new GameError("Not now");
       if (a.what === "leave") return jobs.leave(who);
       const joins = a.what === "join" || a.what === "alone";
+      // Whoever begins one has to be where it begins. The others can say yes from anywhere (row 402).
+      const goes = jobs.now?.id === a.id && jobs.now.phase !== "over";
+      if (joins && !goes && !ctx.world.mayAsk(actor, a.id)) throw new GameError("Go there first");
       const did = joins ? jobs.join(who, a.id) : jobs.go(who);
       if (!did) throw new GameError("Not now");
       // Whoever is the only one in the city is everybody, and still waits: see `join`.

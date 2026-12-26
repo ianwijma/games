@@ -279,6 +279,18 @@ describe("the days and the quota", () => {
     const other = must(JOB_IDS.find((o) => !cards.includes(o)));
     expect(await wants(bo, "join", other), "not today").toBe("refused");
     expect(await wants(bo, "go")).toBe("refused");
+    // It begins at the table in a safehouse, or with somebody in the city. Not on the phone (row 402).
+    expect(await wants(bo, "join"), "on the street").toBe("refused");
+    const who = must(city().town.givers.find((g) => g.id === id));
+    t.setControls(1, says(pose(who.x + 1, who.y)));
+    await t.advance(300);
+    expect(city().mayAsk(idOf(t, 1), id)).toBe(true);
+    expect(city().mayAsk(idOf(t, 1), must(cards.find((o) => o !== id)))).toBe(false);
+    t.setControls(1, says(inDen(city().city, 27, 6.4)));
+    await t.advance(300);
+    expect(await wants(bo, "join"), "somewhere else in there").toBe("refused");
+    t.setControls(1, says(inDen(city().city, 19.9, 10.8)));
+    await t.advance(300);
     expect(await wants(bo, "join")).toBe("accepted");
     await t.advance(400);
     expect(jobs(0)).toMatchObject({ now: { phase: "asks", crew: [idOf(t, 1)] }, done: [] });
