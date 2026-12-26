@@ -1,6 +1,6 @@
 # The police
 
-The Patrol comes after whoever breaks the law. The rules come from decision 22 in the [README](README.md) and rows 320 to 329.
+The Patrol comes after whoever breaks the law. The rules come from decision 22 in the [README](README.md) and rows 320 to 329, 344 and 346.
 All numbers are first guesses, to be tuned by playing.
 
 ## The three parts (row 320)
@@ -97,8 +97,22 @@ You can steal the vans and riot trucks too (row 209), with their armour. For the
   lights at the top of the screen get dim and slow. While they see you those are a siren: all that are on have one colour, and
   change together between red and blue, twice in a second (row 334).
 - Leave the circle unseen and your heat is 0 at once (row 58). In a shop they do not see you, but the circle stays.
-- They know the car you were in for 3 more minutes, and the screen counts down. Who of them sees you in it: heat 1 (rows 122
-  and 143). A respray for $500 at a shop with car parts makes them forget it.
+
+## What they know of you (rows 122, 143, 344 and 346)
+
+Two icons to the left of the lights show it (feedback 193). Hover over one, or tap it, and it says what it means and what you
+can do about it. The first time it says so by itself. After you lost them the rim of the icon runs empty in 3 minutes.
+
+| They know    | From when            | Until                                                | Who sees you in that time  |
+| ------------ | -------------------- | ---------------------------------------------------- | -------------------------- |
+| How you look | They saw you on foot | 3 minutes after you lost them, other clothes or hair | Heat 1, from within 20 m   |
+| Your car     | They saw you in it   | 3 minutes after you lost them, or a respray ($500)   | Heat 1, as far as they see |
+
+- **While they search for you** they only look for what they know. Take another car where nobody sees it, have yours painted,
+  or change clothes, and they only recognise you within 10 metres. The helicopter does not at all.
+- **While they look at you** nothing of that helps: get out of their sight first.
+- **Seen only in a car?** Then nobody knows your face, and you can walk away from it.
+- **The hospital and the cell** make them forget your face.
 
 ## The arrest
 

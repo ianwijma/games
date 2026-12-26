@@ -263,7 +263,7 @@ P1 to P27 is how the playtest thread counts them.
 | 190 | done  | P25. Getting in or out of a car sets your zoom back to the usual one, for driving and for walking                                                                          |
 | 191 | done  | P26. The lights of your heat look like a police siren: all that are on have one colour, and change together between two colours                                            |
 | 192 | done  | P21. Happy with the hospital and the police stations                                                                                                                       |
-| 193 | open  | P27. Icons to the left of the heat lights show what the police know: how you look, and your car. Hover over one, or tap it on a phone, and it says what it means           |
+| 193 | done  | P27. Icons to the left of the heat lights show what the police know: how you look, and your car. Hover over one, or tap it on a phone, and it says what it means           |
 | 194 | done  | You can use the action wheel while you run. Now you stop                                                                                                                   |
 | 195 | done  | The same in a car: the left side of the screen drives, while the other thumb shoots or uses the wheel                                                                      |
 | 196 | done  | You can drop your duffel bag, and anybody can pick it up. If you had any heat, whoever picks it up gets one heat                                                           |

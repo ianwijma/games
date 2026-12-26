@@ -19,6 +19,7 @@ import {
   CREEPS,
   CRIMES,
   type Crime,
+  FACE,
   FORCES,
   type Force,
   FROM_CAR,
@@ -67,8 +68,9 @@ export interface File {
   grip: number;
   crumbs: Crumb[];
   made: number;
-  /** The car they were seen in last. */
+  /** The car they were seen in last, and whether they were seen on foot, so they know how they look. */
   car: Loose | null;
+  looks: boolean;
   /** When the next patrol car can leave for them. */
   next: number;
   /** When spikes can lie on their way again, when they can be rammed again, and who is about to do that. */
@@ -132,8 +134,9 @@ export class Police {
   private readonly files = new Map<Guest, File>();
   private readonly calls: Call[] = [];
   private readonly jobs: Job[] = [];
-  /** Cars they still look for, and until when. */
+  /** Cars they still look for, and until when. The same for how somebody looks. */
   private readonly known = new Map<Loose, number>();
+  private readonly faces = new Map<Guest, number>();
   private thrown = 0;
 
   constructor(readonly town: Town) {}
@@ -154,7 +157,8 @@ export class Police {
     if (!own) {
       const { x, y, h } = who.hero;
       const calm = { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 };
-      const trail = { crumbs: [], made: 0, last: { x, y, h, vx: 0, vy: 0 }, car: null };
+      const last = { x, y, h, vx: 0, vy: 0 };
+      const trail = { crumbs: [], made: 0, last, car: null, looks: false };
       const war = { strip: 0, ram: 0, rammer: null, guns: new Map(), angry: 0, lasts: 0 };
       own = { who, ...calm, ...trail, ...war, next: 0, quiet: 0, did: new Map() };
       this.files.set(who, own);
@@ -278,12 +282,30 @@ export class Police {
     own?.chase(this.fileOf(by));
     return true;
   }
-  /** Another colour, so nobody knows it any more. */
+  /** Another colour, so nobody knows it any more. Unless they look at it right now. */
   forgets(car: Loose) {
     this.known.delete(car);
+    for (const file of this.files.values()) if (file.car === car && !file.seen) file.car = null;
+  }
+  /** The same for somebody with other clothes or other hair (row 344). */
+  forgetsLooks(who: Guest) {
+    this.faces.delete(who);
+    const file = this.fileOf(who);
+    if (!file.seen) file.looks = false;
   }
 
   // --- Seeing ---
+
+  /**
+   * Whether they know somebody they search for from afar: by the car they sit in, or on foot by how they look. Somebody they
+   * lost only just now they still know, whatever that does.
+   */
+  recognises(who: Guest): boolean {
+    const file = this.fileOf(who);
+    const car = carOf(who.hero);
+    if (!file.circle) return true;
+    return car ? car === file.car || this.known.has(car) : file.looks || this.faces.has(who);
+  }
 
   /** Everybody of the police who can see something, also who only drives by. */
   private eyes(): Eye[] {
@@ -338,7 +360,7 @@ export class Police {
     const { hero } = file.who;
     const car = carOf(hero);
     const [vx, vy] = car ? [car.vx, car.vy] : [hero.dx * hero.v, hero.dy * hero.v];
-    Object.assign(file, { seen: true, hidden: 0, circle: null, car });
+    Object.assign(file, { seen: true, hidden: 0, circle: null, car, looks: file.looks || !car });
     file.last = { x: hero.x, y: hero.y, h: hero.h, vx, vy };
     const end = file.crumbs[file.crumbs.length - 1];
     if (end && between(end, hero) < PIECE) return;
@@ -447,6 +469,9 @@ export class Police {
     for (const [car, until] of this.known) {
       if (until < this.now || !town.loose.includes(car)) this.known.delete(car);
     }
+    for (const [who, until] of this.faces) {
+      if (until < this.now || !guests.includes(who)) this.faces.delete(who);
+    }
     for (const who of guests) this.tells(who);
   }
   /** Nobody is wanted any more, and whoever is on the street goes home. */
@@ -465,6 +490,7 @@ export class Police {
     this.calls.length = 0;
     this.jobs.length = 0;
     this.known.clear();
+    this.faces.clear();
     this.raids.clear();
     this.files.clear();
     for (const who of this.town.guests) this.tells(who);
@@ -480,15 +506,19 @@ export class Police {
       if (file.heat > 0) this.clears(file);
       return;
     }
-    const light = file.heat > 0 && this.chopper.sees(who);
-    const seen = light || (!who.away && eyes.some((e) => this.sees(e, hero, hero.h)));
-    if (seen && file.heat >= ALL_OUT) this.pays(file);
+    /** Whether one of them sees them from less than so many metres. */
+    const within = (far: number) =>
+      !who.away && eyes.some((e) => between(e, hero) < far && this.sees(e, hero, hero.h));
     if (file.heat === 0) {
-      const car = hero.car;
-      // They still know this car.
-      if (seen && car && this.known.has(car)) this.accuse(who, 1);
+      const { car, rides } = hero;
+      // They still know this car, or this face when it is not too far away.
+      const face = !car && !rides && this.faces.has(who) ? FACE : 0;
+      if (within(car && this.known.has(car) ? Infinity : face)) this.accuse(who, 1);
       return;
     }
+    // Who changed cars or clothes where nobody saw it is only somebody on the street, until they come close.
+    const seen = this.chopper.sees(who) || within(this.recognises(who) ? Infinity : ALL_ROUND);
+    if (seen && file.heat >= ALL_OUT) this.pays(file);
     if (seen) {
       this.spots(file);
       return;
@@ -521,15 +551,17 @@ export class Police {
   /** They are out of the circle, and nobody saw it (row 58). */
   private lost(file: File) {
     if (file.car) this.known.set(file.car, this.now + KNOWN);
+    if (file.looks) this.faces.set(file.who, this.now + KNOWN);
     this.clears(file);
   }
   private clears(file: File) {
     Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 });
-    Object.assign(file, { crumbs: [], car: null });
+    Object.assign(file, { crumbs: [], car: null, looks: false });
   }
   /** Nobody wants them any more: they were in the hospital, or a new day began. */
   forgives(who: Guest) {
     this.clears(this.fileOf(who));
+    this.faces.delete(who);
     for (const u of [...this.units]) if (u.prisoners.includes(who)) u.loses(who);
   }
 
@@ -725,14 +757,16 @@ export class Police {
     const files = along.flatMap((g) => this.files.get(g) ?? []);
     const most = files.reduce((a, b) => (b.heat > a.heat ? b : a), file ?? (files[0] as File));
     const call = this.calls.find((c) => c.about === who && c.w.state === "call");
-    const until = car && this.known.get(car);
+    const chased = files.some((f) => f.heat > 0 && f.car !== null && f.car === car);
+    const left = (until = 0) => Math.max(0, until - this.now);
     Object.assign(law, {
       heat: most?.heat ?? 0,
       seen: most?.seen ?? false,
       circle: most?.circle ?? null,
       grip: Math.min(1, file?.grip ?? 0),
       caller: call ? { x: call.w.x, y: call.w.y, left: Math.max(0, CALL - call.t) } : null,
-      known: until ? Math.max(0, until - this.now) : 0,
+      known: chased ? KNOWN : car ? left(this.known.get(car)) : 0,
+      looks: file && file.heat > 0 && file.looks ? KNOWN : left(this.faces.get(who)),
       cuffs: this.units.some((u) => u.prisoners.includes(who)),
     });
   }

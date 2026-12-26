@@ -6,7 +6,7 @@ import { type City, defaults, makeCity } from "../map/index";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
-import { CALL, FORCES, KNOWN, noLaw } from "./law";
+import { ALL_ROUND, CALL, FACE, FORCES, KNOWN, noLaw } from "./law";
 import { TICK } from "./patrol";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
@@ -292,6 +292,94 @@ describe("the chase", () => {
     patrol(-30);
     run(0.3);
     expect(me.heat).toBe(1);
+  });
+
+  /** They lose them where they stand. */
+  const lose = ({ me, police, run }: ReturnType<typeof start>) => {
+    police.fileOf(me).circle = { x: HERE.x + 500, y: HERE.y, r: 10 };
+    run(0.2);
+    expect(me.heat).toBe(0);
+  };
+
+  test("they know your face for a while, but only from close by", () => {
+    const own = start();
+    const { me, police, run, patrol } = own;
+    police.accuse(me, 1);
+    run(2);
+    expect(me.law.looks).toBe(KNOWN);
+    lose(own);
+    expect(me.law.looks).toBeGreaterThan(KNOWN - 3);
+    expect(me.law.known).toBe(0);
+    // Too far away to see who that is.
+    const { car } = patrol(-FACE - 14);
+    run(0.3);
+    expect(me.heat).toBe(0);
+    Object.assign(car as Loose, { x: me.hero.x - FACE + 4, y: me.hero.y });
+    run(0.3);
+    expect(me.heat).toBe(1);
+  });
+
+  test("with other clothes nobody knows your face any more, and after three minutes neither", () => {
+    for (const how of ["clothes", "time"]) {
+      const own = start();
+      const { me, town, police, run, patrol } = own;
+      police.accuse(me, 1);
+      run(2);
+      // While they look at you that does not help.
+      Object.assign(police.fileOf(me), { seen: true });
+      town.dress([1, 2, 3], null);
+      expect(police.fileOf(me).looks).toBe(true);
+      lose(own);
+      if (how === "clothes") town.dress([4, 5, 6], null);
+      else town.now += KNOWN + 1;
+      run(0.2);
+      expect(me.law.looks, how).toBe(0);
+      patrol(-FACE + 6);
+      run(0.5);
+      expect(me.heat, how).toBe(0);
+    }
+  });
+
+  test("whoever was only seen in a car can walk away from it", () => {
+    const own = start();
+    const { me, police, run, patrol } = own;
+    seat(own);
+    police.accuse(me, 1);
+    run(2);
+    expect(me.law).toMatchObject({ known: KNOWN, looks: 0 });
+    lose(own);
+    me.use();
+    run(0.2);
+    expect(me.hero.car).toBeNull();
+    expect(me.law).toMatchObject({ known: 0, looks: 0 });
+    patrol(-FACE + 6);
+    run(0.5);
+    expect(me.heat).toBe(0);
+  });
+
+  test("another car, taken where nobody sees it: they only know you from close by", () => {
+    const own = start();
+    const { me, hero, police, run, patrol } = own;
+    seat(own);
+    police.accuse(me, 1);
+    run(2);
+    expect(me.law.circle).not.toBeNull();
+    const other = own.town.free(vehicleOf("goliard"), [9, 9, 9], 0.4, HERE.x, HERE.y, 0);
+    other.driven = false;
+    hero.car = other;
+    run(0.2);
+    expect(me.law).toMatchObject({ heat: 1, known: 0, looks: 0 });
+    // They drive right past, with their eyes on them.
+    const { car } = patrol(-30);
+    run(0.4);
+    expect(me.law.seen).toBe(false);
+    Object.assign(car as Loose, { x: other.x - ALL_ROUND + 2, y: other.y });
+    run(0.2);
+    expect(me.law).toMatchObject({ seen: true, known: KNOWN });
+    // The same with another colour on the car they know.
+    police.fileOf(me).seen = false;
+    own.town.respray(other, [1, 2, 3]);
+    expect(police.fileOf(me).car).toBeNull();
   });
 
   test("in a shop nobody sees them, and the heat waits outside", () => {
