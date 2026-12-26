@@ -179,7 +179,9 @@ export function roomApps(
       ...{ id: "jobs", name: "Odd Jobs", colour: "#ffd65c", icon: APP_ICONS.jobs },
       // Somebody wants to do one, and waits for a friend.
       news: jobs.now?.phase === "asks" && me !== null && !jobs.now.crew.includes(me) ? 1 : 0,
-      screen: () => <OddJobs {...{ jobs, cards, run, me, here, name, wants }} />,
+      screen: (_close, _open, lead) => (
+        <OddJobs {...{ jobs, cards, run, me, here, name, wants, page, lead }} />
+      ),
     },
     {
       ...{ id: "team", name: "Team", colour: "#6fbf52", icon: APP_ICONS.team },

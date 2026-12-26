@@ -15,15 +15,33 @@ Feedback 210 to 213 (P41 to P44): jobs that need the whole group and pay well. T
 
 ## How a job begins
 
-1. **The app "Odd Jobs" on the phone** has a card for every job: what it is, how long it takes, who comes for the noise, and
-   what it pays.
-2. **"Ask who is in"** puts a question on the screen of everybody else, with one button to join.
+1. **At a place** (row 402): with somebody in the city who has it, or at the table JOBS in any [safehouse](safehouses.md). The app
+   "Odd Jobs" on the phone has a card for every job of today, and shows the way there. It does not begin one.
+2. **"Ask who is in"** puts a question on the screen of everybody else, with one button to join. They can say yes from anywhere.
 3. **It begins** when everybody is in. Or after 40 seconds with who is in by then, or when one of them presses "Go".
 4. **With two or more** (row 377). Who comes later can still join. Who leaves does not stop it for the others.
 5. **One line at the top** says what to do now, in at most 8 words. Both maps show where.
 
 **Three cards a day** (row 387). In a game with a quota they are other ones every morning, the same for everybody, and at least one
 of them is bigger than quick. Who roams free always has all of them. Without the police there is no Reality Check.
+
+### Who has one
+
+Five people, another spot every day (proposed, question 165). They stand in a ring of light with an exclamation mark. Both maps
+show them, and so does "Go to". Press E or the button beside them.
+
+| Job           | Who          | Where they stand    | What they say                                              |
+| ------------- | ------------ | ------------------- | ---------------------------------------------------------- |
+| Slow Money    | Penny Loafer | By a bank           | “That van does thirty. My grandmother does forty.”         |
+| Snow Day      | Cole Frost   | By a police station | “Nobody looks for me here. It is washing powder, honest.”  |
+| Reality Check | Kit Bashley  | By a hospital       | “I need a star. Somebody who falls well.”                  |
+| Compact Cars  | Rusty Nayle  | By a chop shop      | “Next door has lovely cars. I have a very hungry press.”   |
+| Ship Happens  | Ann Kerr     | By a warehouse      | “There is a ship, and nobody to pay for it. Can you park?” |
+
+- **Not far:** 90 to 900 metres from the safehouse of that day, when there is such a place. Otherwise the closest one.
+- **Whose job was done today** is not there any more. After two jobs nobody is.
+- **Nothing hurts them,** and nobody bumps into them.
+- **At night** the table shows the jobs of tomorrow. With Random only once the next city is there.
 
 ## Pay
 
@@ -186,4 +204,6 @@ Reality Check is 12 scenes for everybody, and 7 are enough.
 - Only the town on the owner's device runs a job. Every page hears what it may see with `job` in `room/wire.ts`: marks, what
   lies there and stands there in piles, how far the door is, and what the button does.
 - `room/oddjobs.tsx` has the app and the line at the top, `draw/jobs.ts` the sacks and the rings.
-- In a test version the app has a button "Alone, as a test".
+- `play/givers.ts` has who stands where: every device works out the same from the city, the day and the safehouse. The owner's
+  device checks that whoever asks really is there (`mayAsk` in `room/city.ts`).
+- In a test version there is a button "Alone, as a test", at the places where a job begins.

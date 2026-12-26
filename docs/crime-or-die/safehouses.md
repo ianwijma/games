@@ -6,13 +6,13 @@ owner chose all four looks from [one drawing](mockups/safehouses.webp). When the
 
 ## Parts
 
-| #   | Part                                                                                               | State |
-| --- | -------------------------------------------------------------------------------------------------- | ----- |
-| 1   | Going in, the shops, the money of the team, your cash, the night, and the walk to the next day     | Built |
-| 2   | Upgrades for everybody and for the team, kept in the saved game (row 401)                          | Built |
-| 3   | The garage: sell a car or a truck there, buy one that waits every morning, and repairs (row 400)   | Built |
-| 4   | Group jobs begin at the board there, or with people in the city. The app only shows them (row 402) | Next  |
-| 5   | Nitro and tyres for a bought car (row 135)                                                         | Later |
+| #   | Part                                                                                             | State |
+| --- | ------------------------------------------------------------------------------------------------ | ----- |
+| 1   | Going in, the shops, the money of the team, your cash, the night, and the walk to the next day   | Built |
+| 2   | Upgrades for everybody and for the team, kept in the saved game (row 401)                        | Built |
+| 3   | The garage: sell a car or a truck there, buy one that waits every morning, and repairs (row 400) | Built |
+| 4   | Group jobs begin at a table there, or with people in the city. The app only shows them (row 402) | Built |
+| 5   | Nitro and tyres for a bought car (row 135)                                                       | Later |
 
 ## Four looks, one floor
 
@@ -38,6 +38,7 @@ way in every one. The look follows from the part of town, and no two in a city a
 | Upgrades        | Makes you or the whole team better for good, in three steps. See [below](#upgrades)           |
 | The pig         | Takes all your cash with one button, like a teller. Also with the police behind you (row 398) |
 | Mission control | "See how the day went": the report of the last day. All day long, until the next one is over  |
+| JOBS            | A table with the [jobs of the day](jobs.md#how-a-job-begins). At night with those of tomorrow |
 | NEXT DAY        | At night: when everybody stands on it, the next day begins (row 397)                          |
 | Garage          | Three places for cars of the team. See [below](#the-garage)                                   |
 

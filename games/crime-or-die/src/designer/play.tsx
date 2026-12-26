@@ -651,6 +651,10 @@ export function Play({
           first={phone === "apps" ? null : phone}
           clock={clockOf(seen?.hour ?? 0)}
           close={putAway}
+          lead={(goal) => {
+            leads?.go("navigate", goal);
+            putAway();
+          }}
         />
       )}
       {vitals && <Eyes v={vitals} />}

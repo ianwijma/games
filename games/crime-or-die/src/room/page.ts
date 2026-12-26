@@ -15,7 +15,7 @@ import { densOf } from "../shops/den";
 import type { Unit } from "../shops/units";
 import { besideHome, hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
-import { homesOf } from "./homes";
+import { homesOf, todayOf } from "./homes";
 import { Mirror, MirrorFlow } from "./mirror";
 import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
 import {
@@ -141,6 +141,7 @@ export class RoomPage {
     mirror.wallet = head.run?.wallet ?? null;
     mirror.shared = head.run?.ups ?? null;
     mirror.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
+    mirror.today = todayOf(mirror.flow.city, head);
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;

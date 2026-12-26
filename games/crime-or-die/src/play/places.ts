@@ -13,6 +13,7 @@ import { GROUPS, sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/units";
 import { beforeGate } from "../shops/warehouse";
 import type { Dealer } from "./dealers";
+import { JOBS } from "./jobs";
 import type { World } from "./world";
 
 export interface Place {
@@ -81,7 +82,7 @@ export function placesOf(
   world: Pick<
     World,
     | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
-    | "ownCars"
+    | ("ownCars" | "givers")
   > & {
     hero: { x: number; y: number };
   },
@@ -99,6 +100,13 @@ export function placesOf(
       "Your cars",
       world.ownCars.map(({ place, name, x, y }) => {
         return { id: `own-${place}`, name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
+      }),
+    ),
+    list(
+      "Jobs of today",
+      world.givers.map(({ id, name, x, y }) => {
+        const far = farText(Math.hypot(x - hero.x, y - hero.y));
+        return { id: `giver-${id}`, name: `${name}: ${JOBS[id].name}`, sort: far };
       }),
     ),
     list("Safehouses", world.dens.map(by((u) => denDoor(u)))),
@@ -168,6 +176,8 @@ export function spotOf(world: World, id: string): Spot | null {
   if (friend) return { x: friend.x, y: friend.y, friend: friend.id };
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return { x: own.x, y: own.y };
+  const giver = world.givers.find((g) => `giver-${g.id}` === id);
+  if (giver) return { x: giver.x, y: giver.y };
   const stop = STOPS.find(([system]) => `stop-${system}` === id);
   if (stop) return world.travels?.closest(stop[0], x, y) ?? null;
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
@@ -184,6 +194,8 @@ export function teleport(world: World, id: string): boolean {
   if (friend) return world.visitPavement(friend.x, friend.y);
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return world.visitPavement(own.x, own.y);
+  const giver = world.givers.find((g) => `giver-${g.id}` === id);
+  if (giver) return world.visitPavement(giver.x + giver.dx, giver.y + giver.dy);
   const stop = STOPS.find(([system]) => `stop-${system}` === id);
   if (stop) return world.visitStop(stop[0]);
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
