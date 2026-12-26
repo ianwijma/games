@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef } from "react";
 import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
+import { Key } from "./ownkeys";
 import { Poker } from "./poker";
 import { Slots } from "./slots";
 import "./casino.css";
@@ -56,7 +57,7 @@ export function Casino(props: CasinoProps) {
       <Game {...props} />
       <footer>
         <button type="button" onClick={leave}>
-          {keys && <kbd>E</kbd>} Stand up
+          {keys && <Key does="use" />} Stand up
         </button>
         {table && (
           <p data-won={table.sum > 0 || undefined} data-lost={table.sum < 0 || undefined}>
