@@ -351,8 +351,9 @@ class OpenTown extends Town {
     const { where: shop } = this;
     this.events.push({ k: "see", s: rounded(s), ...own, ...(shop !== 0 && { shop }) });
   }
-  protected override crack({ x, y, h, dir }: Muzzle, arm: number) {
-    this.events.push({ k: "shot", x: cm(x), y: cm(y), h: cm(h), dir: turned(dir), arm });
+  protected override crack({ x, y, h, dir }: Muzzle, arm: number, shop = 0) {
+    const from = { x: cm(x), y: cm(y), h: cm(h), dir: turned(dir) };
+    this.events.push({ k: "shot", ...from, arm, ...(shop !== 0 && { shop }) });
   }
   override boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
     const id = by instanceof Visitor ? by.id : "";

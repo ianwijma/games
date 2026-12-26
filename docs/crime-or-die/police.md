@@ -56,7 +56,8 @@ These need nobody to see them, because the police notice it themselves:
 | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | They come    | Over the road, from out of sight, with lights on. A patrol car that is close by already joins in                         |
 | They see     | In a cone: 55 m from a car, 32 m on foot, all round within 10 m. Never through a building, nor down into a storm channel |
-| They follow  | Straight at you when they see you, and otherwise along the way you went                                                  |
+| They follow  | Straight at you while one of them sees you. Out of sight they only know where you were: see [hiding](#losing-them)       |
+| Into a shop  | Officers on foot come in after you when they saw you go in (row 422). Up to 2 at heat 1, and one more for every heat     |
 | Head on      | Whoever of them comes at you from the front slows down and gets out of the way. Nobody lives through that                |
 | They get out | When you are on foot, or your car stands still                                                                           |
 | Officers run | A sprint a bit faster than you, for a few seconds. Then they are out of breath, and slower than you                      |
@@ -66,7 +67,8 @@ These need nobody to see them, because the police notice it themselves:
 | What             | How                                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | They shoot       | Within 10 m, so you see who does it. The first shot of every officer goes past. Out of a car they shoot too, and hit less  |
-| They miss a lot  | About 3 in 10 hit who stands still close by, 1 in 10 who runs. No more than 2 shoot at you at the same time. A hit costs 7 |
+| Who shoots       | Every officer who sees somebody at heat 3 or more, at the closest one (row 421). With 6 of them each hits less than with 2 |
+| They miss a lot  | About 3 in 10 hit who stands still close by, and 1 in 10 who runs. A hit costs 7 of your 100                               |
 | No arrest        | They hold on to nobody any more, also not who stands still or lies there (row 347). They shoot from about 5 m away         |
 | In a car         | A shot costs the car. When it stands still, one from within 6 m also hits whoever sits in it (row 348)                     |
 | They ram         | One car at a time, into the tail, so you spin. Then they leave you alone for 6 seconds                                     |
@@ -79,7 +81,7 @@ These need nobody to see them, because the police notice it themselves:
 
 ## Heat 4 and 5 (rows 327 to 329)
 
-All of heat 3 goes on, and this comes on top. The officers do not shoot better, and no more of them shoot at once.
+All of heat 3 goes on, and this comes on top. The officers do not shoot better.
 
 | What             | How                                                                                                                       |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +101,28 @@ You can steal the vans and riot trucks too (row 209), with their armour. For the
 - When nobody of the police sees you for 1.5 seconds, a blue circle shows on both maps, round where they saw you last, and the
   lights at the top of the screen get dim and slow. While they see you those are a siren: all that are on have one colour, and
   change together between red and blue, twice in a second (row 334).
-- Leave the circle unseen and your heat is 0 at once (row 58). In a shop they do not see you, but the circle stays.
+- **Do they see you?** Below the lights it says "They see you" in red, or "Hidden" in blue with a crossed-out eye (row 425).
+- **Leave the circle** unseen and your heat is 0 at once (row 58).
+- **Or stay hidden** (row 423). "Hidden" fills up from the left, and when it is full they give up. Being seen for a moment
+  begins it again. It works everywhere: behind a corner, in a shop, in a station or in a safehouse.
+
+| Heat                  | 1    | 2    | 3    | 4    | 5    |
+| --------------------- | ---- | ---- | ---- | ---- | ---- |
+| Hidden for (proposed) | 20 s | 30 s | 45 s | 60 s | 75 s |
+
+**What they do meanwhile** (row 424). They do not know where you are, only where they saw you last:
+
+1. Officers on foot run there. Just around the corner? Then they see you again from there.
+2. They look around that spot, up to 16 metres from it, until 16 seconds after they lost you. Then they go back to their car.
+3. The cars drive around in the circle.
+
+**In a shop** they look where they saw you last, and at two more spots. They see nobody behind a tall shelf or in another room,
+and hardly ever look in the room behind the shop. When they find nobody they go out again. More officers than fit wait at
+the door. They do not go up an escalator, into a safehouse, or into a train. An ambulance does not come in for an officer who
+falls in there.
+
+How it works: `play/floor.ts` knows what an officer sees in a shop and how they walk there, `play/patrol.ts` what they do, and
+`play/raid.test.ts` plays it.
 
 ## What they know of you (rows 122, 143, 344 and 346)
 

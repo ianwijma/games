@@ -68,7 +68,8 @@ export class Rescue {
   step() {
     const { flow } = this;
     const { now, people } = flow;
-    const hurt = people.walkers.filter((w) => w.hurt && w.state === "lie");
+    // An ambulance does not find who lies in a shop.
+    const hurt = people.walkers.filter((w) => w.hurt && w.state === "lie" && !w.indoors);
     for (const r of [...this.runs]) this.go(r, hurt);
     // One whose medics are all hurt themselves helps nobody.
     const busy = this.runs.filter((r) => !r.medics || r.medics.some((m) => !m.w.hurt));

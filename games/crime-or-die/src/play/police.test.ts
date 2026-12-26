@@ -6,7 +6,7 @@ import { type City, defaults, makeCity } from "../map/index";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
-import { ALL_ROUND, CALL, FACE, FORCES, FULL_BAG, KNOWN, noLaw } from "./law";
+import { ALL_ROUND, CALL, FACE, FORCES, FULL_BAG, HIDES, KNOWN, noLaw } from "./law";
 import { TICK } from "./patrol";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
@@ -455,14 +455,55 @@ describe("the chase", () => {
     expect(police.fileOf(me).car).toBeNull();
   });
 
-  test("in a shop nobody sees them, and the heat waits outside", () => {
-    const { me, police, run } = start();
+  test("whoever hides long enough is free, wherever that is, and more heat takes longer (feedback 259)", () => {
+    const hides = (heat: number) => {
+      const { me, police, run, until } = start();
+      police.accuse(me, heat);
+      const away = vi.spyOn(me, "away", "get").mockReturnValue(true);
+      run(8);
+      expect(me.heat).toBe(heat);
+      expect(me.law.circle).not.toBeNull();
+      expect(me.law.hides).toBeCloseTo(8 / (HIDES[heat - 1] as number), 1);
+      const took = 8 + until(120, () => me.heat === 0);
+      away.mockRestore();
+      expect(me.law.hides).toBe(0);
+      return took;
+    };
+    for (const heat of [1, 3]) {
+      const long = HIDES[heat - 1] as number;
+      const took = hides(heat);
+      expect(took).toBeGreaterThan(long * 0.85);
+      expect(took).toBeLessThan(long * 1.1);
+    }
+  });
+
+  test("out of sight an officer only knows where they saw somebody last, and looks around there (feedback 260)", () => {
+    const { me, hero, police, run, patrol } = start();
+    const unit = patrol(-24);
     police.accuse(me, 1);
-    const away = vi.spyOn(me, "away", "get").mockReturnValue(true);
-    run(20);
-    expect(me.heat).toBe(1);
-    expect(me.law.circle).not.toBeNull();
-    away.mockRestore();
+    unit.leaveCar();
+    unit.chase(police.fileOf(me));
+    run(0.4);
+    const last = { x: hero.x, y: hero.y };
+    // Behind a corner, and gone.
+    vi.spyOn(police as unknown as { sees: () => boolean }, "sees").mockReturnValue(false);
+    const gone = { x: hero.x + 30, y: hero.y };
+    let [least, came, roams] = [Number.POSITIVE_INFINITY, false, 0];
+    run(11, {}, () => {
+      Object.assign(hero, { ...gone, v: 0 });
+      for (const w of unit.onStreet) {
+        least = Math.min(least, Math.hypot(w.x - gone.x, w.y - gone.y));
+        const far = Math.hypot(w.x - last.x, w.y - last.y);
+        came ||= far < 2.5;
+        if (came) roams = Math.max(roams, far);
+      }
+    });
+    expect(came).toBe(true);
+    // They go round the spot, but have no idea where to go from there.
+    expect(roams).toBeGreaterThan(3);
+    expect(least).toBeGreaterThan(8);
+    run(12, {}, () => Object.assign(hero, { ...gone, v: 0 }));
+    expect(me.heat).toBe(0);
   });
 
   test("how many come depends on the heat and on the setting", () => {
