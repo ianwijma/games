@@ -578,6 +578,10 @@ export class Town {
   tellers = false;
   /** Somebody hands a teller all they have on them. */
   deposit() {}
+  /** Dollars the team has, for what is on sale in a safehouse. Null: there is no team, and everybody pays with their own cash. */
+  wallet: number | null = null;
+  /** Somebody buys something with that. */
+  spends(_price: number) {}
 
   // --- A job for the whole group: see `jobs.ts` ---
 
@@ -1926,6 +1930,8 @@ export class Town {
         inRoom.some(
           ([a, b]) => a > r.a0 - more && a < r.a1 + more && b > r.b0 - more && b < r.b1 + more,
         );
+      // A safehouse lies below its building: nobody drives into it.
+      if (u.mall?.den) continue;
       if (!at({ a0: 0, a1: u.wide, b0: 0, b1: u.deep }, 0.4) || stands.isOpen(u)) continue;
       const [va, vb] = [car.vx * u.ux + car.vy * u.uy, car.vy * u.ux - car.vx * u.uy];
       const { room, pieces } = stands.roomIn(u);

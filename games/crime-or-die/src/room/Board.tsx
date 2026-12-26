@@ -18,7 +18,7 @@ import { type Action, type Gone, type Head, tomorrow } from "./game";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { Morning } from "./morning";
 import { useUnread } from "./news";
-import { Night } from "./night";
+import { KeepsDay, Night, NightLine } from "./night";
 import { JobLine, type Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
 import { dayNow, useNotices } from "./today";
@@ -62,6 +62,10 @@ export function Board(props: Props) {
   const [inside, setInside] = useState(false);
   /** They roam free, and still have to say where they come in. */
   const [choosing, setChoosing] = useState(false);
+  /** They are in a safehouse for the night. Null: this city has none, or it is not known yet. */
+  const [home, setHome] = useState<boolean | null>(null);
+  /** They read how the last day went. */
+  const [reading, setReading] = useState(false);
   const names = useRef<HTMLDivElement>(null);
 
   const head = round.game?.game ?? null;
@@ -104,6 +108,8 @@ export function Board(props: Props) {
   // from its file: see `levels.ts`.
   const came = useRef(areaCache);
   came.current = areaCache;
+  /** Shows how the last day went. Null: there was none yet. */
+  const reads = useRef<(() => void) | null>(null);
   // Not a reason to make the city again when this one changes.
   const talk = useRef(handle);
   talk.current = handle;
@@ -212,6 +218,8 @@ export function Board(props: Props) {
       handle.setControls(page.controls());
       if (page.world) setInside(true);
       setChoosing(page.choosing);
+      setHome(page.home);
+      if (page.world) page.world.report = reads.current;
       label(page, names.current);
     };
     next = requestAnimationFrame(loop);
@@ -238,7 +246,13 @@ export function Board(props: Props) {
   const news = useUnread(props.chat, me, props.serverNow);
   // The days and the quota, when this game has them.
   const run = head?.run ?? null;
-  const asleep = run?.phase === "night" || run?.phase === "over";
+  const night = run?.phase === "night";
+  // In a city without a safehouse everybody looks at the report until all of them are ready.
+  const asleep = (night && inside && !busy && home === null) || run?.phase === "over";
+  reads.current = run?.report ? () => setReading(true) : null;
+  const today = `${run?.day} ${run?.phase}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another day puts it away
+  useEffect(() => setReading(false), [today]);
   // The chat is an app on the phone, and the phone says when there is news. So no button of its own, except as long
   // as the city is not there yet. At the end of a day it lies open beside the report.
   useHideChat((inside && !busy) || asleep);
@@ -291,11 +305,17 @@ export function Board(props: Props) {
             ),
           )}
         </div>
-        {page && inside && !busy && !asleep && !picks && (
+        {page && inside && !busy && !asleep && !picks && !reading && (
           <>
             <Play view={page.view} apps={apps} begin={begin} day={day} />
-            {head && (
+            {head && !night && (
               <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
+            )}
+            {night && (
+              <NightLine
+                {...{ run, page, me, here, making, isOwner }}
+                go={() => act({ type: "go" })}
+              />
             )}
           </>
         )}
@@ -313,9 +333,13 @@ export function Board(props: Props) {
           </p>
         )}
       </div>
-      {page && asleep && run && (
+      {run && (night || run.phase === "over") && (
+        <KeepsDay day={run.day} over={run.phase === "over"} />
+      )}
+      {page && (asleep || reading) && run && (
         <Night
           run={run}
+          close={asleep ? null : () => setReading(false)}
           random={head?.dice != null}
           making={making}
           page={page}
@@ -323,7 +347,7 @@ export function Board(props: Props) {
           here={here}
           isOwner={isOwner}
           colour={colourOf}
-          chat={props.chat?.inline()}
+          chat={asleep ? props.chat?.inline() : null}
           say={(on) => act({ type: "ready", on })}
           go={() => act({ type: "go" })}
           again={() => void props.backToLobby().catch(() => {})}

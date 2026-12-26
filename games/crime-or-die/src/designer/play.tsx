@@ -18,6 +18,7 @@ import { lies } from "../drive/heft";
 import { isBoat } from "../drive/vehicles";
 import { type Action, actionsOf, wanted } from "../play/actions";
 import { armOf, type Gear } from "../play/arms";
+import type { Because } from "../play/indoors";
 import { AIR, ALL_OUT, noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
@@ -94,6 +95,8 @@ interface Seen {
   special: string | null;
   damage: number;
   score: number;
+  /** What the team has, as long as they can pay with that. */
+  team: number | null;
   day: DayNow | null;
   /** How late it is in the city. */
   hour: number;
@@ -108,7 +111,7 @@ interface Seen {
   /** The sign of the stop they stand at. */
   board: Board | null;
   /** A door was just kept shut for them, and why. */
-  unwanted: "heat" | "cheat" | null;
+  unwanted: Because | null;
   /** In a casino: what they see of who works there, whether they play, and whether they were just thrown out. */
   casino: CasinoSeen;
   law: LawSeen;
@@ -120,6 +123,8 @@ interface Seen {
   armed: number;
   gear: Gear;
   idle: boolean;
+  /** They are in a safehouse, where nobody fights. */
+  safe: boolean;
   /** They sit in a car and can shoot out of it. */
   leans: boolean;
   /** Bullets left in it, or null when it needs none, and how often it only clicked. */
@@ -137,6 +142,13 @@ const FOUND: Record<Find, string> = {
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
   ...{ grenade: "Grenades", launcher: "Grenade launcher" },
   ...{ minigun: "Minigun", fireworks: "Fireworks" },
+};
+
+/** What it says when a door stays shut for them. */
+const SHUT: Readonly<Record<Because, readonly [what: string, so: string]>> = {
+  heat: ["You have heat. You are not coming in.", "Lose the police first"],
+  cheat: ["They know your face. You are not coming in.", "Wear something else, or wait"],
+  night: ["It is night. This door stays shut.", "Walk to NEXT DAY when you are ready"],
 };
 
 /** The order of the buttons with words, for who has keys. The one they need most is closest to the corner. */
@@ -176,6 +188,8 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
     return says(`${s.speed} km/h`, about, s.damage > 5 ? 100 - s.damage : null);
   }
   if (s.ride) return says(s.ride.title, s.ride.next);
+  if (s.team !== null)
+    return says(`$${s.team.toLocaleString("en")}`, "of the team, to spend in here");
   if (!s.working) return null;
   const how = fingers ? "Drag to move the hook" : "WASD moves the hook, hold Space to lower it";
   return says("In the crane", how);
@@ -347,6 +361,7 @@ export function Play({
         special: world.special(),
         damage: car?.damage ?? 0,
         score: world.score,
+        team: world.team,
         day: today.current?.() ?? null,
         hour: view.sky.hour,
         swims,
@@ -364,6 +379,7 @@ export function Play({
         armed: world.fight.armed,
         gear: world.fight.gear,
         idle: !world.fight.ready,
+        safe: world.safe,
         leans: car !== null && world.fight.ready,
         left: world.fight.left,
         clicks: world.fight.clicks,
@@ -546,7 +562,7 @@ export function Play({
   const walks = seen !== null && !inCar && !seen.working && awake;
   /** In a car the button to shoot is there with a gun, and small for who drives. */
   const leans = seen?.leans === true;
-  const armed = walks || leans;
+  const armed = (walks && !seen.safe) || leans;
   /** The big button has another job than hitting. */
   const other =
     fingers && !seen?.along && awake && (!walks || holds !== null || seen.fence !== null);
@@ -663,14 +679,8 @@ export function Play({
       )}
       {seen?.unwanted && (
         <p className="cod-play-refused" role="alert">
-          <strong>
-            {seen.unwanted === "heat"
-              ? "You have heat. You are not coming in."
-              : "They know your face. You are not coming in."}
-          </strong>
-          <span>
-            {seen.unwanted === "heat" ? "Lose the police first" : "Wear something else, or wait"}
-          </span>
+          <strong>{SHUT[seen.unwanted][0]}</strong>
+          <span>{SHUT[seen.unwanted][1]}</span>
         </p>
       )}
       {seen && !seen.unwanted && !speaks(seen.law) && <CasinoEyes {...seen.casino} />}
@@ -690,7 +700,7 @@ export function Play({
       {seen && seen.goods.length > 0 && (
         <GoodsList
           goods={seen.goods}
-          score={seen.score}
+          score={seen.team ?? seen.score}
           keys={!fingers}
           buy={(n) => world?.buy(n)}
         />

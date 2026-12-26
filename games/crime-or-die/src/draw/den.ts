@@ -1,0 +1,237 @@
+/** What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. */
+import { vehicleOf } from "../drive/vehicles";
+import { BAYS, CONTROL, type Den, type DenStyle, GO, PIG, RIDE } from "../shops/den";
+import type { Rect, Room } from "../shops/layout";
+import { onMapOf, type Unit } from "../shops/units";
+import { type Colour, PATTERN, type Solids } from "./solids";
+import { drawVehicle } from "./vehicles";
+
+type Box = (r: Rect, z: [number, number], c: Colour, pattern?: number) => void;
+/** Lit letters on the floor, their middle at (a, b). */
+type Write = (text: string, a: number, b: number, dot: number, c: Colour) => void;
+
+const YELLOW: Colour = [236, 194, 64];
+const BLACK: Colour = [38, 36, 44];
+const STEEL: Colour = [150, 156, 172];
+const LIT: Colour = [255, 214, 92];
+const around = (r: Rect, by: number): Rect => ({
+  ...{ a0: r.a0 - by, a1: r.a1 + by, b0: r.b0 - by, b1: r.b1 + by },
+});
+
+/** `high`: of the walls. */
+export function denSolids(
+  box: Box,
+  s: Solids,
+  unit: Unit,
+  room: Room,
+  { style, screens }: Den,
+  high: number,
+  write: Write,
+) {
+  garage(box, high);
+  control(box, screens, high);
+  // The counters, with a till, and the name in light on the floor before them.
+  for (const t of room.tills) {
+    const { of } = t;
+    const at = room.counters.find((c) => t.a0 > c.a0 && t.a1 < c.a1 && t.b0 > c.b0 && t.b1 < c.b1);
+    if (!of || !at) continue;
+    const [board, letters] = of.kind.colours as unknown as [Colour, Colour];
+    box(at, [0, 0.95], board);
+    box(around(at, -0.08), [0.95, 1.02], [214, 206, 200]);
+    box(t, [1.02, 1.22], [48, 48, 58]);
+    box(around(t, -0.12), [1.22, 1.26], [90, 255, 150], PATTERN.light);
+    const mat = { a0: at.a0, a1: at.a1, b0: at.b0 - 1.95, b1: at.b0 - 0.1 };
+    box(mat, [0.04, 0.06], board);
+    write(of.title.sign, (at.a0 + at.a1) / 2, at.b0 - 1.05, 0.17, letters);
+  }
+  // Walls between the shops: thin, with a light along the top.
+  const outer = room.halls?.outer ?? 0;
+  for (const w of room.walls.slice(outer)) {
+    box(w, [0, high * 0.8], [92, 86, 104]);
+    box(w, [high * 0.8, high * 0.8 + 0.05], LIT, PATTERN.light);
+  }
+  pig(box);
+  spot(box, write);
+  RIDES[style](box, s, unit);
+}
+
+/** Three places with a roller door behind each. */
+function garage(box: Box, high: number) {
+  const floor = { a0: 0.5, a1: 9.4, b0: 1.9, b1: 14.9 };
+  box(floor, [0.04, 0.05], [92, 90, 98]);
+  for (const [k, bay] of BAYS.entries()) {
+    for (const b of [bay.b0 - 0.08, bay.b1 - 0.02]) {
+      box({ ...bay, b0: b, b1: b + 0.1 }, [0.05, 0.065], [236, 236, 228]);
+    }
+    // Oil that nobody ever cleaned up.
+    const [a, b] = [bay.a0 + 3.4 + k * 0.5, (bay.b0 + bay.b1) / 2];
+    box({ a0: a - 0.7, a1: a + 0.6, b0: b - 0.4, b1: b + 0.5 }, [0.05, 0.06], [70, 68, 78]);
+    // The door they came in by: ribs of steel against the wall.
+    const [b0, b1] = [bay.b0 + 0.2, bay.b1 - 0.2];
+    const ribs = 7;
+    for (let n = 0; n < ribs; n++) {
+      const [p, q] = [b0 + ((b1 - b0) * n) / ribs, b0 + ((b1 - b0) * (n + 1)) / ribs];
+      box({ a0: 0.3, a1: 0.42, b0: p, b1: q }, [0, high], n % 2 ? STEEL : [112, 118, 134]);
+    }
+    box({ a0: 0.3, a1: 0.46, b0, b1 }, [0, 0.3], YELLOW);
+  }
+  hazard(box, { a0: 9.1, a1: 9.4, b0: 1.9, b1: 14.9 });
+}
+/** Yellow and black, along the longest side. */
+function hazard(box: Box, r: Rect, z = 0.05) {
+  const flat = r.a1 - r.a0 > r.b1 - r.b0;
+  const long = flat ? r.a1 - r.a0 : r.b1 - r.b0;
+  const count = Math.round(long / 0.6);
+  for (let k = 0; k < count; k++) {
+    const [p, q] = [(long * k) / count, (long * (k + 1)) / count];
+    const piece = flat
+      ? { ...r, a0: r.a0 + p, a1: r.a0 + q }
+      : { ...r, b0: r.b0 + p, b1: r.b0 + q };
+    box(piece, [z, z + 0.02], k % 2 ? BLACK : YELLOW);
+  }
+}
+
+/** A darker floor, and five screens on the wall. */
+function control(box: Box, screens: Rect, high: number) {
+  box({ ...CONTROL, b0: 18, a0: 12.3, a1: 27.7 }, [0.04, 0.05], [46, 48, 74]);
+  box({ a0: 12.3, a1: 27.7, b0: 17.9, b1: 18 }, [0.05, 0.07], [80, 200, 226], PATTERN.light);
+  box(screens, [0, high - 0.1], [26, 28, 40]);
+  const wide = (screens.a1 - screens.a0) / 5;
+  const lights: Colour[] = [
+    [86, 206, 226],
+    [126, 214, 110],
+    [250, 196, 84],
+    [86, 206, 226],
+    [255, 112, 96],
+  ];
+  for (const [k, c] of lights.entries()) {
+    const a0 = screens.a0 + k * wide + 0.12;
+    const one = { a0, a1: a0 + wide - 0.24, b0: screens.b0 + 0.04, b1: screens.b1 - 0.06 };
+    box(one, [high - 0.1, high], c, PATTERN.light);
+    // Something runs over it: lines of different lengths.
+    for (let n = 0; n < 3; n++) {
+      const long = (one.a1 - one.a0) * (0.35 + ((k * 3 + n * 5) % 6) * 0.1);
+      const b = one.b0 + 0.05 + n * 0.09;
+      box({ a0: a0 + 0.1, a1: a0 + 0.1 + long, b0: b, b1: b + 0.04 }, [high, high + 0.02], BLACK);
+    }
+  }
+}
+
+/** The biggest one there is. It has eaten the savings of a whole street. */
+function pig(box: Box) {
+  const [a, b] = [(PIG.a0 + PIG.a1) / 2, (PIG.b0 + PIG.b1) / 2];
+  const PINK: Colour = [246, 150, 176];
+  const DEEP: Colour = [222, 112, 146];
+  const at = (x0: number, x1: number, y0: number, y1: number): Rect => ({
+    ...{ a0: a + x0, a1: a + x1, b0: b + y0, b1: b + y1 },
+  });
+  for (const x of [-0.55, 0.3])
+    for (const y of [-0.42, 0.2]) box(at(x, x + 0.25, y, y + 0.22), [0, 0.35], DEEP);
+  box(at(-0.72, 0.62, -0.5, 0.5), [0.3, 1.15], PINK);
+  box(at(-0.6, 0.5, -0.38, 0.38), [1.15, 1.35], PINK);
+  box(at(0.62, 0.92, -0.26, 0.26), [0.5, 1], DEEP);
+  for (const y of [-0.42, 0.18]) box(at(0.28, 0.5, y, y + 0.24), [1.3, 1.55], DEEP);
+  box(at(-0.88, -0.72, -0.08, 0.08), [0.8, 0.98], DEEP);
+  // The slot, in gold.
+  box(at(-0.36, 0.1, -0.07, 0.07), [1.35, 1.39], LIT, PATTERN.light);
+  const mat = { a0: a - 1.3, a1: a + 1.3, b0: PIG.b1 + 0.1, b1: PIG.b1 + 1.6 };
+  box(mat, [0.04, 0.05], [40, 84, 62]);
+  for (const x of [-0.5, 0, 0.5]) {
+    const coin = { a0: a + x - 0.16, a1: a + x + 0.16, b0: PIG.b1 + 0.7, b1: PIG.b1 + 1 };
+    box(coin, [0.05, 0.07], [120, 236, 160], PATTERN.light);
+  }
+}
+
+/** Where everybody has to stand: a frame of light with corners. */
+function spot(box: Box, write: Write) {
+  const { a0, a1, b0, b1 } = GO;
+  box(GO, [0.045, 0.055], [58, 52, 66]);
+  const [long, thin] = [1.5, 0.16];
+  for (const a of [a0, a1 - long]) {
+    for (const b of [b0, b1 - thin]) {
+      box({ a0: a, a1: a + long, b0: b, b1: b + thin }, [0.06, 0.09], LIT, PATTERN.light);
+    }
+  }
+  for (const a of [a0, a1 - thin]) {
+    for (const b of [b0, b1 - 1.2]) {
+      box({ a0: a, a1: a + thin, b0: b, b1: b + 1.2 }, [0.06, 0.09], LIT, PATTERN.light);
+    }
+  }
+  write("NEXT DAY", (a0 + a1) / 2, (b0 + b1) / 2, 0.2, LIT);
+}
+
+type Ride = (box: Box, s: Solids, unit: Unit) => void;
+const [MID, DEPTH] = [(RIDE.a0 + RIDE.a1) / 2, (RIDE.b0 + RIDE.b1) / 2];
+/** Something with a shape of its own, in the middle of the place for it, with its nose to the right. */
+const parked = (s: Solids, unit: Unit, name: string, colour: readonly [number, number, number]) => {
+  const [x, y] = onMapOf(unit, MID, DEPTH);
+  drawVehicle(s.at(x, y, unit.ux, unit.uy), vehicleOf(name), { colour, dice: 0.4 });
+};
+const RIDES: Readonly<Record<DenStyle, Ride>> = {
+  hall: (box, s, unit) => {
+    hazard(box, { a0: RIDE.a0, a1: RIDE.a1, b0: RIDE.b1 + 0.1, b1: RIDE.b1 + 0.4 });
+    box(RIDE, [0.04, 0.05], [86, 84, 92]);
+    parked(s, unit, "packhorse", [238, 234, 224]);
+  },
+  platform: (box) => {
+    // Its rails go on through the wall. Red, with a stripe, and light behind the windows.
+    box({ ...RIDE, a0: RIDE.a0 - 1.2, a1: 37.7 }, [0.04, 0.05], [34, 30, 42]);
+    box(
+      { ...RIDE, a0: RIDE.a0 - 1.2, a1: 37.7, b0: RIDE.b1 + 0.1, b1: RIDE.b1 + 0.35 },
+      [0.05, 0.07],
+      YELLOW,
+    );
+    const car = { a0: RIDE.a0 + 0.1, a1: RIDE.a1 - 0.1, b0: 0.5, b1: 3.4 };
+    box(car, [0.3, 2.5], [196, 62, 58]);
+    box(around(car, -0.12), [2.5, 2.7], [226, 214, 200]);
+    box({ ...car, b0: 3.34, b1: 3.44 }, [0.9, 1.1], [250, 226, 190]);
+    const doors = 3;
+    const wide = (car.a1 - car.a0) / doors;
+    for (let k = 0; k < doors; k++) {
+      const a = car.a0 + wide * (k + 0.5);
+      const door = { a0: a - 0.8, a1: a + 0.8, b0: 3.3, b1: 3.46 };
+      box(door, [0.3, 2.3], [255, 232, 160], PATTERN.light);
+      box({ a0: a - 1.5, a1: a + 1.5, b0: 1.4, b1: 2.5 }, [2.7, 2.78], [120, 124, 138]);
+    }
+    for (const a of [car.a0 + 0.1, car.a1 - 0.3])
+      box({ a0: a, a1: a + 0.2, b0: 0.8, b1: 3.1 }, [2.5, 2.74], [96, 100, 114]);
+  },
+  laundry: (box) => {
+    // A plate of steel between four posts, as big as all of them together.
+    const plate = { a0: RIDE.a0, a1: RIDE.a1, b0: 0.6, b1: GO.b1 + 0.4 };
+    box(plate, [0.041, 0.044], [122, 126, 140], PATTERN.tiles);
+    hazard(box, { ...plate, b0: plate.b1 - 0.02, b1: plate.b1 + 0.3 });
+    for (const a of [plate.a0 - 0.05, plate.a1 - 0.25]) {
+      hazard(box, { a0: a, a1: a + 0.3, b0: plate.b0, b1: plate.b1 });
+      for (const b of [plate.b0, plate.b1 - 0.3]) {
+        box({ a0: a, a1: a + 0.3, b0: b, b1: b + 0.3 }, [0, 2.5], YELLOW);
+      }
+    }
+    // The motor over the shaft, on a beam along the wall.
+    box({ a0: plate.a0, a1: plate.a1, b0: 0.35, b1: 0.6 }, [2.2, 2.5], [96, 100, 114]);
+    box({ a0: MID - 0.9, a1: MID + 0.9, b0: 0.35, b1: 1.2 }, [1.7, 2.4], [70, 120, 150]);
+    for (const x of [-0.5, 0.5]) {
+      box({ a0: MID + x - 0.05, a1: MID + x + 0.05, b0: 1.2, b1: 1.3 }, [0, 2.2], [206, 210, 220]);
+    }
+  },
+  boathouse: (box, s, unit) => {
+    // Water where the floor ends, and the boat in it.
+    box(RIDE, [0.041, 0.046], [30, 60, 116]);
+    for (const [a, b] of [
+      [22, 1],
+      [31.6, 0.9],
+      [23.4, 3],
+      [32.4, 2.8],
+      [28.6, 3.2],
+    ] as const) {
+      box({ a0: a - 0.7, a1: a + 0.7, b0: b - 0.06, b1: b + 0.06 }, [0.046, 0.052], [70, 116, 180]);
+    }
+    box({ a0: RIDE.a0, a1: RIDE.a1, b0: RIDE.b1, b1: RIDE.b1 + 0.3 }, [0.04, 0.12], [120, 84, 54]);
+    for (const a of [RIDE.a0 + 0.4, MID, RIDE.a1 - 0.4]) {
+      const post = { a0: a - 0.16, a1: a + 0.16, b0: RIDE.b1 - 0.02, b1: RIDE.b1 + 0.3 };
+      box(post, [0, 0.8], [96, 66, 44]);
+      box(around(post, -0.05), [0.8, 0.84], [240, 236, 224]);
+    }
+    parked(s, unit, "splashback", [58, 160, 148]);
+  },
+};

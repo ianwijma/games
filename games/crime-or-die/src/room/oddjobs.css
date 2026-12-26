@@ -76,10 +76,28 @@
   background: #f0b03c;
 }
 
-/* One line at the top while they play: what to do now. Below the cash, the map and the clock. */
+/* How far from the top the lines in the middle begin: below the cash, the map and the clock. */
+.cod-room .cod-map {
+  --cod-lines: 122px;
+  --cod-note: 6px;
+}
+/* What everybody has to know for a moment comes below the line, not over it. */
+.cod-room .cod-map:has(.cod-job) {
+  --cod-note: 72px;
+}
+.cod-room .cod-map:has(.cod-job button) {
+  --cod-note: 126px;
+}
+/* On a narrow screen the car or the money of the team is on the left there, and where to go on the right. */
+@media (max-width: 700px) {
+  .cod-room .cod-map:has(.cod-hud-line, .cod-going) {
+    --cod-lines: 178px;
+  }
+}
+/* One line at the top while they play: what to do now. */
 .cod-room .cod-job {
   position: absolute;
-  top: calc(max(8px, env(safe-area-inset-top)) + 122px);
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines));
   left: 50%;
   z-index: 10;
   display: grid;
@@ -168,6 +186,9 @@
 }
 /* A phone on its side has more room beside the cash than below it. */
 @media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .cod-room .cod-map:has(.cod-job, .cod-job button) {
+    --cod-note: 6px;
+  }
   .cod-room .cod-job {
     top: max(8px, env(safe-area-inset-top));
     max-width: 42vw;

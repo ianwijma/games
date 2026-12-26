@@ -1,0 +1,81 @@
+/** Two friends in a safehouse: they see each other there, who takes their cash, and where they are after a reload (row 397). */
+import { beforeEach, expect, test, vi } from "vitest";
+import { type City, defaults, makeCity } from "../map/index";
+import { denDoor, densOf } from "../shops/den";
+import { inUnit, onMapOf, type Unit } from "../shops/units";
+import { type Page, TestRoom } from "./testroom";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+const settings = {
+  ...{ ...defaults(), traffic: 0, walkers: 1 },
+  ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
+};
+const city: City = makeCity(settings);
+const DEN = densOf(city)[0] as Unit;
+
+let room: TestRoom;
+let a: Page;
+let b: Page;
+const visitor = (p: Page) => {
+  const v = room.live.guests.get(p.id);
+  if (!v) throw new Error(`${p.id} is not here`);
+  return v;
+};
+beforeEach(() => {
+  room = new TestRoom(city, settings, 2, 0.06);
+  [a, b] = room.pages as [Page, Page];
+  const [x, y] = denDoor(DEN, 3);
+  for (const v of room.live.guests.values()) Object.assign(v.hero, { x, y });
+  room.run(1);
+});
+/** On their feet at this spot in there. */
+const goes = (p: Page, sa: number, sb: number) => {
+  const [x, y] = onMapOf(DEN, sa, sb);
+  Object.assign(p.me.hero, { x, y, v: 0 });
+};
+
+test("friends who come in for the night see each other, and are there for the owner's device too", () => {
+  for (const [n, p] of [a, b].entries()) p.me.comeHome(DEN, n);
+  room.run(1);
+  expect(a.others[1]?.shop).toBe(a.me.shop);
+  expect(b.others[0]?.shop).toBe(a.me.shop);
+  expect(visitor(b).shop).toBe(b.me.shop);
+  expect(room.live.isAtGo(b.id)).toBe(false);
+  goes(b, 27, 6.4);
+  room.run(0.6);
+  expect(room.live.isAtGo(b.id)).toBe(true);
+  expect(room.live.isAtGo(a.id)).toBe(false);
+});
+
+test("by day the pig takes their cash, and what is bought there the team pays", () => {
+  a.me.comeHome(DEN, 0);
+  room.run(0.5);
+  visitor(a).money = 700;
+  room.run(0.5);
+  goes(a, 18, 2.7);
+  a.mirror.tellers = true;
+  room.run(0.3);
+  expect(a.me.deposit()).toBe(true);
+  a.mirror.wallet = 5000;
+  goes(a, 6, 17.8);
+  room.run(0.3);
+  expect(a.me.buy(4)).toBe(true);
+  // Whoever is on the street cannot pay with it.
+  b.mirror.spends(900);
+  room.run(0.5);
+  expect(room.live.tellers).toEqual([a.id]);
+  expect(room.live.bought).toEqual([3500]);
+  // Their own cash is not touched by that.
+  expect(visitor(a).money).toBe(700);
+});
+
+test("after a reload they stand before its door, and not below the house next door", () => {
+  a.me.comeHome(DEN, 0);
+  room.run(0.5);
+  goes(a, 34, 16);
+  room.run(0.5);
+  const { x, y } = room.live.save().kept[a.id] ?? { x: 0, y: 0 };
+  const at = inUnit(DEN, x, y);
+  expect(at.b).toBeCloseTo(-2, 1);
+  expect(Math.abs(at.a - 14)).toBeLessThan(0.1);
+});

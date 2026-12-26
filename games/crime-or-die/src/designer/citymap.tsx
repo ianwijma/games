@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
 import { jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
-import { CHOP, HULL, SACK, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, HULL, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
@@ -15,6 +15,7 @@ import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { civicDoor } from "../shops/civic";
+import { denDoor } from "../shops/den";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
 
@@ -46,6 +47,13 @@ const banksOn = (world: World): Pin[] =>
   world.banks.map((u) => {
     const [x, y] = bankDoor(u);
     return { x, y, colour: VAULT, kind: "bank", name: u.title.name };
+  });
+
+/** And the safehouses. */
+const densOn = (world: World): Pin[] =>
+  world.dens.map((u) => {
+    const [x, y] = denDoor(u);
+    return { x, y, colour: DEN, kind: "den", name: u.title.name };
   });
 
 /** And who buys cars, in the city and in the harbour. */
@@ -102,7 +110,8 @@ export function CityMap({
     const big = new BigMap(world.flow.city, squares);
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
-    const fixed = [...buyersOn(world), ...hospitalsOf(world), ...banksOn(world)];
+    const places = [...hospitalsOf(world), ...banksOn(world), ...densOn(world)];
+    const fixed = [...buyersOn(world), ...places];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {

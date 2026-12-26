@@ -68,6 +68,9 @@ const SIGNS: Record<Sign, ReactElement> = {
     </>
   ),
   gate: <path d="M3 21V4h18v17M6 13h12V8H6zM6 10.500h12M12 21v-5M9 18.500l3-3 3 3" />,
+  report: (
+    <path d="M2 3h20v14H2zM4.500 5.500v9h15v-9zM6 13V10h2.500v3zM10.500 13V7h2.500v6zM15 13V8.500h2.500V13zM8 19h8v2H8z" />
+  ),
   ladder: <path d="M5 2h3v4h8V2h3v20h-3v-4H8v4H5zM8 8.500v2.500h8V8.500zM8 13.500V16h8v-2.500z" />,
   sack: (
     <path d="M9 2h6l-1.200 3.500C18.500 7.500 21 12 21 16a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5c0-4 2.500-8.500 7.200-10.500zM9 6h6M12 10v7M10 12h4M10 15h4" />

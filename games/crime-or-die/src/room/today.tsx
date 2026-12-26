@@ -11,7 +11,7 @@ export const dollars = (n: number): string => `$${Math.round(n).toLocaleString("
 /** How the day stands, for the top of the screen. */
 export const dayNow = (run: Run, now: number): DayNow => ({
   day: run.day,
-  left: run.phase === "wait" ? null : Math.max(0, run.until - now),
+  left: run.phase === "day" ? Math.max(0, run.until - now) : null,
   banked: run.banked,
   quota: run.quota,
 });
@@ -38,7 +38,7 @@ export function Today({
     return () => clearInterval(timer);
   }, []);
   const { left } = dayNow(run, page?.now ?? run.since);
-  const made = madeIt(run);
+  const [made, night] = [madeIt(run), run.phase === "night"];
   const mine = me !== null && run.yes.includes(me);
   const yes = run.yes.filter((id) => here.includes(id)).length;
   const crew = run.crew === 1 ? "1 player" : `${run.crew} players`;
@@ -46,8 +46,8 @@ export function Today({
     <div className="cod-today">
       <h3>Day {run.day}</h3>
       <p className="cod-today-clock">
-        <strong>{left === null ? "Not begun yet" : countdown(left)}</strong>
-        <span>until {clockOf(EVENING)}</span>
+        <strong>{left !== null ? countdown(left) : night ? "Done" : "Not begun yet"}</strong>
+        {left !== null && <span>until {clockOf(EVENING)}</span>}
       </p>
       <dl data-made={made || undefined}>
         <div>
@@ -63,15 +63,19 @@ export function Today({
           <dd>{dollars(Math.abs(run.quota - run.banked))}</dd>
         </div>
       </dl>
-      <button type="button" disabled={!made} aria-pressed={mine} onClick={() => say(!mine)}>
-        {mine ? "No, not yet" : "End the day"}
-      </button>
+      {!night && (
+        <button type="button" disabled={!made} aria-pressed={mine} onClick={() => say(!mine)}>
+          {mine ? "No, not yet" : "End the day"}
+        </button>
+      )}
       <p className="cod-app-note">
-        {!made
-          ? "Only what is in the bank counts. You can end the day early once the quota is there."
-          : here.length > 1
-            ? `${yes} of ${here.length} want to end the day. It ends when everybody does.`
-            : "What you still have on you is lost at the end of the day."}
+        {night
+          ? "The next day begins when everybody stands on NEXT DAY, in the safehouse."
+          : !made
+            ? "Only what is in the bank counts. You can end the day early once the quota is there."
+            : here.length > 1
+              ? `${yes} of ${here.length} want to end the day. It ends when everybody does.`
+              : "What you still have on you is lost at the end of the day."}
       </p>
     </div>
   );
@@ -117,6 +121,12 @@ export function useNotices(
     const about = `Bring ${dollars(quota)} to the bank before ${clockOf(EVENING)}`;
     setNotice({ key: `day ${day}`, title: `Day ${day}`, about });
   }, [phase, day, quota]);
+  const { banked = 0 } = run?.report ?? {};
+  useEffect(() => {
+    if (phase !== "night") return;
+    const about = `${dollars(banked)} in the bank. Go shopping!`;
+    setNotice({ key: `night ${day}`, title: `Day ${day} done`, about });
+  }, [phase, day, banked]);
   useEffect(() => {
     if (!made) return;
     // After the one about who brought it.
@@ -140,5 +150,5 @@ export function useNotices(
     }, LOOK);
     return () => clearInterval(timer);
   }, [page, phase]);
-  return phase === "day" ? notice : null;
+  return phase === "day" || phase === "night" ? notice : null;
 }

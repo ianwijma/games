@@ -12,6 +12,7 @@ import { onMapOf, type Unit } from "../shops/units";
 import { bankSolids } from "./bankthings";
 import { flames } from "./blast";
 import { civicSolids } from "./civicparts";
+import { denSolids } from "./den";
 import { depotSolids } from "./depot";
 import { drawDoll } from "./doll";
 import { drawPerson, type Pose } from "./folk";
@@ -172,6 +173,11 @@ function hall(s: Solids, unit: Unit, room: Room, halls: Halls, lost: Lost) {
   if (halls.bank) bankSolids(box, s, unit, room, halls.bank, HIGH);
   if (halls.civic) civicSolids(box, unit, halls.civic, HIGH);
   if (halls.depot) depotSolids(box, unit, room, halls.depot, HIGH);
+  if (halls.den) {
+    const write = (text: string, a: number, b: number, dot: number, c: Colour) =>
+      onFloor(s, unit, text, a, b, dot, c);
+    denSolids(box, s, unit, room, halls.den, HIGH, write);
+  }
   if (halls.cabin) {
     const c = halls.cabin;
     box(c, [0.04, 0.08], [120, 124, 138], PATTERN.tiles);
@@ -473,7 +479,9 @@ const grow = (r: Rect, by_: number): Rect => ({
 /** The rest of the building, as dark blocks: other shops, stairs, whatever is not for you. */
 function rest(inside: Inside, design: number, s: Solids) {
   const { unit, room } = inside;
-  const { house } = unit;
+  const { house, mall } = unit;
+  // A safehouse is not in its building, but below it.
+  if (mall?.den) return;
   s.at(house.x, house.y, house.ux, house.uy);
   // Two corners of the shop, from the middle of the building. It can be on any side of it.
   const spot = (a: number, b: number) => {

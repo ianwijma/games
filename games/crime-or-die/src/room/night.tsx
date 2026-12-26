@@ -1,17 +1,19 @@
 /**
- * The end of a day, over the whole screen: how it went, and who is ready for the next one. After a missed quota it is
- * the end of the run. As drawn in `mockups/screen-day-end.webp` and `screen-game-over.webp`, without what does not
- * exist yet: there is no heat, and nobody measures jumps.
+ * How a day went, over the whole screen, for who reads it at mission control of a safehouse. And the line at the top at
+ * night: who is at the spot where the next day begins. After a missed quota it is the end of the run. A city without
+ * safehouses has nowhere to walk to: there everybody is ready with a button. As drawn in `mockups/screen-day-end.webp` and
+ * `screen-game-over.webp`, without what does not exist yet: nobody measures jumps.
  */
 import "./night.css";
 import type { PlayerId } from "@games/game";
 import { useWorldSave } from "@games/react";
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { RoomPage } from "./page";
 import {
   type Award,
   best,
   canForce,
+  GOES,
   highlights,
   madeIt,
   type Report,
@@ -76,6 +78,70 @@ function Awards({ list, colour }: { list: readonly Award[]; colour: (id: string)
   );
 }
 
+/** The page of the owner keeps the game after every day. A run that is over can only be thrown away after this (row 95). */
+export function KeepsDay({ day, over }: { day: number; over: boolean }) {
+  const world = useWorldSave();
+  const saved = useRef("");
+  useEffect(() => {
+    const now = `${day} ${over}`;
+    if (!world || saved.current === now) return;
+    saved.current = now;
+    void world.saveDayEnd({ ended: over }).catch(() => {});
+  }, [world, day, over]);
+  return null;
+}
+
+/** At night, at the top of the screen: who still has to walk to the spot where the next day begins. */
+export function NightLine({
+  run,
+  page,
+  me,
+  here,
+  making,
+  isOwner,
+  go,
+}: {
+  run: Run;
+  page: RoomPage;
+  me: PlayerId | null;
+  here: readonly { id: PlayerId; name: string }[];
+  /** How much of the city of tomorrow is there, from 0 to 1. Null: all of it. */
+  making: number | null;
+  isOwner: boolean;
+  go: () => void;
+}) {
+  // Its clock is that of the city.
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(timer);
+  }, []);
+  const wait = here.filter((p) => !run.yes.includes(p.id));
+  const left = run.until > 0 ? Math.min(GOES, Math.ceil(run.until - page.now)) : null;
+  const names = wait.map((p) => (p.id === me ? "you" : p.name));
+  const last = names.length > 1 ? ` and ${names.pop()}` : "";
+  const says =
+    making !== null
+      ? ["Making the city of tomorrow", `${Math.round(making * 100)}%`]
+      : left !== null
+        ? [`Day ${run.day + 1} in ${Math.max(1, left)}`, "Hold on"]
+        : [
+            here.length > 1 ? "Walk to NEXT DAY together" : "Walk to NEXT DAY",
+            here.length > 1 ? `Waiting for ${names.join(", ")}${last}` : "When you are ready",
+          ];
+  return (
+    <section className="cod-job" data-kind="asks" aria-label="The next day">
+      <p role="status">
+        <strong>{says[0]}</strong>
+        <span>{says[1]}</span>
+      </p>
+      {isOwner && making === null && left === null && here.length > 1 && (
+        <Force run={run} page={page} go={go} />
+      )}
+    </section>
+  );
+}
+
 export function Night({
   run,
   random,
@@ -89,6 +155,7 @@ export function Night({
   say,
   go,
   again,
+  close = null,
 }: {
   run: Run;
   /** They wake up in another city (row 300). */
@@ -106,19 +173,23 @@ export function Night({
   go: () => void;
   /** The owner: back to the lobby, for another run. */
   again: () => void;
+  /** They only read it, at mission control, and can go back. */
+  close?: (() => void) | null;
 }) {
   const over = run.phase === "over";
-  const { report, day } = run;
-
-  // The page of the owner keeps the game. A run that is over can only be thrown away after this (row 95).
-  const world = useWorldSave();
-  const saved = useRef("");
+  const { report } = run;
+  const { day = run.day } = report ?? {};
   useEffect(() => {
-    const now = `${day} ${over}`;
-    if (!world || saved.current === now) return;
-    saved.current = now;
-    void world.saveDayEnd({ ended: over }).catch(() => {});
-  }, [world, day, over]);
+    if (!close) return;
+    const press = (e: KeyboardEvent) => {
+      if (!["Escape", "KeyE", "Enter"].includes(e.code)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
+    window.addEventListener("keydown", press, true);
+    return () => window.removeEventListener("keydown", press, true);
+  }, [close]);
 
   if (!report) return null;
   const rows = [...report.rows].sort((a, b) => b.earned - a.earned);
@@ -126,7 +197,7 @@ export function Night({
   const [proud, ashamed] = [best(rows), worst(rows)];
   const ready = me !== null && run.yes.includes(me);
   const wait = here.filter((p) => !run.yes.includes(p.id));
-  const made = madeIt(run);
+  const made = madeIt(report);
   const talk = chat && (
     <Panel title="Chat" area="chat">
       <div className="cod-night-chat">{chat}</div>
@@ -179,8 +250,8 @@ export function Night({
         <h2>Day {day} done</h2>
       </header>
       <Panel title="In the bank" area="bank">
-        <strong className="cod-night-sum">{dollars(run.banked)}</strong>
-        <p>Quota {dollars(run.quota)}</p>
+        <strong className="cod-night-sum">{dollars(report.banked)}</strong>
+        <p>Quota {dollars(report.quota)}</p>
         <strong className="cod-night-made">{made ? "Made it" : "Missed"}</strong>
         <p>The team has {dollars(run.wallet)}</p>
       </Panel>
@@ -210,31 +281,39 @@ export function Night({
         </Panel>
       )}
       {talk}
-      <footer>
-        <p>
-          {wait.length === 0 || (wait.length === 1 && wait[0]?.id === me)
-            ? random
-              ? "Tomorrow you wake up in another city."
-              : "The city is repaired overnight. What you broke is whole again."
-            : `Waiting for ${wait
-                .filter((p) => p.id !== me)
-                .map((p) => p.name)
-                .join(", ")}`}
-        </p>
-        {isOwner && ready && wait.length > 0 && <Force run={run} page={page} go={go} />}
-        <button
-          type="button"
-          aria-pressed={ready}
-          disabled={making !== null}
-          onClick={() => say(!ready)}
-        >
-          {making !== null
-            ? `Making the city… ${Math.round(making * 100)}%`
-            : ready
-              ? "Not ready"
-              : `Ready for day ${day + 1}`}
-        </button>
-      </footer>
+      {close ? (
+        <footer>
+          <button type="button" onClick={close}>
+            Back
+          </button>
+        </footer>
+      ) : (
+        <footer>
+          <p>
+            {wait.length === 0 || (wait.length === 1 && wait[0]?.id === me)
+              ? random
+                ? "Tomorrow you wake up in another city."
+                : "The city is repaired overnight. What you broke is whole again."
+              : `Waiting for ${wait
+                  .filter((p) => p.id !== me)
+                  .map((p) => p.name)
+                  .join(", ")}`}
+          </p>
+          {isOwner && ready && wait.length > 0 && <Force run={run} page={page} go={go} />}
+          <button
+            type="button"
+            aria-pressed={ready}
+            disabled={making !== null}
+            onClick={() => say(!ready)}
+          >
+            {making !== null
+              ? `Making the city… ${Math.round(making * 100)}%`
+              : ready
+                ? "Not ready"
+                : `Ready for day ${day + 1}`}
+          </button>
+        </footer>
+      )}
     </div>
   );
 }

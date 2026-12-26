@@ -1,0 +1,232 @@
+/** Safehouses you walk into: see docs/crime-or-die/safehouses.md. */
+import { describe, expect, test, vi } from "vitest";
+import { parkedIn } from "../draw/props";
+import { Rides } from "../draw/rides";
+import { HANDS_OFF, STEP } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { homesOf } from "../room/homes";
+import {
+  arrivesAt,
+  CONTROL,
+  DENS,
+  denDoor,
+  densOf,
+  GO,
+  isAtControl,
+  isAtGo,
+  isAtPig,
+} from "../shops/den";
+import { entrancesOf } from "../shops/entrances";
+import { roomOf } from "../shops/floors";
+import { Inside } from "../shops/inside";
+import { inUnit, onMapOf, type Unit } from "../shops/units";
+import { Flow } from "../traffic/flow";
+import { actionsOf, wanted } from "./actions";
+import { type Wish, World } from "./world";
+
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+const city: City = makeCity(defaults());
+const rides = Rides.of(city);
+const ALL = densOf(city);
+
+/** Somebody on the street before the door of this one. */
+function begin(u: Unit) {
+  const flow = new Flow(city, rides.street());
+  Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
+  const [x, y] = denDoor(u, 2.5);
+  let world: World | null = null;
+  const look = () => {
+    const at = world?.hero ?? { x, y };
+    return { x0: at.x - 60, y0: at.y - 45, x1: at.x + 60, y1: at.y + 45 };
+  };
+  flow.advance(100, look());
+  world = new World(flow, x, y, parkedIn);
+  const me = world;
+  // Right before the door, and not where the pavement is.
+  Object.assign(me.hero, { x, y });
+  me.town.police.strength = "off";
+  let now = 100;
+  const run = (seconds: number, wish: Partial<Wish> = {}) => {
+    for (let t = 0; t < seconds; t += STEP) {
+      now += STEP;
+      flow.advance(now, look());
+      me.step({ ...HANDS_OFF, run: false, ...wish });
+    }
+  };
+  run(0.4);
+  /** Which way that is on the map: inwards, or along the front. */
+  const inwards = Math.atan2(u.ux, -u.uy);
+  const goes = (a: number, b: number) => {
+    const [px, py] = onMapOf(u, a, b);
+    Object.assign(me.hero, { x: px, y: py, v: 0 });
+    run(0.1);
+  };
+  const at = () => inUnit(u, me.hero.x, me.hero.y);
+  return { me, town: me.town, run, goes, inwards, at };
+}
+
+describe("the safehouses", () => {
+  test("every one on the map can be entered, and no two look the same", () => {
+    expect(ALL).toHaveLength(homesOf(city).length);
+    expect(new Set(ALL.map((u) => u.mall?.den?.style)).size).toBe(ALL.length);
+    for (const [k, u] of ALL.entries()) {
+      const spot = homesOf(city)[k] as { x: number; y: number };
+      expect(Math.hypot(u.house.x - spot.x, u.house.y - spot.y), u.title.name).toBeLessThan(2);
+      // Whatever has to stand somewhere stays away from its door.
+      expect(entrancesOf(city, u.house).map((e) => e.what)).toContain("safehouse");
+    }
+  });
+
+  test("have the same floor and the same shops, in every theme and in other cities", () => {
+    const every = ["other-37", "other-74"].flatMap((seed) =>
+      densOf(makeCity({ ...defaults(), seed })),
+    );
+    expect(new Set([...ALL, ...every].map((u) => u.mall?.den?.style)).size).toBe(DENS.length);
+    const [first] = ALL;
+    const plan = (u: Unit) => {
+      const { tills, wide, deep, door } = roomOf(u);
+      return { wide, deep, door, tills: tills.map((t) => [t.pay, t.of?.title.name]) };
+    };
+    for (const u of every) expect(plan(u), u.title.name).toEqual(plan(first as Unit));
+  });
+
+  test("you can walk from the door to everything in there", () => {
+    for (const u of ALL) {
+      const room = roomOf(u);
+      const inside = new Inside(u, room);
+      const door = { a: room.door, b: 1.2 };
+      const middle = (r: typeof GO) => ({ a: (r.a0 + r.a1) / 2, b: (r.b0 + r.b1) / 2 });
+      const goals = [
+        middle(GO),
+        { a: 20, b: 17.6 },
+        { a: 18, b: 2.6 },
+        ...room.tills.map((t) => t.pay),
+        ...Array.from({ length: 8 }, (_, n) => arrivesAt(n)),
+      ];
+      for (const goal of goals) {
+        const name = `${u.title.name}: ${goal.a.toFixed(1)}, ${goal.b.toFixed(1)}`;
+        const way = room.grid.path(door, goal, () => true);
+        expect(way, name).not.toBeNull();
+        const stays = inside.push(goal, 0.3);
+        expect(Math.hypot(stays.a - goal.a, stays.b - goal.b), name).toBeLessThan(0.05);
+      }
+      expect(isAtGo(middle(GO))).toBe(true);
+      expect(isAtControl({ a: 20, b: CONTROL.b0 + 0.8 })).toBe(true);
+      expect(isAtPig({ a: 18, b: 2.6 })).toBe(true);
+    }
+  });
+});
+
+describe("walking in", () => {
+  test("only the door leads in, however far the hall goes on below the houses beside it", () => {
+    const u = ALL[0] as Unit;
+    const t = begin(u);
+    expect(t.me.inside).toBeNull();
+    t.run(1.6, { push: 1, toward: t.inwards });
+    expect(t.me.inside?.unit.title.name).toBe(u.title.name);
+    expect(t.me.safe).toBe(true);
+    // And out again the same way.
+    t.goes(14, 1.4);
+    t.run(1.4, { push: 1, toward: t.inwards + Math.PI });
+    expect(t.me.inside).toBeNull();
+    // On the street above the middle of the hall nobody is in it.
+    t.goes(30, 12);
+    expect(t.me.inside).toBeNull();
+  });
+
+  test("nobody fights in there, and nobody drives into it", () => {
+    const u = ALL[0] as Unit;
+    const t = begin(u);
+    t.run(1.6, { push: 1, toward: t.inwards });
+    t.me.fight.take(1);
+    t.run(0.5, { fire: true, tap: true });
+    expect(t.me.fight.blow).toBeNull();
+    const out = begin(u);
+    const [x, y] = denDoor(u, 12);
+    const car = out.town.free(vehicleOf("merrow"), [9, 9, 9], 0.5, x, y, out.inwards);
+    const [vx, vy] = [Math.cos(out.inwards) * 25, Math.sin(out.inwards) * 25];
+    Object.assign(car, { driven: false, vx, vy });
+    out.me.hero.car = car;
+    out.run(1.2, { gas: 1 });
+    expect(out.town.stands.isOpen(u)).toBe(false);
+    expect(inUnit(u, car.x, car.y).b).toBeLessThan(1);
+  });
+
+  test("they sell the heavy guns and bullets, and patch you up", () => {
+    const u = ALL[0] as Unit;
+    const t = begin(u);
+    t.run(1.6, { push: 1, toward: t.inwards });
+    const [guns, doctor] = roomOf(u).tills;
+    t.goes(guns?.pay.a ?? 0, guns?.pay.b ?? 0);
+    const names = (t.me.offer()?.goods ?? []).map((g) => g.does);
+    expect(names).toEqual(["bullets", "fireworks", "flamer", "launcher", "rocket", "minigun"]);
+    t.me.score = 3000;
+    expect(t.me.buy(3)).toBe(true);
+    expect(t.me.score).toBe(200);
+    // The team pays when there is one, and nobody with their own cash.
+    const spent: number[] = [];
+    Object.assign(t.town, { wallet: 4000, spends: (n: number) => spent.push(n) });
+    expect(t.me.funds).toBe(4000);
+    expect(t.me.buy(5)).toBe(false);
+    expect(t.me.buy(4)).toBe(true);
+    expect(spent).toEqual([3500]);
+    expect(t.me.score).toBe(200);
+    t.goes(doctor?.pay.a ?? 0, doctor?.pay.b ?? 0);
+    expect(t.me.offer()?.shop).toBe("Dr. No Questions");
+  });
+
+  test("the pig takes your cash by day, also with the police behind you", () => {
+    const u = ALL[0] as Unit;
+    const t = begin(u);
+    t.run(1.6, { push: 1, toward: t.inwards });
+    t.goes(18, 2.7);
+    Object.assign(t.me, { score: 900 });
+    expect(t.me.teller()).toBeNull();
+    t.town.tellers = true;
+    t.me.law.heat = 3;
+    expect(t.me.teller()).toBe(900);
+    expect(wanted(actionsOf(t.me))?.label).toBe("Bank $900");
+    t.goes(24, 11);
+    expect(t.me.teller()).toBeNull();
+  });
+});
+
+describe("a night in there", () => {
+  test("they come in as good as new, and the door stays shut until the next day", () => {
+    const u = ALL[1] as Unit;
+    const t = begin(u);
+    t.me.vitals.health = 20;
+    t.me.comeHome(u, 3);
+    t.run(0.3);
+    expect(t.me.inside?.unit.key).toBe(u.key);
+    expect(t.me.vitals.health).toBe(100);
+    const { a, b } = arrivesAt(3);
+    expect(Math.hypot(t.at().a - a, t.at().b - b)).toBeLessThan(0.3);
+    t.goes(14, 2);
+    t.run(1.5, { push: 1, toward: t.inwards + Math.PI });
+    expect(t.me.inside?.unit.key).toBe(u.key);
+    expect(t.at().b).toBeGreaterThan(0.5);
+    expect(t.me.unwanted).toBe("night");
+    const [x, y] = denDoor(u, 3);
+    t.me.dawn(x, y);
+    t.run(0.2);
+    expect(t.me.shut).toBeNull();
+    expect(t.me.inside).toBeNull();
+  });
+
+  test("before the screens they can read how the day went, once there was one", () => {
+    const u = ALL[1] as Unit;
+    const t = begin(u);
+    t.me.comeHome(u, 0);
+    t.goes(20, 18);
+    expect(t.me.canRead()).toBe(false);
+    let read = 0;
+    t.me.report = () => read++;
+    expect(wanted(actionsOf(t.me))?.label).toBe("See how the day went");
+    expect(t.me.use()).toBe(true);
+    expect(read).toBe(1);
+    t.goes(20, 10.4);
+    expect(t.me.canRead()).toBe(false);
+  });
+});

@@ -1,11 +1,12 @@
 /**
  * Buildings that you walk into as a whole: with floors above each other, or one big hall. A mall, a hotel, a bank, a police
- * station, a hospital or a warehouse.
+ * station, a hospital, a warehouse or a safehouse.
  */
 import type { City, House } from "../map/index";
 import { bankExits, bankFloor, bankOf, bankRoom } from "./bank";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { civicExits } from "./civicsite";
+import { denExits, denFloor, denOf, denRoom } from "./den";
 import { hotelDoor, hotelFloors, hotelOf, hotelRoom } from "./hotel";
 import { layoutOf, panesOf, type Room, WALL } from "./layout";
 import { type Exit, exitsOf, floorsOf, type Mall, mallOf, mallRoom } from "./mall";
@@ -17,13 +18,15 @@ export const towerOf = (city: City, house: House): Mall | null =>
   hotelOf(city, house) ??
   bankOf(city, house) ??
   civicOf(city, house) ??
-  warehouseOf(city, house);
+  warehouseOf(city, house) ??
+  denOf(city, house);
 
 /** Every floor of it as one big shop, the ground floor first. */
 export function levelsOf(tower: Mall): Unit[] {
   if (tower.bank) return bankFloor(tower);
   if (tower.civic) return civicFloors(tower);
   if (tower.warehouse) return warehouseFloor(tower);
+  if (tower.den) return denFloor(tower);
   return tower.hotel ? hotelFloors(tower) : floorsOf(tower);
 }
 
@@ -33,9 +36,10 @@ export const floorAt = (tower: Mall, level: number): Unit | undefined =>
 
 /** Its doors to the street, on the ground floor, and what kind of place they lead into. */
 export function waysInto(tower: Mall): {
-  what: "mall" | "hotel" | "bank" | "police" | "hospital" | "warehouse";
+  what: "mall" | "hotel" | "bank" | "police" | "hospital" | "warehouse" | "safehouse";
   exits: Exit[];
 } {
+  if (tower.den) return { what: "safehouse", exits: denExits() };
   if (tower.bank) return { what: "bank", exits: bankExits(tower.bank.site) };
   if (tower.warehouse) {
     return { what: "warehouse", exits: warehouseExits(tower.warehouse.site) };
@@ -61,6 +65,7 @@ export function roomOf(unit: Unit): Room {
   if (unit.mall?.bank) return bankRoom(unit);
   if (unit.mall?.civic) return civicRoom(unit);
   if (unit.mall?.warehouse) return warehouseRoom(unit);
+  if (unit.mall?.den) return denRoom(unit);
   if (unit.mall?.hotel) return hotelRoom(unit);
   if (unit.mall) return mallRoom(unit);
   const room = layoutOf(unit.kind, unit.wide, unit.deep, unit.seed);

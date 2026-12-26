@@ -645,6 +645,7 @@ export class World extends Indoors implements Guest {
     machines.stop();
     machines.holds = null;
     [this.climbing, this.above, this.tending, this.last] = [null, 0, null, null];
+    this.shut = null;
     this.shops.clear();
     this.arrive(x, y);
     this.score = 0;
@@ -1125,7 +1126,7 @@ export class World extends Indoors implements Guest {
     if (this.held) return false;
     if (this.getUpFromTable() || this.climbAboard() || this.leave() || this.pickUp()) return true;
     // Down again goes with another key.
-    if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
+    if ((this.job?.can !== "put" && this.handles()) || this.openGate() || this.reads()) return true;
     const line = this.boards();
     line?.act();
     return line !== null || this.getIn() || this.workCrane() || this.play();
@@ -1321,8 +1322,9 @@ export class World extends Indoors implements Guest {
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
     else if (!this.tend(wish) && !this.pries(wish) && !this.travel(wish)) this.walk(wish);
-    // Nobody fights in bed, nor in cuffs, nor while they play or force a door. With a sack on their back they do (row 404).
-    const calm = this.inBed || this.seat || this.held || this.works;
+    // Nobody fights in bed, in cuffs, while they play or force a door, or in a safehouse. With a sack on their back they do
+    // (row 404).
+    const calm = this.inBed || this.seat || this.held || this.works || this.safe;
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     this.smoulder();
     this.act(wish);
@@ -1506,6 +1508,11 @@ export class World extends Indoors implements Guest {
     if (shop && !this.refuses(shop)) {
       // In a shop only its own walls count, and those of the building do not.
       const p = shop.push(shop.toRoom(x, y), 0.3);
+      // Only in the doorway somebody can get this far.
+      if (this.shut?.key === shop.unit.key && p.b < WALL + 0.29) {
+        p.b = WALL + 0.29;
+        this.turnsAway("night");
+      }
       [hero.x, hero.y] = shop.toMap(p.a, p.b);
       if (shop.open) {
         // Somebody drove in here, so there are cars as on the street.
