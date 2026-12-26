@@ -326,7 +326,9 @@ export type Effect =
   // Ten seconds in a bed of a hospital.
   | "patch"
   // The next step of something that stays better: see `play/upgrades.ts`.
-  | "upgrade";
+  | "upgrade"
+  // Something with a car of the team: see `play/garage.ts`.
+  | "garage";
 export interface Goods {
   name: string;
   price: number;
@@ -336,6 +338,8 @@ export interface Goods {
   theirs?: boolean;
   /** Which step of which upgrade this is, and what it does. */
   up?: { id: UpId; step: number; says: string };
+  /** What it does, when that does not follow from anything else. */
+  tells?: string;
 }
 
 export interface ShopKind {

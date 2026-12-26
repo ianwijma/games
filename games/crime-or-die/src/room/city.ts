@@ -12,7 +12,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, harm, STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
-import { TRAILERS, type TrailerName } from "../drive/vehicles";
+import { TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
 import { type City, hash, hashText, numberOf, type Settings } from "../map/index";
 import {
   ARMS,
@@ -29,12 +29,14 @@ import {
 import type { Sits } from "../play/casinos";
 import { isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
+import { badgeOf, DEALS, type Deal, type Owned, placeOf } from "../play/garage";
 import { BESIDE, FULL } from "../play/health";
 import { DOES } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
+import { isParked } from "../play/stage";
 import { type Drop, isWeapon } from "../play/supplies";
 import {
   BOOM,
@@ -362,6 +364,8 @@ export class LiveCity {
   readonly bought: number[] = [];
   /** Who wants which step of an upgrade there. The rules say whether they get it: see `better` in `run.ts`. */
   readonly wishes: { by: string; id: UpId; step: number }[] = [];
+  /** Who wants something with a place in the garage. The same goes for that. */
+  readonly deals: { by: string; place: number; deal: Deal }[] = [];
   /** What somebody who is new has on them. */
   pocket = POCKET;
   /** Every small thing that is gone, in the order they went. */
@@ -539,6 +543,32 @@ export class LiveCity {
     const v = this.guests.get(id);
     const den = v && this.denOf(v);
     return Boolean(den && isAtGo(inUnit(den, v.hero.x, v.hero.y)));
+  }
+  /**
+   * A car of the team goes out: it takes the place of the closest parked one to a safehouse. `by`: whoever sent it out, or
+   * null in the morning, when it waits where everybody begins. Without any parked car it stands before the door.
+   */
+  sendsOut(place: number, { name, colour }: Owned, by: string | null = null) {
+    const { town } = this;
+    const v = by === null ? undefined : this.guests.get(by);
+    const den = (v && this.denOf(v)) ?? densOf(this.city)[this.place];
+    const door = den ? denDoor(den, 3) : ([this.home.x, this.home.y] as const);
+    const far = (o: { x: number; y: number }) => Math.hypot(o.x - door[0], o.y - door[1]);
+    const [spot] = town.stands
+      .kerbsNear(...door)
+      .filter((o) => isParked(o, town.stands.taken))
+      .sort((a, b) => far(a) - far(b));
+    // There is only one of each.
+    for (const c of town.loose.filter((o) => placeOf(o.from) === place)) town.remove(c);
+    if (spot) town.stands.take(spot.key, spot.x, spot.y);
+    const dir = spot ? Math.atan2(spot.dy, spot.dx) : den ? Math.atan2(den.uy, den.ux) : 0;
+    const [x, y] = spot ? [spot.x, spot.y] : door;
+    const car = town.free(vehicleOf(name), [...colour], 0.4, x, y, dir, badgeOf(place));
+    Object.assign(car, { driven: false, aboard: [] });
+  }
+  /** The car of the team that belongs to a place, while it is somewhere in the city. */
+  ownCar(place: number): Loose | null {
+    return this.town.loose.find((c) => placeOf(c.from) === place) ?? null;
   }
   /** The night begins: nobody is after anybody any more. */
   rests() {
@@ -980,6 +1010,13 @@ export class LiveCity {
       case "better": {
         const id = UPS[r[1]];
         if (id && this.denOf(v)) this.wishes.push({ by: v.id, id, step: r[2] });
+        return;
+      }
+      case "garage": {
+        const what = DEALS[r[2]];
+        if (what && this.denOf(v)) {
+          this.deals.push({ by: v.id, place: r[1], deal: { what, stock: r[3] } });
+        }
         return;
       }
       case "pay":

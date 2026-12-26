@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 163 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 165 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -31,7 +31,7 @@ here. Questions 144 to 150 and 153 became rows 403 to 409.
   islands, and anybody can take the wheel. In the job a hard bump costs a container, and rivals come in boats. Why: one steers,
   and the others have something to do as well.
 
-About [the safehouse](safehouses.md), parts 1 and 2. Built like this so that it can be played, and easy to change.
+About [the safehouse](safehouses.md), parts 1 to 3. Built like this so that it can be played, and easy to change.
 
 - 155 GAME: Who pays in a safehouse in Free roam? **Proposed:** everybody for themselves, with the cash on them. Why: only Quota has
   a wallet of the team (row 25). There the team pays for everything in a safehouse, also by day.
@@ -50,6 +50,11 @@ About [the safehouse](safehouses.md), parts 1 and 2. Built like this so that it 
   row 83 says $1,000 to $3,000 on day 1 and $20,000 or more later. The team ones are cheaper later, or they never pay for themselves.
 - 162 GAME: Are upgrades in Free roam too? **Proposed:** those for yourself, from your own cash. Not those for the team. Why: there is
   no team that saves money together.
+- 163 GAME: Which cars are for sale, and what do they cost? **Proposed:** a bike $1,200, a pickup $2,500, a van $3,000, a muscle car
+  $9,000 and a supercar $25,000. A repair is 20% of that. Three places for the whole team. Why: one is for the first evening, one is
+  to save for, and with three of them you have to choose.
+- 164 GAME: What does the garage door of a safehouse pay for a stolen car? **Proposed:** as much as a chop shop, and it takes trucks
+  too. Why: the harbour stays worth the drive.
 
 ## Watch in the playtest
 

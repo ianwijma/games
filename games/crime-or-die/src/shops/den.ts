@@ -448,6 +448,15 @@ const inside = (r: Rect, { a, b }: { a: number; b: number }) =>
 export const isAtGo = (p: { a: number; b: number }): boolean => inside(GO, p);
 /** Whether they stand before the screens. */
 export const isAtControl = (p: { a: number; b: number }): boolean => inside(CONTROL, p);
+/** The place in the garage they stand at or in, or -1. */
+export const bayAt = ({ a, b }: { a: number; b: number }): number =>
+  a > 0.4 && a < 11.2 ? BAYS.findIndex((r) => b > r.b0 - 0.5 && b < r.b1 + 0.5) : -1;
+/** How much of a place a car takes: in the middle, with its nose to the hall. */
+export function inBay(place: number, { long, wide }: { long: number; wide: number }): Rect {
+  const r = BAYS[place] ?? (BAYS[0] as Rect);
+  const [a, b] = [(r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2];
+  return { a0: a - long / 2, a1: a + long / 2, b0: b - wide / 2, b1: b + wide / 2 };
+}
 /** Whether they can feed the pig from there. */
 export const isAtPig = (p: { a: number; b: number }): boolean =>
   Math.hypot(p.a - FEEDS.a, p.b - FEEDS.b) < 1.9;

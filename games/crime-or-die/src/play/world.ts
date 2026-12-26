@@ -1301,6 +1301,7 @@ export class World extends Indoors implements Guest {
     if (!this.inside || hero.down > 0 || hero.z > 0 || this.held) this.leaveTable();
     if (sent || sits || hero.z > 0) [this.climbing, this.above] = [null, 0];
     // By the clock of the timetable: that is the same for everybody in the room.
+    this.keepsCars();
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
     this.peep();
     this.crowds(sent);

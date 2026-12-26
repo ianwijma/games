@@ -32,8 +32,8 @@ const ICONS: Record<UseIcon, ReactElement> = {
 export type Offered = Goods & { use: Use | null };
 /** Everything on sale, with what it does for whoever stands there now. */
 export const offered = (goods: readonly Goods[], who: Buyer): Offered[] =>
-  // Of an upgrade that cannot get any better they still want to know what it does.
-  goods.map((g) => ({ ...g, use: g.theirs && !g.up ? null : doesFor(g, who) }));
+  // Of an upgrade that cannot get any better they still want to know what it does, and of their car where it is.
+  goods.map((g) => ({ ...g, use: g.theirs && !g.up && !g.tells ? null : doesFor(g, who) }));
 
 /** How far an upgrade is: a dot for every step, and a full one for what they have. */
 function Steps({ done }: { done: number }) {
