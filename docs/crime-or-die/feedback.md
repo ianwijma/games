@@ -224,4 +224,5 @@ All of this is about playing with a keyboard and a mouse.
 | 158 | done  | When the lobby needs more room, the chat there can be closed at first. It then opens over the rest of the lobby, as in other games                                                          |
 | 159 | done  | A world and a save are the same thing: the seed and all settings of the map, the players, and what the group has. An exported file has it all too. Now the settings are detached from it    |
 | 160 | done  | A world always has the same city, unless Random is picked for it. Then every day is another city. In Free roam, where there are no days, every Start is                                     |
-| 161 | open  | At the start of a day you get to see the city, and you pick the safehouse the team begins at. The owner called it a warehouse, and means the safehouse                                      |
+| 161 | done  | At the start of a day you get to see the city, and you pick the safehouse the team begins at. The owner called it a warehouse, and means the safehouse                                      |
+| 162 | done  | In Free roam everybody picks a safehouse to begin at too: at every Start, and also when they come in later. It is where they spawn. That way it is easier to find your friends              |

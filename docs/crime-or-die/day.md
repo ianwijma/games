@@ -14,6 +14,7 @@ its rows in [decisions.md](decisions.md).
 | 7D  | The bank          | Walk in, and hand your cash to a teller. Four kinds of bank, by the part of town               | Built           |
 | 7E  | Selling cars      | Chop shops all over the city, beside the buyers in the harbour (feedback 148)                  | Built           |
 | 7F  | Random            | Another city every day, or every time you start in Free roam (row 300)                         | Built           |
+| 7G  | The morning       | The whole city from above, and a vote about the safehouse. Free roam: say where you come in    | Built           |
 | -   | Hospitals, police | Going into them too. The research is there: [46 and 47](research/README.md) (feedback 146)     | Later           |
 | -   | Safehouses        | The owner has ideas of their own for them (feedback 147). Upgrades and the night shop go there | Waits for those |
 
@@ -53,11 +54,31 @@ All of it is in `room/run.ts`, without a screen and with tests.
   best and worst. Cash counts for who earned it, not for who brought it to the bank (row 135).
 - **Not in it yet:** heat over time, because there are no police, and the longest jump. No made-up numbers (row 278).
 - **Everybody ready**, and the next day begins. After a minute the owner can go on without the others (row 84).
-- **The next morning** everybody stands where they began, healthy, on foot and with $0. Armour, weapons, bullets and
-  clothes stay. The picking of a safehouse (row 55) waits for what safehouses become.
+- **The next morning** everybody stands at the safehouse they picked, healthy, on foot and with $0. Armour, weapons,
+  bullets and clothes stay.
 - **Buyers in the harbour** want a bit more again of what they had enough of (row 143).
 - **Missed the quota:** "Lights out", with the days, the total and a highlight for everybody. The saved game is marked
   as ended (rows 95 and 292).
+
+## Where you begin
+
+The whole city from above, with a number at every safehouse: one on each island, two on the biggest. Tap one for its
+part of town, and how far the closest bank and chop shop are. Drawn first, and the owner chose
+[option B](mockups/morning.webp).
+
+| Topic           | Quota (rows 55, 135 and 305)                                      | Free roam (row 306)                              |
+| --------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
+| When            | Before every day, also the first                                  | At every Start, and for whoever joins later      |
+| Who says it     | The team. Most votes win, and the owner's counts when it is a tie | Everybody for themselves, with "Begin here"      |
+| The clock       | 15 seconds, and 2 once everybody voted. None for who plays alone  | None                                             |
+| Nobody says it  | The safehouse of yesterday, or the first one                      | You are not in the city yet, and nobody sees you |
+| Friends         | A dot in their colour on what they voted for                      | Where they are on the map                        |
+| Whoever is late | Begins at the safehouse of today (row 56)                         | Picks one                                        |
+| After a reload  | The day goes on where it was                                      | You are where you were                           |
+
+- **On the line** a safehouse is only a number: every device finds the same ones in the same order (`room/homes.ts`).
+- **Before the first day** the vote waits for a device that still makes the city, at most a minute.
+- **What you can do in a safehouse** waits for the ideas of the owner (feedback 147). For now it is only where you begin.
 
 ## Random
 
