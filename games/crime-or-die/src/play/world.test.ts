@@ -254,6 +254,8 @@ describe("playing", () => {
       const money = world.score;
       const cheap = world.offer()?.goods.findIndex((g) => g.price < 100) ?? 0;
       expect(world.buy(cheap)).toBe(true);
+      // Of something to wear they pick the colour first.
+      if (world.fitting) expect(world.wears(4)).toBe(true);
       expect(world.score).toBeLessThan(money);
       // Somebody can stand in the way for a moment. Then they try again.
       for (let k = 0; k < 2; k++) go({ a: room.door, b: 1 });
