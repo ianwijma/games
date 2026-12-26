@@ -23,7 +23,7 @@ that of the drawings: [driving](mockups/screen-hud-driving.webp) and [the phone]
 | Health        | Blue armour over red health, as in [weapons.md](weapons.md)                                                |
 | Under it      | How fast you drive, in what, and how whole it is. Or the tram you are in, and the next stop                |
 | Minimap       | North is up. Streets, water, parks, bridges and highways on legs. 230 m wide on foot, up to 520 m in a car |
-| Friends       | A dot in their own colour. Out of sight they stay at the edge, on their side. A red cross needs help       |
+| Friends       | A person in their own colour, an icon nobody else has. Also at the edge. Red with a cross: they need help  |
 | Bags          | A yellow bag for every bag with cash close by, and the closest one at the edge. On the big map all of them |
 | Clock         | Shaped like a phone. It says how late it is in the city, and opens the phone (row 139)                     |
 | Police lights | Five, and all dark until there are police (row 79)                                                         |
@@ -63,8 +63,9 @@ At a till, a counter or a stall every button says three things: what it is, what
 
 - **For you, now:** "+20 health", "+12 bullets. You have 8", "Your vest is whole", "The police forget your Merrow". It is
   grey when it would do nothing for you.
-- **Food** always gives health, and the more it costs the more it gives. Clothes change your top. A [drink](weapons.md) also makes
-  you sway.
+- **Food** always gives health, and the more it costs the more it gives. A [drink](weapons.md) also makes you sway.
+- **Clothes** are a top or pants. First you pick one of twelve colours, and only then you pay (feedback 270, question 240). The first
+  one is what you had on when you began. No colour is the dark blue of the police. See `shops/wear.ts` and `designer/shades.tsx`.
 - **"Only for fun"** stands under what does nothing.
 - **How:** `shops/uses.ts` has the words, and `designer/goods.tsx` draws them. An odd thing gets its effect in
   `shops/odds.ts`, never in the lists: those also decide which shops a mall has, so a map would change.

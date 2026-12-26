@@ -98,7 +98,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | From the list for later: [hotel rooms](burglary.md) with a lock to pick (L9), and [supplying a coffee shop](day.md#the-hit-list) that sells no coffee (L1).   |
 | Built                      | From the list for later: [supplies](day.md#supplies-and-machines) from building sites, onto your own truck and sold (L7).                                     |
 | Built                      | Playing in an arcade, parts 2 and 3: [three games](arcade.md#quick-hands) that ask for quick hands, and the [Boom Bear](arcade.md#the-boom-bear).             |
-| Next                       | The railway, part 4: a tunnel below the platforms, shops in the main hall, and goods trains that drive.                                                       |
+| Built                      | Playtest points, part 19 (feedback 270 and 271): shirts and pants [in a colour you pick](screen.md#what-is-for-sale), and an icon for your friends.           |
+| Next                       | The first beta (row 440): a card in the home menu of the site. After that everything in [ideas](ideas.md), the railway and the dirt roads first.              |
 
 ## Player journey
 

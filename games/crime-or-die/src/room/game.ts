@@ -112,13 +112,18 @@ const MORNING = 9;
 /** Bytes of small things that are gone in one piece for a player who comes in later. */
 const PIECE = 5000;
 
+/** What somebody wears who bought nothing. */
+const PLAIN = { top: null, hair: null, legs: null } as const;
+
 function readHead(raw: unknown): Head {
   if (!isBag(raw) || !isBag(raw.players)) throw new Error("no head");
   const players: Head["players"] = {};
   const maybe = (v: unknown) => (v === null ? null : paint(v));
   for (const [id, p] of Object.entries(raw.players)) {
     if (!isBag(p)) throw new Error("bad player");
-    const looks = { top: maybe(p.top), hair: maybe(p.hair) };
+    // Of before there were trousers for sale: they have their own on.
+    const { legs = null } = p;
+    const looks = { top: maybe(p.top), hair: maybe(p.hair), legs: maybe(legs) };
     players[text(id, 80)] = { name: text(p.name, 64), money: num(p.money), ...looks };
   }
   // A save of before there was a choice: it was on.
@@ -526,7 +531,7 @@ export const game = defineRealtimeGame<
       players: {},
     };
     for (const p of players) {
-      head.players[p.id] = { name: p.name, money: quota ? 0 : POCKET, top: null, hair: null };
+      head.players[p.id] = { name: p.name, money: quota ? 0 : POCKET, ...PLAIN };
     }
     return head;
   },
@@ -552,11 +557,11 @@ export const game = defineRealtimeGame<
       // With one place to begin at there is nothing to say.
       else city.asks = homesOf(city.city).length > 1;
       here(head, ctx);
-      city.dressed = (id, top, hair) => {
+      city.dressed = (id, looks) => {
         const p = head.players[id];
         if (!p) return;
-        Object.assign(p, { top, hair });
-        city.town.events.push({ k: "who", id, p: { name: p.name, top, hair } });
+        Object.assign(p, looks);
+        city.town.events.push({ k: "who", id, p: { name: p.name, ...looks } });
       };
     }
     travel(head, scratch, ctx);
@@ -656,11 +661,12 @@ export const game = defineRealtimeGame<
     const old = head.players[id];
     const kept = ctx.world.gone.get(id);
     const money = kept?.money ?? old?.money ?? ctx.world.pocket;
-    head.players[id] = { name, money, top: old?.top ?? null, hair: old?.hair ?? null };
+    const { top, hair, legs } = old ?? PLAIN;
+    head.players[id] = { name, money, top, hair, legs };
     const who = ctx.world.join(id);
     // The others had some days to find one already.
     if (!old && !kept && (head.run?.day ?? 1) > 1) who.gear = LATE;
-    ctx.emit({ k: "who", id, p: { name, top: old?.top ?? null, hair: old?.hair ?? null } });
+    ctx.emit({ k: "who", id, p: { name, top, hair, legs } });
   },
   playerGone(head, _scratch, id, ctx) {
     ctx.world.leave(id);

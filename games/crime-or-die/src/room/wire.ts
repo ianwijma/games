@@ -229,7 +229,7 @@ export type Report =
   | ["bag", x: number, y: number, lost: boolean]
   | ["grab", number]
   | ["mend", string]
-  | ["look", Rgb | null, Rgb | null]
+  | ["look", top: Rgb | null, hair: Rgb | null, legs: Rgb | null]
   | ["help" | "rob", string]
   | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
   | ["dent" | "strike", string, much: number, vx: number, vy: number]
@@ -436,7 +436,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
     ...[at, at, speed, speed],
   ],
   mend: [text],
-  look: [paint, paint],
+  look: [paint, paint, paint],
   help: [(v) => word(v, 80)],
   punch: [handle, part, speed, speed, flag],
   dent: [text, part, speed, speed],
@@ -1224,6 +1224,7 @@ export interface PlayerLook {
   name: string;
   top: Rgb | null;
   hair: Rgb | null;
+  legs: Rgb | null;
 }
 /**
  * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.

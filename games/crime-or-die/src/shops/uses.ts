@@ -143,7 +143,8 @@ export function doesFor(
     case "bullets":
       return box(who);
     case "clothes":
-      return { icon: "look", text: "Another top. The police forget how you look" };
+    case "trousers":
+      return { icon: "look", text: "Any colour. The police forget how you look" };
     case "hair":
       return { icon: "look", text: "Other hair. The police forget how you look" };
     case "shoes":

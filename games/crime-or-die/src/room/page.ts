@@ -278,8 +278,8 @@ export class RoomPage {
       Object.assign(world.hero, { x, y });
       world.colour = COLOURS[Math.max(0, seat) % COLOURS.length] ?? null;
       // What they bought before a reload they still wear.
-      const { top, hair } = head.players[this.me ?? ""] ?? {};
-      Object.assign(world.style, { top: top ?? null, hair: hair ?? null });
+      const { top = null, hair = null, legs = null } = head.players[this.me ?? ""] ?? {};
+      Object.assign(world.style, { top, hair, legs });
       mirror.me = world;
       this.world = world;
       return world;
@@ -307,6 +307,7 @@ export class RoomPage {
           colour: COLOURS[0] as Colour,
           top: null,
           hair: null,
+          legs: null,
           steps: 0,
           blow: null,
           leans: false,
@@ -321,6 +322,7 @@ export class RoomPage {
         colour,
         top: p?.top ?? null,
         hair: p?.hair ?? null,
+        legs: p?.legs ?? null,
       });
       m.track.add({ ...s, t });
     });

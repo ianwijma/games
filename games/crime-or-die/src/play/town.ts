@@ -799,7 +799,7 @@ export class Town {
     return this.casinos.barred(by);
   }
   /** Other clothes or other hair, so nobody knows them any more (row 344). Here only one plays. */
-  dress(_top: Rgb | null, _hair: Rgb | null) {
+  dress(_top: Rgb | null, _hair: Rgb | null, _legs: Rgb | null) {
     const [who] = this.guests;
     if (who) this.unknown(who);
   }

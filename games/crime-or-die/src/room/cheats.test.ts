@@ -168,7 +168,7 @@ describe("the hidden card", () => {
     };
     expect(walksIn()).toBe(false);
     expect(b.me.unwanted).toBe("cheat");
-    b.me.town.dress([200, 40, 40], null);
+    b.me.town.dress([200, 40, 40], null, null);
     room.run(0.5);
     expect(walksIn()).toBe(true);
   });

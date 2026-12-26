@@ -33,7 +33,7 @@ const LIGHTS = Array.from({ length: MOST_HEAT }, (_, n) => n);
 
 /** Where a friend is, for the minimap. In the metro they are somewhere below it. */
 const markOf = ({ x, y, colour, state }: Other): Mark =>
-  state === "down" ? { x, y, colour: [255, 84, 76], kind: "cross" } : { x, y, colour, kind: "dot" };
+  state === "down" ? { x, y, colour: [255, 84, 76], kind: "hurt" } : { x, y, colour, kind: "mate" };
 
 /** Streets, water, friends and the way to go. It draws itself, apart from the rest of the controls. */
 const Minimap = memo(function Minimap({

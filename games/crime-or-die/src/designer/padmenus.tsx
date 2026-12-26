@@ -137,9 +137,12 @@ class Walker {
       this.way = null;
       return false;
     }
-    const cross = c.on("up") ? "up" : c.on("down") ? "down" : null;
-    this.walks(goods, cross, at);
-    for (const b of ["up", "down"] as const) pressed.delete(b);
+    // A list goes up and down. The colours of something to wear lie next to each other too.
+    const ways: readonly Way[] = goods.matches("[data-fit]")
+      ? ["up", "down", "left", "right"]
+      : ["up", "down"];
+    this.walks(goods, ways.find((w) => c.on(w)) ?? null, at);
+    for (const w of ways) pressed.delete(w);
     const { activeElement: el } = document;
     if (el && goods.contains(el) && pressed.delete("a")) (el as HTMLElement).click();
     return false;
