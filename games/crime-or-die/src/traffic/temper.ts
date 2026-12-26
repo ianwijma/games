@@ -7,7 +7,9 @@ import { hash, unit } from "../map/index";
 import type { Look } from "./folk";
 
 export type Temper = "runs" | "stares" | "fights";
-export type Tool = "fists" | "cane" | "bat" | "knife" | "pistol" | "shotgun" | "rifle" | "sniper";
+export type Tool =
+  | ("fists" | "cane" | "bat" | "knife" | "pistol" | "shotgun")
+  | ("rifle" | "sniper" | "rocket");
 
 /** How somebody fights who does not play. The first guess of every number, to be tuned by playing. */
 export interface Brawl {
@@ -31,6 +33,8 @@ export const BRAWLS: Record<Tool, Brawl> = {
   // Only the army has these: see `play/army.ts`.
   rifle: { reach: 14, every: 0.45, hurts: 4, push: 1, aims: 0.5 },
   sniper: { reach: 42, every: 4.4, hurts: 34, push: 5, aims: 0.8 },
+  // Only their squad says when to fire that. Until then they shoot as an officer does.
+  rocket: { reach: 11, every: 1.4, hurts: 9, push: 1, aims: 0.5 },
 };
 /** How likely each of them is, compared with the others, for who fights back. */
 const CARRY: readonly (readonly [Tool, number])[] = [
@@ -62,7 +66,7 @@ export function temperOf(look: Pick<Look, "dice" | "kind">): Temper {
 /** How much each of them is worth in a fight, as `Foe.threat` counts what you have in your hands. */
 const WORTH: Record<Tool, number> = {
   ...{ fists: 0, cane: 0, knife: 1, bat: 1 },
-  ...{ pistol: 2, shotgun: 2, rifle: 2, sniper: 2 },
+  ...{ pistol: 2, shotgun: 2, rifle: 2, sniper: 2, rocket: 2 },
 };
 /** How many of those who would fight still do when you have something better, by how much better it is. */
 const NERVE = [1, 0.3, 0.06];
@@ -79,7 +83,7 @@ export function dares(look: Pick<Look, "dice" | "kind">, threat: number): boolea
 /** What somebody has because of their work. */
 const ISSUED: Readonly<Record<string, Tool>> = {
   ...({ officer: "pistol", agent: "pistol", courier: "pistol", warmedic: "pistol" } as const),
-  ...({ soldier: "rifle", sharpshooter: "sniper" } as const),
+  ...({ soldier: "rifle", sharpshooter: "sniper", rocketeer: "rocket" } as const),
 };
 /** What they fight with. */
 export function toolOf(look: Pick<Look, "dice" | "kind">): Tool {

@@ -8,6 +8,7 @@ import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
 import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/people";
+import { isTank } from "./army";
 import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb, CLOSE, type Kerb } from "./nearby";
@@ -88,6 +89,8 @@ export function endOf(b: Pick<Box, "dir" | "long" | "wide">, dir: number): numbe
   const [c, s] = [Math.abs(Math.cos(dir - b.dir)), Math.abs(Math.sin(dir - b.dir))];
   return Math.min(b.long / 2 / Math.max(1e-6, c), b.wide / 2 / Math.max(1e-6, s));
 }
+/** Metres from the middle of a tank to the end of its barrel. */
+export const BARREL_ENDS = 5;
 /** The window that somebody in a car leans out of to shoot that way. On a bike they stay in the saddle. */
 export function windowOf(car: Loose, dir: number): { x: number; y: number } {
   const bike = car.vehicle.family === "bike";
@@ -104,6 +107,11 @@ export function windowOf(car: Loose, dir: number): { x: number; y: number } {
 export function outOf(car: Loose | null, from: Muzzle, far: number): Muzzle & { far: number } {
   const { x, y, h, dir } = from;
   if (!car) return { x, y, h, dir, far };
+  if (isTank(car)) {
+    // Out of the end of the barrel, or before what that touches already.
+    const at = Math.max(0, Math.min(BARREL_ENDS, far - 0.5));
+    return { x: x + Math.cos(dir) * at, y: y + Math.sin(dir) * at, h, dir, far: far - at };
+  }
   const w = windowOf(car, dir);
   const [dx, dy] = [x + Math.cos(dir) * far - w.x, y + Math.sin(dir) * far - w.y];
   return { ...w, h, dir: Math.atan2(dy, dx), far: Math.hypot(dx, dy) };
@@ -162,7 +170,7 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
 
 /**
  * The first thing on the way of a bullet. `friends`: the other players it can hit. `own`: the car it comes out
- * of, which it never hits.
+ * of, which it never hits. `past`: who on the street it does not hit either.
  */
 export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   around: Pick<World, "near" | "flow" | "loose" | "town">,
@@ -170,6 +178,7 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   reach: number,
   friends: readonly F[],
   own: Loose | null = null,
+  past: (w: Walker) => boolean = () => false,
 ): Stop<F> {
   const { near, flow, loose, town } = around;
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
@@ -229,6 +238,7 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   }
   for (const walker of flow.people.walkers) {
     if (walker.state === "fly" || walker.state === "lie" || !level(walker.low)) continue;
+    if (past(walker)) continue;
     meet(roundAhead(walker, BROAD, x, y, c, s), { walker });
   }
   for (const friend of friends) {

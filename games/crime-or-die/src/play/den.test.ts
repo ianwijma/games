@@ -139,6 +139,8 @@ describe("walking in", () => {
 
   test("every weapon works in there, but nothing breaks or burns and nobody gets hurt (feedback 227)", () => {
     for (const [k, arm] of ARMS.entries()) {
+      // Nobody walks in there with the cannon of a tank.
+      if (arm.mounted) continue;
       const u = ALL[k % ALL.length] as Unit;
       const t = begin(u);
       const { me, town } = t;

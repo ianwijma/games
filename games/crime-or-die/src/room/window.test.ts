@@ -77,7 +77,7 @@ function open(players: number, inside = players) {
   room.run(0.4);
 }
 /** Puts this in their hands, and nothing else that shoots. */
-function arm(n: number, id: Exclude<ArmId, "fists" | "bat">) {
+function arm(n: number, id: Exclude<ArmId, "fists" | "bat" | "cannon">) {
   at(n).fight.wear([0, 0, NONE, NONE, NONE, NONE, NONE, NONE]);
   at(n).finds(id);
   room.run(0.3);

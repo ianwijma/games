@@ -3,8 +3,10 @@
  * six soldiers and stops a bit away from you. How they drive, walk and take cover is in `patrol.ts`, the same as for the police.
  * Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
+import { turnTo } from "../drive/car";
 import type { ArmId } from "./arms";
 import { GUN } from "./law";
+import type { Loose } from "./town";
 
 /** How somebody of the police, the FBI or the army shoots. Metres and seconds as in `GUN`. */
 export interface Shooter {
@@ -35,6 +37,12 @@ const SOLDIERS: Readonly<Record<string, Shooter>> = {
   },
   // Helps the others up. Until then as an officer.
   warmedic: { ...OFFICER, far: 9, keeps: 6 },
+  // Takes the place of a rifle as soon as whom they are after sits in a tank (feedback 235). What a rocket does is in `shells.ts`.
+  // It flies so slowly that you see it come.
+  rocketeer: {
+    ...{ ...OFFICER, arm: "rocket", far: 34, near: 13, keeps: 20 },
+    ...{ draws: 1.5, every: 6 },
+  },
 };
 export const shooterFor = (kind: string): Shooter => SOLDIERS[kind] ?? OFFICER;
 export const isSoldier = (kind: string): boolean => kind in SOLDIERS;
@@ -45,6 +53,16 @@ export const SQUAD = [
   ...(["soldier", "soldier", "soldier"] as const),
 ] as const;
 export const CARRIER = "army-carrier";
+export const TANK = "army-tank";
+export const isTank = (car: { vehicle: { name: string } } | null | undefined): boolean =>
+  car?.vehicle.name === TANK;
+/** Turns the turret of a tank, at most so many radians, to a direction on the map. Says where the barrel points then. */
+export function trains(car: Pick<Loose, "dir" | "arm">, to: number | null, most: number): number {
+  const { dir, arm = 0 } = car;
+  const off = to === null ? 0 : turnTo(dir + arm, to);
+  car.arm = turnTo(0, arm + Math.max(-most, Math.min(most, off)));
+  return dir + car.arm;
+}
 export const ofArmy = (name: string | undefined): boolean => name?.startsWith("army-") ?? false;
 /** Which part of a blow or a bullet gets through what this kind of person wears. An explosion or a car does not care. */
 export const paddingOf = (kind: string): number => (isSoldier(kind) ? 0.5 : 1);
@@ -52,6 +70,14 @@ export const paddingOf = (kind: string): number => (isSoldier(kind) ? 0.5 : 1);
 export const [DROPS, COMES] = [24, 90] as const;
 /** Seconds between two carriers for the same player. */
 export const NEXT_SQUAD = 16;
+/**
+ * Tanks come one at a time, and not without end (feedback 230): so many in one war, by how strong the police are. Seconds until
+ * the first one, and from when one is gone to the next.
+ */
+export const TANKS = { low: 2, normal: 3, high: 4 } as const;
+export const [FIRST_TANK, NEXT_TANK] = [25, 40] as const;
+/** Metres from somebody where a tank stops, and how fast it drives. */
+export const [STANDS_OFF, ROLLS] = [27, 13] as const;
 /** A medic: metres from which they come for somebody, and seconds until that one stands again. */
 export const [CALLED, MENDS] = [50, 4] as const;
 /** Metres round somebody the army is after where no ambulance comes (feedback 234). */

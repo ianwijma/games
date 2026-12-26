@@ -224,6 +224,24 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
       life.glow(x, y, 5, [255, 200, 110, 170], h);
       continue;
     }
+    if (what === "shell") {
+      // So fast that you see a line, and fire at the end of the barrel it came out of.
+      o.box([-0.9, 0.35], [-0.1, 0.1], [z, z + 0.18], [255, 240, 196], PATTERN.light);
+      const tail = Math.min(gone, 5);
+      const thin: [number, number] = [-0.05, 0.05];
+      o.box([-0.9 - tail, -0.9], thin, [z + 0.04, z + 0.13], [255, 170, 84], PATTERN.light);
+      life.glow(x, y, 8, [255, 206, 130, 190], h);
+      const left = 1 - gone / 16;
+      if (left <= 0) continue;
+      const mouth = life.roomAt(flow, shell.x, shell.y, h).at(shell.x, shell.y, c, s, h);
+      for (let k = 0; k < 6; k++) {
+        const out = 0.3 + k * 0.34 * (2 - left);
+        const side = ((k % 3) - 1) * 0.3 * k * 0.3;
+        puff(mouth, out, side, z, 0.62 - k * 0.05, 1.3 * left, left, 0.4);
+      }
+      if (!life.calm) life.glow(shell.x, shell.y, 16, [255, 196, 110, 210 * left], h);
+      continue;
+    }
     o.box([-0.5, 0.35], [-0.1, 0.1], [z, z + 0.2], STEEL);
     o.box([0.35, 0.6], [-0.07, 0.07], [z + 0.02, z + 0.18], RED);
     o.box([-0.55, -0.3], [-0.24, 0.24], [z + 0.07, z + 0.12], DARK);

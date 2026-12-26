@@ -34,6 +34,7 @@ import {
   START,
   threatOf,
 } from "../play/arms";
+import { isTank } from "../play/army";
 import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
 import { isHall, shopId } from "../play/company";
@@ -363,6 +364,11 @@ class OpenTown extends Town {
   protected override crack({ x, y, h, dir }: Muzzle, arm: number, shop = 0) {
     const from = { x: cm(x), y: cm(y), h: cm(h), dir: turned(dir) };
     this.events.push({ k: "shot", ...from, arm, ...(shop !== 0 && { shop }) });
+  }
+  override bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
+    super.bombards(at, arm, from, far, own);
+    const way = { x: cm(from.x), y: cm(from.y), h: cm(from.h), dir: turned(from.dir) };
+    this.events.push({ k: "shell", by: "", arm, far: cm(far), shop: 0, car: own?.id ?? 0, ...way });
   }
   override boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
     const id = by instanceof Visitor ? by.id : "";
@@ -1261,7 +1267,7 @@ export class LiveCity {
         const [, arm, x, y, h, dir, far] = r;
         const own = armOf(arm);
         // Only what they have, from where they are, and no further than it goes.
-        if ((v.gear[arm] ?? NONE) < 0) return;
+        if (own.mounted ? !isTank(hero.car) : (v.gear[arm] ?? NONE) < 0) return;
         if (Math.hypot(x - hero.x, y - hero.y) > this.armOf(v)) return;
         const from = { x, y, h, dir };
         const car = carOf(hero);
@@ -1535,7 +1541,8 @@ export class LiveCity {
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
     const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };
     const at = { id, x, y, h, dir, vx, vy, spin, ...now };
-    return { ...at, ...own, trailer, look: looks ? look : null };
+    const turret = { arm: c.arm ?? null, locks: c.locks === true };
+    return { ...at, ...own, ...turret, trailer, look: looks ? look : null };
   }
 
   private readonly spot = { x: 0, y: 0 };
