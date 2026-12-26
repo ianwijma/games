@@ -52,8 +52,9 @@ describe("the garage", () => {
   test("a car bought at night stands there until the morning, and one bought by day goes out at once", () => {
     const night = must(dealt(noGarage(), 1, buy(VAN), false, RED));
     expect(night).toEqual([null, { name: "packhorse", colour: RED, stands: "in" }, null]);
-    expect(dealsAt(night, 1, false)).toEqual([]);
-    expect(goodsAt(night, 1, false)).toMatchObject([{ name: "Packhorse", theirs: true }]);
+    expect(goodsAt(night, 1, false)).toMatchObject([
+      ...[{ name: "Nitro" }, { name: "Tyres" }, { name: "Packhorse", theirs: true }],
+    ]);
     expect(morning(night)[1]?.stands).toBe("out");
     const day = must(dealt(noGarage(), 0, buy(0), true, RED));
     expect(day[0]).toMatchObject({ name: "gravelgrin", stands: "out" });
@@ -84,7 +85,37 @@ describe("the garage", () => {
     expect(leftBehind(there)).toEqual([{ place: 0, name: "Your Packhorse", x: 1200, y: -81 }]);
     expect(evening(there)[0]).toEqual({ name: "packhorse", colour: RED, stands: "in" });
     // By day it can go out again from there, when who roams free took it to another city.
-    expect(dealsAt(evening(there), 0, true)).toEqual([OUT]);
+    expect(dealsAt(evening(there), 0, true)[0]).toEqual(OUT);
+  });
+
+  test("nitro and tyres get better one step at a time, and stay with that car whatever happens to it", () => {
+    const part = (what: "nitro" | "tyres", stock: number): Deal => ({ what, stock });
+    let own = morning(must(dealt(noGarage(), 0, buy(VAN), false, RED)));
+    // Also for one that is out in the city, and it stays where it is.
+    own = left(own, 0, 40, 50);
+    expect(costOf(own, 0, part("nitro", 1))).toBe(1500);
+    own = must(dealt(own, 0, part("nitro", 1), true, RED));
+    expect(own[0]).toMatchObject({ stands: "out", at: [40, 50], tune: { nitro: 1, tyres: 0 } });
+    // Two friends tap at the same moment: the second one asked for a step that is not there any more.
+    expect(dealt(own, 0, part("nitro", 1), true, RED)).toBeNull();
+    expect(dealt(own, 0, part("nitro", 3), true, RED)).toBeNull();
+    for (const step of [2, 3]) own = must(dealt(own, 0, part("nitro", step), true, RED));
+    own = must(dealt(own, 0, part("tyres", 1), true, RED));
+    expect(dealt(own, 0, part("nitro", 4), true, RED)).toBeNull();
+    expect(goodsAt(own, 0, true)).toMatchObject([
+      { name: "Nitro", steps: 3, theirs: true, price: 0 },
+      { name: "Tyres", steps: 1, price: 3000 },
+      { name: "Packhorse", theirs: true },
+    ]);
+    const tune = { nitro: 3, tyres: 1 };
+    const wreck = lost(own, 0);
+    expect(dealsAt(wreck, 0, true)).toEqual([MEND]);
+    expect(must(dealt(wreck, 0, MEND, false, RED))[0]).toMatchObject({ stands: "in", tune });
+    expect(morning(evening(own))[0]).toMatchObject({ stands: "out", tune });
+    expect(readGarage(JSON.parse(JSON.stringify(own)))[0]).toMatchObject({ tune });
+    expect(() => readGarage([{ ...own[0], tune: { nitro: 9 } }])).toThrow();
+    // An empty place has nothing to build into.
+    expect(dealt(own, 1, part("nitro", 1), true, RED)).toBeNull();
   });
 
   test("its cars have a badge that nothing else has", () => {

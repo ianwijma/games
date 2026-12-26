@@ -114,7 +114,10 @@ export function doesFor(
     case "upgrade":
       return up ? { icon: BETTER[up.id], text: up.says } : null;
     case "garage":
+    case "tyres":
       return { icon: "car", text: tells };
+    case "nitro":
+      return { icon: "speed", text: tells };
     case "floor":
       return null;
     case "snack":
