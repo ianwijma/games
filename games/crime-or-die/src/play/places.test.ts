@@ -14,7 +14,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const NOTHING = {
   ...{ malls: [], hotels: [], banks: [] },
-  ...{ stations: [], hospitals: [], warehouses: [] },
+  ...{ stations: [], hospitals: [], warehouses: [], boats: () => [] },
 };
 const ALL = placesOf({ ...NOTHING, hero: { x: 0, y: 0 } });
 const found = (words: string) => search(ALL, words).flatMap((g) => g.places);

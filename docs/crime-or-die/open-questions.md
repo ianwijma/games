@@ -14,7 +14,6 @@ Questions the lead cannot answer alone.
 
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 - 140 GAME: Does driving feel right? You go where you point, how fast, whether the handbrake is fun, and whether the car brakes for corners by itself. Try it with "Play" or on the driving page.
-- 141 GAME: Can you steal boats too? Now they only sail past.
 - 142 GAME: Does the till depend on the shop, the district, or both (rows 63 and 126)?
 - 143 GAME: Does a safe in the back of a shop pay on top of the till?
 

@@ -4,6 +4,7 @@
  * measured from the middle, along the way it looks.
  */
 import { boxPaint, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import { drawBoat, hasHull } from "./boats";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 export interface Dress {
@@ -1007,10 +1008,14 @@ function pickup(s: Solids, v: Vehicle, d: Dress, c: Colour) {
 
 /** One vehicle, on the spot where `s` was put, looking along its direction. */
 export function drawVehicle(s: Solids, v: Vehicle, d: Dress) {
+  if (v.family === "boat") {
+    drawBoat(s, v, d);
+    return;
+  }
   const c = d.colour as Colour;
   (SHAPES[v.name] ?? (SHAPES.merrow as Draw))(s, v, d, c);
 }
-export const hasShape = (name: string): boolean => name in SHAPES;
+export const hasShape = (name: string): boolean => name in SHAPES || hasHull(name);
 
 const LOADS: Colour[] = [
   [172, 70, 52],
