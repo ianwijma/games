@@ -282,14 +282,14 @@ describe("public transport", () => {
     expect(world.choices()[0]?.bus).toBe(true);
     // Also when the bus itself is the closest thing to steal.
     const tap = () => wanted(actionsOf(world));
-    expect(tap()).toMatchObject({ place: "transit", key: "E" });
+    expect(tap()).toMatchObject({ place: "transit", key: "use" });
     const long = Math.atan2(hero.dy, hero.dx);
     const car = town.free(vehicleOf("merrow"), [9, 9, 9], 0.4, hero.x, hero.y, long);
     Object.assign(car, { driven: false, h: hero.h });
     hero.x -= Math.sin(long) * (car.wide / 2 + 0.4);
     hero.y += Math.cos(long) * (car.wide / 2 + 0.4);
     expect(world.choices()).toHaveLength(1);
-    expect(tap()).toMatchObject({ label: "Steal Merrow", key: "E" });
+    expect(tap()).toMatchObject({ label: "Steal Merrow", key: "use" });
     // The bus is still on the wheel.
     expect(actionsOf(world).find((a) => a.place === "transit")?.key).toBeUndefined();
     expect(world.use()).toBe(true);

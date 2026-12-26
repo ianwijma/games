@@ -85,6 +85,35 @@ export function walkWord(): string {
   return all.join(all.every((w) => w.length === 1) ? "" : " ");
 }
 
+/** Whether the stick of a controller points where the car should go, or turns it left and right (rows 21 and 52). */
+const POINTS = "crime-or-die:stick";
+let points: boolean | null = null;
+export function pointsNow(): boolean {
+  if (points !== null) return points;
+  try {
+    points = localStorage.getItem(POINTS) === "points";
+  } catch {
+    points = false;
+  }
+  return points;
+}
+export function usePoints(): [on: boolean, set: (on: boolean) => void] {
+  const on = useSyncExternalStore(subscribe, pointsNow, () => false);
+  return [
+    on,
+    (next) => {
+      points = next;
+      for (const tell of heard) tell();
+      try {
+        if (next) localStorage.setItem(POINTS, "points");
+        else localStorage.removeItem(POINTS);
+      } catch {
+        // Then it counts until the page closes.
+      }
+    },
+  ];
+}
+
 const subscribe = (tell: () => void) => {
   heard.add(tell);
   return () => {

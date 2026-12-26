@@ -33,13 +33,13 @@ import { CasinoEyes, type CasinoSeen, minded } from "./casinoeyes";
 import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
-import { type Button, DOES_WHAT, HELD_FOR, SLOW } from "./controller";
+import { type Button, DOES_WHAT, HELD_FOR, SLOW, steerOf } from "./controller";
 import { GoodsList, type Offered, offered } from "./goods";
 import { type Weapons, WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
-import { doesNow, Key, usePad, walkWord, wordFor } from "./ownkeys";
+import { doesNow, Key, pointsNow, usePad, walkWord, wordFor } from "./ownkeys";
 import { DEAD, FULL, Pad } from "./pad";
 import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
@@ -292,10 +292,11 @@ export function Play({
       // A controller: with the left stick they walk or steer, with the right one they aim. In a car the triggers are the gas and
       // the brake, and on foot the right one shoots.
       const c = padFree();
-      const drives = world.hero.car !== null;
-      const walk = c && !drives && c.left.far > 0 ? c.left : null;
-      const steer = c && drives ? c.left.x * (0.4 + 0.6 * Math.abs(c.left.x)) : 0;
+      const { car } = world.hero;
+      const drives = car !== null;
       const [rt, lt] = c && drives ? [c.rt, c.lt] : [0, 0];
+      const walk = c && !drives && c.left.far > 0 ? c.left : null;
+      const steer = c && car ? steerOf(c.left, pointsNow() && lt < 0.1 ? car.dir : null) : 0;
       const shoots = c !== null && (c.on("rb") || (!drives && c.on("rt")));
       const { current: m } = mouse;
       const { fire: pushed, tap, off, ...pushes } = thumb.read(performance.now());

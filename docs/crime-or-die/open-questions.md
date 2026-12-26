@@ -184,6 +184,12 @@ About [the army](army.md). Built like this so that it can be played.
   that one is down the next. Why: with soldiers and a tank around you, one red ring is what you can still keep an eye on.
 - 208 GAME: Can you get away from an attack helicopter? **Proposed:** yes. Its bullets follow you a bit slower than you run, and not under
   a roof or a tree. Whoever stands still loses about a third of their health in one burst. Why: you see it, and you can do something.
+- 209 GAME: What does every button of a controller do? **Proposed:** [this list](controls.md#a-controller). Gas and brake are the
+  triggers, Y gets in and out, and LB is for the weapons. Why: that is where most games with cars and guns have them.
+- 210 GAME: Can you pick your own buttons on a controller too, as with keys? **Proposed:** not yet. Why: there are about as many buttons as
+  things to do, so first you play with this list.
+- 211 GAME: How do you steer with a controller? **Proposed:** the stick turns left and right, and a switch in Settings makes it "push it
+  where the car should go", as on a phone (rows 21 and 52). Why: with a trigger for the gas most people expect the first one.
 
 ## Watch in the playtest
 

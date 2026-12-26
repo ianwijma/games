@@ -77,8 +77,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The army](army.md), part 2 (feedback 230 and 235, rows 433 and 434): tanks, also to steal or to buy, and a soldier with a rocket launcher.                   |
 | Built                      | [The army](army.md), part 3 (feedback 231, row 435): an attack helicopter that shoots.                                                                        |
 | Built                      | Playtest points, part 13 (feedback 237 and 254, rows 436 and 437): a safehouse is as big outside as inside, with the garage on the same side.                 |
-| Next                       | Playtest points, part 14 (feedback 252 and 253): a controller on any device, and your own keys.                                                               |
-| Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
+| Built                      | Playtest points, part 14 (feedback 252 and 253, rows 438 and 439): [your own keys, and a controller](controls.md).                                            |
+| Next                       | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -549,7 +549,7 @@ What each control does. A dash means nothing.
 
 Nitro (row 148) is a button of its own as long as you drive a car that has it. The horn (row 151) gets a place when it is built.
 
-**Desktop**
+**Desktop.** These are the usual keys: everybody can pick [their own](controls.md), and there is a controller too.
 
 | Action                 | On foot                                                    | Driver                                 | Passenger                   | Boat driver                             | Downed or arrested    |
 | ---------------------- | ---------------------------------------------------------- | -------------------------------------- | --------------------------- | --------------------------------------- | --------------------- |

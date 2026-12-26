@@ -82,6 +82,7 @@ At a till, a counter or a stall every button says three things: what it is, what
 | Cheats   | See below                                                               | Previews and `next dev`     |
 
 - **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.
+- **In Settings** are also [your own keys, and what a controller does](controls.md) (feedback 252 and 253).
 - **To stop** (feedback 238): "Save and quit" is always below the apps. For friends of the owner it says "Quit". It takes two
   taps, so nobody leaves by accident.
 - **News** (row 287): the clock shakes and shows a red number, and so does the app that has it. An app says so with
