@@ -87,7 +87,7 @@ const [FLOAT, COVER]: [readonly [number, number], Colour] = [
   [72, 92, 86],
 ];
 /** Metres from where they step off to the board: further onto the shore, and to the side. */
-const [ASHORE, BESIDE] = [1, 4.4];
+const [ASHORE, BESIDE] = [-0.6, 4.6];
 /** On the water: a frame of light that floats, a buoy at every corner, and arrows that run into it from the open side. */
 function raft(s: Solids, p: Pad, clock: number, deal: Deal | null) {
   const { colour } = lookOf(p);

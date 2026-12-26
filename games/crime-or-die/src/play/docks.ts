@@ -20,6 +20,8 @@ export const ON_WATER = 4.6;
 const [LONG, WIDE, OPEN] = [5, 3.4, 13];
 /** Metres to the boats that lie there, to the next buyer, and round a pier for how many boats lie at it. */
 const [CLEAR, APART, MARINA] = [7, 650, 70];
+/** Metres from the edge of the pier where they stand, the first one that is free. */
+const INLAND = [3, 2, 1];
 /** The most of them on one island, and how far along the pier one may lie from the boat it is found by. */
 const [MOST, ALONG] = [2, 24];
 
@@ -50,7 +52,14 @@ export function docksOf({ moored, wet, blocked, berth, foot }: Waters): Dock[] {
         }
       }
       if (blocked(x, y) || moored.some((o) => Math.hypot(o.x - x, o.y - y) < CLEAR)) return null;
-      return foot(x, y, Math.atan2(dx, -dy));
+      const edge = foot(x, y, Math.atan2(dx, -dy));
+      if (!edge) return null;
+      // Straight behind it, and not at the end of another pier.
+      const [ex, ey] = [edge.x - x, edge.y - y];
+      if (ex * dx + ey * dy < 0.8 * Math.hypot(ex, ey)) return null;
+      // Past the edge of the quay, where the ground is dry for the eye too.
+      const further = INLAND.map((d) => ({ x: edge.x + dx * d, y: edge.y + dy * d }));
+      return further.find((p) => !wet(p.x, p.y) && !blocked(p.x, p.y)) ?? edge;
     };
     for (let off = 0; off <= ALONG; off += 2) {
       const spot = [off, -off]

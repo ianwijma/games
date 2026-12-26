@@ -47,7 +47,7 @@ describe("who buys boats", () => {
         const foot = p.foot as { x: number; y: number };
         expect(ground.wet(p.x, p.y)).toBe(true);
         expect(ground.at(foot.x, foot.y).water).toBe(false);
-        expect(Math.hypot(foot.x - p.x, foot.y - p.y)).toBeLessThan(7);
+        expect(Math.hypot(foot.x - p.x, foot.y - p.y)).toBeLessThan(10);
         // No boat lies in the way.
         for (const k of stands.moored) expect(Math.hypot(k.x - p.x, k.y - p.y)).toBeGreaterThan(6);
         const others = docks.filter((q) => q !== p);

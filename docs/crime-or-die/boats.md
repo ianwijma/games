@@ -23,6 +23,8 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 | **Aquaholic**  | 6     | 61 km/h   | 11 s         | The whole group. Heavy      |
 
 - **A boat on a beach** slides into the water by itself when somebody takes it.
+- **A river is water from bank to bank.** Until PR 142 the rules had land in it that nobody saw, up to 13 metres into a narrow one:
+  boats bumped into it, and who swam could walk there.
 - **The shore stops it,** and so do ships at the quay and boats that sail their round. A hard bump costs a bit less than a car
   against a wall.
 - **On fire it explodes** as a car does, and a wreck goes under after five seconds.
