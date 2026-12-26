@@ -251,8 +251,8 @@ About [the army](army.md). Built like this so that it can be played.
 - 234 GAME: What does [a drink](weapons.md) do (L2)? **Proposed:** you drink it at the till. It is food, everything hurts 10% less for 45
   seconds, and you sway on foot, at the wheel and with a gun. The fourth one throws you over. Why: carrying bottles needs an
   inventory, and that is a screen of its own.
-- 235 GAME: How much [stricter are the police downtown](police.md#downtown-question-235) (L4)? **Proposed:** three times the patrol cars,
-  people call one and a half times as often, the first car leaves in half the time, and two more things are one more heat instead of
+- 235 GAME: How much [stricter are the police downtown](police.md#downtown-question-235) (L4)? **Proposed:** more than twice the patrol
+  cars, people call one and a half times as often, the first car leaves in half the time, and two more things are one more heat instead of
   three. Why: you notice it, and everywhere else stays as you know it.
 - 236 GAME: How do you [break into a hotel room](burglary.md) (L9)? **Proposed:** hold E for 5 seconds and nobody hears it, or kick the
   door in and the desk calls the police. A room is worth $15 to $240, and with every room more it is a quarter more likely that
