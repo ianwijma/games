@@ -51,7 +51,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playing in a casino, part 5 (feedback 215, rows 371 and 372): cheating together, and being thrown out for it.                                                 |
 | Built                      | Playtest points, part 6 (feedback 216 to 218, rows 373 to 375): a wall costs your car a crash, houses and offices hold, and a setting for both.               |
 | Built                      | [Jobs for the whole group](jobs.md), part 1 (feedback 210, rows 376 to 382): the app "Odd Jobs", and robbing a cash van that drives 30.                       |
-| Next                       | Jobs for the whole group, part 2 (feedback 212 and 213): a drug warehouse that you drive into.                                                                |
+| Built                      | [Warehouses you can enter](warehouses.md) (feedback 213, row 383): halls with racks, and a big door that opens from inside.                                   |
+| Next                       | Jobs for the whole group, part 2 (feedback 212): a drug warehouse, on top of those halls.                                                                     |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey

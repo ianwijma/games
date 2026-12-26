@@ -164,6 +164,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
  *   for how many dollars. cough: from behind the dealer they tell the table which card is hidden.
  * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
+ * - gate: they open the big door of the warehouse with this number.
  */
 export type Report =
   | ["in", string]
@@ -208,6 +209,7 @@ export type Report =
   | ["sit", shop: number, place: number, stool: number]
   | ["rise" | "cough"]
   | ["job", what: number, on: boolean]
+  | ["gate", shop: number]
   | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
@@ -390,6 +392,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   rise: [],
   cough: [],
   job: [byte, flag],
+  gate: [(v) => num(v, 0xffffffff)],
   bet: [byte, money],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
 };

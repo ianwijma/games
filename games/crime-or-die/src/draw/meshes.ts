@@ -30,11 +30,14 @@ import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
 import { type Exit, exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
+import { frontKey } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { beforeGate, warehouseExits, warehouseFloor, warehouseOf } from "../shops/warehouse";
 import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
 import { drawAlleyItem } from "./alleys";
 import { type Bed, bedsOf, drawBed } from "./beds";
+import { GATE_ROOF, gateway } from "./depot";
 import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
@@ -277,7 +280,9 @@ export function indexPatches(city: City): PatchIndex {
     );
     for (let b = 0; b < island.buildingKind.length; b++) {
       const design = DESIGNS[island.buildingKind[b] as number];
-      const other = design?.name.startsWith("mall-") || design?.name === "parking-garage";
+      const { name = "" } = design ?? {};
+      const other =
+        name.startsWith("mall-") || name === "parking-garage" || name === "distribution-hall";
       if (!design?.parts.some((p) => p.shop) && !other && !open.has(b)) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
@@ -502,6 +507,12 @@ export function* layPatch(
         if (civic) civicDoorways(civic, solids, glows, signs);
         continue;
       }
+      if (design?.name === "distribution-hall") {
+        const hall = warehouseOf(city, house);
+        const [ground] = hall ? warehouseFloor(hall) : [];
+        if (ground) warehouseDoors(ground, solids, glows, signs, !taken?.has(frontKey(ground)));
+        continue;
+      }
       const front = design?.parts[0]?.y0 ?? 0;
       const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const pink = (at(BUILDING.dice) * 97) % 1 > 0.7;
@@ -656,6 +667,30 @@ function bankDoorways(bank: Mall, solids: Solids, glows: Packer, signs: Packer) 
   if (!front) return;
   canopy(ground, front, Math.max(3.4, Math.min(5.4, site.wide / 2 - 0.6)), solids, glows, signs);
   steelDoors(ground, others, solids, glows);
+}
+
+/** The big door of a warehouse with its name over it, and the small ones for people. */
+function warehouseDoors(
+  ground: Unit,
+  solids: Solids,
+  glows: Packer,
+  signs: Packer,
+  isShut: boolean,
+) {
+  const site = ground.mall?.warehouse?.site;
+  if (!site) return;
+  gateway(ground, solids, isShut);
+  steelDoors(ground, warehouseExits(site).slice(0, -1), solids, glows);
+  const along: [number, number] = [ground.ux, ground.uy];
+  const letters = ground.kind.colours[1] as Colour;
+  const { far, near, half, up } = GATE_ROOF;
+  const middle = beforeGate(ground, -(far + near) / 2);
+  const size: [number, number] = [half * 2 - 0.4, -far - 0.2];
+  putSign(signs, ground.title.sign, ...middle, along, up + 0.05, 0.34, size, letters);
+  glows.f(...middle, ...along, half * 2 + 3, 7, up);
+  glows.b(...letters, 70);
+  glows.f(...beforeGate(ground, 3.2), ...along, 12, 8, 0);
+  glows.b(255, 226, 170, 190);
 }
 
 /**

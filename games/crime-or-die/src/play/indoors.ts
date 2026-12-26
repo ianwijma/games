@@ -23,6 +23,7 @@ import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import type { Buyer } from "../shops/uses";
+import { warehousesOf } from "../shops/warehouse";
 import { armOf, type Gear, numberOfArm } from "./arms";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
@@ -51,6 +52,8 @@ const REFUSED = 2.5;
 const DROWSY = 0.8;
 /** How close to a bed or a desk of a hospital they have to be, in metres. */
 const CARE = 1.1;
+/** How close to the chain of a big door. */
+const CHAIN = 1.3;
 /** How close to a stool to sit down, and seconds without any word from the machine before they get up again. */
 const [STOOL, NOBODY] = [1.25, 3];
 /** Metres per second with which somebody is thrown out of a casino, and for how many seconds they are told why. */
@@ -520,6 +523,26 @@ export abstract class Indoors {
     return [...banksOf(this.flow.city)].sort((a, b) => far(a) - far(b));
   }
 
+  // --- Warehouses ---
+
+  /** The big door that they could open here, by the chain that hangs beside it. */
+  gateHere(): Unit | null {
+    const { hero } = this;
+    const shop = this.inside ?? this.hole;
+    const depot = shop?.room.halls?.depot;
+    if (!shop || !depot || carOf(hero) || hero.down > 0) return null;
+    const p = shop.toRoom(hero.x, hero.y);
+    if (Math.hypot(p.a - depot.chain.a, p.b - depot.chain.b) > CHAIN) return null;
+    const { taken } = this.town.stands;
+    const shut = this.town.stands.roomIn(shop.unit).pieces.some((o) => o.gate && !taken.has(o.key));
+    return shut ? shop.unit : null;
+  }
+  openGate(): boolean {
+    const unit = this.gateHere();
+    if (unit) this.town.liftGate(this.self, unit);
+    return unit !== null;
+  }
+
   // --- Casinos ---
 
   /** The stool they sit on to play, and for how many seconds already. `idle`: how long nobody said that they sit there. */
@@ -796,7 +819,14 @@ export abstract class Indoors {
     return this.everyMall;
   }
   get malls(): Unit[] {
-    return this.towers.filter(({ mall }) => !mall?.hotel && !mall?.bank && !mall?.civic);
+    const other = ({ mall }: Unit) => mall?.hotel || mall?.bank || mall?.civic || mall?.warehouse;
+    return this.towers.filter((u) => !other(u));
+  }
+  /** The warehouses that are open, the closest first. */
+  get warehouses(): Unit[] {
+    const { x, y } = this.hero;
+    const far = (u: Unit) => doorTo(u, x, y);
+    return [...warehousesOf(this.flow.city)].sort((a, b) => far(a) - far(b));
   }
   /** One of every kind of hotel: the closest. */
   get hotels(): Unit[] {
