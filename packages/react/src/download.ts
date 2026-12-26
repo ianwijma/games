@@ -1,7 +1,7 @@
 import type { ExportFile } from "./save-file";
 import { createSaveStore, type SaveStore } from "./save-store";
 
-/** Starts the browser's download of an export file (`<world name>.mod.json.gz`). */
+/** Starts the browser's download of an export file (`<world name>.<game>.json.gz`). */
 export function downloadFile(file: ExportFile): void {
   const blob = new Blob([file.bytes as BlobPart], { type: file.mime });
   const url = URL.createObjectURL(blob);

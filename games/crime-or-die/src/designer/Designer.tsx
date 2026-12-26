@@ -157,7 +157,45 @@ export function Designer() {
   return <div className="cod-designer">{link && <Studio link={link} />}</div>;
 }
 
-function Studio({ link }: { link: FromLink }) {
+/** What the page does when it lies over a lobby (row 294). It has no address of its own there. */
+export interface FromLobby {
+  /** The name of the world. */
+  name: string;
+  /** The preset its map is made from. Null: a map of your own. */
+  preset: string | null;
+  /** Takes the settings on the screen for that world. */
+  onUse(settings: Settings): void;
+  /** Leaves everything as it was. */
+  onBack(): void;
+}
+/** In a lobby you only look at the map from above. So of the looks only what helps with that is left. */
+const FROM_ABOVE = new Set([
+  "show-names",
+  "show-places",
+  "show-transit",
+  "show-zones",
+  "time-of-day",
+  "weather",
+]);
+const LOOKS_THERE = LOOK_SETTINGS.filter((s) => FROM_ABOVE.has(s.name));
+
+/** The same page over a lobby: every setting on the left, less on the right, and no walking or driving. */
+export function MapMaker({ settings, lobby }: { settings: Settings; lobby: FromLobby }) {
+  const [link] = useState((): FromLink => {
+    // Without traffic and people a big city is lighter to look at.
+    const calm = { "show-cars": false, "show-people": false, "day-length": 0, "view-height": 0 };
+    const own = { ...settings, ...calm };
+    return { settings: own, generator: GENERATOR_VERSION, preset: lobby.preset, code: null };
+  });
+  return (
+    <div className="cod-designer">
+      <Studio link={link} lobby={lobby} />
+    </div>
+  );
+}
+
+function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
+  const alone = lobby === undefined;
   const first = link.settings;
   const [values, setValues] = useState(first);
   const [made, setMade] = useState<Settings | null>(null);
@@ -284,8 +322,10 @@ function Studio({ link }: { link: FromLink }) {
   /** Browsers allow only so many address changes per second, so wait for a pause. */
   const saveSoon = useCallback(() => {
     clearTimeout(saveTimer.current);
+    // Over a lobby the address is the one of the room.
+    if (!alone) return;
     saveTimer.current = setTimeout(() => window.history.replaceState(null, "", linkFor()), 350);
-  }, [linkFor]);
+  }, [linkFor, alone]);
 
   /** Stops following. Says whether there was something to let go of. */
   const letGo = useCallback((): boolean => {
@@ -349,12 +389,12 @@ function Studio({ link }: { link: FromLink }) {
             islands: v.city?.islands.length ?? 0,
             buildings,
           });
-          if (history === "push") window.history.pushState(null, "", linkFor());
+          if (history === "push" && alone) window.history.pushState(null, "", linkFor());
           else saveSoon();
         }
       };
     },
-    [linkFor, saveSoon, letGo],
+    [linkFor, saveSoon, letGo, alone],
   );
 
   /** Starts a worker, in the place of the one that was busy. */
@@ -546,6 +586,7 @@ function Studio({ link }: { link: FromLink }) {
 
   // Back and forward in the browser are undo and redo.
   useEffect(() => {
+    if (!alone) return;
     const back = () => {
       const { settings, preset } = fromQuery(window.location.search);
       setValues(settings);
@@ -562,7 +603,7 @@ function Studio({ link }: { link: FromLink }) {
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
-  }, [run]);
+  }, [run, alone]);
 
   const dirty = made !== null && !sameMap(values, made);
   useEffect(() => {
@@ -613,7 +654,8 @@ function Studio({ link }: { link: FromLink }) {
   };
   const loadPreset = (preset: Preset, fit = true) => {
     choose(preset.name);
-    go({ ...values, ...mapPart(presetSettings(preset)) }, fit);
+    const seed = lobby && values.seed !== undefined && { seed: values.seed };
+    go({ ...values, ...mapPart(presetSettings(preset)), ...seed }, fit);
   };
 
   /** A street corner near the middle of the screen, or in the main downtown when far away. */
@@ -718,7 +760,7 @@ function Studio({ link }: { link: FromLink }) {
   tapped.current = (px, py) => {
     const v = view.current;
     // Only once the whole map is there: the board shows the island too.
-    if (!v || !city.current) return;
+    if (!v || !city.current || !alone) return;
     // On something that moves: the camera goes with it. Up close a finger can be anywhere on it.
     const reach = Math.max(18, (6 * v.canvas.clientHeight) / v.camera.height);
     const ride = trip ? null : v.rideUnder(px, py, reach);
@@ -814,8 +856,11 @@ function Studio({ link }: { link: FromLink }) {
   const all = [...PRESETS, ...mine];
   const current = all.find((p) => p.name === chosen);
   const own = current !== undefined && mine.includes(current);
-  const altered = current !== undefined && !sameMap(presetSettings(current), values);
-  const title = current ? `${current.name}${altered ? " (changed)" : ""}` : "Your own settings";
+  // In a lobby every world has a seed of its own, so that is no change.
+  const from = current && { ...presetSettings(current), ...(lobby && { seed: values.seed ?? "" }) };
+  const altered = from !== undefined && !sameMap(from, values);
+  const nameless = alone ? "Your own settings" : "Custom";
+  const title = current ? `${current.name}${altered ? " (changed)" : ""}` : nameless;
   const levelTitle = level && `Level: ${level.name}`;
 
   /** Keeps the list of own presets, and says so when the browser will not. */
@@ -827,7 +872,7 @@ function Studio({ link }: { link: FromLink }) {
         : "This browser does not keep presets. Use Export to save it as a file.",
     );
     // At once: the old name in the address no longer means anything.
-    window.history.replaceState(null, "", linkFor());
+    if (alone) window.history.replaceState(null, "", linkFor());
   };
   const savePreset = (name: string) => {
     const others = mine.filter((p) => !isTaken(p.name, [{ name, settings: {} }]));
@@ -922,6 +967,21 @@ function Studio({ link }: { link: FromLink }) {
   };
   const noLink = "Not for a level: send its file";
   const locked = "Built-in presets stay as they are";
+  const back = lobby && (
+    <button type="button" onClick={lobby.onBack}>
+      Back
+    </button>
+  );
+  const use = lobby && (
+    // One button stands out: this one, or Regenerate when there are changes that are not on the map yet.
+    <button
+      type="button"
+      className={changes === 0 ? "cod-main" : undefined}
+      onClick={() => lobby.onUse(values)}
+    >
+      Use this map
+    </button>
+  );
   const regenerate = busy ? (
     <button
       type="button"
@@ -938,7 +998,7 @@ function Studio({ link }: { link: FromLink }) {
   ) : (
     <button
       type="button"
-      className="cod-main"
+      className={alone || changes > 0 ? "cod-main" : undefined}
       data-dirty={changes > 0 || undefined}
       onClick={() => go(values)}
     >
@@ -970,7 +1030,8 @@ function Studio({ link }: { link: FromLink }) {
           <span aria-hidden="true">{panel === "file" ? "▴" : "▾"}</span>
         </button>
         <div className="cod-file" data-open={panel === "file" || undefined}>
-          <strong className="cod-title">Crime or Die map</strong>
+          {back && <span className="cod-wide-only">{back}</span>}
+          <strong className="cod-title">{lobby?.name ?? "Crime or Die map"}</strong>
           <div className="cod-preset">
             <label className="cod-field">
               <span>Preset</span>
@@ -1089,43 +1150,48 @@ function Studio({ link }: { link: FromLink }) {
           </button>
           <span className="cod-wide-only">{regenerate}</span>
           <span className="cod-space" />
-          <button type="button" aria-expanded={showCode} onClick={() => setShowCode(!showCode)}>
-            QR code
-          </button>
-          <button type="button" onClick={saveImage}>
-            Save image
-          </button>
-          <Menu
-            className="cod-main"
-            items={[
-              {
-                label: "Link to this spot",
-                note: level ? noLink : "Opens exactly where you look now",
-                disabled: level !== null,
-                onPick: () => share(false),
-              },
-              {
-                label: "Link to the whole map",
-                note: level ? noLink : "Opens with everything in view",
-                disabled: level !== null,
-                onPick: () => share(true),
-              },
-              {
-                label: "Save as level…",
-                note: "This map, in a file, for good",
-                disabled: !info || busy !== null,
-                onPick: () => setPopup("level"),
-              },
-              {
-                label: "Open level…",
-                note: "A .codmap file",
-                disabled: busy !== null,
-                onPick: () => levelPicker.current?.click(),
-              },
-            ]}
-          >
-            Share or save ▾
-          </Menu>
+          {use && <span className="cod-wide-only">{use}</span>}
+          {alone && (
+            <>
+              <button type="button" aria-expanded={showCode} onClick={() => setShowCode(!showCode)}>
+                QR code
+              </button>
+              <button type="button" onClick={saveImage}>
+                Save image
+              </button>
+              <Menu
+                className="cod-main"
+                items={[
+                  {
+                    label: "Link to this spot",
+                    note: level ? noLink : "Opens exactly where you look now",
+                    disabled: level !== null,
+                    onPick: () => share(false),
+                  },
+                  {
+                    label: "Link to the whole map",
+                    note: level ? noLink : "Opens with everything in view",
+                    disabled: level !== null,
+                    onPick: () => share(true),
+                  },
+                  {
+                    label: "Save as level…",
+                    note: "This map, in a file, for good",
+                    disabled: !info || busy !== null,
+                    onPick: () => setPopup("level"),
+                  },
+                  {
+                    label: "Open level…",
+                    note: "A .codmap file",
+                    disabled: busy !== null,
+                    onPick: () => levelPicker.current?.click(),
+                  },
+                ]}
+              >
+                Share or save ▾
+              </Menu>
+            </>
+          )}
           <input
             ref={levelPicker}
             // No `accept`: a phone does not know this kind of file, and would let you pick none at all.
@@ -1248,57 +1314,61 @@ function Studio({ link }: { link: FromLink }) {
           <button type="button" onClick={showAll}>
             All
           </button>
-          <button type="button" onClick={() => lookAt(nearestStreet())}>
-            Street
-          </button>
-          <button
-            type="button"
-            title="Look below the street, at the stations of the metro"
-            aria-pressed={floorOf(values) < 0}
-            disabled={!info}
-            onClick={() => change("show-level", floorOf(values) < 0 ? "all" : "metro")}
-          >
-            Metro
-          </button>
-          <button
-            type="button"
-            title="Plan a trip by foot, bus, tram, train and metro"
-            aria-pressed={trip !== null}
-            disabled={!info || busy !== null}
-            onClick={() => {
-              setBoard(null);
-              setTrip(trip ? null : { from: null, to: null, next: "from" });
-            }}
-          >
-            Trip
-          </button>
-          <button
-            type="button"
-            title="Look at every building up close, also from the inside"
-            aria-pressed={buildings}
-            disabled={!info || busy !== null}
-            onClick={() => {
-              setTour(null);
-              if (floorOf(values) < 0) change("show-level", "all");
-              setBuildings(!buildings);
-            }}
-          >
-            Buildings
-          </button>
-          <button
-            type="button"
-            title="Walk around, steal a car and drive it"
-            disabled={!info || busy !== null}
-            onClick={startPlaying}
-          >
-            Play
-          </button>
+          {alone && (
+            <>
+              <button type="button" onClick={() => lookAt(nearestStreet())}>
+                Street
+              </button>
+              <button
+                type="button"
+                title="Look below the street, at the stations of the metro"
+                aria-pressed={floorOf(values) < 0}
+                disabled={!info}
+                onClick={() => change("show-level", floorOf(values) < 0 ? "all" : "metro")}
+              >
+                Metro
+              </button>
+              <button
+                type="button"
+                title="Plan a trip by foot, bus, tram, train and metro"
+                aria-pressed={trip !== null}
+                disabled={!info || busy !== null}
+                onClick={() => {
+                  setBoard(null);
+                  setTrip(trip ? null : { from: null, to: null, next: "from" });
+                }}
+              >
+                Trip
+              </button>
+              <button
+                type="button"
+                title="Look at every building up close, also from the inside"
+                aria-pressed={buildings}
+                disabled={!info || busy !== null}
+                onClick={() => {
+                  setTour(null);
+                  if (floorOf(values) < 0) change("show-level", "all");
+                  setBuildings(!buildings);
+                }}
+              >
+                Buildings
+              </button>
+              <button
+                type="button"
+                title="Walk around, steal a car and drive it"
+                disabled={!info || busy !== null}
+                onClick={startPlaying}
+              >
+                Play
+              </button>
+            </>
+          )}
         </div>
         {playing && view.current && <Play view={view.current} onStop={stopPlaying} />}
         {buildings && !playing && view.current && (
           <Buildings view={view.current} onClose={() => setBuildings(false)} />
         )}
-        {info && (
+        {info && alone && (
           <Lift
             storeys={storeys}
             value={String(values["show-level"])}
@@ -1328,7 +1398,11 @@ function Studio({ link }: { link: FromLink }) {
             )
           )}
         </div>
-        <div className="cod-narrow-only cod-bottom">{regenerate}</div>
+        <div className="cod-narrow-only cod-bottom">
+          {back}
+          {/* With changes that are not on the map yet, making it comes first. */}
+          {lobby && changes === 0 && !busy ? use : regenerate}
+        </div>
         {board && boardIsland && (
           <StopBoard
             // A board of its own per stop, so it opens on its first line again.
@@ -1399,33 +1473,35 @@ function Studio({ link }: { link: FromLink }) {
           <p className="cod-note">Changes at once.</p>
         </div>
         <div className="cod-scroll">
-          <form
-            className="cod-spot"
-            onSubmit={(e) => {
-              e.preventDefault();
-              goToSpot();
-            }}
-          >
-            <label htmlFor="cod-spot">Where you look: x, y, height</label>
-            <input
-              id="cod-spot"
-              ref={spot}
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              onFocus={(e) => e.target.select()}
-            />
-            <button type="submit">Go</button>
-            <button
-              type="button"
-              onClick={async () => {
-                const text = view.current ? spotText(view.current.camera) : "";
-                setMessage((await copy(text)) ? `${text} copied.` : `Could not copy: ${text}`);
+          {alone && (
+            <form
+              className="cod-spot"
+              onSubmit={(e) => {
+                e.preventDefault();
+                goToSpot();
               }}
             >
-              Copy
-            </button>
-          </form>
+              <label htmlFor="cod-spot">Where you look: x, y, height</label>
+              <input
+                id="cod-spot"
+                ref={spot}
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                onFocus={(e) => e.target.select()}
+              />
+              <button type="submit">Go</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const text = view.current ? spotText(view.current.camera) : "";
+                  setMessage((await copy(text)) ? `${text} copied.` : `Could not copy: ${text}`);
+                }}
+              >
+                Copy
+              </button>
+            </form>
+          )}
           <section className="cod-group">
             <h3>
               <button
@@ -1441,7 +1517,7 @@ function Studio({ link }: { link: FromLink }) {
             {open.has("Score") && <Scores score={mapScore} onShow={(c) => goOnTour(c, 0)} />}
           </section>
           <Groups
-            settings={LOOK_SETTINGS}
+            settings={alone ? LOOK_SETTINGS : LOOKS_THERE}
             values={values}
             open={open}
             onToggle={toggleGroup}

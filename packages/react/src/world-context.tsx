@@ -1,6 +1,7 @@
 "use client";
 import type { Json } from "@games/protocol";
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
+import type { SaveListEntry } from "./save-store";
 import { Button } from "./ui";
 import { useWorldState } from "./WorldSheets";
 import type { WorldController } from "./world-controller";
@@ -14,7 +15,32 @@ import type { WorldController } from "./world-controller";
  *   useEffect(() => { if (world && dayEnded) void world.saveDayEnd({ ended: over }); }, [dayEnded]);
  *   {world && <ExportBackupButton />}
  */
+/**
+ * What the World part of the lobby does (decision 293). Whatever can fail answers with a text for the
+ * player, or null when it worked: then that world is the one a Start is from.
+ */
+export interface LobbyWorlds {
+  /** The world a Start is from now. */
+  pickedId: string | null;
+  /** A world on top of the list with "Still the old version" (the move found the old site). */
+  stillOld: string | null;
+  /** The device's worlds of this game, newest first. Rejects when the database cannot be read. */
+  list(): Promise<SaveListEntry[]>;
+  pick(entry: SaveListEntry): Promise<string | null>;
+  /** A new world, with a name of its own until it is renamed. */
+  create(): Promise<string | null>;
+  rename(name: string): void;
+  /** The owner changed something in a world nobody played in yet: it goes to the device. */
+  edited(): void;
+  importFile(file: File): Promise<string | null>;
+  remove(entry: SaveListEntry): Promise<void>;
+  /** Hands the world over as a file. False: it could not be read. */
+  exportFile(entry: SaveListEntry): Promise<boolean>;
+}
+
 export interface WorldSaveApi {
+  /** For the lobby: which world a Start is from. */
+  worlds: LobbyWorlds;
   /** The world's name, as saved. */
   worldName: string;
   /** A Continue room: the loaded save's data (migrated to this build). Null for a new world. */
@@ -49,6 +75,7 @@ const Context = createContext<WorldSaveApi | null>(null);
 
 export interface WorldSaveProviderProps {
   controller: WorldController;
+  worlds: LobbyWorlds;
   ios: boolean;
   savedData?: Json | null;
   actions: {
@@ -61,6 +88,7 @@ export interface WorldSaveProviderProps {
 
 export function WorldSaveProvider({
   controller,
+  worlds,
   ios,
   savedData = null,
   actions,
@@ -70,6 +98,7 @@ export function WorldSaveProvider({
   const { saveAndLeave, newRoomFromLastSave, backToLobby } = actions;
   const api = useMemo<WorldSaveApi>(
     () => ({
+      worlds: { ...worlds, pickedId: controller.boundWorldId },
       worldName: controller.info.name,
       savedData,
       ios,
@@ -85,7 +114,7 @@ export function WorldSaveProvider({
       newRoomFromLastSave,
       backToLobby,
     }),
-    [controller, ios, savedData, state, saveAndLeave, newRoomFromLastSave, backToLobby],
+    [controller, worlds, ios, savedData, state, saveAndLeave, newRoomFromLastSave, backToLobby],
   );
   return <Context.Provider value={api}>{children}</Context.Provider>;
 }
