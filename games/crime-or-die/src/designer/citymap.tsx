@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
+import { shutMarks } from "../draw/law";
 import { CHOP, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
@@ -111,7 +112,8 @@ export function CityMap({
       const [half, tall] = [((height / high) * wide) / 2, height / 2];
       const inView = (p: Pin) => Math.abs(p.x - cx) < half && Math.abs(p.y - cy) < tall;
       const near = height < 3000 ? fixed.filter(inView) : [];
-      pins = [...near, ...(world.friends as Other[]).map(pinOf)];
+      const shut = shutMarks(world).map((m): Pin => ({ ...m, name: "Closed by the police" }));
+      pins = [...near, ...shut, ...(world.friends as Other[]).map(pinOf)];
       const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
       const { at: leg, journey } = transit;

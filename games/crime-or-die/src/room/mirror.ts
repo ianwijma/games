@@ -412,6 +412,8 @@ export class Mirror extends Town {
       [this.helped, this.jails] = [near.helped, near.jails];
     }
     if (me) Object.assign(me.law, near.law);
+    this.strips.splice(0, this.strips.length, ...near.strips);
+    this.closed.splice(0, this.closed.length, ...near.closed);
     if (near.jails !== this.jails) {
       this.jails = near.jails;
       me?.jailed();
@@ -721,6 +723,8 @@ export class Mirror extends Town {
     const damage = c.damage > 99 ? 100 : c.damage;
     const better = isNewer(c.mends, car.mends & 255);
     car.damage = mine && !better ? Math.max(car.damage, damage) : c.damage;
+    // The town says when it drove over spikes. Here it can be mended already.
+    if (!mine || !isNewer(car.mends & 255, c.mends)) car.flat = c.flat;
     if (!mine || better) car.mends = c.mends;
     car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
     car.doused = c.doused;
@@ -1288,6 +1292,8 @@ export class Mirror extends Town {
     if (price !== null) this.paid = this.send(["sell"]);
     return price;
   }
+  /** Only the town says who has flat tyres. */
+  protected override spikes() {}
   override mend(car: Loose) {
     super.mend(car);
     this.send(["mend", this.refTo(car)]);

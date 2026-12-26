@@ -404,8 +404,12 @@ export abstract class Indoors {
   /** This door stays shut for them. Whoever is in there already can always get out. */
   protected refuses(shop: Inside): boolean {
     if (this.heat <= 0 || shop === this.inside || !shop.unit.mall?.bank) return false;
-    this.refused = this.town.now;
+    this.turnsAway();
     return true;
+  }
+  /** They are not coming in here now, because of the police. */
+  protected turnsAway() {
+    this.refused = this.town.now;
   }
   /** They were just told that they are not coming in. */
   get unwanted(): boolean {
