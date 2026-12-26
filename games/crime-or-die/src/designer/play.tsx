@@ -84,6 +84,8 @@ interface Seen {
   /** The car they sit in, whether somebody else drives it, and whether the wheel is free. */
   car: string | null;
   along: boolean;
+  /** What they have on in it. */
+  wears: "seatbelt on" | "helmet on" | null;
   /** Everything they can do here: see `play/actions.ts`. */
   actions: Action[];
   /** It lies on its side or its roof. */
@@ -194,7 +196,7 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
     return says("Upside down", s.along ? "The driver can roll it back" : how, 100 - s.damage);
   }
   if (s.car !== null) {
-    const what = s.flat ? `${s.car}, flat tyres` : s.car;
+    const what = s.flat ? `${s.car}, flat tyres` : s.wears ? `${s.car}, ${s.wears}` : s.car;
     const own = s.along ? `Riding along in the ${what}` : what;
     // The price goes on as it gets dented.
     const about = s.wish === null ? own : `${own}, wanted for $${s.wish.toLocaleString("en")}`;
@@ -370,6 +372,7 @@ export function Play({
       setSeen({
         car: car?.vehicle.label ?? null,
         along: rides !== null,
+        wears: world.belted ? "seatbelt on" : world.helmet ? "helmet on" : null,
         actions: actionsOf(world),
         lies: car !== null && lies(car),
         floats: car !== null && isBoat(car),
@@ -439,6 +442,8 @@ export function Play({
         if (!world.hauls || !world.handles()) world.putDown();
       } else if (e.code === "KeyV" && !e.repeat) {
         world.rob();
+      } else if (e.code === "KeyB" && !e.repeat) {
+        world.wear();
       } else if (number && !e.repeat) {
         // At a till they buy, anywhere else they take something in their hands. The 0 is the tenth: see `keyOf`.
         const place = (Number(number) + 9) % 10;

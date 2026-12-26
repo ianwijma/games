@@ -70,7 +70,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Nitro and tyres](safehouses.md#the-garage) for a car of the team (rows 71, 104, 135 and 148).                                                                |
 | Built                      | Playtest points, part 8 (feedback 226, 227, 236, 238, 242 to 244, 250 and 256): begin inside, shoot in there, quit on the phone, endless cheats, bugs.        |
 | Built                      | Playtest points, part 9 (feedback 255 and 257 to 260, rows 421 to 425): all officers shoot, they come into shops, and you can hide from them.                 |
-| Next                       | Playtest points, part 10: seatbelts and helmets (feedback 245 and 246). Then the weapon wheel and new guns, the stats, and the army.                          |
+| Built                      | Playtest points, part 10 (feedback 245 and 246, rows 426 and 427): a seatbelt in the car, and a helmet on the bike.                                           |
+| Next                       | Playtest points, part 11: the weapon wheel with groups, and a revolver, an assault rifle and a sniper rifle (rows 415 and 416). Then the stats, and the army. |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -534,7 +535,7 @@ What each control does. A dash means nothing.
 | Top right    | Get on or off a tram, a train or a bus. With one on each side of a platform it opens a second wheel |
 | Right        | Steal a car, ride along, get out                                                                    |
 | Bottom right | Sell the car you sit in, or bank at a teller                                                        |
-| Bottom       | Pick up a bag                                                                                       |
+| Bottom       | Pick up a bag. In a car your seatbelt, and on a bike a helmet                                       |
 | Bottom left  | Drop your bag                                                                                       |
 | Left         | Take the cash of a friend who is down. It falls beside them, and never happens by a tap             |
 | Top left     | A crane, the trailer, or the wheel when nobody drives                                               |
@@ -553,6 +554,7 @@ Nitro (row 148) is a button of its own as long as you drive a car that has it. T
 | 1 to 8, or mouse wheel | Pick a weapon (proposed)                                   | Pick a weapon (proposed)               | Pick a weapon (proposed)    | Pick a weapon (proposed)                | - (proposed)          |
 | Q                      | Weapon wheel: tap, or hold and point (feedback 133)        | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
 | G                      | Drop your bag (row 342)                                    | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
+| B                      | Take your helmet off                                       | Seatbelt, or a helmet on a bike        | A helmet on a bike          | -                                       | - (proposed)          |
 | V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
 | R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
 | H                      | - (proposed)                                               | Horn (proposed)                        | - (proposed)                | Horn (proposed)                         | - (proposed)          |
