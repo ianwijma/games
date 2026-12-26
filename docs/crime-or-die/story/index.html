@@ -96,6 +96,16 @@ h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
 }
 .letter .sign { font-weight: 700; }
 
+/* A name as a sign above a shop */
+.mark { background: var(--desk) url("img/city.webp") center / cover; background-blend-mode: soft-light; color: var(--desk-ink); padding: 1.3rem 1.1rem 1.2rem; display: grid; gap: .55rem; border: 2px solid var(--ink); align-content: center; }
+.mark b { font: 400 3.4rem/.95 var(--display); color: var(--lamp); text-shadow: 4px 4px 0 #ad1c58; }
+.mark span { font-weight: 600; line-height: 1.35; text-shadow: 0 0 6px var(--desk), 0 0 6px var(--desk); }
+.mark i { font-style: normal; color: var(--lamp); }
+.marks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.marks .mark { text-decoration: none; padding: .9rem .75rem; gap: .35rem; }
+.marks .mark b { font-size: 1.9rem; text-shadow: 3px 3px 0 #ad1c58; }
+.marks .mark span { font-size: .9rem; }
+
 /* Label and text, the same three rows for every idea */
 .facts { display: grid; gap: .7rem; }
 .facts dt { font-weight: 700; color: var(--accent); font-size: .95rem; }
@@ -181,8 +191,8 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
   <p class="price small">$5,000<br>on day 1</p>
   <div class="front">
     <h1>Crime or Die</h1>
-    <p class="lead">Everybody owes somebody.</p>
-    <p class="small">The story book. Draft 2, 26 December 2026</p>
+    <p class="lead">You messed up. Now you pay.</p>
+    <p class="small">The story book. Draft 3, 26 December 2026.<br>The title is a working title: see page 5.</p>
   </div>
 </section>
 
@@ -191,11 +201,13 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
   <ol class="contents">
     <li><a href="#minute">The story in one minute</a></li>
     <li><a href="#road">When we make what</a></li>
-    <li><a href="#owners">Who owns the islands?</a></li>
-    <li><a href="#family">Meet the Mercys</a></li>
+    <li><a href="#owners">The name of the game</a></li>
+    <li><a href="#more">More names</a></li>
+    <li><a href="#taken">Names that are taken</a></li>
+    <li><a href="#mercys">First ideas, kept in mind</a></li>
     <li><a href="#zoom">The way up: 18 steps</a></li>
     <li><a href="#top">Who is at the top?</a></li>
-    <li><a href="#mistakes">What you did wrong</a></li>
+    <li><a href="#mistakes">The botched job</a></li>
     <li><a href="#version1">The story in version 1</a></li>
     <li><a href="#miss">When you miss the number</a></li>
     <li><a href="#teaser">The teaser</a></li>
@@ -209,11 +221,11 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
   <h2>The story in one minute</h2>
   <p class="lead">You are a crew. You are at the very bottom. And you messed up.</p>
   <ul class="list">
-    <li><b>You robbed the wrong van.</b> It belonged to the people who own the islands.</li>
+    <li><b>You botched a job.</b> It cost the local group a lot of money, and a lot of trouble.</li>
     <li><b>They let you live.</b> But now you get a number. Bring in that much money, every day. Every day it is more.</li>
     <li><b>You climb.</b> Bigger jobs, your own street, your own island.</li>
     <li><b>Then you find out:</b> the boss has a number too. And so does the boss of the boss.</li>
-    <li><b>So you keep climbing,</b> until the whole world owes you.</li>
+    <li><b>So you keep climbing,</b> to the people at the top that nobody has ever seen. You want their chairs.</li>
   </ul>
   <p>It always works for the whole group. Nobody is the hero, and everybody is to blame.</p>
 </section>
@@ -242,27 +254,157 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
   <p class="soft">The rule for all of it: light on story, heavy on blowing stuff up.</p>
 </section>
 
-<section class="leaf" id="owners" aria-label="Who owns the islands?">
+<section class="leaf" id="owners" aria-label="The name of the game">
   <span class="tag open">Open: you choose</span>
-  <h2>Who owns the islands?</h2>
-  <p>Four ideas, one on each of the next pages. Each has a letter that you would read when the game starts.</p>
-  <table>
-    <thead><tr><th scope="col">Idea</th><th scope="col">What you pay</th><th scope="col">In the whole world</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">The Mercys</th><td>Money for Nana</td><td>Every city has a Nana</td></tr>
-      <tr><th scope="row">Local 13</th><td>Your dues</td><td>The International</td></tr>
-      <tr><th scope="row">The Residents' Committee</th><td>A voluntary contribution</td><td>The World Committee</td></tr>
-      <tr><th scope="row">The Franchise</th><td>Your daily target</td><td>Head Office</td></tr>
-    </tbody>
-  </table>
-  <p><b>My pick is the Mercys.</b> It mixes the three you liked: a family, that runs its crime like a company, and you live in its house.</p>
-  <p class="soft">The rest of this book uses the Mercys for now. With another idea only the names and the jokes change.</p>
+  <h2>The name of the game</h2>
+  <p>Who owns the islands is also the name of the game. It has to be criminal and funny, short like GTA, and not a game yet.</p>
+  <div class="marks" id="marks">
+    <a class="mark" href="#llc"><b>LLC</b><span>Low Level Criminals</span></a>
+    <a class="mark" href="#pals"><b>PALS</b><span>Pickpockets, Arsonists, Looters &amp; Smugglers</span></a>
+    <a class="mark" href="#boc"><b>BOC</b><span>Barely Organized Crime</span></a>
+    <a class="mark" href="#cop"><b>COP</b><span>Crooks On Probation</span></a>
+    <a class="mark" href="#con"><b>CON</b><span>Crew Of Nobodies</span></a>
+    <a class="mark" href="#oops"><b>OOPS</b><span>Order Of Petty Scoundrels</span></a>
+  </div>
+  <p class="small soft">"Crime or Die" itself is free, but it shortens to COD. That is Call of Duty.</p>
 </section>
 
-<section class="leaf" id="mercys" aria-label="Idea 1, the Mercys">
-  <span class="tag open">Idea 1, my pick</span>
+<section class="leaf" id="llc" aria-label="Name 1, Low Level Criminals">
+  <div class="mark"><b>LLC</b><span><i>L</i>ow <i>L</i>evel <i>C</i>riminals</span></div>
+  <p><b>My pick.</b> LLC is also what stands behind the name of a company. So it is crime with paperwork, and it is exactly who you are.</p>
+  <div class="letter">
+    <p>To: all low level criminals</p>
+    <p>About the job on Tuesday. The safe was empty. The fire was not needed. The mayor saw your faces.</p>
+    <p>The branch pays for all that. So you pay the branch. Every day, and every day a bit more.</p>
+    <p class="sign">Kind regards, your local branch</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Who they are</dt><dd>A crime company with a branch in every city.</dd></div>
+    <div><dt>How it grows</dt><dd>Low level, mid level, high level. At the top sits the Board. Nobody has ever met the Board.</dd></div>
+    <div><dt>Watch out</dt><dd>Nobody finds you with only "LLC". The full name has to do that.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="pals" aria-label="Name 2, PALS">
+  <div class="mark"><b>PALS</b><span><i>P</i>ickpockets, <i>A</i>rsonists, <i>L</i>ooters &amp; <i>S</i>mugglers</span></div>
+  <p>You play it with your pals. "PALS tonight?" is all you have to type.</p>
+  <div class="letter">
+    <p>Hey pals!</p>
+    <p>That job on Tuesday was not great. It cost us a boat, two vans and a lovely restaurant.</p>
+    <p>But pals help each other. So you bring us money every day, and we do not drown you.</p>
+    <p class="sign">Big hug, your PALS</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Who they are</dt><dd>A friendly club for bad people. Everybody is your pal, until you miss a day.</dd></div>
+    <div><dt>How it grows</dt><dd>Local PALS, island PALS, and at the top the Best PALS. Nobody knows who they are.</dd></div>
+    <div><dt>Watch out</dt><dd>"Pals" makes people think of Palworld. The full name is long.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="boc" aria-label="Name 3, Barely Organized Crime">
+  <div class="mark"><b>BOC</b><span><i>B</i>arely <i>O</i>rganized <i>C</i>rime</span></div>
+  <p>It says how your group plays. You get the joke at once, without the short form.</p>
+  <div class="letter">
+    <p>Dear crew,</p>
+    <p>We were Organized Crime. Then came your job on Tuesday.</p>
+    <p>Now we owe a fortune to people we do not talk about. So you bring in money, every day, until we are organized again.</p>
+    <p class="sign">What is left of us</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Who they are</dt><dd>Once the best crooks of the islands. Then they hired you.</dd></div>
+    <div><dt>How it grows</dt><dd>Barely, fairly, highly, perfectly organized. The top is so well organized that nobody knows it is there.</dd></div>
+    <div><dt>Watch out</dt><dd>Organized or organised, with a z or an s. And a small horror game is called Organised Crime.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="cop" aria-label="Name 4, Crooks On Probation">
+  <div class="mark"><b>COP</b><span><i>C</i>rooks <i>O</i>n <i>P</i>robation</span></div>
+  <p>The crooks are called COP. Everybody gets it wrong, and the police most of all.</p>
+  <div class="letter">
+    <p>Crooks,</p>
+    <p>You had one job. It is still on fire.</p>
+    <p>You are on probation. Bring in what we ask, every day. Fail once and your probation ends. So do you.</p>
+    <p class="sign">Your probation officer</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Who they are</dt><dd>A very old club of crooks, with rules for everything. Who messes up is on probation.</dd></div>
+    <div><dt>How it grows</dt><dd>On probation, member, officer. At the top sits a council without names.</dd></div>
+    <div><dt>Watch out</dt><dd>People may think it is a game about the police.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="con" aria-label="Name 5, Crew Of Nobodies">
+  <div class="mark"><b>CON</b><span><i>C</i>rew <i>O</i>f <i>N</i>obodies</span></div>
+  <p>A con is a trick. And the whole story is in the name: you are nobody, and you want to be somebody.</p>
+  <div class="letter">
+    <p>To nobody,</p>
+    <p>Who did that job on Tuesday? It cost us a fortune.</p>
+    <p>Nobody knows you. Nobody would miss you. So bring us money every day, and we forget about it.</p>
+    <p class="sign">Somebody</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Who they are</dt><dd>The bosses call every crew without a name a crew of nobodies.</dd></div>
+    <div><dt>How it grows</dt><dd>Nobody, somebody, the ones everybody knows. And at the top people that nobody has ever seen.</dd></div>
+    <div><dt>Watch out</dt><dd>It is the name of you, not of the people who own the islands.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="oops" aria-label="Name 6, Order Of Petty Scoundrels">
+  <div class="mark"><b>OOPS</b><span><i>O</i>rder <i>O</i>f <i>P</i>etty <i>S</i>coundrels</span></div>
+  <p>It is the first thing your crew said after the job.</p>
+  <div class="letter">
+    <p>O scoundrels,</p>
+    <p>You had to blow up one safe. You blew up the street.</p>
+    <p>The Order must pay for it. So the Order makes you pay. Every day, before the candle goes out.</p>
+    <p class="sign">In the shadows, the Order</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Who they are</dt><dd>A secret order, very old, with robes and candles. It mostly steals bikes.</dd></div>
+    <div><dt>How it grows</dt><dd>Petty, proper, grand. At the top a hidden table, and nobody sees the faces.</dd></div>
+    <div><dt>Watch out</dt><dd>There are small games and apps called Oops.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="more" aria-label="More names">
+  <span class="tag open">Open</span>
+  <h2>More names</h2>
+  <p>Also free as far as I can see. They are good for a laugh, but fit a bit less well.</p>
+  <table>
+    <thead><tr><th scope="col">Short</th><th scope="col">Name</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">MATES</th><td>Muggers, Arsonists, Thieves, Extortionists &amp; Smugglers</td></tr>
+      <tr><th scope="row">BOOM</th><td>Bureau Of Organized Mayhem</td></tr>
+      <tr><th scope="row">ROB</th><td>Reasonably Organized Bandits</td></tr>
+      <tr><th scope="row">STEAL</th><td>Society of Thieves, Extortionists And Looters</td></tr>
+      <tr><th scope="row">BYOB</th><td>Bring Your Own Balaclava</td></tr>
+      <tr><th scope="row">CFR</th><td>Crime Family Reunion</td></tr>
+      <tr><th scope="row">FWD</th><td>Friends With Debts</td></tr>
+      <tr><th scope="row">CI</th><td>Crook Islands</td></tr>
+      <tr><th scope="row">None</th><td>Granarchy, with Nana as the boss</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="leaf" id="taken" aria-label="Names that are taken">
+  <span class="tag yes">Looked up on 26 December 2026</span>
+  <h2>Names that are taken</h2>
+  <ul class="list">
+    <li><b>DEBT,</b> Department of Extortion, Bribery &amp; Theft. My favourite, but <a href="https://5thscape.com/gameverse/d-e-b-t/" target="_blank" rel="noopener">D.E.B.T.</a> is a game for the Quest, about paying off a debt.</li>
+    <li><b>Debt or Alive</b> is a <a href="https://titanbooks.com/71321-borderlands-debt-or-alive/" target="_blank" rel="noopener">Borderlands book</a> and a <a href="https://boardgamegeek.com/thread/2998842/wip-debt-or-alive-a-one-card-pirate-game/page/2" target="_blank" rel="noopener">pirate game</a>.</li>
+    <li><b>Petty Cash</b> is on Steam.</li>
+    <li><b>Pay or Perish</b> and <b>Aiding and Abetting</b> are on itch.io.</li>
+    <li><b>Grandmafia</b> is too close to <a href="https://www.pcgamingwiki.com/wiki/The_Grand_Mafia" target="_blank" rel="noopener">The Grand Mafia</a>.</li>
+  </ul>
+  <h3>How I looked</h3>
+  <p>The full names in Steam, the App Store and itch.io, and most of the best ones on the web too. A small or new game can still be missed.</p>
+  <h3>Not checked yet</h3>
+  <p>Trademarks, website names, and the short forms of three letters. We do that for the one you pick, before anything gets that name.</p>
+</section>
+
+<section class="leaf" id="mercys" aria-label="First idea 1, the Mercys">
+  <span class="tag open">First idea 1, kept in mind</span>
   <h2>The Mercys</h2>
-  <p>A family business. A sweet old lady runs it, and her grandchildren do the paperwork.</p>
+  <p>A family business. A sweet old lady runs it, and her grandchildren do the paperwork. She can also run the local branch in any of the new names.</p>
   <div class="letter">
     <p>Dear crew,</p>
     <p>You robbed a van. Four minutes, very tidy. I was almost proud.</p>
@@ -278,7 +420,7 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
 </section>
 
 <section class="leaf" id="local13" aria-label="Idea 2, Local 13">
-  <span class="tag open">Idea 2</span>
+  <span class="tag open">First idea 2, kept in mind</span>
   <h2>Local 13</h2>
   <p>The union of crooks and thieves. No card, no crime.</p>
   <div class="letter">
@@ -295,7 +437,7 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
 </section>
 
 <section class="leaf" id="committee" aria-label="Idea 3, the Residents' Committee">
-  <span class="tag open">Idea 3</span>
+  <span class="tag open">First idea 3, kept in mind</span>
   <h2>The Residents' Committee</h2>
   <p>Friendly neighbours with a newsletter. They own every street, and they see everything.</p>
   <div class="letter">
@@ -312,7 +454,7 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
 </section>
 
 <section class="leaf" id="franchise" aria-label="Idea 4, the Franchise">
-  <span class="tag open">Idea 4</span>
+  <span class="tag open">First idea 4, kept in mind</span>
   <h2>The Franchise</h2>
   <p>Crime as a fast food chain. Your city is one branch. Over nine billion robbed.</p>
   <div class="letter">
@@ -328,7 +470,7 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
 </section>
 
 <section class="leaf" id="family" aria-label="Meet the Mercys">
-  <span class="tag draft">Draft, with idea 1</span>
+  <span class="tag open">With first idea 1, kept in mind</span>
   <h2>Meet the Mercys</h2>
   <p class="lead">There is no mercy on these islands. There are five Mercys.</p>
   <ul class="faces">
@@ -356,7 +498,7 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
     <a href="#act3"><div class="shot"><canvas data-map="land" width="192" height="120" aria-hidden="true"></canvas></div><div><h3>3. The Mainland</h3><p class="small">Jungle, ice, desert, and one huge city.</p></div></a>
     <a href="#act4"><div class="shot"><canvas data-map="world" width="192" height="120" aria-hidden="true"></canvas></div><div><h3>4. The World</h3><p class="small">Every city has a Nana.</p></div></a>
   </div>
-  <p class="soft small">How you get from one step to the next: we decide that later.</p>
+  <p class="soft small">You are still reading these, so nothing is decided. They use the Mercys until there is a name.</p>
 </section>
 
 <section class="leaf" id="act1" aria-label="Part 1, the City">
@@ -408,11 +550,18 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
 </section>
 
 <section class="leaf" id="top" aria-label="Who is at the top?">
-  <span class="tag open">Open: tell me if you like it</span>
+  <span class="tag open">Open: a mystery for now</span>
   <h2>Who is at the top?</h2>
-  <p>At step 10 you think Nana was only a small fish. This is the last secret of the game.</p>
+  <p class="lead">Nobody knows. Maybe one person, maybe a group. Who went to look never came back.</p>
+  <h3>An idea for a group: eight chairs</h3>
+  <ul class="list">
+    <li>At the top stands a table with eight chairs. You play with eight at most, so everybody can get one.</li>
+    <li>For every chair you choose: talk them out of it, or get rid of them.</li>
+    <li>That can be a row of big jobs, one for every chair.</li>
+    <li>Alone it works too. Then you want the chair at the head.</li>
+  </ul>
   <details>
-    <summary>Open the last door</summary>
+    <summary>My first idea, with a surprise</summary>
     <div>
       <p><b>It is Nana.</b> It always was.</p>
       <p>She never had a boss. She wrote that letter to herself, left it on the table, and waited to see who would come after it.</p>
@@ -420,24 +569,24 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
       <p>She gives you the pen. Now the whole world owes you.</p>
       <p>The next morning somebody robs a van. Four minutes, very tidy.</p>
       <p><b>It was your van.</b> You know what to write.</p>
-      <p class="soft">Why I like it: the game ends with the same letter it began with. And "Everybody owes somebody" turns out to be a lie she made up.</p>
+      <p class="soft">Why I like it: the game ends with the same letter it began with.</p>
     </div>
   </details>
 </section>
 
-<section class="leaf" id="mistakes" aria-label="What you did wrong">
-  <span class="tag draft">Draft</span>
-  <h2>What you did wrong</h2>
-  <p>In Quota you will die a lot, and start again a lot. So every new game picks another mistake. The letter stays funny.</p>
+<section class="leaf" id="mistakes" aria-label="The botched job">
+  <span class="tag yes">Decided: a botched job</span>
+  <h2>The botched job</h2>
+  <p class="lead">You botched a job. It cost the local group a lot of money, and a lot of trouble.</p>
+  <p>What went wrong is still open. It can be another thing in every new game, so the text stays funny:</p>
   <ul class="list">
-    <li>You robbed a van. It was hers.</li>
-    <li>You sold a stolen car. To the lady you stole it from.</li>
+    <li>The safe was empty. You blew up the street for it.</li>
     <li>You buried the money in a park. Nobody wrote down which park.</li>
-    <li>You had to park her boat. It is a submarine now.</li>
-    <li>You burned down a casino for the insurance. It had no insurance.</li>
-    <li>You guarded a warehouse. Then all of you went to get chips.</li>
-    <li>You kidnapped a stranger. It was her dentist, and she has a toothache.</li>
     <li>You brought a getaway car. It was a tram.</li>
+    <li>You robbed a van. It was ours.</li>
+    <li>You had to park a boat. It is a submarine now.</li>
+    <li>You guarded a warehouse. Then all of you went to get chips.</li>
+    <li>You burned down a casino for the insurance. It had no insurance.</li>
   </ul>
   <p class="soft">It is always the fault of the whole crew. Alone it works too.</p>
 </section>
@@ -486,9 +635,9 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
     <li><span class="no">1</span><p>Black. A pen scratches. "Dear crew,"</p></li>
     <li><span class="no">2</span><p>A street from above. A cash van drives 30. Four cars come closer.</p></li>
     <li><span class="no">3</span><p>Boom. Money everywhere, and everybody runs.</p></li>
-    <li><span class="no">4</span><p>An old lady's voice: "That was my van."</p></li>
+    <li><span class="no">4</span><p>A calm voice: "That was our van."</p></li>
     <li><span class="no">5</span><p>The picture zooms out. The street. The city. The islands. The world, full of small lights.</p></li>
-    <li><span class="no">6</span><p>"Everybody owes somebody." <b>Crime or Die.</b></p></li>
+    <li><span class="no">6</span><p>"You have until tonight." And then the name of the game.</p></li>
   </ol>
 </section>
 
@@ -502,12 +651,14 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
     <li>Funny, light, and little to read.</li>
     <li>10 to 20 steps. Each one is a big update.</li>
     <li>First you think it is only your city. In the end it is the world.</li>
+    <li>It begins with a job that you botched.</li>
+    <li>The people who own the islands are also the name of the game.</li>
   </ul>
   <span class="tag open">Still open</span>
   <ul class="list">
-    <li>Who owns the islands.</li>
+    <li><b>First:</b> the name.</li>
     <li>Which steps stay, and in what order.</li>
-    <li>Who is at the top.</li>
+    <li>Who is at the top. A mystery for now.</li>
     <li>Later: how you climb, and what a miss costs.</li>
   </ul>
 </section>
@@ -518,6 +669,7 @@ details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
   <ul class="list">
     <li><b>Draft 1:</b> the House, the Company or the Family. In the chat.</li>
     <li><b>Draft 2:</b> this book. Four owners, 18 steps, one secret.</li>
+    <li><b>Draft 3:</b> the name comes first. Six names with a story, nine more, and the ones that are taken. The top is a mystery.</li>
   </ul>
   <p class="soft">Kind regards, Nana</p>
 </section>
