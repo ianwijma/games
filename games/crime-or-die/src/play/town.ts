@@ -581,8 +581,8 @@ export class Town {
 
   // --- In a warehouse ---
 
-  /** Somebody pulls the chain of its big door. Up it goes, and until the night the hall is a part of the street. */
-  liftGate(_by: Guest, unit: Unit) {
+  /** Somebody pulls the chain of its big door. Up it goes, and until the next day the hall is a part of the street. */
+  liftGate(_by: Guest | null, unit: Unit) {
     const { stands } = this;
     const gate = stands.roomIn(unit).pieces.filter((p) => p.gate && !stands.taken.has(p.key));
     if (gate.length === 0) return;
@@ -1661,9 +1661,12 @@ export class Town {
     if (by) this.drivers.upset(car, by, much, by.shoots === true);
   }
   private banged = Number.NEGATIVE_INFINITY;
+  /** Where the last shot was, and when. */
+  lastBang: { x: number; y: number; at: number } | null = null;
   /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that. */
   bang(x: number, y: number, by: Guest | null = null) {
     this.police.crime(by, "shots", x, y);
+    this.lastBang = { x, y, at: this.now };
     // A whole burst is one fright.
     if (this.now - this.banged < 0.25) return;
     this.banged = this.now;
@@ -1824,6 +1827,10 @@ export class Town {
   together(a: number, b: number, x: number, y: number): boolean {
     if (a === b) return true;
     return a * b === 0 && this.stands.isOpenAt(a || b, x, y, 3);
+  }
+  /** Whether who walks on the street can see somebody and get at them: also in a shop that is open to it. */
+  isOut({ away, shop, hero }: Guest): boolean {
+    return !away || (shop !== 0 && this.stands.isOpenAt(shop, hero.x, hero.y, 3));
   }
   /** A bottle breaks against the front of a shop. When that is a window it goes in, and burns on the other side. */
   throughWindow(x: number, y: number, h: number, by: Guest | null) {

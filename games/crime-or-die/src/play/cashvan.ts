@@ -8,15 +8,13 @@ import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { bankDoor, banksOf } from "../shops/bank";
 import { strollFrom } from "../traffic/ways";
+import { behind, between, Cargo, type Haul, Hold, isFree, type Spot } from "./cargo";
 import { along, noHands, steer, type Way } from "./chase";
 import { MAT, type Pad } from "./dealers";
 import { takenBy } from "./drivers";
-import { type Guard, guardAt } from "./guards";
+import { type Guard, goHome, guardAt } from "./guards";
 import { type Does, type JobSight, type JobStep, type Jobs, type Running, TICK } from "./jobs";
 import { carOf, type Guest, type Loose, type Town } from "./town";
-
-type Spot = { x: number; y: number };
-const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Metres per second it drives, and when somebody shot at it or drove into it. */
 const [SLOW, SCARED] = [8.3, 14] as const;
@@ -30,26 +28,14 @@ const [BLOCKED, BEFORE] = [1.4, 16] as const;
 const [PATIENCE, LOOKS] = [5, 2.6] as const;
 /** This much damage stops the engine. */
 const DEAD = 45;
-/** Seconds to open the door, alone. With two it is twice as fast, and no faster with more. */
-const OPENS = 8;
-/** Metres from the door in which somebody can work on it, and take something out. And from what lies on the ground. */
-const [AT_DOOR, PICKS] = [2.1, 1.9] as const;
-/** What fits in a car, and in something big. */
-const [IN_CAR, IN_VAN] = [5, 99] as const;
-/** Seconds between two sacks that somebody unloads, and metres per second in which that goes. */
-const [UNLOADS, STILL] = [0.4, 2.5] as const;
+/** Seconds to open the door, alone, and metres from it in which somebody can do that, and take something out. */
+const [OPENS, AT_DOOR] = [8, 2.1] as const;
 /** Metres to the chop shop at least, when there is one so far away. */
 const FAR_ENOUGH = 260;
 /** Seconds until its alarm brings the police. */
 const ALARM = 10;
-/** An open van loses a sack in a bend that is so sharp, in radians a second, from this speed on. And not too often. */
-const [SHARP, FAST, SPILLS] = [0.85, 8, 2.2] as const;
-/** What lies there is gone after so many seconds with nobody around, and metres of that. */
-const [GONE, AROUND] = [90, 60] as const;
 
-export class CashVan implements Running {
-  brought = 0;
-  lost = 0;
+export class CashVan implements Running, Haul {
   private van: Loose;
   private way: Way | null = null;
   private wayAt = Number.NEGATIVE_INFINITY;
@@ -64,17 +50,11 @@ export class CashVan implements Running {
   private scared = 0;
   private harmed = 0;
   private rang = false;
-  private part = 0;
-  private spilled = Number.NEGATIVE_INFINITY;
   private guards: Guard[] = [];
-  private readonly working = new Set<Guest>();
-  private readonly carries = new Set<Guest>();
-  private readonly loads = new Map<Loose, number>();
-  /** What lies on the ground, and since when nobody is around. */
-  private ground: (Spot & { alone: number })[] = [];
+  private readonly door = new Hold(OPENS);
+  private readonly cargo: Cargo;
   private inside: number;
-  private readonly pad: Pad | null;
-  private unloads = 0;
+  readonly drop: Haul["drop"];
 
   constructor(
     private readonly town: Town,
@@ -90,7 +70,9 @@ export class CashVan implements Running {
     this.van = town.free(vehicle, [...colour], jobs.dice(), at.x, at.y, dir);
     Object.assign(this.van, { driven: false, aboard: [] });
     this.home = { x: at.x, y: at.y, r: ROUND };
-    this.pad = this.dropOff();
+    const pad = this.dropOff();
+    this.drop = pad && { x: pad.x, y: pad.y, wide: MAT };
+    this.cargo = new Cargo(town, jobs, this);
   }
 
   // --- Where it all is ---
@@ -131,12 +113,6 @@ export class CashVan implements Running {
       .sort((a, b) => between(a, van) - between(b, van));
     return all.find((p) => between(p, van) > FAR_ENOUGH) ?? all[0] ?? town.dealers.all[0] ?? null;
   }
-  /** Right behind it, where its door is. */
-  private get door(): Spot {
-    const { van } = this;
-    const back = van.long / 2 + 0.7;
-    return { x: van.x - Math.cos(van.dir) * back, y: van.y - Math.sin(van.dir) * back };
-  }
 
   get step(): JobStep {
     if (this.state === "drives") {
@@ -144,8 +120,13 @@ export class CashVan implements Running {
       return close ? "stop" : "find";
     }
     if (this.state === "stands") return "open";
-    const loaded = [...this.loads.values()].some((n) => n > 0) || this.carries.size > 0;
-    return loaded && this.inside + this.ground.length === 0 ? "bring" : "load";
+    return this.cargo.moves && this.inside + this.cargo.ground.length === 0 ? "bring" : "load";
+  }
+  get brought(): number {
+    return this.cargo.brought;
+  }
+  get lost(): number {
+    return this.cargo.lost;
   }
   get done(): boolean {
     return this.brought + this.lost >= this.total;
@@ -160,53 +141,19 @@ export class CashVan implements Running {
     else if (this.state !== "free") {
       const busy = new Map<Guest, number>();
       for (const g of this.guards) g.tick(town, jobs.members, busy, TICK, jobs.dice);
-      this.works();
+      if (this.state === "stands" && this.door.tick((g) => this.atDoor(g))) {
+        this.state = "open";
+        if (!this.rang) this.rings();
+      }
       if (!this.rang && town.now - this.stopped > ALARM) this.rings();
       const free = this.state === "open" && this.guards.every((g) => g.out);
       if (free) this.leavesIt();
     }
-    this.spills();
-    this.holds();
-    this.delivers();
-    this.fades();
-  }
-  /** Who carries something and cannot any more, drops it. Into a car it comes along. */
-  private holds() {
-    const { town } = this;
-    for (const g of [...this.carries]) {
-      const { hero } = g;
-      const car = carOf(hero);
-      if (car && this.fits(car)) {
-        this.carries.delete(g);
-        this.loads.set(car, (this.loads.get(car) ?? 0) + 1);
-      } else if (car || hero.down > 0 || hero.swims || g.gone || g.helpless || g.away) {
-        this.carries.delete(g);
-        this.falls(hero);
-      }
-    }
-    for (const [car, n] of [...this.loads]) {
-      if (n > 0 && town.loose.includes(car) && car.damage < 100) continue;
-      this.loads.delete(car);
-      // With the car it is gone: burned, sunk, or sold with everything in it.
-      this.lost += n;
-    }
-  }
-  private falls({ x, y }: Spot) {
-    this.ground.push({ x, y, alone: 0 });
-  }
-  /** Whoever lets it lie long enough has lost it. */
-  private fades() {
-    for (const s of [...this.ground]) {
-      const near = this.jobs.members.some((g) => between(g.hero, s) < AROUND);
-      s.alone = near ? 0 : s.alone + TICK;
-      if (s.alone < GONE) continue;
-      this.ground.splice(this.ground.indexOf(s), 1);
-      this.lost++;
-    }
+    this.cargo.tick();
   }
   /** It blew up. Paper burns. */
   private burns() {
-    this.lost += this.inside;
+    this.cargo.lost += this.inside;
     this.inside = 0;
     this.leavesIt();
   }
@@ -286,7 +233,7 @@ export class CashVan implements Running {
       const [on, off] = [1.4 - Math.floor(k / 2) * 1.7, side * (van.wide / 2 + 0.8)];
       const spot = { x: van.x + c * on - s * off, y: van.y + s * on + c * off };
       const seed = Math.floor(jobs.dice() * 1e6);
-      const guard = guardAt(town, spot, spot, seed, van.h);
+      const guard = guardAt(town, spot, spot, seed, { low: van.h });
       if (guard) this.guards.push(guard);
     }
   }
@@ -300,143 +247,68 @@ export class CashVan implements Running {
     if (this.state === "free") return;
     this.state = "free";
     this.wish = HANDS_OFF;
-    if (this.inside > 0 && town.loose.includes(van)) this.loads.set(van, this.inside);
-    else this.lost += this.inside;
+    if (this.inside > 0 && town.loose.includes(van)) this.cargo.put(van, this.inside);
+    else this.cargo.lost += this.inside;
     this.inside = 0;
-  }
-  /** The van does not shut any more, so in a sharp bend something falls out. */
-  private spills() {
-    const { van, town } = this;
-    const n = this.loads.get(van) ?? 0;
-    if (n === 0 || speedOf(van) < FAST || Math.abs(van.spin) < SHARP) return;
-    if (town.now - this.spilled < SPILLS) return;
-    this.spilled = town.now;
-    this.loads.set(van, n - 1);
-    this.falls(this.door);
   }
 
   // --- What the crew does ---
 
   private atDoor(g: Guest): boolean {
-    const { hero, away } = g;
-    if (carOf(hero) || away || hero.down > 0 || hero.z > 0.5) return false;
-    return between(hero, this.door) < AT_DOOR && speedOf(this.van) < 1;
+    const { town, van } = this;
+    return isFree(town, g) && between(g.hero, behind(van)) < AT_DOOR && speedOf(van) < 1;
   }
-  private works() {
-    if (this.state !== "stands") return;
-    const all = [...this.working].filter((g) => this.atDoor(g));
-    if (all.length === 0) return;
-    this.part = Math.min(1, this.part + (TICK / OPENS) * Math.min(2, all.length));
-    if (this.part < 1) return;
-    this.state = "open";
-    this.working.clear();
-    if (!this.rang) this.rings();
+  source(who: Guest, take: boolean): boolean {
+    const { van, cargo, state } = this;
+    if (state !== "open" && state !== "free") return false;
+    const left = state === "open" ? this.inside : cargo.in(van);
+    if (left <= 0 || !this.atDoor(who)) return false;
+    if (take && state === "open") this.inside--;
+    else if (take) cargo.put(van, -1);
+    return true;
   }
-  private fits(car: Loose): boolean {
-    if (this.has(car) || car.damage >= 100 || this.town.police.has(car)) return false;
-    // Whoever still sits at that wheel would drive off with it.
-    if (car.driven && car.aboard.length > 0) return false;
-    const big = car.long > 5.6 || car.vehicle.family === "van";
-    return (this.loads.get(car) ?? 0) < (big ? IN_VAN : IN_CAR);
+  isShut(car: Loose): boolean {
+    return this.has(car);
   }
-  /** The car right beside somebody on foot: one that something still fits in, or `any`. */
-  private beside({ hero }: Guest, any = false): Loose | null {
-    const all = this.town.loose.filter(
-      (c) => inBox(c, hero.x, hero.y, 1.5) && (any || this.fits(c)),
-    );
-    return all.sort((a, b) => between(a, hero) - between(b, hero))[0] ?? null;
+  /** Once it is open that van does not shut any more. */
+  leaks(car: Loose): boolean {
+    return car === this.van && this.state === "free";
   }
-  private lying({ hero }: Guest) {
-    const all = this.ground.filter((s) => between(s, hero) < PICKS);
-    return all.sort((a, b) => between(a, hero) - between(b, hero))[0] ?? null;
-  }
-  /** What somebody can do where they stand. */
   private can(g: Guest): Does {
-    const { hero } = g;
-    if (carOf(hero) || g.away || hero.down > 0 || g.helpless || g.gone) return "none";
-    if (this.carries.has(g)) return this.beside(g) ? "load" : "put";
-    if (this.lying(g)) return "take";
-    if (!this.atDoor(g)) return "none";
-    if (this.state === "stands") return "work";
-    const left = this.state === "open" ? this.inside : (this.loads.get(this.van) ?? 0);
-    return left > 0 && this.state !== "drives" ? "take" : "none";
+    const own = this.cargo.can(g);
+    return own === "none" && this.state === "stands" && this.atDoor(g) ? "work" : own;
   }
   does(who: Guest, what: Does, on: boolean) {
-    if (what === "work") {
-      if (on) this.working.add(who);
-      else this.working.delete(who);
-      return;
-    }
-    if (this.can(who) !== what) return;
-    if (what === "take") {
-      const own = this.lying(who);
-      if (own) this.ground.splice(this.ground.indexOf(own), 1);
-      else if (this.state === "open") this.inside--;
-      else this.loads.set(this.van, (this.loads.get(this.van) ?? 1) - 1);
-      this.carries.add(who);
-      return;
-    }
-    if (!this.carries.delete(who)) return;
-    const car = what === "load" ? this.beside(who) : null;
-    if (car) this.loads.set(car, (this.loads.get(car) ?? 0) + 1);
-    else this.falls(who.hero);
-  }
-  /** One by one, on the mat of the chop shop. */
-  private delivers() {
-    const { pad, jobs, town } = this;
-    if (!pad || town.now < this.unloads) return;
-    for (const g of this.carries) {
-      if (between(g.hero, pad) > MAT + 1.5) continue;
-      this.carries.delete(g);
-      this.brings();
-      return;
-    }
-    for (const [car, n] of this.loads) {
-      if (n === 0 || between(car, pad) > MAT + 3.5 || speedOf(car) > STILL) continue;
-      // Somebody has to have brought it here.
-      if (!jobs.members.some((g) => between(g.hero, car) < 25)) continue;
-      if (n > 1) this.loads.set(car, n - 1);
-      else this.loads.delete(car);
-      this.brings();
-      return;
-    }
-  }
-  private brings() {
-    this.unloads = this.town.now + UNLOADS;
-    this.brought++;
-    this.jobs.pays();
+    if (what === "work") this.door.set(who, on);
+    else this.cargo.does(who, what);
   }
 
   // --- For the pages, and for the town ---
 
   sight(who: Guest): JobSight {
-    const { van, pad, hero } = { van: this.van, pad: this.pad, hero: who.hero };
+    const { van, drop, cargo, state } = this;
     const marks: JobSight["marks"] = [];
     // Once it stands only its back door counts.
-    const door = this.state === "stands" || this.state === "open" ? this.door : null;
+    const door = state === "stands" || state === "open" ? behind(van) : null;
     if (door && this.inside > 0) marks.push(["door", door.x, door.y]);
-    else if (this.inside > 0 || (this.loads.get(van) ?? 0) > 0) marks.push(["goal", van.x, van.y]);
-    const carried = this.carries.size > 0 || this.loads.size > 0 || this.brought > 0;
-    if (pad && (carried || this.state !== "drives")) marks.push(["drop", pad.x, pad.y]);
-    for (const [car, n] of this.loads) if (car !== van && n > 0) marks.push(["loot", car.x, car.y]);
-    for (const s of this.ground) marks.push(["loot", s.x, s.y]);
-    const car = carOf(hero) ?? this.beside(who, true);
+    else if (this.inside > 0 || cargo.in(van) > 0) marks.push(["goal", van.x, van.y]);
+    if (drop && (cargo.moves || cargo.brought > 0 || state !== "drives")) {
+      marks.push(["drop", drop.x, drop.y]);
+    }
+    marks.push(...cargo.marks(van));
     const can = this.can(who);
     return {
-      into: can === "load" ? (this.beside(who)?.vehicle.label ?? null) : null,
+      ...cargo.sight(who),
       marks: marks.slice(0, 12),
-      lies: this.ground.filter((s) => between(s, hero) < 60).map(({ x, y }) => [x, y]),
-      part: this.part,
-      can,
-      carries: this.carries.has(who),
-      loaded: car ? (this.loads.get(car) ?? 0) : 0,
+      ...{ piles: [], looks: "canvas", part: this.door.part, can },
+      work: can === "work" ? "open the back door" : null,
     };
   }
   has(car: Loose): boolean {
     return car === this.van && this.state !== "free";
   }
   keeps(car: Loose): boolean {
-    return this.has(car) || (this.loads.get(car) ?? 0) > 0;
+    return this.has(car) || this.cargo.in(car) > 0;
   }
   get locked(): number {
     return this.state === "free" ? 0 : this.van.id;
@@ -445,15 +317,12 @@ export class CashVan implements Running {
     return this.wish;
   }
   loses(who: Guest) {
-    this.working.delete(who);
-    if (this.carries.delete(who)) this.falls(who.hero);
+    this.door.set(who, false);
+    this.cargo.drops(who);
   }
   /** Whoever still stands there goes home, and nobody owns the van any more. */
   end() {
-    for (const { w } of this.guards) {
-      w.duty = false;
-      if (w.state === "work" || w.state === "fight") w.state = "back";
-    }
+    goHome(this.guards);
     this.state = "free";
   }
 }

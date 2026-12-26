@@ -50,7 +50,7 @@ export interface Head extends Mood, Whereabouts {
   breaks: Breaks;
   /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
   run: Run | null;
-  /** The job that some of them do together. A save only keeps how many there were: after a reload nobody is in one. */
+  /** The job that some of them do together. A save only keeps which ones there were: after a reload nobody is in one. */
   jobs: JobBoard;
   players: Record<string, PlayerLook & { money: number }>;
 }
@@ -106,8 +106,9 @@ function readHead(raw: unknown): Head {
   const ammo = oneOf(CARRIES, raw.ammo ?? "normal");
   const breaks = oneOf(BREAKS, raw.breaks ?? "walls");
   const rules = { friendly, police, ammo, breaks };
-  // A job that went on is over. How many there were today still counts.
-  const jobs = { ...NO_JOBS, done: isBag(raw.jobs) ? count(raw.jobs.done, 1e6) : 0 };
+  // A job that went on is over. That it was done today still counts.
+  const were = isBag(raw.jobs) && Array.isArray(raw.jobs.done) ? raw.jobs.done : [];
+  const jobs = { ...NO_JOBS, done: JOB_IDS.filter((id) => were.includes(id)) };
   return { ...map, ...mood, ...rules, since: 0, home: null, dice, run, jobs, players };
 }
 function readDice(raw: unknown): Dice | null {
@@ -250,11 +251,11 @@ function works(head: Head, ctx: Tick) {
   const { town, time } = ctx.world;
   const { jobs } = town;
   if (head.run && head.run.phase !== "day") jobs.stop();
-  const { now, shut, done } = jobs;
-  if (!jobs.fresh && shut === head.jobs.shut) return;
+  const { now, done, rests } = jobs;
+  if (!jobs.fresh && rests === head.jobs.rests) return;
   jobs.fresh = false;
   const until = now ? time + now.until - town.now : 0;
-  head.jobs = { now: now && { ...now, crew: [...now.crew], until }, shut, done };
+  head.jobs = { now: now && { ...now, crew: [...now.crew], until }, done: [...done], rests };
   ctx.emit({ k: "jobs", jobs: head.jobs });
 }
 
@@ -332,7 +333,7 @@ export const game = defineRealtimeGame<
       if (dice?.seed === "") {
         head.dice = { ...dice, seed: String(city.settings.seed).slice(0, LONGEST_SEED) };
       }
-      city.town.jobs.done = head.jobs.done;
+      city.town.jobs.done = [...head.jobs.done];
       if (head.run) city.pocket = 0;
       // With one place to begin at there is nothing to say.
       else city.asks = homesOf(city.city).length > 1;

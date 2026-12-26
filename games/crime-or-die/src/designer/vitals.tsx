@@ -48,8 +48,8 @@ export function vitalsOf(world: World): Vitals {
           ...{ short: "Hold to help", label: `Hold to help ${patient.name} up` },
           part: tending ? Math.min(1, tending.t / HELP_TIME) : 0,
         }
-      : job?.can === "work" && !carOf(hero)
-        ? { short: "Hold to open", label: "Hold to open the back door", part: job.part }
+      : job?.work && !carOf(hero)
+        ? { short: "Hold to open", label: `Hold to ${job.work}`, part: job.part }
         : null,
     helper: helper?.name ?? null,
     bed: inBed && {

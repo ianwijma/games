@@ -6,11 +6,14 @@
 import { HANDS_OFF, STEP, type Steering } from "../drive/car";
 import { hash, unit } from "../map/index";
 import { CashVan } from "./cashvan";
+import { SnowDay } from "./snowday";
 import type { Guest, Loose, Town } from "./town";
 
 /** A new one goes at the end. */
-export const JOB_IDS = ["slow-money"] as const;
+export const JOB_IDS = ["slow-money", "snow-day"] as const;
 export type JobId = (typeof JOB_IDS)[number];
+/** What the screen says to do now: see `room/oddjobs.tsx`. */
+export type JobStep = "find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate";
 export interface JobCard {
   name: string;
   /** What it is, in one or two lines. */
@@ -22,6 +25,8 @@ export interface JobCard {
   pays: number;
   /** How much there is to bring for so many. */
   loot: (crew: number) => number;
+  /** What to do in every step of it, and never more than eight words. */
+  says: Partial<Record<JobStep, string>>;
 }
 export const JOBS: Readonly<Record<JobId, JobCard>> = {
   "slow-money": {
@@ -31,10 +36,33 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
     loud: "Guards, and then the police",
     pays: 0.45,
     loot: (crew) => 5 + crew,
+    says: {
+      find: "Find the cash van",
+      stop: "Block the road in front of it",
+      open: "Open the back door",
+      load: "Put the sacks in a car",
+      bring: "Drive them to the chop shop",
+    },
+  },
+  "snow-day": {
+    name: "Snow Day",
+    about:
+      "Sacks of washing powder, in a warehouse without a washing machine. Empty it with the van of a bakery, and bring it to a launderette.",
+    minutes: [7, 9],
+    loud: "Guards, their friends, and the police",
+    pays: 0.7,
+    loot: (crew) => 6 + 4 * crew,
+    says: {
+      fetch: "Get the pink van of the bakery",
+      drive: "Drive it to the warehouse",
+      gate: "Get in, and open the big door",
+      load: "Load the van. More pays more",
+      bring: "Bring it to the launderette",
+    },
   },
 };
 /** Seconds that somebody waits for a friend to join, that a job lasts at most, and that its end stays on the screen. */
-export const [ASKS, LASTS, ENDS] = [40, 720, 9] as const;
+export const [ASKS, LASTS, ENDS] = [40, 840, 9] as const;
 /** So many a day in a game with a quota, and what is left of the pay from the second one on. */
 export const [A_DAY, AGAIN_PAYS] = [2, 0.6] as const;
 /** This part of everything counts as enough. */
@@ -55,8 +83,6 @@ export function dealOf(id: JobId, base: number, again: boolean, crew: number) {
   return { total, enough, safe: share * crew * enough, pay: share * crew * total };
 }
 
-/** What the screen says to do now: see `room/oddjobs.tsx`. */
-export type JobStep = "find" | "stop" | "open" | "load" | "bring";
 /** What everybody in the room may know about the job that goes on. */
 export interface JobNow {
   id: JobId;
@@ -77,28 +103,44 @@ export interface JobNow {
   pay: number;
   each: number;
 }
-/** What the phone shows of it: how one stands, why no other can begin, and how many were done today. */
+/** What the phone shows of it: how one stands, which were done today, and which one is not back yet for who roams free. */
 export interface JobBoard {
   now: JobNow | null;
-  shut: "today" | "rests" | null;
-  done: number;
+  done: JobId[];
+  rests: JobId | null;
 }
-export const NO_JOBS: JobBoard = { now: null, shut: null, done: 0 };
+export const NO_JOBS: JobBoard = { now: null, done: [], rests: null };
+/** Why nobody can begin this one now: no more today, not this one again, or not yet. `days`: there is a quota. */
+export function shutOf(
+  id: JobId,
+  { done, rests }: Pick<JobBoard, "done" | "rests">,
+  days: boolean,
+): "today" | "done" | "rests" | null {
+  if (!days) return rests === id ? "rests" : null;
+  if (done.length >= A_DAY) return "today";
+  return done.includes(id) ? "done" : null;
+}
 /** What somebody wants with a job. - go: not wait for the rest. alone: begin without anybody else, only to try it. */
 export const ASKED = ["join", "leave", "go", "alone"] as const;
 export type Asked = (typeof ASKED)[number];
 /** What a page can do where they stand. - work: hold on, such as a door. take, load, put: with something they carry. */
 export const DOES = ["none", "work", "take", "load", "put"] as const;
 export type Does = (typeof DOES)[number];
-/** What is on the maps. - goal: what they are after. door: where to get at it. drop: where it has to go. loot: some of it. */
-export const SPOTS = ["goal", "door", "drop", "loot"] as const;
+/**
+ * What is on the maps. - goal: what they are after. place: where that is. door: where to get at it. drop: where it has to go.
+ * loot: some of it.
+ */
+export const SPOTS = ["goal", "door", "drop", "loot", "place"] as const;
 /** What somebody in the crew sees of it, where they are. */
 export interface JobSight {
   marks: [what: (typeof SPOTS)[number], x: number, y: number][];
-  /** What lies on the ground close by. */
+  /** What lies on the ground close by, and what stands there in piles of so many. */
   lies: [x: number, y: number][];
-  /** How far the thing is that they work on, from 0 to 1. */
+  piles: (readonly [x: number, y: number, many: number])[];
+  looks: "canvas" | "powder";
+  /** How far the thing is that they work on, from 0 to 1, and what the button says after "Hold to". */
   part: number;
+  work: string | null;
   can: Does;
   /** The name of the car that it would go into. */
   into: string | null;
@@ -139,9 +181,9 @@ export class Jobs {
   quota: number | null = null;
   /** Dollars of a first day for so many players: see `quotaOf`. */
   firstDay: (crew: number) => number = (crew) => 5000 * (1 + 0.25 * (crew - 1));
-  /** How many were done today, and when the next one can begin. */
-  done = 0;
-  private rests = Number.NEGATIVE_INFINITY;
+  /** Which were done today, and which one comes back at what time for who roams free. */
+  done: JobId[] = [];
+  private back: { id: JobId; at: number } | null = null;
   private run: Running | null = null;
   private crew: Guest[] = [];
   private state: JobNow | null = null;
@@ -160,15 +202,17 @@ export class Jobs {
   get members(): readonly Guest[] {
     return this.crew;
   }
-  /** Why it cannot begin now, or null. */
-  get shut(): JobBoard["shut"] {
-    if (this.quota !== null) return this.done >= A_DAY ? "today" : null;
-    return this.town.now < this.rests ? "rests" : null;
+  get rests(): JobId | null {
+    return this.back && this.town.now < this.back.at ? this.back.id : null;
+  }
+  /** Why this one cannot begin now, or null. */
+  shut(id: JobId): ReturnType<typeof shutOf> {
+    return shutOf(id, this, this.quota !== null);
   }
   /** What there is in it for the crew as it is now, and for two as long as nobody else is in it. */
   private deal(id: JobId, crew = Math.max(2, this.crew.length)) {
     const base = this.quota ?? this.firstDay(crew);
-    return dealOf(id, base, this.quota !== null && this.done > 0, crew);
+    return dealOf(id, base, this.quota !== null && this.done.length > 0, crew);
   }
 
   /** Somebody wants to do this one, or to join. It begins once everybody is in. False: not now. */
@@ -186,7 +230,7 @@ export class Jobs {
       this.fresh = true;
       return true;
     }
-    if (this.shut !== null) return false;
+    if (this.shut(id) !== null) return false;
     this.crew = [who];
     this.state = {
       ...{ id, crew: [own], phase: "asks", until: town.now + ASKS, step: "find" },
@@ -208,9 +252,13 @@ export class Jobs {
     if (!state) return;
     // Somebody can have left while they waited.
     const deal = this.deal(state.id, crew.length);
-    Object.assign(state, deal, { phase: "on", until: town.now + LASTS });
-    this.run = new CashVan(town, this, deal.total);
-    this.done++;
+    this.run =
+      state.id === "slow-money"
+        ? new CashVan(town, this, deal.total)
+        : new SnowDay(town, this, deal.total, deal.enough);
+    const { step } = this.run;
+    Object.assign(state, deal, { phase: "on", until: town.now + LASTS, step });
+    this.done.push(state.id);
     this.fresh = true;
   }
   /** Somebody does not want to any more, or is gone. The others go on. */
@@ -239,12 +287,15 @@ export class Jobs {
     const { state, run, town } = this;
     run?.end();
     this.run = null;
+    this.fresh = true;
     if (!state) return;
     // Nobody came along: then nothing happened.
-    if (state.phase === "asks") this.state = null;
-    else Object.assign(state, { phase: "over", until: town.now + ENDS });
-    this.rests = state.phase === "over" ? town.now + REST : Number.NEGATIVE_INFINITY;
-    this.fresh = true;
+    if (state.phase === "asks") {
+      this.state = null;
+      return;
+    }
+    Object.assign(state, { phase: "over", until: town.now + ENDS });
+    this.back = { id: state.id, at: town.now + REST };
   }
 
   step() {
