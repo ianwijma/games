@@ -63,6 +63,11 @@ export class RoomPage {
   private drawn = Number.NaN;
   /** Which day it was when this page last looked. Null: it is new here, or there are no days. */
   private day: number | null = null;
+  /** With Random: which city this is, for the owner's device. */
+  private nr = 1;
+  /** The last list of what is gone, and the one of the city before this. */
+  private known: Gone["list"] | null = null;
+  private past: Gone["list"] | null = null;
   /** Which player this is. */
   me: string | null = null;
   /** Hears who brought how much to the bank. */
@@ -73,8 +78,11 @@ export class RoomPage {
     this.view.trafficOf = (city, rides) => new MirrorFlow(city, rides.street());
   }
 
-  /** The settings of the map everybody plays on. */
+  /** The settings of the map everybody plays on. After a night with Random that is another one: they leave the old one. */
   use(map: string): Settings {
+    [this.world, this.mirror, this.day] = [null, null, null];
+    this.mates.clear();
+    this.past = this.known;
     this.settings = { ...defaults(), ...fromQuery(map).settings };
     this.view.look = { ...this.settings, "day-length": 0 };
     this.flashes = this.view.flashes;
@@ -116,25 +124,29 @@ export class RoomPage {
     const head = f.game?.game;
     if (!mirror || !head || head.code === "") return;
     if (f.restored) this.forget();
+    this.nr = head.dice?.nr ?? 1;
     mirror.epoch = f.game?.worldEpoch ?? 0;
     mirror.friendlyFire = head.friendly;
     mirror.tellers = head.run?.phase === "day";
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
+    // What was still on its way when they left the last city is not about this one.
+    const old = (tick: number) => tick < head.since;
     const { latest } = f;
-    if (latest && latest.tick !== this.lastTick) {
+    if (latest && latest.tick !== this.lastTick && !old(latest.tick)) {
       this.lastTick = latest.tick;
       tempo.heard(at(latest.tick), latest.at / 1000);
       this.follow(at(latest.tick), readSeats(latest.snapshot.p), f.game?.seats ?? [], head);
     }
-    for (const { event } of f.events) {
+    for (const { event, tick } of f.events) {
+      if (old(tick)) continue;
       if (event.k === "banked") this.onBanked?.(event.by, event.much);
       else mirror.happened(event, this.me);
     }
     this.wakes(head, f.game?.seats ?? []);
     for (const n of f.near) {
-      if (typeof n.d !== "string") continue;
+      if (typeof n.d !== "string" || old(n.tick)) continue;
       try {
         const near = readNear(n.d);
         if (!this.world)
@@ -164,7 +176,8 @@ export class RoomPage {
   }
   /** Small things that went while this player was not here. */
   missed(gone: Gone) {
-    this.mirror?.missed(gone);
+    this.known = gone.list;
+    if (gone.list !== this.past) this.mirror?.missed(gone);
   }
 
   /** The player is in the city, where the owner's device has them. */
@@ -287,7 +300,8 @@ export class RoomPage {
     // A bit more than the screen: in a fast car the camera looks ahead.
     const high = camera.height * 0.62;
     // From far above they can see more than the town will ever keep alive round them.
-    return this.mirror.controls([Math.min(1000, high * wide), Math.min(1000, high)]);
+    const own = this.mirror.controls([Math.min(1000, high * wide), Math.min(1000, high)]);
+    return this.nr > 1 ? { ...own, city: this.nr } : own;
   }
 
   /** The screen goes away: gives the graphics memory back. */

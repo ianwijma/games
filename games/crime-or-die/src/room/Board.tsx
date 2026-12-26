@@ -14,7 +14,7 @@ import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
 import { roomApps } from "./apps";
 import type { Config } from "./config";
-import type { Action, Gone, Head } from "./game";
+import { type Action, type Gone, type Head, tomorrow } from "./game";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { useUnread } from "./news";
 import { Night } from "./night";
@@ -129,6 +129,8 @@ export function Board(props: Props) {
       if (whole) w.terminate();
     };
     setBusy({ text: "Building the city", part: 0 });
+    // Nobody walks around in it yet. That counts again when it is the next city, after a night with Random.
+    setInside(false);
     if (!isOld(map)) w.postMessage({ make: settings } satisfies Job);
     else {
       const file = async () => {
@@ -229,9 +231,12 @@ export function Board(props: Props) {
   const begin = useCallback(() => page?.world ?? null, [page]);
   const [flashes, setFlashes] = useState<boolean | null>(null);
   const news = useUnread(props.chat, me, props.serverNow);
+  // The days and the quota, when this game has them.
+  const run = head?.run ?? null;
+  const asleep = run?.phase === "night" || run?.phase === "over";
   // The chat is an app on the phone, and the phone says when there is news. So no button of its own, except as long
-  // as the city is not there yet.
-  useHideChat(inside && !busy);
+  // as the city is not there yet. At the end of a day it lies open beside the report.
+  useHideChat((inside && !busy) || asleep);
   const own = {
     flashes: flashes ?? page?.flashes ?? true,
     setFlashes: (on: boolean) => {
@@ -244,8 +249,6 @@ export function Board(props: Props) {
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
   const seats = round.game?.seats ?? [];
 
-  // The days and the quota, when this game has them.
-  const run = head?.run ?? null;
   const late = useRef(run);
   late.current = run;
   const day = useCallback(
@@ -259,7 +262,8 @@ export function Board(props: Props) {
   const notice = useNotices(inside && !busy ? page : null, run, nameOf, () =>
     here.filter(({ id }) => id !== me && !page?.mate(id)).map(({ name }) => name),
   );
-  const asleep = run?.phase === "night" || run?.phase === "over";
+  // The city of tomorrow, while it is made here or still has to come from the owner's device.
+  const making = head && tomorrow(head) ? 0 : (busy?.part ?? null);
   // Refused only when it is not the time any more. Then the screen follows in a moment.
   const act = (a: Action) => void handle.act(a).catch(() => {});
 
@@ -298,9 +302,11 @@ export function Board(props: Props) {
           </p>
         )}
       </div>
-      {page && inside && !busy && asleep && run && (
+      {page && asleep && run && (
         <Night
           run={run}
+          random={head?.dice != null}
+          making={making}
           page={page}
           me={me}
           here={here}
@@ -315,7 +321,7 @@ export function Board(props: Props) {
           again={() => void props.backToLobby().catch(() => {})}
         />
       )}
-      {(busy || !inside) && !problem && (
+      {(busy || !inside) && !problem && !asleep && (
         <div className="cod-room-wait" role="status">
           <strong>{busy?.text || "Going into the city"}</strong>
           <progress max={1} value={busy ? busy.part : undefined} />

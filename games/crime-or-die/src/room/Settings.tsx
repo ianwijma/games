@@ -33,6 +33,11 @@ const ABOUT: Record<Mode, string> = {
   roam: "No clock and nothing you have to do. Make a mess of the town.",
   quota: "Bring enough cash to the bank together, every day, or it is over.",
 };
+/** What Random does. */
+const OFTEN: Record<Mode, string> = {
+  roam: "Another city every time you start",
+  quota: "Another city every day",
+};
 /** Short, because on a phone two menus lie side by side. */
 const LEVELS: Record<Difficulty, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 const GROWS: Record<Growth, string> = { step: "of the first day", stack: "of the day before" };
@@ -53,12 +58,13 @@ export interface LobbyPart {
 
 /** What a saved world was made with. Nothing of it can change. */
 function Made({ config }: { config: Config }) {
-  const { mode, minutes, difficulty, growth, map, seed, goesOn } = config;
+  const { mode, minutes, difficulty, growth, map, seed, random, goesOn } = config;
   const facts: [string, string][] = [
     ["Mode", goesOn || MODE_NAMES[mode]],
     ["City", map],
     ["Seed", seed],
   ];
+  if (random) facts.push(["Random", OFTEN[mode]]);
   if (mode === "quota") {
     facts.push(
       ["A day lasts", `${minutes} minutes`],
@@ -145,6 +151,13 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
       <span id={`${id}-hint`} className="muted">
         The same seed gives the same city again.
       </span>
+      <Toggle
+        name="Random"
+        about={`${OFTEN[config.mode]}. This one is the first.`}
+        on={config.random}
+        disabled={disabled}
+        set={(random) => change({ random })}
+      />
       <div className="cod-lobby-modes" role="radiogroup" aria-label="Mode">
         {MODES.map((mode) => (
           <label key={mode}>
@@ -236,8 +249,20 @@ export function Settings({ config, onChange, disabled, seats, saved }: LobbyPart
   );
 }
 
-/** What can be another every time you play in the same world. */
-export function RoomSettings({ config, onChange, disabled }: LobbyPart) {
+/** A switch as the shell has them, with what it does below its name. */
+function Toggle({
+  name,
+  about,
+  on,
+  disabled,
+  set,
+}: {
+  name: string;
+  about: string;
+  on: boolean;
+  disabled: boolean;
+  set(on: boolean): void;
+}) {
   const id = useId();
   return (
     <label className="switch" htmlFor={id}>
@@ -245,21 +270,34 @@ export function RoomSettings({ config, onChange, disabled }: LobbyPart) {
         id={id}
         type="checkbox"
         role="switch"
-        checked={config.friendly}
-        aria-checked={config.friendly}
+        checked={on}
+        aria-checked={on}
         aria-describedby={`${id}-hint`}
         disabled={disabled}
-        onChange={(e) => onChange({ ...config, friendly: e.target.checked })}
+        onChange={(e) => set(e.target.checked)}
       />
       <span className="switch-track" aria-hidden="true">
         <span className="switch-knob" />
       </span>
       <span className="switch-text">
-        <span className="switch-name">Friendly fire</span>
+        <span className="switch-name">{name}</span>
         <span id={`${id}-hint`} className="muted">
-          Players can hurt each other. You can still change it in the city.
+          {about}
         </span>
       </span>
     </label>
+  );
+}
+
+/** What can be another every time you play in the same world. */
+export function RoomSettings({ config, onChange, disabled }: LobbyPart) {
+  return (
+    <Toggle
+      name="Friendly fire"
+      about="Players can hurt each other. You can still change it in the city."
+      on={config.friendly}
+      disabled={disabled}
+      set={(friendly) => onChange({ ...config, friendly })}
+    />
   );
 }
