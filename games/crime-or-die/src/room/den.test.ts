@@ -1,6 +1,7 @@
 /** Two friends in a safehouse: they see each other there, who takes their cash, and where they are after a reload (row 397). */
 import { beforeEach, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
+import { noOwn, noShared } from "../play/upgrades";
 import { denDoor, densOf } from "../shops/den";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
@@ -67,6 +68,26 @@ test("by day the pig takes their cash, and what is bought there the team pays", 
   expect(room.live.bought).toEqual([3500]);
   // Their own cash is not touched by that.
   expect(visitor(a).money).toBe(700);
+});
+
+test("an upgrade is theirs once the owner's device said so, and then it works on their own page", () => {
+  a.me.comeHome(DEN, 0);
+  room.run(0.5);
+  a.mirror.wallet = 5000;
+  a.mirror.shared = noShared();
+  goes(a, 32.8, 11.6);
+  room.run(0.3);
+  expect(a.me.offer()?.goods).toHaveLength(6);
+  expect(a.me.buy(0)).toBe(true);
+  expect(a.me.ups.body).toBe(0);
+  room.run(0.5);
+  expect(room.live.wishes).toEqual([{ by: a.id, id: "body", step: 1 }]);
+  visitor(a).ups = { ...noOwn(), body: 1 };
+  room.run(0.5);
+  expect(a.me.ups).toEqual({ ...noOwn(), body: 1 });
+  a.me.vitals.hurt(50);
+  expect(a.me.vitals.health).toBe(60);
+  expect(b.me.ups).toEqual(noOwn());
 });
 
 test("after a reload they stand before its door, and not below the house next door", () => {

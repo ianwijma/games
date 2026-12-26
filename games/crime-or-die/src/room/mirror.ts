@@ -29,6 +29,7 @@ import {
   standing,
   Town,
 } from "../play/town";
+import { UPS, type UpId } from "../play/upgrades";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { homeOf } from "../shops/pieces";
@@ -426,7 +427,10 @@ export class Mirror extends Town {
       this.arrives = false;
       [this.helped, this.jails] = [near.helped, near.jails];
     }
-    if (me) Object.assign(me.law, near.law);
+    if (me) {
+      Object.assign(me.law, near.law);
+      me.ups = near.ups;
+    }
     this.strips.splice(0, this.strips.length, ...near.strips);
     this.closed.splice(0, this.closed.length, ...near.closed);
     this.told = near.air;
@@ -1365,6 +1369,10 @@ export class Mirror extends Town {
   }
   override spends(price: number) {
     this.send(["spend", Math.min(1e7, Math.round(price))]);
+  }
+  override betters(id: UpId, step: number): boolean {
+    this.send(["better", UPS.indexOf(id), step]);
+    return true;
   }
   override lose(much: number) {
     this.paid = this.send(["lose", Math.min(1e7, Math.round(much))]);

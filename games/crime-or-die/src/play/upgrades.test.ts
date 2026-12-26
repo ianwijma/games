@@ -1,0 +1,82 @@
+/** What gets better for good: how much, what it costs, and that a save with nonsense in it does not open. */
+import { describe, expect, test } from "vitest";
+import { Health } from "./health";
+import {
+  aidOf,
+  holdsOf,
+  noOwn,
+  noShared,
+  OWN,
+  packOwn,
+  priceOf,
+  raised,
+  readSteps,
+  SHARED,
+  STEPS,
+  UPS,
+  unpackOwn,
+  upgradesFor,
+} from "./upgrades";
+
+describe("upgrades", () => {
+  test("have three steps, and every next one costs more", () => {
+    for (const id of UPS) {
+      const prices = [0, 1, 2].map((step) => priceOf(id, step) ?? 0);
+      expect(prices, id).toEqual([...prices].sort((a, b) => a - b));
+      expect(new Set(prices).size, id).toBe(STEPS);
+      expect(priceOf(id, STEPS), id).toBeNull();
+    }
+  });
+
+  test("are for sale one step at a time, and those of the team only when there is one", () => {
+    const alone = upgradesFor(noOwn(), null);
+    expect(alone.map((g) => g.up?.id)).toEqual([...OWN]);
+    const all = upgradesFor({ body: 1, vest: 3, aid: 0 }, { ...noShared(), cars: 2 });
+    expect(all.map((g) => g.up?.id)).toEqual([...OWN, ...SHARED]);
+    expect(all[0]).toMatchObject({ price: 5000, up: { step: 2, says: "You can take 50% more" } });
+    expect(all[1]).toMatchObject({ theirs: true, up: { step: 3 } });
+    expect(all[2]?.up?.says).toBe("Helps a friend up in 2 seconds");
+    expect(all[3]?.up?.says).toBe("Team: +30% for cars you sell");
+  });
+
+  test("make somebody take more, and their vest too", () => {
+    /** What they have left of their health and their vest after so much. */
+    const has = (much: number, body: number, vest: number, armour = 0) => {
+      const h = new Health();
+      Object.assign(h, { tough: holdsOf(body), thick: holdsOf(vest), armour });
+      h.hurt(much);
+      return [Math.round(h.health), Math.round(h.armour)];
+    };
+    expect(has(60, 0, 0)).toEqual([40, 0]);
+    expect(has(60, 1, 0)).toEqual([52, 0]);
+    expect(has(60, 3, 0)).toEqual([70, 0]);
+    // The vest goes first, and what it cannot catch any more is for them.
+    expect(has(60, 0, 0, 100)).toEqual([100, 40]);
+    expect(has(60, 0, 3, 100)).toEqual([100, 70]);
+    expect(has(250, 0, 3, 100)).toEqual([50, 0]);
+    expect(has(250, 3, 3, 100)).toEqual([75, 0]);
+    // A better vest does nothing for who has none.
+    expect(has(60, 0, 3)).toEqual([40, 0]);
+  });
+
+  test("help faster and pay more, and nothing changes for who bought nothing", () => {
+    expect([0, 1, 2, 3].map(aidOf)).toEqual([3, 2, 1.3, 0.7]);
+    expect([0, 1, 2, 3].map((n) => raised(1000, n))).toEqual([1000, 1100, 1200, 1300]);
+  });
+
+  test("fit in one byte", () => {
+    for (const own of [noOwn(), { body: 3, vest: 0, aid: 2 }, { body: 3, vest: 3, aid: 3 }]) {
+      expect(packOwn(own)).toBeLessThan(256);
+      expect(unpackOwn(packOwn(own))).toEqual(own);
+    }
+  });
+
+  test("are nothing in an older save, and a save with nonsense does not open", () => {
+    expect(readSteps(undefined, noOwn())).toEqual(noOwn());
+    // One that knows less than this version.
+    expect(readSteps({ body: 2 }, noOwn())).toEqual({ body: 2, vest: 0, aid: 0 });
+    for (const bad of [{ body: 4 }, { vest: -1 }, { aid: 0.5 }, { body: "1" }, null, 3]) {
+      expect(() => readSteps(bad, noOwn()), JSON.stringify(bad)).toThrow();
+    }
+  });
+});

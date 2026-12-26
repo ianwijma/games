@@ -106,6 +106,7 @@ import { glide } from "./solid";
 import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
+import { raised, type SharedSteps, type UpId } from "./upgrades";
 import { isShip, SHIP } from "./vessel";
 
 export interface Loose extends Car {
@@ -582,6 +583,24 @@ export class Town {
   wallet: number | null = null;
   /** Somebody buys something with that. */
   spends(_price: number) {}
+  private steps: SharedSteps | null = null;
+  /** How far what the team earns got better: see `upgrades.ts`. Null: there is no team. */
+  get shared(): SharedSteps | null {
+    return this.steps;
+  }
+  set shared(steps: SharedSteps | null) {
+    this.steps = steps;
+    this.dealers.better = steps?.cars ?? 0;
+    this.jobs.better = steps?.jobs ?? 0;
+  }
+  /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
+  betters(_id: UpId, _step: number): boolean {
+    return false;
+  }
+  /** Money for what somebody broke, or for who they hurt. */
+  harms(by: Guest | null, much: number, x: number, y: number) {
+    this.earn(by, raised(much, this.steps?.damage ?? 0), x, y);
+  }
 
   // --- A job for the whole group: see `jobs.ts` ---
 
@@ -1525,7 +1544,7 @@ export class Town {
       this.splash(w.x, w.y, vx, vy, w.low);
       this.wrongs(by, w);
     }
-    if (counts) this.earn(by, 25, w.x, w.y);
+    if (counts) this.harms(by, 25, w.x, w.y);
     return counts;
   }
   /** Somebody hurt this one, and the police may see that or hear of it. */
@@ -1734,7 +1753,7 @@ export class Town {
     [own.bruises, own.floored] = [0, now];
     if (now - own.paid > PAYS_AGAIN) {
       own.paid = now;
-      this.earn(by, 25, by.hero.x, by.hero.y);
+      this.harms(by, 25, by.hero.x, by.hero.y);
     }
     return { down: true, again };
   }
@@ -2111,7 +2130,7 @@ export class Town {
     for (const [who, { much, x, y, since }] of this.broke) {
       if (this.now - since < 0.6) continue;
       this.broke.delete(who);
-      if (this.guests.includes(who)) this.earn(who, much, x, y);
+      if (this.guests.includes(who)) this.harms(who, much, x, y);
     }
   }
   /**
@@ -2213,7 +2232,7 @@ export class Town {
     const before = b.damage;
     b.damage = Math.min(100, b.damage + harm(hard, b.mass, a.mass) * tough);
     if (driver && b.damage - before > 4) {
-      this.earn(driver, Math.round((b.damage - before) * 3), b.x, b.y);
+      this.harms(driver, (b.damage - before) * 3, b.x, b.y);
     }
     if (driver) this.drivers.upset(b, driver, hard, false);
   }
@@ -2539,7 +2558,7 @@ export class Town {
     this.wrecks(x, y, h, 0, Math.min(WRECKS, pushes * 0.5), by);
     this.flow.people.alarm(x, y, pushes * 2.4);
     this.police.crime(by, "blast", x, y);
-    if (pays > 0) this.earn(by, pays, x, y);
+    if (pays > 0) this.harms(by, pays, x, y);
   }
 }
 

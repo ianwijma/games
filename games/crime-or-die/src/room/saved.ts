@@ -5,6 +5,7 @@
  */
 import type { Rgb } from "../drive/vehicles";
 import { type Gear, START } from "../play/arms";
+import { noOwn, type OwnSteps, readSteps } from "../play/upgrades";
 import { isBag, list, num, text } from "./checks";
 import { noTally, readTally, type Tally } from "./run";
 import { isGear } from "./wire";
@@ -26,6 +27,8 @@ export interface Kept {
   gear: Gear;
   /** What they did today, for the report at the end of the day. */
   tally: Tally;
+  /** What they had made better about themselves in a safehouse (row 401). */
+  ups: OwnSteps;
 }
 /** A bag with the money of somebody. All the rest that lies on the street is there again by itself. */
 export interface SavedCash {
@@ -161,7 +164,9 @@ export function readWorld(raw: unknown): SavedWorld {
     if (!isGear(gear)) throw new Error("bad gear");
     // Nor about days.
     const tally = k.tally === undefined ? noTally() : readTally(k.tally);
-    const own = { car, along, health, armour, gear, tally };
+    // Nor about upgrades: then nothing was bought.
+    const ups = readSteps(k.ups, noOwn());
+    const own = { car, along, health, armour, gear, tally, ups };
     kept[text(id, 80)] = { ...spot(k), money: num(k.money), ...own };
   }
   const cash = (v: unknown): SavedCash => {

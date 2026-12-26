@@ -93,11 +93,12 @@ export const THEMES: Readonly<Record<DenStyle, Theme>> = {
       [176, 80, 64],
     ],
     things: [
-      ["rack", 34, 13.6, 0],
-      ["rack", 34, 10.9, 0],
-      ["pallet", 29.6, 13.4, 0],
-      ["crates", 29.4, 11.4, 0],
-      ["barrel", 28.2, 13.2, 0],
+      ["rack", 31.6, 15.3, 0],
+      ["pallet", 35.8, 15.3, 0],
+      ["pallet", 36.7, 8.6, 0],
+      ["pallet", 36.7, 6.8, 0],
+      ["crates", 35.2, 8.8, 0],
+      ["barrel", 36.9, 5.2, 0],
     ],
   },
   platform: {
@@ -115,13 +116,14 @@ export const THEMES: Readonly<Record<DenStyle, Theme>> = {
       [230, 190, 90],
     ],
     things: [
-      ["cuffbench", 32, 14, 0],
-      ["cuffbench", 35, 14, 0],
-      ["pillar", 29.4, 11.6, 0],
-      ["pillar", 35.6, 11.6, 0],
-      ["drinks", 37, 13.4, 3],
-      ["suitcases", 33.4, 12.6, 0],
-      ["plant", 29.4, 14, 0],
+      ["pillar", 29.2, 15.4, 0],
+      ["lockers", 31.4, 15.6, 0],
+      ["lockers", 33.8, 15.6, 0],
+      ["pillar", 36, 15.4, 0],
+      ["drinks", 37.1, 8.4, 3],
+      ["suitcases", 35.8, 9, 0],
+      ["cuffbench", 37.3, 6.2, 1],
+      ["plant", 37, 4.6, 0],
     ],
   },
   laundry: {
@@ -139,14 +141,15 @@ export const THEMES: Readonly<Record<DenStyle, Theme>> = {
       [200, 120, 120],
     ],
     things: [
-      ["washer", 30.4, 14.2, 0],
-      ["washer", 31.6, 14.2, 0],
-      ["washer", 32.8, 14.2, 0],
-      ["dryer", 34, 14.2, 0],
-      ["dryer", 35.2, 14.2, 0],
-      ["rollcage", 36.9, 12.4, 3],
-      ["rollcage", 36.9, 10.8, 3],
-      ["sacks", 30.8, 11.6, 0],
+      ["washer", 29.2, 15.4, 0],
+      ["washer", 30.4, 15.4, 0],
+      ["washer", 31.6, 15.4, 0],
+      ["washer", 32.8, 15.4, 0],
+      ["dryer", 34, 15.4, 0],
+      ["dryer", 35.2, 15.4, 0],
+      ["rollcage", 37, 8.8, 3],
+      ["rollcage", 37, 7.4, 3],
+      ["sacks", 36.7, 5.4, 0],
     ],
   },
   boathouse: {
@@ -164,12 +167,12 @@ export const THEMES: Readonly<Record<DenStyle, Theme>> = {
       [90, 140, 110],
     ],
     things: [
-      ["kayak", 36.6, 12.2, 0],
-      ["kayak", 35, 12.2, 0],
-      ["barrel", 29.4, 14, 0],
-      ["barrel", 30.6, 14.1, 0],
-      ["crates", 32.2, 14, 0],
-      ["icebox", 31, 11.2, 0],
+      ["kayak", 30.6, 15.4, 1],
+      ["kayak", 35, 15.4, 1],
+      ["barrel", 36.9, 8.8, 0],
+      ["barrel", 35.7, 9, 0],
+      ["crates", 36.9, 7.4, 0],
+      ["icebox", 36.7, 5.2, 0],
     ],
   },
 };
@@ -310,7 +313,19 @@ interface Counter {
   /** The counter, and how far behind it somebody stands. */
   at: Rect;
 }
+/** What is for sale there depends on who asks: see `play/upgrades.ts`. */
+export const UPGRADES_TILL = "den-upgrades";
 const COUNTERS: readonly Counter[] = [
+  {
+    id: "upgrades",
+    title: { name: "Better You", sign: "UPGRADES", slogan: "Once bought, it stays." },
+    colours: [
+      [56, 48, 104],
+      [150, 255, 214],
+    ],
+    goods: [],
+    at: { a0: 28.4, a1: 37.2, b0: 12.2, b1: 13.2 },
+  },
   {
     id: "guns",
     title: { name: "Overkill", sign: "OVERKILL", slogan: "Small guns are for small problems." },

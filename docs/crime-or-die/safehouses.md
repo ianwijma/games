@@ -9,8 +9,8 @@ owner chose all four looks from [one drawing](mockups/safehouses.webp). When the
 | #   | Part                                                                                               | State |
 | --- | -------------------------------------------------------------------------------------------------- | ----- |
 | 1   | Going in, the shops, the money of the team, your cash, the night, and the walk to the next day     | Built |
-| 2   | Upgrades for everybody and for the team, kept in the saved game (row 401)                          | Next  |
-| 3   | The garage: sell a car or a truck there, buy one that waits every morning, and repairs (row 400)   | Later |
+| 2   | Upgrades for everybody and for the team, kept in the saved game (row 401)                          | Built |
+| 3   | The garage: sell a car or a truck there, buy one that waits every morning, and repairs (row 400)   | Next  |
 | 4   | Group jobs begin at the board there, or with people in the city. The app only shows them (row 402) | Later |
 
 ## Four looks, one floor
@@ -34,6 +34,7 @@ way in every one. The look follows from the part of town, and no two in a city a
 | --------------- | --------------------------------------------------------------------------------------------- |
 | Overkill        | Sells only the big guns, and tops up all your bullets (row 399)                               |
 | Doctor          | Bandages, a doctor's kit and a vest                                                           |
+| Upgrades        | Makes you or the whole team better for good, in three steps. See [below](#upgrades)           |
 | The pig         | Takes all your cash with one button, like a teller. Also with the police behind you (row 398) |
 | Mission control | "See how the day went": the report of the last day. All day long, until the next one is over  |
 | NEXT DAY        | At night: when everybody stands on it, the next day begins (row 397)                          |
@@ -52,6 +53,29 @@ way in every one. The look follows from the part of town, and no two in a city a
   is. In Free roam you pay with your own cash (proposed, question 155).
 - **Nobody fights in there** (proposed, question 156), and nothing breaks.
 - **The police wait outside** (proposed, question 157). You keep your heat.
+
+## Upgrades
+
+Three steps each, and every step costs more (row 71). Once bought it stays, also after a night, in another city with Random,
+and in the saved game (row 401). The numbers are proposed: questions 160 and 161.
+
+| Upgrade         | For      | Step 1     | Step 2      | Step 3      | Prices                |
+| --------------- | -------- | ---------- | ----------- | ----------- | --------------------- |
+| Tough skin      | You      | 25% more   | 50% more    | 100% more   | $1,000 $5,000 $20,000 |
+| Better vests    | You      | 25% longer | 50% longer  | 100% longer | $1,000 $5,000 $20,000 |
+| First aid       | You      | 2 seconds  | 1.3 seconds | 0.7 seconds | $1,000 $5,000 $20,000 |
+| Car dealer      | The team | +10%       | +20%        | +30%        | $1,500 $4,000 $10,000 |
+| Good contacts   | The team | +10%       | +20%        | +30%        | $1,500 $4,000 $10,000 |
+| Demolition firm | The team | +10%       | +20%        | +30%        | $1,500 $4,000 $10,000 |
+
+- **Tough skin** is how much you can take before you are down. **Better vests** is how much a vest catches. **First aid** is
+  how long it takes to help a friend up. Without it that is 3 seconds.
+- **Car dealer** counts for every car, van and machine you sell. **Good contacts** for group jobs, and the card in Odd Jobs
+  shows it. **Demolition firm** for all damage, also to people.
+- **Only in Quota** there is something for the team (proposed, question 162). In Free roam you buy the first three for yourself.
+- **Two of you tap at the same moment:** you get one step, and you pay once.
+- **Not in it yet:** nitro and tyres (row 135) belong to a bought car, so they come with the garage. A bigger bag for your
+  cash (row 131) comes when people on the street can see how much you carry.
 
 ## At night
 
@@ -75,5 +99,7 @@ way in every one. The look follows from the part of town, and no two in a city a
 | The floor             | One room like the ground floor of a mall (`Mall.den`), with a door that is the only way in     |
 | What it looks like    | The things of all shops (`draw/room.ts`), and what only a safehouse has (`draw/den.ts`)        |
 | The money of the team | The owner's device. A page asks with "spend", and what is not there is not spent               |
+| An upgrade            | The owner's device: `better` in `room/run.ts`. Until it said yes, nothing changes on a page    |
+| What one does         | `play/upgrades.ts`. Your own page counts what hurts you, and the owner's device what pays      |
 | Who stands on it      | The owner's device sees that from where everybody is. No button and no message                 |
 | A reload              | You stand before the door again, and at night in the room                                      |

@@ -1,8 +1,10 @@
 /** The rules of the days and the quota, without a city. */
 import { describe, expect, test } from "vitest";
+import { noOwn } from "../play/upgrades";
 import {
   bank,
   best,
+  better,
   canForce,
   clockFor,
   elected,
@@ -215,6 +217,30 @@ describe("a night", () => {
     expect(run.wallet).toBe(0);
   });
 
+  test("a step of an upgrade is there once, also when two of them tap at the same time", () => {
+    const { run } = night();
+    const has = { money: 700, ups: noOwn() };
+    expect(better(run, has, "cars", 1)).toBe(true);
+    expect(better(run, has, "cars", 1)).toBe(false);
+    expect(run).toMatchObject({ wallet: 7500, ups: { cars: 1, jobs: 0, damage: 0 } });
+    expect(better(run, has, "body", 2)).toBe(false);
+    expect(better(run, has, "body", 1)).toBe(true);
+    expect(better(run, has, "body", 2)).toBe(true);
+    expect(has).toEqual({ money: 700, ups: { body: 2, vest: 0, aid: 0 } });
+    expect(run.wallet).toBe(1500);
+    // The next one costs more than there is.
+    expect(better(run, has, "cars", 2)).toBe(false);
+    expect(run).toMatchObject({ wallet: 1500, total: 9000, ups: { cars: 1 } });
+  });
+
+  test("without a team they pay for themselves, and there is nothing to earn together", () => {
+    const has = { money: 1200, ups: noOwn() };
+    expect(better(null, has, "cars", 1)).toBe(false);
+    expect(better(null, has, "aid", 1)).toBe(true);
+    expect(better(null, has, "aid", 2)).toBe(false);
+    expect(has).toEqual({ money: 200, ups: { body: 0, vest: 0, aid: 1 } });
+  });
+
   test("the owner can go on without who is not ready, but not in the first minute", () => {
     const { run, ann, bo, from } = night();
     expect(canForce(run, from + PATIENCE - 1)).toBe(false);
@@ -387,8 +413,18 @@ describe("a save", () => {
     expect(readRun(old)).toEqual(saved());
   });
 
+  test("of before there were upgrades has none", () => {
+    const old = saved();
+    delete old.ups;
+    expect(readRun(old)).toEqual(saved());
+    const rich = { ...saved(), ups: { cars: 3, jobs: 1, damage: 0 } };
+    expect(readRun(rich).ups).toEqual(rich.ups);
+  });
+
   test("is refused when anything in it is odd", () => {
     for (const odd of [
+      { ups: { cars: 4 } },
+      { ups: "all" },
       { day: 0 },
       { day: 1.5 },
       { phase: "noon" },

@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 160 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 163 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -31,7 +31,7 @@ here. Questions 144 to 150 and 153 became rows 403 to 409.
   islands, and anybody can take the wheel. In the job a hard bump costs a container, and rivals come in boats. Why: one steers,
   and the others have something to do as well.
 
-About [the safehouse](safehouses.md), part 1. Built like this so that it can be played, and easy to change.
+About [the safehouse](safehouses.md), parts 1 and 2. Built like this so that it can be played, and easy to change.
 
 - 155 GAME: Who pays in a safehouse in Free roam? **Proposed:** everybody for themselves, with the cash on them. Why: only Quota has
   a wallet of the team (row 25). There the team pays for everything in a safehouse, also by day.
@@ -43,6 +43,13 @@ About [the safehouse](safehouses.md), part 1. Built like this so that it can be 
   rocket launcher $3,500 and a minigun $6,500. Why: the same as at the weapon shops, so nobody has to go and compare.
 - 159 GAME: How long does it count down when everybody stands on NEXT DAY? **Proposed:** 3 seconds, and it stops when somebody steps
   off. Why: long enough to turn back for something you forgot.
+- 160 GAME: What do the upgrades do? **Proposed:** you can take 25, 50 and 100% more, a vest holds 25, 50 and 100% longer, and
+  helping a friend up takes 2, 1.3 and 0.7 seconds. For the team 10% more per step: for cars, for group jobs, and for all damage.
+  Why: rows 71 and 124 named these, and there are no hold-ups yet, so damage is in the place of tills.
+- 161 GAME: What do they cost? **Proposed:** for yourself $1,000, $5,000 and $20,000. For the team $1,500, $4,000 and $10,000. Why:
+  row 83 says $1,000 to $3,000 on day 1 and $20,000 or more later. The team ones are cheaper later, or they never pay for themselves.
+- 162 GAME: Are upgrades in Free roam too? **Proposed:** those for yourself, from your own cash. Not those for the team. Why: there is
+  no team that saves money together.
 
 ## Watch in the playtest
 
