@@ -2567,6 +2567,145 @@ section.cod-cuffed > p:first-child {
     opacity: 1;
   }
 }
+/* What you did in the life that just ended, on the black of the eyes above. */
+.cod-bill {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: "head" auto "paper" auto "foot" auto / min(310px, calc(100% - 40px));
+  align-content: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px 0;
+  color: #fff;
+  pointer-events: none;
+  animation: cod-bill 0.35s ease-out;
+}
+@keyframes cod-bill {
+  0% {
+    opacity: 0;
+  }
+}
+.cod-bill header {
+  grid-area: head;
+  display: grid;
+  gap: 4px;
+}
+.cod-bill header strong {
+  color: #ff7a6e;
+  font-size: 30px;
+  line-height: 1.1;
+}
+.cod-bill[data-police] header strong {
+  color: #8fb4ff;
+}
+.cod-bill header span {
+  color: #d9d1e4;
+  font-size: 16px;
+}
+/* A receipt: paper with a torn edge below. */
+.cod-receipt {
+  grid-area: paper;
+  padding: 16px 18px 22px;
+  color: #2a2118;
+  background: #f3ecd8;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 16px;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 6px
+    repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - 5.5px) no-repeat;
+}
+.cod-play .cod-receipt h2 {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.cod-play .cod-receipt p {
+  text-shadow: none;
+  margin: 2px 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed #a08f73;
+  font-size: 14px;
+  text-align: center;
+}
+.cod-receipt dl {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.cod-receipt dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cod-receipt [data-part] dt {
+  padding-left: 1.2em;
+}
+.cod-receipt dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cod-receipt [data-total] {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 2px dashed #a08f73;
+  font-size: 21px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.cod-play .cod-bill footer {
+  grid-area: foot;
+  display: grid;
+  justify-content: stretch;
+  justify-self: stretch;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  color: #d9d1e4;
+  font-size: 15px;
+}
+.cod-bill footer > i {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.16);
+}
+.cod-bill footer > i > i {
+  display: block;
+  height: 100%;
+  background: #ff7a6e;
+  transform-origin: left;
+  transition: scale 0.13s linear;
+}
+.cod-bill[data-police] footer > i > i {
+  background: #8fb4ff;
+}
+.cod-bill footer small {
+  color: #b9b0c8;
+  font-size: 14px;
+}
+/* A phone on its side: the paper stands beside the words. */
+@media (max-height: 460px) {
+  .cod-bill {
+    grid-template: "head paper" 1fr "foot paper" 1fr / 250px 290px;
+    gap: 14px 32px;
+  }
+  .cod-bill header {
+    align-self: end;
+  }
+  .cod-receipt {
+    align-self: center;
+    padding-top: 12px;
+    padding-bottom: 18px;
+  }
+}
 /* You lie there, and this says for how long. */
 .cod-down {
   z-index: 2;

@@ -32,6 +32,7 @@ import type { Company } from "./company";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import type { Friend } from "./health";
 import { APART } from "./height";
+import type { End } from "./lives";
 import { boxOfKerb } from "./nearby";
 import { FUSE, SPEED } from "./shells";
 import { endOf, type Muzzle, outOf, roundAhead, type Stop, trace, traceInside } from "./shots";
@@ -773,20 +774,21 @@ export class Fight {
     const { me } = this;
     if (me.aboard || carOf(me.hero) || me.vitals.condition !== "up") return;
     me.mess.ignite(me.hero, 3);
-    me.hurt(much);
+    me.hurt(much, "friend");
   }
-  /** Another player hits them. */
-  beaten(much: number, vx: number, vy: number) {
+  /** Another player hits them, or the police do. `how`: what it is called when it is the last bit. */
+  beaten(much: number, vx: number, vy: number, how: End = "friend") {
     const { me } = this;
     const { hero } = me;
     if (me.aboard || me.vitals.condition !== "up") return;
     if (carOf(hero)) {
       // Through the window: nobody falls over in there.
       me.shake = Math.max(me.shake, 0.2);
-      me.hurt(much);
+      me.hurt(much, how);
       return;
     }
     if (much >= FLOORS) {
+      me.throws(how);
       // Nobody flies through the wall of a shop.
       if (!me.inside) me.knock(vx, vy);
       hero.down = 0.7;
@@ -795,7 +797,7 @@ export class Fight {
     me.shake = Math.max(me.shake, 0.2);
     me.mess.flinch(hero);
     me.town.splash(hero.x, hero.y, vx * 0.4, vy * 0.4, hero.h);
-    me.hurt(much);
+    me.hurt(much, how);
   }
 }
 

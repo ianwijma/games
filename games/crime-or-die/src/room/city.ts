@@ -44,6 +44,7 @@ import { BESIDE, FULL } from "../play/health";
 import { tillOf } from "../play/holdups";
 import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
+import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Nearby } from "../play/nearby";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -200,6 +201,8 @@ export class Visitor implements Guest {
   /** What they did today, and when they had their last crash. */
   tally: Tally;
   crashed = Number.NEGATIVE_INFINITY;
+  /** What they did in all their lives, for the bill and the app. */
+  stats: Stats;
   /** What they know about the police, and how often they were brought to a station. */
   readonly law: Law = noLaw();
   jails = 0;
@@ -224,6 +227,7 @@ export class Visitor implements Guest {
     [this.money, this.health, this.armour] = [at.money, at.health, at.armour];
     [this.gear, this.ups] = [at.gear, at.ups];
     this.tally = { ...at.tally };
+    this.stats = { ...at.stats, now: { ...at.stats.now } };
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
     const free = { car: null, rides: null, flails: false };
     this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
@@ -289,8 +293,9 @@ export class Visitor implements Guest {
     this.fell = true;
     this.tally.arrests++;
   }
-  mugged(much: number, vx: number, vy: number) {
-    this.town.events.push({ k: "blow", to: this.id, by: "", much, vx: cm(vx), vy: cm(vy) });
+  mugged(much: number, vx: number, vy: number, how: End) {
+    const own = { by: "", much, vx: cm(vx), vy: cm(vy), how };
+    this.town.events.push({ k: "blow", to: this.id, ...own });
   }
   glimpse(_from: Muzzle, _arm: number) {}
   // Who stands in a shop only the pages know.
@@ -304,9 +309,13 @@ export class Visitor implements Guest {
   leapt = Number.NEGATIVE_INFINITY;
   gains(gain: Gain, x: number, y: number) {
     const { much, times, left, bored } = gain;
+    this.stats.now.damage += Math.round(much);
     if (times > 1) this.tally.combo = Math.max(this.tally.combo, Math.round(times * 100));
     const own = { much, times, left: cm(left), bored, x: cm(x), y: cm(y) };
     this.town.events.push({ k: "gain", to: this.id, ...own });
+  }
+  kills(who: string) {
+    kills(this.stats.now, who);
   }
   /** Two can walk over it at once, so the town says who has it. What it does is for their own device. */
   takes({ what }: Drop): boolean {
@@ -537,7 +546,8 @@ export class LiveCity {
     const old = this.guests.get(id);
     if (old) return old;
     const whole = { health: FULL, armour: 0, gear: START, tally: noTally(), ups: noOwn() };
-    const fresh = () => ({ ...this.beside(), money: this.pocket, car: 0, along: 0, ...whole });
+    const own = { ...whole, stats: noStats() };
+    const fresh = () => ({ ...this.beside(), money: this.pocket, car: 0, along: 0, ...own });
     const visitor = new Visitor(id, this.town, kept ?? fresh());
     visitor.asks = this.asks && !this.back.delete(id);
     this.guests.set(id, visitor);
@@ -682,7 +692,8 @@ export class LiveCity {
     // What they won and still turns is theirs, or a reload would take it away again.
     const money = v.money + this.town.casinos.owed(v);
     const own = { money, health: cm(health), armour: cm(armour), gear, tally: { ...tally }, ups };
-    return { x: cm(x), y: cm(y), ...own, car: car?.id ?? 0, along: rides?.id ?? 0 };
+    const stats = { ...v.stats, now: { ...v.stats.now, seconds: cm(v.stats.now.seconds) } };
+    return { x: cm(x), y: cm(y), ...own, stats, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
   // --- A save ---
@@ -744,6 +755,12 @@ export class LiveCity {
       const v = this.guests.get(id);
       if (!v) continue;
       v.silent = controls ? 0 : v.silent + TICK;
+      // On the way to the hospital the next life did not begin yet.
+      if (controls && !v.gone) {
+        const { now } = v.stats;
+        now.seconds += TICK;
+        now.heat = Math.max(now.heat, v.law.heat);
+      }
       if (controls) this.take(v, controls);
       // Their connection is gone for a moment. They stand still, and so does what they drive.
       else if (v.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
@@ -816,6 +833,10 @@ export class LiveCity {
     // Nor does anybody on the street hear what goes on in a shop, as long as that is shut.
     const heard = p.shop === 0 || this.town.stands.isOpenAt(p.shop, p.x, p.y, 3);
     if (loud && v.pose && v.pose.blows !== p.blows && heard) this.town.bang(p.x, p.y, v);
+    // Some guns shoot more often than their page tells how they are.
+    if (gun?.shot === "bullets" && v.pose?.arm === p.arm) {
+      v.stats.now.bullets += (p.blows - v.pose.blows) & 255;
+    }
     v.pose = p;
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
@@ -930,6 +951,16 @@ export class LiveCity {
         if (v.shop === 0) return;
         town.caught(v);
         v.tally.arrests++;
+        return;
+      case "end": {
+        const how = ENDS[r[1]] ?? "other";
+        v.stats = endOf(v.stats, how);
+        const [bill] = v.stats.past;
+        if (bill) town.events.push({ k: "bill", to: v.id, bill });
+        return;
+      }
+      case "stats":
+        town.events.push({ k: "stats", to: v.id, stats: structuredClone(v.stats) });
         return;
       case "paint": {
         const car = this.find(v, r[1]);
@@ -1222,7 +1253,7 @@ export class LiveCity {
         const o = this.guests.get(to);
         if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
         if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
-        town.events.push({ k: "blow", to, by: v.id, much, vx, vy });
+        town.events.push({ k: "blow", to, by: v.id, much, vx, vy, how: "friend" });
         town.flash("shout", o.hero.x, o.hero.y);
         return;
       }
@@ -1241,12 +1272,12 @@ export class LiveCity {
         return;
       }
       case "inside": {
-        const [, shop, n, much, vx, vy, hurts, burns] = r;
+        const [, shop, n, much, vx, vy, hurts, burns, who] = r;
         // Who is there only the pages know, but it has to be the shop they are in.
         if (!ARMS_INSIDE || shop === 0) return;
         // Or one that somebody drove into: whoever is outside, or in there in a car, reaches them too.
         if (shop !== v.shop && !town.stands.isOpenAt(shop, hero.x, hero.y, PANES)) return;
-        const { down, again } = town.tally(shop, n, much, v);
+        const { down, again } = town.tally(shop, n, much, v, { who, hurts });
         const shove = { vx, vy, hurts: hurts || again, burns };
         town.events.push({ k: "inside", by: v.id, shop, n, down, ...shove });
         return;

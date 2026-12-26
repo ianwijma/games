@@ -50,6 +50,7 @@ import {
   WORN,
   WORSE,
 } from "./law";
+import type { End } from "./lives";
 import { Patrol, type PatrolName, type Place, TICK } from "./patrol";
 import { boxAhead } from "./shots";
 import { carOf, type Guest, type Loose, type Town } from "./town";
@@ -252,17 +253,18 @@ export class Police {
   }
   /**
    * One of them shoots at somebody who plays, or at the car they sit in. `shaky`: which part of the usual chance they have.
-   * `own`: the car it comes out of. `floor`: the shop they are both in.
+   * `how`: whether it is the police or the FBI. `own`: the car it comes out of. `floor`: the shop they are both in.
    */
   fires(
     from: Spot & { h: number },
     who: Guest,
     shaky: number,
-    { own = null, floor = null }: { own?: Loose | null; floor?: Floor | null } = {},
+    how: End,
+    at: { own?: Loose | null; floor?: Floor | null } = {},
   ) {
     const { aims, guns } = this.force ?? { aims: 0, guns: 1 };
     const crowd = crowdOf(this.fileOf(who).guns.size, guns);
-    this.town.shootsAt(from, who, aims * shaky * crowd, own, floor);
+    this.town.shootsAt(from, who, aims * shaky * crowd, how, at);
   }
   /**
    * Whom this officer, or whoever sits in this car, shoots at: the closest one they see whom the police want that much. That
@@ -805,13 +807,16 @@ export class Police {
     this.units.push(unit);
     return unit;
   }
-  /** What comes next for somebody: one armoured van from heat 4 on, and at heat 5 a riot truck and one van more. */
+  /**
+   * What comes next for somebody. From heat 4 on that is the FBI: black cars, and one armoured van. At heat 5 a riot truck and
+   * one van more.
+   */
   private nextFor(file: File): PatrolName {
     const own = (name: PatrolName) =>
       this.units.filter((u) => u.file === file && !u.gone && u.name === name).length;
     if (file.heat >= ALL_OUT && own("patrol-riot") < 1) return "patrol-riot";
     if (file.heat >= AIR && own("patrol-van") < file.heat - AIR + 1) return "patrol-van";
-    return "patrol";
+    return file.heat >= AIR ? "patrol-fbi" : "patrol";
   }
   /** One from out of sight. Null: there is no way there now. */
   private dispatch({ x, y }: Spot, name: PatrolName = "patrol"): Patrol | null {

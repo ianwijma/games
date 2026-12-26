@@ -1,8 +1,9 @@
 /** How the player is doing: the bar, the red edge when something hurts, and what they see while they lie there. */
 import { useRef } from "react";
-import { BESIDE, type Condition, FULL, PATCH_TIME } from "../play/health";
+import { BESIDE, BLACK, type Condition, FULL, PATCH_TIME } from "../play/health";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
+import { Bill } from "./bill";
 
 export interface Vitals {
   health: number;
@@ -29,6 +30,8 @@ export interface Vitals {
   arrested: boolean;
   /** How often they woke up in a hospital or a cell. */
   woke: number;
+  /** What they did in the life that just ended. */
+  bill: World["bill"];
 }
 
 /** What the button says at a till, with a gun in their hands: what it does, and then what is in the bag already. */
@@ -44,7 +47,7 @@ function tillOf(world: World): Vitals["holds"] {
 }
 
 export function vitalsOf(world: World): Vitals {
-  const { vitals, hero, lost, tending, inBed, gown, arrested, woke, job } = world;
+  const { vitals, hero, lost, tending, inBed, gown, arrested, woke, job, bill } = world;
   const patient = world.patient();
   const { health, armour, condition, left, blows } = vitals;
   const helper =
@@ -71,6 +74,7 @@ export function vitalsOf(world: World): Vitals {
     gown,
     arrested,
     woke,
+    bill,
   };
 }
 
@@ -120,8 +124,8 @@ export function Hurt({ v }: { v: Vitals }) {
   );
 }
 
-/** Seconds before they wake up that their eyes close. */
-const CLOSES = 1;
+/** Seconds before they wake up that their eyes close. That takes half a second, and then the bill is there. */
+const CLOSES = BLACK + 0.5;
 /** It gets black while they are brought away, and light again where they wake up (feedback 189). */
 export function Eyes({ v }: { v: Vitals }) {
   if (v.condition === "gone") {
@@ -183,6 +187,10 @@ export function InBed({
 export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: () => void }) {
   if (v.condition === "up") return null;
   const gone = v.condition === "gone";
+  if (gone && v.bill && v.left <= BLACK) {
+    const lost = v.lost > 0 ? lostText(v) : "You had no cash on you";
+    return <Bill {...{ bill: v.bill, left: v.left, lost }} />;
+  }
   const title = v.arrested ? "Arrested" : gone ? "Off to the hospital" : "You are down";
   return (
     <section className={v.arrested ? "cod-down cod-cuffed" : "cod-down"} aria-label={title}>

@@ -65,7 +65,10 @@ export const GO_IN: Levels = [2, 3, 4, 5, 6];
 export const MOST_HEAT = 5;
 /** From here on they shoot, ram and close bridges, and no tram or station lets somebody in (rows 42, 57 and 98). */
 export const WAR = 3;
-/** From here on there is a helicopter, and armoured vans (row 327). At the last one riot trucks come, and it pays (row 329). */
+/**
+ * From here on there is a helicopter (row 327), and whoever comes is of the FBI (feedback 249). At the last one riot trucks come,
+ * and it pays (row 329).
+ */
 export const [AIR, ALL_OUT] = [4, 5];
 /** At heat 3 and at heat 4: so many of their cars, helicopters and officers more, and it is one more heat. */
 export const WORSE: Readonly<Record<number, number>> = { 3: 3, 4: 5 };
@@ -73,6 +76,7 @@ export const WORSE: Readonly<Record<number, number>> = { 3: 3, 4: 5 };
 export const [LASTS, PAYS] = [10, 150];
 /** What gets through the armour of what they drive, of a blow, a bullet or an explosion. A ship hardly feels any of it. */
 export const ARMOUR: Readonly<Record<string, number>> = {
+  "patrol-fbi": 0.8,
   "patrol-van": 0.5,
   "patrol-riot": 0.35,
   debtor: 0.01,

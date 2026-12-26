@@ -32,6 +32,8 @@ let a: Page;
 let b: Page;
 let shop: Inside;
 const still = { h: 0, z: 0, vz: 0, vx: 0, vy: 0, down: 0, v: 0 };
+/** Somebody who gets up again. */
+const FELLED = { who: "walker", hurts: false };
 const visitor = (p: Page) => {
   const v = room.live.guests.get(p.id);
   if (!v) throw new Error(`${p.id} is not here`);
@@ -184,7 +186,7 @@ describe("a scene", () => {
     expect(table().phase).toBe("paid");
     expect(table().late).toBeUndefined();
     // Bob knocks somebody over.
-    room.live.town.tally(shop.id, 0, 100, visitor(b));
+    room.live.town.tally(shop.id, 0, 100, visitor(b), FELLED);
     room.run(0.4);
     expect(a.me.watched?.blind).toBe(true);
     const [number = 0] = table().result;
@@ -209,11 +211,11 @@ describe("a scene", () => {
     room.run(0.3);
     for (let k = 0; k < 3; k++) {
       expect(b.me.inside).not.toBeNull();
-      room.live.town.tally(shop.id, k, 100, visitor(b));
+      room.live.town.tally(shop.id, k, 100, visitor(b), FELLED);
       room.run(6.3);
     }
     // Three in a row fade a bit in between, and the fourth is too much.
-    room.live.town.tally(shop.id, 9, 100, visitor(b));
+    room.live.town.tally(shop.id, 9, 100, visitor(b), FELLED);
     room.run(0.5);
     expect(b.me.inside).toBeNull();
   });

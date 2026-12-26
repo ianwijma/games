@@ -5,6 +5,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { isOutOfPlace } from "../shops/fronts";
 import { Flow } from "../traffic/flow";
+import { HOSPITAL } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
@@ -351,7 +352,8 @@ describe("playing", () => {
       if (highest === 0) continue;
       thrown++;
       expect(highest).toBeGreaterThan(0.3);
-      run(6, {});
+      // Or it was that hard that they wake up in the hospital.
+      run(HOSPITAL + 1.5, {});
       expect(hero.down).toBeLessThanOrEqual(0);
       expect(hero.z).toBe(0);
     }

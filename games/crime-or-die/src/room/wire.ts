@@ -26,6 +26,7 @@ import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
 import type { Hit, HitList, What } from "../play/hitlist";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
+import { ENDS, type End, type Past, type Stats } from "../play/lives";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
@@ -242,8 +243,13 @@ export type Report =
   | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
-      ...[vx: number, vy: number, hurts: boolean, burns: boolean],
-    ];
+      /** `who`: what kind of person that is, because only the pages know who is in there. See `CREW`. */
+      ...[vx: number, vy: number, hurts: boolean, burns: boolean, who: string],
+    ]
+  /** This life is over, by its place in `ENDS`. */
+  | ["end", how: number]
+  /** They opened the app with what they did in all their lives. */
+  | ["stats"];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -304,7 +310,7 @@ const byte = (v: unknown): v is number => num(v, 255) && Number.isInteger(v) && 
 /** A newer page can know more weapons than this one, but not hundreds. */
 export const isGear = (v: unknown): v is Gear =>
   Array.isArray(v) &&
-  v.length <= 16 &&
+  v.length <= 32 &&
   v.every((n) => num(n, 9999) && Number.isInteger(n) && n >= NONE);
 const isRgb = (v: unknown): v is Rgb =>
   Array.isArray(v) && v.length === 3 && v.every((c) => num(c, 255) && c >= 0);
@@ -438,7 +444,9 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   till: [part],
   jump: [part],
   bet: [byte, money],
-  inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
+  inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
+  end: [(v) => handle(v) && ENDS[v as number] !== undefined],
+  stats: [],
 };
 function isReport(v: unknown): v is Report {
   if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
@@ -543,7 +551,7 @@ const KINDS: Kind[] = [
 const HEADS: Head[] = [
   ...(["hair", "long", "bun", "bald", "cap", "sunhat", "hardhat", "beanie"] as const),
   ...(["chef", "helmet", "party", "band", "hood", "drivercap"] as const),
-  ...(["firehelmet", "patrolcap"] as const),
+  ...(["firehelmet", "patrolcap", "fbicap"] as const),
 ];
 /** A medic who kneels is one that works, but looks different. */
 const STATES = [
@@ -1170,7 +1178,8 @@ export interface PlayerLook {
 export type TownEvent =
   | { k: "see"; s: Sight; by?: string; car?: number; of?: string; shop?: number }
   | { k: "took"; at: number; keys: string[] }
-  | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
+  /** `how`: what it is called when it was the last bit for them. */
+  | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number; how: End }
   | { k: "burn"; to: string; by: string; much: number }
   | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
@@ -1200,6 +1209,9 @@ export type TownEvent =
   | { k: "till"; by: string; name: string; much: number }
   /** What damage just brought somebody, there, and how their combo stands. */
   | ({ k: "gain"; to: string; x: number; y: number } & Gain)
+  /** What somebody did in the life that just ended, and what they did in all of them: for who opened that app. */
+  | { k: "bill"; to: string; bill: Past }
+  | { k: "stats"; to: string; stats: Stats }
   | ({ k: "mood" } & Mood)
   | ({ k: "city" } & Whereabouts);
 /** Which city it is, as every device has to know it. With Random it is another one after a night. */
