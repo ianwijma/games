@@ -8,6 +8,7 @@ import "./night.css";
 import type { PlayerId } from "@games/game";
 import { useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { doesNow } from "../designer/ownkeys";
 import { MOST_HEAT } from "../play/law";
 import type { RoomPage } from "./page";
 import {
@@ -197,7 +198,7 @@ export function Night({
   useEffect(() => {
     if (!close) return;
     const press = (e: KeyboardEvent) => {
-      if (!["Escape", "KeyE", "Enter"].includes(e.code)) return;
+      if (e.code !== "Escape" && doesNow(e.code) !== "use") return;
       e.preventDefault();
       e.stopPropagation();
       close();

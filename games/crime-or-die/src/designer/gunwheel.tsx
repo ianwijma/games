@@ -9,6 +9,7 @@ import type { Fight } from "../play/fight";
 import { GROUPS, groupOf, nextOf, type Only, ownIn, pickOf } from "../play/groups";
 import { MIDDLE, placeAt, SLIDE, wayOf } from "./flick";
 import { ArmIcon } from "./hit";
+import { Key } from "./ownkeys";
 import { Dots, tapped } from "./wheel";
 
 /** Pixels from the middle to where a slice begins and ends, and to its picture. All around the wheel is so big. */
@@ -273,7 +274,7 @@ export function WeaponWheel({
         {...tapped(() => go(open === null ? "stays" : null))}
       >
         <Dots />
-        <kbd>Q</kbd>
+        <Key does="arms" />
       </button>
       {open !== null && (
         <>
