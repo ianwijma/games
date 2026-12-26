@@ -642,6 +642,7 @@ body:has(.cod-play) * {
     max(8px, env(safe-area-inset-left));
 }
 .cod-hud-own {
+  position: relative;
   display: grid;
   gap: 5px;
   width: min(178px, 46vw);
@@ -687,6 +688,34 @@ body:has(.cod-play) * {
 .cod-play .cod-cash kbd {
   margin: 0 0 0 auto;
   color: #cfc8dc;
+}
+/* A combo, over the corner of the cash. It runs empty until the next hit. */
+.cod-combo {
+  position: absolute;
+  z-index: 1;
+  /* On the corner, so it covers no digit of what they have, however much that is. */
+  top: -7px;
+  right: -7px;
+  padding: 2px 7px;
+  border: 2px solid #17101f;
+  border-radius: 99px;
+  color: #fff;
+  background: linear-gradient(90deg, #b8380b var(--left), #5a2414 var(--left));
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: cod-combo 0.22s ease-out;
+}
+@keyframes cod-combo {
+  from {
+    scale: 1.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-combo {
+    animation: none;
+  }
 }
 /* With a quota: what is in the bank below the cash, and a bar. The yellow part is still on you. */
 .cod-play .cod-cash[data-quota] {

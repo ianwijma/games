@@ -15,6 +15,7 @@ import { fromQuery, heightAt } from "../map/index";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
 import { roomApps } from "./apps";
 import type { Config } from "./config";
+import { floats, Gains } from "./gains";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { Morning } from "./morning";
@@ -67,6 +68,7 @@ function talkOf(at: JobId | "board", head: Head) {
 export function Board(props: Props) {
   const { handle, view: round, me, players, isOwner, phase, areaCache, areaVersion } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const gains = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState<RoomPage | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** What is being made, and how far it is. Null: the city is there. */
@@ -243,6 +245,7 @@ export function Board(props: Props) {
         if (page.world.offers() === null) setAsking(null);
       }
       label(page, names.current);
+      floats(page, gains.current);
     };
     next = requestAnimationFrame(loop);
     return () => {
@@ -331,6 +334,7 @@ export function Board(props: Props) {
             ),
           )}
         </div>
+        <Gains box={gains} />
         {page && inside && !busy && !asleep && !picks && !reading && !asking && (
           <>
             <Play view={page.view} apps={apps} begin={begin} day={day} />
