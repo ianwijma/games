@@ -832,14 +832,17 @@ export class Town {
     const car = this.add(this.number(), vehicle, colour, dice, x, y, dir, from);
     if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
       const far = this.loose
-        .filter((c) => !this.driverOf(c) && !this.police.owns(c) && !this.jobs.keeps(c))
-        // Nor what somebody paid for, or is looking for.
-        .filter((c) => placeOf(c.from) < 0 && whichOf(c.from) < 0)
+        .filter((c) => !this.driverOf(c) && !this.police.owns(c) && !this.stays(c))
         .filter((c) => (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
         .sort((a, b) => b.idle - a.idle)[0];
       if (far) this.remove(far);
     }
     return car;
+  }
+  /** It is never tidied up, also when nobody is around: a part of a job, or somebody paid for it or is looking for it. */
+  private stays(car: Loose): boolean {
+    if (this.jobs.keeps(car)) return true;
+    return car.damage < 100 && (placeOf(car.from) >= 0 || whichOf(car.from) >= 0);
   }
   /** A car that was loose before, under the number it had: this town goes on from a save. */
   again(
@@ -2314,7 +2317,7 @@ export class Town {
   protected roll(car: Loose) {
     car.idle += STEP;
     const { guest, far } = this.closest(car.x, car.y) ?? { guest: null, far: Infinity };
-    if (far > 260 && car.idle > 20) {
+    if (far > 260 && car.idle > 20 && !this.stays(car)) {
       this.remove(car);
       return;
     }
