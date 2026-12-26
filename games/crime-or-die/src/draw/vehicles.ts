@@ -14,7 +14,8 @@ import {
 } from "../drive/vehicles";
 import type { Look } from "../traffic/folk";
 import { drawBoat, hasHull } from "./boats";
-import { astride, FBI_YELLOW } from "./folk";
+import { astride } from "./folk";
+import { beacon, isBlack, letters } from "./livery";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** Somebody who plays, on a bike. */
@@ -304,57 +305,6 @@ function frame(s: Solids, v: Vehicle, d: Dress, to: number, axles: number[]) {
   tyres(s, v, d, axles, 0.48, 0.34);
   s.box([-l, to], [-0.45, 0.45], [0.5, 0.85], FRAME);
 }
-
-/** Lights on a roof that go round. Red and blue unless you say so. */
-function beacon(
-  s: Solids,
-  d: Dress,
-  a: number,
-  w: number,
-  z: number,
-  one: Colour = [255, 50, 60],
-  two: Colour = [70, 110, 255],
-) {
-  s.box([a - 0.16, a + 0.16], [-w, w], [z, z + 0.1], FRAME);
-  const on = d.clock === undefined ? -1 : Math.floor(d.clock * 5) % 2;
-  s.box([a - 0.14, a + 0.14], [-w, -0.08], [z + 0.1, z + 0.24], one, on === 0 ? PATTERN.light : 0);
-  s.box([a - 0.14, a + 0.14], [0.08, w], [z + 0.1, z + 0.24], two, on === 1 ? PATTERN.light : 0);
-}
-
-/** One line of a letter, in a square of one by one: from and to, from its left side and from its top down. */
-type Stroke = readonly [x0: number, x1: number, y0: number, y1: number];
-const FBI: readonly (readonly Stroke[])[] = [
-  [
-    [0, 0.24, 0, 1],
-    [0, 0.92, 0, 0.2],
-    [0, 0.76, 0.42, 0.6],
-  ],
-  [
-    [0, 0.24, 0, 1],
-    [0, 0.8, 0, 0.2],
-    [0, 0.84, 0.4, 0.6],
-    [0, 0.8, 0.8, 1],
-    [0.7, 0.94, 0.1, 0.44],
-    [0.7, 0.94, 0.56, 0.9],
-  ],
-  [[0.36, 0.62, 0, 1]],
-];
-/** Big yellow letters on a roof `z` high, round `a`, each `k` metres high. You read them when the car looks to the right. */
-function letters(s: Solids, a: number, z: number, k: number) {
-  FBI.forEach((strokes, n) => {
-    const from = a + (n - 1.5) * k * 0.98 + (n === 2 ? -k * 0.12 : 0);
-    for (const [x0, x1, y0, y1] of strokes) {
-      s.box(
-        [from + x0 * k * 0.82, from + x1 * k * 0.82],
-        [(y0 - 0.5) * k, (y1 - 0.5) * k],
-        [z, z + 0.03],
-        FBI_YELLOW,
-      );
-    }
-  });
-}
-/** Whether it is painted like the FBI does. Those in a police station are not. */
-const isBlack = (c: Colour) => Math.max(c[0], c[1], c[2]) < 60;
 
 const box: Draw = (s, v, d, c) => {
   const l = v.long / 2;

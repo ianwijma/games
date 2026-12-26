@@ -1,10 +1,13 @@
 /** Boats: the hull, the water they push aside, and those somebody who plays can take. */
 import type { Rgb, Vehicle } from "../drive/vehicles";
+import { beacon, isBlack, letters } from "./livery";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const FOAM: Colour = [120, 156, 190];
 const SPRAY: Colour = [150, 180, 206];
 const DECK: Colour = [168, 120, 76];
+/** The stripes of the police. */
+const BLUE: Colour = [48, 92, 200];
 const [IRON, WHITE, GLASS, CHROME]: [Colour, Colour, Colour, Colour] = [
   [70, 72, 84],
   [234, 234, 238],
@@ -78,6 +81,15 @@ const SEATS: Record<string, { high: number; at: readonly (readonly [number, numb
       [-3.5, 0],
     ],
   },
+  "patrol-boat": {
+    high: 1.2,
+    at: [
+      [-0.5, -0.45],
+      [-0.5, 0.45],
+      [-3, -0.6],
+      [-3, 0.6],
+    ],
+  },
 };
 /** The seat with this number, and how high it is. Too many for it: the last one. */
 export function seatOf(v: Vehicle, n: number): { a: number; b: number; high: number } {
@@ -99,9 +111,12 @@ export interface Afloat {
   steer?: number;
   /** Seconds on the clock. Not given: it lies at a pier. */
   clock?: number;
+  /** 0 is new, 100 is a wreck. */
+  damage?: number;
 }
 
-const SHAPES: Record<string, (o: Solids, v: Vehicle, c: Colour, steer: number) => void> = {
+type Shape = (o: Solids, v: Vehicle, c: Colour, steer: number, d: Afloat) => void;
+const SHAPES: Record<string, Shape> = {
   bobber(o, v, c, steer) {
     hull(o, v.long, v.wide, 0.5, c);
     // Open, so you see the floor between its sides.
@@ -131,14 +146,41 @@ const SHAPES: Record<string, (o: Solids, v: Vehicle, c: Colour, steer: number) =
     o.round(0.4, 0.4, 0.22, [2.1, 2.5], CHROME);
     for (const b of [-0.75, 0.75]) o.box([-3.9, -2.2], [b - 0.3, b + 0.3], [1.04, 1.28], WHITE);
   },
+  // Of the police, or in black of the FBI. Open in the middle, so you see the two in it. Their lights are on an arch behind them.
+  "patrol-boat"(o, v, c, steer, d) {
+    // A burnt one is black too.
+    const wreck = (d.damage ?? 0) >= 100;
+    const fbi = isBlack(c);
+    // A thick rim of rubber all round, as on a boat that lies against others all day.
+    hull(o, v.long, v.wide, 0.75, fbi ? [58, 58, 68] : [44, 58, 104]);
+    hull(o, v.long - 0.5, v.wide - 0.5, 0.9, c);
+    o.box([-3.4, 0.7], [-0.92, 0.92], [0.9, 0.93], [92, 96, 108], PATTERN.planks);
+    if (fbi && !wreck) letters(o, 2.2, 0.9, 0.8);
+    // Two slanted stripes over the bow.
+    for (const a of fbi ? [] : [1.5, 2.15]) {
+      o.beam([a, -0.8, 0.86], [a + 0.4, 0.8, 0.86], 0.28, BLUE, PATTERN.plain, 0.12);
+    }
+    o.box([0.55, 0.95], [-0.95, 0.95], [0.9, 1.5], GLASS);
+    for (const [a, b] of SEATS["patrol-boat"]?.at ?? []) {
+      o.box([a - 0.3, a + 0.26], [b - 0.28, b + 0.28], [0.93, 1.2], IRON);
+    }
+    for (const b of [-0.98, 0.98]) o.box([-2.1, -1.8], [b - 0.08, b + 0.08], [0.9, 2], CHROME);
+    o.box([-2.15, -1.75], [-1.05, 1.05], [2, 2.1], fbi ? IRON : WHITE);
+    beacon(o, d, -1.95, 0.8, 2.1);
+    outboard(o, -v.long / 2, steer);
+  },
 };
 /** How high the deck of its bow is. */
-const BOW: Record<string, number> = { bobber: 0.5, splashback: 0.8, aquaholic: 1 };
+const BOW: Record<string, number> = {
+  ...{ bobber: 0.5, splashback: 0.8 },
+  ...{ aquaholic: 1, "patrol-boat": 0.9 },
+};
 
-/** A boat of `FLOATS`, on the spot where `o` was put. */
-export function drawBoat(o: Solids, v: Vehicle, { colour, steer = 0, clock }: Afloat) {
+/** A boat of `FLOATS` or of the police, on the spot where `o` was put. */
+export function drawBoat(o: Solids, v: Vehicle, d: Afloat) {
+  const { colour, steer = 0, clock } = d;
   const shape = SHAPES[v.name] ?? (SHAPES.splashback as (typeof SHAPES)[string]);
-  shape(o, v, colour as Colour, steer);
+  shape(o, v, colour as Colour, steer, d);
   if (clock === undefined) return;
   // Red on the left and green on the right, as at sea.
   const a = v.long * 0.36;
