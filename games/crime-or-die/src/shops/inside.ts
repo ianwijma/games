@@ -250,9 +250,20 @@ export class Inside {
 
   private browse(): Stand {
     const { spots } = this.room;
-    return (
-      spots[this.rng.int(Math.max(1, spots.length))] ?? { a: this.room.door, b: 2, da: 0, db: 1 }
-    );
+    const pick = () => spots[this.rng.int(Math.max(1, spots.length))];
+    let to = pick();
+    // One at a time in a toilet.
+    for (let k = 0; k < 6 && to?.uses && this.people.some((p) => p.goal === to); k++) to = pick();
+    return to ?? { a: this.room.door, b: 2, da: 0, db: 1 };
+  }
+  /** Whether somebody stands before the toilet they came for, and where that is. */
+  relief({ a, b, da, db, v, down, rush, goal }: Person): Point | null {
+    const { uses } = goal;
+    if (!uses || v > 0.1 || down > 0 || rush > 0) return null;
+    if (Math.hypot(a - goal.a, b - goal.b) > 0.2) return null;
+    // First they turn to it, or they would miss.
+    const [ea, eb] = [uses.a - a, uses.b - b];
+    return ea * da + eb * db > 0.96 * Math.hypot(ea, eb) ? uses : null;
   }
 
   /**
@@ -295,6 +306,8 @@ export class Inside {
         const till = room.tills[rng.int(room.tills.length)];
         p.goal = rng.next() < 0.2 && till ? till.pay : this.browse();
         p.path = room.grid.path(p, p.goal) ?? [];
+        // A way ends before the door of a toilet, so there is one more step.
+        if (p.goal.uses && p.path.length > 0) p.path.push({ a: p.goal.a, b: p.goal.b });
         p.wait = 3 + rng.next() * 9;
         continue;
       }

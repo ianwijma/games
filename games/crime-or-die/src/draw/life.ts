@@ -5,6 +5,7 @@ import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../m
 import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
 import type { Mess } from "../play/mess";
+import type { Strays } from "../play/strays";
 import type { Inside } from "../shops/inside";
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
@@ -14,7 +15,7 @@ import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawDoll } from "./doll";
-import { drawPerson, type Pose } from "./folk";
+import { drawPerson, drawStray, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawCall } from "./law";
 import { drawLeft, drawRound } from "./rounds";
@@ -103,6 +104,8 @@ export class Life {
   calm = false;
   /** Who is a ragdoll now. */
   dolls: Dolls | null = null;
+  /** Dogs that ran away from whoever walked them. */
+  strays: Strays | null = null;
   /** What crashes and blows leave behind, for who flinches now. */
   mess: Mess | null = null;
   constructor(terrain: Terrain) {
@@ -175,6 +178,11 @@ export class Life {
     }
     if (height < 700) this.signals(flow, now, on);
     if (!people || height > NO_FOLK) return;
+    for (const d of this.strays?.all ?? []) {
+      if (!on(d.x, d.y, 2)) continue;
+      const layer = this.layer(flow, d.x, d.y, d.h);
+      drawStray(layer.at(d.x, d.y, d.dx, d.dy, d.h), d.sort, d.steps);
+    }
     const plain = height > PLAIN_FOLK;
     for (const w of flow.people.walkers) {
       if (!on(w.x, w.y, 3)) continue;

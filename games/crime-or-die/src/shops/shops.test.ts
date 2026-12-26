@@ -5,12 +5,13 @@ import { BACK } from "./back";
 import { BANK_SIGNS } from "./bank";
 import { onBelt } from "./belt";
 import { HOTEL_SIGNS } from "./hotel";
+import { Inside } from "./inside";
 import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
-import { doorOf, layoutOf, passes, type Room } from "./layout";
+import { doorOf, isFree, layoutOf, passes, type Room } from "./layout";
 import { titleFor } from "./names";
 import { around } from "./sides";
 import { HIGH_END } from "./special";
-import { floorOf, onMapOf, unitsOf } from "./units";
+import { floorOf, onMapOf, type Unit, unitsOf } from "./units";
 
 const backOnly = (id: string) => BACK.some((k) => k.id === id);
 
@@ -192,6 +193,47 @@ describe("the shops", () => {
       expect(without, kind.name).toBeLessThan(6);
     }
     expect(shapes.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it("that are toilets are used: one at a time, in a stall with an open door, right before the bowl", () => {
+    const kind = SHOP_KINDS.find((k) => k.id === "toilet");
+    if (!kind) throw new Error("No toilets");
+    let [used, stalls] = [0, 0];
+    for (const [k, room] of rooms(kind, 12).entries()) {
+      const { wide, deep } = room;
+      const place = { key: `t${k}`, house: {}, title: {}, face: "alley", x: 0, y: 0, ux: 1, uy: 0 };
+      const unit = { ...place, kind, wide, deep, seed: 1000 + k } as unknown as Unit;
+      const inside = new Inside(unit, room);
+      const own = room.things.filter((t) => t.thing === "stall");
+      stalls += own.length;
+      /** The stall somebody stands in, or in the door of. */
+      const stallOf = ({ a, b }: { a: number; b: number }, door = 0.15) =>
+        own.find((t) => a > t.a0 - door && a < t.a1 + door && b > t.b0 - door && b < t.b1 + door);
+      const users = new Set<unknown>();
+      for (let t = 0; t < 240; t += 0.1) {
+        inside.step(0.1, null);
+        const now = inside.people.flatMap((p) => {
+          const bowl = inside.relief(p);
+          return bowl ? [{ p, bowl }] : [];
+        });
+        for (const { p, bowl } of now) {
+          users.add(p);
+          const stall = stallOf(bowl, 0);
+          expect(stall, `${k}: no stall there`).toBeDefined();
+          expect(isFree(stall?.dice ?? 1), `${k}: through a closed door`).toBe(true);
+          expect(stallOf(p), `${k}: outside the stall`).toBeDefined();
+          // They look at it, so it also ends up there.
+          const far = Math.hypot(bowl.a - p.a, bowl.b - p.b);
+          const ahead = (bowl.a - p.a) * p.da + (bowl.b - p.b) * p.db;
+          expect(ahead / far, `${k}: past it`).toBeGreaterThan(0.95);
+          expect(far).toBeLessThan(1.05);
+        }
+        expect(new Set(now.map(({ bowl }) => bowl)).size, `${k}: two in one`).toBe(now.length);
+      }
+      used += users.size;
+    }
+    expect(stalls).toBeGreaterThan(20);
+    expect(used).toBeGreaterThan(8);
   });
 
   it("know the size of everything they use", () => {

@@ -3,6 +3,7 @@
  * in colours on a shelf, the drum of a washing machine, a table with chairs round it.
  */
 import type { Rgb, ThingName } from "../shops/kinds";
+import { isFree } from "../shops/layout";
 import { BANK } from "./bankthings";
 import { type Ask, GAMES, GAMES_STILL } from "./gamethings";
 import { HOSPITAL, HOSPITAL_MOVES } from "./hospitalthings";
@@ -498,7 +499,7 @@ const DRAW: Record<ThingName, Drawing> = {
     o.round(0, d - 0.55, 0.14, [0.42, 0.43], dice > 0.85 ? [150, 130, 70] : [120, 180, 210]);
     o.box([0.4, 0.54], [d - 0.34, d - 0.2], [0.7, 0.84], WHITE);
     // The door stands open, or it is taken.
-    if (dice < 0.6) o.box([-l + 0.08, -l + 0.16], [-d - 0.3, -d + 0.8], [0.15, 1.8], tone(1));
+    if (isFree(dice)) o.box([-l + 0.08, -l + 0.16], [-d - 0.3, -d + 0.8], [0.15, 1.8], tone(1));
     else o.box([-l + 0.08, l - 0.08], [-d, -d + 0.08], [0.15, 1.8], tone(1));
   },
   parcels({ o, l, d, dice }) {

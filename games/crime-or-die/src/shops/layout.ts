@@ -44,6 +44,8 @@ export interface Point {
 export interface Stand extends Point {
   da: number;
   db: number;
+  /** The toilet they came for: the middle of the bowl. They stand in the stall, right before it. */
+  uses?: Point;
 }
 export interface Till extends Rect {
   /** Where a customer pays, and where the one behind it stands. */
@@ -753,6 +755,14 @@ function shuffle<T>(list: T[], rng: Rng): T[] {
   return out;
 }
 
+/** Whether the door of a toilet stands open, by its dice. Behind a closed one somebody else sits. */
+export const isFree = (dice: number): boolean => dice < 0.6;
+/**
+ * Metres from the front of a stall to where somebody stands, and to the middle of the bowl. They stay in the door, or
+ * from above you would not see that they hit it.
+ */
+const STALL = { stand: 0.05, bowl: 0.95 } as const;
+
 /** In front of everything you would look at, where you can get. */
 function lookSpots(room: Room): Stand[] {
   const { grid } = room;
@@ -771,7 +781,15 @@ function lookSpots(room: Room): Stand[] {
       { a: t.a1 + 0.5, b, da: -1, db: 0 },
       { a, b: t.b1 + 0.5, da: 0, db: -1 },
       { a: t.a0 - 0.5, b, da: 1, db: 0 },
-    ];
+    ] as const;
+    if (t.thing === "stall") {
+      // Nobody only looks at a toilet (feedback 174). They go in, if nobody is in there yet.
+      const { a: fa, b: fb, da, db } = sides[t.turn];
+      if (!isFree(t.dice) || !there(fa, fb)) continue;
+      const on = (far: number) => ({ a: fa + da * (0.5 + far), b: fb + db * (0.5 + far) });
+      out.push({ ...on(STALL.stand), da, db, uses: on(STALL.bowl) });
+      continue;
+    }
     const s = sides.find((p, k) => (k + 4 - t.turn) % 2 === 0 && there(p.a, p.b));
     if (s) out.push(s);
   }

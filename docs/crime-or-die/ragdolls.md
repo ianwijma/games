@@ -171,7 +171,8 @@ Before, all the pain came when you were thrown, by the speed of the car. The num
 - **Knees and elbows** can bend the wrong way.
 - **Arms and shins** go through other bodies. Only the head, the trunk and the thighs feel each other.
 - **Two pages** can show another one on top of a heap.
-- **Hats, bags and dogs** disappear while somebody is limp, as they did before.
+- **Hats and bags** disappear while somebody is limp, as they did before. Dogs do not any more: they run off
+  ([weapons.md](weapons.md#people-hit-back-as-built)).
 - **On platforms** nobody falls: nobody can fight or be hit there.
 - **Players keep the old flinch**, because it shows what is in their hands.
 - **Two pages** can show an arm or a drop of blood in another place. The spot is the same.

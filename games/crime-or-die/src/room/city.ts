@@ -956,8 +956,9 @@ export class LiveCity {
         const [, shop, n, much, vx, vy, hurts, burns] = r;
         // Who is there only the pages know, but it has to be the shop they are in.
         if (!ARMS_INSIDE || shop === 0 || shop !== v.shop) return;
-        const down = town.tally(shop, n, much, v);
-        town.events.push({ k: "inside", by: v.id, shop, n, down, vx, vy, hurts, burns });
+        const { down, again } = town.tally(shop, n, much, v);
+        const shove = { vx, vy, hurts: hurts || again, burns };
+        town.events.push({ k: "inside", by: v.id, shop, n, down, ...shove });
         return;
       }
       case "torch": {

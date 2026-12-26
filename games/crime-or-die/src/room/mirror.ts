@@ -674,6 +674,8 @@ export class Mirror extends Town {
       s.hangs = w.look.hangs;
       this.folk.set(w.id, s);
     }
+    // They let go of what they had with them.
+    if (w.look?.look.item === "none") s.look.item = "none";
     s.track.add({ ...w, t });
   }
 
@@ -1209,6 +1211,7 @@ export class Mirror extends Town {
       return true;
     }
     this.send(["punch", w.id, much, vx, vy, hurts]);
+    this.unleash(w, vx, vy);
     this.nick(w.x, w.y, vx, vy, w.low);
     return false;
   }

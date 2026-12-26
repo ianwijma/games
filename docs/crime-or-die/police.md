@@ -94,7 +94,8 @@ You can steal the vans and riot trucks too (row 209), with their armour. For the
 ## Losing them
 
 - When nobody of the police sees you for 1.5 seconds, a blue circle shows on both maps, round where they saw you last, and the
-  lights at the top of the screen breathe.
+  lights at the top of the screen get dim and slow. While they see you those are a siren: all that are on have one colour, and
+  change together between red and blue, twice in a second (row 334).
 - Leave the circle unseen and your heat is 0 at once (row 58). In a shop they do not see you, but the circle stays.
 - They know the car you were in for 3 more minutes, and the screen counts down. Who of them sees you in it: heat 1 (rows 122
   and 143). A respray for $500 at a shop with car parts makes them forget it.

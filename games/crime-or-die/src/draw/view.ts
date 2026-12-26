@@ -237,6 +237,11 @@ const RIDES = 1600;
 const HERDS = 700;
 /** Seconds a zoom has to stay on one side of a border before the picture gets sharper or chunkier. */
 const RESTS = 0.15;
+/**
+ * Whoever wakes up in a hospital or a cell sees themselves from so many metres first (feedback 189). So many seconds
+ * later the camera goes up, and it takes so many seconds for that.
+ */
+const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -1466,6 +1471,22 @@ export class CityView {
   zoomBy(times: number) {
     this.zoom = Math.min(2.6, Math.max(0.5, this.zoom * times));
     this.zoomed = this.moment;
+    // Whoever does it themselves does not wait for the camera to come up.
+    this.wakes = Number.NEGATIVE_INFINITY;
+  }
+  /** Whether they sat in something a moment ago. Another height belongs to that, so their own zoom ends there. */
+  private drove = false;
+  /** How often they woke up in a bed or a cell, and when that was the last time. */
+  private woke = 0;
+  private wakes = Number.NEGATIVE_INFINITY;
+  /** From very close to somebody who wakes up, slowly to the usual `goal`. Null: they are awake for a while. */
+  private wakingUp(goal: number, wide: number): number | null {
+    const t = (this.moment - this.wakes - WAKES.waits) / WAKES.lasts;
+    if (t >= 1) return null;
+    const part = Math.max(0, t);
+    const near = WAKES.near * Math.max(1, 1 / wide);
+    // The same factor every moment, or it would shoot away in the beginning.
+    return near * (goal / near) ** (part * part * (3 - 2 * part));
   }
 
   /** Lets them move up to this moment, and keeps the camera on them. */
@@ -1488,6 +1509,11 @@ export class CityView {
     const watch = play.inside ? null : play.fight.watch;
     // From a car they see far enough already.
     const drives = carOf(hero) !== null;
+    if (drives !== this.drove) [this.drove, this.zoom] = [drives, 1];
+    if (play.woke !== this.woke) {
+      [this.woke, this.zoom] = [play.woke, 1];
+      if (this.flashes) this.wakes = this.moment;
+    }
     const further = watch && !drives ? 1 + Math.min(0.25, watch.reach / 130) : 1;
     const usual = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
     const short = usual * this.zoom * further;
@@ -1508,7 +1534,7 @@ export class CityView {
     // Who turns the wheel wants to see it at once.
     const quick = this.moment - this.zoomed < 0.6;
     const zoom = 1 - Math.exp(-passed / (quick ? 0.09 : goal > camera.height ? 0.5 : 1.2));
-    camera.height += (goal - camera.height) * zoom;
+    camera.height = this.wakingUp(goal, wide) ?? camera.height + (goal - camera.height) * zoom;
     const speed = Math.hypot(vx, vy);
     // In a shop the camera hangs right above you, so no wall leans over the floor.
     // In a fast car you see mostly what comes.
@@ -1666,6 +1692,7 @@ export class CityView {
     alive.calm = look.lightning !== true || !this.flashes;
     alive.gone = this.play?.taken ?? null;
     alive.dolls = this.play?.town.dolls ?? null;
+    alive.strays = this.play?.town.strays ?? null;
     alive.mess = this.play?.mess ?? null;
     alive.shop = this.play?.inside ?? null;
     flow.advance(this.moment, view);

@@ -32,7 +32,9 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The police](police.md) (rows 320 to 324), part 1: who calls them, what they see, the chase, the search, the arrest and the cell. Heat 1 and 2.               |
 | Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations refuse you.                    |
 | Built                      | The police, part 3 (rows 327 to 329): heat 4 and 5. A helicopter that follows you with its light, armoured vans, riot trucks, and heat 5 pays.                |
-| Next                       | A railway between the islands (row 183).                                                                                                                      |
+| Built                      | Playtest points, part 1 (feedback 167 to 175 and 189 to 191, rows 330 to 335): boards per platform, dogs, toilets, waking up, zoom, heat lights.              |
+| Next                       | The other playtest points (feedback 176 to 188): weapons, an action wheel with duffel bags, traffic, and driving into buildings.                              |
+| Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
 

@@ -60,6 +60,7 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 - **No help can come** in the water, under a train, or when you are the only one in the city. Then it is the
   hospital at once.
 - **In the [hospital](hospitals.md)** you wake up in a bed. Whoever walks in hurt is patched up for $40.
+- **While you lie there you earn nothing**, also not from cars that still explode because of you (row 330).
 - **A friend who is down** has a red cross above them and says for how long. Out of sight it says which way they
   are and how far.
 - **Two who help at once** both count, and you get up once.
@@ -195,7 +196,12 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
   again. Somebody blind does not see what it is.
 - **Medics** run from a shot too, and come back to their patient when it is quiet.
 - **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a car, in a shop or down.
-- **Knocked out with fists** they get up again, and some then come at you.
+- **Somebody blind** does not know where you are (row 332). They run straight on, any way at all, with the cane round and
+  round. It hits you when you are within 1.7 metres. Only a wall or a car turns them round.
+- **Knocked out with fists** they get up again, and some then come at you. The second time within 45 seconds they stay down
+  until an ambulance comes (row 331). In a shop no ambulance comes in, so there they lie as long as after a bat.
+- **Whoever walks dogs** lets go at the first blow. The dogs run off with the leash behind them, and do not come back.
+  Every page lets them run by itself (`play/strays.ts`), so two pages can show another way. Nobody can hit them.
 - **With a gun** they stay where they are, and miss almost half the time.
 - **Whoever stares** looks at you for 3 to 6 seconds, and goes on with their day.
 - **When they get you down** your cash stays with you: they are no friend (rows 93, 108).

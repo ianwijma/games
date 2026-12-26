@@ -913,14 +913,43 @@ body:has(.cod-play) * {
   stroke: #6f6b8a;
   stroke-width: 1.6;
 }
-/* Red and blue in turns, and with rays: not only another colour. */
-.cod-heat svg[data-on] {
-  fill: #ff5d50;
-  stroke: #ffd0c8;
+/*
+ * A police siren: all lights that are on have one colour, and change together between red and blue. That is two times in
+ * a second, and never more than three, for who cannot stand flashes. The colour is that of the row, so they never get
+ * out of step, whenever they came on.
+ */
+.cod-heat[data-heat] {
+  color: #ff3a2f;
+  animation: cod-siren 1s steps(1, end) infinite;
 }
-.cod-heat svg[data-on]:nth-child(even) {
-  fill: #4f9dff;
-  stroke: #d2e6ff;
+@keyframes cod-siren {
+  50% {
+    color: #2c83ff;
+  }
+}
+/* With a light rim and a glow: not only another colour. */
+.cod-heat svg[data-on] {
+  fill: currentColor;
+  stroke: color-mix(in srgb, currentColor 30%, #fff);
+  filter: drop-shadow(0 0 3px currentColor);
+}
+/* The lamp turns round in there. */
+.cod-heat svg path:last-child {
+  fill: #fff;
+  stroke: none;
+  opacity: 0;
+  animation: cod-turns 0.5s linear infinite;
+}
+.cod-heat svg[data-on] path:last-child {
+  opacity: 0.85;
+}
+@keyframes cod-turns {
+  from {
+    transform: translateX(-4.5px);
+  }
+  to {
+    transform: translateX(4.5px);
+  }
 }
 /* Where the phone leads them. As wide as what is above it, whatever the place is called. */
 .cod-designer .cod-play .cod-going {
@@ -1500,18 +1529,21 @@ body:has(.cod-play) * {
   border-left: 14px solid #e8443c;
   content: "";
 }
-/* They look for you: the lights that are on breathe, slower than once in a second. */
-.cod-heat[data-hides] svg[data-on] {
-  animation: cod-hides 1.3s ease-in-out infinite alternate;
+/* They look for you: the siren is further away. Dim, without the lamp that turns, and it changes slowly. */
+.cod-heat[data-hides] {
+  animation-duration: 3s;
+  animation-timing-function: ease-in-out;
 }
-@keyframes cod-hides {
-  to {
-    opacity: 0.35;
-  }
+.cod-heat[data-hides] svg[data-on] {
+  opacity: 0.5;
+  filter: none;
+}
+.cod-heat[data-hides] svg[data-on] path:last-child {
+  opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cod-heat[data-hides] svg[data-on] {
-    opacity: 0.6;
+  .cod-heat[data-heat],
+  .cod-heat svg path:last-child {
     animation: none;
   }
 }
@@ -2061,8 +2093,31 @@ section.cod-cuffed > p:first-child {
     opacity: 1;
   }
 }
+/* Black while they are brought away, and the light comes back where they wake up. What it says stays on top. */
+.cod-eyes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.55s ease-in;
+}
+.cod-eyes[data-shut] {
+  opacity: 1;
+}
+.cod-eyes[data-opens] {
+  animation: cod-opens 2.2s ease-in-out;
+}
+@keyframes cod-opens {
+  0%,
+  18% {
+    opacity: 1;
+  }
+}
 /* You lie there, and this says for how long. */
 .cod-down {
+  z-index: 2;
   position: absolute;
   right: 0;
   bottom: max(28px, env(safe-area-inset-bottom));

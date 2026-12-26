@@ -28,6 +28,10 @@ that climbs more than 0.8 m, and three buildings are too narrow or not deep enou
 | You get up soon | Then you are only as much better as the time you lay there                                                               |
 | You find one    | "Go to" has a group "Hospitals", and the map of the phone a ring at its door                                             |
 
+It gets black in the last second before you wake up. Then you see yourself from very close, it gets light, and in about four
+seconds the camera goes up to the usual height (row 333). In a cell it is the same. Zooming yourself ends that, and with
+flashes and movement off there is only the black.
+
 You wake up in the closest one on your island that is open. On an island without one you stand before the door of the closest,
 as before.
 
