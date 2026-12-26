@@ -58,6 +58,7 @@ import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
 import { HELMET, type Safety, safetyOf } from "./safety";
+import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Muzzle } from "./shots";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
@@ -169,6 +170,8 @@ export class World extends Indoors implements Guest {
   lost = 0;
   /** What is in their hands, and what they do with it. */
   readonly fight = new Fight(this);
+  /** The guards of a hospital, when they make trouble in there. */
+  readonly security = new Security(this);
 
   constructor(
     flow: Flow,
@@ -594,7 +597,11 @@ export class World extends Indoors implements Guest {
    * Something the police in a station do not like (row 322): `person` is who they hit, or null when they take something or
    * shoot. Only when an officer sees it, or is the one who was hit.
    */
-  offends(inside: Inside, person: number | null, loud = false) {
+  offends(place: Company, person: number | null, loud = false) {
+    const { inside } = this;
+    // A platform has people too, but nobody who guards it.
+    if (!inside || inside !== place) return;
+    this.security.offends(inside, person, loud);
     if (this.guarded !== inside || this.held) return;
     const { x, y } = this.hero;
     const seen = inside.alert(inside.toRoom(x, y), loud);
@@ -1512,6 +1519,7 @@ export class World extends Indoors implements Guest {
     this.peep();
     this.crowds(sent);
     this.dodges();
+    this.security.step(STEP);
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
       this.steer(hero.car, wish);

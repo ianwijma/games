@@ -226,6 +226,9 @@ About [the army](army.md). Built like this so that it can be played.
 - 225 GAME: Can you stop [the firefighters](driving-in.md#the-fire-brigade)? **Proposed:** yes. Take the engine and they come out,
   or knock both of them out. Then it burns on until the next engine comes. You cannot take the hose yourself. Why: whoever wants a
   building to burn has something to do then, and a stolen engine has water already.
+- 226 GAME: How hard are [the guards of a hospital](hospitals.md#the-guards)? **Proposed:** one with a stick at first, three more
+  after 6 seconds, and heat 2 for whoever goes on after that. 10 health for a blow, and they stop at the door. Why: one guard you can
+  still beat with your fists, four you have to run from, and only somebody who wants it gets the police.
 
 ## Watch in the playtest
 

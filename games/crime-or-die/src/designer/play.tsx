@@ -378,8 +378,11 @@ export function Play({
     /** Whether the helicopter found them before, since it came, and how much heat they had a moment ago. */
     let [found, hot] = [false, 0];
     let [news, newsAt] = [null as LawSeen["news"], Number.NEGATIVE_INFINITY];
-    const lawOf = ({ law, arrested, hero, gone, inside, grab, town }: World): LawSeen => {
+    const lawOf = (world: World): LawSeen => {
+      const { law, arrested, hero, gone, inside, grab, town, security } = world;
       const now = performance.now();
+      const said = security.news;
+      const guards = said && world.now - said.at < NEWS / 1000 ? said.what : null;
       const free = !law.cuffs && !arrested && !gone;
       const own = carOf(hero);
       if (law.heat > 0 && town.closed.length > shut) [news, newsAt] = ["bridge", now];
@@ -404,7 +407,7 @@ export function Play({
       // In a station their own page knows who holds on to them.
       const grip = Math.max(law.grip, grab);
       const by = own ? (isBoat(own) ? "sails" : "drives") : hero.swims ? "swims" : "walks";
-      return { ...law, grip, by, lost, arrested, edge, news };
+      return { ...law, grip, by, lost, arrested, edge, news, guards };
     };
     const timer = setInterval(() => {
       const { rides, swims } = world.hero;

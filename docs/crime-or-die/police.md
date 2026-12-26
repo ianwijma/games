@@ -44,6 +44,7 @@ These need nobody to see them, because the police notice it themselves:
 | Drive off with a patrol car                                              | 2    |
 | In a station: hit somebody who works there, or shoot                     | 2    |
 | In a station: take something from a rack while an officer sees it        | 2    |
+| In a hospital: go on when [more guards](hospitals.md#the-guards) came    | 2    |
 | At heat 2: wreck a patrol car, or hurt an officer who needs an ambulance | 3    |
 | At heat 3: cost them three more cars, officers or helicopters            | 4    |
 | At heat 4: cost them five more                                           | 5    |
