@@ -27,23 +27,26 @@ import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
 import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
+import type { Plays } from "../sound/dial";
+import { mixer } from "../sound/mixer";
 import { ActionWheel } from "./actionwheel";
 import { Casino } from "./casino";
 import { CasinoEyes, type CasinoSeen, minded } from "./casinoeyes";
 import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
-import { type Button, DOES_WHAT, HELD_FOR, SLOW, steerOf } from "./controller";
+import { AT_WHEEL, type Button, DOES_WHAT, HELD_FOR, SLOW, steerOf } from "./controller";
 import { GoodsList, type Offered, offered } from "./goods";
 import { type Weapons, WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
+import { type Listening, listenTo } from "./listen";
 import { Navigate, useGuide } from "./navigate";
 import { doesNow, Key, pointsNow, usePad, walkWord, wordFor } from "./ownkeys";
 import { DEAD, FULL, Pad } from "./pad";
 import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
-import { Ears } from "./sound";
+import { NOTE, RadioApp, RadioButton } from "./radio";
 import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
@@ -61,10 +64,14 @@ const TELEPORT =
   process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
     ? lazy(() => import("./cheats").then(({ Teleport }) => ({ default: Teleport })))
     : null;
+const SOUNDS =
+  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
+    ? lazy(() => import("./cheats").then(({ Sounds }) => ({ default: Sounds })))
+    : null;
 
 /** What counts for as long as its key is down. Everything else happens once. */
 const HELD: ReadonlySet<Does> = new Set<Does>([
-  ...(["up", "down", "left", "right", "hand", "run", "special"] as const),
+  ...(["up", "down", "left", "right", "hand", "run", "special", "horn"] as const),
 ]);
 /** How far the right stick has to be out to aim, and to point at a slice of the weapon wheel. */
 const [AIMING, POINTS] = [0.25, 0.5];
@@ -138,6 +145,9 @@ interface Seen {
   found: World["found"];
   /** They sit in a casino to play, in this one, and how it stands there. */
   plays: { name: string; table: TableView | null } | null;
+  /** What the radio plays, and whether they are at the wheel of something with a horn. */
+  radio: Plays | null;
+  horn: boolean;
 }
 /** What it says when they pick something up. */
 const FOUND: Record<Find, string> = {
@@ -216,6 +226,8 @@ function rideOf(world: World, view: CityView): Seen["ride"] {
 
 /** Nobody is after them. */
 const CALM = noLaw();
+/** They sit in nothing with a radio. */
+const SILENT: Plays = { station: 0, loud: 0, dull: 0, sits: false, own: false };
 /** No apps of its own. One list, or the phone would be drawn again every time. */
 const NONE: readonly App[] = [];
 
@@ -266,6 +278,9 @@ export function Play({
   const hand = useRef(false);
   /** The button for what a vehicle can do besides driving is held. */
   const special = useRef(false);
+  /** The same for the horn, and what they listen to. */
+  const horn = useRef(false);
+  const listens = useRef<Listening | null>(null);
   /** The button to help somebody up is held. */
   const helps = useRef(false);
   /** Hitting, with the big button, and with the mouse: where it is, and until when they still look there. */
@@ -335,14 +350,12 @@ export function Play({
         special:
           special.current || keys.has("special") || (world.nitro !== null && keys.has("run")),
         help: helps.current || keys.has("help"),
+        horn: horn.current || keys.has("horn"),
       };
     };
     const post = new Signpost();
-    const ears = new Ears();
-    const wake = () => ears.wake();
-    for (const e of ["pointerup", "keydown"]) window.addEventListener(e, wake);
-    // They touched the page already to get here. Where that does not count, the next touch does.
-    wake();
+    const hears = listenTo(view, world, () => today.current?.() ?? null);
+    listens.current = hears;
     /** How much the police wanted them a moment ago, and when they lost them. */
     let [wanted, lostAt] = [0, Number.NEGATIVE_INFINITY];
     /** How many bridges were closed a moment ago, the car that had flat tyres already, and what is new since when. */
@@ -378,8 +391,8 @@ export function Play({
       return { ...law, grip, drives: own !== null, lost, arrested, edge, news };
     };
     const timer = setInterval(() => {
-      ears.listen(world);
       const { rides, swims } = world.hero;
+      const radio = hears.plays();
       const car = carOf(world.hero);
       // Who gets out with the button still down does not come back with it held.
       if (!world.special()) special.current = false;
@@ -423,6 +436,8 @@ export function Play({
         loads: world.fight.loads,
         found: world.found,
         plays: world.seat && { name: world.place()?.name ?? "Casino", table: world.table },
+        radio: radio.sits ? radio : null,
+        horn: world.hero.car !== null && world.hero.car.damage < 100,
       });
     }, 120);
     const down = (e: KeyboardEvent) => {
@@ -504,6 +519,9 @@ export function Play({
         case "wear":
           world.wear();
           break;
+        case "radio":
+          hears.turn();
+          break;
         default:
           if (DOES[does].group === DOES.apps.group) opens(does);
       }
@@ -536,7 +554,8 @@ export function Play({
         now.add(b);
       }
       for (const b of now) {
-        const does = b === "b" ? (world.special() ? "special" : "leave") : DOES_WHAT[b];
+        const wheel = world.hero.car ? AT_WHEEL[b] : undefined;
+        const does = wheel ?? (b === "b" ? (world.special() ? "special" : "leave") : DOES_WHAT[b]);
         if (!does) continue;
         began.set(b, does);
         press(does);
@@ -554,7 +573,7 @@ export function Play({
     const away = () => {
       keys.clear();
       pad.clear();
-      for (const held of [hand, special, helps]) held.current = false;
+      for (const held of [hand, special, helps, horn]) held.current = false;
       thumb.cancel();
       mouse.current.down = false;
     };
@@ -576,8 +595,8 @@ export function Play({
       away();
       quiet();
       clearInterval(timer);
-      ears.close();
-      for (const e of ["pointerup", "keydown"]) window.removeEventListener(e, wake);
+      hears.stop();
+      listens.current = null;
       window.removeEventListener("wheel", wheel);
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
@@ -653,12 +672,29 @@ export function Play({
         ...{ id: "transit", name: "Transit", colour: "#ff9f43", icon: APP_ICONS.transit },
         screen: (_, open) => <TransitApp {...own} openMap={() => open("map")} />,
       },
+      {
+        ...{ id: "station", name: "Radio", colour: "#ff9fd0", icon: NOTE },
+        screen: () => (
+          <RadioApp plays={seen?.radio ?? SILENT} pick={(n) => listens.current?.pick(n)} />
+        ),
+      },
     );
   }
   all.push(...apps);
   const news = all.reduce((sum, a) => sum + (a.news ?? 0), 0);
-  if (CHEATS && TELEPORT && world) {
-    const [Screen, List] = [CHEATS, TELEPORT];
+  // The phone comes out and goes away, and somebody says something.
+  const out = useRef(false);
+  const heard = useRef(news);
+  useEffect(() => {
+    if (out.current !== (phone !== null)) mixer.play(phone === null ? "shut" : "open");
+    out.current = phone !== null;
+  }, [phone]);
+  useEffect(() => {
+    if (news > heard.current) mixer.play("message");
+    heard.current = news;
+  }, [news]);
+  if (CHEATS && TELEPORT && SOUNDS && world) {
+    const [Screen, List, All] = [CHEATS, TELEPORT, SOUNDS];
     const one = { colour: "#c98bff", icon: APP_ICONS.cheats };
     const wait = <p>One moment</p>;
     all.push(
@@ -669,6 +705,7 @@ export function Play({
             <Screen
               {...{ world, close, quota: seen?.day != null }}
               teleport={() => open("teleport")}
+              sounds={() => open("sounds")}
             />
           </Suspense>
         ),
@@ -678,6 +715,14 @@ export function Play({
         screen: (close) => (
           <Suspense fallback={wait}>
             <List world={world} close={close} />
+          </Suspense>
+        ),
+      },
+      {
+        ...{ id: "sounds", name: "Every sound", ...one, under: "cheats" },
+        screen: () => (
+          <Suspense fallback={wait}>
+            <All />
           </Suspense>
         ),
       },
@@ -763,6 +808,15 @@ export function Play({
           hour={seen?.hour ?? view.sky.hour}
           health={vitals && <HealthBar v={vitals} />}
           line={lineOf(seen, fingers)}
+          radio={
+            seen?.radio && awake ? (
+              <RadioButton
+                plays={seen.radio}
+                keys={!fingers}
+                turn={() => listens.current?.turn()}
+              />
+            ) : null
+          }
           news={news}
           guide={leads?.guide ?? null}
           going={leads?.going ?? null}
@@ -871,7 +925,7 @@ export function Play({
           )}
         </section>
       )}
-      <footer>
+      <footer data-thumbs={fingers || undefined}>
         {vitals?.gown && !vitals.bed && (
           <button type="button" onClick={() => world?.discharge()}>
             {!fingers && <Key does="leave" />} Go outside
@@ -881,6 +935,11 @@ export function Play({
           <button type="button" className="cod-play-help" {...hold(helps)}>
             <i style={{ scale: `${holds.part} 1` }} />
             <Key does="use" /> <span>{holds.label}</span>
+          </button>
+        )}
+        {fingers && seen?.horn && awake && (
+          <button type="button" className="cod-play-held" {...hold(horn)}>
+            Horn
           </button>
         )}
         {seen?.special && (

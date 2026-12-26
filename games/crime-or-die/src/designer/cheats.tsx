@@ -9,6 +9,8 @@ import { FULL } from "../play/health";
 import { MOST_HEAT } from "../play/law";
 import { teleport } from "../play/places";
 import type { World } from "../play/world";
+import { GROUPS } from "../sound/bank";
+import { mixer } from "../sound/mixer";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
 import { PlaceList } from "./placelist";
 import { Switch } from "./switch";
@@ -99,13 +101,15 @@ export function Cheats({
   quota,
   close,
   teleport: openList,
+  sounds,
 }: {
   world: World;
   /** There are days with a quota here. */
   quota: boolean;
   close: () => void;
-  /** To the list of places, which has a screen of its own. */
+  /** To the list of places, and to that of all sounds. Both have a screen of their own. */
   teleport: () => void;
+  sounds: () => void;
 }) {
   const [done, setDone] = useState<string | null>(null);
   const [endless, setEndless] = useState(() => ENDLESS.map((e) => e.is(world)));
@@ -115,6 +119,9 @@ export function Cheats({
     <>
       <button type="button" className="cod-app-main" onClick={openList}>
         Teleport
+      </button>
+      <button type="button" className="cod-app-main" onClick={sounds}>
+        Every sound
       </button>
       {ENDLESS.map(({ name, about, set }, n) => (
         <Switch
@@ -207,6 +214,38 @@ export function Cheats({
       <p className="cod-app-note" role="status">
         {done ? `${done}: done` : "Cheats are only in test versions"}
       </p>
+    </>
+  );
+}
+
+/** Every sound of the game by its name, to say which one is not right. What goes on and on plays for two seconds. */
+export function Sounds() {
+  const [last, setLast] = useState<string | null>(null);
+  return (
+    <>
+      <p className="cod-app-note" role="status">
+        {last ? `Played: ${last}` : "Tap one to hear it. Tell which name does not sound right."}
+      </p>
+      {GROUPS.map(([title, names]) => (
+        <section key={title}>
+          <h3>{title}</h3>
+          <div className="cod-sounds">
+            {names.map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={last === name}
+                onClick={() => {
+                  mixer.try(name);
+                  setLast(name);
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </>
   );
 }

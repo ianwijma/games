@@ -14,6 +14,7 @@ import type { FromWorker, Job } from "../designer/worker";
 import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
+import { mixer } from "../sound/mixer";
 import { quitOf, roomApps } from "./apps";
 import type { Config } from "./config";
 import { floats, Gains } from "./gains";
@@ -122,6 +123,7 @@ export function Board(props: Props) {
       el.removeEventListener("webglcontextlost", lost);
       el.removeEventListener("webglcontextrestored", restored);
       own.dispose();
+      mixer.close();
     };
   }, []);
 

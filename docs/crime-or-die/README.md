@@ -1,6 +1,6 @@
 # Crime or Die: game design draft
 
-Status: the [map generator](map-generator.md) is built, and you can be in its city together ([into the game](into-the-game.md)). The rules on this page are not built yet. "Crime or Die" is a codename (row 1).
+Status: most of this page is built. [Design status](#design-status) says what, with a page for every part. "Crime or Die" is a codename (row 1).
 Mechanics only. No tech, no build specs.
 
 - "Row 52" is a row in [decisions.md](decisions.md), the source of truth.
@@ -79,6 +79,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 13 (feedback 237 and 254, rows 436 and 437): a safehouse is as big outside as inside, with the garage on the same side.                 |
 | Built                      | Playtest points, part 14 (feedback 252 and 253, rows 438 and 439): [your own keys, and a controller](controls.md).                                            |
 | Built                      | Jobs for the whole group, part 5: [Swing Shift](jobs.md#swing-shift), one container out of hundreds.                                                          |
+| Built                      | [Sound](sound.md) (row 77): weapons, engines, sirens, people, the weather and the casino, a horn, and a car radio with six stations.                          |
 | Next                       | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -547,7 +548,8 @@ What each control does. A dash means nothing.
 | Left         | Take the cash of a friend who is down. It falls beside them, and never happens by a tap             |
 | Top left     | A crane, the trailer, or the wheel when nobody drives                                               |
 
-Nitro (row 148) is a button of its own as long as you drive a car that has it. The horn (row 151) gets a place when it is built.
+Nitro (row 148) is a button of its own as long as you drive a car that has it, and so is [the horn](sound.md#the-horn) (row 151,
+question 214).
 
 **Desktop.** These are the usual keys: everybody can pick [their own](controls.md), and there is a controller too.
 
@@ -564,7 +566,8 @@ Nitro (row 148) is a button of its own as long as you drive a car that has it. T
 | B                      | Take your helmet off                                       | Seatbelt, or a helmet on a bike        | A helmet on a bike          | -                                       | - (proposed)          |
 | V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
 | R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
-| H                      | - (proposed)                                               | Horn (proposed)                        | - (proposed)                | Horn (proposed)                         | - (proposed)          |
+| H                      | -                                                          | Horn, for as long as you hold it       | -                           | Horn                                    | -                     |
+| C                      | -                                                          | [Next radio station](sound.md)         | -                           | -                                       | -                     |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |
 | Tab                    | Phone menu (proposed)                                      | Phone menu (proposed)                  | Phone menu (proposed)       | Phone menu (proposed)                   | Phone menu (proposed) |
 
@@ -612,7 +615,7 @@ Mockups:
 
 | Point         | Rule                                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------------- |
-| Audio         | Sound effects, plus a car radio of a few original looping tunes. Quiet ambience on foot (row 77). |
+| Audio         | [Built](sound.md): sound effects, a car radio with six original tunes, a quiet ambience (row 77). |
 | Onboarding    | Day-1 context hints: first car, first +$, first bank, first heat. Off from day 2 (row 78).        |
 | Accessibility | Reduce flashes, screen shake off, colour-safe heat lights, text size, haptics toggle (row 79).    |
 | Cheat menu    | Test builds only (row 84).                                                                        |
