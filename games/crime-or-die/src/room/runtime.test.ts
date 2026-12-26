@@ -10,7 +10,7 @@ import { aimed, type Hit, type HitKind } from "../play/hitlist";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
 import { noOwn, UPS } from "../play/upgrades";
 import { AROUND, whichOf } from "../play/wanted";
-import { densOf } from "../shops/den";
+import { across, densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";
 import { seedOf } from "./cities";
 import { hourAt, type LiveCity } from "./city";
@@ -255,7 +255,7 @@ describe("the days and the quota", () => {
   /** On their feet in the first safehouse: at the spot where the next day begins, or `a` and `b` metres into it. */
   const inDen = (city: City, a = 27, b = 6.4) => {
     const den = must(densOf(city)[0]);
-    const [x, y] = onMapOf(den, a, b);
+    const [x, y] = onMapOf(den, across(den, a), b);
     return pose(x, y, { shop: shopId(hashText(den.key)), state: "inside" });
   };
   /** Everybody's device is in the city, so the first day begins. */

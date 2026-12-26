@@ -595,14 +595,14 @@ export class LiveCity {
     if (densOf(this.city).length === 0) return null;
     const v = this.guests.get(id);
     const den = v && this.denOf(v);
-    return Boolean(den && isAtGo(inUnit(den, v.hero.x, v.hero.y)));
+    return Boolean(den && isAtGo(den, inUnit(den, v.hero.x, v.hero.y)));
   }
   /** Whether somebody stands where this job begins: at the table in a safehouse, or with whoever has it (row 402). */
   mayAsk(id: string, job: JobId): boolean {
     const v = this.guests.get(id);
     if (!v) return false;
     const den = this.denOf(v);
-    if (den) return isAtBoard(inUnit(den, v.hero.x, v.hero.y));
+    if (den) return isAtBoard(den, inUnit(den, v.hero.x, v.hero.y));
     // What they see is a moment older than what the town knows.
     const far = (g: { x: number; y: number }) => Math.hypot(g.x - v.hero.x, g.y - v.hero.y);
     return this.town.givers.some((g) => g.id === job && far(g) < TALKS + 3);

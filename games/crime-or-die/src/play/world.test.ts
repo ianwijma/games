@@ -61,6 +61,8 @@ describe("playing", () => {
       const { x, y } = world.hero;
       run(0.7, { toward: (dice / 2147483647) * 6.28, push: 1 }, () => {
         const { hero } = world;
+        // They can walk into a shop, through its door.
+        if (world.inside) return;
         for (const w of world.near.walls) {
           const [dx, dy] = [hero.x - w.x, hero.y - w.y];
           const [c, s] = [Math.cos(w.dir), Math.sin(w.dir)];
@@ -185,7 +187,8 @@ describe("playing", () => {
       Object.assign(world.hero, { car, x, y, down: 0, z: 0 });
       world.mess.bits.length = 0;
       run(STEP * 2, {});
-      if (!world.taken.has(`spot:0:${n}`)) continue;
+      // Nor one with a wall right behind it: there the car stops.
+      if (!world.taken.has(`spot:0:${n}`) || car.vx < 8) continue;
       tried++;
       const planks = world.mess.bits.filter((b) => b.kind === "plank");
       expect(planks.length).toBeGreaterThan(4);
