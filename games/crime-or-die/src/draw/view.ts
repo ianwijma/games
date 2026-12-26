@@ -248,8 +248,11 @@ const RESTS = 0.15;
 const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
 /** Seconds after somebody aimed that the camera stays further away. */
 const STAYS = 2;
-/** Seconds between two times that a shop is drawn anew because something broke, and metres from which its holes are seen. */
-const [AGAIN, FAR_HOLES] = [0.12, 70];
+/**
+ * Seconds between two times that a shop is drawn anew because something broke, and at least so many times what the last time
+ * took: a whole mall that burns is a lot of work for a phone. And metres from which its holes are seen.
+ */
+const [AGAIN, SPARES, FAR_HOLES] = [0.12, 25, 70];
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -365,7 +368,10 @@ export class CityView {
   /** Words on awnings and roofs. */
   private signs!: WebGLTexture;
   /** The shops close to who plays, and who and what moves in the one they are in. */
-  private readonly rooms = new Map<string, { mesh: Mesh; broken: number; since: number }>();
+  private readonly rooms = new Map<
+    string,
+    { mesh: Mesh; broken: number; since: number; waits: number }
+  >();
   private inner!: Mesh;
   /** What hangs in the air: see `Life.above`. */
   private above!: Mesh;
@@ -1712,13 +1718,15 @@ export class CityView {
       // ten times a second.
       const { house, key } = shop.unit;
       const old = this.rooms.get(key);
-      const broken = shop.broken.length;
-      if (old && (old.broken === broken || this.moment - old.since < AGAIN)) continue;
+      const broken = shop.broken.length + shop.scorched.length;
+      if (old && (old.broken === broken || this.moment - old.since < old.waits)) continue;
       const design = this.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
+      const began = performance.now();
       const data = roomSolids(shop, design, this.levelOf(shop)).out.done();
       if (old) dropMesh(this.gl, old.mesh);
       const mesh = makeMesh(this.gl, data, SOLID_FIELDS, this.box);
-      this.rooms.set(key, { mesh, broken, since: this.moment });
+      const waits = Math.max(AGAIN, ((performance.now() - began) / 1000) * SPARES);
+      this.rooms.set(key, { mesh, broken, since: this.moment, waits });
       break;
     }
   }

@@ -8,7 +8,7 @@ car and by weapons, and that is what earns you money.
 | Slice | What                                                                                                     | State |
 | ----- | -------------------------------------------------------------------------------------------------------- | ----- |
 | 1     | Everything you can walk into: shops, malls, hotels, banks, hospitals and police stations. Weapons, money | Built |
-| 2     | Fire that spreads in there until the shop is gone (feedback 203)                                         | Built |
+| 2     | Fire that spreads in there (feedback 203), through the whole building (feedback 221 to 224)              | Built |
 | 3     | Buildings you cannot walk into, such as houses and offices: a front that breaks                          | Off   |
 
 ## Getting in
@@ -55,25 +55,56 @@ car and by weapons, and that is what earns you money.
 
 ## Fire
 
-A bottle that breaks in a shop burns there for 7 seconds, and then the shop goes on by itself (row 359).
+Fire creeps slowly over the floor of a whole building, until nothing is left or the fire brigade puts it out (row 411, feedback
+221 to 224).
 
-| What                | How it goes                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| How it goes on      | One shelf, table or counter burns 10 to 16 seconds. Meanwhile it can light what stands within 2.6 m |
-| How long a shop has | Half a minute for a small one, up to three and a half for a big one                                 |
-| When it stops       | When nothing is left that burns. What is made of steel stays, and so do the walls                   |
-| At the end          | A shop on the street is a ruin: its windows are gone, and everybody walks and drives in             |
-| In a mall           | The shop it is in burns down. Its walls and windows hold it, until somebody breaks those            |
+| What              | How it goes                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- |
+| The floor         | Burns in squares of 2 metres, 18 to 28 seconds each. Meanwhile it lights the ones beside it. It stays black |
+| What stands on it | Is ash after 3 to 10 seconds. What is made of steel stays                                                   |
+| Walls             | One between two rooms holds the fire for 12 to 22 seconds, and then it falls. Windows burst sooner          |
+| The outside       | Mostly holds. Here and there a piece falls, and then everybody on the street looks and walks in             |
+| Stairs            | Burn at the foot for 8 seconds, and then the floor above burns too. It never goes down                      |
+| Shops             | It goes through the wall to the shop next door, and through a whole mall                                    |
+| At the end        | When more than half of a ground floor is black, its front and windows are gone: a ruin                      |
 
-- **What lights a shop:** a bottle in there, or through its window from the street, a flamethrower, an explosion, and a car
-  that burns in there.
+How long that takes, measured with nobody there to put it out:
+
+| Building              | After a minute | After two | All of it        |
+| --------------------- | -------------- | --------- | ---------------- |
+| A small shop          | Most of it     | All       | One minute       |
+| A bank, a warehouse   | 10 to 15%      | 35 to 55% | 5 minutes        |
+| A hospital, one floor | 5%             | 10 to 20% | 10 to 20 minutes |
+| A mall, one floor     | 5%             | 15%       | 15 to 20 minutes |
+
+- **What lights it:** a bottle in there, or through a window from the street, a flamethrower, an explosion, and a car that burns
+  in there.
 - **It hurts** whoever stands in the flames, and the people in there run and burn, as in the fire of a bottle.
-- **It pays** as breaking does, for whoever lit it, and it is one crime.
-- **From the street** you see smoke over the roof, until the shop is open.
-- **Water** of a fire engine puts it out, and then the rest still stands. The fire brigade does not come for it by itself yet.
-- **At most** 14 things burn at the same time in one building, and 36 in the whole city. The rest waits.
-- **How:** `play/spread.ts`, only on the owner's device. For the others a flame is a small pool of fire, and ash is one more name
-  in the list of what is broken.
+- **It pays** as breaking does, for whoever lit it, but only for the first 40 things. Otherwise one bottle in a mall would pay for
+  a whole day. It is one crime.
+- **From the street** you see smoke: over the fire, and out of the roof and the windows when much of a building burns.
+- **The vault of a bank** holds, and in a safehouse nothing burns.
+- **Nobody wakes up in a hospital or a cell that burns** or that burnt down. They go to another one.
+- **At most** 60 squares burn at the same time in one building, and 100 in the whole city. The rest waits. One screen shows 40.
+
+### The fire brigade
+
+| What burns        | When they are called | How many engines               |
+| ----------------- | -------------------- | ------------------------------ |
+| A tree or a wreck | After 20 seconds     | One                            |
+| A building        | After 75 seconds     | One, and two for a larger fire |
+
+- **They need time** to get there too (feedback 222), over the road and from out of sight. Two firefighters get out and stand by
+  the engine, while it sprays the closest wall.
+- **One engine** puts out a square every 1.6 seconds, those by the street first. While a building is wet the fire goes on much
+  slower, and nothing breaks.
+- **You can stop them:** drive off with the engine, or run into it, and the building burns on until the next one comes.
+- **You can help:** with the water of a stolen engine.
+- **When everybody is more than 260 metres away** it goes out by itself, two minutes after it began.
+- **An ambulance** needs time as well: somebody calls after 20 to 32 seconds.
+- **How:** `play/squares.ts` cuts the floor in squares, and knows which walls and stairs are beside each. `play/spread.ts` lets it
+  burn, only on the owner's device. `traffic/brigade.ts` has the fire brigade. For the others a flame is a small pool of fire, and
+  a black square is one more name in the list of what is broken, `char:<floor>:<column>_<row>`. So it is in a save too.
 
 ## Houses and offices: off for now
 

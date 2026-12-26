@@ -28,6 +28,8 @@ export interface Side extends Rect {
   tone?: Rgb;
   /** The big door of a warehouse, as long as it is shut. */
   gate?: boolean;
+  /** Round a vault: fire does nothing to it. */
+  steel?: boolean;
 }
 export interface Placed extends Rect {
   thing: ThingName;

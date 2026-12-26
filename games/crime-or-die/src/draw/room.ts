@@ -2,6 +2,7 @@
 import { DESIGNS } from "../map/index";
 import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
+import type { Square } from "../play/squares";
 import { type Belt, onBelt } from "../shops/belt";
 import type { Lock } from "../shops/hotel";
 import type { Inside, Person } from "../shops/inside";
@@ -42,8 +43,49 @@ export function roomSolids(inside: Inside, design: number, ground: number): Soli
       nameOnFloor(s, stall.unit, stall.room);
     }
   } else paint(s, unit, room, lost(unit));
+  scorch(s, unit, room, inside.scorched);
   rubble(s, unit, inside.broken, inside.isAsh);
   return s;
+}
+
+/** The floor where it burns or burned: black with an edge that is not straight, and grey spots of ash on it (feedback 224). */
+function scorch(s: Solids, u: Unit, { wide, deep }: Room, squares: readonly Square[]) {
+  if (squares.length === 0) return;
+  const box = boxesIn(s, u);
+  const dice = (q: Square, k: number) => {
+    const v = Math.sin(q.col * 12.9 + q.row * 78.2 + k * 37.7) * 43758.5;
+    return v - Math.floor(v);
+  };
+  /** A bit further than the square itself, but not through the outside of the building. */
+  const spot = ({ a0, a1, b0, b1 }: Rect, z: number, c: Colour) =>
+    box(
+      {
+        ...{ a0: Math.max(WALL, a0), a1: Math.min(wide - WALL, a1) },
+        ...{ b0: Math.max(WALL, b0), b1: Math.min(deep - WALL, b1) },
+      },
+      [0.045, z],
+      c,
+    );
+  const row = new Map(squares.map((q) => [`${q.col}:${q.row}`, q]));
+  for (const q of squares) {
+    // Squares beside each other are one strip.
+    if (!row.has(`${q.col - 1}:${q.row}`)) {
+      let last = q;
+      for (let next = row.get(`${last.col + 1}:${q.row}`); next; ) {
+        last = next;
+        next = row.get(`${last.col + 1}:${q.row}`);
+      }
+      const more = [0, 1, 2, 3].map((k) => 0.08 + dice(k % 2 ? last : q, k) * 0.32);
+      const [l, r, f, b] = more as [number, number, number, number];
+      spot({ a0: q.a0 - l, a1: last.a1 + r, b0: q.b0 - f, b1: q.b1 + b }, 0.058, [44, 39, 41]);
+    }
+    for (let k = 0; k < 2; k++) {
+      const [a, b] = [q.a0 + dice(q, k + 4) * 1.6, q.b0 + dice(q, k + 7) * 1.6];
+      const [long, far] = [0.25 + dice(q, k + 9) * 0.6, 0.2 + dice(q, k + 12) * 0.5];
+      const c = ASH[k === 0 ? 1 : 2] as Colour;
+      spot({ a0: a, a1: a + long, b0: b, b1: b + far }, 0.062 + k * 0.002, c);
+    }
+  }
 }
 
 /** What is broken in a shop, for one of the shops in there, in the measures of that one. */

@@ -266,7 +266,8 @@ export class Stands {
   take(key: string, x: number, y: number) {
     if (this.taken.has(key)) return;
     this.taken.add(key);
-    this.changed.push({ x, y });
+    // What burns inside of a building changes nothing on the street.
+    if (!/^(?:char|ash):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);
@@ -512,6 +513,12 @@ export class Stands {
   /** Somebody drove into this shop, so it is a part of the street now. */
   isOpen(u: Unit): boolean {
     return this.taken.has(frontKey(u));
+  }
+  /** Whether it burns anywhere in this building, or did. Every device knows that. */
+  isScorched(h: House): boolean {
+    const own = [`char:${idOf(h)}:`, `char:mall:${idOf(h)}:`];
+    for (const name of this.taken) if (own.some((o) => name.startsWith(o))) return true;
+    return false;
   }
   /** The shop or the floor with this number (`Company.id`), close to a spot. */
   unitOf(shop: number, x: number, y: number, reach = 2): Unit | null {

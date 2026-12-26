@@ -81,13 +81,21 @@ describe("fire in a shop, in a room", () => {
     const at = outside(SHOP, 6);
     a.me.inside = null;
     Object.assign(a.me.hero, { x: at.x, y: at.y, ...still });
-    for (let k = 0; k < 60 && town.spread.all.length > 0; k++) room.run(4);
-    expect(town.spread.all).toHaveLength(0);
+    const own = () => town.spread.all.filter((f) => f.in.key === SHOP.key);
+    // Nobody comes to put it out.
+    room.live.flow.brigade.step = () => {};
+    for (let k = 0; k < 60 && own().length > 0; k++) room.run(4);
+    expect(own()).toHaveLength(0);
     room.run(1);
     for (const p of [a, b]) {
       expect(p.me.town.stands.taken.has(frontKey(SHOP)), p.id).toBe(true);
       expect(p.me.hole?.unit.key, p.id).toBe(SHOP.key);
-      expect(fires(p), p.id).toBe(0);
+      // Next door it may still burn.
+      expect(p.me.town.flames.filter((f) => !f.behind && p.me.hole?.covers(f.x, f.y))).toEqual([]);
+      // Both have the same black floor.
+      const black = room.live.town.stands.taken;
+      expect(p.me.hole?.scorched.length, p.id).toBeGreaterThan(6);
+      expect(p.me.hole?.scorched.every((s) => black.has(s.key))).toBe(true);
     }
   });
 });

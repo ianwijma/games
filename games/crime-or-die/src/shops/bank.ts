@@ -468,7 +468,9 @@ export function bankRoom(unit: Unit): Room {
     else bank.closed.push(pay);
   });
 
-  room.walls = [...stone, ...bank.vault, ...bank.doors, ...bank.staff].map(plain);
+  // Nobody burns their way to the money.
+  const steel = [...bank.vault, ...bank.doors].map((r) => ({ ...plain(r), steel: true }));
+  room.walls = [...stone.map(plain), ...steel, ...bank.staff.map(plain)];
 
   const put = (thing: ThingName, r: Rect, turn: Turn) => {
     const [, , high] = THING_SIZE[thing];
