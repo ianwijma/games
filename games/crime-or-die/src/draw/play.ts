@@ -111,6 +111,31 @@ function aboard(life: Life, flow: Flow, c: Loose, n: number, look: Look, clock: 
   drawPerson(waterOf(life, flow, c), look, { ...at, z, steps: 0, pace: 0, clock, state: "sit" });
 }
 
+/** From the inside out: white, blue, and at the end the orange of any other fire. */
+const NITRO: readonly Colour[] = [
+  [255, 255, 255],
+  [120, 206, 255],
+  [66, 128, 255],
+  [255, 168, 64],
+];
+/** Nitro burns: a long flame out of every exhaust. A bike has one of those, and anything else two. */
+function drawNitro(life: Life, o: Solids, c: Loose, clock: number) {
+  const back = -c.long / 2;
+  const pipes = c.wide < 1.2 ? [0] : [-c.wide * 0.28, c.wide * 0.28];
+  for (const [k, b] of pipes.entries()) {
+    const long = 2.1 + Math.sin(clock * 47 + k * 2.3) * 0.45 + Math.sin(clock * 31 + k) * 0.3;
+    for (let n = 3; n >= 0; n--) {
+      const [far, r] = [(long * (n + 1)) / 4, 0.07 + 0.055 * (4 - n)];
+      const at = back - far + long / 8;
+      const z = 0.42 + n * 0.02;
+      const across: [number, number] = [b - r, b + r];
+      o.box([at - long / 4, at + 0.1], across, [z, z + r * 1.6], NITRO[n] as Colour, PATTERN.light);
+    }
+  }
+  const [x, y] = [c.x + Math.cos(c.dir) * (back - 1), c.y + Math.sin(c.dir) * (back - 1)];
+  life.glow(x, y, 6.5, [110, 180, 255, 190], c.h);
+}
+
 /**
  * `mine`: a player drives it. `two`: and another one sits behind them, which shows on a bike. `law`: the police drive it,
  * with their lights on. `gone`: see `boat`.
@@ -152,6 +177,7 @@ function vehicle(
   if (shines) life.beams(c.x, c.y, dx, dy, c.long, c.braking, h);
   if (law) drawSiren(life, c, clock);
   if (c.flat && !floats) drawRims(s, c, clock);
+  if (c.burst) drawNitro(life, s.at(c.x, c.y, dx, dy, h), c, clock);
   if (c.damage < 60) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;

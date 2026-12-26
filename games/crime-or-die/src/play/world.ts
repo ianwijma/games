@@ -74,6 +74,7 @@ import {
   TRACTOR,
 } from "./town";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
+import { BOOST, gripOf, Tank } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
 import { HELM, isShip, lookoutOf, SHIP, type Vessel } from "./vessel";
 
@@ -107,6 +108,8 @@ const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 export const JUMP = 4;
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 const SLOW = 5;
+/** What a car loses every second of what the nitro gave it, once that is gone. */
+const FADES = 5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
@@ -1073,6 +1076,8 @@ export class World extends Indoors implements Guest {
     if (!car) return null;
     const { name } = car.vehicle;
     if (name === "fire-engine") return "Water";
+    const { nitro } = this;
+    if (nitro) return nitro.burns || nitro.wait === 0 ? "Nitro" : `Nitro in ${nitro.wait}`;
     return name === "moleclaw" ? "Swing" : this.machines.liftOf(car);
   }
 
@@ -1091,6 +1096,7 @@ export class World extends Indoors implements Guest {
       machines.letGo();
       return;
     }
+    if (pushed) this.boosts();
     if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
     machines.follow(hero.car);
     if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
@@ -1379,6 +1385,10 @@ export class World extends Indoors implements Guest {
   move(wish: Wish) {
     const { hero } = this;
     this.shake *= Math.exp(-STEP * 12);
+    for (const tank of this.tanks.values()) tank.step(STEP);
+    // Whoever drives it on says so again in this step.
+    if (this.lit) this.lit.burst = false;
+    this.lit = null;
     this.carried();
     const spot = this.focus();
     this.near.look(spot.x, spot.y);
@@ -1950,10 +1960,15 @@ export class World extends Indoors implements Guest {
     }
     this.help.street = town.ground.street(car);
     const rough = driveOf(car) && ["offroad", "pickup", "tractor"].includes(car.vehicle.drive);
-    const grip = under.grip * town.grip;
+    const tune = town.tuneOf(car);
+    const grip = under.grip * town.grip * gripOf(tune);
     const drag = under.drag * (rough ? 0.4 : 1);
     const from = { x: car.x, y: car.y };
-    const drives = () => drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help);
+    const boost = this.burns(car, wish) ? BOOST : null;
+    const drives = () => {
+      drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help, boost);
+      if (!boost && tune.nitro > 0) this.fades(car);
+    };
     this.hardest = 0;
     if (hasHeft(car)) {
       const side = Math.sign(Math.sin(wish.toward - car.dir)) || 1;
@@ -1980,6 +1995,52 @@ export class World extends Indoors implements Guest {
     this.holdOn(car, vx, vy);
     // Who flies out of it feels nothing yet: that comes with what they land on.
     if (hero.car === car) this.hurt(painOf("crash", this.hardest));
+  }
+
+  // --- Nitro: see `tuning.ts` ---
+
+  /** The tanks of the cars of the team, as this page knows them: whoever sits at the wheel lets go. */
+  private readonly tanks = new Map<string, Tank>();
+  /** The car whose nitro burns because of them. */
+  private lit: Loose | null = null;
+  private tankOf({ from }: Loose): Tank {
+    const own = this.tanks.get(from) ?? new Tank();
+    this.tanks.set(from, own);
+    return own;
+  }
+  /** How full that of the car they drive is, from 0 to 1, whether it burns, and seconds to wait. Null: it has none. */
+  get nitro(): { full: number; burns: boolean; wait: number } | null {
+    const { car } = this.hero;
+    const tune = car && this.town.tuneOf(car);
+    if (!car || !tune || tune.nitro === 0) return null;
+    const tank = this.tankOf(car);
+    return { full: tank.full(tune), burns: tank.left > 0, wait: Math.ceil(tank.wait) };
+  }
+  /** Lets go of it. False: they drive nothing that has any, or it is not full yet. */
+  boosts(): boolean {
+    const { car } = this.hero;
+    if (!car || car.damage >= 100 || car.flat) return false;
+    return this.tankOf(car).burst(this.town.tuneOf(car));
+  }
+  /** Whether it burns in this step. Whoever brakes stops it. */
+  private burns(car: Loose, wish: Wish): boolean {
+    const tank = this.tanks.get(car.from);
+    if (!tank || tank.left <= 0) return false;
+    if (wish.brake > 0 || wish.hand || car.damage >= 100 || car.back) {
+      tank.stop();
+      return false;
+    }
+    this.shake = Math.max(this.shake, 0.05);
+    this.lit = car;
+    car.burst = true;
+    return true;
+  }
+  /** What it gave them wears off again, down to what the car can do by itself. */
+  private fades(car: Loose) {
+    const [fast, { top }] = [speedOf(car), driveOf(car)];
+    if (fast <= top) return;
+    const k = Math.max(top, fast - FADES * STEP) / fast;
+    [car.vx, car.vy] = [car.vx * k, car.vy * k];
   }
 
   /** Whoever stands in the way of their car in a shop they drove into. */

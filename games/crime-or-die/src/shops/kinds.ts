@@ -327,8 +327,8 @@ export type Effect =
   | "patch"
   // The next step of something that stays better: see `play/upgrades.ts`.
   | "upgrade"
-  // Something with a car of the team: see `play/garage.ts`.
-  | "garage";
+  // Something with a car of the team, or something in it that gets better: see `play/garage.ts`.
+  | ("garage" | "nitro" | "tyres");
 export interface Goods {
   name: string;
   price: number;
@@ -338,6 +338,8 @@ export interface Goods {
   theirs?: boolean;
   /** Which step of which upgrade this is, and what it does. */
   up?: { id: UpId; step: number; says: string };
+  /** How many steps of it they have, of what gets better for a car. */
+  steps?: number;
   /** What it does, when that does not follow from anything else. */
   tells?: string;
   /** It is on this button since a moment ago, so nobody can have meant it yet. */

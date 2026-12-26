@@ -12,7 +12,7 @@ owner chose all four looks from [one drawing](mockups/safehouses.webp). When the
 | 2   | Upgrades for everybody and for the team, kept in the saved game (row 401)                        | Built |
 | 3   | The garage: sell a car or a truck there, buy one that waits every morning, and repairs (row 400) | Built |
 | 4   | Group jobs begin at a table there, or with people in the city. The app only shows them (row 402) | Built |
-| 5   | Nitro and tyres for a bought car (row 135)                                                       | Later |
+| 5   | Nitro and tyres for a bought car (rows 71 and 135)                                               | Built |
 
 ## Four looks, one floor
 
@@ -79,7 +79,7 @@ and in the saved game (row 401). The numbers are proposed: questions 160 and 161
 - **Only in Quota** there is something for the team (proposed, question 162). In Free roam you buy the first three for yourself.
 - **Two of you tap at the same moment:** you get one step, and you pay once. When a friend was just before you, the button waits
   one second, so you do not buy the next and more expensive step by accident.
-- **Not in it yet:** nitro and tyres (row 135) belong to a bought car: part 5.
+- **Nitro and tyres** belong to a car and not to you: see [the garage](#the-garage).
 
 ## The garage
 
@@ -107,6 +107,19 @@ The cars, prices and repairs are proposed: question 163.
 - **Nobody buys it from you** (row 109). With "Go to" on your phone you find it back.
 - **In Free roam** there is no evening. There you pay yourself, and everybody shares the three places. In another city with
   Random they stand in the garage, and "Take it out" puts one on the street.
+
+**Nitro and tyres** (rows 71, 104, 135 and 148). Walk to the place of a car that is whole. They stay in that car, also after a
+repair, and work at once in one that is out in the city.
+
+| Part  | Step 1       | Step 2        | Step 3                           | Prices                |
+| ----- | ------------ | ------------- | -------------------------------- | --------------------- |
+| Nitro | 1.2 seconds  | 1.8 seconds   | 2.6 seconds                      | $1,500 $4,000 $10,000 |
+| Tyres | 8% more grip | 16% more grip | 25% more grip, spikes do nothing | $1,000 $3,000 $8,000  |
+
+- **A burst** pulls twice as hard, and goes 28% faster than the car can by itself. The button "Nitro" on a phone, Shift or F on
+  a keyboard. It always runs until it is empty. The brake ends it.
+- **It fills up by itself** in 18 seconds. The blue bar under your speed says how far it is.
+- **Everybody sees the flames.** How it works: `play/tuning.ts`, and `burns` and `fades` in `play/world.ts`.
 
 **Selling what you stole:** every safehouse has a garage door on the street, with a purple mat (row 398). It pays what a chop
 shop pays, and takes trucks as well. It is in the wall of the safehouse, or of a house close by when that has no room.

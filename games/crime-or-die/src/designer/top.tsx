@@ -161,7 +161,13 @@ export function Top({
   /** The bar with health and armour. */
   health: ReactNode;
   /** What they are in or doing, such as how fast they drive. On foot there is nothing to say. */
-  line: { title: string; about: string; whole: number | null } | null;
+  line: {
+    title: string;
+    about: string;
+    whole: number | null;
+    /** How full the tank with nitro is, from 0 to 1. Null: there is none in this car. */
+    nitro: number | null;
+  } | null;
   /** How many new things there are on the phone. It shakes for every one that comes in. */
   news: number;
   /** Where the phone leads them, and what there is to say about it. */
@@ -227,6 +233,15 @@ export function Top({
             <span>{line.about}</span>
             {line.whole !== null && (
               <meter min={0} max={100} value={line.whole} aria-label="How whole the car is" />
+            )}
+            {line.nitro !== null && (
+              <i
+                className="cod-nitro"
+                role="img"
+                aria-label={line.nitro >= 1 ? "Nitro is ready" : "Nitro is filling up"}
+                data-ready={line.nitro >= 1 || undefined}
+                style={{ "--full": line.nitro } as CSSProperties}
+              />
             )}
           </p>
         )}

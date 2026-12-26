@@ -379,6 +379,7 @@ export class Mirror extends Town {
       vh: car.vh,
       steer: car.steer,
       braking: car.braking,
+      burst: car.burst === true,
       damage: Math.min(100, car.damage),
       mends: car.mends & 255,
       tilt: tiltOf(car),
@@ -770,7 +771,7 @@ export class Mirror extends Town {
     car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
     car.doused = c.doused;
     if (mine) return;
-    car.braking = c.braking;
+    [car.braking, car.burst] = [c.braking, c.burst];
     if (!c.trailer) car.trailer = null;
     else if (!car.trailer && c.look?.trailer) hang(car, c.look.trailer, c.trailer.dir);
   }

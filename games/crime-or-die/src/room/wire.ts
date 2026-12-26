@@ -122,6 +122,8 @@ export interface Wheels {
   vh: number;
   steer: number;
   braking: boolean;
+  /** Its nitro burns. */
+  burst: boolean;
   damage: number;
   /** How often it got better, as this device knows. Damage of before the last time does not count. */
   mends: number;
@@ -319,10 +321,11 @@ function readPose(v: unknown): Pose | null {
 }
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
-  const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, damage, mends, arm, trailer: t } = v;
+  const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, damage, mends } = v;
+  const { arm, trailer: t } = v;
   if (!word(ref) || !num(x, FAR) || !num(y, FAR) || !num(dir, 10_000)) return null;
   if (!num(vx, FAST) || !num(vy, FAST) || !num(spin, 60) || !num(h, 200)) return null;
-  if (!num(vh, FAST) || !num(steer, 10) || !flag(braking)) return null;
+  if (!num(vh, FAST) || !num(steer, 10) || !flag(braking) || !flag(burst)) return null;
   if (!num(damage, 100) || damage < 0 || !num(mends, 255)) return null;
   if (!(arm === null || num(arm, 10))) return null;
   let trailer: Wheels["trailer"] = null;
@@ -333,7 +336,7 @@ function readWheels(v: unknown): Wheels | null {
   const tilt = v.tilt === null ? null : readTilt(v.tilt);
   if (tilt === undefined) return null;
   const own = { ref, x, y, dir, vx, vy, spin, h, vh, steer };
-  return { ...own, braking, damage, mends, tilt, arm, trailer };
+  return { ...own, braking, burst, damage, mends, tilt, arm, trailer };
 }
 /** From one byte back to a part of one. */
 const ofOne = (v: number) => v / 127;
@@ -602,6 +605,8 @@ export interface NearCar {
   held: boolean;
   /** It drove over spikes. */
   flat: boolean;
+  /** Its nitro burns. */
+  burst: boolean;
   /** An officer sits in it, and whether its lights are on. */
   police: "off" | "on" | null;
   /** Which player drives it, or null. */
@@ -790,7 +795,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u8(c.damage * 2.55);
     w.u8(c.mends & 255);
     const law = (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0);
-    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0));
+    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0) | (c.burst ? 16 : 0));
     for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
     if (!still) {
       w.i16(c.vx * 100);
@@ -1038,8 +1043,9 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    const now = { h, dir, damage, vx, vy, spin, tilt, police, flat: (more & 8) > 0 } as const;
-    return { id, x: cx, y: cy, ...now, ...seats, trailer, look, ...own };
+    const now = { h, dir, damage, vx, vy, spin, tilt, police } as const;
+    const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };
+    return { id, x: cx, y: cy, ...now, ...wheels, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
     const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];
