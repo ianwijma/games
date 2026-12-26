@@ -2017,6 +2017,20 @@ section.cod-cuffed > p:first-child {
   overscroll-behavior: contain;
   list-style: none;
 }
+/* A long list lies closer together, so a phone shows all of it. */
+.cod-play-goods:has(li:nth-child(7)) {
+  gap: 5px;
+}
+.cod-designer .cod-play-goods:has(li:nth-child(7)) button {
+  row-gap: 1px;
+  padding-block: 5px;
+}
+/* It stays below what is said at the top of a narrow screen, such as who still has to walk to the next day. */
+@media (max-width: 640px) and (min-height: 521px) {
+  .cod-room:has(.cod-job) .cod-play-goods {
+    max-height: calc(100dvh - 410px);
+  }
+}
 @media (max-height: 520px) {
   .cod-play-goods {
     /* Beside the buttons for the right thumb instead of above them, or not even two rows fit. */
