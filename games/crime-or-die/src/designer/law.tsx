@@ -16,9 +16,17 @@ const SAYS: Record<News, readonly [title: string, more: string]> = {
   guns: ["An attack helicopter", "Keep running from the red ring"],
 };
 
+/** What to do about it when they are about to be arrested: on foot, in a car, swimming and in a boat. */
+const HELD = {
+  walks: ["An officer has you!", "Run!"],
+  drives: ["Drive off!", "They are at your door"],
+  swims: ["An officer has you!", "Swim away!"],
+  sails: ["Sail off!", "They lie beside you"],
+} as const;
+
 export interface LawSeen extends Law {
-  /** They sit in a car, so holding on to them is about that. */
-  drives: boolean;
+  /** How they get about, so holding on to them is about that. */
+  by: keyof typeof HELD;
   /** The police gave up on them a moment ago. */
   lost: boolean;
   /** What happened a moment ago. */
@@ -55,13 +63,14 @@ export const speaks = ({ grip, caller, heat, lost, cuffs, arrested, news }: LawS
 
 /** One line at a time: what matters most comes first. */
 export function LawLine({ law }: { law: LawSeen }) {
-  const { grip, caller, heat, lost, drives, cuffs, arrested, edge, news } = law;
+  const { grip, caller, heat, lost, by, cuffs, arrested, edge, news } = law;
   if (cuffs || arrested) return null;
   if (grip > 0.05) {
+    const [title, more] = HELD[by];
     return (
       <p className="cod-law" data-kind="grip" role="alert">
-        <strong>{drives ? "Drive off!" : "An officer has you!"}</strong>
-        <span>{drives ? "They are at your door" : "Run!"}</span>
+        <strong>{title}</strong>
+        <span>{more}</span>
         <i>
           <i style={{ scale: `${Math.min(1, grip)} 1` }} />
         </i>

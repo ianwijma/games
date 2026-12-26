@@ -140,8 +140,10 @@ export function actionsOf(world: World): Action[] {
   }
   const door = world.within();
   if (door) {
-    const short = door.helm ? "Steer" : door.along ? "Ride along" : "Steal";
-    const what = `${door.along ? "Ride along in" : "Steal"} ${door.label}`;
+    const short = door.helm ? "Steer" : door.along ? "Ride along" : door.ours ? "Get in" : "Steal";
+    // Nobody steals what the team paid for.
+    const to = door.along ? "Ride along in" : door.ours ? "Get in your" : "Steal";
+    const what = `${to} ${door.label}`;
     const label = door.helm ? "Take the wheel" : what;
     const sign = door.helm ? "wheel" : door.along ? "seat" : "car";
     all.push({ place: "vehicle", sign, label, short, key: "use", act: () => world.getIn() });

@@ -100,6 +100,25 @@ You can steal the vans and riot trucks too (row 209), with their armour. For the
 
 At heat 6 all of them leave, and [the army](army.md) comes.
 
+## On the water
+
+Only after who is in [a boat](boats.md), or swims (proposed, question 219).
+
+| What          | How                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| How many      | One at heat 2 and 3, two at heat 4 and 5. None at heat 1, and the army has none                              |
+| Who           | Two officers in a white boat with blue stripes. From heat 4 on two agents in a black one with FBI on its bow |
+| They come     | From out of sight, from the side you sail to. A new one every 9 seconds at most                              |
+| They see      | 75 m, further than from a car. Under a bridge only from close by                                             |
+| How fast      | 61 km/h at heat 2, and 76 from heat 3 on. Faster than a Bobber. A Splashback gets away from them             |
+| They stop you | They lie beside you, or cross your bow. That costs you speed                                                 |
+| The arrest    | At heat 2, when your boat lies still or you swim: 2.4 seconds beside one of them. Then you are in the cell   |
+| They shoot    | From heat 3 on, as out of a car. Then they arrest nobody                                                     |
+| They lose you | They follow the way you went, look around where you went out of sight, and go when you are 7 seconds on land |
+| Shoot back    | Their boat takes a bit more than a car. A wreck counts as one of their cars                                  |
+
+You cannot steal one: they never get out of it.
+
 ## Losing them
 
 - When nobody of the police sees you for 1.5 seconds, a blue circle shows on both maps, round where they saw you last, and the
@@ -200,6 +219,7 @@ A world that was saved before there were police has them at normal.
 | `play/patrol.ts`    | One patrol car with its two officers: driving, running, shooting, standing guard     |
 | `play/blocks.ts`    | Which bridge is closed, and where spikes lie                                         |
 | `play/chopper.ts`   | The helicopter and its light                                                         |
+| `play/cutters.ts`   | Their boats: when they come, how they steer, who they hold on to and shoot at        |
 | `play/chase.ts`     | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
 | `traffic/ways.ts`   | A way over the lanes from one spot to another, and where somebody is a bit later     |
 | `shops/shift.ts`    | The officers in a station who go after somebody                                      |

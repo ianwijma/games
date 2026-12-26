@@ -810,7 +810,7 @@ export const FLOATS: Vehicle[] = [
     "high",
   ),
 ];
-/** And what never lies at a pier: a ship full of containers. See `play/vessel.ts`. */
+/** And what never lies at a pier: a ship full of containers, see `play/vessel.ts`, and a boat of the police, see `play/cutters.ts`. */
 export const SHIPS: Vehicle[] = [
   make(
     "debtor",
@@ -821,6 +821,17 @@ export const SHIPS: Vehicle[] = [
     { rust: 30, navy: 30, black: 20, teal: 20 },
     0,
     "high",
+  ),
+  // White of the police, black of the FBI.
+  make(
+    "patrol-boat",
+    "Patrol boat",
+    "boat",
+    [7.8, 2.6, 2.2],
+    "motorboat",
+    { white: 1, black: 1 },
+    0,
+    "mid",
   ),
 ];
 export const isBoat = ({ vehicle }: { vehicle: Vehicle }): boolean => vehicle.family === "boat";

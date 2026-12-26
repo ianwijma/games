@@ -83,6 +83,7 @@ export const ARMOUR: Readonly<Record<string, number>> = {
   "patrol-fbi": 0.8,
   "patrol-van": 0.5,
   "patrol-riot": 0.35,
+  "patrol-boat": 0.8,
   "army-carrier": 0.25,
   // A bullet is of no use against a tank.
   "army-tank": 0.03,

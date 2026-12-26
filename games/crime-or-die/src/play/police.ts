@@ -23,6 +23,7 @@ import {
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
 import { isHall } from "./company";
+import { type Cutter, Cutters, PULLS } from "./cutters";
 import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import {
@@ -177,6 +178,8 @@ export class Police {
   /** Closed bridges and spikes on the road. */
   readonly blocks = new Blocks(this);
   readonly chopper = new Chopper(this);
+  /** Their boats. */
+  readonly cutters = new Cutters(this);
   private readonly files = new Map<Guest, File>();
   private readonly calls: Call[] = [];
   private readonly jobs: Job[] = [];
@@ -378,7 +381,7 @@ export class Police {
 
   /** Everybody of the police who can see something, also who only drives by. */
   private eyes(): Eye[] {
-    const out: Eye[] = [];
+    const out: Eye[] = this.cutters.eyes();
     for (const u of this.units) {
       if (u.car && u.manned) {
         const { x, y, h, dir, arm = 0 } = u.car;
@@ -605,6 +608,7 @@ export class Police {
       u.tick();
       if (u.gone) this.units.splice(this.units.indexOf(u), 1);
     }
+    this.cutters.tick([...this.files.values()]);
     for (const [car, until] of this.known) {
       if (until < this.now || !town.loose.includes(car)) this.known.delete(car);
     }
@@ -618,6 +622,7 @@ export class Police {
     if (this.files.size === 0 && this.units.length === 0) return;
     this.blocks.rest();
     this.chopper.rest();
+    this.cutters.rest();
     for (const u of this.units) {
       for (const who of u.prisoners.splice(0)) who.freed?.();
       u.leaveCar();
@@ -738,7 +743,8 @@ export class Police {
     const car = carOf(hero);
     const level = (w: Walker) => Math.abs(w.low - hero.h) < 1.5;
     const officers = this.units.flatMap((u) => u.inShop(who.shop)).filter(level);
-    if (car) {
+    if (this.cutters.holds(who)) file.grip += TICK / PULLS;
+    else if (car) {
       // The hatch of a tank does not open from the outside for them.
       const by = !isTank(car) && officers.some((w) => inBox(car, w.x, w.y, WINDOW));
       file.grip += by && speedOf(car) < CREEPS ? TICK / HOLD.sits : -TICK;
@@ -752,7 +758,13 @@ export class Police {
   }
   private arrests(file: File) {
     const { who } = file;
+    const afloat = this.cutters.holds(who);
     this.clears(file);
+    // Out of the water they go straight to the cell: nobody can stop a boat on the way.
+    if (afloat) {
+      this.jails(who);
+      return;
+    }
     // Alone there is nobody to wait for (row 34).
     const car = carOf(who.hero) ?? who.hero;
     const [own] = this.units
@@ -940,16 +952,16 @@ export class Police {
 
   // --- For the others ---
 
-  /** Whether an officer drives this car now, so nobody else moves it or gets in. */
+  /** Whether an officer drives this car or steers this boat now, so nobody else moves it or gets in. */
   has(car: Loose): boolean {
-    return this.units.some((u) => u.car === car && u.manned);
+    return this.units.some((u) => u.car === car && u.manned) || this.cutters.of(car) !== null;
   }
-  /** Any car of theirs, also while they are out of it. */
+  /** Any car or boat of theirs, also while they are out of it. */
   owns(car: Loose): boolean {
-    return this.units.some((u) => u.car === car);
+    return this.unitOf(car) !== null;
   }
-  unitOf(car: Loose): Patrol | null {
-    return this.units.find((u) => u.car === car) ?? null;
+  unitOf(car: Loose): Patrol | Cutter | null {
+    return this.units.find((u) => u.car === car) ?? this.cutters.of(car);
   }
   /** Whether nobody who plays is within so many metres. */
   alone(at: Spot, far: number): boolean {

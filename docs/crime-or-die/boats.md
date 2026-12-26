@@ -29,12 +29,20 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 - **The sea has an end:** 420 metres outside the islands the current takes you back.
 - **Boats on ponds** in parks are only there to look at.
 
+## The police on the water (row 406)
+
+A boat gets you away from their cars, but from heat 2 on they have boats too: see [police.md](police.md#on-the-water).
+
+## A boat of your own (rows 109 and 143)
+
+For $4,000 the team buys a Splashback in [the garage](safehouses.md#the-garage) of a safehouse. Every morning it waits at the
+closest pier. Sunk or burnt out, it costs $800 before it does that again.
+
 ## Not there yet
 
-- **The police on the water.** [map.md](map.md) wants patrol boats from heat 2. Now a boat gets you away from the cars, but not
-  from the helicopter.
-- **Selling a boat,** and buying one (row 143).
-- **The boat at the water door** of a safehouse. That belongs to the safehouses, which wait for ideas of the owner.
+- **Selling a boat** that you stole. Chop shops are on land.
+- **A water door** in a safehouse (row 135), so you sail in and bring your cash in from the water. Until then your own boat waits
+  at a pier.
 - **Taking a boat that sails its round.** Those do not give way.
 - **Waves:** the weather makes no difference.
 
@@ -48,3 +56,5 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
   out of reach of what drives there. Whoever sits in it counts as standing on the street, or they would land below it.
 - `Ground.wet` says where the water is, by the metre, and remembers it.
 - `draw/boats.ts` draws them. Boats at the piers are drawn the same way, so nothing changes when somebody takes one.
+- `play/cutters.ts` steers those of the police: it looks for free water in front of it, so it goes round a shore, a pier and a
+  ship. It is a loose car too, and drives as yours does.

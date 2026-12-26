@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 189 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 221 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -206,6 +206,13 @@ About [the army](army.md). Built like this so that it can be played.
   lines would only be in your way.
 - 218 GAME: What gets bigger with [bigger text](screen.md#easier-to-play)? **Proposed:** everything you read, but not the minimap, your
   cash and the buttons for thumbs. Why: on a phone the top of the screen is full, and those are big already.
+- 219 GAME: How hard are [the police on the water](police.md#on-the-water)? **Proposed:** one boat at heat 2 and 3, two at heat 4 and
+  5. A Splashback is faster than they are, and the other two boats are not. Who is caught out there goes straight to the cell, also
+  with friends. Why: there is nothing to hide behind at sea, so more of them would be too much, and nobody can stop a boat that
+  takes you away.
+- 220 GAME: Which [boat can you buy](boats.md#a-boat-of-your-own-rows-109-and-143), and what does it cost? **Proposed:** the
+  Splashback, $4,000, in one of the three places of the garage. It waits at the closest pier until a safehouse has a water door.
+  Why: it is the only one that is faster than the police out there, and an Aquaholic does not fit in the garage.
 
 ## Watch in the playtest
 
