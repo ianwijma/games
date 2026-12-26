@@ -151,17 +151,17 @@ machine.
 
 Reality Check is 12 scenes for everybody, and 7 are enough.
 
-- **With a sack on your back** you walk, and you cannot fight (row 381). When you go down it falls, and somebody else can take it.
+- **With a sack on your back** you can run and fight as always (row 404). When you go down it falls, and somebody else can take it.
 - **Five sacks fit in a car,** and all of them in a van, a lorry or a bus.
 - **It is lost** when it burns, sinks, is sold with the car, or lies somewhere for 90 seconds with nobody of you around.
 
-| What goes wrong               | What happens                                                       |
-| ----------------------------- | ------------------------------------------------------------------ |
-| Somebody leaves or is gone    | Their sack falls, and the others go on and share the rest          |
-| Everybody leaves the job      | It is over, and counts as one of today                             |
-| The day ends                  | It is over. What you brought is yours                              |
-| The page of the owner reloads | It is over (row 382). A save only knows which jobs were done today |
-| It takes fourteen minutes     | It is over. Ship Happens has twenty                                |
+| What goes wrong               | What happens                                              |
+| ----------------------------- | --------------------------------------------------------- |
+| Somebody leaves or is gone    | Their sack falls, and the others go on and share the rest |
+| Everybody leaves the job      | It is over, and counts as one of today                    |
+| The day ends                  | It is over. What you brought is yours                     |
+| The page of the owner reloads | It is over, and does not count as one of today (row 405)  |
+| It takes fourteen minutes     | It is over. Ship Happens has twenty                       |
 
 ## Not there yet
 

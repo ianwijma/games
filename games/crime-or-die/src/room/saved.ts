@@ -80,8 +80,6 @@ export interface SavedWorld {
   cash: SavedCash[];
   /** Where somebody picked something up, and in how many seconds there is something new. */
   found: [part: string, seconds: number][];
-  /** Casinos that somebody played in, and what is left in their purse. */
-  purses: [shop: string, dollars: number][];
 }
 
 /** The most small things, loose cars and taken vehicles that are believed. A town never has that many. */
@@ -192,6 +190,5 @@ export function readWorld(raw: unknown): SavedWorld {
     yards: list(raw.yards ?? [], MOST_TAKEN, yard),
     cash: list(raw.cash ?? [], MOST_CARS, cash),
     found: list(raw.found ?? [], MOST_TAKEN, yard),
-    purses: list(raw.purses ?? [], MOST_CARS, yard),
   };
 }

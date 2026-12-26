@@ -110,7 +110,7 @@ export class Blackjack implements Game {
     const h = this.handOf(seat);
     if (phase === "bet") {
       if (what === BET) {
-        const fits = h.bet + much <= house.most && much <= cash && house.purse >= 1;
+        const fits = h.bet + much <= house.most && much <= cash;
         if (!house.chips.includes(much) || !fits || h.ready) return 0;
         // The first chip starts the clock for all of them.
         if (![...this.hands.values()].some((o) => o.bet > 0)) this.left = BETS;
@@ -211,14 +211,12 @@ export class Blackjack implements Game {
   private pays(): Paid[] {
     const { house } = this;
     const all = [...this.hands].filter(([, h]) => h.plays);
-    for (const [, h] of all) h.outcome = this.outcomeOf(h);
-    const won = (h: Hand) =>
-      h.outcome === "won" ? h.bet : h.outcome === "natural" ? Math.floor(h.bet * 1.5) : 0;
-    // What they bet themselves comes first, and is always there. The rest they share, when there is not enough for all of it.
-    for (const [, h] of all) if (h.outcome !== "lost") h.got = house.gives(h.bet);
-    const asks = all.reduce((sum, [, h]) => sum + won(h), 0);
-    const share = Math.min(1, house.purse / Math.max(1, asks));
-    for (const [, h] of all) h.got += house.gives(Math.floor(won(h) * share));
+    /** How many times their bet they get. */
+    const times = { lost: 0, draw: 1, won: 2, natural: 2.5 } as const;
+    for (const [, h] of all) {
+      h.outcome = this.outcomeOf(h);
+      h.got = house.gives(Math.floor(h.bet * times[h.outcome]));
+    }
     return all.flatMap(([seat, h]) => (h.got > 0 ? [{ seat, much: h.got, bet: h.bet }] : []));
   }
   private clear() {
@@ -237,7 +235,7 @@ export class Blackjack implements Game {
   leave(seat: number): number {
     const much = this.owed(seat);
     this.hands.delete(seat);
-    // On the table it was not in the purse yet.
+    // On the table it was not for the house yet.
     return this.phase === "bet" ? much : this.house.gives(much);
   }
   view(seat: number): Own<BlackjackView> {

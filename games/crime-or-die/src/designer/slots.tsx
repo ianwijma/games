@@ -126,7 +126,7 @@ function Reel(r: { k: 0 | 1 | 2; n: number; was: number; round: number | null })
 }
 
 export function Slots({ table, cash, keys, bet, handle }: CasinoProps & { table: SlotsView }) {
-  const { bets, round, reels, won } = table;
+  const { bets, safe, round, reels, won } = table;
   const [choice, setChoice] = useState(0);
   const [paper, setPaper] = useState(false);
   /** The round whose reels turn, and what stood there before. Null: they stand still. */
@@ -155,11 +155,10 @@ export function Slots({ table, cash, keys, bet, handle }: CasinoProps & { table:
     return () => clearTimeout(timer);
   }, [asked]);
 
-  const broke = table.purse < 1;
   const poor = cash < much;
   const busy = turning !== null || asked !== null;
   const pull = () => {
-    if (busy || broke || poor) return;
+    if (busy || poor) return;
     setPaper(false);
     setAsked(round);
     bet(PULL, much);
@@ -173,22 +172,20 @@ export function Slots({ table, cash, keys, bet, handle }: CasinoProps & { table:
   });
   const first = SIGNS[reels[0]] ?? SIGNS[0];
   const pays = !busy && round > 0;
-  const says = broke
-    ? "You broke the bank. Closed until tomorrow"
-    : busy
-      ? ""
-      : pays && won > 0
-        ? first.id === "safe"
-          ? `The safe is open! ${sumText(won)}`
-          : `Three ${first.label.toLowerCase()}: ${sumText(won)}`
-        : pays
-          ? "Nothing"
-          : "Three of a kind wins";
+  const says = busy
+    ? ""
+    : pays && won > 0
+      ? first.id === "safe"
+        ? `The safe is open! ${sumText(won)}`
+        : `Three ${first.label.toLowerCase()}: ${sumText(won)}`
+      : pays
+        ? "Nothing"
+        : "Three of a kind wins";
   return (
     <div className="cod-slots">
       <div className="cod-reels" data-won={(pays && won > 0) || undefined}>
         {paper ? (
-          <Paper bet={much} />
+          <Paper bet={much} safe={safe} />
         ) : (
           ([0, 1, 2] as const).map((k) => (
             <Reel
@@ -212,26 +209,21 @@ export function Slots({ table, cash, keys, bet, handle }: CasinoProps & { table:
           {paper ? "The reels" : "What pays"}
         </button>
       </Chips>
-      <button
-        type="button"
-        className="cod-casino-go"
-        disabled={busy || broke || poor}
-        onClick={pull}
-      >
-        {poor && !broke ? "Not enough cash" : `Pull for ${dollars(much)}`}
+      <button type="button" className="cod-casino-go" disabled={busy || poor} onClick={pull}>
+        {poor ? "Not enough cash" : `Pull for ${dollars(much)}`}
         {keys && !poor && <kbd>Space</kbd>}
       </button>
     </div>
   );
 }
 /** What every three of a kind pays for this bet. */
-function Paper({ bet }: { bet: number }) {
+function Paper({ bet, safe }: { bet: number; safe: number }) {
   return (
     <div className="cod-paper">
       <ul>
         {SIGNS.map(({ id, pays }, n) => (
           <li key={id}>
-            <Sign n={n} /> <b>{pays > 0 ? dollars(pays * bet) : "All of it"}</b>
+            <Sign n={n} /> <b>{dollars(pays > 0 ? pays * bet : safe)}</b>
           </li>
         ))}
       </ul>

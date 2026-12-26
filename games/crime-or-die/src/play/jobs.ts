@@ -235,7 +235,7 @@ export interface JobSight {
   can: Does;
   /** The name of the car that it would go into. */
   into: string | null;
-  /** They carry something, so they walk and hold nothing else. */
+  /** They carry something on their back. They can still run and fight. */
   carries: boolean;
   /** So much is in the car they sit in or stand beside. */
   loaded: number;

@@ -1,44 +1,35 @@
-/** The purse of a casino, the slot machine, and the stools before it. */
+/** What a casino has in its safe, the slot machine, and the stools before it. */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, Finder, makeCity, Rng } from "../map/index";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
-import { FIRST_DAY, FREE, House, type Level, letsIn, levelOf } from "./house";
+import { FIRST_DAY, FREE, House, type Level, levelOf } from "./house";
 import { besideStool, placesOf } from "./seats";
 import { PULL, pull, SIGNS, Slots, TURNS } from "./slots";
 
 vi.setConfig({ testTimeout: 60_000 });
 const LEVELS: readonly Level[] = [0, 1, 2, 3];
 
-describe("the purse of a house", () => {
-  test("a bigger house has more to lose, and all of it grows with the quota", () => {
+describe("a house", () => {
+  test("a bigger one has more in its safe, and all of it grows with the quota", () => {
     const today = LEVELS.map((l) => new House(l, FREE));
-    expect(today.map((h) => h.purse)).toEqual([500, 1000, 2500, 5000]);
+    expect(today.map((h) => h.safe)).toEqual([500, 1000, 2500, 5000]);
     const later = LEVELS.map(
       (l) => new House(l, { all: FIRST_DAY * 5, each: FIRST_DAY * 2.2, free: false }),
     );
     for (const l of LEVELS) {
-      expect(later[l]?.purse).toBe((today[l]?.purse ?? 0) * 5);
+      expect(later[l]?.safe).toBe((today[l]?.safe ?? 0) * 5);
       expect(later[l]?.chips).toEqual(today[l]?.chips.map((c) => c * 2));
       expect(later[l]?.pulls).toEqual(today[l]?.pulls.map((c) => c * 2));
     }
   });
-  test("empty is empty, and it fills up again only for who roams free", () => {
-    for (const free of [true, false]) {
-      const h = new House(1, { ...FREE, free });
-      expect(h.gives(800)).toBe(800);
-      expect(h.gives(800)).toBe(200);
-      expect(h.gives(800)).toBe(0);
-      for (let k = 0; k < 450; k++) h.step(1);
-      expect(Math.round(h.purse)).toBe(free ? 500 : 0);
-    }
-  });
-  test("a back room asks nothing, and a grand one wants nobody with heat", () => {
-    expect(LEVELS.map((l) => letsIn(l, 0))).toEqual([true, true, true, true]);
-    expect(LEVELS.map((l) => letsIn(l, 1))).toEqual([true, true, false, false]);
-    expect(LEVELS.map((l) => letsIn(l, 5))).toEqual([true, false, false, false]);
+  test("there is no end to what it can lose", () => {
+    const h = new House(0, FREE);
+    for (let k = 0; k < 100; k++) expect(h.gives(h.safe)).toBe(500);
+    h.gets(1000);
+    expect(h.won).toBe(1000 - 100 * 500);
   });
 });
 
@@ -46,9 +37,9 @@ describe("the slot machine", () => {
   test("a million pulls give back 92 of every 100 dollars, and one in four and a half wins", () => {
     const rng = new Rng(77, 1);
     let [back, wins] = [0, 0];
-    const [bet, purse, many] = [25, 2500, 1_000_000];
+    const [bet, safe, many] = [25, 2500, 1_000_000];
     for (let k = 0; k < many; k++) {
-      const { reels, worth } = pull(rng, bet, purse);
+      const { reels, worth } = pull(rng, bet, safe);
       const same = reels[0] === reels[1] && reels[1] === reels[2];
       if (same !== worth > 0) throw new Error(`${reels} is worth ${worth}`);
       if (worth > 0 && worth < bet * 2) throw new Error("a win that is hardly one");
@@ -65,7 +56,7 @@ describe("the slot machine", () => {
     const house = new House(2, FREE);
     const machine = new Slots(house, new Rng(5, 5));
     let [cash, won] = [1000, 0];
-    const all = cash + house.purse;
+    const all = cash + house.won;
     for (let k = 0; k < 400; k++) {
       const costs = machine.ask(0, PULL, 5, cash);
       expect(costs).toBe(5);
@@ -74,7 +65,7 @@ describe("the slot machine", () => {
       expect(machine.step(TURNS / 2)).toEqual([]);
       const owed = machine.owed(0);
       // Wherever it is, no dollar comes or goes.
-      expect(cash + house.purse + owed).toBe(all);
+      expect(cash + house.won + owed).toBe(all);
       const [paid] = machine.step(TURNS / 2 + 0.01);
       expect(paid?.much ?? 0).toBe(owed);
       cash += owed;
@@ -92,20 +83,17 @@ describe("the slot machine", () => {
     expect(machine.ask(0, PULL, 10, 10)).toBe(10);
   });
 
-  test("whoever empties it closes the house", () => {
+  test("whoever cracks the safe gets all that is in it, and can go on", () => {
     const house = new House(0, FREE);
-    house.gives(house.purse);
     const machine = new Slots(house, new Rng(5, 5));
-    expect(machine.ask(0, PULL, 10, 100)).toBe(0);
-    // And with a purse that is almost empty nobody wins more than there is.
-    house.gets(1);
-    for (let k = 0; k < 300; k++) {
-      machine.ask(0, PULL, 1, 100);
-      expect(house.purse).toBeGreaterThanOrEqual(0);
-      expect(machine.owed(0)).toBeLessThanOrEqual(400);
+    let [most, pulls] = [0, 0];
+    for (; most < house.safe && pulls < 60_000; pulls++) {
+      expect(machine.ask(0, PULL, 10, 100)).toBe(10);
+      most = Math.max(most, machine.owed(0));
       machine.step(TURNS + 0.1);
-      house.gives(house.purse - 1);
     }
+    expect(most).toBe(500);
+    expect(machine.ask(0, PULL, 10, 100)).toBe(10);
   });
   test("every sign has a name and a picture of its own", () => {
     expect(new Set(SIGNS.map((s) => s.id)).size).toBe(SIGNS.length);
