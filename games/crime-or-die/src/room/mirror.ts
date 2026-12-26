@@ -7,7 +7,7 @@ import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { hang, turnTo } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
-import { HITCH, seatsIn } from "../drive/vehicles";
+import { HITCH, isCargo, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import { isTank, paddingOf } from "../play/army";
 import type { Sits } from "../play/casinos";
@@ -760,6 +760,13 @@ export class Mirror extends Town {
     const f = this.cars.get(car) as Followed;
     [f.driver, f.along, f.police] = [c.driver, c.along, c.police];
     if (c.look) car.colour = c.look.colour;
+    // Somebody put something on its trailer, or took it off.
+    const { trailer: kind = null, dice = car.dice } = c.look ?? {};
+    if (kind && car.trailer && car.trailer.kind !== kind) {
+      hang(car, kind, car.trailer.dir);
+      car.dice = dice;
+      this.packs(car.trailer);
+    }
     // What they just let go of falls here already, before the town has heard of it.
     f.held = c.held && !(f.own > this.shownAt);
     f.track.add({ ...c, t });
@@ -780,6 +787,13 @@ export class Mirror extends Town {
     else if (!car.trailer && c.look?.trailer) hang(car, c.look.trailer, c.trailer.dir);
   }
 
+  /** What they just let go of above it falls here by itself still. In the town it is a part of the trailer already. */
+  private packs({ x, y }: { x: number; y: number }) {
+    for (const [o, { own }] of [...this.cars]) {
+      const falls = isCargo(o.vehicle) && own > this.shownAt;
+      if (falls && Math.hypot(o.x - x, o.y - y) < 4) this.remove(o);
+    }
+  }
   /** Takes what came loose in the town out of the traffic here. Null: it was not on this page. */
   private outOf(was: number): Puppet | null {
     for (const [id, p] of this.puppets) {

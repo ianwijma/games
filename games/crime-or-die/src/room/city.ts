@@ -353,6 +353,12 @@ class OpenTown extends Town {
     const steps = Math.round(Math.min(MOST_LATE, Math.max(0, seconds)) / STEP);
     for (let k = 0; k < steps && this.loose.includes(car); k++) this.roll(car);
   }
+  /** Lorries with something else behind them than a moment ago, by their number. Every page has to hear how they look now. */
+  readonly changed: number[] = [];
+  override hangs(car: Loose, kind: TrailerName, dice?: number) {
+    super.hangs(car, kind, dice);
+    this.changed.push(car.id);
+  }
   /** The shop they are in, or 0. */
   where = 0;
   override show(s: Sight, car?: Loose, of?: Guest) {
@@ -757,6 +763,9 @@ export class LiveCity {
     const { flow, town, settings } = this;
     this.ticks++;
     this.time += TICK;
+    for (const id of town.changed.splice(0)) {
+      for (const { told } of this.guests.values()) told.delete(-id);
+    }
     for (const { id, controls } of inputs) {
       const v = this.guests.get(id);
       if (!v) continue;

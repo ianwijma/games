@@ -44,6 +44,7 @@ import {
   TANKERS,
   TRAILERS,
   TRAMCAR,
+  type TrailerName,
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
@@ -1322,6 +1323,11 @@ export class Town {
     this.trailers.push({ ...trailer, id: this.number(), vx: 0, vy: 0, spin: 0, dice, near: true });
     car.trailer = null;
     return true;
+  }
+  /** Something was put on its trailer, or taken off: then another kind hangs there, on the same spot. `dice`: how it looks. */
+  hangs(car: Loose, kind: TrailerName, dice = car.dice) {
+    hang(car, kind, car.trailer?.dir ?? car.dir);
+    car.dice = dice;
   }
   /** Backs onto a trailer that stands there. */
   couple(car: Loose) {
