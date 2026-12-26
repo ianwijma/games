@@ -469,7 +469,8 @@ export function drawBelow(life: Life, others: readonly Other[], world: World, cl
 function drawMyself(life: Life, world: World, clock: number) {
   const { hero, flow } = world;
   const s = life.solids;
-  const state = world.tending ? "kneel" : world.arrested ? "hands" : stateOf(hero);
+  const sits = world.seat ? "sit" : stateOf(hero);
+  const state = world.tending ? "kneel" : world.arrested ? "hands" : sits;
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   const look = lookOfMe(world);
   if (world.aboard) {
@@ -557,7 +558,7 @@ export interface Other {
   state:
     | Pose["state"]
     | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help")
-    | ("gown" | "bunk" | "suit" | "caught");
+    | ("gown" | "bunk" | "suit" | "caught" | "plays");
   burns: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
@@ -648,6 +649,7 @@ const standOf = (o: Other): Pose["state"] => {
   if (o.state === "help") return "kneel";
   if (o.state === "bed" || o.state === "bunk") return "bed";
   if (o.state === "caught") return "hands";
+  if (o.state === "plays") return "sit";
   if (o.state === "swim") return "stand";
   if (o.shop === 0 && o.state !== "station") return o.state as Pose["state"];
   return o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
@@ -722,6 +724,8 @@ export function reachOf(world: World): number {
   const car = carOf(world.hero);
   const going = world.travels?.now;
   if (going) return going.kind === "ride" ? 46 : 22;
+  // Over the table they play at.
+  if (world.seat) return 12;
   if (world.inside) {
     // Close, but a big shop still shows a few of its aisles.
     const { wide, deep, mall } = world.inside.unit;
