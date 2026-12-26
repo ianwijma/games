@@ -3,6 +3,7 @@
  * their car. The lights and the circle are in `top.tsx`. See docs/crime-or-die/police.md.
  */
 import { CALL, LASTS, type Law, PAYS } from "../play/law";
+import type { Alarm } from "../play/security";
 import { Key } from "./ownkeys";
 
 /** They closed a bridge, spikes in the tyres, the helicopter has somebody in its light, heat 5, heat 6, and one that shoots. */
@@ -14,6 +15,13 @@ const SAYS: Record<News, readonly [title: string, more: string]> = {
   pays: [`$${PAYS} every ${LASTS} seconds`, "For as long as they see you"],
   army: ["The army is coming", "Run when a red line points at you"],
   guns: ["An attack helicopter", "Keep running from the red ring"],
+};
+
+/** In a hospital, for whoever makes trouble there (feedback 268). */
+const GUARDS: Record<Alarm, readonly [title: string, more: string]> = {
+  after: ["Security is after you", "Get out, or fight back"],
+  calls: ["They call for help", "More guards are coming"],
+  police: ["They called the police", "Get out of here"],
 };
 
 /** What to do about it when they are about to be arrested: on foot, in a car, swimming and in a boat. */
@@ -29,8 +37,9 @@ export interface LawSeen extends Law {
   by: keyof typeof HELD;
   /** The police gave up on them a moment ago. */
   lost: boolean;
-  /** What happened a moment ago. */
+  /** What happened a moment ago, and what the guards of a hospital did. */
   news: News | null;
+  guards: Alarm | null;
   /** Caught, and about to wake up in a cell. */
   arrested: boolean;
   /** Whoever calls is off the screen: where at its edge, in pixels, and which way that is. */
@@ -58,12 +67,15 @@ const PHONE =
   "M6.6 3.2 9.4 8 7.4 9.9c1 2.6 4.1 5.7 6.7 6.7l1.9-2 4.8 2.8-.6 3.1c-.2.8-.9 1.3-1.7 1.2C10.6 21 3 13.4 2.3 5.5c-.1-.8.4-1.5 1.2-1.7z";
 
 /** Whether `LawLine` says something now. Then whatever else would stand there has to wait. */
-export const speaks = ({ grip, caller, heat, lost, cuffs, arrested, news }: LawSeen): boolean =>
-  !cuffs && !arrested && (grip > 0.05 || caller !== null || (heat > 0 ? news !== null : lost));
+export const speaks = (law: LawSeen): boolean => {
+  const { grip, caller, heat, lost, cuffs, arrested, news, guards } = law;
+  if (cuffs || arrested) return false;
+  return grip > 0.05 || caller !== null || guards !== null || (heat > 0 ? news !== null : lost);
+};
 
 /** One line at a time: what matters most comes first. */
 export function LawLine({ law }: { law: LawSeen }) {
-  const { grip, caller, heat, lost, by, cuffs, arrested, edge, news } = law;
+  const { grip, caller, heat, lost, by, cuffs, arrested, edge, news, guards } = law;
   if (cuffs || arrested) return null;
   if (grip > 0.05) {
     const [title, more] = HELD[by];
@@ -96,6 +108,15 @@ export function LawLine({ law }: { law: LawSeen }) {
           </i>
         </p>
       </>
+    );
+  }
+  if (guards) {
+    const [title, more] = GUARDS[guards];
+    return (
+      <p className="cod-law" data-kind="guards" key={guards} role="alert">
+        <strong>{title}</strong>
+        <span>{more}</span>
+      </p>
     );
   }
   if (news && heat > 0) {

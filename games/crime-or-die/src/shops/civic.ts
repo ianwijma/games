@@ -25,6 +25,7 @@ import {
 } from "./layout";
 import { type Halls, LIFT, type Mall } from "./mall";
 import { type Fit, FREE, type Patch, type Plan, patchesOf, spotOf } from "./plan";
+import { HELP } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
 /** A direction on a drawing. */
@@ -469,6 +470,15 @@ export function civicRoom(unit: Unit): Room {
       stares: job.stares ? names.at(...walk.cellOf(stops[stops.length - 1] as Stop)) : null,
     });
   });
+  // More guards of a hospital, who are not there until somebody calls them (feedback 268).
+  for (let k = 0; k < (site.what === "hospital" ? HELP : 0); k++) {
+    const stops: Stop[] = [{ ...base, da: 0, db: 1, pose: "stand", secs: 60 }];
+    crew.push({
+      ...{ who: "guard", works: true, when: [], from: base, stares: null },
+      round: new Round(stops, walk.way, 0),
+      look: (turn) => lookFor("guard", hash(seed, k, turn, 345)),
+    });
+  }
   // A window is open when somebody works behind it. Whoever only stands there is "back in 5".
   const helps = crew.filter((c) => CLERKS.has(c.who)).flatMap((c) => c.round.stops);
   for (const p of all("T", true)) {

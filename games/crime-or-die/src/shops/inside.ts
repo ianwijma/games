@@ -53,6 +53,10 @@ const [FLEES, RUSH] = [4.2, 6];
 const [DAZED, HURT] = [5, 300];
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
+/** Metres that those who go after the same one keep between them. */
+const ELBOWS = 0.75;
+/** Whoever has no hours at all only comes when somebody calls. */
+const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
 /** Metres from who stands at a till to who works there. */
 const CLERK = 4.5;
 
@@ -297,6 +301,64 @@ export class Inside implements Company {
     for (const p of this.people) if (p.duty) p.duty.hunts = 0;
   }
 
+  // --- The guards of a hospital: see `play/security.ts` ---
+
+  private get security(): (Person & { duty: Duty })[] {
+    return this.people.filter(hasDuty).filter((p) => p.duty.crew.who === "guard" && p.duty.here);
+  }
+  /** How many guards of this floor are on their feet, and how many are not. */
+  get guards(): { up: number; down: number } {
+    const all = this.security;
+    const down = all.filter((p) => p.down > 0).length;
+    return { up: all.length - down, down };
+  }
+  /**
+   * One step of `dt` seconds in which those who go after somebody hit them. Who does now, one at a time. Not `free`: nobody
+   * does yet.
+   */
+  strikes(at: Point, dt: number, reach: number, every: number, free: boolean): Person | null {
+    let now: Person | null = null;
+    for (const p of this.people.filter(hasDuty)) {
+      const { duty } = p;
+      duty.swung += dt;
+      duty.shot = Math.max(0, duty.shot - dt);
+      if (!free || now || duty.shot > 0 || duty.hunts <= 0 || duty.hold > 0 || p.down > 0) continue;
+      if (Math.hypot(p.a - at.a, p.b - at.b) > reach || !this.sees(p, at)) continue;
+      [duty.shot, duty.swung] = [every * (0.9 + this.rng.next() * 0.4), 0];
+      now = p;
+    }
+    return now;
+  }
+  /** One more comes in, by the stairs or the door, and knows where to go. */
+  callsHelp() {
+    const next = this.people.filter(hasDuty).find(({ duty }) => isReserve(duty) && !duty.called);
+    if (!next) return;
+    next.duty.called = true;
+    sendAfter(next.duty);
+  }
+  /** Those who go after somebody do not stand in each other. */
+  private apart() {
+    const all = this.people.filter((p) => p.duty && p.duty.hunts > 0 && p.down <= 0);
+    const { grid } = this.room;
+    all.forEach((p, n) => {
+      for (const q of all.slice(0, n)) {
+        const [da, db] = [p.a - q.a, p.b - q.b];
+        const far = Math.hypot(da, db);
+        if (far >= ELBOWS) continue;
+        // Whoever stands on the same spot goes to the side that is theirs.
+        const [ua, ub] = far > 0.01 ? [da / far, db / far] : [Math.cos(n), Math.sin(n)];
+        const by = Math.min(0.06, ELBOWS - far);
+        const [a, b] = [p.a + ua * by, p.b + ub * by];
+        if (grid.at(grid.col(a), grid.row(b)) !== 1) [p.a, p.b] = [a, b];
+      }
+    });
+  }
+  /** It is over. Who came to help goes home, and the others go on with their round. */
+  dismiss() {
+    this.calm();
+    for (const p of this.people) if (p.duty) p.duty.called = false;
+  }
+
   /** Whoever lies there slides on a bit, and gets up when it is time. */
   private lies(p: Person, dt: number) {
     p.down = Math.max(0, p.down - dt);
@@ -420,6 +482,7 @@ export class Inside implements Company {
       p.steps += move;
       turn(p, da / far, db / far, dt);
     }
+    this.apart();
   }
 
   /** The hero, pushed out of the walls, of what stands there and of everybody inside. */

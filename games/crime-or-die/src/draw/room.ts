@@ -690,6 +690,15 @@ export function stateIn({ down, v, pose, up, rush, look, duty }: Person): Pose["
   return pose && pose !== "gone" ? pose : "stand";
 }
 
+/** Seconds of one blow with a stick. */
+const SWINGS = 0.4;
+/** The stick of a guard of a hospital who goes after somebody (feedback 268). */
+function stickOf({ duty, down }: Person): Pick<Pose, "tool" | "blow"> {
+  if (duty?.crew.who !== "guard" || duty.hunts <= 0 || down > 0) return {};
+  const part = duty.swung / SWINGS;
+  return { tool: "bat", blow: part < 1 ? { part, side: 1 } : null };
+}
+
 const [PEE, FOAM]: [Colour, Colour] = [
   [255, 196, 34],
   [255, 226, 120],
@@ -765,7 +774,8 @@ export function drawInside(
     else {
       // An officer who shoots (feedback 197).
       const gun = p.duty && p.duty.aims > 0 && p.down <= 0 ? { tool: "pistol" as const } : {};
-      drawPerson(s, p.look, { ...pose, ...gun, out: p.hurt, flinch: mess?.flinching(p) ?? 0 });
+      const arms = { ...gun, ...stickOf(p) };
+      drawPerson(s, p.look, { ...pose, ...arms, out: p.hurt, flinch: mess?.flinching(p) ?? 0 });
     }
     if (p.burns > 0) flames(s.at(x, y, 1, 0), 0.3, 0.7, clock);
   }

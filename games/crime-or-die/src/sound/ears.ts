@@ -83,7 +83,10 @@ interface Was {
   down: boolean;
   caller: boolean;
   blows: number;
+  /** What the guards of a hospital did last. */
+  guards: World["security"]["news"];
 }
+const GUARDS = { after: "halt", calls: "dials", police: "static" } as const;
 const lookAt = (w: World): Was => {
   const { hero, fight, vitals, law, travels } = w;
   return {
@@ -94,6 +97,7 @@ const lookAt = (w: World): Was => {
     ...{ health: vitals.health + vitals.armour, up: vitals.condition === "up" },
     ...{ times: w.combo?.times ?? 1, steps: hero.steps, down: hero.down > 0 },
     caller: law.caller !== null,
+    guards: w.security.news,
   };
 };
 
@@ -310,6 +314,7 @@ export class Ears {
     if (now.caller && !was.caller && world.law.caller) {
       this.from(hereOf(world), "dials", world.law.caller, REACH.voice);
     }
+    if (now.guards && now.guards !== was.guards) out.play(GUARDS[now.guards.what]);
     if (now.cuffs && !was.cuffs) out.play("static");
     if (now.times > was.times) out.play("combo", { rate: 0.9 + now.times * 0.08 });
 
