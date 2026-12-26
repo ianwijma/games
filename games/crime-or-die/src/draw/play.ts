@@ -338,8 +338,10 @@ function water(life: Life, j: Jet, clock: number) {
   const [dx, dy] = [ex / far, ey / far];
   const o = life.solids.at(j.x, j.y, dx, dy);
   const pale: Colour = [206, 230, 246];
-  for (let k = 0; k < 30; k++) {
-    const t = (clock * 1.7 + k / 30) % 1;
+  // Far away it would fall apart in dashes.
+  const drops = Math.max(30, Math.min(80, Math.ceil(far * 1.3)));
+  for (let k = 0; k < drops; k++) {
+    const t = (clock * 1.7 + k / drops) % 1;
     const wide = 0.09 + t * 0.2;
     const side = Math.sin(k * 7.3 + clock * 5) * t * 0.7;
     const z = 3.1 + Math.sin(t * Math.PI) * 1.6 - t * 2.9;

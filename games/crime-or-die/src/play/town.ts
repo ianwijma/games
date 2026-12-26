@@ -101,7 +101,7 @@ import {
 } from "./nearby";
 import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
-import { FLAME, type Pool, Shells } from "./shells";
+import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
 import { glide } from "./solid";
@@ -1883,14 +1883,14 @@ export class Town {
     this.flash("shout", x, y);
   }
 
-  // --- Fire in a shop: see `spread.ts` ---
+  // --- Fire in a building: see `spread.ts` ---
 
   readonly spread = new Spread(this);
-  /** All fire on the ground: where bottles broke, and what burns in shops. */
+  /** All fire on the ground: where bottles broke, and the floors that burn. */
   get flames(): Pool[] {
     const { all } = this.spread;
     if (all.length === 0) return this.shells.pools;
-    return [...this.shells.pools, ...all.map((f): Pool => ({ ...f, wide: FLAME }))];
+    return [...this.shells.pools, ...all];
   }
   /** The flame of a flamethrower ends there, in a shop or in one that is open to the street. */
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
@@ -2445,7 +2445,7 @@ export class Town {
       else if (f.tree && f.water > 0) this.stands.take(f.tree.key, f.tree.x, f.tree.y);
       this.fires.splice(i, 1);
     }
-    this.flow.blazes = this.fires;
+    this.flow.blazes = [...this.fires, ...this.spread.blazes];
   }
 
   /** Where the water of a fire engine goes: straight ahead. */

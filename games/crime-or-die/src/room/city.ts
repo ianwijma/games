@@ -127,8 +127,8 @@ const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boar
 const LATE = 0.5;
 /** How many things that lie on the street somebody hears of. */
 const MOST_DROPS = 12;
-/** And how many flames. A whole shop can burn. */
-const MOST_FLAMES = 18;
+/** And how many flames, or columns of smoke from one that is closed. A whole building can burn. */
+const [MOST_FLAMES, MOST_SMOKE] = [40, 12];
 /** Metres outside of somebody's picture from where they hear the police helicopter. */
 const HEARD = 110;
 /** Somebody like this lies on the ground, or will in a moment. */
@@ -1347,11 +1347,21 @@ export class LiveCity {
     const trees = town.fires.filter((f) => f.tree && inside(f, 20));
     /** On the street they hear of the street, and in a shop of that shop. */
     const here = (o: { shop: number }) => o.shop === v.shop;
-    /** Of a fire in a shop that is closed they only see smoke from the street. */
-    const burns = (p: Pool): Pool[] => {
-      if (town.together(p.shop, v.shop, p.x, p.y)) return [p];
-      return v.shop === 0 && !isHall(p.shop) ? [{ ...p, behind: true }] : [];
+    /** Of a fire in a building that is closed they only see smoke from the street, and of another floor nothing. */
+    const sees = new Map<number, "fire" | "smoke" | "nothing">();
+    const seenAs = (p: Pool) => {
+      let how = sees.get(p.shop);
+      if (!how) {
+        const same = town.together(p.shop, v.shop, p.x, p.y);
+        how = same ? "fire" : v.shop === 0 && !isHall(p.shop) ? "smoke" : "nothing";
+        sees.set(p.shop, how);
+      }
+      return how;
     };
+    const flames = closest(town.flames, 9, Number.POSITIVE_INFINITY);
+    const burns = flames.filter((p) => seenAs(p) === "fire").slice(0, MOST_FLAMES);
+    const roofs = v.shop === 0 ? closest(town.spread.smoke, 9, MOST_SMOKE) : [];
+    const smokes = [...flames.filter((p) => seenAs(p) === "smoke"), ...roofs].slice(0, MOST_SMOKE);
     return {
       ack: v.done,
       money: v.money,
@@ -1382,10 +1392,12 @@ export class LiveCity {
       }),
       missing: flow.stolen(),
       drops: closest(town.supplies.all.filter(here), 4, MOST_DROPS),
-      pools: closest(town.flames.flatMap(burns), 9, MOST_FLAMES).map((p) => {
-        const { x, y, h, wide, behind = false } = p;
-        return { x, y, h, left: Math.min(7, p.left), wide, behind, mine: p.by === v };
-      }),
+      pools: [
+        ...burns.map(({ x, y, h, wide, left, by }) => {
+          return { x, y, h, left: Math.min(7, left), wide, behind: false, mine: by === v };
+        }),
+        ...smokes.map(({ x, y, h }) => ({ x, y, h, left: 7, wide: 1, behind: true, mine: false })),
+      ],
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),
       closed: town.closed,

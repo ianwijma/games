@@ -3,8 +3,11 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults, hashText, makeCity } from "../map/index";
+import { onMapOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
+import { shopId } from "./company";
+import { squaresOf } from "./squares";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
@@ -61,6 +64,51 @@ describe("fire", () => {
     expect(seconds).toBeLessThan(75);
     run(2);
     expect(flow.brigade.runs.length).toBe(0);
+  });
+
+  test("a hospital burns for a while, and then the fire brigade puts it out (feedback 221 and 222)", () => {
+    const { world, flow, run } = start(15, 0);
+    const [ward] = world.hospitals;
+    if (!ward) throw new Error("No hospital");
+    const { town } = world;
+    const [x, y] = onMapOf(ward, ward.wide / 2, -6);
+    Object.assign(world.hero, { x, y });
+    run(1);
+    const all = squaresOf(ward, town.stands.roomIn(ward).room);
+    const mid = all[Math.floor(all.length / 2)];
+    if (!mid) throw new Error("No floor");
+    town.spread.catches(
+      ...onMapOf(ward, (mid.a0 + mid.a1) / 2, (mid.b0 + mid.b1) / 2),
+      ...([0, shopId(hashText(ward.key)), 9, null] as const),
+    );
+    let [called, water, out, seconds] = [0, 0, 0, 0];
+    let crew: string[] = [];
+    while (out === 0 && seconds < 240) {
+      run(0.5);
+      seconds += 0.5;
+      const { runs, jets } = flow.brigade;
+      if (called === 0 && runs.length > 0) called = seconds;
+      if (water === 0 && jets.length > 0) {
+        water = seconds;
+        crew = flow.people.walkers.filter((w) => w.state === "work").map((w) => w.kind.name);
+      }
+      if (town.spread.all.length === 0) out = seconds;
+    }
+    // Not at once: there is something to see first.
+    expect(called).toBeGreaterThan(70);
+    expect(water).toBeGreaterThan(called + 3);
+    expect(water).toBeLessThan(140);
+    expect(crew.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(crew)).toEqual(new Set(["firefighter"]));
+    expect(out).toBeGreaterThan(water + 5);
+    expect(out).toBeLessThan(water + 90);
+    const black = all.filter((s) => town.stands.taken.has(s.key)).length / all.length;
+    expect(black).toBeGreaterThan(0.04);
+    expect(black).toBeLessThan(0.5);
+    // They get in again and drive off.
+    run(2);
+    expect(flow.brigade.runs).toHaveLength(0);
+    expect(flow.people.walkers.some((w) => w.state === "work")).toBe(false);
   });
 
   test("a tree nobody comes for burns down", () => {

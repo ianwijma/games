@@ -20,6 +20,7 @@ import { isBoat, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
 import type { Inside } from "../shops/inside";
 import { type Point, WALL } from "../shops/layout";
+import type { Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
@@ -619,10 +620,12 @@ export class World extends Indoors implements Guest {
         i.places.flatMap((p) => (p.kind === what ? [{ x: p.x, y: p.y, island }] : [])),
       )
       .sort((a, b) => far(a) - far(b));
+    // Not in one that burns, or that burnt down.
+    const whole = (u: Unit) => !this.town.stands.isScorched(u.house);
     const open = arrested ? this.stations : this.hospitals;
-    const own = open.find((u) => u.house.island === near?.island);
+    const own = open.find((u) => u.house.island === near?.island && whole(u));
     // The police drive on until there is a station with a cell.
-    const ward = own ?? (arrested ? open[0] : undefined);
+    const ward = own ?? (arrested ? open.find(whole) : undefined);
     const { x, y } = ward ?? near ?? hero;
     this.wakeAt(x, y);
     if (ward) this.wakeIn(ward);
