@@ -17,13 +17,18 @@ import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { civicDoor } from "../shops/civic";
 import { denDoor } from "../shops/den";
+import { writtenOn } from "./controller";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
+import { usePad } from "./ownkeys";
+import { listenPad } from "./pads";
 
 /** Metres from top to bottom when it opens, and the closest it goes. */
 const [BEGIN, NEAREST] = [700, 90];
 /** Milliseconds between two pictures when nobody touches it: friends move on. */
 const IDLE = 100;
+/** With a controller, in a second: how many times what is on the screen it slides, and how much closer it comes. */
+const [SLIDES, ZOOMS] = [0.8, 1.6];
 
 const pinOf = ({ id, x, y, name, colour, state }: Other): Pin =>
   state === "down"
@@ -177,6 +182,33 @@ export function CityMap({
     el.addEventListener("pointerdown", down);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);
+    const taps = (px: number, py: number) => {
+      const pin = big.pinAt(px, py, pins);
+      const [x, y] = pin ? [pin.x, pin.y] : big.toMap(px, py);
+      const name = pin?.name ?? "Your spot";
+      choose({ name, x, y, ...(pin?.friend === undefined ? {} : { friend: pin.friend }) });
+    };
+    // With a controller the stick moves it, the triggers zoom, and A picks what is in the middle.
+    let before = performance.now();
+    const quiet = listenPad(({ c, pressed, at: ms }) => {
+      const dt = Math.min(0.1, (ms - before) / 1000);
+      before = ms;
+      const { camera } = big;
+      const [px, py] = [el.clientWidth / 2, el.clientHeight / 2];
+      if (c.left.far > 0) {
+        if (follow.current) turn(false);
+        camera.x += c.left.x * camera.height * SLIDES * dt;
+        camera.y += c.left.y * camera.height * SLIDES * dt;
+        moved();
+      }
+      const closer = c.rt - c.lt;
+      if (Math.abs(closer) > 0.1) {
+        zoomAt(big, Math.exp(-closer * ZOOMS * dt), px, py);
+        moved();
+      }
+      if (document.activeElement === el && pressed.delete("a")) taps(px, py);
+      return false;
+    }, 2);
     const stop = attachHands(
       el,
       big,
@@ -186,12 +218,7 @@ export function CityMap({
         if (follow.current && fingers > 0 && far > 0.02) turn(false);
         moved();
       },
-      (px, py) => {
-        const pin = big.pinAt(px, py, pins);
-        const [x, y] = pin ? [pin.x, pin.y] : big.toMap(px, py);
-        const name = pin?.name ?? "Your spot";
-        choose({ name, x, y, ...(pin?.friend === undefined ? {} : { friend: pin.friend }) });
-      },
+      taps,
       () => {
         at = { x: big.camera.x, y: big.camera.y };
         // Not from a finger, so it was an arrow key.
@@ -201,6 +228,7 @@ export function CityMap({
     );
     return () => {
       cancelAnimationFrame(next);
+      quiet();
       stop();
       el.removeEventListener("pointerdown", down);
       el.removeEventListener("pointerup", up);
@@ -217,6 +245,7 @@ export function CityMap({
   const area = spot && !picked.friend ? world.flow.finder.areaAt(spot.x, spot.y)?.name : null;
   const straight = spot && Math.hypot(spot.x - world.hero.x, spot.y - world.hero.y);
   const under = going && !going.end;
+  const pad = usePad();
   return (
     <div className="cod-citymap">
       <canvas
@@ -262,7 +291,11 @@ export function CityMap({
             </button>
           </>
         ) : (
-          <small>Tap a spot to go there</small>
+          <small>
+            {pad
+              ? `Move the map, and ${writtenOn("a", pad)} picks the middle`
+              : "Tap a spot to go there"}
+          </small>
         )}
       </div>
       <div className="cod-citymap-keys">

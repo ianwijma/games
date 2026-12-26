@@ -16,6 +16,8 @@ import {
   toText,
   USUAL,
 } from "../play/keys";
+import { type Brand, buttonFor, writtenOn } from "./controller";
+import { onPadUsed, padUsed } from "./pads";
 
 const KEPT = "crime-or-die:keys";
 
@@ -65,14 +67,20 @@ function keep(keys: Keys) {
 
 /** What this key does, for whoever listens to the keyboard. */
 export const doesNow = (code: string): Does | null => doesOf(own().keys, code);
-/** What is on the key for this, or null when it has none. */
+/** What is on the key for this, or on the button of the controller they use. Null: it has none. */
 export const wordFor = (does: Does): string | null => {
+  const pad = padUsed();
+  if (pad) {
+    const button = buttonFor(does);
+    return button && writtenOn(button, pad);
+  }
   const { keys, layout } = own();
   const [code] = keys[does];
   return code === null ? null : nameOf(code, layout);
 };
 /** The four with which they walk, as one word where that fits: WASD. */
 export function walkWord(): string {
+  if (padUsed()) return "The left stick";
   const all = (["up", "left", "down", "right"] as const).map((d) => wordFor(d) ?? "?");
   return all.join(all.every((w) => w.length === 1) ? "" : " ");
 }
@@ -85,11 +93,20 @@ const subscribe = (tell: () => void) => {
 };
 const useOwn = (): Own => useSyncExternalStore(subscribe, own, () => START);
 
-/** The key for something, as it is drawn on a button. Nothing when it has none. */
+/** Which kind of controller they used last, or null: then it was a finger, a mouse or a key. */
+export const usePad = (): Brand | null => useSyncExternalStore(onPadUsed, padUsed, () => null);
+
+/** The key or the button for something, as it is drawn on the screen. Nothing when it has none. */
 export function Key({ does, title }: { does: Does; title?: string }) {
   useOwn();
+  const pad = usePad();
   const word = wordFor(does);
-  return word === null ? null : <kbd title={title}>{word}</kbd>;
+  const button = pad ? buttonFor(does) : null;
+  return word === null ? null : (
+    <kbd title={title} data-pad={button ?? undefined}>
+      {word}
+    </kbd>
+  );
 }
 
 /** The screen with all of them. `has`: whether there is such a thing here, because not every game has every app. */

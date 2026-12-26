@@ -33,13 +33,15 @@ import { CasinoEyes, type CasinoSeen, minded } from "./casinoeyes";
 import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
+import { type Button, DOES_WHAT, HELD_FOR, SLOW } from "./controller";
 import { GoodsList, type Offered, offered } from "./goods";
 import { type Weapons, WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
-import { doesNow, Key, walkWord, wordFor } from "./ownkeys";
+import { doesNow, Key, usePad, walkWord, wordFor } from "./ownkeys";
 import { DEAD, FULL, Pad } from "./pad";
+import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { Ears } from "./sound";
 import { Thumb } from "./thumb";
@@ -64,6 +66,8 @@ const TELEPORT =
 const HELD: ReadonlySet<Does> = new Set<Does>([
   ...(["up", "down", "left", "right", "hand", "run", "special"] as const),
 ]);
+/** How far the right stick has to be out to aim, and to point at a slice of the weapon wheel. */
+const [AIMING, POINTS] = [0.25, 0.5];
 /** Milliseconds they go on looking at the mouse after a blow, that it says they lost the police, and what is new. */
 const [LOOKS, LOST, NEWS] = [500, 2600, 4000];
 
@@ -269,7 +273,10 @@ export function Play({
   const mouse = useRef({ x: 0, y: 0, here: false, down: false, until: 0 });
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
-  const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const [touches, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  /** And with a controller it says which button does what, as it does with keys (feedback 252). */
+  const brand = usePad();
+  const fingers = touches && brand === null;
 
   useEffect(() => {
     const world = begin ? begin() : view.startPlay();
@@ -282,14 +289,24 @@ export function Play({
       const most = STEP / (goal === 0 ? 0.08 : 0.12);
       ease.current += Math.max(-most, Math.min(most, goal - ease.current));
       const push = t ? Math.min(1, Math.max(0, Math.hypot(t.dx, t.dy) - DEAD) / FULL) : 0;
+      // A controller: with the left stick they walk or steer, with the right one they aim. In a car the triggers are the gas and
+      // the brake, and on foot the right one shoots.
+      const c = padFree();
+      const drives = world.hero.car !== null;
+      const walk = c && !drives && c.left.far > 0 ? c.left : null;
+      const steer = c && drives ? c.left.x * (0.4 + 0.6 * Math.abs(c.left.x)) : 0;
+      const [rt, lt] = c && drives ? [c.rt, c.lt] : [0, 0];
+      const shoots = c !== null && (c.on("rb") || (!drives && c.on("rt")));
       const { current: m } = mouse;
-      const { fire: pushed, tap, out, off, ...pushes } = thumb.read(performance.now());
-      const fire = pushed || m.down;
-      let { aim } = pushes;
+      const { fire: pushed, tap, off, ...pushes } = thumb.read(performance.now());
+      const fire = pushed || m.down || shoots;
+      let { aim, out } = pushes;
+      // As long as the weapon wheel is open that stick is for the wheel.
+      if (c && c.right.far > AIMING && !c.on("lb")) [aim, out] = [c.right.way, c.right.far];
       // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot. The turret of a
       // tank follows the mouse all the time.
-      const looks = !world.hero.car || world.fight.tank !== null;
-      const exact = m.here && (m.down || looks || performance.now() < m.until);
+      const looks = !drives || world.fight.tank !== null;
+      const exact = !c && m.here && (m.down || looks || performance.now() < m.until);
       let far = Number.POSITIVE_INFINITY;
       if (exact) {
         const { x: hx, y: hy } = world.hero;
@@ -306,11 +323,11 @@ export function Play({
         far,
         out,
         off,
-        toward: t ? Math.atan2(t.dy, t.dx) : 0,
-        push,
-        gas: keys.has("up") ? 1 : 0,
-        brake: keys.has("down") ? 1 : 0,
-        turn: world.hero.car ? ease.current : goal,
+        toward: walk ? walk.way : t ? Math.atan2(t.dy, t.dx) : 0,
+        push: walk ? walk.far : push,
+        gas: keys.has("up") ? 1 : rt,
+        brake: keys.has("down") ? 1 : lt,
+        turn: drives ? Math.max(-1, Math.min(1, ease.current + steer)) : goal,
         hand: hand.current || keys.has("hand"),
         run: hand.current || keys.has("run"),
         // Nobody runs in a car, so there that key is for the nitro.
@@ -503,6 +520,36 @@ export function Play({
       const does = doesNow(e.code);
       if (does) lift(does);
     };
+    /** What every button of a controller that is down began. */
+    const began = new Map<Button, Does>();
+    /** And those that have to stay down for a moment first: since when they are. */
+    const waits = new Map<Button, number>();
+    const quiet = listenPad(({ c, pressed, at }) => {
+      if (pressed.has("rb") || (pressed.has("rt") && !world.hero.car)) thumb.click();
+      const now = new Set(pressed);
+      for (const b of SLOW) {
+        if (now.delete(b)) waits.set(b, at);
+        if (!c.on(b)) waits.delete(b);
+        if (at - (waits.get(b) ?? at) < HELD_FOR) continue;
+        waits.delete(b);
+        now.add(b);
+      }
+      for (const b of now) {
+        const does = b === "b" ? (world.special() ? "special" : "leave") : DOES_WHAT[b];
+        if (!does) continue;
+        began.set(b, does);
+        press(does);
+      }
+      // Something over the game can have heard that a button went up.
+      for (const [b, does] of began) {
+        if (c.on(b)) continue;
+        began.delete(b);
+        if (does === "arms") arms.current?.release(true);
+        else lift(does);
+      }
+      if (c.on("lb") && c.right.far > POINTS) arms.current?.point(c.right.way);
+      return false;
+    });
     const away = () => {
       keys.clear();
       pad.clear();
@@ -526,6 +573,7 @@ export function Play({
     return () => {
       // At night this is not on the screen. Nobody walks on through it with a key that was still down.
       away();
+      quiet();
       clearInterval(timer);
       ears.close();
       for (const e of ["pointerup", "keydown"]) window.removeEventListener(e, wake);
@@ -775,7 +823,8 @@ export function Play({
       {seen?.plays && (
         <Casino
           {...seen.plays}
-          {...{ covers, cash: seen.score, keys: !fingers, handle: casino, mates: view.others }}
+          {...{ covers, cash: seen.score, handle: casino, mates: view.others }}
+          keys={!fingers && !brand}
           bet={(what, much) => world?.bet(what, much)}
           leave={() => world?.getUpFromTable()}
         />
@@ -784,7 +833,7 @@ export function Play({
         <GoodsList
           goods={seen.goods}
           score={seen.team ?? seen.score}
-          keys={!fingers}
+          keys={!fingers && !brand}
           buy={(n) => world?.buy(n)}
         />
       )}

@@ -6,6 +6,7 @@
 import "./lobby.css";
 import { Facts } from "@games/react";
 import { useEffect, useId } from "react";
+import { PadMenus } from "../designer/padmenus";
 import { newSeed } from "../designer/surprise";
 import { defaults, toQuery } from "../map/index";
 import { CARRIES, type Carry } from "../play/arms";
@@ -365,12 +366,16 @@ function Toggle({
 /** What can be another every time you play in the same world. */
 export function RoomSettings({ config, onChange, disabled }: LobbyPart) {
   return (
-    <Toggle
-      name="Friendly fire"
-      about="Players can hurt each other. You can still change it in the city."
-      on={config.friendly}
-      disabled={disabled}
-      set={(friendly) => onChange({ ...config, friendly })}
-    />
+    <>
+      <Toggle
+        name="Friendly fire"
+        about="Players can hurt each other. You can still change it in the city."
+        on={config.friendly}
+        disabled={disabled}
+        set={(friendly) => onChange({ ...config, friendly })}
+      />
+      {/* So a controller works in the whole lobby, up to and including the button that starts the game (feedback 252). */}
+      <PadMenus root="main" />
+    </>
   );
 }
