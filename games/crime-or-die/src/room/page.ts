@@ -78,6 +78,8 @@ export class RoomPage {
   me: string | null = null;
   /** Hears who brought how much to the bank. */
   onBanked: ((by: string, much: number) => void) | null = null;
+  /** Somebody sold a car that was wanted today. */
+  onWish: ((by: string, name: string, much: number) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new CityView(canvas);
@@ -142,6 +144,7 @@ export class RoomPage {
     mirror.shared = head.run?.ups ?? null;
     mirror.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
     mirror.today = todayOf(mirror.flow.city, head);
+    mirror.dealers.wanted = head.wanted;
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
@@ -153,12 +156,14 @@ export class RoomPage {
       tempo.heard(at(latest.tick), latest.at / 1000);
       this.follow(at(latest.tick), readSeats(latest.snapshot.p), f.game?.seats ?? [], head);
     }
+    // First a new day, and then what happened on it. The other way round that would be tidied up with yesterday.
+    this.wakes(head, f.game?.seats ?? []);
     for (const { event, tick } of f.events) {
       if (old(tick)) continue;
       if (event.k === "banked") this.onBanked?.(event.by, event.much);
+      else if (event.k === "wish") this.onWish?.(event.by, event.name, event.much);
       else mirror.happened(event, this.me);
     }
-    this.wakes(head, f.game?.seats ?? []);
     for (const n of f.near) {
       if (typeof n.d !== "string" || old(n.tick)) continue;
       try {

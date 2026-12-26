@@ -3,10 +3,11 @@ import { CAMERA } from "../play/filming";
 import { APART } from "../play/height";
 import type { JobSight, SPOTS } from "../play/jobs";
 import { HELM, SHIP } from "../play/vessel";
+import { whichOf } from "../play/wanted";
 import type { World } from "../play/world";
 import { drawPerson } from "./folk";
 import type { Life } from "./life";
-import type { Mark } from "./minimap";
+import { type Mark, PRICE } from "./minimap";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** The cloth, the rope round it, and the light that points things out. */
@@ -49,14 +50,14 @@ function pile(o: Solids, looks: Looks, many: number) {
   for (const [a, b, up] of ON_PALLET.slice(0, many)) sack(o, looks, 0.2 + up, 1.15, a, b);
 }
 /** A ring of light on the ground, that turns. */
-function ring(o: Solids, r: number, clock: number) {
+function ring(o: Solids, r: number, clock: number, colour: Colour = LIGHT) {
   const beat = r * (1 + Math.sin(clock * 3) * 0.05);
   const many = Math.round(9 + r * 4.5);
   const half = Math.min(0.2, 0.1 + r * 0.03);
   for (let k = 0; k < many; k++) {
     const way = (k / many) * Math.PI * 2 + (clock * 0.5) / r;
     const [a, b] = [Math.cos(way) * beat, Math.sin(way) * beat];
-    o.box([a - half, a + half], [b - half, b + half], [0.05, 0.09], LIGHT, PATTERN.light);
+    o.box([a - half, a + half], [b - half, b + half], [0.05, 0.09], colour, PATTERN.light);
   }
 }
 
@@ -81,6 +82,20 @@ export function drawGivers(life: Life, world: World, clock: number) {
     o.box([-0.13, 0.13], [-1.98, -1.4], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
     o.box([-0.13, 0.13], [-1.28, -1.04], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
     life.glow(g.x, g.y, 7, [...LIGHT, 40 + 60 * life.dark]);
+  }
+}
+/** From how far you see that somebody wants this car, in metres. Further away you have to know what it looks like. */
+const TELLS = 34;
+/** A ring round a car that somebody wants, as long as nobody sits in it. */
+export function drawWanted(life: Life, world: World, clock: number) {
+  const { hero, town, wanted } = world;
+  if (wanted.length === 0) return;
+  for (const c of world.loose) {
+    if (whichOf(c.from) < 0 || c.damage >= 60 || town.driverOf(c)) continue;
+    if (!wanted.some((w) => w.name === c.vehicle.name)) continue;
+    if (Math.hypot(c.x - hero.x, c.y - hero.y) > TELLS) continue;
+    ring(life.solids.at(c.x, c.y, 1, 0), c.vehicle.long * 0.62, clock, PRICE);
+    life.glow(c.x, c.y, 11, [...PRICE, 50 + 60 * life.dark]);
   }
 }
 export const giverMarks = ({ givers }: World): (Mark & { name: string })[] =>

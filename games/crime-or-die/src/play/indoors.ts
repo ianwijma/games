@@ -49,7 +49,8 @@ import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
 import { carOf, type Guest, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
-import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
+import { holdsOf, isShared, noOwn, type OwnSteps, type UpId, upgradesFor } from "./upgrades";
+import type { WantedCar } from "./wanted";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -61,6 +62,8 @@ const KICK = 0.8;
 const POCKET = 250;
 /** Seconds a coffee works. */
 const AWAKE = 60;
+/** Seconds that a button waits when something else is for sale on it all of a sudden. */
+const REACH = 1;
 /** Seconds they are told that a door stays shut for them. */
 const REFUSED = 2.5;
 /** Seconds after which somebody who woke up can get out of bed, so a thumb that is still down does not do that. */
@@ -439,7 +442,9 @@ export abstract class Indoors {
     if (!shop) return null;
     const { title, kind } = shop;
     if (kind.id === UPGRADES_TILL) {
-      const goods = upgradesFor(this.ups, this.town.shared);
+      const goods = upgradesFor(this.ups, this.town.shared).map((g) => {
+        return { ...g, ...(g.up && this.isNew(g.up) && { soon: true }) };
+      });
       return { shop: title.name, slogan: title.slogan, goods };
     }
     const goods = kind.goods.map((odd) => {
@@ -457,6 +462,20 @@ export abstract class Indoors {
     return again ? { ...again, does: g.does } : { ...g, theirs: true };
   }
 
+  /** The step of every upgrade as they saw it for sale last, and since when that is. */
+  private readonly offered = new Map<UpId, { step: number; at: number }>();
+  /**
+   * Another step of it is for sale since a moment ago, because a friend bought the one before. Whoever reached for that one
+   * did not ask for the next, that costs a lot more.
+   */
+  private isNew({ id, step }: { id: UpId; step: number }): boolean {
+    const { now } = this.town;
+    const old = this.offered.get(id);
+    // The first time they see it nothing changed.
+    const at = !old ? Number.NEGATIVE_INFINITY : old.step === step ? old.at : now;
+    this.offered.set(id, { step, at });
+    return now - at < REACH;
+  }
   /** The place in the garage of a safehouse that they stand at, or -1. */
   private bay(): number {
     const { inside, hero } = this;
@@ -465,6 +484,15 @@ export abstract class Indoors {
   /** The cars of the team that stand somewhere in the city. */
   get ownCars(): LeftCar[] {
     return leftBehind(this.town.garage?.places ?? []);
+  }
+  /** The cars that somebody wants today, and what is not sold yet of those. */
+  get wanted(): readonly WantedCar[] {
+    return this.town.dealers.wanted.cars.filter((c) => !c.sold);
+  }
+  /** What they pay for the car they sit in, as it is now. Null: nobody asks for one. */
+  get wish(): number | null {
+    const car = carOf(this.hero);
+    return car && this.town.dealers.wish(car);
   }
   /** Those that stand in the garage are in the way of who walks there. */
   protected keepsCars() {
@@ -491,6 +519,7 @@ export abstract class Indoors {
       this.goTo(wanted.name);
       return true;
     }
+    if (wanted.soon) return false;
     // In a room the owner's device has the last word about these, and until it said so nothing changes here.
     if (wanted.up && this.town.betters(wanted.up.id, wanted.up.step)) return true;
     if (wanted.does === "garage") {

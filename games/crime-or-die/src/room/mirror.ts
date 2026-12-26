@@ -31,6 +31,7 @@ import {
   Town,
 } from "../play/town";
 import { UPS, type UpId } from "../play/upgrades";
+import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { homeOf } from "../shops/pieces";
@@ -70,8 +71,12 @@ const [REELS, RAMS] = [0.5, 1.5];
 const THROWN = 0.35;
 /** Seconds after which it has to show again what the other player really does with it, such as braking. */
 const LONGEST = 1.5;
-/** What the cars of the team are called, as a hash. */
-const BADGES = Array.from({ length: PLACES }, (_, k) => hashText(badgeOf(k)) >>> 0);
+/** What the cars of the team and those that somebody wants are called, by the hash of that. */
+const BADGES = new Map(
+  [...Array.from({ length: PLACES }, (_, k) => badgeOf(k)), ...[0, 1, 2, 3, 4].map(wishOf)].map(
+    (from) => [hashText(from) >>> 0, from] as const,
+  ),
+);
 /** Seconds in which a blow between two players counts once, on whichever page it was seen first. */
 const ONE_BLOW = 0.8;
 /** Seconds until a blow that another page told about can be seen here too. */
@@ -728,9 +733,7 @@ export class Mirror extends Town {
         const v = FLEET[vehicle];
         if (!v) return;
         // Of the cars of the team they know whose they are: nobody buys those.
-        const place = BADGES.indexOf(was);
-        const from = place < 0 ? "" : badgeOf(place);
-        car = super.free(v, colour, dice, c.x, c.y, c.dir, from);
+        car = super.free(v, colour, dice, c.x, c.y, c.dir, BADGES.get(was) ?? "");
         const f = this.followed(Number.NEGATIVE_INFINITY);
         const drove = was !== 0 && this.outOf(was);
         if (drove) {

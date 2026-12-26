@@ -3,6 +3,7 @@ import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown } from "../designer/clock";
 import type { DayNow } from "../designer/top";
+import { labelOf } from "../play/wanted";
 import type { RoomPage } from "./page";
 import { EVENING, LAST_CALL, madeIt, type Run } from "./run";
 
@@ -110,8 +111,14 @@ export function useNotices(
       const key = `bank ${r.day} ${r.total} ${by}`;
       setNotice({ key, title: `${own} brought ${dollars(much)} to the bank`, about });
     };
+    page.onWish = (by, model, much) => {
+      const own = by === page.me ? "You" : now.current.name(by);
+      const key = `wish ${model} ${page.now.toFixed(0)}`;
+      const about = `${dollars(much)}. Somebody is very happy`;
+      setNotice({ key, title: `${own} sold a wanted ${labelOf(model)}`, about });
+    };
     return () => {
-      page.onBanked = null;
+      [page.onBanked, page.onWish] = [null, null];
     };
   }, [page]);
   const { day = 0, phase = null, quota = 0 } = run ?? {};
@@ -150,5 +157,5 @@ export function useNotices(
     }, LOOK);
     return () => clearInterval(timer);
   }, [page, phase]);
-  return phase === "day" || phase === "night" ? notice : null;
+  return phase === null || phase === "day" || phase === "night" ? notice : null;
 }

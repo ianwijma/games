@@ -90,6 +90,26 @@ test("an upgrade is theirs once the owner's device said so, and then it works on
   expect(b.me.ups).toEqual(noOwn());
 });
 
+test("when a friend was first, nobody buys the next step by accident", () => {
+  a.me.comeHome(DEN, 0);
+  room.run(0.5);
+  a.mirror.wallet = 50_000;
+  a.mirror.shared = noShared();
+  goes(a, 32.8, 11.6);
+  room.run(0.3);
+  expect(a.me.offer()?.goods[3]).toMatchObject({ price: 1500, up: { id: "cars", step: 1 } });
+  // It changes under their thumb.
+  a.mirror.shared = { ...noShared(), cars: 1 };
+  expect(a.me.offer()?.goods[3]).toMatchObject({ price: 4000, soon: true });
+  expect(a.me.buy(3)).toBe(false);
+  // The others are as they were.
+  expect(a.me.offer()?.goods[4]?.soon).toBeUndefined();
+  room.run(1.2);
+  expect(a.me.buy(3)).toBe(true);
+  room.run(0.3);
+  expect(room.live.wishes).toEqual([{ by: a.id, id: "cars", step: 2 }]);
+});
+
 test("after a reload they stand before its door, and not below the house next door", () => {
   a.me.comeHome(DEN, 0);
   room.run(0.5);

@@ -144,6 +144,30 @@ You drive on to the mat before a garage door, stand still and sell with one butt
   closest one.
 - **Every buyer has one car at a time**, but two buyers can work at once.
 
+### Wanted cars
+
+Every morning somebody wants three to five models (rows 74, 135, 143 and 410). They pay 3 to 13 times what a chop shop gives
+for the same car on another day: the cheap ones gain the most.
+
+| Topic             | How it is                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| What they pay     | $1,500 to $3,000 for one without a scratch, by how special it is. Every dent costs something            |
+| Too dented        | With 40% left or less nobody takes it, as with every other car                                          |
+| How often         | Once per model and day, for the whole team. After that it is a car like any other                       |
+| Where to bring it | Every chop shop, the garage of a safehouse, and the crane in the harbour                                |
+| Where to find it  | One of each is parked in a green circle on the big map, 90 metres wide each way. You have to look there |
+| Any other one     | Of the same model counts as well, also out of the traffic                                               |
+| A new list        | Every morning. In Free roam a minute after the last one is sold                                         |
+
+- **The app "Wanted"** has a picture of every car from above in its real colour, the price, the part of town, and a button that
+  leads the way.
+- **Close by it has a green ring** (34 metres). While you drive one, the price is under your health.
+- **At least one on every island,** as long as the list is long enough (row 143). Expensive ones stand where the money lives.
+- **Burned out or sunk before anybody sold it?** Then another one is hidden somewhere else (row 135).
+- **Everybody hears of it** when somebody sells one.
+- **How it works:** the rules are in `play/wanted.ts`. The owner's device makes the list (`hunts` in `room/game.ts`) and hides the
+  cars (`hides` in `room/city.ts`). The pages only know the circles. The saved game keeps the list.
+
 ## How it fits in
 
 | Question                | Who says so                                                                                                 |
