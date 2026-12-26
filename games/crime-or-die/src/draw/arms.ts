@@ -196,16 +196,30 @@ export function drawAim(life: Life, flow: Flow, world: World) {
   const o = life.layer(flow, x, y, h).at(x, y, Math.cos(dir), Math.sin(dir), h);
   const hot = sight.walker || sight.friend || sight.car;
   const colour: Colour = hot ? [255, 96, 84] : [255, 236, 170];
+  const thrown = isThrown(fight.arm.gun);
   for (let a = MUZZLE + 0.5; a < far - 0.4; a += 0.9) {
-    o.box([a, a + 0.34], [-0.05, 0.05], [1, 1.04], colour, PATTERN.light);
+    // What they throw goes up and comes down again, as in `spotOf`.
+    const part = a / Math.max(1, far);
+    const arc = Math.sin(part * Math.PI) * (0.5 + far * 0.15);
+    const z = thrown ? 1.3 * (1 - part) + arc : 1;
+    o.box([a, a + 0.34], [-0.05, 0.05], [z, z + 0.04], colour, PATTERN.light);
   }
-  if (isThrown(fight.arm.gun)) {
+  if (thrown) {
     // As big as the fire will be, or where a grenade wrecks everything.
     const wide = fight.arm.id === "grenade" ? GRENADE.wrecks : POOL;
+    // While they hold it back the ring turns, and its middle is where it comes down.
+    const turn = fight.winds ? world.now * 0.9 : 0;
     for (let k = 0; k < 20; k++) {
-      const way = (k / 20) * Math.PI * 2;
+      const way = (k / 20) * Math.PI * 2 + turn;
       const [a, b] = [far + Math.cos(way) * wide, Math.sin(way) * wide];
       o.box([a - 0.12, a + 0.12], [b - 0.12, b + 0.12], [0.06, 0.1], colour, PATTERN.light);
+    }
+    if (!fight.winds) return;
+    for (const [wa, wb] of [
+      [0.5, 0.09],
+      [0.09, 0.5],
+    ] as const) {
+      o.box([far - wa, far + wa], [-wb, wb], [0.06, 0.1], colour, PATTERN.light);
     }
     return;
   }

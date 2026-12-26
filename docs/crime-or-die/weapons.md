@@ -25,7 +25,8 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | By a friend   | Your cash drops where you lie, for anyone to grab                                                        | 93, 108     |
 | Eight weapons | Fists, bat, pistol, SMG, shotgun, molotov or grenade, rocket launcher, flamethrower                      | 65          |
 | At the start  | Fists and a bat                                                                                          | 54          |
-| Aim, phone    | The main button is a stick: push to aim, past the ring to fire                                           | 147         |
+| Aim, phone    | The main button is a stick: push to aim, past the ring to fire. What you throw goes when you let go      | 147, 337    |
+| Ammo          | How much you can carry is a setting of the world: low, normal, high or unlimited                         | 336         |
 | Aim, desktop  | The mouse                                                                                                | 84          |
 | Choosing one  | Swipe up on the wheel button and on to the weapon, in one movement                                       | 142         |
 | In a car      | Who rides along shoots. The driver only when they play alone                                             | 150         |
@@ -113,7 +114,13 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
 | A car               | 6 of 100  | 2.5 of 100 a bullet | Up to 35 of 100    |
 
 - **On a phone** pushing the red button aims, with dots on the street that turn red on somebody. Past the ring it
-  shoots (row 147). A tap is one shot at whoever is in front of you. A thumb that is a little off still hits.
+  shoots (row 147). A tap is one shot at whoever is in front of you, or the way the thumb slid. Held still it goes on
+  shooting straight ahead (row 337). A thumb that is a little off still hits.
+- **No tap gets lost** (feedback 177). One that comes before the gun is ready again counts a moment later, for up to 0.35
+  seconds. What a thumb means is in `designer/thumb.ts`.
+- **How much you carry** is a setting of the world, in both modes (row 336): low is half of the table, normal is the table,
+  high is double, and with unlimited only money stops you. Also for bottles, grenades, rockets and fuel. A world from before
+  this setting has the normal amount.
 - **On a desktop** you always look at the mouse when you are on foot, also while you hold the button, and nothing helps
   you aim (feedback 142).
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
@@ -141,7 +148,10 @@ What flies and what burns on the street is in `play/shells.ts`.
 - **Cars** in a fire burn after about 3 seconds, and then explode. Trees burn too.
 - **You burn as well**, also in your own fire: 14 a second in it, on top of the 5 of burning.
 - **A rocket right beside you** takes 95 of 100. It pays nothing itself, only for the cars that explode after it.
-- **On a desktop** a molotov lands where the mouse is. On a phone it lands on who you aim at, or at the end.
+- **Throwing** a molotov or a grenade happens when you let go (row 337). As long as you hold the button a ring on the street
+  shows where it comes down, as big as what it wrecks. On a desktop that is where the mouse is. On a phone the further you
+  push, the further it goes, up to the ring of the button. Back in the middle, and it stays in your hand. A tap throws it at
+  whoever is in front of you, or about ten metres.
 - **Water** from a fire engine puts the fire on the street out.
 
 **Grenades** are a ninth weapon, asked for on 2026-12-25. Before, a molotov and a grenade were one (row 65).

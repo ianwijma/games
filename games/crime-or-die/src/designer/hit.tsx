@@ -1,16 +1,12 @@
 /**
- * The button to hit and shoot with, which is an aim stick too (row 147). With fists or a bat it hits as long as
- * it is held, and pushing it a way aims. With a gun pushing only aims, past the ring it shoots, and a tap is one
- * shot at whoever is in front of you.
+ * The button to hit, shoot and throw with, which is an aim stick too (rows 147 and 337). What a thumb on it means is in
+ * `thumb.ts`.
  */
 import type { ReactElement } from "react";
-import { useRef } from "react";
-import type { Arm, ArmId } from "../play/arms";
+import { useEffect, useRef } from "react";
+import { type Arm, type ArmId, isThrown } from "../play/arms";
+import { FAR, type Thumb } from "./thumb";
 
-/** Pixels the thumb has to move before it aims, how far the knob goes along, and from where a gun shoots. */
-const [AIMS, FAR, RING] = [14, 62, 52];
-/** Milliseconds: longer than this on the button of a gun is not a tap. */
-const TAP = 260;
 const RED = "#c8322c";
 
 const ICONS: Record<ArmId, ReactElement> = {
@@ -48,41 +44,30 @@ export function ArmIcon({ id }: { id: ArmId }) {
   );
 }
 
-/** What the thumb or the mouse wants now. The world asks for it in every step. */
-export interface Strike {
-  held: boolean;
-  /** Which way, in radians, or null: whatever is in front of them. */
-  aim: number | null;
-  /** They pressed it. Also when it was too short to be seen as held. */
-  tapped: boolean;
-}
-
 /** `small`: beside the handbrake, for who drives (row 148). */
 export function HitButton({
   arm,
   idle,
-  strike,
+  thumb,
   small = false,
 }: {
   arm: Arm;
   idle: boolean;
-  strike: Strike;
+  thumb: Thumb;
   small?: boolean;
 }) {
   const knob = useRef<HTMLElement>(null);
-  const from = useRef<{ id: number; x: number; y: number; at: number; aimed: boolean } | null>(
-    null,
-  );
-  const gun = arm.gun !== undefined;
+  const from = useRef<{ id: number; x: number; y: number } | null>(null);
   const show = (dx: number, dy: number) => {
     const k = Math.min(1, FAR / Math.max(1, Math.hypot(dx, dy)));
     if (knob.current) knob.current.style.translate = `${dx * k}px ${dy * k}px`;
   };
   const stop = () => {
     from.current = null;
-    Object.assign(strike, { held: false, aim: null });
     show(0, 0);
   };
+  // The button goes away under the thumb, because they got into a car or fell over.
+  useEffect(() => () => thumb.cancel(), [thumb]);
   return (
     <button
       type="button"
@@ -91,31 +76,29 @@ export function HitButton({
       data-small={small || undefined}
       style={{ background: RED }}
       onPointerDown={(e) => {
+        // A second finger on it changes nothing.
+        if (from.current) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        const at = performance.now();
-        from.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at, aimed: false };
-        // A gun waits for where the thumb goes.
-        Object.assign(strike, { held: !gun, tapped: !gun, aim: null });
+        from.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        const grip = isThrown(arm.gun) ? "throws" : arm.gun ? "shoots" : "hits";
+        thumb.press(e.clientX, e.clientY, performance.now(), grip);
       }}
       onPointerMove={(e) => {
         const { current: f } = from;
         if (f?.id !== e.pointerId) return;
-        const [dx, dy] = [e.clientX - f.x, e.clientY - f.y];
-        const far = Math.hypot(dx, dy);
-        if (far > AIMS) {
-          strike.aim = Math.atan2(dy, dx);
-          f.aimed = true;
-        }
-        if (gun) strike.held = far > RING;
-        show(dx, dy);
+        thumb.move(e.clientX, e.clientY);
+        show(e.clientX - f.x, e.clientY - f.y);
       }}
       onPointerUp={(e) => {
-        const { current: f } = from;
-        const quick = f?.id === e.pointerId && !f.aimed && performance.now() - f.at < TAP;
+        if (from.current?.id !== e.pointerId) return;
+        thumb.lift(performance.now());
         stop();
-        if (gun && quick) strike.tapped = true;
       }}
-      onPointerCancel={stop}
+      onPointerCancel={(e) => {
+        if (from.current?.id !== e.pointerId) return;
+        thumb.cancel();
+        stop();
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <i ref={knob} aria-hidden="true" />
