@@ -18,6 +18,7 @@ import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { armOf, numberOfArm } from "./arms";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
+import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
 import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
@@ -53,6 +54,8 @@ export abstract class Indoors {
   abstract finds(what: Find): boolean;
   /** Whether this gun is theirs. */
   abstract has(what: Find): boolean;
+  /** Something the police in a station do not like. */
+  abstract offends(inside: Inside, person: number | null): void;
   /** The other players, as they are on this page. Who shows the world sets it. */
   friends: readonly Friend[] = [];
   readonly near: Nearby;
@@ -351,8 +354,14 @@ export abstract class Indoors {
     }
     if (wanted.does === "room" && !this.rent()) return false;
     if (wanted.does === "patch" && !(this.inside && this.lieDown(this.inside, true))) return false;
+    // Nor to paint a car that is not there.
+    const car = this.last && this.town.loose.includes(this.last) ? this.last : null;
+    if (wanted.does === "paint" && !car) return false;
     // Nobody pays for bullets they cannot carry.
     if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
+    // What costs nothing was not for sale: they take it out of a rack.
+    const { inside } = this;
+    if (inside?.rackAt(inside.toRoom(this.hero.x, this.hero.y))) this.offends(inside, null);
     this.score -= wanted.price;
     this.town.pay(wanted.price);
     const { style, hero } = this;
@@ -365,6 +374,7 @@ export abstract class Indoors {
     else if (wanted.does === "shoes") style.shoes = 1.12;
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
     else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
+    else if (wanted.does === "paint" && car) this.town.respray(car, this.newPaint(car));
     else if (wanted.does === "snack") this.vitals.heal(mealOf(wanted.price));
     else if (wanted.does === "cure") this.vitals.heal(cureOf(wanted.price));
     else if (wanted.does === "vest") this.vitals.protect();
@@ -373,13 +383,22 @@ export abstract class Indoors {
     this.town.flash("money", hero.x, hero.y);
     return true;
   }
+  /** Another colour than it has: one that such a car is sold in, when there is more than one. */
+  private newPaint({ vehicle, colour }: Loose): Rgb {
+    const others = vehicle.colours.map(([c]) => c).filter((c) => c.join() !== colour.join());
+    const roll = Math.sin(this.town.now * 53.3) * 0.5 + 0.5;
+    const other = others[Math.floor(roll * others.length * 0.999)];
+    return other ? [...other] : [120, 60 + roll * 120, 200];
+  }
+
   // --- Banks ---
 
-  /**
-   * How much the police want them, from 0 to 5. There are no police yet, so it is always 0, but for a cheat. A bank
-   * does not let anybody in who has any of it (row 295).
-   */
-  heat = 0;
+  /** What they know about the police: see `law.ts`. The town writes it down, and in a room the owner's device. */
+  readonly law = noLaw();
+  /** How much the police want them, from 0 to 5. A bank does not let anybody in who has any of it (row 295). */
+  get heat(): number {
+    return this.law.heat;
+  }
   /** When a door refused them last. */
   private refused = Number.NEGATIVE_INFINITY;
   /** This door stays shut for them. Whoever is in there already can always get out. */
@@ -423,8 +442,8 @@ export abstract class Indoors {
    * them up. Null: they only woke up there.
    */
   inBed: { shop: Inside; bed: Bed; t: number; mends: number | null } | null = null;
-  /** They wear the gown of a hospital, until they are outside again (row 308). */
-  gown = false;
+  /** They wear the gown of a hospital or the orange suit of a cell, until they are outside again (rows 308 and 321). */
+  gown: "gown" | "suit" | null = null;
 
   /** They are hurt, and stand at a bed that is free or at the desk where you ask for one. */
   private canBePatched(shop: Inside): boolean {
@@ -436,7 +455,7 @@ export abstract class Indoors {
       return Math.hypot(p.a - a, p.b - b) < CARE;
     });
     // A bed is two metres long, so its middle is further away than its side.
-    return desk || care.beds.some((b) => Math.hypot(p.a - b.a, p.b - b.b) < CARE + 0.5);
+    return desk || care.beds.some((b) => b.mends && Math.hypot(p.a - b.a, p.b - b.b) < CARE + 0.5);
   }
   /**
    * Into a bed of this hospital that no friend lies in. Who is patched up takes the closest, and who was brought in wakes up
@@ -447,7 +466,9 @@ export abstract class Indoors {
     const free = (shop.room.halls?.care?.beds ?? []).filter((b) => {
       const [x, y] = shop.toMap(b.a, b.b);
       const taken = (f: Friend) => f.shop === shop.id && Math.hypot(f.x - x, f.y - y) < 1;
-      return (mends || b.wakes) && !this.friends.some(taken);
+      if (!(mends ? b.mends : b.wakes) || this.friends.some(taken)) return false;
+      // Nor where somebody lies who is there all day.
+      return mends || !shop.people.some((q) => Math.hypot(q.a - b.a, q.b - b.b) < 1);
     });
     const p = shop.toRoom(hero.x, hero.y);
     const far = (b: Bed) => Math.hypot(b.a - p.a, b.b - p.b);
@@ -455,9 +476,17 @@ export abstract class Indoors {
     const bed = mends
       ? free.sort((s, t) => far(s) - far(t))[0]
       : free[Math.floor(roll * free.length * 0.999)];
-    if (!bed) return false;
+    const jail = shop.unit.mall?.civic?.site.what === "police";
+    if (!bed) {
+      // A full cell: then they stand in there, beside somebody else's bed.
+      const [other] = shop.room.halls?.care?.beds.filter((b) => b.wakes) ?? [];
+      if (!jail || !other) return false;
+      [this.inside, this.gown] = [shop, "suit"];
+      [hero.x, hero.y] = shop.toMap(other.outs[0].a, other.outs[0].b);
+      return true;
+    }
     this.inBed = { shop, bed, t: 0, mends: mends ? vitals.health : null };
-    if (!mends) this.gown = true;
+    if (!mends) this.gown = jail ? "suit" : "gown";
     this.rest([0, 0, 0]);
     return true;
   }
@@ -505,12 +534,15 @@ export abstract class Indoors {
     if (!unit) return false;
     const [x, y] = civicDoor(unit);
     this.send({ x, y, dx: unit.uy, dy: -unit.ux });
-    this.gown = false;
+    this.gown = null;
     return true;
   }
-  /** They were brought in, and wake up in there. False: all beds are taken. */
+  /** They were brought in, and wake up in there: on the floor that has beds for it. False: all of them are taken. */
   protected wakeIn(ward: Unit): boolean {
-    return this.lieDown(this.shops.get(ward.key) ?? this.furnish(ward), false);
+    const { mall } = ward;
+    const floors = mall ? levelsOf(mall) : [ward];
+    const unit = floors.find((u) => roomOf(u).halls?.care?.beds.some((b) => b.wakes));
+    return unit ? this.lieDown(this.shops.get(unit.key) ?? this.furnish(unit), false) : false;
   }
   /** The buildings where people work that are open, the closest first. */
   private civics(what: CivicPlan["what"]): Unit[] {

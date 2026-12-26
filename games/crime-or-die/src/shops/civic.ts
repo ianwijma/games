@@ -123,10 +123,11 @@ export interface Crew {
  */
 export interface Bed extends Stand {
   outs: readonly [Point, ...Point[]];
-  /** You wake up in it after somebody brought you in. In all of them you can be patched up. */
+  /** You wake up in it after somebody brought you in, and whether you can be patched up in it. */
   wakes: boolean;
+  mends: boolean;
 }
-/** What a hospital has for who is hurt. */
+/** What a hospital has for who is hurt, and a station for who was caught: then those are the beds in its cells. */
 export interface Care {
   beds: Bed[];
   /** Where you can ask for a bed. */
@@ -358,13 +359,15 @@ export function civicRoom(unit: Unit): Room {
     for (let l = p.line; l < p.line + high; l++)
       for (let c = p.column; c < p.column + long; c++) moved.set(`${l},${c}`, own.moved);
     if (desks.includes(p.what)) care.desks.push(plain(p));
-    const [first, ...others] = mend.includes(p.what) ? besideOf(p, [long, high]) : [];
+    const lies = mend.includes(p.what) || wake.includes(p.what);
+    const [first, ...others] = lies ? besideOf(p, [long, high]) : [];
     if (!first) continue;
     const [ma, mb] = own.moved;
     // The head lies where its back is.
     const [da, db] = BACKS[own.turn];
     const at = { a: (p.a0 + p.a1) / 2 + ma, b: (p.b0 + p.b1) / 2 + mb, da, db };
-    care.beds.push({ ...at, outs: [first, ...others], wakes: wake.includes(p.what) });
+    const what = { wakes: wake.includes(p.what), mends: mend.includes(p.what) };
+    care.beds.push({ ...at, outs: [first, ...others], ...what });
   }
   if (care.beds.length > 0) halls.care = care;
 

@@ -119,7 +119,8 @@ export function CityMap({
       const rest = journey?.legs.slice(journey.legs[leg]?.kind === "walk" ? leg + 1 : leg);
       // While squares are missing it goes on at once.
       const [me, all] = [{ x, y, dir }, [...pins, ...flag]];
-      soon = big.draw(c, [wide, high], dense, me, all, rails.current, guide.way, rest);
+      const hunt = world.law.heat > 0 ? world.law.circle : null;
+      soon = big.draw(c, [wide, high], dense, me, all, rails.current, guide.way, rest, hunt);
     };
     next = requestAnimationFrame(loop);
     const moved = () => {

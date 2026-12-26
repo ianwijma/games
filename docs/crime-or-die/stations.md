@@ -1,8 +1,8 @@
 # Police stations
 
 You walk into a police station and into every room of it, and the people there do their work. The rules come from rows 310 to
-315, the plans from [research 49](research/49-inside-a-full-police-station.md). The police as an opponent come later: in here
-nobody does anything back.
+315, the plans from [research 49](research/49-inside-a-full-police-station.md). Since [the police](police.md) are there, they
+do something back (row 322).
 
 ## The stations
 
@@ -25,7 +25,8 @@ them.
 | Get out        | By the same doors. Upstairs over steel stairs along the wall, and out of the cellar by two doors in the ground   |
 | See where      | A small label with the name of every room. The floor too: grey is public, blue police, yellow prisoners          |
 | Take           | Stand at the racks: armoury, evidence, kit room, special unit, lost property. As much as you can carry (row 312) |
-| Hit an officer | They fall, get up and go on with their work (row 313). Visitors run when something bangs, officers only look up  |
+| Hit an officer | Heat 2, and every officer who saw it comes after you (row 322). Taking something in front of one does the same   |
+| Get caught     | An officer holds on to you for a second, and you wake up in a cell here, in an orange suit (row 321)             |
 | Find one       | "Go to" has a group "Police stations", the closest first                                                         |
 
 ## Who is there

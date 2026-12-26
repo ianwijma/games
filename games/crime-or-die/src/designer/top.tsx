@@ -3,11 +3,13 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { memo, type ReactNode, useEffect, useRef } from "react";
+import { lawMarks } from "../draw/law";
 import { CHOP, drawMinimap, type Mark, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import type { Guide } from "../play/guide";
+import type { Law } from "../play/law";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
@@ -20,7 +22,7 @@ const [CLOSE, WIDE] = [230, 520];
 const SIZE = [132, 84] as const;
 /** Milliseconds between two pictures of it. */
 const EVERY = 90;
-/** Heat has five levels (row 79). Until there are police all lights are off, but for a cheat. */
+/** Heat has five levels (row 79). For now it gets no higher than two (row 320). */
 const LIGHTS = [0, 1, 2, 3, 4];
 
 /** Where a friend is, for the minimap. In the metro they are somewhere below it. */
@@ -51,8 +53,11 @@ const Minimap = memo(function Minimap({
       const { hero } = world;
       const { x, y } = world.focus();
       const car = carOf(hero);
+      const { heat, circle } = world.law;
+      const hunt = heat > 0 ? circle : null;
       const goal = CLOSE + (WIDE - CLOSE) * Math.min(1, (car ? 8 + speedOf(car) : 0) / 32);
-      metres += (goal - metres) * 0.08;
+      // Far enough out to see where the circle ends.
+      metres += (Math.max(goal, hunt ? hunt.r * 2.5 : 0) - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
       const to = guide?.goal;
       const marks: Mark[] = [];
@@ -68,9 +73,11 @@ const Minimap = memo(function Minimap({
       if (car) point(chops, { colour: CHOP, kind: "chop" });
       point(vaults, { colour: VAULT, kind: "bank" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
+      const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
+      marks.push(...lawMarks(world).filter(on));
       // Friends on top: one of them can be the goal.
       marks.push(...(world.friends as Other[]).map(markOf));
-      drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way);
+      drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
     };
     draw();
     const timer = setInterval(draw, EVERY);
@@ -126,7 +133,7 @@ export function Top({
   squares,
   cash,
   day,
-  heat,
+  law,
   hour,
   health,
   line,
@@ -143,8 +150,8 @@ export function Top({
   cash: number;
   /** Null: they roam free. */
   day: DayNow | null;
-  /** How many of the police lights are on. */
-  heat: number;
+  /** How many of the police lights are on, whether they look for them, and for how long they still know this car. */
+  law: Pick<Law, "heat" | "seen" | "known">;
   hour: number;
   /** The bar with health and armour. */
   health: ReactNode;
@@ -161,6 +168,7 @@ export function Top({
   openGuide: (app: Going["by"]) => void;
   keys: boolean;
 }) {
+  const { heat, seen, known } = law;
   const clock = clockOf(hour);
   const counts = day !== null && day.left !== null;
   const time = counts ? countdown(day.left ?? 0) : clock;
@@ -225,7 +233,13 @@ export function Top({
         <div
           className="cod-heat"
           role="img"
-          aria-label={heat > 0 ? `Heat ${heat} of 5` : "No police after you"}
+          // They blink while the police do not see you.
+          data-hides={(heat > 0 && !seen) || undefined}
+          aria-label={
+            heat > 0
+              ? `Heat ${heat} of 5. ${seen ? "They see you" : "They look for you"}`
+              : "No police after you"
+          }
         >
           {LIGHTS.map((n) => (
             <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>
@@ -234,6 +248,11 @@ export function Top({
             </svg>
           ))}
         </div>
+        {known > 0 && heat === 0 && (
+          <p className="cod-known">
+            They know this car <time>{countdown(known)}</time>
+          </p>
+        )}
         {going && (
           <button
             type="button"

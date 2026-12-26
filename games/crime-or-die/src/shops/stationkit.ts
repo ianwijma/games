@@ -82,6 +82,8 @@ export const STATION: Kit = {
   signs: SIGNS,
   // "Stand here" before the custody desk, and the places of the cars.
   lines: { before: "H", beside: "v" },
+  // Whoever was caught wakes up in a cell (row 321).
+  beds: { wake: "b", mend: "", desks: "" },
   inRoom: {
     "Press room": { n: { look: ">" }, l: { look: "<" } },
     Laboratory: { h: { thing: "dryer" } },

@@ -280,8 +280,8 @@ the weapon wheel and the box with ammo.
 ## Waits for later chunks
 
 - **The day:** ammo that comes back every morning, free rockets, and the night shop (rows 64, 103).
-- **The police:** a shot that gives heat, and police that shoot (row 57). Until then only players and their
-  own stupidity hurt.
+- **The police:** a shot that they see gives heat 2 (see [the police](police.md)). Police that shoot come with heat 3
+  (rows 57 and 320). Until then only players and their own stupidity hurt.
 - **Holding up a shop** (row 63) needs the till and the police.
 
 ## How it fits in

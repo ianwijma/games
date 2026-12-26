@@ -1,4 +1,5 @@
 /** The apps on the phone that need a room: who plays along, the chat, and the settings with the way out. */
+import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useEffect } from "react";
 import { APP_ICONS, type App } from "../designer/phone";
@@ -82,8 +83,16 @@ function Settings({
 }: Pick<Props, "view" | "isOwner" | "handle" | "leave" | "backToLobby"> & Flashes) {
   const friendly = view.game?.game.friendly ?? true;
   const hurts = friendly ? "You can hurt each other" : "You cannot hurt each other";
+  const [sound, setSound] = useSound();
   return (
     <>
+      <Switch
+        id="cod-sound"
+        name="Sound"
+        about="Sirens, and who dials. The rest is still to come"
+        on={sound}
+        set={setSound}
+      />
       <Switch
         id="cod-flashes"
         name="Flashes"

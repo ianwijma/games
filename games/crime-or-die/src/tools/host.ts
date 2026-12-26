@@ -33,6 +33,23 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
         v.earned(n);
         return { note: `${who} gave themselves $${n.toLocaleString("en")}` };
       }
+      case "heat": {
+        const { police } = city.town;
+        if (police.strength === "off") throw new GameError("There are no police in this world");
+        if (v.law.heat > 0) {
+          police.forgives(v);
+          return { note: `${who} paid off the police` };
+        }
+        police.accuse(v, 2);
+        return { note: `${who} told the police where they are` };
+      }
+      case "call": {
+        if (city.town.police.strength === "off") {
+          throw new GameError("There are no police in this world");
+        }
+        city.town.police.reported(v.hero, false);
+        return { note: `${who} called the police themselves` };
+      }
       case "bank":
       case "left": {
         const { run } = head;

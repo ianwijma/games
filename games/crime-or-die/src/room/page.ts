@@ -132,6 +132,7 @@ export class RoomPage {
     this.nr = head.dice?.nr ?? 1;
     mirror.epoch = f.game?.worldEpoch ?? 0;
     mirror.friendlyFire = head.friendly;
+    mirror.lawful = head.police !== "off";
     mirror.tellers = head.run?.phase === "day";
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";

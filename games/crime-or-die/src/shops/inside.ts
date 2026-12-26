@@ -2,11 +2,11 @@
 import { hashText, Rng } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Crew } from "./civic";
-import type { Pose } from "./duty";
+import { LIES, type Pose } from "./duty";
 import type { Lock } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import type { Lift } from "./mall";
-import { type Duty, FLOORED, newDuty, Shift } from "./shift";
+import { ARM, type Duty, FLOORED, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
 export interface Person extends Point {
@@ -45,6 +45,8 @@ const [FLEES, RUSH] = [4.2, 6];
  * so after five minutes they are gone, and somebody else comes in through the door.
  */
 const [DAZED, HURT] = [5, 300];
+/** Metres from which an officer in a station sees what somebody does. */
+const NOTICES = 14;
 
 export class Inside {
   /** They never come or go, so on every device number so much is the same person. */
@@ -167,6 +169,60 @@ export class Inside {
       p.path = this.room.grid.path(p, away) ?? [];
     }
   }
+  // --- In a station ---
+
+  /** Whether nothing but glass and furniture stands between two spots. */
+  private sees(p: Point, q: Point): boolean {
+    const [da, db] = [q.a - p.a, q.b - p.b];
+    return !this.room.walls.some((w) => {
+      if (w.glass !== undefined) return false;
+      let [from, to] = [0, 1];
+      for (const [at, way, lo, hi] of [
+        [p.a, da, w.a0, w.a1],
+        [p.b, db, w.b0, w.b1],
+      ] as const) {
+        if (Math.abs(way) < 1e-6) {
+          if (at < lo || at > hi) return false;
+          continue;
+        }
+        const [one, two] = [(lo - at) / way, (hi - at) / way];
+        from = Math.max(from, Math.min(one, two));
+        to = Math.min(to, Math.max(one, two));
+      }
+      return from <= to;
+    });
+  }
+  /**
+   * Somebody who plays does something wrong here, or is wanted already. Every officer who sees it goes after them, and of a
+   * `loud` thing everybody on this floor hears. How many that are.
+   */
+  alert(at: Point, loud = false): number {
+    let count = 0;
+    for (const p of this.people) {
+      if (!hasDuty(p) || !p.duty.here || p.down > 0 || !isHunter(p.duty.crew)) continue;
+      const far = Math.hypot(p.a - at.a, p.b - at.b);
+      if (LIES.has(p.pose) || (!loud && (far > NOTICES || !this.sees(p, at)))) continue;
+      sendAfter(p.duty);
+      count++;
+    }
+    return count;
+  }
+  /** One of them holds on to who stands there. */
+  holdsOn(at: Point): boolean {
+    return this.people.some(
+      (p) =>
+        hasDuty(p) &&
+        p.duty.hunts > 0 &&
+        p.duty.hold <= 0 &&
+        p.down <= 0 &&
+        Math.hypot(p.a - at.a, p.b - at.b) < ARM,
+    );
+  }
+  /** Back to work, everybody. */
+  calm() {
+    for (const p of this.people) if (p.duty) p.duty.hunts = 0;
+  }
+
   /** Whoever lies there slides on a bit, and gets up when it is time. */
   private lies(p: Person, dt: number) {
     p.down = Math.max(0, p.down - dt);

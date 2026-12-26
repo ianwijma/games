@@ -20,12 +20,14 @@ export interface Vitals {
   helper: string | null;
   /** The bed of a hospital they lie in: whose it is, and seconds until they are patched up. Null: they only woke up. */
   bed: { of: string; left: number | null } | null;
-  /** They walk around in there in a gown. */
-  gown: boolean;
+  /** They walk around in there in a gown, or in the suit of a cell. */
+  gown: World["gown"];
+  /** An officer has them, and it is not an ambulance that they wait for. */
+  arrested: boolean;
 }
 
 export function vitalsOf(world: World): Vitals {
-  const { vitals, hero, lost, tending, inBed, gown } = world;
+  const { vitals, hero, lost, tending, inBed, gown, arrested } = world;
   const { health, armour, condition, left, blows } = vitals;
   const helper =
     condition === "down"
@@ -43,6 +45,7 @@ export function vitalsOf(world: World): Vitals {
       left: inBed.mends === null ? null : Math.max(0, PATCH_TIME - inBed.t),
     },
     gown,
+    arrested,
   };
 }
 
@@ -82,7 +85,7 @@ export function Hurt({ v }: { v: Vitals }) {
   if (v.blows !== s.blows && now - s.at > APART) {
     Object.assign(s, { blows: v.blows, flash: s.flash + 1, at: now });
   }
-  const low = v.condition !== "up" || v.health < 25;
+  const low = (v.condition !== "up" && !v.arrested) || v.health < 25;
   return (
     <>
       {low && <div className="cod-hurt" data-low aria-hidden="true" />}
@@ -136,11 +139,12 @@ export function InBed({
 export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: () => void }) {
   if (v.condition === "up") return null;
   const gone = v.condition === "gone";
+  const title = v.arrested ? "Arrested" : gone ? "Off to the hospital" : "You are down";
   return (
-    <section className="cod-down" aria-label={gone ? "To the hospital" : "You are down"}>
+    <section className={v.arrested ? "cod-down cod-cuffed" : "cod-down"} aria-label={title}>
       <time aria-hidden="true">{Math.ceil(v.left)}</time>
       <p role="status">
-        <strong>{gone ? "Off to the hospital" : "You are down"}</strong>
+        <strong>{title}</strong>
         <span>
           {gone
             ? v.lost > 0
