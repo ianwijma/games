@@ -54,6 +54,8 @@ const NOTICES = 14;
 export class Inside implements Company {
   /** They never come or go, so on every device number so much is the same person. */
   readonly people: Person[] = [];
+  /** In a safehouse: what the cars in the garage take of it now. */
+  cars: readonly Rect[] = [];
   /** This shop, or this floor, as a number: the same on every device. Never 0, because that is the street. */
   readonly id: number;
   private readonly rng: Rng;
@@ -395,6 +397,7 @@ export class Inside implements Company {
     for (let k = 0; k < 3; k++) {
       const was = { a, b };
       for (const w of this.shut) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
+      for (const w of this.cars) [a, b] = outOf(w.a0, w.a1, w.b0, w.b1, a, b, r);
       for (const w of this.pieces) {
         if (w.a0 > a + 1 || w.a1 < a - 1 || w.b0 > b + 1 || w.b1 < b - 1) continue;
         if (w.lock && this.isOpen(w.lock)) continue;

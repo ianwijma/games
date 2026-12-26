@@ -9,8 +9,21 @@ import {
   type TickInput,
   type WorldSave,
 } from "@games/realtime";
+import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { type City, fromQuery, makeCity, type Settings, toQuery } from "../map/index";
 import { CARRIES, type Carry } from "../play/arms";
+import {
+  costOf,
+  dealt,
+  evening,
+  type Garage,
+  left,
+  lost,
+  morning,
+  noGarage,
+  readGarage,
+  STOCK,
+} from "../play/garage";
 import { ASKED, type Asked, JOB_IDS, type JobBoard, type JobId, NO_JOBS } from "../play/jobs";
 import { STRENGTHS, type Strength } from "../play/law";
 import { BREAKS, type Breaks } from "../shops/pieces";
@@ -52,6 +65,8 @@ export interface Head extends Mood, Whereabouts {
   run: Run | null;
   /** The job that some of them do together. A save only keeps which ones there were: after a reload nobody is in one. */
   jobs: JobBoard;
+  /** The cars that the team bought. Who roams free has them together too (rows 400 and 401). */
+  garage: Garage;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
@@ -111,7 +126,8 @@ function readHead(raw: unknown): Head {
   const broke = isBag(went) && went.phase === "on" ? went.id : null;
   const is = (id: JobId) => Array.isArray(were) && were.includes(id) && id !== broke;
   const jobs = { ...NO_JOBS, done: JOB_IDS.filter(is) };
-  return { ...map, ...mood, ...rules, since: 0, home: null, dice, run, jobs, players };
+  const own = { run, jobs, garage: readGarage(raw.garage), players };
+  return { ...map, ...mood, ...rules, since: 0, home: null, dice, ...own };
 }
 function readDice(raw: unknown): Dice | null {
   if (raw === null) return null;
@@ -210,6 +226,36 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
   if (head.run) head.run.place = 0;
   here(head, ctx);
 }
+/** The cars of the team: who does something with one, which ones are wrecks now, and where they were left. */
+function garage(head: Head, ctx: Tick) {
+  const { world: city, random } = ctx;
+  const day = !head.run || head.run.phase === "day";
+  const before = head.garage;
+  for (const { by, place, deal } of city.deals.splice(0)) {
+    const who = city.guests.get(by);
+    const { colours } = vehicleOf(STOCK[deal.stock]?.name ?? "");
+    const [colour] = colours[random.int(colours.length)] ?? [[200, 200, 200] as Rgb];
+    const next = dealt(head.garage, place, deal, day, colour);
+    const price = costOf(head.garage, place, deal);
+    if (!who || !next || !days.pays(head.run, who, price)) continue;
+    head.garage = next;
+    const own = next[place];
+    if (own?.stands === "out") city.sendsOut(place, own, by);
+    if (price > 0 && head.run) ctx.emit({ k: "run", run: head.run });
+  }
+  for (const [place, own] of head.garage.entries()) {
+    if (own?.stands !== "out") continue;
+    const car = city.ownCar(place);
+    if (!car || car.damage >= 100) head.garage = lost(head.garage, place);
+    // Everybody finds it back on the map, once it stands still somewhere else.
+    else if (!city.town.driverOf(car) && Math.hypot(car.vx, car.vy) < 0.5) {
+      const [x, y] = own.at ?? [Number.NaN, Number.NaN];
+      const same = Math.hypot(car.x - x, car.y - y) < 4;
+      if (!same) head.garage = left(head.garage, place, car.x, car.y);
+    }
+  }
+  if (head.garage !== before) ctx.emit({ k: "garage", garage: head.garage });
+}
 /** The days and the quota, after everything that happened in the city this time. */
 function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>[], ctx: Tick) {
   const { run } = head;
@@ -254,8 +300,17 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     city.place = run.place;
     city.dawn();
     here(head, ctx);
+    head.garage = morning(head.garage);
+    for (const [place, own] of head.garage.entries()) {
+      if (own?.stands === "out") city.sendsOut(place, own);
+    }
+    ctx.emit({ k: "garage", garage: head.garage });
   }
-  if (run.phase === "night" && phase === "day") city.rests();
+  if (run.phase === "night" && phase === "day") {
+    city.rests();
+    head.garage = evening(head.garage);
+    ctx.emit({ k: "garage", garage: head.garage });
+  }
   if (run.phase === "day" && phase !== "day") {
     // It is morning now, however late it was. Only the clock goes ahead.
     head.later = (days.MORNING - hourAt(city.settings, city.time) + 24) % 24;
@@ -332,6 +387,7 @@ export const game = defineRealtimeGame<
       sky: null,
       run: quota ? days.newRun({ difficulty, growth, minutes }, start, players.length) : null,
       jobs: NO_JOBS,
+      garage: noGarage(),
       players: {},
     };
     for (const p of players) {
@@ -399,6 +455,7 @@ export const game = defineRealtimeGame<
     }
     for (const e of city.town.events.splice(0)) ctx.emit(e);
     turn(head, scratch, inputs, ctx);
+    garage(head, ctx);
     works(head, ctx);
     city.seats = ctx.seats;
     scratch.seats = packSeats(ctx.seats.map((id) => city.seen(id)));
@@ -473,6 +530,7 @@ export const game = defineRealtimeGame<
       Object.assign(head, { map, code, start, since, home, dice });
     } else if (e.k === "run") head.run = e.run;
     else if (e.k === "jobs") head.jobs = e.jobs;
+    else if (e.k === "garage") head.garage = e.garage;
     else if (e.k === "rules") head.friendly = e.friendly;
     else if (e.k === "mood") Object.assign(head, { later: e.later, sky: e.sky });
     else if (e.k === "who") {
@@ -594,7 +652,9 @@ export const game = defineRealtimeGame<
         head.dice = { ...dice, nr: dice.nr + 1 };
         const settings = { ...fromQuery(head.map).settings, seed: seedOf(head.dice) };
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
-        Object.assign(head, { start: current.start, later: 0, sky: null });
+        // Their own cars come along in the garage. From there they can go out.
+        const own = evening(head.garage);
+        Object.assign(head, { start: current.start, later: 0, sky: null, garage: own });
       }
       const next: Loaded = { head, world: world.world, again, moved };
       return { state: { head, world: next as unknown as Json }, refused: [] };

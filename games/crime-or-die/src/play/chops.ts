@@ -19,8 +19,8 @@ import { wholeNetwork } from "../traffic/roads";
 import type { Works } from "../traffic/works";
 import { Streets } from "./streets";
 
-/** Sheds sell parts, a garage at home is Dad's, and in the good parts of town they call it valet parking. */
-export type Front = "parts" | "dads" | "valet";
+/** Sheds sell parts, a garage at home is Dad's, and in the good parts of town they call it valet parking. The last one is yours. */
+export type Front = "parts" | "dads" | "valet" | "den";
 export interface Chop {
   front: Front;
   /** The middle of the mat, and the way into the building. */
@@ -65,17 +65,51 @@ const known = new WeakMap<City, Chop[]>();
 export function chopsOf(city: City, works: Works): readonly Chop[] {
   let own = known.get(city);
   if (!own) {
-    own = find(city, works);
+    const look = looker(city, works);
+    const chops = find(city, look);
+    own = [...chops, ...garages(city, look, chops)];
     known.set(city, own);
   }
   return own;
 }
 
-function find(city: City, works: Works): Chop[] {
+/** How far from a safehouse its garage door can be, in metres, and from a chop shop at least. */
+const [AROUND, ELBOW] = [110, 14];
+/** Every safehouse has a garage door too (row 398): in its own wall, or else in one close by. */
+function garages(city: City, against: Look, chops: readonly Chop[]): Chop[] {
+  const finder = finderOf(city);
+  const out: Chop[] = [];
+  for (const island of city.islands) {
+    for (const p of island.places) {
+      if (p.kind !== "safehouse") continue;
+      const far = (o: { x: number; y: number }) => Math.hypot(o.x - p.x, o.y - p.y);
+      const [x, y] = [p.x, p.y];
+      const all = finder.housesIn(x - AROUND, y - AROUND, x + AROUND, y + AROUND);
+      const houses = [...all]
+        .filter((h) => {
+          const { buildingKind = [] } = city.islands[h.island] ?? {};
+          const design = DESIGNS[buildingKind[h.index] as number]?.name ?? "";
+          return far(h) < AROUND && (design === "safehouse" || !NEVER.test(design));
+        })
+        .sort((a, b) => far(a) - far(b));
+      for (const h of houses) {
+        const own = against(h, "den");
+        const near = (c: Chop) => own !== null && Math.hypot(c.x - own.x, c.y - own.y) < ELBOW;
+        if (!own || chops.some(near) || out.some(near)) continue;
+        out.push(own);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** The spot for a mat against a building, or null when it has no wall for that. */
+type Look = (h: House, front: Front) => Chop | null;
+function looker(city: City, works: Works): Look {
   const finder = finderOf(city);
   const streets = new Streets(city);
   const { halves } = wholeNetwork(city);
-  const out: Chop[] = [];
 
   /** The middle of a spot lies on a street, not on the pavement beside it. */
   const onStreet = (x: number, y: number): boolean => {
@@ -133,7 +167,7 @@ function find(city: City, works: Works): Chop[] {
       .near(...box)
       .items.some((i) => on(i.x, i.y, 1.2));
   };
-  const against = (h: House, front: Front): Chop | null => {
+  return (h, front) => {
     // Its front first, then both ends, and the back.
     for (const [f, s] of [
       [1, 0],
@@ -158,7 +192,11 @@ function find(city: City, works: Works): Chop[] {
     }
     return null;
   };
+}
 
+function find(city: City, against: Look): Chop[] {
+  const finder = finderOf(city);
+  const out: Chop[] = [];
   const ranks: { house: House; front: Front }[][] = [[], [], [], []];
   for (const house of finder.everyHouse()) {
     const island = city.islands[house.island];

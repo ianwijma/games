@@ -7,13 +7,22 @@ import { levelOf } from "../casino/house";
 import { besideStool, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
-import type { Rgb } from "../drive/vehicles";
+import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { type House, ZONE_LABELS } from "../map/index";
 import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { type Bed, civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicsite";
-import { arrivesAt, denDoor, densOf, isAtControl, isAtPig, UPGRADES_TILL } from "../shops/den";
+import {
+  arrivesAt,
+  bayAt,
+  denDoor,
+  densOf,
+  inBay,
+  isAtControl,
+  isAtPig,
+  UPGRADES_TILL,
+} from "../shops/den";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
@@ -28,6 +37,7 @@ import { warehousesOf } from "../shops/warehouse";
 import { armOf, type Gear, numberOfArm } from "./arms";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
+import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
 import { APART } from "./height";
 import { noLaw } from "./law";
@@ -417,6 +427,12 @@ export abstract class Indoors {
     }
     const at = inside?.toRoom(hero.x, hero.y);
     const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
+    const bay = this.bay();
+    if (!shop && bay >= 0 && this.town.garage) {
+      const { places, day } = this.town.garage;
+      const goods = goodsAt(places, bay, day);
+      return { shop: "Garage", slogan: `Place ${bay + 1} of ${places.length}`, goods };
+    }
     if (!shop) return null;
     const { title, kind } = shop;
     if (kind.id === UPGRADES_TILL) {
@@ -438,6 +454,24 @@ export abstract class Indoors {
     return again ? { ...again, does: g.does } : { ...g, theirs: true };
   }
 
+  /** The place in the garage of a safehouse that they stand at, or -1. */
+  private bay(): number {
+    const { inside, hero } = this;
+    return inside?.unit.mall?.den ? bayAt(inside.toRoom(hero.x, hero.y)) : -1;
+  }
+  /** The cars of the team that stand somewhere in the city. */
+  get ownCars(): LeftCar[] {
+    return leftBehind(this.town.garage?.places ?? []);
+  }
+  /** Those that stand in the garage are in the way of who walks there. */
+  protected keepsCars() {
+    const { inside, town } = this;
+    if (!inside?.unit.mall?.den) return;
+    inside.cars = (town.garage?.places ?? []).flatMap((own, k) =>
+      own && own.stands !== "out" ? [inBay(k, vehicleOf(own.name))] : [],
+    );
+  }
+
   /** What the team has, for who is in a safehouse. Null: here they pay with what they have on them. */
   get team(): number | null {
     return this.safe ? this.town.wallet : null;
@@ -456,6 +490,12 @@ export abstract class Indoors {
     }
     // In a room the owner's device has the last word about these, and until it said so nothing changes here.
     if (wanted.up && this.town.betters(wanted.up.id, wanted.up.step)) return true;
+    if (wanted.does === "garage") {
+      const { places = [], day = false } = this.town.garage ?? {};
+      const deal = dealsAt(places, this.bay(), day)[index];
+      if (deal) this.town.deals(this.bay(), deal);
+      return deal !== undefined;
+    }
     if (wanted.does === "room" && !this.rent()) return false;
     if (wanted.does === "patch" && !(this.inside && this.lieDown(this.inside, true))) return false;
     // Nor for a car that is not there.

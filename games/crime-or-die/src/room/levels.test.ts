@@ -6,6 +6,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
 import { defaults, fromQuery, GENERATOR_VERSION, makeCity, toQuery } from "../map/index";
+import { noGarage } from "../play/garage";
 import { NO_JOBS } from "../play/jobs";
 import { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
@@ -149,7 +150,8 @@ describe("a save of an older map maker", () => {
     const [police, ammo, breaks] = ["normal", "normal", "walls"] as const;
     const rules = { friendly: true, police, ammo, breaks, later: 0, sky: null, run: null };
     const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
-    const data = written({ ...city, ...rules, jobs: NO_JOBS, players: {} }, live);
+    const own = { jobs: NO_JOBS, garage: noGarage(), players: {} };
+    const data = written({ ...city, ...rules, ...own }, live);
     const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
     return { head: { ...data.head, map, code }, world: data.world };
   };

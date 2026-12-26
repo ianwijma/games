@@ -140,6 +140,7 @@ export class RoomPage {
     mirror.tellers = head.run?.phase === "day";
     mirror.wallet = head.run?.wallet ?? null;
     mirror.shared = head.run?.ups ?? null;
+    mirror.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
