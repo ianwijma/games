@@ -44,6 +44,7 @@ import {
 } from "./health";
 import { APART } from "./height";
 import { type Before, Indoors } from "./indoors";
+import type { JobSight } from "./jobs";
 import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
@@ -684,6 +685,37 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
+  // --- A job for the whole group: see `jobs.ts` ---
+
+  /** What they see of the one they are in. */
+  get job(): JobSight | null {
+    return this.town.jobOf(this);
+  }
+  /** They carry a sack. */
+  get hauls(): boolean {
+    const { hero } = this;
+    return this.job?.carries === true && !carOf(hero) && hero.down <= 0 && !this.away;
+  }
+  /** They hold on to something, such as the door of a van. */
+  works = false;
+  /** For as long as they hold the button beside it. */
+  private pries(wish: Wish): boolean {
+    const on = wish.help === true && this.job?.can === "work" && this.hero.down <= 0;
+    if (on !== this.works) {
+      this.works = on;
+      this.town.jobDoes(this, "work", on);
+    }
+    if (on) this.hero.v = 0;
+    return on;
+  }
+  /** Takes a sack, puts it in a car, or puts it down. */
+  handles(): boolean {
+    const can = this.job?.can ?? "none";
+    if (can === "none" || can === "work" || carOf(this.hero)) return false;
+    this.town.jobDoes(this, can);
+    return true;
+  }
+
   /** The car park building they are in now. */
   get garage(): Garage | null {
     const { x, y } = this.hero;
@@ -1055,6 +1087,8 @@ export class World extends Indoors implements Guest {
   use(): boolean {
     if (this.held) return false;
     if (this.getUpFromTable() || this.leave() || this.pickUp()) return true;
+    // Down again goes with another key.
+    if (this.job?.can !== "put" && this.handles()) return true;
     const line = this.boards();
     line?.act();
     return line !== null || this.getIn() || this.workCrane() || this.play();
@@ -1232,9 +1266,9 @@ export class World extends Indoors implements Guest {
     // An officer has them.
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
-    else if (!this.tend(wish) && !this.travel(wish)) this.walk(wish);
-    // Nobody fights in bed, nor in cuffs, nor while they play.
-    const calm = this.inBed || this.seat || this.held;
+    else if (!this.tend(wish) && !this.pries(wish) && !this.travel(wish)) this.walk(wish);
+    // Nobody fights in bed, nor in cuffs, nor while they play, nor with a sack in their arms.
+    const calm = this.inBed || this.seat || this.held || this.hauls || this.works;
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     this.smoulder();
     this.act(wish);
@@ -1348,7 +1382,7 @@ export class World extends Indoors implements Guest {
     const quick = this.style.shoes * (town.now < this.style.awake ? 1.12 : 1);
     // With something that heavy nobody runs.
     const { slow } = this.fight.arm;
-    const pace = slow ? WALK * slow : runs(wish) ? RUN * quick : WALK;
+    const pace = slow ? WALK * slow : runs(wish) && !this.hauls ? RUN * quick : WALK;
     const goal = push * (water ? SWIM : pace);
     hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
     if (push > 0) {

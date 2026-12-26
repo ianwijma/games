@@ -18,6 +18,7 @@ import { drawBlast, FIRE, flames } from "./blast";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
+import { drawJob, sackOn } from "./jobs";
 import { drawChopper, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { drawParty } from "./party";
@@ -348,6 +349,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   const { flow } = world;
   drawMess(life, flow, world.mess, clock, hero.h);
   drawDealers(life, world, clock);
+  drawJob(life, world, clock);
   for (const c of world.loose) {
     // Whoever drives it, its lamps are on.
     if (isCube(world, c)) continue;
@@ -535,7 +537,11 @@ function drawMyself(life: Life, world: World, clock: number) {
   if (doll) {
     const dizzy = doll.asleep && world.vitals.condition === "up" ? clock : null;
     drawDoll(life.layer(flow, doll.x, doll.y, doll.floor.z), look, doll, false, dizzy);
-  } else drawPerson(life.layer(flow, hero.x, hero.y, h), look, how);
+  } else {
+    const layer = life.layer(flow, hero.x, hero.y, h);
+    drawPerson(layer, look, how);
+    if (world.hauls) sackOn(layer.at(hero.x, hero.y, hero.dx, hero.dy), z);
+  }
   acts(h);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
 }
@@ -558,7 +564,7 @@ export interface Other {
   state:
     | Pose["state"]
     | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help")
-    | ("gown" | "bunk" | "suit" | "caught" | "plays" | "bets");
+    | ("gown" | "bunk" | "suit" | "caught" | "plays" | "bets" | "hauls");
   burns: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
@@ -651,7 +657,8 @@ const standOf = (o: Other): Pose["state"] => {
   if (o.state === "caught") return "hands";
   if (o.state === "plays") return "sit";
   if (o.state === "swim") return "stand";
-  if (o.shop === 0 && o.state !== "station") return o.state as Pose["state"];
+  const plain = o.state !== "station" && o.state !== "hauls";
+  if (o.shop === 0 && plain) return o.state as Pose["state"];
   return o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
 };
 function arrow(o: Solids, z: number, colour: Colour) {
@@ -702,6 +709,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     const doll = world.town.dolls.of(o);
     if (doll) drawDoll(layer, look, doll, false, null);
     else drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
+    if (o.state === "hauls" && !doll) sackOn(layer.at(o.x, o.y, dx, dy), o.h);
     if (o.blow) drawFlame(life, flow, world, o, o.arm, clock);
     if (o.state === "down") {
       cross(layer.at(o.x, o.y, 1, 0, o.h), over);
