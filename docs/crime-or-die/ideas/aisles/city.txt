@@ -1,0 +1,74 @@
+# City life
+🏙️ A city that reacts, remembers, and has days of its own.
+
+L1 📰 You are in the paper [S5 pick]
+Every morning the front page is about what you did yesterday.
+> "Local group ruins wedding, takes cake."
+
+L2 🎪 Every day is different [M5]
+Market day, match day, a big sale, a storm. The day changes what you can do.
+> Two at once is chaos.
+
+L3 🪧 The police are on strike [S5 loud]
+One day without police. Everybody knows it, also all other crooks.
+> The queue at the bank is for robbers.
+
+L4 🙋 Strangers with trouble [M5]
+People in the street who need something odd, right now. It takes one minute.
+> "Hold this. Do not open it. Run."
+
+L5 🪿 The goose [S5]
+A goose lives in the park. It steals your bag of cash and runs.
+> Nobody has ever beaten it.
+
+L6 🎥 Live on the news [S4]
+At a big mess a TV crew comes. More people watch, so damage pays more.
+> Your mother calls.
+
+L7 🎈 The parade [M5]
+Big floats through the middle of town. Steal one, or hide in it.
+> You are now a dancing shrimp.
+
+L8 🏢 Offices with an inside [L4 fix]
+Go into offices: desks, computers, a copier, and a safe on the top floor.
+> The boss is not the one in the big chair.
+
+L9 🕳️ Behind the hatch [L5 fix]
+The hidden hatches lead to tunnels under the whole city, with a secret market.
+> Somebody lives there. They want rent.
+
+L10 🧗 Over the roofs [L4 quiet]
+Climb a fire escape, jump from roof to roof, and look down on everybody.
+> That gap was wider than it looked.
+
+L11 🗳️ Elections [M4]
+Help one of the candidates win. Yours forgives small crimes.
+> Both of them pay you.
+
+L12 👵 The nosy neighbour [S4]
+She looks through the curtain and calls the police. Bring her a cake.
+> She knows more than the detective.
+
+L13 🧑‍🍳 Faces you know [M4]
+The same baker, drunk and paper boy every day. They remember what you did.
+> The drunk was right all along.
+
+L14 🗑️ Hide in the bin [S5 quiet]
+Jump in a bin when they chase you. Wait.
+> Today is bin day.
+
+L15 📷 Tourists [S4]
+Slow, rich, and they film everything. Also you.
+> One of them wants a photo together.
+
+L16 🌫️ Night of the fog [S4 quiet]
+Nobody sees far, the police neither. The best night for a big job.
+> You also do not see the van.
+
+L17 🌊 Storm on the water [M3 list p2]
+Waves throw boats around, and the coast guard stays home.
+> So should you.
+
+L18 📢 Start a protest [M4 crew]
+Shout something in a square, and people join. Now you have a crowd to hide in.
+> They have questions about your plan.

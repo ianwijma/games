@@ -1,0 +1,78 @@
+# Police
+🚨 Smarter police, and more ways to fool them.
+
+P1 💵 Offer something [S5 pick]
+While they arrest you, you can offer money. Some take it. Some get very angry.
+> One wants a donut on top.
+
+P2 🤝 A friend in blue [M4]
+Pay an officer every week, and your phone warns you before they come.
+> You have to go to his birthday.
+
+P3 📻 Police radio [S5]
+An app that lets you hear where they send their cars.
+> They also talk about lunch. A lot.
+
+P4 🕵️ The detective [L5]
+One smart detective follows you for days, and builds a wall with photos and string.
+> Break in and move the string.
+
+P5 🥷 Act normal [M5 quiet]
+Sit on a bench, order a coffee, or join a wedding. They walk right past you.
+> Now you have to give a speech.
+
+P6 👮 Wear the uniform [M5 fix]
+Clothes from the police station work, until somebody looks closely.
+> You get orders on the radio.
+
+P7 ⛓️ Prison [X5 crew]
+After a really big arrest you all go to prison. Break out together.
+> The food is worse than the guards.
+
+P8 ⚖️ Your day in court [M5 crew]
+A friend is your lawyer. Together you pick the best excuse.
+> The judge has seen the video.
+
+P9 🚤 Police boats [M4 list p2]
+From heat 2 they come on the water too.
+> One of the officers gets seasick.
+
+P10 🍕 Hostage talk [L5 loud crew]
+You are stuck in a bank. Ask for a bus, a pizza, more time.
+> There is an officer in the pizza box.
+
+P11 📸 Speed cameras [S4]
+Flash! In the evening you see all your photos.
+> Smile, or cover the number plate.
+
+P12 🐕‍🦺 Police dogs [M4]
+They smell what you carry. A sausage helps for a while.
+> Your friend smells of sausage now.
+
+P13 🏍️ The bounty hunter [M5 loud]
+At heat 5 somebody much worse than the police comes for you.
+> You hear his own music first.
+
+P14 🧤 What you left behind [M4]
+Lose a hat or a gun at a job, and it leads them to you. Go back for it.
+> It is always the hat.
+
+P15 🍩 Donut trap [S4]
+There are always police at a donut shop. Block the door, or buy them a round.
+> Free donuts: ten minutes without police.
+
+P16 🚦 Pulled over [S4 quiet]
+With one light they first want to talk. Pick what you say.
+> "What body, officer?"
+
+P17 ☎️ One phone call [S4 duo]
+Whoever is in the cell may call one friend. Choose well.
+> It goes to voicemail.
+
+P18 🕴️ Undercover [S4]
+One of the people in the street is police. Look at the shoes.
+> You just sold them something.
+
+P19 🚜 Heavy help [S4 loud fix]
+At heat 5 the army helps, with something big and slow.
+> You can steal that too.

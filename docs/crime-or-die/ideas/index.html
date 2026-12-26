@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crime or Die idea shop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Lexend:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="ideas.js" defer></script>
+<script src="play.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<main id="view" tabindex="-1"><p class="wait">Filling the shelves</p></main>
+
+<nav class="tabs" aria-label="Pages">
+  <a href="#home" data-tab="home"><canvas data-pic="🏪" width="26" height="26" aria-hidden="true"></canvas>Shop</a>
+  <a href="#one" data-tab="one"><canvas data-pic="🃏" width="26" height="26" aria-hidden="true"></canvas>One by one</a>
+  <a href="#compare" data-tab="compare"><canvas data-pic="📊" width="26" height="26" aria-hidden="true"></canvas>Compare</a>
+  <a href="#play" data-tab="play"><canvas data-pic="🎰" width="26" height="26" aria-hidden="true"></canvas>Play</a>
+  <a href="#basket" data-tab="basket"><canvas data-pic="🧺" width="26" height="26" aria-hidden="true"></canvas>Basket<b id="count" hidden></b></a>
+</nav>
+
+<dialog id="look" closedby="any" aria-label="One idea">
+  <div id="looked"></div>
+  <button type="button" class="wide" data-close>Close</button>
+</dialog>
+
+<p id="note" class="note" role="status" hidden></p>
+</body>
+</html>

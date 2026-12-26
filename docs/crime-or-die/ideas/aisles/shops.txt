@@ -1,0 +1,82 @@
+# Shops
+🛒 From a menu to a real shop with shelves.
+
+S1 🥫 Look at the shelf [L5 fix yours]
+You stand before the shelf, in first person. See the goods and the prices, and grab one.
+> Try it on the page Play.
+
+S2 🧥 Pocket it [M5 quiet pick]
+At the shelf you can also steal. Wait until the clerk looks away.
+> A bigger coat has more pockets.
+
+S3 🛒 Full trolley [M5 loud]
+Throw the whole shelf in a trolley and run out of the door.
+> One wheel is always broken.
+
+S4 🕳️ Empty is empty [M4 fix]
+What you take is really gone from the shelf, for everybody, until tomorrow.
+> No toilet paper left. Panic in town.
+
+S5 🤨 They know you [S5 fix]
+Rob a shop twice, and the clerk ducks before you say a word.
+> The third time the clerk has a gun too.
+
+S6 🖼️ Your face on the wall [S4]
+After a hold-up your photo hangs beside the till.
+> It is a very bad photo.
+
+S7 🥊 Clerks with character [S4 fix]
+One hides, one throws cans, and one was a boxer.
+> You find out when it is too late.
+
+S8 🏏 Discount [S4]
+Put your bat on the counter and the price goes down.
+> Not in the gun shop.
+
+S9 🎭 The uniform shop [M5]
+Postman, medic, cook or police. Every suit opens other doors.
+> People also ask you for help.
+
+S10 🚪 Ask for the good flour [M4 quiet]
+Some shops sell other things in the back room, to who knows the word.
+> A bakery with a rocket launcher.
+
+S11 🌙 After closing time [M5 quiet]
+At night shops are dark and shut. Pick the lock, or use a brick.
+> The alarm gives you 20 seconds.
+
+S12 🐶 Shop dog [S4]
+Some shops have a guard dog. Buy it a sausage first.
+> It remembers who was nice.
+
+S13 💍 The pawn shop [M4]
+Bring what you stole and get an offer. Take it, or push for more.
+> Nobody asks about the name in the ring.
+
+S14 🚐 The black van [M4]
+A van with rare guns, every day in another alley. Follow the rumours.
+> Exact change only.
+
+S15 🎁 Mystery box [S4]
+A shut box that fell off a truck. $500. No looking.
+> Gold, a gun, or 60 left shoes.
+
+S16 🏷️ Mad sale [M4 loud]
+Once a day one shop has a crazy sale, and a crowd storms in.
+> Two ladies fight over one toaster. Bet on it.
+
+S17 🎯 Try before you buy [M4 fix]
+A shooting range behind the gun shop. Every gun, five shots.
+> The other customers are very brave.
+
+S18 🥤 Vending machines [S4]
+Buy a can, shake it, kick it, or tip it over.
+> Do not stand on that side.
+
+S19 🎫 Loyalty card [S3 fix]
+Rob the same chain five times, and the sixth time they pack it for you.
+> They really stamp it.
+
+S20 🛫 Shops at the airport [M3 fix]
+The airport is empty inside. Give it shops, a belt with bags, and long queues.
+> Other people's suitcases go round and round.

@@ -1,0 +1,58 @@
+# Rivals and turf
+🐍 Other crooks who want the same streets as you.
+
+R1 🚩 Our street [L5 loud list]
+Take over streets from other gangs and hold them. Each one pays every day.
+> You also get their parking problem.
+
+R2 📚 Gangs with a joke [M5]
+The Book Club, the Mimes, the Knitting Circle. Each has its own cars and tricks.
+> The Mimes never call for help.
+
+R3 😎 The other new crew [L5]
+A computer crew with a number of its own. They steal your jobs.
+> They wave at you on the way to the bank.
+
+R4 📞 Tell on them [S5]
+Call the police on a rival, and take their loot in the panic.
+> They have your number as well.
+
+R5 🎨 Your own tag [S5]
+Draw a sign with your finger, and spray it all over town.
+> Rivals paint a moustache on it.
+
+R6 🎯 Start a war [S5]
+Dress like gang one, shoot at gang two, and walk away.
+> Do not forget to change back.
+
+R7 🌃 They come at night [M5 loud crew]
+Steal too much from a gang, and they attack your safehouse.
+> Tables make good walls.
+
+R8 🍝 Dinner for peace [M5 crew]
+Everybody at one table, and everybody has a gun under it.
+> Who shoots first, pays.
+
+R9 🐓 Take their mascot [S4]
+A gang loves its rooster. You have it now. Ask for money.
+> It crows at five.
+
+R10 🤝 One night only [S3]
+Hire a rival gang for one big job.
+> They want to pick the music.
+
+R11 🕶️ Undercover with them [M4 quiet]
+Join another gang for a day. Do their jobs, learn their secrets.
+> They like you. They made you a jacket.
+
+R12 ⚔️ Two crews, one city [X5 crew]
+A second group of friends plays against you, each with its own number.
+> There is only one cash van.
+
+R13 🚜 The odd big bad [M5 loud]
+Every gang has a boss, with something silly to fight in.
+> The Knitting Circle has a combine harvester.
+
+R14 🗺️ Smuggling routes [L4 p2]
+Own the water between two islands, and take a cut from every boat.
+> The ferry pays too. In sandwiches.

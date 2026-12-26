@@ -1,0 +1,91 @@
+# Drive it
+🚐 Jobs behind the wheel. Something is always wrong with the load.
+
+D1 🏦 Getaway driver [S5 loud]
+Three strangers run out of a bank and jump into your car. Get them home.
+> One of them forgot the bag.
+
+D2 🚕 Crook taxi [M5]
+Drive a taxi for criminals. Every ride has an odd wish.
+> "Follow that car. No, that one. Sorry, that is my wife."
+
+D3 ⚰️ Something in the boot [S5 quiet pick]
+Bring a car to the edge of town. Do not ask what is in the back.
+> At every bump the boot opens.
+
+D4 🧪 Do not shake it [S5]
+A truck full of stuff that explodes. Every bump fills the bar.
+> The short way has a speed bump. It has twelve.
+
+D5 🚗 The learner [S5 duo]
+Teach the boss's nephew to drive. He steers, you have the handbrake.
+> His first lesson is in rush hour.
+
+D6 🪝 Tow truck pirate [M5]
+Tow parked cars away and ask money to bring them back.
+> In some of them somebody is still asleep.
+
+D7 📄 Repo man [S4]
+Somebody did not pay for their car. Take it back, with or without a talk.
+> They are often still in it.
+
+D8 🍕 Extra toppings [S4]
+Deliver pizza with something else under the cheese, before it is cold.
+> A cold pizza means an angry client with a bat.
+
+D9 🍦 The ice cream round [M5]
+Ring the bell and sell ice cream, and other things to who knows the word.
+> There is a second van. It has a bell too.
+
+D10 🚚 The convoy [M4 crew]
+Three trucks have to stay together, right through a closed bridge.
+> The slowest one has all the money.
+
+D11 🚙 Decoy [S4 duo]
+Two of the same car. One has the loot, the other one gets chased.
+> Do not forget which one you are.
+
+D12 🔑 Valet parking [S5 quiet]
+Park cars for rich people at a hotel. Some of them never come back.
+> Smile, and give them a ticket.
+
+D13 🚑 Private ambulance [S4]
+Steal an ambulance and bring people to hospital, for a price.
+> You may drive as if you mean it.
+
+D14 🛃 Checkpoint [M5 quiet]
+Smuggle past a police check. Pick a lane, hide it well, and stay calm.
+> The dog looks at your sandwich.
+
+D15 🏹 Catapult delivery [M5 duo]
+A wall, a border, a buyer on the other side. Aim well.
+> The buyer has a new hole in the roof.
+@ Arizona border, 2011: they used a real catapult | https://www.nbcnews.com/id/wbna42603501
+
+D16 🔦 Boat with no lights [M4 quiet p2]
+Bring crates over the dark water to a light that blinks.
+> There are two lights tonight.
+
+D17 🛋️ The movers [S5 quiet]
+Help a family move house. Drive off with all of it while they wave.
+> Grandpa is still in his chair.
+
+D18 🚂 Kick it off [M5 duo list]
+Jump on a goods train and kick crates off to a friend with a truck.
+> There is a tunnel coming.
+
+D19 🛩️ Air mail [L5 duo p2]
+Fly a small plane low and drop parcels. Friends below have to catch them.
+> A parcel can also land on a friend.
+
+D20 🚌 School trip [S4]
+Bring twenty crooks across town in the Cheese Wagon, dressed as pupils.
+> They all have a beard, and need the toilet.
+
+D21 🤸 Stunt list [S4 loud list]
+Jumps and flips that pay, with a list to tick off.
+> Landing on your roof counts for half.
+
+D22 👵 Granny express [S5]
+Drive a sweet old lady to bingo. She has three quick stops on the way.
+> All three are banks.

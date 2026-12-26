@@ -1,0 +1,66 @@
+# Safehouse and crew
+🛋️ Make the hideout yours, and give everybody a role.
+
+H1 🪦 Wall of old crews [S5 pick]
+Every crew that missed the number hangs on the wall, in every new game.
+> "Do not ask about the old one."
+
+H2 🧑‍🔧 The cousin [M5 fix pick]
+Play alone? Hire a cousin as your second man, so you can do group jobs too.
+> He is cheap. You find out why.
+
+H3 🏺 Keep what you steal [M5]
+The statue, the toilet, the horse. They really stand in your safehouse.
+> The horse eats the plans.
+
+H4 💰 The pile [S5]
+See your money grow on the floor. Jump in it.
+> Coins hurt.
+
+H5 📌 The plan on the wall [M5 crew]
+A big map where everybody draws the plan with a finger.
+> Somebody always draws a cat.
+
+H6 🎖️ Learn by doing [L4]
+Drive a lot and you drive better. Talk a lot and people believe you.
+> Fall a lot and you fall better.
+
+H7 🧑‍🤝‍🧑 Roles [M4 crew]
+Driver, burglar, talker, muscle. Each has one button that nobody else has.
+> Everybody wants to be the driver.
+
+H8 🦝 Crew animal [S4]
+A raccoon that steals small things for you, now and then from you.
+> It has its own bed. You do not.
+
+H9 🏚️ From cellar to top floor [L5]
+Every step up in the story gives you a better place.
+> The cellar had more charm.
+
+H10 😷 Masks for the crew [S4]
+Pick masks that fit together. On a job everybody knows your group.
+> One of you got the pig.
+
+H11 🍳 Breakfast [S3]
+Cook together before the day. It helps a bit, all day.
+> Burned eggs help the other way.
+
+H12 🌙 Night shift [M4]
+Small jobs inside at night: count money, print papers, mix sauce.
+> Somebody has to sleep. Nobody does.
+
+H13 🖋️ Tattoos [S3]
+Get one for every big thing you did.
+> The spelling is not ours.
+
+H14 🚪 A second way out [S3 fix]
+A tunnel, a lift or a trap door that ends somewhere else in town.
+> It ends in the ladies' room.
+
+H15 🏆 Shelf of shame [S4 fix]
+Cups for the longest jump, the best fall and the most money lost.
+> The last cup is the biggest.
+
+H16 📼 Training video [S5]
+The first lesson is a bad company video: "Safe robbing, and you."
+> The actor gets arrested halfway.

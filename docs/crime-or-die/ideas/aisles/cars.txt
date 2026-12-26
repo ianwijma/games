@@ -1,0 +1,70 @@
+# Cars, boats and more
+🚘 Things to steal, drive, hide in and crash.
+
+V1 🎒 Use the boot [M5]
+Loot, guns and friends all fit in the boot. And come out again.
+> Three friends fit. Two is nicer.
+
+V2 🛏️ Bad getaway cars [S5]
+A mower, a golf cart, a hospital bed, an office chair. All of them drive.
+> Best time across town wins.
+
+V3 🚐 A home on wheels [M5 crew]
+A caravan as a moving safehouse. Sell, sleep and hide in it.
+> Close the cupboards before you turn.
+
+V4 🏎️ Gadget car [M5]
+Oil, smoke, spikes, and number plates that turn round.
+> The buttons have no labels.
+
+V5 ⚡ Nitro and tyres [S4 list fix]
+Make the cars of the team faster, with better grip.
+> Nitro and corners do not mix.
+
+V6 🚇 Take the tram [L5 loud fix]
+Steal a tram or a metro, and drive it yourself.
+> There is one way to go. And another tram on it.
+
+V7 🍔 Through the drive-through [S5]
+Order from your car. Food, or all the money.
+> "Do you want fries with that robbery?"
+
+V8 🏍️ Sidecar [S4 duo]
+One drives, one shoots, and in a bend you both lean.
+> The bolt was loose.
+
+V9 🚁 Fly the helicopter [L5 loud p2]
+Steal one from a hospital roof or from the police.
+> Landing is the hard part.
+
+V10 🎈 Slow escape [S4 quiet]
+Get away in a hot air balloon. The slowest chase there is.
+> The police walk along below you.
+
+V11 📻 Car radio [L4]
+Stations with silly ads, and news about what you just did.
+> You can also call in.
+
+V12 🔢 Other plates [S4 quiet fix]
+Swap number plates, and the police lose your car sooner.
+> You took the plates of a worse criminal.
+
+V13 🧥 Under the cover [S3 quiet]
+Pull a cover over your car and wait beside it. Look bored.
+> Somebody tries to park it.
+
+V14 🔌 Every car its own trick [S4 fix]
+Old cars start with a screwdriver. New ones need a phone and a bit of time.
+> The oldest one needs a push.
+
+V15 🚤 Sell the boat [S3 list fix]
+A buyer at the harbour takes stolen boats.
+> The bigger the boat, the harder to park.
+
+V16 📣 Choose your horn [S3]
+A cow, an opera, or your friend screaming.
+> The whole street knows it is you.
+
+V17 🚜 Ice trucks [L4 p3]
+Heavy trucks over a frozen harbour. The ice makes a noise.
+> Drive slowly. Not that slowly.
