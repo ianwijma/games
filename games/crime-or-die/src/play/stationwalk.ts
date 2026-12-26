@@ -5,6 +5,7 @@
  */
 import {
   holesIn,
+  inCutting,
   inStation,
   onMap,
   PLATFORM,
@@ -150,11 +151,11 @@ export class StationWalk {
     }
     const platform = s.floors.find((f) => f.kind === "platform");
     if (platform) {
-      const system = s.rails < 0 ? "metro" : "express";
+      const system = inCutting(s) ? "train" : s.rails < 0 ? "metro" : "express";
       const { half } = PLATFORM[system];
-      for (const side of [1, -1] as const) {
-        const b = side * s.apart;
-        const on: Footing = { kind: "rails", station: s, side };
+      const tracks = [s.apart, -s.apart, ...(s.sidings ?? [])];
+      for (const b of tracks) {
+        const on: Footing = { kind: "rails", station: s, side: b > 0 ? 1 : -1 };
         level(on, [-half, half], [b - TRACK, b + TRACK], s.rails + 0.12);
       }
     }
@@ -209,7 +210,7 @@ export class StationWalk {
    * under the top, so from underground only the first steps of the stairs to the pavement lead out.
    */
   private leads({ on, z }: Stand): boolean {
-    if (on.kind === "street" || on.station.rails >= 0) return true;
+    if (on.kind === "street" || on.station.rails >= 0 || inCutting(on.station)) return true;
     if (on.kind !== "way" || on.way.kerb === undefined) return false;
     return on.station.ground + on.way.from[2] - z < TOP;
   }
@@ -230,16 +231,21 @@ export class StationWalk {
     });
   }
 
-  /** Somebody on the street who steps onto the first stair, or onto a hall at the level of the street. */
+  /**
+   * Somebody on the street who steps onto the first stair, or onto a hall at the level of the street. Down in the cutting
+   * of the railway: onto the tracks beside a platform, or up on it.
+   */
   enter(x: number, y: number): Stand | null {
     const [x0, y0, x1, y1] = this.box;
     if (x < x0 || x > x1 || y < y0 || y > y1) return null;
     const street = this.street(x, y);
     for (const p of this.near(x, y).strips) {
       const { on } = p;
-      if (on.kind === "rails" || (on.kind === "way" && on.way.kerb === undefined)) continue;
+      if (on.kind === "street" || (on.kind === "way" && on.way.kerb === undefined)) continue;
+      const cut = inCutting(on.station);
+      if (on.kind === "rails" && !cut) continue;
       const here = this.on(p, x, y);
-      if (!here || Math.abs(here.z - street) > 0.5) continue;
+      if (!here || Math.abs(here.z - street) > (cut && on.kind === "floor" ? 1 : 0.5)) continue;
       if (on.kind === "way" && here.d < 0.12) continue;
       const at = { on, z: here.z };
       if (!this.leads(at)) continue;

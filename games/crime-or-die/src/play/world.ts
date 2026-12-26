@@ -80,6 +80,7 @@ import {
   Town,
   TRACTOR,
 } from "./town";
+import { isStanding, trainAt } from "./tracks";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
 import { BOOST, gripOf, Tank } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
@@ -195,7 +196,9 @@ export class World extends Indoors implements Guest {
       free: (px, py, h) => town.liftable(px, py, h),
       ground: (px, py) => town.floors.at(px, py, 0.5)?.z ?? 0,
     });
-    this.travels = vehicles && new Travels(flow.city, vehicles);
+    const low = (px: number, py: number) => -(flow.hollows.at(px, py)?.z ?? 0);
+    this.travels = vehicles && new Travels(flow.city, vehicles, low);
+    town.trains ??= vehicles;
     this.hero = {
       ...town.ground.pavement(x, y),
       dx: 1,
@@ -1543,6 +1546,7 @@ export class World extends Indoors implements Guest {
     else if (!this.tend(wish) && !this.pries(wish) && !this.robs(wish) && !this.travel(wish)) {
       this.walk(wish);
     }
+    this.onTracks();
     if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.letsTillGo();
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
     // (row 404).
@@ -1653,7 +1657,9 @@ export class World extends Indoors implements Guest {
     const goes = travels.step(hero, { ax, ay, v }, STEP, this.time);
     const { hit } = travels;
     if (hit) this.fling(hit.ux, hit.uy, hit.v, hit.side);
-    if (!travels.now) hero.h = 0;
+    // Away over the tracks they are still down in the cutting.
+    const deep = hero.h < -APART ? this.flow.hollows.at(hero.x, hero.y) : null;
+    if (!travels.now) hero.h = deep?.z ?? 0;
     this.rises();
     const { hall } = this;
     if (hall && v > 0) {
@@ -1662,6 +1668,38 @@ export class World extends Indoors implements Guest {
       this.rises();
     }
     return goes;
+  }
+  /** Whether this city has one. */
+  get railway(): boolean {
+    const { islands } = this.flow.city;
+    return islands.some(({ transit }) => transit.lines.some((l) => l.system === "train"));
+  }
+  /** On the tracks of the railway outside of a station: a train does not brake for anybody. */
+  private onTracks() {
+    const { hero, town, time } = this;
+    if (!town.trains || this.travels?.now || this.inside || hero.rides) return;
+    if (Math.abs(hero.h) < 0.3 || hero.swims) return;
+    if (hero.car) {
+      const hard = town.rammed(hero.car);
+      if (hard === 0) return;
+      this.bumped(hard);
+      this.shake = Math.max(this.shake, Math.min(1, hard / 14));
+      this.hurt(painOf("crash", hard), "crash");
+      return;
+    }
+    const train = hero.down > 0 ? null : trainAt(town.trains, hero.x, hero.y, hero.h, time);
+    if (!train) return;
+    if (isStanding(train)) {
+      // One that stands there is a wall.
+      const [dx, dy] = this.goes;
+      [hero.x, hero.y, hero.v] = [hero.x - dx * 0.12, hero.y - dy * 0.12, 0];
+      return;
+    }
+    const v = Math.hypot(train.vx, train.vy);
+    const [ux, uy] = [train.vx / v, train.vy / v];
+    // To the side they were going.
+    const side = this.goes[1] * ux - this.goes[0] * uy;
+    this.fling(ux, uy, v, side);
   }
   /** In a station: how high the floor under their feet lies above the street, or how deep below it. */
   private rises() {

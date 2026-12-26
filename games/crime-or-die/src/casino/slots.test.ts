@@ -101,7 +101,8 @@ describe("the slot machine", () => {
 });
 
 test("you can sit down before every machine in the city, and get up again", () => {
-  const city: City = makeCity(defaults());
+  // A map with casinos of every size. The one with a railway has only small ones.
+  const city: City = makeCity({ ...defaults(), railway: false });
   const casinos = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))
     .filter((u) => levelOf(u) !== null);

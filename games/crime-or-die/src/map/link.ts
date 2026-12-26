@@ -5,7 +5,9 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  * Goes up when the same settings start to give another map. A link stores it, so the page can say
  * that an old link was made by an older generator.
  */
-export const GENERATOR_VERSION = 12;
+export const GENERATOR_VERSION = 13;
+/** The first one that lays a railway. Without that it still makes the maps of the one before. */
+const RAILWAYS = 13;
 
 /** What a link remembers besides the settings. */
 export interface LinkExtras {
@@ -49,6 +51,8 @@ export function fromQuery(query: string): FromLink {
     if (raw !== null) settings[s.name] = tidy(s, raw);
   }
   const generator = Number(q.get("generator") ?? GENERATOR_VERSION);
+  // An older link knows nothing of a railway, and its map had none.
+  if (generator < RAILWAYS && !q.has("railway")) settings.railway = false;
   const code = q.get("map-code");
   return {
     settings,

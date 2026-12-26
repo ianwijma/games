@@ -86,7 +86,8 @@ describe("banks", () => {
         [-0.5, 0.5].map((v) => heightAt(city.terrain, ...onHouse(h, u * h.width, v * h.depth))),
       );
       const what = `${h.island}:${h.index}, ${h.width.toFixed(1)} x ${h.depth.toFixed(1)}`;
-      expect(Math.max(...ground) - Math.min(...ground), what).toBeGreaterThan(2);
+      // Under it the ground may climb 0.8 metres.
+      expect(Math.max(...ground) - Math.min(...ground), what).toBeGreaterThan(0.8);
     }
     // Wherever you are, there is one on your island.
     for (const city of cities) {

@@ -119,6 +119,7 @@ import { glide } from "./solid";
 import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
+import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps, type UpId } from "./upgrades";
 import { isShip, SHIP } from "./vessel";
@@ -353,6 +354,8 @@ export const BOOM = 7;
 export const STARS = 4.5;
 /** Metres per second from which a car goes in through a shop window or a door. Through a wall: see `SORTS`. */
 const WEAK = 8;
+/** Metres above or below the street from which something can be on the tracks of the railway. */
+const ON_STREET = 0.3;
 /** Dollars for what somebody breaks on the street (feedback 209). What a building pays is in `shops/pieces.ts`. */
 const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40 } as const;
 /** And for somebody who is knocked over (row 14). */
@@ -1402,6 +1405,8 @@ export class Town {
     for (const c of [...this.loose]) {
       this.burn(c);
       if (!this.police.has(c) && !this.drivers.has(c) && !this.jobs.has(c)) this.empties(c);
+      // Whoever plays feels it on their own page.
+      if (Math.abs(c.h) > ON_STREET && !this.driverOf(c)) this.rammed(c);
     }
     this.blaze();
     this.dirty();
@@ -1565,6 +1570,15 @@ export class Town {
     const deep = hard > 9 ? (hard - 9) ** 1.5 * 5 : 0;
     car.damage = Math.min(100, car.damage + harm(hard * 0.8, car.mass, 0) * 0.5 + deep);
     if (driver) driver.shake = Math.max(driver.shake, Math.min(0.5, hard * 0.03));
+  }
+
+  /** Where the trains are, for who is on the tracks of the railway. */
+  trains: Trains | null = null;
+  /** A train that runs into a car: how hard, or 0. */
+  rammed(car: Loose): number {
+    const hard = this.trains ? takesAlong(this.trains, car, this.flow.time) : 0;
+    if (hard > 4) this.flash("glass", car.x, car.y);
+    return hard;
   }
 
   /** Everything one moving car runs into. */

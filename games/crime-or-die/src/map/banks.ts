@@ -5,9 +5,12 @@
  */
 import { circle, type Extras, type Point, polyOf } from "./extras";
 import { clamp, type Rng } from "./num";
+import { endOf } from "./railway";
 import { numberOf, type Settings } from "./settings";
+import { inStation } from "./stations";
 import { Stream } from "./stream";
 import type { Land } from "./taken";
+import { CLIMB, climbAt } from "./trainstation";
 import {
   type Crossing,
   FADES,
@@ -16,6 +19,7 @@ import {
   ROAD,
   SPOT,
   type SpotName,
+  type Station,
   type Widths,
 } from "./types";
 
@@ -57,7 +61,14 @@ export function dressWaters(
     const [right, left] = [endsOf(-1), endsOf(1)];
     if (water.kind === "river") {
       river(out, s, bridges, (side) => (side > 0 ? left : right), widths, life, rng);
-    } else channel(out, s, bridges, Math.max(right[1], left[1]), widths, life, rng);
+      return;
+    }
+    const shore = Math.max(right[1], left[1]);
+    if (water.kind === "railway") {
+      const { stations, stops } = ground.transit;
+      const own = stations.filter((o) => stops[o.stop]?.system === "train");
+      cutting(out, s, bridges, shore, widths, own);
+    } else channel(out, s, bridges, shore, widths, life, rng);
   });
   for (const c of ground.crossings) deck(out, c, widths);
 }
@@ -403,8 +414,43 @@ function channel(
   }
   out.spot(SPOT.culvert, ...s.spot(from - 1.5 / step, 0), ...s.way(from), -deep * 0.7);
 
-  // Ramps along the side walls, wide enough for a truck.
+  // Wide enough for a truck.
   const wide = 7.5;
+  slopes(out, s, wide);
+  verges(out, s, [back, ...stops], bridges, shore, () => false);
+  waysIn(out, s, wide);
+  if (life === 0) return;
+
+  // What people leave down there.
+  const names: [SpotName, number][] = [
+    ["wreck", 0.2],
+    ["trash", 0.3],
+    ["tyres", 0.16],
+    ["crate", 0.1],
+    ["barrel", 0.12],
+    ["fire", 0.05],
+    ["pallet", 0.07],
+  ];
+  for (let at = from + 0.5; at < town[1]; at += rng.range(0.25, 1.1) / life) {
+    let roll = rng.next();
+    let name: SpotName = "trash";
+    for (const [own, often] of names) {
+      roll -= often;
+      if (roll >= 0) continue;
+      name = own;
+      break;
+    }
+    const room = s.half(at) - lean - 2;
+    const off = rng.range(0.35, 1) * room * (rng.next() < 0.5 ? -1 : 1);
+    if (ramps.some((r) => Math.abs((r.top + r.foot) / 2 - at) < 1.2)) continue;
+    const [ux, uy] = s.way(at + rng.range(-0.4, 0.4));
+    out.spot(SPOT[name], ...s.spot(at, off), ux, uy, -deep * 0.7);
+  }
+}
+
+/** Ramps along the side walls, so many metres wide. */
+function slopes(out: Extras, s: Stream, wide: number) {
+  const { deep, ramps } = s.water;
   for (const r of ramps) {
     const parts = 6;
     for (let k = 0; k < parts; k++) {
@@ -434,8 +480,20 @@ function channel(
       );
     }
   }
+}
 
-  // The verge between the road and the edge, with a fence that is open at the ramps.
+/** The verge between the road and the edge, with a fence that is open at the ramps, and where `isOpen` says so. */
+function verges(
+  out: Extras,
+  s: Stream,
+  verge: readonly number[],
+  bridges: Crossing[],
+  shore: number,
+  isOpen: (spot: Point) => boolean,
+) {
+  const { ramps, town, banks } = s.water;
+  const [back, step] = [verge[0] as number, s.step(0)];
+  const edge = (side: number): number => banks[side > 0 ? 0 : 1];
   const gate = (at: number, side: number) =>
     ramps.some((r) => {
       const off = (at - r.top) * (r.foot > r.top ? 1 : -1);
@@ -447,7 +505,6 @@ function channel(
       if (line.length > 1) out.stroke([...line], false, 0.2, PATH.fence);
       line.length = 0;
     };
-    const verge = [back, ...stops];
     for (let k = 0; k + 1 < verge.length; k++) {
       const [a, b] = [verge[k] as number, verge[k + 1] as number];
       out.path(
@@ -462,13 +519,19 @@ function channel(
     }
     for (let at = back; at < shore; at += 5 / step) {
       const p = s.spot(at, side * (s.half(at) + 1.2));
-      if (gate(at, side) || !clearOf(bridges, p, 11)) flush();
+      if (gate(at, side) || isOpen(p) || !clearOf(bridges, p, 11)) flush();
       else line.push(p);
     }
     flush();
   }
+}
+
+/** From the road to every ramp, over the verge. */
+function waysIn(out: Extras, s: Stream, wide: number) {
+  const { ramps, banks } = s.water;
+  const step = s.step(0);
+  const edge = (side: number): number => banks[side > 0 ? 0 : 1];
   for (const r of ramps) {
-    // The way in from the road, over the verge.
     const way = r.foot > r.top ? 1 : -1;
     const [a, b] = [r.top - (way * 11) / step, r.top];
     const h = s.half(r.top);
@@ -482,31 +545,114 @@ function channel(
       PATH.lot,
     );
   }
-  if (life === 0) return;
+}
 
-  // What people leave down there.
-  const names: [SpotName, number][] = [
-    ["wreck", 0.2],
-    ["trash", 0.3],
-    ["tyres", 0.16],
-    ["crate", 0.1],
-    ["barrel", 0.12],
-    ["fire", 0.05],
-    ["pallet", 0.07],
-  ];
-  for (let at = from + 0.5; at < town[1]; at += rng.range(0.25, 1.1) / life) {
-    let roll = rng.next();
-    let name: SpotName = "trash";
-    for (const [own, often] of names) {
-      roll -= often;
-      if (roll >= 0) continue;
-      name = own;
-      break;
+/** How wide a ramp to the railway is, and how far its walls lean in at the foot. */
+const [RAMP, LEAN] = [4.8, 0.5];
+
+/**
+ * The cutting of the railway: upright walls, loose stone on the floor, a fence along the edge, and ramps down. Past the
+ * coast road its floor goes up, until the rails lie high enough to go over the sea. There it ends.
+ */
+function cutting(
+  out: Extras,
+  s: Stream,
+  bridges: Crossing[],
+  shore: number,
+  widths: Widths,
+  stations: readonly Station[],
+) {
+  const { climbs = s.count - 1 } = s.water;
+  const back = endOf(s, widths);
+  /** Metres past the spot where the floor begins to go up. */
+  const past = (at: number): number => {
+    let sum = 0;
+    for (let i = Math.floor(climbs); i < at; i++) {
+      sum += (Math.min(i + 1, at) - Math.max(i, climbs)) * s.step(Math.min(i, s.count - 2));
     }
-    const room = s.half(at) - lean - 2;
-    const off = rng.range(0.35, 1) * room * (rng.next() < 0.5 ? -1 : 1);
-    if (ramps.some((r) => Math.abs((r.top + r.foot) / 2 - at) < 1.2)) continue;
-    const [ux, uy] = s.way(at + rng.range(-0.4, 0.4));
-    out.spot(SPOT[name], ...s.spot(at, off), ux, uy, -deep * 0.7);
+    return sum;
+  };
+  const stops = [back];
+  for (let i = Math.floor(back) + 1; i < climbs; i++) stops.push(i);
+  let last = climbs;
+  while (last < s.count - 1 && past(last) < CLIMB) {
+    stops.push(last);
+    last += 0.2;
   }
+  stops.push(last);
+  const deepAt = (at: number): number => -climbAt(past(at));
+  const across = (at: number, off: number): Point => s.spot(at, off);
+  // Along the coast it stands in the water, on a quay of its own.
+  for (const side of [-1, 1]) {
+    if (last <= shore) break;
+    const [h0, h1] = [s.half(shore), s.half(last)];
+    out.path(
+      [
+        across(shore - 0.3, side * h0),
+        across(last, side * h1),
+        across(last, side * (h1 + 3)),
+        across(shore - 0.3, side * (h0 + 3)),
+      ],
+      PATH.quay,
+    );
+  }
+  for (let k = 0; k + 1 < stops.length; k++) {
+    const [a, b] = [stops[k] as number, stops[k + 1] as number];
+    const [ha, hb] = [s.half(a), s.half(b)];
+    const [za, zb] = [deepAt(a), deepAt(b)];
+    sink(
+      out,
+      [
+        [across(a, ha - LEAN), za],
+        [across(b, hb - LEAN), zb],
+        [across(b, LEAN - hb), zb],
+        [across(a, LEAN - ha), za],
+      ],
+      PATH.trackbed,
+    );
+    for (const side of [-1, 1]) {
+      sink(
+        out,
+        [
+          [across(a, side * ha), 0],
+          [across(b, side * hb), 0],
+          [across(b, side * (hb - LEAN)), zb],
+          [across(a, side * (ha - LEAN)), za],
+        ],
+        PATH.retaining,
+      );
+    }
+  }
+  // The wall at the inland end.
+  const [h, foot] = [s.half(back), back + LEAN / s.step(0)];
+  sink(
+    out,
+    [
+      [across(back, h), 0],
+      [across(back, -h), 0],
+      [across(foot, -h), deepAt(foot)],
+      [across(foot, h), deepAt(foot)],
+    ],
+    PATH.retaining,
+  );
+  slopes(out, s, RAMP);
+  const land = Math.min(last, shore);
+  verges(
+    out,
+    s,
+    [...stops.filter((at) => at < land), land],
+    bridges,
+    land,
+    // Where you walk onto the deck of a station.
+    (p) => {
+      const near = stations.find((o) => Math.abs(inStation(o, ...p)[0]) < 60);
+      if (!near) return false;
+      const [a, b] = inStation(near, ...p);
+      const floor = near.floors.find((f) => f.kind === "hall");
+      return Math.abs(b) < 60 && floor !== undefined && a > floor.a[0] - 4 && a < floor.a[1] + 4;
+    },
+  );
+  // Along the wall at the end too, or somebody walks into it in the dark.
+  out.stroke([across(back - 0.02, h + 1), across(back - 0.02, -h - 1)], false, 0.2, PATH.fence);
+  waysIn(out, s, RAMP);
 }

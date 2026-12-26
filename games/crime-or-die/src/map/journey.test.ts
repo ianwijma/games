@@ -122,8 +122,8 @@ describe("planning a trip", () => {
         }
       }
     });
-    // Where the lines run differs per map, so a bus is not always the quickest for one of these.
-    expect([...systems].sort()).toEqual(expect.arrayContaining(["express", "metro", "tram"]));
+    // Where the lines run differs per map, so a tram is not always the quickest for one of these.
+    expect([...systems].sort()).toEqual(expect.arrayContaining(["express", "metro", "train"]));
     expect(over, "trains through the sea").toBeGreaterThan(2);
     expect(stayed, "changes at the same stop").toBeGreaterThan(2);
     expect(walked, "changes to another stop").toBeGreaterThan(1);

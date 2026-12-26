@@ -188,9 +188,20 @@ export function slab(
   under: number,
   colour: Colour,
   pattern: number,
+  /** The most metres of one piece. What hangs over somebody fades by the piece, so a big deck comes in many. */
+  most = Number.POSITIVE_INFINITY,
 ) {
+  const cut = ([from, to]: Span): Span[] => {
+    const out: Span[] = [];
+    for (let at = from; at < to; at += most) out.push([at, Math.min(to, at + most)]);
+    return out;
+  };
   for (const { a, b } of piecesOf(floor, holesIn(floor, o.ways))) {
-    frame(s, o).box(a, b, [floor.z - under, floor.z], colour, pattern);
+    for (const long of cut(a)) {
+      for (const wide of cut(b)) {
+        frame(s, o).box(long, wide, [floor.z - under, floor.z], colour, pattern);
+      }
+    }
   }
 }
 
