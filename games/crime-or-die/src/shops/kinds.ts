@@ -5,6 +5,7 @@
  */
 import type { ZoneName } from "../map/index";
 import { RESPRAY } from "../play/law";
+import type { UpId } from "../play/upgrades";
 import { BACK } from "./back";
 import type { CasinoFloor } from "./casino";
 import { CHAINS } from "./chains";
@@ -323,7 +324,9 @@ export type Effect =
   | "room"
   | "floor"
   // Ten seconds in a bed of a hospital.
-  | "patch";
+  | "patch"
+  // The next step of something that stays better: see `play/upgrades.ts`.
+  | "upgrade";
 export interface Goods {
   name: string;
   price: number;
@@ -331,6 +334,8 @@ export interface Goods {
   does: Effect;
   /** Whoever stands at the till has it already, and one is enough. */
   theirs?: boolean;
+  /** Which step of which upgrade this is, and what it does. */
+  up?: { id: UpId; step: number; says: string };
 }
 
 export interface ShopKind {

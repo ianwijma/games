@@ -139,6 +139,7 @@ export class RoomPage {
     mirror.strength = head.police;
     mirror.tellers = head.run?.phase === "day";
     mirror.wallet = head.run?.wallet ?? null;
+    mirror.shared = head.run?.ups ?? null;
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;

@@ -215,6 +215,12 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
   const { run } = head;
   const { world: city } = ctx;
   const [tellers, bought] = [city.tellers.splice(0), city.bought.splice(0)];
+  let news = false;
+  for (const { by, id, step } of city.wishes.splice(0)) {
+    const who = city.guests.get(by);
+    if (who && days.better(run, who, id, step)) news = true;
+  }
+  city.town.shared = run?.ups ?? null;
   if (!run) return;
   const team = ctx.seats.flatMap((id): days.Member[] => {
     const v = city.guests.get(id);
@@ -222,7 +228,6 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     const name = head.players[id]?.name ?? "";
     return v ? [{ id, name, here, arrived: v.pose !== null, has: v }] : [];
   });
-  let news = false;
   for (const id of tellers) {
     const who = team.find((m) => m.id === id);
     const much = who ? days.bank(run, who) : 0;

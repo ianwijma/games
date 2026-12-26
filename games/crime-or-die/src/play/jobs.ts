@@ -11,6 +11,7 @@ import { Filming } from "./filming";
 import { Hijack } from "./hijack";
 import { SnowDay } from "./snowday";
 import type { Guest, Loose, Town } from "./town";
+import { raised } from "./upgrades";
 
 /** A new one goes at the end. */
 export const JOB_IDS = [
@@ -299,6 +300,8 @@ export class Jobs {
   day: number | null = null;
   /** Dollars of a first day for so many players: see `quotaOf`. */
   firstDay: (crew: number) => number = (crew) => 5000 * (1 + 0.25 * (crew - 1));
+  /** How many times the team got better contacts: see `upgrades.ts`. */
+  better = 0;
   /** Which were done today, and which one comes back at what time for who roams free. */
   done: JobId[] = [];
   private back: { id: JobId; at: number } | null = null;
@@ -329,7 +332,7 @@ export class Jobs {
   }
   /** What there is in it for the crew as it is now, and for two as long as nobody else is in it. */
   private deal(id: JobId, crew = Math.max(2, this.crew.length)) {
-    const base = this.quota ?? this.firstDay(crew);
+    const base = raised(this.quota ?? this.firstDay(crew), this.better);
     return dealOf(id, base, this.quota !== null && this.done.length > 0, crew);
   }
 

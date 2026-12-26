@@ -46,6 +46,7 @@ import {
   Town,
   wrecksIn,
 } from "../play/town";
+import { noOwn, type OwnSteps, UPS, type UpId } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
 import { denDoor, densOf, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
@@ -177,6 +178,8 @@ class Visitor implements Guest {
   helped = 0;
   /** What they have to hit and shoot with, as their device last said. */
   gear: Gear;
+  /** What they had made better about themselves in a safehouse. */
+  ups: OwnSteps;
   /** They still have to say where they come in. Until then their device does not say where they are. */
   asks = false;
   /** What they did today, and when they had their last crash. */
@@ -202,7 +205,7 @@ class Visitor implements Guest {
   ) {
     this.near = town.stands.watch();
     [this.money, this.health, this.armour] = [at.money, at.health, at.armour];
-    this.gear = at.gear;
+    [this.gear, this.ups] = [at.gear, at.ups];
     this.tally = { ...at.tally };
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
     const free = { car: null, rides: null, flails: false };
@@ -357,6 +360,8 @@ export class LiveCity {
   readonly tellers: string[] = [];
   /** What was bought in a safehouse with the money of the team since then, in dollars. */
   readonly bought: number[] = [];
+  /** Who wants which step of an upgrade there. The rules say whether they get it: see `better` in `run.ts`. */
+  readonly wishes: { by: string; id: UpId; step: number }[] = [];
   /** What somebody who is new has on them. */
   pocket = POCKET;
   /** Every small thing that is gone, in the order they went. */
@@ -490,7 +495,7 @@ export class LiveCity {
   join(id: string, kept: Kept | null = this.gone.get(id) ?? null): Visitor {
     const old = this.guests.get(id);
     if (old) return old;
-    const whole = { health: FULL, armour: 0, gear: START, tally: noTally() };
+    const whole = { health: FULL, armour: 0, gear: START, tally: noTally(), ups: noOwn() };
     const fresh = () => ({ ...this.beside(), money: this.pocket, car: 0, along: 0, ...whole });
     const visitor = new Visitor(id, this.town, kept ?? fresh());
     visitor.asks = this.asks && !this.back.delete(id);
@@ -545,10 +550,10 @@ export class LiveCity {
     const den = this.denOf(v);
     const [dx, dy] = den ? denDoor(den, 2) : [0, 0];
     const { x, y } = den ? { x: dx, y: dy } : (rides ?? v.hero);
-    const { health, armour, gear, tally } = v;
+    const { health, armour, gear, tally, ups } = v;
     // What they won and still turns is theirs, or a reload would take it away again.
     const money = v.money + this.town.casinos.owed(v);
-    const own = { money, health: cm(health), armour: cm(armour), gear, tally: { ...tally } };
+    const own = { money, health: cm(health), armour: cm(armour), gear, tally: { ...tally }, ups };
     return { x: cm(x), y: cm(y), ...own, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
@@ -888,7 +893,7 @@ export class LiveCity {
         target.damage = Math.min(100, before + harm(hard, target.mass, car.mass));
         target.by = v;
         if (target.damage - before > 4) {
-          town.earn(v, Math.round((target.damage - before) * 3), target.x, target.y);
+          town.harms(v, (target.damage - before) * 3, target.x, target.y);
         }
         // Only their own page moves what somebody drives, so that has to hear what it did to them.
         town.events.push({ k: "ram", to: driver.id, car: car.id, dvx, dvy, dspin, hard });
@@ -972,6 +977,11 @@ export class LiveCity {
       case "spend":
         if (this.denOf(v)) this.bought.push(r[1]);
         return;
+      case "better": {
+        const id = UPS[r[1]];
+        if (id && this.denOf(v)) this.wishes.push({ by: v.id, id, step: r[2] });
+        return;
+      }
       case "pay":
       case "lose": {
         const much = Math.min(v.money, r[1]);
@@ -1247,6 +1257,7 @@ export class LiveCity {
       helped: v.helped,
       asks: v.asks,
       gear: v.gear,
+      ups: v.ups,
       law: v.law,
       jails: v.jails,
       car: car?.id ?? 0,

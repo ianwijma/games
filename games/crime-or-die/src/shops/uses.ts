@@ -12,10 +12,14 @@ import {
   takesBullets,
 } from "../play/arms";
 import { cureOf, FULL, mealOf, PATCH_TIME } from "../play/health";
+import type { UpId } from "../play/upgrades";
 import type { Goods } from "./kinds";
 
 /** The picture before the words. */
-export type UseIcon = "health" | "armour" | "gun" | "look" | "speed" | "car" | "key" | "fun";
+export type UseIcon =
+  | ("health" | "armour" | "gun" | "look" | "speed" | "car" | "key" | "fun")
+  // For everybody on the team.
+  | "team";
 export interface Use {
   icon: UseIcon;
   text: string;
@@ -95,9 +99,20 @@ function heals(much: number, { health }: Buyer): Use {
     : { icon: "health", text };
 }
 
+/** The picture before an upgrade. */
+const BETTER: Record<UpId, UseIcon> = {
+  ...{ body: "health", vest: "armour", aid: "health" },
+  ...{ cars: "car", jobs: "team", damage: "team" },
+};
+
 /** What it does for them. Null: the buttons of a lift say it all. */
-export function doesFor({ does, price }: Pick<Goods, "does" | "price">, who: Buyer): Use | null {
+export function doesFor(
+  { does, price, up }: Pick<Goods, "does" | "price" | "up">,
+  who: Buyer,
+): Use | null {
   switch (does) {
+    case "upgrade":
+      return up ? { icon: BETTER[up.id], text: up.says } : null;
     case "floor":
       return null;
     case "snack":

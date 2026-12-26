@@ -1802,6 +1802,22 @@ section.cod-cuffed > p:first-child {
 .cod-play-goods b {
   color: #8fe09a;
 }
+/* How far an upgrade is, behind its name. */
+.cod-steps {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+.cod-steps i {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #8fe09a;
+  border-radius: 50%;
+}
+.cod-steps i[data-on] {
+  background: #8fe09a;
+}
 /* What it does for you, under the whole width of its line. */
 .cod-play-goods small {
   display: flex;
