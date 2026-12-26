@@ -3,6 +3,7 @@ import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown } from "../designer/clock";
 import type { DayNow } from "../designer/top";
+import { newsOf } from "../play/hitlist";
 import { labelOf } from "../play/wanted";
 import type { RoomPage } from "./page";
 import { EVENING, LAST_CALL, madeIt, type Run } from "./run";
@@ -123,8 +124,13 @@ export function useNotices(
       const key = `till ${shop} ${page.now.toFixed(0)}`;
       setNotice({ key, title: `${own} took ${dollars(much)} from ${shop}`, about });
     };
+    page.onHit = (hit, what) => {
+      const news = newsOf(hit, what);
+      const key = `hit ${hit.kind} ${what} ${page.now.toFixed(0)}`;
+      if (news) setNotice({ key, ...news });
+    };
     return () => {
-      [page.onBanked, page.onWish, page.onTill] = [null, null, null];
+      [page.onBanked, page.onWish, page.onTill, page.onHit] = [null, null, null, null];
     };
   }, [page]);
   const { day = 0, phase = null, quota = 0 } = run ?? {};

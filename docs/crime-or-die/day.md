@@ -194,6 +194,33 @@ your bag fills for as long as you hold it.
   they stand there with a gun, that it is open, and that nobody was faster than they can be, and pays. A closed shop is one more
   name in the list of what is gone, `shut:<shop>`, so everybody knows it, it is in a save, and it is over the next morning.
 
+### The hit list
+
+Three jobs a day, only for you (rows 50, 62, 110, 126, 129, 133, 135 and 143). Three different kinds of these five:
+
+| Job              | What you do                                                                              | Pays         |
+| ---------------- | ---------------------------------------------------------------------------------------- | ------------ |
+| Wreck a car      | It is parked on a spot you can see on the map. How you do it is up to you                | $500 to $650 |
+| A parcel in time | Pick it up at a door, and be at another door before the clock runs out. 500 to 1,500 m   | $500 to $750 |
+| By boat          | Pick it up at a pier, and sail it to another one, on another island when there is one    | $650 to $900 |
+| Hold up a shop   | One with a name. Empty at least half of the till yourself. What is in there is yours too | $500 to $600 |
+| Four lights      | Have the police after you with heat 4, and lose all of them on your feet                 | $1,000       |
+
+- **Only what you can do:** no shop as long as you have no gun, and no escape when the police are off.
+- **Where:** on the island where your day begins. The last one of the three is sometimes on another one.
+- **On the maps** each of them is a red crosshair, and only yours. In the street there is a red ring round the car, the parcel, the
+  shop door or the spot where it goes.
+- **A parcel starts the clock** when you stop at it. Then the pink line leads to where it goes. Driving past that door is enough.
+- **In a boat** there is no pink line, because no street leads there. The pin at the edge of the minimap says which way.
+- **Too late, on the ground or arrested?** It lies where it was, and you can try again as often as you like.
+- **Somebody else was first,** or a fire was? Then there is another one on your list (row 135).
+- **New ones** every morning. In Free roam a minute after you did all three.
+- **The app "Hit List"** has the three cards. As long as you are in the middle of one, a line at the top says what to do and how long
+  you still have. The report of the day knows who ran the most errands.
+- **How it works:** the rules are in `play/hitlist.ts`, without the city. The owner's device finds the places (`room/aims.ts`) and looks
+  ten times a second how it stands (`errands` in `room/game.ts`). For a boat it looks for a way over the water first
+  (`play/sailing.ts`): not every lake leads to the sea. The saved game keeps the lists, but not what you had with you.
+
 ### What damage pays
 
 Everything you break and everybody you knock over pays something (rows 18, 41, 80, 81, 123 and 135). The amount floats up from

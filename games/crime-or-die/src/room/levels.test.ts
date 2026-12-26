@@ -151,7 +151,8 @@ describe("a save of an older map maker", () => {
     const [police, ammo, breaks] = ["normal", "normal", "walls"] as const;
     const rules = { friendly: true, police, ammo, breaks, later: 0, sky: null, run: null };
     const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
-    const own = { jobs: NO_JOBS, garage: noGarage(), wanted: NOTHING_WANTED, players: {} };
+    const lists = { wanted: NOTHING_WANTED, hits: {} };
+    const own = { jobs: NO_JOBS, garage: noGarage(), ...lists, players: {} };
     const data = written({ ...city, ...rules, ...own }, live);
     const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
     return { head: { ...data.head, map, code }, world: data.world };

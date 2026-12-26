@@ -1,5 +1,6 @@
 /** The way along the streets: that it stays on them, that it is no detour, and what happens on the way. */
 import { describe, expect, test, vi } from "vitest";
+import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, Finder, makeCity } from "../map/index";
 import { Guide } from "./guide";
 import type { Friend } from "./health";
@@ -169,6 +170,27 @@ describe("on the way", () => {
     look();
     expect(guide.goal).toBe(null);
     expect(guide.news).toEqual({ name: "Bo", why: "gone" });
+  });
+
+  test("in a boat there is only the direction, and on land again there is a way", () => {
+    const { guide, hero, look } = start();
+    const to = goal();
+    const boat = { vehicle: vehicleOf("bobber") } as World["hero"]["car"];
+    guide.go({ name: "Somewhere", ...to });
+    hero.car = boat;
+    look();
+    expect(guide.way).toEqual([]);
+    expect(guide.metres).toBeCloseTo(Math.hypot(to.x - hero.x, to.y - hero.y), 5);
+    hero.car = null;
+    look();
+    expect(guide.way.length).toBeGreaterThan(3);
+    // What has to go by boat is no walk, also as long as they are not in one.
+    guide.go({ name: "A pier", sea: true, ...to });
+    look();
+    expect(guide.way).toEqual([]);
+    Object.assign(hero, { car: boat, x: to.x + 14, y: to.y });
+    look();
+    expect(guide.news).toEqual({ name: "A pier", why: "there" });
   });
 
   test("a spot in the middle of a block counts as far as the street goes", () => {

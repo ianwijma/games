@@ -41,6 +41,7 @@ import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
 import { BESIDE, FULL } from "../play/health";
+import { tillOf } from "../play/holdups";
 import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
@@ -66,6 +67,7 @@ import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import { Aims } from "./aims";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { noTally, type Tally } from "./run";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
@@ -162,7 +164,7 @@ export const weatherIn = (settings: Settings, time: number, sky: string | null =
   );
 
 /** One player, as the town knows them. */
-class Visitor implements Guest {
+export class Visitor implements Guest {
   readonly hero: Hero;
   readonly near: Nearby;
   shake = 0;
@@ -201,6 +203,8 @@ class Visitor implements Guest {
   /** What they know about the police, and how often they were brought to a station. */
   readonly law: Law = noLaw();
   jails = 0;
+  /** They were brought there since somebody last asked: whatever they had with them is not theirs any more. */
+  fell = false;
   givesIn = false;
   /** Seconds that they sit at a table in a casino and their own page says that they do not. */
   idle = 0;
@@ -277,6 +281,7 @@ class Visitor implements Guest {
     this.freed();
     Object.assign(this.hero, { car: null });
     this.jails = (this.jails + 1) & 255;
+    this.fell = true;
     this.tally.arrests++;
   }
   mugged(much: number, vx: number, vy: number) {
@@ -388,6 +393,10 @@ export class LiveCity {
   readonly wishes: { by: string; id: UpId; step: number }[] = [];
   /** Who wants something with a place in the garage. The same goes for that. */
   readonly deals: { by: string; place: number; deal: Deal }[] = [];
+  /** Who held up which shop, and whether they have most of what was in there. For who has that on their list. */
+  readonly robbed: { by: Visitor; key: string; most: boolean }[] = [];
+  /** Where the jobs on somebody's list are. */
+  readonly aims = new Aims(this);
   /** What somebody who is new has on them. */
   pocket = POCKET;
   /** Every small thing that is gone, in the order they went. */
@@ -605,13 +614,26 @@ export class LiveCity {
    * middle of the circle it is in: never the car itself, or nobody would have to look.
    */
   hides(k: number, name: string, island: number, dice: () => number): Hidden | null {
-    const { town, flow, city } = this;
+    const spot = this.parks(wishOf(k), name, island, dice);
+    if (!spot) return null;
+    const [way, off] = [dice() * Math.PI * 2, dice() * AROUND * 0.7];
+    const [x, y] = [spot.x + Math.cos(way) * off, spot.y + Math.sin(way) * off];
+    return { ...spot, x: Math.round(x), y: Math.round(y) };
+  }
+  /** Every house of an island. */
+  housesOn(island: number): readonly House[] {
+    const { flow, city } = this;
     if (this.streets?.city !== city) {
       const all: House[][] = city.islands.map(() => []);
       for (const h of flow.finder.everyHouse()) all[h.island]?.push(h);
       this.streets = { city, all };
     }
-    const houses = this.streets.all[island] ?? [];
+    return this.streets.all[island] ?? [];
+  }
+  /** The same, and where it really is. `from`: what it is called in the town. */
+  parks(from: string, name: string, island: number, dice: () => number): Hidden | null {
+    const { town, flow, city } = this;
+    const houses = this.housesOn(island);
     const vehicle = vehicleOf(name);
     for (let n = 0; n < 200 && houses.length > 0; n++) {
       const h = houses[Math.floor(dice() * houses.length)] as House;
@@ -626,11 +648,9 @@ export class LiveCity {
       const [colour] = vehicle.colours[Math.floor(dice() * vehicle.colours.length)] ?? [];
       const dir = Math.atan2(spot.dy, spot.dx);
       const paint = [...(colour ?? ([200, 200, 200] as const))] as Rgb;
-      const car = town.free(vehicle, paint, dice(), spot.x, spot.y, dir, wishOf(k));
+      const car = town.free(vehicle, paint, dice(), spot.x, spot.y, dir, from);
       Object.assign(car, { driven: false, aboard: [] });
-      const [way, off] = [dice() * Math.PI * 2, dice() * AROUND * 0.7];
-      const at = { x: spot.x + Math.cos(way) * off, y: spot.y + Math.sin(way) * off };
-      return { colour: paint, x: Math.round(at.x), y: Math.round(at.y), area: area.name };
+      return { colour: paint, x: spot.x, y: spot.y, area: area.name };
     }
     return null;
   }
@@ -945,6 +965,8 @@ export class LiveCity {
       case "till": {
         const got = town.holdups.ends(v, r[1] / 100);
         if (!got) return;
+        const { key } = got.shop;
+        this.robbed.push({ by: v, key, most: got.much >= tillOf(this.city, got.shop) / 2 });
         const { name } = got.shop.title;
         town.events.push({ k: "till", by: v.id, name, much: got.much });
         return;

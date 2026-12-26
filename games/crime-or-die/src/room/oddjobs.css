@@ -195,6 +195,23 @@
   font-weight: 800;
   pointer-events: auto;
 }
+/* The same for what is only on their own list. With a job of the group above it, it stands below that. */
+.cod-room .cod-errand {
+  border-color: #a4524a;
+}
+.cod-errand strong {
+  color: #ffb1a6;
+}
+.cod-errand[data-hurry] span {
+  color: #ff8b7c;
+  font-weight: 800;
+}
+.cod-room .cod-job ~ .cod-errand {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 92px);
+}
+.cod-room .cod-map:has(.cod-job ~ .cod-errand) {
+  --cod-note: 158px;
+}
 /* A sack each. The green line behind one of them says that this is enough. */
 .cod-job-sacks {
   display: flex;

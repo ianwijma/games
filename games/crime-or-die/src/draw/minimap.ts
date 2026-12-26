@@ -12,11 +12,14 @@ export interface Mark {
    * purple for one of the team, a diamond for the police, a pin for where you want to be, a bar for a closed bridge, a
    * triangle for spikes, a bag for a bag with cash, a ship, a house for a safehouse, and for a job of the whole group a lorry
    * for what they are after, a hall for where that is, an arrow for where it has to go, and an exclamation mark for who has one.
+   * A crosshair is for a job on your own list.
    */
   kind:
     | ("dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal")
-    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship" | "den" | "talk");
+    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship" | "den" | "talk" | "aim");
 }
+/** The red of a job on your own list. */
+export const AIM: Colour = [255, 104, 88];
 /** The purple of the roof of a safehouse. */
 export const DEN: Colour = [206, 156, 255];
 /** The hull of a container ship. */
@@ -295,6 +298,21 @@ export function markOn(
     c.fillRect(x - 2, y - 2.5, 4, 2);
     c.fillRect(x - 3, y + 2, 2, 1);
     c.fillRect(x + 1, y + 2, 2, 1);
+    return;
+  }
+  if (kind === "aim") {
+    // A ring with a line on every side of it, and a dot in the middle.
+    const cross = (grow: number, paint: string) => {
+      c.fillStyle = paint;
+      c.fillRect(x - 8 - grow, y - 1 - grow, 16 + grow * 2, 2 + grow * 2);
+      c.fillRect(x - 1 - grow, y - 8 - grow, 2 + grow * 2, 16 + grow * 2);
+    };
+    cross(1.2, "#17101f");
+    round(6.6, "#17101f");
+    cross(0, own);
+    round(5.4, own);
+    round(3.4, "#17101f");
+    round(1.7, own);
     return;
   }
   if (kind === "talk") {

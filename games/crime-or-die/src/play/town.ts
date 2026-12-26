@@ -86,6 +86,7 @@ import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { aimed, type Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
 import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
 import { ARMOUR, CREEPS, chanceOf, GUN, type Law, type Strength } from "./law";
@@ -613,6 +614,8 @@ export class Town {
   garage: { places: Garage; day: boolean } | null = null;
   /** Somebody wants something with a place in there. For who keeps count for all of them. */
   deals(_place: number, _deal: Deal) {}
+  /** The jobs of today of whoever looks at this town: see `hitlist.ts`. The device that runs it for everybody has none. */
+  hits: readonly Errand[] = [];
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();
   /** Money for what somebody broke, or for who they hurt. All of it at once is one amount. */
@@ -842,7 +845,8 @@ export class Town {
   /** It is never tidied up, also when nobody is around: a part of a job, or somebody paid for it or is looking for it. */
   private stays(car: Loose): boolean {
     if (this.jobs.keeps(car)) return true;
-    return car.damage < 100 && (placeOf(car.from) >= 0 || whichOf(car.from) >= 0);
+    const { from } = car;
+    return car.damage < 100 && (placeOf(from) >= 0 || whichOf(from) >= 0 || aimed(from) >= 0);
   }
   /** A car that was loose before, under the number it had: this town goes on from a save. */
   again(

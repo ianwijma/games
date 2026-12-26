@@ -13,6 +13,7 @@ import { GROUPS, sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/units";
 import { beforeGate } from "../shops/warehouse";
 import type { Dealer } from "./dealers";
+import { goalOf } from "./hitlist";
 import { JOBS } from "./jobs";
 import { labelOf } from "./wanted";
 import type { World } from "./world";
@@ -83,7 +84,7 @@ export function placesOf(
   world: Pick<
     World,
     | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
-    | ("ownCars" | "givers" | "wanted")
+    | ("ownCars" | "givers" | "wanted" | "hits")
   > & {
     hero: { x: number; y: number };
   },
@@ -101,6 +102,15 @@ export function placesOf(
       "Your cars",
       world.ownCars.map(({ place, name, x, y }) => {
         return { id: `own-${place}`, name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
+      }),
+    ),
+    list(
+      "Your hit list",
+      world.hits.flatMap((hit, k) => {
+        const goal = goalOf(hit);
+        if (!goal) return [];
+        const far = farText(Math.hypot(goal.x - hero.x, goal.y - hero.y));
+        return [{ id: `hit-${k}`, name: goal.name, sort: far }];
       }),
     ),
     list(
@@ -176,6 +186,10 @@ export function search(groups: readonly PlaceGroup[], words: string): PlaceGroup
 }
 
 const friendOf = (world: World, id: string) => world.friends.find((f) => `friend-${f.id}` === id);
+const hitOf = (world: World, id: string) => {
+  const hit = world.hits.find((_, k) => `hit-${k}` === id);
+  return hit ? goalOf(hit) : null;
+};
 
 /** Where a place of that list is. Of what there is more than one of it is the closest one. */
 export function spotOf(world: World, id: string): Spot | null {
@@ -184,6 +198,8 @@ export function spotOf(world: World, id: string): Spot | null {
   if (friend) return { x: friend.x, y: friend.y, friend: friend.id };
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return { x: own.x, y: own.y };
+  const hit = hitOf(world, id);
+  if (hit) return { x: hit.x, y: hit.y };
   const giver = world.givers.find((g) => `giver-${g.id}` === id);
   if (giver) return { x: giver.x, y: giver.y };
   const wish = world.wanted.find((c) => `wanted-${c.name}` === id);
@@ -204,6 +220,8 @@ export function teleport(world: World, id: string): boolean {
   if (friend) return world.visitPavement(friend.x, friend.y);
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return world.visitPavement(own.x, own.y);
+  const hit = hitOf(world, id);
+  if (hit) return world.visitPavement(hit.x, hit.y);
   const giver = world.givers.find((g) => `giver-${g.id}` === id);
   if (giver) return world.visitPavement(giver.x + giver.dx, giver.y + giver.dy);
   const wish = world.wanted.find((c) => `wanted-${c.name}` === id);
