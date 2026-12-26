@@ -21,7 +21,7 @@ import { seatOf, wake } from "./boats";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
-import { drawJob, sackOn } from "./jobs";
+import { drawGivers, drawJob, sackOn } from "./jobs";
 import { drawChopper, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { drawParty } from "./party";
@@ -410,6 +410,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   drawMess(life, flow, world.mess, clock, hero.h);
   drawDealers(life, world, clock);
   drawJob(life, world, clock);
+  drawGivers(life, world, clock);
   const [ship, off] = world.job?.ship ?? [0, 0];
   const about = ship ? world.town.numbered(ship) : null;
   if (about) UNLOADED.set(about, off);

@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 165 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 166 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -31,7 +31,7 @@ here. Questions 144 to 150 and 153 became rows 403 to 409.
   islands, and anybody can take the wheel. In the job a hard bump costs a container, and rivals come in boats. Why: one steers,
   and the others have something to do as well.
 
-About [the safehouse](safehouses.md), parts 1 to 3. Built like this so that it can be played, and easy to change.
+About [the safehouse](safehouses.md), parts 1 to 4. Built like this so that it can be played, and easy to change.
 
 - 155 GAME: Who pays in a safehouse in Free roam? **Proposed:** everybody for themselves, with the cash on them. Why: only Quota has
   a wallet of the team (row 25). There the team pays for everything in a safehouse, also by day.
@@ -55,6 +55,9 @@ About [the safehouse](safehouses.md), parts 1 to 3. Built like this so that it c
   to save for, and with three of them you have to choose.
 - 164 GAME: What does the garage door of a safehouse pay for a stolen car? **Proposed:** as much as a chop shop, and it takes trucks
   too. Why: the harbour stays worth the drive.
+- 165 GAME: Are the five people with a job right, with their names and what they say ([jobs](jobs.md#who-has-one))? **Proposed:** each
+  has one job and stands where it fits, on another spot every day, and nothing hurts them. Why: you run into them, and a job must
+  not be gone because a car came by.
 
 ## Watch in the playtest
 

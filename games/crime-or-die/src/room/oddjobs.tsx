@@ -1,10 +1,12 @@
 /**
- * Jobs for the whole group on the screen: the app where one begins, the question to join it, and one line that says what to do
- * now. The rules are in `play/jobs.ts`.
+ * Jobs for the whole group on the screen: the app that says where one begins, what they see at that place, the question to join
+ * it, and one line that says what to do now. The rules are in `play/jobs.ts`.
  */
 import type { PlayerId } from "@games/game";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { APP_ICONS } from "../designer/phone";
+import { GIVERS } from "../play/givers";
+import type { Goal } from "../play/guide";
 import {
   A_DAY,
   type Asked,
@@ -18,6 +20,7 @@ import {
   shutOf,
   TWO_STARS,
 } from "../play/jobs";
+import { farText } from "../play/places";
 import { raised } from "../play/upgrades";
 import "./oddjobs.css";
 import type { RoomPage } from "./page";
@@ -68,8 +71,97 @@ function useBeat() {
   }, []);
 }
 
-/** The app: which jobs there are, what they pay, and who is in one. */
+/** What every screen with jobs needs to know. */
+interface Deck {
+  jobs: JobBoard;
+  /** Those to show. */
+  cards: readonly JobId[];
+  run: Run | null;
+  me: PlayerId | null;
+  here: readonly PlayerId[];
+  name: (id: PlayerId) => string;
+  wants: Wants;
+}
+
+/** The app: which jobs there are and what they pay. It does not begin one, but it shows the way to where they do (row 402). */
 export function OddJobs({
+  page,
+  lead,
+  ...deck
+}: Deck & { page: RoomPage | null; lead: (goal: Goal) => void }) {
+  useBeat();
+  const world = page?.world ?? null;
+  const foot = (id: JobId) => {
+    const who = world?.town.givers.find((g) => g.id === id);
+    if (!world || !who) return null;
+    const { x, y } = world.hero;
+    const far = farText(Math.hypot(who.x - x, who.y - y));
+    return (
+      <>
+        <p>
+          <strong>{who.name}</strong> has it, {who.where}, {far} away. Or look at the table in a
+          safehouse.
+        </p>
+        <div>
+          <button type="button" onClick={() => lead({ x: who.x, y: who.y, name: who.name })}>
+            Show me the way
+          </button>
+        </div>
+      </>
+    );
+  };
+  return <Cards {...deck} begins={false} foot={foot} />;
+}
+
+/**
+ * Over the city, for who stands where a job begins: what somebody has to say about theirs, or the table in a safehouse with
+ * all of them. At night that shows those of tomorrow.
+ */
+export function JobTalk({
+  at,
+  tomorrow,
+  close,
+  ...deck
+}: Deck & {
+  at: JobId | "board";
+  /** Null: it is day. False: nobody knows yet, because it will be another city. */
+  tomorrow: boolean | null;
+  close: () => void;
+}) {
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    box.current?.focus();
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Escape") close();
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, [close]);
+  const who = at === "board" ? null : GIVERS[at];
+  const about = who
+    ? `“${who.says}”`
+    : tomorrow === null
+      ? "Pick one. Then everybody hears of it."
+      : tomorrow
+        ? "These are for tomorrow. Get some sleep."
+        : "Tomorrow you wake up in another city. Nobody knows what there is to do.";
+  return (
+    <section className="cod-talk" ref={box} tabIndex={-1} aria-label={who?.name ?? "Jobs"}>
+      <div>
+        <header>
+          <h2>{who?.name ?? "Jobs"}</h2>
+          <p>{about}</p>
+        </header>
+        {tomorrow !== false && <Cards {...deck} begins={tomorrow === null} />}
+        <button type="button" className="cod-talk-back" onClick={close}>
+          Back
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function Cards({
   jobs,
   cards,
   run,
@@ -77,15 +169,13 @@ export function OddJobs({
   here,
   name,
   wants,
-}: {
-  jobs: JobBoard;
-  /** Those of today. */
-  cards: readonly JobId[];
-  run: Run | null;
-  me: PlayerId | null;
-  here: readonly PlayerId[];
-  name: (id: PlayerId) => string;
-  wants: Wants;
+  begins,
+  foot,
+}: Deck & {
+  /** They are where a job begins, so there is a button for that. */
+  begins: boolean;
+  /** Where that is, for who is not. */
+  foot?: (id: JobId) => ReactNode;
 }) {
   const goes = jobs.now && jobs.now.phase !== "over" ? jobs.now : null;
   // As if everybody who is here will be in it.
@@ -149,27 +239,30 @@ export function OddJobs({
                   ` (${own.crew.length} of ${Math.max(here.length, own.crew.length)})`}
               </p>
             )}
-            <div>
-              {mine && own.phase === "asks" && own.crew.length > 1 && (
-                <button type="button" onClick={() => wants(id, "go")}>
-                  Go
+            {(begins || own) && (
+              <div>
+                {mine && own.phase === "asks" && own.crew.length > 1 && (
+                  <button type="button" onClick={() => wants(id, "go")}>
+                    Go
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!mine && (closed || lonely)}
+                  data-quiet={mine || undefined}
+                  onClick={() => wants(id, mine ? "leave" : "join")}
+                >
+                  {mine ? "Leave the job" : own ? "Join" : "Ask who is in"}
                 </button>
-              )}
-              <button
-                type="button"
-                disabled={!mine && (closed || lonely)}
-                data-quiet={mine || undefined}
-                onClick={() => wants(id, mine ? "leave" : "join")}
-              >
-                {mine ? "Leave the job" : own ? "Join" : "Ask who is in"}
-              </button>
-              {TEST && !own && !closed && (
-                <button type="button" data-quiet onClick={() => wants(id, "alone")}>
-                  Alone, as a test
-                </button>
-              )}
-            </div>
-            {why && <p className="cod-app-note">{why}</p>}
+                {TEST && !own && !closed && (
+                  <button type="button" data-quiet onClick={() => wants(id, "alone")}>
+                    Alone, as a test
+                  </button>
+                )}
+              </div>
+            )}
+            {!begins && !own && !shut && foot?.(id)}
+            {why && (begins || own || shut) && <p className="cod-app-note">{why}</p>}
           </article>
         );
       })}

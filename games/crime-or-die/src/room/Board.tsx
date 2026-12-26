@@ -12,6 +12,7 @@ import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
 import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
+import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
 import { roomApps } from "./apps";
 import type { Config } from "./config";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
@@ -19,8 +20,9 @@ import { isOld, keepLevel, keptLevel } from "./levels";
 import { Morning } from "./morning";
 import { useUnread } from "./news";
 import { KeepsDay, Night, NightLine } from "./night";
-import { JobLine, type Wants } from "./oddjobs";
+import { JobLine, JobTalk, type Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
+import { quotaOf } from "./run";
 import { dayNow, useNotices } from "./today";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
 
@@ -49,6 +51,19 @@ const keptFlashes = (): boolean | null => {
   }
 };
 
+/** What they see where a job begins. At night that is about tomorrow, once it is known in which city they wake up. */
+function talkOf(at: JobId | "board", head: Head) {
+  const { run, jobs, code, police } = head;
+  const cards = (day: number | null) => cardsOf(code, day, police !== "off");
+  if (run?.phase !== "night") {
+    const all = at === "board" ? cards(run?.day ?? null) : [at];
+    return { at, run, jobs, cards: all, tomorrow: null };
+  }
+  const day = run.day + 1;
+  const next = { ...run, day, quota: quotaOf(day, run.crew, run.rules) };
+  return { at, run: next, jobs: NO_JOBS, cards: cards(day), tomorrow: tomorrow(head) === null };
+}
+
 export function Board(props: Props) {
   const { handle, view: round, me, players, isOwner, phase, areaCache, areaVersion } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -66,6 +81,8 @@ export function Board(props: Props) {
   const [home, setHome] = useState<boolean | null>(null);
   /** They read how the last day went. */
   const [reading, setReading] = useState(false);
+  /** The job that somebody tells them about, or the table in a safehouse with all of them. */
+  const [asking, setAsking] = useState<JobId | "board" | null>(null);
   const names = useRef<HTMLDivElement>(null);
 
   const head = round.game?.game ?? null;
@@ -219,7 +236,12 @@ export function Board(props: Props) {
       if (page.world) setInside(true);
       setChoosing(page.choosing);
       setHome(page.home);
-      if (page.world) page.world.report = reads.current;
+      if (page.world) {
+        page.world.report = reads.current;
+        page.world.talk = setAsking;
+        // Somebody knocked them over, or took them away.
+        if (page.world.offers() === null) setAsking(null);
+      }
       label(page, names.current);
     };
     next = requestAnimationFrame(loop);
@@ -252,7 +274,11 @@ export function Board(props: Props) {
   reads.current = run?.report ? () => setReading(true) : null;
   const today = `${run?.day} ${run?.phase}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: another day puts it away
-  useEffect(() => setReading(false), [today]);
+  useEffect(() => {
+    setReading(false);
+    setAsking(null);
+  }, [today]);
+  const leaveTalk = useCallback(() => setAsking(null), []);
   // The chat is an app on the phone, and the phone says when there is news. So no button of its own, except as long
   // as the city is not there yet. At the end of a day it lies open beside the report.
   useHideChat((inside && !busy) || asleep);
@@ -305,7 +331,7 @@ export function Board(props: Props) {
             ),
           )}
         </div>
-        {page && inside && !busy && !asleep && !picks && !reading && (
+        {page && inside && !busy && !asleep && !picks && !reading && !asking && (
           <>
             <Play view={page.view} apps={apps} begin={begin} day={day} />
             {head && !night && (
@@ -351,6 +377,20 @@ export function Board(props: Props) {
           say={(on) => act({ type: "ready", on })}
           go={() => act({ type: "go" })}
           again={() => void props.backToLobby().catch(() => {})}
+        />
+      )}
+      {asking && head && world && !picks && !asleep && (
+        <JobTalk
+          {...talkOf(asking, head)}
+          me={me}
+          here={here.map((p) => p.id)}
+          name={(id) => (id === me ? "You" : nameOf(id))}
+          wants={(id, what) => {
+            wants(id, what);
+            // From here on it says at the top of the screen how it stands.
+            if (what !== "leave") setAsking(null);
+          }}
+          close={leaveTalk}
         />
       )}
       {page && world && picks && (

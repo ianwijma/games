@@ -4,6 +4,7 @@ import { APART } from "../play/height";
 import type { JobSight, SPOTS } from "../play/jobs";
 import { HELM, SHIP } from "../play/vessel";
 import type { World } from "../play/world";
+import { drawPerson } from "./folk";
 import type { Life } from "./life";
 import type { Mark } from "./minimap";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -58,6 +59,32 @@ function ring(o: Solids, r: number, clock: number) {
     o.box([a - half, a + half], [b - half, b + half], [0.05, 0.09], LIGHT, PATTERN.light);
   }
 }
+
+/** From how far you see who has a job, in metres, and from how far they look at you. */
+const [CLOSE, LOOKS] = [95, 7];
+/** The people who have one: on their feet in a ring of light, with a mark over their head. */
+export function drawGivers(life: Life, world: World, clock: number) {
+  const { hero, givers } = world;
+  for (const g of givers) {
+    const [ex, ey] = [hero.x - g.x, hero.y - g.y];
+    const far = Math.hypot(ex, ey);
+    if (far > CLOSE) continue;
+    const near = far < LOOKS && far > 0.3;
+    const [dx, dy] = near ? [ex / far, ey / far] : [g.dx, g.dy];
+    const pose = { x: g.x, y: g.y, dx, dy, z: 0, steps: 0, pace: 0, clock };
+    drawPerson(life.solids, g.look, { ...pose, state: near ? "stand" : "cross" });
+    const o = life.solids.at(g.x, g.y, 1, 0);
+    ring(o, 0.85, clock);
+    // An exclamation mark that lies flat over them, north of their head: seen from above anything upright is a dot.
+    const up = 2.4 + Math.sin(clock * 2.4) * 0.12;
+    o.round(0, -1.5, 0.62, [up, up + 0.06], [30, 22, 42]);
+    o.box([-0.13, 0.13], [-1.98, -1.4], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
+    o.box([-0.13, 0.13], [-1.28, -1.04], [up + 0.06, up + 0.12], LIGHT, PATTERN.light);
+    life.glow(g.x, g.y, 7, [...LIGHT, 40 + 60 * life.dark]);
+  }
+}
+export const giverMarks = ({ givers }: World): (Mark & { name: string })[] =>
+  givers.map(({ x, y, name }) => ({ x, y, colour: LIGHT, kind: "talk", name }));
 
 /** What both maps point out of it, only for whoever is in the crew. */
 export const jobMarks = ({ job }: World): (Mark & { name: string })[] =>

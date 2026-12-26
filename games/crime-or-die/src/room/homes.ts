@@ -3,6 +3,9 @@
  * 306). Every device finds the same ones in the same order, so on the line they are only a number.
  */
 import { type City, ZONES } from "../map/index";
+import { type JobBoard, jobsOf } from "../play/jobs";
+import type { Strength } from "../play/law";
+import type { Run } from "./run";
 
 export interface Spot {
   x: number;
@@ -14,6 +17,20 @@ export function middleOf(city: City): Spot {
   const hub = city.islands[0] as City["islands"][0];
   const { x, y } = hub.districts.find((d) => ZONES[d.zone] === "downtown") ?? hub;
   return { x, y };
+}
+
+/** What decides about the jobs of today: see `Head`. */
+interface Now {
+  run: Pick<Run, "day" | "place"> | null;
+  jobs: Pick<JobBoard, "done" | "rests">;
+  police: Strength;
+}
+/** The jobs of today, and where the people who have one like to be around: the same on every device. */
+export function todayOf(city: City, { run, jobs, police }: Now) {
+  const homes = homesOf(city);
+  const home = homes[run?.place ?? 0] ?? (homes[0] as Spot);
+  const day = run?.day ?? null;
+  return { day, home, ...jobsOf(city.code, day, police !== "off", jobs) };
 }
 
 const known = new WeakMap<City, readonly Spot[]>();

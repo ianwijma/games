@@ -81,10 +81,11 @@ import { detour } from "./detour";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
 import { type Deal, type Garage, placeOf } from "./garage";
+import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import { type Does, type JobSight, Jobs } from "./jobs";
+import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
 import { ARMOUR, CREEPS, chanceOf, GUN, type Law, type Strength } from "./law";
 import { Machines } from "./machines";
 import { Mess } from "./mess";
@@ -608,6 +609,22 @@ export class Town {
   }
 
   // --- A job for the whole group: see `jobs.ts` ---
+
+  /** All jobs of today, and which of those can still begin. Whoever runs or shows the world says so. */
+  today: (Today & { open: readonly JobId[] }) | null = null;
+  private asking: { key: string; all: Giver[] } | null = null;
+  /** The people in the city who have one. */
+  get givers(): Giver[] {
+    const { today, flow, ground } = this;
+    if (!today) return [];
+    const { day, home, jobs, open } = today;
+    const key = `${day} ${home.x} ${home.y} ${jobs.join()}`;
+    if (this.asking?.key !== key) {
+      const onFoot = (x: number, y: number) => ground.pavement(x, y);
+      this.asking = { key, all: giversOf(flow.city, flow.works, onFoot, today) };
+    }
+    return this.asking.all.filter((g) => open.includes(g.id));
+  }
 
   /** What somebody in the crew sees of it. Null: they are not in one. */
   jobOf(by: Guest): JobSight | null {

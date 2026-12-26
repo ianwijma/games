@@ -3,6 +3,7 @@
  * app is one entry in a list, with a name, a picture and a screen, and the tiles make room for it.
  */
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
+import type { Goal } from "../play/guide";
 
 export interface App {
   id: string;
@@ -14,8 +15,8 @@ export interface App {
   news?: number;
   /** It needs room: on a wide screen the phone is on its side for it. */
   wide?: boolean;
-  /** What it shows. `close` puts the phone away, and `open` goes to another app. */
-  screen?: (close: () => void, open: (id: string) => void) => ReactNode;
+  /** What it shows. `close` puts the phone away, `open` goes to another app, and `lead` shows them the way to a spot. */
+  screen?: (close: () => void, open: (id: string) => void, lead: (goal: Goal) => void) => ReactNode;
   /** Instead of a screen: what it does at once. */
   act?: () => void;
 }
@@ -36,12 +37,14 @@ export function Phone({
   clock,
   first = null,
   close,
+  lead,
 }: {
   apps: readonly App[];
   clock: string;
   /** The app that is open from the start. */
   first?: string | null;
   close: () => void;
+  lead: (goal: Goal) => void;
 }) {
   const [id, setId] = useState<string | null>(first);
   const box = useRef<HTMLDivElement>(null);
@@ -105,7 +108,7 @@ export function Phone({
           </div>
           {app ? (
             <div className="cod-app" key={app.id} data-app={app.id}>
-              {app.screen?.(close, setId)}
+              {app.screen?.(close, setId, lead)}
             </div>
           ) : (
             <ul className="cod-apps">
