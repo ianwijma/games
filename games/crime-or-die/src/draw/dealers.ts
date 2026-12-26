@@ -106,20 +106,21 @@ function door(s: Solids, p: Pad, busy: number | null) {
   const { colour } = lookOf(p);
   const o = s.at(p.x, p.y, p.dx, p.dy);
   const shut = busy === null ? 2.9 : 0.4;
-  o.box([WALL - 0.08, WALL], [-2.3, 2.3], [0, 2.9], [14, 12, 20]);
+  const { wall = WALL } = p;
+  o.box([wall - 0.08, wall], [-2.3, 2.3], [0, 2.9], [14, 12, 20]);
   for (let z = 2.9 - shut; z < 2.85; z += 0.36) {
-    o.box([WALL - 0.16, WALL - 0.08], [-2.3, 2.3], [z + 0.03, Math.min(2.9, z + 0.33)], STEEL);
+    o.box([wall - 0.16, wall - 0.08], [-2.3, 2.3], [z + 0.03, Math.min(2.9, z + 0.33)], STEEL);
   }
   for (const side of [-1, 1]) {
     const [b0, b1] = [side * 2.45 - 0.15, side * 2.45 + 0.15];
-    o.box([WALL - 0.3, WALL], [b0, b1], [0, 3.1], colour, PATTERN.light);
+    o.box([wall - 0.3, wall], [b0, b1], [0, 3.1], colour, PATTERN.light);
   }
-  o.box([WALL - 2.7, WALL], [-3, 3], [3.1, 3.25], DARK);
-  o.box([WALL - 2.8, WALL - 2.65], [-3, 3], [3.05, 3.3], colour, PATTERN.light);
+  o.box([wall - 2.7, wall], [-3, 3], [3.1, 3.25], DARK);
+  o.box([wall - 2.8, wall - 2.65], [-3, 3], [3.05, 3.3], colour, PATTERN.light);
   // Along the wall, from left to right or downwards, as in `putSign`.
   const back = Math.abs(p.dy) > 0.3 ? p.dy > 0 : p.dx < 0;
   const [ux, uy] = back ? [p.dy, -p.dx] : [-p.dy, p.dx];
-  const middle = WALL - 1.4;
+  const middle = wall - 1.4;
   wordOn(s.at(p.x + p.dx * middle, p.y + p.dy * middle, ux, uy), p, 3.25);
 }
 

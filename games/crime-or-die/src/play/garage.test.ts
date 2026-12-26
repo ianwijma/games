@@ -42,7 +42,7 @@ describe("the garage", () => {
       const v = vehicleOf(name);
       expect(v.label).toBe(label);
       for (let k = 0; k < PLACES; k++) {
-        const [r, bay] = [inBay(k, v), BAYS[k] as (typeof BAYS)[number]];
+        const [r, bay] = [inBay({}, k, v), BAYS[k] as (typeof BAYS)[number]];
         expect(r.a0, name).toBeGreaterThan(bay.a0);
         expect(r.b1, name).toBeLessThan(bay.b1);
       }

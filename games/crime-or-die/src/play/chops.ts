@@ -11,12 +11,14 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
+import { asksSide } from "../shops/den";
 import { entrancesOf, onWay } from "../shops/entrances";
 import { unitsOf } from "../shops/units";
 import { alleysOf } from "../traffic/alleys";
 import { fencesOf } from "../traffic/fences";
+import { Hollows } from "../traffic/hollows";
 import { wholeNetwork } from "../traffic/roads";
-import type { Works } from "../traffic/works";
+import { Works } from "../traffic/works";
 import { Streets } from "./streets";
 
 /** Sheds sell parts, a garage at home is Dad's, and in the good parts of town they call it valet parking. The last one is yours. */
@@ -28,14 +30,19 @@ export interface Chop {
   y: number;
   dx: number;
   dy: number;
-  /** Metres from the middle of the mat back to the street. */
+  /** Metres from the middle of the mat back to the street, and on to the wall. */
   back: number;
+  wall: number;
+  /** For the garage door of a safehouse: which house that is. */
+  of?: string;
 }
+const nameOf = ({ island, index }: Pick<House, "island" | "index">) => `${island}:${index}`;
 
 /** Metres between two of them, at least. */
 const APART = 600;
-/** Metres from the wall to the middle of the mat. */
+/** Metres from the wall to the middle of the mat. Before a safehouse with a street close by it lies half inside. */
 export const WALL = 4.4;
+const CLOSER = 2.6;
 /** How far from there the street may be. Closer by the mat would lie on it, and traffic would drive into you. */
 const [NEAR, FAR] = [4.5, 26];
 /** Half as wide as what has to stay free, for a van with room beside it. */
@@ -61,25 +68,38 @@ function wish(design: string, zone: ZoneName): { front: Front; rank: number } | 
 }
 
 const known = new WeakMap<City, Chop[]>();
+/** The city that is looked at now. */
+let busy: City | null = null;
 /** The same on every device: it only looks at the map. */
 export function chopsOf(city: City, works: Works): readonly Chop[] {
   let own = known.get(city);
   if (!own) {
+    busy = city;
     const look = looker(city, works);
     const chops = find(city, look);
     own = [...chops, ...garages(city, look, chops)];
+    busy = null;
     known.set(city, own);
   }
   return own;
 }
 
-/** How far from a safehouse its garage door can be, in metres, and from a chop shop at least. */
-const [AROUND, ELBOW] = [110, 14];
+// Who builds a safehouse wants to know on which side its garage door is: see `shops/den.ts`.
+asksSide((city, house) => {
+  // The doors of all houses are looked at to find that out, and a door is on the same spot either way.
+  if (busy === city) return false;
+  const works = () => new Works(city, finderOf(city), new Hollows(city));
+  const own = (known.get(city) ?? chopsOf(city, works())).find((c) => c.of === nameOf(house));
+  return own !== undefined && (own.x - house.x) * house.ux + (own.y - house.y) * house.uy > 0;
+});
+
+/** How far from a safehouse its garage door can be, in metres, and from a chop shop at least. Most are in its own wall. */
+const [AROUND, ELBOW] = [220, 14];
 /** Every safehouse has a garage door too (row 398): in its own wall, or else in one close by. */
 function garages(city: City, against: Look, chops: readonly Chop[]): Chop[] {
   const finder = finderOf(city);
   const out: Chop[] = [];
-  for (const island of city.islands) {
+  for (const [n, island] of city.islands.entries()) {
     for (const p of island.places) {
       if (p.kind !== "safehouse") continue;
       const far = (o: { x: number; y: number }) => Math.hypot(o.x - p.x, o.y - p.y);
@@ -96,7 +116,7 @@ function garages(city: City, against: Look, chops: readonly Chop[]): Chop[] {
         const own = against(h, "den");
         const near = (c: Chop) => own !== null && Math.hypot(c.x - own.x, c.y - own.y) < ELBOW;
         if (!own || chops.some(near) || out.some(near)) continue;
-        out.push(own);
+        out.push({ ...own, of: nameOf({ island: n, index: p.building }) });
         break;
       }
     }
@@ -104,6 +124,26 @@ function garages(city: City, against: Look, chops: readonly Chop[]): Chop[] {
   return out;
 }
 
+/** A wall: front (1) or back (-1), or else the left (1) or the right end (-1), and how far from its middle, as part of it. */
+type Side = readonly [f: 1 | 0 | -1, s: 1 | 0 | -1, along: number];
+/** Its front first, then both ends, and the back. */
+const WALLS: readonly Side[] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [-1, 0, 0],
+];
+/**
+ * That of a safehouse can be anywhere along a wall, because it has to have one. First in the two porches of its front, on both
+ * sides of the door, and then as far to the front as it goes. On the left before on the right.
+ */
+const YOURS: readonly Side[] = [
+  [1, 0, -0.28],
+  ...[-0.35, -0.15, 0, 0.2, 0.35].map((along): Side => [0, 1, along]),
+  [1, 0, 0.26],
+  ...[-0.35, -0.15, 0, 0.2, 0.35].map((along): Side => [0, -1, along]),
+  ...[-0.3, 0, 0.3].map((along): Side => [-1, 0, along]),
+];
 /** The spot for a mat against a building, or null when it has no wall for that. */
 type Look = (h: House, front: Front) => Chop | null;
 function looker(city: City, works: Works): Look {
@@ -167,28 +207,35 @@ function looker(city: City, works: Works): Look {
       .near(...box)
       .items.some((i) => on(i.x, i.y, 1.2));
   };
+  /** The mat before this wall, with its middle so many metres from it. Null: there is no room for it. */
+  const matAt = (h: House, front: Front, [f, s, along]: Side, wall: number): Chop | null => {
+    const [dx, dy] = f ? [-h.uy * f, h.ux * f] : [h.ux * s, h.uy * s];
+    const [deep, wide] = f ? [h.depth, h.width] : [h.width, h.depth];
+    // Off the middle there has to be wall on both sides of it.
+    if (wide * (1 - Math.abs(along) * 2) < HALF * 2 + 1) return null;
+    const [ax, ay] = f ? [h.ux, h.uy] : [-h.uy, h.ux];
+    const [x, y] = [
+      h.x - dx * (deep / 2 + wall) + ax * along * wide,
+      h.y - dy * (deep / 2 + wall) + ay * along * wide,
+    ];
+    if (!works.isClear(x, y, Math.min(3, wall - 0.2))) return null;
+    // Along a slanting street a corner can still lie on it.
+    const corner = (side: number) =>
+      works.isClear(x - dx * NEAR - dy * side, y - dy * NEAR + dx * side, 0.3);
+    if (!corner(-HALF) || !corner(HALF)) return null;
+    const back = backFrom(x, y, dx, dy);
+    if (back === null) return null;
+    const up = (k: number) => heightAt(city.terrain, x + dx * k, y + dy * k);
+    if (Math.abs(up(wall) - up(-back)) > CLIMB || inTheWay(x, y, dx, dy, back)) return null;
+    return { front, x, y, dx, dy, back, wall };
+  };
   return (h, front) => {
-    // Its front first, then both ends, and the back.
-    for (const [f, s] of [
-      [1, 0],
-      [0, 1],
-      [0, -1],
-      [-1, 0],
-    ] as const) {
-      const [dx, dy] = f ? [-h.uy * f, h.ux * f] : [h.ux * s, h.uy * s];
-      const [deep, wide] = f ? [h.depth, h.width] : [h.width, h.depth];
-      if (wide < HALF * 2 + 1) continue;
-      const [x, y] = [h.x - dx * (deep / 2 + WALL), h.y - dy * (deep / 2 + WALL)];
-      if (!works.isClear(x, y, 3)) continue;
-      // Along a slanting street a corner can still lie on it.
-      const corner = (side: number) =>
-        works.isClear(x - dx * NEAR - dy * side, y - dy * NEAR + dx * side, 0.3);
-      if (!corner(-HALF) || !corner(HALF)) continue;
-      const back = backFrom(x, y, dx, dy);
-      if (back === null) continue;
-      const up = (k: number) => heightAt(city.terrain, x + dx * k, y + dy * k);
-      if (Math.abs(up(WALL) - up(-back)) > CLIMB || inTheWay(x, y, dx, dy, back)) continue;
-      return { front, x, y, dx, dy, back };
+    const [sides, walls] = front === "den" ? [YOURS, [WALL, CLOSER]] : [WALLS, [WALL]];
+    for (const side of sides) {
+      for (const wall of walls) {
+        const own = matAt(h, front, side, wall);
+        if (own) return own;
+      }
     }
     return null;
   };

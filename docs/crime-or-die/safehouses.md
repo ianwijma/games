@@ -26,7 +26,11 @@ way in every one. The look follows from the part of town, and no two in a city a
 | Behind the Laundry | LAUNDRY       | The poor side and the suburbs    | A goods lift                   |
 | The Boathouse      | BAIT SHOP     | The waterfront and leisure coast | A boat                         |
 
-- **It lies below its building,** so it can be bigger than that. Round it everything is dark, and no rain falls.
+- **As big outside as inside** (row 437): the map maker picks a building of about 900 square metres or more, if there is one in
+  a good spot. A city in a game you saved before keeps the ones it has.
+- **The garage is on the same side** outside and inside (row 436). The garage door is beside the front door, on the left when
+  that has room. When it is on the right, the whole room is the other way round.
+- **It lies below its building.** Round it everything is dark, and no rain falls.
 - **To find one:** purple on both maps, and the first group of "Go to".
 
 ## What is in there
@@ -129,7 +133,8 @@ repair, and work at once in one that is out in the city.
 - **Everybody sees the flames.** How it works: `play/tuning.ts`, and `burns` and `fades` in `play/world.ts`.
 
 **Selling what you stole:** every safehouse has a garage door on the street, with a purple mat (row 398). It pays what a chop
-shop pays, and takes trucks as well. It is in the wall of the safehouse, or of a house close by when that has no room.
+shop pays, and takes trucks as well. It is in the front of the safehouse. When that has no room it is round the corner, and
+otherwise in a house close by.
 
 ## At night
 

@@ -528,7 +528,7 @@ export function* layPatch(
       if (design?.name === "safehouse") {
         const den = denOf(city, house);
         const [ground] = den ? denFloor(den) : [];
-        const [door] = denExits();
+        const [door] = den ? denExits(den) : [];
         // Over the two porches of its front, or its name would be lost between them.
         const wide = Math.max(1.6, Math.min(4.6, width / 2 - 0.4));
         if (ground && door) canopy(ground, door, wide, solids, glows, signs, { up: 3.5 });

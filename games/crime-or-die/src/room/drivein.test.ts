@@ -64,8 +64,9 @@ describe("driving in, with a friend who watches", () => {
     const money = room.live.guests.get("p0")?.money ?? 0;
     drivesIn();
     room.run(1.5);
+    // The front, and something that was in the way.
     expect(taken("town")).toContain(frontKey(SHOP));
-    expect(taken("town").length).toBeGreaterThan(2);
+    expect(taken("town").length).toBeGreaterThan(1);
     expect(taken(a)).toEqual(taken("town"));
     expect(taken(b)).toEqual(taken("town"));
     expect(room.live.guests.get("p0")?.money).toBeGreaterThan(money + 100);
