@@ -2596,6 +2596,13 @@ section.cod-cuffed > p:first-child {
   translate: -50% 0;
   animation: cod-enter 1.8s ease-out both;
 }
+/* A whole sentence takes longer to read, and a gun that comes with it stands above this. */
+.cod-play .cod-play-found[data-haul] {
+  top: calc(50% + 72px);
+  max-width: min(86%, 420px);
+  text-align: center;
+  animation-duration: 4.5s;
+}
 /* Held to help somebody up: it fills as long as you hold it. */
 .cod-designer .cod-play :is(.cod-play-help, .cod-play-main[data-help]) {
   position: relative;

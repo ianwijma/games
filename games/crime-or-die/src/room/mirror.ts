@@ -855,6 +855,7 @@ export class Mirror extends Town {
       this.shells.launch(by, e.arm, e, e.far, this.me.near, e.shop, car);
     }
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
+    if (e.k === "haul" && e.to === myself) this.me?.hauled(e);
     if (e.k === "inside") this.within(e, myself);
     if (e.k === "holdup" && e.by !== myself) this.me?.seesHoldup(e.shop, e.stall);
     if (e.k === "gain" && e.to === myself) this.me?.gains(e, e.x, e.y);
@@ -1509,6 +1510,12 @@ export class Mirror extends Town {
   }
   override letsTillGo(_by: Guest, part: number) {
     this.send(["till", Math.round(Math.min(1, part) * 100)]);
+  }
+  override opensRoom(_by: Guest, floor: Unit, number: number, kicked: boolean) {
+    this.send(["door", shopId(hashText(floor.key)), number, kicked]);
+  }
+  override searchesRoom(_by: Guest, floor: Unit, number: number) {
+    this.send(["search", shopId(hashText(floor.key)), number]);
   }
 
   // --- In a casino ---

@@ -254,6 +254,12 @@ About [the army](army.md). Built like this so that it can be played.
 - 235 GAME: How much [stricter are the police downtown](police.md#downtown-question-235) (L4)? **Proposed:** three times the patrol cars,
   people call one and a half times as often, the first car leaves in half the time, and two more things are one more heat instead of
   three. Why: you notice it, and everywhere else stays as you know it.
+- 236 GAME: How do you [break into a hotel room](burglary.md) (L9)? **Proposed:** hold E for 5 seconds and nobody hears it, or kick the
+  door in and the desk calls the police. A room is worth $15 to $240, and with every room more it is a quarter more likely that
+  somebody calls. Why: with friends you can empty a whole floor, and one alone has to know when to stop.
+- 237 GAME: How do you [supply a coffee shop](day.md#the-hit-list) (L1)? **Proposed:** as a sixth kind of job on your own hit list, for
+  $700 to $950, without a clock. With one police light you throw it away and pick up more. Why: it is the only job where driving
+  calmly is the clever thing to do.
 
 ## Watch in the playtest
 

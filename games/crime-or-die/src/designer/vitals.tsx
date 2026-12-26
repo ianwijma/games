@@ -47,6 +47,18 @@ function tillOf(world: World): Vitals["holds"] {
   return { short: got, label: `${got} in the bag. Let go to run`, part };
 }
 
+/** The same at a door of a hotel, and in a room that is not theirs. */
+function breakOf(world: World): Vitals["holds"] {
+  const { breaking } = world;
+  const here = breaking ?? world.breakHere();
+  if (!here) return null;
+  const part = breaking?.part ?? 0;
+  const { number } = here.lock;
+  return here.what === "lock"
+    ? { short: "Pick lock", label: `Hold to pick the lock of room ${number}, without noise`, part }
+    : { short: "Search", label: `Hold to go through room ${number}`, part };
+}
+
 export function vitalsOf(world: World): Vitals {
   const { vitals, hero, lost, tending, inBed, gown, arrested, woke, job, bill } = world;
   const patient = world.patient();
@@ -70,7 +82,7 @@ export function vitalsOf(world: World): Vitals {
             ...{ short: `Hold to ${job.work.split(" ")[0]}`, label: `Hold to ${job.work}` },
             part: job.part,
           }
-        : tillOf(world),
+        : (tillOf(world) ?? breakOf(world)),
     helper: helper?.name ?? null,
     bed: inBed && {
       of: inBed.shop.unit.title.name,

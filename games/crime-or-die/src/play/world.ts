@@ -1576,15 +1576,16 @@ export class World extends Indoors implements Guest {
     // An officer has them.
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
-    else if (!this.tend(wish) && !this.pries(wish) && !this.robs(wish) && !this.travel(wish)) {
-      this.walk(wish);
+    else if (!this.tend(wish) && !this.pries(wish) && !this.robs(wish)) {
+      if (!this.breaks(wish.help === true) && !this.travel(wish)) this.walk(wish);
     }
+    if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
     this.onTracks();
     if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.letsTillGo();
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
     // (row 404).
     const still = this.inBed || this.seat || this.held;
-    const calm = still || this.works || this.holdup !== null;
+    const calm = still || this.works || this.holdup !== null || this.breaking !== null;
     const { dx, dy } = hero;
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     // And who lies or sits there does not turn with the mouse (feedback 250).

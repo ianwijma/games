@@ -36,6 +36,7 @@ import {
   threatOf,
 } from "../play/arms";
 import { isTank } from "../play/army";
+import type { Haul } from "../play/burglary";
 import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
 import { isHall, shopId } from "../play/company";
@@ -291,6 +292,9 @@ export class Visitor implements Guest {
   freed() {
     this.law.cuffs = false;
     this.hero.rides = null;
+  }
+  hauled(haul: Haul) {
+    this.town.events.push({ k: "haul", to: this.id, ...haul });
   }
   jailed() {
     this.freed();
@@ -1014,6 +1018,14 @@ export class LiveCity {
       case "gate": {
         const unit = town.stands.unitOf(r[1], hero.x, hero.y);
         if (unit) town.liftGate(v, unit);
+        return;
+      }
+      case "door":
+      case "search": {
+        const floor = v.shop === r[1] ? town.stands.unitOf(r[1], hero.x, hero.y) : null;
+        if (!floor) return;
+        if (r[0] === "door") town.opensRoom(v, floor, r[2], r[3]);
+        else town.searchesRoom(v, floor, r[2]);
         return;
       }
       case "holdup": {

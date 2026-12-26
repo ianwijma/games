@@ -76,5 +76,5 @@ const quietOf = (w: World) => ({
   // At the top it says what to do already.
   job: w.job !== null,
   seat: w.seat !== null,
-  hold: w.holdup !== null || w.offer() !== null,
+  hold: w.holdup !== null || w.breaking !== null || w.offer() !== null,
 });

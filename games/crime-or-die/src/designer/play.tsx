@@ -149,6 +149,8 @@ interface Seen {
   loads: number | null;
   /** What they picked up last. */
   found: World["found"];
+  /** What was in the last room of a hotel that they went through. */
+  haul: World["haul"];
   /** They sit in a casino to play, in this one, and how it stands there. */
   plays: { name: string; table: TableView | null } | null;
   /** What the radio plays, and whether they are at the wheel of something with a horn. */
@@ -457,6 +459,7 @@ export function Play({
         clicks: world.fight.clicks,
         loads: world.fight.loads,
         found: world.found,
+        haul: world.haul,
         plays: world.seat && { name: world.place()?.name ?? "Casino", table: world.table },
         radio,
         horn: world.hero.car !== null && world.hero.car.damage < 100,
@@ -507,8 +510,9 @@ export function Play({
         case "use": {
           // Beside a friend who is down it helps for as long as they hold it, at a door it forces that, and at a till with a
           // gun in their hands it empties that.
+          // And at a locked door of a hotel it picks that, or goes through the room behind it.
           const holds = world.patient() || world.job?.can === "work" || world.tillHere();
-          if (holds) keys.add("help");
+          if (holds || world.breakHere()) keys.add("help");
           else if (!world.getOutOfBed()) world.use();
           break;
         }
@@ -904,6 +908,11 @@ export function Play({
       {seen?.found && (
         <p className="cod-play-found" key={`found ${seen.found.times}`} role="status">
           + {FOUND[seen.found.what]}
+        </p>
+      )}
+      {seen?.haul && (
+        <p className="cod-play-found" data-haul key={`haul ${seen.haul.times}`} role="status">
+          {seen.haul.text}
         </p>
       )}
       {seen?.plays && (

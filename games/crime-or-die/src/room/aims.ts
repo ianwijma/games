@@ -26,6 +26,7 @@ import { Sailing } from "../play/sailing";
 import { Streets } from "../play/streets";
 import { carOf, type Loose } from "../play/town";
 import { MODELS } from "../play/wanted";
+import { sortOf } from "../shops/sorts";
 import { type Unit, unitsOf } from "../shops/units";
 import type { LiveCity, Visitor } from "./city";
 
@@ -42,6 +43,9 @@ const [TRIES, CROSSINGS] = [120, 6] as const;
 const ABROAD = 0.4;
 /** A car stands still on the map until it is this far from there, and a parcel lies this far from anything else. In metres. */
 const [MOVED, CLEAR] = [4, 5] as const;
+/** What the shops are that sell something else than coffee, and the jobs for which it matters how much the police want them. */
+const LEAF = "Coffee shop, the other kind";
+const HOT: ReadonlySet<HitKind> = new Set<HitKind>(["escape", "supply"]);
 
 const round = (x: number, y: number) => [Math.round(x), Math.round(y)] as const;
 const between = (a: { x: number; y: number }, x: number, y: number) => Math.hypot(a.x - x, a.y - y);
@@ -68,9 +72,14 @@ export class Aims {
   ): HitList {
     const { islands } = this.live.city;
     const home = this.islandAt(from.x, from.y);
-    const can = (kind: HitKind) =>
-      kind === "store" ? hasGun(v) : kind === "boat" ? this.water.all.length > 1 : true;
-    const kinds = picksOf((kind) => can(kind) && (police || kind !== "escape"), dice);
+    const can = (kind: HitKind) => {
+      if (kind === "store") return hasGun(v);
+      if (kind === "boat") return this.water.all.length > 1;
+      // Without any police there is nothing to it.
+      if (kind === "supply") return police && this.leafShops(home).length > 0;
+      return police || kind !== "escape";
+    };
+    const kinds = picksOf(can, dice);
     const hits: Hit[] = [];
     for (const [i, kind] of kinds.entries()) {
       // Most of them are on the island where they begin, and sometimes the last one is not (rows 129 and 143).
@@ -106,7 +115,34 @@ export class Aims {
     if (kind === "escape") return { ...base, pays: paysOf(kind, dice()), x: 0, y: 0 };
     if (kind === "wreck") return this.car(base, island, known, dice);
     if (kind === "store") return this.shop(base, island, known, dice);
+    if (kind === "supply") return this.supply(base, island, known, dice);
     return kind === "boat" ? this.crossing(base, island, dice) : this.errand(base, island, dice);
+  }
+  /** Per island: every coffee shop of the other kind on the street. Looked up once for a city. */
+  private leaves: { of: LiveCity["city"]; all: Map<number, Unit[]> } | null = null;
+  private leafShops(island: number): readonly Unit[] {
+    const { live } = this;
+    if (this.leaves?.of !== live.city) this.leaves = { of: live.city, all: new Map() };
+    const { all } = this.leaves;
+    const own =
+      all.get(island) ??
+      live
+        .housesOn(island)
+        .flatMap((h) => unitsOf(live.city, h))
+        .filter((u) => !u.mall && sortOf(u) === LEAF);
+    all.set(island, own);
+    return own;
+  }
+  /** Out of a house somewhere, to the door of such a shop. */
+  private supply(base: Base, island: number, known: readonly Hit[], dice: Dice): Hit | null {
+    const { live } = this;
+    const shops = this.leafShops(island).filter(
+      (u) => !known.some((h) => h.key === u.key) && !live.town.stands.isScorched(u.house),
+    );
+    const shop = shops[Math.floor(dice() * shops.length)];
+    if (!shop) return null;
+    const own = this.errand(base, island, dice, beforeDoor(shop));
+    return own && { ...own, name: shop.title.name, key: shop.key };
   }
   private car(base: Base, island: number, known: readonly Hit[], dice: Dice): Hit | null {
     const { live } = this;
@@ -143,8 +179,13 @@ export class Aims {
     }
     return null;
   }
-  /** From one door to another one, along the streets. */
-  private errand(base: Base, island: number, dice: Dice): Hit | null {
+  /** From one door to another one, along the streets. `goal`: to this one, and then there is no clock. */
+  private errand(
+    base: Base,
+    island: number,
+    dice: Dice,
+    goal: { x: number; y: number } | null = null,
+  ): Hit | null {
     const { live } = this;
     const houses = live.housesOn(island);
     const somewhere = () => {
@@ -154,24 +195,27 @@ export class Aims {
     if (this.streets?.of !== live.city) {
       this.streets = { of: live.city, all: new Streets(live.city) };
     }
-    const [least, most] = ROUTES.parcel;
+    const what = goal ? "supply" : "parcel";
+    const [least, most] = ROUTES[what];
     let from = somewhere();
     // Not on top of a first aid kit.
     for (let n = 0; n < 9 && from && !live.town.supplies.isFree(from.x, from.y, CLEAR); n++) {
       from = somewhere();
     }
-    for (let n = 0; n < TRIES && from; n++) {
-      const to = somewhere();
-      if (!to) break;
+    for (let n = 0; n < TRIES; n++) {
+      // When it is known where it goes, another beginning may fit.
+      if (goal && n > 0) from = somewhere();
+      const to = goal ?? somewhere();
+      if (!from || !to) break;
       const far = between(from, to.x, to.y);
       if (far < least || far > most) continue;
       const way = this.streets.all.to(to.x, to.y, true)?.from(from.x, from.y);
       // Rather another one than one that goes all the way round.
       const long = way ? lengthOf(way) : Infinity;
       if (long > most * 2) continue;
-      const [[x, y], goal] = [round(from.x, from.y), round(to.x, to.y)];
-      const pays = paysOf("parcel", (long - least) / (most * 1.4 - least));
-      return { ...base, pays, x, y, to: goal, seconds: timeFor(long) };
+      const [[x, y], end] = [round(from.x, from.y), round(to.x, to.y)];
+      const pays = paysOf(what, (long - least) / (most * 1.4 - least));
+      return { ...base, pays, x, y, to: end, ...(!goal && { seconds: timeFor(long) }) };
     }
     return null;
   }
@@ -257,7 +301,7 @@ export class Aims {
       high: Math.abs(car?.h ?? hero.h) > 1.5,
       boat: car !== null && isBoat(car),
       // Their own, and not that of a friend they sit with. Stepping out of that car would be an escape.
-      heat: hit.kind === "escape" ? this.live.town.police.fileOf(v).heat : 0,
+      heat: HOT.has(hit.kind) ? this.live.town.police.fileOf(v).heat : 0,
       out: v.helpless || v.law.cuffs || v.fell || v.pose === null,
       fate: this.fate(hit, v, whole),
     };

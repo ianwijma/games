@@ -6,7 +6,7 @@ import { type Square, squaresOf } from "../play/squares";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Crew } from "./civic";
 import { LIES, type Pose } from "./duty";
-import type { Lock } from "./hotel";
+import { type Lock, lockKey } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import { type Lift, stallAt } from "./mall";
 import { ashKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
@@ -42,6 +42,9 @@ export interface Person extends Point {
   duty?: Duty;
   pose?: Pose;
 }
+
+/** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
+export type Opened = "key" | "picked" | "kicked";
 
 const [PACE, SPACE] = [1.25, 0.72];
 /** Metres per second of who runs for their life, and for how many seconds. */
@@ -658,10 +661,10 @@ export class Inside implements Company {
     });
   }
 
-  /** Doors of a hotel that somebody has the key of, or that were kicked in, by the number of the room. */
-  readonly opened = new Map<number, "key" | "kicked">();
+  /** Doors of a hotel that somebody has the key of, or that they broke open themselves, by the number of the room. */
+  readonly opened = new Map<number, Opened>();
   isOpen(l: Lock): boolean {
-    return l.open || this.opened.has(l.number);
+    return l.open || this.opened.has(l.number) || this.taken.has(lockKey(this.unit, l.number));
   }
   /** The locked door somebody walks into. */
   lockAt(p: Point, da: number, db: number): Lock | null {

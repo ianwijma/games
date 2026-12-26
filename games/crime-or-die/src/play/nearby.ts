@@ -267,7 +267,7 @@ export class Stands {
     if (this.taken.has(key)) return;
     this.taken.add(key);
     // What burns inside of a building, or closes for the day, changes nothing on the street.
-    if (!/^(?:char|ash|shut):/.test(key)) this.changed.push({ x, y });
+    if (!/^(?:char|ash|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);

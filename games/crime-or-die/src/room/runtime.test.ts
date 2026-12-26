@@ -632,6 +632,22 @@ describe("the days and the quota", () => {
     // Nobody else did anything.
     expect(list(ann).map((o) => o.state)).toEqual(["open", "open", "open"]);
 
+    // What a coffee shop of the other kind sells: with the first police light he throws it away (L1).
+    const leaves = made("supply");
+    expect(leaves).toMatchObject({ kind: "supply", state: "open" });
+    expect(leaves.seconds).toBeUndefined();
+    await gets(leaves);
+    t.setControls(1, says(pose(leaves.x, leaves.y)));
+    await t.advance(400);
+    expect(now().state).toBe("on");
+    live.town.police.strength = "normal";
+    live.town.police.accuse(v, 1);
+    await t.advance(300);
+    expect(news()).toEqual(["on", "heat"]);
+    expect(now().state).toBe("open");
+    live.town.police.strength = "off";
+    await t.advance(300);
+
     // A car: Ann takes it to another street, and it is still his. Then he wrecks it.
     const wreck = made("wreck");
     await gets(wreck);
