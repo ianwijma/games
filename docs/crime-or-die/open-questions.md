@@ -237,6 +237,8 @@ About [the army](army.md). Built like this so that it can be played.
   cutting is a fast lane for a chase.
 - 229 GAME: Where does the train go, and how often? **Proposed:** from the main island to one neighbour, the one with the best
   way, every 3 minutes, and it brakes for nobody. Why: one line with a real main station says more than three short ones.
+- 230 MAP: Does every city have a [grand casino](casino.md#four-kinds-of-house)? **Proposed:** yes, one at least, on the main
+  island. Why: it is the only place with the highest bets, and 4 of 30 cities had none.
 
 ## Watch in the playtest
 

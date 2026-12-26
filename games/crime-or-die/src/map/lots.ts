@@ -120,6 +120,10 @@ const CAMPUSES = [
   [SCHOOLS, "schools"],
 ] as const;
 
+const CASINO = DESIGNS.findIndex((d) => d.name === "casino");
+/** What a grand casino needs, in metres: its building, how much the ground may climb under it, and how high it gets. */
+const GRAND = { wide: 42, deep: 36, climb: 0.5, high: 17.5 };
+
 /** How much lies about in the alleys of each zone, in the order of `ZONES`. */
 const DIRTY = [1, 0.9, 0.3, 1.2, 0.25, 0.8, 0.5, 0.2, 0];
 
@@ -726,6 +730,7 @@ export function buildLots(
     } else if (p.kind === "jetty") extras.spot(SPOT.waterdoor, p.x, p.y, p.dx, p.dy);
     else hire(p);
   }
+  if (plan.index === 0 && settings["grand-casino"] === true) openCasino();
   let line: Poly = { x: [], y: [], tag: [] };
   let lineOf = -1;
   for (let b = 0; b < kinds.length; b++) {
@@ -798,6 +803,42 @@ export function buildLots(
     buildings[p.building * BUILDING_STRIDE + BUILDING.height] = job.high;
     // Always upright, whichever way the building stands.
     extras.spot(SPOT[job.mark], p.x, p.y, 1, 0, job.high);
+  }
+
+  /**
+   * The main island has a building that a grand casino fits in. When the dice gave none, the best one downtown or at the
+   * beach becomes it: on a main road, and close to the middle.
+   */
+  function openCasino() {
+    const fits = (b: number): boolean => {
+      const at = (k: number) => buildings[b * BUILDING_STRIDE + k] as number;
+      const [wide, deep] = [at(BUILDING.width) / 2, at(BUILDING.depth) / 2];
+      if (wide * 2 < GRAND.wide || deep * 2 < GRAND.deep) return false;
+      const [ux, uy] = [at(BUILDING.ux), at(BUILDING.uy)];
+      const heights = [-1, 1].flatMap((s) =>
+        [-1, 1].map((t) =>
+          heightAt(
+            terrain,
+            at(BUILDING.x) + s * wide * ux - t * deep * uy,
+            at(BUILDING.y) + s * wide * uy + t * deep * ux,
+          ),
+        ),
+      );
+      return Math.max(...heights) - Math.min(...heights) < GRAND.climb;
+    };
+    if (variety === 0 || kinds.some((kind, b) => kind === CASINO && fits(b))) return;
+    let [best, least] = [-1, Infinity];
+    for (const { building: b, x, y, zone, main } of candidates) {
+      const wanted = DESIGNS[CASINO]?.zones[ZONES[zone] as ZoneName] ?? 0;
+      if (wanted === 0 || jobs.has(b) || kinds[b] === LANDMARK) continue;
+      const [dx, dy] = [x - plan.x, y - plan.y];
+      const score = Math.sqrt(dx * dx + dy * dy) + (main ? 0 : 900);
+      if (score < least && fits(b)) [best, least] = [b, score];
+    }
+    if (best < 0) return;
+    kinds[best] = CASINO;
+    const height = best * BUILDING_STRIDE + BUILDING.height;
+    buildings[height] = Math.min(buildings[height] as number, GRAND.high);
   }
 
   /** Does the ground climb more than a few metres from one end of this land to the other? */

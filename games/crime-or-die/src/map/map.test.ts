@@ -191,15 +191,16 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"8AWGNN"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"524M8E"`);
   });
 
-  test("a link of before the railway still gives the map of then", () => {
-    const { settings } = fromQuery("?generator=12");
-    expect(settings.railway).toBe(false);
-    expect(makeCity(settings).code).toBe("XFTNHD");
-    expect(fromQuery("?generator=13").settings.railway).toBe(true);
-    expect(fromQuery("").settings.railway).toBe(true);
+  test("an older link still gives the map of then: before the railway, and before every city had a grand casino", () => {
+    const of = (query: string) => fromQuery(query).settings;
+    expect(of("?generator=12")).toMatchObject({ railway: false, "grand-casino": false });
+    expect(makeCity(of("?generator=12")).code).toBe("XFTNHD");
+    expect(of("?generator=13")).toMatchObject({ railway: true, "grand-casino": false });
+    expect(makeCity(of("?generator=13")).code).toBe("8AWGNN");
+    expect(of("")).toMatchObject({ railway: true, "grand-casino": true });
   });
 
   test("every zone is there, close to its share", () => {

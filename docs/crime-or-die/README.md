@@ -89,6 +89,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 17 (feedback 267): [firefighters](driving-in.md#the-fire-brigade) who go in with a hose, and put out every flame.                       |
 | Built                      | Playtest points, part 18 (feedback 268): [the guards of a hospital](hospitals.md#the-guards) hit back, call for more, and then for the police.                |
 | Built                      | [The railway](railway.md) (row 183), part 1: from the main island to a neighbour, in a cutting and over the sea, with three kinds of station.                 |
+| Built                      | A [grand casino](casino.md#four-kinds-of-house) in every city, on the main island. Before, 4 of 30 cities had none.                                           |
 | Next                       | The railway, part 2: a tunnel below the platforms, shops in the main hall, and goods trains.                                                                  |
 
 ## Player journey
