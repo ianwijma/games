@@ -11,6 +11,7 @@ import { teleport } from "../play/places";
 import type { World } from "../play/world";
 import { CARS, HOURS, LEFTS, SKIES } from "../tools/lists";
 import { PlaceList } from "./placelist";
+import { Switch } from "./switch";
 
 /** What everybody notices. The owner's device does it, and says in the chat who asked: see `tools/host.ts`. */
 const PICKS = [
@@ -21,6 +22,36 @@ const PICKS = [
     options: CARS.map(({ name, label }) => ({ value: name, label })),
   },
 ] as const;
+
+/** What never runs out as long as it is on (feedback 242). */
+const ENDLESS: readonly {
+  name: string;
+  about: string;
+  is: (w: World) => boolean;
+  set: (w: World, on: boolean) => void;
+}[] = [
+  {
+    ...{ name: "Endless bullets", about: "Every gun you have, and what you throw" },
+    is: ({ fight }) => fight.endless,
+    set: ({ fight }, on) => fight.never(on),
+  },
+  {
+    ...{ name: "Endless health", about: "Things still hit you, but you never go down" },
+    is: ({ vitals }) => vitals.endless.health,
+    set: ({ vitals }, on) => {
+      vitals.endless.health = on;
+      if (on) vitals.heal(FULL);
+    },
+  },
+  {
+    ...{ name: "Endless armour", about: "Your vest is always as good as new" },
+    is: ({ vitals }) => vitals.endless.armour,
+    set: ({ vitals }, on) => {
+      vitals.endless.armour = on;
+      if (on) vitals.protect();
+    },
+  },
+];
 
 /** What only changes whoever plays here. Their own device keeps count of that, so nobody else has to agree. */
 const GIFTS: readonly { name: string; does: (w: World) => void }[] = [
@@ -67,17 +98,35 @@ export function Cheats({
   world,
   quota,
   close,
+  teleport: openList,
 }: {
   world: World;
   /** There are days with a quota here. */
   quota: boolean;
   close: () => void;
+  /** To the list of places, which has a screen of its own. */
+  teleport: () => void;
 }) {
   const [done, setDone] = useState<string | null>(null);
+  const [endless, setEndless] = useState(() => ENDLESS.map((e) => e.is(world)));
   // Only in a room. On the map page there is no owner's device to ask.
   const tools = useTestTools();
   return (
     <>
+      <button type="button" className="cod-app-main" onClick={openList}>
+        Teleport
+      </button>
+      {ENDLESS.map(({ name, about, set }, n) => (
+        <Switch
+          key={name}
+          id={`cod-cheat-${n}`}
+          {...{ name, about, on: endless[n] === true }}
+          set={(on) => {
+            set(world, on);
+            setEndless(ENDLESS.map((e) => e.is(world)));
+          }}
+        />
+      ))}
       <div className="cod-gifts">
         {GIFTS.map(({ name, does }) => (
           <button
@@ -158,12 +207,25 @@ export function Cheats({
       <p className="cod-app-note" role="status">
         {done ? `${done}: done` : "Cheats are only in test versions"}
       </p>
-      <h3>Teleport</h3>
+    </>
+  );
+}
+
+/** Every place of the city, on a screen of its own: hundreds of them, so the cheats are there at once (feedback 243). */
+export function Teleport({ world, close }: { world: World; close: () => void }) {
+  const [missing, setMissing] = useState<string | null>(null);
+  return (
+    <>
+      {missing && (
+        <p className="cod-app-note" role="status">
+          {missing} is not in this city
+        </p>
+      )}
       <PlaceList
         world={world}
         pick={(p) => {
           if (teleport(world, p.id)) close();
-          else setDone(`${p.name} is not in this city`);
+          else setMissing(p.name);
         }}
       />
     </>

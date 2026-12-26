@@ -4,8 +4,17 @@
  * measured from the middle, along the way it looks.
  */
 import { boxPaint, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import type { Look } from "../traffic/folk";
 import { drawBoat, hasHull } from "./boats";
+import { astride } from "./folk";
 import { type Colour, PATTERN, type Solids } from "./solids";
+
+/** Somebody who plays, on a bike. */
+export interface Sitter {
+  look: Look;
+  /** They have a gun in their hands, so those are drawn with that. */
+  shoots: boolean;
+}
 
 export interface Dress {
   colour: Rgb;
@@ -20,14 +29,16 @@ export interface Dress {
   damage?: number;
   /** How far the front wheels are turned, in radians. */
   steer?: number;
-  /** Somebody sits on it, for what has no roof. */
-  rider?: boolean;
+  /** Somebody sits on it, for what has no roof. Who that is, when they play: they look the same as on foot (feedback 244). */
+  rider?: boolean | Sitter;
   /** And another one sits behind them. */
-  pillion?: boolean;
+  pillion?: boolean | Sitter;
   /** How far the arm of a digger is turned, in radians. */
   arm?: number | undefined;
 }
 
+/** The handlebars of a bike, in metres ahead of its middle. */
+const BARS = 0.42;
 const GLASS: Colour = [30, 38, 56];
 /** The windscreen catches the sky. Only the front has it, so you see which way something looks. */
 const SCREEN: Colour = [122, 164, 196];
@@ -308,12 +319,19 @@ const box: Draw = (s, v, d, c) => {
   cab(s, v, d, c, l - 1.9, 2.5);
 };
 
+/** Whoever sits on a bike, `a` metres ahead of its middle. In the traffic they wear `c` and a dark helmet. */
 function rider(s: Solids, d: Dress, a: number, c: Colour) {
-  if (d.pillion) {
+  const behind = a - 0.42;
+  if (typeof d.pillion === "object") {
+    astride(s, d.pillion.look, behind, d.pillion.shoots ? null : 0.36);
+  } else if (d.pillion) {
     // Close behind them, a bit higher, in lighter clothes.
-    const b = a - 0.42;
-    s.box([b - 0.18, b + 0.14], [-0.34, 0.34], [0.95, 1.45], [214, 206, 190]);
-    s.box([b - 0.12, b + 0.2], [-0.17, 0.17], [1.45, 1.8], [186, 50, 54]);
+    s.box([behind - 0.18, behind + 0.14], [-0.34, 0.34], [0.95, 1.45], [214, 206, 190]);
+    s.box([behind - 0.12, behind + 0.2], [-0.17, 0.17], [1.45, 1.8], [186, 50, 54]);
+  }
+  if (typeof d.rider === "object") {
+    astride(s, d.rider.look, a, d.rider.shoots ? null : BARS - a);
+    return;
   }
   if (d.rider === false || d.clock === undefined) return;
   s.box([a - 0.2, a + 0.16], [-0.36, 0.36], [0.85, 1.35], c);

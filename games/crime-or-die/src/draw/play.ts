@@ -37,7 +37,7 @@ import { drawParty } from "./party";
 import { stateIn } from "./room";
 import { drawShip, LAMPS } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
-import { drawTrailer, drawVehicle } from "./vehicles";
+import { drawTrailer, drawVehicle, type Sitter } from "./vehicles";
 
 /** The character you walk around with. Bright, so you find yourself in a crowd. */
 const HERO: Look = {
@@ -136,16 +136,42 @@ function drawNitro(life: Life, o: Solids, c: Loose, clock: number) {
   life.glow(x, y, 6.5, [110, 180, 255, 190], c.h);
 }
 
-/**
- * `mine`: a player drives it. `two`: and another one sits behind them, which shows on a bike. `law`: the police drive it,
- * with their lights on. `gone`: see `boat`.
- */
+interface Crew {
+  /** A player drives it. */
+  mine: boolean;
+  /** Who sits on it, which shows on a bike, and who sits behind them. */
+  rider: boolean | Sitter;
+  pillion: boolean | Sitter;
+  /** The police drive it, with their lights on. */
+  law: boolean;
+  /** See `boat`. */
+  gone: number;
+}
+/** Which players sit on this bike: they look the same there as on foot. */
+function sittersOf(
+  world: World,
+  others: readonly Other[],
+  c: Loose,
+): Pick<Crew, "rider" | "pillion"> {
+  const { hero, town, fight } = world;
+  const crew = others.filter((o) => o.car > 0 && town.numbered(o.car) === c);
+  const steers = crew.find((o) => o.state === "drive");
+  const behind = crew.find((o) => o !== steers);
+  const me = carOf(hero) === c && { look: lookOfMe(world), shoots: fight.leans !== null };
+  const other = (o: Other | undefined) =>
+    o !== undefined && { look: lookOfOther(o), shoots: o.leans === true };
+  return {
+    rider: hero.car === c ? me : other(steers) || town.driverOf(c) !== null,
+    pillion: hero.rides === c ? me : other(behind) || town.hasPassenger(c),
+  };
+}
+
 function vehicle(
   life: Life,
   flow: Flow,
   c: Loose,
   clock: number,
-  { mine, two, law, gone }: { mine: boolean; two: boolean; law: boolean; gone: number },
+  { mine, rider, pillion, law, gone }: Crew,
 ) {
   const floats = isBoat(c);
   const h = floats ? 0 : c.h;
@@ -159,8 +185,7 @@ function vehicle(
     steer: c.steer,
     damage: c.damage,
     arm: c.arm,
-    rider: mine,
-    pillion: two,
+    ...{ rider, pillion },
   };
   if (c.trailer) {
     const t = c.trailer;
@@ -308,7 +333,7 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number, deep: numbe
   }
   for (const b of mess.bits) {
     if (b.place !== here) continue;
-    s = life.layer(flow, b.x, b.y, b.h);
+    s = b.kind === "spark" ? life.roomAt(flow, b.x, b.y, b.h) : life.layer(flow, b.x, b.y, b.h);
     const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), b.h + life.floor(b.x, b.y));
     const r = b.size;
     if (b.kind === "blood") {
@@ -440,7 +465,7 @@ function drawLean(
   if (blow) drawFlame(life, flow, world, from, arm, clock, car);
 }
 
-export function drawPlay(life: Life, world: World, clock: number) {
+export function drawPlay(life: Life, others: readonly Other[], world: World, clock: number) {
   const s = life.solids;
   const { hero } = world;
   const { flow } = world;
@@ -460,7 +485,9 @@ export function drawPlay(life: Life, world: World, clock: number) {
     const law = town.hasSiren(c);
     const mine = town.driverOf(c) !== null || law;
     const gone = UNLOADED.get(c) ?? 0;
-    vehicle(life, flow, c, clock, { mine, two: town.hasPassenger(c), law, gone });
+    const plain = { rider: mine, pillion: town.hasPassenger(c) };
+    const sits = c.vehicle.family === "bike" ? sittersOf(world, others, c) : plain;
+    vehicle(life, flow, c, clock, { mine, law, gone, ...sits });
   }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);

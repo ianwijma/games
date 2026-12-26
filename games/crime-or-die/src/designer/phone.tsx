@@ -19,6 +19,45 @@ export interface App {
   screen?: (close: () => void, open: (id: string) => void, lead: (goal: Goal) => void) => ReactNode;
   /** Instead of a screen: what it does at once. */
   act?: () => void;
+  /** It is a screen of this other app: it has no tile, and from there they go back to that one. */
+  under?: string;
+}
+
+/** The way out of the game, below all apps. */
+export interface Quit {
+  name: string;
+  act: () => Promise<void>;
+}
+/** Milliseconds that a first tap on it counts. */
+const SURE = 4000;
+/** Nobody leaves by accident: it takes two taps. */
+function QuitButton({ quit }: { quit: Quit }) {
+  const [now, setNow] = useState<"calm" | "sure" | "busy">("calm");
+  useEffect(() => {
+    if (now !== "sure") return;
+    const timer = setTimeout(() => setNow("calm"), SURE);
+    return () => clearTimeout(timer);
+  }, [now]);
+  const text = { calm: quit.name, sure: "Tap again to quit", busy: "One moment" }[now];
+  return (
+    <button
+      type="button"
+      className="cod-quit"
+      data-sure={now !== "calm" || undefined}
+      disabled={now === "busy"}
+      onClick={() => {
+        if (now === "calm") return setNow("sure");
+        setNow("busy");
+        // It says itself what went wrong. Then they can try again.
+        quit.act().catch(() => setNow("calm"));
+      }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        {APP_ICONS.leave}
+      </svg>
+      <span aria-live="polite">{text}</span>
+    </button>
+  );
 }
 
 /** A red number on an app, and on the phone itself. */
@@ -36,6 +75,7 @@ export function Phone({
   apps,
   clock,
   first = null,
+  quit = null,
   close,
   lead,
 }: {
@@ -43,12 +83,14 @@ export function Phone({
   clock: string;
   /** The app that is open from the start. */
   first?: string | null;
+  quit?: Quit | null;
   close: () => void;
   lead: (goal: Goal) => void;
 }) {
   const [id, setId] = useState<string | null>(first);
   const box = useRef<HTMLDivElement>(null);
   const app = apps.find((a) => a.id === id) ?? null;
+  const back = app?.under ?? null;
 
   // Whoever uses a keyboard or a screen reader is in the phone now, and back in the game after it.
   useEffect(() => {
@@ -63,13 +105,13 @@ export function Phone({
       if (e.code !== "Escape") return;
       // One step back, and from the first screen out of it.
       if (id === null) close();
-      else setId(null);
+      else setId(back);
       e.preventDefault();
       e.stopPropagation();
     };
     window.addEventListener("keydown", down, true);
     return () => window.removeEventListener("keydown", down, true);
-  }, [id, close]);
+  }, [id, back, close]);
 
   return (
     <div className="cod-phone-back">
@@ -91,7 +133,11 @@ export function Phone({
         <div className="cod-phone-screen">
           <div className="cod-phone-bar">
             {app ? (
-              <button type="button" onClick={() => setId(null)} aria-label="Back to all apps">
+              <button
+                type="button"
+                onClick={() => setId(back)}
+                aria-label={back ? "One screen back" : "Back to all apps"}
+              >
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="m14.5 5-7 7 7 7" />
                 </svg>
@@ -111,25 +157,31 @@ export function Phone({
               {app.screen?.(close, setId, lead)}
             </div>
           ) : (
-            <ul className="cod-apps">
-              {apps.map((a) => (
-                <li key={a.id}>
-                  <button
-                    type="button"
-                    aria-label={a.news ? `${a.name}, ${a.news} new` : a.name}
-                    onClick={() => (a.act ? a.act() : setId(a.id))}
-                  >
-                    <i style={{ background: a.colour }}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        {a.icon}
-                      </svg>
-                      <News n={a.news} />
-                    </i>
-                    {a.name}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="cod-apps">
+                {apps.map(
+                  (a) =>
+                    a.under === undefined && (
+                      <li key={a.id}>
+                        <button
+                          type="button"
+                          aria-label={a.news ? `${a.name}, ${a.news} new` : a.name}
+                          onClick={() => (a.act ? a.act() : setId(a.id))}
+                        >
+                          <i style={{ background: a.colour }}>
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                              {a.icon}
+                            </svg>
+                            <News n={a.news} />
+                          </i>
+                          {a.name}
+                        </button>
+                      </li>
+                    ),
+                )}
+              </ul>
+              {quit && <QuitButton quit={quit} />}
+            </>
           )}
         </div>
       </div>

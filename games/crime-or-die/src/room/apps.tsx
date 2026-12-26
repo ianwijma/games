@@ -1,8 +1,9 @@
-/** The apps on the phone that need a room: who plays along, the chat, and the settings with the way out. */
+/** The apps on the phone that need a room: who plays along, the chat and the settings. And the way out. */
 import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useEffect } from "react";
-import { APP_ICONS, type App } from "../designer/phone";
+import { APP_ICONS, type App, type Quit } from "../designer/phone";
+import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
 import { NOTHING_WANTED } from "../play/wanted";
 import type { Config } from "./config";
@@ -42,50 +43,22 @@ function Team({ view, me, players }: Pick<Props, "view" | "me" | "players">) {
   );
 }
 
-/** A switch as in the lobby. */
-function Switch({
-  id,
-  name,
-  about,
-  on,
-  set,
-}: {
-  id: string;
-  name: string;
-  about: string;
-  on: boolean;
-  set: (on: boolean) => void;
-}) {
-  return (
-    <label className="switch" htmlFor={id}>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        checked={on}
-        aria-checked={on}
-        onChange={(e) => set(e.target.checked)}
-      />
-      <span className="switch-track" aria-hidden="true">
-        <span className="switch-knob" />
-      </span>
-      <span className="switch-text">
-        <span className="switch-name">{name}</span>
-        <span>{about}</span>
-      </span>
-    </label>
-  );
-}
+/** The way out, below all apps (feedback 238). Whoever owns the game has the save, and leaving writes it. */
+export const quitOf = ({ isOwner, leave }: Pick<Props, "isOwner" | "leave">): Quit => ({
+  name: isOwner ? "Save and quit" : "Quit",
+  act: async () => {
+    await leave();
+  },
+});
 
 function Settings({
   view,
   isOwner,
   handle,
-  leave,
   backToLobby,
   flashes,
   setFlashes,
-}: Pick<Props, "view" | "isOwner" | "handle" | "leave" | "backToLobby"> & Flashes) {
+}: Pick<Props, "view" | "isOwner" | "handle" | "backToLobby"> & Flashes) {
   const friendly = view.game?.game.friendly ?? true;
   const hurts = friendly ? "You can hurt each other" : "You cannot hurt each other";
   const [sound, setSound] = useSound();
@@ -120,16 +93,11 @@ function Settings({
           <span>{hurts}. The owner of the room decides.</span>
         </p>
       )}
-      <div className="cod-ways-out">
-        {isOwner && (
-          <button type="button" onClick={() => backToLobby()}>
-            End this round
-          </button>
-        )}
-        <button type="button" onClick={() => leave()}>
-          Leave the city
+      {isOwner && (
+        <button type="button" className="cod-round-ends" onClick={() => backToLobby()}>
+          End this round
         </button>
-      </div>
+      )}
     </>
   );
 }

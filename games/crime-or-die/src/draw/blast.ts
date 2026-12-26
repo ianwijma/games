@@ -369,7 +369,7 @@ export function drawBlast(
   const h = e.h ?? 0;
   const t = now - e.since;
   if (t < 0) return;
-  const o = life.layer(flow, e.x, e.y, h).at(e.x, e.y, 1, 0, h);
+  const o = life.roomAt(flow, e.x, e.y, h).at(e.x, e.y, 1, 0, h);
   const own = { a: hero.x - e.x, b: hero.y - e.y };
   const { size } = e;
   const c: Cast = { o, size, big: bigness(size), t, dice: diceOf(e), share, hero: own };

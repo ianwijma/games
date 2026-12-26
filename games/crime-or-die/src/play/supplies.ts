@@ -43,8 +43,7 @@ export interface Drop {
   from: string;
   /** The shop it lies in, or 0. */
   shop: number;
-  /** For a bag: the police were after whoever it belonged to, with one light or more (row 343). And who that was. */
-  hot?: boolean;
+  /** For a bag: who left it there. As long as the police are after them, it is a risk to take it (feedback 256). */
   of?: Guest | null;
 }
 
@@ -105,7 +104,7 @@ export class Supplies {
   drop(
     what: Find,
     { x, y, h }: { x: number; y: number; h: number },
-    more: Partial<Pick<Drop, "much" | "shop" | "hot" | "of">> = {},
+    more: Partial<Pick<Drop, "much" | "shop" | "of">> = {},
   ) {
     this.all.push({ id: this.number(), what, x, y, h, much: 0, from: "", shop: 0, ...more });
     const own = this.all.filter((d) => d.from === "");
@@ -221,9 +220,11 @@ export class Supplies {
     const d = this.bags.find((o) => o.id === id);
     if (!d || !this.reaches(who, d, BENDS + BEHIND) || !who.takes(d)) return false;
     this.remove(d);
-    // Their own bag tells the police nothing new, as long as they are after them.
-    const own = d.of === who && town.police.fileOf(who).heat > 0;
-    if (d.hot && !own) town.police.handed(who);
+    // Somebody else's, while the police are still after them: then they come for this one too. Not when they fell and woke
+    // up, got away, or left. And their own bag tells the police nothing new.
+    const { of } = d;
+    const wanted = of && of !== who && town.guests.includes(of) && town.police.fileOf(of).heat > 0;
+    if (wanted) town.police.handed(who);
     town.earn(who, d.much, d.x, d.y, true);
     return true;
   }
