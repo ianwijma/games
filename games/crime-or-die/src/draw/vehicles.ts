@@ -3,7 +3,15 @@
  * straight down, so what you know them by is the roof: its shape, and what lies on it. Everything is
  * measured from the middle, along the way it looks.
  */
-import { boxPaint, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import {
+  BOX_PAINT,
+  boxPaint,
+  EMPTY,
+  loadOf,
+  type Rgb,
+  type TrailerName,
+  type Vehicle,
+} from "../drive/vehicles";
 import type { Look } from "../traffic/folk";
 import { drawBoat, hasHull } from "./boats";
 import { astride, FBI_YELLOW } from "./folk";
@@ -1150,17 +1158,13 @@ export function drawVehicle(s: Solids, v: Vehicle, d: Dress) {
 }
 export const hasShape = (name: string): boolean => name in SHAPES || hasHull(name);
 
-const LOADS: Colour[] = [
-  [172, 70, 52],
-  [54, 100, 148],
-  [72, 122, 92],
-  [196, 142, 58],
-  [122, 66, 104],
-];
+/** The same colours as in the harbour: a container that somebody puts on a lorry keeps its own. */
+const LOADS = BOX_PAINT as Colour[];
 
 /** A trailer, measured from its own middle. */
 export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
-  const c = LOADS[Math.floor(d.dice * LOADS.length)] as Colour;
+  const load = loadOf(d.dice);
+  const c = LOADS[load.paint] as Colour;
   const long = {
     box: 13.6,
     container: 12.2,
@@ -1190,13 +1194,13 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
       break;
     case "container":
       deck();
-      if ((d.dice * 7) % 1 < 0.4) {
+      if (!load.whole) {
         s.box([back, back + 6], [-1.22, 1.22], [1.25, 3.85], c, PATTERN.ribs);
         s.box(
           [back + 6.15, front],
           [-1.22, 1.22],
           [1.25, 3.85],
-          LOADS[Math.floor(d.dice * 31) % 5] as Colour,
+          LOADS[Math.floor(d.dice * 31) % LOADS.length] as Colour,
           PATTERN.ribs,
         );
       } else s.box([back, front], [-1.22, 1.22], [1.25, 3.85], c, PATTERN.ribs);
@@ -1222,7 +1226,7 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
         s.box([back, front], [-1.25, 1.25], [z - 0.15, z], FRAME, PATTERN.planks);
       for (let k = 0; k < 3; k++) {
         const a = back + 0.3 + k * 4.45;
-        const paint = LOADS[(Math.floor(d.dice * 50) + k * 2) % 5] as Colour;
+        const paint = LOADS[(Math.floor(d.dice * 50) + k * 2) % LOADS.length] as Colour;
         s.box([a, a + 4.1], [-0.88, 0.88], [2.95, 3.55], paint);
         s.box([a + 0.8, a + 2.9], [-0.76, 0.76], [3.55, 4], GLASS);
         s.box([a + 1.2, a + 2.2], [-0.7, 0.7], [4, 4.05], paint);
@@ -1231,7 +1235,7 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
     case "low":
       s.box([back, front - 2.6], [-1.37, 1.37], [0.6, 0.95], WOOD, PATTERN.planks);
       s.box([front - 2.6, front], [-1.2, 1.2], [1.1, 1.35], FRAME);
-      if (d.dice < 0.7) {
+      if (d.dice < EMPTY) {
         for (const b of [-0.95, 0.95]) s.box([-4, -0.6], [b - 0.3, b + 0.3], [0.95, 1.7], TYRE);
         s.box([-3.9, -0.9], [-0.9, 0.9], [1.7, 2.9], [222, 172, 60]);
         s.beam([-1.2, 0, 2.6], [1.8, 0, 3.2], 0.4, [222, 172, 60]);

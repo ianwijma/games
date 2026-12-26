@@ -5,6 +5,8 @@
 import type { PlayerId } from "@games/game";
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { APP_ICONS } from "../designer/phone";
+import { BOX_PAINT } from "../drive/vehicles";
+import type { Clue } from "../play/boxyards";
 import { GIVERS } from "../play/givers";
 import type { Goal } from "../play/guide";
 import {
@@ -50,7 +52,38 @@ const PICTURES: Record<JobId, ReactElement> = {
   "ship-happens": (
     <path d="M1.500 13.500h21l-3 6.500H5zM3 5h4v7H3zM8.500 8h4v4h-4zM13.500 8h4v4h-4zM11 3h4v4h-4z" />
   ),
+  // A container on a hook.
+  "swing-shift": (
+    <path
+      fillRule="evenodd"
+      d="M10.900 1h2.200v4.200l7.400 4.300h1.500v12H2v-12h1.500l7.400-4.300zM12 7.200 8 9.500h8zM5 12v7h2v-7zm4 0v7h2v-7zm4 0v7h2v-7zm4 0v7h2v-7z"
+    />
+  ),
 };
+const PAINTS = ["red", "blue", "green", "yellow", "grey", "purple"] as const;
+const PILES = ["It stands by itself", "It stands on one other", "It stands on two others"] as const;
+const PARTS = ["north-west", "north-east", "south-west", "south-east"] as const;
+/** What somebody knows of the container that all of them look for. */
+function clueText([what, value]: Clue): string {
+  switch (what) {
+    case "colour":
+      return `It is ${PAINTS[value]}`;
+    case "pile":
+      return PILES[value - 1] ?? "";
+    case "part":
+      return `It is in the ${PARTS[value]} of the yard`;
+    default:
+      return `The closest one to it is ${PAINTS[value]}`;
+  }
+}
+/** What is in all the others. */
+const OTHERS = [
+  ...["Bananas", "Office chairs", "Nothing. It echoes", "Somebody snores in there"],
+  ...["Garden gnomes", "Left-handed umbrellas", "A smaller container", "Rubber ducks"],
+];
+/** What they hear when they knock on one. */
+const heard = (said: number) =>
+  said === 0 ? "Shoes! This is the one" : `No. ${OTHERS[(said - 1) % OTHERS.length]}`;
 /** In these steps the pieces are on the screen from the first moment on. */
 const COUNTS = new Set<JobStep>(["load", "bring", "film", "studio"]);
 /** The rules for the pay of who roams free. */
@@ -62,13 +95,13 @@ const WHY_NOT = {
   rests: "It is back in a minute or two.",
 } as const;
 
-/** Looks at the clock twice a second. */
-export function useBeat() {
+/** Looks at the clock twice a second, or more often. */
+export function useBeat(every = 500) {
   const [, tick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => tick((n) => n + 1), 500);
+    const timer = setInterval(() => tick((n) => n + 1), every);
     return () => clearInterval(timer);
-  }, []);
+  }, [every]);
 }
 
 /** What every screen with jobs needs to know. */
@@ -272,6 +305,7 @@ function Cards({
 
 /** What this one can do right now goes before what the whole job is about. */
 function lineOf(now: JobNow, sight: JobSight | null, name: (id: PlayerId) => string): string {
+  if (sight && sight.said !== null) return heard(sight.said);
   if (sight?.carries) {
     return sight.can === "load" ? `Put it in the ${sight.into ?? "car"}` : "Carry it to a car";
   }
@@ -297,7 +331,8 @@ export function JobLine({
   name: (id: PlayerId) => string;
   wants: Wants;
 }) {
-  useBeat();
+  // What they hear when they knock on something has to be there at once.
+  useBeat(150);
   if (!now || me === null) return null;
   const { crew, phase, total, enough, brought, lost, got, each } = now;
   const { name: title, things, held } = JOBS[now.id];
@@ -364,6 +399,25 @@ export function JobLine({
           </span>
         )}
       </p>
+      {sight && sight.clues.length > 0 && (
+        <div className="cod-job-clues">
+          {/* From five of them on, two know the same. And with one found it is about the one after that. */}
+          <small>
+            {crew.length > 1 && crew.length < 5 ? "Only you know" : "You know"}
+            {now.step !== "seek" && " of the next one"}
+          </small>
+          <ul>
+            {sight.clues.map((c) => (
+              <li key={c[0]}>
+                {(c[0] === "colour" || c[0] === "beside") && (
+                  <i style={{ background: `rgb(${(BOX_PAINT[c[1]] ?? []).join(" ")})` }} />
+                )}
+                {clueText(c)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {moves && (
         <div className="cod-job-sacks" aria-hidden="true">
           {Array.from({ length: total }, (_, k) => (

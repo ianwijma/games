@@ -5,11 +5,13 @@
  */
 import { HANDS_OFF, STEP, type Steering } from "../drive/car";
 import { hash, hashText, unit } from "../map/index";
+import type { Clue } from "./boxyards";
 import { CashVan } from "./cashvan";
 import { CompactCars } from "./compact";
 import { Filming } from "./filming";
 import { Hijack } from "./hijack";
 import { SnowDay } from "./snowday";
+import { SwingShift } from "./swing";
 import type { Guest, Loose, Town } from "./town";
 import { raised } from "./upgrades";
 
@@ -20,13 +22,15 @@ export const JOB_IDS = [
   "reality-check",
   "compact-cars",
   "ship-happens",
+  "swing-shift",
 ] as const;
 export type JobId = (typeof JOB_IDS)[number];
 /** What the screen says to do now: see `room/oddjobs.tsx`. */
 export type JobStep =
   | ("find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate")
   | ("camera" | "film" | "act" | "studio" | "yard" | "press")
-  | ("boat" | "sea" | "climb" | "deck" | "bridge" | "wheel" | "steer" | "watch" | "park");
+  | ("boat" | "sea" | "climb" | "deck" | "bridge" | "wheel" | "steer" | "watch" | "park")
+  | ("seek" | "lift" | "stack" | "haul");
 export interface JobCard {
   name: string;
   /** Every day has at least one that is bigger than quick. */
@@ -128,6 +132,21 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
       steer: "Steer it to the quay. Hit nothing",
       watch: "Keep the rivals off the deck",
       park: "Slow down. Stop in the circle",
+    },
+  },
+  "swing-shift": {
+    ...{ name: "Swing Shift", size: "medium", things: "containers", held: "on the way" },
+    about:
+      "One of hundreds of containers is full of fake designer shoes. Each of you knows something else about it. Find it, lift it on a lorry, and bring it to a shoe shop.",
+    minutes: [7, 9],
+    loud: "Guards, and then the police",
+    pays: 0.7,
+    loot: (crew) => 2 + Math.ceil(crew / 2),
+    says: {
+      seek: "Find the container, and knock on it",
+      lift: "Lift it with the orange Boxgrabber",
+      stack: "Put it down on the empty lorry",
+      haul: "Drive it to the shoe shop",
     },
   },
 };
@@ -260,11 +279,16 @@ export interface JobSight {
   ship: readonly [id: number, gone: number] | null;
   /** The boats of rivals that are on their way there, and how many sit in each. */
   raids: (readonly [id: number, many: number])[];
+  /** What only they know of the container that all of them look for. */
+  clues: readonly Clue[];
+  /** What they heard when they knocked on one a moment ago: 0 is the right one, and from 1 on it is something else. */
+  said: number | null;
 }
 /** What most jobs have nothing to say about. */
 export const NO_SIGHT = {
   ...{ lies: [], piles: [], looks: "canvas", part: 0, work: null, can: "none", into: null },
   ...{ carries: false, loaded: 0, step: null, cone: null, ship: null, raids: [] },
+  ...{ clues: [], said: null },
 } as const satisfies Omit<JobSight, "marks">;
 
 /** One job as it goes on. */
@@ -303,6 +327,7 @@ const STARTS: Readonly<
   "reality-check": (town, jobs, total, enough) => new Filming(town, jobs, total, enough),
   "compact-cars": (town, jobs, total) => new CompactCars(town, jobs, total),
   "ship-happens": (town, jobs, total) => new Hijack(town, jobs, total),
+  "swing-shift": (town, jobs, total) => new SwingShift(town, jobs, total),
 };
 
 export class Jobs {
