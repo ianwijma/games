@@ -13,6 +13,7 @@ import {
 import type { CityView } from "../draw/index";
 import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
+import { lies } from "../drive/heft";
 import { armOf, type Gear } from "../play/arms";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
@@ -68,6 +69,8 @@ interface Seen {
   car: string | null;
   along: boolean;
   wheel: boolean;
+  /** It lies on its side or its roof. */
+  lies: boolean;
   speed: number;
   /** What they can get into, and whether somebody they know drives it. */
   near: string | null;
@@ -117,6 +120,7 @@ const FOUND: Record<Find, string> = {
   ...{ cash: "Cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
   ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
   ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
+  grenade: "Grenades",
 };
 
 /** "now", "40 s", "3 min". */
@@ -133,6 +137,10 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
     return { title, about, whole };
   };
   if (!s || s.vitals.condition !== "up") return null;
+  if (s.car !== null && s.lies) {
+    const how = fingers ? "Drag to a side to roll it back, or get out" : "A or D rolls it back";
+    return says("Upside down", s.along ? "The driver can roll it back" : how, 100 - s.damage);
+  }
   if (s.car !== null) {
     const about = s.along ? `Riding along in the ${s.car}` : s.car;
     return says(`${s.speed} km/h`, about, s.damage > 5 ? 100 - s.damage : null);
@@ -249,6 +257,7 @@ export function Play({
         car: car?.vehicle.label ?? null,
         along: rides !== null,
         wheel: world.canTakeWheel(),
+        lies: car !== null && lies(car),
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         near: near?.label ?? null,
         friend: near?.along ?? false,

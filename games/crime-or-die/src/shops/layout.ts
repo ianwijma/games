@@ -7,7 +7,7 @@ import { Rng } from "../map/index";
 import { type Belt, beltIn } from "./belt";
 import { casinoFloor, type Tables } from "./casino";
 import { DINING_TABLES, dine, diningOf, KITCHEN } from "./dining";
-import type { Fixture, ShopKind } from "./kinds";
+import type { Fixture, Rgb, ShopKind } from "./kinds";
 import { THING_SIZE, type ThingName } from "./kinds";
 import type { Halls } from "./mall";
 import type { Unit } from "./units";
@@ -20,6 +20,12 @@ export interface Rect {
   a1: number;
   b0: number;
   b1: number;
+}
+/** A wall of a shop. With `glass` it is a pane of its window, by that name, and it can break. */
+export interface Side extends Rect {
+  glass?: string;
+  /** The colour of the shop it belongs to. */
+  tone?: Rgb;
 }
 export interface Placed extends Rect {
   thing: ThingName;
@@ -56,7 +62,7 @@ export interface Room {
   /** Where the shop ends and the back room begins, and the middle of the door between them. */
   split: number;
   inner: number;
-  walls: Rect[];
+  walls: Side[];
   counters: Rect[];
   tills: Till[];
   things: Placed[];
@@ -525,12 +531,30 @@ const snapA = (g: Grid, a: number) => g.a0 + Math.round((a - g.a0) / CELL) * CEL
 const turnRound = (r: Rect, wide: number, mirror: boolean): Rect =>
   mirror ? { a0: wide - r.a1, a1: wide - r.a0, b0: r.b0, b1: r.b1 } : r;
 
-/** The four walls. The front one has a gap for the door. */
+/** Metres a pane of a shop window is wide at most. Shorter pieces than the second one are wall. */
+const [PANE, NO_PANE] = [3.2, 0.7];
+/** A piece of wall as a window of panes next to each other, named from `name` on. */
+export function panesOf(r: Rect, name: string, tone: Rgb): Side[] {
+  const flat = r.a1 - r.a0 > r.b1 - r.b0;
+  const long = flat ? r.a1 - r.a0 : r.b1 - r.b0;
+  if (long < NO_PANE) return long > 0.01 ? [r] : [];
+  const count = Math.ceil(long / PANE);
+  return Array.from({ length: count }, (_, k): Side => {
+    const [from, to] = [(long * k) / count, (long * (k + 1)) / count];
+    const own = flat
+      ? { a0: r.a0 + from, a1: r.a0 + to, b0: r.b0, b1: r.b1 }
+      : { a0: r.a0, a1: r.a1, b0: r.b0 + from, b1: r.b0 + to };
+    return { ...own, glass: `${name}${k}`, tone };
+  });
+}
+
+/** The four walls. The front one is glass, with a gap for the door. */
 function shell(room: Room) {
   const { wide, deep, door, half } = room;
+  const tone = room.kind.wall;
   room.walls.push(
-    { a0: 0, a1: door - half, b0: 0, b1: WALL },
-    { a0: door + half, a1: wide, b0: 0, b1: WALL },
+    ...panesOf({ a0: 0, a1: door - half, b0: 0, b1: WALL }, "f", tone),
+    ...panesOf({ a0: door + half, a1: wide, b0: 0, b1: WALL }, "g", tone),
     { a0: 0, a1: WALL, b0: WALL, b1: deep - WALL },
     { a0: wide - WALL, a1: wide, b0: WALL, b1: deep - WALL },
     { a0: 0, a1: wide, b0: deep - WALL, b1: deep },

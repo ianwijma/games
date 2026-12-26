@@ -19,6 +19,7 @@ export const FINDS = [
   "molotov",
   "rocket",
   "flamer",
+  "grenade",
 ] as const;
 export type Find = (typeof FINDS)[number];
 /** All the others are not something you hold. */
@@ -48,6 +49,7 @@ const OFTEN: readonly [Find, number][] = [
   ["armour", 11],
   ["pistol", 7],
   ["molotov", 6],
+  ["grenade", 5],
   ["shotgun", 4],
   ["smg", 3],
   ["flamer", 1],

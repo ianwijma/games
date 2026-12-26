@@ -37,6 +37,10 @@ const LANES = [1.0, 1.6, 2.2, 0.7, 2.7];
 const BODY = 0.35;
 /** Hit with this many metres per second or more, somebody is hurt and stays down. Slower is a push. */
 const HARD = 5;
+/** The same for who flies into a wall. */
+const CRASH = 7;
+/** And for two people who run into each other. What is left of the speed of the one who flew. */
+export const [CLASH, KEEPS] = [7, 0.65];
 
 /**
  * How many seconds before it hits them somebody notices a car, by a throw from 0 to 1. More than half see it
@@ -138,6 +142,8 @@ export class Walker implements Mover {
   /** Does not get up without help, and since when they lie there. */
   hurt = false;
   since = 0;
+  /** What threw them was only a push, so they get up again whatever they run into. */
+  soft = false;
   /** How far below the street they are, as less than zero: in a storm drain. */
   low = 0;
   phoning = false;
@@ -839,9 +845,38 @@ export class People {
     if (w.left <= 0) this.calm(w);
   }
 
+  /**
+   * Moves who flies on for so many seconds, and lets them bounce off what stands there. Gives back how fast they
+   * ran into it. The town knows what stands where: see `play/solid.ts`.
+   */
+  glide = (w: Walker, dt: number): number => {
+    [w.x, w.y] = [w.x + w.vx * dt, w.y + w.vy * dt];
+    return 0;
+  };
+  /** Somebody who flies knocks this one over: for who shows it. */
+  onClash: ((o: Walker, vx: number, vy: number) => void) | null = null;
+  /** Who flies into others takes them along. Hard enough, and both need an ambulance. */
+  private topple(w: Walker) {
+    const v = Math.hypot(w.vx, w.vy);
+    if (v < 4 || w.z > 1.3) return;
+    for (const o of this.walkers) {
+      if (o === w || o.state === "fly" || o.state === "lie" || o.state === "work") continue;
+      if (Math.abs(o.x - w.x) > 0.9 || Math.abs(o.y - w.y) > 0.9) continue;
+      if (Math.abs(o.low - w.low) > 1) continue;
+      const soft = w.soft || v < CLASH;
+      const [vx, vy] = [w.vx, w.vy];
+      this.hit(o, vx, vy, soft);
+      if (!soft) w.hurt = true;
+      this.onClash?.(o, vx, vy);
+      // One at a time: the next step they are slower.
+      [w.vx, w.vy] = [vx * KEEPS, vy * KEEPS];
+      return;
+    }
+  }
   private fly(w: Walker) {
-    w.x += w.vx * TICK;
-    w.y += w.vy * TICK;
+    // Against a wall that fast nobody gets up by themselves.
+    if (this.glide(w, TICK) > CRASH && !w.soft) w.hurt = true;
+    this.topple(w);
     if (w.z > 0 || w.vz > 0) {
       w.z = Math.max(0, w.z + w.vz * TICK - (GRAVITY * TICK * TICK) / 2);
       w.vz -= GRAVITY * TICK;
@@ -872,6 +907,7 @@ export class People {
     // Never further than about 25 metres, or they are off the screen.
     const throwIt = Math.min(0.8, 16 / v);
     w.dazed = false;
+    w.soft = soft;
     w.state = "fly";
     [w.vx, w.vy, w.vz] = [vx * throwIt, vy * throwIt, Math.min(6, 0.3 * v)];
     w.z = 0.01;

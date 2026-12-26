@@ -774,6 +774,10 @@ layout(location=3) in vec4 iHigh;    // bottom and top at the first end, and at 
 layout(location=4) in float iWidth;
 layout(location=5) in vec4 iLook;    // colour, pattern
 layout(location=6) in float iBase;   // how high the ground is under the whole thing
+// Only for what is turned in space, such as a car on its roof. For all others these are zero.
+layout(location=7) in vec3 iSide;    // from one side to the other
+layout(location=8) in vec3 iTop;     // from bottom to top
+bool tilted() { return dot(iTop, iTop) > 0.0; }
 vec2 way() {
   vec2 d = iEnds.zw - iEnds.xy;
   float l = length(d);
@@ -782,6 +786,11 @@ vec2 way() {
 vec3 solid() {
   vec2 d = way();
   float t = aCorner.x + 0.5;
+  if (tilted()) {
+    vec3 q = vec3(mix(iEnds.xy, iEnds.zw, t), mix(iHigh.x, iHigh.z, t));
+    q += iSide * aCorner.y + iTop * (min(aCorner.z, 1.0) - 0.5);
+    return vec3(q.xy, max(q.z, 0.01) * uTall);
+  }
   vec2 p = mix(iEnds.xy, iEnds.zw, t) + vec2(-d.y, d.x) * aCorner.y * iWidth;
   return vec3(p, (aCorner.z < 0.5 ? mix(iHigh.x, iHigh.z, t) : mix(iHigh.y, iHigh.w, t)) * uTall);
 }
@@ -804,7 +813,17 @@ void main() {
   else vAt = vec3(end ? (aCorner.y + 0.5) * iWidth : long_ * t, aCorner.z < 0.5 ? 0.0 : high, high);
   vec2 look = vec2(aFace.x * d.x - aFace.y * d.y, aFace.x * d.y + aFace.y * d.x);
   vLight = vec2(top ? 1.12 : 0.80 + dot(look, uWall), top ? 1.0 : 0.0);
+  if (tilted()) {
+    // Which way this side really looks now decides how much light it gets.
+    vec3 ahead = vec3(iEnds.zw - iEnds.xy, iHigh.z - iHigh.x);
+    vec3 n = normalize(ahead / max(length(ahead), 0.001) * aFace.x + iSide / max(length(iSide), 0.001) * aFace.y + iTop / max(length(iTop), 0.001) * aFace.z);
+    float upwards = max(n.z, 0.0);
+    vLight = vec2(mix(0.80 + dot(n.xy, uWall), 1.12, upwards) * (n.z < 0.0 ? 1.0 + 0.45 * n.z : 1.0), upwards > 0.7 ? 1.0 : 0.0);
+    vAt.z = max(vAt.z, 0.1);
+  }
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
+  // The underside: pipes and dirt, whatever colour the rest is.
+  if (aFace.z < -0.5) vLook = vec4(vLook.rgb * 0.18 + vec3(0.09, 0.08, 0.10), 0.0);
   if (hidden((iEnds.xy + iEnds.zw) * 0.5, iHigh.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   gl_Position = lift(p.xy, iBase - uGround + p.z);
   float veil = overhead((iEnds.xy + iEnds.zw) * 0.5, d, vec2(long_, iWidth) * 0.5, iBase + min(iHigh.x, iHigh.z));

@@ -9,11 +9,15 @@ import { type Muzzle, trace } from "./shots";
 import type { Guest, Loose, Town } from "./town";
 
 /** Metres per second. */
-export const SPEED: Record<Shell["what"], number> = { rocket: 27, molotov: 13 };
+export const SPEED: Record<Shell["what"], number> = { rocket: 27, molotov: 13, grenade: 14 };
+/** Seconds a grenade lies there before it goes off: long enough to run from it. */
+export const FUSE = 1.2;
 /** Seconds it stays where it came down on a page, until the news of the bang is there. */
 const WAITS = 0.45;
 export interface Shell extends Muzzle {
-  what: "rocket" | "molotov";
+  what: "rocket" | "molotov" | "grenade";
+  /** Seconds a grenade has been lying there. */
+  lies: number;
   by: Guest | null;
   /** Metres it goes, and has gone. */
   far: number;
@@ -31,8 +35,10 @@ export interface Shell extends Muzzle {
 /** Where it is now, and how high above the ground it began. */
 export function spotOf(s: Shell): { x: number; y: number; z: number } {
   const part = s.far > 0 ? s.gone / s.far : 1;
-  const arc = s.what === "molotov" ? Math.sin(part * Math.PI) * (0.5 + s.far * 0.15) : 0;
-  const z = s.what === "molotov" ? 1.3 * (1 - part) + arc : 1.15;
+  const arc = Math.sin(part * Math.PI) * (0.5 + s.far * 0.15);
+  // It bounces twice where it comes down.
+  const hop = Math.abs(Math.sin(s.lies * 9)) * Math.max(0, 0.32 - s.lies * 0.45);
+  const z = s.what === "rocket" ? 1.15 : s.lies > 0 ? 0.08 + hop : 1.3 * (1 - part) + arc;
   return { x: s.x + Math.cos(s.dir) * s.gone, y: s.y + Math.sin(s.dir) * s.gone, z };
 }
 
@@ -56,6 +62,8 @@ const [EVERY, CAR] = [0.1, 26];
 const MOST_POOLS = 24;
 /** What a rocket does: see `Bang` in `town.ts`. It pays nothing itself, only for what explodes after it. */
 export const ROCKET = { wrecks: 5.5, pushes: 10.5, spreads: false, pays: 0 };
+/** The same for a grenade: smaller, or nobody would ever buy the rocket. */
+export const GRENADE = { wrecks: 3.4, pushes: 7.5, spreads: false, pays: 0 };
 
 export class Shells {
   readonly all: Shell[] = [];
@@ -73,11 +81,11 @@ export class Shells {
     out: Loose | null = null,
   ) {
     const { gun } = armOf(arm);
-    if (gun?.shot !== "rocket" && gun?.shot !== "molotov") return;
+    if (!gun || gun.shot === "bullets" || gun.shot === "flame") return;
     const { x, y, h, dir } = from;
     // Nobody drives into their own rocket.
     const rush = out ? Math.max(0, out.vx * Math.cos(dir) + out.vy * Math.sin(dir)) : 0;
-    const flies = { x, y, h, dir, far, gone: 0, rests: 0, rush };
+    const flies = { x, y, h, dir, far, gone: 0, lies: 0, rests: 0, rush };
     this.all.push({ what: gun.shot, by, near, shop, out, ...flies });
   }
 
@@ -89,11 +97,17 @@ export class Shells {
         if (s.rests > WAITS) this.remove(s);
         continue;
       }
-      const from = s.gone;
-      s.gone = Math.min(s.far, from + (SPEED[s.what] + s.rush) * STEP);
-      const stop = this.stops(s, from);
-      if (stop !== null) s.gone = stop;
-      if (stop === null && s.gone < s.far) continue;
+      if (s.lies === 0) {
+        const from = s.gone;
+        s.gone = Math.min(s.far, from + (SPEED[s.what] + s.rush) * STEP);
+        const stop = this.stops(s, from);
+        if (stop !== null) s.gone = stop;
+        if (stop === null && s.gone < s.far) continue;
+      }
+      if (s.what === "grenade") {
+        s.lies += STEP;
+        if (s.lies < FUSE) continue;
+      }
       if (real) {
         this.remove(s);
         this.lands(s);
@@ -107,7 +121,8 @@ export class Shells {
   /** A page heard the bang, or sees the fire: what came down there is gone. */
   over(x: number, y: number, far: number) {
     // A page can be a bit behind, so a rocket can still be on its way there.
-    for (const s of this.all.filter((o) => o.rests > 0 || o.what === "rocket")) {
+    const late = (o: Shell) => o.what === "rocket" || o.lies > FUSE / 2;
+    for (const s of this.all.filter((o) => o.rests > 0 || late(o))) {
       const at = spotOf(s);
       if (Math.hypot(at.x - x, at.y - y) < far) this.remove(s);
     }
@@ -131,8 +146,9 @@ export class Shells {
   private lands(s: Shell) {
     const { town } = this;
     const { x, y } = spotOf(s);
-    if (s.what === "rocket") {
-      if (s.shop === 0) town.burst({ x, y, h: s.h }, ROCKET, s.by, null);
+    if (s.what !== "molotov") {
+      const bang = s.what === "rocket" ? ROCKET : GRENADE;
+      if (s.shop === 0) town.burst({ x, y, h: s.h }, bang, s.by, null);
       else town.boom(x, y, s.shop, s.by);
       return;
     }

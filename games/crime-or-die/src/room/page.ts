@@ -9,7 +9,7 @@ import type { Other } from "../draw/play";
 import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
-import { armOf } from "../play/arms";
+import { armOf, isThrown } from "../play/arms";
 import { World } from "../play/world";
 import { hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
@@ -215,7 +215,9 @@ export class RoomPage {
       const inside = Math.min(1, t);
       m.steps += b.v * passed;
       const own = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), dir: mixTurn(a.dir, b.dir, inside) };
-      const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside) };
+      const long = Math.max(0.01, b.t - a.t);
+      const goes = { vx: (b.x - a.x) / long, vy: (b.y - a.y) / long };
+      const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside), ...goes };
       const { state, burns, shop, v, car, health, left, arm, blows } = b;
       // The message only says that there was one. From there it runs here.
       if (blows !== m.blows) {
@@ -228,7 +230,7 @@ export class RoomPage {
         const { gun } = armOf(arm);
         // In a shop every page lets its own people run.
         const { inside } = world;
-        const loud = gun !== undefined && gun.shot !== "molotov";
+        const loud = gun !== undefined && !isThrown(gun);
         if (inside && shop === inside.id && loud) inside.panic(inside.toRoom(own.x, own.y));
       }
       // A flame goes on between two messages.

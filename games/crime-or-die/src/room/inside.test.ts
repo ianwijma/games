@@ -124,6 +124,61 @@ describe("people in a mall", () => {
     expect(inTown(0).money).toBe(paid);
   });
 
+  test("they go limp for everybody who is there, stay between the walls, and get up again", () => {
+    enter(1, -1.2);
+    const k = victim(0, 1);
+    victim(1, 1);
+    use(0, 0.2);
+    expect(at(0).town.dolls.of(place(0).people[k] as object)?.mode, "a punch").toBe("flinch");
+    use(0, 0.9);
+    room.run(1.6);
+    for (const n of [0, 1]) {
+      const shop = place(n);
+      const p = shop.people[k];
+      if (!p) throw new Error("Nobody here");
+      const doll = at(n).town.dolls.of(p);
+      expect(doll?.mode, `page ${n}`).toBe("limp");
+      expect(doll?.z, `page ${n}`).toBeLessThan(0.6);
+      const [x, y] = shop.toMap(p.a, p.b);
+      expect(Math.hypot((doll?.x ?? 99) - x, (doll?.y ?? 99) - y), `page ${n}`).toBeLessThan(1);
+    }
+    room.run(6);
+    expect(at(0).town.dolls.all.size).toBe(0);
+    expect(at(1).town.dolls.all.size).toBe(0);
+  });
+
+  test("in a shop a limp body never ends up in a wall or a counter", () => {
+    const shop = place(0);
+    const { counters, walls } = shop.room;
+    const solid = [...counters, ...walls].filter((r) => r.a1 - r.a0 > 0.4 || r.b1 - r.b0 > 0.4);
+    const { people } = shop;
+    people.forEach((p, n) => {
+      const [vx, vy] = shop.wayOnMap(Math.cos(n * 2.4) * 6, Math.sin(n * 2.4) * 6);
+      if (n < 20) shop.floor(n, vx, vy, true, false);
+      else Object.assign(p, { wait: 60 });
+    });
+    room.run(3);
+    let limp = 0;
+    for (const p of people) {
+      const doll = at(0).town.dolls.of(p);
+      if (!doll) continue;
+      limp++;
+      const { a, b } = shop.toRoom(doll.x, doll.y);
+      const stuck = solid.some((r) => a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1);
+      expect(stuck && doll.z < 0.8, `${p.a} ${p.b}`).toBe(false);
+    }
+    expect(limp).toBeGreaterThan(3);
+  });
+
+  test("whoever plays goes limp in a shop too, also for a friend", () => {
+    enter(1, 1.5);
+    at(0).hurt(500);
+    room.run(1.5);
+    expect(at(0).town.dolls.of(at(0).hero)?.mode).toBe("limp");
+    const friend = at(1).friends[0];
+    expect(friend && at(1).town.dolls.of(friend)?.mode).toBe("limp");
+  });
+
   test("a bat does it at once, and a bullet from across the hall. The others run", () => {
     const k = victim(0, 1.4);
     arm(0, "bat");
@@ -198,7 +253,8 @@ describe("people in a mall", () => {
     const stage = (high: number) => {
       const things = [{ ...low, high }];
       const own = { walls: [wall], things, halls: undefined };
-      const empty = { ...shop, room: own, people: [], toRoom: () => ({ a: 5, b: 5 }) };
+      const own_ = { room: own, people: [], isBroken: () => false };
+      const empty = { ...shop, ...own_, toRoom: () => ({ a: 5, b: 5 }) };
       return empty as unknown as Inside;
     };
     const { ux, uy } = shop.unit;

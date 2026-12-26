@@ -22,7 +22,9 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
-| Next                       | Chunk 5, [weapons and health](weapons.md), and chunk 6, [the screen and the phone](screen.md). After that the day, bank and quota, the police, and a railway. |
+| Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
+| Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
+| Next                       | The day, the bank and the quota. After that the police, and a railway (row 183).                                                                              |
 
 ## Player journey
 

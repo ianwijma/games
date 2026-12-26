@@ -229,8 +229,8 @@ function batter(o: Solids, l: Look, blow: Blow | null, swing: number) {
 export function gunner(o: Solids, l: Look, id: ArmId, blow: Blow | null) {
   const w = 0.5 * l.size;
   const [skin, sleeve] = [l.skin as Colour, dark(l.top, 0.9)];
-  if (id === "molotov") {
-    // One arm back over the shoulder, and then forwards. The bottle is gone from there.
+  if (id === "molotov" || id === "grenade") {
+    // One arm back over the shoulder, and then forwards. What they throw is gone from there.
     const swing = blow ? Math.min(1, blow.part * 5) : 0;
     const hand: [number, number, number] = blow
       ? [-0.3 + swing * 0.95, w * 0.7, 1.7 - swing * 0.35]
