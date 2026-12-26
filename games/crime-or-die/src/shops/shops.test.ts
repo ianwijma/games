@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { canWrite } from "../draw/signs";
+import { canWrite, onSheet } from "../draw/signs";
 import { defaults, Finder, makeCity, ZONES } from "../map/index";
 import { BACK } from "./back";
+import { BANK_SIGNS } from "./bank";
 import { onBelt } from "./belt";
+import { HOTEL_SIGNS } from "./hotel";
 import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
 import { doorOf, layoutOf, passes, type Room } from "./layout";
 import { titleFor } from "./names";
@@ -36,6 +38,13 @@ describe("the shops", () => {
       expect(canWrite(k.sign), k.sign).toBe(true);
       expect(k.goods.length, k.name).toBeGreaterThan(1);
       for (const g of k.goods) expect(g.price, g.name).toBeGreaterThan(0);
+    }
+  });
+
+  it("have their sign on the sheet, and so do the hotels and the banks", () => {
+    for (const sign of [...SHOP_KINDS.map((k) => k.sign), ...HOTEL_SIGNS, ...BANK_SIGNS]) {
+      expect(canWrite(sign), sign).toBe(true);
+      expect(onSheet(sign), sign).toBe(true);
     }
   });
 

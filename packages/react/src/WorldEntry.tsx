@@ -37,7 +37,13 @@ export type WorldView = "home" | "new" | "continue";
 const players = (entry: SaveListEntry) =>
   entry.meta.players.length === 1 ? "1 player" : `${entry.meta.players.length} players`;
 
-/** One world of the Continue list: name, day, money, last saved, size. */
+/** "Quota · Day 4 · $120 · 1 player". Without a mode or without days that part is not there. */
+const detailOf = ({ meta }: SaveListEntry, who: string): string =>
+  [meta.mode, meta.day > 0 && `Day ${meta.day}`, formatMoney(meta.money), who]
+    .filter(Boolean)
+    .join(" · ");
+
+/** One world of the Continue list: name, mode, day, money, last saved, size. */
 export function WorldRow({
   entry,
   now,
@@ -53,7 +59,7 @@ export function WorldRow({
   top?: boolean;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const detail = `Day ${entry.meta.day} · ${formatMoney(entry.meta.money)} · ${players(entry)}`;
+  const detail = detailOf(entry, players(entry));
   const saved = `Saved ${formatSaved(entry.savedAt, now)} · ${formatSize(entry.sizeBytes)}`;
   return (
     <li className={`world-row${entry.ended ? " ended" : ""}${top ? " top" : ""}`}>

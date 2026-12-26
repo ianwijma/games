@@ -55,6 +55,7 @@ import type { Rounder } from "../traffic/rounds";
 import { BRAWLS, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { DAZED, LOUD, numberOfArm } from "./arms";
+import { chopsOf, WALL } from "./chops";
 import { Dealers, type Pad } from "./dealers";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Ground } from "./ground";
@@ -196,7 +197,8 @@ export interface Guest {
   quake(x: number, y: number, reach: number): void;
   /** Their own car hits something, so hard in metres per second. */
   bumped(hard: number): void;
-  earned(much: number): void;
+  /** Money for them. `found`: it is what somebody else lost. */
+  earned(much: number, found?: boolean): void;
   /** They walk over something. True when they can use it, and then it is theirs. */
   takes(drop: Drop): boolean;
 }
@@ -317,6 +319,8 @@ export class Town {
     diceOf?: (spot: number) => number,
   ) {
     this.stands = new Stands(flow, look, diceOf);
+    // Nothing stands on the way into a chop shop.
+    for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, WALL);
     this.ground = new Ground(flow);
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
@@ -380,16 +384,22 @@ export class Town {
   isHeld(c: Loose): boolean {
     return this.dealers.has(c) || this.guests.some((g) => g.holds(c));
   }
-  /** Money for who did it. When there is only one, it was them. */
-  earn(who: Guest | null, much: number, x: number, y: number) {
+  /** Money for who did it. When there is only one, it was them. `found`: somebody else earned it before. */
+  earn(who: Guest | null, much: number, x: number, y: number, found = false) {
     const to = who ?? (this.guests.length === 1 ? this.guests[0] : null);
     if (!to) return;
-    to.earned(much);
+    to.earned(much, found);
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
 
   /** Somebody bought something, or has other clothes or hair now. For who keeps count for all of them. */
   pay(_price: number) {}
+  /** All they had on them is gone, because nobody helped them up. */
+  lose(_much: number) {}
+  /** The tellers in the banks take cash now. Only by day, in a game with a quota. */
+  tellers = false;
+  /** Somebody hands a teller all they have on them. */
+  deposit() {}
   dress(_top: Rgb | null, _hair: Rgb | null) {}
   /** They helped this friend long enough. Whoever keeps count lets them get up. */
   helpUp(_friend: string) {}
@@ -1492,26 +1502,25 @@ export class Town {
     b.dir += b.spin * STEP;
   }
 
-  // --- Buyers in the harbour ---
+  // --- Who buys what they stole ---
 
   /** Hands a car to a buyer. Who still sat in it gets out. Gives back what it pays, or null. */
   sell(car: Loose, pad: Pad): number | null {
     const offer = this.dealers.offer(pad, car);
-    if ("no" in offer || this.dealers.now) return null;
+    if ("no" in offer || this.dealers.on(pad)) return null;
     while (car.aboard.length > 0) this.letOut(car, true);
     this.putOut(car);
     this.dealers.start(pad, car);
     return offer.price;
   }
   protected trade() {
-    const { now: deal } = this.dealers;
-    if (!deal || !this.dealers.step(STEP)) return;
-    this.remove(deal.car);
-    if (deal.pad.what !== "press") return;
-    const { x, y } = deal.pad;
-    this.flash("glass", x, y, 2);
-    for (const g of this.guests) {
-      if (Math.hypot(g.hero.x - x, g.hero.y - y) < 25) g.shake = 0.4;
+    for (const { car, pad } of this.dealers.step(STEP)) {
+      this.remove(car);
+      if (pad.what !== "press") continue;
+      this.flash("glass", pad.x, pad.y, 2);
+      for (const g of this.guests) {
+        if (Math.hypot(g.hero.x - pad.x, g.hero.y - pad.y) < 25) g.shake = 0.4;
+      }
     }
   }
 

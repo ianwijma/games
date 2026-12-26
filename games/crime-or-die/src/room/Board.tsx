@@ -17,7 +17,9 @@ import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { useUnread } from "./news";
-import { RoomPage } from "./page";
+import { Night } from "./night";
+import { COLOURS, RoomPage } from "./page";
+import { dayNow, useNotices } from "./today";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
 
 type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
@@ -238,9 +240,28 @@ export function Board(props: Props) {
       keepFlashes(on);
     },
   };
-  const apps = roomApps(props, own, news);
+  const apps = roomApps(props, own, news, page);
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
   const seats = round.game?.seats ?? [];
+
+  // The days and the quota, when this game has them.
+  const run = head?.run ?? null;
+  const late = useRef(run);
+  late.current = run;
+  const day = useCallback(
+    () => (page && late.current ? dayNow(late.current, page.now) : null),
+    [page],
+  );
+  const nameOf = (id: string) => head?.players[id]?.name ?? "Somebody";
+  const here = seats
+    .filter((id) => players.find((p) => p.id === id)?.connected !== false)
+    .map((id) => ({ id, name: nameOf(id) }));
+  const notice = useNotices(inside && !busy ? page : null, run, nameOf, () =>
+    here.filter(({ id }) => id !== me && !page?.mate(id)).map(({ name }) => name),
+  );
+  const asleep = run?.phase === "night" || run?.phase === "over";
+  // Refused only when it is not the time any more. Then the screen follows in a moment.
+  const act = (a: Action) => void handle.act(a).catch(() => {});
 
   return (
     <div className="cod-designer cod-room">
@@ -255,7 +276,20 @@ export function Board(props: Props) {
             ),
           )}
         </div>
-        {page && inside && !busy && <Play view={page.view} apps={apps} begin={begin} />}
+        {page && inside && !busy && !asleep && (
+          <Play view={page.view} apps={apps} begin={begin} day={day} />
+        )}
+        {notice && inside && (
+          <p
+            className="cod-room-rule"
+            key={notice.key}
+            data-stays={notice.stays || undefined}
+            role="status"
+          >
+            <strong>{notice.title}</strong>
+            <span>{notice.about}</span>
+          </p>
+        )}
         {rule && (
           // Another time is another label, so it comes up again.
           <p className="cod-room-rule" key={rule.times} role="status">
@@ -264,6 +298,23 @@ export function Board(props: Props) {
           </p>
         )}
       </div>
+      {page && inside && !busy && asleep && run && (
+        <Night
+          run={run}
+          page={page}
+          me={me}
+          here={here}
+          isOwner={isOwner}
+          colour={(id) => {
+            const i = seats.indexOf(id);
+            return i < 0 ? "#c4b8d4" : `rgb(${COLOURS[i % COLOURS.length]?.join(" ")})`;
+          }}
+          chat={props.chat?.inline()}
+          say={(on) => act({ type: "ready", on })}
+          go={() => act({ type: "go" })}
+          again={() => void props.backToLobby().catch(() => {})}
+        />
+      )}
       {(busy || !inside) && !problem && (
         <div className="cod-room-wait" role="status">
           <strong>{busy?.text || "Going into the city"}</strong>

@@ -114,6 +114,8 @@ describe("save envelope: validate", () => {
     ["worldId with a slash", { worldId: "a/b" }],
     ["meta money NaN", { meta: { day: 1, money: Number.NaN, players: [] } }],
     ["meta players not a list", { meta: { day: 1, money: 1, players: {} } }],
+    ["meta mode not a text", { meta: { day: 1, money: 1, players: [], mode: 3 } }],
+    ["meta mode too long", { meta: { day: 1, money: 1, players: [], mode: "x".repeat(25) } }],
     ["data missing", { data: undefined }],
   ])("refuses %s", (_label, over) => {
     bad(validateEnvelope({ ...envelope(), ...over }, { gameId: "demo" }), "invalid");
@@ -157,6 +159,12 @@ describe("save envelope: load", () => {
     if (!loaded.ok) return;
     expect(loaded.state).toEqual({ day: 2, money: 50, names: ["Ann"] });
     expect(loaded.meta).toEqual({ day: 2, money: 50, players: [{ id: "p0", name: "Ann" }] });
+  });
+
+  it("keeps the mode of a game that has more than one", () => {
+    const roams = game({ meta: () => ({ day: 0, money: 5, players: [], mode: "Free roam" }) });
+    const loaded = loadSave(roams, envelope());
+    expect(loaded.ok && loaded.meta).toEqual({ day: 0, money: 5, players: [], mode: "Free roam" });
   });
 
   it("does not change its input and works on a copy of data", () => {

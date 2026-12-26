@@ -353,7 +353,7 @@ export class World extends Indoors implements Guest {
     if (this.vitals.condition !== "down") return false;
     this.vitals.leave();
     this.lost = this.score;
-    if (this.score > 0) this.town.pay(this.score);
+    if (this.score > 0) this.town.lose(this.score);
     this.score = 0;
     return true;
   }
@@ -393,17 +393,34 @@ export class World extends Indoors implements Guest {
   }
   /** The door of the closest hospital. */
   private wake() {
-    const { hero, mess } = this;
+    const { hero } = this;
     const far = (p: { x: number; y: number }) => Math.hypot(p.x - hero.x, p.y - hero.y);
     const [ward] = this.flow.city.islands
       .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
       .sort((a, b) => far(a) - far(b));
     const { x, y } = ward ?? hero;
+    this.wakeAt(x, y);
+  }
+  /** On their feet on the pavement there, as good as new, out of whatever they were in. */
+  private wakeAt(x: number, y: number) {
+    const { hero, mess } = this;
     const still = { down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0, swims: false, flails: false };
-    this.send({ ...this.town.ground.pavement(x, y), ...still });
+    this.send({ ...this.town.ground.pavement(x, y), ...still, rides: null });
     mess.fires.delete(hero);
     mess.gotUp(hero);
     this.vitals.wake();
+  }
+  /** Another day begins, in a city that is whole again. What they wear, their armour and their weapons they keep. */
+  dawn(x: number, y: number) {
+    const { machines, vitals } = this;
+    const { armour } = vitals;
+    machines.stop();
+    machines.holds = null;
+    [this.climbing, this.above, this.tending, this.last] = [null, 0, null, null];
+    this.shops.clear();
+    this.wakeAt(x, y);
+    vitals.armour = armour;
+    this.score = 0;
   }
 
   /** The friend beside them who cannot get up alone. */
@@ -611,7 +628,9 @@ export class World extends Indoors implements Guest {
   visitDealer(what: Dealer): boolean {
     const pad = this.closestDealer(what, 25);
     if (!pad) return false;
-    this.send({ x: pad.x - pad.dx * 9, y: pad.y - pad.dy * 9, dx: pad.dx, dy: pad.dy });
+    // Further back from a chop shop is the street.
+    const back = what === "chop" ? 3 : 9;
+    this.send({ x: pad.x - pad.dx * back, y: pad.y - pad.dy * back, dx: pad.dx, dy: pad.dy });
     return true;
   }
   /** Puts them at the closest stop of a tram, a bus, the metro or the elevated train. */
@@ -830,14 +849,14 @@ export class World extends Indoors implements Guest {
     return car !== null && this.town.uncouple(car);
   }
 
-  // --- Buyers in the harbour ---
+  // --- Who buys what they stole ---
 
   /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
   sale(): { pad: Pad; price: number | null; label: string } | null {
     const { car } = this.hero;
-    if (!car || speedOf(car) > 1 || this.dealers.now) return null;
+    if (!car || speedOf(car) > 1) return null;
     const pad = this.dealers.at(car);
-    if (!pad) return null;
+    if (!pad || this.dealers.on(pad)) return null;
     const offer = this.dealers.offer(pad, car);
     if ("no" in offer) return { pad, price: null, label: offer.no };
     const verb = pad.what === "press" ? "Crush it" : pad.what === "export" ? "Ship it" : "Sell it";
@@ -985,7 +1004,7 @@ export class World extends Indoors implements Guest {
     let [x, y] = [hero.x + this.goes[0] * hero.v * STEP, hero.y + this.goes[1] * hero.v * STEP];
     hero.steps += hero.v * STEP;
     const shop = this.shopAt(x, y);
-    if (shop) {
+    if (shop && !this.refuses(shop)) {
       // In a shop only its own walls count, and those of the building do not.
       const p = shop.push(shop.toRoom(x, y), 0.3);
       [hero.x, hero.y] = shop.toMap(p.a, p.b);

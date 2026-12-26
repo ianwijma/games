@@ -208,3 +208,17 @@ All of this is about playing with a keyboard and a mouse.
 | 142 | done  | Hold the button to shoot and turn round: you only turn at the moment of a shot. You should always look at the cursor, and shoot as soon as you can                                          |
 | 143 | done  | A bridge gets right onto an intersection: its edge and its shadow lie over the road and the corner. Bridges should stop well before any intersection                                        |
 | 144 | done  | A car park before a big shop lies well over the road: its bays go on over the pavement and the street                                                                                       |
+| 145 | done  | A game mode "Free roam", picked in the lobby where you start the game: no days and no quota, just make a mess of the town. The other mode is the one with the days and the quota            |
+| 146 | busy  | Go into banks, hospitals, police stations and buildings like that. First in-depth research into how they are laid out, in real life and in GTA. The research and the banks are done         |
+| 147 | open  | Safehouses: leave them for now, the owner has ideas of their own. You can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several       |
+| 148 | done  | More chop shops, all over the city. A safehouse is only one of the places where you sell cars and trucks                                                                                    |
+| 149 | done  | You bring your cash into the bank yourself, to a teller. With heat (a wanted level) you cannot go in: at the door they say that you have heat, and are not allowed inside                   |
+| 150 | open  | Making a new world, going on with one and importing one is a screen of its own before the lobby. All of that belongs in the lobby, in its World part. A core change, so for every game      |
+| 151 | open  | A new world there comes from a preset, with "Custom" at the top, and shows a small preview of the map. The owner clicks on it and gets the whole map generator, its settings on the left    |
+| 152 | open  | That generator slimmed down: everything on the left stays, on the right only part of the looks. No walking or driving in it, no other perspectives, and only the speed test is left         |
+| 153 | open  | You pick the mode, Free roam or Quota, only for a world that nobody has played in yet. A world that was played in has it all inside: the city, the mode and how far you are                 |
+| 154 | done  | First a wireframe of the entry and the lobby as they are now, and then the changes on top of that. Nothing in the code before the owner has seen it                                         |
+| 155 | done  | No hotel had its name over the door: the words were never on the sheet the signs are drawn from. Found while building the banks                                                             |
+| 156 | done  | How long a day lasts should be a choice. It is always 15 minutes now                                                                                                                        |
+| 157 | busy  | The settings of a game with a quota are settings of the world: the mode, how hard it is, how it grows and how long a day lasts. They stay with that world and belong in the World part      |
+| 158 | open  | When the lobby needs more room, the chat there can be closed at first. It then opens over the rest of the lobby, as in other games                                                          |

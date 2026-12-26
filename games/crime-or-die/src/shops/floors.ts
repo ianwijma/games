@@ -1,16 +1,27 @@
-/** Buildings with floors above each other, whatever is in them: a mall or a hotel. */
+/** Buildings that you walk into as a whole: with floors above each other, or one big hall. A mall, a hotel or a bank. */
 import type { City, House } from "../map/index";
-import { hotelFloors, hotelOf, hotelRoom } from "./hotel";
+import { bankExits, bankFloor, bankOf, bankRoom } from "./bank";
+import { hotelDoor, hotelFloors, hotelOf, hotelRoom } from "./hotel";
 import { layoutOf, panesOf, type Room, WALL } from "./layout";
-import { floorsOf, type Mall, mallOf, mallRoom } from "./mall";
+import { type Exit, exitsOf, floorsOf, type Mall, mallOf, mallRoom } from "./mall";
 import { type Unit, unitsOf } from "./units";
 
 export const towerOf = (city: City, house: House): Mall | null =>
-  mallOf(city, house) ?? hotelOf(city, house);
+  mallOf(city, house) ?? hotelOf(city, house) ?? bankOf(city, house);
 
 /** Every floor of it as one big shop, the ground floor first. */
-export const levelsOf = (tower: Mall): Unit[] =>
-  tower.hotel ? hotelFloors(tower) : floorsOf(tower);
+export function levelsOf(tower: Mall): Unit[] {
+  if (tower.bank) return bankFloor(tower);
+  return tower.hotel ? hotelFloors(tower) : floorsOf(tower);
+}
+
+/** Its doors to the street, on the ground floor, and what kind of place they lead into. */
+export function waysInto(tower: Mall): { what: "mall" | "hotel" | "bank"; exits: Exit[] } {
+  if (tower.bank) return { what: "bank", exits: bankExits(tower.bank.site) };
+  if (tower.hotel) return { what: "hotel", exits: [hotelDoor(tower.hotel.site)] };
+  const { width, depth } = tower.house;
+  return { what: "mall", exits: exitsOf(width, depth) };
+}
 
 /** Everything you can walk into from the street in a building. */
 export function doorsOf(city: City, house: House): Unit[] {
@@ -21,6 +32,7 @@ export function doorsOf(city: City, house: House): Unit[] {
 
 /** The room behind a door, whatever kind of building it is in. */
 export function roomOf(unit: Unit): Room {
+  if (unit.mall?.bank) return bankRoom(unit);
   if (unit.mall?.hotel) return hotelRoom(unit);
   if (unit.mall) return mallRoom(unit);
   const room = layoutOf(unit.kind, unit.wide, unit.deep, unit.seed);

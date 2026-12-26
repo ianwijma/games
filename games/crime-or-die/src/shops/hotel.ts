@@ -169,6 +169,9 @@ const STYLES: Record<HotelStyle, Style> = {
   },
 };
 
+/** The names over their doors. */
+export const HOTEL_SIGNS = Object.values(STYLES).map((s) => s.sign);
+
 /** One floor and the next: metres in the building, so its height says how many there are. */
 const STOREY = 3.6;
 /** The corridor, the walls between rooms, the door of a room, and the room beside the stairs. */

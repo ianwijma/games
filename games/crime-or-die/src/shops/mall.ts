@@ -15,6 +15,7 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
+import type { BankParts, BankSite } from "./bank";
 import type { Hotel, Lock } from "./hotel";
 import { type Rgb, type ShopKind, THING_SIZE } from "./kinds";
 import {
@@ -39,6 +40,8 @@ export interface Mall {
   title: Title;
   /** It is no mall but a hotel: see `hotel.ts`. */
   hotel?: Hotel;
+  /** Or a bank: see `bank.ts`. */
+  bank?: { site: BankSite };
 }
 
 /** What the halls look like. Nobody sells anything there. */
@@ -177,6 +180,11 @@ export interface Halls {
   /** Who stands in here is in the lift. */
   cabin?: Rect;
   desk?: Rect & { colour: Rgb };
+  /** Only in a bank: its counters, its vault and the doors nobody gets through. */
+  bank?: BankParts;
+  /** Where somebody works who is not at a till, and where a guard stands. */
+  posts?: Stand[];
+  guards?: Stand[];
 }
 
 const EATS = new Set(["snack", "coffee"]);

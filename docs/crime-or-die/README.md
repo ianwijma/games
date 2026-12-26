@@ -24,7 +24,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
 | Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
-| Next                       | The day, the bank and the quota. After that the police, and a railway (row 183).                                                                              |
+| Built                      | [Free roam and Quota](day.md), chunk 7: days, a quota, nights, four kinds of bank you walk into, and chop shops all over the city.                            |
+| Next                       | Worlds made in the lobby (rows 293 and 294). Then hospitals and police stations, the police, and a railway (row 183).                                         |
 
 ## Player journey
 
@@ -112,7 +113,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Point          | Rule                                                                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Start          | One safehouse for the whole team (row 43), picked by a 15 s vote on the map. Majority wins; the owner breaks ties (row 55). No votes: yesterday's safehouse (row 135). |
-| Length         | 15 minutes (row 16). The clock starts after the vote (row 135).                                                                                                        |
+| Length         | 15 minutes, or what the owner picked (rows 16 and 296). The clock starts after the vote (row 135).                                                                     |
 | Bought cars    | Wait at the morning safehouse (proposed). Boats: see [The night](#the-night-shop-screen-decision-25).                                                                  |
 | Changes daily  | Traffic, people, parked cars, wanted cars, jobs, open stores, police patrols (row 9).                                                                                  |
 | Same every day | The map: islands, bridges, streets, buildings, ramps, transit lines, safehouses (row 9).                                                                               |
@@ -156,18 +157,18 @@ Multipliers (row 18). Start values from row 80, tuned by play:
 
 The core tension of a day: greed against getting home (row 18).
 
-**"Chased" means heat 2 or more (row 116).** That decides where you can bank:
+**"Chased" means heat 2 or more (row 116).** A bank is stricter: it refuses you with any heat at all (row 295).
 
-| Place        | Heat 0 or 1 | Heat 2+ (chased)                                     | How many                                              |
-| ------------ | ----------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| Banking spot | Yes         | No (row 31)                                          | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
-| Safehouse    | Yes         | Yes (row 31), as often as you like for now (row 117) | 1 per island, 2 on the hub (row 111)                  |
+| Place     | No heat | With heat                                            | How many                                              |
+| --------- | ------- | ---------------------------------------------------- | ----------------------------------------------------- |
+| Bank      | Yes     | No, you are refused at the door (row 295)            | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
+| Safehouse | Yes     | Yes (row 31), as often as you like for now (row 117) | 1 per island, 2 on the hub (row 111)                  |
 
 | Point          | Rule                                                                                                                                                                        |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Two numbers    | **Carried** (mine, at risk) and **banked today / quota** (team), in one HUD element (rows 72, 139).                                                                         |
-| Banking        | Walk or drive in: your whole bag moves to the team wallet, with a cash-count jingle. (proposed)                                                                             |
-| Together       | Everyone below heat 2 banks at once. In a hotter car, get out first (row 135).                                                                                              |
+| Banking        | Walk in and stand at a teller: one button moves your whole bag to the team wallet (row 295).                                                                                |
+| Together       | Everybody brings their own cash to a teller (row 295). Not from a car any more.                                                                                             |
 | One bag        | You hand over or drop the whole bag, or nothing (row 120).                                                                                                                  |
 | Handing over   | Stand close and use Hand over (rows 32, 84). Allowed while chased (row 97). The receiver gets +1 heat only if the giver is at heat 2 or more (row 143).                     |
 | Big bag        | Over $2,000 your cash is visible: police and witnesses notice faster (row 84). The cash bag upgrade raises that line, for example to $5,000, $15,000 and $40,000 (row 131). |
@@ -182,7 +183,7 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 | Route          | Pay                            | How it works                                                                                                   |
 | -------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Damage         | See above                      | Fast, low pay per act, heat builds.                                                                            |
-| Car theft      | $1,500 to $3,000               | Deliver to the chop shop, one per island. Pay = list price x car health %. Under 40% health: refused (row 61). |
+| Car theft      | $1,500 to $3,000               | Deliver to a chop shop, all over the city (row 298). Pay = list price x car health %. Under 40% it is refused. |
 | Hit list       | $500 to $1,000                 | Your own 3 jobs a day (row 50).                                                                                |
 | Crew job       | About 3 normal jobs (proposed) | One a day, needs 2 or more players (row 127). Everyone who helped gets the same share (row 143).               |
 | Store hold-ups | $250 to $750                   | Needs a drawn gun. The till pays by district, then the store closes for the day (row 63).                      |

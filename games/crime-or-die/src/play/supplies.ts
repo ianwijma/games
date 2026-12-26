@@ -168,7 +168,7 @@ export class Supplies {
       if (!who) continue;
       this.remove(d);
       if (d.from !== "") this.taken.set(d.from, town.now + AGAIN);
-      if (d.much > 0) town.earn(who, d.much, d.x, d.y);
+      if (d.much > 0) town.earn(who, d.much, d.x, d.y, d.what === "cash");
     }
   }
   private reaches({ hero, away, shop }: Guest, d: Drop): boolean {

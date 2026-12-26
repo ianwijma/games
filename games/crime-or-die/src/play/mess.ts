@@ -81,6 +81,11 @@ export class Mess {
   private roll(): number {
     return unit(hash(this.thrown++, 7, 3, 71));
   }
+  /** Overnight somebody cleaned it all up. */
+  clean() {
+    for (const list of [this.stains, this.bits, this.poles]) list.length = 0;
+    for (const all of [this.fires, this.wet, this.bled]) all.clear();
+  }
 
   /** How high the ground is where it happens now. */
   floor = 0;

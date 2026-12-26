@@ -64,6 +64,8 @@ export class Inside {
       const goal = k < room.tills.length ? till.serve : this.browse();
       this.add(goal, till.of ?? unit);
     }
+    for (const p of room.halls?.posts ?? []) this.add(p, unit);
+    for (const g of room.halls?.guards ?? []) this.add(g, unit, true);
     for (const c of room.belt?.cooks ?? []) this.add(c, unit);
     for (const d of room.tables?.dealers ?? []) this.add(d, unit);
     for (const p of room.tables?.players ?? []) {
@@ -82,7 +84,7 @@ export class Inside {
     for (let k = count(kind.guests); k > 0; k--) this.add(this.browse(), null);
   }
 
-  private add(goal: Stand, works: Unit | null) {
+  private add(goal: Stand, works: Unit | null, guards = false) {
     const { rng } = this;
     const staff = works !== null;
     const plain = FOLK.filter((k) => k.item === "none" && !k.runs && k.group === 1 && !k.rain);
@@ -94,6 +96,8 @@ export class Inside {
       look.top = [...(board[0] + board[1] + board[2] < 150 ? letters : board)];
       look.legs = [52, 50, 66];
     }
+    // Always the same dark uniform with a cap, whatever the bank looks like.
+    if (guards) Object.assign(look, { top: [44, 48, 72], legs: [30, 32, 48], head: "patrolcap" });
     const wait = staff ? Number.POSITIVE_INFINITY : 1 + rng.next() * 8;
     const well = { down: 0, va: 0, vb: 0, rush: 0, burns: 0, hurt: false };
     const job = { staff, post: staff ? goal : null };

@@ -3,6 +3,7 @@
  * in colours on a shelf, the drum of a washing machine, a table with chairs round it.
  */
 import type { Rgb, ThingName } from "../shops/kinds";
+import { BANK } from "./bankthings";
 import { type Ask, GAMES, GAMES_STILL } from "./gamethings";
 import { HOTEL } from "./hotelthings";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -83,6 +84,7 @@ const steam = (o: Solids, a: number, b: number, z: number, clock: number, seed: 
 const DRAW: Record<ThingName, Drawing> = {
   ...GAMES,
   ...HOTEL,
+  ...BANK,
   smallstage: GAMES.stage,
   shelf(k) {
     const { o, l, d } = k;

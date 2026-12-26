@@ -1,15 +1,27 @@
-/** The mats of who buys stolen things in the harbour, the press, and the cubes it made. */
+/** The mats of who buys stolen things, the doors of the chop shops, the press, and the cubes it made. */
+import { type Front, WALL } from "../play/chops";
 import { CLOSE, type Dealer, MAT, type Pad } from "../play/dealers";
 import type { World } from "../play/world";
 import type { Life } from "./life";
 import { dotsOf } from "./signs";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
-const LOOK: Record<Dealer, { word: string; colour: Colour }> = {
+interface Look {
+  word: string;
+  colour: Colour;
+}
+const LOOK: Record<Exclude<Dealer, "chop">, Look> = {
   export: { word: "EXPORT", colour: [90, 220, 255] },
   press: { word: "CRUSH", colour: [255, 110, 80] },
   loads: { word: "LOADS", colour: [255, 206, 80] },
 };
+const FRONTS: Record<Front, Look> = {
+  parts: { word: "PARTS", colour: [255, 150, 60] },
+  dads: { word: "DAD'S", colour: [130, 230, 120] },
+  valet: { word: "VALET", colour: [214, 160, 255] },
+};
+const lookOf = (p: Pad): Look =>
+  p.what === "chop" ? FRONTS[p.front ?? "parts"] : LOOK[p.what as keyof typeof LOOK];
 const STEEL: Colour = [122, 126, 140];
 const DARK: Colour = [52, 52, 62];
 const YELLOW: Colour = [236, 186, 50];
@@ -23,7 +35,9 @@ export function drawDealers(life: Life, world: World, clock: number) {
     const s = life.solids;
     mat(s, p, clock);
     if (p.what === "press") press(s, p, world);
-    life.glow(p.x, p.y, 13, [...LOOK[p.what].colour, 60 + 70 * life.dark]);
+    else if (p.what === "chop") door(s, p, dealers.on(p)?.t ?? null);
+    else ground(s, p);
+    life.glow(p.x, p.y, 13, [...lookOf(p).colour, 60 + 70 * life.dark]);
   }
   for (const c of dealers.cubes) {
     if (Math.hypot(c.x - hero.x, c.y - hero.y) > SEEN) continue;
@@ -31,11 +45,14 @@ export function drawDealers(life: Life, world: World, clock: number) {
   }
 }
 
-/** A frame of light with an arrow that runs into it, and one word before it. */
+/** Half as long and half as wide as a mat. */
+const [LONG, WIDE] = [MAT + 0.6, 2.2];
+/** A frame of light with an arrow that runs into it. Before a chop shop that is the street, so there it runs on it. */
 function mat(s: Solids, p: Pad, clock: number) {
-  const { word, colour } = LOOK[p.what];
+  const { colour } = lookOf(p);
   const o = s.at(p.x, p.y, p.dx, p.dy);
-  const [a, b] = [MAT + 0.6, 2.2];
+  const [a, b] = [LONG, WIDE];
+  const from = p.what === "chop" ? -2.6 : -a - 4.2;
   o.box([-a, a], [-b, b], [0.02, 0.04], [40, 38, 48]);
   for (const side of [-1, 1]) {
     o.box([-a, a], [side * b - 0.12, side * b + 0.12], [0.04, 0.08], colour, PATTERN.light);
@@ -52,36 +69,62 @@ function mat(s: Solids, p: Pad, clock: number) {
   }
   const run = (clock * 0.7) % 1;
   for (let k = 0; k < 3; k++) {
-    const t = -a - 4.2 + ((k + run) / 3) * 3.6;
+    const t = from + ((k + run) / 3) * 3.6;
     for (const side of [-0.7, 0.7]) {
       o.beam([t - 0.5, side, 0.08], [t + 0.2, 0, 0.08], 0.24, colour, PATTERN.light, 0.06);
     }
   }
-  // The word, the right way up on the screen.
+}
+
+/** Metres of one dot of a word, across and down. */
+const [DOT, TALL] = [0.2, 0.26];
+/** The word of a buyer round a spot, on a board so many metres up. */
+function wordOn(o: Solids, p: Pad, z: number) {
+  const { word, colour } = lookOf(p);
   const rows = dotsOf(word);
   const across = Math.max(...rows.map((r) => r.length));
-  const dot = 0.2;
-  const [x, y] = [p.x - p.dx * (a + 6.4), p.y - p.dy * (a + 6.4)];
-  const flat = s.at(x, y);
-  flat.box(
-    [(-across / 2) * dot - 0.3, (across / 2) * dot + 0.3],
-    [-1.2, 1.2],
-    [0.02, 0.05],
-    [30, 28, 38],
-  );
+  const half = (across / 2) * DOT + 0.3;
+  o.box([-half, half], [-1.2, 1.2], [z, z + 0.03], [30, 28, 38]);
   rows.forEach((row, j) => {
     for (const m of row.matchAll(/#+/g)) {
-      const u = (m.index - across / 2) * dot;
-      const v = (j - rows.length / 2) * dot * 1.3;
-      flat.box([u, u + m[0].length * dot], [v, v + dot * 1.3], [0.05, 0.08], colour, PATTERN.light);
+      const u = (m.index - across / 2) * DOT;
+      const v = (j - rows.length / 2) * TALL;
+      const [from, to] = [z + 0.03, z + 0.06];
+      o.box([u, u + m[0].length * DOT], [v, v + TALL], [from, to], colour, PATTERN.light);
     }
   });
+}
+/** Before a mat in the harbour the word lies on the ground, the right way up on the screen. */
+function ground(s: Solids, p: Pad) {
+  wordOn(s.at(p.x - p.dx * (LONG + 6.4), p.y - p.dy * (LONG + 6.4)), p, 0.02);
+}
+
+/** A garage door in the wall, with a roof over it that has the word on it. While it swallows a car it is open. */
+function door(s: Solids, p: Pad, busy: number | null) {
+  const { colour } = lookOf(p);
+  const o = s.at(p.x, p.y, p.dx, p.dy);
+  const shut = busy === null ? 2.9 : 0.4;
+  o.box([WALL - 0.08, WALL], [-2.3, 2.3], [0, 2.9], [14, 12, 20]);
+  for (let z = 2.9 - shut; z < 2.85; z += 0.36) {
+    o.box([WALL - 0.16, WALL - 0.08], [-2.3, 2.3], [z + 0.03, Math.min(2.9, z + 0.33)], STEEL);
+  }
+  for (const side of [-1, 1]) {
+    const [b0, b1] = [side * 2.45 - 0.15, side * 2.45 + 0.15];
+    o.box([WALL - 0.3, WALL], [b0, b1], [0, 3.1], colour, PATTERN.light);
+  }
+  o.box([WALL - 2.7, WALL], [-3, 3], [3.1, 3.25], DARK);
+  o.box([WALL - 2.8, WALL - 2.65], [-3, 3], [3.05, 3.3], colour, PATTERN.light);
+  // Along the wall, from left to right or downwards, as in `putSign`.
+  const back = Math.abs(p.dy) > 0.3 ? p.dy > 0 : p.dx < 0;
+  const [ux, uy] = back ? [p.dy, -p.dx] : [-p.dy, p.dx];
+  const middle = WALL - 1.4;
+  wordOn(s.at(p.x + p.dx * middle, p.y + p.dy * middle, ux, uy), p, 3.25);
 }
 
 /** Two jaws of steel, before and behind the car. They close on it, and leave a cube. */
 function press(s: Solids, p: Pad, world: World) {
-  const { now } = world.dealers;
-  const deal = now?.pad === p ? now : null;
+  ground(s, p);
+  const deal = world.dealers.on(p);
   const gap = deal?.gap ?? 7;
   const o = s.at(p.x, p.y, p.dx, p.dy);
   // The jaw at the back only comes up when it works, so you can drive in.
@@ -126,7 +169,5 @@ function cube(o: Solids, c: Colour, z: number) {
 }
 
 /** While the press closes, the car in it is not drawn any more. */
-export const isCube = (world: World, car: unknown): boolean => {
-  const { now } = world.dealers;
-  return now?.car === car && now?.pad.what === "press" && now.t > CLOSE * 0.75;
-};
+export const isCube = (world: World, car: unknown): boolean =>
+  world.dealers.deals.some((d) => d.car === car && d.pad.what === "press" && d.t > CLOSE * 0.75);

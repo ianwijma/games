@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
 import { defaults, fromQuery, GENERATOR_VERSION, makeCity, toQuery } from "../map/index";
 import { LiveCity } from "./city";
-import type { Config } from "./config";
+import { type Config, tidyConfig } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
 import {
   fromText,
@@ -145,7 +145,7 @@ describe("a save of an older map maker", () => {
   const world = must(game.world);
   /** As a save of that version has it. */
   const saveOf = (live: LiveCity, code = live.city.code) => {
-    const rules = { friendly: true, later: 0, sky: null };
+    const rules = { friendly: true, later: 0, sky: null, home: null, run: null };
     const data = written({ map: "", code: "", start: 0, ...rules, players: {} }, live);
     const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
     return { head: { ...data.head, map, code }, world: data.world };
@@ -161,7 +161,7 @@ describe("a save of an older map maker", () => {
     const save = saveOf(live);
     await keepLevel(city.code, file);
     await oldCityOf(load(save));
-    const config = { map: "One island", seed: "", friendly: true };
+    const config = tidyConfig({ map: "One island" });
     const again = world.create({ config, seed: 1, save: save as never });
     expect(again.city.code).toBe(city.code);
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
@@ -174,7 +174,7 @@ describe("a save of an older map maker", () => {
   test("without its file it says why it does not open", async () => {
     const other = saveOf(new LiveCity(city, settings, 100), "QQQQQQ");
     await oldCityOf(load(other));
-    const config = { map: "One island", seed: "", friendly: true };
+    const config = tidyConfig({ map: "One island" });
     const make = () => world.create({ config, seed: 1, save: other as never });
     // Only the text of a GameError reaches the owner's screen.
     expect(make).toThrow(GameError);

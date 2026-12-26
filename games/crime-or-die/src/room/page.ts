@@ -11,7 +11,7 @@ import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { armOf, isThrown } from "../play/arms";
 import { World } from "../play/world";
-import { hourAt, TICK } from "./city";
+import { besideHome, hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
 import { Mirror, MirrorFlow } from "./mirror";
 import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
@@ -61,8 +61,12 @@ export class RoomPage {
   private later = 0;
   private lastTick = -1;
   private drawn = Number.NaN;
+  /** Which day it was when this page last looked. Null: it is new here, or there are no days. */
+  private day: number | null = null;
   /** Which player this is. */
   me: string | null = null;
+  /** Hears who brought how much to the bank. */
+  onBanked: ((by: string, much: number) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new CityView(canvas);
@@ -114,6 +118,7 @@ export class RoomPage {
     if (f.restored) this.forget();
     mirror.epoch = f.game?.worldEpoch ?? 0;
     mirror.friendlyFire = head.friendly;
+    mirror.tellers = head.run?.phase === "day";
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
@@ -123,7 +128,11 @@ export class RoomPage {
       tempo.heard(at(latest.tick), latest.at / 1000);
       this.follow(at(latest.tick), readSeats(latest.snapshot.p), f.game?.seats ?? [], head);
     }
-    for (const { event } of f.events) mirror.happened(event, this.me);
+    for (const { event } of f.events) {
+      if (event.k === "banked") this.onBanked?.(event.by, event.much);
+      else mirror.happened(event, this.me);
+    }
+    this.wakes(head, f.game?.seats ?? []);
     for (const n of f.near) {
       if (typeof n.d !== "string") continue;
       try {
@@ -135,6 +144,23 @@ export class RoomPage {
         // A message that is cut off. The next one is there in a moment.
       }
     }
+  }
+  /**
+   * When it is another day than before, they wake up where everybody begins, in a city that is whole again. It goes by
+   * the number of the day and not by news about it, so whoever was away at that moment does it too.
+   */
+  private wakes({ run, home }: Head, seats: readonly string[]) {
+    const { mirror, world, day } = this;
+    if (!run) return;
+    this.day = run.day;
+    if (!mirror || !world || !home || day === null || run.day <= day) return;
+    world.dawn(...besideHome(home, Math.max(0, seats.indexOf(this.me ?? ""))));
+    mirror.dawn();
+    this.mates.clear();
+  }
+  /** Seconds on the clock of the city, as this screen shows it now. */
+  get now(): number {
+    return this.drawn;
   }
   /** Small things that went while this player was not here. */
   missed(gone: Gone) {

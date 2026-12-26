@@ -62,9 +62,12 @@ export interface SavePlayer {
 
 /** The list columns of a save: what the Continue list shows without unpacking `data`. */
 export interface SaveMeta {
+  /** 0 for a game without days: the list then leaves it out. */
   day: number;
   money: number;
   players: SavePlayer[];
+  /** Which mode it is in, for a game with more than one: a few words, as the list shows them. */
+  mode?: string;
 }
 
 export interface SaveEnvelope {
@@ -255,8 +258,9 @@ function readRun(raw: unknown): SaveRun | null {
 /** Checks the list columns; returns a copy with only the known fields, or null. */
 export function readMeta(raw: unknown): SaveMeta | null {
   if (!isPlain(raw)) return null;
-  const { day, money, players } = raw;
+  const { day, money, players, mode } = raw;
   if (!isInt(day, 0) || typeof money !== "number" || !Number.isFinite(money)) return null;
+  if (mode !== undefined && !isStr(mode, 1, 24)) return null;
   if (!Array.isArray(players) || players.length > SAVE_LIMITS.players) return null;
   const list: SavePlayer[] = [];
   for (const p of players) {
@@ -264,7 +268,7 @@ export function readMeta(raw: unknown): SaveMeta | null {
     if (p.device !== undefined && !isStr(p.device, 1, 64)) return null;
     list.push({ id: p.id, name: p.name, ...(p.device !== undefined && { device: p.device }) });
   }
-  return { day, money, players: list };
+  return { day, money, players: list, ...(mode !== undefined && { mode }) };
 }
 
 /**

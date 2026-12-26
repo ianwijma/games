@@ -4,6 +4,7 @@
  * it also says which tram to take. No screen.
  */
 import type { System } from "../map/index";
+import { bankDoor } from "../shops/bank";
 import { VENDORS } from "../shops/carts";
 import { SHOP_KINDS } from "../shops/kinds";
 import { GROUPS, sortOf } from "../shops/sorts";
@@ -28,8 +29,9 @@ export interface Spot {
   friend?: string;
 }
 
-/** Who buys stolen things in the harbour. */
+/** Who buys stolen things: around the corner, and in the harbour for more. */
 const BUYERS: readonly (readonly [Dealer, string])[] = [
+  ["chop", "Closest chop shop, for cars and vans"],
   ["export", "Export crane, for cars"],
   ["press", "Car press, for wrecks"],
   ["loads", "Shed for lorries and machines"],
@@ -40,6 +42,8 @@ const STOPS: readonly (readonly [System, string])[] = [
   ["metro", "Metro"],
   ["express", "Elevated train"],
 ];
+/** How many banks are in the list. Further away nobody brings their cash. */
+const MOST_BANKS = 4;
 const floors = (n: number | undefined) => `${n ?? 1} floor${n === 1 ? "" : "s"}`;
 
 /** The shops by kind, the same in every city. */
@@ -69,11 +73,18 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
 /**
  * All places but the friends, what you visit most at the top. Which hotels are the closest changes while they walk.
  */
-export function placesOf(world: Pick<World, "malls" | "hotels">): PlaceGroup[] {
+export function placesOf(
+  world: Pick<World, "malls" | "hotels" | "banks"> & { hero: { x: number; y: number } },
+): PlaceGroup[] {
   const [guns, ...shops] = SHOPS as [PlaceGroup, ...PlaceGroup[]];
   const list = (name: string, places: Place[]): PlaceGroup => ({ name, places });
-  const { malls, hotels } = world;
+  const { malls, hotels, hero } = world;
+  const banks = world.banks.slice(0, MOST_BANKS).map((u) => {
+    const [x, y] = bankDoor(u);
+    return { id: u.key, name: u.title.name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
+  });
   return [
+    list("Closest banks", banks),
     list(
       "Malls",
       malls.map((u) => ({ id: u.key, name: u.title.name, sort: floors(u.mall?.levels) })),

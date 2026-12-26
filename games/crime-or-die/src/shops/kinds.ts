@@ -112,6 +112,12 @@ export const THING_SIZE = {
   barbecue: [1.5, 1, 1.2],
   stall: [1.5, 1.5, 1.9],
   basins: [2, 0.5, 1.7],
+  // Banks.
+  boxwall: [2, 0.5, 2],
+  cashshelf: [1, 1, 1.4],
+  counting: [2, 1, 1],
+  writingtable: [1.5, 0.5, 1.1],
+  pillar: [1, 1, 3],
   // Post, butchers, florists and restaurants.
   parcels: [2, 1, 1.7],
   lockers: [2, 0.5, 1.9],

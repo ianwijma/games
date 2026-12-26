@@ -34,6 +34,7 @@ import { BOOM, carOf, type Guest, type Hero, type Loose, type Sight, Town } from
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import { noTally, type Tally } from "./run";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import {
   type Controls,
@@ -67,8 +68,12 @@ const [TELL, AGAIN] = [3, 3];
 const LOOKS = { cars: 10, bodies: 14, walkers: 20 };
 /** Metres from a player to what they can say they did something to. */
 const REACH = 110;
-/** What everybody has in their pocket when they begin. */
+/** What everybody has in their pocket when they begin to roam free. With a quota that is nothing (row 54). */
 export const POCKET = 250;
+/** Metres from the middle of a bank to somebody at one of its tellers. */
+const BANKS = 60;
+/** How much damage at once is a crash, of 100, and in how many seconds the next one cannot come. */
+const [CRASH, AGAIN_CRASH] = [3, 1];
 
 /** Metres from a player to the car they sat in, when they come back to it. */
 const SEAT = 6;
@@ -147,6 +152,9 @@ class Visitor implements Guest {
   gear: Gear;
   /** When a friend hit them last, on the clock of the town. */
   beaten = Number.NEGATIVE_INFINITY;
+  /** What they did today, and when they had their last crash. */
+  tally: Tally;
+  crashed = Number.NEGATIVE_INFINITY;
 
   constructor(
     readonly id: string,
@@ -156,6 +164,7 @@ class Visitor implements Guest {
     this.near = town.stands.watch();
     [this.money, this.health, this.armour] = [at.money, at.health, at.armour];
     this.gear = at.gear;
+    this.tally = { ...at.tally };
     const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
     const free = { car: null, rides: null, flails: false };
     this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
@@ -196,8 +205,10 @@ class Visitor implements Guest {
   glimpse(_from: Muzzle, _arm: number) {}
   // Who stands in a shop only the pages know.
   quake(_x: number, _y: number, _reach: number) {}
-  earned(much: number) {
+  earned(much: number, found = false) {
     this.money += much;
+    // Whoever earned it first has the honour (row 135).
+    if (!found) this.tally.earned += Math.round(much);
   }
   /** Two can walk over it at once, so the town says who has it. What it does is for their own device. */
   takes({ what }: Drop): boolean {
@@ -269,9 +280,14 @@ const rounded = (s: Sight): Sight =>
   ) as Sight;
 
 export class LiveCity {
-  readonly flow: Flow;
-  readonly town: OpenTown;
+  /** The traffic and the town. Another one after every night: see `dawn`. */
+  flow: Flow;
+  town: OpenTown;
   readonly guests = new Map<string, Visitor>();
+  /** Who handed their cash to a teller, since the run last looked. */
+  readonly tellers: string[] = [];
+  /** What somebody who is new has on them. */
+  pocket = POCKET;
   /** Every small thing that is gone, in the order they went. */
   readonly log: Took[] = [];
   /** Who was here before, by their name on the list of players. */
@@ -293,13 +309,47 @@ export class LiveCity {
     /** For a city of an older map maker: its file, and which version that was. */
     readonly old: { bytes: Uint8Array<ArrayBuffer>; generator: number } | null = null,
   ) {
-    const rides = Rides.of(city);
-    this.flow = new Flow(city, rides.street());
-    rides.live = this.flow;
-    this.town = new OpenTown(this.flow, (o) => this.handleOf(o));
-    this.town.stands.took = (name, x, y) => this.log.push([name, x, y]);
+    [this.flow, this.town] = this.build();
     this.home = this.start();
     this.town.supplies.home = this.home;
+  }
+  /** A town in which nothing happened yet. */
+  private build(): [Flow, OpenTown] {
+    const rides = Rides.of(this.city);
+    const flow = new Flow(this.city, rides.street());
+    rides.live = flow;
+    const town = new OpenTown(flow, (o) => this.handleOf(o));
+    town.stands.took = (name, x, y) => this.log.push([name, x, y]);
+    return [flow, town];
+  }
+  /**
+   * Overnight the city was repaired (row 19), and everybody begins at the same spot again, as good as new. The
+   * numbers of their reports go on, so nothing they say from now on is taken for old news.
+   */
+  dawn() {
+    const { sold } = this.town.dealers;
+    [this.flow, this.town] = this.build();
+    this.town.supplies.home = this.home;
+    for (const [name, times] of sold) this.town.dealers.sold.set(name, times);
+    this.town.dealers.overnight();
+    this.log.length = 0;
+    this.jets = [];
+    const all = [...this.guests].map(([id, v]) => ({ id, v, kept: this.keep(v) }));
+    this.guests.clear();
+    for (const { id, v, kept } of all) {
+      const { money, health, car, along } = { money: 0, health: FULL, car: 0, along: 0 };
+      const fresh = this.join(id, { ...kept, ...this.beside(), money, health, car, along });
+      Object.assign(fresh, { done: v.done, helped: v.helped, see: v.see });
+    }
+    // Who left comes back where all the others began.
+    for (const [id, kept] of this.gone) {
+      this.gone.set(id, { ...kept, ...this.home, money: 0, health: FULL, car: 0, along: 0 });
+    }
+  }
+  /** Where the next one who comes in stands: side by side along the pavement, not on top of each other. */
+  private beside(): { x: number; y: number } {
+    const [x, y] = besideHome(this.home, this.guests.size);
+    return this.town.ground.pavement(x, y);
   }
 
   /** A number for something that moves, the same for as long as it is there. */
@@ -329,13 +379,9 @@ export class LiveCity {
   join(id: string, kept: Kept | null = this.gone.get(id) ?? null): Visitor {
     const old = this.guests.get(id);
     if (old) return old;
-    // Side by side along the pavement, not on top of each other.
-    const n = this.guests.size;
-    const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
-    const spot = this.town.ground.pavement(this.home.x + beside, this.home.y + beside);
-    const whole = { health: FULL, armour: 0, gear: START };
-    const fresh = { ...spot, money: POCKET, car: 0, along: 0, ...whole };
-    const visitor = new Visitor(id, this.town, kept ?? fresh);
+    const whole = { health: FULL, armour: 0, gear: START, tally: noTally() };
+    const fresh = () => ({ ...this.beside(), money: this.pocket, car: 0, along: 0, ...whole });
+    const visitor = new Visitor(id, this.town, kept ?? fresh());
     this.guests.set(id, visitor);
     this.town.guests.push(visitor);
     this.gone.delete(id);
@@ -366,8 +412,8 @@ export class LiveCity {
   keep(v: Visitor): Kept {
     const { car, rides } = v.hero;
     const { x, y } = rides ?? v.hero;
-    const { money, health, armour, gear } = v;
-    const own = { money, health: cm(health), armour: cm(armour), gear };
+    const { money, health, armour, gear, tally } = v;
+    const own = { money, health: cm(health), armour: cm(armour), gear, tally: { ...tally } };
     return { x: cm(x), y: cm(y), ...own, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
@@ -492,9 +538,11 @@ export class LiveCity {
     // A friend did it, so what they had on them lies there, for anybody (rows 93 and 108).
     if (fell && v.money > 0 && this.town.now - v.beaten < BLAMED) {
       this.town.supplies.drop("cash", p.x, p.y, p.h, v.money, p.shop);
+      v.tally.lost += Math.round(v.money);
       v.money = 0;
     }
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
+    if (p.health <= 0 && v.health > 0) v.tally.downs++;
     [v.health, v.armour] = [p.health, p.armour];
     const { hero } = v;
     const [dx, dy] = [Math.cos(p.dir), Math.sin(p.dir)];
@@ -507,7 +555,16 @@ export class LiveCity {
       Object.assign(hero, { x, y, h });
     }
     if (p.burns) this.town.mess.ignite(hero, 0.3);
-    if (w && hero.car && this.find(v, w.ref) === hero.car) wheels(hero.car, w);
+    if (w && hero.car && this.find(v, w.ref) === hero.car) {
+      const { damage } = hero.car;
+      wheels(hero.car, w);
+      // What others did to it is known here before their own page says so.
+      const { now } = this.town;
+      if (hero.car.damage - damage > CRASH && now - v.crashed > AGAIN_CRASH) {
+        v.crashed = now;
+        v.tally.crashes++;
+      }
+    }
     this.lifts(v, c.k);
   }
 
@@ -725,8 +782,20 @@ export class LiveCity {
         return;
       }
       case "pay":
-        v.money = Math.max(0, v.money - r[1]);
+      case "lose": {
+        const much = Math.min(v.money, r[1]);
+        v.money -= much;
+        if (r[0] === "lose") v.tally.lost += Math.round(much);
         return;
+      }
+      case "bank": {
+        // Where its tellers are only the pages know. Inside of something, and close to a bank, it has to be.
+        const near = this.city.islands.some(({ places }) =>
+          places.some((p) => p.kind === "bank" && Math.hypot(p.x - hero.x, p.y - hero.y) < BANKS),
+        );
+        if (v.shop !== 0 && near) this.tellers.push(v.id);
+        return;
+      }
       case "mend": {
         const car = this.find(v, r[1]);
         if (car) town.mend(car);
@@ -997,6 +1066,12 @@ export class LiveCity {
     return Math.atan2(this.spot.y - py, this.spot.x - px);
   }
 }
+
+/** Where number so much stands when everybody begins: left and right of the first one. */
+export const besideHome = ({ x, y }: { x: number; y: number }, n: number): [number, number] => {
+  const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
+  return [x + beside, y + beside];
+};
 
 const cm = (v: number) => Math.round(v * 100) / 100;
 /** After a long drive the turns add up. */

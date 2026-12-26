@@ -165,6 +165,18 @@ describe("Continue list", () => {
     expect(rows[0]?.textContent).toContain("2.9 KB");
   });
 
+  test("a row says which mode it is in, and leaves out the day of a mode without days", async () => {
+    const [quota, roam] = [
+      row({ meta: { day: 4, money: 120, players: [], mode: "Quota" } }),
+      row({ worldId: "w2", meta: { day: 0, money: 9, players: [], mode: "Free roam" } }),
+    ];
+    await openList(worlds({ list: vi.fn(async () => [quota, roam]) }));
+    const rows = [...host.querySelectorAll(".world-row")].map((r) => r.textContent);
+    expect(rows[0]).toContain("Quota · Day 4 · $120");
+    expect(rows[1]).toContain("Free roam · $9");
+    expect(rows[1]).not.toContain("Day");
+  });
+
   test("picking a world opens it with your name", async () => {
     const api = worlds();
     await openList(api);

@@ -614,6 +614,8 @@ export function reachOf(world: World): number {
   if (world.inside) {
     // Close, but a big shop still shows a few of its aisles.
     const { wide, deep, mall } = world.inside.unit;
+    // In a big bank the tellers are eleven metres from the door. You see them as soon as you come in.
+    if (mall?.bank) return 26;
     if (mall) return 24;
     return Math.min(26, Math.max(18, Math.max(wide, deep) * 1.2));
   }

@@ -7,9 +7,15 @@ export interface Mark {
   x: number;
   y: number;
   colour: Colour;
-  /** A dot for a player, a cross for who needs help, a ring for a place, and a pin for where you want to be. */
-  kind: "dot" | "cross" | "ring" | "goal";
+  /**
+   * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, and
+   * a pin for where you want to be.
+   */
+  kind: "dot" | "cross" | "ring" | "bank" | "chop" | "goal";
 }
+/** The green of the roof of a bank, and the orange of the door of a chop shop. */
+export const VAULT: Colour = [92, 196, 118];
+export const CHOP: Colour = [255, 150, 60];
 /** The way there and the pin at its end. No street, water or line of a tram has this colour. */
 export const WAY: Colour = [255, 92, 200];
 
@@ -101,6 +107,26 @@ export function markOn(
       round(r, paint, up);
     }
     round(2, "#17101f", up);
+    return;
+  }
+  if (kind === "bank") {
+    round(7, "#17101f");
+    round(5.6, own);
+    c.fillStyle = "#17101f";
+    c.font = "bold 10px system-ui, sans-serif";
+    [c.textAlign, c.textBaseline] = ["center", "middle"];
+    c.fillText("$", x, y + 0.5);
+    return;
+  }
+  if (kind === "chop") {
+    round(7, "#17101f");
+    round(5.6, own);
+    // A car from the side.
+    c.fillStyle = "#17101f";
+    c.fillRect(x - 4, y - 0.5, 8, 2.5);
+    c.fillRect(x - 2, y - 2.5, 4, 2);
+    c.fillRect(x - 3, y + 2, 2, 1);
+    c.fillRect(x + 1, y + 2, 2, 1);
     return;
   }
   round(5, "#17101f");

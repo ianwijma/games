@@ -1,0 +1,327 @@
+/* The end of a day, and of a run. The panels are those of the drawings: a hard edge, dark inside, the city behind it. */
+.cod-night {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(10 7 16 / 0.82);
+  animation: cod-night 0.5s ease-out both;
+}
+@keyframes cod-night {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-night {
+    animation: none;
+  }
+}
+.cod-night :is(h2, h3, p, ul, figure) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-night > header {
+  grid-area: head;
+  padding: 10px 12px;
+  border: 3px solid #5d5a78;
+  background: #3a2a14;
+  text-align: center;
+}
+.cod-night :is(h2, h3) {
+  font-family: inherit;
+}
+.cod-night h2 {
+  color: #ffc76a;
+  font-size: clamp(26px, 7vw, 42px);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.cod-night[data-over] > header {
+  margin: 0 calc(-1 * max(12px, env(safe-area-inset-right))) 0
+    calc(-1 * max(12px, env(safe-area-inset-left)));
+  border-width: 5px 0;
+  border-color: #e8553c;
+  background: #3a0c14;
+}
+.cod-night[data-over] h2 {
+  color: #ffe6a0;
+  font-size: clamp(38px, 11vw, 68px);
+}
+.cod-night > section {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 3px solid #5d5a78;
+  background: #2a2338;
+}
+.cod-night h3 {
+  color: #c4b8d4;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cod-night p {
+  color: #c4b8d4;
+  font-size: 15px;
+}
+.cod-night-sum,
+.cod-night-big {
+  color: #fff2a8;
+  font-size: clamp(27px, 7.4vw, 34px);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.cod-night-big {
+  font-size: 56px;
+}
+.cod-night[data-over] .cod-night-sum {
+  color: #7fce62;
+}
+.cod-night-made {
+  color: #7fce62;
+  font-size: 22px;
+  text-transform: uppercase;
+}
+.cod-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #0b0710;
+  border-radius: 50%;
+}
+.cod-night-rows {
+  display: grid;
+  gap: 8px;
+}
+.cod-night-rows li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  font-size: 17px;
+}
+.cod-night-rows b {
+  overflow: hidden;
+  color: #fff2a8;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-night-rows span {
+  font-variant-numeric: tabular-nums;
+}
+.cod-night-rows li > i:last-child:not(.cod-dot) {
+  grid-column: 2 / -1;
+  width: calc(var(--part) * 100%);
+  min-width: 3px;
+  height: 7px;
+}
+.cod-night em {
+  color: #fff2a8;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cod-night-line {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 90px;
+}
+.cod-night-line svg {
+  flex: 1;
+  width: 100%;
+  height: 0;
+  min-height: 70px;
+  background: #161020;
+}
+.cod-night-line path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.cod-night-line .fill {
+  fill: rgb(111 191 82 / 0.28);
+}
+.cod-night-line .line {
+  stroke: #7fce62;
+  stroke-width: 3;
+}
+.cod-night-line .quota {
+  stroke: #ffc76a;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.cod-night-line figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: #c4b8d4;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.cod-night-line figcaption span:nth-child(2) {
+  color: #ffc76a;
+}
+.cod-night-awards {
+  display: grid;
+  gap: 6px;
+}
+.cod-night-awards li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+  font-size: 15px;
+}
+.cod-night > section[style*="worst"] {
+  background: #34161d;
+}
+.cod-night-chat {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: 200px;
+  overflow: hidden;
+}
+/* The panel says already what this is. */
+.cod-night-chat h2 {
+  display: none;
+}
+.cod-night > footer {
+  position: sticky;
+  bottom: 0;
+  grid-area: foot;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 0;
+}
+.cod-night footer p {
+  flex: 1 1 220px;
+  padding: 4px 8px;
+  background: rgb(10 7 16 / 0.8);
+  text-align: center;
+}
+.cod-designer .cod-night footer button {
+  flex: 1 1 200px;
+  min-height: 52px;
+  border: 3px solid #5d5a78;
+  border-radius: 0;
+  background: #5a4a20;
+  color: #ffd98a;
+  font-size: 19px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.cod-designer .cod-night footer button[aria-pressed="true"],
+.cod-designer .cod-night footer .cod-night-go {
+  background: #2a2338;
+  color: #f3ecf7;
+  font-size: 16px;
+}
+.cod-night footer button[hidden] {
+  display: none;
+}
+
+/* A phone that is held upright: everything below each other, what matters most at the top. */
+.cod-night {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "head head" "bank line" "who who" "best best" "worst worst" "chat chat" "foot foot";
+}
+.cod-night[data-over] {
+  grid-template-areas: "head head" "days days" "highs highs" "chat chat" "foot foot";
+}
+/* On its side, or on a desktop: beside each other. */
+@media (min-width: 700px) {
+  .cod-night {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-areas:
+      "head head head head head head" "bank bank who who line line"
+      "best best worst worst chat chat" "foot foot foot foot foot foot";
+    align-content: safe center;
+    padding-inline: max(24px, calc(50% - 560px));
+  }
+  .cod-night[data-over] {
+    grid-template-areas:
+      "head head head head head head" "days days highs highs highs highs"
+      "chat chat chat chat chat chat" "foot foot foot foot foot foot";
+  }
+  .cod-night > footer {
+    max-width: 640px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+@media (min-width: 700px) and (max-height: 500px) {
+  .cod-night {
+    align-content: start;
+    gap: 7px;
+  }
+  .cod-night > header {
+    padding: 3px 12px;
+  }
+  .cod-night[data-over] h2 {
+    font-size: 40px;
+  }
+  .cod-night-sum {
+    font-size: 28px;
+  }
+}
+
+/* The app on the phone about the day. */
+.cod-today {
+  display: grid;
+  gap: 14px;
+}
+.cod-today :is(h3, p, dl, dd) {
+  margin: 0;
+}
+.cod-today h3 {
+  font-size: 26px;
+}
+.cod-today-clock {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.cod-today-clock strong {
+  color: #fff2a8;
+  font-size: 34px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cod-today dl {
+  display: grid;
+  gap: 8px;
+}
+.cod-today dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+}
+.cod-today dd {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cod-today dl[data-made] div:first-child dd {
+  color: #7fce62;
+}
+.cod-designer .cod-today button {
+  min-height: 48px;
+}

@@ -8,7 +8,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import type { City, Settings } from "../map/index";
 import { type Wish, World } from "../play/world";
-import { LiveCity, TICK } from "./city";
+import { besideHome, LiveCity, TICK } from "./city";
 import { Mirror, MirrorFlow } from "./mirror";
 import { readWorld, type SavedWorld } from "./saved";
 import { Tempo } from "./tempo";
@@ -146,6 +146,21 @@ export class TestRoom {
       page.mirror.epoch++;
       page.mirror.missed({ list: [...this.live.log], whole: true });
     }
+  }
+  /** Another day begins, as in `game.ts` and `page.ts`: the pages hear of it a moment after the town. */
+  dawn() {
+    const { live, pages, late } = this;
+    live.dawn();
+    this.told = 0;
+    this.pending.clear();
+    pages.forEach((p, i) => {
+      const give = () => {
+        p.me.dawn(...besideHome(live.home, i));
+        p.mirror.dawn();
+        p.mirror.missed({ list: [], whole: true });
+      };
+      this.down.push({ at: this.local + (i === 0 ? 0 : late), to: p, give });
+    });
   }
   /** Somebody's connection breaks for so many seconds. */
   lose(page: Page, seconds: number, meanwhile?: () => void) {

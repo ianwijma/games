@@ -5,6 +5,7 @@
 import { STEP } from "../drive/car";
 import type { Rgb } from "../drive/vehicles";
 import { type House, ZONE_LABELS } from "../map/index";
+import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
@@ -29,6 +30,8 @@ const KICK = 0.8;
 const POCKET = 250;
 /** Seconds a coffee works. */
 const AWAKE = 60;
+/** Seconds they are told that a door stays shut for them. */
+const REFUSED = 2.5;
 /** The building of a floor, without the number of the floor. */
 const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 /** What a gun shop sells that also lies on the street. */
@@ -347,6 +350,49 @@ export abstract class Indoors {
     this.town.flash("money", hero.x, hero.y);
     return true;
   }
+  // --- Banks ---
+
+  /**
+   * How much the police want them, from 0 to 5. There are no police yet, so it is always 0, but for a cheat. A bank
+   * does not let anybody in who has any of it (row 295).
+   */
+  heat = 0;
+  /** When a door refused them last. */
+  private refused = Number.NEGATIVE_INFINITY;
+  /** This door stays shut for them. Whoever is in there already can always get out. */
+  protected refuses(shop: Inside): boolean {
+    if (this.heat <= 0 || shop === this.inside || !shop.unit.mall?.bank) return false;
+    this.refused = this.town.now;
+    return true;
+  }
+  /** They were just told that they are not coming in. */
+  get unwanted(): boolean {
+    return this.town.now - this.refused < REFUSED;
+  }
+
+  /** What they can hand to the teller they stand at. Null: there is none here, or not now. */
+  teller(): number | null {
+    const { inside, hero } = this;
+    if (!this.town.tellers || hero.down > 0 || this.heat > 0) return null;
+    if (!inside?.unit.mall?.bank || !inside.tillAt(inside.toRoom(hero.x, hero.y))) return null;
+    return Math.floor(this.score);
+  }
+  /** Hands over all they have on them. */
+  deposit(): boolean {
+    const much = this.teller();
+    if (!much) return false;
+    this.score -= much;
+    this.town.deposit();
+    this.town.flash("money", this.hero.x, this.hero.y, much);
+    return true;
+  }
+  /** The banks that are open, the closest first. */
+  get banks(): Unit[] {
+    const { x, y } = this.hero;
+    const far = (u: Unit) => doorTo(u, x, y);
+    return [...banksOf(this.flow.city)].sort((a, b) => far(a) - far(b));
+  }
+
   // --- To try things: straight to a door ---
 
   private everyMall: Unit[] | null = null;
@@ -360,7 +406,7 @@ export abstract class Indoors {
     return this.everyMall;
   }
   get malls(): Unit[] {
-    return this.towers.filter((u) => !u.mall?.hotel);
+    return this.towers.filter((u) => !u.mall?.hotel && !u.mall?.bank);
   }
   /** One of every kind of hotel: the closest. */
   get hotels(): Unit[] {

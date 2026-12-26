@@ -83,9 +83,20 @@
   translate: -50% 0;
   animation: cod-enter 3.4s ease-out both;
 }
+.cod-room-rule[data-stays] {
+  animation: none;
+}
+/* The phone is out. Then it comes up below it, not over what they read. */
+.cod-map:has(.cod-phone-back) .cod-room-rule {
+  top: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
 .cod-room-rule strong {
   color: #ffd76a;
   font-size: 18px;
+}
+.cod-room-rule :is(strong, span) {
+  text-align: center;
 }
 .cod-designer.cod-room .cod-room-wait button {
   min-height: 46px;
