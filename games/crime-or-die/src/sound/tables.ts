@@ -46,6 +46,10 @@ export function heardOf(t: TableView): Heard {
     const won = t.got === null ? 0 : prizeOf(t.got).pays;
     return { ...none, chips: t.price, rolls: t.phase === "lift", won, bet: t.price };
   }
+  if (t.game === "cabinet") {
+    const thing = t.got === null ? 0 : prizeOf(t.got).pays;
+    return { ...none, chips: t.price, won: t.paid + thing, bet: t.price };
+  }
   if (t.game === "pusher") {
     const thing = t.got === null ? 0 : prizeOf(t.got).pays;
     return { ...none, chips: t.price, won: t.won + thing, bet: t.price };

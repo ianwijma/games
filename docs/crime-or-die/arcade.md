@@ -8,7 +8,7 @@ the ideas for their games come from [research 39](research/39-arcades-casinos-cl
 | #   | Part                                                                   | State |
 | --- | ---------------------------------------------------------------------- | ----- |
 | 1   | Claw machines, coin pushers, and the slot machines and the race there  | Built |
-| 2   | Cabinets with a game of our own, the hammer game, the light gun        | Next  |
+| 2   | Cabinets with a game of our own, the hammer game, the light gun        | Built |
 | 3   | Air hockey against a friend, and something that you only find in there | Next  |
 
 ## How it works
@@ -47,10 +47,28 @@ A plate slides out and back over a floor full of coins, and everything pushes ev
 - **It gives back 88 of every 100 dollars** in the long run. That is not drawn from a hat: it is what the coins do.
 - **Round ones** have six or twelve windows, each with a floor of its own.
 
+## Quick hands
+
+A play is $2. Every machine has a record on it, set by somebody nobody believes.
+
+| Game       | On                                  | What you do                                               | What it pays                        |
+| ---------- | ----------------------------------- | --------------------------------------------------------- | ----------------------------------- |
+| No Brakes  | Cabinets, racing seats and the bike | Four lanes, slow traffic, and a car that only goes faster | $75 for the record, once a machine  |
+| Bonk a Cop | The hammer game                     | Police heads pop up out of nine holes, for half a minute  | From 250 points something falls out |
+| Uncanny    | The light gun and the black booth   | The same with tin cans                                    | The same                            |
+
+- **Leave some alone:** a nurse or a cat costs 25 points. What is worth 30 is gone sooner.
+- **There is a way through every row** of traffic, never more than two lanes away.
+- **A record** counts for everybody until the next morning, but it pays only once.
+- **Keys:** A and D, or 1 to 9. On a block of numbers the 7 is the hole at the top left. With a controller a slider steers the car.
+
 ## Who decides
 
 - **The owner's device** knows what is in every machine, and moves the coins. A page only says "here it stops" and "a coin above
   place 3". What is in the paper bags goes to nobody's page.
-- **In the code:** the rules are in `casino/claw.ts` and `casino/pusher.ts`, what can fall out in `casino/prizes.ts`, and the
-  screens in `designer/claw.tsx` and `designer/pusher.tsx`. The rest goes as in a casino: see `play/casinos.ts`.
+- **What asks for quick hands runs on your own page,** because nobody can steer a car over the wire. The owner's device throws the
+  dice for it, and does not believe a score that cannot be true.
+- **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/lanes.ts` and `casino/popups.ts`, what the last two
+  pay in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The
+  rest goes as in a casino: see `play/casinos.ts`.
 - **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel.

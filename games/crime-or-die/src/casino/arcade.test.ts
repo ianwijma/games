@@ -269,8 +269,9 @@ describe("the arcades of a city", () => {
       }
     }
     // The race of tin crooks stands at the seaside too.
-    for (const game of games) expect(["claw", "pusher", "slots", "race"]).toContain(game);
-    for (const game of ["claw", "pusher", "slots"]) expect(games.has(game), game).toBe(true);
+    const own = ["claw", "pusher", "slots", "cabinet"];
+    for (const game of games) expect([...own, "race"]).toContain(game);
+    for (const game of own) expect(games.has(game), game).toBe(true);
     expect(far / all, `${far} of ${all}`).toBeLessThan(0.06);
   });
 });

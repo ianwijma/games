@@ -5,6 +5,7 @@
  */
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
+import { Cabinet } from "../casino/cabinet";
 import { CLAWS, Claw } from "../casino/claw";
 import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
@@ -34,6 +35,11 @@ function clawOf({ kind }: Unit, { thing }: Placed) {
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
   pusher: (_, rng) => new Pusher(rng),
+  cabinet: (_, rng, { kind }, { thing }) => {
+    const what =
+      thing === "hammer" ? "hammer" : /^(?:lightgun|gunbooth)$/.test(thing) ? "cans" : "lanes";
+    return new Cabinet(what, DARK.includes(kind.id) ? "shady" : "bright", rng);
+  },
   slots: (house, rng) => new Slots(house, rng),
   blackjack: (house, rng) => new Blackjack(house, rng),
   roulette: (house, rng) => new BoardGame("roulette", house, rng),
