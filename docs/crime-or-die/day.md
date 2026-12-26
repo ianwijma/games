@@ -54,7 +54,8 @@ All of it is in `room/run.ts`, without a screen and with tests.
   [At night](safehouses.md#at-night) (rows 396 and 397).
 - **The report** is at mission control there: what is in the bank against the quota, over the day as a line, what
   everybody earned, and who did best and worst. Cash counts for who earned it, not for who brought it to the bank (row 135).
-- **Not in it yet:** heat over time. No made-up numbers (row 278).
+- **Below that line** are the police lights: for every half minute the most that anybody of you had (row 75). A day without any
+  heat has none.
 - **Everybody on NEXT DAY**, and the next day begins. After a minute the owner can go on without the others (row 84).
 - **The next morning** everybody stands at the safehouse they picked, healthy, on foot and with $0. Armour, weapons,
   bullets and clothes stay.
@@ -124,6 +125,22 @@ plans come from [research 46](research/46-banks-and-police-stations.md).
 - **To find one:** green on both maps, and "Closest banks" is the first group of "Go to".
 - **The drawings are text**, one character for every metre (`shops/bankplans.ts`), and they stretch to the building.
   Hospitals and police stations can use the same reader (`shops/plan.ts`).
+
+### Cash that shows
+
+With $2,000 or more on you the bag does not close any more: it is on your back with notes flying out, and everybody sees it (rows
+84 and 131). Only in Quota, because in Free roam there is no bank to bring it to.
+
+| On foot with a full bag | How it is                                                    |
+| ----------------------- | ------------------------------------------------------------ |
+| The police              | See you from half as far again: 82 m from a car, 48 on foot  |
+| Somebody on the street  | Always calls, whatever the setting says, and in 2 seconds    |
+| Your friends            | See the bag on your back too                                 |
+| You                     | Have an eye and an orange edge on your cash, and one warning |
+
+- **In a car nobody sees it.** So drive, go to the bank more often, or let a friend carry a part.
+- **A bigger bag** is for sale in a safehouse: [upgrades](safehouses.md#upgrades).
+- **How it works:** `showsFrom` in `play/upgrades.ts`, and `spies` and `witness` in `play/police.ts`.
 
 ## Selling cars
 

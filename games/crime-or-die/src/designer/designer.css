@@ -688,6 +688,19 @@ body:has(.cod-play) * {
 .cod-cash[data-long] b {
   font-size: 20px;
 }
+/* So much that everybody sees it: an eye, and another colour round it. */
+.cod-hud .cod-cash[data-shows] {
+  border-color: #ff9c3a;
+}
+.cod-cash svg.cod-eye {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 17px;
+  height: 17px;
+  fill: #ff9c3a;
+  stroke: none;
+}
 /* Which key puts it down: on the bag itself, so there is always room for the amount beside it. */
 .cod-play .cod-cash > kbd {
   position: absolute;

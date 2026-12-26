@@ -804,7 +804,8 @@ describe("a save", () => {
     const world = must(game.world);
     const live = city();
     const [ann, bo] = [idOf(t, 0), idOf(t, 1)];
-    Object.assign(must(live.guests.get(bo)), { money: 777, ups: { body: 2, vest: 0, aid: 1 } });
+    const ups = { body: 2, vest: 0, aid: 1, bag: 1 };
+    Object.assign(must(live.guests.get(bo)), { money: 777, ups });
     const lamp = must(must(live.guests.get(bo)).near.kerbs.find((k) => k.what === "loose"));
     live.town.stands.take(lamp.key, lamp.x, lamp.y);
     live.town.stands.gone("field:some:tractor", 5, 5);
@@ -830,7 +831,7 @@ describe("a save", () => {
     expect(again.time).toBeCloseTo(live.time, 5);
     const back = again.join("b");
     expect(back.money).toBe(777);
-    expect(back.ups).toEqual({ body: 2, vest: 0, aid: 1 });
+    expect(back.ups).toEqual(ups);
     // In the car they sat in, also on another seat.
     expect(back.hero.car?.id).toBe(car.id);
     expect(back.hero.car?.colour).toEqual([1, 2, 3]);
