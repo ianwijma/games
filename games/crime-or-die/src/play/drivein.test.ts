@@ -7,7 +7,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { levelsOf, roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
-import { frontKey, piecesOf, stuffKey } from "../shops/pieces";
+import { frontKey, piecesOf, shutIn, stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { numberOfArm } from "./arms";
@@ -88,11 +88,82 @@ describe("a car against the front of a shop", () => {
     });
     expect(taken().has(frontKey(SHOP))).toBe(true);
     expect(deepest).toBeGreaterThan(1.5);
-    expect(car.damage).toBeGreaterThan(5);
-    expect(car.damage).toBeLessThan(85);
+    // At 61 km/h that is a real crash, and there are walls inside too: this one burns.
+    expect(car.damage).toBeGreaterThan(50);
     expect(shopOf().broken.filter((p) => p.outer).length).toBeGreaterThan(0);
     // Not the whole shop at once.
     expect(shopOf().pieces.length).toBeGreaterThan(shopOf().broken.length);
+  });
+
+  /** Where along a front there is nothing but wall, or nothing but glass, for as wide as a car is. */
+  interface Stretch {
+    u: Unit;
+    /** So many metres before it, with the nose to it. */
+    from(out: number): { x: number; y: number; dir: number };
+  }
+  /** Of a front that is glass, and of the back that is wall, when there is room for a car behind it. */
+  const stretch = (glass: boolean): Stretch => {
+    for (const u of freeShops(city, 120)) {
+      const room = roomOf(u);
+      const side = piecesOf(u, room).filter(
+        (p) => p.outer && p.a1 - p.a0 > 0.3 && (glass ? p.b0 < 0.1 : p.b1 > u.deep - 0.1),
+      );
+      for (let a = 1.6; a < u.wide - 1.6; a += 0.4) {
+        const own = side.filter((p) => p.a0 < a + 1.35 && p.a1 > a - 1.35);
+        const wide = own.reduce((sum, p) => sum + p.a1 - p.a0, 0);
+        const door = glass && Math.abs(room.door - a) < room.half + 1.4;
+        if (door || wide < 2.6 || own.some((p) => Boolean(p.pane) !== glass)) continue;
+        const from = (out: number) => {
+          if (glass) return outside(u, out, a);
+          const [x, y] = onMapOf(u, a, u.deep + out);
+          return { x, y, dir: Math.atan2(-u.ux, u.uy) };
+        };
+        const free = [1.2, 3, 5].every((out) => {
+          const { x, y } = from(out);
+          all.me.near.look(x, y);
+          const { near } = all.me;
+          return ![...near.wallsAt(0), ...near.panels].some((w) => inBox(w, x, y, 1));
+        });
+        const shut = shutIn(room).some((r) => r.a0 < a + 1 && r.a1 > a - 1 && r.b1 > u.deep - 2);
+        if (free && !shut) return { u, from };
+      }
+    }
+    throw new Error(glass ? "No glass" : "No wall");
+  };
+  /** From so close that only the outside counts. Gives back what it cost, and whether they are in. */
+  const hits = ({ u, from }: Stretch, v: number, name = "merrow") => {
+    drives(v, name, u);
+    const { x, y, dir } = from(car.long / 2 + 0.9);
+    Object.assign(car, { x, y, dir, vx: Math.cos(dir) * v, vy: Math.sin(dir) * v, damage: 0 });
+    all.run(0.2, { gas: 0 });
+    return { damage: car.damage, open: taken().has(frontKey(u)) };
+  };
+
+  test("a wall costs as much as a crash against it, for a truck too, and glass next to nothing", () => {
+    const [wall, glass] = [stretch(false), stretch(true)];
+    const through = hits(wall, 14);
+    expect(through.open).toBe(true);
+    // 35 at this speed: see `harm`. A bit less when it was not straight.
+    expect(through.damage).toBeGreaterThan(24);
+    expect(through.damage).toBeLessThan(42);
+    expect(hits(glass, 14)).toEqual({ damage: 5, open: true });
+    for (const n of [...taken()]) all.town.stands.bringBack(n, car.x, car.y);
+    const truck = hits(wall, 14, "goliard");
+    expect(truck.open).toBe(true);
+    expect(truck.damage).toBeGreaterThan(24);
+  });
+
+  test("the world decides what a car goes through: only windows, or nothing", () => {
+    const [wall, glass] = [stretch(false), stretch(true)];
+    all.town.breaks = "windows";
+    const held = hits(wall, 14);
+    expect(held.open).toBe(false);
+    expect(held.damage).toBeGreaterThan(24);
+    expect(hits(glass, 14).open).toBe(true);
+    for (const n of [...taken()]) all.town.stands.bringBack(n, car.x, car.y);
+    all.town.breaks = "nothing";
+    expect(hits(glass, 14).open).toBe(false);
+    expect(hits(wall, 20).open).toBe(false);
   });
 
   test("a truck needs half the speed", () => {

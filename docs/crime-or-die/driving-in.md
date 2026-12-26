@@ -9,15 +9,21 @@ car and by weapons, and that is what earns you money.
 | ----- | -------------------------------------------------------------------------------------------------------- | ----- |
 | 1     | Everything you can walk into: shops, malls, hotels, banks, hospitals and police stations. Weapons, money | Built |
 | 2     | Fire that spreads in there until the shop is gone (feedback 203)                                         | Built |
-| 3     | Buildings you cannot walk into, such as houses and offices: a front that breaks                          | Built |
+| 3     | Buildings you cannot walk into, such as houses and offices: a front that breaks                          | Off   |
 
 ## Getting in
 
-| Through                                 | A car needs   | A lorry or a bus | It costs you                    |
-| --------------------------------------- | ------------- | ---------------- | ------------------------------- |
-| A window or the front door              | About 30 km/h | Half of that     | 12% of your speed, some damage  |
-| A wall                                  | About 40 km/h | Half of that     | A third of your speed, and more |
-| A wall with a storeroom right behind it | Never         | Never            | A crash, as before              |
+| Through                                 | A car needs   | A lorry or a bus | It costs you                                     |
+| --------------------------------------- | ------------- | ---------------- | ------------------------------------------------ |
+| A window or the front door              | About 30 km/h | Half of that     | 12% of your speed, 5% damage                     |
+| A wall                                  | About 40 km/h | Half of that     | A third of your speed, and the damage of a crash |
+| A wall between two rooms                | About 25 km/h | Half of that     | A fifth of your speed, and the damage of a crash |
+| A wall with a storeroom right behind it | Never         | Never            | A crash, as before                               |
+
+- **A wall hurts as much as when it held** (row 374), for every vehicle: 18% at 40 km/h, 42% at 54, and from 72 km/h your car
+  burns. So through a wall you get in, but not often. Aim for the glass.
+- **A setting of the world** (row 375), "Driving into buildings": through walls and windows, only through windows and doors, or
+  off. It is picked in the lobby and stays with that world. Whatever an explosion opens is open with every choice.
 
 - **From then on it is a part of the street** (row 356). Cars drive in and out, and you walk through every hole.
 - **What you see:** within 7 metres its roof is gone, also for who only passes by. From further away it is a building with dark
@@ -69,7 +75,10 @@ A bottle that breaks in a shop burns there for 7 seconds, and then the shop goes
 - **How:** `play/spread.ts`, only on the owner's device. For the others a flame is a small pool of fire, and ash is one more name
   in the list of what is broken.
 
-## Houses and offices
+## Houses and offices: off for now
+
+The owner played this and found that it makes little sense without an inside (feedback 216, row 373). So these buildings hold
+again, against cars and explosions. The code stays, behind `fronts` in `play/town.ts`, until houses and offices have an inside.
 
 Nobody can walk into these, so there is no shop behind the front. A car or an explosion takes a bite out of it (row 360).
 
