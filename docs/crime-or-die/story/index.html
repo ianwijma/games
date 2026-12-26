@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crime or Die: the story book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Lexend:wght@400;600;700&display=swap">
+<style>
+/* Layout: a book that lies on the night of the game. One page on a phone, two side by side on a wide
+   screen. Pages are leaves in one sideways scroller. Colours come from the game at dusk. */
+:root {
+  --desk: #14133a;
+  --desk-ink: #f3e9ff;
+  --desk-soft: #b9acd6;
+  --lamp: #ffc45e;
+  --paper: #f5f1f9;
+  --slip: #ffffff;
+  --fold: #ddd2ea;
+  --ink: #251a3c;
+  --soft: #5f5079;
+  --accent: #ad1c58;
+  --yes: #0f6b57;
+  --maybe: #8a4b00;
+  --display: "Bungee", "Arial Black", sans-serif;
+  --text: "Lexend", "Verdana", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #251a3c; --slip: #33264f; --fold: #453663; --ink: #f3ebfb; --soft: #c0b1d9;
+    --accent: #ff86b3; --yes: #6fdcc0; --maybe: #ffc45e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #251a3c; --slip: #33264f; --fold: #453663; --ink: #f3ebfb; --soft: #c0b1d9;
+  --accent: #ff86b3; --yes: #6fdcc0; --maybe: #ffc45e; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--desk); color: var(--ink); overflow: hidden;
+  font: 400 1.0625rem/1.6 var(--text);
+  display: flex; flex-direction: column;
+}
+img, canvas { display: block; width: 100%; image-rendering: pixelated; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+a { color: inherit; }
+
+/* The book */
+.book { flex: 1; min-height: 0; width: 100%; max-width: 74rem; margin: 0 auto; }
+.track {
+  height: 100%; display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.track::-webkit-scrollbar { display: none; }
+.leaf {
+  flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; scroll-snap-align: start;
+  background: var(--paper);
+  padding-block: 1.5rem 2rem;
+  padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 1.1rem;
+}
+@media (prefers-reduced-motion: no-preference) { .track { scroll-behavior: smooth; } }
+@media (min-width: 62rem) {
+  .book { padding: 1.5rem 1.5rem 0; }
+  .leaf { flex-basis: 50%; padding: 2.25rem 2.5rem; }
+  .leaf:nth-child(even) { scroll-snap-align: none; border-left: 2px solid var(--fold); }
+}
+
+h2 { font: 400 1.6rem/1.15 var(--display); text-wrap: balance; }
+h3 { font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
+.lead { font-size: 1.2rem; line-height: 1.5; font-weight: 600; }
+.soft { color: var(--soft); }
+.small { font-size: .95rem; line-height: 1.5; }
+.list { list-style: none; display: grid; gap: .7rem; }
+.list li { position: relative; padding-left: 1.3rem; }
+.list li::before { content: ""; position: absolute; left: 0; top: .5em; width: .55rem; height: .55rem; background: var(--accent); }
+.end .list li::before { background: var(--lamp); }
+
+/* What is sure and what is not */
+.tag {
+  align-self: flex-start; font-size: .85rem; font-weight: 700; line-height: 1;
+  padding: .4rem .55rem; border: 2px solid currentColor;
+}
+.tag.yes { color: var(--yes); }
+.tag.draft { color: var(--accent); }
+.tag.open { color: var(--maybe); }
+
+/* A letter */
+.letter {
+  background: var(--slip); border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--fold);
+  padding: 1.1rem 1.15rem; display: grid; gap: .7rem;
+}
+.letter .sign { font-weight: 700; }
+
+/* Label and text, the same three rows for every idea */
+.facts { display: grid; gap: .7rem; }
+.facts dt { font-weight: 700; color: var(--accent); font-size: .95rem; }
+
+/* Cover */
+.cover { padding: 0; position: relative; background: var(--desk); color: var(--desk-ink); overflow: hidden; }
+.cover img { position: absolute; inset: 0; height: 100%; object-fit: cover; }
+.cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#14133a55, #14133a22 35%, #14133aee 78%); }
+.cover .front { position: relative; z-index: 1; margin-top: auto; padding: 1.5rem 1.5rem 2rem; display: grid; gap: .8rem; }
+.cover h1 { font: 400 clamp(2.9rem, 15vw, 4.6rem)/.92 var(--display); color: var(--lamp); text-shadow: 4px 4px 0 #ad1c58; }
+.cover .price {
+  position: absolute; z-index: 1; top: 1.5rem; right: 1.25rem; background: var(--lamp); color: #251a3c;
+  font-weight: 700; line-height: 1.25; padding: .7rem .8rem; transform: rotate(4deg);
+}
+
+/* Contents */
+.contents { list-style: none; display: grid; }
+.contents a {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.75rem;
+  text-decoration: none; border-bottom: 2px solid var(--fold); font-weight: 600;
+}
+.contents a:hover { color: var(--accent); }
+.contents span { color: var(--soft); font-variant-numeric: tabular-nums; font-weight: 400; }
+
+/* Steps */
+.steps { list-style: none; display: grid; gap: 1rem; }
+.steps li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: .2rem .6rem; }
+.steps .no { font: 400 1.5rem/1.2 var(--display); color: var(--accent); }
+.steps .new { color: var(--soft); font-size: .95rem; line-height: 1.45; }
+
+/* The picture of an act, and the four of them together */
+.shot { position: relative; border: 2px solid var(--ink); }
+.shot > img, .shot > canvas { aspect-ratio: 16 / 7; object-fit: cover; }
+@media (min-width: 62rem) {
+  .leaf > .shot > img, .leaf > .shot > canvas { aspect-ratio: 16 / 5; }
+  .leaf:has(> .shot) { gap: .8rem; padding-block: 1.75rem; }
+  .leaf:has(> .shot) .steps { gap: .75rem; }
+}
+.zoom { display: grid; gap: .8rem; }
+.zoom a { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr); gap: .9rem; align-items: center; text-decoration: none; }
+.zoom a:hover h3 { color: var(--accent); }
+.zoom .shot > img, .zoom .shot > canvas { aspect-ratio: 16 / 10; }
+
+/* Faces */
+.faces { list-style: none; display: grid; gap: .9rem; }
+.faces li { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: .9rem; align-items: center; }
+.faces canvas { background: #3b2b63; border: 2px solid var(--ink); }
+
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: .55rem .6rem .55rem 0; border-bottom: 2px solid var(--fold); }
+thead th { color: var(--soft); font-size: .9rem; }
+
+details { border: 2px solid var(--ink); background: var(--slip); }
+summary { cursor: pointer; font-weight: 700; padding: 1rem 1.1rem; min-height: 2.75rem; }
+details > div { padding: 0 1.1rem 1.1rem; display: grid; gap: .7rem; }
+
+.end { background: var(--desk); color: var(--desk-ink); justify-content: center; }
+.end h2 { color: var(--lamp); }
+.end .soft { color: var(--desk-soft); }
+
+/* The bar below the book */
+.bar {
+  flex: none; display: flex; justify-content: center; align-items: center; gap: .5rem;
+  padding: .5rem 1rem calc(.5rem + env(safe-area-inset-bottom, 0px)); color: var(--desk-ink);
+}
+.bar button {
+  font: 600 1rem/1 var(--text); color: var(--desk-ink); background: #2b2959; border: 2px solid #55508f;
+  min-height: 2.75rem; padding: 0 1rem; cursor: pointer; touch-action: manipulation;
+}
+.bar button:hover { border-color: var(--lamp); }
+.bar button:disabled { opacity: .4; cursor: default; border-color: #55508f; }
+.bar output { min-width: 5.2rem; text-align: center; font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+.leaf :focus-visible { outline-color: var(--accent); }
+</style>
+</head>
+<body>
+<main class="book">
+<div class="track" id="track" tabindex="0" role="region" aria-label="Pages of the book">
+
+<section class="leaf cover" id="cover" aria-label="Cover">
+  <img src="img/city.webp" alt="The city of the game from above, at dusk">
+  <p class="price small">$5,000<br>on day 1</p>
+  <div class="front">
+    <h1>Crime or Die</h1>
+    <p class="lead">Everybody owes somebody.</p>
+    <p class="small">The story book. Draft 2, 26 December 2026</p>
+  </div>
+</section>
+
+<section class="leaf" id="contents" aria-label="Contents">
+  <h2>In this book</h2>
+  <ol class="contents">
+    <li><a href="#minute">The story in one minute</a></li>
+    <li><a href="#road">When we make what</a></li>
+    <li><a href="#owners">Who owns the islands?</a></li>
+    <li><a href="#family">Meet the Mercys</a></li>
+    <li><a href="#zoom">The way up: 18 steps</a></li>
+    <li><a href="#top">Who is at the top?</a></li>
+    <li><a href="#mistakes">What you did wrong</a></li>
+    <li><a href="#version1">The story in version 1</a></li>
+    <li><a href="#miss">When you miss the number</a></li>
+    <li><a href="#teaser">The teaser</a></li>
+    <li><a href="#sure">What is sure, what is open</a></li>
+  </ol>
+  <p class="small soft">Every page says how sure it is: decided, draft or open.</p>
+</section>
+
+<section class="leaf" id="minute" aria-label="The story in one minute">
+  <span class="tag draft">Draft</span>
+  <h2>The story in one minute</h2>
+  <p class="lead">You are a crew. You are at the very bottom. And you messed up.</p>
+  <ul class="list">
+    <li><b>You robbed the wrong van.</b> It belonged to the people who own the islands.</li>
+    <li><b>They let you live.</b> But now you get a number. Bring in that much money, every day. Every day it is more.</li>
+    <li><b>You climb.</b> Bigger jobs, your own street, your own island.</li>
+    <li><b>Then you find out:</b> the boss has a number too. And so does the boss of the boss.</li>
+    <li><b>So you keep climbing,</b> until the whole world owes you.</li>
+  </ul>
+  <p>It always works for the whole group. Nobody is the hero, and everybody is to blame.</p>
+</section>
+
+<section class="leaf" id="road" aria-label="When we make what">
+  <span class="tag yes">Decided</span>
+  <h2>When we make what</h2>
+  <ol class="steps">
+    <li><span class="no">1</span><div>
+      <h3>Version 1, the first public one</h3>
+      <p>Free roam and Quota. Quota gets a short, funny intro. No end: you go on until you miss the number.</p>
+    </div></li>
+    <li><span class="no">2</span><div>
+      <h3>See if people like it</h3>
+      <p>More fun, fewer bugs, and we listen to who plays it.</p>
+    </div></li>
+    <li><span class="no">3</span><div>
+      <h3>Story mode</h3>
+      <p>A third mode, beside the other two. It works like Quota, but here you work your way up.</p>
+    </div></li>
+    <li><span class="no">4</span><div>
+      <h3>One step at a time</h3>
+      <p>Every big update adds a piece of the way up. There are 18 ideas for it in this book.</p>
+    </div></li>
+  </ol>
+  <p class="soft">The rule for all of it: light on story, heavy on blowing stuff up.</p>
+</section>
+
+<section class="leaf" id="owners" aria-label="Who owns the islands?">
+  <span class="tag open">Open: you choose</span>
+  <h2>Who owns the islands?</h2>
+  <p>Four ideas, one on each of the next pages. Each has a letter that you would read when the game starts.</p>
+  <table>
+    <thead><tr><th scope="col">Idea</th><th scope="col">What you pay</th><th scope="col">In the whole world</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">The Mercys</th><td>Money for Nana</td><td>Every city has a Nana</td></tr>
+      <tr><th scope="row">Local 13</th><td>Your dues</td><td>The International</td></tr>
+      <tr><th scope="row">The Residents' Committee</th><td>A voluntary contribution</td><td>The World Committee</td></tr>
+      <tr><th scope="row">The Franchise</th><td>Your daily target</td><td>Head Office</td></tr>
+    </tbody>
+  </table>
+  <p><b>My pick is the Mercys.</b> It mixes the three you liked: a family, that runs its crime like a company, and you live in its house.</p>
+  <p class="soft">The rest of this book uses the Mercys for now. With another idea only the names and the jokes change.</p>
+</section>
+
+<section class="leaf" id="mercys" aria-label="Idea 1, the Mercys">
+  <span class="tag open">Idea 1, my pick</span>
+  <h2>The Mercys</h2>
+  <p>A family business. A sweet old lady runs it, and her grandchildren do the paperwork.</p>
+  <div class="letter">
+    <p>Dear crew,</p>
+    <p>You robbed a van. Four minutes, very tidy. I was almost proud.</p>
+    <p>It was my van.</p>
+    <p>Noah wanted to drown you. I said: let them make it up to me. So bring me money every day, and every day a bit more. Miss it once, and I let Noah.</p>
+    <p class="sign">Kind regards, Nana</p>
+    <p>P.S. Eat something. You look thin.</p>
+  </div>
+  <dl class="facts">
+    <div><dt>What is funny</dt><dd>Everybody has a joke for a name, as in the rest of the game. Noah Mercy. Lord Hav Mercy.</dd></div>
+    <div><dt>How it grows</dt><dd>Every city in the world has a Nana. Once a year they all meet: the Reunion.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="local13" aria-label="Idea 2, Local 13">
+  <span class="tag open">Idea 2</span>
+  <h2>Local 13</h2>
+  <p>The union of crooks and thieves. No card, no crime.</p>
+  <div class="letter">
+    <p>Dear members,</p>
+    <p>On Tuesday you robbed a van. The van was ours. You also did it during the lunch break.</p>
+    <p>You are now on probation. Your dues go up every day. Members who do not pay become former members.</p>
+    <p class="sign">In solidarity, Local 13</p>
+    <p>P.S. Please bring your own balaclava.</p>
+  </div>
+  <dl class="facts">
+    <div><dt>What is funny</dt><dd>A form for everything. Nobody shoots between twelve and one. Even the getaway driver goes on strike.</dd></div>
+    <div><dt>How it grows</dt><dd>From your local, to the whole country, to the International.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="committee" aria-label="Idea 3, the Residents' Committee">
+  <span class="tag open">Idea 3</span>
+  <h2>The Residents' Committee</h2>
+  <p>Friendly neighbours with a newsletter. They own every street, and they see everything.</p>
+  <div class="letter">
+    <p>Dear neighbours,</p>
+    <p>Some of you robbed a van. That van was for the summer fair.</p>
+    <p>We are not angry. We are a committee. We suggest a small voluntary contribution, every day, and a little more each time. Nobody ever says no twice.</p>
+    <p class="sign">Warm wishes, the Residents' Committee</p>
+    <p>P.S. Bins go out on Thursday.</p>
+  </div>
+  <dl class="facts">
+    <div><dt>What is funny</dt><dd>Very nice people who do terrible things. Votes, cake and a raffle.</dd></div>
+    <div><dt>How it grows</dt><dd>Street, town, island, and then the World Committee. It meets in a school gym.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="franchise" aria-label="Idea 4, the Franchise">
+  <span class="tag open">Idea 4</span>
+  <h2>The Franchise</h2>
+  <p>Crime as a fast food chain. Your city is one branch. Over nine billion robbed.</p>
+  <div class="letter">
+    <p>Hi team!</p>
+    <p>Great energy on that van job! One small thing: it was our van.</p>
+    <p>Your crew now joins our Recovery Programme! Hit your daily target and keep your cap. Miss it and we have to let you go. Off a bridge.</p>
+    <p class="sign">Have a great crime! Head Office</p>
+  </div>
+  <dl class="facts">
+    <div><dt>What is funny</dt><dd>Always cheerful. Crook of the month on the wall, and a loyalty card for who is robbed often.</dd></div>
+    <div><dt>How it grows</dt><dd>Branch, region, country, and then Head Office.</dd></div>
+  </dl>
+</section>
+
+<section class="leaf" id="family" aria-label="Meet the Mercys">
+  <span class="tag draft">Draft, with idea 1</span>
+  <h2>Meet the Mercys</h2>
+  <p class="lead">There is no mercy on these islands. There are five Mercys.</p>
+  <ul class="faces">
+    <li><canvas data-face="nana" width="12" height="12" aria-hidden="true"></canvas><div>
+      <h3>Nana Mercy</h3><p class="small">Runs it all from her kitchen. The last man who said no to her is a car park now.</p></div></li>
+    <li><canvas data-face="smalls" width="12" height="12" aria-hidden="true"></canvas><div>
+      <h3>Smalls Mercy</h3><p class="small">Two metres tall. Gives new crews their number, and says sorry for it.</p></div></li>
+    <li><canvas data-face="noah" width="12" height="12" aria-hidden="true"></canvas><div>
+      <h3>Noah Mercy</h3><p class="small">Turns out the lights when you miss it. Very polite.</p></div></li>
+    <li><canvas data-face="hav" width="12" height="12" aria-hidden="true"></canvas><div>
+      <h3>Lord Hav Mercy</h3><p class="small">Lives on the hill. Owns the casinos, and loses in them.</p></div></li>
+    <li><canvas data-face="merci" width="12" height="12" aria-hidden="true"></canvas><div>
+      <h3>Merci Mercy</h3><p class="small">The cousin abroad. You only meet Merci when you leave the islands.</p></div></li>
+  </ul>
+  <p class="soft small">They never talk long. One line each, as the people who give you jobs do now.</p>
+</section>
+
+<section class="leaf" id="zoom" aria-label="The way up">
+  <span class="tag draft">Draft</span>
+  <h2>The way up: 18 steps</h2>
+  <p>The game looks at you from above. So the story zooms out. Every time you think you own it all, it was only a small part.</p>
+  <div class="zoom">
+    <a href="#act1"><div class="shot"><img src="img/city.webp" alt=""></div><div><h3>1. The City</h3><p class="small">You think this is all there is.</p></div></a>
+    <a href="#act2"><div class="shot"><img src="img/islands.webp" alt=""></div><div><h3>2. The Islands</h3><p class="small">The city was only the front door.</p></div></a>
+    <a href="#act3"><div class="shot"><canvas data-map="land" width="192" height="120" aria-hidden="true"></canvas></div><div><h3>3. The Mainland</h3><p class="small">Jungle, ice, desert, and one huge city.</p></div></a>
+    <a href="#act4"><div class="shot"><canvas data-map="world" width="192" height="120" aria-hidden="true"></canvas></div><div><h3>4. The World</h3><p class="small">Every city has a Nana.</p></div></a>
+  </div>
+  <p class="soft small">How you get from one step to the next: we decide that later.</p>
+</section>
+
+<section class="leaf" id="act1" aria-label="Part 1, the City">
+  <div class="shot"><img src="img/city.webp" alt="The city from above"></div>
+  <h2>1. The City</h2>
+  <ol class="steps">
+    <li><span class="no">1</span><div><h3>The Cellar</h3><p>You owe Nana. Make the number, do the dirty work.</p><p class="new">Version 1 is this step</p></div></li>
+    <li><span class="no">2</span><div><h3>Small Mercies</h3><p>Smalls trusts you with real jobs. Well, he has nobody else.</p><p class="new">New: big jobs that you prepare a day ahead</p></div></li>
+    <li><span class="no">3</span><div><h3>Clean Money</h3><p>You get a launderette. It has never washed a sock.</p><p class="new">New: businesses that earn while you play</p></div></li>
+    <li><span class="no">4</span><div><h3>Our Street</h3><p>The gang next door wants it. So do you.</p><p class="new">New: take and hold parts of town</p></div></li>
+    <li><span class="no">5</span><div><h3>Sunday Dinner</h3><p>Nana invites you. You cannot come empty-handed.</p><p class="new">New: one huge robbery, and the city is yours</p></div></li>
+  </ol>
+</section>
+
+<section class="leaf" id="act2" aria-label="Part 2, the Islands">
+  <div class="shot"><img src="img/islands.webp" alt="Islands with bridges between them"></div>
+  <h2>2. The Islands</h2>
+  <ol class="steps" start="6">
+    <li><span class="no">6</span><div><h3>Plain Sailing</h3><p>Bring boxes to the other side. Do not look in the boxes.</p><p class="new">New: smuggling, and police on the water</p></div></li>
+    <li><span class="no">7</span><div><h3>Lord Hav Mercy</h3><p>You work on the hill now. Wipe your feet.</p><p class="new">New: jobs in disguise, among the rich</p></div></li>
+    <li><span class="no">8</span><div><h3>Family Matters</h3><p>The Mercys fight each other. Both sides want you.</p><p class="new">New: pick a side, and lose a friend</p></div></li>
+    <li><span class="no">9</span><div><h3>Our Own Island</h3><p>Now other crews owe you a number.</p><p class="new">New: a base that you build, and people who work for you</p></div></li>
+    <li><span class="no">10</span><div><h3>The Letter</h3><p>Nana's chair is empty. On the table lies a letter to her. With a number in it.</p><p class="new">The big surprise: Nana had to pay as well</p></div></li>
+  </ol>
+</section>
+
+<section class="leaf" id="act3" aria-label="Part 3, the Mainland">
+  <div class="shot"><canvas data-map="land" width="256" height="112" role="img" aria-label="A drawing of the mainland, with your islands small in the corner"></canvas></div>
+  <h2>3. The Mainland</h2>
+  <p>Somebody sent Nana that letter. You go and find out who.</p>
+  <ol class="steps" start="11">
+    <li><span class="no">11</span><div><h3>Welcome to the Jungle Gym</h3><p>The plane made it. Most of it. There are no roads here.</p><p class="new">New: rivers, small planes, a factory between the trees</p></div></li>
+    <li><span class="no">12</span><div><h3>Cold Feet</h3><p>The harbour is frozen. The money is on the other side.</p><p class="new">New: roads of ice, and trucks that do not stop</p></div></li>
+    <li><span class="no">13</span><div><h3>Dry Run</h3><p>One train a day goes through the desert. It is full of money.</p><p class="new">New: rob a train while it drives</p></div></li>
+    <li><span class="no">14</span><div><h3>The Big City</h3><p>Your islands would fit in its park. Merci shows you around.</p><p class="new">New: the biggest city in the game</p></div></li>
+  </ol>
+</section>
+
+<section class="leaf" id="act4" aria-label="Part 4, the World">
+  <div class="shot"><canvas data-map="world" width="256" height="112" role="img" aria-label="A drawing of the world at night, full of small lights"></canvas></div>
+  <h2>4. The World</h2>
+  <p>Every light down there is a city. Every city has a Nana.</p>
+  <ol class="steps" start="15">
+    <li><span class="no">15</span><div><h3>The Reunion</h3><p>All families, one table, once a year. You get in as the waiters.</p><p class="new">New: the biggest group job of all</p></div></li>
+    <li><span class="no">16</span><div><h3>World Tour</h3><p>One family after the other. Pack light.</p><p class="new">New: go back everywhere, and take it over</p></div></li>
+    <li><span class="no">17</span><div><h3>The Chair</h3><p>The last door. Somebody is knitting behind it.</p><p class="new">New: the last job</p></div></li>
+    <li><span class="no">18</span><div><h3>Kind Regards</h3><p>From now on you write the letters.</p><p class="new">The end, and a new beginning</p></div></li>
+  </ol>
+</section>
+
+<section class="leaf" id="top" aria-label="Who is at the top?">
+  <span class="tag open">Open: tell me if you like it</span>
+  <h2>Who is at the top?</h2>
+  <p>At step 10 you think Nana was only a small fish. This is the last secret of the game.</p>
+  <details>
+    <summary>Open the last door</summary>
+    <div>
+      <p><b>It is Nana.</b> It always was.</p>
+      <p>She never had a boss. She wrote that letter to herself, left it on the table, and waited to see who would come after it.</p>
+      <p>"You took your time, dears. Sit down. My knees are not what they were."</p>
+      <p>She gives you the pen. Now the whole world owes you.</p>
+      <p>The next morning somebody robs a van. Four minutes, very tidy.</p>
+      <p><b>It was your van.</b> You know what to write.</p>
+      <p class="soft">Why I like it: the game ends with the same letter it began with. And "Everybody owes somebody" turns out to be a lie she made up.</p>
+    </div>
+  </details>
+</section>
+
+<section class="leaf" id="mistakes" aria-label="What you did wrong">
+  <span class="tag draft">Draft</span>
+  <h2>What you did wrong</h2>
+  <p>In Quota you will die a lot, and start again a lot. So every new game picks another mistake. The letter stays funny.</p>
+  <ul class="list">
+    <li>You robbed a van. It was hers.</li>
+    <li>You sold a stolen car. To the lady you stole it from.</li>
+    <li>You buried the money in a park. Nobody wrote down which park.</li>
+    <li>You had to park her boat. It is a submarine now.</li>
+    <li>You burned down a casino for the insurance. It had no insurance.</li>
+    <li>You guarded a warehouse. Then all of you went to get chips.</li>
+    <li>You kidnapped a stranger. It was her dentist, and she has a toothache.</li>
+    <li>You brought a getaway car. It was a tram.</li>
+  </ul>
+  <p class="soft">It is always the fault of the whole crew. Alone it works too.</p>
+</section>
+
+<section class="leaf" id="version1" aria-label="The story in version 1">
+  <span class="tag draft">Draft, the next thing we work on</span>
+  <h2>The story in version 1</h2>
+  <p>Only in Quota, and only three small moments. You can always skip it.</p>
+  <ol class="steps">
+    <li><span class="no">1</span><div>
+      <h3>Before the first day</h3>
+      <p>The letter fills the screen. Then you are in the safehouse. Later this can be a small film.</p>
+    </div></li>
+    <li><span class="no">2</span><div>
+      <h3>Every morning</h3>
+      <p>One line with the number of today. "$6,000 today. Take a coat."</p>
+    </div></li>
+    <li><span class="no">3</span><div>
+      <h3>When you miss it</h3>
+      <p>"Lights out", as now, with one line from Noah. "Nothing personal. Nana says hi."</p>
+    </div></li>
+  </ol>
+  <p>And the next game begins with: <b>"You are the new crew. Do not ask about the old one."</b></p>
+</section>
+
+<section class="leaf" id="miss" aria-label="When you miss the number">
+  <span class="tag open">Open, we decide this later</span>
+  <h2>When you miss the number</h2>
+  <h3>In Quota</h3>
+  <p>One miss, and it is over for good. That is already decided, and built.</p>
+  <h3>In Story mode</h3>
+  <p>The higher you are, the less it is about dying. Ideas so far:</p>
+  <ul class="list">
+    <li><b>You fall down a step.</b> Back to a worse job, and a smaller room.</li>
+    <li><b>They take something.</b> A car, a business or a street.</li>
+    <li><b>The big jobs you can try again.</b> But when you give up, you die and the game is over.</li>
+  </ul>
+  <p class="soft">They can also be mixed: another punishment on every step.</p>
+</section>
+
+<section class="leaf" id="teaser" aria-label="The teaser">
+  <span class="tag draft">Draft</span>
+  <h2>The teaser</h2>
+  <p>Thirty seconds. It is the whole story, without telling the secret.</p>
+  <ol class="steps">
+    <li><span class="no">1</span><p>Black. A pen scratches. "Dear crew,"</p></li>
+    <li><span class="no">2</span><p>A street from above. A cash van drives 30. Four cars come closer.</p></li>
+    <li><span class="no">3</span><p>Boom. Money everywhere, and everybody runs.</p></li>
+    <li><span class="no">4</span><p>An old lady's voice: "That was my van."</p></li>
+    <li><span class="no">5</span><p>The picture zooms out. The street. The city. The islands. The world, full of small lights.</p></li>
+    <li><span class="no">6</span><p>"Everybody owes somebody." <b>Crime or Die.</b></p></li>
+  </ol>
+</section>
+
+<section class="leaf" id="sure" aria-label="What is sure, what is open">
+  <h2>What is sure, what is open</h2>
+  <span class="tag yes">Decided by you</span>
+  <ul class="list">
+    <li>Version 1 has no end, only a small intro.</li>
+    <li>Story mode comes later, and is built on Quota.</li>
+    <li>The story is about the whole group.</li>
+    <li>Funny, light, and little to read.</li>
+    <li>10 to 20 steps. Each one is a big update.</li>
+    <li>First you think it is only your city. In the end it is the world.</li>
+  </ul>
+  <span class="tag open">Still open</span>
+  <ul class="list">
+    <li>Who owns the islands.</li>
+    <li>Which steps stay, and in what order.</li>
+    <li>Who is at the top.</li>
+    <li>Later: how you climb, and what a miss costs.</li>
+  </ul>
+</section>
+
+<section class="leaf end" id="end" aria-label="Last page">
+  <h2>To be continued</h2>
+  <p>This book grows with the game. Every round gets a line here.</p>
+  <ul class="list">
+    <li><b>Draft 1:</b> the House, the Company or the Family. In the chat.</li>
+    <li><b>Draft 2:</b> this book. Four owners, 18 steps, one secret.</li>
+  </ul>
+  <p class="soft">Kind regards, Nana</p>
+</section>
+
+</div>
+</main>
+
+<nav class="bar" aria-label="Turn the page">
+  <button type="button" id="back">Back</button>
+  <button type="button" id="index">Contents</button>
+  <output id="where" aria-live="polite"></output>
+  <button type="button" id="next">Next</button>
+</nav>
+
+<script type="module">
+/* Turning pages. The scroller does the work, this only gives it buttons and keys. */
+const track = document.getElementById("track");
+const leaves = [...track.children];
+const [back, next, index, where] = ["back", "next", "index", "where"].map((id) => document.getElementById(id));
+const wide = matchMedia("(min-width: 62rem)");
+const across = () => (wide.matches ? 2 : 1);
+let goal = null;
+
+const seen = () => Math.round(track.scrollLeft / leaves[0].offsetWidth);
+const now = () => goal ?? seen();
+
+function show() {
+  const at = now();
+  const last = Math.min(at + across(), leaves.length);
+  where.textContent = across() === 2 ? `${at + 1}-${last} of ${leaves.length}` : `${at + 1} of ${leaves.length}`;
+  back.disabled = at <= 0;
+  next.disabled = last >= leaves.length;
+}
+function go(to) {
+  const step = across();
+  const at = Math.max(0, Math.min(leaves.length - step, Math.floor(to / step) * step));
+  goal = at;
+  leaves[at].scrollTop = 0;
+  track.scrollTo({ left: at * leaves[0].offsetWidth });
+  show();
+}
+let timer;
+function settle() { goal = null; show(); }
+track.addEventListener("scroll", () => {
+  if (goal === null) show();
+  clearTimeout(timer);
+  timer = setTimeout(settle, 160);
+}, { passive: true });
+back.addEventListener("click", () => go(now() - across()));
+next.addEventListener("click", () => go(now() + across()));
+index.addEventListener("click", () => go(leaves.findIndex((leaf) => leaf.id === "contents")));
+addEventListener("keydown", (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (!by) return;
+  event.preventDefault();
+  go(now() + by * across());
+});
+for (const link of document.querySelectorAll('a[href^="#"]')) {
+  const to = leaves.findIndex((leaf) => `#${leaf.id}` === link.getAttribute("href"));
+  if (link.closest(".contents")) {
+    const number = document.createElement("span");
+    number.textContent = to + 1;
+    link.append(number);
+  }
+  link.addEventListener("click", (event) => { event.preventDefault(); go(to); });
+}
+let width = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth === width) return;
+  width = innerWidth;
+  go(seen());
+});
+show();
+
+/* The faces, twelve by twelve. */
+const FACES = {
+  nana: { skin: "#f0c6a4", hair: "#d9d4e6", rows: ["....hhhh....", "...hhhhhh...", "....hhhh....", "..hhhhhhhh..", ".hhsssssshh.", ".hsggssggsh.", ".hsgwggwgsh.", ".hssssssssh.", "..ssmmmmss..", "...ssssss...", "..ppwwwwpp..", ".pppyppyppp."] },
+  smalls: { skin: "#a86f4a", hair: "#3a2418", rows: ["....tttt....", "..tttttttt..", "..hhhhhhhh..", ".hssssssssh.", ".sswbsswbss.", ".ssssssssss.", ".sssmmmmsss.", ".ssssssssss.", "tttssssssttt", "tttttttttttt", "ttttttwttttt", "tttttttttttt"] },
+  noah: { skin: "#e3b08c", hair: "#1a1426", rows: ["............", "...ssssss...", "..ssssssss..", "..ssssssss..", "..bbbbbbbb..", "..sbbssbbs..", "..ssssssss..", "..ssmmmmss..", "...ssssss...", ".bbbwwwwbbb.", "bbbbwrrwbbbb", "bbbbbrrbbbbb"] },
+  hav: { skin: "#f2cdb4", hair: "#8d8799", rows: ["...bbbbbb...", "...bbbbbb...", "...rrrrrr...", ".bbbbbbbbbb.", "..ssssssss..", "..sbssyyys..", "..ssssybys..", "..ssssyyys..", "..hhhsshhh..", "...ssssss...", ".nnnrwwrnnn.", "nnnnnwwnnnnn"] },
+  merci: { skin: "#c98f66", hair: "#d8345f", rows: ["...hhhhhh...", "..hhhhhhhh..", ".hhhhhhhhhh.", ".hhsssssshh.", ".hbbbssbbbh.", ".hbbbssbbbh.", ".hssssssssh.", ".hsssrrsssh.", "..hssssssh..", "...hhhhhh...", "..wwwyywww..", ".wwwwyywwww."] },
+};
+const PAINT = { b: "#130f22", g: "#4a3f63", w: "#ffffff", m: "#8c2f45", p: "#e8628f", y: "#ffc45e", r: "#d8345f", t: "#2f9c93", n: "#34408f" };
+for (const canvas of document.querySelectorAll("canvas[data-face]")) {
+  const { skin, hair, rows } = FACES[canvas.dataset.face];
+  const pen = canvas.getContext("2d");
+  rows.forEach((row, y) => {
+    [...row].forEach((key, x) => {
+      if (key === ".") return;
+      pen.fillStyle = { ...PAINT, s: skin, h: hair }[key];
+      pen.fillRect(x, y, 1, 1);
+    });
+  });
+}
+
+/* Two maps that the game does not have yet: the mainland and the world. */
+function chance(x, y, z) {
+  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647 - 97);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+const mix = (a, b, t) => a + (b - a) * t * t * (3 - 2 * t);
+function smooth(x, y, z) {
+  const [i, j, k] = [x, y, z].map(Math.floor);
+  const at = (a, b, c) => chance(i + a, j + b, k + c);
+  const row = (b, c) => mix(at(0, b, c), at(1, b, c), x - i);
+  return mix(mix(row(0, 0), row(1, 0), y - j), mix(row(0, 1), row(1, 1), y - j), z - k);
+}
+const hills = (x, y, z) => smooth(x, y, z) * .55 + smooth(x * 2.1, y * 2.1, z * 2.1) * .28 + smooth(x * 4.3, y * 4.3, z * 4.3) * .17;
+const shade = ([r, g, b], f) => `rgb(${r * f | 0} ${g * f | 0} ${b * f | 0})`;
+
+function land(pen, w, h) {
+  const homes = [[.11, .74, .05], [.17, .66, .035], [.16, .83, .04]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [u, v] = [x / w, y / h];
+    const bump = hills(u * 7, v * 4.5, 3);
+    const grain = .9 + chance(x, y, 5) * .2;
+    const high = bump + (u - .36) * 1.15;
+    const home = homes.some(([a, b, r]) => Math.hypot((u - a) * w / h, v - b) < r + (bump - .5) * .06);
+    const town = Math.hypot((u - .82) * w / h, v - .72);
+    let colour = shade([24, 25, 72], (high > .4 ? 1.35 : 1) * (.97 + chance(x >> 2, y >> 2, 9) * .06));
+    if (home) colour = shade(chance(x, y, 2) > .78 ? [255, 176, 90] : [116, 72, 120], grain);
+    else if (high > .5) {
+      const sort = v + (bump - .5) * .5;
+      let ground = [44, 92, 62];
+      if (sort < .3) ground = [204, 200, 232];
+      else if (u + (bump - .5) * .7 > .64 && sort < .62) ground = [186, 122, 70];
+      if (high < .53) ground = [198, 132, 98];
+      colour = shade(ground, grain * (.72 + bump * .5));
+      if (town < bump * .55) colour = shade(chance(x, y, 2) > .72 ? [255, 190, 96] : chance(x, y, 4) > .9 ? [232, 71, 127] : [84, 56, 108], grain);
+    }
+    pen.fillStyle = colour;
+    pen.fillRect(x, y, 1, 1);
+  }
+  ring(pen, w * .145, h * .745, h * .2);
+}
+function world(pen, w, h) {
+  const r = h * .46;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [a, b] = [(x + .5 - w / 2) / r, (y + .5 - h / 2) / r];
+    const far = a * a + b * b;
+    let colour = chance(x, y, 7) > .992 ? "#d8cdf5" : "#0e0d2b";
+    if (far < 1) {
+      const c = Math.sqrt(1 - far);
+      const bump = hills(a * 1.9 + 11, b * 1.9 + 6, c * 1.9 + 3);
+      const day = Math.max(.34, Math.min(1.1, .62 - a * .55 - b * .25 + c * .25));
+      const dry = hills(a * 3 + 40, b * 3, c * 3);
+      let ground = [40, 44, 118];
+      if (bump > .5) ground = Math.abs(b) > .8 ? [214, 210, 240] : dry > .56 ? [190, 124, 74] : [52, 108, 74];
+      colour = shade(ground, day);
+      if (bump > .51 && chance(x, y, 3) > .5 + day * .42) colour = chance(x, y, 8) > .8 ? "#ff86b3" : "#ffc45e";
+    } else if (far < 1.09) colour = "#2b2a6e";
+    pen.fillStyle = colour;
+    pen.fillRect(x, y, 1, 1);
+  }
+}
+function ring(pen, x, y, r) {
+  pen.fillStyle = "#ffffff";
+  for (let turn = 0; turn < 48; turn += 2) {
+    const angle = turn / 48 * Math.PI * 2;
+    pen.fillRect(Math.round(x + Math.cos(angle) * r), Math.round(y + Math.sin(angle) * r), 1, 1);
+  }
+}
+for (const canvas of document.querySelectorAll("canvas[data-map]")) {
+  const draw = { land, world }[canvas.dataset.map];
+  draw(canvas.getContext("2d"), canvas.width, canvas.height);
+}
+</script>
+</body>
+</html>
