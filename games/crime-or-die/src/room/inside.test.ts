@@ -252,9 +252,11 @@ describe("people in a mall", () => {
     const low = { a0: 10, a1: 12, b0: 4, b1: 6, high: 0.9 };
     const wall = { a0: 20, a1: 21, b0: 0, b1: 10 };
     const stage = (high: number) => {
-      const things = [{ ...low, high }];
-      const own = { walls: [wall], things, halls: undefined };
-      const own_ = { room: own, people: [], isBroken: () => false };
+      const pieces = [
+        { ...low, high, less: 0 },
+        { ...wall, high: 9, less: 0, wall: true },
+      ];
+      const own_ = { shut: [], people: [], pieces };
       const empty = { ...shop, ...own_, toRoom: () => ({ a: 5, b: 5 }) };
       return empty as unknown as Inside;
     };

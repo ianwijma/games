@@ -64,7 +64,7 @@ export const forHeat = (of: readonly number[], heat: number): number =>
   of[Math.max(0, Math.min(of.length, heat) - 1)] as number;
 
 /** What somebody can do wrong on the street. */
-export type Crime = "theft" | "jacking" | "blow" | "shots" | "blast";
+export type Crime = "theft" | "jacking" | "blow" | "shots" | "blast" | "wreck";
 export const CRIMES: Record<
   Crime,
   {
@@ -80,6 +80,8 @@ export const CRIMES: Record<
   blow: { heat: 1, call: 24, loud: false },
   shots: { heat: 2, call: 45, loud: true },
   blast: { heat: 2, call: 60, loud: true },
+  // Into the front of a shop with a car. Nobody in the street misses that.
+  wreck: { heat: 1, call: 45, loud: true },
 };
 /** So many more things, seen by the police, make it one more heat. And seconds in which the same thing counts once. */
 export const [AGAIN_IS_WORSE, ONCE] = [3, 2.5];

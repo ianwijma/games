@@ -5,6 +5,8 @@
  */
 import { inBox, STEP, turnTo } from "../drive/car";
 import { hash, unit } from "../map/index";
+import type { Inside } from "../shops/inside";
+import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/people";
 import {
   ARMS,
@@ -23,6 +25,7 @@ import {
   START,
 } from "./arms";
 import { BROAD } from "./chopper";
+import type { Company } from "./company";
 import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb } from "./nearby";
@@ -43,6 +46,8 @@ interface Somebody {
   h: number;
   walker?: Walker;
   person?: number;
+  /** The shop they are in, when whoever hits them is not in there. */
+  place?: Company;
 }
 /** How far to each side somebody looks for who to hit, in radians, when they do not aim. */
 const AHEAD = 1.5;
@@ -351,23 +356,29 @@ export class Fight {
   }
   /** Everybody on their feet who does not play: on the street, or in the shop or the station they are in. */
   private get folk(): Somebody[] {
-    const { company, flow } = this.me;
-    if (!company) {
-      return flow.people.walkers.flatMap((walker) => {
-        const { state, x, y, low } = walker;
-        return state === "fly" || state === "lie" ? [] : [{ x, y, h: low, walker }];
+    const { company, flow, hole } = this.me;
+    const within = (place: Company, more: Pick<Somebody, "place"> = {}) =>
+      place.people.flatMap((p, person): Somebody[] => {
+        if (p.down > 0) return [];
+        const [x, y] = place.toMap(p.a, p.b);
+        return [{ x, y, h: place.heightOf(p), person, ...more }];
       });
-    }
-    return company.people.flatMap((p, person) => {
-      if (p.down > 0) return [];
-      const [x, y] = company.toMap(p.a, p.b);
-      return [{ x, y, h: company.heightOf(p), person }];
+    if (company) return within(company);
+    const out = flow.people.walkers.flatMap((walker): Somebody[] => {
+      const { state, x, y, low } = walker;
+      return state === "fly" || state === "lie" ? [] : [{ x, y, h: low, walker }];
     });
+    return hole ? [...out, ...within(hole, { place: hole })] : out;
   }
   /** Something of theirs lands on somebody who does not play. */
-  private harm({ walker, person }: Omit<Somebody, "x" | "y" | "h">, much: number, blow: Shove) {
+  private harm(
+    { walker, person, place }: Pick<Somebody, "walker" | "person" | "place">,
+    much: number,
+    blow: Shove,
+  ) {
     const { me } = this;
-    const { town, company } = me;
+    const { town } = me;
+    const company = place ?? me.company;
     // Their ragdoll wants to know what hit them.
     const { gun, id } = this.arm;
     const cause = gun?.shot === "bullets" ? "shot" : id === "bat" ? "swing" : "blow";
@@ -381,7 +392,20 @@ export class Fight {
   private way(from: Muzzle, reach: number, mates: readonly Friend[], car: Loose | null): Stop {
     const { me } = this;
     if (me.inside) return traceInside(me.inside, from, reach, mates);
-    return me.hall?.trace(from, reach, mates) ?? trace(me, from, reach, mates, car);
+    const stop = me.hall?.trace(from, reach, mates) ?? trace(me, from, reach, mates, car);
+    const { hole } = me;
+    if (!hole || me.hall) return stop;
+    // Into a shop that somebody drove into. What is left of its walls stopped it on the street already.
+    const own = traceInside(hole, from, Math.min(reach, stop.far + 0.05), []);
+    if (own.person !== undefined || own.piece) return { ...own, place: hole };
+    return own.grazed ? { ...stop, grazed: own.grazed, place: hole } : stop;
+  }
+  /** Something in a shop catches a blow or a bullet. Enough of it, and it breaks (feedback 204). */
+  private wreck(shop: Inside, piece: Piece, much: number, vx: number, vy: number) {
+    const { me } = this;
+    if (much <= 0 || piece.pane || !shop.wears(piece, much)) return;
+    const [x, y] = shop.toMap((piece.a0 + piece.a1) / 2, (piece.b0 + piece.b1) / 2);
+    me.town.tearDown(piece.key, x, y, vx, vy, piece.kind.name, me);
   }
   /** Everybody who stands on this floor, and how far away and which way that is. */
   private targets(reach: number): { far: number; to: number }[] {
@@ -490,6 +514,11 @@ export class Fight {
         const [c, s] = [Math.cos(way), Math.sin(way)];
         me.cracks(x + c * stop.far, y + s * stop.far, me.inside ? 0.2 : 0.9, c * 4, s * 4);
       }
+      const shop = stop.place ?? me.inside;
+      if (shop) {
+        const [vx, vy] = [Math.cos(way) * 4, Math.sin(way) * 4];
+        for (const p of [stop.piece, stop.grazed]) if (p) this.wreck(shop, p, arm.car, vx, vy);
+      }
       const who = stop.walker ?? stop.friend ?? stop.person;
       const what = who ?? stop.thing ?? stop.cart ?? stop.car?.();
       if (what === undefined || what === null) return;
@@ -506,8 +535,8 @@ export class Fight {
       } else if (stop.friend) {
         town.strike(stop.friend.id, much(arm.player), vx, vy);
         town.flash("shout", stop.friend.x, stop.friend.y);
-      } else if (stop.thing) town.smash(stop.thing, vx, vy);
-      else if (stop.cart) town.trample(stop.cart, vx, vy);
+      } else if (stop.thing) town.smash(stop.thing, vx, vy, me);
+      else if (stop.cart) town.trample(stop.cart, vx, vy, me);
       else town.dent(what as Parameters<typeof town.dent>[0], much(arm.car), vx, vy, me);
     }
     if (air > 0) town.hitAir(air * arm.car, me);
@@ -561,6 +590,8 @@ export class Fight {
     for (const f of among(this.mates, (o) => o.h)) town.scald(f.id, arm.player);
     this.bang();
     me.shake = Math.max(me.shake, 0.04);
+    const shop = stop.place ?? me.inside;
+    for (const p of [stop.piece, stop.grazed]) if (shop && p) this.wreck(shop, p, arm.car, vx, vy);
     if (company) return;
     const trees = near.kerbs.filter((k) => k.what === "tree");
     for (const k of among(trees, (o) => o.h, 0.5)) town.light(k);
@@ -622,15 +653,26 @@ export class Fight {
       const { x, y } = me.hero;
       hits += me.cracks(x + c * arm.reach * 0.7, y + s * arm.reach * 0.7, 0.55, c * 4, s * 4);
     }
+    const shop = me.inside ?? (company ? null : me.hole);
+    if (shop && hits === 0) {
+      // What stands right before them. A bat takes more than one thing along.
+      const { x, y } = me.hero;
+      const at = shop.toRoom(x + c * arm.reach * 0.7, y + s * arm.reach * 0.7);
+      const all = shop.piecesAt(at, 0.45).filter((p) => !p.wall);
+      for (const p of all.slice(0, arm.breaks ? 2 : 1)) this.wreck(shop, p, arm.car, vx, vy);
+      hits += all.length;
+    }
     if (arm.breaks && !company) {
       const loose = near.kerbs.filter((k) => k.what === "loose" && !k.pole);
       const things = among(loose, (k) => k.h);
-      for (const k of things) town.smash(k, vx, vy);
-      const wood = near.panels.filter((p) => !p.kind.heavy && p.kind.name !== "wire");
+      for (const k of things) town.smash(k, vx, vy, me);
+      const wood = near.panels.filter(
+        ({ kind }) => !kind.heavy && !kind.solid && kind.name !== "wire",
+      );
       const boards = among(wood, () => 0, 0.9, 1);
-      for (const p of boards) town.tearDown(p.key, p.x, p.y, vx, vy, p.kind.name);
+      for (const p of boards) town.tearDown(p.key, p.x, p.y, vx, vy, p.kind.name, me);
       const carts = among(near.carts, () => 0, 0.8, 1);
-      for (const cart of carts) town.trample(cart, vx, vy);
+      for (const cart of carts) town.trample(cart, vx, vy, me);
       hits += things.length + boards.length + carts.length;
     }
     if (hits > 0) me.shake = Math.max(me.shake, arm.breaks ? 0.22 : 0.07);

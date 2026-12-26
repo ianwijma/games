@@ -33,7 +33,7 @@ import { type Law, noLaw, type Strength } from "../play/law";
 import type { Nearby } from "../play/nearby";
 import type { Muzzle } from "../play/shots";
 import { type Drop, isWeapon } from "../play/supplies";
-import { carOf, type Guest, type Hero, type Loose, type Sight, Town } from "../play/town";
+import { carOf, type Guest, type Hero, type Loose, type Sight, Town, WRECKS } from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -89,6 +89,8 @@ const LUNGE = 8;
 const [BELIEVED, MOST_LATE] = [14, 0.6];
 /** Metres from somebody to a shop window they break: as far as a rocket goes, and the blast after it. */
 const PANES = 55;
+/** What flies around when a piece with a name that begins like this breaks. Everything else is stone. */
+const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boards" };
 /** Seconds that news from a slow phone can be on its way. */
 const LATE = 0.5;
 /** How many things that lie on the street somebody hears of. */
@@ -291,6 +293,7 @@ class OpenTown extends Town {
   override boom(x: number, y: number, h: number, shop: number, by: Guest | null) {
     const id = by instanceof Visitor ? by.id : "";
     this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h) });
+    this.wrecks(x, y, h, shop, WRECKS, by);
   }
   /** No sparks for nobody. */
   protected override grinds() {}
@@ -822,25 +825,27 @@ export class LiveCity {
       case "smash": {
         // Only what really stands there, or a broken page could fill the list of what is gone.
         const k = v.near.kerbs.find((o) => o.key === r[1] && o.what !== "car");
-        if (k) town.smash(k, r[2], r[3]);
+        if (k) town.smash(k, r[2], r[3], v);
         return;
       }
       case "cart": {
         const c = v.near.carts.find((o) => o.key === r[1]);
-        if (c) town.trample(c, r[2], r[3]);
+        if (c) town.trample(c, r[2], r[3], v);
         return;
       }
       case "panel": {
         const p = v.near.panels.find((o) => o.key === r[1]);
-        if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name);
+        if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name, v);
         return;
       }
       case "glass": {
-        // Which panes there are only the pages know. Close to them it has to be, and each breaks once.
+        // Which panes and pieces there are only the pages know. Close to them it has to be, and each breaks once.
         const [, key, x, y, vx, vy] = r;
         if (town.stands.taken.has(key) || Math.hypot(x - hero.x, y - hero.y) > PANES) return;
-        town.tearDown(key, x, y, vx, vy, "glass");
-        if (v.shop === 0) town.flow.people.alarm(x, y, 9);
+        const made = MADE_OF[key.slice(0, 5)] ?? "wall";
+        town.tearDown(key, x, y, vx, vy, made, v);
+        if (key.startsWith("front:")) town.police.crime(v, "wreck", x, y);
+        if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16);
         return;
       }
       case "gone": {
@@ -963,7 +968,9 @@ export class LiveCity {
       case "inside": {
         const [, shop, n, much, vx, vy, hurts, burns] = r;
         // Who is there only the pages know, but it has to be the shop they are in.
-        if (!ARMS_INSIDE || shop === 0 || shop !== v.shop) return;
+        if (!ARMS_INSIDE || shop === 0) return;
+        // Or one that somebody drove into: whoever is outside, or in there in a car, reaches them too.
+        if (shop !== v.shop && !town.stands.isOpenAt(shop, hero.x, hero.y, PANES)) return;
         const { down, again } = town.tally(shop, n, much, v);
         const shove = { vx, vy, hurts: hurts || again, burns };
         town.events.push({ k: "inside", by: v.id, shop, n, down, ...shove });

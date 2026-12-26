@@ -27,6 +27,7 @@ import {
 } from "../play/town";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
+import { homeOf } from "../shops/pieces";
 import type { Jet } from "../traffic/brigade";
 import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
 import { Line } from "../traffic/line";
@@ -1282,8 +1283,8 @@ export class Mirror extends Town {
   }
   override tearDown(key: string, x: number, y: number, vx: number, vy: number, made: string) {
     super.tearDown(key, x, y, vx, vy, made);
-    // Where the shop windows are, the owner's device does not know.
-    if (made === "glass") this.send(["glass", key, x, y, vx, vy]);
+    // Where the shop windows and the walls of a closed building are, the owner's device does not look.
+    if (homeOf(key)) this.send(["glass", key, x, y, vx, vy]);
     else this.send(["panel", key, vx, vy]);
   }
   /** What is below a car that comes down from a crane, the owner's device says. */

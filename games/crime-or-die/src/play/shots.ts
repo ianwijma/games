@@ -6,6 +6,7 @@ import type { Box } from "../drive/car";
 import type { Cart } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
+import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/people";
 import type { Friend } from "./health";
 import { APART } from "./height";
@@ -24,6 +25,11 @@ export interface Stop<F = Friend> {
   cart?: Cart;
   /** Somebody in a shop, by their number. */
   person?: number;
+  /** Something in a shop that can break, and what it flew over so low that it breaks too. */
+  piece?: Piece;
+  grazed?: Piece;
+  /** The shop those are in, when whoever shot is not in there themselves. */
+  place?: Inside;
   /** It hit something hard, so there are sparks. */
   hard?: boolean;
   /** The wall of a building: on the street a shop window can be there. In a shop: it is a window. */
@@ -112,7 +118,7 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   reach: number,
   friends: readonly F[],
 ): Stop<F> {
-  const { room, unit, people } = inside;
+  const { unit, people } = inside;
   const from = inside.toRoom(x, y);
   const [mx, my] = [Math.cos(dir), Math.sin(dir)];
   // Which way it goes, seen from the shop.
@@ -121,20 +127,21 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   const meet = (far: number | null, what: Omit<Stop<F>, "far">) => {
     if (far !== null && far < best.far) best = { far, ...what };
   };
-  const block = ({ a0, a1, b0, b1 }: Rect) => {
+  const ahead = ({ a0, a1, b0, b1 }: Rect) => {
     const size = { long: a1 - a0, wide: b1 - b0, vx: 0, vy: 0, spin: 0, mass: 0 };
     const box = { x: (a0 + a1) / 2, y: (b0 + b1) / 2, dir: 0, ...size };
-    meet(boxAhead(box, from.a, from.b, c, s), { hard: true });
+    return boxAhead(box, from.a, from.b, c, s);
   };
-  for (const r of room.walls) {
-    if (inside.isBroken(r)) continue;
-    const before = best;
-    block(r);
-    if (best !== before && r.glass) best.glass = true;
+  for (const r of inside.shut) meet(ahead(r), { hard: true });
+  const low: { piece: Piece; far: number }[] = [];
+  for (const piece of inside.pieces) {
+    if (piece.lock && inside.isOpen(piece.lock)) continue;
+    const far = ahead(piece);
+    if (far === null) continue;
+    if (piece.high < TALL) low.push({ piece, far });
+    else if (piece.pane) meet(far, { hard: true, glass: true });
+    else meet(far, { hard: true, piece });
   }
-  for (const r of room.halls?.dark ?? []) block(r);
-  for (const l of room.halls?.locks ?? []) if (!inside.isOpen(l)) block(l);
-  for (const t of room.things) if (t.high >= TALL) block(t);
   people.forEach((p, person) => {
     if (p.down <= 0) meet(roundAhead({ x: p.a, y: p.b }, BROAD, from.a, from.b, c, s), { person });
   });
@@ -142,7 +149,9 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
     const { a, b } = inside.toRoom(friend.x, friend.y);
     meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { friend });
   }
-  return best;
+  // The last thing it skims before it stops: what somebody aims at on a table, and not the table before them.
+  const [grazed] = low.filter((l) => l.far < best.far).sort((p, q) => q.far - p.far);
+  return grazed ? { ...best, grazed: grazed.piece } : best;
 }
 
 /**
