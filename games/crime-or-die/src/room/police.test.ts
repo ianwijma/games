@@ -34,7 +34,7 @@ function open(players = 2) {
   room = new TestRoom(city, settings, players);
   room.live.police = "normal";
   pages = room.pages as Page[];
-  for (const p of pages) p.mirror.lawful = true;
+  for (const p of pages) p.mirror.strength = "normal";
   pages.forEach((_, n) => {
     const v = visitor(n);
     Object.assign(v.hero, { x: HERE.x + n * 12, y: HERE.y - n * 9 });
@@ -271,7 +271,7 @@ test("without police in the world the officers in a station do not mind either",
   open(1);
   const { mirror } = pages[0] as Page;
   expect(mirror.policed()).toBe(true);
-  mirror.lawful = false;
+  mirror.strength = "off";
   expect(mirror.policed()).toBe(false);
 });
 

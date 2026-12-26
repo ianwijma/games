@@ -434,6 +434,20 @@ export function mallRoom(unit: Unit): Room {
       if (!doorway) grid.set(i, j, lb < WALL ? 1 : own.grid.at(own.grid.col(la), own.grid.row(lb)));
     }
   }
+  // A wall is thinner than a cell, so it can lie between the middles of two. Then the cell it goes through is closed.
+  for (const w of room.walls.slice(halls.outer)) {
+    const flat = w.a1 - w.a0 > w.b1 - w.b0;
+    const [col, row] = [grid.col((w.a0 + w.a1) / 2), grid.row((w.b0 + w.b1) / 2)];
+    if (flat) {
+      for (let i = grid.col(w.a0); i <= grid.col(w.a1); i++) {
+        if (grid.a(i) > w.a0 && grid.a(i) < w.a1) grid.set(i, row, 1);
+      }
+      continue;
+    }
+    for (let j = grid.row(w.b0); j <= grid.row(w.b1); j++) {
+      if (grid.b(j) > w.b0 && grid.b(j) < w.b1) grid.set(col, j, 1);
+    }
+  }
 
   // The escalators, and what stands in the hall.
   const put = (

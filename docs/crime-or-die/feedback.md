@@ -267,3 +267,23 @@ P1 to P27 is how the playtest thread counts them.
 | 194 | done  | You can use the action wheel while you run. Now you stop                                                                                                                   |
 | 195 | done  | The same in a car: the left side of the screen drives, while the other thumb shoots or uses the wheel                                                                      |
 | 196 | done  | You can drop your duffel bag, and anybody can pick it up. If you had any heat, whoever picks it up gets one heat                                                           |
+
+## 2026-12-26, playing PR 84 on a desktop
+
+P28 to P40 of the playtest thread.
+
+| #   | State | Feedback                                                                                                                                                                                                                       |
+| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 197 | done  | P28. At five stars it is easy to fend off the police, because they try to arrest you. From heat 3 on, when they shoot, they must only shoot and not arrest                                                                     |
+| 198 | done  | P29. Whoever wakes up in a cell or a hospital can use no weapons until they are outside again                                                                                                                                  |
+| 199 | open  | P30. In a metro station nobody walks. They look like the placeholders of long ago                                                                                                                                              |
+| 200 | open  | P31. You must be able to fight and shoot in a metro station. Not in the train itself                                                                                                                                           |
+| 201 | done  | P32. Bug: teleport out of the metro and the world is black, as if you are still below the ground                                                                                                                               |
+| 202 | done  | P33. Bug: in a mall people walk through the shop windows                                                                                                                                                                       |
+| 203 | open  | P34. A molotov in a shop spreads slowly, and in the end the whole shop burns down. The same in a mall                                                                                                                          |
+| 204 | open  | P35. Not only a car: weapons and the bat must break what is in a shop too                                                                                                                                                      |
+| 205 | open  | P36. A driver whose car you hit does not always run. They race away, sit there stunned for a bit, or get out and complain, maybe even attack your car. When you shoot at it they race away, or shoot back when they have a gun |
+| 206 | done  | P37. In a police station or a hospital people always get up again. Only after a punch they should. Shot, they stay down as outside. This counts for the whole game                                                             |
+| 207 | done  | P38. On a desktop the picture swings wildly when you look around with a gun. It must stay calm and zoom out a bit, and go back to the zoom you had. The same for everything else that swings it                                |
+| 208 | open  | P39. More extreme guns, such as a minigun                                                                                                                                                                                      |
+| 209 | open  | P40. Nearly everything can be destroyed, everywhere, and it earns you money: that is what the game is about                                                                                                                    |
