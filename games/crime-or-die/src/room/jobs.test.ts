@@ -12,7 +12,7 @@ import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const settings = {
-  ...{ ...defaults(), traffic: 0, walkers: 0 },
+  ...{ ...defaults(), traffic: 0, walkers: 0, railway: false },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
 const city: City = makeCity(settings);

@@ -46,7 +46,7 @@ const WAYS = wordsOf<StationWay["kind"]>({
   crossing: 1,
 });
 const ENDS = wordsOf<LineEnd["kind"]>({ loop: 1, switch: 1, road: 1, sea: 1 });
-const WATERS = wordsOf<Water["kind"]>({ river: 1, channel: 1 });
+const WATERS = wordsOf<Water["kind"]>({ river: 1, channel: 1, railway: 1 });
 const PLANS: readonly string[] = Object.values(STATION_PLANS).flat();
 
 function know(what: string, words: readonly string[], used: { kind: string }[]) {

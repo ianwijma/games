@@ -684,6 +684,17 @@ export const MAP_SETTINGS: Setting[] = [
       hint: "In each direction of a line. The trip planner counts on it too",
     }),
   ]),
+  {
+    kind: "toggle",
+    group: "Transit",
+    name: "railway",
+    label: "Railway to another island",
+    value: true,
+    hint: "In a cutting through the city and over a low bridge. It needs two islands, and room on both",
+  },
+  num("Transit", "train-every", "Railway: one every", 3, [1, 15], [0.25, 240], 0.5, {
+    unit: "min",
+  }),
 
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),
   num("Streets", "pavement-width", "Pavement width", 3, [1, 12], [0, 100], 0.5, { unit: "m" }),

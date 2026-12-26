@@ -3,7 +3,7 @@ import { defaults, makeCity } from "../map/index";
 import { Flow } from "./flow";
 
 vi.setConfig({ testTimeout: 110_000 });
-const city = makeCity({ ...defaults(), "more-centres": "none" });
+const city = makeCity({ ...defaults(), "more-centres": "none", railway: false });
 
 /** Two and a half minutes at every gate. How often a lorry came out again, and who stood still longest. */
 function watch(lorries: boolean) {

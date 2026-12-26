@@ -13,9 +13,9 @@ do something back (row 322).
 | Wide post    | From 34 x 20 m       | Ground                     | 14    | 14 and 8                  |
 | Post         | From 24 x 20 m       | Ground                     | 10    | 9 and 6                   |
 
-The biggest one that fits is taken. Smaller than a post, and the building stays shut, without a sign over its door: 3 of 24
-stations on eight maps. The wide post is not in the study. Many buildings are long but not deep, and the post looked empty in
-them.
+The biggest one that fits is taken. In a building that is up to a third wider than its plan, both ends lie dark. Smaller than a
+post, and the building stays shut, without a sign over its door: 3 of 24 stations on eight maps. The wide post is not in the
+study. Many buildings are long but not deep, and the post looked empty in them.
 
 ## What you can do
 

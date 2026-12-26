@@ -131,7 +131,7 @@ function town(): Island {
         station(1, "footbridge", STATION_LOOKS.express.indexOf("brick")),
         station(2, "thin", STATION_LOOKS.tram.indexOf("green")),
       ],
-      every: { tram: 150, express: 180, metro: 140, bus: 200 },
+      every: { tram: 150, express: 180, metro: 140, bus: 200, train: 240 },
     },
     viaducts: [
       {
@@ -185,7 +185,7 @@ function islet(): Island {
     blockDistrict: new Int16Array(0),
     transit: {
       ...{ lines: [], stops: [], kerbs: [], stations: [] },
-      every: { tram: 150, express: 180, metro: 140, bus: 200 },
+      every: { tram: 150, express: 180, metro: 140, bus: 200, train: 240 },
     },
     ...{ viaducts: [], station: -1, labels: [], places: [], airfields: [], lots: none },
     ...{ lotBuilding: new Int32Array(0), buildings: f(), buildingKind: b(), buildingZone: b() },

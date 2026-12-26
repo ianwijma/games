@@ -36,8 +36,9 @@ const LISTS = {
   sport: "field",
   thing: "street thing",
   metroLook: "metro station",
-  expressLook: "train station",
+  expressLook: "elevated station",
   tramLook: "tram stop",
+  trainLook: "train station",
 } as const;
 type ListName = keyof typeof LISTS;
 export const LIST_NAMES = Object.keys(LISTS) as ListName[];
@@ -65,6 +66,7 @@ export const NAMES: Names = {
   metroLook: STATION_LOOKS.metro,
   expressLook: STATION_LOOKS.express,
   tramLook: STATION_LOOKS.tram,
+  trainLook: STATION_LOOKS.train,
 };
 
 /** Changes numbers from one list into those of another. */

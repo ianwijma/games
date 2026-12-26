@@ -8,7 +8,10 @@ import { HIDES, WAR } from "./law";
 import { policeTown } from "./testpolice";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = makeCity({ ...defaults(), traffic: 0, walkers: 1, weather: "clear" });
+const city: City = makeCity({
+  ...defaults(),
+  ...{ traffic: 0, walkers: 1, weather: "clear", railway: false },
+});
 /** Shops of some size with a room behind them, and a door between the two. */
 const SHOPS: Unit[] = [...finderOf(city).everyHouse()]
   .slice(0, 4000)

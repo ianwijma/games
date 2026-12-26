@@ -13,6 +13,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
+  railway: false,
 };
 const city: City = makeCity(settings);
 const HERE = testSpot(city);

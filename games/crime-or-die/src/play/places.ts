@@ -48,6 +48,7 @@ const STOPS: readonly (readonly [System, string])[] = [
   ["tram", "Tram"],
   ["metro", "Metro"],
   ["express", "Elevated train"],
+  ["train", "Train to another island"],
 ];
 /** How many banks and warehouses are in the list. Further away nobody brings their cash. */
 const MOST_BANKS = 4;
@@ -87,6 +88,7 @@ export function placesOf(
     | ("ownCars" | "givers" | "wanted" | "hits")
   > & {
     hero: { x: number; y: number };
+    railway?: boolean;
   },
 ): PlaceGroup[] {
   const [guns, ...shops] = SHOPS as [PlaceGroup, ...PlaceGroup[]];
@@ -141,7 +143,10 @@ export function placesOf(
     ),
     guns,
     list("Closest stop", [
-      ...STOPS.map(([system, name]) => ({ id: `stop-${system}`, name })),
+      // Not every map has a railway.
+      ...STOPS.filter(([system]) => system !== "train" || world.railway).map(([system, name]) => {
+        return { id: `stop-${system}`, name };
+      }),
       { id: "airport", name: "Airport" },
     ]),
     list(

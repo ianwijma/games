@@ -38,7 +38,7 @@ describe("the score of a map", () => {
   });
 
   test("a worse map scores lower, on the rule that it breaks", () => {
-    const same = { "downtown-place": "centre", "more-centres": "none" };
+    const same = { "downtown-place": "centre", "more-centres": "none", railway: false };
     const good = scoreOf(same).checks;
     const worse: [rule: string, settings: Settings][] = [
       ["Enough jumps", { jumps: 0.5 }],
@@ -75,6 +75,7 @@ describe("the score of a map", () => {
       "bank-density": 0,
       "transit-mix": "none",
       "bus-lines": 0,
+      railway: false,
     });
     for (const name of ["Enough jumps", "A bank is never far", "A stop is never far"]) {
       expect(find(checks, name), name).toBeUndefined();

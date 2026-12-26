@@ -28,7 +28,7 @@ import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = makeCity({ ...defaults(), railway: false });
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 

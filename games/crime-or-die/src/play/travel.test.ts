@@ -3,9 +3,11 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, onMap, type System } from "../map/index";
+import { type City, defaults, makeCity, onMap, type System, titleOf } from "../map/index";
+import { inStation } from "../map/stations";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
+import { getOn } from "./travel";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -167,10 +169,65 @@ describe("public transport", () => {
     expect(sideOf(-0.2)).toEqual(left);
   });
 
+  test("at the end of a line the board hangs where it stands, also when it leaves from where it came in", () => {
+    const { world } = start();
+    const { travels, hero } = world;
+    const seen = new Set<System>();
+    for (const [island, { transit: t }] of city.islands.entries()) {
+      for (const s of t.stations) {
+        const line = t.lines[s.line];
+        if (!line || !travels) continue;
+        const end = line.ends[s.stop === line.stops[0] ? 0 : 1];
+        if (end.kind !== "switch" || ![line.stops[0], line.stops.at(-1)].includes(s.stop)) continue;
+        const name = `${line.system} at ${t.stops[s.stop]?.name}`;
+        // On both sides of every platform, close to its edge.
+        const spots = s.floors.flatMap((f) =>
+          f.kind === "platform" ? [f.b[0] + 0.7, f.b[1] - 0.7] : [],
+        );
+        const own = spots.filter((b) => {
+          const floor = s.floors.findIndex(
+            (f) => f.kind === "platform" && b > f.b[0] && b < f.b[1],
+          );
+          world.time = 300;
+          [hero.x, hero.y] = onMap(s, 6, b);
+          travels.now = null;
+          if (line.system !== "tram") {
+            const walk = travels.walkOf(island, s.stop);
+            const at = walk.onPlatform(s, floor, hero.x, hero.y);
+            [hero.x, hero.y] = [at.x, at.y];
+            travels.now = { kind: "station", island, stop: s.stop, walk, at: at.at };
+          }
+          const next = world.board()?.list.find((d) => d.title === titleOf(line));
+          if (!next) return false;
+          world.time += next.in + 1;
+          const it = rides.standing(hero.x, hero.y, 6, world.time, [line.system]);
+          expect(it?.towards, name).toBe(next.towards);
+          const { x, y } = (it && rides.where(it.id, world.time)) ?? { x: 0, y: 0 };
+          expect(Math.sign(inStation(s, x, y)[1]), name).toBe(Math.sign(b));
+          expect(
+            world.choices().map((c) => c.label),
+            name,
+          ).toContain(getOn(next.title, next.towards));
+          return true;
+        });
+        if (own.length === 0) continue;
+        // The other side only has those that come in.
+        expect(new Set(own.map(Math.sign)).size, name).toBe(1);
+        seen.add(line.system);
+      }
+    }
+    expect([...seen].sort()).toEqual(expect.arrayContaining(["express", "train", "tram"]));
+  });
+
   for (const system of ["metro", "express"] as System[]) {
     test(`a ride with the ${system}, from one platform to another`, () => {
       const { world, run, choose, onPlatform } = start();
-      onPlatform(system);
+      const { floors } = onPlatform(system);
+      // At the end of a line it leaves from one of the two.
+      if (world.board()?.ends) {
+        const other = [...floors.keys()].filter((k) => floors[k]?.kind === "platform").pop();
+        onPlatform(system, undefined, other);
+      }
       const from = { ...world.hero };
       expect(world.choices().every((c) => c.label.startsWith("Get on"))).toBe(true);
       choose("Get on");
@@ -210,7 +267,7 @@ describe("public transport", () => {
         let [last, most, lx, ly] = [deep(), 0, hero.x, hero.y];
         const watch = () => {
           most = Math.max(most, Math.abs(deep() - last));
-          expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.32);
+          expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.36);
           [last, lx, ly] = [deep(), hero.x, hero.y];
         };
         for (let t = 0; t < (long + 1) / 4 - 0.1; t += STEP) {

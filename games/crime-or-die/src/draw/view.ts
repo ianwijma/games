@@ -10,6 +10,7 @@ import {
   type City,
   defaults,
   floorOf,
+  type Ground,
   type House,
   heightAt,
   isSeen,
@@ -92,6 +93,7 @@ import {
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
+import { railwaySolids } from "./railway";
 import { type RideId, Rides } from "./rides";
 import { drawHoles, drawInside, roomSolids } from "./room";
 import {
@@ -120,7 +122,7 @@ import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
-import { trackMesh, transitGlows, transitSolids } from "./transit";
+import { lineColour, trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
 import { drawHatch } from "./waterdoor";
@@ -338,6 +340,10 @@ export class CityView {
   private tracks: Layer[] = [];
   private viaducts: Stacked[] = [];
   private stops: Stacked[] = [];
+  /** The railway in its cutting, the roads over it that hide what is there, and the trains between them. */
+  private sunk: Layer[] = [];
+  private lids: Layer[] = [];
+  private diving!: Mesh;
   private stopGlows: Layer[] = [];
   /** The metro under the ground and the people there, per floor. Empty until someone looks. */
   private below: Stacked[] = [];
@@ -481,6 +487,7 @@ export class CityView {
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
+    this.diving = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.movers = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.low = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
@@ -517,6 +524,8 @@ export class CityView {
       this.tracks,
       this.viaducts,
       this.stops,
+      this.sunk,
+      this.lids,
       this.stopGlows,
       this.below,
       this.waiting,
@@ -641,6 +650,7 @@ export class CityView {
         const crossings = crossingSolids(step.ground.crossings, this.widths);
         this.crossings.push(...this.boxes(crossings, bounds));
         const { transit } = step.ground;
+        this.layRails(step.ground);
         this.tracks.push(this.flat(trackMesh(transit), ROAD_FIELDS));
         for (const { floor, big, small } of transitSolids(transit, this.terrain)) {
           for (const l of this.boxes(big, bounds)) this.viaducts.push({ ...l, floor });
@@ -681,6 +691,22 @@ export class CityView {
         }
       }
     }
+  }
+
+  /** The railway of one island, with its half of the bridge. That lies far outside the blocks. */
+  private layRails({ transit, waters, crossings }: Ground) {
+    const line = transit.lines.find((l) => l.system === "train");
+    if (!line) return;
+    const area = boundsOf(line.path, 60);
+    const { sunk, lids, open, roofs } = railwaySolids(
+      ...([transit, waters, crossings, this.widths, this.terrain] as const),
+      (l) => lineColour(l, transit.lines),
+    );
+    const list = (s: Solids) => this.boxes(s.out.done(), area);
+    this.sunk.push(...list(sunk));
+    this.lids.push(...list(lids));
+    this.viaducts.push(...list(open).map((l) => ({ ...l, floor: 0 })));
+    this.stops.push(...list(roofs).map((l) => ({ ...l, floor: 3 })));
   }
 
   /** Hands the hills to the graphics card: per point the height, and how much light it catches. */
@@ -1059,6 +1085,7 @@ export class CityView {
     const buildings = on("show-buildings") ? this.buildings.filter((b) => visible(b.bounds)) : [];
     const things = on("show-things") && faint > 0 ? this.visibleThings(view, now) : [];
     const solids: Layer[] = things.map((t) => ({ mesh: t.solids, bounds: t.bounds }));
+    const shows = (l: Layer) => visible(l.bounds);
     const stand = (list: readonly Layer[]) => {
       for (const l of list) if (visible(l.bounds)) solids.push(l);
     };
@@ -1111,7 +1138,10 @@ export class CityView {
     }
     const riding = on("show-cars") && camera.height < RIDES;
     const lively = this.enliven(view, floor);
-    if (riding && floor >= 0) moves(ride((own) => isSeen(own, floor)));
+    if (riding && floor >= 0) {
+      moves(ride((own) => isSeen(own, floor)));
+      this.refill(this.diving, this.rides.below(), SOLID_BYTES);
+    }
     if (lively) moves(this.living);
     // A shadow multiplies what is there. Two times, because the shader can only make things darker.
     if (on("show-shadows")) gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR);
@@ -1143,6 +1173,25 @@ export class CityView {
     // Shadows lie at street level. Left in the depth they would hide what stands lower: in a storm
     // channel, or in a quarry.
     gl.clear(gl.DEPTH_BUFFER_BIT);
+    const rails = floor >= 0 && camera.height < BIG_THINGS ? this.sunk.filter(shows) : [];
+    if (rails.length > 0) {
+      // First what lies in the cutting, below everything on the street. A road over it is only a painting, so it says
+      // here where nothing of that is seen.
+      gl.disable(gl.BLEND);
+      const p = begin(this.programs.solid);
+      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
+      gl.colorMask(false, false, false, false);
+      for (const { mesh } of this.lids.filter(shows)) copies(mesh, this.box.count);
+      gl.colorMask(true, true, true, true);
+      if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
+      for (const { mesh } of rails) copies(mesh, this.box.count);
+      if (riding) {
+        gl.uniform1f(p.at("uCover"), 0);
+        copies(this.diving, this.box.count);
+      }
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+    }
     if (things.length > 0) {
       const p = begin(this.programs.sprite);
       gl.uniform1i(p.at("uSheet"), 0);
@@ -1504,8 +1553,10 @@ export class CityView {
       return { x: at.x, y: at.y, z: heightAt(this.terrain, at.x, at.y) + arm, reach: 15 };
     }
     const { x, y, car } = play.hero;
-    const z = play.travels?.level?.high ?? heightAt(this.terrain, x, y) + play.hero.h;
-    return { x, y, z, reach: car ? 2.5 : 5 };
+    const street = heightAt(this.terrain, x, y);
+    const z = play.travels?.level?.high ?? street + play.hero.h;
+    // Down at the trains the deck of a station is wide, and they want to see what comes.
+    return { x, y, z, reach: car ? 2.5 : z < street - 2 ? 8 : 5 };
   }
 
   /** Who looks around in the fog, and where their headlights point. */

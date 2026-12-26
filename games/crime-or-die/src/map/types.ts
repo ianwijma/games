@@ -150,6 +150,9 @@ export const PATH = {
   pitwall: 45,
   /** A wooden fence round a garden. `fence` is wire, or a railing in a park and at the water. */
   boards: 46,
+  /** The floor of the cutting of the railway, and its upright walls. The tags say how deep: `SUNK`. */
+  trackbed: 47,
+  retaining: 48,
 } as const;
 /** Fields with rows, which run along the longest side of the field. */
 export const ROWS: number[] = [
@@ -179,6 +182,8 @@ export const SUNK: number[] = [
   PATH.ramp,
   PATH.pit,
   PATH.pitwall,
+  PATH.trackbed,
+  PATH.retaining,
 ];
 export const FADES = 128;
 
@@ -283,9 +288,9 @@ export const SPOT = Object.fromEntries(
 export const SPOT_STRIDE = 5;
 
 export const WATER_STRIDE = 7;
-/** A river you can sail on, or a dry storm channel you can drive in. */
+/** A river you can sail on, a dry storm channel you can drive in, or the cutting that a railway lies in. */
 export interface Water {
-  kind: "river" | "channel";
+  kind: "river" | "channel" | "railway";
   /**
    * The middle line from the source to the sea, `WATER_STRIDE` numbers per point: x, y, half the
    * width of the water, and what one metre to the left and one metre to the right is, as x and y.
@@ -306,6 +311,8 @@ export interface Water {
   deep: number;
   /** Ways to drive into a channel, from the road on its bank. */
   ramps: Ramp[];
+  /** For a railway: the point where its floor begins to go up, to the bridge over the sea. */
+  climbs?: number;
 }
 export interface Ramp {
   /** Where on the line the top lies, as a point number with a fraction, and where the foot. */
@@ -372,7 +379,8 @@ export interface Network {
   edges: Uint32Array;
 }
 
-export const SYSTEMS = ["tram", "express", "metro", "bus"] as const;
+/** `train`: the railway between two islands. New ones go at the end: a saved level knows them by number. */
+export const SYSTEMS = ["tram", "express", "metro", "bus", "train"] as const;
 export type System = (typeof SYSTEMS)[number];
 export interface TransitStop {
   system: System;
@@ -457,6 +465,8 @@ export const STATION_PLANS = {
   ],
   express: ["straight", "footbridge", "street-hall", "middle", "hall-below"],
   tram: ["boulevard", "thin", "staggered", "island-stop", "cape", "raised", "road", "end"],
+  /** The small stop, the end of the line on the other island, and the big one with many tracks. */
+  train: ["halt", "terminus", "central"],
 } as const;
 export type StationPlan = (typeof STATION_PLANS)[keyof typeof STATION_PLANS][number];
 /** How one stop of one line is built. Plans and sizes: docs/crime-or-die/research/26 and 27. */
@@ -475,6 +485,8 @@ export interface Station {
   /** How high the rails are, and metres from the middle of the line to the middle of each track. */
   rails: number;
   apart: number;
+  /** Tracks that no line uses, in the big station of the railway: metres to the left of the middle. */
+  sidings?: number[];
   floors: StationFloor[];
   ways: StationWay[];
   things: StationThing[];
