@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, fromQuery, hashText, makeCity } from "../map/index";
 import { shopId } from "../play/company";
-import { STOCK } from "../play/garage";
+import { DEALS, STOCK } from "../play/garage";
 import { aimed, type Hit, type HitKind } from "../play/hitlist";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
 import { noOwn, UPS } from "../play/upgrades";
@@ -691,10 +691,19 @@ describe("the days and the quota", () => {
     expect(looseIn(live).map((c) => c.from)).toEqual(["own:0"]);
     const first = () => must(t.game(0)).game.garage[0];
     expect(first()).toMatchObject({ name: "packhorse", stands: "out" });
-    must(live.ownCar(0)).damage = 100;
+    // Nitro goes into the one that stands outside already. Tapped twice it is still only one step.
+    const outside = must(live.ownCar(0));
+    Object.assign(must(head().run), { wallet: 2500 });
+    await wants(DEALS.indexOf("nitro"), 1);
+    expect(runOf(t, 0).wallet).toBe(1000);
+    expect(first()).toMatchObject({ stands: "out", tune: { nitro: 1, tyres: 0 } });
+    expect(live.ownCar(0)).toBe(outside);
+    expect(live.town.tuneOf(outside).nitro).toBe(1);
+    outside.damage = 100;
     await t.advance(300);
     expect(first()?.stands).toBe("wreck");
     await wants(MEND);
+    expect(first()?.tune?.nitro).toBe(1);
     expect(runOf(t, 0).wallet).toBe(400);
     // The burnt one is gone, and a new one stands there.
     expect(looseIn(live).map((c) => [c.from, c.damage])).toEqual([["own:0", 0]]);

@@ -67,7 +67,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Combos](day.md#what-damage-pays) (rows 41, 80, 81, 123 and 135): different things right after each other pay more, and jumps pay too.                        |
 | Built                      | [The hit list](day.md#the-hit-list) (rows 50, 62, 110, 126, 129, 133 and 135): three jobs a day for everybody, on land, on the water and from the police.     |
 | Built                      | [Cash that shows](day.md#cash-that-shows) (rows 75, 84 and 131): a bag that is too full, a bigger one for sale, and the police in the report of the day.      |
-| Next                       | Nitro and tyres for a car of the team (rows 71 and 135).                                                                                                      |
+| Built                      | [Nitro and tyres](safehouses.md#the-garage) for a car of the team (rows 71, 104, 135 and 148).                                                                |
+| Next                       | Playtest points, part 7: feedback 226 to 260. First the bugs and small ones, then the police, and drawings of the stats and the weapon wheel.                 |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -536,7 +537,7 @@ What each control does. A dash means nothing.
 | Left         | Take the cash of a friend who is down. It falls beside them, and never happens by a tap             |
 | Top left     | A crane, the trailer, or the wheel when nobody drives                                               |
 
-Nitro (row 148) and the horn (row 151) get a place when they are built.
+Nitro (row 148) is a button of its own as long as you drive a car that has it. The horn (row 151) gets a place when it is built.
 
 **Desktop**
 

@@ -67,6 +67,7 @@ const POCKET = 250;
 const AWAKE = 60;
 /** Seconds that a button waits when something else is for sale on it all of a sudden. */
 const REACH = 1;
+const LATER = { soon: true } as const;
 /** Seconds they are told that a door stays shut for them. */
 const REFUSED = 2.5;
 /** Seconds after which somebody who woke up can get out of bed, so a thumb that is still down does not do that. */
@@ -442,7 +443,10 @@ export abstract class Indoors {
     const bay = this.bay();
     if (!shop && bay >= 0 && this.town.garage) {
       const { places, day } = this.town.garage;
-      const goods = goodsAt(places, bay, day);
+      const goods = goodsAt(places, bay, day).map((g) => {
+        const id = `${g.name} ${bay}`;
+        return { ...g, ...(g.steps !== undefined && this.isNew({ id, step: g.steps }) && LATER) };
+      });
       return { shop: "Garage", slogan: `Place ${bay + 1} of ${places.length}`, goods };
     }
     if (!shop) return null;
@@ -450,7 +454,7 @@ export abstract class Indoors {
     const { title, kind } = shop;
     if (kind.id === UPGRADES_TILL) {
       const goods = upgradesFor(this.ups, this.town.shared).map((g) => {
-        return { ...g, ...(g.up && this.isNew(g.up) && { soon: true }) };
+        return { ...g, ...(g.up && this.isNew(g.up) && LATER) };
       });
       return { shop: title.name, slogan: title.slogan, goods };
     }
@@ -470,12 +474,12 @@ export abstract class Indoors {
   }
 
   /** The step of every upgrade as they saw it for sale last, and since when that is. */
-  private readonly offered = new Map<UpId, { step: number; at: number }>();
+  private readonly offered = new Map<string, { step: number; at: number }>();
   /**
    * Another step of it is for sale since a moment ago, because a friend bought the one before. Whoever reached for that one
    * did not ask for the next, that costs a lot more.
    */
-  private isNew({ id, step }: { id: UpId; step: number }): boolean {
+  private isNew({ id, step }: { id: string; step: number }): boolean {
     const { now } = this.town;
     const old = this.offered.get(id);
     // The first time they see it nothing changed.
@@ -535,7 +539,7 @@ export abstract class Indoors {
     if (wanted.soon) return false;
     // In a room the owner's device has the last word about these, and until it said so nothing changes here.
     if (wanted.up && this.town.betters(wanted.up.id, wanted.up.step)) return true;
-    if (wanted.does === "garage") {
+    if (wanted.does === "garage" || wanted.steps !== undefined) {
       const { places = [], day = false } = this.town.garage ?? {};
       const deal = dealsAt(places, this.bay(), day)[index];
       if (deal) this.town.deals(this.bay(), deal);

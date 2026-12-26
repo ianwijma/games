@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 187 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 189 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -120,6 +120,13 @@ About [cash that shows](day.md#cash-that-shows). Built like this so that it can 
 - 185 GAME: Does it show in a car? **Proposed:** no, only on foot. Why: then driving to the bank is the answer, and nobody has to
   bank every few minutes.
 - 186 GAME: Does it show in Free roam? **Proposed:** no. Why: nobody can bring their cash to a bank there, so it would never stop.
+
+About [nitro and tyres](safehouses.md#the-garage). Built like this so that it can be played.
+
+- 187 GAME: How do you use nitro? **Proposed:** one tap on a button of its own, or Shift, and it burns until it is empty. Row 148 said
+  a swipe to the right on the wheel. Why: on that place of the wheel is "Get out" now, and in a chase you have no time to look for it.
+- 188 GAME: What do they cost, and how strong are they? **Proposed:** nitro $1,500, $4,000 and $10,000 for 1.2 to 2.6 seconds, and
+  tyres $1,000, $3,000 and $8,000 for 8 to 25% more grip. Why: the first step is for the second evening (row 83).
 
 ## Watch in the playtest
 

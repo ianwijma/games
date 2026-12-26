@@ -5,6 +5,16 @@
  */
 import type { Rgb } from "../drive/vehicles";
 import type { Goods } from "../shops/kinds";
+import {
+  PARTS,
+  type Part,
+  PLAIN,
+  priceOfPart,
+  readTune,
+  STEPS,
+  saysOfPart,
+  type Tune,
+} from "./tuning";
 
 /** Places for a car. */
 export const PLACES = 3;
@@ -20,6 +30,8 @@ export interface Owned {
   stands: Stands;
   /** Where somebody left it, in whole metres, when it is out. */
   at?: readonly [x: number, y: number];
+  /** What was built into it. Nothing: it is as it was sold. */
+  tune?: Tune;
 }
 /** What the team has, by place. Null: that one is empty. */
 export type Garage = readonly (Owned | null)[];
@@ -63,49 +75,64 @@ export const badgeOf = (place: number): string => `own:${place}`;
 export const placeOf = (from: string): number =>
   /^own:\d$/.test(from) && Number(from[4]) < PLACES ? Number(from[4]) : -1;
 
-/** What somebody can do at a place: buy one of these, take it out, or have it made whole. In this order on the line. */
-export const DEALS = ["buy", "out", "mend"] as const;
+/**
+ * What somebody can do at a place: buy one of these, take it out, have it made whole, or have a part made better. In this order
+ * on the line, so a new one comes last.
+ */
+export const DEALS = ["buy", "out", "mend", ...PARTS] as const;
 export interface Deal {
   what: (typeof DEALS)[number];
-  /** Which one, for who buys. */
+  /** Which one, for who buys. For a part: which step of it, so nobody pays for one that a friend just bought. */
   stock: number;
 }
-/** What there is to do at a place now. Nothing for a car that is out. */
+const isPart = (what: Deal["what"]): what is Part => (PARTS as readonly string[]).includes(what);
+/** What was built into it (rows 71 and 135). */
+export const tuneOf = (own: Owned | null | undefined): Tune => own?.tune ?? PLAIN;
+
+/** What there is to do at a place now. */
 export function dealsAt(garage: Garage, place: number, day: boolean): Deal[] {
   const own = garage[place];
   if (own === undefined) return [];
   if (own === null) return STOCK.map((_, stock) => ({ what: "buy", stock }));
+  // Burnt out, it has to be whole first.
   if (own.stands === "wreck") return [{ what: "mend", stock: 0 }];
+  const parts = PARTS.map((what): Deal => ({ what, stock: tuneOf(own)[what] + 1 }));
   // At night nobody goes out. In the morning they all stand there by themselves.
-  return own.stands === "in" && day ? [{ what: "out", stock: 0 }] : [];
+  return own.stands === "in" && day ? [{ what: "out", stock: 0 }, ...parts] : parts;
 }
 export function costOf(garage: Garage, place: number, { what, stock }: Deal): number {
   if (what === "buy") return STOCK[stock]?.price ?? 0;
+  if (isPart(what)) return priceOfPart(what, stock - 1) ?? 0;
   const own = garage[place];
   const price = (own && stockOf(own.name)?.price) ?? 0;
   return what === "mend" ? Math.round((price * MENDS) / 10) * 10 : 0;
 }
 
-/** The same as something to buy, for the list at the place. And a car that needs nothing, only to look at. */
+const PART_NAMES: Readonly<Record<Part, string>> = { nitro: "Nitro", tyres: "Tyres" };
+/** The same as something to buy, for the list at the place: in the same order. And below that how a car is that is whole. */
 export function goodsAt(garage: Garage, place: number, day: boolean): Goods[] {
   const own = garage[place];
-  const deals = dealsAt(garage, place, day);
   const label = own ? labelOf(own.name) : "";
-  if (own && deals.length === 0) {
-    const out = own.stands === "out";
-    const tells = out ? "It is out in the city" : "It waits outside in the morning";
-    return [{ name: label, price: 0, does: "garage", theirs: true, tells }];
-  }
-  return deals.map((deal): Goods => {
+  const goods = dealsAt(garage, place, day).map((deal): Goods => {
+    const { what, stock } = deal;
     const price = costOf(garage, place, deal);
-    const to = STOCK[deal.stock] as Stock;
+    if (isPart(what)) {
+      const steps = stock - 1;
+      const own = { name: PART_NAMES[what], price, does: what, steps } as const;
+      const tells = saysOfPart(what, Math.min(STEPS, stock));
+      return { ...own, tells, ...(steps >= STEPS && { theirs: true }) };
+    }
+    const to = STOCK[stock] as Stock;
     const [name, tells] = {
       buy: [to.label, to.says],
       out: [label, "Take it out. It waits before the door"],
       mend: [`Repair the ${label}`, "A wreck. After this it is as good as new"],
-    }[deal.what] as [string, string];
+    }[what] as [string, string];
     return { name, price, does: "garage", tells };
   });
+  if (!own || own.stands === "wreck" || (own.stands === "in" && day)) return goods;
+  const tells = own.stands === "out" ? "It is out in the city" : "It waits outside in the morning";
+  return [...goods, { name: label, price: 0, does: "garage", theirs: true, tells }];
 }
 
 /** What is left after a deal. By day whatever is whole goes out at once. Null: that cannot be now. */
@@ -116,30 +143,36 @@ export function dealt(
   day: boolean,
   colour: Rgb,
 ): Garage | null {
+  const { what, stock } = deal;
   const can = dealsAt(garage, place, day);
-  if (!can.some((d) => d.what === deal.what && d.stock === deal.stock)) return null;
+  if (!can.some((d) => d.what === what && d.stock === stock)) return null;
+  if (isPart(what)) {
+    if (stock > STEPS) return null;
+    // Also into one that is out: it is there at once.
+    return garage.map((own, k) =>
+      own && k === place ? { ...own, tune: { ...tuneOf(own), [what]: stock } } : own,
+    );
+  }
   const stands: Stands = day ? "out" : "in";
-  const { name } = STOCK[deal.stock] as Stock;
+  const { name } = STOCK[stock] as Stock;
   return garage.map((own, k) => {
     if (k !== place) return own;
-    if (deal.what === "buy" || !own) return { name, colour, stands };
-    return { name: own.name, colour: own.colour, stands };
+    return what === "buy" || !own ? { name, colour, stands } : again(own, stands);
   });
 }
+/** The same car somewhere else. Where somebody left it does not count any more, and what is built into it stays (row 104). */
+const again = ({ name, colour, tune }: Owned, stands: Stands): Owned => {
+  return { name, colour, stands, ...(tune && { tune }) };
+};
 const all = (garage: Garage, to: Stands): Garage =>
-  garage.map((own) => {
-    if (!own) return null;
-    const { name, colour, stands } = own;
-    return { name, colour, stands: stands === "wreck" ? "wreck" : to };
-  });
+  garage.map((own) => own && again(own, own.stands === "wreck" ? "wreck" : to));
 /** In the evening everything comes in, also what somebody left at the other end of the city. In the morning it goes out. */
 export const evening = (garage: Garage): Garage => all(garage, "in");
 export const morning = (garage: Garage): Garage => all(garage, "out");
 /** One that was out is a wreck now. */
 export const lost = (garage: Garage, place: number): Garage =>
   garage.map((own, k) => {
-    if (!own || k !== place || own.stands !== "out") return own;
-    return { name: own.name, colour: own.colour, stands: "wreck" };
+    return !own || k !== place || own.stands !== "out" ? own : again(own, "wreck");
   });
 /** Somebody left it there. */
 export const left = (garage: Garage, place: number, x: number, y: number): Garage =>
@@ -155,14 +188,16 @@ export function readGarage(raw: unknown): Garage {
     if (one === null) return null;
     if (typeof one !== "object") throw new Error("no car");
     // Where it stands the town says again.
-    const { name, colour, stands } = one as Record<string, unknown>;
+    const { name, colour, stands, tune } = one as Record<string, unknown>;
     if (typeof name !== "string" || !STANDS.includes(stands as Stands)) throw new Error("no car");
     const fine = (n: unknown) => typeof n === "number" && n >= 0 && n <= 255;
     if (!Array.isArray(colour) || colour.length !== 3 || !colour.every(fine)) {
       throw new Error("no colour");
     }
-    const paint = colour as unknown as Rgb;
-    return stockOf(name) ? { name, colour: paint, stands: stands as Stands } : null;
+    const car: Owned = { name, colour: colour as unknown as Rgb, stands: stands as Stands };
+    // Older ones have no parts.
+    if (tune !== undefined) car.tune = readTune(tune);
+    return stockOf(name) ? car : null;
   });
   return Array.from({ length: PLACES }, (_, k) => own[k] ?? null);
 }
