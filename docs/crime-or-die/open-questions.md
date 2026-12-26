@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 176 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 179 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -91,8 +91,16 @@ About [store hold-ups](day.md#store-hold-ups). Built like this so that it can be
 - 175 GAME: When do the police want you for it? **Proposed:** only when they still see you within 90 metres when they come. Then it is
   heat 2. Why: only what the police see gives heat (row 324), and running in time has to be worth it.
 
+About [what damage pays](day.md#what-damage-pays). Built like this so that it can be played.
+
+- 176 GAME: Does a combo count for wrecked cars? **Proposed:** a wreck adds a step, but is not paid more because of the combo. Why: with
+  a full combo at heat 5 two wrecks would pay $2,100, and a stolen car has to pay more than that (row 143).
+- 177 GAME: How long do you have for the next hit? **Proposed:** 4 seconds, and a quarter more for every step, up to three times. The
+  design said 3 seconds. Why: on a phone you need a moment longer to turn round.
+- 178 GAME: When is a part of town tired? **Proposed:** after $2,500 of damage by the whole team, before heat counts. It takes about
+  a quarter of an hour to rest from that. Why: it sends you to another part of town two or three times a day.
+
 ## Watch in the playtest
 
-- With a full combo at heat 5, two wrecked cars still beat a stolen car (rows 80, 126, 143). Possible fix: wrecks don't count for the combo.
 - Wrecking and banking next to a safehouse during a chase (row 117).
 - Big crews reach the quota fast in the first days, solo players feel it at once.

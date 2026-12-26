@@ -61,6 +61,48 @@ function bystander(x: number, y = 0): Walker {
   return w;
 }
 
+describe("what it pays, on every page", () => {
+  test("two different things right after each other are a combo, only for who did them", () => {
+    const { town } = room.live;
+    const ann = inTown(0);
+    const before = ann.money;
+    town.harms(ann, { what: "person", much: 25 }, HERE.x, HERE.y);
+    town.harms(ann, { what: "dent", much: 40 }, HERE.x + 2, HERE.y);
+    room.run(0.3);
+    expect(ann.money - before).toBe(25 + 50);
+    expect(at(0).score).toBe(ann.money);
+    expect(at(0).gained.map((g) => [g.much, g.times])).toEqual([
+      [25, 1],
+      [50, 1.25],
+    ]);
+    expect(at(0).combo?.times).toBe(1.25);
+    expect(at(0).combo?.part).toBeGreaterThan(0.8);
+    expect(at(1).gained).toEqual([]);
+    expect(at(1).combo).toBeNull();
+    room.run(4.2);
+    expect(at(0).combo).toBeNull();
+  });
+
+  test("a jump is reported by who drives, and never more than there was time for", () => {
+    const { town } = room.live;
+    const ann = inTown(0);
+    const before = ann.money;
+    // Nobody jumps on foot.
+    at(0).town.jumped(at(0), 2);
+    room.run(0.3);
+    expect(ann.money).toBe(before);
+    town.free(vehicleOf("merrow"), [200, 60, 60], 0.5, HERE.x, HERE.y, 0);
+    room.run(0.3);
+    at(0).getIn();
+    room.run(0.6);
+    expect(at(0).hero.car).not.toBeNull();
+    at(0).town.jumped(at(0), 1.2);
+    at(0).town.jumped(at(0), 9);
+    room.run(0.3);
+    expect(ann.money).toBe(before + 40);
+  });
+});
+
 describe("people on the street", () => {
   test("one punch does not knock anybody over, and three do. It pays once", () => {
     const w = bystander(1);

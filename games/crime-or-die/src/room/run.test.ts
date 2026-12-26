@@ -20,6 +20,7 @@ import {
   type Row,
   type Run,
   readRun,
+  readTally,
   reseat,
   SETTLED,
   say,
@@ -342,6 +343,29 @@ describe("what they did", () => {
   const row = (id: string, more: Partial<Row>): Row => {
     return { id, name: id, ...noTally(), ...more };
   };
+
+  test("of jumps and combos only the best one counts, also over all days", () => {
+    const ann = member("ann");
+    const run = open([ann]);
+    for (const [jump, combo, day] of [
+      [23, 175, 1],
+      [11, 300, 2],
+    ] as const) {
+      Object.assign(ann.has.tally, { jump, combo });
+      brings(run, ann, 7000);
+      say(run, "ann", true);
+      step(run, 200 * day, [ann]);
+      const prizes = best(run.report?.rows ?? []).map((a) => `${a.title} ${a.value}`);
+      expect(prizes).toContain(`Longest jump ${(jump / 10).toFixed(1)} s`);
+      expect(prizes).toContain(`Best combo ×${combo / 100}`);
+      say(run, "ann", true);
+      for (const later of [1, 1 + GOES, 2 + GOES]) step(run, 200 * day + later, [ann]);
+    }
+    expect(run.sums[0]).toMatchObject({ jump: 23, combo: 300 });
+    // A save of before there were any.
+    const { jump: _, combo: __, ...old } = noTally();
+    expect(readTally(old)).toEqual(noTally());
+  });
 
   test("adds up over the days, but for the best haul", () => {
     const ann = member("ann");

@@ -97,6 +97,8 @@ interface Seen {
   /** What somebody pays for it, when it is wanted today. */
   wish: number | null;
   score: number;
+  /** How their combo stands. */
+  combo: World["combo"];
   /** What the team has, as long as they can pay with that. */
   team: number | null;
   day: DayNow | null;
@@ -367,6 +369,7 @@ export function Play({
         damage: car?.damage ?? 0,
         wish: world.wish,
         score: world.score,
+        combo: world.combo,
         team: world.team,
         day: today.current?.() ?? null,
         hour: view.sky.hour,
@@ -638,6 +641,7 @@ export function Play({
           world={world}
           squares={squares}
           cash={seen?.score ?? 0}
+          combo={seen?.combo ?? null}
           drops={!fingers && seen?.actions.some((a) => a.place === "put down") === true}
           day={seen?.day ?? null}
           law={seen?.law ?? CALM}
