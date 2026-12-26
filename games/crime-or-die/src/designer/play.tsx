@@ -19,6 +19,7 @@ import { isBoat } from "../drive/vehicles";
 import { type Action, actionsOf, keysOf, onlyOf, wanted } from "../play/actions";
 import { armOf } from "../play/arms";
 import { nextOfAll } from "../play/groups";
+import type { HintId } from "../play/hints";
 import type { Because } from "../play/indoors";
 import { DOES, type Does } from "../play/keys";
 import { AIR, ALL_OUT, ARMY, noLaw } from "../play/law";
@@ -35,9 +36,11 @@ import { CasinoEyes, type CasinoSeen, minded } from "./casinoeyes";
 import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
+import { Watch } from "./coach";
 import { AT_WHEEL, type Button, DOES_WHAT, HELD_FOR, SLOW, steerOf } from "./controller";
 import { GoodsList, type Offered, offered } from "./goods";
 import { type Weapons, WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
+import { HintLine } from "./hints";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { type Listening, listenTo } from "./listen";
@@ -77,6 +80,8 @@ const HELD: ReadonlySet<Does> = new Set<Does>([
 const [AIMING, POINTS] = [0.25, 0.5];
 /** Milliseconds they go on looking at the mouse after a blow, that it says they lost the police, and what is new. */
 const [LOOKS, LOST, NEWS] = [500, 2600, 4000];
+/** Milliseconds between two times that the words and buttons on the screen are looked at. */
+const BEAT = 120;
 
 interface Seen {
   /** The car they sit in, whether somebody else drives it, and whether the wheel is free. */
@@ -148,6 +153,8 @@ interface Seen {
   /** What the radio plays, and whether they are at the wheel of something with a horn. */
   radio: Plays | null;
   horn: boolean;
+  /** What somebody who is new is told now. */
+  hint: HintId | null;
 }
 /** What it says when they pick something up. */
 const FOUND: Record<Find, string> = {
@@ -356,6 +363,7 @@ export function Play({
     const post = new Signpost();
     const hears = listenTo(view, world, () => today.current?.() ?? null);
     listens.current = hears;
+    const watch = new Watch(world);
     /** How much the police wanted them a moment ago, and when they lost them. */
     let [wanted, lostAt] = [0, Number.NEGATIVE_INFINITY];
     /** How many bridges were closed a moment ago, the car that had flat tyres already, and what is new since when. */
@@ -396,11 +404,14 @@ export function Play({
       const car = carOf(world.hero);
       // Who gets out with the button still down does not come back with it held.
       if (!world.special()) special.current = false;
+      const actions = actionsOf(world);
+      const day = today.current?.() ?? null;
       setSeen({
+        hint: watch.look(day?.day ?? null, actions, BEAT / 1000, busy.current),
         car: car?.vehicle.label ?? null,
         along: rides !== null,
         wears: world.belted ? "seatbelt on" : world.helmet ? "helmet on" : null,
-        actions: actionsOf(world),
+        actions,
         lies: car !== null && lies(car),
         floats: car !== null && isBoat(car),
         flat: car?.flat === true && !isBoat(car),
@@ -414,7 +425,7 @@ export function Play({
         loaded: world.loaded === true,
         combo: world.combo,
         team: world.team,
-        day: today.current?.() ?? null,
+        day,
         hour: view.sky.hour,
         swims,
         shop: world.place(),
@@ -439,7 +450,7 @@ export function Play({
         radio: radio.sits ? radio : null,
         horn: world.hero.car !== null && world.hero.car.damage < 100,
       });
-    }, 120);
+    }, BEAT);
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || busy.current) return;
       if (world.seat && !e.repeat && (e.code === "Escape" || casino.current?.(e.code))) {
@@ -816,6 +827,15 @@ export function Play({
                 turn={() => listens.current?.turn()}
               />
             ) : null
+          }
+          hint={
+            seen?.hint && (
+              // Another one is another box, so it comes in again.
+              <HintLine
+                key={seen.hint}
+                {...{ id: seen.hint, thumbs: fingers, quota: seen.day !== null }}
+              />
+            )
           }
           news={news}
           guide={leads?.guide ?? null}

@@ -93,6 +93,47 @@ At a till, a counter or a stall every button says three things: what it is, what
   `roomApps` in `room/apps.tsx`. The tiles make room by themselves.
 - **Flashes** is for this device, and it stays. Who told their device that they want less movement has it off.
 
+## Hints
+
+Who is new is told what to do at the moment they need it (row 78): a small box at the top left, one at a time.
+
+| When                             | What it says                                        |
+| -------------------------------- | --------------------------------------------------- |
+| They just came in                | How to walk and run                                 |
+| The first car they could take    | Which key or button takes it                        |
+| Their first time at the wheel    | How to steer, the handbrake, the horn and the radio |
+| The first gun in their hands     | How to aim and shoot                                |
+| The first cash they earn         | It is not safe yet, and where to bring it           |
+| The first bank with cash on them | Only what is in the bank counts                     |
+| The first heat                   | Get out of the circle, and out of sight             |
+| Somebody with a job              | How to talk to them                                 |
+| 14 seconds in a stolen car       | A chop shop buys it                                 |
+| After a minute                   | How to take out the phone                           |
+
+- **Each of them once on this device,** and none any more from day 2 on. Who roams free has no days, and gets them too (proposed,
+  question 217).
+- **It goes** as soon as they did it, after 3 seconds at the least and 9 at the most. It waits while something else speaks: a job, a
+  till, an officer, or the phone.
+- **It names what they play with:** a key, also one they picked themselves, a button of their controller, or thumbs.
+- **How:** when, in `play/hints.ts`. The words in `designer/hints.tsx`. A new one is one line in both.
+
+## Easier to play
+
+On the phone in the game: Settings, "Easier to play" (row 79). This device keeps it.
+
+| What                | How                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| Text                | Normal, Bigger or Biggest: everything you read, on the screen and on the phone             |
+| Clear police lights | One bright yellow that does not blink, the others hollow, and the number of them beside it |
+| Shaking             | Your phone or controller shakes with a crash, a blast, a blow and your own gun             |
+| Hints               | On or off, and all of them once more                                                       |
+| Flashes             | On the screen before it, in Settings itself                                                |
+
+- **The map and the buttons for thumbs** stay as big as they are (proposed, question 218).
+- **The picture never shakes,** so there is no switch for that.
+- **"Shaking" is only there** when something can. An iPhone cannot for a web page, but a controller on it can.
+- **How:** `designer/comfort.ts` keeps it, and the styles are in `hints.css`. What shakes when is in `designer/buzz.ts`.
+
 ## The bill and Stats
 
 What you did in one life is on a bill at the end of it, from the hospital or from the police (rows 412 to 414). The app has all of
