@@ -34,6 +34,7 @@ import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted, sackOn } from "./jobs";
 import { drawChopper, drawLasers, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
+import { isBlack } from "./livery";
 import { drawParty } from "./party";
 import { stateIn } from "./room";
 import { drawShip, LAMPS } from "./ship";
@@ -96,7 +97,8 @@ function boat(
     }
     return;
   }
-  drawVehicle(o, c.vehicle, { colour, dice: c.dice, steer: c.steer, ...(mine && { clock }) });
+  const { dice, steer, damage } = c;
+  drawVehicle(o, c.vehicle, { colour, dice, steer, damage, ...(mine && { clock }) });
   o.covered = null;
   if (!mine || life.dark < 0.2) return;
   // Over its own deck, so you see who sits there, and two lamps on the bow that look ahead.
@@ -824,6 +826,11 @@ function drawCrews(life: Life, others: readonly Other[], world: World, clock: nu
   }
   for (const c of world.loose) {
     if (!isBoat(c) || c.damage >= 100) continue;
+    if (town.crewed(c)) {
+      const kind = isBlack(c.colour) ? CREW.agent : CREW.officer;
+      for (const k of [0, 1]) aboard(life, flow, c, k, lookOf(kind, c.id + k), clock);
+      continue;
+    }
     const own = carOf(hero) === c;
     const crew = others.filter((o) => o.car > 0 && town.numbered(o.car) === c);
     const steers = crew.find((o) => o.state === "drive");

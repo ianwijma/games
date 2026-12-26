@@ -1410,9 +1410,11 @@ export class Town {
 
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {
+    const { damage } = car;
     if (isBoat(car)) {
       car.idle = 0;
       this.sails(car, wish);
+      if (this.police.has(car)) car.damage = damage + (car.damage - damage) * 0.25;
       return;
     }
     const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);
@@ -1430,7 +1432,6 @@ export class Town {
       this.land(car, from.x, from.y);
     }
     // They know how to drive: what they run into themselves costs them less.
-    const { damage } = car;
     this.crash(car);
     car.damage = damage + (car.damage - damage) * 0.25;
   }
