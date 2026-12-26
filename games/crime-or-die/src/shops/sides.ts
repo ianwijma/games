@@ -124,6 +124,11 @@ class Around {
 
   /** Whether a building stands there. */
   built(x: number, y: number): boolean {
+    return this.top(x, y) > 0;
+  }
+  /** How many metres high it is there: a part of it can be lower than the rest. 0: nothing stands there. */
+  top(x: number, y: number): number {
+    let most = 0;
     for (const h of this.finder.housesIn(x, y, x, y)) {
       const [dx, dy] = [x - h.x, y - h.y];
       const u = (dx * h.ux + dy * h.uy) / h.width + 0.5;
@@ -131,9 +136,12 @@ class Around {
       if (u < 0 || u > 1 || v < 0 || v > 1) continue;
       const design = DESIGNS[this.city.islands[h.island]?.buildingKind[h.index] ?? -1];
       const inPart = (p: Part) => u > p.x0 && u < p.x1 && v > p.y0 && v < p.y1;
-      if (design?.parts.some((p) => p.z0 < 0.01 && !p.low && inPart(p))) return true;
+      for (const p of design?.parts ?? []) {
+        if (p.z0 >= 0.01 || p.low || !inPart(p)) continue;
+        most = Math.max(most, 1, Math.min(p.cap ?? h.height, p.z1 * h.height) + (p.up ?? 0));
+      }
     }
-    return false;
+    return most;
   }
 }
 

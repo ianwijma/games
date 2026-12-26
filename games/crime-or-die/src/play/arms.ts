@@ -255,8 +255,9 @@ export const OWN = [0, 1] as const;
 export const DAZED = 0.5;
 /** From this much on another player falls over. */
 export const FLOORS = 15;
-/** Metres round a shot in which people run away. */
-export const LOUD = 16;
+/** Metres round a shot in which people run away, and how many seconds longer than from anything else. */
+export const LOUD = 26;
+export const PANIC = 3.4;
 /**
  * Weapons work in malls, shops and hotels (row 280). A game built on top of this one that does not want that
  * puts it off here, and nothing else has to change.

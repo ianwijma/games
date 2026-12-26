@@ -259,6 +259,73 @@ export const STATIONS: readonly Station[] = [
     },
     order: "A B C A B B C",
   },
+  {
+    // Hard dance (feedback 262): a kick on every beat that growls the bass as well, and an anthem to shout along with.
+    ...{ id: "shoulder", name: "Hard Shoulder", tune: "Hands Off the Brake", bpm: 150, swing: 0 },
+    tracks: {
+      slam: { plays: "slam", loud: 0.46 },
+      clap: { plays: "clap", loud: 0.22 },
+      hat: { plays: "hat", loud: 0.13, side: 0.2 },
+      ride: { plays: "ride", loud: 0.08, side: -0.25 },
+      roll: { plays: "snare", loud: 0.26 },
+      bass: { plays: "growl", loud: 0.26 },
+      pad: { plays: "pad", loud: 0.14 },
+      keys: { plays: "piano", loud: 0.34, side: -0.1 },
+      lead: { plays: "super", loud: 0.24 },
+      stabs: { plays: "brass", loud: 0.12, side: 0.3 },
+      hall: { plays: "hall", loud: 0.26, side: -0.1 },
+    },
+    parts: {
+      // Straight in: the kick, and a bass that answers it.
+      A: {
+        slam: `G1/4 G1/4 G1/4 G1/4 | Eb1/4 Eb1/4 Eb1/4 Eb1/4 | Bb1/4 Bb1/4 Bb1/4 Bb1/4 |
+          F1/4 F1/4 F1/4 F1/2 F1/2`,
+        clap: "....x.......x...",
+        hat: "..x...x...x...x.",
+        bass: `-/2 G2/2 -/2 G2/2 -/2 G2/2 -/2 G2/2 | -/2 Eb2/2 -/2 Eb2/2 -/2 Eb2/2 -/2 Eb2/2 |
+          -/2 Bb1/2 -/2 Bb1/2 -/2 Bb1/2 -/2 Bb1/2 | -/2 F2/2 -/2 F2/2 -/2 F2/2 -/2 F2/2`,
+        stabs: `-/3 [Gm]/1 -/2 [Gm]/2 -/3 [Gm]/1 -/4 | -/3 [Eb]/1 -/2 [Eb]/2 -/3 [Eb]/1 -/4 |
+          -/3 [Bb]/1 -/2 [Bb]/2 -/3 [Bb]/1 -/4 | -/3 [F]/1 -/2 [F]/2 -/2 [F]/2 [F]/4`,
+      },
+      // Everything stops, and a piano plays it for the first time.
+      B: {
+        pad: "[Gm]/16 | [Eb]/16 | [Bb]/16 | [F]/16",
+        keys: `D4/3 G4/3 Bb4/2 A4/3 G4/3 F4/2 | G4/6 F4/2 Eb4/4 Bb3/4 |
+          D4/3 F4/3 Bb4/2 C5/3 Bb4/3 A4/2 | A4/6 G4/2 F4/4 C4/4`,
+      },
+      // Here it comes.
+      C: {
+        with: "B",
+        roll: "o...o...o...o... | o...o...o...o... | o.o.o.o.o.o.o.o. | xoxoxoxoxxxxxxxx",
+        lead: `D5/3 G5/3 Bb5/2 A5/3 G5/3 F5/2 | G5/6 F5/2 Eb5/4 Bb4/4 |
+          D5/3 F5/3 Bb5/2 C6/3 Bb5/3 A5/2 | A5/2 A5/2 A5/2 A5/2 A5/1 A5/1 A5/1 A5/1 -/4`,
+        hall: "................ | ................ | ................ | ............x...",
+      },
+      // The anthem.
+      D: {
+        with: "A",
+        ride: "x...x...x...x...",
+        pad: "[Gm]/16 | [Eb]/16 | [Bb]/16 | [F]/16",
+        lead: `D5/3 G5/3 Bb5/2 A5/3 G5/3 F5/2 | G5/6 F5/2 Eb5/4 Bb4/4 |
+          D5/3 F5/3 Bb5/2 C6/3 Bb5/3 A5/2 | A5/6 G5/2 F5/4 C5/4`,
+      },
+      // And once more, higher, with the whole hall.
+      E: {
+        with: "D",
+        slam: `G1/4 G1/4 G1/4 G1/4 | Eb1/4 Eb1/4 Eb1/4 Eb1/4 | F1/4 F1/4 F1/4 F1/4 |
+          D1/4 D1/4 D1/2 D1/2 D1/2 D1/2`,
+        bass: `-/2 G2/2 -/2 G2/2 -/2 G2/2 -/2 G2/2 | -/2 Eb2/2 -/2 Eb2/2 -/2 Eb2/2 -/2 Eb2/2 |
+          -/2 F2/2 -/2 F2/2 -/2 F2/2 -/2 F2/2 | -/2 D2/2 -/2 D2/2 -/8`,
+        stabs: `-/3 [Gm]/1 -/2 [Gm]/2 -/3 [Gm]/1 -/4 | -/3 [Eb]/1 -/2 [Eb]/2 -/3 [Eb]/1 -/4 |
+          -/3 [F]/1 -/2 [F]/2 -/3 [F]/1 -/4 | -/3 [D]/1 -/2 [D]/2 -/8`,
+        pad: "[Gm]/16 | [Eb]/16 | [F]/16 | [D]/16",
+        lead: `D6/3 Bb5/3 G5/2 Bb5/3 A5/3 G5/2 | Bb5/4 G5/4 Eb5/4 G5/4 |
+          F5/3 A5/3 C6/2 D6/3 C6/3 A5/2 | F#5/4 A5/4 D6/8`,
+        hall: "x.......x....... | x.......x....... | x.......x....... | x...x...x.x.x...",
+      },
+    },
+    order: "A A B B C D E D E B C D E E",
+  },
 ];
 
 const NOTES: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

@@ -82,7 +82,9 @@ How long that takes, measured with nobody there to put it out:
 - **It hurts** whoever stands in the flames, and the people in there run and burn, as in the fire of a bottle.
 - **It pays** as breaking does, for whoever lit it, but only for the first 40 things. Otherwise one bottle in a mall would pay for
   a whole day. It is one crime.
-- **From the street** you see smoke: over the fire, and out of the roof and the windows when much of a building burns.
+- **From the street** you see it on the building itself (feedback 266): flames climb along the outside of every wall that burns, they
+  light up the pavement and the houses across, and smoke over the fire glows at its foot. A low building burns up to its roof at
+  once, and a high one when much of it burns. Those flames are only to see: whoever walks past them does not burn.
 - **The vault of a bank** holds, and in a safehouse nothing burns.
 - **Nobody wakes up in a hospital or a cell that burns** or that burnt down. They go to another one.
 - **At most** 60 squares burn at the same time in one building, and 100 in the whole city. The rest waits. One screen shows 40.

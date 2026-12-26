@@ -9,6 +9,7 @@ import { levelsOf, towerOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
 import { ashKey, frontKey, type Piece } from "../shops/pieces";
+import { around } from "../shops/sides";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { shopId } from "./company";
@@ -118,6 +119,46 @@ describe("fire in a shop", () => {
     burns(all.town, 400);
     expect(black(all.town, squares(all.town, SHOP))).toBeGreaterThan(0.75);
     expect(shop.scorched.length).toBeGreaterThan(few * 3);
+  });
+
+  test("a bottle that breaks against a wall lights the floor beside it too", () => {
+    const { town } = all;
+    let tried = 0;
+    for (const p of shop.pieces.filter((o) => o.wall && !o.pane)) {
+      const { a, b } = mid(p);
+      const beside = squares(town, SHOP).filter(
+        (s) => Math.hypot(mid(s).a - a, mid(s).b - b) < 1.6 && !town.stands.taken.has(s.key),
+      );
+      if (beside.length === 0) continue;
+      const [x, y] = spotOf(SHOP, p);
+      const { length } = town.spread.all;
+      town.spread.catches(x, y, 0, shop.id, 4.5, all.me);
+      expect(town.spread.all.length, p.key).toBe(length + 1);
+      tried++;
+    }
+    expect(tried).toBeGreaterThan(5);
+  });
+
+  test("a wall that burns shows on the street: outside of the building, and it looks away from it", () => {
+    const { town } = all;
+    lights();
+    all.run(30);
+    const { walls } = town.spread;
+    expect(walls.length).toBeGreaterThan(1);
+    for (const w of walls) {
+      const out = w.out ?? 0;
+      const step = (far: number) => [w.x + Math.cos(out) * far, w.y + Math.sin(out) * far] as const;
+      expect(around(city).built(w.x, w.y)).toBe(false);
+      expect(around(city).built(...step(1))).toBe(false);
+      expect(around(city).built(...step(-2.6))).toBe(true);
+    }
+    // One of a low building comes over its roof as well.
+    const { height } = SHOP.house;
+    const roofs = walls.filter((w) => w.behind === "roof");
+    if (height < 9) expect(roofs.length).toBe(walls.length / 2);
+    expect(roofs.every((w) => w.h > 0 && w.h <= height + 0.01)).toBe(true);
+    burns(town, 400);
+    expect(town.spread.walls).toEqual([]);
   });
 
   test("it pays who lit it, but one fire never pays for a whole day", () => {

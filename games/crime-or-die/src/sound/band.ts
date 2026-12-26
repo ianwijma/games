@@ -9,12 +9,13 @@ import { hertzOf } from "./things";
  */
 export const BASE = {
   ...{ bass: 38, growl: 36, piano: 64, organ: 63, pluck: 74, banjo: 65, brass: 67 },
-  ...{ lead: 75, pad: 63, fiddle: 77, flute: 74 },
+  ...{ lead: 75, pad: 63, fiddle: 77, flute: 74, slam: 31, super: 77 },
 } as const;
 const own = (who: keyof typeof BASE): number => hertzOf(BASE[who]);
 const [BASS, GROWL, PIANO, ORGAN] = [own("bass"), own("growl"), own("piano"), own("organ")];
 const [PLUCK, BANJO, BRASS] = [own("pluck"), own("banjo"), own("brass")];
 const [LEAD, PAD, FIDDLE, FLUTE] = [own("lead"), own("pad"), own("fiddle"), own("flute")];
+const [SLAM, SUPER] = [own("slam"), own("super")];
 
 /** All that hang on one string: `loud` of the first, and of every next one. The high ones end first. */
 const strings = (lasts: number, from: number, loud: readonly number[], shorter: number): Tone[] =>
@@ -173,6 +174,52 @@ export const BAND = {
       .hiss({ lasts: 1.2, loud: 0.05, pass: "band", from: 3300, attack: 0.05 })
       .finish(),
   ),
+  /**
+   * A kick that is a bass as well: it drops onto a note, and that is so much too loud for the tape that it growls until the next
+   * one comes.
+   */
+  slam: note(() =>
+    new Tape(0.5, 647)
+      .tone({ lasts: 0.44, loud: 1, from: SLAM * 7, to: SLAM, bends: 14, hold: 0.2, falls: 2 })
+      .tone({ lasts: 0.4, loud: 0.35, from: SLAM * 2, attack: 0.03, hold: 0.2, falls: 2 })
+      .tone({ lasts: 0.02, loud: 0.7, shape: "square", from: 1900, to: 700, falls: 5 })
+      .drive(6)
+      .through("low", 2600)
+      .drive(1.6)
+      .finish(),
+  ),
+  /** Seven saws that nearly agree, with the same an octave lower: the sound of ten thousand hands in the air. */
+  super: note(() =>
+    play(1.9, [
+      ...[-0.011, -0.007, -0.003, 0, 0.004, 0.0075, 0.0115].map((off): Tone => {
+        return {
+          ...{ lasts: 1.8, loud: 0.3, shape: "saw", from: SUPER * (1 + off), cut: 6200 },
+          ...{ attack: 0.006, hold: 1.2, falls: 2 },
+        };
+      }),
+      ...wide(
+        { lasts: 1.8, loud: 0.22, shape: "saw", cut: 3000, attack: 0.008, hold: 1.2, falls: 2 },
+        SUPER / 2,
+        0.006,
+      ),
+    ])
+      .drive(1.3)
+      .room(0.5, 0.3)
+      .finish(),
+  ),
+  /** Everybody in the hall, on the beat. */
+  hall: note(() => {
+    const tape = new Tape(0.6, 653);
+    for (let who = 0; who < 9; who++) {
+      const from = [128, 142, 155, 171, 190, 214, 246, 262, 290][who] ?? 150;
+      tape.voice({
+        ...{ at: who * 0.004, lasts: 0.2 + (who % 3) * 0.02, loud: 0.5 },
+        ...{ pitch: [from * 1.1, from * 1.35, from], says: ["e", "e", "i"] },
+        ...{ head: from > 200 ? 1.15 : 1, attack: 0.015, hold: 0.07, falls: 3 },
+      });
+    }
+    return tape.drive(1.6).room(0.6, 0.5).finish();
+  }),
   flute: note(() =>
     play(1.8, [
       {

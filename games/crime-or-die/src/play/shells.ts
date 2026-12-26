@@ -68,9 +68,13 @@ export interface Pool {
   shop: number;
   /** Metres from its middle to its side. */
   wide: number;
-  /** For who is outside a shop that is closed: they only see smoke over the roof. */
-  behind?: boolean;
+  /** For who is outside of the building it burns in: what they see of it, and which way the wall there looks. */
+  behind?: Outside;
+  out?: number;
 }
+/** Smoke over the roof, or flames against a wall or over the edge of the roof (feedback 266). */
+export const OUTSIDE = ["smoke", "wall", "roof"] as const;
+export type Outside = (typeof OUTSIDE)[number];
 /** Metres from its middle to its side, and seconds that it burns. */
 export const [POOL, POOL_BURNS] = [2.6, 7];
 /** The same for one thing in a shop that burns: see `spread.ts`. */

@@ -221,6 +221,8 @@ About [the army](army.md). Built like this so that it can be played.
 - 223 GAME: Row 135 gives every island a safehouse with a water door. What is it like? **Proposed:**
   [a hatch at the closest pier](safehouses.md#the-door-at-the-water) with a passage to the safehouse, that you go through in one step,
   out of your boat too. Why: most safehouses do not lie at the water. A real gate for boats would only fit a few of them, and changes every map.
+- 224 GAME: Who hears the radio on your phone? **Proposed:** only you, as with something in your ears. In a car the radio of the car
+  takes over the station. Why: with eight of you on one street eight songs would play at the same time.
 
 ## Watch in the playtest
 

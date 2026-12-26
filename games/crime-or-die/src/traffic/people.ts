@@ -120,6 +120,8 @@ const BUSY = new Set<State>(["work", "call"]);
 const [CHASES, LOSES] = [3.7, 17];
 /** Metres per second from which nobody runs after a car any more. */
 const OUTRUN = 4;
+/** Metres somebody who runs for their life looks ahead along the pavement. */
+const AHEAD = 1.6;
 /** Metres per second somebody blind runs who has no idea where to. */
 const BLINDLY = 3.4;
 
@@ -166,6 +168,8 @@ export class Walker implements Mover {
   steps = 0;
   /** 1 along the ring, -1 the other way. */
   way: 1 | -1 = 1;
+  /** Runs away along the ring, round its corners too, and not only straight on. */
+  round = false;
   crossing: Crossing | null = null;
   zebra: Zebra | null = null;
   /** After a hit nobody pays for the same person for a while. */
@@ -542,7 +546,7 @@ export class People {
   /** Runs a few metres that way, and then on over the pavement. */
   away(w: Walker, dx: number, dy: number, seconds: number) {
     const fast = 4 * (w.kind.quick ?? 1);
-    w.state = "flee";
+    [w.state, w.round] = ["flee", false];
     w.left = seconds;
     [w.dx, w.dy, w.vx, w.vy] = [dx, dy, dx * fast, dy * fast];
   }
@@ -976,11 +980,23 @@ export class People {
 
   private run(w: Walker) {
     w.left -= TICK;
+    if (w.round && w.state === "flee") this.corners(w);
     const [x, y] = [w.x + w.vx * TICK, w.y + w.vy * TICK];
     w.v = Math.hypot(w.vx, w.vy);
     w.steps += w.v * TICK;
     this.head(w, x, y);
     if (w.left <= 0) this.calm(w);
+  }
+  /** On along the pavement, and round the corner with it. */
+  private corners(w: Walker) {
+    const { line } = w.ring;
+    const fast = Math.hypot(w.vx, w.vy);
+    w.s = (w.s + fast * TICK * w.way + line.long) % line.long;
+    const to = { x: 0, y: 0 };
+    line.locate((w.s + AHEAD * w.way + line.long) % line.long, to);
+    const [dx, dy] = [to.x - w.x, to.y - w.y];
+    const far = Math.hypot(dx, dy);
+    if (far > 0.05) [w.vx, w.vy] = [(dx / far) * fast, (dy / far) * fast];
   }
 
   /**
@@ -1082,8 +1098,8 @@ export class People {
     this.scare(w, dx, dy, Math.hypot(dx, dy));
   }
 
-  /** Something bad happens here: whoever is close runs away, further off they look. */
-  alarm(x: number, y: number, far: number) {
+  /** Something bad happens here: whoever is close runs away, further off they look. `long`: that many seconds more than usual. */
+  alarm(x: number, y: number, far: number, long = 0) {
     for (const w of this.walkers) {
       if (w.duty || w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
       const [dx, dy] = [w.x - x, w.y - y];
@@ -1100,11 +1116,11 @@ export class People {
         [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
         continue;
       }
-      this.scare(w, dx, dy, d);
+      this.scare(w, dx, dy, d, long);
     }
   }
   /** Runs away. `dx, dy`: from what scared them to where they are, `d` metres. */
-  private scare(w: Walker, dx: number, dy: number, d: number) {
+  private scare(w: Walker, dx: number, dy: number, d: number, long = 0) {
     w.dazed = false;
     const fast = (4.2 + w.look.dice * 0.8) * (w.kind.quick ?? 1);
     if (w.home) {
@@ -1116,9 +1132,10 @@ export class People {
     const { s } = w.ring.line.nearest(w.x, w.y);
     const [tx, ty] = w.ring.line.way(s);
     const on = tx * dx + ty * dy >= 0 ? 1 : -1;
-    w.way = on;
-    w.state = "flee";
-    w.left = 1.6 + w.look.dice * 1.2;
+    [w.way, w.s, w.state] = [on, s, "flee"];
+    w.left = 1.6 + w.look.dice * 1.2 + long;
+    // The longer it lasts, the more corners there are.
+    w.round = long > 0;
     [w.vx, w.vy] = [tx * on * fast, ty * on * fast];
   }
 

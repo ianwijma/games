@@ -71,7 +71,7 @@ export function listenTo(view: CityView, world: World, day: () => DayNow | null)
   return {
     plays: () => dial.now(world, view.others),
     turn: () => void dial.turn(world, view.others),
-    pick: (station) => void dial.pick(world, station),
+    pick: (station) => void dial.pick(world, view.others, station),
     stop: () => {
       cancelAnimationFrame(frame);
       for (const off of offs) off();

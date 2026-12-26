@@ -71,7 +71,7 @@ import type { Rounder } from "../traffic/rounds";
 import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
 import { ashore, rams, sail } from "./afloat";
-import { type Carry, DAZED, LOUD, numberOfArm } from "./arms";
+import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "./arms";
 import { isSoldier, isTank, OFFICER, paddingOf, type Shooter } from "./army";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
@@ -1896,7 +1896,7 @@ export class Town {
     // A whole burst is one fright.
     if (this.now - this.banged < 0.25) return;
     this.banged = this.now;
-    this.flow.people.alarm(x, y, LOUD);
+    this.flow.people.alarm(x, y, LOUD, PANIC);
   }
   /** Sends off a rocket or a burning bottle, `far` metres. */
   launch(by: Guest, arm: number, from: Muzzle, far: number) {
@@ -2815,7 +2815,7 @@ export class Town {
       if (w.state === "fly") this.mess.ignite(w, 5.5);
     }
     this.wrecks(x, y, h, 0, Math.min(WRECKS, pushes * 0.5), by);
-    this.flow.people.alarm(x, y, pushes * 2.4);
+    this.flow.people.alarm(x, y, Math.max(LOUD, pushes * 2.4), PANIC);
     this.police.crime(by, "blast", x, y);
     const what = car ? wreckOf(car.vehicle.name) : "blast";
     if (pays > 0) this.harms(by, { what, much: pays }, x, y);

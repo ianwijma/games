@@ -16,7 +16,7 @@ import { civicSolids } from "./civicparts";
 import { denSolids } from "./den";
 import { depotSolids } from "./depot";
 import { drawDoll } from "./doll";
-import { drawPerson, type Pose } from "./folk";
+import { drawPerson, fleeOf, type Pose } from "./folk";
 import { drawThing, MOVES } from "./shopthings";
 import { dotsOf } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -681,12 +681,12 @@ export function drawHoles(s: Solids, u: Unit, broken: readonly Piece[]) {
 }
 
 /** How somebody in a shop or a station is drawn now. */
-export function stateIn({ down, v, pose, up }: Person): Pose["state"] {
+export function stateIn({ down, v, pose, up, rush, look, duty }: Person): Pose["state"] {
   if (down > 0) return "lie";
   if (up) return "surrender";
   // Hands in cuffs stay on the back, also on the way.
   if (pose === "cuffs") return pose;
-  if (v > 0.1) return v > 2.5 ? "run" : "walk";
+  if (v > 0.1) return v <= 2.5 ? "walk" : rush > 0 && !duty ? fleeOf(look) : "run";
   return pose && pose !== "gone" ? pose : "stand";
 }
 

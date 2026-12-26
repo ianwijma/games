@@ -9,6 +9,7 @@ import { floorAt } from "../shops/floors";
 import type { Point, Rect } from "../shops/layout";
 import type { Lift } from "../shops/mall";
 import { ashKey, frontKey, type Piece } from "../shops/pieces";
+import { around } from "../shops/sides";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import type { Blaze } from "../traffic/brigade";
 import { shopId } from "./company";
@@ -30,6 +31,8 @@ const DAMP = 0.3;
 const TAKES = { boards: [3, 7], glass: [3, 9], inner: [12, 10], outer: [40, 90] } as const;
 /** Seconds that it burns at the foot of the stairs before the floor above it burns, and the same for the shop next door. */
 const [CLIMBS, THROUGH] = [8, 15];
+/** Metres from a wall in which something lies against it. */
+const AGAINST = 0.2;
 /** Metres that the last flame of a floor still reaches to go on, before the fire there is out. */
 const REACHES = 6;
 /** The most squares that burn at the same time, in one building and in the whole city. After that it waits. */
@@ -45,6 +48,10 @@ const [CALLS, LARGE] = [75, 20];
 const [PUTS_OUT, WET] = [1.6, 3];
 /** From so many squares on smoke comes through the whole roof, one column for every so many of them. */
 const [SMOKES, COLUMN] = [10, 2];
+/** A building lower than this burns up to its roof at once. And metres from one floor to the next. */
+const [LOW, STOREY] = [9, 3.6];
+/** Metres from the side of a square to where the street can begin: a wall can be thick, and a square stick out a bit. */
+const OUT = [0, 0.4, 0.8, 1.3, 1.9] as const;
 /** Without anybody within so many metres it goes out by itself, so many seconds after it began. */
 const [NOBODY, ALONE] = [260, 120];
 /** What the fire brigade counts down from: only what they used of it matters. */
@@ -67,6 +74,13 @@ interface Blazing {
   /** Seconds of water that did not put out anything yet, and until when the building is wet. */
   soaked: number;
   wet: number;
+}
+/** A spot on the street against a wall that burns: which way that looks, and how high the building is there. */
+interface Side {
+  x: number;
+  y: number;
+  out: number;
+  top: number;
 }
 const middle = (r: Rect): Point => ({ a: (r.a0 + r.a1) / 2, b: (r.b0 + r.b1) / 2 });
 /** Metres from a spot to something. */
@@ -121,6 +135,47 @@ export class Spread {
     });
   }
 
+  /**
+   * Flames for who is on the street (feedback 266): against the outside of every wall that burns, and over the edge of the roof
+   * when the building is low, or when much of it burns.
+   */
+  get walls(): Pick<Pool, "x" | "y" | "h" | "behind" | "out">[] {
+    return this.all.flatMap((f) => {
+      const { house, mall } = f.in;
+      const { many = 0 } = this.fires.get(nameOf(house)) ?? {};
+      return this.sides(f).flatMap(({ x, y, out, top }) => {
+        const h = Math.min((mall?.level ?? 0) * STOREY, Math.max(0, top - 2));
+        const roof = top < LOW || many >= SMOKES;
+        return [
+          { x, y, out, h, behind: "wall" as const },
+          ...(roof ? [{ x, y, out, h: top, behind: "roof" as const }] : []),
+        ];
+      });
+    });
+  }
+  private readonly known = new WeakMap<Hot, readonly Side[]>();
+  /** Right outside of the walls that a square touches. A building can have corners and wings, and be lower there. */
+  private sides({ at, in: u }: Flame): readonly Side[] {
+    const own = this.known.get(at);
+    if (own) return own;
+    const town = around(this.town.flow.city);
+    const { mid, past } = at;
+    const list: Side[] = [];
+    for (const p of past) {
+      const far = Math.hypot(p.a - mid.a, p.b - mid.b);
+      const [da, db] = [(p.a - mid.a) / far, (p.b - mid.b) / far];
+      const beyond = (off: number) => onMapOf(u, p.a + da * (off - 1), p.b + db * (off - 1));
+      // Behind the wall there is the street, or only another room without a floor for a fire.
+      const off = OUT.find((o) => !town.built(...beyond(o)));
+      if (off === undefined) continue;
+      const [x, y] = beyond(off);
+      const out = Math.atan2(da * u.uy + db * u.ux, da * u.ux - db * u.uy);
+      list.push({ x, y, out, top: town.top(...beyond(-1)) || u.house.height });
+    }
+    this.known.set(at, list);
+    return list;
+  }
+
   /** The shop with this number, or on the street the one there that is open to it, and where in it that spot is. */
   private place(x: number, y: number, shop: number, reach: number): [Unit, Point] | null {
     const { stands } = this.town;
@@ -149,7 +204,8 @@ export class Spread {
       { x: q.a, y: q.b },
     ];
     return stands.roomIn(u).pieces.some((w) => {
-      if (!w.wall || stands.taken.has(w.key)) return false;
+      // A bottle that broke against a wall lies in that one, so that is not in between.
+      if (!w.wall || stands.taken.has(w.key) || offOf(w, p) < AGAINST) return false;
       const { a, b } = middle(w);
       const box = { x: a, y: b, dir: 0, long: w.a1 - w.a0, wide: w.b1 - w.b0 };
       return crosses(box, from, to, 0);

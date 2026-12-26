@@ -38,13 +38,22 @@ function shot({ seconds, crack, push, tail, low, bright, fat }: Shot, seed: numb
 }
 
 /** Pieces that come down after a blast, or crackle in a fire. */
-function crackle(tape: Tape, seed: number, from: number, to: number, many: number, loud: number) {
+function crackle(
+  tape: Tape,
+  seed: number,
+  from: number,
+  to: number,
+  many: number,
+  loud: number,
+  /** How narrow every tick is. A narrow one knocks, a wide one hisses. */
+  q = 3,
+) {
   const dice = new Dice(seed);
   for (let n = 0; n < many; n++) {
     const at = from + (to - from) * dice.next() ** 1.6;
     const hertz = dice.of(900, 4200);
     const each = loud * dice.of(0.3, 1);
-    tape.hiss({ at, lasts: dice.of(0.008, 0.04), loud: each, pass: "band", from: hertz, q: 3 });
+    tape.hiss({ at, lasts: dice.of(0.008, 0.04), loud: each, pass: "band", from: hertz, q });
   }
   return tape;
 }
@@ -68,19 +77,19 @@ function blast(seconds: number, low: number, seed: number): Tape {
   return crackle(tape, seed + 5, 0.18, seconds * 0.8, 26, 0.16).echo(0.08, 1.6, 0.25);
 }
 
-/** Fire, as it burns on and on. */
-function fire(seconds: number, bright: number, many: number, seed: number): Float32Array {
+/** Fire, as it burns on and on: it crackles, over a deep breath. `loud`: of that breath. */
+function fire(seconds: number, loud: number, many: number, seed: number): Float32Array {
   const more = seconds * 1.3;
   const tape = new Tape(more, seed)
-    .hiss({ lasts: more, loud: 0.5, pass: "low", from: bright, attack: 0.001, falls: 0, hold: 99 })
-    .hiss({ lasts: more, loud: 0.5, pass: "band", from: 170, q: 1.1, attack: 0.001, hold: 99 });
+    .hiss({ lasts: more, loud, pass: "low", from: 230, attack: 0.001, falls: 0, hold: 99 })
+    .hiss({ lasts: more, loud, pass: "band", from: 150, q: 3, attack: 0.001, hold: 99 });
   // It breathes.
   const { data } = tape;
   for (let i = 0; i < data.length; i++) {
     const t = i / RATE;
     data[i] = (data[i] ?? 0) * (0.7 + 0.2 * Math.sin(t * 13.1) + 0.14 * Math.sin(t * 29.7 + 1));
   }
-  return crackle(tape, seed + 3, 0, more, many, 0.5).loop(seconds);
+  return crackle(tape, seed + 3, 0, more, many, 1.1, 9).loop(seconds);
 }
 
 export const GUNS = {
@@ -257,8 +266,8 @@ export const GUNS = {
       .echo(0.09, 1.1, 0.25)
       .finish(),
   ),
-  flame: round(0.4, () => fire(1.6, 1900, 30, 97)),
-  burning: round(0.3, () => fire(2.4, 800, 70, 101)),
+  flame: round(0.4, () => fire(1.6, 0.9, 50, 97)),
+  burning: round(0.3, () => fire(3.2, 0.4, 110, 101)),
   /** The barrels of a minigun, before the first bullet comes. */
   barrels: round(0.22, () =>
     new Tape(0.5, 103)
