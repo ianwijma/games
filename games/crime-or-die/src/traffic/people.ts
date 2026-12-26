@@ -80,6 +80,31 @@ export interface Foe {
   readonly fair: boolean;
   /** What they have in their hands: 0 fists, 1 something to hit with, 2 a gun or worse. */
   readonly threat: number;
+  /** The car they sit in. Somebody who is angry enough goes for that (feedback 205). */
+  readonly sitsIn?: Ride | null;
+}
+interface Spot {
+  readonly x: number;
+  readonly y: number;
+}
+/** A car, as far as somebody has to know who wants to hit it. */
+export interface Ride {
+  x: number;
+  y: number;
+  dir: number;
+  long: number;
+  wide: number;
+  vx: number;
+  vy: number;
+}
+/** Metres from somebody to the side of a car, and the spot on it that is closest to them. */
+export function sideOf(w: Spot, b: Ride): Spot & { far: number } {
+  const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
+  const [dx, dy] = [w.x - b.x, w.y - b.y];
+  const clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
+  const [a, o] = [clamp(dx * c + dy * s, b.long / 2), clamp(dy * c - dx * s, b.wide / 2)];
+  const [x, y] = [b.x + c * a - s * o, b.y + s * a + c * o];
+  return { x, y, far: Math.hypot(w.x - x, w.y - y) };
 }
 
 /** In these states somebody can be in the way of a car. */
@@ -90,6 +115,8 @@ const OFF_KERB = new Set<State>(["fly", "lie", "flee", "back", "work", "fight"])
 const BUSY = new Set<State>(["work", "call"]);
 /** Metres per second somebody comes after you, and metres from where they give up. */
 const [CHASES, LOSES] = [3.7, 17];
+/** Metres per second from which nobody runs after a car any more. */
+const OUTRUN = 4;
 /** Metres per second somebody blind runs who has no idea where to. */
 const BLINDLY = 3.4;
 
@@ -612,7 +639,7 @@ export class People {
         w.v = 0;
         w.left -= TICK;
         // Whoever stares keeps looking at them.
-        if (w.foe && !w.dazed) this.faces(w, w.foe);
+        if (w.foe && !w.dazed) this.faces(w, w.foe.hero);
         if (w.left > 0) return;
         if (w.dazed) {
           w.dazed = false;
@@ -823,7 +850,14 @@ export class People {
   onHurt: ((w: Walker, vx: number, vy: number) => void) | null = null;
   /** Keeps somebody who walks across the street out of walls and cars. */
   keepOut: ((w: Walker) => void) | null = null;
+  /** Where to go first when cars stand in between, apart from `but`. Null: straight on. */
+  detour: ((w: Walker, to: Spot, but: Ride | null) => Spot | null) | null = null;
 
+  /** Somebody gets out of their car because of this one, and goes for them or for the car they sit in. */
+  provoke(w: Walker, foe: Foe) {
+    const rage = 12 + w.look.dice * 6;
+    Object.assign(w, { foe, state: "fight", rage, rests: 0.5, v: 0, vx: 0, vy: 0 });
+  }
   /** They stare, or go after who did it. False: neither, so they run or go on with their day. */
   private reacts(w: Walker): boolean {
     const { foe } = w;
@@ -869,8 +903,8 @@ export class People {
     const far = Math.hypot(foe.hero.x - w.x, foe.hero.y - w.y);
     if (foe.fair && level && far <= reach) this.onBlow?.(w, foe);
   }
-  private faces(w: Walker, { hero }: Foe): number {
-    const [dx, dy] = [hero.x - w.x, hero.y - w.y];
+  private faces(w: Walker, { x, y }: { x: number; y: number }): number {
+    const [dx, dy] = [x - w.x, y - w.y];
     const far = Math.hypot(dx, dy) || 1;
     [w.dx, w.dy] = [dx / far, dy / far];
     return far;
@@ -881,11 +915,18 @@ export class People {
     const { foe } = w;
     w.rage -= TICK;
     w.rests = Math.max(0, w.rests - TICK);
-    const far = foe ? this.faces(w, foe) : Number.POSITIVE_INFINITY;
+    const ride = foe?.sitsIn ?? null;
+    const side = ride && sideOf(w, ride);
+    const far = side ? this.faces(w, side) : foe ? this.faces(w, foe.hero) : Infinity;
     const level = foe !== null && Math.abs(foe.hero.h - w.low) < 1;
-    if (!foe?.fair || !level || w.rage <= 0 || far > LOSES) {
+    if (!(foe?.fair || ride) || !level || w.rage <= 0 || far > LOSES) {
       w.foe = null;
       this.calm(w);
+      return;
+    }
+    if (ride && Math.hypot(ride.vx, ride.vy) > OUTRUN) {
+      // Nobody runs after a car. They shout at it, and that is over soon.
+      [w.v, w.rage] = [0, w.rage - 2 * TICK];
       return;
     }
     // You took something better in your hands: most of them think again.
@@ -895,15 +936,19 @@ export class People {
       this.scare(w, w.x - x, w.y - y, far);
       return;
     }
-    const { reach, every } = BRAWLS[toolOf(w.look)];
+    const { reach, every, aims } = BRAWLS[toolOf(w.look)];
     // Nobody is slower than that, or they would never get there.
     const fast = CHASES * Math.max(0.55, w.kind.quick ?? 1);
-    w.v = far > reach * 0.85 ? Math.min(fast, (far - reach * 0.7) / TICK) : 0;
+    const goal = side && aims === undefined ? side : (ride ?? foe.hero);
+    // Round the cars in between, and nobody shoots into one of those.
+    const past = far > reach || aims !== undefined ? this.detour?.(w, goal, ride) : null;
+    if (past) w.v = Math.min(fast, this.faces(w, past) / TICK);
+    else w.v = far > reach * 0.85 ? Math.min(fast, (far - reach * 0.7) / TICK) : 0;
     w.x += w.dx * w.v * TICK;
     w.y += w.dy * w.v * TICK;
     w.steps += w.v * TICK;
     if (w.v > 0) this.keepOut?.(w);
-    if (far > reach || w.rests > 0) return;
+    if (past || far > reach || w.rests > 0) return;
     w.rests = every * (0.85 + 0.3 * this.rng.next());
     [w.swings, w.swungAt] = [(w.swings + 1) & 255, this.flow.now];
     this.onBlow?.(w, foe);

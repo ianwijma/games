@@ -22,10 +22,10 @@ import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
 import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
-import type { Goods } from "../shops/kinds";
 import { ActionWheel } from "./actionwheel";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
+import { GoodsList, type Offered, offered } from "./goods";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
@@ -97,7 +97,7 @@ interface Seen {
   sign: Sign | null;
   /** What the big button does right before a fence that they can climb, or at the edge of an elevated station. */
   fence: "Climb" | "Jump off" | null;
-  goods: readonly Goods[];
+  goods: readonly Offered[];
   /** The sign of the stop they stand at. */
   board: Board | null;
   /** A door was just kept shut for them. */
@@ -332,7 +332,7 @@ export function Play({
         shop: world.place(),
         sign: post.look(world.whereabouts(), performance.now() / 1000),
         fence: world.canLeap() ? "Jump off" : world.canClimb() ? "Climb" : null,
-        goods: world.offer()?.goods ?? [],
+        goods: offered(world.offer()?.goods ?? [], world.buyer),
         board: world.board(),
         unwanted: world.unwanted,
         law: lawOf(world),
@@ -640,24 +640,12 @@ export function Play({
         </p>
       )}
       {seen && seen.goods.length > 0 && (
-        <ul className="cod-play-goods" aria-label="For sale">
-          {seen.goods.map((g, i) => (
-            <li key={g.name}>
-              <button
-                type="button"
-                disabled={g.price > seen.score || g.theirs}
-                onClick={() => world?.buy(i)}
-              >
-                <span>
-                  {!fingers && <kbd>{i + 1}</kbd>} {g.name}
-                </span>{" "}
-                {g.does !== "floor" && (
-                  <b>{g.theirs ? "Yours" : g.price === 0 ? "Take" : `$${g.price}`}</b>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <GoodsList
+          goods={seen.goods}
+          score={seen.score}
+          keys={!fingers}
+          buy={(n) => world?.buy(n)}
+        />
       )}
       {seen?.ride && (
         <section className="cod-play-board" aria-label="Next stops">

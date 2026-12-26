@@ -56,6 +56,18 @@ On a phone one button does everything besides walking, driving and hitting. What
 - **How:** `play/actions.ts` lists what is possible, `designer/flick.ts` says what a thumb means, and
   `designer/actionwheel.tsx` draws it. A new action is one entry in the list, with its place and its picture.
 
+## What is for sale
+
+At a till, a counter or a stall every button says three things: what it is, what it does for you now, and what it costs
+(row 355).
+
+- **For you, now:** "+20 health", "+12 bullets. You have 8", "Your vest is whole", "The police forget your Merrow". It is
+  grey when it would do nothing for you.
+- **Food** always gives health, and the more it costs the more it gives. Clothes change your top.
+- **"Only for fun"** stands under what does nothing.
+- **How:** `shops/uses.ts` has the words, and `designer/goods.tsx` draws them. An odd thing gets its effect in
+  `shops/odds.ts`, never in the lists: those also decide which shops a mall has, so a map would change.
+
 ## The phone
 
 | App      | What is in it                                                           | Who has it                  |

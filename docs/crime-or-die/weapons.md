@@ -207,7 +207,9 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
   and with only their fists against a gun 6%. The rest runs. Take out a gun in the middle of a fight, and they think
   again. Somebody blind does not see what it is.
 - **Medics** run from a shot too, and come back to their patient when it is quiet.
-- **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a car, in a shop or down.
+- **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a shop or down. When you get in a
+  car they go for the car.
+- **Round a car** in between they walk the shortest way (`play/detour.ts`), and nobody shoots into a car in between.
 - **Somebody blind** does not know where you are (row 332). They run straight on, any way at all, with the cane round and
   round. It hits you when you are within 1.7 metres. Only a wall or a car turns them round.
 - **Knocked out with fists** they get up again, and some then come at you. The second time within 45 seconds they stay down
@@ -218,6 +220,24 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
 - **Whoever stares** looks at you for 3 to 6 seconds, and goes on with their day.
 - **When they get you down** your cash stays with you: they are no friend (rows 93, 108).
 - **Not yet:** people in shops only run. That needs more, because they live on every page by themselves.
+
+## Drivers, as built
+
+When you drive into the car of somebody, beat it or shoot at it, they do not all jump out any more (row 354). Who they are
+decides, with the same odds as on foot. The code is `play/drivers.ts`.
+
+| What you do        | Who runs                                              | Who stares                               | Who fights                |
+| ------------------ | ----------------------------------------------------- | ---------------------------------------- | ------------------------- |
+| Drive into them    | Races off, 90 km/h. One in five gets out and runs     | Sits there for 3.5 to 7 s, and drives on | Gets out and goes for you |
+| Only push them     | Looks up for 1.6 s, and does the above when you go on | The same                                 | The same                  |
+| Shoot at their car | Races off. One in nine has a gun and shoots back      | The same                                 | The same                  |
+
+- **Going for you** means your car when you sit in it: fists and a bat dent it, to 70% at most, and a knife goes in a tyre.
+  Drive off, and they shout at you and give up. Get out, and they fight with you.
+- **Racing off** goes along the streets, with real physics. When everybody who plays is 95 metres away they are gone.
+- **Everybody still gets out** of a car that burns, lies on its roof, has a flat tyre or is nearly a wreck, and out of
+  buses, coaches, tractors and motorbikes. The police, medics and firefighters have rules of their own.
+- **At most ten** drive off at the same time. After that they get out, as before.
 
 ## Weapons inside, as built
 

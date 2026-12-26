@@ -10,7 +10,7 @@ import { THING_SIZE } from "./kinds";
 import { Grid, type Placed, type Rect, type Room, type Stand, type Turn, WALL } from "./layout";
 import { type Exit, type Halls, LIFT, type Lift, type Mall, outerWalls } from "./mall";
 import type { Unit } from "./units";
-import { bag, drink, snack } from "./variant";
+import { bag, drink, snack, wear } from "./variant";
 
 export interface Hotel {
   site: Site;
@@ -140,7 +140,7 @@ const STYLES: Record<HotelStyle, Style> = {
     goods: [
       night(700, "A suite for the night"),
       drink("Tea in thin cups", 38),
-      bag("Bathrobe", 190),
+      wear("Bathrobe", 190),
     ],
     guests: [10, 18],
   },
