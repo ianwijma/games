@@ -78,7 +78,7 @@ At a till, a counter or a stall every button says three things: what it is, what
 | Stats    | All you did, and your last 20 lives: see below                          | Everybody                   |
 | Team     | Everybody in the city, in their own colour, and who is away             | Everybody                   |
 | Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
-| Radio    | All stations, for who drives a car: see [the radio](sound.md#the-radio) | Everybody                   |
+| Radio    | All the stations, wherever you are: see [the radio](sound.md#the-radio) | Everybody                   |
 | Settings | Sound and how loud, flashes, friendly fire, and "End this round"        | The owner changes the rules |
 | Cheats   | See below                                                               | Previews and `next dev`     |
 

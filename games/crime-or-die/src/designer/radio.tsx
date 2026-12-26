@@ -1,10 +1,10 @@
-/** The radio on the screen: the button in a car, its app on the phone, and how loud everything is. */
+/** The radio on the screen: the button below how fast they go, its app on the phone, and how loud everything is. */
 import { useId } from "react";
 import type { Plays } from "../sound/dial";
 import { mixer } from "../sound/mixer";
 import { STATIONS } from "../sound/songs";
 import { useLoud } from "./loud";
-import { Key } from "./ownkeys";
+import { Key, usePad } from "./ownkeys";
 import "./radio.css";
 
 export const NOTE = (
@@ -12,9 +12,13 @@ export const NOTE = (
 );
 const nameOf = (station: number): string => STATIONS[station - 1]?.name ?? "Radio off";
 
-/** In a car: which station it is on. A tap is the next one. */
+/** A car always shows its radio. The one on their phone only while it plays. */
+export const showsRadio = ({ from, station }: Plays): boolean =>
+  from === "car" || (from === "phone" && station > 0);
+
+/** Which station it is on. A tap is the next one. */
 export function RadioButton({
-  plays: { station, own },
+  plays: { station, own, from },
   keys,
   turn,
 }: {
@@ -23,6 +27,8 @@ export function RadioButton({
   turn: () => void;
 }) {
   const what = nameOf(station);
+  // On foot that button of a controller is for the phone.
+  const pad = usePad() !== null && from !== "car";
   return (
     <button
       type="button"
@@ -32,7 +38,7 @@ export function RadioButton({
       aria-label={own ? `Radio: ${what}. Next station` : `Radio: ${what}. Who drives picks`}
       onClick={turn}
     >
-      {keys && own && <Key does="radio" />}
+      {keys && own && !pad && <Key does="radio" />}
       <svg viewBox="0 0 24 24" aria-hidden="true">
         {NOTE}
       </svg>
@@ -43,28 +49,32 @@ export function RadioButton({
 
 /** All stations, to pick one by its name. */
 export function RadioApp({
-  plays: { station, sits, own },
+  plays: { station, from, own },
   pick,
 }: {
   plays: Plays;
   pick: (station: number) => void;
 }) {
-  const why = !sits
-    ? "The radio is in the car. Get into one with a roof."
+  const car = from === "car";
+  const why = !car
+    ? "On your phone: only you hear it, wherever you go."
     : own
-      ? null
+      ? "In the car: everybody in it hears this."
       : "Who drives picks the station.";
+  // What comes out of the car of a friend is not on their phone.
+  const on = from ? station : 0;
+  const off = { id: "off", name: "Off", tune: car ? "Only the engine" : "Only the street" };
   return (
     <>
-      {why && <p className="cod-app-note">{why}</p>}
+      <p className="cod-app-note">{why}</p>
       <div className="cod-stations" role="radiogroup" aria-label="Station">
-        {[{ id: "off", name: "Off", tune: "Only the engine" }, ...STATIONS].map((s, n) => (
-          <label key={s.id} data-on={(sits && station === n) || undefined}>
+        {[off, ...STATIONS].map((s, n) => (
+          <label key={s.id} data-on={on === n || undefined}>
             <input
               type="radio"
               name="cod-station"
-              checked={sits && station === n}
-              disabled={!own || !sits}
+              checked={on === n}
+              disabled={!own}
               onChange={() => pick(n)}
             />
             <strong>{s.name}</strong>
@@ -112,7 +122,7 @@ export function Loudness() {
   return (
     <>
       <Slider name="How loud" value={all} set={(v) => set({ all: v })} />
-      <Slider name="Radio in cars" value={radio} set={(v) => set({ radio: v })} />
+      <Slider name="Radio" value={radio} set={(v) => set({ radio: v })} />
     </>
   );
 }

@@ -56,24 +56,29 @@ const HONKS = { waits: 2.6, long: 0.5, rests: 2.2, near: 13 } as const;
 const BLEEPS: ReadonlySet<string> = new Set([
   ...(["Casino", "Grand casino", "Slot hall", "Backroom gambling", "Arcade"] as const),
 ]);
-/** How much of the city, birds, crickets and wind there is in a zone, from 0 to 1. */
+/** How much of the city, birds, crickets and wind there is in a zone, from 0 to 1. Between houses nobody hears the wind. */
 const ZONES: Readonly<
   Record<ZoneName, readonly [city: number, birds: number, crickets: number, wind: number]>
 > = {
-  downtown: [1, 0.08, 0, 0.05],
-  waterfront: [0.8, 0.12, 0, 0.2],
-  "rich-side": [0.45, 0.6, 0.5, 0.1],
-  "poor-side": [0.8, 0.15, 0.1, 0.1],
-  suburbs: [0.35, 0.8, 0.8, 0.12],
-  industry: [0.7, 0.06, 0.05, 0.3],
-  "leisure-coast": [0.5, 0.4, 0.3, 0.3],
-  countryside: [0.08, 1, 1, 0.5],
-  parks: [0.25, 1, 0.9, 0.2],
-  airport: [0.6, 0.15, 0.2, 0.55],
+  downtown: [1, 0.08, 0, 0],
+  waterfront: [0.8, 0.12, 0, 0.08],
+  "rich-side": [0.45, 0.6, 0.5, 0],
+  "poor-side": [0.8, 0.15, 0.1, 0],
+  suburbs: [0.35, 0.8, 0.8, 0],
+  industry: [0.7, 0.06, 0.05, 0.1],
+  "leisure-coast": [0.5, 0.4, 0.3, 0.12],
+  countryside: [0.08, 1, 1, 0.25],
+  parks: [0.25, 1, 0.9, 0.04],
+  airport: [0.6, 0.15, 0.2, 0.3],
 };
 const PLACES = [
   ...(["city", "birds", "crickets", "wind", "sea", "harbour", "crowd", "casino", "metro"] as const),
+  "uproar" as const,
 ];
+/** How hard rain sounds on them, on the roof of a car, and on that of a building, where nothing is left above so many hertz. */
+const RAIN = { open: 0.75, car: 0.6, house: { loud: 0.28, dull: 700 }, pours: 0.55 } as const;
+/** Metres from where people who run for their life can be heard together, and how many of them make all the noise there is. */
+const UPROAR = { reach: 55, many: 6 } as const;
 type Place = (typeof PLACES)[number];
 
 export class Hums {
@@ -336,13 +341,8 @@ export class Hums {
       this.level[name] = level;
       if (level > 0.02) all.set(name, { name, loud: level * (drives ? WINDOWS : 1) });
     }
-    const { rain, wind } = sky.weather;
-    const deep = world.mess.place !== 0;
-    if (rain > 0.02 && !deep) {
-      // On a roof it is a drum far away.
-      const how = here.indoors ? { loud: rain * 0.35, dull: 900 } : { loud: 0.3 + rain * 0.9 };
-      all.set("rain", { ...how, name: "rain" });
-    }
+    const { wind } = sky.weather;
+    this.rain(world, here, sky.weather.rain, all);
     const blows = Math.min(1, Math.max(0, Math.hypot(wind[0], wind[1]) - 3) / 4);
     if (blows > 0.02 && !here.indoors) {
       const loud = blows * (drives ? WINDOWS : 1);
@@ -356,6 +356,24 @@ export class Hums {
     this.gulls = 6 + this.dice() * 16;
     const how = { loud: 0.4 + this.dice() * 0.6, side: this.dice() * 1.6 - 0.8, dull: 4000 };
     this.out.play("gull", { ...how, rate: 0.9 + this.dice() * 0.25 });
+  }
+  /** Drops round them, or on the roof they sit under. */
+  private rain({ hero, mess }: World, here: Here, much: number, all: Map<string, Keeps>) {
+    if (much < 0.02 || mess.place !== 0) return;
+    const { family } = carOf(hero)?.vehicle ?? {};
+    if (here.indoors) {
+      const { loud, dull } = RAIN.house;
+      all.set("rain", { name: "roof", loud: loud * much, dull });
+      return;
+    }
+    if (family && family !== "bike" && family !== "boat") {
+      all.set("rain", { name: "roof", loud: RAIN.car * (0.35 + 0.65 * much) });
+      return;
+    }
+    all.set("rain", { name: "rain", loud: RAIN.open * (0.35 + 0.65 * much) });
+    // When it pours there are more drops, and bigger ones: not the same drops, but louder.
+    const more = (much - 0.5) * 2;
+    if (more > 0) all.set("pours", { name: "rain", loud: RAIN.pours * more, rate: 0.74 });
   }
   /** In a tram or a train. */
   private rails({ hero, travels }: World, dt: number, all: Map<string, Keeps>) {
@@ -376,13 +394,21 @@ export class Hums {
     if (company) {
       const { x, y } = hero;
       const at = company.toRoom(x, y);
-      const many = company.people.filter((p) => Math.hypot(p.a - at.a, p.b - at.b) < 16).length;
-      out.crowd = Math.min(1, many / 14);
+      const near = company.people.filter((p) => Math.hypot(p.a - at.a, p.b - at.b) < 16);
+      const runs = near.filter((p) => p.rush > 0).length;
+      out.crowd = Math.min(1, (near.length - runs) / 14);
+      out.uproar = Math.min(1, runs / UPROAR.many);
       const sort = inside && sortOf(inside.shopAt(inside.toRoom(x, y)));
       if (sort && BLEEPS.has(sort)) out.casino = 1;
       if (inside || hall?.deep) return out;
     }
     if (world.aboard) return out;
+    let runs = 0;
+    for (const w of world.shop === 0 ? flow.people.walkers : []) {
+      if (w.state !== "flee") continue;
+      runs += Math.max(0, 1 - Math.hypot(w.x - hero.x, w.y - hero.y) / UPROAR.reach);
+    }
+    out.uproar = Math.min(1, runs / UPROAR.many);
     const zone = flow.finder.areaAt(hero.x, hero.y, true)?.zone;
     const [city, birds, crickets, wind] = zone ? ZONES[zone] : [0.05, 0, 0, 0.6];
     const night = hour < 5.5 || hour > 20.5;
@@ -407,4 +433,5 @@ export class Hums {
 }
 const SILENT: Readonly<Record<Place, number>> = {
   ...{ city: 0, birds: 0, crickets: 0, wind: 0, sea: 0, harbour: 0, crowd: 0, casino: 0, metro: 0 },
+  uproar: 0,
 };

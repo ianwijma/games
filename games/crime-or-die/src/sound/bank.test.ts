@@ -7,6 +7,7 @@ import { gearAt, motorOf, type Revs, revsAt, runs, voicesOf } from "./gears";
 import { FIRES } from "./motors";
 import { nextCue, Radio, type Set as RadioSet, stationOf } from "./radio";
 import { BARS, notesOf, STATIONS, STEPS, scoreOf } from "./songs";
+import { staticOf } from "./testnoise";
 
 const made = new Map(NAMES.map((name) => [name, BANK[name].make()]));
 const clip = (name: SoundName) => made.get(name) as Float32Array;
@@ -41,6 +42,14 @@ describe("the sounds", () => {
       expect(Math.abs((data[0] ?? 0) - (data[data.length - 1] ?? 0)), name).toBeLessThanOrEqual(
         most * 1.01,
       );
+    }
+  });
+  test("nothing that goes on and on is like static (feedback 263 and 265)", () => {
+    // What it is of noise itself, and of the rain as it was: that same noise with a few drops in it.
+    const noise = new Tape(2, 5).hiss({ lasts: 2, loud: 1, pass: "high", from: 2300, hold: 9 });
+    expect(staticOf(noise.data)).toBeGreaterThan(0.3);
+    for (const name of NAMES) {
+      if (BANK[name].round) expect(staticOf(clip(name)), name).toBeLessThan(0.04);
     }
   });
   test("the same every time, and together no more than a phone can carry", () => {

@@ -1,6 +1,9 @@
 /** Everything that drives, floats or flies: engines, tyres, horns and sirens. */
 import { engine, type Fires, type Hiss, RATE, Tape } from "./dsp";
+import { bubbles, deep, hum } from "./soft";
 import { type Bank, once, round } from "./sound";
+
+const TAU = Math.PI * 2;
 
 /** Noise that goes on and on. `more`: how much longer than the loop it is, to lay the end over the start. */
 function steady(seconds: number, seed: number, ...all: Omit<Hiss, "lasts">[]): Tape {
@@ -311,35 +314,42 @@ export const MOTORS = {
     ] as const) {
       tape.tone({ lasts: seconds * 1.4, loud, from: hertz, attack: 0.0001, hold: 999 });
     }
-    const wheels = steady(
-      seconds,
-      311,
-      { loud: 0.7, pass: "low", from: 420 },
-      { loud: 0.16, pass: "band", from: 2600, q: 3 },
-    );
+    const wheels = deep(seconds, 311, 1.4, { loud: 0.7, pass: "low", from: 210 });
+    // Two axles go over every joint of the rail.
+    const joints = new Tape(seconds, 313);
+    for (const at of [0.08, 0.21, 0.83, 0.96]) {
+      joints.ring({ at, lasts: 0.09, loud: 0.5, notes: [240, 430, 910], spread: 0.03 });
+    }
     return new Tape(seconds)
       .lay(tape.loop(seconds, 0.4, true))
-      .lay(swell(wheels.loop(seconds, 0.6), 6, 0.35))
+      .lay(swell(wheels.loop(seconds, 0.4), 6, 0.35))
+      .lay(joints)
       .finishLoop();
   }),
-  /** The wind round a car, and tyres that roll. */
-  rolls: round(0.22, () =>
-    steady(
-      2,
-      313,
-      { loud: 0.8, pass: "low", from: 520 },
-      { loud: 0.22, pass: "band", from: 1500 },
-    ).loop(2),
-  ),
-  /** The bow through the water. */
-  wash: round(0.3, () => {
-    const data = steady(
-      2.4,
-      317,
-      { loud: 0.8, pass: "band", from: 620, q: 0.6 },
-      { loud: 0.3, pass: "high", from: 2800 },
-    ).loop(2.4);
-    return swell(data, 5, 0.4);
+  /** Tyres that roll: a low drone, that goes up with how fast they go. Never a hiss: it is there all the time. */
+  rolls: round(0.15, () => {
+    const seconds = 2;
+    const tyres = hum(seconds, [
+      [71, 0.6],
+      [106.5, 0.3],
+      [142, 0.22],
+      [213, 0.07],
+    ]);
+    const street = deep(seconds, 313, 1.4, { loud: 1, pass: "low", from: 130 }).loop(seconds, 0.5);
+    return new Tape(seconds)
+      .lay(swell(tyres.data, 6, 0.2))
+      .lay(street)
+      .finishLoop();
+  }),
+  /** The bow through the water: it gurgles along the hull. */
+  wash: round(0.24, () => {
+    const seconds = 3;
+    const water = bubbles(seconds, 90, 317, [150, 640], (u) => 0.55 + 0.45 * Math.sin(u * TAU * 5));
+    const under = deep(seconds, 319, 1.4, { loud: 1, pass: "low", from: 170 }).loop(seconds, 0.4);
+    return new Tape(seconds)
+      .lay(water.finish(), 0.8)
+      .lay(swell(under, 5, 0.6))
+      .finishLoop();
   }),
   skid: round(0.34, () => {
     const tape = steady(
@@ -348,7 +358,6 @@ export const MOTORS = {
       { loud: 0.9, pass: "band", from: 760, q: 22 },
       { loud: 0.7, pass: "band", from: 1130, q: 26 },
       { loud: 0.4, pass: "band", from: 1690, q: 24 },
-      { loud: 0.12, pass: "band", from: 2700, q: 2 },
     ).drive(3);
     return swell(tape.loop(1.1), 9, 0.25);
   }),
@@ -357,22 +366,30 @@ export const MOTORS = {
     const tape = steady(
       0.8,
       337,
-      { loud: 0.6, pass: "band", from: 1850, q: 5 },
-      { loud: 0.6, pass: "band", from: 640, q: 3 },
+      { loud: 0.6, pass: "band", from: 1850, q: 26 },
+      { loud: 0.6, pass: "band", from: 640, q: 16 },
     );
-    return swell(tape.loop(0.8), 11, 0.7, 2);
+    return swell(tape.loop(0.8), 11, 0.8, 3);
   }),
-  nitro: round(0.36, () =>
-    steady(
+  /** A flame out of the exhaust: a roar with a note in it. */
+  nitro: round(0.32, () => {
+    const roar = steady(
       1,
       347,
-      { loud: 0.8, pass: "band", from: 1150, q: 0.9 },
-      { loud: 0.5, pass: "high", from: 3400 },
-      { loud: 0.6, pass: "low", from: 260 },
-    )
-      .drive(1.8)
-      .loop(1),
-  ),
+      { loud: 0.7, pass: "band", from: 330, q: 7 },
+      { loud: 0.5, pass: "band", from: 720, q: 11 },
+      { loud: 0.8, pass: "low", from: 170 },
+    ).loop(1, 0.7);
+    const note = new Tape(1.4);
+    for (const [from, loud] of [
+      [88, 0.4],
+      [132, 0.25],
+    ] as const) {
+      note.tone({ lasts: 1.4, loud, shape: "saw", from, cut: 900, attack: 0.001, hold: 999 });
+    }
+    const sings = note.loop(1, 0.5, true);
+    return new Tape(1).lay(roar).lay(sings).drive(1.6).finishLoop();
+  }),
   /** The starter, and then it runs. */
   start: once(0.3, () => {
     const tape = new Tape(0.95, 349);
@@ -431,9 +448,9 @@ export const MOTORS = {
     steady(
       3,
       367,
-      { loud: 1, pass: "low", from: 380 },
-      { loud: 0.4, pass: "band", from: 1100, q: 0.8 },
-      { loud: 0.12, pass: "band", from: 3300, q: 6 },
+      { loud: 1, pass: "low", from: 170 },
+      { loud: 0.3, pass: "band", from: 410, q: 9 },
+      { loud: 0.1, pass: "band", from: 2300, q: 40 },
     ).loop(3),
   ),
 } as const satisfies Bank;

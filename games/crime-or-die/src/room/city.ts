@@ -134,8 +134,8 @@ const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boar
 const LATE = 0.5;
 /** How many things that lie on the street somebody hears of. */
 const MOST_DROPS = 12;
-/** And how many flames, or columns of smoke from one that is closed. A whole building can burn. */
-const [MOST_FLAMES, MOST_SMOKE] = [40, 12];
+/** And how many flames, columns of smoke from one that is closed, and flames on its walls and its roof. A whole one can burn. */
+const [MOST_FLAMES, MOST_SMOKE, MOST_WALLS] = [40, 12, 18];
 /** Metres outside of somebody's picture from where they hear the police helicopter. */
 const HEARD = 110;
 /** Somebody like this lies on the ground, or will in a moment. */
@@ -1481,7 +1481,10 @@ export class LiveCity {
     const flames = closest(town.flames, 9, Number.POSITIVE_INFINITY);
     const burns = flames.filter((p) => seenAs(p) === "fire").slice(0, MOST_FLAMES);
     const roofs = v.shop === 0 ? closest(town.spread.smoke, 9, MOST_SMOKE) : [];
-    const smokes = [...flames.filter((p) => seenAs(p) === "smoke"), ...roofs].slice(0, MOST_SMOKE);
+    const smokes = [...flames.filter((p) => seenAs(p) === "smoke"), ...roofs]
+      .slice(0, MOST_SMOKE)
+      .map(({ x, y, h }) => ({ x, y, h, behind: "smoke" as const }));
+    const walls = v.shop === 0 ? closest(town.spread.walls, 9, MOST_WALLS) : [];
     return {
       ack: v.done,
       money: v.money,
@@ -1514,9 +1517,9 @@ export class LiveCity {
       drops: closest(town.supplies.all.filter(here), 4, MOST_DROPS),
       pools: [
         ...burns.map(({ x, y, h, wide, left, by }) => {
-          return { x, y, h, left: Math.min(7, left), wide, behind: false, mine: by === v };
+          return { x, y, h, left: Math.min(7, left), wide, mine: by === v };
         }),
-        ...smokes.map(({ x, y, h }) => ({ x, y, h, left: 7, wide: 1, behind: true, mine: false })),
+        ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
       ],
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),

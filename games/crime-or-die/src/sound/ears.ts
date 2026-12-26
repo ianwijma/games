@@ -38,7 +38,9 @@ const BREAKS: Readonly<Record<string, SoundName>> = {
   ...{ glass: "glass", wood: "wood", leaves: "leaves", wall: "stone", pole: "clatter" },
 };
 const SHOUTS: readonly SoundName[] = ["hey", "heyHigh", "oi", "what"];
-const SCREAMS: readonly SoundName[] = ["scream", "screamLow", "what", "heyHigh"];
+const SCREAMS: readonly SoundName[] = [
+  ...(["scream", "yell", "shriek", "screamLow", "help", "helpLow"] as const),
+];
 /** Damage of one blow from which a car rings, crunches, and is as good as gone. */
 const [DENTS, CRUNCHES, WRECKS] = [7, 14, 38];
 /** The same for how hard their own car hits something, in metres per second. */
@@ -53,8 +55,11 @@ const FAINT = 28;
 const COINS = 250;
 /** Seconds left of the day when a bell rings. */
 const BELLS = [120, 30, 10] as const;
-/** Seconds between two people who scream, and how likely one does. */
-const [SCREAM_GAP, SCREAM_ODDS] = [0.24, 0.45];
+/**
+ * Seconds between two people who scream, and how likely one does. Whoever still runs does so `again` after so many seconds, at
+ * least and at most.
+ */
+const SCREAM = { gap: 0.13, odds: 0.8, again: [1.3, 3.4], reach: 60 } as const;
 /** Seconds between two times that an officer shouts, and metres from which one does. */
 const [HALT_GAP, HALTS] = [9, 13];
 
@@ -97,7 +102,8 @@ export class Ears {
   /** What was heard already. */
   private readonly known = new WeakSet<object>();
   private readonly damage = new WeakMap<Loose, number>();
-  private readonly fled = new WeakSet<Walker | Person>();
+  /** Who runs for their life, and when they scream again. */
+  private readonly fled = new WeakMap<Walker | Person, number>();
   /** Grenades that came down. */
   private readonly landed = new WeakSet<Shell>();
   /** Which part of the next step they have done. */
@@ -247,20 +253,15 @@ export class Ears {
   private voices(world: World, here: Here, first: boolean) {
     const { flow, company, law, hero, shop } = world;
     for (const w of flow.people.walkers) {
-      if (w.state !== "flee" && w.state !== "fly") {
-        this.fled.delete(w);
-        continue;
-      }
-      if (this.fled.has(w)) continue;
-      this.fled.add(w);
-      if (!first && shop === 0) this.scream(here, w, w.look.dice);
+      if (w.state !== "flee" && w.state !== "fly") this.fled.delete(w);
+      else if (this.dares(w, first) && shop === 0) this.scream(here, w, w.look.dice);
     }
     for (const p of company?.people ?? []) {
       if (p.rush <= 0) this.fled.delete(p);
-      if (p.rush <= 0 || this.fled.has(p)) continue;
-      this.fled.add(p);
-      const [x, y] = (company as Company).toMap(p.a, p.b);
-      if (!first) this.scream(here, { x, y }, p.look.dice, true);
+      else if (this.dares(p, first)) {
+        const [x, y] = (company as Company).toMap(p.a, p.b);
+        this.scream(here, { x, y }, p.look.dice, true);
+      }
     }
     if (law.heat < 1 || law.cuffs || this.now < this.halts || shop !== 0) return;
     const near = flow.people.walkers.find(
@@ -270,11 +271,19 @@ export class Ears {
     this.halts = this.now + HALT_GAP;
     this.from(here, "halt", near, REACH.voice);
   }
+  /** Whether it is time for this one to scream: at once, and as long as they run every few seconds. One after the other. */
+  private dares(who: Walker | Person, first: boolean): boolean {
+    if (this.now < Math.max(this.screams, this.fled.get(who) ?? 0)) return false;
+    const [least, most] = SCREAM.again;
+    this.fled.set(who, this.now + least + this.dice() * (most - least));
+    return !first && this.dice() < SCREAM.odds;
+  }
   private scream(here: Here, at: { x: number; y: number }, dice: number, inside = false) {
-    if (this.now < this.screams || this.dice() > SCREAM_ODDS) return;
-    this.screams = this.now + SCREAM_GAP;
+    // Whoever is too far away to be heard does not keep the others waiting.
+    if (hearFrom(here, at, SCREAM.reach, 1, inside)) this.screams = this.now + SCREAM.gap;
+    // Everybody has a voice of their own.
     const name = SCREAMS[Math.floor(dice * SCREAMS.length)] ?? "scream";
-    this.from(here, name, at, REACH.voice, 0.9, inside);
+    this.from(here, name, at, SCREAM.reach, 0.9, inside);
   }
 
   // --- What happens to whoever plays ---
