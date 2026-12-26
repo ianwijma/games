@@ -80,6 +80,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 14 (feedback 252 and 253, rows 438 and 439): [your own keys, and a controller](controls.md).                                            |
 | Built                      | Jobs for the whole group, part 5: [Swing Shift](jobs.md#swing-shift), one container out of hundreds.                                                          |
 | Built                      | [Sound](sound.md) (row 77): weapons, engines, sirens, people, the weather and the casino, a horn, and a car radio with six stations.                          |
+| Built                      | [Hints](screen.md#hints) for who is new, and [what makes it easier to play](screen.md#easier-to-play) (rows 78 and 79): text, lights, shaking.                |
 | Next                       | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -616,8 +617,8 @@ Mockups:
 | Point         | Rule                                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------------- |
 | Audio         | [Built](sound.md): sound effects, a car radio with six original tunes, a quiet ambience (row 77). |
-| Onboarding    | Day-1 context hints: first car, first +$, first bank, first heat. Off from day 2 (row 78).        |
-| Accessibility | Reduce flashes, screen shake off, colour-safe heat lights, text size, haptics toggle (row 79).    |
+| Onboarding    | [Hints](screen.md#hints): first car, first +$, first bank, first heat. Off from day 2 (row 78).   |
+| Accessibility | [Built](screen.md#easier-to-play): flashes, clear heat lights, text size, haptics (row 79).       |
 | Cheat menu    | Test builds only (row 84).                                                                        |
 
 ## Borrowed concepts (decision 10)
