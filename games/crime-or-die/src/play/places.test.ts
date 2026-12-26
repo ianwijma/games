@@ -13,7 +13,7 @@ import { World } from "./world";
 vi.setConfig({ testTimeout: 60_000 });
 
 const NOTHING = {
-  ...{ malls: [], hotels: [], banks: [], dens: [], ownCars: [], givers: [] },
+  ...{ malls: [], hotels: [], banks: [], dens: [], ownCars: [], givers: [], wanted: [] },
   ...{ stations: [], hospitals: [], warehouses: [], boats: () => [] },
 };
 const ALL = placesOf({ ...NOTHING, hero: { x: 0, y: 0 } });

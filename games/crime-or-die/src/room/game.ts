@@ -26,6 +26,7 @@ import {
 } from "../play/garage";
 import { ASKED, type Asked, JOB_IDS, type JobBoard, type JobId, NO_JOBS } from "../play/jobs";
 import { STRENGTHS, type Strength } from "../play/law";
+import { NOTHING_WANTED, picksOf, readWanted, type Wanted, type WantedCar } from "../play/wanted";
 import { BREAKS, type Breaks } from "../shops/pieces";
 import { count, isBag, num, oneOf, text } from "./checks";
 import { type Dice, seedOf, slowly } from "./cities";
@@ -67,6 +68,8 @@ export interface Head extends Mood, Whereabouts {
   jobs: JobBoard;
   /** The cars that the team bought. Who roams free has them together too (rows 400 and 401). */
   garage: Garage;
+  /** The cars that somebody wants today (row 135). */
+  wanted: Wanted;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
@@ -126,7 +129,8 @@ function readHead(raw: unknown): Head {
   const broke = isBag(went) && went.phase === "on" ? went.id : null;
   const is = (id: JobId) => Array.isArray(were) && were.includes(id) && id !== broke;
   const jobs = { ...NO_JOBS, done: JOB_IDS.filter(is) };
-  const own = { run, jobs, garage: readGarage(raw.garage), players };
+  const cars = { garage: readGarage(raw.garage), wanted: readWanted(raw.wanted) };
+  const own = { run, jobs, ...cars, players };
   return { ...map, ...mood, ...rules, since: 0, home: null, dice, ...own };
 }
 function readDice(raw: unknown): Dice | null {
@@ -193,9 +197,21 @@ export interface Scratch {
   forced: boolean;
   /** The city of tomorrow, while it is made. */
   next: { settings: Settings; parts: Generator<undefined, City> } | null;
+  /** When the last car that somebody wanted was sold, on the clock of the city. */
+  empty: number;
+  /** How many of the small things that are gone everybody heard of. */
+  told: number;
 }
 
 type Tick = RealtimeContext<TownEvent, LiveCity>;
+/** Tells everybody what went since the last time, however it went. */
+function tells(scratch: Scratch, { world: { log }, emit }: Tick) {
+  const { told } = scratch;
+  if (log.length <= told) return;
+  const keys = log.slice(told).flatMap(([n, x, y]) => [n, fine(x), fine(y)]);
+  scratch.told = log.length;
+  emit({ k: "took", at: told, keys: keys.map(String) });
+}
 /** Tells everybody which city they are in now. */
 function here(head: Head, ctx: Tick) {
   const { world: city, tick } = ctx;
@@ -222,6 +238,7 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
   if (!done) return;
   scratch.next = null;
   ctx.world.move(value, settings);
+  scratch.told = 0;
   head.dice = dice;
   if (head.run) head.run.place = 0;
   here(head, ctx);
@@ -255,6 +272,42 @@ function garage(head: Head, ctx: Tick) {
     }
   }
   if (head.garage !== before) ctx.emit({ k: "garage", garage: head.garage });
+}
+/** Seconds until who roams free gets a new list, after they sold everything on the last one. */
+const NEW_LIST = 60;
+/** The cars that somebody wants: another list every morning, and another car when one of them is a wreck (row 135). */
+function hunts(head: Head, scratch: Scratch, ctx: Tick) {
+  const { world: city, random } = ctx;
+  const { dealers } = city.town;
+  const before = head.wanted;
+  // What was sold in the last moment.
+  head.wanted = dealers.wanted;
+  const { run } = head;
+  const dice = () => random.int(1_000_000) / 1_000_000;
+  const empty = head.wanted.cars.every((c) => c.sold);
+  if (!empty) scratch.empty = city.time;
+  const late = head.wanted.nr === 0 || city.time - scratch.empty > NEW_LIST;
+  const nr = run ? run.day : head.wanted.nr + (empty && late ? 1 : 0);
+  if (nr !== head.wanted.nr && (!run || run.phase === "day")) {
+    const picks = picksOf(city.city.islands.length, dice);
+    const cars = picks.flatMap(({ name, price, island }, k): WantedCar[] => {
+      const spot = city.hides(k, name, island, dice);
+      return spot ? [{ name, price, ...spot, sold: false }] : [];
+    });
+    head.wanted = { nr, cars };
+    scratch.empty = city.time;
+  } else if (!run || run.phase === "day") {
+    // One at a time: whoever drives one still has it, and nothing is hidden twice.
+    const k = head.wanted.cars.findIndex((c, i) => !c.sold && city.hidden(i) === null);
+    const lost = head.wanted.cars[k];
+    const spot = lost && city.hides(k, lost.name, random.int(city.city.islands.length), dice);
+    if (lost && spot) {
+      const cars = head.wanted.cars.map((c, i) => (i === k ? { ...c, ...spot } : c));
+      head.wanted = { ...head.wanted, cars };
+    }
+  }
+  dealers.wanted = head.wanted;
+  if (head.wanted !== before) ctx.emit({ k: "wanted", wanted: head.wanted });
 }
 /** The days and the quota, after everything that happened in the city this time. */
 function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>[], ctx: Tick) {
@@ -299,6 +352,7 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
   if (what === "dawn") {
     city.place = run.place;
     city.dawn();
+    scratch.told = 0;
     here(head, ctx);
     head.garage = morning(head.garage);
     for (const [place, own] of head.garage.entries()) {
@@ -388,6 +442,7 @@ export const game = defineRealtimeGame<
       run: quota ? days.newRun({ difficulty, growth, minutes }, start, players.length) : null,
       jobs: NO_JOBS,
       garage: noGarage(),
+      wanted: NOTHING_WANTED,
       players: {},
     };
     for (const p of players) {
@@ -395,12 +450,17 @@ export const game = defineRealtimeGame<
     }
     return head;
   },
-  createScratch: () => ({ ready: false, seats: "", forced: false, next: null }),
+  createScratch: () => ({
+    ...{ ready: false, seats: "", forced: false },
+    ...{ next: null, empty: 0, told: 0 },
+  }),
 
   tick(head, scratch, inputs, ctx) {
     const city = ctx.world;
     if (!scratch.ready) {
       scratch.ready = true;
+      // What was gone in a save already, the pages get as one list.
+      scratch.told = city.log.length;
       // A round that goes on from a save has its own clock already.
       if (city.time < 0) city.time = head.start;
       const { dice } = head;
@@ -420,7 +480,6 @@ export const game = defineRealtimeGame<
       };
     }
     travel(head, scratch, ctx);
-    const from = city.log.length;
     const { friendly, ammo, breaks } = head;
     Object.assign(city.town, { friendlyFire: friendly, carry: ammo, breaks });
     city.police = head.police;
@@ -430,6 +489,7 @@ export const game = defineRealtimeGame<
     jobs.day = head.run?.day ?? null;
     jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
     city.town.today = todayOf(city.city, head);
+    city.town.dealers.wanted = head.wanted;
     // Every city and every day has luck of its own.
     if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
     const { run } = head;
@@ -450,14 +510,14 @@ export const game = defineRealtimeGame<
       const [p, v] = [head.players[id], city.guests.get(id)];
       if (p && v) p.money = v.money;
     }
-    if (city.log.length > from) {
-      const keys = city.log.slice(from).flatMap(([n, x, y]) => [n, fine(x), fine(y)]);
-      ctx.emit({ k: "took", at: from, keys: keys.map(String) });
-    }
+    tells(scratch, ctx);
     for (const e of city.town.events.splice(0)) ctx.emit(e);
     turn(head, scratch, inputs, ctx);
     garage(head, ctx);
+    hunts(head, scratch, ctx);
     works(head, ctx);
+    // Cars of the team and wanted cars just took the place of parked ones.
+    tells(scratch, ctx);
     city.seats = ctx.seats;
     scratch.seats = packSeats(ctx.seats.map((id) => city.seen(id)));
   },
@@ -535,6 +595,7 @@ export const game = defineRealtimeGame<
     } else if (e.k === "run") head.run = e.run;
     else if (e.k === "jobs") head.jobs = e.jobs;
     else if (e.k === "garage") head.garage = e.garage;
+    else if (e.k === "wanted") head.wanted = e.wanted;
     else if (e.k === "rules") head.friendly = e.friendly;
     else if (e.k === "mood") Object.assign(head, { later: e.later, sky: e.sky });
     else if (e.k === "who") {
@@ -657,8 +718,8 @@ export const game = defineRealtimeGame<
         const settings = { ...fromQuery(head.map).settings, seed: seedOf(head.dice) };
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
         // Their own cars come along in the garage. From there they can go out.
-        const own = evening(head.garage);
-        Object.assign(head, { start: current.start, later: 0, sky: null, garage: own });
+        const own = { garage: evening(head.garage), wanted: NOTHING_WANTED };
+        Object.assign(head, { start: current.start, later: 0, sky: null, ...own });
       }
       const next: Loaded = { head, world: world.world, again, moved };
       return { state: { head, world: next as unknown as Json }, refused: [] };

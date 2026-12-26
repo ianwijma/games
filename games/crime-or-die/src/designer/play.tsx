@@ -94,6 +94,8 @@ interface Seen {
   /** What their vehicle can do besides driving. */
   special: string | null;
   damage: number;
+  /** What somebody pays for it, when it is wanted today. */
+  wish: number | null;
   score: number;
   /** What the team has, as long as they can pay with that. */
   team: number | null;
@@ -184,7 +186,9 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
   }
   if (s.car !== null) {
     const what = s.flat ? `${s.car}, flat tyres` : s.car;
-    const about = s.along ? `Riding along in the ${what}` : what;
+    const own = s.along ? `Riding along in the ${what}` : what;
+    // The price goes on as it gets dented.
+    const about = s.wish === null ? own : `${own}, wanted for $${s.wish.toLocaleString("en")}`;
     return says(`${s.speed} km/h`, about, s.damage > 5 ? 100 - s.damage : null);
   }
   if (s.ride) return says(s.ride.title, s.ride.next);
@@ -360,6 +364,7 @@ export function Play({
         working: world.machines.run !== null,
         special: world.special(),
         damage: car?.damage ?? 0,
+        wish: world.wish,
         score: world.score,
         team: world.team,
         day: today.current?.() ?? null,

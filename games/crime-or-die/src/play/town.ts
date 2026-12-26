@@ -110,6 +110,7 @@ import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
 import { raised, type SharedSteps, type UpId } from "./upgrades";
 import { isShip, SHIP } from "./vessel";
+import { whichOf } from "./wanted";
 
 export interface Loose extends Car {
   /** Its own number, for who hears about it from somewhere else. */
@@ -796,8 +797,8 @@ export class Town {
     if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
       const far = this.loose
         .filter((c) => !this.driverOf(c) && !this.police.owns(c) && !this.jobs.keeps(c))
-        // Nor what somebody paid for.
-        .filter((c) => placeOf(c.from) < 0)
+        // Nor what somebody paid for, or is looking for.
+        .filter((c) => placeOf(c.from) < 0 && whichOf(c.from) < 0)
         .filter((c) => (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
         .sort((a, b) => b.idle - a.idle)[0];
       if (far) this.remove(far);

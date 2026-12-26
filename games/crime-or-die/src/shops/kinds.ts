@@ -340,6 +340,8 @@ export interface Goods {
   up?: { id: UpId; step: number; says: string };
   /** What it does, when that does not follow from anything else. */
   tells?: string;
+  /** It is on this button since a moment ago, so nobody can have meant it yet. */
+  soon?: boolean;
 }
 
 export interface ShopKind {

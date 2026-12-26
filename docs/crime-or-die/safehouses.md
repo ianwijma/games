@@ -75,7 +75,8 @@ and in the saved game (row 401). The numbers are proposed: questions 160 and 161
 - **Car dealer** counts for every car, van and machine you sell. **Good contacts** for group jobs, and the card in Odd Jobs
   shows it. **Demolition firm** for all damage, also to people.
 - **Only in Quota** there is something for the team (proposed, question 162). In Free roam you buy the first three for yourself.
-- **Two of you tap at the same moment:** you get one step, and you pay once.
+- **Two of you tap at the same moment:** you get one step, and you pay once. When a friend was just before you, the button waits
+  one second, so you do not buy the next and more expensive step by accident.
 - **Not in it yet:** nitro and tyres (row 135) belong to a bought car: part 5. A bigger bag for your cash (row 131) comes when
   people on the street can see how much you carry.
 
