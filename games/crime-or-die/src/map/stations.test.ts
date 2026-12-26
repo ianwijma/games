@@ -223,7 +223,8 @@ describe("stations", () => {
       for (const { blocks, transit: t } of map.islands) {
         const shapes = Array.from({ length: blocks.kind.length }, (_, b) => polyAt(blocks, b));
         for (const stop of t.stops) {
-          if (stop.system === "metro") continue;
+          // These two do not lie on a street.
+          if (stop.system === "metro" || stop.system === "train") continue;
           count++;
           const reach = STOP_LONG[stop.system] / 2 + OFF_CROSSING[stop.system][1] - 4;
           for (const side of [1, -1]) {

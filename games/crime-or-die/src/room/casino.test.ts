@@ -17,7 +17,7 @@ import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
-  ...{ ...defaults(), traffic: 0, walkers: 1 },
+  ...{ ...defaults(), traffic: 0, walkers: 1, railway: false },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
 const city: City = makeCity(settings);

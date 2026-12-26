@@ -218,7 +218,7 @@ function rowOf(city: City, totals: Totals, kind: number, n: number, i: number): 
 }
 
 /** How many metres of kerb stay free to each side of the middle of a stop. A bus has to pull in. */
-const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 17 };
+const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 17, train: 6 };
 
 /** The length of a parking place along the kerb, and how wide a car is, in metres. */
 const PLACE = 6;

@@ -173,7 +173,7 @@ places are our own (row 170).
 | 1c  | Shores and shops  | A natural coast in seven kinds, real harbours, funfair piers, marinas, islets, shop terraces, life on roofs, sports parks with one plan, 24 presets of which 14 follow a GTA map, three more CLI commands                                                                                               | Built               |
 | 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, five kinds of airport, farmland, transit with a metro you can look into, jumps, banking spots, safehouses, landmarks, 20 district themes. The map score, with weak spots shown on the map                          | Built               |
 | 3   | Life and art      | Cars that drive, people that walk, boats, buses and trams that wait for each other and for the rest of the traffic instead of driving through it (row 185), more buildings per zone, a page to look at one building up close, walk or drive around yourself, day and night, weather, shops to walk into | First version built |
-| 3b  | Railway           | A real railway between the islands: low bridges, small stops, one main station with many tracks and a tunnel under them (row 183). Six station plans are ready in [research 27](research/27-train-stations-and-tram-stops.md), part C                                                                   | Later               |
+| 3b  | Railway           | [A real railway](railway.md) between the main island and a neighbour, in a cutting and over a low bridge: small stops, and one main station with many tracks (row 183). The tunnel under them comes later                                                                                               | First version built |
 | 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                                                               | First version built |
 
 ## Ideas (proposed)
@@ -203,7 +203,7 @@ countryside, settings for everything new.
 - Cliffs only look high from the sea side.
 - No spits, dunes or gardens with a jetty yet.
 - Transit has no depots, and trams and elevated trains stay on their island. The
-  metro and buses go to the next one.
+  metro, buses and [the railway](railway.md) go to the next one.
 - Nothing of chunk 3 is measured on a phone yet. Traffic takes about 0.2 ms a step
   on a fast desktop.
 - Boats at a pier can be stolen (see [boats.md](boats.md)), those that sail their round cannot. Nobody drives in the harbour or
@@ -232,8 +232,6 @@ countryside, settings for everything new.
   parasols outside a shop are not solid.
 - The names of the shops were only searched on the web, not checked as trademarks.
 - Snow is never part of changing weather, because there are palm trees.
-- No railway between the islands yet, so no big train stations with many tracks.
-  That is chunk 3b.
 - No lifts in the stations (row 181 says later), and no elevated station with a
   house beside it: that needs a lot of its own.
 - About two in three elevated line ends have no room for a loop. The train changes

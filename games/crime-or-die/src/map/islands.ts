@@ -4,6 +4,7 @@ import { layShoreline, RAYS, type Shoreline, type Sides } from "./coast";
 import { planRoads, type RoadPlan } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, ringNoise, sin, TAU, turn } from "./num";
 import { emptyPoly } from "./poly";
+import { isAt, overSea, planRailway } from "./railway";
 import { type Route, routesFor } from "./rivers";
 import { numberOf, type Settings } from "./settings";
 import { type Hill, makeTerrain, planHill, wind } from "./terrain";
@@ -37,7 +38,7 @@ export interface Plan extends Sides {
   mean: number;
   anchors: Anchor[];
   roads: RoadPlan;
-  /** The river and the storm channel. */
+  /** The river, the storm channel and the cutting of the railway. */
   routes: Route[];
   airport: Site | null;
   hill: Hill | null;
@@ -395,6 +396,24 @@ function overLand(a: Plan, from: number, b: Plan, to: number, all: Plan[]): bool
   return false;
 }
 
+/** Metres from the railway to a bridge, at least. They run side by side, and never cross. */
+const BESIDE = 85;
+/** Whether one of these spots lies too close to a bridge. */
+function underBridge(spots: readonly (readonly [number, number])[], c: Crossing): boolean {
+  const end = (p: Plan, { angle }: Anchor): [number, number] => {
+    const r = cityRadiusAt(p, angle);
+    return [p.x + cos(angle) * r, p.y + sin(angle) * r];
+  };
+  const [[ax, ay], [bx, by]] = [end(c.a, c.from), end(c.b, c.to)];
+  const [ex, ey] = [bx - ax, by - ay];
+  const long = ex * ex + ey * ey || 1;
+  return spots.some(([x, y]) => {
+    const t = clamp(((x - ax) * ex + (y - ay) * ey) / long, 0, 1);
+    const [dx, dy] = [ax + ex * t - x, ay + ey * t - y];
+    return dx * dx + dy * dy < BESIDE * BESIDE;
+  });
+}
+
 /** The first bridge of a `sure` link always comes, or part of the map could not be reached. */
 function link(a: Plan, b: Plan, count: number, sure: boolean, all: Plan[], out: Crossing[]) {
   const angle = atan2(b.y - a.y, b.x - a.x);
@@ -434,6 +453,8 @@ export interface Layout {
   /** How the map is bent, with the airports left straight and more bends in the hills. */
   warp: Warp;
   terrain: Terrain;
+  /** The railway: which islands it joins, and its way over the sea from the one to the other. */
+  rails: { from: number; to: number; sea: (readonly [number, number])[] } | null;
 }
 
 /** Where the water of a route leaves the island, as angles seen from the centre. */
@@ -514,6 +535,17 @@ export function layIslands(
     plan.airport = siteFor(settings, plan, plans, plan.index > 0, dice);
     if (plan.airport) airports--;
   }
+  // After all of those, so they stay where they are, and it finds a way round them.
+  const railway = planRailway(
+    settings,
+    plans,
+    links,
+    (spots, own) =>
+      !spots.some((s) => plans.some((p) => !own.includes(p) && isAt(p, s, 60))) &&
+      !crossings.some((c) => underBridge(spots, c)),
+    seeds.roads,
+    widths,
+  );
   for (const plan of plans) plan.hill = planHill(settings, plan, seeds.hills);
   const warp = flatten(
     wind(settings, bent, plans, seeds.hills),
@@ -628,7 +660,12 @@ export function layIslands(
     used.push(kind);
     return { kind, from: c.a.index, to: c.b.index, line, road: c.road };
   });
-  return { plans, coasts, bridges, warp, terrain };
+  const rails = railway && {
+    from: railway.ends[0].index,
+    to: railway.ends[1].index,
+    sea: overSea(railway, warp),
+  };
+  return { plans, coasts, bridges, warp, terrain, rails };
 }
 
 /** Per kind of bridge: the roads that use it, and the shortest gap in metres it makes sense for. */

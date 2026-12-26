@@ -10,7 +10,8 @@ import { levelOf } from "./house";
 import { besideStool, dealersOf, type GameName, placesOf } from "./seats";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = makeCity(defaults());
+// A map with casinos of every size. The one with a railway has only small ones.
+const city = makeCity({ ...defaults(), railway: false });
 const casinos: Unit[] = [...new Finder(city).everyHouse()]
   .flatMap((h) => unitsOf(city, h))
   .filter((u) => !u.mall && levelOf(u) !== null);

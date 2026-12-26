@@ -2,6 +2,7 @@
  * Step 5c: trams, elevated trains, the metro and buses. All but the metro run over the main roads.
  * The numbers come from docs/crime-or-die/research/22 and 23, the rules from map.md section 7.
  */
+import { along } from "./along";
 import { type Drive, drivable, tooTight } from "./bends";
 import type { Point } from "./extras";
 import { cityRadiusAt, type Plan } from "./islands";
@@ -15,6 +16,15 @@ import type { PolySet } from "./poly";
 import { numberOf, type Settings, ZONES } from "./settings";
 import { depthOf, inStation, railsOf, STATION_LOOKS, stationAt } from "./stations";
 import { heightAt } from "./terrain";
+import {
+  ASHORE,
+  digTrainStop,
+  piersOf,
+  type RailInput,
+  stopsAt,
+  trainRails,
+  type WayIn,
+} from "./trainstation";
 import { layStop, TRAM_HALF } from "./tramstop";
 import {
   type Bridge,
@@ -41,7 +51,11 @@ export const DRIVE: Record<System, { speed: number; gain: number; wait: number }
   express: { speed: 18, gain: 1, wait: 12 },
   metro: { speed: 20, gain: 1.1, wait: 12 },
   bus: { speed: 9, gain: 1, wait: 8 },
+  // Faster than a real one there: nobody likes to wait.
+  train: { speed: 38, gain: 2, wait: 14 },
 };
+/** What runs over the roads. The metro and the railway have a way of their own. */
+type OnRoad = Exclude<System, "metro" | "train">;
 
 /** How fast it gets on a ride of this length, and how many seconds it takes to get there. */
 function topOf(system: System, metres: number): [speed: number, ramp: number] {
@@ -76,7 +90,7 @@ export function rideAt(system: System, metres: number, seconds: number): number 
   return start(ramp) + top * (t - ramp);
 }
 /** How wide a bend is. Trams get round tight street corners, an elevated train needs more room. */
-const BENDS: Record<Exclude<System, "metro">, Drive> = {
+const BENDS: Record<OnRoad, Drive> = {
   tram: { spare: TRAM_HALF + 0.2, least: 10, most: 26 },
   express: { spare: 1, least: 14, most: 34 },
   bus: { spare: 1, least: 8, most: 11 },
@@ -84,15 +98,19 @@ const BENDS: Record<Exclude<System, "metro">, Drive> = {
 /** No rails go round a corner tighter than this. A bit more than what a tram and a train can take. */
 const TIGHTEST = { tram: 6.5, express: 11.5 };
 /** How long a stop is, in metres. */
-export const STOP_LONG: Record<System, number> = { tram: 36, express: 84, metro: 110, bus: 14 };
+export const STOP_LONG: Record<System, number> = {
+  ...{ tram: 36, express: 84, metro: 110, bus: 14 },
+  train: 96,
+};
 /**
  * Metres of straight road between the end of a stop and any crossing, small streets too: what it should
  * be, and the least. A tram also has a ramp and a zebra there.
  */
-export const OFF_CROSSING: Record<
-  Exclude<System, "metro">,
-  readonly [far: number, close: number]
-> = { tram: [24, 15], express: [12, 5], bus: [18, 10] };
+export const OFF_CROSSING: Record<OnRoad, readonly [far: number, close: number]> = {
+  tram: [24, 15],
+  express: [12, 5],
+  bus: [18, 10],
+};
 /** A kerb that moves less than this many metres to the side is straight enough for a stop. */
 const SWAY = 2;
 /** How far a metro tunnel runs on past the middle of the last station. */
@@ -134,14 +152,14 @@ export function systemsOf(settings: Settings, seed: number, plan: Plan): System[
 }
 
 /** How much a line wants to run over a road, per class, lower is better. */
-const TASTE: Record<Exclude<System, "metro">, number[]> = {
+const TASTE: Record<OnRoad, number[]> = {
   tram: [Infinity, 3.2, 0.8, 1, Infinity],
   express: [Infinity, 0.75, 0.85, 2.4, Infinity],
   // A street here is one along a storm channel. The small streets are no part of the network.
   bus: [Infinity, 2.4, 0.95, 1, 1.8],
 };
 /** The narrowest road each fits on, in metres. */
-const ROOM: Record<Exclude<System, "metro">, number> = { tram: 14, express: 14, bus: 5 };
+const ROOM: Record<OnRoad, number> = { tram: 14, express: 14, bus: 5 };
 /** How good a zone is for the end of a line: lower is better. */
 const END: Partial<Record<(typeof ZONES)[number], number>> = {
   countryside: 0.9,
@@ -173,6 +191,8 @@ interface Input {
   middle: Point;
   airport: Point | null;
   station: Point | null;
+  /** The cutting of the railway, when this island has one. */
+  rails: RailInput | null;
   seed: number;
 }
 
@@ -183,7 +203,10 @@ type Exits = (Pavement & Partial<Pick<Kerbside, "serves">>)[];
 /** Seconds between two vehicles of a line. In the settings that is in minutes. */
 const timetable = (settings: Settings): Record<System, number> => {
   const of = (system: System) => numberOf(settings, `${system}-every`) * 60;
-  return { tram: of("tram"), express: of("express"), metro: of("metro"), bus: of("bus") };
+  return {
+    ...{ tram: of("tram"), express: of("express"), metro: of("metro"), bus: of("bus") },
+    train: of("train"),
+  };
 };
 
 export function layTransit(o: Input): Transit {
@@ -246,7 +269,7 @@ class Planner {
     const { count } = this.ways;
     const pieces = this.ways.long.length;
     const list = () => new Uint8Array(pieces);
-    this.busy = { tram: list(), express: list(), metro: list(), bus: list() };
+    this.busy = { tram: list(), express: list(), metro: list(), bus: list(), train: list() };
     const up = Float32Array.from({ length: count }, (_, k) =>
       heightAt(terrain, this.ways.x(k), this.ways.y(k)),
     );
@@ -295,6 +318,8 @@ class Planner {
     if (systems.includes("tram")) this.overground("tram", "tram-stop-gap", 0.45);
     if (systems.includes("metro")) this.metro();
     this.buses();
+    // Last, so that the other lines are the same with and without it.
+    if (this.o.rails) this.railway(this.o.rails);
     const { lines, stops, stations } = this;
     // Where another tram runs on past the end of a line, there are no buffers.
     for (const s of stations) {
@@ -307,7 +332,7 @@ class Planner {
     this.paint();
     const transit = { lines, stops, kerbs: this.beside, stations, every };
     lines.forEach((line, n) => {
-      if (line.system === "bus") return;
+      if (line.system === "bus" || line.system === "train") return;
       const halts = line.stops.flatMap((stop) => {
         const station = stationAt(transit, stop, n);
         return station ? [{ at: along(line.path, station.x, station.y), station }] : [];
@@ -326,7 +351,7 @@ class Planner {
   private paint() {
     const { art } = this;
     const { plan, middle } = this.o;
-    for (const system of ["metro", "express", "tram"] as const) {
+    for (const system of ["metro", "express", "tram", "train"] as const) {
       const looks: readonly string[] = STATION_LOOKS[system];
       const own = this.stations.filter((s) => this.stops[s.stop]?.system === system);
       if (system === "tram") {
@@ -459,7 +484,7 @@ class Planner {
   }
 
   /** What one metre of this piece of road costs for a line. */
-  private cost(system: Exclude<System, "metro">, e: number): number {
+  private cost(system: OnRoad, e: number): number {
     const road = this.ways.road(e);
     if ((this.o.widths[road] as number) < ROOM[system]) return Infinity;
     let cost = (TASTE[system][road] as number) * (this.steep[e] as number);
@@ -472,11 +497,7 @@ class Planner {
   }
 
   /** The points of the cheapest way along all these points, without going the same way back. */
-  private through(
-    system: Exclude<System, "metro">,
-    via: number[],
-    more: (e: number) => number = () => 1,
-  ): number[] {
+  private through(system: OnRoad, via: number[], more: (e: number) => number = () => 1): number[] {
     const used = new Set<number>();
     const out: number[] = [];
     for (let i = 0; i + 1 < via.length; i++) {
@@ -502,7 +523,7 @@ class Planner {
   }
 
   /** A way over the roads as vehicles drive it, with a bend on every corner. */
-  private driven(system: Exclude<System, "metro">, way: number[]): Point[] {
+  private driven(system: OnRoad, way: number[]): Point[] {
     const { ways } = this;
     const half = (a: number | undefined, b: number | undefined) =>
       a === undefined || b === undefined
@@ -550,13 +571,7 @@ class Planner {
   }
 
   /** Turns a way over the roads into a line with stops. */
-  private add(
-    system: Exclude<System, "metro">,
-    name: string,
-    way: number[],
-    gap: number,
-    to?: string,
-  ) {
+  private add(system: OnRoad, name: string, way: number[], gap: number, to?: string) {
     const { widths } = this.o;
     const { ways } = this;
     const number = this.lines.length;
@@ -952,6 +967,50 @@ class Planner {
             Math.abs(b - from[1]) < wide / 2 + 0.6,
         );
       });
+    });
+  }
+
+  // --- The railway ---
+
+  /** One line, from its big station near downtown to the middle of the sea. The other island has the other half. */
+  private railway(o: RailInput) {
+    const { path, climbs, half, kerb, main, to } = o;
+    const line = this.lines.length;
+    // The roads beside the cutting are small streets.
+    const kerbs = new Kerbs(this.o.blocks, true);
+    const long = lengthOf(path);
+    const at = stopsAt(o);
+    const stops = at.map((d, n): number => {
+      const [ax, ay, bx, by] = pieceOf(path, d - 6, d + 6).reduce<number[]>(
+        (all, v, i, { length }) => (i < 2 || i >= length - 2 ? all.concat(v) : all),
+        [],
+      ) as [number, number, number, number];
+      const [ex, ey] = [bx - ax, by - ay];
+      const len = Math.sqrt(ex * ex + ey * ey) || 1;
+      const [dx, dy] = [ex / len, ey / len];
+      const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
+      const plan = n > 0 ? "halt" : main ? "central" : "terminus";
+      const base = this.baseOf(this.stops.length, line, x, y, dx, dy);
+      // Both ends of its deck, each on the street beside the cutting.
+      const exits: Pavement[] = [];
+      const ends: WayIn[] = [];
+      for (const side of [1, -1] as const) {
+        const found = kerbs.beside(x, y, dx, dy, side, kerb, 0);
+        if (!found) continue;
+        const off = side * (half + ASHORE);
+        ends.push({ side, kerb: this.beside.length + exits.length });
+        // With its left side to the deck.
+        const spot = { x: x - dy * off, y: y + dx * off, dx: -dx * side, dy: -dy * side };
+        exits.push({ system: "train", ...spot, block: found.block });
+      }
+      this.stations.push(digTrainStop(plan, base, half, ends));
+      return this.stopAt({ system: "train", x, y, dx, dy, half, line, at: d }, exits);
+    });
+    const rails = trainRails(long, climbs, at);
+    this.lines.push({
+      ...{ system: "train", name: "R1", to, layer: 0, path, stops },
+      ...{ parts: new Float32Array(0), rails, legs: piersOf(path, rails) },
+      ends: [{ kind: "road" }, { kind: "sea" }],
     });
   }
 
@@ -1438,7 +1497,7 @@ function nameStops(
       bus: true,
     });
   }
-  const order: System[] = ["metro", "express", "tram", "bus"];
+  const order: System[] = ["metro", "express", "tram", "bus", "train"];
   for (const { at, name, reach, bus } of special) {
     for (const system of bus ? (["bus"] as const) : order) {
       const near = stops.filter((s) => s.system === system && apart(s, at) < reach);
@@ -1468,7 +1527,7 @@ function nameStops(
   }
   // Exits in the order of the clock. A is the one in the north-west, as in many cities.
   stops.forEach((s, n) => {
-    if (s.system !== "metro" && s.system !== "express") return;
+    if (s.system === "tram" || s.system === "bus") return;
     const turnOf = (k: Kerbside) => {
       const a = atan2(k.x - s.x, s.y - k.y) + TAU / 4;
       return a < 0 ? a + TAU : a;
@@ -1559,30 +1618,6 @@ export function pieceOf(path: Float32Array, from: number, to: number): Float32Ar
     run += len;
   }
   return Float32Array.from(out);
-}
-
-/**
- * How far along a line the spot on it closest to x, y lies, in metres. A line can pass the same spot
- * twice: with `about` it is the time it does so around that distance.
- */
-export function along(path: Float32Array, x: number, y: number, about?: number): number {
-  let [best, least, run] = [about ?? 0, Infinity, 0];
-  for (let i = 0; i + 3 < path.length; i += 2) {
-    const [ax, ay] = [path[i] as number, path[i + 1] as number];
-    const [ex, ey] = [(path[i + 2] as number) - ax, (path[i + 3] as number) - ay];
-    const len = Math.sqrt(ex * ex + ey * ey);
-    if (len === 0) continue;
-    if (about !== undefined && (run + len < about - 150 || run > about + 150)) {
-      run += len;
-      continue;
-    }
-    const t = clamp(((x - ax) * ex + (y - ay) * ey) / (len * len), 0, 1);
-    const [dx, dy] = [ax + ex * t - x, ay + ey * t - y];
-    const d = dx * dx + dy * dy;
-    if (d < least) [least, best] = [d, run + len * t];
-    run += len;
-  }
-  return best;
 }
 
 /** Half of the straight piece at every station: a platform never lies in a bend. */

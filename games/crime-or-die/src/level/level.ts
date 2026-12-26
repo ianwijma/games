@@ -122,13 +122,18 @@ const isText = (v: unknown): v is string => typeof v === "string";
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** Lists that the first levels do not have yet. Nothing in those levels needs them. */
+const LATER: ReadonlySet<string> = new Set(["trainLook"]);
+
 function readNames(raw: unknown): Names {
   if (!isObject(raw)) throw damaged();
+  const all: Record<string, readonly string[]> = {};
   for (const list of LIST_NAMES) {
-    const names = raw[list];
+    const names = raw[list] ?? (LATER.has(list) ? [] : null);
     if (!Array.isArray(names) || !names.every(isText)) throw damaged();
+    all[list] = names;
   }
-  return raw as Names;
+  return all as Names;
 }
 
 /** Settings that are gone are left out. Those that are new since then get their default. */

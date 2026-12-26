@@ -35,7 +35,10 @@ const WORDS = {
   express: "the elevated train",
   tram: "the tram",
   bus: "the bus",
+  train: "the train",
 };
+/** You go down or up to these. */
+const STATIONS = new Set(["metro", "express", "train"]);
 
 /** With less time left than this you have to hurry, in seconds. */
 const TIGHT = 20;
@@ -81,7 +84,7 @@ function OnFoot({
   const change = from.stop >= 0 && to.stop >= 0 && !bridge;
   const stay = leg.metres < THERE;
   // From the street in front of a station you still take the stairs.
-  const wait = system === "metro" || system === "express" ? "To the platform" : "Wait here";
+  const wait = STATIONS.has(system ?? "") ? "To the platform" : "Wait here";
   return (
     <>
       <strong>
