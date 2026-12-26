@@ -9,7 +9,7 @@ playing. How [the police](police.md) see you, follow you and lose you stays the 
 | ---- | -------------------------------------------------------------------- | ----- |
 | 1    | A sixth light, carriers with six soldiers, their medic, no ambulance | Built |
 | 2    | Tanks: theirs, and one for you to buy or to steal. A rocket launcher | Built |
-| 3    | Attack helicopters that shoot                                        | Next  |
+| 3    | An attack helicopter that shoots                                     | Built |
 
 ## Heat 6
 
@@ -17,7 +17,7 @@ playing. How [the police](police.md) see you, follow you and lose you stays the 
 | --------------- | ------------------------------------------------------------------------------------------------ |
 | How you get it  | At heat 5: eight more of the FBI, their cars or a helicopter. A bag with cash never does it      |
 | The lights      | Six, and all of them green. The army has no sirens                                               |
-| Who leaves      | The police and the FBI. Only the helicopter stays, and those at a closed bridge or a spike strip |
+| Who leaves      | The police and the FBI, with their helicopter. Those at a closed bridge or a spike strip stay    |
 | Who comes       | Carriers, one every 16 seconds: 2 at the same time, 1 when the police are on low and 3 on high   |
 | On your minimap | Green marks, for the carriers and for every soldier                                              |
 | Losing them     | As with the police. Hidden for 90 seconds, or out of the circle, that is a bit wider than before |
@@ -57,6 +57,19 @@ behind you and never rams, and somebody shoots from its roof.
 - **Steal it:** climb on it while it stands still, with the same button as for a car. The crew flies out, and you have a tank.
 - **Their rockets and shells** never hurt their own soldiers or what those drive. They do hurt you, also without friendly fire.
 
+## Their helicopter (feedback 231)
+
+It takes the place of the one of the police, and follows you with its light in the same way. Only this one has a gun.
+
+| What           | How                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------- |
+| First          | A red ring in the street, 4.5 metres from you, that comes after you. For 0.9 seconds it is only that |
+| Then           | A burst of 1.6 seconds, that lands in the ring. A bullet costs 3 of your 100, or your car            |
+| How to get out | Run: the ring goes 6 metres a second, and you 7. In a car more than 60 km/h                          |
+| Where to hide  | Under a roof, a bridge or a tree. Then it does not shoot                                             |
+| Who else       | Everybody who stands in the ring, also a friend or somebody who walks by. No soldiers                |
+| Shooting it    | Takes twice as much as that of the police: four rockets. The next one comes 45 seconds later         |
+
 ## Your own tank
 
 Stolen from the army, or $60,000 in [the garage](safehouses.md#the-garage) of a safehouse.
@@ -82,6 +95,7 @@ still have it.
 | `play/army.ts`      | Who is in a squad, how each of them shoots, and the other numbers. `trains` turns a turret               |
 | `play/patrol.ts`    | A carrier is a patrol: how it stops, who gets out, what the medic does. `rolls`: how a tank drives       |
 | `play/turret.ts`    | The gun of their tank: turning, holding still and firing                                                 |
+| `play/gunship.ts`   | The gun of their helicopter. How that flies is in `play/chopper.ts`, for both of them                    |
 | `play/police.ts`    | `mobilises`: the others leave and carriers come. `rollsOut`: tanks. `casualty`: who the medic helps      |
 | `play/fight.ts`     | `mans`: your own cannon. It is a weapon with `mounted`, so nobody carries, buys or finds it              |
 | `play/shells.ts`    | How fast a shell flies and what it does. `STEEL` in `play/law.ts`: what of that gets through             |

@@ -86,6 +86,7 @@ import type { Floor } from "./floor";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
+import { DENTS, HURTS, TOUCH } from "./gunship";
 import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { aimed, type Hit as Errand } from "./hitlist";
@@ -1165,6 +1166,11 @@ export class Town {
     car.mends++;
   }
 
+  /** Whether somebody of the police or the army sits in it now. */
+  crewed(car: Loose): boolean {
+    return this.police.has(car);
+  }
+
   // --- The police in the air ---
 
   /** Their helicopter, when there is one. */
@@ -1183,6 +1189,26 @@ export class Town {
     if (!flying || flying.falls) return;
     this.show({ kind: "glass", x: flying.x, y: flying.y, h: flying.h, size: 1 });
     this.police.chopper.hit(much, by);
+  }
+  /** A bullet out of the helicopter of the army comes down here (feedback 231). Whoever is on that spot feels it, player or not. */
+  rains(x: number, y: number) {
+    const near = (o: { x: number; y: number }) => Math.hypot(o.x - x, o.y - y) < TOUCH;
+    const cars = new Set<Loose>();
+    for (const g of this.guests) {
+      const { hero } = g;
+      if (g.shop !== 0 || g.away || g.gone || this.covered(g, x, y, hero.h)) continue;
+      const car = carOf(hero);
+      if (!car) {
+        if (near(hero)) g.mugged(HURTS, 0, 0, "army");
+      } else if (inBox(car, x, y, 0.2)) cars.add(car);
+    }
+    for (const car of cars) {
+      car.damage = Math.min(100, car.damage + DENTS * (ARMOUR[car.vehicle.name] ?? 1));
+      this.flash("glass", x, y);
+    }
+    for (const w of this.flow.people.walkers) {
+      if (near(w) && !w.indoors && !isSoldier(w.kind.name)) this.punch(w, 50, 0, 0, null, true);
+    }
   }
 
   // --- What the police put on the road ---
