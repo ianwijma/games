@@ -18,6 +18,7 @@ import {
   shutOf,
   TWO_STARS,
 } from "../play/jobs";
+import { raised } from "../play/upgrades";
 import "./oddjobs.css";
 import type { RoomPage } from "./page";
 import { quotaOf, type Run } from "./run";
@@ -89,7 +90,7 @@ export function OddJobs({
   const goes = jobs.now && jobs.now.phase !== "over" ? jobs.now : null;
   // As if everybody who is here will be in it.
   const many = Math.max(2, here.length);
-  const base = run?.quota ?? quotaOf(1, many, PLAIN);
+  const base = raised(run?.quota ?? quotaOf(1, many, PLAIN), run?.ups.jobs ?? 0);
   // The one that goes on first.
   const list = [...cards].sort((a, b) => Number(b === goes?.id) - Number(a === goes?.id));
   return (

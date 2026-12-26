@@ -3,6 +3,15 @@
  * (rows 15, 16, 82, 84, 101, 113, 115 and 128 of the decisions). Only the rules, on the clock of the city: no screen,
  * no dice and no clock of its own. The owner's device runs it, see `game.ts`.
  */
+import {
+  isShared,
+  noShared,
+  type OwnSteps,
+  priceOf,
+  readSteps,
+  type SharedSteps,
+  type UpId,
+} from "../play/upgrades";
 import { count, isBag, list, num, oneOf, text } from "./checks";
 
 export const DIFFICULTIES = ["easy", "normal", "hard"] as const;
@@ -112,6 +121,8 @@ export interface Run {
   banked: number;
   total: number;
   wallet: number;
+  /** How far what the team earns got better: see `play/upgrades.ts`. */
+  ups: SharedSteps;
   line: number[];
   /** Who wants to end the day, or is ready for the next one. */
   yes: string[];
@@ -125,7 +136,7 @@ export function newRun(rules: Rules, now: number, crew: number): Run {
   const vote = { until: 0, place: 0, picks: {} };
   const own = { day: 1, since: now, ...vote, crew, quota: quotaOf(1, crew, rules) };
   const none = { banked: 0, total: 0, wallet: 0, line: [], yes: [], report: null, sums: [] };
-  return { rules: { ...rules }, phase: "wait", ...own, ...none };
+  return { rules: { ...rules }, phase: "wait", ...own, ...none, ups: noShared() };
 }
 
 /** Everything the run needs to know about somebody who plays. */
@@ -168,6 +179,28 @@ export function bank(run: Run, { has }: Pick<Member, "has">): number {
 /** Somebody buys something in a safehouse with the money of the team. It never goes below nothing. */
 export function spend(run: Run, much: number) {
   run.wallet = Math.max(0, run.wallet - Math.max(0, Math.round(much)));
+}
+
+/**
+ * Somebody wants this step of an upgrade. The team pays, or they do themselves when there is none. Only the one after what is
+ * there: two who tap at the same time get one step, and not two. False: it is not that one, or there is not enough.
+ */
+export function better(
+  run: Run | null,
+  has: { money: number; ups: OwnSteps },
+  id: UpId,
+  step: number,
+): boolean {
+  const own = isShared(id) ? run?.ups[id] : has.ups[id];
+  // Without a team nobody earns anything together.
+  if (own === undefined || step !== own + 1) return false;
+  const price = priceOf(id, own);
+  if (price === null || price > (run ? run.wallet : has.money)) return false;
+  if (run) run.wallet -= price;
+  else has.money -= price;
+  if (run && isShared(id)) run.ups = { ...run.ups, [id]: step };
+  else has.ups = { ...has.ups, [id]: step };
+  return true;
 }
 
 /** Says yes, or takes it back: to end the day early, or to begin the next one. False: not now. */
@@ -402,6 +435,8 @@ export function readRun(raw: unknown): Run {
   return {
     ...own,
     ...money,
+    // Older saves know nothing about upgrades: then nothing was bought (row 401).
+    ups: readSteps(raw.ups, noShared()),
     line: list(raw.line, HALVES, (n) => count(n)),
     yes: list(raw.yes, ROWS, (id) => text(id, 80)),
     report: raw.report === null ? null : readReport(raw.report),

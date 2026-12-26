@@ -157,7 +157,17 @@ describe("walking in", () => {
     const u = ALL[0] as Unit;
     const t = begin(u);
     t.run(1.6, { push: 1, toward: t.inwards });
-    const [guns, doctor] = roomOf(u).tills;
+    const [upgrades, guns, doctor] = roomOf(u).tills;
+    // Nobody is in a team here, so there is only something for themselves.
+    t.goes(upgrades?.pay.a ?? 0, upgrades?.pay.b ?? 0);
+    expect(t.me.offer()?.goods.map((g) => g.name)).toEqual([
+      ...["Tough skin", "Better vests", "First aid"],
+    ]);
+    t.me.score = 1500;
+    expect(t.me.buy(0)).toBe(true);
+    expect(t.me.score).toBe(500);
+    expect(t.me.ups).toEqual({ body: 1, vest: 0, aid: 0 });
+    expect(t.me.offer()?.goods[0]?.price).toBe(5000);
     t.goes(guns?.pay.a ?? 0, guns?.pay.b ?? 0);
     const names = (t.me.offer()?.goods ?? []).map((g) => g.does);
     expect(names).toEqual(["bullets", "fireworks", "flamer", "launcher", "rocket", "minigun"]);

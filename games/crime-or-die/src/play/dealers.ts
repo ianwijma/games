@@ -7,6 +7,7 @@ import type { Vehicle } from "../drive/vehicles";
 import { type City, holds, PATH, polyAt, SPOT, SPOT_STRIDE } from "../map/index";
 import type { Machine, Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
+import { raised } from "./upgrades";
 import type { Loose } from "./world";
 
 export type Dealer = "export" | "press" | "loads" | "chop";
@@ -84,6 +85,8 @@ export class Dealers {
   readonly deals: Deal[] = [];
   /** How many of each vehicle they sold already. */
   readonly sold = new Map<string, number>();
+  /** How many times the team made a better deal with them: see `upgrades.ts`. */
+  better = 0;
   /** Cubes that lie beside a press, with their colour. */
   readonly cubes: { x: number; y: number; colour: Loose["colour"]; turn: number }[] = [];
 
@@ -203,7 +206,7 @@ export class Dealers {
   }
   private less(v: Vehicle, price: number): number {
     const part = Math.max(LEAST, LESS ** (this.sold.get(v.name) ?? 0));
-    return Math.max(10, Math.round((price * part) / 10) * 10);
+    return Math.max(10, Math.round(raised(price * part, this.better) / 10) * 10);
   }
 
   start(pad: Pad, car: Loose) {

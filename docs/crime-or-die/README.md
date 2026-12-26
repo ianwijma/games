@@ -58,7 +58,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Container ships](ships.md) (feedback 211, rows 393 to 395): climb on board, walk over the deck while they sail, and take the wheel.                          |
 | Built                      | Jobs for the whole group, part 4 (feedback 211, question 154): Ship Happens, taking over a container ship and parking it at a quay.                           |
 | Built                      | [Inside a safehouse](safehouses.md), part 1 (feedback 219, rows 396 to 399): shops, mission control, your cash, and the walk to the next day.                 |
-| Next                       | Inside a safehouse, the other parts (rows 400 to 402): upgrades, the garage, and missions that begin there or with people in the city.                        |
+| Built                      | Inside a safehouse, part 2 (rows 71, 124 and 401): three upgrades for yourself and three for the team, that stay.                                             |
+| Next                       | Inside a safehouse, the other parts (rows 400 and 402): the garage, and missions that begin there or with people in the city.                                 |
 | Later                      | Wanted cars, and after that store hold-ups, the hit list and combos (row 410).                                                                                |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |

@@ -13,7 +13,7 @@ import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { type Bed, civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicsite";
-import { arrivesAt, denDoor, densOf, isAtControl, isAtPig } from "../shops/den";
+import { arrivesAt, denDoor, densOf, isAtControl, isAtPig, UPGRADES_TILL } from "../shops/den";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
@@ -36,6 +36,7 @@ import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
 import { carOf, type Guest, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
+import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -85,6 +86,15 @@ export abstract class Indoors {
   friends: readonly Friend[] = [];
   readonly near: Nearby;
   readonly vitals = new Health();
+  private steps: OwnSteps = noOwn();
+  /** What they had made better about themselves in a safehouse. */
+  get ups(): OwnSteps {
+    return this.steps;
+  }
+  set ups(steps: OwnSteps) {
+    this.steps = steps;
+    [this.vitals.tough, this.vitals.thick] = [holdsOf(steps.body), holdsOf(steps.vest)];
+  }
   score = POCKET;
   /** How much the picture shakes. */
   shake = 0;
@@ -409,6 +419,10 @@ export abstract class Indoors {
     const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
     if (!shop) return null;
     const { title, kind } = shop;
+    if (kind.id === UPGRADES_TILL) {
+      const goods = upgradesFor(this.ups, this.town.shared);
+      return { shop: title.name, slogan: title.slogan, goods };
+    }
     const goods = kind.goods.map((odd) => {
       const g = withUse(odd);
       const own = this.forThem(g);
@@ -440,6 +454,8 @@ export abstract class Indoors {
       this.goTo(wanted.name);
       return true;
     }
+    // In a room the owner's device has the last word about these, and until it said so nothing changes here.
+    if (wanted.up && this.town.betters(wanted.up.id, wanted.up.step)) return true;
     if (wanted.does === "room" && !this.rent()) return false;
     if (wanted.does === "patch" && !(this.inside && this.lieDown(this.inside, true))) return false;
     // Nor for a car that is not there.
@@ -471,6 +487,9 @@ export abstract class Indoors {
     else if (wanted.does === "snack") this.vitals.heal(mealOf(wanted.price));
     else if (wanted.does === "cure") this.vitals.heal(cureOf(wanted.price));
     else if (wanted.does === "vest") this.vitals.protect();
+    else if (wanted.up && !isShared(wanted.up.id)) {
+      this.ups = { ...this.ups, [wanted.up.id]: wanted.up.step };
+    }
     if (wanted.does === "clothes" || wanted.does === "hair") this.town.dress(style.top, style.hair);
     if (wanted.does === "bag") this.bag.push(wanted.name);
     this.town.flash("money", hero.x, hero.y);

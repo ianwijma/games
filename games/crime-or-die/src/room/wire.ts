@@ -27,6 +27,7 @@ import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
+import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import {
   ALLEY_FOLK,
   CREW,
@@ -158,6 +159,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window, or another
  *   piece of a building or of what stands in it.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
+ * - better: in a safehouse they want the next step of an upgrade. The owner's device says whether they get it.
  * - pay: they bought something. spend: in a safehouse, with the money of the team. lose: the police took it. bank: all they
  *   have on them goes to the bank, at a teller. mend: the garage made their car whole. look: other clothes or hair.
  * - bag: all they have on them lies there now, in a bag. `lost`: they did not choose to. grab: they pick up this one. rob:
@@ -197,6 +199,8 @@ export type Report =
   | ["hook", number]
   | ["sell"]
   | ["pay" | "spend" | "lose", number]
+  /** They want this step of an upgrade, by its place in `UPS`. */
+  | ["better", up: number, step: number]
   | ["bank"]
   | ["bag", x: number, y: number, lost: boolean]
   | ["grab", number]
@@ -372,6 +376,10 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   sell: [],
   pay: [money],
   spend: [money],
+  better: [
+    (v) => handle(v) && UPS[v as number] !== undefined,
+    (v) => handle(v) && Number(v) <= STEPS,
+  ],
   lose: [money],
   bank: [],
   bag: [at, at, flag],
@@ -610,6 +618,8 @@ export interface Near {
   asks: boolean;
   /** What they had to hit and shoot with. Also only for a page that just came in. */
   gear: Gear;
+  /** What they had made better about themselves. */
+  ups: OwnSteps;
   /** What they know about the police, and how often they were brought to a station, up to 255 and then from 0 again. */
   law: Law;
   jails: number;
@@ -677,6 +687,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   w.u8(near.asks ? 1 : 0);
   w.u8(near.gear.length);
   for (const n of near.gear) w.i16(n);
+  w.u8(packOwn(near.ups));
   w.u16(near.car);
   w.u16(near.along);
   w.u16(near.load);
@@ -954,6 +965,7 @@ export function readNear(text: string): Near {
   const [health, armour, helped] = [r.u8(), r.u8(), r.u8()];
   const asks = r.u8() === 1;
   const gear: Gear = Array.from({ length: r.u8() }, () => r.i16());
+  const ups = unpackOwn(r.u8());
   const [car, along, load] = [r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
@@ -1080,7 +1092,7 @@ export function readNear(text: string): Near {
   });
   const road = { strips, closed, bags, air };
   const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
-  const who = { ack, money: cash, health, armour, helped, asks, gear, law, jails, table };
+  const who = { ack, money: cash, health, armour, helped, asks, gear, ups, law, jails, table };
   const own = { ...who, watched, barred, job, locked, car, along, load };
   return { ...own, x, y, ...things, ...road };
 }
