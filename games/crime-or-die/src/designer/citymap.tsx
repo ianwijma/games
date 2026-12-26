@@ -62,6 +62,12 @@ const densOn = (world: World): Pin[] =>
     return { x, y, colour: DEN, kind: "den", name: u.title.name };
   });
 
+/** And their doors at the water (row 135). */
+const waterDoorsOn = (world: World): Pin[] =>
+  world.town.waterDoors.map(({ x, y, unit }) => {
+    return { x, y, colour: DEN, kind: "ship", name: `${unit.title.name}, from the water` };
+  });
+
 /** And who buys cars, in the city and in the harbour. */
 const buyersOn = (world: World): Pin[] =>
   world.dealers.all.map(({ x, y, name }) => ({ x, y, colour: CHOP, kind: "chop", name }));
@@ -127,7 +133,7 @@ export function CityMap({
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
     const places = [...hospitalsOf(world), ...banksOn(world), ...densOn(world)];
-    const fixed = [...buyersOn(world), ...places];
+    const fixed = [...buyersOn(world), ...waterDoorsOn(world), ...places];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {
