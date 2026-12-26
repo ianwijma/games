@@ -1,0 +1,54 @@
+/* The app with the cars that somebody wants today. */
+.cod-wants {
+  display: grid;
+  gap: 12px;
+}
+.cod-designer .cod-wants :is(h3, p) {
+  margin: 0;
+  font-family: inherit;
+}
+.cod-designer .cod-wants p {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.cod-wants article {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  padding: 12px;
+  border: 2px solid #4a3f63;
+  border-radius: 12px;
+  background: #221a31;
+}
+.cod-wants article[data-sold] {
+  opacity: 0.55;
+}
+.cod-wants article > :is(p, button) {
+  grid-column: 1 / -1;
+}
+.cod-wants canvas {
+  width: 104px;
+  height: 52px;
+  border-radius: 9px;
+  background: #3a3250;
+}
+.cod-designer .cod-wants h3 {
+  font-size: 19px;
+  line-height: 1.15;
+}
+.cod-wants b {
+  color: #8fe09a;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-wants button {
+  width: 100%;
+  min-height: 48px;
+  border-color: #ffe39a;
+  color: #2a1c04;
+  background: #f0b03c;
+  font-size: 17px;
+  font-weight: 800;
+}

@@ -12,8 +12,16 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, harm, STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
-import { TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
-import { type City, hash, hashText, numberOf, type Settings } from "../map/index";
+import { type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
+import {
+  type City,
+  type House,
+  hash,
+  hashText,
+  numberOf,
+  type Settings,
+  ZONES,
+} from "../map/index";
 import {
   ARMS,
   ARMS_INSIDE,
@@ -51,6 +59,7 @@ import {
 } from "../play/town";
 import { noOwn, type OwnSteps, UPS, type UpId } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
+import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
@@ -354,6 +363,9 @@ const rounded = (s: Sight): Sight =>
     Object.entries(s).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 100) / 100 : v]),
   ) as Sight;
 
+/** About where a car stands that somebody wants. */
+type Hidden = Pick<WantedCar, "colour" | "x" | "y" | "area">;
+
 export class LiveCity {
   /** The traffic and the town. Another one after every night: see `dawn`. */
   flow: Flow;
@@ -576,6 +588,46 @@ export class LiveCity {
     const [x, y] = spot ? [spot.x, spot.y] : door;
     const car = town.free(vehicleOf(name), [...colour], 0.4, x, y, dir, badgeOf(place));
     Object.assign(car, { driven: false, aboard: [] });
+  }
+  /** Houses per island, to throw a dice between. */
+  private streets: { city: City; all: House[][] } | null = null;
+  /**
+   * Parks a car that somebody wants on the place of a parked one, somewhere on this island and out of sight. Gives back the
+   * middle of the circle it is in: never the car itself, or nobody would have to look.
+   */
+  hides(k: number, name: string, island: number, dice: () => number): Hidden | null {
+    const { town, flow, city } = this;
+    if (this.streets?.city !== city) {
+      const all: House[][] = city.islands.map(() => []);
+      for (const h of flow.finder.everyHouse()) all[h.island]?.push(h);
+      this.streets = { city, all };
+    }
+    const houses = this.streets.all[island] ?? [];
+    const vehicle = vehicleOf(name);
+    for (let n = 0; n < 200 && houses.length > 0; n++) {
+      const h = houses[Math.floor(dice() * houses.length)] as House;
+      const zone = ZONES[city.islands[h.island]?.buildingZone[h.index] as number];
+      // The ones for the rich stand there, as long as there is such a place.
+      if (vehicle.only && n < 120 && !vehicle.only.some((z) => z === zone)) continue;
+      if ((town.closest(h.x, h.y)?.far ?? Infinity) < 180) continue;
+      const spot = town.stands.kerbsNear(h.x, h.y).find((o) => isParked(o, town.stands.taken));
+      const area = spot && flow.finder.areaAt(spot.x, spot.y);
+      if (!spot || !area) continue;
+      town.stands.take(spot.key, spot.x, spot.y);
+      const [colour] = vehicle.colours[Math.floor(dice() * vehicle.colours.length)] ?? [];
+      const dir = Math.atan2(spot.dy, spot.dx);
+      const paint = [...(colour ?? ([200, 200, 200] as const))] as Rgb;
+      const car = town.free(vehicle, paint, dice(), spot.x, spot.y, dir, wishOf(k));
+      Object.assign(car, { driven: false, aboard: [] });
+      const [way, off] = [dice() * Math.PI * 2, dice() * AROUND * 0.7];
+      const at = { x: spot.x + Math.cos(way) * off, y: spot.y + Math.sin(way) * off };
+      return { colour: paint, x: Math.round(at.x), y: Math.round(at.y), area: area.name };
+    }
+    return null;
+  }
+  /** The one that somebody hid for number `k` of the list, as long as it can still drive. */
+  hidden(k: number): Loose | null {
+    return this.town.loose.find((c) => whichOf(c.from) === k && c.damage < 100) ?? null;
   }
   /** The car of the team that belongs to a place, while it is somewhere in the city. */
   ownCar(place: number): Loose | null {
@@ -1009,10 +1061,13 @@ export class LiveCity {
         const { car } = hero;
         const pad = car && town.dealers.at(car);
         if (!car || !pad) return;
+        const { name } = car.vehicle;
+        const wish = pad.what !== "press" && town.dealers.wish(car) !== null;
         const price = town.sell(car, pad);
         if (price === null) return;
         hero.car = null;
         v.earned(price);
+        if (wish) town.events.push({ k: "wish", by: v.id, name, much: price });
         return;
       }
       case "spend":

@@ -64,7 +64,11 @@ export function GoodsList({
     <ul className="cod-play-goods" aria-label="For sale">
       {goods.map((g, i) => (
         <li key={g.name}>
-          <button type="button" disabled={g.price > score || g.theirs} onClick={() => buy(i)}>
+          <button
+            type="button"
+            disabled={g.price > score || g.theirs || g.soon}
+            onClick={() => buy(i)}
+          >
             <span>
               {keys && keyOf(i) && <kbd>{keyOf(i)}</kbd>} {g.name}
               {g.up && <Steps done={g.theirs ? STEPS : g.up.step - 1} />}

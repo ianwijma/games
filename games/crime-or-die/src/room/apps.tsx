@@ -4,12 +4,14 @@ import type { RealtimeBoardProps } from "@games/realtime";
 import { useEffect } from "react";
 import { APP_ICONS, type App } from "../designer/phone";
 import { cardsOf, NO_JOBS } from "../play/jobs";
+import { NOTHING_WANTED } from "../play/wanted";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
 import type { useUnread } from "./news";
 import { OddJobs, type Wants } from "./oddjobs";
 import { COLOURS, type RoomPage } from "./page";
 import { Today } from "./today";
+import { WantedCars } from "./wanted";
 import type { Controls, Snapshot, TownEvent } from "./wire";
 
 type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
@@ -181,6 +183,17 @@ export function roomApps(
       news: jobs.now?.phase === "asks" && me !== null && !jobs.now.crew.includes(me) ? 1 : 0,
       screen: (_close, _open, lead) => (
         <OddJobs {...{ jobs, cards, run, me, here, name, wants, page, lead }} />
+      ),
+    },
+    {
+      ...{ id: "wanted", name: "Wanted", colour: "#8fe09a", icon: APP_ICONS.wanted },
+      screen: (_close, _open, lead) => (
+        <WantedCars
+          wanted={head?.wanted ?? NOTHING_WANTED}
+          better={run?.ups.cars ?? 0}
+          page={page}
+          lead={lead}
+        />
       ),
     },
     {

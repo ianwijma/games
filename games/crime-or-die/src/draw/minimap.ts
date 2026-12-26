@@ -77,6 +77,19 @@ export function huntOn(
   c.stroke();
 }
 
+/** The green of a price, and round where a car is that somebody pays that for. */
+export const PRICE: Colour = [143, 224, 154];
+export function areaOn(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  c.beginPath();
+  c.arc(x, y, r, 0, 7);
+  c.fillStyle = "rgb(143 224 154 / 0.2)";
+  c.fill();
+  [c.strokeStyle, c.lineWidth] = ["#17101f", 4];
+  c.stroke();
+  [c.strokeStyle, c.lineWidth] = [`rgb(${PRICE.join(" ")})`, 2];
+  c.stroke();
+}
+
 /** The way to go, `thick` pixels wide, with a dark edge. */
 export function wayOn(
   c: CanvasRenderingContext2D,

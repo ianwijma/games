@@ -8,6 +8,7 @@ import { shopId } from "../play/company";
 import { STOCK } from "../play/garage";
 import { type Asked, cardsOf, dealOf, JOB_IDS, type JobId } from "../play/jobs";
 import { noOwn, UPS } from "../play/upgrades";
+import { AROUND, whichOf } from "../play/wanted";
 import { densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";
 import { seedOf } from "./cities";
@@ -38,6 +39,8 @@ function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("missing");
   return v;
 }
+/** The loose cars, without those that are hidden because somebody wants them. */
+const looseIn = (live: LiveCity) => live.town.loose.filter((c) => whichOf(c.from) < 0);
 /** The game, the city its worker made last, and the head as that worker has it. */
 function tracked() {
   const made: LiveCity[] = [];
@@ -438,12 +441,23 @@ describe("the days and the quota", () => {
     await t.advance(3000);
     // First they look at the city again.
     expect(runOf(t, 1)).toMatchObject({ phase: "wait", day: 2, quota: 7500, place: 0 });
+    const h = must(t.sessions[1]).attach() as Handle;
+    h.frame();
     await votes(t, [0, 0]);
+    await t.advance(400);
     expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 2, quota: 7500, total: 9000 });
     expect(live.town).not.toBe(before);
+    // Cars of the team and wanted cars took the place of parked ones. Everybody hears that those are gone.
+    const { since } = must(t.game(1)).game;
+    const told = h.frame().events.flatMap(({ event: e, tick }) => {
+      return e.k === "took" && tick >= since ? e.keys.filter((_, i) => i % 3 === 0) : [];
+    });
+    h.detach();
+    expect(live.log.length).toBeGreaterThan(3);
+    expect(told).toEqual(live.log.map(([name]) => name));
     // Only the car of the team stands there, close to where they begin. Not the wreck.
-    expect(live.town.loose.map((c) => c.from)).toEqual(["own:0"]);
-    const own = must(live.town.loose[0]);
+    expect(looseIn(live).map((c) => c.from)).toEqual(["own:0"]);
+    const own = must(live.ownCar(0));
     expect(Math.hypot(own.x - live.home.x, own.y - live.home.y)).toBeLessThan(60);
     const { garage } = must(t.game(1)).game;
     expect(garage.map((o) => o?.stands)).toEqual(["out", "wreck", undefined]);
@@ -461,6 +475,52 @@ describe("the days and the quota", () => {
     const cache = must(t.sessions[1]).area?.get() as Gone;
     expect(cache.whole).toBe(true);
     expect(cache.list.map(([name]) => name)).not.toContain("thing:1");
+  });
+
+  test("somebody wants a few cars every day: each pays once, and a wreck is hidden somewhere else", async () => {
+    const { t, city } = await begun(2);
+    const live = city();
+    const list = (i = 0) => must(t.game(i)).game.wanted;
+    expect(list(1)).toEqual(list(0));
+    const { nr, cars } = list();
+    expect(nr).toBe(1);
+    expect(cars.length).toBeGreaterThanOrEqual(3);
+    // One of each is parked in the circle that everybody sees, and not in its middle by rule.
+    for (const [k, c] of cars.entries()) {
+      const own = must(live.hidden(k));
+      expect(own.vehicle.name).toBe(c.name);
+      expect(own.colour).toEqual(c.colour);
+      expect(Math.hypot(own.x - c.x, own.y - c.y)).toBeLessThan(AROUND);
+      expect(c.area).not.toBe("");
+    }
+    // Bo sells the first one, and then another one of the same model.
+    const bo = must(live.guests.get(idOf(t, 1)));
+    const pad = must(live.town.dealers.all.find((p) => p.front === "den"));
+    const [first, second] = cars;
+    let nrs = 1;
+    const sells = async (name: string) => {
+      const car = live.town.free(vehicleOf(must(first).name), [9, 9, 9], 0.5, pad.x, pad.y, 0);
+      expect(car.vehicle.name).toBe(name);
+      live.town.board(bo, car);
+      bo.hero.car = car;
+      const before = bo.money;
+      live.town.dealers.deals.length = 0;
+      t.setControls(1, says(pose(pad.x, pad.y), nrs++, [["sell"]] as Report[]));
+      await t.advance(300);
+      return bo.money - before;
+    };
+    const { name, price } = must(first);
+    expect(await sells(name)).toBe(price);
+    expect(list(1).cars.map((c) => c.sold)).toEqual(cars.map((c) => c.name === name));
+    expect(await sells(name)).toBeLessThan(price / 2);
+    // The second one burns out before anybody finds it.
+    must(live.hidden(1)).damage = 100;
+    await t.advance(300);
+    const now = must(live.hidden(1));
+    expect(now.vehicle.name).toBe(must(second).name);
+    const { x, y } = must(list(1).cars[1]);
+    expect(Math.hypot(now.x - x, now.y - y)).toBeLessThan(AROUND);
+    expect([x, y]).not.toEqual([must(second).x, must(second).y]);
   });
 
   test("a car bought by day waits outside at once, and when it burns out it costs a repair", async () => {
@@ -483,7 +543,7 @@ describe("the days and the quota", () => {
     };
     await wants(BUY, VAN);
     expect(runOf(t, 0).wallet).toBe(1000);
-    expect(live.town.loose.map((c) => c.from)).toEqual(["own:0"]);
+    expect(looseIn(live).map((c) => c.from)).toEqual(["own:0"]);
     const first = () => must(t.game(0)).game.garage[0];
     expect(first()).toMatchObject({ name: "packhorse", stands: "out" });
     must(live.ownCar(0)).damage = 100;
@@ -492,7 +552,7 @@ describe("the days and the quota", () => {
     await wants(MEND);
     expect(runOf(t, 0).wallet).toBe(400);
     // The burnt one is gone, and a new one stands there.
-    expect(live.town.loose.map((c) => [c.from, c.damage])).toEqual([["own:0", 0]]);
+    expect(looseIn(live).map((c) => [c.from, c.damage])).toEqual([["own:0", 0]]);
     expect(must(live.guests.get(bo)).money).toBe(50);
     // There is not enough for another one.
     const other = says(inDen(live.city, 10, 8), nr + 1, [["garage", 1, BUY, VAN]] as Report[]);
@@ -673,7 +733,9 @@ describe("a save", () => {
     const same = back("recover");
     expect(same.again.city.code).toBe(live.city.code);
     expect(same.head.dice).toEqual({ seed: "h", nr: 1 });
-    expect(same.again.town.loose).toHaveLength(1);
+    expect(looseIn(same.again)).toHaveLength(1);
+    // Those that somebody wants are where they were hidden.
+    expect(same.again.town.loose.length).toBeGreaterThan(3);
   });
 
   test("the cities of a world with Random are always the same ones, and never one after itself", () => {

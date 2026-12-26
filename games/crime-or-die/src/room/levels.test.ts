@@ -8,6 +8,7 @@ import { openLevel, packLevel } from "../level/index";
 import { defaults, fromQuery, GENERATOR_VERSION, makeCity, toQuery } from "../map/index";
 import { noGarage } from "../play/garage";
 import { NO_JOBS } from "../play/jobs";
+import { NOTHING_WANTED } from "../play/wanted";
 import { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
@@ -150,7 +151,7 @@ describe("a save of an older map maker", () => {
     const [police, ammo, breaks] = ["normal", "normal", "walls"] as const;
     const rules = { friendly: true, police, ammo, breaks, later: 0, sky: null, run: null };
     const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
-    const own = { jobs: NO_JOBS, garage: noGarage(), players: {} };
+    const own = { jobs: NO_JOBS, garage: noGarage(), wanted: NOTHING_WANTED, players: {} };
     const data = written({ ...city, ...rules, ...own }, live);
     const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
     return { head: { ...data.head, map, code }, world: data.world };
