@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 169 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 173 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -67,6 +67,17 @@ About [wanted cars](day.md#wanted-cars). Built like this so that it can be playe
   something to do, and it costs nothing to leave it alone.
 - 168 GAME: Who asks for vans, lorries, bikes and taxis? **Proposed:** nobody, only for cars and pickups. Why: the shed in the harbour
   is there for the heavy ones.
+
+About [fire in a whole building](driving-in.md#fire). Built like this so that it can be played.
+
+- 169 GAME: How long does it take before the fire brigade is called? **Proposed:** 75 seconds for a building, and 20 for a tree or a
+  wreck. Then they still have to get there. Why: by then a small shop is gone, half a bank burns, and a hospital is worth saving.
+- 170 GAME: How fast does it spread? **Proposed:** about 2 metres in 10 seconds, so a whole hospital takes 10 to 20 minutes when
+  nobody comes. Why: "slowly" (feedback 221). You can watch it, run from it, and fight about the engine.
+- 171 GAME: What does a fire pay? **Proposed:** the first 40 things that break, about $600, and nothing after that. Why: otherwise one
+  bottle in a mall pays for a whole day.
+- 172 GAME: How long does somebody lie there before an ambulance is called? **Proposed:** 20 to 32 seconds. It was 7 to 11. Why: the
+  owner wants it slower (feedback 222), and longer than this looks as if nobody cares.
 
 ## Watch in the playtest
 

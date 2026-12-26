@@ -86,6 +86,8 @@ export interface Piece extends Rect {
   rope?: boolean;
   /** A piece of the big door of a warehouse. */
   gate?: boolean;
+  /** Fire does nothing to it. */
+  steel?: boolean;
 }
 
 /** Metres of one piece of a wall, and how high a counter is. */
@@ -152,7 +154,7 @@ export function piecesOf(unit: Unit, room: Room): Piece[] {
   const { wide, deep } = room;
   for (const w of room.walls) {
     const outer = w.a0 < 0.05 || w.b0 < 0.05 || w.a1 > wide - 0.05 || w.b1 > deep - 0.05;
-    const more = { wall: true, outer, high: 9 };
+    const more = { wall: true, outer, high: 9, ...(w.steel && { steel: true }) };
     if (w.glass) {
       add(`glass:${unit.key}:${w.glass}`, w, "glass", { ...more, pane: w });
       continue;

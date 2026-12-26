@@ -215,12 +215,16 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
   }
 }
 
-/** Fire on the ground: where a bottle broke, and one by one what burns in a shop. */
+/** With more squares on fire than this, each is drawn with less: together they still are a sea of flames. */
+const SEA = 14;
+/** Fire on the ground: where a bottle broke, and the floor of a building that burns, square by square. */
 export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
   const { town } = world;
-  for (const { x, y, h, left, shop, wide, behind } of town.flames) {
+  const all = town.flames;
+  const sea = all.length > SEA;
+  for (const { x, y, h, left, shop, wide, behind } of all) {
     if (behind) {
-      smokeOver(life, x, y, clock);
+      smokeOver(life, x, y, h, clock);
       continue;
     }
     if (!town.together(shop, world.shop, x, y)) continue;
@@ -228,7 +232,7 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
     // The last second it goes out.
     const size = Math.min(1, 0.3 + left * 0.7);
     if (wide < POOL) {
-      burns(life, flow, { x, y, h, wide, size }, clock);
+      burns(life, flow, { x, y, h, wide, size }, clock, sea);
       continue;
     }
     puff(o, 0, 0, 0.05, POOL * 1.1, 0.5, 0.9 * size, 0.05);
@@ -244,34 +248,40 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
   }
 }
 
-/** One shelf or table that burns: flames over it, and smoke that drifts off. */
+/** One square of floor that burns: flames all over it, and smoke that drifts off. `sea`: one of many. */
 function burns(
   life: Life,
   flow: Flow,
   { x, y, h, wide, size }: { x: number; y: number; h: number; wide: number; size: number },
   clock: number,
+  sea: boolean,
 ) {
   const layer = life.layer(flow, x, y, h);
-  for (let k = 0; k < 4; k++) {
-    const way = k * 1.9 + x * 3;
-    const out = k === 0 ? 0 : wide * 0.55;
-    const [fx, fy] = [x + Math.cos(way) * out, y + Math.sin(way) * out];
-    const high = (0.9 + ((k * 7 + Math.floor(y)) % 3) * 0.3) * size;
-    flames(layer.at(fx, fy, 1, 0, h), 0.5, high, clock + k * 1.7 + x);
+  const own = Math.abs(x * 0.37 + y * 0.61);
+  // The floor glows, and tongues come up out of it that get cooler on their way.
+  const beat = Math.sin(clock * 7 + own * 5) * 0.06;
+  puff(layer.at(x, y, 1, 0, h), 0, 0, 0.1, wide * 1.15 * size, 0.62 + beat, 0.95 * size, 0.1);
+  const tongues = sea ? 2 : 4;
+  for (let k = 0; k < tongues; k++) {
+    const t = (clock * (0.9 + (k % 2) * 0.25) + k / tongues + own) % 1;
+    const way = k * 2.4 + own * 9 + Math.floor(clock * 0.9 + k / tongues + own) * 1.7;
+    const out = wide * 0.55 * (1 - t * 0.4);
+    const o = layer.at(x + Math.cos(way) * out, y + Math.sin(way) * out, 1, 0, h);
+    const r = wide * (0.72 - t * 0.42) * size;
+    puff(o, 0, 0, 0.3 + t * 1.7, r, 1.15 - t * 0.6, 1 - t * 0.45, 0.12);
   }
-  for (let k = 0; k < 3; k++) {
-    const t = (clock * 0.5 + k / 3 + x) % 1;
-    const o = layer.at(x + t * 1.1, y + t * 0.5, 1, 0, h);
-    puff(o, 0, 0, 1.6 + t * 2.2, 0.35 + t * 0.7, 0, 0.55 * (1 - t) * size, 0.3);
-  }
+  const t = (clock * 0.45 + own) % 1;
+  const smoke = layer.at(x + t * 1.1, y + t * 0.5, 1, 0, h);
+  puff(smoke, 0, 0, 1.8 + t * 2.4, 0.4 + t * 0.8, 0, 0.5 * (1 - t) * size, 0.22);
   life.glow(x, y, 6 + Math.sin(clock * 9 + x) * 0.4, [255, 140, 50, 150 * size], h);
 }
-/** What you see of a fire in a building from the street: a column of smoke over the roof. */
-function smokeOver(life: Life, x: number, y: number, clock: number) {
+/** What you see of a fire in a building from the street: a column of smoke, `h` metres up when it comes out of a window. */
+function smokeOver(life: Life, x: number, y: number, h: number, clock: number) {
+  const from = h > 1 ? h : 4;
   for (let k = 0; k < 4; k++) {
     const t = (clock * 0.28 + k / 4 + Math.abs(x * 0.37)) % 1;
     const o = life.above.at(x + t * 3.2, y + t * 1.4, 1, 0);
-    puff(o, 0, 0, 4 + t * 5, 0.7 + t * 1.5, 0, 0.6 * (1 - t), 0.25);
+    puff(o, 0, 0, from + t * 5, 0.7 + t * 1.5, 0, 0.6 * (1 - t), 0.25);
   }
 }
 
