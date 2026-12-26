@@ -77,6 +77,10 @@ const SIGNS: Record<Sign, ReactElement> = {
     <path d="M2 3h20v14H2zM4.500 5.500v9h15v-9zM6 13V10h2.500v3zM10.500 13V7h2.500v6zM15 13V8.500h2.500V13zM8 19h8v2H8z" />
   ),
   ladder: <path d="M5 2h3v4h8V2h3v20h-3v-4H8v4H5zM8 8.500v2.500h8V8.500zM8 13.500V16h8v-2.500z" />,
+  // A ladder that goes down through a frame, and water.
+  hatch: (
+    <path d="M2 3h20v3H2zM7 7h2.500v2h5V7H17v9h-2.500v-1.500h-5V16H7zM9.500 11v1.500h5V11zM2 20c2-2 4-2 6 0s4 2 6 0 4-2 8 0v2H2z" />
+  ),
   sack: (
     <path d="M9 2h6l-1.200 3.500C18.500 7.500 21 12 21 16a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5c0-4 2.500-8.500 7.200-10.500zM9 6h6M12 10v7M10 12h4M10 15h4" />
   ),

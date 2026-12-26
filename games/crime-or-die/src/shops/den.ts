@@ -78,6 +78,8 @@ export const BAYS: readonly Rect[] = [0, 1, 2].map((k) => ({
   ...{ a0: 1.3, a1: 8.9 },
   ...{ b0: 2.4 + k * 4.3, b1: 5.7 + k * 4.3 },
 }));
+/** Beside the front door: a hatch with a ladder, in a safehouse that has a door at the water (row 135). */
+export const HATCH: Rect = { a0: 10.9, a1: 12.5, b0: 0.5, b1: 1.9 };
 /** A pig as big as a car engine, for all your cash. And where you stand to feed it. */
 export const PIG: Rect = { a0: 17.2, a1: 18.9, b0: 0.6, b1: 1.8 };
 const FEEDS: Stand = { a: 18, b: 2.6, da: 0, db: -1 };
@@ -490,6 +492,13 @@ const inside = (unit: Built, r: Rect, { a, b }: At) => {
 };
 /** Whether somebody stands where the next day begins. */
 export const isAtGo = (unit: Built, p: At): boolean => inside(unit, GO, p);
+/** Where somebody stands who comes up out of the hatch, and whether they are at it. */
+export const upFrom = (unit: Built): At => ({
+  a: across(unit, (HATCH.a0 + HATCH.a1) / 2),
+  b: HATCH.b1 + 0.5,
+});
+export const isAtHatch = (unit: Built, p: At): boolean =>
+  inside(unit, { a0: HATCH.a0 - 0.6, a1: HATCH.a1 + 0.6, b0: 0, b1: HATCH.b1 + 0.9 }, p);
 /** Whether they stand before the screens. */
 export const isAtControl = (unit: Built, p: At): boolean => inside(unit, CONTROL, p);
 /** The place in the garage they stand at or in, or -1. */

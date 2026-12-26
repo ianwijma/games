@@ -25,7 +25,7 @@ export type Place = (typeof PLACES)[number];
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
   | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder")
-  | ("report" | "talk" | "belt" | "helmet");
+  | ("report" | "talk" | "belt" | "helmet" | "hatch");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -73,6 +73,14 @@ export function actionsOf(world: World): Action[] {
   if (world.ladder()) {
     const own = { label: "Climb on board", short: "Climb up", key: "use" } as const;
     all.push({ place: "transit", sign: "ladder", ...own, act: () => world.climbAboard() });
+  }
+  const hatch = world.waterDoor();
+  if (hatch) {
+    const says = world.inside
+      ? { label: "Down to the water", short: "To the water" }
+      : { label: `Into ${hatch.unit.title.name}`, short: "Safehouse" };
+    const own = { place: "transit", sign: "hatch", ...says, key: "use" } as const;
+    all.push({ ...own, act: () => world.usesWaterDoor() });
   }
   if (world.gateHere()) {
     const own = { label: "Open the big door", short: "Open", key: "use" } as const;

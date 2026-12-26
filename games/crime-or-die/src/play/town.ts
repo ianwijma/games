@@ -48,8 +48,9 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { hash, hashText, unit } from "../map/index";
+import { type House, hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
+import { denDoor, densOf } from "../shops/den";
 import type { Rect } from "../shops/layout";
 import {
   type Breaks,
@@ -121,6 +122,7 @@ import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps, type UpId } from "./upgrades";
 import { isShip, SHIP } from "./vessel";
 import { whichOf } from "./wanted";
+import { type WaterDoor, waterDoorsOf } from "./waterdoor";
 
 export interface Loose extends Car {
   /** Its own number, for who hears about it from somewhere else. */
@@ -2511,6 +2513,33 @@ export class Town {
       this.berths.set(k.key, at);
     }
     return at;
+  }
+  private byWater: readonly WaterDoor[] | null = null;
+  /** The hatches by the water that go to a safehouse. */
+  get waterDoors(): readonly WaterDoor[] {
+    if (this.byWater) return this.byWater;
+    const { flow, ground, stands } = this;
+    const inHouse = ({ x: hx, y: hy, ux, uy, width, depth }: House, x: number, y: number) => {
+      const [ex, ey] = [x - hx, y - hy];
+      const [along, deep] = [Math.abs(ex * ux + ey * uy), Math.abs(ey * ux - ex * uy)];
+      return along < width / 2 + 0.6 && deep < depth / 2 + 0.6;
+    };
+    const blocked = (x: number, y: number) =>
+      [...flow.finder.housesIn(x, y, x, y)].some((h) => inHouse(h, x, y)) ||
+      stands
+        .kerbsNear(x, y)
+        .some((k) => k.what !== "car" && Math.hypot(k.x - x, k.y - y) < (k.round ?? 0.5) + 0.3) ||
+      flow.roads
+        .stretchesIn(x - 60, y - 60, x + 60, y + 60)
+        .some((s) => s.line.nearest(x, y).off < s.half);
+    const doors = densOf(flow.city).map((unit) => {
+      const [x, y] = denDoor(unit);
+      return [unit, { x, y }] as const;
+    });
+    const { moored } = stands;
+    const shore = { moored, wet: ground.wet, blocked, berth: (k: Kerb) => this.berth(k) };
+    this.byWater = waterDoorsOf(doors, shore);
+    return this.byWater;
   }
   /** The closest place at a pier with water under it, where somebody can step into a boat. */
   mooringNear(x: number, y: number): Kerb | undefined {

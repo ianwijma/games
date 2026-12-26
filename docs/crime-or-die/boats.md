@@ -38,11 +38,12 @@ A boat gets you away from their cars, but from heat 2 on they have boats too: se
 For $4,000 the team buys a Splashback in [the garage](safehouses.md#the-garage) of a safehouse. Every morning it waits at the
 closest pier. Sunk or burnt out, it costs $800 before it does that again.
 
+Sail up to the purple hatch at the water, and you are [in a safehouse](safehouses.md#the-door-at-the-water), also with the police
+behind you.
+
 ## Not there yet
 
 - **Selling a boat** that you stole. Chop shops are on land.
-- **A water door** in a safehouse (row 135), so you sail in and bring your cash in from the water. Until then your own boat waits
-  at a pier.
 - **Taking a boat that sails its round.** Those do not give way.
 - **Waves:** the weather makes no difference.
 

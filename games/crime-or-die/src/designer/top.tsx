@@ -9,6 +9,7 @@ import { CHOP, DEN, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/min
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
+import { isBoat } from "../drive/vehicles";
 import type { Guide } from "../play/guide";
 import { ARMY, type Law, MOST_HEAT } from "../play/law";
 import { carOf } from "../play/town";
@@ -53,7 +54,8 @@ const Minimap = memo(function Minimap({
     if (!c) return;
     let metres = CLOSE;
     const vaults = banks ? world.banks.map(bankDoor).map(([x, y]) => ({ x, y })) : [];
-    const dens = world.dens.map((u) => denDoor(u)).map(([x, y]) => ({ x, y }));
+    const fronts = world.dens.map((u) => denDoor(u)).map(([x, y]) => ({ x, y }));
+    const { waterDoors } = world.town;
     const chops = world.dealers.all.filter((p) => p.what === "chop");
     const draw = () => {
       const { hero } = world;
@@ -78,7 +80,9 @@ const Minimap = memo(function Minimap({
       // On foot there is nothing to sell.
       if (car) point(chops, { colour: CHOP, kind: "chop" });
       point(vaults, { colour: VAULT, kind: "bank" });
-      point(dens, { colour: DEN, kind: "den" });
+      // On the water it says where they can go in from there.
+      const afloat = hero.swims || (car !== null && isBoat(car));
+      point(afloat ? waterDoors : fronts, { colour: DEN, kind: "den" });
       point(world.ownCars, { colour: DEN, kind: "chop" });
       point(world.town.bags, { colour: SACK, kind: "bag" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });

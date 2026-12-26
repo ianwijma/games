@@ -40,6 +40,7 @@ import { stateIn } from "./room";
 import { drawShip, LAMPS } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle, type Sitter } from "./vehicles";
+import { drawWaterDoors } from "./waterdoor";
 
 /** The character you walk around with. Bright, so you find yourself in a crowd. */
 const HERO: Look = {
@@ -477,6 +478,7 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   const { flow } = world;
   drawMess(life, flow, world.mess, clock, hero.h);
   drawDealers(life, world, clock);
+  drawWaterDoors(life, world, clock);
   drawJob(life, world, clock);
   drawGivers(life, world, clock);
   drawWanted(life, world, clock);
