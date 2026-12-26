@@ -1,29 +1,8 @@
-/**
- * What is in your hands, a wheel with things to choose, and the one with all weapons, as drawn in
- * `mockups/screen-weapon-wheel.webp`. With keys the weapons are the whole wheel: hold Q, or tap it. With a thumb they open
- * from the action wheel (`actionwheel.tsx`).
- */
-import {
-  type MouseEvent,
-  type PointerEvent,
-  type ReactElement,
-  type RefObject,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from "react";
-import { ARMS, armOf, type Gear, NONE } from "../play/arms";
-import { keyOf, MANY, MIDDLE, placeAt, roundOf, SLIDE, wayOf } from "./flick";
+/** What is in your hands, and a wheel with things to choose. The one with all weapons is in `gunwheel.tsx`. */
+import type { MouseEvent, PointerEvent, ReactElement, RefObject } from "react";
+import { armOf } from "../play/arms";
+import { MANY, roundOf, wayOf } from "./flick";
 import { ArmIcon } from "./hit";
-
-/** Milliseconds: a key that is up again sooner was a tap. */
-const TAP = 350;
-/** The key of the wheel, for who listens to the keyboard. */
-export interface WheelKey {
-  press: () => void;
-  release: () => void;
-}
 
 /** What they hold, with its bullets. */
 export function Ammo({
@@ -58,12 +37,8 @@ export interface Place {
   /** In the middle of the wheel while they point at it, and below its picture. */
   label: string;
   short: string;
-  /** For a screen reader, when that needs more words. */
-  aria?: string;
   /** They cannot choose it now. */
   off?: boolean;
-  /** In the corner of it: how many bullets it has, or a lock. */
-  corner?: ReactElement | null;
 }
 
 /**
@@ -88,18 +63,16 @@ export function Ring({
   places,
   on,
   says,
-  keys = false,
   ring,
   choose,
   close,
 }: {
   name: string;
   places: readonly (Place | null)[];
-  /** The one they point at, or have in their hands. */
+  /** The one they point at. */
   on: number | null;
   /** In the middle. */
   says: string;
-  keys?: boolean;
   ring: RefObject<HTMLFieldSetElement | null>;
   choose: (n: number) => void;
   /** It waits until they tap something: then the middle closes it. */
@@ -130,149 +103,16 @@ export function Ring({
             type="button"
             disabled={p.off}
             data-on={n === on || undefined}
-            aria-label={p.aria ?? p.label}
+            aria-label={p.label}
             style={{ translate }}
             {...tapped(() => choose(n))}
           >
             {p.icon}
-            {p.corner}
-            <small>
-              {keys && keyOf(n) && <kbd>{keyOf(n)}</kbd>}
-              {p.short}
-            </small>
+            <small>{p.short}</small>
           </button>
         );
       })}
     </fieldset>
-  );
-}
-
-const LOCK = (
-  <svg className="cod-lock" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M7 11V8a5 5 0 0 1 10 0v3h1.5v10h-13V11zm2.4 0h5.2V8a2.6 2.6 0 0 0-5.2 0z" />
-  </svg>
-);
-/**
- * What of all they have they can use now. "guns": only what shoots, because they sit in a car. "fists": nothing else, because
- * they woke up in here and are not outside yet.
- */
-export type Only = "guns" | "fists" | null;
-/** In the middle of the wheel, for who woke up in there. */
-export const NOT_HERE = "Only outside";
-/** Every weapon there is. */
-export function weaponsIn(gear: Gear, only: Only): Place[] {
-  return ARMS.map((a, n) => {
-    const own = (gear[n] ?? NONE) >= 0;
-    const off = !own || (only === "guns" && a.gun === undefined) || (only === "fists" && n > 0);
-    const why = !own ? "not yours yet" : only === "guns" ? "not in a car" : "only outside";
-    return {
-      ...{ key: a.id, icon: <ArmIcon id={a.id} />, label: a.label, short: a.label, off },
-      aria: off ? `${a.label}, ${why}` : a.label,
-      corner: !own ? LOCK : a.gun ? <b>{gear[n] ?? 0}</b> : null,
-    };
-  });
-}
-
-/** The wheel with weapons, for who has a keyboard. */
-export function WeaponWheel({
-  armed,
-  gear,
-  only,
-  take,
-  handle,
-}: {
-  armed: number;
-  gear: Gear;
-  only: Only;
-  take: (number: number) => void;
-  /** Its key goes down, and up again. */
-  handle: RefObject<WheelKey | null>;
-}) {
-  /** Open while the key is down, or until they choose. */
-  const [open, setOpen] = useState<"key" | "stays" | null>(null);
-  const [pick, setPick] = useState<number | null>(null);
-  const ring = useRef<HTMLFieldSetElement>(null);
-  /** Since when the key is down, and where the mouse was when it moved first after that. */
-  const key = useRef<{ at: number; x: number; y: number } | null>(null);
-  const places = weaponsIn(gear, only);
-
-  // Hold it, point the mouse at a weapon and let go. A tap leaves it open, and another one closes it.
-  useImperativeHandle(handle, () => ({
-    press() {
-      setPick(null);
-      key.current = open === null ? { at: performance.now(), x: Number.NaN, y: 0 } : null;
-      setOpen(open === null ? "key" : null);
-    },
-    release() {
-      const { current: k } = key;
-      key.current = null;
-      if (!k || open !== "key") return;
-      if (pick !== null) take(pick);
-      const tap = pick === null && performance.now() - k.at < TAP;
-      setOpen(tap ? "stays" : null);
-      setPick(null);
-    },
-  }));
-  useEffect(() => {
-    if (open !== "key") return;
-    const move = (e: globalThis.PointerEvent) => {
-      const { current: k } = key;
-      const r = ring.current?.getBoundingClientRect();
-      if (!k || !r) return;
-      if (Number.isNaN(k.x)) [k.x, k.y] = [e.clientX, e.clientY];
-      // A hand that rests on the mouse does not choose.
-      if (Math.hypot(e.clientX - k.x, e.clientY - k.y) <= SLIDE) return;
-      const [dx, dy] = [e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)];
-      const n = Math.hypot(dx, dy) < MIDDLE ? null : placeAt(dx, dy, places.length);
-      setPick(n !== null && !places[n]?.off ? n : null);
-    };
-    window.addEventListener("pointermove", move);
-    return () => window.removeEventListener("pointermove", move);
-  });
-  useEffect(() => {
-    if (open === null) return;
-    const close = (e: KeyboardEvent) => {
-      if (e.code !== "Escape") return;
-      e.stopPropagation();
-      setOpen(null);
-    };
-    // Before the keys of the game, where this one stops playing.
-    window.addEventListener("keydown", close, true);
-    return () => window.removeEventListener("keydown", close, true);
-  }, [open]);
-
-  const shown = pick ?? armed;
-  return (
-    <>
-      <button
-        type="button"
-        className="cod-play-wheel"
-        aria-label="Weapons"
-        aria-expanded={open !== null}
-        {...tapped(() => setOpen((now) => (now === null ? "stays" : null)))}
-      >
-        <Dots />
-        <kbd>Q</kbd>
-      </button>
-      {open !== null && (
-        <>
-          <button
-            type="button"
-            className="cod-wheel-away"
-            aria-label="Close the weapons"
-            {...tapped(() => setOpen(null))}
-          />
-          <Ring
-            {...{ name: "Weapons", places, on: shown, keys: true, ring }}
-            says={only === "fists" ? NOT_HERE : armOf(shown).label}
-            choose={(n) => {
-              take(n);
-              setOpen(null);
-            }}
-          />
-        </>
-      )}
-    </>
   );
 }
 

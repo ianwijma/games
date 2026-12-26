@@ -2278,7 +2278,7 @@ section.cod-cuffed > p:first-child {
   border-radius: 50%;
   background: #3a354c;
 }
-/* All weapons: more places than the wheel was made for. See `roundOf`. */
+/* More places than the wheel was made for. See `roundOf`. */
 .cod-wheel[data-many] {
   width: 344px;
   height: 344px;
@@ -2323,38 +2323,116 @@ section.cod-cuffed > p:first-child {
 .cod-wheel button:disabled small {
   color: #a7a1bb;
 }
-.cod-wheel button > b {
-  position: absolute;
-  top: -8px;
-  right: -10px;
-  padding: 1px 6px;
+/*
+ * The weapons: eight slices round a middle, as big as in `gunwheel.tsx`. The edges are a picture below the buttons, and every
+ * button is as big as the wheel with only its own slice cut out of it.
+ */
+.cod-guns {
+  width: 316px;
+  height: 316px;
+  background: none;
+}
+.cod-guns > svg {
+  width: 100%;
+  height: 100%;
+  fill: rgb(43 37 64 / 0.9);
+  stroke: #8d89a6;
+  stroke-width: 1.5;
+}
+.cod-guns path[data-off] {
+  fill: rgb(29 24 40 / 0.86);
+  stroke: #4a4660;
+}
+.cod-guns path[data-on] {
+  fill: #5c4b14;
+  stroke: #ffd34d;
+  stroke-width: 3;
+}
+.cod-designer .cod-play .cod-guns button[data-group] {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.cod-guns button > span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 62px;
+}
+.cod-guns button:focus-visible > span {
+  outline: 3px solid #fff;
   border-radius: 8px;
-  color: #2a1c04;
-  background: #ffd76a;
-  font-size: 13px;
-  line-height: 1.3;
+}
+/* One dot for every weapon they have of it. */
+.cod-guns span > i {
+  display: flex;
+  gap: 4px;
+}
+.cod-guns i > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8d89a6;
+}
+.cod-guns i > i[data-on] {
+  background: #ffd34d;
+}
+.cod-guns button .cod-arm {
+  width: 40px;
+  height: 40px;
+}
+/* Its key, and how many bullets it has. */
+.cod-guns span > small {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+}
+.cod-play .cod-guns span kbd {
+  min-width: 17px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 15px;
+  opacity: 0.75;
+}
+.cod-guns small > b {
+  color: #ffd76a;
+  font-size: 14px;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
 }
-.cod-lock {
-  position: absolute;
-  top: -8px;
-  right: -4px;
-  width: 22px;
-  height: 22px;
-  fill: #d9d3c6;
-  stroke: #17101f;
-  stroke-width: 1;
+.cod-guns-lock {
+  width: 18px;
+  height: 18px;
+  fill: #a7a1bb;
 }
-/* In the middle over it, or it would lie on the name of the next one. */
-.cod-wheel[data-many] button > :is(b, .cod-lock) {
-  top: -6px;
-  right: auto;
-  left: 50%;
-  translate: -50% 0;
+.cod-designer .cod-play .cod-guns .cod-guns-middle {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(20 14 32 / 0.82);
 }
-.cod-wheel[data-many] button > b {
-  padding: 0 5px;
-  font-size: 12px;
+.cod-play .cod-guns .cod-guns-middle strong {
+  max-width: 104px;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.cod-guns .cod-guns-middle small {
+  position: static;
+  color: #e6dff0;
+  font-size: 13px;
+  font-weight: 400;
 }
 /* What you picked up, right below you. */
 .cod-play .cod-play-found {

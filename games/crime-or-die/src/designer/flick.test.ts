@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { ARMS } from "../play/arms";
 import { Flick, keyOf, placeAt, REST, ROUND, roundOf, SEEN, SLIDE, TAP, wayOf } from "./flick";
 import { DEAD, FULL, Pad } from "./pad";
 
@@ -67,9 +66,9 @@ describe("the button of the wheel", () => {
     expect(f.points(8, RING, SEEN + 400)).toBeNull();
   });
 
-  test("with all weapons the wheel is bigger, and every place still fits beside the next one", () => {
+  test("with a lot on it the wheel is bigger, and every place still fits beside the next one", () => {
     const f = down();
-    const count = ARMS.length;
+    const count = 12;
     const far = roundOf(count);
     expect(far).toBeGreaterThan(ROUND);
     expect(roundOf(8)).toBe(ROUND);

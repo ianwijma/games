@@ -5,10 +5,12 @@
  */
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { type Action, PLACES, type Sign, wanted } from "../play/actions";
-import { armOf, type Gear } from "../play/arms";
+import { armOf } from "../play/arms";
+import { GROUPS } from "../play/groups";
 import { Flick, TAP } from "./flick";
+import { armIn, GunWheel, STAYS, type Weapons } from "./gunwheel";
 import { ArmIcon } from "./hit";
-import { Dots, NOT_HERE, type Only, type Place, Ring, weaponsIn } from "./wheel";
+import { Dots, type Place, Ring } from "./wheel";
 
 /** A duffel bag from the side: two handles, and a strap on each end. */
 const BAG =
@@ -116,18 +118,14 @@ const nothing = () => {};
 
 export function ActionWheel({
   actions,
-  armed,
-  gear,
-  only,
-  take,
+  weapons,
+  swap,
   tap,
 }: {
   actions: readonly Action[];
-  armed: number;
-  gear: Gear;
-  only: Only;
-  /** Takes this weapon in their hands. */
-  take: (number: number) => void;
+  weapons: Weapons;
+  /** They pick a group of weapons: see `Fight.swap`. */
+  swap: (group: number) => void;
   /** Does what they want most at this moment. False: there is nothing. */
   tap: () => boolean;
 }) {
@@ -138,7 +136,10 @@ export function ActionWheel({
   const finger = useRef<{ id: number; timer: number; closes: boolean } | null>(null);
   /** The same as `open`, for what happens before React draws it. */
   const now = useRef<Open | null>(null);
+  /** The weapons go away by themselves, a moment after the last tap. */
+  const away = useRef(0);
   const go = (next: Open | null) => {
+    clearTimeout(away.current);
     now.current = next;
     setOpen(next);
     setPick(null);
@@ -147,7 +148,11 @@ export function ActionWheel({
   const several = actions.find((a) => a.more);
   const waysOf = (which: Which): (Way | null)[] => {
     if (which === "weapons") {
-      return weaponsIn(gear, only).map((p, n) => ({ ...p, act: () => take(n) }));
+      return GROUPS.map(({ id, label }, n) => {
+        const arm = armIn(n, weapons);
+        const own = { key: id, icon: <ArmIcon id={armOf(arm ?? 0).id} />, label, short: label };
+        return { ...own, off: arm === null, act: () => swap(n) };
+      });
     }
     if (which === "more") {
       const icon = <SignIcon sign={several?.sign ?? "tram"} />;
@@ -159,7 +164,7 @@ export function ActionWheel({
     return PLACES.map((place): Way | null => {
       if (place === "weapons") {
         const own = { key: place, label: "Weapons", short: "Weapons", act: nothing };
-        return { ...own, icon: <ArmIcon id={armOf(armed).id} />, opens: "weapons" };
+        return { ...own, icon: <ArmIcon id={armOf(weapons.armed).id} />, opens: "weapons" };
       }
       const a = actions.find((o) => o.place === place);
       if (!a) return null;
@@ -198,14 +203,19 @@ export function ActionWheel({
     }, 60);
     return () => clearInterval(timer);
   });
-  useEffect(() => () => clearTimeout(finger.current?.timer), []);
+  useEffect(
+    () => () => {
+      clearTimeout(finger.current?.timer);
+      clearTimeout(away.current);
+    },
+    [],
+  );
 
   const end = () => {
     clearTimeout(finger.current?.timer);
     finger.current = null;
   };
-  /** In the middle as long as they point at nothing. */
-  const calm = open?.which === "weapons" && only === "fists" ? NOT_HERE : "";
+  const close = held ? undefined : () => go(null);
   const first = wanted(actions);
   /** Why something here does not work now, such as a buyer who does not want this car. */
   const why = actions.find((a) => a.off)?.label;
@@ -274,19 +284,28 @@ export function ActionWheel({
           <Dots />
         )}
       </button>
-      {open !== null && (
-        <Ring
-          name={open.which === "weapons" ? "Weapons" : "What you can do"}
-          places={ways}
-          on={pick ?? (open.which === "weapons" ? armed : null)}
-          says={(pick === null ? null : ways[pick]?.label) ?? calm}
-          ring={ring}
+      {open?.which === "weapons" ? (
+        <GunWheel
+          {...{ weapons, on: pick, ring, close }}
+          again
           choose={(n) => {
-            const way = ways[n];
-            if (way) choose(way);
+            swap(n);
+            // They can tap it again for the next one.
+            clearTimeout(away.current);
+            away.current = window.setTimeout(() => go(null), STAYS);
           }}
-          close={held ? undefined : () => go(null)}
         />
+      ) : (
+        open && (
+          <Ring
+            {...{ name: "What you can do", places: ways, on: pick, ring, close }}
+            says={(pick === null ? null : ways[pick]?.label) ?? ""}
+            choose={(n) => {
+              const way = ways[n];
+              if (way) choose(way);
+            }}
+          />
+        )
       )}
     </>
   );

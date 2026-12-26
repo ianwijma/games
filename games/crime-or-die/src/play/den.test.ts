@@ -201,16 +201,18 @@ describe("walking in", () => {
     expect(t.me.offer()?.goods[0]?.price).toBe(5000);
     t.goes(guns?.pay.a ?? 0, guns?.pay.b ?? 0);
     const names = (t.me.offer()?.goods ?? []).map((g) => g.does);
-    expect(names).toEqual(["bullets", "fireworks", "flamer", "launcher", "rocket", "minigun"]);
+    expect(names).toEqual([
+      ...["bullets", "fireworks", "flamer", "rifle", "launcher", "sniper", "rocket", "minigun"],
+    ]);
     t.me.score = 3000;
-    expect(t.me.buy(3)).toBe(true);
+    expect(t.me.buy(4)).toBe(true);
     expect(t.me.score).toBe(200);
     // The team pays when there is one, and nobody with their own cash.
     const spent: number[] = [];
     Object.assign(t.town, { wallet: 4000, spends: (n: number) => spent.push(n) });
     expect(t.me.funds).toBe(4000);
-    expect(t.me.buy(5)).toBe(false);
-    expect(t.me.buy(4)).toBe(true);
+    expect(t.me.buy(7)).toBe(false);
+    expect(t.me.buy(6)).toBe(true);
     expect(spent).toEqual([3500]);
     expect(t.me.score).toBe(200);
     t.goes(doctor?.pay.a ?? 0, doctor?.pay.b ?? 0);

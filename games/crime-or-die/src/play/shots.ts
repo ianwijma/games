@@ -10,7 +10,7 @@ import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/people";
 import type { Friend } from "./health";
 import { APART } from "./height";
-import { boxOfKerb, type Kerb } from "./nearby";
+import { boxOfKerb, CLOSE, type Kerb } from "./nearby";
 import { boxesOf, boxOfCart, type Loose } from "./town";
 import type { World } from "./world";
 
@@ -186,6 +186,17 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
     // Over the low wall of a car park they shoot into the street.
     if (!w.low && !w.bar && about(w, w.long + w.wide)) {
       meet(boxAhead(w, x, y, c, s), { hard: true, glass: true });
+    }
+  }
+  if (reach > CLOSE) {
+    // Further than what stands round them is known. Of what is there only the buildings stop it.
+    const [ex, ey] = [x + c * reach, y + s * reach];
+    const [x0, x1] = [Math.min(x, ex), Math.max(x, ex)];
+    const [y0, y1] = [Math.min(y, ey), Math.max(y, ey)];
+    for (const house of flow.finder.housesIn(x0, y0, x1, y1)) {
+      for (const w of town.stands.wallsOf(house)) {
+        if (!w.low && !w.bar) meet(boxAhead(w, x, y, c, s), { hard: true });
+      }
     }
   }
   for (const p of near.panels) {
