@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 155 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 160 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -30,6 +30,19 @@ here. Questions 144 to 150 and 153 became rows 403 to 409.
 - 154 GAME: Are the container ships and Ship Happens right (rows 393 to 395)? **Proposed:** about ten ships on one round outside the
   islands, and anybody can take the wheel. In the job a hard bump costs a container, and rivals come in boats. Why: one steers,
   and the others have something to do as well.
+
+About [the safehouse](safehouses.md), part 1. Built like this so that it can be played, and easy to change.
+
+- 155 GAME: Who pays in a safehouse in Free roam? **Proposed:** everybody for themselves, with the cash on them. Why: only Quota has
+  a wallet of the team (row 25). There the team pays for everything in a safehouse, also by day.
+- 156 GAME: Can you fight in there? **Proposed:** no, not even with friendly fire on, and nothing breaks. Why: at night nobody can get
+  out, and who is down would only be waiting.
+- 157 GAME: Do the police follow you in? **Proposed:** no, they wait outside, and you keep your heat. Why: you bring cash there with the
+  police behind you (row 398), so it has to be safe.
+- 158 GAME: What does it cost there? **Proposed:** bullets $60, fireworks $600, a flamethrower $1,800, a grenade launcher $2,800, a
+  rocket launcher $3,500 and a minigun $6,500. Why: the same as at the weapon shops, so nobody has to go and compare.
+- 159 GAME: How long does it count down when everybody stands on NEXT DAY? **Proposed:** 3 seconds, and it stops when somebody steps
+  off. Why: long enough to turn back for something you forgot.
 
 ## Watch in the playtest
 

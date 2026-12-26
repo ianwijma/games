@@ -1363,6 +1363,9 @@ export class Mirror extends Town {
   override pay(price: number) {
     this.paid = this.send(["pay", Math.min(1e7, Math.round(price))]);
   }
+  override spends(price: number) {
+    this.send(["spend", Math.min(1e7, Math.round(price))]);
+  }
   override lose(much: number) {
     this.paid = this.send(["lose", Math.min(1e7, Math.round(much))]);
   }

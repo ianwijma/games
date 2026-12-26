@@ -303,5 +303,5 @@ Said while answering questions about Quota. The owner calls a safehouse a wareho
 
 | #   | State | Feedback                                                                                                                                                                                                       |
 | --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 219 | open  | The inside of the safehouse: shops where you can buy things, a mission control with how the day before went, and a spot everybody has to walk to to begin the next day. The owner can begin without the others |
+| 219 | done  | The inside of the safehouse: shops where you can buy things, a mission control with how the day before went, and a spot everybody has to walk to to begin the next day. The owner can begin without the others |
 | 220 | open  | Missions begin at a place: in the safehouse, or with people you run into in the city who need them done. Not on the phone                                                                                      |

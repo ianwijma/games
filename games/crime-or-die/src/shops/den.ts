@@ -1,0 +1,443 @@
+/**
+ * What is inside a safehouse (feedback 219, rows 396 to 398): the garage, somebody with the big guns, a doctor, mission
+ * control, a pig for your cash, and the spot where everybody has to stand to begin the next day. It lies below its building.
+ * So all of them have the same floor, however small that building is, and only the look follows from where it stands. Works
+ * like the ground floor of a mall: one big room with a door of its own. See docs/crime-or-die/safehouses.md. No screen.
+ */
+import {
+  type City,
+  DESIGNS,
+  finderOf,
+  type House,
+  hash,
+  hashText,
+  Rng,
+  ZONES,
+  type ZoneName,
+} from "../map/index";
+import type { Goods, Rgb, ShopKind, ThingName } from "./kinds";
+import { THING_SIZE } from "./kinds";
+import {
+  Grid,
+  type Placed,
+  type Rect,
+  type Room,
+  type Stand,
+  type Till,
+  type Turn,
+  WALL,
+} from "./layout";
+import { type Exit, type Halls, type Mall, outerWalls } from "./mall";
+import type { Title } from "./names";
+import { onHouse } from "./sides";
+import { onMapOf, type Unit } from "./units";
+
+/** A hall for cars, a metro station that is on no map, what is behind a launderette, and a boathouse. */
+export const DENS = ["hall", "platform", "laundry", "boathouse"] as const;
+export type DenStyle = (typeof DENS)[number];
+
+export interface DenSite {
+  style: DenStyle;
+  /** The left end of its front on the map. Its front door is in the middle of the house, whatever its size. */
+  x: number;
+  y: number;
+}
+
+/** The same in all of them, in metres: `a` along the front from the left, `b` inwards. */
+const [WIDE, DEEP] = [38, 24] as const;
+const DOOR = { a: 14, half: 0.9 } as const;
+/** Everybody in here: then the next day begins. */
+export const GO: Rect = { a0: 21, a1: 33.5, b0: 4.2, b1: 8.6 };
+/** What takes them there stands behind that: a van, a train, a lift or a boat. */
+export const RIDE: Rect = { a0: 20.6, a1: 34, b0: WALL, b1: 3.6 };
+/** Before the screens you can read how the day before went. */
+export const CONTROL: Rect = { a0: 13.4, a1: 26.6, b0: 16.8, b1: 23.7 };
+/** Places for three cars, with their noses to the right. */
+export const BAYS: readonly Rect[] = [0, 1, 2].map((k) => ({
+  ...{ a0: 1.3, a1: 8.9 },
+  ...{ b0: 2.4 + k * 4.3, b1: 5.7 + k * 4.3 },
+}));
+/** A pig as big as a car engine, for all your cash. And where you stand to feed it. */
+export const PIG: Rect = { a0: 17.2, a1: 18.9, b0: 0.6, b1: 1.8 };
+const FEEDS: Stand = { a: 18, b: 2.6, da: 0, db: -1 };
+
+/** What is drawn in a way of its own: see `draw/den.ts`. */
+export interface Den {
+  style: DenStyle;
+  /** What hangs on the wall of mission control. */
+  screens: Rect;
+}
+
+interface Theme extends Title {
+  colours: readonly [Rgb, Rgb];
+  floor: ShopKind["floor"];
+  wall: Rgb;
+  light: Rgb;
+  tones: readonly Rgb[];
+  /** What stands in the corner on the right, and between the sofas: its middle, and which way it looks. */
+  things: readonly (readonly [ThingName, a: number, b: number, turn: Turn])[];
+}
+export const THEMES: Readonly<Record<DenStyle, Theme>> = {
+  hall: {
+    ...{ name: "The Hall", sign: "STORAGE", slogan: "We keep everything. Except receipts." },
+    colours: [
+      [92, 62, 44],
+      [255, 200, 96],
+    ],
+    floor: { colour: [112, 108, 114], pattern: "plain" },
+    wall: [150, 92, 68],
+    light: [1.02, 0.98, 0.94],
+    tones: [
+      [196, 150, 96],
+      [90, 130, 170],
+      [176, 80, 64],
+    ],
+    things: [
+      ["rack", 34, 13.6, 0],
+      ["rack", 34, 10.9, 0],
+      ["pallet", 29.6, 13.4, 0],
+      ["crates", 29.4, 11.4, 0],
+      ["barrel", 28.2, 13.2, 0],
+    ],
+  },
+  platform: {
+    ...{ name: "Platform 0", sign: "NO TRAINS", slogan: "The next train does not exist." },
+    colours: [
+      [54, 46, 92],
+      [255, 122, 190],
+    ],
+    floor: { colour: [120, 114, 130], pattern: "tiles" },
+    wall: [104, 92, 140],
+    light: [0.98, 0.94, 1.08],
+    tones: [
+      [200, 90, 150],
+      [80, 160, 170],
+      [230, 190, 90],
+    ],
+    things: [
+      ["cuffbench", 32, 14, 0],
+      ["cuffbench", 35, 14, 0],
+      ["pillar", 29.4, 11.6, 0],
+      ["pillar", 35.6, 11.6, 0],
+      ["drinks", 37, 13.4, 3],
+      ["suitcases", 33.4, 12.6, 0],
+      ["plant", 29.4, 14, 0],
+    ],
+  },
+  laundry: {
+    ...{ name: "Behind the Laundry", sign: "LAUNDRY", slogan: "Everything comes out clean." },
+    colours: [
+      [38, 92, 112],
+      [190, 246, 255],
+    ],
+    floor: { colour: [140, 98, 80], pattern: "planks" },
+    wall: [120, 84, 104],
+    light: [1.06, 0.96, 0.88],
+    tones: [
+      [120, 180, 200],
+      [220, 220, 226],
+      [200, 120, 120],
+    ],
+    things: [
+      ["washer", 30.4, 14.2, 0],
+      ["washer", 31.6, 14.2, 0],
+      ["washer", 32.8, 14.2, 0],
+      ["dryer", 34, 14.2, 0],
+      ["dryer", 35.2, 14.2, 0],
+      ["rollcage", 36.9, 12.4, 3],
+      ["rollcage", 36.9, 10.8, 3],
+      ["sacks", 30.8, 11.6, 0],
+    ],
+  },
+  boathouse: {
+    ...{ name: "The Boathouse", sign: "BAIT SHOP", slogan: "Nothing fishy going on here." },
+    colours: [
+      [30, 74, 96],
+      [255, 222, 130],
+    ],
+    floor: { colour: [156, 112, 74], pattern: "planks" },
+    wall: [108, 70, 52],
+    light: [1.04, 0.97, 0.88],
+    tones: [
+      [70, 130, 170],
+      [220, 150, 80],
+      [90, 140, 110],
+    ],
+    things: [
+      ["kayak", 36.6, 12.2, 0],
+      ["kayak", 35, 12.2, 0],
+      ["barrel", 29.4, 14, 0],
+      ["barrel", 30.6, 14.1, 0],
+      ["crates", 32.2, 14, 0],
+      ["icebox", 31, 11.2, 0],
+    ],
+  },
+};
+/** The words over their doors. */
+export const DEN_SIGNS = DENS.map((s) => THEMES[s].sign);
+
+/** Which look fits where, the best one first. */
+const FITS: Partial<Record<ZoneName, readonly DenStyle[]>> = {
+  waterfront: ["boathouse", "hall", "platform", "laundry"],
+  "leisure-coast": ["boathouse", "laundry", "hall", "platform"],
+  downtown: ["platform", "laundry", "hall", "boathouse"],
+  "rich-side": ["platform", "boathouse", "laundry", "hall"],
+  "poor-side": ["laundry", "hall", "platform", "boathouse"],
+  suburbs: ["laundry", "platform", "boathouse", "hall"],
+};
+const OTHERS: readonly DenStyle[] = ["hall", "laundry", "platform", "boathouse"];
+
+interface Spot {
+  house: House;
+  zone: ZoneName;
+  style: DenStyle;
+}
+const known = new WeakMap<City, ReadonlyMap<string, Spot>>();
+const nameOf = ({ island, index }: Pick<House, "island" | "index">) => `${island}:${index}`;
+/** Every safehouse of a city, in the order of its islands. No two look the same, as long as there is another look. */
+function spotsOf(city: City): ReadonlyMap<string, Spot> {
+  const old = known.get(city);
+  if (old) return old;
+  const own = new Map<string, Spot>();
+  const wanted = new Set(
+    city.islands.flatMap((i, island) =>
+      i.places.flatMap((p) =>
+        p.kind === "safehouse" ? nameOf({ island, index: p.building }) : [],
+      ),
+    ),
+  );
+  const houses = new Map<string, House>();
+  if (wanted.size > 0) {
+    for (const h of finderOf(city).everyHouse())
+      if (wanted.has(nameOf(h))) houses.set(nameOf(h), h);
+  }
+  let left = [...DENS];
+  for (const name of wanted) {
+    const house = houses.get(name);
+    const island = house && city.islands[house.island];
+    if (!house || !island) continue;
+    const zone = ZONES[island.buildingZone[house.index] as number] as ZoneName;
+    if (left.length === 0) left = [...DENS];
+    const style = (FITS[zone] ?? OTHERS).find((s) => left.includes(s)) ?? "hall";
+    left = left.filter((s) => s !== style);
+    own.set(name, { house, zone, style });
+  }
+  known.set(city, own);
+  return own;
+}
+
+export function denOf(city: City, house: House): Mall | null {
+  const spot = spotsOf(city).get(nameOf(house));
+  const island = city.islands[house.island];
+  const design = DESIGNS[island?.buildingKind[house.index] ?? -1];
+  if (!spot || !design) return null;
+  const { style, zone } = spot;
+  // Between the two porches of its front.
+  const near = Math.min(...design.parts.filter((p) => !p.cap).map((p) => p.y0));
+  const front = (near - 0.5) * house.depth;
+  const [x, y] = onHouse(house, -DOOR.a - house.width * 0.02, front);
+  const { name, slogan, sign } = THEMES[style];
+  const seed = hash(hashText(city.code), house.island, house.index, 381);
+  return { house, zone, levels: 1, seed, title: { name, slogan, sign }, den: { style, x, y } };
+}
+
+const kindOf = (style: DenStyle): ShopKind => {
+  const { name, slogan, sign, colours, floor, wall, light, tones } = THEMES[style];
+  return {
+    id: "safehouse",
+    ...{ name, slogan, sign, colours, floor, wall, light, tones },
+    ...{ wide: [WIDE, WIDE], deep: [DEEP, DEEP], zones: {}, back: [0, 0], till: "back" },
+    ...{ staffRoom: 0, staff: [0, 0], guests: [0, 0], things: [], goods: [] },
+  };
+};
+export const denExits = (): Exit[] => [{ a: DOOR.a, b: 0, da: 0, db: -1, half: DOOR.half }];
+
+export function denFloor(mall: Mall): Unit[] {
+  const { house: h, seed, title, den } = mall;
+  if (!den) return [];
+  return [
+    {
+      key: `mall:${h.island}:${h.index}:0`,
+      house: h,
+      kind: kindOf(den.style),
+      title,
+      ...{ x: den.x, y: den.y, ux: h.ux, uy: h.uy, wide: WIDE, deep: DEEP },
+      seed: hash(seed, 0, 1, 382),
+      face: "front",
+      mall: { ...mall, level: 0 },
+    },
+  ];
+}
+
+const every = new WeakMap<City, Unit[]>();
+/** All of them, in the same order as `homesOf` has them. */
+export function densOf(city: City): Unit[] {
+  let own = every.get(city);
+  if (!own) {
+    own = [...spotsOf(city).values()].flatMap(({ house }) => {
+      const mall = denOf(city, house);
+      return mall ? denFloor(mall) : [];
+    });
+    every.set(city, own);
+  }
+  return own;
+}
+/** The spot on the street before its door, so many metres from it. */
+export const denDoor = (unit: Unit, far = 1.5): [number, number] => onMapOf(unit, DOOR.a, -far);
+
+// --- What is for sale ---
+
+const item = (name: string, price: number, does: Goods["does"]): Goods => ({ name, price, does });
+/** Everything smaller they already sell on every corner (row 399). */
+const GUNS: readonly Goods[] = [
+  item("Bullets for all you have", 60, "bullets"),
+  item("Fireworks", 600, "fireworks"),
+  item("Flamethrower", 1800, "flamer"),
+  item("Grenade launcher", 2800, "launcher"),
+  item("Rocket launcher", 3500, "rocket"),
+  item("Minigun", 6500, "minigun"),
+];
+const CARE: readonly Goods[] = [
+  item("Plaster and a lollipop", 25, "cure"),
+  item("Stitches, no questions", 60, "cure"),
+  item("Bulletproof vest", 350, "vest"),
+];
+interface Counter {
+  id: string;
+  title: Title;
+  colours: readonly [Rgb, Rgb];
+  goods: readonly Goods[];
+  /** The counter, and how far behind it somebody stands. */
+  at: Rect;
+}
+const COUNTERS: readonly Counter[] = [
+  {
+    id: "guns",
+    title: { name: "Overkill", sign: "OVERKILL", slogan: "Small guns are for small problems." },
+    colours: [
+      [120, 34, 40],
+      [255, 214, 120],
+    ],
+    goods: GUNS,
+    at: { a0: 1.6, a1: 10.4, b0: 18.4, b1: 19.4 },
+  },
+  {
+    id: "doctor",
+    title: { name: "Dr. No Questions", sign: "DOCTOR", slogan: "It only hurts until you pay." },
+    colours: [
+      [236, 242, 244],
+      [255, 96, 96],
+    ],
+    goods: CARE,
+    at: { a0: 28.6, a1: 36.8, b0: 18.4, b1: 19.4 },
+  },
+];
+
+/** Furnishes it. */
+export function denRoom(unit: Unit): Room {
+  const { mall, seed } = unit;
+  const style = mall?.den?.style;
+  if (!style) throw new Error("Not a safehouse");
+  const exits = denExits();
+  const grid = new Grid(WIDE, DEEP);
+  const outer = outerWalls(WIDE, DEEP, exits);
+  // Between the shops and mission control: you look over them.
+  const inner: Rect[] = [
+    { a0: 12, a1: 12.2, b0: 18.4, b1: DEEP - WALL },
+    { a0: 27.8, a1: 28, b0: 18.4, b1: DEEP - WALL },
+  ];
+  const screens: Rect = { a0: 14.6, a1: 25.4, b0: DEEP - WALL - 0.4, b1: DEEP - WALL };
+  const tills = COUNTERS.map(({ id, title, colours, goods, at }): Till => {
+    const a = (at.a0 + at.a1) / 2;
+    const kind: ShopKind = { ...unit.kind, ...title, id: `den-${id}`, colours, goods };
+    return {
+      ...{ a0: a - 0.4, a1: a + 0.4, b0: at.b0 + 0.1, b1: at.b1 - 0.1 },
+      pay: { a, b: at.b0 - 0.6, da: 0, db: 1 },
+      serve: { a, b: at.b1 + 0.8, da: 0, db: -1 },
+      of: { ...unit, key: `${unit.key}:${id}`, title, kind },
+    };
+  });
+  const room: Room = {
+    kind: unit.kind,
+    ...{ wide: WIDE, deep: DEEP, door: DOOR.a, half: DOOR.half, split: DEEP, inner: WIDE / 2 },
+    walls: [...outer, ...inner],
+    counters: [...COUNTERS.map((c) => c.at), screens, PIG],
+    ...{ tills, things: [], spots: [], grid },
+  };
+  const halls: Halls = {
+    ...{ stalls: [], lifts: [], exits, dark: [], things: room.things, outer: outer.length },
+    den: { style, screens },
+    // At the screens, and in the garage with a rag.
+    posts: [
+      { a: 18.4, b: 21.9, da: 0, db: -1 },
+      { a: 10, b: 8.4, da: -1, db: 0 },
+    ],
+  };
+  room.halls = halls;
+
+  // --- What stands there ---
+  const rng = new Rng(seed, 9);
+  const put = (thing: ThingName, a: number, b: number, turn: Turn = 0) => {
+    const [long, across, high] = THING_SIZE[thing];
+    const [w, d] = turn % 2 === 0 ? [long, across] : [across, long];
+    const r = { a0: a - w / 2, a1: a + w / 2, b0: b - d / 2, b1: b + d / 2 };
+    const own = { thing, turn, high, dice: rng.next(), tone: undefined, behind: false };
+    room.things.push({ ...r, ...own } as Placed);
+  };
+  const back = DEEP - WALL - 0.25;
+  for (const a of [2.6, 4.9, 7.2, 9.5]) put("gunwall", a, back);
+  put("crates", 11.2, 21.6);
+  put("ammoisle", 2, 21.2);
+  for (const a of [29.7, 32, 34.3]) put("pills", a, back);
+  put("hospitalbed", 36.6, 22.4);
+  put("medcart", 34.6, 21.2);
+  for (const a of [17.2, 20, 22.8]) put("console", a, 20.6);
+  put("sofa", 17.6, 12.6, 1);
+  put("sofa", 22.2, 12.6, 3);
+  put("rugs", 19.9, 12.6, 0);
+  put("tyres", 1.2, 15.6);
+  put("tyres", 2.3, 15.6);
+  put("engine", 4.2, 15.6);
+  for (const [thing, a, b, turn] of THEMES[style].things) put(thing, a, b, turn);
+
+  // --- Where you can walk ---
+  // The lift is a floor to stand on, and everything else that takes them there is in the way.
+  const ride = style === "laundry" ? [] : [RIDE];
+  room.counters.push(...ride);
+  const solid = (r: Rect) =>
+    grid.fill(
+      grid.col(r.a0 + 0.01),
+      grid.row(r.b0 + 0.01),
+      grid.col(r.a1 - 0.01) + 1,
+      grid.row(r.b1 - 0.01) + 1,
+      1,
+    );
+  for (const r of [...room.walls, ...room.counters, ...room.things, ...BAYS]) solid(r);
+  for (const [a, b] of [
+    [14, 3.4],
+    [14, 9],
+    [24, 10.4],
+    [27, 6.4],
+    [20, 16],
+    [29, 16.8],
+    [6, 17],
+  ] as const) {
+    room.spots.push({ a, b, da: 0, db: 1 });
+  }
+  return room;
+}
+
+const inside = (r: Rect, { a, b }: { a: number; b: number }) =>
+  a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1;
+/** Whether somebody stands where the next day begins. */
+export const isAtGo = (p: { a: number; b: number }): boolean => inside(GO, p);
+/** Whether they stand before the screens. */
+export const isAtControl = (p: { a: number; b: number }): boolean => inside(CONTROL, p);
+/** Whether they can feed the pig from there. */
+export const isAtPig = (p: { a: number; b: number }): boolean =>
+  Math.hypot(p.a - FEEDS.a, p.b - FEEDS.b) < 1.9;
+/** Where so many stand when they come in for the night, next to each other before mission control. */
+export const arrivesAt = (n: number): { a: number; b: number } => ({
+  a: 15 + (n % 6) * 1.6,
+  b: 15.6 - Math.floor(n / 6) * 1.2,
+});

@@ -214,7 +214,7 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
 function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>[], ctx: Tick) {
   const { run } = head;
   const { world: city } = ctx;
-  const tellers = city.tellers.splice(0);
+  const [tellers, bought] = [city.tellers.splice(0), city.bought.splice(0)];
   if (!run) return;
   const team = ctx.seats.flatMap((id): days.Member[] => {
     const v = city.guests.get(id);
@@ -230,7 +230,17 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     news = true;
     ctx.emit({ k: "banked", by: id, much });
   }
+  for (const much of bought) days.spend(run, much);
+  news ||= bought.length > 0;
   const { phase } = run;
+  // At night whoever stands at the spot for it is ready (row 397). Not before the city of tomorrow is there.
+  for (const { id, here } of phase === "night" ? team : []) {
+    const at = city.isAtGo(id);
+    const on = at === true && here && !tomorrow(head);
+    if (at === null || on === run.yes.includes(id)) continue;
+    days.say(run, id, on);
+    news = true;
+  }
   const homes = homesOf(city.city).length;
   const terms = { forced: scratch.forced, homes, owner: ctx.owner };
   const what = days.step(run, city.time, team, terms);
@@ -240,6 +250,7 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     city.dawn();
     here(head, ctx);
   }
+  if (run.phase === "night" && phase === "day") city.rests();
   if (run.phase === "day" && phase !== "day") {
     // It is morning now, however late it was. Only the clock goes ahead.
     head.later = (days.MORNING - hourAt(city.settings, city.time) + 24) % 24;
@@ -390,7 +401,11 @@ export const game = defineRealtimeGame<
   action(head, scratch, actor, a, ctx) {
     if (a.type === "ready") {
       const { run } = head;
-      if (!run || tomorrow(head) || !days.say(run, actor, a.on)) throw new GameError("Not now");
+      // At night they are ready by standing there, unless this city has no safehouse to stand in.
+      const walks = run?.phase === "night" && ctx.world.isAtGo(actor) !== null;
+      if (!run || walks || tomorrow(head) || !days.say(run, actor, a.on)) {
+        throw new GameError("Not now");
+      }
       ctx.emit({ k: "run", run });
       return;
     }

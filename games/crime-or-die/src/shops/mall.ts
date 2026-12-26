@@ -18,6 +18,7 @@ import {
 import type { BankParts, BankSite } from "./bank";
 import type { Care, CivicParts, Crew, Rack } from "./civic";
 import type { CivicSite } from "./civicsite";
+import type { Den, DenSite } from "./den";
 import type { FindWay } from "./duty";
 import type { Hotel, Lock } from "./hotel";
 import { type Rgb, type ShopKind, THING_SIZE } from "./kinds";
@@ -51,6 +52,8 @@ export interface Mall {
   civic?: { site: CivicSite };
   /** Or a hall with racks: see `warehouse.ts`. */
   warehouse?: { site: WarehouseSite };
+  /** Or a safehouse, that lies below its building: see `den.ts`. */
+  den?: DenSite;
 }
 
 /** What the halls look like. Nobody sells anything there. */
@@ -200,6 +203,8 @@ export interface Halls {
   bank?: BankParts;
   /** Only in a warehouse: its big door, and the room behind that. */
   depot?: Depot;
+  /** Only in a safehouse. */
+  den?: Den;
   /** Where somebody works who is not at a till, and where a guard stands. */
   posts?: Stand[];
   guards?: Stand[];

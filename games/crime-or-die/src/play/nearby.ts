@@ -19,6 +19,7 @@ import {
   type ZoneName,
 } from "../map/index";
 import type { Cart } from "../shops/carts";
+import { densOf } from "../shops/den";
 import { doorsOf, levelsOf, roomOf } from "../shops/floors";
 import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
 import { doorOf, type Rect, type Room } from "../shops/layout";
@@ -521,7 +522,8 @@ export class Stands {
         if (own) return own;
       }
     }
-    return null;
+    // A safehouse goes on far beyond its building.
+    return densOf(this.city).find((u) => shopId(hashText(u.key)) === shop) ?? null;
   }
   /** Whether this shop is open to the street, and no more than so many metres from a spot. */
   isOpenAt(shop: number, x: number, y: number, more: number): boolean {
