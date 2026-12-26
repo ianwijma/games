@@ -118,7 +118,8 @@ describe("fire that spreads", () => {
     blow(bus);
     run(6);
     expect(cars.every((c) => c.fuse < 0)).toBe(true);
-    expect(world.score - before).toBeGreaterThanOrEqual(350 * 5);
+    // The same model over and over pays less: see `combo.ts`.
+    expect(world.score - before).toBeGreaterThan(350 * 3);
     expect(theirs).toBe(0);
   });
 });

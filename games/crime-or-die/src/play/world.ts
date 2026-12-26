@@ -27,6 +27,7 @@ import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS } from "../traffic/people";
 import { ashore, LEAPS } from "./afloat";
 import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
+import { CHAINS, type Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
@@ -121,6 +122,8 @@ const LEAP = { first: 0.9, out: 2.6, v: 4, up: 2.2, hurts: 0.45 } as const;
 const SLIP = 12;
 /** Seconds after they emptied a till in which nobody tells them that this shop is closed. */
 const KNOWS = 6;
+/** How many of the last things that paid are kept to show, and seconds in the air from which it was a jump. */
+const [MOST_GAINS, LEAST_JUMP] = [8, 0.5];
 
 /** Something they can get into. */
 interface Door {
@@ -261,6 +264,33 @@ export class World extends Indoors implements Guest {
   }
   earned(much: number) {
     this.score += much;
+  }
+  /** What damage brought them lately, and where: it floats up from there. The newest comes last. */
+  readonly gained: (Gain & { x: number; y: number; at: number })[] = [];
+  private chain: { times: number; until: number } | null = null;
+  gains(gain: Gain, x: number, y: number) {
+    const { now } = this.town;
+    this.gained.push({ ...gain, x, y, at: now });
+    if (this.gained.length > MOST_GAINS) this.gained.shift();
+    this.chain = { times: gain.times, until: now + gain.left };
+  }
+  /** Their combo: how many times as much the next thing pays, and which part of the time for it is left. */
+  get combo(): { times: number; part: number } | null {
+    const { chain } = this;
+    const left = chain ? chain.until - this.town.now : 0;
+    if (!chain || left <= 0 || chain.times <= 1) return null;
+    return { times: chain.times, part: left / CHAINS };
+  }
+  /** Seconds that their car is in the air. */
+  private air = 0;
+  /** A jump counts from the moment that no wheel touches anything until it lands (row 81). */
+  private leaps(car: Loose) {
+    if (!isBoat(car) && this.town.floors.flies(car)) {
+      this.air += STEP;
+      return;
+    }
+    if (this.air >= LEAST_JUMP && car.damage < 100) this.town.jumped(this, this.air);
+    this.air = 0;
   }
   takes({ what }: Drop): boolean {
     return this.finds(what);
@@ -1936,6 +1966,7 @@ export class World extends Indoors implements Guest {
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
     const [vx, vy] = [car.vx, car.vy];
     town.crash(car);
+    this.leaps(car);
     this.mows(car);
     town.couple(car);
     this.holdOn(car, vx, vy);

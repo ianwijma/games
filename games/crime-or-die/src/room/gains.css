@@ -1,0 +1,37 @@
+.cod-gains {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cod-gains span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #ffe27a;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  /* It has to be read on snow and on fire. */
+  -webkit-text-stroke: 4px #17101f;
+  paint-order: stroke fill;
+  font-variant-numeric: tabular-nums;
+}
+.cod-gains span[hidden] {
+  display: none;
+}
+.cod-gains small {
+  margin-left: 5px;
+  color: #ffb27a;
+  font-size: 0.82em;
+}
+.cod-gains span[data-big] {
+  font-size: 25px;
+}
+/* The same thing over and over pays less. */
+.cod-gains span[data-bored] {
+  color: #cfc8dc;
+  font-size: 15px;
+}

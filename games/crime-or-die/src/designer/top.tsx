@@ -2,7 +2,7 @@
  * The top of the screen while somebody plays, as drawn in `mockups/screen-hud-driving.webp`: cash and health on the
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
-import { memo, type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
 import { giverMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
 import { CHOP, DEN, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
@@ -128,6 +128,7 @@ export function Top({
   world,
   squares,
   cash,
+  combo,
   drops,
   day,
   law,
@@ -145,6 +146,8 @@ export function Top({
   world: World;
   squares: Squares;
   cash: number;
+  /** How many times as much the next thing pays, and which part of the time for it is left. Null: no combo now. */
+  combo: World["combo"];
   /** They have a keyboard, and can put it down here with a key. */
   drops: boolean;
   /** Null: they roam free. */
@@ -194,6 +197,16 @@ export function Top({
           {drops && <kbd title="Drop your bag">G</kbd>}
           {day && <Quota cash={cash} day={day} />}
         </output>
+        {combo && (
+          <b
+            className="cod-combo"
+            // Another number is another badge, so it jumps again.
+            key={combo.times}
+            style={{ "--left": `${Math.round(combo.part * 100)}%` } as CSSProperties}
+          >
+            <span className="cod-hidden">Combo </span>×{combo.times}
+          </b>
+        )}
         {health}
         {line && (
           <p className="cod-hud-line">

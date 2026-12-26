@@ -65,7 +65,10 @@ export function quotaOf(
   return Math.min(MOST, Math.round(own));
 }
 
-/** What somebody did in one day. `haul`: the most they brought to the bank at once. */
+/**
+ * What somebody did in one day. `haul`: the most they brought to the bank at once. `jump`: their longest one, in tenths of a
+ * second. `combo`: their best one, in hundredths.
+ */
 export interface Tally {
   earned: number;
   banked: number;
@@ -74,10 +77,18 @@ export interface Tally {
   downs: number;
   crashes: number;
   arrests: number;
+  jump: number;
+  combo: number;
 }
-const PARTS = ["earned", "banked", "haul", "lost", "downs", "crashes", "arrests"] as const;
+const PARTS = [
+  ...(["earned", "banked", "haul", "lost", "downs", "crashes", "arrests"] as const),
+  ...(["jump", "combo"] as const),
+];
+/** Of these only the best one counts. The rest adds up. */
+const BESTS = new Set<keyof Tally>(["haul", "jump", "combo"]);
 export const noTally = (): Tally => {
-  return { earned: 0, banked: 0, haul: 0, lost: 0, downs: 0, crashes: 0, arrests: 0 };
+  const sums = { earned: 0, banked: 0, haul: 0, lost: 0, downs: 0, crashes: 0, arrests: 0 };
+  return { ...sums, jump: 0, combo: 0 };
 };
 export interface Row extends Tally {
   id: string;
@@ -334,7 +345,7 @@ function finish(run: Run, now: number, team: readonly Member[]) {
     }
     old.name = row.name;
     for (const part of PARTS) {
-      old[part] = part === "haul" ? Math.max(old.haul, row.haul) : old[part] + row[part];
+      old[part] = BESTS.has(part) ? Math.max(old[part], row[part]) : old[part] + row[part];
     }
   }
   if (run.sums.length > ROWS) run.sums.splice(0, run.sums.length - ROWS);
@@ -354,6 +365,8 @@ type Prize = readonly [title: string, part: keyof Tally, value: (n: number) => s
 const BEST: readonly Prize[] = [
   ["Biggest haul", "haul", dollars],
   ["Earned most", "earned", dollars],
+  ["Best combo", "combo", (n) => `×${n / 100}`],
+  ["Longest jump", "jump", (n) => `${(n / 10).toFixed(1)} s`],
 ];
 const WORST: readonly Prize[] = [
   ["Most money lost", "lost", dollars],
@@ -396,7 +409,7 @@ export function reseat(run: Run, seats: ReadonlyMap<string, string>): Run {
 export function readTally(raw: unknown): Tally {
   if (!isBag(raw)) throw new Error("no tally");
   const own = noTally();
-  // The first saves know nothing about arrests.
+  // The first saves know nothing about arrests, jumps and combos.
   for (const part of PARTS) own[part] = count(raw[part] ?? 0);
   return own;
 }
