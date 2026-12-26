@@ -140,49 +140,68 @@ export class Grid {
     to: Point,
     clear: (p: Point, q: Point) => boolean = () => true,
   ): Point[] | null {
-    const { cols, rows } = this;
-    const node = (p: Point): [number, number] => [
-      Math.max(1, Math.min(cols - 1, Math.round((p.a - this.a0) / CELL))),
-      Math.max(1, Math.min(rows - 1, Math.round((p.b - this.b0) / CELL))),
-    ];
-    const open = (i: number, j: number) =>
+    const [start, goal] = [this.beside(from, clear), this.beside(to, clear)];
+    if (!start || !goal) return null;
+    return this.search(start, (i, j) => i === goal[0] && j === goal[1]);
+  }
+  /** The same to the first spot that is good enough, whichever they get to first. */
+  pathTo(from: Point, good: (p: Point) => boolean): Point[] | null {
+    const start = this.beside(from, () => true);
+    return start && this.search(start, (i, j) => good(this.corner(i, j)));
+  }
+  /** Where four cells meet: somebody a metre wide stands there when all four are free. */
+  private corner = (i: number, j: number): Point => ({
+    a: this.a0 + i * CELL,
+    b: this.b0 + j * CELL,
+  });
+  private isFree(i: number, j: number): boolean {
+    return (
       this.at(i - 1, j - 1) !== SOLID &&
       this.at(i, j - 1) !== SOLID &&
       this.at(i - 1, j) !== SOLID &&
-      this.at(i, j) !== SOLID;
-    const spot = (i: number, j: number) => ({ a: this.a0 + i * CELL, b: this.b0 + j * CELL });
-    const beside = (p: Point) =>
-      this.closest(node(p), (i, j) => open(i, j) && clear(p, spot(i, j)));
-    const [si, sj] = beside(from);
-    const [ti, tj] = beside(to);
-    if (!clear(from, spot(si, sj)) || !clear(to, spot(ti, tj))) return null;
+      this.at(i, j) !== SOLID
+    );
+  }
+  /** The closest one of those to a spot. Null: something stands in between. */
+  private beside(p: Point, clear: (p: Point, q: Point) => boolean): [number, number] | null {
+    const { cols, rows } = this;
+    const node: [number, number] = [
+      Math.max(1, Math.min(cols - 1, Math.round((p.a - this.a0) / CELL))),
+      Math.max(1, Math.min(rows - 1, Math.round((p.b - this.b0) / CELL))),
+    ];
+    const at = this.closest(node, (i, j) => this.isFree(i, j) && clear(p, this.corner(i, j)));
+    return clear(p, this.corner(...at)) ? at : null;
+  }
+  /** Further and further from a spot, until one is what they look for. The way there, or null. */
+  private search(
+    [si, sj]: [number, number],
+    isGoal: (i: number, j: number) => boolean,
+  ): Point[] | null {
+    const { cols, rows } = this;
     const width = cols + 1;
     const came = new Int32Array(width * (rows + 1)).fill(-1);
     const start = sj * width + si;
-    const goal = tj * width + ti;
     came[start] = start;
     const queue = [start];
-    for (let head = 0; head < queue.length && came[goal] === -1; head++) {
+    for (let head = 0; head < queue.length; head++) {
       const n = queue[head] as number;
       const [i, j] = [n % width, Math.floor(n / width)];
+      if (isGoal(i, j)) {
+        const out: Point[] = [];
+        for (let k = n; ; k = came[k] as number) {
+          out.push(this.corner(k % width, Math.floor(k / width)));
+          if (k === start) return out.reverse();
+        }
+      }
       for (const [di, dj] of STEPS) {
         const m = (j + dj) * width + i + di;
         if (i + di < 1 || j + dj < 1 || i + di >= cols || j + dj >= rows) continue;
-        if (came[m] !== -1 || !open(i + di, j + dj)) continue;
+        if (came[m] !== -1 || !this.isFree(i + di, j + dj)) continue;
         came[m] = n;
         queue.push(m);
       }
     }
-    if (came[goal] === -1) return null;
-    const out: Point[] = [];
-    for (let n = goal; ; n = came[n] as number) {
-      out.push({
-        a: this.a0 + (n % width) * CELL,
-        b: this.b0 + Math.floor(n / width) * CELL,
-      });
-      if (n === start) break;
-    }
-    return out.reverse();
+    return null;
   }
   /** The free spot closest to one that may be taken. */
   private closest(

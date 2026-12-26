@@ -309,6 +309,14 @@ export class Hums {
     for (const c of loose) if (c.damage >= 85 && c.fuse > -1.5) burns(c, 1);
     if (mess.burns(hero)) burns(hero, 1, true);
     if (near) all.set("burning", { ...(near as Hear), name: "burning" });
+    // Water out of the closest hose of the fire brigade.
+    let wet: Hear | null = null;
+    for (const { line, spray } of town.hosesFor(world)) {
+      const end = line.at(-1);
+      const how = spray && end ? hearFrom(here, end, REACH.fire, 0.9, true) : null;
+      if (how && (how.loud ?? 0) > (wet?.loud ?? 0)) wet = how;
+    }
+    if (wet) all.set("hose", { ...wet, name: "wash", rate: 1.5 });
 
     const { gun, spins } = fight.arm;
     if (gun?.shot === "flame" && fight.blow) all.set("flame", { name: "flame" });
