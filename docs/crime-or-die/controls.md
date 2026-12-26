@@ -3,6 +3,20 @@
 Feedback 252 and 253, rows 438 and 439 in [decisions-2.md](decisions-2.md). What thumbs do on a phone, and what every key is for,
 is in the [README](README.md#controls).
 
+## Two ways to steer
+
+Rows 21 and 52. On the phone in the game: Settings, "Steering". For cars, bikes and boats, and this device keeps it.
+
+| With            | Point the way                                                         | Turn the wheel                                                          |
+| --------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Your thumb      | Push where the car should go, further is faster. **This is as usual** | Left and right turn the wheel, up is the gas, down is the brake         |
+| Keys            | WASD press where the car should go                                    | A and D turn the wheel, W is the gas, S the brake. **This is as usual** |
+| The stick (pad) | Push where the car should go, with the triggers as pedals             | Left and right turn the wheel. **This is as usual**                     |
+
+- **Only what you have:** a phone shows the choice for a thumb, a computer the one for keys. That of a controller is with the
+  controller.
+- **On foot** nothing changes.
+
 ## Your own keys
 
 On the phone in the game: Settings, "Your own keys". Tap a key, and press the new one.
@@ -64,6 +78,7 @@ says A, ✕ or B, as is written on yours. Touch the screen, a mouse or a key, an
 | --------------------------------- | ------------------------------------------------------------------------------------- |
 | Which key does what               | `play/keys.ts`: `DOES`. A new action is one more line there                           |
 | What is kept, and the list        | `designer/ownkeys.tsx`. `<Key does="use" />` draws the right key or button            |
+| Which way they steer              | `designer/steering.ts`, and the choice in `designer/steering-app.tsx`                 |
 | What the sticks and buttons say   | `designer/controller.ts`, without a browser                                           |
 | Asking the browser, every picture | `designer/pads.ts`. Whatever lies over the game hears it first                        |
 | Walking over buttons              | `designer/padmenus.tsx`. Those screens know nothing of it: they are made of buttons   |

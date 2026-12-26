@@ -82,6 +82,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Sound](sound.md) (row 77): weapons, engines, sirens, people, the weather and the casino, a horn, and a car radio with six stations.                          |
 | Built                      | [Hints](screen.md#hints) for who is new, and [what makes it easier to play](screen.md#easier-to-play) (rows 78 and 79): text, lights, shaking.                |
 | Built                      | [The police on the water](police.md#on-the-water) (row 406, question 219), and a boat of your own (rows 109 and 143, question 220).                           |
+| Built                      | Small rules that were left: [two ways to steer](controls.md#two-ways-to-steer), how long the others wait for the owner, giving a car back (rows 21, 52, 135). |
 | Next                       | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
@@ -156,7 +157,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 
 | Setting           | Who                 | Rule                                                                           |
 | ----------------- | ------------------- | ------------------------------------------------------------------------------ |
-| Owner wait        | Owner               | How long the game waits for a dropped owner, like Mine or Die (rows 52, 84).   |
+| Owner wait        | Owner               | 1, 3, 5 or 10 minutes for a dropped owner, and 3 as usual (rows 52, 84).       |
 | Friendly fire     | Owner               | On by default; can be switched on the fly (row 48).                            |
 | Steering          | Personal            | Screen-relative or car-relative (rows 21, 52).                                 |
 | Aiming on a phone | Personal (proposed) | The first version has one way: the aim stick. Other ways come later (row 147). |

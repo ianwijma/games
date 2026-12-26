@@ -1215,7 +1215,7 @@ export type TownEvent =
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
-  | { k: "rules"; friendly: boolean }
+  | { k: "rules"; friendly: boolean; wait: number }
   | { k: "run"; run: Run }
   | { k: "banked"; by: string; much: number }
   | { k: "jobs"; jobs: JobBoard }

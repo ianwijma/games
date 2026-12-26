@@ -443,9 +443,16 @@ export abstract class Indoors {
     const bay = this.bay();
     if (!shop && bay >= 0 && this.town.garage) {
       const { places, day } = this.town.garage;
-      const goods = goodsAt(places, bay, day).map((g) => {
-        const id = `${g.name} ${bay}`;
-        return { ...g, ...(g.steps !== undefined && this.isNew({ id, step: g.steps }) && LATER) };
+      const all = goodsAt(places, bay, day);
+      const back = `back ${bay}`;
+      if (!all.some((g) => g.gives)) this.offered.delete(back);
+      const goods = all.map((g) => {
+        const { steps: step, gives } = g;
+        // Nobody gives something back with the second of two taps that bought it.
+        const soon = gives
+          ? this.isNew({ id: back, step: gives }, this.town.now)
+          : step !== undefined && this.isNew({ id: `${g.name} ${bay}`, step });
+        return { ...g, ...(soon && LATER) };
       });
       return { shop: "Garage", slogan: `Place ${bay + 1} of ${places.length}`, goods };
     }
@@ -479,11 +486,14 @@ export abstract class Indoors {
    * Another step of it is for sale since a moment ago, because a friend bought the one before. Whoever reached for that one
    * did not ask for the next, that costs a lot more.
    */
-  private isNew({ id, step }: { id: string; step: number }): boolean {
+  private isNew(
+    { id, step }: { id: string; step: number },
+    first = Number.NEGATIVE_INFINITY,
+  ): boolean {
     const { now } = this.town;
     const old = this.offered.get(id);
     // The first time they see it nothing changed.
-    const at = !old ? Number.NEGATIVE_INFINITY : old.step === step ? old.at : now;
+    const at = !old ? first : old.step === step ? old.at : now;
     this.offered.set(id, { step, at });
     return now - at < REACH;
   }
