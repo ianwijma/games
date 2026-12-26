@@ -1764,6 +1764,7 @@ body:has(.cod-play) * {
   border-color: #ff6a5e;
   background: rgb(70 18 24 / 0.95);
 }
+.cod-law[data-kind="guards"],
 .cod-law[data-kind="news"] {
   border-color: #e83e3a;
   background: rgb(54 18 26 / 0.95);

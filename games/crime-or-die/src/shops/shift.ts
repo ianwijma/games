@@ -25,14 +25,17 @@ const RUNS = 4.2;
 const [HUNTS, KEEN] = [5.4, 14];
 /** Metres from which they hold on to somebody. */
 export const ARM = 1.05;
-/** Who of a station goes after somebody. All the others only look up. */
+/** Who of a station or a hospital goes after somebody. All the others only look up. */
 const HUNTERS: ReadonlySet<JobName> = new Set<JobName>([
   "officer",
   "sergeant",
   "detective",
   "special",
   "handler",
+  "guard",
 ]);
+/** So many more guards wait on every floor of a hospital until somebody calls them (feedback 268): see `play/security.ts`. */
+export const HELP = 3;
 export const isHunter = ({ who }: Crew): boolean => HUNTERS.has(who);
 /** They go after whoever plays, or go on with it. */
 export function sendAfter(duty: Duty) {
@@ -57,6 +60,9 @@ export interface Duty {
   /** Seconds they already aim a gun at who they go after, and until their next shot. */
   aims: number;
   shot: number;
+  /** Seconds since they swung their stick, and somebody called for them outside of their hours. */
+  swung: number;
+  called: boolean;
   /** They have seen who walked in on them. */
   met: boolean;
   /** Which time round it is, for who looks different every time. */
@@ -74,6 +80,8 @@ export const newDuty = (crew: Crew): Duty => ({
   again: 0,
   aims: 0,
   shot: 0,
+  swung: Number.POSITIVE_INFINITY,
+  called: false,
   met: false,
   turn: Number.NaN,
 });
@@ -107,7 +115,7 @@ export class Shift {
         p.hurt = false;
       }
       const here = isDue(duty.crew.when, hour);
-      const calm = { hold: 0, stuck: 0, hunts: 0, again: 0 };
+      const calm = { hold: 0, stuck: 0, hunts: 0, again: 0, called: false };
       Object.assign(duty, { here, leaves: false, away: false, clock: now, ...calm });
       Object.assign(p, { path: [], down: 0, rush: 0, v: 0 });
       if (here) this.follow(p as Worker, 1);
@@ -117,7 +125,7 @@ export class Shift {
 
   step(p: Worker, dt: number, now: number, hour: number, hero: Point | null) {
     const { duty } = p;
-    const due = isDue(duty.crew.when, hour);
+    const due = duty.called || isDue(duty.crew.when, hour);
     if (!duty.here) {
       if (!due) return hide(p);
       // Their hours begin: in by the door, or down the stairs.
