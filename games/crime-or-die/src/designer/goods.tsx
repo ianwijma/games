@@ -74,12 +74,14 @@ export function GoodsList({
           >
             <span>
               {keys && keyOf(i) && <kbd>{keyOf(i)}</kbd>} {g.name}
-              {g.up && <Steps done={g.theirs ? STEPS : g.up.step - 1} />}
+              {(g.up || g.steps !== undefined) && (
+                <Steps done={g.theirs ? STEPS : (g.steps ?? (g.up?.step ?? 1) - 1)} />
+              )}
             </span>{" "}
             {g.does !== "floor" && (
               <b>
                 {g.theirs
-                  ? g.up
+                  ? g.up || g.steps !== undefined
                     ? "Done"
                     : "Yours"
                   : g.price === 0

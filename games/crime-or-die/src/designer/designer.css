@@ -809,6 +809,19 @@ body:has(.cod-play) * {
   flex: 1 0 100%;
   height: 12px;
 }
+/* The tank with nitro: it runs empty in a burst, and then fills up again. */
+.cod-nitro {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  height: 10px;
+  margin-top: 3px;
+  border: 2px solid #0b0710;
+  border-radius: 4px;
+  background: linear-gradient(#5b8fc0, #5b8fc0) 0 / calc(var(--full) * 100%) 100% no-repeat #0b0710;
+}
+.cod-nitro[data-ready] {
+  background-image: linear-gradient(#58d0ff, #58d0ff);
+}
 .cod-hud-city {
   display: grid;
   grid-template-columns: auto auto;

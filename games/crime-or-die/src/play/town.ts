@@ -81,7 +81,7 @@ import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
-import { type Deal, type Garage, placeOf } from "./garage";
+import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import type { Friend } from "./health";
@@ -111,6 +111,7 @@ import { glide } from "./solid";
 import { Spread } from "./spread";
 import { dogsOf, Strays } from "./strays";
 import { type Drop, Supplies } from "./supplies";
+import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps, type UpId } from "./upgrades";
 import { isShip, SHIP } from "./vessel";
 import { whichOf } from "./wanted";
@@ -150,6 +151,8 @@ export interface Loose extends Car {
   mends: number;
   /** Its springs, and how it leans or lies. Null: it stands flat on its wheels, and that costs nothing. */
   heft: Heft | null;
+  /** Its nitro burns now. */
+  burst?: boolean;
 }
 /** A trailer that nobody pulls. */
 export interface Dropped extends Trailer {
@@ -616,6 +619,11 @@ export class Town {
   garage: { places: Garage; day: boolean } | null = null;
   /** Somebody wants something with a place in there. For who keeps count for all of them. */
   deals(_place: number, _deal: Deal) {}
+  /** What was built into a car of the team. Any other car has nothing. */
+  tuneOf({ from }: Loose): Tune {
+    const place = placeOf(from);
+    return place < 0 ? PLAIN : tuneOf(this.garage?.places[place]);
+  }
   /** The jobs of today of whoever looks at this town: see `hitlist.ts`. The device that runs it for everybody has none. */
   hits: readonly Errand[] = [];
   /** What damage pays by now: see `combo.ts`. */
@@ -1165,6 +1173,7 @@ export class Town {
       if (car.flat || Math.abs(car.h) > 0.5 || !this.strips.some((o) => crosses(o, from, car))) {
         continue;
       }
+      if (holdsSpikes(this.tuneOf(car))) continue;
       car.flat = true;
       this.show({ kind: "shatter", x: car.x, y: car.y, h: 0, vx: 0, vy: 0, made: "metal" });
     }

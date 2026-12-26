@@ -84,6 +84,8 @@ interface Seen {
   actions: Action[];
   /** It lies on its side or its roof. */
   lies: boolean;
+  /** How full the tank with nitro of the car they drive is, from 0 to 1. Null: there is none in it. */
+  nitro: number | null;
   /** It is a boat. */
   floats: boolean;
   /** It drove over spikes. */
@@ -182,7 +184,7 @@ const waitText = (seconds: number) =>
 /** What it says under the health: what they are in, and something about it. On foot there is nothing to say. */
 function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["line"] {
   const says = (title: string, about: string, whole: number | null = null) => {
-    return { title, about, whole };
+    return { title, about, whole, nitro: s?.nitro ?? null };
   };
   if (!s || s.vitals.condition !== "up") return null;
   if (s.car !== null && s.lies) {
@@ -309,7 +311,9 @@ export function Play({
         turn: world.hero.car ? ease.current : goal,
         hand: hand.current || keys.has("hand"),
         run: hand.current || keys.has("run"),
-        special: special.current || keys.has("special"),
+        // Nobody runs in a car, so there that key is for the nitro.
+        special:
+          special.current || keys.has("special") || (world.nitro !== null && keys.has("run")),
         help: helps.current || keys.has("help"),
       };
     };
@@ -365,6 +369,7 @@ export function Play({
         lies: car !== null && lies(car),
         floats: car !== null && isBoat(car),
         flat: car?.flat === true && !isBoat(car),
+        nitro: world.nitro?.full ?? null,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
         working: world.machines.run !== null,
         special: world.special(),

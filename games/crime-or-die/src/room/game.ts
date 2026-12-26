@@ -261,9 +261,10 @@ function garage(head: Head, ctx: Tick) {
     const next = dealt(head.garage, place, deal, day, colour);
     const price = costOf(head.garage, place, deal);
     if (!who || !next || !days.pays(head.run, who, price)) continue;
+    const [old, own] = [head.garage[place], next[place]];
     head.garage = next;
-    const own = next[place];
-    if (own?.stands === "out") city.sendsOut(place, own, by);
+    // A part for one that is out already gets built in where it is.
+    if (own?.stands === "out" && old?.stands !== "out") city.sendsOut(place, own, by);
     if (price > 0 && head.run) ctx.emit({ k: "run", run: head.run });
   }
   for (const [place, own] of head.garage.entries()) {
@@ -556,6 +557,7 @@ export const game = defineRealtimeGame<
     jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
     city.town.today = todayOf(city.city, head);
     city.town.dealers.wanted = head.wanted;
+    city.town.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
     // Every city and every day has luck of its own.
     if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
     const { run } = head;
