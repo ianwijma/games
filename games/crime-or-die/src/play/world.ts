@@ -50,6 +50,7 @@ import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
 import { type Before, Indoors } from "./indoors";
 import type { JobSight } from "./jobs";
 import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
+import type { End, Past } from "./lives";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
@@ -118,6 +119,8 @@ const BURNS_AFTER = 6;
 const FURTHEST = 18;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
+/** Seconds after something threw them in which that is why it hurts to come down. */
+const FLIGHT = 3;
 /**
  * Off an elevated station: metres out at once and where they come down at the least, metres per second out and up, and which
  * part it hurts of falling from there.
@@ -265,7 +268,7 @@ export class World extends Indoors implements Guest {
   /** Another player drove into their car, so hard in metres per second. */
   rammed(hard: number) {
     this.shake = Math.max(this.shake, Math.min(0.6, hard * 0.03));
-    this.hurt(painOf("crash", hard));
+    this.hurt(painOf("crash", hard), "crash");
   }
   earned(much: number) {
     this.score += much;
@@ -348,8 +351,8 @@ export class World extends Indoors implements Guest {
     if (carOf(hero) || this.away || hero.swims || this.machines.run) return false;
     return hero.down <= 0 && vitals.condition === "up";
   }
-  mugged(much: number, vx: number, vy: number) {
-    this.fight.beaten(much, vx, vy);
+  mugged(much: number, vx: number, vy: number, how: End) {
+    this.fight.beaten(much, vx, vy, how);
   }
   /** Officers who came into the shop they are in, and are not upstairs or on the street over a safehouse (feedback 257). */
   get raiders(): Walker[] {
@@ -415,15 +418,26 @@ export class World extends Indoors implements Guest {
     if (this.inside) hero.down = Math.max(hero.down, 1.4);
     else this.knock((dx / far) * push, (dy / far) * push);
     this.mess.ignite(hero, 5);
+    this.throws("blast");
     // Fireworks are the only ones that small.
-    this.hurt(own ? OWN_BLAST : painOfBlast(far, reach) * Math.min(1, reach / 6));
+    this.hurt(own ? OWN_BLAST : painOfBlast(far, reach) * Math.min(1, reach / 6), "blast");
   }
 
   // --- Health ---
 
-  /** Something hurts them, so much. */
-  hurt(much: number) {
-    if (this.vitals.hurt(much)) this.collapse();
+  /** What was the last bit for them, and the bill of the life that just ended. Null: nobody sent one. */
+  private how: End = "other";
+  bill: Past | null = null;
+  private thrown: { how: End; until: number } | null = null;
+  /** This makes them fly: how they come down is because of that too. */
+  throws(how: End) {
+    this.thrown = { how, until: this.town.now + FLIGHT };
+  }
+  /** Something hurts them, so much. `how`: what it is called when it is the last bit. */
+  hurt(much: number, how: End = "other") {
+    if (!this.vitals.hurt(much)) return;
+    this.how = how;
+    this.collapse();
   }
   /** At zero they lie down, wherever they are. */
   private collapse() {
@@ -457,6 +471,8 @@ export class World extends Indoors implements Guest {
     this.lost = this.score;
     if (this.score > 0) this.town.leaveBag(this, this.score, x, y, true);
     this.score = 0;
+    this.bill = null;
+    this.town.ends(this.how);
     return true;
   }
 
@@ -553,6 +569,8 @@ export class World extends Indoors implements Guest {
     this.lost = this.score;
     if (this.score > 0) this.town.lose(this.score);
     this.score = 0;
+    this.bill = null;
+    this.town.ends("arrest");
   }
   /** How far an officer in a station has them, from 0 to 1. Who is in there only this page knows. */
   grab = 0;
@@ -620,7 +638,7 @@ export class World extends Indoors implements Guest {
       const dir = Math.atan2(dy, dx) + off;
       const [c, s] = [Math.cos(dir), Math.sin(dir)];
       this.fight.seen({ x: x + c * 0.6, y: y + s * 0.6, h: hero.h, dir }, numberOfArm("pistol"));
-      if (hits) this.fight.beaten(GUN.hurts, c * GUN.push, s * GUN.push);
+      if (hits) this.fight.beaten(GUN.hurts, c * GUN.push, s * GUN.push, "police");
     }
   }
   /** Whatever they were busy with. */
@@ -645,13 +663,13 @@ export class World extends Indoors implements Guest {
   private recover() {
     const { vitals, hero } = this;
     if (vitals.condition === "up") {
-      if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP);
+      if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP, "fire");
       const walks = !carOf(hero) && !this.aboard && !this.safe && hero.z < 0.5;
       const { shells, friendlyFire } = this.town;
       const whose = friendlyFire ? null : this;
       if (walks && shells.holds(hero.x, hero.y, hero.h, this.shop, whose)) {
         this.mess.ignite(hero, 2.5);
-        this.hurt(POOL_HURTS * STEP);
+        this.hurt(POOL_HURTS * STEP, "fire");
       }
     } else if (!this.arrested) hero.down = Math.max(hero.down, 0.5);
     // Everybody else left. Who just came in does not know yet who is here.
@@ -981,7 +999,7 @@ export class World extends Indoors implements Guest {
     [this.climbing, this.above] = [null, 0];
     if (!c.kind.sharp) return;
     this.mess.splash(hero.x, hero.y, hero.dx * 2, hero.dy * 2);
-    this.hurt(BARBED);
+    this.hurt(BARBED, "wire");
   }
 
   // --- Straight to a place, to try it ---
@@ -1774,14 +1792,16 @@ export class World extends Indoors implements Guest {
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
     this.town.flash("shout", hero.x, hero.y);
-    if (!gently) this.hurt(painOf("hit", v));
+    this.throws("car");
+    if (!gently) this.hurt(painOf("hit", v), "car");
   }
 
   protected flies(vx: number, vy: number) {
     this.knock(vx, vy);
     this.shake = Math.max(this.shake, 0.5);
     this.town.flash("shout", this.hero.x, this.hero.y);
-    this.hurt(THROWN_OUT);
+    this.throws("casino");
+    this.hurt(THROWN_OUT, "casino");
   }
   knock(vx: number, vy: number, most = 14) {
     const v = Math.hypot(vx, vy);
@@ -1966,7 +1986,7 @@ export class World extends Indoors implements Guest {
     // They themselves count as high as the street, so whoever is thrown out of it lands on a pier or in the water.
     [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
     this.holdOn(car, vx, vy);
-    if (hero.car === car) this.hurt(painOf("crash", this.hardest));
+    if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
   }
   private steer(car: Loose, wish: Wish) {
     if (isBoat(car)) {
@@ -2018,7 +2038,7 @@ export class World extends Indoors implements Guest {
     town.couple(car);
     this.holdOn(car, vx, vy);
     // Who flies out of it feels nothing yet: that comes with what they land on.
-    if (hero.car === car) this.hurt(painOf("crash", this.hardest));
+    if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
   }
 
   // --- Nitro: see `tuning.ts` ---
@@ -2113,7 +2133,9 @@ export class World extends Indoors implements Guest {
   }
   /** What a fall costs them. */
   private aches(much: number) {
-    this.hurt(much * (this.helmet ? HELMET.hurts : 1));
+    const { thrown } = this;
+    const how = thrown && this.town.now < thrown.until ? thrown.how : "fall";
+    this.hurt(much * (this.helmet ? HELMET.hurts : 1), how);
   }
 
   /** The hardest blow to the own car in this step, in metres per second. */
@@ -2148,6 +2170,7 @@ export class World extends Indoors implements Guest {
     });
     car.wild = speedOf(car) > 3;
     this.shake = Math.max(this.shake, 0.3);
+    this.throws("crash");
     this.town.flash("shout", car.x, car.y);
   }
 }

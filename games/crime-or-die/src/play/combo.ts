@@ -8,6 +8,8 @@
 export interface Hit {
   what: string;
   much: number;
+  /** Somebody who does not get up again: what kind of person that is. Only for who counts them: see `lives.ts`. */
+  who?: string;
 }
 /** How a combo stands: how many times as much everything pays, and how many seconds are left for the next hit. */
 export interface Combo {

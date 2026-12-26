@@ -11,6 +11,7 @@ import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { armOf, isThrown } from "../play/arms";
 import { goalOf, type Hit, type What } from "../play/hitlist";
+import type { Stats } from "../play/lives";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
 import type { Unit } from "../shops/units";
@@ -249,6 +250,16 @@ export class RoomPage {
   /** Seconds on the clock of the city, as this screen shows it now. */
   get now(): number {
     return this.drawn;
+  }
+  /** What this player did in all their lives. The owner's device counts it, so it is there a moment after they asked. */
+  asksStats() {
+    const { mirror } = this;
+    if (!mirror) return;
+    mirror.stats = null;
+    mirror.asksStats();
+  }
+  get stats(): Stats | null {
+    return this.mirror?.stats ?? null;
   }
   /** Small things that went while this player was not here. */
   missed(gone: Gone) {

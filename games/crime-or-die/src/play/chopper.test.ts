@@ -170,7 +170,7 @@ describe("how it gets worse", () => {
     expect(police.fileOf(me).heat).toBe(WAR);
   });
 
-  test("an armoured van at heat 4, and at heat 5 a riot truck and one van more", () => {
+  test("the FBI at heat 4 with an armoured van, and at heat 5 a riot truck and one van more", () => {
     const names = (heat: number) => {
       const own = policeTown(city, HERE);
       const { me, police, run } = own;
@@ -182,7 +182,10 @@ describe("how it gets worse", () => {
     };
     const four = names(AIR);
     expect(four.filter((n) => n === "patrol-van")).toHaveLength(1);
+    expect(four).toContain("patrol-fbi");
     expect(four).not.toContain("patrol-riot");
+    // Until then it is only the police.
+    expect(new Set(names(WAR))).toEqual(new Set(["patrol"]));
     const five = names(ALL_OUT);
     expect(five.filter((n) => n === "patrol-van")).toHaveLength(2);
     expect(five.filter((n) => n === "patrol-riot")).toHaveLength(1);

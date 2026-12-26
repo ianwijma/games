@@ -150,6 +150,20 @@ About [the three new guns](weapons.md#three-more-guns-as-built). Built like this
 - 195 GAME: How far do you see with a sniper rifle? **Proposed:** while you aim the picture goes almost twice as far away, and with any
   other gun up to 30%. Why: it shoots 58 metres, and otherwise you would shoot at what is not on the screen.
 
+About [the bill and the app Stats](screen.md#the-bill-and-stats). Built like this so that it can be played.
+
+- 196 GAME: Where do your stats live? **Proposed:** in the saved game, for every player: the totals, the life that goes on now and the
+  last 20. A new city begins with nothing. Why: like your weapons and upgrades (row 401), and older saves still load.
+- 197 GAME: Who counts as killed? **Proposed:** everybody who does not get up again by themselves. Whoever you only knock out with
+  fists does not, and neither does a friend. Why: an ambulance helps everybody up in the end.
+- 198 GAME: What is damage in dollars? **Proposed:** all that your wrecks, blows and jumps paid, with the combo. A till, a job or a sold
+  car is no damage. Why: those are the green numbers you saw.
+
+About [the FBI](police.md#heat-4-and-5-rows-327-to-329).
+
+- 199 GAME: How different is the FBI from the police? **Proposed:** only in what they drive and how they look. They shoot as well as
+  before. Why: the army comes after them, and heat 4 was hard enough.
+
 ## Watch in the playtest
 
 - Wrecking and banking next to a safehouse during a chase (row 117).

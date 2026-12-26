@@ -22,7 +22,8 @@ function seats(v: Vehicle, dice: number): number {
 function crewOf({ name, family }: Vehicle): Kind {
   if (family !== "emergency") return CREW.driver;
   if (name === "ambulance") return CREW.medic;
-  return name === "fire-engine" ? CREW.firefighter : CREW.officer;
+  if (name === "fire-engine") return CREW.firefighter;
+  return name === "patrol" ? CREW.officer : CREW.agent;
 }
 
 /** `part`: which car of a tram. Its driver sits in the first one. */

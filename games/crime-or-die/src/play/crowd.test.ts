@@ -148,11 +148,14 @@ describe("people on the street", () => {
     };
     expect([...crew("ambulance")]).toEqual(["medic"]);
     expect([...crew("fire-engine")]).toEqual(["firefighter"]);
-    for (const name of ["patrol", "patrol-van", "patrol-riot"]) {
-      expect([...crew(name)], name).toEqual(["officer"]);
+    expect([...crew("patrol")]).toEqual(["officer"]);
+    // Everything heavier is of the FBI (feedback 249).
+    for (const name of ["patrol-fbi", "patrol-van", "patrol-riot"]) {
+      expect([...crew(name)], name).toEqual(["agent"]);
     }
-    const tops = [CREW.medic, CREW.firefighter, CREW.officer].map((k) => k.tops.join());
-    expect(new Set(tops).size).toBe(3);
+    const all = [CREW.medic, CREW.firefighter, CREW.officer, CREW.agent];
+    expect(new Set(all.map((k) => k.tops.join())).size).toBe(4);
+    expect(new Set(all.map((k) => k.heads.join())).size).toBe(4);
   });
 
   test("downtown is much busier than a suburb, and the night is quiet", () => {

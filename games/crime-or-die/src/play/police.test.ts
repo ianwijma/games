@@ -6,6 +6,7 @@ import { type City, defaults, makeCity } from "../map/index";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
+import { HOSPITAL } from "./health";
 import { ALL_ROUND, CALL, FACE, FORCES, FULL_BAG, HIDES, KNOWN, noLaw } from "./law";
 import { TICK } from "./patrol";
 import { policeTown } from "./testpolice";
@@ -263,7 +264,7 @@ describe("the chase", () => {
     run(0.2, { push: 1, toward: 0 });
     expect(me.heat).toBe(0);
     expect(me.hero.v).toBe(0);
-    run(5.2);
+    run(HOSPITAL + 0.2);
     expect(me.arrested).toBe(false);
     expect(me.gown).toBe("suit");
     expect(me.inside?.unit.mall?.civic?.site.what).toBe("police");
@@ -277,7 +278,7 @@ describe("the chase", () => {
     const elsewhere = { ...open, house: { ...open.house, island: 99 } };
     vi.spyOn(me, "stations", "get").mockReturnValue([elsewhere]);
     me.jailed();
-    run(5.3);
+    run(HOSPITAL + 0.3);
     expect(me.gown).toBe("suit");
     expect(me.inside?.unit.mall?.civic?.site.what).toBe("police");
   });

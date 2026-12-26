@@ -7,8 +7,8 @@
 export const FULL = 100;
 /** Seconds a friend has to help them up, how long that takes, and how much health they get up with. */
 export const [HELP_WINDOW, HELP_TIME, HELPED] = [45, 3, 40];
-/** Seconds between giving up and waking up in the hospital. */
-export const HOSPITAL = 5;
+/** Seconds between giving up and waking up in the hospital. For the last ones it is black, with the bill on it (row 413). */
+export const [HOSPITAL, BLACK] = [5.5, 4] as const;
 /** What it costs to be patched up there, and how many seconds they lie in a bed for it (row 309). */
 export const [PATCH_PRICE, PATCH_TIME] = [40, 10];
 /** Seconds without a scratch before it gets better by itself, how much a second, and up to how much. */

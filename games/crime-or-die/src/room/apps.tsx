@@ -1,7 +1,7 @@
 /** The apps on the phone that need a room: who plays along, the chat and the settings. And the way out. */
 import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
 import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
@@ -17,6 +17,8 @@ import { WantedCars } from "./wanted";
 import type { Controls, Snapshot, TownEvent } from "./wire";
 
 type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
+/** Only loads when somebody opens it (row 414). */
+const YourStats = lazy(() => import("./stats").then((m) => ({ default: m.YourStats })));
 
 const css = (i: number) => `rgb(${(COLOURS[i % COLOURS.length] ?? [255, 255, 255]).join(" ")})`;
 
@@ -174,6 +176,14 @@ export function roomApps(
           page={page}
           lead={lead}
         />
+      ),
+    },
+    {
+      ...{ id: "stats", name: "Stats", colour: "#e8dcc0", icon: APP_ICONS.stats },
+      screen: () => (
+        <Suspense fallback={<p className="cod-app-note">One moment</p>}>
+          <YourStats page={page} />
+        </Suspense>
       ),
     },
     {

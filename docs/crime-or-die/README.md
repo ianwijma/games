@@ -72,7 +72,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 9 (feedback 255 and 257 to 260, rows 421 to 425): all officers shoot, they come into shops, and you can hide from them.                 |
 | Built                      | Playtest points, part 10 (feedback 245 and 246, rows 426 and 427): a seatbelt in the car, and a helmet on the bike.                                           |
 | Built                      | Playtest points, part 11 (feedback 229, 233 and 239 to 241, rows 415, 416 and 428): the wheel with eight slices, three more guns, shared bullets.             |
-| Next                       | The bill at the end of a life, and the app Stats (feedback 247, 248 and 251, rows 412 to 414). Then the army and the FBI.                                     |
+| Built                      | Playtest points, part 12 (feedback 247 to 249 and 251, rows 412 to 414 and 429): the bill at the end of a life, the app Stats, and the FBI.                   |
+| Next                       | The army at heat 6 (feedback 228, 230 to 232, 234 and 235): soldiers, tanks and attack helicopters.                                                           |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -285,7 +286,7 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | 1    | A crime seen by a cop                                | One patrol car chases and tries to arrest. No shooting (row 57).                     | Yes                    |
 | 2    | Shots fired, a hold-up, a stolen patrol car (row 59) | More police, still no shooting (row 57).                                             | No                     |
 | 3    | Police cars wrecked                                  | Police shoot, ram and can down you (row 57). Bridges blocked (row 42), spike strips. | No                     |
-| 4    | Lots of police wrecked                               | Helicopter spotlight, armoured vans.                                                 | No                     |
+| 4    | Lots of police wrecked                               | Helicopter spotlight. The FBI comes, with armoured vans.                             | No                     |
 | 5    | Keeps going                                          | Riot trucks ram you.                                                                 | No                     |
 
 **Losing them**

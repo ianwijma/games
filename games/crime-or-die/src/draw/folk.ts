@@ -9,6 +9,8 @@ import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const BAT = ARMS.findIndex((a) => a.id === "bat");
+/** Of the letters on their back, and on the roof of their cars. */
+export const FBI_YELLOW: Colour = [255, 208, 50];
 
 export interface Pose {
   x: number;
@@ -669,6 +671,11 @@ function head(o: Solids, l: Look, a: number, p: Pick<Pose, "plain">) {
       o.box([a + r - 0.02, a + r + 0.17], [-r, r], [1.7, 1.75], BLACK);
       o.box([a + 0.16, a + 0.27], [-0.07, 0.07], [1.8, 1.92], [250, 206, 70]);
       break;
+    case "fbicap":
+      // Black with a yellow front: from above nobody takes them for the police.
+      cap([20, 20, 25], 0.19, 0.03);
+      o.box([a + 0.02, a + r + 0.02], [-r + 0.05, r - 0.05], [1.86, 1.89], FBI_YELLOW);
+      break;
     case "hood":
       cap(dark(l.top, 0.9), 0, 0.04);
       break;
@@ -843,6 +850,14 @@ function item(o: Solids, l: Look, p: Pick<Pose, "steps" | "clock">, swing: numbe
       }
       o.box([0.18, 0.22], [w * 0.2, w * 0.5], [1.18, 1.32], [250, 206, 70]);
       o.box([0.02, 0.16], [-w * 0.62, -w * 0.36], [1.42, 1.52], BLACK);
+      break;
+    case "fbi":
+      // Three yellow letters on their back, as wide as they are. A vest over the jacket, and a radio.
+      o.box([-0.17, 0.17], [-w * 0.72, w * 0.72], [1.42, 1.44], [44, 46, 56]);
+      for (const at of [-w * 0.46, 0, w * 0.46]) {
+        o.box([-0.24, -0.09], [at - w * 0.16, at + w * 0.16], [1.42, 1.46], FBI_YELLOW);
+      }
+      o.box([0.04, 0.16], [-w * 0.6, -w * 0.38], [1.44, 1.52], BLACK);
       break;
     case "umbrella":
       o.round(0.05, 0, 0.72, [2, 2.08], c);
