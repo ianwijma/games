@@ -76,7 +76,7 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
  * All places but the friends, what you visit most at the top. Which hotels are the closest changes while they walk.
  */
 export function placesOf(
-  world: Pick<World, "malls" | "hotels" | "banks" | "stations"> & {
+  world: Pick<World, "malls" | "hotels" | "banks" | "stations" | "hospitals"> & {
     hero: { x: number; y: number };
   },
 ): PlaceGroup[] {
@@ -90,6 +90,7 @@ export function placesOf(
   };
   return [
     list("Closest banks", world.banks.slice(0, MOST_BANKS).map(by(bankDoor))),
+    list("Hospitals", world.hospitals.map(by(civicDoor))),
     list("Police stations", world.stations.map(by(civicDoor))),
     list(
       "Malls",

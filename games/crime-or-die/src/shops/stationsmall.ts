@@ -69,13 +69,11 @@ const custody = (looks: StopMark, desk: StopMark): Job[] => [
 export const POST: CivicPlan = {
   id: "post",
   what: "police",
+  design: "police-station",
   name: "Police Post",
   slogan: "Lost something? So did we.",
   sign: "POLICE",
-  wide: [25, 32],
-  deep: [19, 28],
-  behind: 11,
-  middle: 12,
+  stretch: { wide: [25, 32], deep: [19, 28], behind: 11, middle: 12 },
   kit: STATION,
   stairs: [],
   floors: [
@@ -183,9 +181,7 @@ export const POST: CivicPlan = {
 export const POST_WIDE: CivicPlan = {
   ...POST,
   id: "post-wide",
-  wide: [36, 44],
-  deep: [19, 24],
-  middle: 18,
+  stretch: { wide: [36, 44], deep: [19, 24], behind: 11, middle: 18 },
   floors: [
     {
       plan: [

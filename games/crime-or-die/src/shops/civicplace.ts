@@ -80,7 +80,7 @@ export class Places {
   /** Every piece this is made of, which way they look, and how far they moved up to the wall. */
   stand(p: Patch, sign: Sign): { turn: Turn; pieces: Rect[]; moved: [da: number, db: number] } {
     const { mirror } = this.site;
-    const back = sign.look ? turnOf(sign.look, mirror) : this.backTurn(p);
+    const back = sign.look ? turnOf(sign.look, mirror) : this.backTurn(p, sign.ends);
     const [da, db] = this.toWall(p, back);
     const own = { a0: p.a0 + da, a1: p.a1 + da, b0: p.b0 + db, b1: p.b1 + db };
     const [long, high] = this.cellsOf(p);
@@ -95,8 +95,11 @@ export class Places {
     return { turn, pieces: out, moved: [da, db] };
   }
 
-  /** Away from the side with the most wall. A long thing only looks away from one of its long sides. */
-  private backTurn(p: Patch): Turn {
+  /**
+   * Away from the side with the most wall. A long thing only looks away from one of its long sides, or, when its back is
+   * one of its `ends`, from a short one.
+   */
+  private backTurn(p: Patch, ends = false): Turn {
     const { char } = this;
     const [long, high] = this.cellsOf(p);
     const part = (count: number, at: (k: number) => string) => {
@@ -110,7 +113,7 @@ export class Places {
       { way: ">", share: part(high, (k) => char(p.line + k, p.column - 1)), flat: false },
       { way: "<", share: part(high, (k) => char(p.line + k, p.column + long)), flat: false },
     ];
-    const fits = sides.filter((s) => long === high || s.flat === long > high);
+    const fits = sides.filter((s) => long === high || (s.flat === long > high) !== ends);
     const [best] = fits.sort((s, t) => t.share - s.share);
     return turnOf(best?.way ?? "v", this.site.mirror);
   }

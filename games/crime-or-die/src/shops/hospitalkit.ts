@@ -1,0 +1,101 @@
+/** What the signs on the drawing of a hospital stand for, and what it looks like. */
+import type { Kit, Sign } from "./civic";
+import type { ShopKind } from "./kinds";
+
+const KIND: ShopKind = {
+  id: "hospital",
+  name: "Hospital",
+  slogan: "",
+  sign: "HOSPITAL",
+  colours: [
+    [24, 128, 132],
+    [214, 250, 246],
+  ],
+  wide: [24, 96],
+  deep: [24, 78],
+  zones: {},
+  floor: { colour: [196, 204, 208], pattern: "tiles" },
+  wall: [126, 158, 166],
+  tones: [
+    [44, 156, 160],
+    [94, 140, 196],
+    [92, 176, 112],
+    [174, 134, 204],
+    [236, 158, 78],
+  ],
+  light: [1, 1.03, 1.05],
+  back: [0, 0],
+  till: "back",
+  staffRoom: 0,
+  staff: [0, 0],
+  guests: [0, 0],
+  things: [],
+  goods: [],
+};
+
+const SIGNS: Record<string, Sign> = {
+  // Beds. Those for who plays have a green blanket.
+  Y: { thing: "hospitalbed", ends: true, tone: 2 },
+  b: { thing: "hospitalbed", ends: true, tone: 0 },
+  f: { thing: "stretcher", ends: true },
+  Z: { thing: "stretcher", ends: true },
+  i: { thing: "dripstand" },
+  v: { thing: "medcart" },
+  R: { thing: "crashcart" },
+  a: { thing: "wardmachine" },
+  r: { thing: "baycurtain", along: true, slim: 0.5 },
+  6: { thing: "wheelchair" },
+  // Theatre, X-ray and laboratory.
+  O: { thing: "optable", along: true },
+  y: { thing: "optools" },
+  A: { thing: "carm" },
+  w: { thing: "basin" },
+  X: { thing: "xraytable", look: "v" },
+  H: { thing: "ctscanner", along: true },
+  j: { thing: "console", look: "v", flat: true, every: 2 },
+  l: { thing: "analyser", look: "v" },
+  E: { thing: "bloodfridge", look: "<", flat: true },
+  S: { thing: "sterileshelf", along: true },
+  q: { thing: "passbox", along: true },
+  // Medicine, kitchen, laundry and what is left.
+  U: { thing: "pills", slim: 0.6, every: 2, flat: true },
+  P: { thing: "pillrobot", along: true },
+  K: { thing: "worktop", along: true, every: 2, flat: true },
+  M: { thing: "coldwall" },
+  F: { thing: "foodline", along: true },
+  h: { thing: "hospitalstove", look: "v" },
+  5: { thing: "bigwasher", along: true },
+  I: { thing: "ironer", look: "v" },
+  g: { thing: "rollcage" },
+  n: { thing: "wastebins" },
+  8: { thing: "slab", along: true },
+  7: { thing: "ambulancebay", along: true },
+  // Desks, seats and what makes it bearable.
+  C: { thing: "wardcounter", along: true, tone: 0 },
+  N: { thing: "wardcounter", along: true, tone: 0 },
+  o: { thing: "workdesk", look: "v", flat: true },
+  0: { thing: "workdesk", look: "^", flat: true },
+  c: { thing: "chairs", look: "^", slim: 0.5, flat: true },
+  s: { thing: "sofa" },
+  k: { thing: "cafe" },
+  p: { thing: "plant" },
+  u: { thing: "coffee" },
+  9: { thing: "numbers", look: "v" },
+  4: { thing: "tvwall", slim: 0.6 },
+  1: { thing: "bear" },
+  2: { thing: "mirrors", slim: 0.5, every: 2 },
+  3: { thing: "aquarium", slim: 0.6 },
+  t: { thing: "lockers", slim: 0.6, every: 2 },
+  W: { thing: "toilet" },
+};
+
+export const HOSPITAL: Kit = {
+  kind: KIND,
+  signs: SIGNS,
+  beds: { wake: "Y", mend: "YZ", desks: "C" },
+  inRoom: {
+    Morgue: { M: { thing: "morguewall" } },
+    Laboratory: { K: { thing: "labbench", every: 3 } },
+  },
+  racks: {},
+};

@@ -12,6 +12,7 @@ import { farText } from "../play/places";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
+import { civicDoor } from "../shops/civic";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
 
@@ -24,11 +25,19 @@ const pinOf = ({ id, x, y, name, colour, state }: Other): Pin =>
   state === "down"
     ? { x, y, name, friend: id, colour: [255, 84, 76], kind: "cross" }
     : { x, y, name, friend: id, colour, kind: "dot" };
-/** Where the hospitals are: that is where you wake up. */
-const hospitalsOf = (world: World): Pin[] =>
-  world.flow.city.islands
-    .flatMap((i) => i.places.filter((p) => p.kind === "hospital"))
-    .map(({ x, y }) => ({ x, y, colour: [255, 255, 255], kind: "ring", name: "Hospital" }));
+/** Where the hospitals are. One you can go into has its own name, and the pin is at its door. */
+const hospitalsOf = (world: World): Pin[] => {
+  const open = world.hospitals;
+  return world.flow.city.islands.flatMap((i, island) =>
+    i.places.flatMap((p): Pin[] => {
+      if (p.kind !== "hospital") return [];
+      const own = open.find((u) => u.house.island === island && u.house.index === p.building);
+      const [x, y] = own ? civicDoor(own) : [p.x, p.y];
+      const name = own?.title.name ?? "Hospital";
+      return [{ x, y, colour: [255, 255, 255], kind: "ring", name }];
+    }),
+  );
+};
 
 /** And the banks you can go into. */
 const banksOn = (world: World): Pin[] =>

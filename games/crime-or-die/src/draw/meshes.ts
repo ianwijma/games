@@ -271,7 +271,9 @@ export function indexPatches(city: City): PatchIndex {
     }
     // Not every design with a door of its own has shops.
     const open = new Set(
-      island.places.flatMap((p) => (p.kind === "bank" || p.kind === "police" ? p.building : [])),
+      island.places.flatMap((p) =>
+        p.kind === "bank" || p.kind === "police" || p.kind === "hospital" ? p.building : [],
+      ),
     );
     for (let b = 0; b < island.buildingKind.length; b++) {
       const design = DESIGNS[island.buildingKind[b] as number];
@@ -495,9 +497,9 @@ export function* layPatch(
         depth: at(BUILDING.depth),
         height: at(BUILDING.height),
       };
-      if (design?.name === "police-station") {
-        const station = civicOf(city, house);
-        if (station) stationDoorways(station, solids, glows, signs);
+      if (design?.name === "police-station" || design?.name.startsWith("hospital")) {
+        const civic = civicOf(city, house);
+        if (civic) civicDoorways(civic, solids, glows, signs);
         continue;
       }
       const front = design?.parts[0]?.y0 ?? 0;
@@ -656,17 +658,23 @@ function bankDoorways(bank: Mall, solids: Solids, glows: Packer, signs: Packer) 
   steelDoors(ground, others, solids, glows);
 }
 
-/** The front door of a police station, its garage doors, and upstairs the stairs along the wall. */
-function stationDoorways(station: Mall, solids: Solids, glows: Packer, signs: Packer) {
-  const [ground, ...above] = civicFloors(station);
-  const site = station.civic?.site;
+/**
+ * The front door of a police station or a hospital, its gates for cars and ambulances, and upstairs the stairs along the
+ * wall.
+ */
+function civicDoorways(civic: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground, ...above] = civicFloors(civic);
+  const site = civic.civic?.site;
   if (!ground || !site) return;
   const exits = (floor: number) => civicExits(site.plans[floor] ?? [], site);
   const [front, ...others] = exits(0);
   if (!front) return;
-  canopy(ground, front, Math.min(5.4, site.wide * 0.14 - 0.3), solids, glows, signs);
-  // A garage door is wider than any other.
-  const isGate = (e: Exit) => e.half > 1.3;
+  const [board] = ground.kind.colours as [Colour, Colour];
+  // The porch of a hospital does not come as far as the edge of its plot.
+  const wide = site.what === "hospital" ? 7 : Math.min(5.4, site.wide * 0.14 - 0.3);
+  canopy(ground, front, wide, solids, glows, signs, site.what === "hospital" ? front.b : 0);
+  // A gate is wider than any other door. Those of a hospital have room for a bed.
+  const isGate = (e: Exit) => e.half > (site.what === "hospital" ? 2.2 : 1.3);
   steelDoors(
     ground,
     others.filter((e) => !isGate(e)),
@@ -676,7 +684,7 @@ function stationDoorways(station: Mall, solids: Solids, glows: Packer, signs: Pa
   for (const e of others.filter(isGate)) {
     const o = along(ground, e, solids);
     o.box([-e.half, e.half], [-0.16, 0.05], [0, 2.7], [128, 134, 152], PATTERN.ribs);
-    o.box([-e.half - 0.2, e.half + 0.2], [-0.5, 0], [2.7, 3], [30, 46, 104]);
+    o.box([-e.half - 0.2, e.half + 0.2], [-0.5, 0], [2.7, 3], board);
     // Yellow and black on the ground: keep free.
     for (let k = 0; k < 6; k++) {
       const [a, b] = [-e.half + (k * e.half) / 3, -e.half + ((k + 1) * e.half) / 3];
@@ -738,7 +746,10 @@ function steelDoors(ground: Unit, exits: readonly Exit[], solids: Solids, glows:
   }
 }
 
-/** A lit way in with a roof over the pavement and a name on it, so many metres wide to both sides of the door. */
+/**
+ * A lit way in with a roof over the pavement and a name on it, so many metres wide to both sides of the door. `inwards`:
+ * metres between the edge of the plot and the door.
+ */
 function canopy(
   ground: Unit,
   { a, half }: { a: number; half: number },
@@ -746,11 +757,12 @@ function canopy(
   solids: Solids,
   glows: Packer,
   signs: Packer,
+  inwards = 0,
 ) {
   const [board, letters] = ground.kind.colours as [Colour, Colour];
-  const o = solids.at(ground.x, ground.y, ground.ux, ground.uy);
+  const o = solids.at(...onMapOf(ground, 0, inwards), ground.ux, ground.uy);
   entrance(o, a, half, board, letters);
-  const at = (p: number, q: number) => onMapOf(ground, p, q);
+  const at = (p: number, q: number) => onMapOf(ground, p, q + inwards);
   const along: [number, number] = [ground.ux, ground.uy];
   glows.f(...at(a, -3.4), ...along, half * 7, 9, 0);
   glows.b(255, 226, 170, 220);

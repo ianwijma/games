@@ -1,6 +1,6 @@
 /** How the player is doing: the bar, the red edge when something hurts, and what they see while they lie there. */
 import { useRef } from "react";
-import { BESIDE, type Condition, FULL, HELP_TIME } from "../play/health";
+import { BESIDE, type Condition, FULL, HELP_TIME, PATCH_TIME } from "../play/health";
 import type { World } from "../play/world";
 
 export interface Vitals {
@@ -18,10 +18,14 @@ export interface Vitals {
   helped: number;
   /** Who helps them up now. */
   helper: string | null;
+  /** The bed of a hospital they lie in: whose it is, and seconds until they are patched up. Null: they only woke up. */
+  bed: { of: string; left: number | null } | null;
+  /** They walk around in there in a gown. */
+  gown: boolean;
 }
 
 export function vitalsOf(world: World): Vitals {
-  const { vitals, hero, lost, tending } = world;
+  const { vitals, hero, lost, tending, inBed, gown } = world;
   const { health, armour, condition, left, blows } = vitals;
   const helper =
     condition === "down"
@@ -34,6 +38,11 @@ export function vitalsOf(world: World): Vitals {
     patient: world.patient()?.name ?? null,
     helped: tending ? Math.min(1, tending.t / HELP_TIME) : 0,
     helper: helper?.name ?? null,
+    bed: inBed && {
+      of: inBed.shop.unit.title.name,
+      left: inBed.mends === null ? null : Math.max(0, PATCH_TIME - inBed.t),
+    },
+    gown,
   };
 }
 
@@ -80,6 +89,46 @@ export function Hurt({ v }: { v: Vitals }) {
       {/* Another key is another flash, so it begins again. */}
       {s.flash > 0 && <div className="cod-hurt" key={s.flash} aria-hidden="true" />}
     </>
+  );
+}
+
+/** What they see in a bed of a hospital: they woke up there, or they are patched up. */
+export function InBed({
+  v,
+  keys,
+  getUp,
+  goOutside,
+}: {
+  v: Vitals;
+  keys: boolean;
+  getUp: () => void;
+  goOutside: () => void;
+}) {
+  const { bed } = v;
+  if (!bed) return null;
+  const mends = bed.left !== null;
+  return (
+    <section className="cod-down cod-bed" aria-label={mends ? "Being patched up" : "You woke up"}>
+      {bed.left !== null && <time aria-hidden="true">{Math.ceil(bed.left)}</time>}
+      <p role="status">
+        <strong>{mends ? "Lie still" : bed.of}</strong>
+        <span>
+          {mends
+            ? "Somebody is patching you up"
+            : v.lost > 0
+              ? `You lost $${v.lost.toLocaleString("en")}. Walk out, or be outside at once`
+              : "Walk out, or be outside at once"}
+        </span>
+      </p>
+      <button type="button" onClick={getUp}>
+        {keys && <kbd>E</kbd>} Get up
+      </button>
+      {!mends && (
+        <button type="button" data-first onClick={goOutside}>
+          {keys && <kbd>X</kbd>} Go outside
+        </button>
+      )}
+    </section>
   );
 }
 

@@ -28,8 +28,8 @@ import { endOf, type Muzzle, outOf, type Stop, trace, traceInside } from "./shot
 import { boxesOf, carOf, type Loose, type Shove } from "./town";
 import type { Wish, World } from "./world";
 
-/** How another player has to be for a blow to land on them. "inside" is on their feet in a shop. */
-const STANDS = new Set(["stand", "walk", "run", "climb", "help", "inside"]);
+/** How another player has to be for a blow to land on them. "inside" and "gown" are on their feet in a building. */
+const STANDS = new Set(["stand", "walk", "run", "climb", "help", "inside", "gown"]);
 /** Somebody who does not play: on the street, or in a shop by their number there. */
 interface Somebody {
   x: number;

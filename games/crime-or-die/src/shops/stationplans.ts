@@ -23,13 +23,11 @@ const ARREST = 280;
 export const DISTRICT: CivicPlan = {
   id: "district",
   what: "police",
+  design: "police-station",
   name: "District Police",
   slogan: "Your call is in a queue.",
   sign: "POLICE",
-  wide: [34, 45],
-  deep: [28, 32],
-  behind: 18,
-  middle: 17,
+  stretch: { wide: [34, 45], deep: [28, 32], behind: 18, middle: 17 },
   kit: STATION,
   stairs: [{ line: 13, from: 0 }],
   floors: [

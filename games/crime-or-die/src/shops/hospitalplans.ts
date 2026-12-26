@@ -1,0 +1,34 @@
+/**
+ * The hospitals as drawings: see `plan.ts`, and docs/crime-or-die/research/48-inside-a-full-hospital.md for why they are
+ * like this. Each is drawn whole for the building it belongs to, with the street at the bottom, and a space is outside.
+ *
+ * `#` wall, `=` window or glass wall, `D` the front door, `B` another way out, `Q` the gate for the ambulance. `e` a door for
+ * everybody, `d` for who works there, `z` stairs, `L` lift, `x` a room that stays shut. `Y` a bed you wake up in, `b` a bed
+ * that is taken, `f` a trolley, `Z` an empty one in a bay, `i` drip, `v` cart, `R` red crash cart, `a` machine, `r` curtain,
+ * `6` wheelchair. `O` operating table, `y` tools, `A` arm with X-rays, `w` basin, `X` X-ray table, `H` CT scanner, `j`
+ * screens, `l` analyser, `E` fridge with blood, `S` sterile packs, `q` washer. `U` medicine, `P` medicine robot, `K` worktop,
+ * `M` cold wall, `F` line with trays, `h` stove, `5` laundry washer, `I` ironing roll, `g` cage on wheels, `n` bins, `8` steel
+ * table, `7` ambulance. `C` counter where you can ask for a bed, `N` nurses, `o` and `0` a desk with the chair on the side of
+ * the street or on the other side, `c` seats, `s` sofa, `k` table with chairs, `p` plant, `u` coffee, `9` number machine, `4`
+ * television, `1` bear, `2` mirrors, `3` fish tank, `t` lockers, `W` toilet.
+ */
+import type { CivicPlan } from "./civicsite";
+import { HOSPITAL } from "./hospitalkit";
+import { PARK_GROUND } from "./hospitalpark";
+import { PARK_ABOVE } from "./hospitalparkup";
+
+export const PARK: CivicPlan = {
+  id: "park",
+  what: "hospital",
+  design: "hospital-park",
+  name: "Back Again General",
+  slogan: "We kept your bed warm.",
+  sign: "HOSPITAL",
+  kit: HOSPITAL,
+  // Two flights beside the lift, and both go to the same floor.
+  stairs: [{ line: 7, from: 0 }],
+  floors: [PARK_GROUND, PARK_ABOVE],
+};
+
+/** Every hospital there is a drawing of. The others are still shut. */
+export const HOSPITAL_PLANS: readonly CivicPlan[] = [PARK];

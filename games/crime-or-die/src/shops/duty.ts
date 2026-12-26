@@ -11,7 +11,10 @@ export const PACE = 1.25;
 /** Metres they keep to the right of the middle of a corridor, so two of them can pass. */
 const LANE = 0.22;
 
-/** How somebody stands, sits or lies at a stop. `gone`: nobody sees them there. */
+/**
+ * How somebody stands, sits or lies at a stop. `bed`: under the blanket of a hospital bed. On an operating table there is
+ * only a green `cloth`, or also a small red `spot`, or they are `open` (row 318). `gone`: nobody sees them there.
+ */
 export type Pose =
   | "stand"
   | "busy"
@@ -22,7 +25,19 @@ export type Pose =
   | "sit"
   | "desk"
   | "sleep"
+  | "bed"
+  | "cloth"
+  | "spot"
+  | "open"
   | "gone";
+/** Whoever lies does not look up when something bangs. */
+export const LIES: ReadonlySet<Pose | undefined> = new Set<Pose>([
+  "sleep",
+  "bed",
+  "cloth",
+  "spot",
+  "open",
+]);
 export interface Stop extends Stand {
   pose: Pose;
   /** Seconds they stay. In a round with a clock: the second of the round at which they go on. */
