@@ -9,13 +9,14 @@ import {
   A_DAY,
   type Asked,
   dealOf,
-  JOB_IDS,
   JOBS,
   type JobBoard,
   type JobId,
   type JobNow,
   type JobSight,
+  type JobStep,
   shutOf,
+  TWO_STARS,
 } from "../play/jobs";
 import "./oddjobs.css";
 import type { RoomPage } from "./page";
@@ -33,7 +34,18 @@ const PICTURES: Record<JobId, ReactElement> = {
   "snow-day": (
     <path d="M10.900 1.500h2.200v4l2.300-1.900 1.300 1.700-3.600 2.900v2l1.700-1 .8-4.500 2.100.4-.5 2.900 3.500-2 1.100 1.900-3.500 2 2.800 1-.8 2-4.300-1.600-1.700 1 1.700 1 4.300-1.600.8 2-2.800 1 3.500 2-1.100 1.900-3.500-2 .5 2.900-2.100.4-.8-4.500-1.700-1v2l3.600 2.900-1.300 1.700-2.300-1.900v4h-2.200v-4l-2.300 1.900-1.300-1.700 3.600-2.900v-2l-1.700 1-.8 4.500-2.100-.4.5-2.900-3.500 2-1.100-1.900 3.500-2-2.800-1 .8-2 4.300 1.600 1.700-1-1.700-1-4.300 1.600-.8-2 2.800-1-3.500-2 1.100-1.900 3.500 2-.5-2.900 2.100-.4.8 4.500 1.700 1v-2L7.300 5.300l1.300-1.700 2.300 1.900z" />
   ),
+  "reality-check": (
+    <path
+      fillRule="evenodd"
+      d="M2 7.500h13a1.500 1.500 0 0 1 1.500 1.500v1.800L22 7.500v11l-5.500-3.300V17a1.500 1.500 0 0 1-1.500 1.500H2zM5 2.500a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400zm6.500 0a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400zM6 10.500a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"
+    />
+  ),
+  "compact-cars": (
+    <path d="M2 2h20v4H2zM2 18h20v4H2zM5 11.500l1.500-3h11l1.500 3V16h-2.500v-1.500h-9V16H5zM10.900 6h2.200v1.500h-2.200z" />
+  ),
 };
+/** In these steps the pieces are on the screen from the first moment on. */
+const COUNTS = new Set<JobStep>(["load", "bring", "film", "studio"]);
 /** The rules for the pay of who roams free. */
 const PLAIN = { difficulty: "normal", growth: "step" } as const;
 
@@ -55,6 +67,7 @@ function useBeat() {
 /** The app: which jobs there are, what they pay, and who is in one. */
 export function OddJobs({
   jobs,
+  cards,
   run,
   me,
   here,
@@ -62,6 +75,8 @@ export function OddJobs({
   wants,
 }: {
   jobs: JobBoard;
+  /** Those of today. */
+  cards: readonly JobId[];
   run: Run | null;
   me: PlayerId | null;
   here: readonly PlayerId[];
@@ -73,7 +88,7 @@ export function OddJobs({
   const many = Math.max(2, here.length);
   const base = run?.quota ?? quotaOf(1, many, PLAIN);
   // The one that goes on first.
-  const list = [...JOB_IDS].sort((a, b) => Number(b === goes?.id) - Number(a === goes?.id));
+  const list = [...cards].sort((a, b) => Number(b === goes?.id) - Number(a === goes?.id));
   return (
     <div className="cod-jobs">
       {list.map((id) => {
@@ -159,11 +174,13 @@ export function OddJobs({
 }
 
 /** What this one can do right now goes before what the whole job is about. */
-function lineOf(now: JobNow, sight: JobSight | null): string {
+function lineOf(now: JobNow, sight: JobSight | null, name: (id: PlayerId) => string): string {
   if (sight?.carries) {
     return sight.can === "load" ? `Put it in the ${sight.into ?? "car"}` : "Carry it to a car";
   }
-  return JOBS[now.id].says[now.step] ?? JOBS[now.id].name;
+  const { says, name: title } = JOBS[now.id];
+  const stars = now.crew.slice(0, now.crew.length >= TWO_STARS ? 2 : 1);
+  return (says[sight?.step ?? now.step] ?? title).replace("{star}", stars.map(name).join(" and "));
 }
 
 /** At the top of the screen: the question to join, what to do now, or how it ended. */
@@ -185,8 +202,8 @@ export function JobLine({
 }) {
   useBeat();
   if (!now || me === null) return null;
-  const { crew, phase, step, total, enough, brought, lost, each } = now;
-  const { name: title } = JOBS[now.id];
+  const { crew, phase, total, enough, brought, lost, got, each } = now;
+  const { name: title, things, held } = JOBS[now.id];
   const mine = crew.includes(me);
   if (phase === "asks") {
     const left = Math.max(0, Math.ceil(now.until - page.now));
@@ -228,7 +245,8 @@ export function JobLine({
         <p role="status">
           <strong>{brought >= enough ? `${title}: done` : `${title} is over`}</strong>
           <span>
-            {brought} of {total} sacks{each > 0 ? `, ${dollars(each)} for each of you` : ""}
+            {brought} of {total} {things}
+            {each > 0 ? `, ${dollars(each)} for each of you` : ""}
           </span>
         </p>
       </section>
@@ -236,15 +254,16 @@ export function JobLine({
   }
   const sight = page.world?.job ?? null;
   const inCar = sight?.loaded ?? 0;
-  const moves = step === "load" || step === "bring";
+  // As soon as there is something to count.
+  const moves = COUNTS.has(now.step) || brought + got > 0;
   return (
     <section className="cod-job" data-kind="on" aria-label={title}>
       <p role="status">
-        <strong>{lineOf(now, sight)}</strong>
+        <strong>{lineOf(now, sight, name)}</strong>
         {moves && (
           <span>
             {brought} of {total} brought
-            {inCar > 0 ? `, ${inCar} in this car` : ""}
+            {inCar > 0 ? `, ${inCar} in this car` : got > 0 ? `, ${got} ${held}` : ""}
           </span>
         )}
       </p>
@@ -255,6 +274,7 @@ export function JobLine({
               // biome-ignore lint/suspicious/noArrayIndexKey: a sack is its number.
               key={k}
               data-in={k < brought || undefined}
+              data-got={(k >= brought && k < brought + got) || undefined}
               data-lost={k >= total - lost || undefined}
               data-enough={k === enough - 1 || undefined}
             />
