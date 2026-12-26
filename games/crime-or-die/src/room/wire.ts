@@ -27,7 +27,7 @@ import type { Hit, HitList, What } from "../play/hitlist";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
-import type { Pool } from "../play/shells";
+import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
@@ -701,7 +701,7 @@ export interface Near {
   /** What lies on the street to pick up. */
   drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
   /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
-  pools: (Pick<Pool, "x" | "y" | "h" | "left" | "wide"> & { mine: boolean; behind: boolean })[];
+  pools: (Pick<Pool, "x" | "y" | "h" | "left" | "wide" | "behind" | "out"> & { mine: boolean })[];
   /** Spikes on the road, and the bridges that are closed, wherever those are. */
   strips: Strip[];
   closed: Mouth[];
@@ -882,9 +882,14 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   list(near.pools, most * 0.69, (p) => {
     spot(p.x, p.y);
     w.i16(p.h * 100);
+    if (p.behind) {
+      w.turn8(p.out ?? 0);
+      w.u8(128 | OUTSIDE.indexOf(p.behind));
+      return;
+    }
     // Seven bits are enough for 7 seconds.
     w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
-    w.u8(Math.min(127, Math.round(p.wide * 20)) | (p.behind ? 128 : 0));
+    w.u8(Math.min(127, Math.round(p.wide * 20)));
   });
   list(near.strips, most * 0.7, (o) => {
     w.u8(o.id & 255);
@@ -1109,8 +1114,11 @@ export function readNear(text: string): Near {
   const pools = list(() => {
     const [px, py] = spot();
     const [h, bits, more] = [r.i16() / 100, r.u8(), r.u8()];
-    const own = { left: (bits & 127) / 18, mine: bits > 127 };
-    return { x: px, y: py, h, ...own, wide: (more & 127) / 20, behind: more > 127 };
+    if (more > 127) {
+      const [behind, out] = [OUTSIDE[more & 127] ?? "smoke", (bits / 256) * Math.PI * 2];
+      return { x: px, y: py, h, left: 7, wide: 1, mine: false, behind, out };
+    }
+    return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127, wide: more / 20 };
   });
   const strips = list((): Strip => {
     const id = r.u8();

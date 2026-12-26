@@ -60,6 +60,25 @@ describe("fire in a shop, in a room", () => {
     expect(b.me.vitals.health).toBe(FULL);
   });
 
+  test("when a wall burns, the street sees flames on it and not only smoke", () => {
+    const { town } = room.live;
+    const { x, y } = a.me.hero;
+    town.spread.light(x, y, 0, a.me.shop, 9, 1, null);
+    room.run(0.6);
+    const seen = b.me.town.flames.filter((p) => p.behind === "wall");
+    expect(seen.length).toBeGreaterThan(0);
+    const real = town.spread.walls;
+    for (const p of seen) {
+      const same = real.find((w) => Math.hypot(w.x - p.x, w.y - p.y) < 0.2);
+      expect(same).toBeDefined();
+      expect(Math.cos((same?.out ?? 9) - (p.out ?? 0))).toBeGreaterThan(0.99);
+      // Whoever walks past it does not burn.
+      expect(b.me.town.shells.holds(p.x, p.y, 0, 0)).toBe(false);
+    }
+    // Who is in there sees the fire itself.
+    expect(a.me.town.flames.some((p) => p.behind)).toBe(false);
+  });
+
   test("whoever stands in the flames burns", () => {
     const { town } = room.live;
     const { x, y } = a.me.hero;

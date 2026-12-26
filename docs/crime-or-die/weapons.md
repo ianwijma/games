@@ -130,7 +130,7 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
 - **On a desktop** you always look at the mouse when you are on foot, also while you hold the button, and nothing helps
   you aim (feedback 142).
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
-- **Whoever hears a shot runs**, up to 16 metres away.
+- **Whoever hears a shot runs**, up to 26 metres away, for 5 to 7 seconds and round the corner of the block (feedback 264).
 - **The weapon wheel** has eight slices, one for each kind of weapon. See [below](#the-weapon-wheel-as-built).
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.

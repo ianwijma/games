@@ -79,7 +79,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 13 (feedback 237 and 254, rows 436 and 437): a safehouse is as big outside as inside, with the garage on the same side.                 |
 | Built                      | Playtest points, part 14 (feedback 252 and 253, rows 438 and 439): [your own keys, and a controller](controls.md).                                            |
 | Built                      | Jobs for the whole group, part 5: [Swing Shift](jobs.md#swing-shift), one container out of hundreds.                                                          |
-| Built                      | [Sound](sound.md) (row 77): weapons, engines, sirens, people, the weather and the casino, a horn, and a car radio with six stations.                          |
+| Built                      | [Sound](sound.md) (row 77): weapons, engines, sirens, people, weather and the casino, a horn, and a radio with seven stations, in a car and on your phone.    |
 | Built                      | [Hints](screen.md#hints) for who is new, and [what makes it easier to play](screen.md#easier-to-play) (rows 78 and 79): text, lights, shaking.                |
 | Built                      | [The police on the water](police.md#on-the-water) (row 406, question 219), and a boat of your own (rows 109 and 143, question 220).                           |
 | Built                      | Small rules that were left: [two ways to steer](controls.md#two-ways-to-steer), how long the others wait for the owner, giving a car back (rows 21, 52, 135). |
@@ -571,7 +571,7 @@ question 214).
 | V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
 | R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
 | H                      | -                                                          | Horn, for as long as you hold it       | -                           | Horn                                    | -                     |
-| C                      | -                                                          | [Next radio station](sound.md)         | -                           | -                                       | -                     |
+| C                      | The next one on your phone (proposed)                      | [Next radio station](sound.md)         | As on foot                  | As on foot                              | -                     |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |
 | Tab                    | Phone menu (proposed)                                      | Phone menu (proposed)                  | Phone menu (proposed)       | Phone menu (proposed)                   | Phone menu (proposed) |
 
@@ -619,7 +619,7 @@ Mockups:
 
 | Point         | Rule                                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------------- |
-| Audio         | [Built](sound.md): sound effects, a car radio with six original tunes, a quiet ambience (row 77). |
+| Audio         | [Built](sound.md): sound effects, a radio with seven tunes of our own, a quiet ambience (row 77). |
 | Onboarding    | [Hints](screen.md#hints): first car, first +$, first bank, first heat. Off from day 2 (row 78).   |
 | Accessibility | [Built](screen.md#easier-to-play): flashes, clear heat lights, text size, haptics (row 79).       |
 | Cheat menu    | Test builds only (row 84).                                                                        |

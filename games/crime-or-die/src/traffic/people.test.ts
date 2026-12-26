@@ -1,6 +1,7 @@
 /** People on foot and a car that comes at them: most get away, and who is slow gets away less often. */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
+import { LOUD, PANIC } from "../play/arms";
 import { PLAIN, testSpot } from "../play/testspot";
 import { Body, Flow } from "./flow";
 import { FOLK, type Kind, lookOf } from "./folk";
@@ -39,6 +40,39 @@ function hits(name: string, v: number, count = 400): number {
   }
   return struck / count;
 }
+
+describe("a shot in the street", () => {
+  test("they run for seconds, further than a car length, and round the corner of the block", () => {
+    const flow = new Flow(city);
+    Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
+    flow.advance(100, { x0: x - 40, y0: y - 30, x1: x + 40, y1: y + 30 });
+    flow.walkers = 1;
+    const { people } = flow;
+    people.walkers = [];
+    const crowd = Array.from({ length: 24 }, (_, i) => {
+      const w = people.join(x, y, lookOf(kindOf("walker"), i * 7919), i);
+      if (!w) throw new Error("No pavement here");
+      const { line } = w.ring;
+      const spot = { x: 0, y: 0 };
+      line.locate((w.s + (i - 12) * 1.7 + line.long) % line.long, spot);
+      return Object.assign(w, { ...spot, state: "stand", left: 60 });
+    });
+    const from = crowd.map((w) => ({ x: w.x, y: w.y }));
+    people.alarm(x, y, LOUD, PANIC);
+    const near = crowd.filter((w) => w.state === "flee");
+    expect(near.length).toBeGreaterThan(12);
+    for (let t = 0; t < 4; t += 0.1) people.step();
+    expect(near.every((w) => w.state === "flee")).toBe(true);
+    near.forEach((w) => {
+      const at = from[crowd.indexOf(w)] as { x: number; y: number };
+      expect(Math.hypot(w.x - at.x, w.y - at.y)).toBeGreaterThan(7);
+      // Never into a wall or onto the road: they stay on the pavement of their block.
+      expect(w.ring.line.nearest(w.x, w.y).off).toBeLessThan(2);
+    });
+    for (let t = 0; t < 6; t += 0.1) people.step();
+    expect(near.some((w) => w.state === "flee")).toBe(false);
+  });
+});
 
 describe("a car that drives at people", () => {
   test("most of them jump aside in time, but not everybody", () => {
