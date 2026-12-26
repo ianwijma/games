@@ -10,9 +10,12 @@
  * `M` cold wall, `F` line with trays, `h` stove, `5` laundry washer, `I` ironing roll, `g` cage on wheels, `n` bins, `8` steel
  * table, `7` ambulance. `C` counter where you can ask for a bed, `N` nurses, `o` and `0` a desk with the chair on the side of
  * the street or on the other side, `c` seats, `s` sofa, `k` table with chairs, `p` plant, `u` coffee, `9` number machine, `4`
- * television, `1` bear, `2` mirrors, `3` fish tank, `t` lockers, `W` toilet.
+ * television, `1` bear, `2` mirrors, `3` fish tank, `t` lockers, `W` toilet. `*` a hole you look down through, `%` presents,
+ * `!` flowers, `+` piano, `@` skeleton, `$` safe.
  */
 import type { CivicPlan } from "./civicsite";
+import { CROSS_GROUND } from "./hospitalcross";
+import { CROSS_ABOVE } from "./hospitalcrossup";
 import { HOSPITAL } from "./hospitalkit";
 import { PARK_GROUND } from "./hospitalpark";
 import { PARK_ABOVE } from "./hospitalparkup";
@@ -30,5 +33,21 @@ export const PARK: CivicPlan = {
   floors: [PARK_GROUND, PARK_ABOVE],
 };
 
+export const CROSS: CivicPlan = {
+  id: "cross",
+  what: "hospital",
+  design: "hospital-cross",
+  name: "Crossed Fingers",
+  slogan: "We hope so too.",
+  sign: "HOSPITAL",
+  kit: HOSPITAL,
+  // One flight beside the lift, and one between the wards and the doctors.
+  stairs: [
+    { line: 27, from: 0 },
+    { line: 29, from: 0 },
+  ],
+  floors: [CROSS_GROUND, CROSS_ABOVE],
+};
+
 /** Every hospital there is a drawing of. The others are still shut. */
-export const HOSPITAL_PLANS: readonly CivicPlan[] = [PARK];
+export const HOSPITAL_PLANS: readonly CivicPlan[] = [PARK, CROSS];

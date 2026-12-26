@@ -87,6 +87,13 @@ const SIGNS: Record<string, Sign> = {
   3: { thing: "aquarium", slim: 0.6 },
   t: { thing: "lockers", slim: 0.6, every: 2 },
   W: { thing: "toilet" },
+  // In the hospital like a cross: a hole to look down through, presents, and what else no other one has.
+  "*": { thing: "lightwell", look: "v" },
+  "%": { thing: "giftshelf", along: true, every: 2 },
+  "!": { thing: "flowers", every: 1 },
+  "+": { thing: "piano", look: "v" },
+  "@": { thing: "skeleton", look: "v" },
+  $: { thing: "safe" },
 };
 
 export const HOSPITAL: Kit = {
@@ -96,6 +103,7 @@ export const HOSPITAL: Kit = {
   inRoom: {
     Morgue: { M: { thing: "morguewall" } },
     Laboratory: { K: { thing: "labbench", every: 3 } },
+    Café: { E: { thing: "fridge", look: "v" } },
   },
   racks: {},
 };

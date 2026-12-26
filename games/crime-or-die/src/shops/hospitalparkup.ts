@@ -2,58 +2,9 @@
  * The old hospital in its park, upstairs: two operating rooms with all that belongs to them, the laboratory, three wards
  * and intensive care. What the signs mean is in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job, StopMark } from "./civic";
-import type { Hours, Pose } from "./duty";
+import type { FloorPlan, Job } from "./civic";
+import { inBed, theatre } from "./hospitalscenes";
 import { DAY } from "./stationhours";
-
-/** Seconds from one time the surgeon washes their hands to the next. */
-const OPERATION = 90;
-
-/**
- * Everybody round an operating table, so many columns further to the right on the drawing. What there is to see on it is not
- * the same in every room (row 318), and whoever walks in gets a long look (row 319).
- */
-function theatre(right: number, see: Pose, when?: readonly Hours[]): Job[] {
-  const team = (who: Job["who"], stops: StopMark[], clock?: number): Job => ({
-    ...{ who, stops, stares: true },
-    ...(when && { when }),
-    ...(clock && { clock }),
-  });
-  const c = (column: number) => column + right;
-  return [
-    { who: "patient", ...(when && { when }), stops: [[3, c(4.5), "<", see, OPERATION]] },
-    team(
-      "surgeon",
-      [
-        [9, c(8.5), "^", "busy", 14],
-        [2, c(4.5), "v", "busy", 48],
-        [2, c(5), "v", "stand", 53],
-        [2, c(4.5), "v", "busy", 76],
-      ],
-      OPERATION,
-    ),
-    team("surgeon", [
-      [4, c(4.5), "^", "busy", 38],
-      [4, c(4.5), "^", "cross", 7],
-    ]),
-    // To the tools and back, all day.
-    team("surgeon", [
-      [3, c(7.5), "^", "busy", 5],
-      [3, c(6), "<", "busy", 4],
-    ]),
-    team("sleeper", [
-      [3, c(3), ">", "busy", 18],
-      [3, c(3), "<", "busy", 7],
-    ]),
-    team("surgeon", [
-      [6, c(6), "^", "busy", 6],
-      [2, c(11.5), "^", "busy", 7],
-      [6, c(4), "^", "stand", 9],
-    ]),
-    // The next one, who has heard enough through the door.
-    { who: "patient", when: DAY, stops: [[8.5, c(3), "^", "bed", 60]] },
-  ];
-}
 
 /** In at the dirty side, out at the clean one. They wave through the glass, and never meet. */
 const STERILE: Job[] = [
@@ -105,15 +56,6 @@ const LABORATORY: Job[] = [
     ],
   },
 ];
-
-/** Somebody in bed. The head lies against the wall at that side. */
-const inBed = (
-  who: "patient" | "newface",
-  line: number,
-  column: number,
-  way: StopMark[2],
-  secs = 80,
-): Job => ({ who, stops: [[line, column, way, "bed", secs]] });
 
 const WARDS: Job[] = [
   inBed("patient", 22, 1.5, "<"),
@@ -346,8 +288,8 @@ export const PARK_ABOVE: FloorPlan = {
   ],
   jobs: [
     // In the first one you see it all, day and night. In the second there is only a green cloth.
-    ...theatre(0, "open"),
-    ...theatre(45, "cloth", DAY),
+    ...theatre({ see: "open", store: [2, 11.5] }),
+    ...theatre({ right: 45, see: "cloth", store: [2, 56.5], when: DAY }),
     ...STERILE,
     ...LABORATORY,
     ...WARDS,

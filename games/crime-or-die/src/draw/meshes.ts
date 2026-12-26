@@ -25,7 +25,7 @@ import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
 import { bankExits, bankFloor, bankOf } from "../shops/bank";
 import { civicFloors, civicOf } from "../shops/civic";
-import { civicExits } from "../shops/civicsite";
+import { civicExits, civicPlanOf } from "../shops/civicsite";
 import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
@@ -672,7 +672,13 @@ function civicDoorways(civic: Mall, solids: Solids, glows: Packer, signs: Packer
   const [board] = ground.kind.colours as [Colour, Colour];
   // The porch of a hospital does not come as far as the edge of its plot.
   const wide = site.what === "hospital" ? 7 : Math.min(5.4, site.wide * 0.14 - 0.3);
-  canopy(ground, front, wide, solids, glows, signs, site.what === "hospital" ? front.b : 0);
+  // Some of these buildings have a roof of glass before the door. The name goes on top of that.
+  const { parts = [] } = DESIGNS.find((d) => d.name === civicPlanOf(site).design) ?? {};
+  const roofs = parts.filter((p) => (p.low ?? 0) > 3 && p.y0 * ground.house.depth < CANOPY.near);
+  canopy(ground, front, wide, solids, glows, signs, {
+    inwards: site.what === "hospital" ? front.b : 0,
+    up: Math.max(CANOPY.up, ...roofs.map((p) => (p.cap ?? 0) + 0.1)),
+  });
   // A gate is wider than any other door. Those of a hospital have room for a bed.
   const isGate = (e: Exit) => e.half > (site.what === "hospital" ? 2.2 : 1.3);
   steelDoors(
@@ -746,6 +752,8 @@ function steelDoors(ground: Unit, exits: readonly Exit[], solids: Solids, glows:
   }
 }
 
+/** From where to where that roof goes before the door, and how high it is: higher than every awning, so its letters lie free. */
+const CANOPY = { far: -5.4, near: -2.5, up: 4.6 } as const;
 /**
  * A lit way in with a roof over the pavement and a name on it, so many metres wide to both sides of the door. `inwards`:
  * metres between the edge of the plot and the door.
@@ -757,7 +765,7 @@ function canopy(
   solids: Solids,
   glows: Packer,
   signs: Packer,
-  inwards = 0,
+  { inwards = 0, up = CANOPY.up as number } = {},
 ) {
   const [board, letters] = ground.kind.colours as [Colour, Colour];
   const o = solids.at(...onMapOf(ground, 0, inwards), ground.ux, ground.uy);
@@ -766,21 +774,20 @@ function canopy(
   const along: [number, number] = [ground.ux, ground.uy];
   glows.f(...at(a, -3.4), ...along, half * 7, 9, 0);
   glows.b(255, 226, 170, 220);
-  // The canopy is higher than every awning, so its letters lie free.
-  const [far, near] = [-5.4, -2.5];
-  o.box([a - wide, a + wide], [far, near], [4.6, 4.9], board);
+  const { far, near } = CANOPY;
+  o.box([a - wide, a + wide], [far, near], [up, up + 0.3], board);
   for (const s of [-1, 1]) {
     const p = a + s * (wide - 0.3);
-    o.box([p - 0.14, p + 0.14], [far + 0.2, far + 0.48], [0, 4.6], [70, 64, 78]);
+    o.box([p - 0.14, p + 0.14], [far + 0.2, far + 0.48], [0, up], [70, 64, 78]);
     // Bulbs along both ends.
     for (let q = far + 0.3; q < near; q += 0.6) {
-      o.box([p - 0.1, p + 0.1], [q, q + 0.22], [4.9, 5], letters, PATTERN.light);
+      o.box([p - 0.1, p + 0.1], [q, q + 0.22], [up + 0.3, up + 0.4], letters, PATTERN.light);
     }
   }
   const middle = (far + near) / 2;
   const size: [number, number] = [wide * 2 - 1.4, 2.4];
-  putSign(signs, ground.title.sign, ...at(a, middle), along, 5, 0.42, size, letters);
-  glows.f(...at(a, middle), ...along, wide * 2 + 4, 8, 5);
+  putSign(signs, ground.title.sign, ...at(a, middle), along, up + 0.4, 0.42, size, letters);
+  glows.f(...at(a, middle), ...along, wide * 2 + 4, 8, up + 0.4);
   glows.b(...letters, 90);
 }
 
