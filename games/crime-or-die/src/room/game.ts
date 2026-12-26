@@ -24,6 +24,7 @@ import {
   readGarage,
   STOCK,
 } from "../play/garage";
+import { type HitList, isDone, lookAt, readHits } from "../play/hitlist";
 import { ASKED, type Asked, JOB_IDS, type JobBoard, type JobId, NO_JOBS } from "../play/jobs";
 import { STRENGTHS, type Strength } from "../play/law";
 import { NOTHING_WANTED, picksOf, readWanted, type Wanted, type WantedCar } from "../play/wanted";
@@ -70,6 +71,8 @@ export interface Head extends Mood, Whereabouts {
   garage: Garage;
   /** The cars that somebody wants today (row 135). */
   wanted: Wanted;
+  /** Three jobs of today for everybody, by player (row 50). Also of who left, so coming back does not give you others. */
+  hits: Record<string, HitList>;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
@@ -130,7 +133,10 @@ function readHead(raw: unknown): Head {
   const is = (id: JobId) => Array.isArray(were) && were.includes(id) && id !== broke;
   const jobs = { ...NO_JOBS, done: JOB_IDS.filter(is) };
   const cars = { garage: readGarage(raw.garage), wanted: readWanted(raw.wanted) };
-  const own = { run, jobs, ...cars, players };
+  // Older saves have no lists, and then everybody gets one.
+  const lists = Object.entries(isBag(raw.hits) ? raw.hits : {});
+  const hits = Object.fromEntries(lists.map(([id, l]) => [text(id, 80), readHits(l)]));
+  const own = { run, jobs, ...cars, hits, players };
   return { ...map, ...mood, ...rules, since: 0, home: null, dice, ...own };
 }
 function readDice(raw: unknown): Dice | null {
@@ -309,6 +315,64 @@ function hunts(head: Head, scratch: Scratch, ctx: Tick) {
   dealers.wanted = head.wanted;
   if (head.wanted !== before) ctx.emit({ k: "wanted", wanted: head.wanted });
 }
+/** Every so many ticks it looks at the lists, and how many of those looks later also at which shops burned. */
+const [LOOKS, BURNT] = [3, 15] as const;
+/** What everybody has on their own list (row 50): another one every morning, and what became of each job. */
+function errands(head: Head, ctx: Tick) {
+  const { world: city, random, tick } = ctx;
+  const { run } = head;
+  if (tick % LOOKS !== 0) return;
+  const robbed = city.robbed.length;
+  const dice = () => random.int(1_000_000) / 1_000_000;
+  let made = false;
+  for (const id of run && run.phase !== "day" ? [] : ctx.seats) {
+    const v = city.guests.get(id);
+    // Before they are in the city nobody knows what they have with them.
+    if (!v?.pose) continue;
+    const before = head.hits[id];
+    const known = Object.entries(head.hits).flatMap(([o, l]) => {
+      return !run || l.nr === run.day ? (o === id ? [] : [...l.hits]) : [];
+    });
+    const nr = run?.day ?? (before?.nr ?? 0) + 1;
+    /** When they did the last one. Who roams free has no morning, so then the new ones come a while after that. */
+    const last = Math.max(0, ...(before?.hits ?? []).map((h) => h.until));
+    const again = before && isDone(before) && city.time - last > NEW_LIST;
+    if (!before || before.nr === 0 || (run ? before.nr !== nr : again)) {
+      // Finding all those places takes a moment, so one player at a time.
+      if (made) continue;
+      made = true;
+      // In the first moment of a day their page can still say where they stood before it.
+      const from = run ? city.home : v.hero;
+      const list = city.aims.list(v, nr, from, known, head.police !== "off", dice);
+      head.hits[id] = list;
+      ctx.emit({ k: "hits", id, list });
+      continue;
+    }
+    const whole = tick % (LOOKS * BURNT) === 0;
+    const hits = before.hits.map((hit) => {
+      if (hit.state === "done") return hit;
+      const [now, what] = lookAt(hit, city.time, city.aims.facts(hit, v, whole));
+      if (what === "done") {
+        // Also when the bang that wrecked it knocked them over.
+        v.earned(hit.pays);
+        city.town.show({ kind: "money", x: v.hero.x, y: v.hero.y, h: 0, size: hit.pays });
+        v.tally.hits++;
+      }
+      const all = [...known, ...before.hits];
+      const next = what === "gone" ? city.aims.again(hit, v, all, dice) : now;
+      // Nowhere to put another one: then it looks again in a moment, and nobody has to know.
+      if (!next) return hit;
+      if (what) ctx.emit({ k: "hit", to: id, hit, what });
+      return city.aims.follow(next);
+    });
+    v.fell = false;
+    if (hits.every((h, k) => h === before.hits[k])) continue;
+    const list = { nr: before.nr, hits };
+    head.hits[id] = list;
+    ctx.emit({ k: "hits", id, list });
+  }
+  city.robbed.splice(0, robbed);
+}
 /** The days and the quota, after everything that happened in the city this time. */
 function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>[], ctx: Tick) {
   const { run } = head;
@@ -443,6 +507,7 @@ export const game = defineRealtimeGame<
       jobs: NO_JOBS,
       garage: noGarage(),
       wanted: NOTHING_WANTED,
+      hits: {},
       players: {},
     };
     for (const p of players) {
@@ -515,6 +580,7 @@ export const game = defineRealtimeGame<
     turn(head, scratch, inputs, ctx);
     garage(head, ctx);
     hunts(head, scratch, ctx);
+    errands(head, ctx);
     works(head, ctx);
     // Cars of the team and wanted cars just took the place of parked ones.
     tells(scratch, ctx);
@@ -596,6 +662,7 @@ export const game = defineRealtimeGame<
     else if (e.k === "jobs") head.jobs = e.jobs;
     else if (e.k === "garage") head.garage = e.garage;
     else if (e.k === "wanted") head.wanted = e.wanted;
+    else if (e.k === "hits") head.hits[e.id] = e.list;
     else if (e.k === "rules") head.friendly = e.friendly;
     else if (e.k === "mood") Object.assign(head, { later: e.later, sky: e.sky });
     else if (e.k === "who") {
@@ -712,13 +779,15 @@ export const game = defineRealtimeGame<
       // they were.
       const again = run === null && mode === "continue";
       const moved = again && dice !== null;
-      const head: Head = { ...saved.head, run, players };
+      const lists = Object.entries(saved.head.hits).map(([id, l]) => [seats.get(id) ?? id, l]);
+      const hits: Head["hits"] = Object.fromEntries(lists);
+      const head: Head = { ...saved.head, run, hits, players };
       if (moved) {
         head.dice = { ...dice, nr: dice.nr + 1 };
         const settings = { ...fromQuery(head.map).settings, seed: seedOf(head.dice) };
         Object.assign(head, { map: toQuery(settings, { changedOnly: true }), code: "" });
         // Their own cars come along in the garage. From there they can go out.
-        const own = { garage: evening(head.garage), wanted: NOTHING_WANTED };
+        const own = { garage: evening(head.garage), wanted: NOTHING_WANTED, hits: {} };
         Object.assign(head, { start: current.start, later: 0, sky: null, ...own });
       }
       const next: Loaded = { head, world: world.world, again, moved };

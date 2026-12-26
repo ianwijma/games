@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 179 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 184 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -99,6 +99,19 @@ About [what damage pays](day.md#what-damage-pays). Built like this so that it ca
   design said 3 seconds. Why: on a phone you need a moment longer to turn round.
 - 178 GAME: When is a part of town tired? **Proposed:** after $2,500 of damage by the whole team, before heat counts. It takes about
   a quarter of an hour to rest from that. Why: it sends you to another part of town two or three times a day.
+
+About [the hit list](day.md#the-hit-list). Built like this so that it can be played.
+
+- 179 GAME: What do the five kinds pay? **Proposed:** a car $500 to $650, a parcel $500 to $750, a boat $650 to $900, a shop $500 to
+  $600 beside its till, and an escape $1,000. Why: row 126 says $500 to $1,000, and the longest and most dangerous pay the most.
+- 180 GAME: What happens when you are too late with a parcel? **Proposed:** it lies where it was, and you can try again. Why: three a
+  day are not many, and losing one because of a wrong turn is only sad.
+- 181 GAME: Can friends help? **Proposed:** yes, they can drive you or keep the police busy. But only you get paid, and a car has to be
+  wrecked by you. When a friend does it, there is another one. Why: row 110 says they are only for you.
+- 182 GAME: Is the target of a wreck parked, or does somebody drive it? **Proposed:** parked, and you see exactly where. Why: a wanted
+  car you have to look for, and this one you only have to break. One that drives away can come later.
+- 183 GAME: Are there hit lists in Free roam too? **Proposed:** yes, with new ones a minute after you did all three. Why: it is
+  something to do, and it costs nothing to leave it alone.
 
 ## Watch in the playtest
 

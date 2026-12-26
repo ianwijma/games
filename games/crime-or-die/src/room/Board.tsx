@@ -17,6 +17,7 @@ import { roomApps } from "./apps";
 import type { Config } from "./config";
 import { floats, Gains } from "./gains";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
+import { HitLine } from "./hitlist";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { Morning } from "./morning";
 import { useUnread } from "./news";
@@ -341,6 +342,7 @@ export function Board(props: Props) {
             {head && !night && (
               <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
             )}
+            {head && !night && <HitLine page={page} />}
             {night && (
               <NightLine
                 {...{ run, page, me, here, making, isOwner }}

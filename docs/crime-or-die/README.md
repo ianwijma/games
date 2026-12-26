@@ -65,7 +65,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Fire in a whole building](driving-in.md#fire) (row 411, feedback 221 to 224): over the floor, through walls and up the stairs, until the brigade is there.   |
 | Built                      | [Store hold-ups](day.md#store-hold-ups) (rows 20, 63, 126 and 135): a gun, a till, and a shop that is closed for the rest of the day.                         |
 | Built                      | [Combos](day.md#what-damage-pays) (rows 41, 80, 81, 123 and 135): different things right after each other pay more, and jumps pay too.                        |
-| Next                       | The hit list (row 410): three jobs a day for everybody.                                                                                                       |
+| Built                      | [The hit list](day.md#the-hit-list) (rows 50, 62, 110, 126, 129, 133 and 135): three jobs a day for everybody, on land, on the water and from the police.     |
+| Next                       | Cash you can see (rows 84 and 131): over $2,000 the police and witnesses notice you faster, and a bigger bag for that in the safehouse.                       |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

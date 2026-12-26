@@ -40,8 +40,10 @@ import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
 import { type Giver, TALKS } from "./givers";
+import type { Goal } from "./guide";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
 import { APART } from "./height";
+import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
@@ -494,6 +496,12 @@ export abstract class Indoors {
   get wanted(): readonly WantedCar[] {
     return this.town.dealers.wanted.cars.filter((c) => !c.sold);
   }
+  /** What is still to do of their own jobs of today. */
+  get hits(): readonly Hit[] {
+    return this.town.hits.filter((h) => h.state !== "done");
+  }
+  /** Shows them the way somewhere, with the line on the maps. Null: nobody shows that. */
+  lead: ((goal: Goal) => void) | null = null;
   /** What they pay for the car they sit in, as it is now. Null: nobody asks for one. */
   get wish(): number | null {
     const car = carOf(this.hero);
@@ -1120,7 +1128,7 @@ export interface Before {
   dx: number;
   dy: number;
 }
-function beforeDoor(unit: Unit): Before {
+export function beforeDoor(unit: Unit): Before {
   const { door } = doorOf(unit.kind, unit.wide, unit.seed);
   return {
     x: unit.x + door * unit.ux + 2 * unit.uy,

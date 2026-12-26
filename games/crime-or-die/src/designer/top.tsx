@@ -3,7 +3,7 @@
  * left, the minimap, the clock and the police lights on the right. The clock is a phone, and opens the phone (row 139).
  */
 import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
-import { giverMarks, jobMarks } from "../draw/jobs";
+import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
 import { CHOP, DEN, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
@@ -83,7 +83,7 @@ const Minimap = memo(function Minimap({
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
       // Whoever has a job you run into: only the big map says where all of them are.
-      marks.push(...giverMarks(world).filter(on));
+      marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
       marks.push(...lawMarks(world).filter(on), ...shutMarks(world));
       // Friends on top: one of them can be the goal.
       marks.push(...jobMarks(world), ...(world.friends as Other[]).map(markOf));
@@ -185,6 +185,7 @@ export function Top({
         <output
           className="cod-cash"
           data-quota={day !== null || undefined}
+          data-long={cash >= 100_000 || undefined}
           aria-label={`$${cash.toLocaleString("en")} on you${banked}`}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">

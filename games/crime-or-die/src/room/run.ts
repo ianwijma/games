@@ -67,7 +67,7 @@ export function quotaOf(
 
 /**
  * What somebody did in one day. `haul`: the most they brought to the bank at once. `jump`: their longest one, in tenths of a
- * second. `combo`: their best one, in hundredths.
+ * second. `combo`: their best one, in hundredths. `hits`: how many jobs of their own list they did.
  */
 export interface Tally {
   earned: number;
@@ -79,16 +79,17 @@ export interface Tally {
   arrests: number;
   jump: number;
   combo: number;
+  hits: number;
 }
 const PARTS = [
   ...(["earned", "banked", "haul", "lost", "downs", "crashes", "arrests"] as const),
-  ...(["jump", "combo"] as const),
+  ...(["jump", "combo", "hits"] as const),
 ];
 /** Of these only the best one counts. The rest adds up. */
 const BESTS = new Set<keyof Tally>(["haul", "jump", "combo"]);
 export const noTally = (): Tally => {
   const sums = { earned: 0, banked: 0, haul: 0, lost: 0, downs: 0, crashes: 0, arrests: 0 };
-  return { ...sums, jump: 0, combo: 0 };
+  return { ...sums, jump: 0, combo: 0, hits: 0 };
 };
 export interface Row extends Tally {
   id: string;
@@ -367,6 +368,7 @@ const BEST: readonly Prize[] = [
   ["Earned most", "earned", dollars],
   ["Best combo", "combo", (n) => `×${n / 100}`],
   ["Longest jump", "jump", (n) => `${(n / 10).toFixed(1)} s`],
+  ["Ran most errands", "hits", (n) => times(n, "job", "jobs")],
 ];
 const WORST: readonly Prize[] = [
   ["Most money lost", "lost", dollars],
@@ -409,7 +411,7 @@ export function reseat(run: Run, seats: ReadonlyMap<string, string>): Run {
 export function readTally(raw: unknown): Tally {
   if (!isBag(raw)) throw new Error("no tally");
   const own = noTally();
-  // The first saves know nothing about arrests, jumps and combos.
+  // The first saves know nothing about arrests, jumps, combos and hit lists.
   for (const part of PARTS) own[part] = count(raw[part] ?? 0);
   return own;
 }

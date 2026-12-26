@@ -63,7 +63,7 @@ const WHY_NOT = {
 } as const;
 
 /** Looks at the clock twice a second. */
-function useBeat() {
+export function useBeat() {
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 500);
