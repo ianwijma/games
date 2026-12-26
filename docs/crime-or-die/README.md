@@ -75,7 +75,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 12 (feedback 247 to 249 and 251, rows 412 to 414 and 429): the bill at the end of a life, the app Stats, and the FBI.                   |
 | Built                      | [The army](army.md), part 1 (feedback 228, 232 and 234, rows 430 to 432): a sixth heat, carriers with six soldiers, and their medic.                          |
 | Built                      | [The army](army.md), part 2 (feedback 230 and 235, rows 433 and 434): tanks, also to steal or to buy, and a soldier with a rocket launcher.                   |
-| Next                       | The army, part 3 (feedback 231): attack helicopters that shoot.                                                                                               |
+| Built                      | [The army](army.md), part 3 (feedback 231, row 435): an attack helicopter that shoots.                                                                        |
+| Next                       | Playtest points, part 13 (feedback 237 and 254): the outside of a safehouse, with the garage on the right side.                                               |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

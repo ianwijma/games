@@ -180,6 +180,10 @@ About [the army](army.md). Built like this so that it can be played.
   Why: a tank without its cannon is only a slow car, and in there one thumb is enough for both.
 - 206 GAME: Can the police get you out of a tank? **Proposed:** no, nobody arrests you in there. It is rockets that stop you, or you get
   out yourself. Why: otherwise two officers end it at heat 2.
+- 207 GAME: How many attack helicopters at the same time? **Proposed:** one for the whole team, as with the police, and 45 seconds after
+  that one is down the next. Why: with soldiers and a tank around you, one red ring is what you can still keep an eye on.
+- 208 GAME: Can you get away from an attack helicopter? **Proposed:** yes. Its bullets follow you a bit slower than you run, and not under
+  a roof or a tree. Whoever stands still loses about a third of their health in one burst. Why: you see it, and you can do something.
 
 ## Watch in the playtest
 
