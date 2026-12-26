@@ -111,9 +111,10 @@ jobs:
           Argo CD polls for changes, so this commit goes live about 3 to 5 minutes after this comment.
           Every push to this PR builds a new preview and updates this comment.
 
-          The preview is deleted when this PR is closed or merged, when the \`$LABEL\` label is removed,
-          or when it expires because the head commit is too old (see *Preview deployments* in
-          \`docs/deployment.md\`)."
+          The preview is deleted when this PR is closed or merged, or when the \`$LABEL\` label is removed.
+          The label goes by itself after 7 days without a push, or when there are 10 newer previews. Add the
+          \`preview-keep\` label to keep the preview until this PR is closed or merged (see *Preview
+          deployments* in \`docs/deployment.md\`)."
           id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
             --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARKER\")))][0].id // empty" | head -n1)
           if [ -n "$id" ]; then
