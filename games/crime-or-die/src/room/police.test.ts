@@ -255,6 +255,24 @@ describe("the police in a room", () => {
     for (const { mirror } of pages) expect(mirror.flying).toBeNull();
   });
 
+  test("where the attack helicopter of the army shoots is the same on every page, and it hurts who is there", () => {
+    const { town } = room.live;
+    vi.spyOn(town.police as unknown as { sends: () => void }, "sends").mockImplementation(() => {});
+    town.police.accuse(visitor(0), 6);
+    expect(until(50, () => town.flying?.gun === "aims")).toBeLessThan(50);
+    room.run(0.5);
+    const air = town.flying;
+    if (!air) throw new Error("no helicopter");
+    for (const { mirror } of pages) {
+      const own = mirror.flying;
+      if (!own) throw new Error("not on this page");
+      expect([own.army, own.gun]).toEqual([true, "aims"]);
+      expect(Math.hypot(own.gx - air.gx, own.gy - air.gy)).toBeLessThan(2);
+    }
+    expect(until(4, () => pages.every((p) => p.mirror.flying?.gun === "fires"))).toBeLessThan(4);
+    expect(until(3, () => at(0).vitals.health < 100)).toBeLessThan(3);
+  });
+
   test("whoever comes back after a night is wanted no more", () => {
     room.live.town.police.accuse(visitor(0), 2);
     room.run(0.4);

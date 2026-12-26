@@ -1089,6 +1089,9 @@ export class Mirror extends Town {
     if (this.locked > 0 && this.cars.get(car)?.id === this.locked) return false;
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
   }
+  override crewed(car: Loose): boolean {
+    return (this.cars.get(car)?.police ?? null) !== null;
+  }
   override hasSiren(car: Loose): boolean {
     return this.cars.get(car)?.police === "on";
   }
@@ -1375,12 +1378,16 @@ export class Mirror extends Town {
     }
     const { air } = this;
     const k = 1 - Math.exp(-passed * 9);
-    const soft = (key: "x" | "y" | "h" | "lx" | "ly") => {
+    const soft = (key: "x" | "y" | "h" | "lx" | "ly" | "gx" | "gy") => {
       air[key] += (told[key] - air[key]) * k;
     };
     for (const key of ["x", "y", "h", "lx", "ly"] as const) soft(key);
     air.dir = mixTurn(air.dir, told.dir, k);
-    Object.assign(air, { sees: told.sees, falls: told.falls, whole: told.whole });
+    // The spot of its gun begins somewhere else every time.
+    if (air.gun === "off") [air.gx, air.gy] = [told.gx, told.gy];
+    else for (const key of ["gx", "gy"] as const) soft(key);
+    const { sees, falls, whole, army, gun } = told;
+    Object.assign(air, { sees, falls, whole, army, gun });
   }
   override hitAir(much: number) {
     if (this.air) this.flash("glass", this.air.x, this.air.y);

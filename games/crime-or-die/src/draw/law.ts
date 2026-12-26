@@ -158,16 +158,8 @@ function drawLight(life: Life, { lx, ly, sees }: Flying, clock: number) {
   // Not brighter than this, or whoever stands in the middle does not see themselves any more.
   life.glow(lx, ly, LIGHT * 3, [...PALE, sees ? 105 : 80]);
 }
-/** Their helicopter. It hangs over everything, so it is drawn over everything. */
-export function drawChopper(life: Life, air: Flying, clock: number) {
-  const { x, y, h, dir, whole, falls } = air;
-  if (!falls) drawLight(life, air, clock);
-  const [c, d] = [Math.cos(dir), Math.sin(dir)];
-  // Its shadow on the street, a bit beside it.
-  const g = life.solids.at(x + h * 0.4, y + h * 0.4, c, d);
-  g.box([-1.2, 1.7], [-0.7, 0.7], [0.03, 0.05], RUBBER);
-  g.box([-4.6, -1.2], [-0.16, 0.16], [0.03, 0.05], RUBBER);
-  const o = life.above.at(x, y, c, d, h);
+/** The one of the police: blue and white, with their lights on top. */
+function patrols(o: Solids, clock: number) {
   for (const b of [-0.85, 0.85]) o.box([-1.2, 1.5], [b - 0.07, b + 0.07], [0, 0.12], STEEL);
   o.box([-1.3, 1.1], [-0.75, 0.75], [0.35, 1.75], HULL);
   o.box([1.1, 1.9], [-0.62, 0.62], [0.4, 1.4], PANE);
@@ -180,6 +172,83 @@ export function drawChopper(life: Life, air: Flying, clock: number) {
   const red = Math.sin(clock * 11) > 0;
   o.box([-0.4, 0.1], [-0.76, -0.2], [1.78, 1.86], red ? RED : [70, 26, 34], PATTERN.light);
   o.box([-0.4, 0.1], [0.2, 0.76], [1.78, 1.86], red ? [28, 40, 84] : BLUE, PATTERN.light);
+}
+const [OLIVE, MOSS, KHAKI, SMOKED]: [Colour, Colour, Colour, Colour] = [
+  [94, 104, 62],
+  [66, 76, 46],
+  [126, 128, 84],
+  [38, 54, 58],
+];
+/** The one of the army: narrow and green, with two short wings full of rockets, and a gun below its nose. */
+function gunship(o: Solids) {
+  o.box([-1.5, 1.5], [-0.52, 0.52], [0.4, 1.75], OLIVE);
+  o.box([1.5, 2.2], [-0.42, 0.42], [0.45, 1.25], MOSS);
+  o.box([0.9, 1.75], [-0.36, 0.36], [1.25, 1.72], SMOKED);
+  o.box([0.05, 0.8], [-0.38, 0.38], [1.5, 1.86], SMOKED);
+  // The wings, with two tubes on each.
+  o.box([-0.75, 0.05], [-1.95, 1.95], [0.85, 1], MOSS);
+  for (const b of [-1.75, -1.2, 1.2, 1.75]) {
+    o.box([-0.95, 0.5], [b - 0.2, b + 0.2], [0.5, 0.92], KHAKI);
+    o.box([0.5, 0.58], [b - 0.14, b + 0.14], [0.56, 0.86], RUBBER);
+  }
+  // Engines on both sides, the tail, and the gun.
+  for (const b of [-0.66, 0.66]) o.box([-1.5, 0.1], [b - 0.2, b + 0.2], [1.25, 1.72], MOSS);
+  o.box([-5.1, -1.5], [-0.17, 0.17], [1.05, 1.45], OLIVE);
+  o.box([-5.3, -4.6], [-0.08, 0.08], [1.05, 2.3], MOSS);
+  o.box([-5, -4.5], [-0.85, 0.85], [1.3, 1.4], MOSS);
+  o.beam([1.9, 0, 0.35], [3, 0, 0.3], 0.16, RUBBER);
+  // A white star, as on their carriers and tanks.
+  o.box([-1.25, -0.75], [-0.06, 0.06], [1.75, 1.78], [226, 224, 208]);
+  o.box([-1.06, -0.94], [-0.25, 0.25], [1.75, 1.78], [226, 224, 208]);
+}
+/** Where its bullets come down: a red ring that says so, and then the bullets themselves. */
+function drawGun(life: Life, { x, y, dir, gun, gx, gy }: Flying, clock: number) {
+  if (gun === "off") return;
+  const s = life.solids;
+  const fires = gun === "fires";
+  const parts = 12;
+  for (let k = 0; k < parts; k++) {
+    if (k % 3 === 2) continue;
+    const angle = (k / parts) * Math.PI * 2 - clock * 2.4;
+    const [c, d] = [Math.cos(angle), Math.sin(angle)];
+    const o = s.at(gx + c * 1.15, gy + d * 1.15, -d, c);
+    o.box([-0.28, 0.28], [-0.07, 0.07], [0.05, 0.09], [255, 52, 40], PATTERN.light);
+  }
+  s.at(gx, gy, 1, 0).box([-0.12, 0.12], [-0.12, 0.12], [0.05, 0.09], [255, 90, 70], PATTERN.light);
+  if (!fires) return;
+  // Three lines at a time out of its nose, and dust where they land. All of it follows from the clock.
+  const nose = { x: x + Math.cos(dir) * 2.9, y: y + Math.sin(dir) * 2.9 };
+  for (let k = 0; k < 3; k++) {
+    const beat = clock * 9 + k / 3;
+    const [n, t] = [Math.floor(beat), beat % 1];
+    const [way, far] = [(n * 2.399 + k) % (Math.PI * 2), ((n * 7 + k * 3) % 10) * 0.08];
+    const [ex, ey] = [gx + Math.cos(way) * far, gy + Math.sin(way) * far];
+    const long = Math.hypot(ex - nose.x, ey - nose.y) || 1;
+    const [c, d] = [(ex - nose.x) / long, (ey - nose.y) / long];
+    const [a, b] = [long * t * 0.75, long * (0.25 + t * 0.75)];
+    const o = life.above.at(nose.x, nose.y, c, d);
+    const high = (at: number) => 9.3 * (1 - at / long);
+    o.beam([a, 0, high(a)], [b, 0, high(b)], 0.09, [255, 232, 150], PATTERN.light);
+    const dust = s.at(ex, ey, 1, 0);
+    const size = 0.12 + t * 0.4;
+    const grey = 150 - t * 60;
+    dust.box([-size, size], [-size, size], [0.05, 0.12 + t * 0.5], [grey, grey * 0.92, grey * 0.8]);
+  }
+  if (!life.calm) life.glow(nose.x, nose.y, 6, [255, 206, 120, 150]);
+}
+/** Their helicopter. It hangs over everything, so it is drawn over everything. */
+export function drawChopper(life: Life, air: Flying, clock: number) {
+  const { x, y, h, dir, whole, falls } = air;
+  if (!falls) drawLight(life, air, clock);
+  const [c, d] = [Math.cos(dir), Math.sin(dir)];
+  // Its shadow on the street, a bit beside it.
+  const g = life.solids.at(x + h * 0.4, y + h * 0.4, c, d);
+  g.box([-1.2, 1.7], [-0.7, 0.7], [0.03, 0.05], RUBBER);
+  g.box([-4.6, -1.2], [-0.16, 0.16], [0.03, 0.05], RUBBER);
+  if (air.army && !falls) drawGun(life, air, clock);
+  const o = life.above.at(x, y, c, d, h);
+  if (air.army) gunship(o);
+  else patrols(o, clock);
   o.round(-0.2, 0, 0.2, [1.78, 2.15], RUBBER);
   // Two blades over the cabin, and a small one at the tail.
   const turn = clock * (falls ? 9 : 26);
@@ -220,7 +289,8 @@ export function lawMarks({ town, flow, loose }: World): Mark[] {
   };
   const busy = (w: { state: string }) => w.state === "work" || w.state === "fight";
   const carriers = [
-    ...loose.filter((c) => ofArmy(c.vehicle.name) && c.damage < 100),
+    // One that a player drives, or that stands there empty, is no danger.
+    ...loose.filter((c) => ofArmy(c.vehicle.name) && c.damage < 100 && town.crewed(c)),
     ...flow.bodies.filter((b) => ofArmy(b.vehicle?.name)),
   ];
   return [
@@ -232,7 +302,7 @@ export function lawMarks({ town, flow, loose }: World): Mark[] {
     ...flow.bodies
       .filter((b) => b.vehicle?.name.startsWith("patrol") && b.stop !== null)
       .map((b) => at(b)),
-    ...(town.flying ? [at(town.flying)] : []),
+    ...(town.flying ? [at(town.flying, town.flying.army ? ARMED : LAW)] : []),
     ...flow.people.walkers
       .filter((w) => ["officer", "agent"].includes(w.kind.name) && busy(w))
       .map((w) => at(w)),
