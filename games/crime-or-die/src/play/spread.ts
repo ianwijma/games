@@ -44,8 +44,11 @@ const PAYS = 40;
 
 /** Seconds until somebody calls the fire brigade for a building, and more squares than this take two engines. */
 const [CALLS, LARGE] = [75, 20];
-/** Seconds of water that put out one square, and how long a building stays wet after that. */
-const [PUTS_OUT, WET] = [1.6, 3];
+/**
+ * Seconds of water out of one hose that put out one square, how long a building stays wet after that, and seconds for one square
+ * when nobody is there to look.
+ */
+const [HOSED, WET, PUTS_OUT] = [2.2, 3, 1.6];
 /** From so many squares on smoke comes through the whole roof, one column for every so many of them. */
 const [SMOKES, COLUMN] = [10, 2];
 /** A building lower than this burns up to its roof at once. And metres from one floor to the next. */
@@ -54,15 +57,14 @@ const [LOW, STOREY] = [9, 3.6];
 const OUT = [0, 0.4, 0.8, 1.3, 1.9] as const;
 /** Without anybody within so many metres it goes out by itself, so many seconds after it began. */
 const [NOBODY, ALONE] = [260, 120];
-/** What the fire brigade counts down from: only what they used of it matters. */
-const TANK = 1000;
 
 /** One square that burns. */
 export interface Flame extends Pool {
   at: Hot;
   in: Unit;
-  /** Seconds it burns already. */
+  /** Seconds it burns already, and seconds of water out of a hose on it. */
   burnt: number;
+  soaked: number;
 }
 /** Everything that burns in one building. */
 interface Blazing {
@@ -71,7 +73,7 @@ interface Blazing {
   many: number;
   /** How many things it took. */
   took: number;
-  /** Seconds of water that did not put out anything yet, and until when the building is wet. */
+  /** Seconds without anybody there that did not put out anything yet, and until when the building is wet. */
   soaked: number;
   wet: number;
 }
@@ -254,7 +256,7 @@ export class Spread {
       const ground = (u.mall && floorAt(u.mall, 0)) ?? u;
       const [x, y] = onMapOf(ground, stands.roomIn(ground).room.door, -2);
       police.crime(by, "wreck", x, y);
-      const long = { left: Number.POSITIVE_INFINITY, water: TANK, calls: CALLS, engines: 1 };
+      const long = { left: Number.POSITIVE_INFINITY, water: 1, calls: CALLS, engines: 1 };
       const blaze = { x, y, h: 0, high: 3, size: 4, since: flow.now, house, ...long };
       own = { blaze, many: 0, took: 0, soaked: 0, wet: 0 };
       this.fires.set(nameOf(house), own);
@@ -273,7 +275,7 @@ export class Spread {
     this.town.stands.take(at.key, x, y);
     const left = BURNS + this.roll() * MORE;
     const shop = shopId(hashText(u.key));
-    this.all.push({ at, in: u, x, y, h, left, burnt: 0, by, shop, wide: FLAME });
+    this.all.push({ at, in: u, x, y, h, left, burnt: 0, soaked: 0, by, shop, wide: FLAME });
     return true;
   }
 
@@ -285,7 +287,7 @@ export class Spread {
       f.burnt += dt;
       if (f.left <= 0) this.ends(f);
     }
-    for (const [name, fire] of [...this.fires]) this.douse(name, fire, dt);
+    for (const [name, fire] of [...this.fires]) this.alone(name, fire, dt);
     this.rests -= dt;
     if (this.rests > 0) return;
     this.rests = LOOKS;
@@ -404,20 +406,15 @@ export class Spread {
 
   // --- Water ---
 
-  /** The fire brigade is busy with it: one square after the other goes out, those by the street first. */
-  private douse(name: string, fire: Blazing, dt: number) {
+  /** Everybody left. Then one square after the other goes out, as if the fire brigade was here when nobody looked. */
+  private alone(name: string, fire: Blazing, dt: number) {
     const { blaze } = fire;
-    const { now, guests } = this.town;
-    let used = TANK - blaze.water;
-    blaze.water = TANK;
+    const { now, guests, flow } = this.town;
     blaze.engines = fire.many > LARGE ? 2 : 1;
     const far = ({ x, y }: { x: number; y: number }) => Math.hypot(x - blaze.x, y - blaze.y);
-    // Everybody left. Then they were here when nobody looked.
-    const left = this.town.flow.now - blaze.since > ALONE;
-    if (left && !guests.some((g) => far(g.hero) < NOBODY)) used += dt;
-    if (used <= 0) return;
+    if (flow.now - blaze.since <= ALONE || guests.some((g) => far(g.hero) < NOBODY)) return;
     fire.wet = now + WET;
-    fire.soaked += used;
+    fire.soaked += dt;
     while (fire.soaked > PUTS_OUT && fire.many > 0) {
       fire.soaked -= PUTS_OUT;
       let [next, least] = [null as Flame | null, Number.POSITIVE_INFINITY];
@@ -428,6 +425,14 @@ export class Spread {
       if (!next) return;
       this.out(next);
     }
+  }
+  /** Somebody stands before this flame with a hose, for so many seconds more: see `hoses.ts`. */
+  soak(f: Flame, dt: number) {
+    const fire = this.fires.get(nameOf(f.in.house));
+    if (!fire) return;
+    fire.wet = this.town.now + WET;
+    f.soaked += dt;
+    if (f.soaked >= HOSED) this.out(f);
   }
   /** Water on it. What did not burn yet still stands. */
   quench(wet: (x: number, y: number) => boolean) {

@@ -223,6 +223,9 @@ About [the army](army.md). Built like this so that it can be played.
   out of your boat too. Why: most safehouses do not lie at the water. A real gate for boats would only fit a few of them, and changes every map.
 - 224 GAME: Who hears the radio on your phone? **Proposed:** only you, as with something in your ears. In a car the radio of the car
   takes over the station. Why: with eight of you on one street eight songs would play at the same time.
+- 225 GAME: Can you stop [the firefighters](driving-in.md#the-fire-brigade)? **Proposed:** yes. Take the engine and they come out,
+  or knock both of them out. Then it burns on until the next engine comes. You cannot take the hose yourself. Why: whoever wants a
+  building to burn has something to do then, and a stolen engine has water already.
 
 ## Watch in the playtest
 

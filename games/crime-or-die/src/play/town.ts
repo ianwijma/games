@@ -93,6 +93,7 @@ import type { Friend } from "./health";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { aimed, type Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
+import { type HoseLine, Hoses } from "./hoses";
 import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
 import { ARMOUR, CREEPS, chanceOf, GUN, type Law, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
@@ -523,6 +524,7 @@ export class Town {
     flow.people.detour = (w, to, but) => this.detour(w, to, but);
     flow.people.onHurt = (w, vx, vy) => this.unleash(w, vx, vy);
     flow.duty = () => this.police.tick();
+    flow.brigade.hosing = this.hoses;
   }
 
   // --- Who is here ---
@@ -2054,6 +2056,17 @@ export class Town {
   // --- Fire in a building: see `spread.ts` ---
 
   readonly spread = new Spread(this);
+  /** Firefighters who go in there with a hose: see `hoses.ts`. */
+  private readonly hoses = new Hoses(this);
+  /** What somebody sees of those hoses. */
+  hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
+    return this.hoses.seenBy(who);
+  }
+  /** Whether somebody inside a building is on the same floor. The street and a ground floor are one picture. */
+  isSeen(who: Pick<Guest, "shop" | "hero">, { indoors }: Walker): boolean {
+    if (!indoors) return true;
+    return indoors.level === 0 ? !this.hoses.isUp(who) : indoors.id === who.shop;
+  }
   /** All fire on the ground: where bottles broke, and the floors that burn. */
   get flames(): Pool[] {
     const { all } = this.spread;

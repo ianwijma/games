@@ -88,7 +88,9 @@ describe("fire", () => {
       seconds += 0.5;
       const { runs, jets } = flow.brigade;
       if (called === 0 && runs.length > 0) called = seconds;
-      if (water === 0 && jets.length > 0) {
+      // Out of a hose in there, and not against the wall from the street (feedback 267).
+      expect(jets).toHaveLength(0);
+      if (water === 0 && town.hosesFor(world).some(({ spray }) => spray)) {
         water = seconds;
         crew = flow.people.walkers.filter((w) => w.state === "work").map((w) => w.kind.name);
       }
@@ -105,8 +107,8 @@ describe("fire", () => {
     const black = all.filter((s) => town.stands.taken.has(s.key)).length / all.length;
     expect(black).toBeGreaterThan(0.04);
     expect(black).toBeLessThan(0.5);
-    // They get in again and drive off.
-    run(2);
+    // They walk back along the hose, get in again and drive off.
+    run(42);
     expect(flow.brigade.runs).toHaveLength(0);
     expect(flow.people.walkers.some((w) => w.state === "work")).toBe(false);
   });
