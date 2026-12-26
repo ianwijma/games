@@ -8,18 +8,21 @@ export const STRENGTHS = ["off", "low", "normal", "high"] as const;
 export type Strength = (typeof STRENGTHS)[number];
 
 /** A number for every heat. */
-type Levels = readonly [number, number, number, number, number];
+type Levels = readonly [number, number, number, number, number, number];
 export interface Force {
   /** Which part of what somebody sees they call for, from 0 to 1. */
   calls: number;
   /** Patrol cars that look around after a call. */
   sent: number;
-  /** Cars of theirs after one player at heat 1 to 5, and the most of all of them together for every player they want. */
+  /**
+   * Cars of theirs after one player at every heat, and the most of all of them together for every player they want. The last one
+   * is how many carriers of the army.
+   */
   cars: Levels;
   most: number;
   /** Seconds before the first one leaves. */
   wait: number;
-  /** Metres from the middle to the side of the circle they search, at heat 1 to 5. */
+  /** Metres from the middle to the side of the circle they search. */
   circle: Levels;
   /**
    * From heat 3 on: how often a shot hits somebody who stands still close by, and for how many of them at once that counts.
@@ -35,18 +38,18 @@ export interface Force {
 }
 export const FORCES: Record<Exclude<Strength, "off">, Force> = {
   low: {
-    ...{ calls: 0.25, sent: 1, cars: [1, 2, 4, 4, 5], most: 5, wait: 6 },
-    circle: [90, 135, 180, 200, 220],
+    ...{ calls: 0.25, sent: 1, cars: [1, 2, 4, 4, 5, 1], most: 5, wait: 6 },
+    circle: [90, 135, 180, 200, 220, 240],
     ...{ aims: 0.2, guns: 1, rams: 9, closes: 1, strips: 50 },
   },
   normal: {
-    ...{ calls: 0.5, sent: 1, cars: [1, 3, 5, 5, 6], most: 7, wait: 3 },
-    circle: [120, 180, 240, 260, 280],
+    ...{ calls: 0.5, sent: 1, cars: [1, 3, 5, 5, 6, 2], most: 7, wait: 3 },
+    circle: [120, 180, 240, 260, 280, 300],
     ...{ aims: 0.3, guns: 2, rams: 6, closes: 1, strips: 32 },
   },
   high: {
-    ...{ calls: 0.75, sent: 2, cars: [2, 4, 6, 7, 8], most: 10, wait: 1.5 },
-    circle: [150, 225, 300, 320, 340],
+    ...{ calls: 0.75, sent: 2, cars: [2, 4, 6, 7, 8, 3], most: 10, wait: 1.5 },
+    circle: [150, 225, 300, 320, 340, 360],
     ...{ aims: 0.4, guns: 3, rams: 4, closes: 2, strips: 20 },
   },
 };
@@ -56,29 +59,31 @@ export const TEAM = 14;
 export const crowdOf = (many: number, guns: number): number =>
   many <= guns ? 1 : Math.sqrt(guns / many);
 /**
- * Seconds that somebody has to stay out of sight before they give up, at heat 1 to 5 (feedback 259). And how many officers go
+ * Seconds that somebody has to stay out of sight before they give up, at every heat (feedback 259). And how many officers go
  * into one shop after them.
  */
-export const HIDES: Levels = [20, 30, 45, 60, 75];
-export const GO_IN: Levels = [2, 3, 4, 5, 6];
-/** As high as heat gets. */
-export const MOST_HEAT = 5;
+export const HIDES: Levels = [20, 30, 45, 60, 75, 90];
+export const GO_IN: Levels = [2, 3, 4, 5, 6, 6];
+/** As high as heat gets. Then the army comes instead of the police and the FBI: see `army.ts` (feedback 228). */
+export const MOST_HEAT = 6;
+export const ARMY = 6;
 /** From here on they shoot, ram and close bridges, and no tram or station lets somebody in (rows 42, 57 and 98). */
 export const WAR = 3;
 /**
- * From here on there is a helicopter (row 327), and whoever comes is of the FBI (feedback 249). At the last one riot trucks come,
- * and it pays (row 329).
+ * From here on there is a helicopter (row 327), and whoever comes is of the FBI (feedback 249). And from the second one on riot
+ * trucks come, and it pays (row 329).
  */
 export const [AIR, ALL_OUT] = [4, 5];
-/** At heat 3 and at heat 4: so many of their cars, helicopters and officers more, and it is one more heat. */
-export const WORSE: Readonly<Record<number, number>> = { 3: 3, 4: 5 };
-/** Seconds that they see somebody at heat 5, and what that pays. */
+/** At heat 3, 4 and 5: so many of their cars, helicopters and officers more, and it is one more heat. */
+export const WORSE: Readonly<Record<number, number>> = { 3: 3, 4: 5, 5: 8 };
+/** Seconds that they see somebody at heat 5 or more, and what that pays. */
 export const [LASTS, PAYS] = [10, 150];
 /** What gets through the armour of what they drive, of a blow, a bullet or an explosion. A ship hardly feels any of it. */
 export const ARMOUR: Readonly<Record<string, number>> = {
   "patrol-fbi": 0.8,
   "patrol-van": 0.5,
   "patrol-riot": 0.35,
+  "army-carrier": 0.25,
   debtor: 0.01,
 };
 /** What belongs to this heat, of numbers that go up with it. */
@@ -122,10 +127,19 @@ export const GUN = {
 export const [SHAKY, FROM_WINDOW] = [0.6, 12];
 /** What is left of their chance from the furthest they shoot, and at who runs or drives as fast as this. */
 const [DISTANT, MOVES, QUICK_FOOT, QUICK_CAR] = [0.45, 0.4, 6, 18];
-/** How likely a shot hits. They are no sharpshooters: whoever keeps moving gets away (row 325). */
-export function chanceOf(aims: number, far: number, speed: number, drives: boolean): number {
+/**
+ * How likely a shot hits. They are no sharpshooters: whoever keeps moving gets away (row 325). `gun`: from where on it gets less
+ * likely, and how far it shoots.
+ */
+export function chanceOf(
+  aims: number,
+  far: number,
+  speed: number,
+  drives: boolean,
+  gun: { near: number; far: number } = GUN,
+): number {
   const part = (v: number) => Math.max(0, Math.min(1, v));
-  const near = 1 - (1 - DISTANT) * part((far - GUN.near) / (GUN.far - GUN.near));
+  const near = 1 - (1 - DISTANT) * part((far - gun.near) / (gun.far - gun.near));
   const still = 1 - (1 - MOVES) * part(speed / (drives ? QUICK_CAR : QUICK_FOOT));
   return aims * near * still;
 }
@@ -175,7 +189,7 @@ export const FACE = 20;
 
 /** What somebody who plays knows about the police: their own device shows it. */
 export interface Law {
-  /** From 0 to 5. In a car it is that of whoever in there has the most (row 100). */
+  /** From 0 to 6. In a car it is that of whoever in there has the most (row 100). */
   heat: number;
   /** One of the police sees them now. */
   seen: boolean;

@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, numberOfArm } from "./arms";
 import { type Flying, HIGH, LIGHT } from "./chopper";
-import { AIR, ALL_OUT, ARMOUR, FORCES, LASTS, PAYS, WAR, WORSE } from "./law";
+import { AIR, ALL_OUT, ARMOUR, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "./law";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import type { Loose } from "./town";
@@ -154,9 +154,9 @@ describe("how it gets worse", () => {
     expect(file.heat).toBe(AIR);
     for (let k = 0; k < (WORSE[4] as number); k++) police.enraged(me);
     expect(file.heat).toBe(ALL_OUT);
-    // It does not get worse than that.
+    // After that comes the army, and it does not get worse than that.
     for (let k = 0; k < 20; k++) police.enraged(me);
-    expect(file.heat).toBe(ALL_OUT);
+    expect(file.heat).toBe(MOST_HEAT);
   });
 
   test("shooting alone never gives more than heat 3", () => {

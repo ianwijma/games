@@ -2,8 +2,10 @@
  * What the police bring into the picture: their lights on the street, a phone over the head of who calls them, spikes on the
  * road, and what those do to a car.
  */
+import { isSoldier, ofArmy, shooterFor } from "../play/army";
 import type { Strip } from "../play/blocks";
 import { type Flying, LIGHT } from "../play/chopper";
+import { trace } from "../play/shots";
 import type { Loose } from "../play/town";
 import type { World } from "../play/world";
 import type { Life } from "./life";
@@ -14,8 +16,9 @@ const [RED, BLUE]: [Colour, Colour] = [
   [255, 60, 56],
   [70, 120, 255],
 ];
-/** The blue of the police on the minimap: their circle, and where they are. */
+/** The blue of the police on the minimap: their circle, and where they are. And the green of the army. */
 export const LAW: Colour = [96, 156, 255];
+const ARMED: Colour = [166, 224, 74];
 
 /** Their lights on a loose car, as `Life.car` does it for what drives in the traffic. */
 export function drawSiren(life: Life, { x, y, dir, h }: Loose, clock: number) {
@@ -94,6 +97,28 @@ export function drawRims(s: Solids, { x, y, dir, h, vx, vy, long, wide }: Loose,
       t < 0.4 ? [255, 236, 150] : [255, 150, 50],
       PATTERN.light,
     );
+  }
+}
+
+/**
+ * The red line of a sharpshooter who aims (feedback 232): it says that a shot comes, and where from. It stops at the first wall,
+ * and at whoever stands in it.
+ */
+export function drawLasers(life: Life, world: World, clock: number) {
+  const { flow, hero, shop } = world;
+  const { far } = shooterFor("sharpshooter");
+  for (const w of flow.people.walkers) {
+    const aims = w.state === "fight" && w.kind.name === "sharpshooter";
+    if (!aims || (w.indoors?.id ?? 0) !== shop) continue;
+    const dir = Math.atan2(w.dy, w.dx);
+    const [c, s] = [w.dx, w.dy];
+    const from = { x: w.x + c * 1.7, y: w.y + s * 1.7, h: w.low, dir };
+    const stop = w.indoors ? far * 0.3 : trace(world, from, far, [hero]).far;
+    // It trembles a bit, and the end of it is a spot.
+    const thick = 0.06 + Math.sin(clock * 23) * 0.012;
+    const o = life.roomAt(flow, from.x, from.y, from.h).at(from.x, from.y, c, s, from.h);
+    o.box([0, stop], [-thick, thick], [1.18, 1.21], [255, 44, 40], PATTERN.light);
+    o.box([stop - 0.2, stop + 0.1], [-0.16, 0.16], [1.95, 2.02], [255, 90, 80], PATTERN.light);
   }
 }
 
@@ -178,16 +203,26 @@ export const shutMarks = ({ town }: World): Mark[] =>
 
 /** Everybody of the police that whoever plays can see close by, for the minimap, and the spikes on the road. */
 export function lawMarks({ town, flow, loose }: World): Mark[] {
-  const at = (o: { x: number; y: number }): Mark => ({ x: o.x, y: o.y, colour: LAW, kind: "law" });
+  const at = (o: { x: number; y: number }, colour = LAW): Mark => {
+    return { x: o.x, y: o.y, colour, kind: "law" };
+  };
+  const busy = (w: { state: string }) => w.state === "work" || w.state === "fight";
+  const carriers = [
+    ...loose.filter((c) => ofArmy(c.vehicle.name) && c.damage < 100),
+    ...flow.bodies.filter((b) => ofArmy(b.vehicle?.name)),
+  ];
   return [
-    ...loose.filter((c) => town.hasSiren(c)).map(at),
+    ...loose.filter((c) => town.hasSiren(c)).map((c) => at(c)),
+    ...carriers.map((c) => at(c, ARMED)),
+    ...flow.people.walkers
+      .filter((w) => isSoldier(w.kind.name) && busy(w))
+      .map((w) => at(w, ARMED)),
     ...flow.bodies
       .filter((b) => b.vehicle?.name.startsWith("patrol") && b.stop !== null)
       .map((b) => at(b)),
     ...(town.flying ? [at(town.flying)] : []),
     ...flow.people.walkers
-      .filter((w) => ["officer", "agent"].includes(w.kind.name))
-      .filter((w) => w.state === "work" || w.state === "fight")
+      .filter((w) => ["officer", "agent"].includes(w.kind.name) && busy(w))
       .map((w) => at(w)),
     ...town.strips
       .filter((o) => o.out)

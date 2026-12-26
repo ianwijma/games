@@ -73,7 +73,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 10 (feedback 245 and 246, rows 426 and 427): a seatbelt in the car, and a helmet on the bike.                                           |
 | Built                      | Playtest points, part 11 (feedback 229, 233 and 239 to 241, rows 415, 416 and 428): the wheel with eight slices, three more guns, shared bullets.             |
 | Built                      | Playtest points, part 12 (feedback 247 to 249 and 251, rows 412 to 414 and 429): the bill at the end of a life, the app Stats, and the FBI.                   |
-| Next                       | The army at heat 6 (feedback 228, 230 to 232, 234 and 235): soldiers, tanks and attack helicopters.                                                           |
+| Built                      | [The army](army.md), part 1 (feedback 228, 232 and 234, rows 430 to 432): a sixth heat, carriers with six soldiers, and their medic.                          |
+| Next                       | The army, parts 2 and 3 (feedback 230, 231 and 235): tanks, also for you, and attack helicopters.                                                             |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -279,7 +280,7 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 
 ## Police (decision 22)
 
-Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed. **All five are built:** see [The police](police.md).
+Heat has six levels, shown as colour-safe siren lights (rows 79 and 430; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed. **All six are built:** see [The police](police.md) and [the army](army.md).
 
 | Heat | Trigger (examples)                                   | Response                                                                             | Bank at a normal spot? |
 | ---- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |
@@ -288,6 +289,7 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | 3    | Police cars wrecked                                  | Police shoot, ram and can down you (row 57). Bridges blocked (row 42), spike strips. | No                     |
 | 4    | Lots of police wrecked                               | Helicopter spotlight. The FBI comes, with armoured vans.                             | No                     |
 | 5    | Keeps going                                          | Riot trucks ram you.                                                                 | No                     |
+| 6    | Eight more of the FBI                                | The army instead of all others: carriers with six soldiers ([the army](army.md)).    | No                     |
 
 **Losing them**
 
