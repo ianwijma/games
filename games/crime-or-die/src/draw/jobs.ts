@@ -2,6 +2,7 @@
 import { CAMERA } from "../play/filming";
 import { APART } from "../play/height";
 import type { JobSight, SPOTS } from "../play/jobs";
+import { HELM, SHIP } from "../play/vessel";
 import type { World } from "../play/world";
 import type { Life } from "./life";
 import type { Mark } from "./minimap";
@@ -72,6 +73,8 @@ const KINDS = {
   prize: { kind: "haul", name: "One of them", wide: 3 },
   drop: { kind: "drop", name: "Bring it here", wide: 4 },
   loot: { kind: "bag", name: "Some of it", wide: 0 },
+  ship: { kind: "ship", name: "The “Unsinkable Debt”", wide: 0 },
+  foe: { kind: "spikes", name: "Rivals", wide: 0 },
 } as const satisfies Record<
   (typeof SPOTS)[number],
   { kind: Mark["kind"]; name: string; wide: number }
@@ -109,11 +112,28 @@ function picture(
   if (on && clock % 1 < 0.6) o.box([-0.3, 0.3], [-0.3, 0.3], [2.62, 2.8], colour, PATTERN.light);
 }
 
-/** Metres from which it is drawn. */
-const SEEN = 80;
+/** Metres from which it is drawn, and those of the circle where a ship has to stop. */
+const [SEEN, BERTH] = [80, 40] as const;
+/** The same for a job about a ship: a ring on the mat before its door, and a wide one on the water where it has to stop. */
+function onShip(life: Life, { job, hero, town }: World, clock: number) {
+  const vessel = town.ships.all.find((v) => town.numbered(job?.ship?.[0] ?? 0) === v.car);
+  for (const [what, x, y] of job?.marks ?? []) {
+    if (what === "door" && vessel) {
+      // Their own page knows better where the ship is than the last message.
+      const [mx, my] = vessel.toMap(HELM.a, HELM.b);
+      ring(life.solids.at(mx, my, 1, 0, SHIP.deck), 1.7, clock);
+      life.glow(mx, my, 4, [255, 214, 92, 40 + 60 * life.dark], SHIP.deck);
+    } else if (what === "drop" && Math.hypot(x - hero.x, y - hero.y) < SEEN * 3) {
+      ring(life.solids.at(x, y, 1, 0), BERTH, clock);
+    } else if (what === "goal" && Math.hypot(x - hero.x, y - hero.y) < SEEN) {
+      ring(life.solids.at(x, y, 1, 0), 1.3, clock);
+    }
+  }
+}
 export function drawJob(life: Life, world: World, clock: number) {
   const { job, hero, flow } = world;
-  if (!job || Math.abs(hero.h) > APART * 3) return;
+  if (job?.ship) onShip(life, world, clock);
+  if (!job || job.ship || Math.abs(hero.h) > APART * 3) return;
   const { looks } = job;
   const close = (x: number, y: number) => Math.hypot(x - hero.x, y - hero.y) < SEEN;
   for (const [x, y] of job.lies) {

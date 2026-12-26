@@ -77,6 +77,21 @@ export function stacksOf(dice: number): Stack[] {
   return out;
 }
 
+/** How many levels are left of every stack once so many containers are gone. Those along the railing go first. */
+export function leftOf(stacks: readonly Stack[], gone: number): Map<number, number> {
+  const order = stacks.map((s, k) => ({ k, s })).sort((p, q) => edge(q.s) - edge(p.s));
+  const left = new Map<number, number>();
+  let more = gone;
+  for (const { k, s } of order) {
+    if (more <= 0) break;
+    const off = Math.min(more, s.high);
+    left.set(k, s.high - off);
+    more -= off;
+  }
+  return left;
+}
+const edge = ({ a, b }: Stack): number => Math.abs(b) * 10 + a / 100;
+
 /** The railing: both sides with an opening at the ladders, the stern, and round the bow. */
 function railsOf(): Slab[] {
   const [half, thin] = [SHIP.wide / 2 - 0.2, 0.3];

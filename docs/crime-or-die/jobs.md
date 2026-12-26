@@ -10,7 +10,7 @@ Feedback 210 to 213 (P41 to P44): jobs that need the whole group and pay well. T
 | 1   | The app, the pay, and **Slow Money**: rob a cash van that drives 30              | Built |
 | 2   | **Snow Day**: empty a drug warehouse with a van (feedback 212)                   | Built |
 | 3   | **Reality Check** and **Compact Cars**, and other cards every morning            | Built |
-| 4   | **Ship Happens**: take over a container ship, by [boat](boats.md) (feedback 211) | Next  |
+| 4   | **Ship Happens**: take over a container ship, by [boat](boats.md) (feedback 211) | Built |
 | 5   | **Swing Shift**: find the right container and lift it                            | Later |
 
 ## How a job begins
@@ -41,6 +41,7 @@ of them is bigger than quick. Who roams free always has all of them. Without the
 | Reality Check            | $1,610, $2,760    | $2,240, $3,840    | $3,640, $6,240     |
 | Compact Cars             | $1,880, $2,820    | $2,500, $4,000    | $3,640, $6,240     |
 | Snow Day                 | $2,480, $4,340    | $3,640, $6,160    | $5,280, $9,120     |
+| Ship Happens             | $3,700, $5,920    | $5,040, $8,400    | $7,360, $12,880    |
 
 ## Slow Money
 
@@ -117,14 +118,36 @@ machine.
 - **Whoever sells it gets the scrap price on top,** as for every other wreck.
 - **It is over** when all cars are cubes or lost, or when you pressed some and nobody was at the lot for 25 seconds.
 
+## Ship Happens
+
+95% of the quota, 9 to 13 minutes, the only big one (question 154). The "Unsinkable Debt" is one of the
+[container ships](ships.md). It sails round the islands, because nobody paid the harbour.
+
+| Step        | What you do                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| **Boat**    | The map shows two you can steal: one close to you, and one close to the ship for who would rather drive |
+| **Sail**    | To the ship on your map. It sails on meanwhile, as the others do                                        |
+| **Climb**   | Up the ladder at its stern, from your boat or out of the water                                          |
+| **Guards**  | They stand on deck and know of nothing, as at Snow Day. Two in five sit in the tower, and come later    |
+| **Door**    | Hold the button at the yellow mat: 8 seconds, or 4 with two of you. Before that nobody has the wheel    |
+| **Steer**   | One of you takes the wheel. A hard bump costs a container                                               |
+| **Rivals**  | From 22 seconds after that they come in fast boats, three boats at most, and climb up the same ladders  |
+| **The end** | Stop in the wide circle before the quay, slower than 6 km/h. The containers go one after the other      |
+
+- **Which ship and which quay** go together: those that take the least time. The quay is always one with a crane, that a ship can
+  reach without a bridge or a corner that is too tight.
+- **Shoot a boat to bits,** and those in it never come on board.
+- **The police hear of it** when the ship lies at the quay.
+- **It is over** when all containers are gone, or when nobody was close to the ship for 45 seconds.
+
 ## The same in every job
 
-| Players | Slow Money: sacks, enough, guards | Snow Day: sacks, enough, guards | Compact Cars: cars, enough, gang at first |
-| ------- | --------------------------------- | ------------------------------- | ----------------------------------------- |
-| 2       | 7, 4, 2                           | 14, 8, 6                        | 6, 4, 2                                   |
-| 3       | 8, 5, 3                           | 18, 11, 8                       | 7, 4, 3                                   |
-| 4       | 9, 6, 4                           | 22, 13, 10                      | 8, 5, 3                                   |
-| 8       | 13, 8, 5                          | 38, 22, 15                      | 12, 7, 5                                  |
+| Players | Slow Money: sacks, enough, guards | Snow Day: sacks, enough, guards | Compact Cars: cars, enough, gang at first | Ship Happens: containers, enough, guards, in one boat |
+| ------- | --------------------------------- | ------------------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| 2       | 7, 4, 2                           | 14, 8, 6                        | 6, 4, 2                                   | 8, 5, 6, 2                                            |
+| 3       | 8, 5, 3                           | 18, 11, 8                       | 7, 4, 3                                   | 9, 6, 8, 3                                            |
+| 4       | 9, 6, 4                           | 22, 13, 10                      | 8, 5, 3                                   | 10, 6, 10, 3                                          |
+| 8       | 13, 8, 5                          | 38, 22, 15                      | 12, 7, 5                                  | 14, 8, 15, 4                                          |
 
 Reality Check is 12 scenes for everybody, and 7 are enough.
 
@@ -138,7 +161,7 @@ Reality Check is 12 scenes for everybody, and 7 are enough.
 | Everybody leaves the job      | It is over, and counts as one of today                             |
 | The day ends                  | It is over. What you brought is yours                              |
 | The page of the owner reloads | It is over (row 382). A save only knows which jobs were done today |
-| It takes fourteen minutes     | It is over                                                         |
+| It takes fourteen minutes     | It is over. Ship Happens has twenty                                |
 
 ## Not there yet
 
@@ -148,6 +171,8 @@ Reality Check is 12 scenes for everybody, and 7 are enough.
 - **The boss of the warehouse,** who comes in a long car when it takes too long, and the white cloud out of a sack with a hole.
 - **A card at the end** with who lost the most sacks. Now one line says what you brought.
 - **A job in a save.** For that the vans, the guards and the sacks have to be in it too.
+- **A line over the water** to the ship and to the quay. Now both maps show where they are, and you find the way yourself.
+- **A crane that moves** when the containers go.
 
 ## For who builds the next one
 
@@ -157,7 +182,7 @@ Reality Check is 12 scenes for everybody, and 7 are enough.
 - `play/cargo.ts` has everything about sacks: carrying, loading, falling, lying there, bringing. Also `Hold`, for a door that takes
   time and hands.
 - `play/guards.ts` has a guard who shoots. It is somebody of the street with a uniform, so nothing new goes over the wire. A group
-  of them can know of nothing yet. `play/rivals.ts` has a car that brings more of them.
+  of them can know of nothing yet. `play/rivals.ts` has a car that brings more of them, and `play/hijack.ts` a boat that does.
 - Only the town on the owner's device runs a job. Every page hears what it may see with `job` in `room/wire.ts`: marks, what
   lies there and stands there in piles, how far the door is, and what the button does.
 - `room/oddjobs.tsx` has the app and the line at the top, `draw/jobs.ts` the sacks and the rings.

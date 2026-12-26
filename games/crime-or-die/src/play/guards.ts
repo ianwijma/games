@@ -162,17 +162,17 @@ export class Guard {
 }
 
 /**
- * Somebody in their uniform, on the street at this spot. `minds`: what they know, for one group together. Null: there is no
- * street here.
+ * Somebody in their uniform, on the street at this spot. `minds`: what they know, for one group together. `far`: metres to the
+ * closest pavement at most, because everybody belongs to one. Null: there is no street here.
  */
 export function guardAt(
   town: Town,
   spot: Spot,
   post: Spot,
   seed: number,
-  { low = 0, minds = { calm: false } as Minds, faces = 0 } = {},
+  { low = 0, minds = { calm: false } as Minds, faces = 0, far = 250 } = {},
 ): Guard | null {
-  const w = town.flow.people.join(spot.x, spot.y, lookOf(CREW.courier, seed), undefined, 250);
+  const w = town.flow.people.join(spot.x, spot.y, lookOf(CREW.courier, seed), undefined, far);
   if (!w) return null;
   Object.assign(w, { state: "work", duty: true, hired: true, low });
   [w.dx, w.dy] = [Math.cos(faces), Math.sin(faces)];

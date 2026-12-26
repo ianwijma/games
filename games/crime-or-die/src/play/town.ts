@@ -514,6 +514,7 @@ export class Town {
   hasSeat(car: Loose): boolean {
     // Nobody gets in with the police of their own free will, and a cash van is locked.
     if (this.police.has(car) || this.jobs.has(car)) return false;
+    if (this.jobs.locked !== 0 && this.jobs.locked === car.id) return false;
     return this.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
   }
   /** Whether other players sit in it, and this one does not. */
@@ -2276,12 +2277,26 @@ export class Town {
     }
     return at;
   }
+  /** The closest boats at a pier that somebody can step into, and from where. What is easy to miss comes later. */
+  boatsNear(x: number, y: number, most: number): (Spot & { label: string; key: string })[] {
+    const { stands } = this;
+    const far = (k: Kerb) => Math.hypot(k.x - x, k.y - y);
+    const all = stands.moored.filter((k) => !stands.taken.has(k.key));
+    const out: ReturnType<Town["boatsNear"]> = [];
+    for (const k of all.sort((p, q) => far(p) - far(q))) {
+      const at = this.berth(k);
+      if (at) out.push({ key: k.key, label: stands.vehicleAt(k).label, ...at });
+      if (out.length >= most) break;
+    }
+    return out;
+  }
   /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it drifts on. */
   sails(car: Loose, wish: Steering) {
     const shore = sail(car, wish, this.ground, this.flow.decks);
     const hard = Math.max(shore, rams(car, this.flow));
     this.crash(car);
     if (hard < 2) return;
+    if (isShip(car)) this.ships.bumped(car, hard);
     // A bump against a quay costs less than one against a wall.
     const driver = this.driverOf(car);
     driver?.bumped(hard * SOFT);
