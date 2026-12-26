@@ -22,7 +22,8 @@ All numbers are first guesses, to be tuned by playing.
 5. When the police see you do something wrong, you get heat. That counts for every patrol car and officer in the city, also
    for one that only passes by.
 
-Not everybody calls. How many do depends on the setting, and where nobody walks nobody calls.
+Not everybody calls. How many do depends on the setting, and where nobody walks nobody calls. With
+[a bag that is too full](day.md#cash-that-shows) somebody always does, in 2 seconds, and the police see you from further away.
 
 ## What gives heat
 

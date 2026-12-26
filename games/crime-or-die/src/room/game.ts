@@ -389,7 +389,8 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     const v = city.guests.get(id);
     const here = inputs.find((i) => i.player === id)?.connected === true;
     const name = head.players[id]?.name ?? "";
-    return v ? [{ id, name, here, arrived: v.pose !== null, has: v }] : [];
+    const heat = v?.law.heat ?? 0;
+    return v ? [{ id, name, here, arrived: v.pose !== null, heat, has: v }] : [];
   });
   for (const id of tellers) {
     const who = team.find((m) => m.id === id);

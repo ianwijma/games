@@ -15,7 +15,16 @@ import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
-import { drawAim, drawFinds, drawFlame, drawPools, drawShells, drawShots, GUNS } from "./arms";
+import {
+  bagOn,
+  drawAim,
+  drawFinds,
+  drawFlame,
+  drawPools,
+  drawShells,
+  drawShots,
+  GUNS,
+} from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
 import { seatOf, wake } from "./boats";
 import { drawDealers, isCube } from "./dealers";
@@ -610,7 +619,9 @@ function drawMyself(life: Life, world: World, clock: number) {
   } else {
     const layer = life.layer(flow, hero.x, hero.y, h);
     drawPerson(layer, look, how);
-    if (world.hauls) sackOn(layer.at(hero.x, hero.y, hero.dx, hero.dy), z, world.job?.looks);
+    const back = layer.at(hero.x, hero.y, hero.dx, hero.dy);
+    if (world.hauls) sackOn(back, z, world.job?.looks);
+    else if (world.flashy && !hero.swims) bagOn(back, z, clock);
   }
   acts(h);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
@@ -644,8 +655,9 @@ export interface Other {
   blow: Blow | null;
   /** They shot out of the window of their car a moment ago. */
   leans?: boolean;
-  /** They have cash on them. */
+  /** They have cash on them, and so much that everybody sees it. */
   cash?: boolean;
+  flashy?: boolean;
   /** The shop they are in, as a number. */
   shop: number;
   /** The number of the car they sit in, or 0. */
@@ -811,6 +823,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     else drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
     const hauls = o.state === "hauls" && !doll;
     if (hauls) sackOn(layer.at(o.x, o.y, dx, dy), o.h, world.job?.looks);
+    else if (o.flashy && !doll && !swims) bagOn(layer.at(o.x, o.y, dx, dy), o.h + o.z, clock);
     if (o.blow) drawFlame(life, flow, world, o, o.arm, clock);
     if (o.state === "down") {
       cross(layer.at(o.x, o.y, 1, 0, o.h), over);

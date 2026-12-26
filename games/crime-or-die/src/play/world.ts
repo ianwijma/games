@@ -74,7 +74,7 @@ import {
   TRACTOR,
 } from "./town";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
-import { aidOf } from "./upgrades";
+import { aidOf, showsFrom } from "./upgrades";
 import { HELM, isShip, lookoutOf, SHIP, type Vessel } from "./vessel";
 
 export { keyOf, type ParkedLook } from "./nearby";
@@ -326,6 +326,14 @@ export class World extends Indoors implements Guest {
   }
   get sitsIn(): Loose | null {
     return carOf(this.hero);
+  }
+  /** Their bag is so full that everybody sees what is in it (rows 84 and 131). Null: here nobody minds. */
+  get loaded(): boolean | null {
+    return this.town.shared && this.score >= showsFrom(this.ups.bag);
+  }
+  /** And they walk around with it: in a car nobody sees it. */
+  get flashy(): boolean {
+    return this.loaded === true && !this.sitsIn;
   }
   get shoots(): boolean {
     return this.fight.arm.gun !== undefined;

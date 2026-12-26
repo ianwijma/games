@@ -2,12 +2,13 @@
  * How a day went, over the whole screen, for who reads it at mission control of a safehouse. And the line at the top at
  * night: who is at the spot where the next day begins. After a missed quota it is the end of the run. A city without
  * safehouses has nowhere to walk to: there everybody is ready with a button. As drawn in `mockups/screen-day-end.webp` and
- * `screen-game-over.webp`, without what does not exist yet: nobody measures jumps.
+ * `screen-game-over.webp`.
  */
 import "./night.css";
 import type { PlayerId } from "@games/game";
 import { useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { MOST_HEAT } from "../play/law";
 import type { RoomPage } from "./page";
 import {
   type Award,
@@ -36,9 +37,10 @@ function Panel({ title, area, children }: { title: string; area: string; childre
   );
 }
 
-/** What was in the bank over the day, up to the quota or past it. */
+/** What was in the bank over the day, up to the quota or past it. And below that how much the police wanted them. */
 function Line({ report }: { report: Report }) {
-  const { quota, day } = report;
+  const { quota, day, heats } = report;
+  const hot = heats.some((n) => n > 0);
   // A day of less than half a minute has only its end. The bank was empty before that.
   const line = report.line.length > 1 ? report.line : [0, ...report.line];
   const [wide, high] = [240, 100];
@@ -54,6 +56,19 @@ function Line({ report }: { report: Report }) {
         <path className="line" d={path.join("")} />
         <path className="quota" d={`M0 ${y(quota)}H${wide}`} />
       </svg>
+      {hot && (
+        <div className="cod-night-heat">
+          <svg viewBox={`0 0 ${heats.length} ${MOST_HEAT}`} preserveAspectRatio="none" role="img">
+            <title>{`The most police lights in every half minute of day ${day}`}</title>
+            <path
+              d={heats.map((n, i) => `M${i} ${MOST_HEAT}v${-n}h1v${n}z`).join("")}
+              // A hair of space between two of them, however wide they are.
+              strokeWidth={1}
+            />
+          </svg>
+          <span>Police</span>
+        </div>
+      )}
       <figcaption>
         <span>8:00</span>
         <span>- - Quota</span>

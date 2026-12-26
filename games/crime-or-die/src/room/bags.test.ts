@@ -5,6 +5,7 @@ import { type City, defaults, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { MOST_DROPPED } from "../play/supplies";
 import { testSpot } from "../play/testspot";
+import { noOwn, noShared } from "../play/upgrades";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -40,6 +41,33 @@ beforeEach(() => {
   put(0, 0);
   put(1, -8);
   room.run(0.5);
+});
+
+test("with too much in it everybody sees it on your back, but not in a car (row 84)", () => {
+  const seen = () => (pages[1] as Page).others[0]?.flashy;
+  Object.assign(inTown(0), { money: 2400 });
+  room.run(0.5);
+  // Who roams free has no bank to bring it to, and then nobody minds.
+  expect([seen(), at(0).loaded, at(0).flashy]).toEqual([false, null, false]);
+  room.live.town.shared = noShared();
+  for (const p of pages) p.mirror.shared = noShared();
+  room.run(0.5);
+  expect([seen(), at(0).loaded, at(0).flashy]).toEqual([true, true, true]);
+  // A bigger bag closes again.
+  Object.assign(inTown(0), { ups: { ...noOwn(), bag: 1 } });
+  room.run(0.5);
+  expect([seen(), at(0).loaded]).toEqual([false, false]);
+  Object.assign(inTown(0), { money: 5000 });
+  room.run(0.5);
+  expect([seen(), at(0).loaded]).toEqual([true, true]);
+  const car = room.live.town.free(vehicleOf("merrow"), [9, 9, 9], 0.5, HERE.x + 3, HERE.y, 0);
+  room.run(0.6);
+  put(0, 1.2);
+  room.run(0.3);
+  expect(at(0).getIn()).toBe(true);
+  room.run(0.8);
+  expect(inTown(0).hero.car).toBe(car);
+  expect([seen(), at(0).loaded, at(0).flashy]).toEqual([false, true, false]);
 });
 
 describe("your own bag", () => {

@@ -163,6 +163,29 @@
   stroke-width: 2;
   stroke-dasharray: 6 5;
 }
+/* A block for every half minute, as high as they had police lights. Below the same hours. */
+.cod-night-heat {
+  position: relative;
+  height: 30px;
+  margin-top: 3px;
+}
+.cod-night-line .cod-night-heat svg {
+  display: block;
+  height: 100%;
+  min-height: 0;
+}
+.cod-night-line .cod-night-heat path {
+  fill: #ff7a5c;
+  stroke: #161020;
+}
+.cod-night-heat span {
+  position: absolute;
+  top: 0;
+  left: 5px;
+  color: #c4b8d4;
+  font-size: 13px;
+  line-height: 16px;
+}
 .cod-night-line figcaption {
   display: flex;
   justify-content: space-between;
