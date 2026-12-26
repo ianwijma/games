@@ -523,6 +523,30 @@ describe("the days and the quota", () => {
     expect([x, y]).not.toEqual([must(second).x, must(second).y]);
   });
 
+  test("a car somebody wants and a car of the team stay where they are, however far away everybody is", async () => {
+    const { t, city, head } = await begun(2);
+    const live = city();
+    const [ann, bo] = [idOf(t, 0), idOf(t, 1)].map((id) => must(live.guests.get(id)));
+    const { cars } = must(t.game(0)).game.wanted;
+    // The one of the team stands a kilometre from both of them.
+    head().garage = [{ name: "packhorse", colour: [9, 9, 9], stands: "out" }, null, null];
+    live.sendsOut(0, must(head().garage[0]));
+    const own = must(live.ownCar(0));
+    const far = must(live.hidden(0));
+    Object.assign(own, { x: far.x + 6, y: far.y + 6 });
+    for (const v of [ann, bo]) {
+      expect(Math.hypot(must(v).hero.x - far.x, must(v).hero.y - far.y)).toBeGreaterThan(260);
+    }
+    // Any other car that nobody looks at is gone after a while.
+    const plain = live.town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, far.x + 12, far.y, 0);
+    await t.advance(30_000);
+    expect(live.town.loose).not.toContain(plain);
+    expect(live.town.loose).toContain(far);
+    expect(must(t.game(1)).game.wanted.cars).toEqual(cars);
+    expect(live.ownCar(0)).toBe(own);
+    expect(must(t.game(1)).game.garage[0]?.stands).toBe("out");
+  });
+
   test("a car bought by day waits outside at once, and when it burns out it costs a repair", async () => {
     const { t, city, head } = await begun(2);
     const live = city();
