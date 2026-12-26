@@ -14,6 +14,7 @@ import type { Flying } from "../play/chopper";
 import { type Company, shopId } from "../play/company";
 import type { Pad } from "../play/dealers";
 import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { aimOf, MOST_AIMS } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobs";
 import type { Strength } from "../play/law";
 import type { Kerb, ParkedLook } from "../play/nearby";
@@ -71,11 +72,13 @@ const [REELS, RAMS] = [0.5, 1.5];
 const THROWN = 0.35;
 /** Seconds after which it has to show again what the other player really does with it, such as braking. */
 const LONGEST = 1.5;
-/** What the cars of the team and those that somebody wants are called, by the hash of that. */
+/** What the cars of the team, those that somebody wants and those on somebody's list are called, by the hash of that. */
 const BADGES = new Map(
-  [...Array.from({ length: PLACES }, (_, k) => badgeOf(k)), ...[0, 1, 2, 3, 4].map(wishOf)].map(
-    (from) => [hashText(from) >>> 0, from] as const,
-  ),
+  [
+    ...Array.from({ length: PLACES }, (_, k) => badgeOf(k)),
+    ...[0, 1, 2, 3, 4].map(wishOf),
+    ...Array.from({ length: MOST_AIMS }, (_, n) => aimOf(n)),
+  ].map((from) => [hashText(from) >>> 0, from] as const),
 );
 /** Seconds in which a blow between two players counts once, on whichever page it was seen first. */
 const ONE_BLOW = 0.8;

@@ -10,6 +10,7 @@ import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { armOf, isThrown } from "../play/arms";
+import { goalOf, type Hit, type What } from "../play/hitlist";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
 import type { Unit } from "../shops/units";
@@ -82,6 +83,8 @@ export class RoomPage {
   onWish: ((by: string, name: string, much: number) => void) | null = null;
   /** Somebody emptied the till of a shop. */
   onTill: ((by: string, name: string, much: number) => void) | null = null;
+  /** Something changed about a job on their own list. */
+  onHit: ((hit: Hit, what: What) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new CityView(canvas);
@@ -147,6 +150,7 @@ export class RoomPage {
     mirror.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
     mirror.today = todayOf(mirror.flow.city, head);
     mirror.dealers.wanted = head.wanted;
+    mirror.hits = head.hits[this.me ?? ""]?.hits ?? [];
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
@@ -165,7 +169,9 @@ export class RoomPage {
       if (event.k === "banked") this.onBanked?.(event.by, event.much);
       else if (event.k === "wish") this.onWish?.(event.by, event.name, event.much);
       else if (event.k === "till") this.onTill?.(event.by, event.name, event.much);
-      else mirror.happened(event, this.me);
+      else if (event.k === "hit") {
+        if (event.to === this.me) this.hits(event.hit, event.what);
+      } else mirror.happened(event, this.me);
     }
     for (const n of f.near) {
       if (typeof n.d !== "string" || old(n.tick)) continue;
@@ -180,6 +186,12 @@ export class RoomPage {
       }
     }
     this.sleeps(head, f.game?.seats ?? []);
+  }
+  /** What became of one of their own jobs. Whoever just picked something up sees at once where it has to go. */
+  private hits(hit: Hit, what: What) {
+    this.onHit?.(hit, what);
+    const goal = goalOf({ ...hit, state: "on" });
+    if (what === "on" && hit.to && goal) this.world?.lead?.(goal);
   }
   /** Whether they are in a safehouse for the night. Null: this city has none, or they are not in it yet. */
   get home(): boolean | null {

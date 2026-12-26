@@ -157,6 +157,15 @@ export class Supplies {
     return own;
   }
 
+  /** Whether nothing ever lies within so many metres of a spot, so something else can. */
+  isFree(x: number, y: number, far: number): boolean {
+    const [i, j] = [Math.floor(x / PART), Math.floor(y / PART)];
+    for (let k = 0; k < 9; k++) {
+      const own = this.partOf(i + (k % 3) - 1, j + Math.floor(k / 3) - 1);
+      if (own && Math.hypot(own.x - x, own.y - y) < far) return false;
+    }
+    return true;
+  }
   /** Puts down what belongs round everybody, and puts away what nobody can see any more. */
   private look() {
     const { town, all } = this;

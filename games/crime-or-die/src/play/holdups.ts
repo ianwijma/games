@@ -95,6 +95,10 @@ export class Holdups {
     police.heldUp(by, ...onMapOf(floor, room.door, -1.5));
     return true;
   }
+  /** Whether they hold up this shop at this moment, by its name. */
+  isBusy(by: Guest, key: string): boolean {
+    return this.busy.get(by)?.shop.key === key;
+  }
   /** They let go, or it is empty: `part` of what was in there is theirs. How many dollars that is. */
   ends(by: Guest, part: number): { shop: Unit; much: number } | null {
     const own = this.busy.get(by);

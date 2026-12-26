@@ -12,7 +12,7 @@ import { dollars } from "./today";
 
 /** Its picture from above, twice as sharp as it is big. */
 const [WIDE, HIGH] = [104, 52] as const;
-function Picture({ name, colour }: Pick<WantedCar, "name" | "colour">) {
+export function Picture({ name, colour }: Pick<WantedCar, "name" | "colour">) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [red, green, blue] = colour;
   useEffect(() => {

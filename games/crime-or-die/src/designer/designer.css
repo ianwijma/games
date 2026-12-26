@@ -655,6 +655,7 @@ body:has(.cod-play) * {
   background: rgb(38 32 54 / 0.92);
 }
 .cod-play .cod-cash {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -684,10 +685,22 @@ body:has(.cod-play) * {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-/* Which key puts it down. */
-.cod-play .cod-cash kbd {
-  margin: 0 0 0 auto;
+.cod-cash[data-long] b {
+  font-size: 20px;
+}
+/* Which key puts it down: on the bag itself, so there is always room for the amount beside it. */
+.cod-play .cod-cash > kbd {
+  position: absolute;
+  top: 18px;
+  left: 28px;
+  min-width: 15px;
+  height: 16px;
+  margin: 0;
+  padding: 0 2px;
   color: #cfc8dc;
+  background: #17101f;
+  font-size: 11px;
+  line-height: 13px;
 }
 /* A combo, over the corner of the cash. It runs empty until the next hit. */
 .cod-combo {

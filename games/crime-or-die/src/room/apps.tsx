@@ -7,6 +7,7 @@ import { cardsOf, NO_JOBS } from "../play/jobs";
 import { NOTHING_WANTED } from "../play/wanted";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
+import { YourHits } from "./hitlist";
 import type { useUnread } from "./news";
 import { OddJobs, type Wants } from "./oddjobs";
 import { COLOURS, type RoomPage } from "./page";
@@ -183,6 +184,17 @@ export function roomApps(
       news: jobs.now?.phase === "asks" && me !== null && !jobs.now.crew.includes(me) ? 1 : 0,
       screen: (_close, _open, lead) => (
         <OddJobs {...{ jobs, cards, run, me, here, name, wants, page, lead }} />
+      ),
+    },
+    {
+      ...{ id: "hits", name: "Hit List", colour: "#ff8b7c", icon: APP_ICONS.hits },
+      screen: (_close, _open, lead) => (
+        <YourHits
+          hits={head?.hits[me ?? ""]?.hits ?? []}
+          days={run !== null}
+          page={page}
+          lead={lead}
+        />
       ),
     },
     {

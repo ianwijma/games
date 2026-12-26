@@ -1,13 +1,14 @@
 /** What a job for the whole group puts in the city: sacks, on the ground and on somebody's back, and where to be. */
 import { CAMERA } from "../play/filming";
 import { APART } from "../play/height";
+import { DOCKS, goalOf } from "../play/hitlist";
 import type { JobSight, SPOTS } from "../play/jobs";
 import { HELM, SHIP } from "../play/vessel";
 import { whichOf } from "../play/wanted";
 import type { World } from "../play/world";
 import { drawPerson } from "./folk";
 import type { Life } from "./life";
-import { type Mark, PRICE } from "./minimap";
+import { AIM, type Mark, PRICE } from "./minimap";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /** The cloth, the rope round it, and the light that points things out. */
@@ -121,6 +122,46 @@ export function drawWanted(life: Life, world: World, clock: number) {
     life.glow(c.x, c.y, 11, [...PRICE, 50 + 60 * life.dark]);
   }
 }
+/** Cardboard, and the tape on it. */
+const [CARD, TAPE]: readonly [Colour, Colour] = [
+  [196, 148, 96],
+  [236, 214, 170],
+];
+/** The jobs on their own list, that nobody else sees: a ring round a car, before a shop, and where something goes. */
+export function drawHits(life: Life, world: World, clock: number) {
+  const { hero, flow } = world;
+  if (Math.abs(hero.h) > APART * 3) return;
+  const close = (o: { x: number; y: number }) => Math.hypot(o.x - hero.x, o.y - hero.y) < SEEN;
+  for (const hit of world.hits) {
+    const { kind, state, key } = hit;
+    if (kind === "wreck") {
+      for (const c of world.loose) {
+        if (c.from !== key || c.damage >= 100 || !close(c)) continue;
+        ring(life.layer(flow, c.x, c.y, c.h).at(c.x, c.y, 1, 0), c.vehicle.long * 0.62, clock, AIM);
+        life.glow(c.x, c.y, 11, [...AIM, 50 + 60 * life.dark]);
+      }
+      continue;
+    }
+    const goal = goalOf(hit);
+    if (!goal) continue;
+    const { x, y } = goal;
+    const wide = kind === "store" ? 1.1 : state === "open" ? 1.2 : kind === "boat" ? DOCKS : 3.4;
+    if (Math.hypot(x - hero.x, y - hero.y) > SEEN + wide * 4) continue;
+    const o = life.layer(flow, x, y, 0).at(x, y, 1, 0);
+    ring(o, wide, clock, AIM);
+    life.glow(x, y, Math.min(12, wide * 2.2), [...AIM, 40 + 60 * life.dark]);
+    if (kind === "store" || state !== "open") continue;
+    const box = life.layer(flow, x, y, 0).at(x, y, Math.cos(0.4), Math.sin(0.4));
+    box.box([-0.42, 0.42], [-0.32, 0.32], [0.03, 0.55], CARD);
+    box.box([-0.43, 0.43], [-0.06, 0.06], [0.5, 0.57], TAPE);
+  }
+}
+/** The same on both maps. */
+export const hitMarks = ({ hits }: World): (Mark & { name: string })[] =>
+  hits.flatMap((hit) => {
+    const goal = goalOf(hit);
+    return goal ? [{ ...goal, colour: AIM, kind: "aim" as const }] : [];
+  });
 export const giverMarks = ({ givers }: World): (Mark & { name: string })[] =>
   givers.map(({ x, y, name }) => ({ x, y, colour: LIGHT, kind: "talk", name }));
 

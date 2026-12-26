@@ -63,6 +63,7 @@ export function useGuide(world: World | null): Leads | null {
     const { guide, transit } = own;
     let [until, last] = [0, guide.news];
     let by: Going["by"] = "navigate";
+    world.lead = (goal) => own.go("navigate", goal);
     const timer = setInterval(() => {
       const now = performance.now() / 1000;
       world.explore(HOUSES);
@@ -82,7 +83,10 @@ export function useGuide(world: World | null): Leads | null {
       }
       setGoing((old) => (same(old, next) ? old : next));
     }, EVERY);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      world.lead = null;
+    };
   }, [own, world]);
   return useMemo(() => own && { ...own, going }, [own, going]);
 }
