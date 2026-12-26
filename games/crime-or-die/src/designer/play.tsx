@@ -24,7 +24,8 @@ import { carOf, type Loose } from "../play/town";
 import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import { ActionWheel } from "./actionwheel";
-import { Casino, type CasinoKeys } from "./casino";
+import { Casino } from "./casino";
+import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
 import { GoodsList, type Offered, offered } from "./goods";
@@ -664,7 +665,7 @@ export function Play({
       {seen?.plays && (
         <Casino
           {...seen.plays}
-          {...{ covers, cash: seen.score, keys: !fingers, handle: casino }}
+          {...{ covers, cash: seen.score, keys: !fingers, handle: casino, mates: view.others }}
           bet={(what, much) => world?.bet(what, much)}
           leave={() => world?.getUpFromTable()}
         />
