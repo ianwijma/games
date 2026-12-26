@@ -149,7 +149,7 @@ describe("a save of an older map maker", () => {
   /** As a save of that version has it. */
   const saveOf = (live: LiveCity, code = live.city.code) => {
     const [police, ammo, breaks] = ["normal", "normal", "walls"] as const;
-    const rules = { friendly: true, police, ammo, breaks, later: 0, sky: null, run: null };
+    const rules = { friendly: true, wait: 3, police, ammo, breaks, later: 0, sky: null, run: null };
     const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
     const lists = { wanted: NOTHING_WANTED, hits: {} };
     const own = { jobs: NO_JOBS, garage: noGarage(), ...lists, players: {} };

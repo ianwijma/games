@@ -267,3 +267,8 @@ export const ARMS_INSIDE: boolean = true;
 export type Gear = readonly number[];
 export const NONE = -1;
 export const START: Gear = ARMS.map((_, n) => ((OWN as readonly number[]).includes(n) ? 0 : NONE));
+/** Of a friend who is new on a later day: a pistol too, with a box of bullets (row 135). */
+export const LATE: Gear = START.map((has, n) => {
+  const { id, gun } = ARMS[n] as Arm;
+  return id === "pistol" && gun ? gun.box : has;
+});

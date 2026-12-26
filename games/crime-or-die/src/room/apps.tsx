@@ -7,12 +7,13 @@ import { KeyList } from "../designer/ownkeys";
 import { PadList } from "../designer/padmenus";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
 import { Loudness } from "../designer/radio";
+import { SteeringApp } from "../designer/steering-app";
 import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
 import type { Does } from "../play/keys";
 import { NOTHING_WANTED } from "../play/wanted";
 import type { Config } from "./config";
-import type { Action, Gone, Head } from "./game";
+import { type Action, type Gone, type Head, WAITS } from "./game";
 import { YourHits } from "./hitlist";
 import type { useUnread } from "./news";
 import { OddJobs, type Wants } from "./oddjobs";
@@ -64,6 +65,38 @@ const NEXT = (
     <path d="m9.5 5 7 7-7 7" />
   </svg>
 );
+/** The other screens of the settings, by the name of their app. */
+const MORE = [
+  ["comfort", "Easier to play", "Bigger text, clear lights, and hints"],
+  ["steer", "Steering", "Point the way, or turn the wheel"],
+  ["keys", "Your own keys", "For a keyboard. Everything can have one"],
+  ["pad", "Controller", "What every button on it does"],
+] as const;
+
+/** How long the others wait when the connection of the owner is gone (rows 52 and 84). */
+function Waits({ view, handle }: Pick<Props, "view" | "handle">) {
+  const now = view.game?.game.wait;
+  return (
+    <div className="cod-steers">
+      <fieldset className="cod-sizes" data-many>
+        <legend>They wait for you</legend>
+        {WAITS.map((minutes) => (
+          <label key={minutes}>
+            <input
+              type="radio"
+              name="cod-wait"
+              checked={now === minutes}
+              onChange={() => void handle.act({ type: "wait", minutes }).catch(() => {})}
+            />
+            {minutes} min
+          </label>
+        ))}
+      </fieldset>
+      <p>For this long, when your connection is gone. After that the room closes</p>
+    </div>
+  );
+}
+
 function Settings({
   view,
   isOwner,
@@ -71,12 +104,9 @@ function Settings({
   backToLobby,
   flashes,
   setFlashes,
-  openComfort,
-  openKeys,
-  openPad,
+  open,
 }: Pick<Props, "view" | "isOwner" | "handle" | "backToLobby"> &
-  Flashes &
-  Record<"openComfort" | "openKeys" | "openPad", () => void>) {
+  Flashes & { open: (id: string) => void }) {
   const friendly = view.game?.game.friendly ?? true;
   const hurts = friendly ? "You can hurt each other" : "You cannot hurt each other";
   const [sound, setSound] = useSound();
@@ -112,27 +142,16 @@ function Settings({
           <span>{hurts}. The owner of the room decides.</span>
         </p>
       )}
-      <button type="button" className="cod-app-next" onClick={openComfort}>
-        <span>
-          <strong>Easier to play</strong>
-          <span>Bigger text, clear lights, and hints</span>
-        </span>
-        {NEXT}
-      </button>
-      <button type="button" className="cod-app-next" onClick={openKeys}>
-        <span>
-          <strong>Your own keys</strong>
-          <span>For a keyboard. Everything can have one</span>
-        </span>
-        {NEXT}
-      </button>
-      <button type="button" className="cod-app-next" onClick={openPad}>
-        <span>
-          <strong>Controller</strong>
-          <span>What every button on it does</span>
-        </span>
-        {NEXT}
-      </button>
+      {MORE.map(([id, name, about]) => (
+        <button key={id} type="button" className="cod-app-next" onClick={() => open(id)}>
+          <span>
+            <strong>{name}</strong>
+            <span>{about}</span>
+          </span>
+          {NEXT}
+        </button>
+      ))}
+      {isOwner && <Waits view={view} handle={handle} />}
       {isOwner && (
         <button type="button" className="cod-round-ends" onClick={() => backToLobby()}>
           End this round
@@ -241,14 +260,11 @@ export function roomApps(
       : []),
     {
       ...{ id: "settings", name: "Settings", colour: "#a5a3b3", icon: APP_ICONS.settings },
-      screen: (_close, open) => (
-        <Settings
-          {...{ ...props, ...own }}
-          openComfort={() => open("comfort")}
-          openKeys={() => open("keys")}
-          openPad={() => open("pad")}
-        />
-      ),
+      screen: (_close, open) => <Settings {...{ ...props, ...own, open }} />,
+    },
+    {
+      ...{ id: "steer", name: "Steering", colour: "#a5a3b3", icon: APP_ICONS.settings },
+      ...{ under: "settings", screen: () => <SteeringApp /> },
     },
     {
       ...{ id: "comfort", name: "Easier to play", colour: "#a5a3b3", icon: APP_ICONS.settings },

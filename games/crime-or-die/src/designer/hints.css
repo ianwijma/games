@@ -145,6 +145,20 @@
   outline: 3px solid #ffd76a;
   outline-offset: 2px;
 }
+.cod-sizes[data-many] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* One of those with what it does below it. */
+.cod-steers {
+  display: grid;
+  flex: none;
+  gap: 8px;
+}
+.cod-play .cod-steers p {
+  color: #e6dcf2;
+  font-size: 14px;
+  line-height: 1.35;
+}
 .cod-designer .cod-app .cod-sizes input {
   position: absolute;
   inset: 0;

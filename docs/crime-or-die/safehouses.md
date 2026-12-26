@@ -117,6 +117,8 @@ Nitro and tyres fit neither the tank nor the boat.
 - **The boat** (rows 109 and 143) waits at the closest pier to where you begin, in the water and one step from land. In the
   garage it stands on two beams.
 - **The button says "Get in your …"** for what the team paid for, and "Steal" for everything else.
+- **Give it back** (row 135): what the team bought this night can go back until the morning, for all that was paid, with what was
+  built into it too. By day it is outside at once, and then it is yours (question 221).
 
 - **Every evening they come home,** wherever they are, and dents are gone. Only a wreck stays one: burned out, sunk or gone.
 - **Bought or repaired by day,** it stands on the closest parking place at once.

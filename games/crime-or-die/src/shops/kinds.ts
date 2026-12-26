@@ -335,6 +335,8 @@ export type Effect =
 export interface Goods {
   name: string;
   price: number;
+  /** It costs nothing: they get so much for it. */
+  gives?: number;
   /** What it does now. `bag`: you carry it, for when there is something to do with it. */
   does: Effect;
   /** Whoever stands at the till has it already, and one is enough. */

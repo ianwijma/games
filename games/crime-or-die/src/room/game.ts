@@ -11,7 +11,7 @@ import {
 } from "@games/realtime";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { type City, fromQuery, makeCity, type Settings, toQuery } from "../map/index";
-import { CARRIES, type Carry } from "../play/arms";
+import { CARRIES, type Carry, LATE } from "../play/arms";
 import {
   costOf,
   dealt,
@@ -57,6 +57,8 @@ type Json = WorldSave<unknown>["world"];
 export interface Head extends Mood, Whereabouts {
   /** Friendly fire: what players do to each other hurts. */
   friendly: boolean;
+  /** Minutes that the room waits for an owner whose connection is gone (rows 52 and 84). One of `WAITS`. */
+  wait: number;
   /** How strong the police are. It belongs to the world, so a saved game keeps it (row 323). */
   police: Strength;
   /** How many bullets everybody can carry. It belongs to the world too (row 336). */
@@ -88,6 +90,7 @@ export interface Gone {
 }
 /**
  * - friendly: the owner puts friendly fire on or off during the round (row 48).
+ * - wait: the owner says how many minutes the others wait when their connection is gone (row 52).
  * - ready: somebody wants to end the day, or is ready for the next one (rows 84 and 113). Or takes that back.
  * - go: the owner begins the next day without who is not ready (row 84).
  * - pick: at which safehouse somebody wants the day to begin (row 55).
@@ -97,7 +100,12 @@ export type Action =
   | { type: "friendly" | "ready"; on: boolean }
   | { type: "job"; id: JobId; what: Asked }
   | { type: "go" }
+  | { type: "wait"; minutes: number }
   | { type: "pick"; place: number };
+
+/** Minutes that the room can wait for its owner, and how many that are as long as nobody said so. */
+export const WAITS = [1, 3, 5, 10] as const;
+const USUAL_WAIT = 3;
 
 /** The hour a round begins for who roams free. */
 const MORNING = 9;
@@ -126,7 +134,8 @@ function readHead(raw: unknown): Head {
   const police = oneOf(STRENGTHS, raw.police ?? "normal");
   const ammo = oneOf(CARRIES, raw.ammo ?? "normal");
   const breaks = oneOf(BREAKS, raw.breaks ?? "walls");
-  const rules = { friendly, police, ammo, breaks };
+  const wait = oneOf(WAITS, raw.wait ?? USUAL_WAIT);
+  const rules = { friendly, wait, police, ammo, breaks };
   // A job that went on is over, and they can do it again: it does not count as one of today (row 405).
   const { done: were = [], now: went = null } = isBag(raw.jobs) ? raw.jobs : {};
   const broke = isBag(went) && went.phase === "on" ? went.id : null;
@@ -265,7 +274,7 @@ function garage(head: Head, ctx: Tick) {
     head.garage = next;
     // A part for one that is out already gets built in where it is.
     if (own?.stands === "out" && old?.stands !== "out") city.sendsOut(place, own, by);
-    if (price > 0 && head.run) ctx.emit({ k: "run", run: head.run });
+    if (price !== 0 && head.run) ctx.emit({ k: "run", run: head.run });
   }
   for (const [place, own] of head.garage.entries()) {
     if (own?.stands !== "out") continue;
@@ -470,7 +479,7 @@ export const game = defineRealtimeGame<
   defaultConfig: tidyConfig(undefined),
   validateConfig: tidyConfig,
   owner: "fixed",
-  ownerWaitMs: () => 180_000,
+  ownerWaitMs: (_config, head) => (head?.wait ?? USUAL_WAIT) * 60_000,
   lateJoin: true,
   approveJoiners: () => true,
   neutralControls: NEUTRAL,
@@ -479,6 +488,8 @@ export const game = defineRealtimeGame<
     if (isBag(raw)) {
       const { type, on, place, id, what } = raw;
       if (type === "go") return { type };
+      const minutes = WAITS.find((m) => m === raw.minutes);
+      if (type === "wait" && minutes) return { type, minutes };
       if (type === "pick" && typeof place === "number") return { type, place };
       const job = JOB_IDS.find((o) => o === id);
       const asked = ASKED.find((o) => o === what);
@@ -500,6 +511,7 @@ export const game = defineRealtimeGame<
       // Its seed too is known once the city is there.
       dice: config.random ? { seed: "", nr: 1 } : null,
       friendly: config.friendly,
+      wait: USUAL_WAIT,
       police: config.police,
       ammo: config.ammo,
       breaks: config.breaks,
@@ -633,17 +645,20 @@ export const game = defineRealtimeGame<
       scratch.forced = true;
       return;
     }
-    const { on } = a;
-    if (head.friendly === on) return;
-    head.friendly = on;
-    ctx.emit({ k: "rules", friendly: on });
+    const { friendly, wait } = head;
+    const rules = a.type === "wait" ? { friendly, wait: a.minutes } : { friendly: a.on, wait };
+    if (rules.friendly === friendly && rules.wait === wait) return;
+    Object.assign(head, rules);
+    ctx.emit({ k: "rules", ...rules });
   },
   playerJoined(head, _scratch, { id, name }, ctx) {
     const old = head.players[id];
     const kept = ctx.world.gone.get(id);
     const money = kept?.money ?? old?.money ?? ctx.world.pocket;
     head.players[id] = { name, money, top: old?.top ?? null, hair: old?.hair ?? null };
-    ctx.world.join(id);
+    const who = ctx.world.join(id);
+    // The others had some days to find one already.
+    if (!old && !kept && (head.run?.day ?? 1) > 1) who.gear = LATE;
     ctx.emit({ k: "who", id, p: { name, top: old?.top ?? null, hair: old?.hair ?? null } });
   },
   playerGone(head, _scratch, id, ctx) {
@@ -666,7 +681,7 @@ export const game = defineRealtimeGame<
     else if (e.k === "garage") head.garage = e.garage;
     else if (e.k === "wanted") head.wanted = e.wanted;
     else if (e.k === "hits") head.hits[e.id] = e.list;
-    else if (e.k === "rules") head.friendly = e.friendly;
+    else if (e.k === "rules") Object.assign(head, { friendly: e.friendly, wait: e.wait });
     else if (e.k === "mood") Object.assign(head, { later: e.later, sky: e.sky });
     else if (e.k === "who") {
       head.players[e.id] = { money: POCKET, ...head.players[e.id], ...e.p };

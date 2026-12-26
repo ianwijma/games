@@ -84,9 +84,11 @@ export function GoodsList({
                   ? g.up || g.steps !== undefined
                     ? "Done"
                     : "Yours"
-                  : g.price === 0
-                    ? "Take"
-                    : `$${g.price.toLocaleString("en")}`}
+                  : g.gives
+                    ? `+$${g.gives.toLocaleString("en")}`
+                    : g.price === 0
+                      ? "Take"
+                      : `$${g.price.toLocaleString("en")}`}
               </b>
             )}
             {g.use && (

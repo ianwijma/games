@@ -45,11 +45,12 @@ import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { type Listening, listenTo } from "./listen";
 import { Navigate, useGuide } from "./navigate";
-import { doesNow, Key, pointsNow, usePad, walkWord, wordFor } from "./ownkeys";
+import { doesNow, Key, usePad, walkWord, wordFor } from "./ownkeys";
 import { DEAD, FULL, Pad } from "./pad";
 import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { NOTE, RadioApp, RadioButton } from "./radio";
+import { pointedAt, steersNow, wheelOf } from "./steering";
 import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
@@ -318,7 +319,13 @@ export function Play({
       const drives = car !== null;
       const [rt, lt] = c && drives ? [c.rt, c.lt] : [0, 0];
       const walk = c && !drives && c.left.far > 0 ? c.left : null;
-      const steer = c && car ? steerOf(c.left, pointsNow() && lt < 0.1 ? car.dir : null) : 0;
+      const points = steersNow("stick") === "points" && lt < 0.1;
+      const steer = c && car ? steerOf(c.left, points ? car.dir : null) : 0;
+      // A thumb as a wheel with pedals, and keys that point where the car should go (rows 21 and 52).
+      const wheel = t && car && steersNow("thumb") === "turns" ? wheelOf(t) : null;
+      const way = car && steersNow("keys") === "points" ? pointedAt(keys) : null;
+      const pedals = steersNow("keys") === "turns" || !car;
+      const eased = pedals ? ease.current : 0;
       const shoots = c !== null && (c.on("rb") || (!drives && c.on("rt")));
       const { current: m } = mouse;
       const { fire: pushed, tap, off, ...pushes } = thumb.read(performance.now());
@@ -346,11 +353,11 @@ export function Play({
         far,
         out,
         off,
-        toward: walk ? walk.way : t ? Math.atan2(t.dy, t.dx) : 0,
-        push: walk ? walk.far : push,
-        gas: keys.has("up") ? 1 : rt,
-        brake: keys.has("down") ? 1 : lt,
-        turn: drives ? Math.max(-1, Math.min(1, ease.current + steer)) : goal,
+        toward: walk ? walk.way : t ? Math.atan2(t.dy, t.dx) : (way ?? 0),
+        push: walk ? walk.far : wheel ? 0 : t ? push : way === null ? 0 : 1,
+        gas: pedals && keys.has("up") ? 1 : (wheel?.gas ?? rt),
+        brake: pedals && keys.has("down") ? 1 : (wheel?.brake ?? lt),
+        turn: drives ? Math.max(-1, Math.min(1, eased + steer + (wheel?.turn ?? 0))) : goal,
         hand: hand.current || keys.has("hand"),
         run: hand.current || keys.has("run"),
         // Nobody runs in a car, so there that key is for the nitro.
