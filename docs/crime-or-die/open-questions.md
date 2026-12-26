@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 221 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 223 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -213,6 +213,11 @@ About [the army](army.md). Built like this so that it can be played.
 - 220 GAME: Which [boat can you buy](boats.md#a-boat-of-your-own-rows-109-and-143), and what does it cost? **Proposed:** the
   Splashback, $4,000, in one of the three places of the garage. It waits at the closest pier until a safehouse has a water door.
   Why: it is the only one that is faster than the police out there, and an Aquaholic does not fit in the garage.
+- 221 GAME: Row 135 says that everything you buy at night can be undone until the next day. Is that still so, now you walk through
+  shops instead of a list? **Proposed:** only what stands in [the garage](safehouses.md#the-garage), for all that was paid. Why: those
+  cost the most, and one tap too many buys a car of $25,000. Guns, bullets and upgrades you use at once.
+- 222 GAME: How long do the others wait when the connection of the owner is gone? **Proposed:** the owner picks 1, 3, 5 or 10 minutes
+  in Settings, and it is 3 as long as nobody did. Why: it was 3 already, and longer than ten nobody looks at a clock.
 
 ## Watch in the playtest
 

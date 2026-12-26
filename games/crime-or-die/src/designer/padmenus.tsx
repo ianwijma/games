@@ -5,8 +5,9 @@
 import "./pads.css";
 import { useEffect } from "react";
 import { type Box, type Button, type Controller, nextTo, type Way, writtenOn } from "./controller";
-import { usePad, usePoints } from "./ownkeys";
+import { usePad } from "./ownkeys";
 import { listenPad, type Now, padUsed } from "./pads";
+import { useSteers } from "./steering";
 import { Switch } from "./switch";
 
 /** What can lie over the game and has the whole controller then, the top one first. */
@@ -177,7 +178,8 @@ const LIST: readonly (readonly [Button | "left stick" | "right stick", string, s
 ];
 export function PadList() {
   const brand = usePad();
-  const [points, setPoints] = usePoints();
+  const [how, setHow] = useSteers("stick");
+  const points = how === "points";
   return (
     <>
       <p className="cod-app-note">
@@ -194,7 +196,7 @@ export function PadList() {
             : "Now the stick turns left and right"
         }
         on={points}
-        set={setPoints}
+        set={(on) => setHow(on ? "points" : "turns")}
       />
       <table className="cod-pads">
         <thead>

@@ -123,8 +123,11 @@ So the work is split.
 - **Out of a car.** A shot counts from the middle of the car, or whoever aims would miss by as much as the window is
   off. The picture lets it begin at the window. News from a fast car is old when it comes, so the owner's device
   then believes hits from further away.
-- **Friendly fire** is in the head, so everybody and every save has it. The owner changes it with the only action
-  this game has. While it is off a page does not send blows on friends, and the owner's device refuses them too.
+- **Friendly fire** is in the head, so everybody and every save has it. The owner changes it with an action of the
+  game. While it is off a page does not send blows on friends, and the owner's device refuses them too.
+- **When the connection of the owner is gone** everybody waits, 3 minutes as usual. In Settings the owner makes that 1, 5
+  or 10 (rows 52 and 84, question 222). It is in the head too: the core asks for it with `ownerWaitMs`.
+- **A friend who is new on a later day** begins with a pistol and a box of bullets (row 135).
 - **People who hit back.** The owner's device moves them and says when a blow lands. Your own device takes the
   health. What they fight with follows from their look, so it costs nothing on the wire. One bit that changes with
   every blow lets each page show it.

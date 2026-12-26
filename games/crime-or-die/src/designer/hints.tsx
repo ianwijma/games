@@ -2,6 +2,7 @@
 import type { HintId } from "../play/hints";
 import { walkWord, wordFor } from "./ownkeys";
 import { padUsed } from "./pads";
+import { steersNow } from "./steering";
 import "./hints.css";
 
 type Says = readonly [title: string, about: string];
@@ -22,7 +23,9 @@ export function saysOf(id: HintId, thumbs: boolean, quota: boolean): Says {
       ];
     case "drive":
       return thumbs
-        ? ["Push where the car should go", "The big button is the handbrake"]
+        ? steersNow("thumb") === "points"
+          ? ["Push where the car should go", "The big button is the handbrake"]
+          : ["Left and right turn the wheel", "Up is the gas, down is the brake"]
         : [
             `${key("hand")} is the handbrake`,
             `${key("horn")} is the horn, ${key("radio")} the radio`,
