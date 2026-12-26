@@ -34,7 +34,16 @@ import type { Nearby } from "../play/nearby";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, isWeapon } from "../play/supplies";
-import { carOf, type Guest, type Hero, type Loose, type Sight, Town, WRECKS } from "../play/town";
+import {
+  BOOM,
+  carOf,
+  type Guest,
+  type Hero,
+  type Loose,
+  type Sight,
+  Town,
+  wrecksIn,
+} from "../play/town";
 import { gripOf, weatherAt } from "../sky/weather";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -293,10 +302,11 @@ class OpenTown extends Town {
   protected override crack({ x, y, h, dir }: Muzzle, arm: number) {
     this.events.push({ k: "shot", x: cm(x), y: cm(y), h: cm(h), dir: turned(dir), arm });
   }
-  override boom(x: number, y: number, h: number, shop: number, by: Guest | null) {
+  override boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
     const id = by instanceof Visitor ? by.id : "";
-    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h) });
-    this.wrecks(x, y, h, shop, WRECKS, by);
+    const small = size < BOOM && { size };
+    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...small });
+    this.wrecks(x, y, h, shop, wrecksIn(size), by);
   }
   /** No sparks for nobody. */
   protected override grinds() {}

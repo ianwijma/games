@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { ARMS, armOf, type Gear, NONE } from "../play/arms";
-import { MIDDLE, placeAt, ROUND, SLIDE, wayOf } from "./flick";
+import { keyOf, MANY, MIDDLE, placeAt, roundOf, SLIDE, wayOf } from "./flick";
 import { ArmIcon } from "./hit";
 
 /** Milliseconds: a key that is up again sooner was a tap. */
@@ -105,8 +105,10 @@ export function Ring({
   /** It waits until they tap something: then the middle closes it. */
   close?: (() => void) | undefined;
 }) {
+  const many = places.length > MANY || undefined;
+  const round = roundOf(places.length);
   return (
-    <fieldset className="cod-wheel" ref={ring} aria-label={name}>
+    <fieldset className="cod-wheel" data-many={many} ref={ring} aria-label={name}>
       {close ? (
         <button type="button" className="cod-wheel-close" aria-label="Close" {...tapped(close)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -118,7 +120,7 @@ export function Ring({
       )}
       {places.map((p, n) => {
         const way = wayOf(n, places.length);
-        const [x, y] = [Math.cos(way) * ROUND, Math.sin(way) * ROUND];
+        const [x, y] = [Math.cos(way) * round, Math.sin(way) * round];
         const translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
         // biome-ignore lint/suspicious/noArrayIndexKey: a place on the wheel is its number.
         if (!p) return <i key={n} className="cod-wheel-dot" style={{ translate }} />;
@@ -135,7 +137,7 @@ export function Ring({
             {p.icon}
             {p.corner}
             <small>
-              {keys && <kbd>{n + 1}</kbd>}
+              {keys && keyOf(n) && <kbd>{keyOf(n)}</kbd>}
               {p.short}
             </small>
           </button>

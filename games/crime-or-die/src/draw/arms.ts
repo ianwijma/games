@@ -1,7 +1,7 @@
 /** Guns, what comes out of them, fire on the street, and what lies there to pick up. */
-import { ARMS, type ArmId, armOf, isThrown, numberOfArm } from "../play/arms";
+import { ARMS, type ArmId, armOf, comesDown, numberOfArm } from "../play/arms";
 import { FLASH, MUZZLE } from "../play/fight";
-import { GRENADE, POOL, spotOf } from "../play/shells";
+import { highAt, POOL, spotOf, wideOf } from "../play/shells";
 import { type Muzzle, outOf } from "../play/shots";
 import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
@@ -27,13 +27,16 @@ const SIZE: Partial<Record<ArmId, readonly [long: number, wide: number]>> = {
   rocket: [1.35, 0.22],
   flamer: [0.8, 0.13],
   grenade: [0.24, 0.2],
+  minigun: [0.5, 0.38],
+  launcher: [0.86, 0.15],
+  fireworks: [0.8, 0.22],
 };
 const BODY: Partial<Record<ArmId, Colour>> = {
-  ...{ pistol: STEEL, molotov: GLASS, rocket: OLIVE, grenade: OLIVE },
+  ...{ pistol: STEEL, molotov: GLASS, rocket: OLIVE, grenade: OLIVE, fireworks: RED },
 };
 
-/** A gun from `a` metres ahead on, `b` to the side and `z` high. */
-export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k = 1) {
+/** A gun from `a` metres ahead on, `b` to the side and `z` high. `turn`: of the barrels of a minigun, in radians. */
+export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k = 1, turn = 0) {
   const size = SIZE[id];
   if (!size) return;
   const [long, half] = [size[0] * k, (size[1] * k) / 2];
@@ -71,6 +74,30 @@ export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k
   } else if (id === "flamer") {
     part(0.1, 0.4, 1.6, 0.15, RED);
     part(0.8, 0.9, 0.6, 0.13, [120, 190, 255], true);
+  } else if (id === "minigun") {
+    // Six barrels in a ring, a plate that holds them together, and a box with the belt beside it.
+    for (let n = 0; n < 6; n++) {
+      const way = turn + (n / 6) * Math.PI * 2;
+      const [side, up] = [b + Math.cos(way) * 0.14 * k, z + (0.1 + Math.sin(way) * 0.1) * k];
+      o.beam([a + 0.45 * k, side, up], [a + 1.4 * k, side, up], 0.11 * k, n % 2 ? STEEL : DARK);
+    }
+    part(1.12, 1.24, 1, 0.26, BRASS);
+    part(0.04, 0.24, 1.2, 0.22, STEEL);
+    const box = b + half;
+    o.box([a + 0.04 * k, a + 0.46 * k], [box, box + 0.3 * k], [z, z + 0.2 * k], OLIVE);
+    o.box([a + 0.2 * k, a + 0.32 * k], [b, box + 0.12 * k], [z + 0.2 * k, z + 0.27 * k], BRASS);
+  } else if (id === "launcher") {
+    // A drum with six in it.
+    part(-0.14, 0.12, 1.1, 0.13, WOOD);
+    part(0.24, 0.5, 2.1, 0.2, OLIVE);
+    part(0.34, 0.4, 2.2, 0.21, BRASS);
+    part(0.78, 0.88, 1.3, 0.14, STEEL);
+  } else if (id === "fireworks") {
+    // A tube with stripes, and one that looks out of it.
+    part(0.14, 0.26, 1.06, 0.14, BRASS);
+    part(0.4, 0.52, 1.06, 0.14, [96, 182, 255]);
+    part(0.66, 0.76, 1.06, 0.14, BRASS);
+    part(0.8, 0.96, 0.6, 0.13, [255, 246, 214], true);
   }
 }
 
@@ -151,6 +178,28 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
       continue;
     }
     const o = life.layer(flow, x, y, h).at(x, y, c, s, h);
+    if (what === "bomb") {
+      o.box([-0.2, 0.14], [-0.1, 0.1], [z, z + 0.2], BRASS);
+      o.box([0.14, 0.28], [-0.07, 0.07], [z + 0.03, z + 0.17], OLIVE);
+      for (let k = 1; k < 7 && k * 0.5 < gone; k++) {
+        puff(o, -k * 0.5, 0, z, 0.1 + k * 0.035, 0, 0.6 - k * 0.08, 0.7);
+      }
+      continue;
+    }
+    if (what === "party") {
+      // Sparks fall off it all the way.
+      o.box([-0.2, 0.2], [-0.08, 0.08], [z, z + 0.16], RED);
+      for (let k = 0; k < 14 && k * 0.28 < gone; k++) {
+        const side = Math.sin(k * 5.1 + gone * 9) * 0.035 * k;
+        const r = 0.09 - k * 0.005;
+        const low = Math.max(0.05, z - k * k * 0.008);
+        const hue: Colour = k % 3 === 0 ? BRASS : k % 3 === 1 ? [255, 140, 70] : [255, 244, 210];
+        const at = -0.3 - k * 0.28;
+        o.box([at - r, at + r], [side - r, side + r], [low, low + r], hue, PATTERN.light);
+      }
+      life.glow(x, y, 5, [255, 200, 110, 170], h);
+      continue;
+    }
     o.box([-0.5, 0.35], [-0.1, 0.1], [z, z + 0.2], STEEL);
     o.box([0.35, 0.6], [-0.07, 0.07], [z + 0.02, z + 0.18], RED);
     o.box([-0.55, -0.3], [-0.24, 0.24], [z + 0.07, z + 0.12], DARK);
@@ -236,17 +285,16 @@ export function drawAim(life: Life, flow: Flow, world: World) {
   const o = life.layer(flow, x, y, h).at(x, y, Math.cos(dir), Math.sin(dir), h);
   const hot = sight.walker || sight.friend || sight.car;
   const colour: Colour = hot ? [255, 96, 84] : [255, 236, 170];
-  const thrown = isThrown(fight.arm.gun);
+  const { gun } = fight.arm;
+  const drops = gun && comesDown(gun) ? gun.shot : null;
   for (let a = MUZZLE + 0.5; a < far - 0.4; a += 0.9) {
-    // What they throw goes up and comes down again, as in `spotOf`.
-    const part = a / Math.max(1, far);
-    const arc = Math.sin(part * Math.PI) * (0.5 + far * 0.15);
-    const z = thrown ? 1.3 * (1 - part) + arc : 1;
+    // What comes down goes up first, as in `spotOf`.
+    const z = drops ? highAt(drops, a / Math.max(1, far), far) : 1;
     o.box([a, a + 0.34], [-0.05, 0.05], [z, z + 0.04], colour, PATTERN.light);
   }
-  if (thrown) {
+  if (drops) {
     // As big as the fire will be, or where a grenade wrecks everything.
-    const wide = fight.arm.id === "grenade" ? GRENADE.wrecks : POOL;
+    const wide = wideOf(drops);
     // While they hold it back the ring turns, and its middle is where it comes down.
     const turn = fight.winds ? world.now * 0.9 : 0;
     for (let k = 0; k < 20; k++) {

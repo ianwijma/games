@@ -9,6 +9,7 @@ import {
   mostFor,
   NONE,
   numberOfArm,
+  takesBullets,
 } from "../play/arms";
 import { cureOf, FULL, mealOf, PATCH_TIME } from "../play/health";
 import type { Goods } from "./kinds";
@@ -42,6 +43,9 @@ const FEELS: Partial<Record<ArmId, string>> = {
   grenade: "Throw it, and run",
   rocket: "Blows up what it hits",
   flamer: "Burns all before you",
+  minigun: "Hold it: it needs a moment. No running",
+  launcher: "Six grenades, as fast as you can",
+  fireworks: "Pretty, and it burns",
 };
 /** What goes in a weapon. */
 const FILLS: Partial<Record<ArmId, string>> = {
@@ -50,6 +54,8 @@ const FILLS: Partial<Record<ArmId, string>> = {
   grenade: "grenades",
   rocket: "rockets",
   flamer: "fuel",
+  launcher: "grenades",
+  fireworks: "fireworks",
 };
 const fill = (id: ArmId) => FILLS[id] ?? "bullets";
 const together = (names: string[]) =>
@@ -73,7 +79,7 @@ function armed(id: ArmId, { gear, carry }: Buyer): Use {
 /** A box of bullets: some for every gun that shoots them. */
 function box({ gear, carry }: Buyer): Use {
   const own = ARMS.flatMap((a, n) =>
-    a.gun?.shot === "bullets" && (gear[n] ?? NONE) >= 0 ? [{ a, n }] : [],
+    takesBullets(a.gun) && (gear[n] ?? NONE) >= 0 ? [{ a, n }] : [],
   );
   if (own.length === 0) return { icon: "gun", text: "You have no gun for them", idle: true };
   const names = own

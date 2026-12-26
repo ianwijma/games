@@ -88,7 +88,7 @@ The numbers are a first guess too, together in `play/arms.ts`. What a blow does 
 | On        | Hit                                            | Aim                    | Take the other one     |
 | --------- | ---------------------------------------------- | ---------------------- | ---------------------- |
 | A phone   | Tap the red button, or hold it to keep hitting | Push the button a way  | The small button by it |
-| A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 8           |
+| A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 9 and 0     |
 
 - **Without aiming** a blow goes to who stands closest in front of you.
 - **You see that it lands:** a few drops of blood, and they flinch. Other players and you flinch the same way.
@@ -164,6 +164,28 @@ What flies and what burns on the street is in `play/shells.ts`.
 | Reaches          | 16 m, thrown in an arc like a molotov                                              |
 | Lies there first | 1.2 seconds, with a red light that blinks faster and faster. Time to run           |
 | What it does     | Blows up all within 3.4 m, and throws over all within 7.5 m. Smaller than a rocket |
+
+## More extreme guns, as built
+
+Asked for in feedback 208, row 361. All numbers are a first guess. They come last in the gun shop and on the wheel.
+
+|                    | Minigun                       | Grenade launcher                     | Fireworks                    |
+| ------------------ | ----------------------------- | ------------------------------------ | ---------------------------- |
+| In the gun shop    | $6500, with 300 bullets       | $2800, with 6 grenades               | $600, with 10                |
+| More of it         | $250 for 300                  | $320 for 6                           | $120 for 10                  |
+| The most you carry | 1200                          | 24                                   | 40                           |
+| Reaches            | 28 m                          | 25 m                                 | 23 m                         |
+| Shots a second     | 15                            | Almost 2                             | 3                            |
+| What it does       | A car is a wreck in 2 seconds | Blows up all within 2.7 m, each time | Stars, a small bang and fire |
+
+- **The minigun** needs half a second before its barrels turn fast enough. A tap gives one bullet, a moment later. With it in
+  your hands you walk, and do not run. A box of bullets from the shop does not fit in it.
+- **In a shop** its bullets break everything low on their way, and not only the last thing (row 362).
+- **A grenade out of the launcher** does not wait: it goes off where it lands, or in the first thing in its way. That is where
+  the ring on the street is. With a mouse that is where you point, and with a thumb as far as it goes.
+- **Fireworks** hurt less than any other bang and take 60 of 100 right beside you. They set a shop on fire, also through its
+  window. For who does not want flashes only the stars are there, without their light on the street.
+- **On the wheel** there are twelve places now, so it is bigger and its buttons are smaller. On a keyboard the 0 is the tenth.
 
 ## Shop windows, as built
 
