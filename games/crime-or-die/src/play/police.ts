@@ -4,7 +4,8 @@
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
 import { inBox, speedOf } from "../drive/car";
-import { hash, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/index";
+import { densOf } from "../shops/den";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import {
@@ -22,7 +23,7 @@ import {
 } from "./army";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
-import { isHall } from "./company";
+import { isHall, shopId } from "./company";
 import { type Cutter, Cutters, PULLS } from "./cutters";
 import { Floor } from "./floor";
 import { placeOf } from "./garage";
@@ -450,6 +451,13 @@ export class Police {
     }
     return own;
   }
+  private denIds: ReadonlySet<number> | null = null;
+  /** Whether somebody is in a safehouse. */
+  private inDen({ shop }: Guest): boolean {
+    const { city } = this.town.flow;
+    this.denIds ??= new Set(densOf(city).map((u) => shopId(hashText(u.key))));
+    return this.denIds.has(shop);
+  }
   /** Whether an officer in there sees somebody. Behind a shelf or in another room nobody does. */
   watches(floor: Floor, w: Walker, { hero }: Guest): boolean {
     const [dx, dy] = [hero.x - w.x, hero.y - w.y];
@@ -693,8 +701,9 @@ export class Police {
       const r = forHeat((this.force as Force).circle, file.heat);
       file.circle = { x: x + vx, y: y + vy, r };
     }
-    // On a train or in a station nothing changes. Where they come out of the ground it counts again.
-    const rides = who.away && (who.shop === 0 || isHall(who.shop));
+    // On a train or in a station nothing changes, nor in a safehouse: that can be far from the water door they went in by. Where
+    // they come out of the ground it counts again.
+    const rides = who.away && (who.shop === 0 || isHall(who.shop) || this.inDen(who));
     if (!rides && between(file.circle, hero) > file.circle.r) this.lost(file);
   }
   /** Whoever lasts at heat 5 earns something, as long as they are really after them (row 329). */

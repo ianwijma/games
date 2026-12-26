@@ -143,6 +143,23 @@ repair, and work at once in one that is out in the city.
 shop pays, and takes trucks as well. It is in the front of the safehouse. When that has no room it is round the corner, and
 otherwise in a house close by.
 
+## The door at the water
+
+Row 135: a hatch with a purple frame at the closest pier, with a passage to the safehouse (proposed, question 223).
+
+| What       | How                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| Where      | At the closest pier or quay, within 260 metres of the front door. Every island has at least one              |
+| To find it | Purple light and arrows from the water. In a boat the small map points at it, and the big one has it as well |
+| Going in   | "Into The Hall" on foot, while you swim, or out of a boat that lies beside it. The boat stays there          |
+| Inside     | You come up out of a hatch beside the front door. The pig with your cash is a few steps away                 |
+| Going out  | At that same hatch: "Down to the water". So you go in by one door, and out by the other                      |
+| The police | They do not come in, and lose you as always: when you were hidden long enough                                |
+| At night   | Shut, as the front door                                                                                      |
+
+- **How:** `play/waterdoor.ts` finds the spots from the map alone: dry ground with room for a hatch, close to where a boat lies. So
+  the map did not change, and old cities have them too. `draw/waterdoor.ts` draws them.
+
 ## At night
 
 | Moment                 | What happens                                                                                  |

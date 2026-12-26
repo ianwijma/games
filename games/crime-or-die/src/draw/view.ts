@@ -122,6 +122,7 @@ import { drawSprites } from "./sprites";
 import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
+import { drawHatch } from "./waterdoor";
 import { type Eye, type Seer, Sky } from "./weather";
 import { drawWorks } from "./works";
 
@@ -1769,9 +1770,11 @@ export class CityView {
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
         if (this.gone > 0)
           drawInside(alive.inner, shop, this.moment, seen, alive.mess, alive.dolls);
-        const { garage = null } = this.play?.town ?? {};
-        if (this.gone > 0 && garage && shop.unit.mall?.den) {
-          drawGarage(alive.inner, shop.unit, garage.places);
+        const { play } = this;
+        if (this.gone > 0 && play && shop.unit.mall?.den) {
+          const { garage } = play.town;
+          if (garage) drawGarage(alive.inner, shop.unit, garage.places);
+          drawHatch(alive.inner, shop.unit, play);
         }
       }
       for (const s of this.play?.shops.values() ?? []) {
