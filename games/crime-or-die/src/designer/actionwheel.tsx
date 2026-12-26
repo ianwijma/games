@@ -78,6 +78,14 @@ const SIGNS: Record<Sign, ReactElement> = {
   sack: (
     <path d="M9 2h6l-1.200 3.500C18.500 7.500 21 12 21 16a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5c0-4 2.500-8.500 7.200-10.500zM9 6h6M12 10v7M10 12h4M10 15h4" />
   ),
+  // Somebody with a strap over their chest.
+  belt: (
+    <>
+      <circle cx="12" cy="6" r="4" />
+      <path d="M4 22v-5c0-3 3-5 8-5s8 2 8 5v5zM8 12.500 17 22M6 22h12" />
+    </>
+  ),
+  helmet: <path d="M3 15a9 9 0 0 1 18 0v4h-7l-2-3H3zM12 16v-4h9M6 9l3 3" />,
   wheel: (
     <>
       <circle cx="12" cy="12" r="9" />

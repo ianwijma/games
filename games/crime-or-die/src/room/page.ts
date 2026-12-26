@@ -333,7 +333,7 @@ export class RoomPage {
       const long = Math.max(0.01, b.t - a.t);
       const goes = { vx: (b.x - a.x) / long, vy: (b.y - a.y) / long };
       const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside), ...goes };
-      const { state, burns, shop, v, car, cash, flashy, health, left, arm, blows } = b;
+      const { state, burns, shop, v, car, cash, flashy, helmet, health, left, arm, blows } = b;
       // The message only says that there was one. From there it runs here.
       if (blows !== m.blows) {
         [m.blows, m.since] = [blows, now];
@@ -355,8 +355,8 @@ export class RoomPage {
       // Fire hurts bit by bit, and a blow all at once.
       if (m.shown.health - health >= 3) this.world.mess.flinch(m.shown);
       const leans = car > 0 && now - m.since < LEANS;
-      const now_ = { state, burns, shop, v, car, cash, flashy, health, left, arm, blow, leans };
-      others.push(Object.assign(m.shown, own, high, now_, { steps: m.steps }));
+      const now_ = { state, burns, shop, v, car, cash, flashy, helmet, health, left, arm };
+      others.push(Object.assign(m.shown, own, high, now_, { blow, leans, steps: m.steps }));
     }
     this.view.others = others;
     this.world.friends = others;

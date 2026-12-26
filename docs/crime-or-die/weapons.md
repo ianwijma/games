@@ -59,6 +59,11 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 | A friend who holds Help for 3 s | You get up with 40, and keep your cash                            |
 | The hospital                    | All of it, without armour. Your bag still lies where you fell     |
 
+- **A seatbelt** (row 426): whoever drives a car can put it on, with B or on the action wheel. Then no crash throws you out of
+  it. You feel the crash itself as before. It is off again as soon as you get out. Tap the button while you drive, and it is on.
+- **A helmet** (row 427): put it on when you sit on a bike, or behind who drives it. A fall costs 40% of what it does without.
+  Everybody sees it on you, and it stays on when you walk. One in three times that it helped it is gone after that (proposed,
+  question 192). The rules are in `play/safety.ts`.
 - **No help can come** in the water, under a train, or when you are the only one in the city. Then it is the
   hospital at once.
 - **In the [hospital](hospitals.md)** you wake up in a bed. Whoever walks in hurt is patched up for $40.

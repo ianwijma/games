@@ -53,6 +53,7 @@ import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
+import { HELMET, type Safety, safetyOf } from "./safety";
 import { POOL_HURTS } from "./shells";
 import type { Muzzle } from "./shots";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
@@ -667,7 +668,7 @@ export class World extends Indoors implements Guest {
    */
   private wake() {
     const { hero, arrested } = this;
-    this.arrested = false;
+    [this.arrested, this.helmet] = [false, false];
     // They are not after who they had already, nor after who was that badly hurt.
     this.town.police.forgives(this);
     const what = arrested ? "police" : "hospital";
@@ -1854,7 +1855,14 @@ export class World extends Indoors implements Guest {
     }
     if (much <= 0) return;
     this.shake = Math.max(this.shake, Math.min(0.7, 0.15 + much / 70));
-    this.hurt(much);
+    this.aches(much);
+    // It did what it is for, and now and then it is gone after that.
+    const dice = unit(hash(Math.round(this.town.now * 10), Math.round(hero.x * 10), 3, 61));
+    if (!this.helmet || dice >= HELMET.lost) return;
+    this.helmet = false;
+    this.helmetsLost++;
+    const fly = { x: hero.x, y: hero.y, h: hero.h, vx: hero.vx, vy: hero.vy };
+    this.town.show({ kind: "shatter", ...fly, made: "metal" });
   }
 
   /** Who flies does not go through things: off walls, cars, trees and poles, and over other people. */
@@ -1892,7 +1900,7 @@ export class World extends Indoors implements Guest {
           if (!this.travels?.now) this.town.splash(px, py, hero.vx, hero.vy, hero.h);
           this.shake = Math.min(0.8, this.shake + 0.1 - into * 0.025);
           this.town.flash("shout", px, py);
-          this.hurt(painOf("wall", -into));
+          this.aches(painOf("wall", -into));
         }
       }
     }
@@ -1905,7 +1913,7 @@ export class World extends Indoors implements Guest {
       if (this.mess.burns(hero)) this.mess.ignite(w, 3);
       [hero.vx, hero.vy] = [hero.vx * KEEPS, hero.vy * KEEPS];
       this.shake = Math.min(0.6, this.shake + v * 0.02);
-      this.hurt(painOf("body", v));
+      this.aches(painOf("body", v));
     }
   }
 
@@ -2075,6 +2083,39 @@ export class World extends Indoors implements Guest {
     });
   }
 
+  // --- A seatbelt and a helmet: see `safety.ts` ---
+
+  /** The car they have their seatbelt on in. As soon as they get out it is off. */
+  private belt: Loose | null = null;
+  get belted(): boolean {
+    return this.belt !== null && this.belt === this.hero.car;
+  }
+  /** They wear a helmet, also when they walk on with it. */
+  helmet = false;
+  /** How often one flew off, for who says so. */
+  helmetsLost = 0;
+  /** What they can put on now, or take off again. A helmet they can take off anywhere. Null: neither. */
+  canWear(): { what: Safety; on: boolean } | null {
+    const { hero, helmet, belted, vitals } = this;
+    if (vitals.condition !== "up" || hero.down > 0 || hero.z > 0) return null;
+    const car = carOf(hero);
+    const what = car && safetyOf(car.vehicle);
+    // Who rides along in a car never flies out of it.
+    if (what === "belt" && hero.car) return { what, on: belted };
+    return what === "helmet" || (helmet && !car) ? { what: "helmet", on: helmet } : null;
+  }
+  wear(): boolean {
+    const can = this.canWear();
+    if (!can) return false;
+    if (can.what === "belt") this.belt = can.on ? null : this.hero.car;
+    else this.helmet = !can.on;
+    return true;
+  }
+  /** What a fall costs them. */
+  private aches(much: number) {
+    this.hurt(much * (this.helmet ? HELMET.hurts : 1));
+  }
+
   /** The hardest blow to the own car in this step, in metres per second. */
   private hardest = 0;
 
@@ -2090,6 +2131,11 @@ export class World extends Indoors implements Guest {
     if (chance <= dice * 0.9 && !(bike && slip > SLIP)) return;
     const v = Math.hypot(vx, vy);
     if (v < 3) return;
+    if (this.belted) {
+      // It holds them back, and that they feel.
+      this.shake = Math.max(this.shake, 0.4);
+      return;
+    }
     const keep = Math.min(0.75, FURTHEST / v);
     Object.assign(hero, { car: null, v: 0, x: car.x, y: car.y, dx: vx / v, dy: vy / v });
     Object.assign(hero, { vx: vx * keep, vy: vy * keep });

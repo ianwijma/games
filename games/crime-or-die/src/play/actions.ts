@@ -24,7 +24,7 @@ export type Place = (typeof PLACES)[number];
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
   | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder")
-  | ("report" | "talk");
+  | ("report" | "talk" | "belt" | "helmet");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -34,7 +34,7 @@ export interface Action {
   short: string;
   act: () => void;
   /** The key that does it, for who has a keyboard. */
-  key?: "E" | "R" | "Q" | "G" | "V";
+  key?: "E" | "R" | "Q" | "G" | "V" | "B";
   /** More than one of the same, such as a train on each side of a platform. They open a wheel of their own. */
   more?: { label: string; act: () => void }[];
   /** It is there, but not now: the label says why. */
@@ -124,6 +124,18 @@ export function actionsOf(world: World): Action[] {
     const label = ship ? "Let go" : rare ? "Jump out" : "Get out";
     const own = { label, short: label, rare };
     all.push({ place: "vehicle", sign: "out", ...own, key: "E", act: () => world.leave() });
+  }
+  const wears = world.canWear();
+  // Where they pick something up when they are on their feet. In a car there is nothing to pick up.
+  if (wears && !all.some((a) => a.place === "pick up")) {
+    const { what, on } = wears;
+    const belt = what === "belt";
+    const off = belt ? "Take your seatbelt off" : "Take your helmet off";
+    const label = on ? off : belt ? "Put your seatbelt on" : "Put a helmet on";
+    const short = belt ? (on ? "Belt off" : "Seatbelt") : on ? "Helmet off" : "Helmet";
+    // Nobody takes it off by accident.
+    const own = { sign: what, label, short, key: "B", rare: on } as const;
+    all.push({ place: "pick up", ...own, act: () => world.wear() });
   }
   const door = world.within();
   if (door) {

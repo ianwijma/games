@@ -360,6 +360,7 @@ export class Mirror extends Town {
       shop,
       burns: this.mess.burns(hero),
       sprays: me.jet !== null,
+      helmet: me.helmet,
       health: me.vitals.health,
       armour: me.vitals.armour,
       left: me.vitals.left,
