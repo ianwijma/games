@@ -4,6 +4,7 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, fromQuery, hashText, makeCity } from "../map/index";
+import { NONE, numberOfArm, START } from "../play/arms";
 import { shopId } from "../play/company";
 import { DEALS, STOCK } from "../play/garage";
 import { aimed, type Hit, type HitKind } from "../play/hitlist";
@@ -235,6 +236,28 @@ describe("the runtime", () => {
     for (const i of [0, 1]) expect(must(t.game(i)).game.friendly, `player ${i}`).toBe(false);
   });
 
+  test("the owner says how long the others wait for them, and the save knows it (row 52)", async () => {
+    const { t } = await open(2);
+    const [ann, bo] = [0, 1].map((i) => must(t.sessions[i]).attach() as Handle);
+    const waits = () => [0, 1].map((i) => must(t.game(i)).game.wait);
+    expect(waits()).toEqual([3, 3]);
+    expect((await t.run(must(bo).act({ type: "wait", minutes: 10 }))).outcome).toBe("refused");
+    await t.run(must(ann).act({ type: "wait", minutes: 10 }));
+    await t.advance(500);
+    expect(waits()).toEqual([10, 10]);
+    const { ownerWaitMs } = game;
+    expect(ownerWaitMs?.(must(game.defaultConfig), must(t.game(0)).game)).toBe(600_000);
+    // In the lobby nobody said anything yet.
+    expect(ownerWaitMs?.(must(game.defaultConfig), null)).toBe(180_000);
+    // Any other number of minutes is not one of the choices.
+    const odd = { type: "wait", minutes: 7 } as Action;
+    expect((await t.run(must(ann).act(odd))).outcome).not.toBe("applied");
+    // And putting friendly fire off changes nothing about it.
+    await t.run(must(ann).act({ type: "friendly", on: false }));
+    await t.advance(500);
+    expect(waits()).toEqual([10, 10]);
+  });
+
   test("the head stays small, also with eight players", async () => {
     const { t } = await open(8);
     await t.advance(1000);
@@ -270,6 +293,29 @@ describe("the days and the quota", () => {
     await own.t.advance(200);
     return own;
   };
+
+  test("a friend who is new on a later day has a pistol, and on the first day nobody has (row 135)", async () => {
+    const { t, city, head } = await begun(1);
+    const PISTOL = numberOfArm("pistol");
+    const comes = async (name: string) => {
+      const j = await t.addPlayer(name);
+      await t.advance(300);
+      expect(must(t.sessions[0]).letIn(idOf(t, j))).toBe(true);
+      await t.advance(1500);
+      return idOf(t, j);
+    };
+    const gearOf = (id: string) => must(city().guests.get(id)).gear;
+    const dana = await comes("Dana");
+    expect(gearOf(dana)).toEqual(START);
+    must(head().run).day = 3;
+    const eve = await comes("Eve");
+    expect(gearOf(eve)[PISTOL]).toBe(48);
+    const without = gearOf(eve).map((has, n) => (n === PISTOL ? NONE : has));
+    expect(without).toEqual(START);
+    // Whoever was here before comes back with what they had.
+    city().leave(dana);
+    expect(city().join(dana).gear).toEqual(START);
+  });
 
   test("everybody hears of a job, and a save only keeps which ones there were", async () => {
     const { t, city } = await begun(2, { minutes: 5 });
@@ -713,6 +759,31 @@ describe("the days and the quota", () => {
     t.setControls(1, other);
     await t.advance(400);
     expect(must(t.game(0)).game.garage[1]).toBeNull();
+  });
+
+  test("at night the team gets all of its money back for what it just bought, once (row 135)", async () => {
+    const { t, city, head } = await begun(2);
+    const live = city();
+    Object.assign(must(head().run), { phase: "night", since: live.time, wallet: 4000 });
+    const VAN = STOCK.findIndex((s) => s.name === "packhorse");
+    let nr = 0;
+    const wants = async (what: (typeof DEALS)[number], stock = 0) => {
+      const twice = [0, 1].map(() => ["garage", 0, DEALS.indexOf(what), stock]) as Report[];
+      t.setControls(1, says(inDen(live.city, 10, 4), nr + 1, twice));
+      nr += 2;
+      await t.advance(400);
+    };
+    t.setControls(1, says(inDen(live.city, 10, 4)));
+    await t.advance(300);
+    const first = () => must(t.game(0)).game.garage[0];
+    await wants("buy", VAN);
+    expect(runOf(t, 0).wallet).toBe(1000);
+    expect(first()).toMatchObject({ name: "packhorse", stands: "in", paid: 3000 });
+    await wants("back");
+    expect(first()).toBeNull();
+    // Both of them tapped, and it is there once.
+    expect(runOf(t, 0).wallet).toBe(4000);
+    expect(runOf(t, 1).wallet).toBe(4000);
   });
 
   test("with Random they wake up in another city, that is made while they look at the report", async () => {

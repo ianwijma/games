@@ -52,9 +52,11 @@ describe("the garage", () => {
 
   test("a car bought at night stands there until the morning, and one bought by day goes out at once", () => {
     const night = must(dealt(noGarage(), 1, buy(VAN), false, RED));
-    expect(night).toEqual([null, { name: "packhorse", colour: RED, stands: "in" }, null]);
+    const van = { name: "packhorse", colour: RED, stands: "in", paid: 3000 };
+    expect(night).toEqual([null, van, null]);
     expect(goodsAt(night, 1, false)).toMatchObject([
-      ...[{ name: "Nitro" }, { name: "Tyres" }, { name: "Packhorse", theirs: true }],
+      ...[{ name: "Nitro" }, { name: "Tyres" }, { name: "Give it back", gives: 3000 }],
+      { name: "Packhorse", theirs: true },
     ]);
     expect(morning(night)[1]?.stands).toBe("out");
     const day = must(dealt(noGarage(), 0, buy(0), true, RED));
@@ -119,15 +121,37 @@ describe("the garage", () => {
     expect(dealt(own, 1, part("nitro", 1), true, RED)).toBeNull();
   });
 
+  test("what was bought this night they can give back until the morning, with all that was built into it (row 135)", () => {
+    const BACK: Deal = { what: "back", stock: 0 };
+    let own = must(dealt(noGarage(), 1, buy(VAN), false, RED));
+    expect(dealsAt(own, 1, false)).toContainEqual(BACK);
+    expect(costOf(own, 1, BACK)).toBe(-3000);
+    own = must(dealt(own, 1, { what: "nitro", stock: 1 }, false, RED));
+    expect(costOf(own, 1, BACK)).toBe(-4500);
+    const line = goodsAt(own, 1, false)[dealsAt(own, 1, false).findIndex((d) => d.what === "back")];
+    expect(line).toMatchObject({ name: "Give it back", price: 0, gives: 4500 });
+    // A save of this night still knows it.
+    expect(readGarage(JSON.parse(JSON.stringify(own)))).toEqual(own);
+    expect(must(dealt(own, 1, BACK, false, RED))).toEqual(noGarage());
+    // In the morning it is theirs, and in the next evening it still is.
+    for (const later of [morning(own), evening(morning(own))]) {
+      expect(dealsAt(later, 1, false)).not.toContainEqual(BACK);
+      expect(dealt(later, 1, BACK, false, RED)).toBeNull();
+    }
+    // By day it goes out at once, so nobody takes it back.
+    const day = must(dealt(noGarage(), 1, buy(VAN), true, RED));
+    expect(dealt(day, 1, BACK, true, RED)).toBeNull();
+    expect(dealt(evening(day), 1, BACK, false, RED)).toBeNull();
+  });
+
   test("a boat waits at a pier, and nothing can be built into it", () => {
     const BOAT = STOCK.findIndex((s) => floats(s.name));
     expect(STOCK.filter((s) => floats(s.name)).map((s) => s.name)).toEqual(["splashback"]);
     const night = must(dealt(noGarage(), 0, buy(BOAT), false, RED));
-    expect(dealsAt(night, 0, false)).toEqual([]);
-    const [only, ...more] = goodsAt(night, 0, false);
-    expect(more).toHaveLength(0);
-    expect(only).toMatchObject({ name: "Splashback", theirs: true });
-    expect(only?.tells).toMatch(/pier in the morning/);
+    expect(dealsAt(night, 0, false).map((d) => d.what)).toEqual(["back"]);
+    const own = goodsAt(night, 0, false)[1];
+    expect(own).toMatchObject({ name: "Splashback", theirs: true });
+    expect(own?.tells).toMatch(/pier in the morning/);
     expect(dealsAt(evening(morning(night)), 0, true)).toEqual([OUT]);
     expect(goodsAt(night, 0, true)[0]?.tells).toMatch(/closest pier/);
     expect(dealt(night, 0, { what: "nitro", stock: 1 }, true, RED)).toBeNull();
