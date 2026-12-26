@@ -13,6 +13,7 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import { type Company, shopId } from "../play/company";
 import type { Pad } from "../play/dealers";
+import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
 import { DOES, type Does, type JobSight } from "../play/jobs";
 import type { Strength } from "../play/law";
 import type { Kerb, ParkedLook } from "../play/nearby";
@@ -69,6 +70,8 @@ const [REELS, RAMS] = [0.5, 1.5];
 const THROWN = 0.35;
 /** Seconds after which it has to show again what the other player really does with it, such as braking. */
 const LONGEST = 1.5;
+/** What the cars of the team are called, as a hash. */
+const BADGES = Array.from({ length: PLACES }, (_, k) => hashText(badgeOf(k)) >>> 0);
 /** Seconds in which a blow between two players counts once, on whichever page it was seen first. */
 const ONE_BLOW = 0.8;
 /** Seconds until a blow that another page told about can be seen here too. */
@@ -724,7 +727,10 @@ export class Mirror extends Town {
       if (!car) {
         const v = FLEET[vehicle];
         if (!v) return;
-        car = super.free(v, colour, dice, c.x, c.y, c.dir);
+        // Of the cars of the team they know whose they are: nobody buys those.
+        const place = BADGES.indexOf(was);
+        const from = place < 0 ? "" : badgeOf(place);
+        car = super.free(v, colour, dice, c.x, c.y, c.dir, from);
         const f = this.followed(Number.NEGATIVE_INFINITY);
         const drove = was !== 0 && this.outOf(was);
         if (drove) {
@@ -1373,6 +1379,9 @@ export class Mirror extends Town {
   override betters(id: UpId, step: number): boolean {
     this.send(["better", UPS.indexOf(id), step]);
     return true;
+  }
+  override deals(place: number, { what, stock }: Deal) {
+    this.send(["garage", place, DEALS.indexOf(what), stock]);
   }
   override lose(much: number) {
     this.paid = this.send(["lose", Math.min(1e7, Math.round(much))]);

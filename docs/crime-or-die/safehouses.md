@@ -10,8 +10,9 @@ owner chose all four looks from [one drawing](mockups/safehouses.webp). When the
 | --- | -------------------------------------------------------------------------------------------------- | ----- |
 | 1   | Going in, the shops, the money of the team, your cash, the night, and the walk to the next day     | Built |
 | 2   | Upgrades for everybody and for the team, kept in the saved game (row 401)                          | Built |
-| 3   | The garage: sell a car or a truck there, buy one that waits every morning, and repairs (row 400)   | Next  |
-| 4   | Group jobs begin at the board there, or with people in the city. The app only shows them (row 402) | Later |
+| 3   | The garage: sell a car or a truck there, buy one that waits every morning, and repairs (row 400)   | Built |
+| 4   | Group jobs begin at the board there, or with people in the city. The app only shows them (row 402) | Next  |
+| 5   | Nitro and tyres for a bought car (row 135)                                                         | Later |
 
 ## Four looks, one floor
 
@@ -38,7 +39,7 @@ way in every one. The look follows from the part of town, and no two in a city a
 | The pig         | Takes all your cash with one button, like a teller. Also with the police behind you (row 398) |
 | Mission control | "See how the day went": the report of the last day. All day long, until the next one is over  |
 | NEXT DAY        | At night: when everybody stands on it, the next day begins (row 397)                          |
-| Garage          | Three empty places for now: see part 3                                                        |
+| Garage          | Three places for cars of the team. See [below](#the-garage)                                   |
 
 | Overkill                 | Price  |
 | ------------------------ | ------ |
@@ -74,8 +75,38 @@ and in the saved game (row 401). The numbers are proposed: questions 160 and 161
   shows it. **Demolition firm** for all damage, also to people.
 - **Only in Quota** there is something for the team (proposed, question 162). In Free roam you buy the first three for yourself.
 - **Two of you tap at the same moment:** you get one step, and you pay once.
-- **Not in it yet:** nitro and tyres (row 135) belong to a bought car, so they come with the garage. A bigger bag for your
-  cash (row 131) comes when people on the street can see how much you carry.
+- **Not in it yet:** nitro and tyres (row 135) belong to a bought car: part 5. A bigger bag for your cash (row 131) comes when
+  people on the street can see how much you carry.
+
+## The garage
+
+Three places, the same ones in every safehouse. Walk to one, and the list says what you can do there.
+
+| The place is     | You can                                                               |
+| ---------------- | --------------------------------------------------------------------- |
+| Empty            | Buy one of the five below                                             |
+| Taken, at night  | Look at it. In the morning it waits outside by itself (row 400)       |
+| Out in the city  | See that it is out. The maps show where somebody left it, in purple   |
+| Taken by a wreck | Have it repaired. That always costs the same: 20% of what the car did |
+
+| Car          | Price   | Repair | Why                        |
+| ------------ | ------- | ------ | -------------------------- |
+| Gravelgrin   | $1,200  | $240   | A bike, fits through a gap |
+| Mulligan     | $2,500  | $500   | A pickup, hard to stop     |
+| Packhorse    | $3,000  | $600   | A van, with room for loot  |
+| Thrumm       | $9,000  | $1,800 | A muscle car               |
+| Fulmine Nove | $25,000 | $5,000 | The fastest there is       |
+
+The cars, prices and repairs are proposed: question 163.
+
+- **Every evening they come home,** wherever they are, and dents are gone. Only a wreck stays one: burned out, sunk or gone.
+- **Bought or repaired by day,** it stands on the closest parking place at once.
+- **Nobody buys it from you** (row 109). With "Go to" on your phone you find it back.
+- **In Free roam** there is no evening. There you pay yourself, and everybody shares the three places. In another city with
+  Random they stand in the garage, and "Take it out" puts one on the street.
+
+**Selling what you stole:** every safehouse has a garage door on the street, with a purple mat (row 398). It pays what a chop
+shop pays, and takes trucks as well. It is in the wall of the safehouse, or of a house close by when that has no room.
 
 ## At night
 
@@ -101,5 +132,9 @@ and in the saved game (row 401). The numbers are proposed: questions 160 and 161
 | The money of the team | The owner's device. A page asks with "spend", and what is not there is not spent               |
 | An upgrade            | The owner's device: `better` in `room/run.ts`. Until it said yes, nothing changes on a page    |
 | What one does         | `play/upgrades.ts`. Your own page counts what hurts you, and the owner's device what pays      |
+| A car of the team     | The game knows what stands where (`Head.garage`, rules in `play/garage.ts`), and saves it      |
+| Which car that is     | A loose car like all others, but its `from` is a badge: `own:0` for the first place            |
+| Where it waits        | On the closest place of a parked car: `sendsOut` in `room/city.ts`                             |
+| The garage door       | Found like the chop shops, with the same rules: `play/chops.ts`                                |
 | Who stands on it      | The owner's device sees that from where everybody is. No button and no message                 |
 | A reload              | You stand before the door again, and at night in the room                                      |

@@ -19,6 +19,8 @@ const FRONTS: Record<Front, Look> = {
   parts: { word: "PARTS", colour: [255, 150, 60] },
   dads: { word: "DAD'S", colour: [130, 230, 120] },
   valet: { word: "VALET", colour: [214, 160, 255] },
+  // The purple of a safehouse on the maps.
+  den: { word: "GARAGE", colour: [206, 156, 255] },
 };
 const lookOf = (p: Pad): Look =>
   p.what === "chop" ? FRONTS[p.front ?? "parts"] : LOOK[p.what as keyof typeof LOOK];

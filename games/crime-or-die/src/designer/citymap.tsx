@@ -60,6 +60,10 @@ const densOn = (world: World): Pin[] =>
 const buyersOn = (world: World): Pin[] =>
   world.dealers.all.map(({ x, y, name }) => ({ x, y, colour: CHOP, kind: "chop", name }));
 
+/** And the cars that the team paid for. */
+const ownOn = (world: World): Pin[] =>
+  world.ownCars.map(({ x, y, name }) => ({ x, y, colour: DEN, kind: "chop", name }));
+
 /** The bags with cash, of anybody (feedback 185). */
 const bagsOn = (world: World): Pin[] =>
   world.town.bags.map(({ x, y }) => ({ x, y, colour: SACK, kind: "bag", name: "Bag of cash" }));
@@ -135,7 +139,8 @@ export function CityMap({
       const shut = shutMarks(world).map((m): Pin => ({ ...m, name: "Closed by the police" }));
       const friends = (world.friends as Other[]).map(pinOf);
       const ships = shipsOn(world).filter(inView);
-      pins = [...near, ...ships, ...shut, ...bagsOn(world), ...jobMarks(world), ...friends];
+      const own = [...ownOn(world), ...bagsOn(world)];
+      pins = [...near, ...ships, ...shut, ...own, ...jobMarks(world), ...friends];
       const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
       const { at: leg, journey } = transit;

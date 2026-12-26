@@ -1,6 +1,7 @@
 /** What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. */
-import { vehicleOf } from "../drive/vehicles";
-import { BAYS, CONTROL, type Den, type DenStyle, GO, PIG, RIDE } from "../shops/den";
+import { type Rgb, vehicleOf } from "../drive/vehicles";
+import type { Garage } from "../play/garage";
+import { BAYS, CONTROL, type Den, type DenStyle, GO, inBay, PIG, RIDE } from "../shops/den";
 import type { Rect, Room } from "../shops/layout";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -76,6 +77,20 @@ function garage(box: Box, high: number) {
     box({ a0: 0.3, a1: 0.46, b0, b1 }, [0, 0.3], YELLOW);
   }
   hazard(box, { a0: 9.1, a1: 9.4, b0: 1.9, b1: 14.9 });
+}
+/** The cars that stand in there now. A wreck is black, and has seen better days. */
+export function drawGarage(s: Solids, unit: Unit, garage: Garage) {
+  for (const [k, own] of garage.entries()) {
+    if (!own || own.stands === "out") continue;
+    const vehicle = vehicleOf(own.name);
+    const r = inBay(k, vehicle);
+    const [x, y] = onMapOf(unit, (r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2);
+    const wreck = own.stands === "wreck";
+    const colour: Rgb = wreck ? [58, 54, 56] : own.colour;
+    drawVehicle(s.at(x, y, unit.ux, unit.uy), vehicle, {
+      ...{ colour, dice: 0.4, damage: wreck ? 100 : 0 },
+    });
+  }
 }
 /** Yellow and black, along the longest side. */
 function hazard(box: Box, r: Rect, z = 0.05) {

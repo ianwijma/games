@@ -210,7 +210,7 @@ All of this is about playing with a keyboard and a mouse.
 | 144 | done  | A car park before a big shop lies well over the road: its bays go on over the pavement and the street                                                                                       |
 | 145 | done  | A game mode "Free roam", picked in the lobby where you start the game: no days and no quota, just make a mess of the town. The other mode is the one with the days and the quota            |
 | 146 | done  | Go into banks, hospitals, police stations and buildings like that. First in-depth research into how they are laid out, in real life and in GTA. You can go into all three now               |
-| 147 | open  | Safehouses: you can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several. The ideas of the owner came later: see 219                 |
+| 147 | done  | Safehouses: you can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several. The ideas of the owner came later: see 219                 |
 | 148 | done  | More chop shops, all over the city. A safehouse is only one of the places where you sell cars and trucks                                                                                    |
 | 149 | done  | You bring your cash into the bank yourself, to a teller. With heat (a wanted level) you cannot go in: at the door they say that you have heat, and are not allowed inside                   |
 | 150 | done  | Making a new world, going on with one and importing one is a screen of its own before the lobby. All of that belongs in the lobby, in its World part. A core change, so for every game      |

@@ -78,6 +78,7 @@ const Minimap = memo(function Minimap({
       if (car) point(chops, { colour: CHOP, kind: "chop" });
       point(vaults, { colour: VAULT, kind: "bank" });
       point(dens, { colour: DEN, kind: "den" });
+      point(world.ownCars, { colour: DEN, kind: "chop" });
       point(world.town.bags, { colour: SACK, kind: "bag" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;

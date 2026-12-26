@@ -107,12 +107,14 @@ const BETTER: Record<UpId, UseIcon> = {
 
 /** What it does for them. Null: the buttons of a lift say it all. */
 export function doesFor(
-  { does, price, up }: Pick<Goods, "does" | "price" | "up">,
+  { does, price, up, tells = "" }: Pick<Goods, "does" | "price" | "up" | "tells">,
   who: Buyer,
 ): Use | null {
   switch (does) {
     case "upgrade":
       return up ? { icon: BETTER[up.id], text: up.says } : null;
+    case "garage":
+      return { icon: "car", text: tells };
     case "floor":
       return null;
     case "snack":
