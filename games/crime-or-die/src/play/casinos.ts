@@ -4,6 +4,7 @@
  * docs/crime-or-die/casino.md. No screen.
  */
 import { Blackjack } from "../casino/blackjack";
+import { BoardGame } from "../casino/board";
 import { FREE, House, type Level, levelOf, type Stakes } from "../casino/house";
 import { type GameName, type Place, placesOf } from "../casino/seats";
 import { Slots } from "../casino/slots";
@@ -15,9 +16,13 @@ import { stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import type { Guest, Town } from "./town";
 
-const GAMES: Record<GameName, new (house: House, rng: Rng) => Game> = {
-  slots: Slots,
-  blackjack: Blackjack,
+const GAMES: Record<GameName, (house: House, rng: Rng) => Game> = {
+  slots: (house, rng) => new Slots(house, rng),
+  blackjack: (house, rng) => new Blackjack(house, rng),
+  roulette: (house, rng) => new BoardGame("roulette", house, rng),
+  moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
+  dice: (house, rng) => new BoardGame("dice", house, rng),
+  baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
 };
 /** Metres to a stool from which somebody can sit down on it. A bit more than on their page: that can be ahead. */
 const REACH = 6;
@@ -66,7 +71,7 @@ export class Casinos {
     const old = this.games.get(key);
     if (old) return old;
     // Every table has dice of its own, so nobody changes the luck of somebody else.
-    const own = new GAMES[place.game](house, new Rng(this.secret, hashText(key), 71));
+    const own = GAMES[place.game](house, new Rng(this.secret, hashText(key), 71));
     this.games.set(key, own);
     return own;
   }

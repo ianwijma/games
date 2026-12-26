@@ -469,7 +469,7 @@ export function drawBelow(life: Life, others: readonly Other[], world: World, cl
 function drawMyself(life: Life, world: World, clock: number) {
   const { hero, flow } = world;
   const s = life.solids;
-  const sits = world.seat ? "sit" : stateOf(hero);
+  const sits = world.seat && !world.seat.place.stands ? "sit" : stateOf(hero);
   const state = world.tending ? "kneel" : world.arrested ? "hands" : sits;
   const pose = { x: hero.x, y: hero.y, dx: hero.dx, dy: hero.dy, steps: hero.steps, pace: hero.v };
   const look = lookOfMe(world);
@@ -558,7 +558,7 @@ export interface Other {
   state:
     | Pose["state"]
     | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help")
-    | ("gown" | "bunk" | "suit" | "caught" | "plays");
+    | ("gown" | "bunk" | "suit" | "caught" | "plays" | "bets");
   burns: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;

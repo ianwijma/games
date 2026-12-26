@@ -580,7 +580,7 @@ export abstract class Indoors {
     const { inside } = this;
     if (!inside) return;
     for (const f of this.friends) {
-      if (f.state !== "plays" || f.shop !== inside.id) continue;
+      if ((f.state !== "plays" && f.state !== "bets") || f.shop !== inside.id) continue;
       const { a, b } = inside.toRoom(f.x, f.y);
       const [stool] = placesOf(inside.room)
         .flatMap((p) => p.stools)
