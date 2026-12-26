@@ -42,6 +42,7 @@ const BUYERS: readonly (readonly [Dealer, string])[] = [
   ["export", "Export crane, for cars"],
   ["press", "Car press, for wrecks"],
   ["loads", "Shed for lorries and machines"],
+  ["dock", "Buyer of boats, at a pier"],
 ];
 const STOPS: readonly (readonly [System, string])[] = [
   ["bus", "Bus"],

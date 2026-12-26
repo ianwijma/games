@@ -41,9 +41,19 @@ closest pier. Sunk or burnt out, it costs $800 before it does that again.
 Sail up to the purple hatch at the water, and you are [in a safehouse](safehouses.md#the-door-at-the-water), also with the police
 behind you.
 
+## Selling one (question 231)
+
+- **Finders Keelers** buys boats at a few piers in every city, two on an island at most. A frame of light floats on the water, with
+  arrows on the open side and a board with "BOATS" on the shore.
+- **How:** sail into the frame, let the boat come to rest, and press R. Somebody gives you a hand onto the pier. A cover goes over the
+  boat, and a moment later it is gone.
+- **What it pays:** $140 for a Bobber, $350 for a Splashback and $840 for an Aquaholic. Dents cost money, and the next one of the same
+  kind brings less, as with cars.
+- **To find it:** in a boat it is on the small map. "Go to" on the phone knows the closest one too.
+- **Not** your own boat, and not one with more than 60% damage.
+
 ## Not there yet
 
-- **Selling a boat** that you stole. Chop shops are on land.
 - **Taking a boat that sails its round.** Those do not give way.
 - **Waves:** the weather makes no difference.
 
@@ -56,6 +66,7 @@ behind you.
 - Its `h` is -1.1, a bit below the street: you can step over and shoot at who stands on a pier. Under a bridge it is -3, so it is
   out of reach of what drives there. Whoever sits in it counts as standing on the street, or they would land below it.
 - `Ground.wet` says where the water is, by the metre, and remembers it.
+- `play/docks.ts` finds the piers where somebody buys boats, from the map alone. What they pay is in `play/dealers.ts`.
 - `draw/boats.ts` draws them. Boats at the piers are drawn the same way, so nothing changes when somebody takes one.
 - `play/cutters.ts` steers those of the police: it looks for free water in front of it, so it goes round a shore, a pier and a
   ship. It is a loose car too, and drives as yours does.

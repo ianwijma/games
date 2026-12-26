@@ -57,6 +57,7 @@ const Minimap = memo(function Minimap({
     const fronts = world.dens.map((u) => denDoor(u)).map(([x, y]) => ({ x, y }));
     const { waterDoors } = world.town;
     const chops = world.dealers.all.filter((p) => p.what === "chop");
+    const docks = world.dealers.all.filter((p) => p.what === "dock");
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -77,11 +78,12 @@ const Minimap = memo(function Minimap({
           if (far(s) <= Math.max(least, metres / 2)) marks.push({ x: s.x, y: s.y, ...more });
         }
       };
+      const afloat = hero.swims || (car !== null && isBoat(car));
       // On foot there is nothing to sell.
-      if (car) point(chops, { colour: CHOP, kind: "chop" });
+      if (car && afloat) point(docks, { colour: CHOP, kind: "ship" });
+      else if (car) point(chops, { colour: CHOP, kind: "chop" });
       point(vaults, { colour: VAULT, kind: "bank" });
       // On the water it says where they can go in from there.
-      const afloat = hero.swims || (car !== null && isBoat(car));
       point(afloat ? waterDoors : fronts, { colour: DEN, kind: "den" });
       point(world.ownCars, { colour: DEN, kind: "chop" });
       point(world.town.bags, { colour: SACK, kind: "bag" });

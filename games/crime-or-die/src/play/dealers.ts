@@ -1,18 +1,20 @@
 /**
  * Who buys what you stole. All over the city there are chop shops, for cars and vans. The harbour pays more: a crane
  * that puts cars on a ship, a press that turns any wreck into a cube, and a shed that takes lorries and machines with
- * all that is on them. Each has a mat on the ground you drive on to. No screen in here. The prices are a first try.
+ * all that is on them. Each has a mat on the ground you drive on to. At a pier somebody buys boats, with a mat on the water.
+ * No screen in here. The prices are a first try.
  */
-import type { Vehicle } from "../drive/vehicles";
+import { isBoat, type Vehicle } from "../drive/vehicles";
 import { type City, holds, PATH, polyAt, SPOT, SPOT_STRIDE } from "../map/index";
 import type { Machine, Works } from "../traffic/works";
 import { chopsOf, type Front } from "./chops";
+import { type Dock, ON_WATER } from "./docks";
 import { placeOf } from "./garage";
 import { raised } from "./upgrades";
 import { NOTHING_WANTED, paysFor, sellsOne, type Wanted, wishFor } from "./wanted";
 import type { Loose } from "./world";
 
-export type Dealer = "export" | "press" | "loads" | "chop";
+export type Dealer = "export" | "press" | "loads" | "chop" | "dock";
 export interface Pad {
   what: Dealer;
   name: string;
@@ -27,6 +29,8 @@ export interface Pad {
   /** What a chop shop looks like, and metres from the middle of its mat to the wall. */
   front?: Front;
   wall?: number;
+  /** One on the water: where they stand on the pier. */
+  foot?: { x: number; y: number };
 }
 /** Something that is being taken away now. */
 export interface Deal {
@@ -42,6 +46,7 @@ const NAMES: Record<Exclude<Dealer, "chop">, Title> = {
   export: ["Overseas & Out of Sight", "One way. No questions. Sea view."],
   press: ["Cube Your Enthusiasm", "Bring a car. Leave with a paperweight."],
   loads: ["Fell Off a Lorry Ltd", "So did the lorry."],
+  dock: ["Finders Keelers", "Whatever floats your loot."],
 };
 const CHOPS: Record<Front, Title> = {
   parts: ["Spare Me", "Every part belonged to somebody."],
@@ -82,6 +87,8 @@ const [HIGH, SHIP, ROOF] = [19, 24, 7];
 /** The press closes, and the cube comes out. The shed swallows a lorry. */
 export const [CLOSE, CUBE] = [2.6, 4.2];
 const [SWALLOW, INDOORS] = [5, 3.2];
+/** A cover goes over a boat, and a while later it is gone. */
+export const [COVERS, GONE] = [2.4, 1.8];
 
 export class Dealers {
   private pads: Pad[] | null = null;
@@ -100,6 +107,8 @@ export class Dealers {
     private readonly city: City,
     private readonly works: Works,
     private readonly time: () => number,
+    /** Where somebody buys boats. */
+    private readonly docks: () => readonly Dock[] = () => [],
   ) {}
 
   /** Another day: they are done with everything, and want a bit more of what they had enough of (row 143). */
@@ -180,6 +189,10 @@ export class Dealers {
       const [name, slogan] = CHOPS[front];
       out.push({ what: "chop", name, slogan, x, y, dx, dy, crane: null, front, wall });
     }
+    for (const { x, y, dx, dy, foot } of this.docks()) {
+      const [name, slogan] = NAMES.dock;
+      out.push({ what: "dock", name, slogan, x, y, dx, dy, crane: null, foot });
+    }
     this.pads = out;
     return out;
   }
@@ -190,8 +203,11 @@ export class Dealers {
 
   /** The mat a car stands on. */
   at(car: Loose): Pad | null {
-    if (Math.abs(car.h) > 1) return null;
-    return this.all.find((p) => Math.hypot(p.x - car.x, p.y - car.y) < MAT) ?? null;
+    // A boat lies a bit below the street.
+    const [floats, reach] = isBoat(car) ? [true, ON_WATER] : [false, MAT];
+    if (Math.abs(car.h) > (floats ? 1.6 : 1)) return null;
+    const near = (p: Pad) => Math.hypot(p.x - car.x, p.y - car.y) < reach;
+    return this.all.find((p) => (p.what === "dock") === floats && near(p)) ?? null;
   }
 
   /** What they pay for it, or why they do not want it. */
@@ -208,10 +224,14 @@ export class Dealers {
     if (chop && pad.front !== "den" && (vehicle.long > DOOR || car.trailer)) {
       return { no: "Too big for this door. Try the harbour" };
     }
-    if (damage >= DENTED) return { no: "Too dented. Try the press" };
+    if (vehicle.drive === "boxship") return { no: "Where would they hide that?" };
+    if (damage >= DENTED) {
+      return { no: pad.what === "dock" ? "It would sink on them" : "Too dented. Try the press" };
+    }
     const wish = this.wish(car);
     if (wish !== null) return { price: wish };
-    const load = (car.trailer ? 1.5 : 1) * (chop ? NEARBY : 1);
+    // A boat lies there for the taking, with nobody in it.
+    const load = (car.trailer ? 1.5 : 1) * (chop || pad.what === "dock" ? NEARBY : 1);
     const whole = (WORTH[vehicle.worth] * (heavy ? 1.3 : 1) * load * (100 - damage)) / 100;
     return { price: this.less(vehicle, whole) };
   }
@@ -249,6 +269,12 @@ export class Dealers {
     d.t += dt;
     const { pad, car, t } = d;
     if (pad.what === "export") return this.ship(d);
+    if (pad.what === "dock") {
+      // It drifts to the middle, and disappears under a cover. After that nobody has seen a boat.
+      const part = Math.min(1, dt * 1.5);
+      [car.x, car.y] = [car.x + (pad.x - car.x) * part, car.y + (pad.y - car.y) * part];
+      return t >= COVERS + GONE;
+    }
     if (pad.what === "loads" || pad.what === "chop") {
       // Somebody drives it in. It is never seen again.
       const away = Math.atan2(pad.dy, pad.dx);

@@ -239,6 +239,12 @@ About [the army](army.md). Built like this so that it can be played.
   way, every 3 minutes, and it brakes for nobody. Why: one line with a real main station says more than three short ones.
 - 230 MAP: Does every city have a [grand casino](casino.md#four-kinds-of-house)? **Proposed:** yes, one at least, on the main
   island. Why: it is the only place with the highest bets, and 4 of 30 cities had none.
+- 231 GAME: Who [buys boats](boats.md#selling-one-question-231), and for how much? **Proposed:** somebody at a few piers, for 70% of what
+  the harbour pays for a car: $140, $350 and $840. Why: a boat has nobody in it, so it is easy to take, and going there by water is
+  the fun of it.
+- 232 GAME: Is there [music in clubs and shops](sound.md#music-in-clubs-and-shops-question-232)? **Proposed:** yes, the tunes of the
+  radio: loud in a club, half in a bar, and hardly in a shop. Your own radio goes first. Why: a club without music feels broken, and
+  this costs no download.
 
 ## Watch in the playtest
 

@@ -167,6 +167,29 @@ describe("what happens once", () => {
     expect(steps()).toBeGreaterThan(walked);
   });
 
+  test("a friend who walks up to you: you hear their steps come closer, and nobody else's far away", () => {
+    put(0, 0);
+    put(1, 24);
+    run(0.6);
+    const steps = () => tin(0).played.filter((p) => p.name === "stepA" || p.name === "stepB");
+    for (const { tin: t } of all) t.played.length = 0;
+    (all[1] as Player).page.wish = { toward: Math.PI, push: 0.9 };
+    run(1);
+    const far = steps().length;
+    run(4);
+    const [first, last] = [steps()[0], steps()[steps().length - 1]];
+    expect(steps().length).toBeGreaterThan(far + 4);
+    expect(last?.loud ?? 0).toBeGreaterThan((first?.loud ?? 0) * 1.5);
+    // From the east.
+    expect(first?.side).toBeGreaterThan(0.2);
+    // They stand still again.
+    (all[1] as Player).page.wish = {};
+    run(0.6);
+    tin(0).played.length = 0;
+    run(1);
+    expect(steps()).toEqual([]);
+  });
+
   test("a blast: close by it is a blast, and far away it only rolls through the streets", () => {
     put(0, 0);
     put(1, 130);

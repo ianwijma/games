@@ -1,6 +1,6 @@
 /** The mats of who buys stolen things, the doors of the chop shops, the press, and the cubes it made. */
 import { type Front, WALL } from "../play/chops";
-import { CLOSE, type Dealer, MAT, type Pad } from "../play/dealers";
+import { CLOSE, COVERS, type Deal, type Dealer, MAT, type Pad } from "../play/dealers";
 import type { World } from "../play/world";
 import type { Life } from "./life";
 import { dotsOf } from "./signs";
@@ -14,6 +14,7 @@ const LOOK: Record<Exclude<Dealer, "chop">, Look> = {
   export: { word: "EXPORT", colour: [90, 220, 255] },
   press: { word: "CRUSH", colour: [255, 110, 80] },
   loads: { word: "LOADS", colour: [255, 206, 80] },
+  dock: { word: "BOATS", colour: [255, 150, 60] },
 };
 const FRONTS: Record<Front, Look> = {
   parts: { word: "PARTS", colour: [255, 150, 60] },
@@ -35,8 +36,10 @@ export function drawDealers(life: Life, world: World, clock: number) {
   for (const p of dealers.all) {
     if (Math.hypot(p.x - hero.x, p.y - hero.y) > SEEN) continue;
     const s = life.solids;
-    mat(s, p, clock);
-    if (p.what === "press") press(s, p, world);
+    if (p.what === "dock") raft(s, p, clock, dealers.on(p));
+    else mat(s, p, clock);
+    if (p.what === "dock") sign(s, p);
+    else if (p.what === "press") press(s, p, world);
     else if (p.what === "chop") door(s, p, dealers.on(p)?.t ?? null);
     else ground(s, p);
     life.glow(p.x, p.y, 13, [...lookOf(p).colour, 60 + 70 * life.dark]);
@@ -76,6 +79,57 @@ function mat(s: Solids, p: Pad, clock: number) {
       o.beam([t - 0.5, side, 0.08], [t + 0.2, 0, 0.08], 0.24, colour, PATTERN.light, 0.06);
     }
   }
+}
+
+/** Half of the frame on the water, and what goes over a boat that was sold. */
+const [FLOAT, COVER]: [readonly [number, number], Colour] = [
+  [5, 2.6],
+  [72, 92, 86],
+];
+/** Metres from where they step off to the board: further onto the shore, and to the side. */
+const [ASHORE, BESIDE] = [1, 4.4];
+/** On the water: a frame of light that floats, a buoy at every corner, and arrows that run into it from the open side. */
+function raft(s: Solids, p: Pad, clock: number, deal: Deal | null) {
+  const { colour } = lookOf(p);
+  const [a, b] = FLOAT;
+  const bob = 0.05 + Math.sin(clock * 1.3) * 0.05;
+  // Along the pier, so a boat lies beside it.
+  const o = s.at(p.x, p.y, -p.dy, p.dx, bob);
+  for (const side of [-1, 1]) {
+    o.box([-a, a], [side * b - 0.14, side * b + 0.14], [0, 0.12], colour, PATTERN.light);
+    o.box([side * a - 0.14, side * a + 0.14], [-b, b], [0, 0.12], colour, PATTERN.light);
+    for (const end of [-1, 1]) {
+      const [u, v] = [side * a, end * b];
+      o.box([u - 0.42, u + 0.42], [v - 0.42, v + 0.42], [0, 0.5], YELLOW);
+      o.box([u - 0.2, u + 0.2], [v - 0.2, v + 0.2], [0.5, 0.95], DARK);
+    }
+  }
+  const out = s.at(p.x, p.y, p.dx, p.dy, bob);
+  const run = (clock * 0.7) % 1;
+  for (let k = 0; k < 3; k++) {
+    const t = -b - 5 + ((k + run) / 3) * 4.2;
+    for (const side of [-0.8, 0.8]) {
+      out.beam([t - 0.6, side, 0.06], [t + 0.2, 0, 0.06], 0.26, colour, PATTERN.light, 0.06);
+    }
+  }
+  if (!deal) return;
+  // A cover is pulled over it, from the bow to the stern.
+  const { car, t } = deal;
+  const [half, wide] = [car.long / 2 + 0.25, car.wide / 2 + 0.25];
+  const far = half * (1 - 2 * Math.min(1, t / COVERS));
+  const top = car.vehicle.high + 0.25;
+  s.at(car.x, car.y, Math.cos(car.dir), Math.sin(car.dir));
+  if (far < half) s.box([far, half], [-wide, wide], [0, top], COVER, PATTERN.ribs);
+}
+/** The board of who buys there, on two posts on the pier. The right way up on the screen. */
+function sign(s: Solids, p: Pad) {
+  if (!p.foot) return;
+  // Not over the head of who stands there.
+  const x = p.foot.x + p.dx * ASHORE - p.dy * BESIDE;
+  const y = p.foot.y + p.dy * ASHORE + p.dx * BESIDE;
+  const o = s.at(x, y);
+  for (const side of [-1.5, 1.5]) o.box([side - 0.1, side + 0.1], [-0.1, 0.1], [0, 2.3], STEEL);
+  wordOn(s.at(x, y), p, 2.3);
 }
 
 /** Metres of one dot of a word, across and down. */

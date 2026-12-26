@@ -82,6 +82,7 @@ import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
 import { type Company, isHall, shopId } from "./company";
 import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
+import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
 import type { Floor } from "./floor";
@@ -507,7 +508,12 @@ export class Town {
     this.ground = new Ground(flow);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
-    this.dealers = new Dealers(flow.city, flow.works, () => flow.time);
+    this.dealers = new Dealers(
+      flow.city,
+      flow.works,
+      () => flow.time,
+      () => this.docks(),
+    );
     this.supplies = new Supplies(this);
     flow.rescue.avoids = (w) => this.police.inWar(w);
     flow.people.glide = (w, dt) => {
@@ -2567,6 +2573,22 @@ export class Town {
     const shore = { moored, wet: ground.wet, blocked, berth: (k: Kerb) => this.berth(k) };
     this.byWater = waterDoorsOf(doors, shore);
     return this.byWater;
+  }
+  /** Where somebody buys boats: see `docks.ts`. */
+  private docks(): Dock[] {
+    const { ground, stands, flow } = this;
+    // Not where a crane or a ship is at work.
+    const blocked = (x: number, y: number) => !flow.works.isClear(x, y, 6);
+    // A boat of the most usual size, along the pier.
+    const boat = { long: 7, wide: 2.4, vx: 0, vy: 0, spin: 0, mass: 1 };
+    return docksOf({
+      ...{ moored: stands.moored, wet: ground.wet, blocked },
+      berth: (k) => this.berth(k),
+      foot: (x, y, dir) => {
+        const at = ashore({ x, y, dir, ...boat }, ground, () => true);
+        return at.dry ? { x: at.x, y: at.y } : null;
+      },
+    });
   }
   /** The closest place at a pier with water under it, where somebody can step into a boat. */
   mooringNear(x: number, y: number): Kerb | undefined {

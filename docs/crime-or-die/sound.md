@@ -22,6 +22,7 @@ no sound files. Every sound is worked out on your device from noise and tones, s
 - **Where it is counts:** from the left you hear it left, and further away it is softer and duller. Behind a wall you hear only the
   low notes of it.
 - **What happens on your screen is what you hear.** Nothing of it goes over the wire, apart from the horn and the radio.
+- **You hear friends walk** from 16 metres, in the same shop or on the street.
 - **Nothing hisses** (feedback 263 and 265). Whatever goes on and on is made of tones, drops and bubbles, and not of noise. A test
   measures that. Only a bang, a crash or thunder still has noise in it, and that is over at once.
 - **In a crowd** (feedback 264): after a shot everybody within 26 metres runs for 5 to 7 seconds, round the corner too. Most of
@@ -57,6 +58,24 @@ There are two radios (feedback 261, proposed, question 224):
 - **At the same moment** for everybody, because the tunes follow the clock of the city.
 - **No car radio** on a bike, in a boat, in a tank or in something on tracks.
 
+## Music in clubs and shops (question 232)
+
+The same tunes as on the radio play in the city, so there is nothing new to download. The same shop always plays the same.
+
+| Where                               | What                             | How loud                                    |
+| ----------------------------------- | -------------------------------- | ------------------------------------------- |
+| Nightclub                           | Hard dance, or something as fast | All the way. Outside you hear the low notes |
+| Strip club                          | Kerb FM or Neon Nights           | Loud, and outside too                       |
+| Bar, pub, beer hall                 | Funk, country or reggae          | Half                                        |
+| Barber, tattoos, clothes, an arcade | Neon Nights, Radio Getaway       | Softly                                      |
+| Diner, truck stop, hardware store   | Hoof & Hay                       | Softly                                      |
+| Restaurant, cafe                    | The Lift or Low Tide Sound       | Softly                                      |
+| Supermarket, mall, casino, hotel    | The Lift                         | Very softly                                 |
+| Bank, doctor, police, funeral       | Nothing                          |                                             |
+
+- **Your own radio goes first.** With a station on your phone you hear only that.
+- **The volume "Radio"** in the settings counts here too. At 0 the city has no music.
+
 ## The horn
 
 H, press the left stick of a controller, or the button "Horn" on a phone (row 151, question 214). It goes on for as long as you hold
@@ -79,8 +98,6 @@ On the phone in the game: Settings.
 ## Not there yet
 
 - **More tunes** for every station, and somebody who talks between them (question 216).
-- **Shops with their own music.**
-- **What other players do on foot,** such as their steps.
 - **A loading bar at the start:** in the first second after you come in, a sound can still be missing.
 
 ## For who builds on it
@@ -97,6 +114,7 @@ On the phone in the game: Settings.
 | `sound/ears.ts`, `tables.ts`              | What happens once                                                      |
 | `sound/hums.ts`, `gears.ts`               | What goes on: engines, sirens, fire, the place                         |
 | `sound/radio.ts`, `dial.ts`               | Handing over the notes in time, and which station it is                |
+| `sound/jukebox.ts`                        | What plays in which shop, and how much of it comes outside             |
 | `designer/listen.ts`, `radio.tsx`         | Looks at the world in every picture, and what is on the screen         |
 
 - **A new sound:** one more entry in one of the lists. The tests check by themselves that it does not tick, and that a loop has no

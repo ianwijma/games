@@ -1,12 +1,13 @@
 /**
  * Which station whoever plays hears. There are two radios. The one in the car: who drives it turns the knob, and everybody in
  * there listens to that. And the one on their phone, which plays anywhere and nobody else hears. When that one is on, a car they
- * drive plays the same, so a song goes on when they get in and out. Somebody without music hears the radio of a friend who
- * drives by, through the windows.
+ * drive plays the same, so a song goes on when they get in and out. Somebody without music hears what plays in the shop they are
+ * in (`jukebox.ts`), and the radio of a friend who drives by, through the windows.
  */
 import { carOf, type Loose } from "../play/town";
 import type { World } from "../play/world";
 import { hearFrom, hereOf } from "./around";
+import { houseMusic } from "./jukebox";
 import { stationOf } from "./radio";
 import { STATIONS } from "./songs";
 
@@ -25,7 +26,7 @@ export interface Plays {
   station: number;
   loud: number;
   dull: number;
-  /** What it comes out of: the car they sit in, or their phone. Null: the car of somebody else. */
+  /** What it comes out of: the car they sit in, or their phone. Null: a shop, or the car of somebody else. */
   from: "car" | "phone" | null;
   /** The knob is theirs. */
   own: boolean;
@@ -76,9 +77,12 @@ export class Dial {
     const mine: Plays = {
       ...{ station: this.phone, loud: PHONE, dull: OPEN, from: "phone", own: true },
     };
-    if (this.phone > 0 || car || world.away) return mine;
-    let best = mine;
+    if (this.phone > 0 || car) return mine;
     const here = hereOf(world);
+    // What plays in the shop they are in, or in the club that they stand before.
+    const house = houseMusic(world, here);
+    let best: Plays = house ? { ...house, from: null, own: true } : mine;
+    if (world.away) return best;
     for (const m of mates) {
       if (!m.radio || m.state !== "drive") continue;
       const loud = (hearFrom(here, m, REACH, LOUD)?.loud ?? 0) as number;
