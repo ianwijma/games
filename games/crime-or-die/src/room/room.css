@@ -88,6 +88,10 @@
   top: auto;
   bottom: max(10px, env(safe-area-inset-bottom));
 }
+/* Nothing lies over the bill at the end of a life. */
+.cod-map:has(.cod-bill) .cod-room-rule {
+  visibility: hidden;
+}
 .cod-room-rule strong {
   color: #ffd76a;
   font-size: 18px;

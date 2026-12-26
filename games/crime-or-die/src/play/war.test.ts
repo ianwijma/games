@@ -153,11 +153,11 @@ describe("shots", () => {
     const car = own.seat();
     vi.spyOn(town as unknown as { dice: () => number }, "dice").mockReturnValue(0);
     const from = { x: HERE.x - 5, y: HERE.y, h: 0 };
-    town.shootsAt(from, me, 1, null);
+    town.shootsAt(from, me, 1, "police");
     expect(me.vitals.health).toBe(100 - GUN.hurts);
     expect(me.hero.car).toBe(car);
     car.vx = 9;
-    town.shootsAt(from, me, 1, null);
+    town.shootsAt(from, me, 1, "police");
     expect(me.vitals.health).toBe(100 - GUN.hurts);
     expect(car.damage).toBe(2 * GUN.car);
   });
@@ -221,17 +221,17 @@ describe("shots", () => {
     const { me, town } = own;
     const car = own.seat();
     vi.spyOn(town as unknown as { dice: () => number }, "dice").mockReturnValue(0);
-    town.shootsAt({ x: HERE.x - 10, y: HERE.y, h: 0 }, me, 1, null);
+    town.shootsAt({ x: HERE.x - 10, y: HERE.y, h: 0 }, me, 1, "police");
     expect(car.damage).toBe(GUN.car);
     expect(me.vitals.health).toBe(100);
     // Without a car it is them.
     Object.assign(me.hero, { car: null, x: HERE.x, y: HERE.y });
     Object.assign(car, { x: HERE.x + 50 });
-    town.shootsAt({ x: HERE.x - 10, y: HERE.y, h: 0 }, me, 1, null);
+    town.shootsAt({ x: HERE.x - 10, y: HERE.y, h: 0 }, me, 1, "police");
     expect(me.vitals.health).toBe(100 - GUN.hurts);
     // And a car that stands in between catches it.
     Object.assign(car, { x: HERE.x - 5, damage: 0 });
-    town.shootsAt({ x: HERE.x - 10, y: HERE.y, h: 0 }, me, 1, null);
+    town.shootsAt({ x: HERE.x - 10, y: HERE.y, h: 0 }, me, 1, "police");
     expect(me.vitals.health).toBe(100 - GUN.hurts);
   });
 

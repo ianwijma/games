@@ -513,21 +513,21 @@ export const VEHICLES: Vehicle[] = [
   make("patrol", "Patrol car", "emergency", [4.8, 1.85, 1.5], "police", { white: 1 }, 5, "low"),
   make(
     "patrol-van",
-    "Patrol armoured van",
+    "FBI armoured van",
     "emergency",
     [6.4, 2.3, 2.8],
     "truck",
-    { navy: 1 },
+    { black: 1 },
     0,
     "mid",
   ),
   make(
     "patrol-riot",
-    "Patrol riot truck",
+    "FBI riot truck",
     "emergency",
     [8, 2.5, 3.4],
     "fire",
-    { navy: 1 },
+    { black: 1 },
     0,
     "high",
   ),
@@ -706,6 +706,8 @@ export const VEHICLES: Vehicle[] = [
   ),
   // One car of a tram that left its rails. Nobody drives it any more.
   make("tramcar", "Tram", "coach", [10.3, 2.5, 3.6], "derailed", { orange: 1 }, 0, "low"),
+  // Only comes when somebody has heat 4.
+  make("patrol-fbi", "FBI car", "emergency", [5.2, 1.95, 1.8], "police", { black: 1 }, 0, "low"),
 ];
 /** One car of a tram, once it is loose. */
 export const TRAMCAR = "tramcar";

@@ -5,8 +5,18 @@
  */
 import type { Rgb } from "../drive/vehicles";
 import { type Gear, START } from "../play/arms";
+import {
+  COUNTS,
+  type Counts,
+  ENDS,
+  KEPT,
+  type Life,
+  noStats,
+  type Past,
+  type Stats,
+} from "../play/lives";
 import { noOwn, type OwnSteps, readSteps } from "../play/upgrades";
-import { isBag, list, num, text } from "./checks";
+import { count, isBag, list, num, oneOf, text } from "./checks";
 import { noTally, readTally, type Tally } from "./run";
 import { isGear } from "./wire";
 
@@ -29,6 +39,8 @@ export interface Kept {
   tally: Tally;
   /** What they had made better about themselves in a safehouse (row 401). */
   ups: OwnSteps;
+  /** What they did in all their lives (row 414). */
+  stats: Stats;
 }
 /** A bag with the money of somebody. All the rest that lies on the street is there again by itself. */
 export interface SavedCash {
@@ -148,6 +160,23 @@ function readTrailer(raw: unknown): SavedTrailer {
   return { ...own, ...spot(t), dir: num(t.dir, TURN) };
 }
 
+const counts = (v: Record<string, unknown>): Counts => {
+  const { all } = noStats();
+  for (const c of COUNTS) all[c] = count(v[c]);
+  return all;
+};
+const life = (raw: unknown): Life => {
+  const v = bag(raw);
+  const seconds = num(v.seconds);
+  if (seconds < 0) throw new Error("a life before it began");
+  return { ...counts(v), seconds, heat: count(v.heat, 9) };
+};
+function readStats(raw: unknown): Stats {
+  const s = bag(raw);
+  const past = list(s.past, KEPT, (v): Past => ({ ...life(v), how: oneOf(ENDS, bag(v).how) }));
+  return { lives: count(s.lives), all: counts(bag(s.all)), now: life(s.now), past };
+}
+
 export function readWorld(raw: unknown): SavedWorld {
   if (!isBag(raw) || !isBag(raw.kept)) throw new Error("no world");
   const kept: Record<string, Kept> = {};
@@ -164,7 +193,9 @@ export function readWorld(raw: unknown): SavedWorld {
     const tally = k.tally === undefined ? noTally() : readTally(k.tally);
     // Nor about upgrades: then nothing was bought.
     const ups = readSteps(k.ups, noOwn());
-    const own = { car, along, health, armour, gear, tally, ups };
+    // Nor about lives: then this is their first one.
+    const stats = k.stats === undefined ? noStats() : readStats(k.stats);
+    const own = { car, along, health, armour, gear, tally, ups, stats };
     kept[text(id, 80)] = { ...spot(k), money: num(k.money), ...own };
   }
   const cash = (v: unknown): SavedCash => {

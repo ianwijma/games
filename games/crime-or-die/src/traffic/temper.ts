@@ -73,7 +73,7 @@ export function dares(look: Pick<Look, "dice" | "kind">, threat: number): boolea
 /** What they fight with. */
 export function toolOf(look: Pick<Look, "dice" | "kind">): Tool {
   if (look.kind.name === "cane") return "cane";
-  if (look.kind.name === "officer" || look.kind.name === "courier") return "pistol";
+  if (["officer", "agent", "courier"].includes(look.kind.name)) return "pistol";
   let left = roll(look, 2) * CARRY.reduce((sum, [, n]) => sum + n, 0);
   const [tool] = CARRY.find(([, n]) => {
     left -= n;
