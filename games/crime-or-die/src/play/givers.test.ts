@@ -78,5 +78,6 @@ test("a job that was done today is over, and after the last one nobody has any",
   expect(jobsOf("ABCDEF", 3, true, { done: [first], rests: null }).open).not.toContain(first);
   expect(jobsOf("ABCDEF", 3, true, { done: [first, second], rests: null }).open).toEqual([]);
   // Who roams free finds them all back.
-  expect(jobsOf("ABCDEF", null, true, { done: [first], rests: first }).open).toHaveLength(5);
+  const roams = jobsOf("ABCDEF", null, true, { done: [first], rests: first });
+  expect(roams.open).toHaveLength(JOB_IDS.length);
 });

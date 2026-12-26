@@ -212,6 +212,48 @@
 .cod-room .cod-map:has(.cod-job ~ .cod-errand) {
   --cod-note: 158px;
 }
+/* What only this one knows of a container. */
+.cod-job-clues {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+}
+.cod-job-clues small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.cod-job-clues ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-job-clues li {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* Its colour, for who does not want to read. */
+.cod-job-clues i {
+  flex: none;
+  width: 20px;
+  height: 11px;
+  border: 1.5px solid #fff;
+  border-radius: 2px;
+}
+.cod-room .cod-map:has(.cod-job-clues) {
+  --cod-note: 142px;
+}
+.cod-room .cod-job:has(.cod-job-clues) ~ .cod-errand {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 150px);
+}
+.cod-room .cod-map:has(.cod-job .cod-job-clues):has(.cod-job ~ .cod-errand) {
+  --cod-note: 216px;
+}
 /* A sack each. The green line behind one of them says that this is enough. */
 .cod-job-sacks {
   display: flex;

@@ -190,6 +190,9 @@ About [the army](army.md). Built like this so that it can be played.
   things to do, so first you play with this list.
 - 211 GAME: How do you steer with a controller? **Proposed:** the stick turns left and right, and a switch in Settings makes it "push it
   where the car should go", as on a phone (rows 21 and 52). Why: with a trigger for the gas most people expect the first one.
+- 212 GAME: Is [Swing Shift](jobs.md#swing-shift) right? **Proposed:** four clues that are dealt out, knock to be sure, lift, and bring by
+  lorry. It pays 70% of the quota, and three wrong knocks wake the guards. Why: it is the job where you have to talk the most, and
+  shoot the least.
 
 ## Watch in the playtest
 

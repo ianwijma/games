@@ -11,7 +11,7 @@ Feedback 210 to 213 (P41 to P44): jobs that need the whole group and pay well. T
 | 2   | **Snow Day**: empty a drug warehouse with a van (feedback 212)                   | Built |
 | 3   | **Reality Check** and **Compact Cars**, and other cards every morning            | Built |
 | 4   | **Ship Happens**: take over a container ship, by [boat](boats.md) (feedback 211) | Built |
-| 5   | **Swing Shift**: find the right container and lift it                            | Later |
+| 5   | **Swing Shift**: find the right container and lift it                            | Built |
 
 ## How a job begins
 
@@ -27,16 +27,17 @@ of them is bigger than quick. Who roams free always has all of them. Without the
 
 ### Who has one
 
-Five people, another spot every day (proposed, question 165). They stand in a ring of light with an exclamation mark. Both maps
+Six people, another spot every day (proposed, question 165). They stand in a ring of light with an exclamation mark. Both maps
 show them, and so does "Go to". Press E or the button beside them.
 
-| Job           | Who          | Where they stand    | What they say                                              |
-| ------------- | ------------ | ------------------- | ---------------------------------------------------------- |
-| Slow Money    | Penny Loafer | By a bank           | “That van does thirty. My grandmother does forty.”         |
-| Snow Day      | Cole Frost   | By a police station | “Nobody looks for me here. It is washing powder, honest.”  |
-| Reality Check | Kit Bashley  | By a hospital       | “I need a star. Somebody who falls well.”                  |
-| Compact Cars  | Rusty Nayle  | By a chop shop      | “Next door has lovely cars. I have a very hungry press.”   |
-| Ship Happens  | Ann Kerr     | By a warehouse      | “There is a ship, and nobody to pay for it. Can you park?” |
+| Job           | Who           | Where they stand    | What they say                                              |
+| ------------- | ------------- | ------------------- | ---------------------------------------------------------- |
+| Slow Money    | Penny Loafer  | By a bank           | “That van does thirty. My grandmother does forty.”         |
+| Snow Day      | Cole Frost    | By a police station | “Nobody looks for me here. It is washing powder, honest.”  |
+| Reality Check | Kit Bashley   | By a hospital       | “I need a star. Somebody who falls well.”                  |
+| Compact Cars  | Rusty Nayle   | By a chop shop      | “Next door has lovely cars. I have a very hungry press.”   |
+| Ship Happens  | Ann Kerr      | By a warehouse      | “There is a ship, and nobody to pay for it. Can you park?” |
+| Swing Shift   | Bill O'Lading | By a warehouse      | “Shoes. One box out of four hundred. I lost the list.”     |
 
 - **Not far:** 90 to 900 metres from the safehouse of that day, when there is such a place. Otherwise the closest one.
 - **Whose job was done today** is not there any more. After two jobs nobody is.
@@ -59,6 +60,7 @@ show them, and so does "Go to". Press E or the button beside them.
 | Reality Check            | $1,610, $2,760    | $2,240, $3,840    | $3,640, $6,240     |
 | Compact Cars             | $1,880, $2,820    | $2,500, $4,000    | $3,640, $6,240     |
 | Snow Day                 | $2,480, $4,340    | $3,640, $6,160    | $5,280, $9,120     |
+| Swing Shift              | $2,920, $4,380    | $4,620, $6,160    | $6,400, $9,600     |
 | Ship Happens             | $3,700, $5,920    | $5,040, $8,400    | $7,360, $12,880    |
 
 ## Slow Money
@@ -158,6 +160,37 @@ machine.
 - **The police hear of it** when the ship lies at the quay.
 - **It is over** when all containers are gone, or when nobody was close to the ship for 45 seconds.
 
+## Swing Shift
+
+70% of the quota, 7 to 9 minutes (proposed, question 212). One of hundreds of containers is full of fake designer shoes. Nobody knows
+which. Together you do.
+
+| Step      | What you do                                                                                                     |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| **Find**  | Everybody has another clue at the top of the screen, so you have to talk. The yard is on both maps              |
+| **Knock** | Stand beside one and hold the button. It says "Shoes!", or what is in it instead, such as bananas               |
+| **Lift**  | The orange Boxgrabber waits there: nose to a long side, and "Lift". Any crane that can reach it will do as well |
+| **Stack** | Drive it to the side of the teal lorry, and "Put down". Then it is behind the lorry, in its own colour          |
+| **Bring** | To the shoe shop on your map, the closest one that is at least 260 metres away                                  |
+
+| Clue             | What it says                                     |
+| ---------------- | ------------------------------------------------ |
+| Colour           | One of six, also as a little picture             |
+| Pile             | By itself, on one other, or on two others        |
+| Part of the yard | North-west, north-east, south-west or south-east |
+| Beside it        | The colour of the closest other one              |
+
+- **Who knows what:** with two of you two clues each, with four one each. From five on, two of you know the same. All four together leave
+  one container in nearly every yard.
+- **The next one:** as soon as one is found, everybody hears about the one after that. So one can lift while the others look.
+- **Guards** walk around and know of nothing at first. Three wrong knocks wake them, and so does lifting one.
+- **The police hear of it** when the first loaded lorry leaves the yard.
+- **From five of you on** there are two lorries and two Boxgrabbers. A wreck is replaced, twice for each.
+- **A container is lost** when it burns with the lorry, or lies in the water. The trailer can come off, and you can pick it up again.
+- **It is over** when all of them are there or lost, or when you brought some and nobody was at the yard for a minute.
+- **How:** `play/swing.ts` has the job and `play/boxyards.ts` the yards and the clues. The containers are those of the map. Half of all
+  yards have enough of them with room for the lifter.
+
 ## The same in every job
 
 | Players | Slow Money: sacks, enough, guards | Snow Day: sacks, enough, guards | Compact Cars: cars, enough, gang at first | Ship Happens: containers, enough, guards, in one boat |
@@ -167,7 +200,8 @@ machine.
 | 4       | 9, 6, 4                           | 22, 13, 10                      | 8, 5, 3                                   | 10, 6, 10, 3                                          |
 | 8       | 13, 8, 5                          | 38, 22, 15                      | 12, 7, 5                                  | 14, 8, 15, 4                                          |
 
-Reality Check is 12 scenes for everybody, and 7 are enough.
+Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with containers, enough and guards: 3, 2, 4 for two of you,
+4, 3, 5 for three, 4, 3, 6 for four, and 6, 4, 7 for eight.
 
 - **With a sack on your back** you can run and fight as always (row 404). When you go down it falls, and somebody else can take it.
 - **Five sacks fit in a car,** and all of them in a van, a lorry or a bus.
@@ -190,7 +224,8 @@ Reality Check is 12 scenes for everybody, and 7 are enough.
 - **A card at the end** with who lost the most sacks. Now one line says what you brought.
 - **A job in a save.** For that the vans, the guards and the sacks have to be in it too.
 - **A line over the water** to the ship and to the quay. Now both maps show where they are, and you find the way yourself.
-- **A crane that moves** when the containers go.
+- **A crane that moves** when the containers of Ship Happens go.
+- **Falling costs something** in Swing Shift. The research says a fifth of what it is worth. Now a container can fall as often as it wants.
 
 ## For who builds the next one
 
