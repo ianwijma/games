@@ -7,12 +7,14 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { homesOf } from "../room/homes";
 import {
+  across,
   arrivesAt,
   CONTROL,
   DENS,
   denDoor,
   densOf,
   GO,
+  inBay,
   isAtControl,
   isAtGo,
   isAtPig,
@@ -24,6 +26,7 @@ import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
 import { ARMS, mostFor } from "./arms";
+import { chopsOf } from "./chops";
 import { FULL } from "./health";
 import { type Wish, World } from "./world";
 
@@ -86,9 +89,12 @@ describe("the safehouses", () => {
     );
     expect(new Set([...ALL, ...every].map((u) => u.mall?.den?.style)).size).toBe(DENS.length);
     const [first] = ALL;
+    // Or that floor the other way round, to the centimetre.
     const plan = (u: Unit) => {
       const { tills, wide, deep, door } = roomOf(u);
-      return { wide, deep, door, tills: tills.map((t) => [t.pay, t.of?.title.name]) };
+      const on = (a: number) => Math.round(across(u, a) * 100) / 100;
+      const pays = tills.map((t) => [{ ...t.pay, a: on(t.pay.a) }, t.of?.title.name]);
+      return { wide, deep, door: on(door), tills: pays };
     };
     for (const u of every) expect(plan(u), u.title.name).toEqual(plan(first as Unit));
   });
@@ -98,13 +104,14 @@ describe("the safehouses", () => {
       const room = roomOf(u);
       const inside = new Inside(u, room);
       const door = { a: room.door, b: 1.2 };
-      const middle = (r: typeof GO) => ({ a: (r.a0 + r.a1) / 2, b: (r.b0 + r.b1) / 2 });
+      const at = (a: number, b: number) => ({ a: across(u, a), b });
+      const go = at((GO.a0 + GO.a1) / 2, (GO.b0 + GO.b1) / 2);
       const goals = [
-        middle(GO),
-        { a: 20, b: 17.6 },
-        { a: 18, b: 2.6 },
+        go,
+        at(20, 17.6),
+        at(18, 2.6),
         ...room.tills.map((t) => t.pay),
-        ...Array.from({ length: 8 }, (_, n) => arrivesAt(n)),
+        ...Array.from({ length: 8 }, (_, n) => arrivesAt(u, n)),
       ];
       for (const goal of goals) {
         const name = `${u.title.name}: ${goal.a.toFixed(1)}, ${goal.b.toFixed(1)}`;
@@ -113,10 +120,47 @@ describe("the safehouses", () => {
         const stays = inside.push(goal, 0.3);
         expect(Math.hypot(stays.a - goal.a, stays.b - goal.b), name).toBeLessThan(0.05);
       }
-      expect(isAtGo(middle(GO))).toBe(true);
-      expect(isAtControl({ a: 20, b: CONTROL.b0 + 0.8 })).toBe(true);
-      expect(isAtPig({ a: 18, b: 2.6 })).toBe(true);
+      expect(isAtGo(u, go)).toBe(true);
+      expect(isAtControl(u, at(20, CONTROL.b0 + 0.8))).toBe(true);
+      expect(isAtPig(u, at(18, 2.6))).toBe(true);
     }
+  });
+
+  test("are as big outside as inside, more or less (feedback 254)", () => {
+    for (const seed of ["one", "six", "seven"]) {
+      for (const u of densOf(makeCity({ ...defaults(), seed }))) {
+        expect(u.house.width * u.house.depth, u.title.name).toBeGreaterThan(u.wide * u.deep * 0.8);
+      }
+    }
+  });
+
+  test("have their cars on the side where the garage door is on the street (feedback 237)", () => {
+    let [left, right, own] = [0, 0, 0];
+    for (const seed of ["one", "two", "six"]) {
+      const other = makeCity({ ...defaults(), seed });
+      const { works } = new Flow(other, []);
+      const dens = densOf(other);
+      const doors = chopsOf(other, works).filter((c) => c.front === "den");
+      expect(doors).toHaveLength(dens.length);
+      for (const u of dens) {
+        const { house: h } = u;
+        const door = doors.find((c) => c.of === `${h.island}:${h.index}`);
+        if (!door) throw new Error("no garage door");
+        // Seen from the front door, along the front.
+        const [x, y] = denDoor(u, 0);
+        const out = (door.x - x) * u.ux + (door.y - y) * u.uy;
+        const car = inBay(u, 1, { long: 4.5, wide: 1.8 });
+        const inside = (car.a0 + car.a1) / 2 - roomOf(u).door;
+        // A door in the wall behind the house can lie on either side of the middle.
+        if (Math.abs(out) > 3) expect(Math.sign(inside), u.title.name).toBe(Math.sign(out));
+        if (inside < 0) left++;
+        else right++;
+        if (Math.hypot(door.x - h.x, door.y - h.y) < Math.max(h.width, h.depth) * 0.75) own++;
+      }
+    }
+    // Both ways round are there, and most of them have it in their own wall.
+    expect(Math.min(left, right)).toBeGreaterThan(0);
+    expect(own).toBeGreaterThan((left + right) * 0.7);
   });
 });
 
@@ -129,11 +173,11 @@ describe("walking in", () => {
     expect(t.me.inside?.unit.title.name).toBe(u.title.name);
     expect(t.me.safe).toBe(true);
     // And out again the same way.
-    t.goes(14, 1.4);
+    t.goes(across(u, 14), 1.4);
     t.run(1.4, { push: 1, toward: t.inwards + Math.PI });
     expect(t.me.inside).toBeNull();
     // On the street above the middle of the hall nobody is in it.
-    t.goes(30, 12);
+    t.goes(across(u, 30), 12);
     expect(t.me.inside).toBeNull();
   });
 
@@ -225,14 +269,14 @@ describe("walking in", () => {
     const u = ALL[0] as Unit;
     const t = begin(u);
     t.run(1.6, { push: 1, toward: t.inwards });
-    t.goes(18, 2.7);
+    t.goes(across(u, 18), 2.7);
     Object.assign(t.me, { score: 900 });
     expect(t.me.teller()).toBeNull();
     t.town.tellers = true;
     t.me.law.heat = 3;
     expect(t.me.teller()).toBe(900);
     expect(wanted(actionsOf(t.me))?.label).toBe("Bank $900");
-    t.goes(24, 11);
+    t.goes(across(u, 24), 11);
     expect(t.me.teller()).toBeNull();
   });
 });
@@ -246,9 +290,9 @@ describe("a night in there", () => {
     t.run(0.3);
     expect(t.me.inside?.unit.key).toBe(u.key);
     expect(t.me.vitals.health).toBe(100);
-    const { a, b } = arrivesAt(3);
+    const { a, b } = arrivesAt(u, 3);
     expect(Math.hypot(t.at().a - a, t.at().b - b)).toBeLessThan(0.3);
-    t.goes(14, 2);
+    t.goes(across(u, 14), 2);
     t.run(1.5, { push: 1, toward: t.inwards + Math.PI });
     expect(t.me.inside?.unit.key).toBe(u.key);
     expect(t.at().b).toBeGreaterThan(0.5);
@@ -267,7 +311,7 @@ describe("a night in there", () => {
     t.run(0.3);
     expect(t.me.inside?.unit.key).toBe(u.key);
     expect(t.me.shut).toBeNull();
-    t.goes(14, 2);
+    t.goes(across(u, 14), 2);
     t.run(1.5, { push: 1, toward: t.inwards + Math.PI });
     expect(t.me.inside).toBeNull();
     expect(t.me.unwanted).toBeNull();
@@ -277,14 +321,14 @@ describe("a night in there", () => {
     const u = ALL[1] as Unit;
     const t = begin(u);
     t.me.comeHome(u, 0);
-    t.goes(20, 18);
+    t.goes(across(u, 20), 18);
     expect(t.me.canRead()).toBe(false);
     let read = 0;
     t.me.report = () => read++;
     expect(wanted(actionsOf(t.me))?.label).toBe("See how the day went");
     expect(t.me.use()).toBe(true);
     expect(read).toBe(1);
-    t.goes(20, 10.4);
+    t.goes(across(u, 20), 10.4);
     expect(t.me.canRead()).toBe(false);
   });
 });

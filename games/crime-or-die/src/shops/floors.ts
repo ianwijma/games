@@ -39,7 +39,7 @@ export function waysInto(tower: Mall): {
   what: "mall" | "hotel" | "bank" | "police" | "hospital" | "warehouse" | "safehouse";
   exits: Exit[];
 } {
-  if (tower.den) return { what: "safehouse", exits: denExits() };
+  if (tower.den) return { what: "safehouse", exits: denExits(tower) };
   if (tower.bank) return { what: "bank", exits: bankExits(tower.bank.site) };
   if (tower.warehouse) {
     return { what: "warehouse", exits: warehouseExits(tower.warehouse.site) };

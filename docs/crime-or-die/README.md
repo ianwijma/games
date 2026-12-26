@@ -76,7 +76,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The army](army.md), part 1 (feedback 228, 232 and 234, rows 430 to 432): a sixth heat, carriers with six soldiers, and their medic.                          |
 | Built                      | [The army](army.md), part 2 (feedback 230 and 235, rows 433 and 434): tanks, also to steal or to buy, and a soldier with a rocket launcher.                   |
 | Built                      | [The army](army.md), part 3 (feedback 231, row 435): an attack helicopter that shoots.                                                                        |
-| Next                       | Playtest points, part 13 (feedback 237 and 254): the outside of a safehouse, with the garage on the right side.                                               |
+| Built                      | Playtest points, part 13 (feedback 237 and 254, rows 436 and 437): a safehouse is as big outside as inside, with the garage on the same side.                 |
+| Next                       | Playtest points, part 14 (feedback 252 and 253): a controller on any device, and your own keys.                                                               |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

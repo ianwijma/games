@@ -24,8 +24,9 @@ export interface Pad {
   dy: number;
   /** The crane that does the work. */
   crane: Machine | null;
-  /** What a chop shop looks like. */
+  /** What a chop shop looks like, and metres from the middle of its mat to the wall. */
   front?: Front;
+  wall?: number;
 }
 /** Something that is being taken away now. */
 export interface Deal {
@@ -174,10 +175,10 @@ export class Dealers {
       Object.assign(sheds[sheds.length - 1] ?? {}, { what: "press", name, slogan });
     }
     const harbour = [...out];
-    for (const { front, x, y, dx, dy } of chopsOf(city, works)) {
+    for (const { front, x, y, dx, dy, wall } of chopsOf(city, works)) {
       if (harbour.some((p) => Math.hypot(p.x - x, p.y - y) < 40)) continue;
       const [name, slogan] = CHOPS[front];
-      out.push({ what: "chop", name, slogan, x, y, dx, dy, crane: null, front });
+      out.push({ what: "chop", name, slogan, x, y, dx, dy, crane: null, front, wall });
     }
     this.pads = out;
     return out;

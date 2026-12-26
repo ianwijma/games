@@ -1,7 +1,20 @@
 /** What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. */
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { Garage } from "../play/garage";
-import { BAYS, BOARD, CONTROL, type Den, type DenStyle, GO, inBay, PIG, RIDE } from "../shops/den";
+import {
+  across,
+  BAYS,
+  BOARD,
+  CONTROL,
+  type Den,
+  type DenStyle,
+  GO,
+  inBay,
+  mirrored,
+  noseOf,
+  PIG,
+  RIDE,
+} from "../shops/den";
 import type { Rect, Room } from "../shops/layout";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -29,8 +42,11 @@ export function denSolids(
   high: number,
   write: Write,
 ) {
-  garage(box, high);
-  control(box, screens, high);
+  // What is drawn by the plan goes to the other side when this one is built that way. What comes out of `room` is there already.
+  const plan: Box = (r, z, c, pattern) => box(mirrored(unit, r), z, c, pattern);
+  const says: Write = (text, a, b, dot, c) => write(text, across(unit, a), b, dot, c);
+  garage(plan, high);
+  control(plan, mirrored(unit, screens), high);
   // The counters, with a till, and the name in light on the floor before them.
   for (const t of room.tills) {
     const { of } = t;
@@ -51,10 +67,10 @@ export function denSolids(
     box(w, [0, high * 0.8], [92, 86, 104]);
     box(w, [high * 0.8, high * 0.8 + 0.05], LIT, PATTERN.light);
   }
-  pig(box);
-  board(box, write);
-  spot(box, write);
-  RIDES[style](box, s, unit);
+  pig(plan);
+  board(plan, says);
+  spot(plan, says);
+  RIDES[style](plan, s, unit);
 }
 
 /** Three places with a roller door behind each. */
@@ -84,11 +100,12 @@ export function drawGarage(s: Solids, unit: Unit, garage: Garage) {
   for (const [k, own] of garage.entries()) {
     if (!own || own.stands === "out") continue;
     const vehicle = vehicleOf(own.name);
-    const r = inBay(k, vehicle);
+    const r = inBay(unit, k, vehicle);
     const [x, y] = onMapOf(unit, (r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2);
     const wreck = own.stands === "wreck";
     const colour: Rgb = wreck ? [58, 54, 56] : own.colour;
-    drawVehicle(s.at(x, y, unit.ux, unit.uy), vehicle, {
+    const nose = noseOf(unit);
+    drawVehicle(s.at(x, y, unit.ux * nose, unit.uy * nose), vehicle, {
       ...{ colour, dice: 0.4, damage: wreck ? 100 : 0 },
     });
   }
@@ -215,10 +232,11 @@ function spot(box: Box, write: Write) {
 
 type Ride = (box: Box, s: Solids, unit: Unit) => void;
 const [MID, DEPTH] = [(RIDE.a0 + RIDE.a1) / 2, (RIDE.b0 + RIDE.b1) / 2];
-/** Something with a shape of its own, in the middle of the place for it, with its nose to the right. */
+/** Something with a shape of its own, in the middle of the place for it, with its nose away from the garage. */
 const parked = (s: Solids, unit: Unit, name: string, colour: readonly [number, number, number]) => {
-  const [x, y] = onMapOf(unit, MID, DEPTH);
-  drawVehicle(s.at(x, y, unit.ux, unit.uy), vehicleOf(name), { colour, dice: 0.4 });
+  const [x, y] = onMapOf(unit, across(unit, MID), DEPTH);
+  const nose = noseOf(unit);
+  drawVehicle(s.at(x, y, unit.ux * nose, unit.uy * nose), vehicleOf(name), { colour, dice: 0.4 });
 };
 const RIDES: Readonly<Record<DenStyle, Ride>> = {
   hall: (box, s, unit) => {
