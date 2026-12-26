@@ -62,8 +62,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Inside a safehouse, part 3 (rows 104, 130, 398 and 400): cars that wait every morning, repairs, and a garage door for what you stole.                         |
 | Built                      | Inside a safehouse, part 4 (row 402, feedback 220): [missions that begin](jobs.md#how-a-job-begins) there or with people in the city.                         |
 | Built                      | [Wanted cars](day.md#wanted-cars) (rows 74, 135, 143 and 410): three to five models a day that pay well once, and an app that says about where.               |
-| Next                       | Fire that spreads through a whole building, and a fire brigade that needs time to arrive (feedback 221 and 222).                                              |
-| Later                      | Store hold-ups, the hit list and combos (row 410).                                                                                                            |
+| Built                      | [Fire in a whole building](driving-in.md#fire) (row 411, feedback 221 to 224): over the floor, through walls and up the stairs, until the brigade is there.   |
+| Next                       | Store hold-ups, the hit list and combos (row 410).                                                                                                            |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 

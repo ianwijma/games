@@ -1,17 +1,22 @@
-/** Fire that goes from shelf to shelf until a shop is gone (feedback 203). */
+/** Fire that creeps over the floor through a whole building, until nothing is left or the fire brigade comes (feedback 203, 221 to 224). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
+import { levelsOf, towerOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
+import type { Rect } from "../shops/layout";
 import { ashKey, frontKey, type Piece } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { shopId } from "./company";
+import { HOSPITAL } from "./health";
+import { type Square, squaresOf } from "./squares";
 import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";
+import type { Town } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -49,14 +54,41 @@ beforeEach(() => {
   shop.people.length = 0;
 });
 const wood = (p: Piece) => p.kind.name === "boards";
-const spotOf = (p: Piece) => onMapOf(SHOP, (p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2);
-/** Sets something in the middle of the shop on fire. */
+const mid = (r: Rect) => ({ a: (r.a0 + r.a1) / 2, b: (r.b0 + r.b1) / 2 });
+const spotOf = (u: Unit, r: Rect) => onMapOf(u, mid(r).a, mid(r).b);
+const idOf = (u: Unit) => shopId(hashText(u.key));
+/** Sets the middle of the shop on fire. */
 function lights() {
   const first = shop.pieces.filter(wood)[Math.floor(shop.pieces.filter(wood).length / 2)] as Piece;
-  const [x, y] = spotOf(first);
+  const [x, y] = spotOf(SHOP, first);
   all.town.spread.light(x, y, 0, shop.id, 0.5, 1, all.me);
   expect(all.town.spread.all.length).toBeGreaterThan(0);
-  return first;
+}
+/** The same clock, without a step of the whole town for a few minutes. Gives back how long it burned. */
+function burns(town: Town, most: number): number {
+  let t = 0;
+  while (t < most && town.spread.all.length > 0) {
+    town.now += STEP;
+    town.spread.step(STEP);
+    t += STEP;
+  }
+  return t;
+}
+const squares = (town: Town, u: Unit) => squaresOf(u, town.stands.roomIn(u).room);
+const black = (town: Town, list: readonly Square[]) =>
+  list.filter((s) => town.stands.taken.has(s.key)).length / Math.max(1, list.length);
+/** The first building of a kind, and a fire in the middle of its ground floor. */
+function buildings(fits: (tower: NonNullable<ReturnType<typeof towerOf>>) => boolean) {
+  for (const h of all.me.flow.finder.everyHouse()) {
+    const tower = towerOf(city, h);
+    if (tower && fits(tower)) return levelsOf(tower);
+  }
+  throw new Error("No such building");
+}
+function burnsAt(town: Town, u: Unit, r: Rect) {
+  const [x, y] = spotOf(u, r);
+  town.spread.catches(x, y, 0, idOf(u), 9, all.me);
+  expect(town.spread.all).toHaveLength(1);
 }
 
 describe("fire in a shop", () => {
@@ -64,61 +96,54 @@ describe("fire in a shop", () => {
     lights();
     const many = shop.pieces.filter(wood).length;
     all.run(6);
-    const soon = shop.broken.length;
-    expect(soon).toBeLessThan(many * 0.4);
-    let [most, long] = [0, 6];
-    while (all.town.spread.all.length > 0 && long < 400) {
-      all.run(2);
-      long += 2;
-      most = Math.max(most, all.town.spread.all.length);
-    }
-    const left = shop.pieces.filter(wood).length;
-    expect(left).toBeLessThan(many * 0.45);
+    expect(shop.broken.length).toBeLessThan(many * 0.4);
+    const long = 6 + burns(all.town, 400);
     // Slowly: a player has time to look at it, and to get out.
-    expect(long).toBeGreaterThan(20);
+    expect(long).toBeGreaterThan(30);
     expect(long).toBeLessThan(240);
-    expect(most).toBeGreaterThan(2);
-    expect(most).toBeLessThanOrEqual(14);
+    expect(shop.pieces.filter(wood).length).toBeLessThan(many * 0.3);
     expect(all.town.stands.taken.has(frontKey(SHOP))).toBe(true);
     expect(shop.pieces.some((p) => p.pane && p.outer)).toBe(false);
-    // The walls and what is made of steel still stand.
-    expect(shop.pieces.some((p) => p.wall && !p.pane)).toBe(true);
     const burnt = shop.broken.filter((p) => !p.wall);
     expect(burnt.length).toBeGreaterThan(3);
     expect(burnt.every((p) => all.town.stands.taken.has(ashKey(p.key)))).toBe(true);
   });
 
-  test("it pays who lit it", () => {
-    const { score } = all.me;
+  test("the floor itself burns, and stays black", () => {
+    expect(shop.scorched).toHaveLength(0);
     lights();
-    all.run(18);
-    expect(all.me.score).toBeGreaterThan(score);
+    const few = shop.scorched.length;
+    expect(few).toBeGreaterThan(0);
+    expect(few).toBeLessThan(6);
+    burns(all.town, 400);
+    expect(black(all.town, squares(all.town, SHOP))).toBeGreaterThan(0.75);
+    expect(shop.scorched.length).toBeGreaterThan(few * 3);
   });
 
-  test("in a mall it takes the whole shop it is in, and not the whole mall", () => {
+  test("it pays who lit it, but one fire never pays for a whole day", () => {
+    const { score } = all.me;
+    lights();
+    all.run(24);
+    expect(all.me.score).toBeGreaterThan(score);
+    let paid = 0;
     const { town, me } = all;
-    for (const u of me.malls.slice(0, 2)) {
-      const { room, pieces } = town.stands.roomIn(u);
-      const [stall] = room.halls?.stalls ?? [];
-      if (!stall) throw new Error("A mall without shops");
-      const r = stall.rect;
-      const [x, y] = onMapOf(u, (r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2);
-      town.spread.catches(x, y, 0, shopId(hashText(u.key)), 9, me);
-      expect(town.spread.all).toHaveLength(1);
-      // The same clock, without a step of the whole town for a few minutes.
-      for (let k = 0; k < 400 / STEP && town.spread.all.length > 0; k++) town.spread.step(STEP);
-      const all_ = pieces.filter(wood);
-      const own = all_.filter((p) => p.a0 >= r.a0 && p.a1 <= r.a1 && p.b0 >= r.b0 && p.b1 <= r.b1);
-      const gone = (list: Piece[]) => list.filter((p) => town.stands.taken.has(p.key)).length;
-      expect(gone(own) / own.length, u.key).toBeGreaterThan(0.9);
-      expect(gone(all_) / all_.length, u.key).toBeLessThan(0.5);
-      expect(town.stands.isOpen(u)).toBe(false);
-    }
+    vi.spyOn(town, "tearDown").mockImplementation((key, x, y, _vx, _vy, _made, by) => {
+      town.stands.take(key, x, y);
+      if (by) paid++;
+    });
+    const [ground] = buildings((t) => !t.hotel && !t.bank && !t.civic && !t.warehouse && !t.den);
+    if (!ground) throw new Error("No mall");
+    town.spread.quench(() => true);
+    burnsAt(town, ground, squares(town, ground)[400] as Square);
+    burns(town, 400);
+    expect(paid).toBeGreaterThan(30);
+    expect(paid).toBeLessThanOrEqual(40);
+    expect(me.town.spread.all.length).toBeGreaterThan(0);
   });
 
   test("a bottle through the window of a closed shop sets it on fire", () => {
     const pane = shop.pieces.find((p) => p.pane && p.outer && p.b0 < 0.1) as Piece;
-    const [x, y] = onMapOf(SHOP, (pane.a0 + pane.a1) / 2, -0.2);
+    const [x, y] = onMapOf(SHOP, mid(pane).a, -0.2);
     all.town.throughWindow(x, y, 0, all.me);
     expect(all.town.stands.taken.has(pane.key)).toBe(true);
     expect(all.town.spread.all.length).toBeGreaterThan(0);
@@ -138,16 +163,16 @@ describe("fire in a shop", () => {
     const far = outside(SHOP, 6);
     Object.assign(me.hero, { x: far.x, y: far.y });
     all.run(5);
-    const ash = shop.broken.filter((p) => shop.isAsh(p));
-    expect(town.spread.all.length + ash.length).toBeGreaterThan(0);
+    expect(town.spread.all.length).toBeGreaterThan(0);
   });
 
-  test("whoever stands in it burns, and right beside it not yet", () => {
-    const first = lights();
-    const [x, y] = spotOf(first);
+  test("whoever stands in it burns, and on the street not as long as the shop is closed", () => {
+    lights();
     const { me, town } = all;
+    const [f] = town.spread.all;
+    if (!f) throw new Error("Nothing burns");
+    const { x, y } = f;
     expect(town.shells.holds(x, y, 0, shop.id)).toBe(true);
-    // The street does not feel it as long as the shop is closed.
     expect(town.shells.holds(x, y, 0, 0)).toBe(false);
     town.stands.take(frontKey(SHOP), x, y);
     me.town.guests[0]?.near.look(x, y);
@@ -156,11 +181,160 @@ describe("fire in a shop", () => {
 
   test("water puts it out, and what still stands stays", () => {
     lights();
-    const [f] = all.town.spread.all;
+    const { town } = all;
+    const [f] = town.spread.all;
     if (!f) throw new Error("Nothing burns");
-    all.town.spread.quench((x, y) => Math.hypot(x - f.x, y - f.y) < 3);
-    expect(all.town.spread.all).not.toContain(f);
-    all.run(1);
-    expect(all.town.stands.taken.has(f.piece.key)).toBe(false);
+    town.spread.quench(() => true);
+    expect(town.spread.all).toHaveLength(0);
+    expect(town.spread.burnsIn(SHOP.house)).toBe(false);
+    all.run(20);
+    expect(town.spread.all).toHaveLength(0);
+    for (const p of f.at.holds.filter((o) => !o.wall)) {
+      expect(town.stands.taken.has(p.key)).toBe(false);
+    }
+  });
+});
+
+describe("fire in a whole building", () => {
+  test("in a mall it goes from shop to shop, and wears down the walls between them", () => {
+    const { town } = all;
+    const [ground] = buildings((t) => !t.hotel && !t.bank && !t.civic && !t.warehouse && !t.den);
+    if (!ground) throw new Error("No mall");
+    const { room, pieces } = town.stands.roomIn(ground);
+    const stalls = room.halls?.stalls ?? [];
+    const [stall] = stalls;
+    if (!stall) throw new Error("A mall without shops");
+    burnsAt(town, ground, stall.rect);
+    const within = ({ rect: r }: { rect: Rect }) =>
+      squares(town, ground).filter((s) => {
+        const { a, b } = mid(s);
+        return a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1;
+      });
+    burns(town, 20);
+    const inner = pieces.filter((p) => p.wall && !p.outer && !p.pane);
+    const gone = (list: Piece[]) => list.filter((p) => town.stands.taken.has(p.key)).length;
+    // A wall holds it for a while.
+    expect(gone(inner)).toBeLessThan(4);
+    const long = burns(town, 600);
+    expect(long).toBeGreaterThan(300);
+    expect(black(town, within(stall))).toBeGreaterThan(0.8);
+    expect(stalls.filter((s) => black(town, within(s)) > 0.5).length).toBeGreaterThan(2);
+    expect(gone(inner) / inner.length).toBeGreaterThan(0.1);
+  });
+
+  test("up the stairs, never down, and nobody falls out of the second floor", () => {
+    const { town } = all;
+    const floors = buildings((t) => t.civic?.site.what === "hospital" && t.levels > 1);
+    const [ground, above] = floors as [Unit, Unit];
+    const lifts = town.stands.roomIn(ground).room.halls?.lifts ?? [];
+    const up = lifts.find((l) => l.to === 1);
+    const down = town.stands.roomIn(above).room.halls?.lifts.find((l) => l.to === 0);
+    if (!up || !down) throw new Error("No stairs");
+    const foot = { a0: up.a, a1: up.a, b0: up.b, b1: up.b };
+    burnsAt(town, ground, foot);
+    burns(town, 5);
+    expect(black(town, squares(town, above))).toBe(0);
+    burns(town, 120);
+    expect(black(town, squares(town, above))).toBeGreaterThan(0.01);
+    const { pieces } = town.stands.roomIn(above);
+    burns(town, 400);
+    const outside_ = pieces.filter((p) => p.outer && !p.pane);
+    expect(outside_.some((p) => town.stands.taken.has(p.key))).toBe(false);
+    // Another town, where it begins upstairs.
+    const at = outside(SHOP, 4);
+    all = begin(at.x, at.y);
+    burnsAt(all.town, above, { a0: down.a, a1: down.a, b0: down.b, b1: down.b });
+    burns(all.town, 400);
+    expect(black(all.town, squares(all.town, above))).toBeGreaterThan(0.1);
+    expect(black(all.town, squares(all.town, ground))).toBe(0);
+  });
+
+  test("never more burns at once than a phone can draw, in one building and in the city", () => {
+    const { town } = all;
+    let most = 0;
+    for (const [n, u] of [...all.me.malls.slice(0, 2), ...all.me.hospitals.slice(0, 1)].entries()) {
+      const [x, y] = spotOf(u, squares(town, u)[300] as Square);
+      town.spread.light(x, y, 0, idOf(u), 30, 0.5, null);
+      const own = town.spread.all.filter((f) => f.in.house === u.house).length;
+      expect(own, `${n}`).toBeGreaterThan(15);
+      expect(own, `${n}`).toBeLessThanOrEqual(60);
+    }
+    for (let k = 0; k < 90 / STEP; k++) {
+      town.now += STEP;
+      town.spread.step(STEP);
+      most = Math.max(most, town.spread.all.length);
+    }
+    expect(most).toBeLessThanOrEqual(100);
+  });
+
+  test("the vault of a bank stands, whatever burns round it", () => {
+    const { town } = all;
+    const [bank] = buildings((t) => Boolean(t.bank));
+    if (!bank) throw new Error("No bank");
+    const { room, pieces } = town.stands.roomIn(bank);
+    const steel = pieces.filter((p) => p.steel);
+    expect(steel.length).toBeGreaterThan(4);
+    burnsAt(town, bank, { a0: room.door, a1: room.door, b0: 2, b1: 2 });
+    burns(town, 500);
+    expect(black(town, squares(town, bank))).toBeGreaterThan(0.3);
+    expect(steel.some((p) => town.stands.taken.has(p.key))).toBe(false);
+  });
+
+  test("it goes through the wall to the shop next door", () => {
+    const { town } = all;
+    let pair: [Unit, Unit] | null = null;
+    for (const h of all.me.flow.finder.everyHouse()) {
+      const own = unitsOf(city, h).filter((u) => u.face === "front");
+      const [p, q] = own;
+      if (!p || !q || towerOf(city, h)) continue;
+      const [x, y] = onMapOf(p, p.wide, 0);
+      if (Math.hypot(x - q.x, y - q.y) < 0.6 && p.deep > 6 && q.deep > 6) {
+        pair = [p, q];
+        break;
+      }
+    }
+    if (!pair) throw new Error("No two shops side by side");
+    const [p, q] = pair;
+    burnsAt(town, p, { a0: p.wide / 2, a1: p.wide / 2, b0: p.deep / 2, b1: p.deep / 2 });
+    burns(town, 300);
+    expect(black(town, squares(town, p))).toBeGreaterThan(0.6);
+    expect(black(town, squares(town, q))).toBeGreaterThan(0.6);
+  });
+
+  test("when everybody left it goes out by itself", () => {
+    const { town, me } = all;
+    const [ground] = buildings((t) => t.civic?.site.what === "hospital");
+    if (!ground) throw new Error("No hospital");
+    burnsAt(town, ground, squares(town, ground)[200] as Square);
+    Object.assign(me.hero, { x: ground.x + 900, y: ground.y });
+    const now = me.flow.now;
+    let t = 0;
+    while (town.spread.all.length > 0 && t < 400) {
+      t += STEP;
+      Object.assign(me.flow, { now: now + t });
+      town.now += STEP;
+      town.spread.step(STEP);
+    }
+    expect(t).toBeGreaterThan(120);
+    expect(t).toBeLessThan(260);
+    expect(black(town, squares(town, ground))).toBeLessThan(0.6);
+  });
+
+  test("nobody is brought to a hospital that burned", () => {
+    const { town, me } = all;
+    const wakes = () => {
+      me.hurt(500);
+      all.run(HOSPITAL + 0.2);
+      return me.inBed?.shop.unit.house;
+    };
+    const first = wakes();
+    if (!first) throw new Error("They woke up on the street");
+    expect(town.stands.isScorched(first)).toBe(false);
+    const ground = me.hospitals.find((u) => u.house === first) as Unit;
+    town.stands.take((squares(town, ground)[0] as Square).key, first.x, first.y);
+    expect(town.stands.isScorched(first)).toBe(true);
+    me.inBed = null;
+    const second = wakes();
+    expect(second).not.toBe(first);
   });
 });

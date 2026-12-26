@@ -11,8 +11,8 @@ import type { Walker } from "./people";
 import type { Lane, Turn } from "./roads";
 
 const TICK = 0.1;
-/** Seconds somebody lies there before a call is made, at least. */
-const WAIT = 7;
+/** Seconds somebody lies there before a call is made: at least, and how many more at most (feedback 222). */
+const [WAIT, MORE] = [20, 12];
 /** Metres from an ambulance where its medics help. */
 const REACH = 50;
 /** So many are on their way at once. */
@@ -75,7 +75,7 @@ export class Rescue {
     if (busy.length >= MOST || now < this.again) return;
     const next = hurt.find(
       (w) =>
-        now - w.since > WAIT + w.look.dice * 4 &&
+        now - w.since > WAIT + w.look.dice * MORE &&
         now >= (this.later.get(w) ?? 0) &&
         !busy.some((r) => Math.hypot(r.x - w.x, r.y - w.y) < REACH),
     );

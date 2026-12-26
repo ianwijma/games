@@ -2,6 +2,7 @@
 import { hashText, Rng } from "../map/index";
 import { type Company, shopId } from "../play/company";
 import { GUN } from "../play/law";
+import { type Square, squaresOf } from "../play/squares";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Crew } from "./civic";
 import { LIES, type Pose } from "./duty";
@@ -485,10 +486,20 @@ export class Inside implements Company {
       this.fresh.push(...gone.filter((p) => !before.has(p)));
     }
     this.known = this.taken.size;
+    this.squares ??= squaresOf(this.unit, this.room);
+    const black = this.squares.filter((s) => this.taken.has(s.key));
+    if (black.length !== this.burnt.length) this.burnt = black;
     if (gone.length === this.lost.length && this.left.length > 0) return;
     this.lost = gone;
     this.left = gone.length > 0 ? this.all.filter((p) => !this.taken.has(p.key)) : this.all;
     this.gaps = gone.filter((p) => p.outer);
+  }
+  private squares: readonly Square[] | null = null;
+  private burnt: readonly Square[] = [];
+  /** The floor that burns or burned, square by square (feedback 224). */
+  get scorched(): readonly Square[] {
+    this.look();
+    return this.burnt;
   }
   private closed: readonly Rect[] | null = null;
   /** Storerooms that nobody gets into. They never break. */

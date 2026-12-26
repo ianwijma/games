@@ -1,51 +1,86 @@
 /**
- * Fire in a shop (feedback 203). From where a bottle broke it goes slowly from shelf to shelf, until nothing is left that
- * burns, and then the shop is a ruin that is open to the street. In a mall it stays in the shop it is in, as long as the walls
- * and the windows of that shop stand. Only the device that runs the town works it out. No screen, and dice that always fall the
- * same way.
+ * Fire in a building (feedback 203 and 221 to 224). It creeps over the floor, square by square, through every room and every
+ * shop, and up the stairs. What stands on a square that burns turns to ash, and the walls along it wear down until they fall and
+ * let it through. It ends when nothing is left, or when the fire brigade puts it out. Only the device that runs the town works it
+ * out. No screen, and dice that always fall the same way.
  */
-import { hash, hashText, unit } from "../map/index";
+import { type House, hash, hashText, unit } from "../map/index";
+import { floorAt } from "../shops/floors";
 import type { Point, Rect } from "../shops/layout";
+import type { Lift } from "../shops/mall";
 import { ashKey, frontKey, type Piece } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Blaze } from "../traffic/brigade";
 import { shopId } from "./company";
 import { crosses } from "./detour";
+import { FLAME, type Pool } from "./shells";
+import { closestTo, type Hot, hotOf } from "./squares";
 import type { Guest, Town } from "./town";
 
-/** Seconds that one thing burns: at least, and how many more at most. */
-const [BURNS, MORE] = [10, 6];
-/** Seconds between two looks, metres it can jump from one thing to the next, and how likely it does that in one look. */
-const [LOOKS, JUMPS, CATCHES] = [0.5, 2.6, 0.03];
-/** The last one that burns in a shop never goes out before it lit the next one, this far away at most. */
-const REACHES = 14;
-/** Metres from something that burns in which a window can burst, and how likely in one look. */
-const [HOT, BURSTS] = [2.8, 0.03];
-/** The most that burns at the same time, in one shop and in the whole city. After that it waits. */
-const [IN_ONE, IN_ALL] = [14, 36];
-/** With this part of all that burns gone, a shop has burnt down. */
+/** Seconds that one square burns: at least, and how many more at most. */
+const [BURNS, MORE] = [18, 10];
+/** Seconds between two looks, and how likely a square lights the one beside it in one look. */
+const [LOOKS, CATCHES] = [0.5, 0.03];
+/** So much of that is left as long as there is water on the building. */
+const DAMP = 0.3;
+/**
+ * Seconds of fire beside it that something takes: at least, and how many more at most. A wall on the outside falls only here
+ * and there. What is made of steel, and the outside of an upper floor, stands for ever.
+ */
+const TAKES = { boards: [3, 7], glass: [3, 9], inner: [12, 10], outer: [40, 90] } as const;
+/** Seconds that it burns at the foot of the stairs before the floor above it burns, and the same for the shop next door. */
+const [CLIMBS, THROUGH] = [8, 15];
+/** Metres that the last flame of a floor still reaches to go on, before the fire there is out. */
+const REACHES = 6;
+/** The most squares that burn at the same time, in one building and in the whole city. After that it waits. */
+const [IN_ONE, IN_ALL] = [60, 100];
+/** With this part of its floor black, a shop or a ground floor has burnt down. */
 const DOWN = 0.55;
+/** So many things of one fire pay who lit it. Otherwise one bottle in a mall would pay for a whole day. */
+const PAYS = 40;
 
-/** One thing that burns. */
-export interface Flame {
-  piece: Piece;
+/** Seconds until somebody calls the fire brigade for a building, and more squares than this take two engines. */
+const [CALLS, LARGE] = [75, 20];
+/** Seconds of water that put out one square, and how long a building stays wet after that. */
+const [PUTS_OUT, WET] = [1.6, 3];
+/** From so many squares on smoke comes through the whole roof, one column for every so many of them. */
+const [SMOKES, COLUMN] = [10, 2];
+/** Without anybody within so many metres it goes out by itself, so many seconds after it began. */
+const [NOBODY, ALONE] = [260, 120];
+/** What the fire brigade counts down from: only what they used of it matters. */
+const TANK = 1000;
+
+/** One square that burns. */
+export interface Flame extends Pool {
+  at: Hot;
   in: Unit;
-  x: number;
-  y: number;
-  h: number;
-  left: number;
-  by: Guest | null;
-  shop: number;
+  /** Seconds it burns already. */
+  burnt: number;
 }
-const burnsWell = (p: Piece) => p.kind.name === "boards";
-/** Metres between the sides of two things. */
-const between = (p: Rect, q: Rect) =>
-  Math.hypot(Math.max(0, p.a0 - q.a1, q.a0 - p.a1), Math.max(0, p.b0 - q.b1, q.b0 - p.b1));
+/** Everything that burns in one building. */
+interface Blazing {
+  blaze: Blaze;
+  /** How many squares burn now. */
+  many: number;
+  /** How many things it took. */
+  took: number;
+  /** Seconds of water that did not put out anything yet, and until when the building is wet. */
+  soaked: number;
+  wet: number;
+}
 const middle = (r: Rect): Point => ({ a: (r.a0 + r.a1) / 2, b: (r.b0 + r.b1) / 2 });
-const dot = ({ a, b }: Point): Rect => ({ a0: a, a1: a, b0: b, b1: b });
+/** Metres from a spot to something. */
+const offOf = (r: Rect, { a, b }: Point) =>
+  Math.hypot(Math.max(0, r.a0 - a, a - r.a1), Math.max(0, r.b0 - b, b - r.b1));
+const nameOf = (h: House): string => `${h.island}:${h.index}`;
 
 export class Spread {
   readonly all: Flame[] = [];
-  private readonly names = new Set<string>();
+  /** By the name of the building. */
+  private readonly fires = new Map<string, Blazing>();
+  private readonly floors = new Map<string, { pieces: readonly Piece[]; hot: Hot[] }>();
+  /** Seconds of fire that something stood already, by its name. */
+  private readonly heat = new Map<string, number>();
   private rests = LOOKS;
   private thrown = 0;
   constructor(private readonly town: Town) {}
@@ -53,18 +88,75 @@ export class Spread {
   private roll(): number {
     return unit(hash(this.thrown++, 23, 5, 907));
   }
+  /** The buildings on fire, for the fire brigade. */
+  get blazes(): Blaze[] {
+    return [...this.fires.values()].map((f) => f.blaze);
+  }
+  /** Whether it burns anywhere in this building. */
+  burnsIn(h: House): boolean {
+    return this.fires.has(nameOf(h));
+  }
+  /**
+   * Where smoke comes out of a building that burns well, for who is on the street: through the roof, and out of the windows
+   * on every side. `h`: metres above the ground.
+   */
+  get smoke(): Pick<Pool, "x" | "y" | "h">[] {
+    return [...this.fires.values()].flatMap(({ blaze: { house }, many }) => {
+      if (!house || many < SMOKES) return [];
+      const { x, y, ux, uy, width, depth, height, index } = house;
+      return Array.from({ length: Math.ceil(many / COLUMN) }, (_, k) => {
+        const dice = (n: number) => unit(hash(index, k, n, 67));
+        const [p, q] = [(dice(5) - 0.5) * width * 0.92, (dice(6) - 0.5) * depth * 0.92];
+        const [side, front] = [width / 2 + 0.7, depth / 2 + 0.7];
+        const [a, b] = [
+          [p, q],
+          [p, -front],
+          [side, q],
+          [p, front],
+          [-side, q],
+        ][k % 5] as [number, number];
+        const high = k % 5 === 0 ? height : 2.5 + dice(7) * (height - 2.5) * 0.8;
+        return { x: x + a * ux - b * uy, y: y + a * uy + b * ux, h: high };
+      });
+    });
+  }
+
   /** The shop with this number, or on the street the one there that is open to it, and where in it that spot is. */
   private place(x: number, y: number, shop: number, reach: number): [Unit, Point] | null {
     const { stands } = this.town;
     const u = shop === 0 ? stands.openAt(x, y, reach) : stands.unitOf(shop, x, y);
-    if (!u) return null;
-    const [dx, dy] = [x - u.x, y - u.y];
-    return [u, { a: dx * u.ux + dy * u.uy, b: dy * u.ux - dx * u.uy }];
+    return u && [u, inUnit(u, x, y)];
+  }
+  private hot(u: Unit): Hot[] {
+    const { room, pieces } = this.town.stands.roomIn(u);
+    let own = this.floors.get(u.key);
+    if (own?.pieces !== pieces) {
+      own = { pieces, hot: hotOf(u, room, pieces) };
+      this.floors.set(u.key, own);
+    }
+    return own.hot;
+  }
+  private fresh(s: Hot): boolean {
+    return !this.town.stands.taken.has(s.key);
+  }
+  /** Whether a wall or a window that still stands is between two spots. */
+  private walled(u: Unit, p: Point, q: Point): boolean {
+    const { stands } = this.town;
+    const [from, to] = [
+      { x: p.a, y: p.b },
+      { x: q.a, y: q.b },
+    ];
+    return stands.roomIn(u).pieces.some((w) => {
+      if (!w.wall || stands.taken.has(w.key)) return false;
+      const { a, b } = middle(w);
+      const box = { x: a, y: b, dir: 0, long: w.a1 - w.a0, wide: w.b1 - w.b0 };
+      return crosses(box, from, to, 0);
+    });
   }
 
   /**
-   * Fire at a spot in a shop: what stands within so many metres of it may begin to burn, with these odds. `shop`: its number, or
-   * 0 on the street, and then it is one that is open to the street.
+   * Fire at a spot in a shop: every square of the floor within so many metres of it may begin to burn, with these odds. `shop`:
+   * its number, or 0 on the street, and then it is one that is open to the street.
    */
   light(
     x: number,
@@ -77,78 +169,53 @@ export class Spread {
   ) {
     const [u, at] = this.place(x, y, shop, reach) ?? [];
     if (!u || !at) return;
-    for (const p of this.town.stands.roomIn(u).pieces) {
-      if (between(dot(at), p) > reach || !this.fresh(p) || this.roll() >= odds) continue;
-      if (!this.held(u, at, middle(p))) this.begin(u, p, h, by);
+    for (const s of this.hot(u)) {
+      if (offOf(s, at) > reach || !this.fresh(s) || this.roll() >= odds) continue;
+      if (!this.walled(u, at, s.mid)) this.begin(u, s, h, by);
     }
   }
-  /** The same, but only the closest thing that burns, and that one for sure. */
+  /** The same, but only the closest square that did not burn yet, and that one for sure. */
   catches(x: number, y: number, h: number, shop: number, reach: number, by: Guest | null) {
     const [u, at] = this.place(x, y, shop, reach) ?? [];
-    if (u && at) this.next(u, dot(at), h, reach, by);
+    if (u && at) this.jumps(u, at, h, reach, by);
   }
-  /** `own`: only in this shop of a mall. */
-  private next(
-    u: Unit,
-    from: Rect,
-    h: number,
-    reach: number,
-    by: Guest | null,
-    own: Rect | null = null,
-  ): boolean {
-    let [best, least] = [null as Piece | null, reach];
-    for (const p of this.town.stands.roomIn(u).pieces) {
-      const far = between(from, p);
-      if (far >= least || !this.fresh(p) || (own && this.stall(u, middle(p)) !== own)) continue;
-      if (this.held(u, middle(from), middle(p))) continue;
-      [best, least] = [p, far];
+  private jumps(u: Unit, from: Point, h: number, reach: number, by: Guest | null): boolean {
+    const [best] = this.hot(u)
+      .filter((s) => offOf(s, from) < reach && this.fresh(s))
+      .sort((s, t) => offOf(s, from) - offOf(t, from))
+      .filter((s) => !this.walled(u, from, s.mid));
+    return best !== undefined && this.begin(u, best, h, by);
+  }
+
+  /** The fire in this building, also when it only begins now. Whoever sees the smoke calls. */
+  private fireIn(u: Unit, by: Guest | null): Blazing {
+    const { flow, stands, police } = this.town;
+    const { house } = u;
+    let own = this.fires.get(nameOf(house));
+    if (!own) {
+      const ground = (u.mall && floorAt(u.mall, 0)) ?? u;
+      const [x, y] = onMapOf(ground, stands.roomIn(ground).room.door, -2);
+      police.crime(by, "wreck", x, y);
+      const long = { left: Number.POSITIVE_INFINITY, water: TANK, calls: CALLS, engines: 1 };
+      const blaze = { x, y, h: 0, high: 3, size: 4, since: flow.now, house, ...long };
+      own = { blaze, many: 0, took: 0, soaked: 0, wet: 0 };
+      this.fires.set(nameOf(house), own);
     }
-    return best !== null && this.begin(u, best, h, by);
+    return own;
   }
-  private fresh(p: Piece): boolean {
-    return burnsWell(p) && !this.names.has(p.key) && !this.town.stands.taken.has(p.key);
-  }
-  /** Which of the shops in a mall that is. Null: the hall. Everywhere else there is only one. */
-  private stall(u: Unit, { a, b }: Point): Rect | null {
-    const { halls } = this.town.stands.roomIn(u).room;
-    const within = ({ rect: r }: { rect: Rect }) =>
-      a >= r.a0 && a <= r.a1 && b >= r.b0 && b <= r.b1;
-    return halls?.stalls.find(within)?.rect ?? null;
-  }
-  /**
-   * Whether a wall or a window that still stands keeps the fire from going from one spot to the other. In one and the same shop
-   * nothing does: its own walls are only thin.
-   */
-  private held(u: Unit, p: Point, q: Point): boolean {
-    const { stands } = this.town;
-    const { room, pieces } = stands.roomIn(u);
-    if (!room.halls) return false;
-    const [own, other] = [this.stall(u, p), this.stall(u, q)];
-    if (own && own === other) return false;
-    const [from, to] = [
-      { x: p.a, y: p.b },
-      { x: q.a, y: q.b },
-    ];
-    return pieces.some((w) => {
-      if (!w.wall || stands.taken.has(w.key)) return false;
-      const { a, b } = middle(w);
-      const box = { x: a, y: b, dir: 0, long: w.a1 - w.a0, wide: w.b1 - w.b0 };
-      return crosses(box, from, to, 0);
-    });
-  }
-  private full(shop: number): boolean {
-    return this.all.length >= IN_ALL || this.all.filter((f) => f.shop === shop).length >= IN_ONE;
-  }
-  /** False: there is no room for one more fire now. */
-  private begin(u: Unit, piece: Piece, h: number, by: Guest | null): boolean {
-    const id = shopId(hashText(u.key));
-    if (this.full(id)) return false;
-    const { a, b } = middle(piece);
-    const [x, y] = onMapOf(u, a, b);
-    // Whoever sees the smoke calls.
-    if (!this.all.some((f) => f.shop === id)) this.town.police.crime(by, "wreck", x, y);
-    this.names.add(piece.key);
-    this.all.push({ piece, in: u, x, y, h, left: BURNS + this.roll() * MORE, by, shop: id });
+  /** False: there is no room for one more flame now. */
+  private begin(u: Unit, at: Hot, h: number, by: Guest | null): boolean {
+    const { many = 0 } = this.fires.get(nameOf(u.house)) ?? {};
+    if (this.all.length >= IN_ALL || many >= IN_ONE) return false;
+    this.fireIn(u, by).many++;
+    // Not all of them exactly in a row.
+    const seed = hashText(at.key);
+    const [a, b] = [1, 2].map((k) => (unit(hash(seed, k, 3, 41)) - 0.5) * 0.9) as [number, number];
+    const [x, y] = onMapOf(u, at.mid.a + a, at.mid.b + b);
+    this.town.stands.take(at.key, x, y);
+    const left = BURNS + this.roll() * MORE;
+    const shop = shopId(hashText(u.key));
+    this.all.push({ at, in: u, x, y, h, left, burnt: 0, by, shop, wide: FLAME });
     return true;
   }
 
@@ -157,65 +224,155 @@ export class Spread {
     if (this.all.length === 0) return;
     for (const f of [...this.all]) {
       f.left -= dt;
-      if (f.left <= 0 || this.town.stands.taken.has(f.piece.key)) this.ends(f);
+      f.burnt += dt;
+      if (f.left <= 0) this.ends(f);
     }
+    for (const [name, fire] of [...this.fires]) this.douse(name, fire, dt);
     this.rests -= dt;
     if (this.rests > 0) return;
     this.rests = LOOKS;
-    const { stands } = this.town;
     for (const f of [...this.all]) {
-      const here = middle(f.piece);
-      for (const p of stands.roomIn(f.in).pieces) {
-        const far = between(f.piece, p);
-        if (p.pane && far < HOT && !stands.taken.has(p.key) && this.roll() < BURSTS) {
-          const { a, b } = middle(p);
-          const [x, y] = onMapOf(f.in, a, b);
-          this.town.tearDown(p.key, x, y, x - f.x, y - f.y, "glass", f.by);
-        }
-        if (far > JUMPS || !this.fresh(p) || this.roll() >= CATCHES) continue;
-        if (!this.held(f.in, here, middle(p))) this.begin(f.in, p, f.h, f.by);
-      }
+      const fire = this.fires.get(nameOf(f.in.house));
+      if (fire) this.creeps(f, fire);
     }
   }
-  /** Nothing is left of it but ash. */
-  private ends(f: Flame) {
+  /** What one flame does to all that is round it. */
+  private creeps(f: Flame, fire: Blazing) {
+    const { stands, now } = this.town;
+    const wet = fire.wet > now;
+    if (!wet) for (const p of f.at.holds) this.wears(f, p, fire);
+    for (const { to, walls } of f.at.next) {
+      if (!this.fresh(to) || walls.some((w) => !stands.taken.has(w.key))) continue;
+      if (this.roll() < CATCHES * (wet ? DAMP : 1)) this.begin(f.in, to, f.h, f.by);
+    }
+    if (wet) return;
+    if (f.burnt > CLIMBS) for (const lift of f.at.stairs) this.climbs(f, lift);
+    if (f.burnt > THROUGH) for (const p of f.at.past) this.goesNextDoor(f, p);
+  }
+  /** Up the stairs. Never down: whoever is below a fire has time to get out. */
+  private climbs(f: Flame, lift: Lift) {
+    const above = f.in.mall && floorAt(f.in.mall, lift.to);
+    const top = above && closestTo(this.hot(above), lift.out);
+    if (above && top && this.fresh(top)) this.begin(above, top, f.h, f.by);
+  }
+  /** Through the wall to another shop of the same building. */
+  private goesNextDoor(f: Flame, p: Point) {
+    if ((f.in.mall?.level ?? 0) !== 0) return;
+    const [x, y] = onMapOf(f.in, p.a, p.b);
+    for (const u of this.town.stands.unitsOf(f.in.house)) {
+      const { a, b } = inUnit(u, x, y);
+      if (u.key === f.in.key || a < 0 || b < 0 || a > u.wide || b > u.deep) continue;
+      const s = closestTo(this.hot(u), { a, b });
+      if (s && this.fresh(s) && offOf(s, { a, b }) < 1.5) this.begin(u, s, f.h, f.by);
+    }
+  }
+  /** How many seconds of fire this one stands. */
+  private holdsFor(p: Piece, u: Unit): number {
+    const { name, breaks } = p.kind;
+    const never = breaks === Number.POSITIVE_INFINITY || name === "metal" || p.steel === true;
+    if (never) return Number.POSITIVE_INFINITY;
+    const plain = p.wall && !p.pane && name === "wall";
+    // Nobody falls out of the second floor.
+    if (plain && p.outer && (u.mall?.level ?? 0) !== 0) return Number.POSITIVE_INFINITY;
+    const [least, more] =
+      TAKES[p.pane ? "glass" : plain ? (p.outer ? "outer" : "inner") : "boards"];
+    return least + unit(hash(hashText(p.key), 7, 1, 53)) * more;
+  }
+  /** Something stands beside a flame. In the end it breaks. */
+  private wears(f: Flame, p: Piece, fire: Blazing) {
     const { town } = this;
     const { stands } = town;
-    const own = this.stall(f.in, middle(f.piece));
-    const others = this.all.filter((o) => o !== f && o.shop === f.shop);
-    // In a hall between two shops it can go out. In a shop it goes on until nothing is left.
-    const last = !others.some((o) => this.stall(o.in, middle(o.piece)) === own);
-    const goes = last && (!f.in.mall || own !== null);
-    if (goes && !this.next(f.in, f.piece, f.h, REACHES, f.by, own) && this.full(f.shop)) {
-      // There is more here that burns, but too much burns already. It waits for that.
-      f.left = 1;
+    if (stands.taken.has(p.key)) return;
+    const heat = (this.heat.get(p.key) ?? 0) + LOOKS;
+    this.heat.set(p.key, heat);
+    if (heat < this.holdsFor(p, f.in)) return;
+    this.heat.delete(p.key);
+    const { a, b } = middle(p);
+    const [x, y] = onMapOf(f.in, a, b);
+    const by = fire.took++ < PAYS ? f.by : null;
+    if (!p.wall) {
+      stands.take(ashKey(p.key), x, y);
+      town.tearDown(p.key, x, y, 0, 0, "ash", by);
       return;
     }
-    this.all.splice(this.all.indexOf(f), 1);
-    this.names.delete(f.piece.key);
-    if (!stands.taken.has(f.piece.key)) {
-      stands.take(ashKey(f.piece.key), f.x, f.y);
-      town.tearDown(f.piece.key, f.x, f.y, 0, 0, "ash", f.by);
+    // A hole in the outside: from now on everybody can see it burn from the street.
+    if (p.outer && !p.pane && !stands.isOpen(f.in)) {
+      town.tearDown(frontKey(f.in), x, y, 0, 0, "wall", by);
     }
-    if (!this.all.some((o) => o.shop === f.shop)) this.ruins(f);
+    town.tearDown(p.key, x, y, 0, 0, p.pane ? "glass" : "wall", by);
   }
-  /** The fire is out. When most of a shop is gone its windows are too, and everybody can walk and drive in. */
+
+  /** Nothing burns on that square any more. */
+  private ends(f: Flame) {
+    const fire = this.fires.get(nameOf(f.in.house));
+    const { town } = this;
+    const last = !this.all.some((o) => o !== f && o.in.key === f.in.key);
+    if (fire && last && fire.wet <= town.now) {
+      // The last one never goes out before it lit another one, as long as there is one it can get to.
+      const lit = this.jumps(f.in, f.at.mid, f.h, REACHES, f.by);
+      if (!lit && (fire.many >= IN_ONE || this.all.length >= IN_ALL)) {
+        // There is more here that burns, but too much burns already. It waits for that.
+        f.left = 1;
+        return;
+      }
+    }
+    this.out(f);
+  }
+  private out(f: Flame) {
+    const k = this.all.indexOf(f);
+    if (k < 0) return;
+    this.all.splice(k, 1);
+    if (!this.all.some((o) => o.in.key === f.in.key)) this.ruins(f);
+    const name = nameOf(f.in.house);
+    const fire = this.fires.get(name);
+    if (!fire || --fire.many > 0) return;
+    this.fires.delete(name);
+    if (this.fires.size === 0) {
+      this.floors.clear();
+      this.heat.clear();
+    }
+  }
+  /** The fire in there is out. When most of a shop is gone its windows are too, and everybody can walk and drive in. */
   private ruins({ in: u, by, x, y }: Flame) {
     const { stands } = this.town;
-    if (u.mall || stands.isOpen(u)) return;
-    const wood = stands.roomIn(u).pieces.filter(burnsWell);
-    const gone = wood.filter((p) => stands.taken.has(p.key)).length;
-    if (gone < wood.length * DOWN) return;
-    this.town.tearDown(frontKey(u), x, y, 0, 0, "ash", by);
+    if ((u.mall?.level ?? 0) !== 0) return;
+    const hot = this.hot(u);
+    if (hot.filter((s) => !this.fresh(s)).length < hot.length * DOWN) return;
+    if (!stands.isOpen(u)) this.town.tearDown(frontKey(u), x, y, 0, 0, "ash", by);
     for (const p of stands.roomIn(u).pieces) {
       if (p.pane && !stands.taken.has(p.key)) stands.take(p.key, x, y);
     }
   }
-  /** Water on it. What is put out in time still stands. */
-  quench(wet: (x: number, y: number) => boolean) {
-    for (const f of this.all.filter((o) => wet(o.x, o.y))) {
-      this.all.splice(this.all.indexOf(f), 1);
-      this.names.delete(f.piece.key);
+
+  // --- Water ---
+
+  /** The fire brigade is busy with it: one square after the other goes out, those by the street first. */
+  private douse(name: string, fire: Blazing, dt: number) {
+    const { blaze } = fire;
+    const { now, guests } = this.town;
+    let used = TANK - blaze.water;
+    blaze.water = TANK;
+    blaze.engines = fire.many > LARGE ? 2 : 1;
+    const far = ({ x, y }: { x: number; y: number }) => Math.hypot(x - blaze.x, y - blaze.y);
+    // Everybody left. Then they were here when nobody looked.
+    const left = this.town.flow.now - blaze.since > ALONE;
+    if (left && !guests.some((g) => far(g.hero) < NOBODY)) used += dt;
+    if (used <= 0) return;
+    fire.wet = now + WET;
+    fire.soaked += used;
+    while (fire.soaked > PUTS_OUT && fire.many > 0) {
+      fire.soaked -= PUTS_OUT;
+      let [next, least] = [null as Flame | null, Number.POSITIVE_INFINITY];
+      for (const f of this.all) {
+        if (nameOf(f.in.house) !== name || far(f) >= least) continue;
+        [next, least] = [f, far(f)];
+      }
+      if (!next) return;
+      this.out(next);
     }
+  }
+  /** Water on it. What did not burn yet still stands. */
+  quench(wet: (x: number, y: number) => boolean) {
+    for (const f of this.all.filter((o) => wet(o.x, o.y))) this.out(f);
   }
 }
