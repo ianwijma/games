@@ -1321,8 +1321,8 @@ export class World extends Indoors implements Guest {
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
     else if (!this.tend(wish) && !this.pries(wish) && !this.travel(wish)) this.walk(wish);
-    // Nobody fights in bed, nor in cuffs, nor while they play, nor with a sack in their arms.
-    const calm = this.inBed || this.seat || this.held || this.hauls || this.works;
+    // Nobody fights in bed, nor in cuffs, nor while they play or force a door. With a sack on their back they do (row 404).
+    const calm = this.inBed || this.seat || this.held || this.works;
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     this.smoulder();
     this.act(wish);
@@ -1490,7 +1490,7 @@ export class World extends Indoors implements Guest {
     const quick = this.style.shoes * (town.now < this.style.awake ? 1.12 : 1);
     // With something that heavy nobody runs.
     const { slow } = this.fight.arm;
-    const pace = slow ? WALK * slow : runs(wish) && !this.hauls ? RUN * quick : WALK;
+    const pace = slow ? WALK * slow : runs(wish) ? RUN * quick : WALK;
     const goal = push * (water ? SWIM : pace);
     hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
     if (push > 0) {

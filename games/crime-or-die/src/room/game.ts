@@ -106,9 +106,11 @@ function readHead(raw: unknown): Head {
   const ammo = oneOf(CARRIES, raw.ammo ?? "normal");
   const breaks = oneOf(BREAKS, raw.breaks ?? "walls");
   const rules = { friendly, police, ammo, breaks };
-  // A job that went on is over. That it was done today still counts.
-  const were = isBag(raw.jobs) && Array.isArray(raw.jobs.done) ? raw.jobs.done : [];
-  const jobs = { ...NO_JOBS, done: JOB_IDS.filter((id) => were.includes(id)) };
+  // A job that went on is over, and they can do it again: it does not count as one of today (row 405).
+  const { done: were = [], now: went = null } = isBag(raw.jobs) ? raw.jobs : {};
+  const broke = isBag(went) && went.phase === "on" ? went.id : null;
+  const is = (id: JobId) => Array.isArray(were) && were.includes(id) && id !== broke;
+  const jobs = { ...NO_JOBS, done: JOB_IDS.filter(is) };
   return { ...map, ...mood, ...rules, since: 0, home: null, dice, run, jobs, players };
 }
 function readDice(raw: unknown): Dice | null {

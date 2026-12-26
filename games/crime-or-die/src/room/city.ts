@@ -552,14 +552,12 @@ export class LiveCity {
         return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(hot && { hot }) };
       }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
-      purses: town.casinos.purses(),
     };
   }
   /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards, cash, found, purses }: SavedWorld) {
+  load({ log, kept, cars, trailers, traffic, yards, cash, found }: SavedWorld) {
     const { town, flow } = this;
     town.supplies.keepAway(found);
-    town.casinos.load(purses);
     for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
     for (const [name, x, y] of log) town.stands.gone(name, x, y);
     // Now they count as taken at this moment. When it really was says when a new one comes.

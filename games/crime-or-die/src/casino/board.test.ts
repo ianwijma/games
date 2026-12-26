@@ -258,7 +258,7 @@ describe("a round", () => {
       const rng = new Rng(77, 7);
       const t = sits(name, 4, 1, 31);
       const all = () => {
-        let sum = t.house.purse;
+        let sum = t.house.won;
         for (const [k, c] of t.cash.entries()) {
           // Whoever leaves gets half of what stays on the table.
           const { stays } = t.view(k);
@@ -281,7 +281,6 @@ describe("a round", () => {
         else t.ask(seat, FIELD + rng.int(fields.length), v.chips[rng.int(4)] ?? 0);
         t.run(rng.next() * 1.4);
         expect(all(), name).toBe(begin);
-        expect(t.house.purse).toBeGreaterThanOrEqual(0);
       }
       expect(t.view().round, name).toBeGreaterThan(60);
     }
@@ -334,28 +333,28 @@ describe("a round", () => {
       t.ask(0, GO);
       t.run(BOARDS.craps.shows + 2.2);
       if (t.view().stays === 0) continue;
-      const purse = t.house.purse;
+      const { won } = t.house;
       expect(t.table.leave(0)).toBe(12);
-      expect(t.house.purse).toBe(purse + 13);
+      expect(t.house.won).toBe(won + 13);
       return;
     }
     throw new Error("Nobody ever threw a number");
   });
 
-  test("a win that is bigger than the purse breaks the bank, and the bet always comes back", () => {
-    let broke = false;
-    for (let seed = 0; seed < 400 && !broke; seed++) {
+  test("a big win is paid out, also when the house lost a lot already", () => {
+    let paid = false;
+    for (let seed = 0; seed < 400 && !paid; seed++) {
       const t = sits("roulette", 1, 3, seed);
-      t.house.gives(4_950);
+      t.house.gives(1e6);
       for (let n = 1; n <= 10; n++) t.ask(0, FIELD + n, 50);
       t.ask(0, GO);
       t.run(BOARDS.roulette.shows + 0.2);
       const { won, result } = t.view();
       if ((result[0] ?? 0) < 1 || (result[0] ?? 0) > 10) continue;
-      broke = true;
-      expect(won).toBe(550);
-      expect(t.house.purse).toBe(0);
+      paid = true;
+      // Thirty-five times the chip, and the chip itself.
+      expect(won).toBe(36 * 50);
     }
-    expect(broke).toBe(true);
+    expect(paid).toBe(true);
   });
 });

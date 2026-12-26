@@ -4,7 +4,7 @@
  * first one, and once in every step somebody can double it. So a hand costs at most fourteen times the first step, and whoever
  * has that much can sit down. Nobody is ever all in, and there is one pot. Pure.
  *
- * Guests of the casino fill up the table to four, with money out of the purse of the house.
+ * Guests of the casino fill up the table to four, with money of the house.
  */
 import type { Rng } from "../map/index";
 import { HIDDEN, rankOf, suitOf } from "./cards";
@@ -214,10 +214,9 @@ export class Poker implements Game {
       const o = this.rng.int(k + 1);
       [this.deck[k], this.deck[o]] = [this.deck[o] as number, this.deck[k] as number];
     }
-    // Guests on stools that nobody sits on, as long as the house can pay for them.
+    // Guests on stools that nobody sits on.
     const need = TABLE - this.humans.filter((p) => p.plays).length;
-    const able = Math.floor(this.house.purse / (this.first * MOST));
-    for (let seat = 0, k = 0; seat < STOOLS && k < Math.min(need, able); seat++) {
+    for (let seat = 0, k = 0; seat < STOOLS && k < need; seat++) {
       if (this.players.has(seat)) continue;
       this.players.set(seat, { ...fresh(true), plays: true });
       k++;
@@ -236,7 +235,7 @@ export class Poker implements Game {
     for (const p of this.players.values()) p.was = p.put;
     this.potWas = this.pot;
   }
-  /** A guest of the house chooses, and pays out of the purse. */
+  /** A guest of the house chooses, and pays with its money. */
   private thinks(p: Player) {
     const { costs, house, phase, rng } = this;
     const good = feels(p.cards, this.board);
@@ -246,7 +245,7 @@ export class Poker implements Game {
     const stays =
       phase === "step" ? good > 0.3 + this.stepNow * 0.05 || roll < 0.1 : good > 0.42 || roll < 0.2;
     const much = doubles ? costs * 2 : costs;
-    if (!(doubles || stays) || house.purse < much) {
+    if (!(doubles || stays)) {
       p.chose = OUT;
       return;
     }

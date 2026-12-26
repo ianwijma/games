@@ -5,29 +5,28 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 
 ## Parts
 
-| #   | Part                                                     | State |
-| --- | -------------------------------------------------------- | ----- |
-| 1   | Sitting down, the purse of a house, and the slot machine | Built |
-| 2   | Blackjack, up to five friends at one table               | Built |
-| 3   | One board for roulette and all tables like it            | Built |
-| 4   | A tin race, dice, and fast poker against each other      | Built |
-| 5   | Cheating together, and being thrown out for it           | Built |
+| #   | Part                                                    | State |
+| --- | ------------------------------------------------------- | ----- |
+| 1   | Sitting down, four kinds of house, and the slot machine | Built |
+| 2   | Blackjack, up to five friends at one table              | Built |
+| 3   | One board for roulette and all tables like it           | Built |
+| 4   | A tin race, dice, and fast poker against each other     | Built |
+| 5   | Cheating together, and being thrown out for it          | Built |
 
-## The purse of a house
+## Four kinds of house
 
-**Every casino has an amount of cash for the day.** What you win comes out of it, and what you lose goes into it. Empty is
-empty: then the house is closed until tomorrow. So no trick can ever bring more than that.
+**There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly.
 
-|                         | Back room  | Slot hall    | Casino        | Grand casino   |
-| ----------------------- | ---------- | ------------ | ------------- | -------------- |
-| Part of today's quota   | 10%        | 20%          | 50%           | 100%           |
-| On day 1, for one       | $500       | $1,000       | $2,500        | $5,000         |
-| Bets of a slot machine  | $1 $5 $10  | $1 $5 $20    | $5 $25 $50    | $10 $50 $100   |
-| Chips at a table        | 5 10 25 50 | 10 25 50 100 | 25 50 100 250 | 50 100 250 500 |
-| With heat you get in at | Any heat   | 1            | None          | None           |
+|                                     | Back room  | Slot hall    | Casino        | Grand casino   |
+| ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
+| In the safe: part of today's quota  | 10%        | 20%          | 50%           | 100%           |
+| On day 1, for one                   | $500       | $1,000       | $2,500        | $5,000         |
+| Bets of a slot machine              | $1 $5 $10  | $1 $5 $20    | $5 $25 $50    | $10 $50 $100   |
+| Chips at a table                    | 5 10 25 50 | 10 25 50 100 | 25 50 100 250 | 50 100 250 500 |
+| The most on something simple, day 1 | $50        | $100         | $250          | $500           |
 
-- **When a day asks twice as much of a player,** all bets are twice as high.
-- **Who roams free** has the purse of day 1. An empty one is full again after 15 minutes.
+- **Everybody gets in,** also with the police behind them (row 408). Only a bank minds that.
+- **When a day asks twice as much of a player,** all bets are twice as high. Who roams free always has those of day 1.
 - **What you win is in your bag,** not in the bank. You still have to get out with it.
 
 ## Sitting down
@@ -41,15 +40,15 @@ empty: then the house is closed until tomorrow. So no trick can ever bring more 
 
 ## The slot machine
 
-| Three of a kind | Pays, times the bet | Chance           |
-| --------------- | ------------------- | ---------------- |
-| Donut           | 2                   | 12%              |
-| Handcuffs       | 3                   | 6%               |
-| Siren           | 5                   | 3%               |
-| Crowbar         | 10                  | 1.3%             |
-| Gold tooth      | 25                  | 0.4%             |
-| Getaway car     | 50                  | 0.14%            |
-| Safe            | The whole purse     | 5% x bet / purse |
+| Three of a kind | Pays, times the bet | Chance          |
+| --------------- | ------------------- | --------------- |
+| Donut           | 2                   | 12%             |
+| Handcuffs       | 3                   | 6%              |
+| Siren           | 5                   | 3%              |
+| Crowbar         | 10                  | 1.3%            |
+| Gold tooth      | 25                  | 0.4%            |
+| Getaway car     | 50                  | 0.14%           |
+| Safe            | All that is in it   | 5% x bet / safe |
 
 - **It gives back 92 of every 100 dollars,** and says so itself under "What pays". One in four and a half pulls wins.
 - **No win is smaller than the bet,** the reels never show "nearly" on purpose, and nothing plays by itself.
@@ -64,10 +63,9 @@ empty: then the house is closed until tomorrow. So no trick can ever bring more 
 - **You can** hit, stand, and double with your first two cards: twice the bet for one more card. No splitting yet.
 - **The dealer** draws up to 16 and stands on 17. An ace with a ten pays 3 to 2. A draw is your money back.
 - **Whoever plays well** loses about 1% of what they bet in the long run.
-- **At most a tenth of the purse** on one hand, in chips. "Again" is the same bet as the last time.
+- **At most a tenth of what is in the safe** on one hand, in chips. "Again" is the same bet as the last time.
 - **Four decks in a shoe,** shuffled again when a quarter is left. Whoever remembers what is gone knows something. That is
   allowed, and hard.
-- **When the house has less than all of you win,** everybody first gets their own bet back, and then you share the rest.
 - **Whoever gets up in the middle of a hand** gets half of the bet back. Somebody new is in from the next round.
 - **The hidden card** never goes to anybody's page before the dealer turns it. So nobody can find it in there.
 
@@ -88,7 +86,7 @@ for all of them. The rules of a round are in `casino/board.ts`, and what there i
 - **The numbers of roulette** are one tap further, behind "Numbers", so whoever does not want them is not bothered.
 - **You see the chips of friends** on the fields: a token in their colour, with their first letter.
 - **With friends there are 12 seconds to bet.** It begins sooner when everybody is ready. Alone there is no clock.
-- **At most a tenth of the purse** on something simple, a tenth of that on a number, and ten fields at once.
+- **At most a tenth of what is in the safe** on something simple, a tenth of that on a number, and ten fields at once.
 - **"No more bets" comes first,** and only then the result is drawn. So nobody can bet on something that is known already.
 - **The wheel and the ball** really stop on what came out. For who does not want movement they only stand there.
 - **At a money wheel and at the dice** you stand, because there are no stools.
@@ -143,7 +141,7 @@ Playing honestly loses slowly. Cheating is how you win, and it takes two of you.
 | Cough                | One tap tells everybody at that table which card it is. Or say it yourself: that nobody hears                                              |
 | Make a scene         | Knock somebody over. For 6 seconds everybody who works there looks at that, and not at the tables                                          |
 | Slip a chip          | While they look away, one more chip fits on what came out already, at every table with one result. The biggest one that fits on that field |
-| Break a slot machine | It spits out four times its biggest bet, out of the purse. The alarm gives heat 1                                                          |
+| Break a slot machine | It spits out four times its biggest bet. The alarm gives heat 1                                                                            |
 | Count cards          | The four decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                              |
 
 **What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card, coughing
@@ -163,12 +161,10 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **The owner's device** draws every result, and knows what everybody has. A page only says "this stool" and "this bet".
 - **Every table has dice of its own,** with a secret number that is thrown when a city begins. The seed of a city can be typed
   by anybody, so nobody can work out what comes next from that.
-- **A save** has the purses in it. A win that still turns is counted as yours already.
+- **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
 
-## Not decided by the owner yet
+## Not there yet
 
-All of this is the advice of the research, built to be tried (rows 363 to 372): that playing honestly loses in the long run,
-how much is in a purse, with how much heat you get in, how fast they throw you out, and what kind of poker it is. The sound of
-a casino waits for the sound of the whole game (row 77).
+The sound of a casino waits for the sound of the whole game (row 77).

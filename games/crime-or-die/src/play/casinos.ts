@@ -1,5 +1,5 @@
 /**
- * Who plays at which machine or table, and the purse of every casino. In a room only the town on the owner's device has a
+ * Who plays at which machine or table, in every casino of a town. In a room only the town on the owner's device has a
  * real one of these: pages say what they want, and hear how it stands. So nobody can say themselves what they won. It also
  * knows who cheats, and what the people who work there saw of that. See docs/crime-or-die/casino.md. No screen.
  */
@@ -71,7 +71,7 @@ interface Ban {
 const nameOf = (who: Guest): string => who.id ?? "";
 
 export class Casinos {
-  /** What a day asks for: the purses follow from it. */
+  /** What a day asks for: the chips and the safes follow from it. */
   stakes: Stakes = FREE;
   /**
    * What all the dice in here begin with. The seed of a city can be typed by anybody, and this can not: whoever runs a room
@@ -83,17 +83,11 @@ export class Casinos {
   private readonly seated = new Map<Guest, Seated>();
   constructor(private readonly town: Town) {}
 
-  /** The purse of this one, as it is now. */
   houseOf(shop: Unit, level: Level): House {
-    const old = this.houses.get(shop.key);
-    if (old) return old;
-    const own = new House(level, this.stakes, this.left.get(shop.key));
+    const own = this.houses.get(shop.key) ?? new House(level, this.stakes);
     this.houses.set(shop.key, own);
-    this.left.delete(shop.key);
     return own;
   }
-  /** Purses out of a save, until somebody plays there again. */
-  private readonly left = new Map<string, number>();
   private gameOf({ unit, place }: Pick<Sits, "unit" | "place">, house: House): Game {
     const key = `${unit.key}#${place.n}`;
     const old = this.games.get(key);
@@ -158,7 +152,6 @@ export class Casinos {
     if (cheats && this.eyesOf(s.shop).does(nameOf(by), "late")) this.throwOut(by, s.unit, s.shop);
   }
   step() {
-    for (const h of this.houses.values()) h.step(STEP);
     for (const e of this.eyes.values()) e.step(STEP);
     this.bans = this.bans.filter((b) => b.until > this.town.now);
     for (const who of this.town.guests) this.looksAt(who);
@@ -187,8 +180,7 @@ export class Casinos {
       who !== by && o.game === s.game ? [[o.stool, nameOf(who)]] : [],
     );
     const hint = this.coughs.get(s.game);
-    const purse = Math.floor(s.house.purse);
-    return { ...s.game.view(s.stool), purse, sum: s.sum, mates, ...(hint && { hint }) };
+    return { ...s.game.view(s.stool), sum: s.sum, mates, ...(hint && { hint }) };
   }
   /** What is theirs and still turns, for a save. */
   owed(by: Guest): number {
@@ -322,16 +314,5 @@ export class Casinos {
     if (level === null) return 0;
     const house = this.houseOf(shop, level);
     return house.gives((house.pulls.at(-1) ?? 0) * SPILLS);
-  }
-
-  // --- A save ---
-
-  /** The purses that are not full, and nothing else: a pull that turns is money already. */
-  purses(): [shop: string, purse: number][] {
-    const used = [...this.houses].filter(([, h]) => !h.fresh);
-    return [...this.left, ...used.map(([k, h]): [string, number] => [k, Math.floor(h.purse)])];
-  }
-  load(all: readonly (readonly [shop: string, purse: number])[]) {
-    for (const [key, purse] of all) this.left.set(key, purse);
   }
 }

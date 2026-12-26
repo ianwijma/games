@@ -3,7 +3,7 @@
  * and the rooms of a hotel. Also the food carts outside. How they walk is in `world.ts`. No screen.
  */
 import type { Watched } from "../casino/eyes";
-import { letsIn, levelOf } from "../casino/house";
+import { levelOf } from "../casino/house";
 import { besideStool, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
@@ -483,12 +483,10 @@ export abstract class Indoors {
       this.turnsAway("cheat");
       return true;
     }
-    if (this.heat <= 0) return false;
-    // A casino looks the other way for a while, and a back room for ever.
-    const level = levelOf(shop.unit);
-    const minds = shop.unit.mall?.bank || (level !== null && !letsIn(level, this.heat));
+    // Only a bank minds the police. A casino takes everybody's money (row 408).
+    const minds = this.heat > 0 && Boolean(shop.unit.mall?.bank);
     if (minds) this.turnsAway();
-    return Boolean(minds);
+    return minds;
   }
   private because: "heat" | "cheat" = "heat";
   /** They are not coming in here now, because of the police, or of what they did in there. */

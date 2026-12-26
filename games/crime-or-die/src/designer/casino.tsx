@@ -47,9 +47,9 @@ export function Casino(props: CasinoProps) {
     <section className="cod-casino" ref={panel} aria-label={name}>
       <header>
         <h2>{name}</h2>
-        {table && (
+        {table?.game === "slots" && (
           <p>
-            In the house <b>{dollars(table.purse)}</b>
+            In the safe <b>{dollars(table.safe)}</b>
           </p>
         )}
       </header>

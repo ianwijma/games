@@ -136,7 +136,7 @@ describe("a hand", () => {
     // That they chose everybody sees, and what is nobody's business yet: not in what they paid either.
     expect(t.view(1).seats.find((s) => s.seat === 0)).toMatchObject({ done: true, put: 0 });
     expect([t.view(1).pot, t.view(0).pot]).toEqual([0, 100]);
-    expect(t.house.purse).toBe(5000);
+    expect(t.house.won).toBe(0);
     expect([t.ask(1, STAY), t.ask(2, STAY)]).toEqual([50, 50]);
     t.run(0.1);
     expect(t.view(1)).toMatchObject({ phase: "raised", price: 50 });
@@ -206,7 +206,7 @@ describe("money", () => {
     /** What lies in the pot of who left is nobody's any more, until somebody wins it. */
     const all = () => {
       const lies = t.view().phase === "show" ? 0 : t.table.pot;
-      return t.cash.reduce((sum, c) => sum + c, 0) + t.house.purse + lies;
+      return t.cash.reduce((sum, c) => sum + c, 0) + t.house.won + lies;
     };
     const begin = all();
     for (let k = 0; k < 6000; k++) {
@@ -218,20 +218,17 @@ describe("money", () => {
       } else t.ask(seat, [IN, IN, STAY, STAY, STAY, TWICE, OUT][roll % 7] as number);
       t.run(rng.next() * 1.1);
       expect(all()).toBe(begin);
-      expect(t.house.purse).toBeGreaterThanOrEqual(0);
     }
     expect(t.view().round).toBeGreaterThan(100);
   });
 
   test("against the guests nobody gets rich without thinking", () => {
     const plays = (choose: (v: PokerView) => number) => {
-      const house = new House(2, FREE);
-      const table = new Poker(house, new Rng(31, 1));
+      const table = new Poker(new House(2, FREE), new Rng(31, 1));
       table.sit(0);
       let cash = 0;
       const many = 20_000;
       for (let k = 0; k < many; k++) {
-        house.purse = 1e6;
         table.ask(0, IN, 0, 1e6);
         for (let s = 0; s < 40; s++) {
           for (const { much } of table.step(10)) cash += much;

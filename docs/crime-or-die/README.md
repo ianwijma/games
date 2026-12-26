@@ -44,7 +44,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Driving into buildings, part 2 (feedback 203, row 359): fire that spreads in a shop until it is a ruin.                                                       |
 | Built                      | Driving into buildings, part 3 (feedback 187 and 209, row 360): a car or an explosion takes a bite out of the front of a house or an office.                  |
 | Built                      | [Three more extreme guns](weapons.md#more-extreme-guns-as-built) (feedback 208, rows 361 and 362): a minigun, a grenade launcher and fireworks.               |
-| Built                      | [Playing in a casino](casino.md), part 1 (feedback 215, rows 363 to 365): sitting down, the purse of a house, and the slot machine.                           |
+| Built                      | [Playing in a casino](casino.md), part 1 (feedback 215, rows 364, 407 and 408): sitting down, four kinds of house, and the slot machine.                      |
 | Built                      | Playing in a casino, part 2 (feedback 215, row 366): blackjack, with up to five friends at one table.                                                         |
 | Built                      | Playing in a casino, part 3 (feedback 215, row 367): roulette, the money wheel, three dice and baccarat, with friends at one table.                           |
 | Built                      | Playing in a casino, part 4 (feedback 215, rows 368 to 370): two dice, a race of tin crooks, and fast poker against each other.                               |
@@ -57,7 +57,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Boats you steer](boats.md) (row 24, feedback L8, rows 390 to 392): three kinds at the piers, with your friends in it.                                        |
 | Built                      | [Container ships](ships.md) (feedback 211, rows 393 to 395): climb on board, walk over the deck while they sail, and take the wheel.                          |
 | Built                      | Jobs for the whole group, part 4 (feedback 211, question 154): Ship Happens, taking over a container ship and parking it at a quay.                           |
-| Next                       | The rest of Quota: the night shop, and what the team wallet is for (rows 25, 64, 71 and 124).                                                                 |
+| Next                       | The inside of a safehouse (feedback 219, rows 396 to 401): shops, mission control, and the spot where everybody begins the next day.                          |
+| Later                      | Missions that begin at a place (feedback 220, row 402), and after that wanted cars, store hold-ups, the hit list and combos (row 410).                        |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
