@@ -1,6 +1,6 @@
 /** What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. */
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import type { Garage } from "../play/garage";
+import { floats, type Garage } from "../play/garage";
 import {
   across,
   BAYS,
@@ -28,6 +28,7 @@ const YELLOW: Colour = [236, 194, 64];
 const BLACK: Colour = [38, 36, 44];
 const STEEL: Colour = [150, 156, 172];
 const LIT: Colour = [255, 214, 92];
+const BEAM: Colour = [138, 100, 66];
 const around = (r: Rect, by: number): Rect => ({
   ...{ a0: r.a0 - by, a1: r.a1 + by, b0: r.b0 - by, b1: r.b1 + by },
 });
@@ -105,7 +106,14 @@ export function drawGarage(s: Solids, unit: Unit, garage: Garage) {
     const wreck = own.stands === "wreck";
     const colour: Rgb = wreck ? [58, 54, 56] : own.colour;
     const nose = noseOf(unit);
-    drawVehicle(s.at(x, y, unit.ux * nose, unit.uy * nose), vehicle, {
+    const [dx, dy] = [unit.ux * nose, unit.uy * nose];
+    // A boat stands on two beams that are wider than it is.
+    const up = floats(own.name) ? 0.3 : 0;
+    const [under, half] = [s.at(x, y, dx, dy), vehicle.wide / 2 + 0.25];
+    for (const a of up > 0 ? [-2, 1.2] : []) {
+      under.box([a - 0.2, a + 0.2], [-half, half], [0, up], BEAM);
+    }
+    drawVehicle(s.at(x, y, dx, dy, up), vehicle, {
       ...{ colour, dice: 0.4, damage: wreck ? 100 : 0 },
     });
   }

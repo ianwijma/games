@@ -2512,6 +2512,15 @@ export class Town {
     }
     return at;
   }
+  /** The closest place at a pier with water under it, where somebody can step into a boat. */
+  mooringNear(x: number, y: number): Kerb | undefined {
+    const { moored, taken } = this.stands;
+    const far = (k: Kerb) => Math.hypot(k.x - x, k.y - y);
+    return moored
+      .filter((k) => !taken.has(k.key))
+      .sort((p, q) => far(p) - far(q))
+      .find((k) => this.ground.wet(k.x, k.y) && this.berth(k) !== null);
+  }
   /** The closest boats at a pier that somebody can step into, and from where. What is easy to miss comes later. */
   boatsNear(x: number, y: number, most: number): (Spot & { label: string; key: string })[] {
     const { stands } = this;

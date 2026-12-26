@@ -33,6 +33,7 @@ import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import type { Dealer, Pad } from "./dealers";
 import { Fight } from "./fight";
+import { placeOf } from "./garage";
 import type { Garage, Garages } from "./garages";
 import {
   BARBED,
@@ -146,6 +147,8 @@ interface Door {
   line: boolean;
   /** It is the wheel of a ship they stand on. */
   helm?: boolean;
+  /** The team bought it. */
+  ours?: boolean;
 }
 
 export class World extends Indoors implements Guest {
@@ -1209,6 +1212,7 @@ export class World extends Indoors implements Guest {
       along = false,
       line = false,
       leaps = 0,
+      ours = false,
     ) => {
       const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
       const far = Math.hypot(
@@ -1216,7 +1220,7 @@ export class World extends Indoors implements Guest {
         Math.max(0, Math.abs(dy * c - dx * s) - b.wide / 2),
       );
       const out = Math.max(0, far - leaps);
-      if (out < least) [best, least] = [{ label, get, along, line }, out];
+      if (out < least) [best, least] = [{ label, get, along, line, ours }, out];
     };
     for (const c of this.loose) {
       if (Machines.isBox(c) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
@@ -1233,7 +1237,8 @@ export class World extends Indoors implements Guest {
       const along = town.driverOf(c) !== null;
       // Nobody climbs on top of a tank that drives.
       if ((along || isTank(c)) && speedOf(c) > SLOW) continue;
-      try_(c, c.vehicle.label, () => c, along, false, floats ? LEAPS : 0);
+      const ours = placeOf(c.from) >= 0;
+      try_(c, c.vehicle.label, () => c, along, false, floats ? LEAPS : 0, ours);
     }
     if (drovenIn) return best;
     for (const r of town.tractors(x, y)) {

@@ -4,6 +4,7 @@ import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { CREW, lookOf } from "../traffic/folk";
+import { actionsOf } from "./actions";
 import { CANNON, NONE, numberOfArm } from "./arms";
 import { CARRIER, SQUAD, STANDS_OFF, TANK, TANKS, trains } from "./army";
 import { badgeOf, dealsAt, noGarage, STOCK } from "./garage";
@@ -335,6 +336,9 @@ test("out of the garage of a safehouse it is theirs: nobody wants them for it, a
   const { x, y } = me.hero;
   const car = town.free(vehicleOf(TANK), [94, 104, 62], 0.4, x, y + 2.6, 0, badgeOf(0));
   Object.assign(car, { driven: false, aboard: [] });
+  // Nobody steals what they paid for.
+  const button = actionsOf(me).find((a) => a.place === "vehicle");
+  expect(button).toMatchObject({ label: "Get in your Tank", short: "Get in" });
   expect(me.getIn()).toBe(true);
   expect(me.hero.car).toBe(car);
   expect(police.fileOf(me).heat).toBe(0);

@@ -9,6 +9,7 @@ import {
   dealsAt,
   dealt,
   evening,
+  floats,
   type Garage,
   goodsAt,
   left,
@@ -116,6 +117,22 @@ describe("the garage", () => {
     expect(() => readGarage([{ ...own[0], tune: { nitro: 9 } }])).toThrow();
     // An empty place has nothing to build into.
     expect(dealt(own, 1, part("nitro", 1), true, RED)).toBeNull();
+  });
+
+  test("a boat waits at a pier, and nothing can be built into it", () => {
+    const BOAT = STOCK.findIndex((s) => floats(s.name));
+    expect(STOCK.filter((s) => floats(s.name)).map((s) => s.name)).toEqual(["splashback"]);
+    const night = must(dealt(noGarage(), 0, buy(BOAT), false, RED));
+    expect(dealsAt(night, 0, false)).toEqual([]);
+    const [only, ...more] = goodsAt(night, 0, false);
+    expect(more).toHaveLength(0);
+    expect(only).toMatchObject({ name: "Splashback", theirs: true });
+    expect(only?.tells).toMatch(/pier in the morning/);
+    expect(dealsAt(evening(morning(night)), 0, true)).toEqual([OUT]);
+    expect(goodsAt(night, 0, true)[0]?.tells).toMatch(/closest pier/);
+    expect(dealt(night, 0, { what: "nitro", stock: 1 }, true, RED)).toBeNull();
+    // Sunk, it costs a fifth of its price, as every other one.
+    expect(costOf(lost(morning(night), 0), 0, MEND)).toBe(800);
   });
 
   test("its cars have a badge that nothing else has", () => {

@@ -33,10 +33,16 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 
 A boat gets you away from their cars, but from heat 2 on they have boats too: see [police.md](police.md#on-the-water).
 
+## A boat of your own (rows 109 and 143)
+
+For $4,000 the team buys a Splashback in [the garage](safehouses.md#the-garage) of a safehouse. Every morning it waits at the
+closest pier. Sunk or burnt out, it costs $800 before it does that again.
+
 ## Not there yet
 
-- **Selling a boat,** and buying one (row 143).
-- **The boat at the water door** of a safehouse. That belongs to the safehouses, which wait for ideas of the owner.
+- **Selling a boat** that you stole. Chop shops are on land.
+- **A water door** in a safehouse (row 135), so you sail in and bring your cash in from the water. Until then your own boat waits
+  at a pier.
 - **Taking a boat that sails its round.** Those do not give way.
 - **Waves:** the weather makes no difference.
 

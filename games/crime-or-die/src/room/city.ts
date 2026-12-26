@@ -22,6 +22,7 @@ import {
   type Settings,
   ZONES,
 } from "../map/index";
+import { AFLOAT } from "../play/afloat";
 import {
   ARMS,
   ARMS_INSIDE,
@@ -39,7 +40,7 @@ import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
 import { isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
-import { badgeOf, DEALS, type Deal, type Owned, placeOf } from "../play/garage";
+import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
 import { BESIDE, FULL } from "../play/health";
 import { tillOf } from "../play/holdups";
@@ -619,7 +620,8 @@ export class LiveCity {
   }
   /**
    * A car of the team goes out: it takes the place of the closest parked one to a safehouse. `by`: whoever sent it out, or
-   * null in the morning, when it waits where everybody begins. Without any parked car it stands before the door.
+   * null in the morning, when it waits where everybody begins. Without any parked car it stands before the door. A boat takes the
+   * place of the closest one at a pier (row 109).
    */
   sendsOut(place: number, { name, colour }: Owned, by: string | null = null) {
     const { town } = this;
@@ -627,17 +629,19 @@ export class LiveCity {
     const den = (v && this.denOf(v)) ?? densOf(this.city)[this.place];
     const door = den ? denDoor(den, 3) : ([this.home.x, this.home.y] as const);
     const far = (o: { x: number; y: number }) => Math.hypot(o.x - door[0], o.y - door[1]);
-    const [spot] = town.stands
-      .kerbsNear(...door)
-      .filter((o) => isParked(o, town.stands.taken))
-      .sort((a, b) => far(a) - far(b));
+    const spot = floats(name)
+      ? town.mooringNear(...door)
+      : town.stands
+          .kerbsNear(...door)
+          .filter((o) => isParked(o, town.stands.taken))
+          .sort((a, b) => far(a) - far(b))[0];
     // There is only one of each.
     for (const c of town.loose.filter((o) => placeOf(o.from) === place)) town.remove(c);
     if (spot) town.stands.take(spot.key, spot.x, spot.y);
     const dir = spot ? Math.atan2(spot.dy, spot.dx) : den ? Math.atan2(den.uy, den.ux) : 0;
     const [x, y] = spot ? [spot.x, spot.y] : door;
     const car = town.free(vehicleOf(name), [...colour], 0.4, x, y, dir, badgeOf(place));
-    Object.assign(car, { driven: false, aboard: [] });
+    Object.assign(car, { driven: false, aboard: [], ...(floats(name) && { h: AFLOAT }) });
   }
   /** Houses per island, to throw a dice between. */
   private streets: { city: City; all: House[][] } | null = null;
