@@ -42,7 +42,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 7 (feedback 205 and 214, rows 354 and 355): drivers who race off, sit stunned or go for your car, and shops that say what things do.    |
 | Built                      | [Driving into buildings](driving-in.md), part 1 (feedback 188 and 204, rows 356 to 358): shops, malls, banks and more. Everything in there breaks, and pays.  |
 | Built                      | Driving into buildings, part 2 (feedback 203, row 359): fire that spreads in a shop until it is a ruin.                                                       |
-| Next                       | Driving into buildings, part 3: the fronts of houses and offices (feedback 187 and 209).                                                                      |
+| Built                      | Driving into buildings, part 3 (feedback 187 and 209, row 360): a car or an explosion takes a bite out of the front of a house or an office.                  |
+| Next                       | More extreme guns (feedback 208), games in the casino (feedback 215), and jobs for the whole group (feedback 210 to 213).                                     |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
