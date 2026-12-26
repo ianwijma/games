@@ -76,7 +76,7 @@ const seen = (n: number, kind: string) => at(n).effects.filter((e) => e.kind ===
 test("the numbers of the older weapons stay, because they go over the wire and are in every saved game", () => {
   expect(ARMS.map((a) => a.id)).toEqual([
     ...["fists", "bat", "pistol", "smg", "shotgun", "molotov", "rocket", "flamer", "grenade"],
-    ...["minigun", "launcher", "fireworks"],
+    ...["minigun", "launcher", "fireworks", "revolver", "rifle", "sniper"],
   ]);
 });
 

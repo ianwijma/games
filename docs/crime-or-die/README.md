@@ -71,7 +71,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 8 (feedback 226, 227, 236, 238, 242 to 244, 250 and 256): begin inside, shoot in there, quit on the phone, endless cheats, bugs.        |
 | Built                      | Playtest points, part 9 (feedback 255 and 257 to 260, rows 421 to 425): all officers shoot, they come into shops, and you can hide from them.                 |
 | Built                      | Playtest points, part 10 (feedback 245 and 246, rows 426 and 427): a seatbelt in the car, and a helmet on the bike.                                           |
-| Next                       | Playtest points, part 11: the weapon wheel with groups, and a revolver, an assault rifle and a sniper rifle (rows 415 and 416). Then the stats, and the army. |
+| Built                      | Playtest points, part 11 (feedback 229, 233 and 239 to 241, rows 415, 416 and 428): the wheel with eight slices, three more guns, shared bullets.             |
+| Next                       | The bill at the end of a life, and the app Stats (feedback 247, 248 and 251, rows 412 to 414). Then the army and the FBI.                                     |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -551,8 +552,8 @@ Nitro (row 148) is a button of its own as long as you drive a car that has it. T
 | Space                  | - (proposed)                                               | Handbrake (row 84: brake)              | - (proposed)                | Hard brake (proposed)                   | - (proposed)          |
 | E                      | What a tap does on a phone (row 340), and hold it for Help | Exit                                   | Exit                        | Exit (proposed)                         | - (proposed)          |
 | Shift                  | Sprint (proposed)                                          | Nitro (proposed)                       | - (proposed)                | - (proposed)                            | - (proposed)          |
-| 1 to 8, or mouse wheel | Pick a weapon (proposed)                                   | Pick a weapon (proposed)               | Pick a weapon (proposed)    | Pick a weapon (proposed)                | - (proposed)          |
-| Q                      | Weapon wheel: tap, or hold and point (feedback 133)        | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
+| 1 to 8 (not at a till) | A group of weapons, and again for the next one in it       | The same, only guns                    | The same, only guns         | The same (proposed)                     | - (proposed)          |
+| Q                      | Weapon wheel: tap, or hold and point. Mouse wheel: next    | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
 | G                      | Drop your bag (row 342)                                    | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
 | B                      | Take your helmet off                                       | Seatbelt, or a helmet on a bike        | A helmet on a bike          | -                                       | - (proposed)          |
 | V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |

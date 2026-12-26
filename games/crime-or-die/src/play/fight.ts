@@ -24,10 +24,12 @@ import {
   NONE,
   numberOfArm,
   START,
+  sharesWith,
   takesBullets,
 } from "./arms";
 import { BROAD } from "./chopper";
 import type { Company } from "./company";
+import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb } from "./nearby";
@@ -66,8 +68,8 @@ export const [FLASH, MOST_TRACES] = [0.09, 24];
 
 /** In a car: which gun comes out by itself, the first of these that they have bullets for. */
 const OUT_FIRST: readonly ArmId[] = [
-  ...(["smg", "pistol", "shotgun", "minigun", "flamer", "molotov"] as const),
-  ...(["grenade", "fireworks", "launcher", "rocket"] as const),
+  ...(["smg", "rifle", "pistol", "revolver", "shotgun", "minigun", "flamer"] as const),
+  ...(["molotov", "grenade", "fireworks", "launcher", "rocket", "sniper"] as const),
 ];
 
 /** Whether a bullet stopped in somebody or in a car, and not in a wall or in nothing. */
@@ -90,8 +92,10 @@ export class Fight {
   /** What is in their hands, by its number in `ARMS`, and what was before that. */
   armed = 0;
   private before = 1;
-  /** For every weapon the bullets they have, and `NONE` when it is not theirs. */
+  /** For every weapon the bullets they have, and `NONE` when it is not theirs. Those that share have the same number. */
   private bullets: number[] = [...START];
+  /** What they had in their hands last of every group: see `groups.ts`. */
+  readonly last: number[] = [];
   /** The blow they deal now: since how long, which way, and with which hand. `far`: metres that they throw something. */
   blow: { t: number; dir: number; side: 1 | -1; landed: boolean; far?: number } | null = null;
   /** Goes up with every blow, up to 255 and then from 0 again: for who sees them from outside. */
@@ -140,7 +144,18 @@ export class Fight {
   /** What they came in with, after a reload. */
   wear(gear: Gear) {
     this.bullets = ARMS.map((_, n) => gear[n] ?? NONE);
+    ARMS.forEach((_, n) => {
+      if (this.has(n)) this.put(n, this.pocket(n));
+    });
     if (!this.has(this.armed)) this.armed = 0;
+  }
+  /** The bullets they have for this weapon, also when they only have another one that uses those. */
+  private pocket(number: number): number {
+    return Math.max(0, ...sharesWith(number).map((n) => this.bullets[n] ?? NONE));
+  }
+  /** So many are left, for this weapon and for all of theirs that use the same ones. */
+  private put(number: number, left: number) {
+    for (const n of sharesWith(number)) if (n === number || this.has(n)) this.bullets[n] = left;
   }
   /** Their guns never run out of bullets. Only a cheat does that: see `designer/cheats.tsx`. */
   endless = false;
@@ -211,17 +226,32 @@ export class Fight {
     if (carOf(this.me.hero) && !(this.fromCar && armOf(number).gun)) return false;
     [this.before, this.armed, this.blow, this.kept] = [this.armed, number, null, null];
     [this.winds, this.lets, this.spun] = [null, false, 0];
+    this.last[groupOf(number)] = number;
     // Nobody shoots sooner by changing.
     this.rests = Math.max(this.rests, 0.2);
     return true;
   }
-  /** Bullets for a gun, up to what they can carry. False when there is no room for a single one. */
+  /** What of all they have they can use here: see `Only`. */
+  get only(): Only {
+    return this.bare ? "fists" : carOf(this.me.hero) ? "guns" : null;
+  }
+  /** They pick a group: what they used last of it. Or the next one, when they hold something of that group already. */
+  swap(group: number): boolean {
+    const { armed, bullets, last, only } = this;
+    const same = groupOf(armed) === group;
+    const to = same ? nextOf(armed, bullets, only) : pickOf(group, bullets, last, only);
+    return to !== null && this.take(to);
+  }
+  /**
+   * Bullets for a gun, up to what they can carry. False when there is no room for a single one. A gun that is new to them
+   * they get anyway.
+   */
   private load(number: number): boolean {
     const { gun } = armOf(number);
-    const now = this.bullets[number] ?? NONE;
+    const now = this.pocket(number);
     const most = mostFor(number, this.me.town.carry);
-    if (!gun || now >= most) return false;
-    this.bullets[number] = Math.min(most, Math.max(0, now) + gun.box);
+    if (!gun || (this.has(number) && now >= most)) return false;
+    this.put(number, Math.min(most, now + gun.box));
     return true;
   }
   /** Whether a box of bullets is of any use to them. */
@@ -236,10 +266,11 @@ export class Fight {
     if (fresh && !this.arm.gun) this.take(number);
     return true;
   }
-  /** A box of bullets: some for every gun they have. */
+  /** A box of bullets: some for every gun they have, and once for those that share. */
   refill(): boolean {
     const own = ARMS.flatMap((a, n) => (takesBullets(a.gun) && this.has(n) ? [n] : []));
-    return own.map((n) => this.load(n)).some((done) => done);
+    const first = own.filter((n) => own.find((o) => sharesWith(n).includes(o)) === n);
+    return first.map((n) => this.load(n)).some((done) => done);
   }
 
   // --- Hitting ---
@@ -348,9 +379,7 @@ export class Fight {
       this.rests = 0.35;
       return;
     }
-    if (arm.gun && !this.endless) {
-      this.bullets[this.armed] = (this.bullets[this.armed] ?? 1) - 1;
-    }
+    if (arm.gun && !this.endless) this.put(this.armed, (this.bullets[this.armed] ?? 1) - 1);
     this.blows = (this.blows + 1) & 255;
     // One hand after the other.
     const side = this.blows % 2 === 1 ? 1 : -1;

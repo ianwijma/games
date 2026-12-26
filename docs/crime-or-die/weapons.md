@@ -131,13 +131,54 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
   you aim (feedback 142).
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
 - **Whoever hears a shot runs**, up to 16 metres away.
-- **The weapon wheel** is at the top of the action wheel (row 339): slide up from the button and let go there, and tap a
-  weapon. Or rest your thumb there for a moment, slide on to a weapon and lift it. On a desktop Q does it: tap it and click
-  a weapon, or hold it, point with the mouse and let go.
+- **The weapon wheel** has eight slices, one for each kind of weapon. See [below](#the-weapon-wheel-as-built).
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.
 - **The picture stays on you** while you aim, and is up to 30% further away, so you see more on every side. Two seconds after the
   last time it goes back to the zoom you had (row 351).
+
+### Three more guns, as built
+
+Asked for in feedback 229, 233 and 241. A first guess too (proposed, questions 193 to 195). The normal police never get them.
+
+|                     | Revolver             | Assault rifle   | Sniper rifle          |
+| ------------------- | -------------------- | --------------- | --------------------- |
+| In the gun shop     | $700                 | $2200           | $3000                 |
+| Shots a second      | 1.8                  | 8               | One every 1.5 seconds |
+| Reaches             | 28 m                 | 31 m            | 58 m                  |
+| Bullets in a box    | 48, as in the pistol | 60              | 10                    |
+| The most you carry  | 240, with the pistol | 360             | 50                    |
+| Somebody passing by | One shot             | Two bullets     | One shot              |
+| Another player      | 27 of 100            | 9 of 100 a shot | 62 of 100             |
+| A car               | 12 of 100            | 4 of 100 a shot | 34 of 100             |
+
+- **One pocket for all pistols** (row 428): the pistol and the revolver use the same bullets, and a box counts once.
+- **With a sniper rifle you see further:** while you aim the picture goes almost twice as far away. Beyond 34 metres only
+  buildings stop its bullet, because nothing else is known that far away.
+
+### The weapon wheel, as built
+
+Eight slices, always in the same place (rows 415 and 416). What is in which one is in `play/groups.ts`, and the wheel itself
+in `designer/gunwheel.tsx`.
+
+| Key | Slice   | What is in it                                                       |
+| --- | ------- | ------------------------------------------------------------------- |
+| 1   | Hands   | Fists, bat                                                          |
+| 2   | Pistols | Pistol, revolver                                                    |
+| 3   | SMG     | SMG                                                                 |
+| 4   | Shotgun | Shotgun                                                             |
+| 5   | Rifles  | Assault rifle                                                       |
+| 6   | Sniper  | Sniper rifle                                                        |
+| 7   | Heavy   | Minigun, rocket launcher, grenade launcher, flamethrower, fireworks |
+| 8   | Throw   | Molotov, grenade                                                    |
+
+- **A slice gives you** what you used last of it. The dots say how many you have of it, and the middle says which one it is.
+- **On a desktop** hold Q, point with the mouse and let go. The wheel of the mouse takes the next one in that slice. Or tap Q
+  and click: once more is the next one, and a second after the last click it is gone. A number key does the same without the
+  wheel.
+- **On a phone** it is at the top of the action wheel (row 339). Rest your thumb there for a moment, slide on to a slice and
+  lift it. Or let go there and tap: once more is the next one.
+- **In a car** you only see what shoots.
 
 ## Fire and rockets, as built
 
@@ -172,7 +213,7 @@ What flies and what burns on the street is in `play/shells.ts`.
 
 ## More extreme guns, as built
 
-Asked for in feedback 208, row 361. All numbers are a first guess. They come last in the gun shop and on the wheel.
+Asked for in feedback 208, row 361. All numbers are a first guess. On the wheel they are in the slice Heavy.
 
 |                    | Minigun                       | Grenade launcher                     | Fireworks                    |
 | ------------------ | ----------------------------- | ------------------------------------ | ---------------------------- |
@@ -190,7 +231,6 @@ Asked for in feedback 208, row 361. All numbers are a first guess. They come las
   the ring on the street is. With a mouse that is where you point, and with a thumb as far as it goes.
 - **Fireworks** hurt less than any other bang and take 60 of 100 right beside you. They set a shop on fire, also through its
   window. For who does not want flashes only the stars are there, without their light on the street.
-- **On the wheel** there are twelve places now, so it is bigger and its buttons are smaller. On a keyboard the 0 is the tenth.
 
 ## Shop windows, as built
 
@@ -320,17 +360,19 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 
 | What            | How often | What it does                 |
 | --------------- | --------- | ---------------------------- |
-| Bullets         | 28%       | A box for every gun you have |
-| First aid       | 24%       | 40 health                    |
-| A crate of cash | 15%       | $50 to $200                  |
-| Armour          | 11%       | Full armour                  |
-| A pistol        | 7%        | Yours, with a box of bullets |
-| Molotovs        | 6%        | Three of them                |
-| Grenades        | 5%        | Three of them                |
-| A shotgun       | 4%        | The same as a pistol         |
-| An SMG          | 3%        | The same as a pistol         |
-| A flamethrower  | 1%        | With a can of fuel           |
-| A launcher      | 1%        | With 2 rockets               |
+| Bullets         | 25%       | A box for every gun you have |
+| First aid       | 21%       | 40 health                    |
+| A crate of cash | 13%       | $50 to $200                  |
+| Armour          | 10%       | Full armour                  |
+| A pistol        | 6%        | Yours, with a box of bullets |
+| Molotovs        | 5%        | Three of them                |
+| Grenades        | 4%        | Three of them                |
+| A shotgun       | 3.5%      | The same as a pistol         |
+| An SMG          | 2.5%      | The same as a pistol         |
+| A revolver      | 2.5%      | The same as a pistol         |
+| Fireworks       | 2%        | Ten of them                  |
+| A rifle         | 1.5%      | The same as a pistol         |
+| Any other gun   | 0.5 to 1% | Each, with what goes in it   |
 
 - **Walk over it** and it is yours. What you cannot use stays there.
 - **A bag with the cash of a player** is the one thing you only take when you choose to (rows 342 and 417). It lies still,
