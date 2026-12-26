@@ -747,11 +747,12 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u16(d.id);
     w.u8(FINDS.indexOf(d.what));
     spot(d.x, d.y);
-    w.i8(d.h * 10);
+    // The deepest line of the metro lies more than thirty metres down.
+    w.i16(d.h * 100);
   });
   list(near.pools, most * 0.69, (p) => {
     spot(p.x, p.y);
-    w.i8(p.h * 10);
+    w.i16(p.h * 100);
     // Seven bits are enough for 7 seconds.
     w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
   });
@@ -954,11 +955,11 @@ export function readNear(text: string): Near {
   const drops = list(() => {
     const [id, what] = [r.u16(), FINDS[r.u8()] ?? "crate"];
     const [dx, dy] = spot();
-    return { id, what, x: dx, y: dy, h: r.i8() / 10 };
+    return { id, what, x: dx, y: dy, h: r.i16() / 100 };
   });
   const pools = list(() => {
     const [px, py] = spot();
-    const [h, bits] = [r.i8() / 10, r.u8()];
+    const [h, bits] = [r.i16() / 100, r.u8()];
     return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127 };
   });
   const strips = list((): Strip => {
@@ -1051,7 +1052,7 @@ export type TownEvent =
   | { k: "burn"; to: string; by: string; much: number }
   | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
-  | { k: "boom"; by: string; shop: number; x: number; y: number }
+  | { k: "boom"; by: string; shop: number; x: number; y: number; h: number }
   /** Somebody drove into the car that `to` drives: what that did to its speed. `car`: the one that hit it. */
   | { k: "ram"; to: string; car: number; dvx: number; dvy: number; dspin: number; hard: number }
   | ({ k: "shot"; arm: number } & Muzzle)

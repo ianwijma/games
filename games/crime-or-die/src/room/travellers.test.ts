@@ -1,8 +1,8 @@
 /** Players in trams, trains and stations: who sees whom, and where. */
 import { describe, expect, test, vi } from "vitest";
-import type { Life } from "../draw/life";
-import { drawOthers, drawTraveller, type Other, rowOf, sees } from "../draw/play";
-import { SOLID_BYTES, Solids } from "../draw/solids";
+import { Life } from "../draw/life";
+import { drawBelow, drawOthers, type Other, rowOf, sees } from "../draw/play";
+import { SOLID_BYTES, type Solids } from "../draw/solids";
 import { type City, defaults, heightAt, makeCity, type System } from "../map/index";
 import { type Page, TestRoom } from "./testroom";
 
@@ -45,20 +45,14 @@ function seen(page: Page, seat: number): Other {
 }
 /** The boxes of the others in the picture of a page: on the street, and down where they are. */
 function drawn(page: Page, others: Other[]) {
-  const [street, inner] = [new Solids(), new Solids()];
-  const life = {
-    ...{ solids: street, inner, level: 0, dark: 0, glow: () => {} },
-    layer: () => street,
-  } as unknown as Life;
+  const life = new Life(city.terrain);
   const count = (s: Solids) => s.out.done().byteLength / SOLID_BYTES;
   drawOthers(life, others, page.me, 0);
-  const shown = { street: count(street), shop: count(inner) };
-  inner.out.clear();
-  drawTraveller(life, [], page.me, 0);
-  const alone = count(inner);
-  inner.out.clear();
-  drawTraveller(life, others, page.me, 0);
-  return { ...shown, metro: count(inner) - alone };
+  const shown = { street: count(life.solids), shop: count(life.inner) };
+  drawBelow(life, [], page.me, 0);
+  const alone = count(life.inner);
+  drawBelow(life, others, page.me, 0);
+  return { ...shown, metro: count(life.inner) - alone };
 }
 
 describe("in the metro", () => {
@@ -102,6 +96,102 @@ describe("in the metro", () => {
     expect(sees(a.me, o)).toBe(true);
     expect(rowOf([o], o, a.me)).toBe(1);
     expect(drawn(a, [o]).metro).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("fighting in a station (feedback 200)", () => {
+  /** Two on one platform of the metro, a step apart. */
+  const both = () => {
+    const { room, pages } = open(2);
+    const [a, b] = pages;
+    onPlatform(a, "metro");
+    onPlatform(b, "metro", 1);
+    room.run(2);
+    const [mine, theirs] = [a.me.hall, b.me.hall];
+    if (!mine?.ready || !theirs?.ready) throw new Error("Nobody there");
+    return { room, a, b, mine, theirs };
+  };
+
+  test("whom you shoot lies there on the page of your friend too", () => {
+    const { room, a, mine, theirs } = both();
+    expect(theirs).not.toBe(mine);
+    expect(a.me.shop).toBe(mine.id);
+    const there = (k: number) => mine.people[k]?.job !== "gone" && theirs.people[k]?.job !== "gone";
+    const n = mine.people.findIndex((_, k) => there(k));
+    const blow = { vx: 2, vy: 0, hurts: true, burns: false };
+    a.me.town.brawl(mine, n, 100, blow, a.me);
+    room.run(0.6);
+    expect(mine.people[n]?.hurt).toBe(true);
+    expect(theirs.people[n]?.hurt).toBe(true);
+    // Somebody else than that one is still on their feet.
+    expect(theirs.people.filter((p) => p.down > 0)).toHaveLength(1);
+  });
+
+  test("a friend feels your fists there, and a bag that falls can be picked up by them", () => {
+    const { room, a, b, mine } = both();
+    mine.people.length = 0;
+    const [from, to] = [a.me.hero, b.me.hero];
+    const aim = Math.atan2(to.y - from.y, to.x - from.x);
+    expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeLessThan(1.6);
+    a.wish = { fire: true, aim, exact: true, far: 1 };
+    room.run(1);
+    a.wish = {};
+    expect(b.me.vitals.health).toBeLessThan(100);
+    const cash = b.me.score;
+    expect(a.me.putDown()).toBe(true);
+    room.run(0.6);
+    expect(b.me.bagHere()).not.toBeNull();
+    expect(b.me.pickUp()).toBe(true);
+    room.run(0.6);
+    expect(b.me.score).toBeGreaterThan(cash);
+  });
+
+  test("a bag and a fire lie on the right floor, also in the deepest station", () => {
+    const { room, pages } = open(1);
+    const [a] = pages;
+    const deep = city.islands
+      .flatMap(({ transit: t }, island) =>
+        t.stations.filter((s) => t.lines[s.line]?.system === "metro").map((s) => ({ island, s })),
+      )
+      .sort((p, q) => p.s.rails - q.s.rails)[0];
+    const { travels, hero } = a.me;
+    if (!travels || !deep) throw new Error("No metro");
+    const { island, s } = deep;
+    const walk = travels.walkOf(island, s.stop);
+    const floor = s.floors.findIndex((f) => f.kind === "platform");
+    const free = walk.onPlatform(s, floor, s.x, s.y);
+    Object.assign(hero, { x: free.x, y: free.y });
+    travels.now = { kind: "station", island, stop: s.stop, walk, at: free.at };
+    room.run(1);
+    // Deeper than fits in one byte of the wire.
+    expect(hero.h).toBeLessThan(-13);
+    expect(a.me.putDown()).toBe(true);
+    room.run(0.6);
+    expect(a.me.bagHere()?.h).toBeCloseTo(hero.h, 1);
+    a.me.fight.give("molotov");
+    a.me.fight.take(5);
+    a.wish = { fire: true, aim: 0, exact: true, far: 8 };
+    room.run(0.3);
+    a.wish = {};
+    room.run(1.5);
+    expect(a.mirror.shells.pools[0]?.h).toBeCloseTo(hero.h, 1);
+  });
+
+  test("a bang there is neither heard nor seen on the street above", () => {
+    const { room, pages } = open(2);
+    const [a, b] = pages;
+    onPlatform(a, "metro");
+    Object.assign(b.me.hero, { x: a.me.hero.x, y: a.me.hero.y });
+    room.run(2);
+    a.me.fight.give("grenade");
+    a.me.fight.take(8);
+    a.wish = { fire: true, aim: 0, exact: true, far: 6 };
+    room.run(0.3);
+    a.wish = {};
+    room.run(3);
+    expect(a.me.effects.some((e) => e.kind === "blast")).toBe(true);
+    expect(b.me.effects.some((e) => e.kind === "blast")).toBe(false);
+    expect(b.me.vitals.health).toBe(100);
   });
 });
 

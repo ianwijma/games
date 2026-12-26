@@ -15,6 +15,8 @@ export interface Stain {
   since: number;
   /** How high the ground is there. */
   h: number;
+  /** In which station of the metro it is, or 0: see `Mess.place`. */
+  place: number;
   /** On a wall instead: how high above the ground its middle is. `dx, dy` points away from that wall. */
   wall?: number;
   /** Seconds it takes to get this big. */
@@ -36,6 +38,7 @@ export interface Bit {
   since: number;
   /** How high the ground is there. `z` counts from it. */
   h: number;
+  place: number;
 }
 /** A lamp that falls: from where, which way, and since when. */
 export interface Pole {
@@ -65,6 +68,9 @@ export const FLINCH = 0.34;
 /** Metres of trail wheels leave once they are wet, and metres between two marks. */
 const [TRAIL, EVERY] = [16, 0.55];
 
+/** `Mess.place` of who is below the street, but in no station: in a train. */
+export const UNDER = -1;
+
 export class Mess {
   readonly stains: Stain[] = [];
   readonly bits: Bit[] = [];
@@ -89,12 +95,18 @@ export class Mess {
 
   /** How high the ground is where it happens now. */
   floor = 0;
-  private stain(s: Omit<Stain, "since" | "h">, h = this.floor) {
-    this.stains.push({ ...s, h, since: this.now });
+  /**
+   * The station of the metro whoever plays here is in, or 0. It lies right below the street, so what happened down there
+   * may not show up there, nor the other way round.
+   */
+  place = 0;
+  private stain(s: Omit<Stain, "since" | "h" | "place">, h = this.floor) {
+    this.stains.push({ ...s, h, place: this.place, since: this.now });
     if (this.stains.length > MOST_STAINS) this.stains.shift();
   }
-  private bit(b: Omit<Bit, "since" | "dice" | "turn" | "h">) {
-    const own = { since: this.now, dice: this.roll(), turn: this.roll() * 6.28, h: this.floor };
+  private bit(b: Omit<Bit, "since" | "dice" | "turn" | "h" | "place">) {
+    const { place, floor: h } = this;
+    const own = { since: this.now, dice: this.roll(), turn: this.roll() * 6.28, h, place };
     this.bits.push({ ...b, ...own });
     if (this.bits.length > MOST_BITS) this.bits.shift();
   }

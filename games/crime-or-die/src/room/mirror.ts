@@ -8,6 +8,7 @@ import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../dri
 import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
 import type { Flying } from "../play/chopper";
+import type { Company } from "../play/company";
 import type { Pad } from "../play/dealers";
 import type { Strength } from "../play/law";
 import type { Kerb, ParkedLook } from "../play/nearby";
@@ -26,7 +27,6 @@ import {
 } from "../play/town";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
-import type { Inside } from "../shops/inside";
 import type { Jet } from "../traffic/brigade";
 import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
 import { Line } from "../traffic/line";
@@ -803,7 +803,7 @@ export class Mirror extends Town {
     if (e.k === "shot") this.me?.glimpse(e, e.arm);
     if (e.k === "boom" && this.me?.shop === e.shop) {
       this.shells.over(e.x, e.y, 5);
-      super.show({ kind: "blast", x: e.x, y: e.y, h: 0, size: BOOM });
+      super.show({ kind: "blast", x: e.x, y: e.y, h: e.h, size: BOOM });
       if (this.friendlyFire || e.by === myself) this.me.blasted(e.x, e.y, BOOM, null, e.shop);
       if (e.by === myself) this.me.quake(e.x, e.y, BOOM);
     }
@@ -830,10 +830,11 @@ export class Mirror extends Town {
   private within(e: Extract<TownEvent, { k: "inside" }>, myself: string | null) {
     if (e.by === myself && !e.down) return;
     // Also for a shop they only walk past: when they come in, the same people lie there.
-    for (const shop of this.me?.shops.values() ?? []) {
-      if (shop.id !== e.shop) continue;
-      if (shop === this.me?.inside) this.brawled(shop, e.n, e.down, e);
-      else if (e.down) shop.floor(e.n, e.vx, e.vy, e.hurts, false);
+    const { me } = this;
+    for (const place of me ? [...me.shops.values(), ...me.halls] : []) {
+      if (place.id !== e.shop) continue;
+      if (place === me?.company) this.brawled(place, e.n, e.down, e);
+      else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
     }
   }
 
@@ -1235,13 +1236,13 @@ export class Mirror extends Town {
     this.send(["launch", arm, x, y, h, dir, far]);
   }
   /** One that floors them does so at once. How many smaller ones they had, only the town knows. */
-  override brawl(inside: Inside, n: number, much: number, blow: Shove, by: Guest) {
-    const p = inside.people[n];
+  override brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
+    const p = place.people[n];
     if (!p || p.down > 0) return;
-    by.offends?.(inside, n);
+    by.offends?.(place, n);
     const { vx, vy, hurts, burns } = blow;
-    this.send(["inside", inside.id, n, much, vx, vy, hurts, burns]);
-    this.brawled(inside, n, much >= 100, blow);
+    this.send(["inside", place.id, n, much, vx, vy, hurts, burns]);
+    this.brawled(place, n, much >= 100, blow);
   }
   /** What this page set on fire a moment ago. Once is enough for the town. */
   private readonly lit = new Map<unknown, number>();

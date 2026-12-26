@@ -19,6 +19,8 @@ import {
   Trips,
   titleOf,
 } from "../map/index";
+import { hallId } from "./company";
+import { Concourse } from "./concourse";
 import { type Footing, type Stand, StationWalk } from "./stationwalk";
 
 /** One tram, train or bus: which line, and which one of that line. */
@@ -187,16 +189,61 @@ export class Travels {
     }
     return walk;
   }
-  /** The stations somebody on the street could walk into from here. */
-  private around(x: number, y: number): { island: number; stop: number; walk: StationWalk }[] {
-    const out: ReturnType<Travels["around"]> = [];
+  private readonly halls = new Map<number, Concourse>();
+  /** The people of a station you can walk into. Null: at this stop there is only a pavement. */
+  private hallAt(island: number, stop: number): Concourse | null {
+    const id = hallId(island, stop);
+    const old = this.halls.get(id);
+    if (old) return old;
+    const { stops } = this.transit(island);
+    const system = stops[stop]?.system;
+    if (system !== "metro" && system !== "express") return null;
+    const { terrain } = this.city;
+    const street = (x: number, y: number) => heightAt(terrain, x, y);
+    const hall = new Concourse(id, this.walkOf(island, stop), system, this.vehicles, street);
+    this.halls.set(id, hall);
+    return hall;
+  }
+  /** The station somebody is in, with its people. On board of a train they are in none. */
+  get hall(): Concourse | null {
+    return this.now?.kind === "station" ? this.hallAt(this.now.island, this.now.stop) : null;
+  }
+  /** The stations so many metres round a spot. */
+  hallsNear(x: number, y: number, reach: number): Concourse[] {
+    return this.around(x, y, reach).flatMap((s) => this.hallAt(s.island, s.stop) ?? []);
+  }
+  /** Moves somebody aside in a station, as far as there is a floor. */
+  nudge(me: Traveller, dx: number, dy: number) {
+    const { now } = this;
+    if (now?.kind !== "station" || (dx === 0 && dy === 0)) return;
+    const at = now.walk.fits(me.x + dx, me.y + dy, now.at);
+    if (!at || at.on.kind === "street") return;
+    [me.x, me.y] = [me.x + dx, me.y + dy];
+    this.now = { ...now, at };
+  }
+  /** Metres from the street to the floor they stand on in a station. Null: they are in none. */
+  get high(): ((x: number, y: number) => number) | null {
+    const { now } = this;
+    if (now?.kind !== "station") return null;
+    const { z } = now.at;
+    return (x, y) => z - heightAt(this.city.terrain, x, y);
+  }
+  /** On the rails of a station, where a train comes. */
+  get onRails(): boolean {
+    return this.now?.kind === "station" && this.now.at.on.kind === "rails";
+  }
+
+  /** The stations somebody on the street could walk into from here. `more`: metres round them. */
+  private around(x: number, y: number, more = 0) {
+    const out: { island: number; stop: number; walk: StationWalk }[] = [];
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
         const key = `${Math.floor(x / CELL) + i},${Math.floor(y / CELL) + j}`;
         for (const s of this.stations.get(key) ?? []) {
           const walk = this.walkOf(s.island, s.stop);
           const [x0, y0, x1, y1] = walk.box;
-          if (x > x0 && x < x1 && y > y0 && y < y1) out.push({ ...s, walk });
+          const inside = x > x0 - more && x < x1 + more && y > y0 - more && y < y1 + more;
+          if (inside) out.push({ ...s, walk });
         }
       }
     }

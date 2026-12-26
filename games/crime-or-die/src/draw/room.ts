@@ -513,8 +513,8 @@ export function drawHoles(s: Solids, inside: Inside) {
   }
 }
 
-/** How somebody in a shop is drawn now. */
-function stateOf({ down, v, pose }: Person): Pose["state"] {
+/** How somebody in a shop or a station is drawn now. */
+export function stateIn({ down, v, pose }: Person): Pose["state"] {
   if (down > 0) return "lie";
   // Hands in cuffs stay on the back, also on the way.
   if (pose === "cuffs") return pose;
@@ -589,7 +589,7 @@ export function drawInside(
     const [dx, dy] = inside.wayOnMap(p.da, p.db);
     const bowl = inside.relief(p);
     if (bowl) stream(s, { x, y, dx, dy }, Math.hypot(bowl.a - p.a, bowl.b - p.b), clock);
-    const state = bowl ? "relief" : stateOf(p);
+    const state = bowl ? "relief" : stateIn(p);
     const pose = { x, y, dx, dy, z: 0.05, steps: p.steps, pace: p.v, state, clock } as const;
     const doll = dolls?.of(p);
     // Stars for who gets up again soon.

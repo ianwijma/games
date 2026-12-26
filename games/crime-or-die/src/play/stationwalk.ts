@@ -11,9 +11,9 @@ import {
   piecesOf,
   type Span,
   type Station,
+  type StationThing,
   type StationWay,
 } from "../map/index";
-import { standersOf } from "./standers";
 
 /** What somebody stands on. A floor is its place in `Station.floors`. */
 export type Footing =
@@ -43,6 +43,7 @@ interface Strip {
   after: number;
 }
 interface Block {
+  kind: StationThing["kind"];
   station: Station;
   a: Span;
   b: Span;
@@ -157,14 +158,8 @@ export class StationWalk {
         level(on, [-half, half], [b - TRACK, b + TRACK], s.rails + 0.12);
       }
     }
-    if (s.rails < 0) {
-      for (const { a, b, z } of standersOf(s)) {
-        const [r, high] = [0.2, s.ground + z];
-        this.blocks.push({ station: s, a: [a - r, a + r], b: [b - r, b + r], z: high });
-      }
-    }
-    for (const t of s.things) {
-      if (!OPEN.has(t.kind)) this.blocks.push({ station: s, a: t.a, b: t.b, z: s.ground + t.z });
+    for (const { kind, a, b, z } of s.things) {
+      if (!OPEN.has(kind)) this.blocks.push({ kind, station: s, a, b, z: s.ground + z });
     }
   }
 
@@ -254,10 +249,18 @@ export class StationWalk {
   }
 
   private blocked(x: number, y: number, z: number): boolean {
-    return this.near(x, y).blocks.some((t) => {
+    return this.things(x, y, z, BODY).length > 0;
+  }
+  /** Whether one of these stands on a spot of the floor there. */
+  stands(x: number, y: number, z: number, kinds: ReadonlySet<StationThing["kind"]>): boolean {
+    return this.things(x, y, z, 0).some((t) => kinds.has(t.kind));
+  }
+  /** What stands within so many metres of a spot, no more than a few. */
+  things(x: number, y: number, z: number, reach: number): Block[] {
+    return this.near(x, y).blocks.filter((t) => {
       if (Math.abs(t.z - z) > 1.2) return false;
       const [a, b] = inStation(t.station, x, y);
-      return a > t.a[0] - BODY && a < t.a[1] + BODY && b > t.b[0] - BODY && b < t.b[1] + BODY;
+      return a > t.a[0] - reach && a < t.a[1] + reach && b > t.b[0] - reach && b < t.b[1] + reach;
     });
   }
 
