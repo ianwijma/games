@@ -49,6 +49,17 @@ export interface Pole {
   since: number;
   down: boolean;
 }
+/** Something that can be heard: see `sound/ears.ts`. What it is, where, and how hard: what that means depends on what it is. */
+export interface Noise {
+  what: string;
+  x: number;
+  y: number;
+  h: number;
+  place: number;
+  hard: number;
+  since: number;
+}
+const MOST_NOISES = 48;
 /** Metres high, seconds until it lies there, and until its light is out. */
 export const POLE = { high: 5.9, falls: 0.85, light: 1.2 } as const;
 const MOST_POLES = 40;
@@ -76,6 +87,8 @@ export class Mess {
   readonly bits: Bit[] = [];
   /** Street lamps that fell over. They stay there. */
   readonly poles: Pole[] = [];
+  /** What made a noise lately. The newest comes last. */
+  readonly noises: Noise[] = [];
   /** Who burns, and until when. */
   readonly fires = new Map<Spot, number>();
   private readonly wet = new Map<object, { left: number; x: number; y: number }>();
@@ -89,7 +102,7 @@ export class Mess {
   }
   /** Overnight somebody cleaned it all up. */
   clean() {
-    for (const list of [this.stains, this.bits, this.poles]) list.length = 0;
+    for (const list of [this.stains, this.bits, this.poles, this.noises]) list.length = 0;
     for (const all of [this.fires, this.wet, this.bled]) all.clear();
   }
 
@@ -100,6 +113,10 @@ export class Mess {
    * may not show up there, nor the other way round.
    */
   place = 0;
+  noise(what: string, x: number, y: number, hard = 1, h = this.floor) {
+    this.noises.push({ what, x, y, h, place: this.place, hard, since: this.now });
+    if (this.noises.length > MOST_NOISES) this.noises.shift();
+  }
   private stain(s: Omit<Stain, "since" | "h" | "place">, h = this.floor) {
     this.stains.push({ ...s, h, place: this.place, since: this.now });
     if (this.stains.length > MOST_STAINS) this.stains.shift();
@@ -279,6 +296,7 @@ export class Mess {
   /** Something a car drives through flies apart, on with that car. `what` is what it was made of. */
   shatter(x: number, y: number, vx: number, vy: number, what: string) {
     if (what === "glass") {
+      this.noise("glass", x, y);
       // Many small pieces, mostly the way of the blow, and a few back.
       for (let k = 0; k < 16; k++) {
         const [on, aside] = [this.roll() * 1.1 - 0.15, (this.roll() - 0.5) * 3.4];
@@ -291,6 +309,7 @@ export class Mess {
     }
     const leaves = what === "hedge" || what === "thick" || what === "plants";
     const wood = what === "picket" || what === "boards" || what === "wood";
+    this.noise(leaves || what === "bags" ? "leaves" : wood ? "wood" : what, x, y);
     const count = leaves ? 10 : what === "bags" ? 9 : 7;
     for (let k = 0; k < count; k++) {
       const [on, aside] = [0.5 + this.roll() * 0.6, (this.roll() - 0.5) * 6];
@@ -331,6 +350,7 @@ export class Mess {
     const v = Math.hypot(vx, vy) || 1;
     this.poles.push({ x, y, dx: vx / v, dy: vy / v, since: this.now, down: false });
     if (this.poles.length > MOST_POLES) this.poles.shift();
+    this.noise("pole", x, y);
     this.sparks(x, y, 0.4, 8);
   }
   /** A bullet hits something hard. */
@@ -364,6 +384,7 @@ export class Mess {
       if (t < POLE.falls && this.roll() < dt * 14) this.sparks(p.x, p.y, 0.5, 3);
       if (p.down || t < POLE.falls) continue;
       p.down = true;
+      this.noise("metal", p.x, p.y, 1, 0);
       this.sparks(p.x + p.dx * POLE.high, p.y + p.dy * POLE.high, 0.2, 14);
     }
     for (let k = this.bits.length - 1; k >= 0; k--) {

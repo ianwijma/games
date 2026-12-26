@@ -89,6 +89,7 @@ import {
   type Report,
   type Rig,
   type Seen,
+  soundsOf,
   type TownEvent,
   type Wheels,
 } from "./wire";
@@ -266,6 +267,9 @@ export class Visitor implements Guest {
   }
   get shoots(): boolean {
     return armOf(this.pose?.arm ?? 0).gun !== undefined;
+  }
+  get horn(): boolean {
+    return soundsOf(this.pose?.sound ?? 0).horn;
   }
   get fair(): boolean {
     const { hero, away, health, rig, pose } = this;

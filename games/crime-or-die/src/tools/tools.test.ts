@@ -128,7 +128,7 @@ describe("cheats", () => {
     await begin({ mode: "quota" });
     const { x, y } = city.home;
     const still = { h: 0, z: 0, dir: 0, v: 0, shop: 0, burns: false, sprays: false, helmet: false };
-    const p = { x, y, ...still, health: 100, armour: 0, left: 0, arm: 0, blows: 0 };
+    const p = { x, y, ...still, health: 100, armour: 0, left: 0, arm: 0, blows: 0, sound: 0 };
     for (const i of [0, 1]) t.setControls(i, { ...NEUTRAL, p: { ...p, state: "stand" } });
     await t.advance(400);
     // They all say where the day begins.

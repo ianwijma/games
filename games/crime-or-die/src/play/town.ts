@@ -242,6 +242,8 @@ export interface Guest {
   readonly sitsIn?: Loose | null;
   /** They have something in their hands that shoots. */
   readonly shoots?: boolean;
+  /** They lean on the horn of the car they drive. */
+  readonly horn?: boolean;
   /** They walk around with so much cash that everybody sees it (row 84). */
   readonly flashy?: boolean;
   /** Somebody they hurt hits back, or the police shoot at them. `how`: what it is called when it is the last bit. */
@@ -808,6 +810,7 @@ export class Town {
     if ("size" in s) {
       const { place } = mess;
       this.effects.push({ kind: s.kind, x, y, h, place, since: this.now, size: s.size });
+      mess.noise(s.kind, x, y, s.size);
       if (s.kind === "blast") {
         if (s.size >= STARS) mess.wreckage(x, y, s.size);
         this.dolls.blast(x, y, s.size);
@@ -820,9 +823,12 @@ export class Town {
         }
       }
     } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
-    else if (s.kind === "splash") mess.splash(x, y, s.vx, s.vy);
-    else if (s.kind === "nick") {
+    else if (s.kind === "splash") {
+      mess.splash(x, y, s.vx, s.vy);
+      mess.noise("hit", x, y, Math.hypot(s.vx, s.vy));
+    } else if (s.kind === "nick") {
       mess.nick(x, y, s.vx, s.vy);
+      mess.noise("nick", x, y);
       // Whoever stands there, also on the page of somebody who only looks on.
       let [who, least] = [null as Walker | null, 1.2];
       for (const w of this.flow.people.walkers) {
@@ -833,8 +839,10 @@ export class Town {
         mess.flinch(who);
         this.dolls.flinch(who, who.x, who.y, who.low, who.dx, who.dy, s.vx, s.vy);
       }
-    } else if (s.kind === "dogs") this.strays.loosen(s, this.now);
-    else mess.topple(x, y, s.vx, s.vy);
+    } else if (s.kind === "dogs") {
+      this.strays.loosen(s, this.now);
+      mess.noise("dogs", x, y);
+    } else mess.topple(x, y, s.vx, s.vy);
     mess.floor = before;
   }
   /** Whoever walks dogs lets go of them as soon as somebody hurts them. They never get them back. */
@@ -1488,7 +1496,7 @@ export class Town {
       const driver = this.driverOf(c);
       const who = driver ? this.shadowOf(driver) : new Body(-2e9, "car", c.long, c.wide, 0);
       const v = speedOf(c);
-      [who.v, who.loose] = [v, c];
+      [who.v, who.loose, who.horns] = [v, c, driver?.horn === true];
       [who.dx, who.dy] = v > 1 ? [c.vx / v, c.vy / v] : [Math.cos(c.dir), Math.sin(c.dir)];
       put(c, who, c.h);
       if (c.trailer) put(c.trailer, who, c.h);
@@ -1542,6 +1550,7 @@ export class Town {
   /** Sparks where it scrapes. Only for who looks. */
   protected grinds(car: Loose) {
     this.mess.ping(car.x, car.y, car.h);
+    this.mess.noise("scrape", car.x, car.y, 1, car.h);
   }
   private landed(car: Loose, hard: number) {
     if (hard < 5) return;

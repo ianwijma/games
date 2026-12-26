@@ -178,6 +178,8 @@ export class Body implements Mover {
   trailer: TrailerName | null = null;
   /** For something that is only in the crowd: the loose car it stands for. See `Town.tell`. */
   loose: object | null = null;
+  /** And whoever drives that leans on the horn, so whoever is before it steps aside. */
+  horns = false;
   constructor(
     /** For a car the number of its place, so it is the same car on every device. */
     readonly id: number,

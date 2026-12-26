@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { KeyList } from "../designer/ownkeys";
 import { PadList } from "../designer/padmenus";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
+import { Loudness } from "../designer/radio";
 import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
 import type { Does } from "../play/keys";
@@ -81,10 +82,11 @@ function Settings({
       <Switch
         id="cod-sound"
         name="Sound"
-        about="Sirens, and who dials. The rest is still to come"
+        about="For every game on this device"
         on={sound}
         set={setSound}
       />
+      {sound && <Loudness />}
       <Switch
         id="cod-flashes"
         name="Flashes"

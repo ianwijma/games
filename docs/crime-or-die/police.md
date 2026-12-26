@@ -205,7 +205,7 @@ A world that was saved before there were police has them at normal.
 | `shops/shift.ts`    | The officers in a station who go after somebody                                      |
 | `draw/law.ts`       | Their lights, the spikes, sparks from the rims, and what the maps show               |
 | `designer/law.tsx`  | What the screen says                                                                 |
-| `designer/sound.ts` | Who dials, the sirens and the rotor. The first sounds of the game, without files     |
+| `sound/ears.ts` etc | Who dials, the sirens and the rotor: see [sound.md](sound.md)                        |
 
 - **Only the owner's device thinks about it.** The town there has the police in it, as it has the ambulance. Pages see patrol
   cars as loose cars and officers as people on the street, so nothing new moves over the wire.
