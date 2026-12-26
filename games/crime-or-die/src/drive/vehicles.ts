@@ -92,6 +92,8 @@ export const DRIVES = {
   dinghy: drive(420, 2.4, 0.46, 8.5, 13, 2, 2, 1, 5, 3.6, 0.22, 1.5, 0),
   motorboat: drive(1500, 3.4, 0.44, 12.5, 23, 1.7, 1.7, 1, 7.5, 4.6, 0.3, 1.15, 0),
   cruiser: drive(4200, 3.8, 0.45, 16, 17, 1.4, 1.4, 1, 4.2, 3.2, 0.5, 0.8, 0),
+  /** A hundred metres long: it answers after seconds, and needs half a minute to stop. */
+  boxship: drive(5200000, 60, 0.5, 200, 7.5, 0.5, 0.5, 1, 0.42, 0.3, 2.6, 0.075, 0),
 } satisfies Record<string, Drive>;
 
 export type Rgb = readonly [number, number, number];
@@ -771,6 +773,19 @@ export const FLOATS: Vehicle[] = [
     "high",
   ),
 ];
+/** And what never lies at a pier: a ship full of containers. See `play/vessel.ts`. */
+export const SHIPS: Vehicle[] = [
+  make(
+    "debtor",
+    "Container ship",
+    "boat",
+    [106, 22, 14],
+    "boxship",
+    { rust: 30, navy: 30, black: 20, teal: 20 },
+    0,
+    "high",
+  ),
+];
 export const isBoat = ({ vehicle }: { vehicle: Vehicle }): boolean => vehicle.family === "boat";
 /** Which one lies at a pier. */
 export const mooredBy = (roll: number): string =>
@@ -782,10 +797,12 @@ export function seatsIn(v: Vehicle): number {
   if (v.family === "bike") return 2;
   if (v.name === "bobber") return 3;
   if (v.name === "aquaholic") return 6;
+  // One at the wheel. The others walk about on deck.
+  if (v.drive === "boxship") return 1;
   return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
 }
 
-const BY_NAME = new Map([...VEHICLES, ...CARGO, ...FLOATS].map((v) => [v.name, v]));
+const BY_NAME = new Map([...VEHICLES, ...CARGO, ...FLOATS, ...SHIPS].map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
   const v = BY_NAME.get(name);
   if (!v) throw new Error(`No vehicle called ${name}`);

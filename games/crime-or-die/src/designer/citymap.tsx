@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
 import { jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
-import { CHOP, SACK, VAULT, WAY } from "../draw/minimap";
+import { CHOP, HULL, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
@@ -55,6 +55,12 @@ const buyersOn = (world: World): Pin[] =>
 /** The bags with cash, of anybody (feedback 185). */
 const bagsOn = (world: World): Pin[] =>
   world.town.bags.map(({ x, y }) => ({ x, y, colour: SACK, kind: "bag", name: "Bag of cash" }));
+
+/** The container ships, those that sail their round and those somebody is close to. */
+const shipsOn = ({ flow, town }: World): Pin[] =>
+  [...flow.rounds.ships(flow.time), ...town.ships.all.map((v) => v.car)].map(({ x, y }) => {
+    return { x, y, colour: HULL, kind: "ship", name: "Container ship" };
+  });
 
 /** What they pointed at, and where: a friend moves on. */
 const whereIs = (world: World, { friend, x, y }: Goal): { x: number; y: number } =>
@@ -119,7 +125,8 @@ export function CityMap({
       const near = height < 3000 ? fixed.filter(inView) : [];
       const shut = shutMarks(world).map((m): Pin => ({ ...m, name: "Closed by the police" }));
       const friends = (world.friends as Other[]).map(pinOf);
-      pins = [...near, ...shut, ...bagsOn(world), ...jobMarks(world), ...friends];
+      const ships = shipsOn(world).filter(inView);
+      pins = [...near, ...ships, ...shut, ...bagsOn(world), ...jobMarks(world), ...friends];
       const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
       const { at: leg, journey } = transit;

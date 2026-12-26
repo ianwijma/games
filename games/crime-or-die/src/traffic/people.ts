@@ -606,7 +606,10 @@ export class People {
       const high =
         w.low > 0.1 &&
         this.flow.highways.surfaces(w.x, w.y).find((s) => Math.abs(s.z - w.low) < 1.2);
-      const to = high ? high.z : under && !over ? Math.min(0, under.z) : 0;
+      // And who stands on the deck of a ship too.
+      const deck = w.low > 1 ? (this.deckAt?.(w.x, w.y, w.low) ?? null) : null;
+      const street = under && !over ? Math.min(0, under.z) : 0;
+      const to = high ? high.z : (deck ?? street);
       w.low += Math.max(-0.9, Math.min(0.5, to - w.low));
     }
     switch (w.state) {
@@ -848,6 +851,8 @@ export class People {
 
   /** One of them hits back. Whoever keeps the town knows what that does. */
   onBlow: ((w: Walker, foe: Foe) => void) | null = null;
+  /** How high the deck of a ship is that somebody stands on, who is as high as `h`. Null: there is none. */
+  deckAt: ((x: number, y: number, h: number) => number | null) | null = null;
   /** Somebody gets hurt, however little. `vx, vy`: which way it came. */
   onHurt: ((w: Walker, vx: number, vy: number) => void) | null = null;
   /** Keeps somebody who walks across the street out of walls and cars. */
