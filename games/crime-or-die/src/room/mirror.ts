@@ -9,6 +9,7 @@ import { hang } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
+import { paddingOf } from "../play/army";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import { type Company, shopId } from "../play/company";
@@ -1253,7 +1254,7 @@ export class Mirror extends Town {
     hurts: boolean,
   ): boolean {
     if (w.state === "fly" || w.state === "lie") return false;
-    if (much >= 100) {
+    if (much * paddingOf(w.kind.name) >= 100) {
       this.runDown(w, vx, vy, by, hurts);
       return true;
     }

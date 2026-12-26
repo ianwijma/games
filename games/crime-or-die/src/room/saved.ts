@@ -162,7 +162,8 @@ function readTrailer(raw: unknown): SavedTrailer {
 
 const counts = (v: Record<string, unknown>): Counts => {
   const { all } = noStats();
-  for (const c of COUNTS) all[c] = count(v[c]);
+  // The first ones know nothing about the army.
+  for (const c of COUNTS) all[c] = count(v[c] ?? 0);
   return all;
 };
 const life = (raw: unknown): Life => {

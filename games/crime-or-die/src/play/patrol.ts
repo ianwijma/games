@@ -9,11 +9,12 @@ import type { Body } from "../traffic/flow";
 import type { Look } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { strollFrom, wayTo } from "../traffic/ways";
+import { COMES, DROPS, MENDS, ofArmy, shooterFor } from "./army";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
 import type { Floor } from "./floor";
 import { APART } from "./height";
-import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, GUN, RIDE, SHAKY, WAR } from "./law";
+import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
 import { shooterOf } from "./lives";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
 import type { File, Police } from "./police";
@@ -111,9 +112,12 @@ interface Officer {
   aims: number;
   shot: number;
   warned: boolean;
+  /** For a medic of the army: whom they help up, and seconds until that one stands. */
+  task: Walker | null;
+  mends: number;
 }
-/** Everything that the police drive. All but the first are of the FBI (feedback 249). */
-export type PatrolName = "patrol" | "patrol-van" | "patrol-riot" | "patrol-fbi";
+/** Everything that the police drive, the FBI (feedback 249) and the army. */
+export type PatrolName = "patrol" | "patrol-van" | "patrol-riot" | "patrol-fbi" | "army-carrier";
 /** Somewhere to look around, because somebody called. */
 export interface Place {
   x: number;
@@ -155,6 +159,9 @@ export class Patrol {
   private before = 0;
   /** When whoever sits beside the driver can shoot again. */
   private shot = 0;
+
+  /** Of the army: see `army.ts`. Also when their carrier is a wreck already. */
+  army = false;
 
   constructor(private readonly police: Police) {
     this.since = police.now;
@@ -209,8 +216,9 @@ export class Patrol {
   get riot(): boolean {
     return this.car?.vehicle.name === "patrol-riot";
   }
-  /** Lights on: they are on their way to something. */
+  /** Lights on: they are on their way to something. The army has none. */
   get siren(): boolean {
+    if (this.army) return false;
     const comes = this.place !== null && !this.arrived;
     return comes || this.file !== null || this.prisoners.length > 0;
   }
@@ -233,6 +241,7 @@ export class Patrol {
   adopt(car: Loose) {
     this.body = null;
     this.car = car;
+    this.army = ofArmy(car.vehicle.name);
     this.officers = car.aboard.map((look) => recruit(look, null));
     Object.assign(car, { driven: false, by: PATROL, wild: false });
   }
@@ -408,6 +417,7 @@ export class Patrol {
         if (up) Object.assign(w, { state: "work", foe: null });
         else continue;
       }
+      if (this.tends(o, w)) continue;
       if (who && this.shoots(o, w)) continue;
       if (o.floor) {
         this.indoors(o, w, o.floor);
@@ -442,7 +452,7 @@ export class Patrol {
   private hunts(o: Officer, w: Walker, file: File): boolean {
     const { police } = this;
     const { hero, away } = file.who;
-    const reach = this.car ? LEASH : LEASH * 2;
+    const reach = this.army ? COMES : this.car ? LEASH : LEASH * 2;
     const { inside } = file;
     if (inside) {
       const door = inside.door(file.last);
@@ -474,6 +484,37 @@ export class Patrol {
     else this.sprints(o, w, police.follow(file, w, o) ?? file.last);
     return true;
   }
+  /**
+   * A medic of the army helps up whoever of them lies there, and then that one fights on (feedback 234). True while they are busy
+   * with it: they do not shoot then.
+   */
+  private tends(o: Officer, w: Walker): boolean {
+    if (w.kind.name !== "warmedic" || o.floor) return false;
+    const { town } = this.police;
+    const { people, rescue } = town.flow;
+    const before = o.task;
+    o.task = this.police.casualty(w, before);
+    if (o.task !== before) o.mends = MENDS;
+    const { task } = o;
+    const there = task !== null && between(w, task) < 1.1;
+    if (!there) {
+      rescue.kneeling.delete(w);
+      if (task) this.sprints(o, w, task);
+      return task !== null;
+    }
+    rescue.kneeling.add(w);
+    this.breathes(o);
+    [w.v, w.dx, w.dy] = [0, ...towards(w, task)];
+    o.mends -= TICK;
+    if (o.mends > 0) return true;
+    rescue.kneeling.delete(w);
+    o.task = null;
+    people.revive(task);
+    // From here on they belong to this squad, whatever became of their own.
+    Object.assign(task, { duty: true, bruises: 0 });
+    this.enlist(task.look, task);
+    return true;
+  }
   /** As fast as they can, for as long as they have breath. */
   private sprints(o: Officer, w: Walker, to: Spot) {
     this.goes(o, w, to, o.tired ? TIRED : SPRINT);
@@ -503,7 +544,9 @@ export class Patrol {
     if (here && file?.seen) {
       Object.assign(o, { looked: 0, leaves: false, to: null, waits: 0 });
       const { hero } = who;
-      const near = file.heat >= WAR ? GUN.keeps : ARM * 0.68;
+      // Between four walls nobody stays far away.
+      const { keeps } = shooterFor(w.kind.name);
+      const near = file.heat >= WAR ? Math.min(6, keeps) : ARM * 0.68;
       if (between(w, hero) < near && floor.clear(w, hero)) {
         [w.v, w.dx, w.dy] = [0, ...towards(w, hero)];
         this.breathes(o);
@@ -575,7 +618,8 @@ export class Patrol {
   private shoots(o: Officer, w: Walker): boolean {
     const { police } = this;
     const { floor } = o;
-    const target = police.targetFor(w, floor, GUN.far);
+    const gun = shooterFor(w.kind.name);
+    const target = police.targetFor(w, floor, gun.far);
     if (!target) {
       o.aims = 0;
       return false;
@@ -585,12 +629,12 @@ export class Patrol {
     [w.dx, w.dy] = towards(w, carOf(who.hero) ?? who.hero);
     this.breathes(o);
     o.aims += TICK;
-    if (o.aims < GUN.draws || police.now < o.shot) return true;
-    o.shot = police.now + GUN.every * (0.8 + police.dice() * 0.5);
+    if (o.aims < gun.draws || police.now < o.shot) return true;
+    o.shot = police.now + gun.every * (0.8 + police.dice() * 0.5);
     [w.swings, w.swungAt] = [(w.swings + 1) & 255, police.town.flow.now];
     // The first one always goes past: that is the warning (row 325).
     const from = { x: w.x, y: w.y, h: w.low };
-    police.fires(from, who, o.warned ? 1 : 0, shooterOf(w.kind.name), { floor });
+    police.fires(from, who, o.warned ? 1 : 0, shooterOf(w.kind.name), { floor, gun });
     o.warned = true;
     return true;
   }
@@ -598,14 +642,15 @@ export class Patrol {
   private leansOut(car: Loose) {
     const { police } = this;
     if (police.now < this.shot || this.officers.filter((o) => !o.w).length < 2) return;
-    const target = police.targetFor(car, null, FROM_WINDOW);
+    const kind = this.army ? "soldier" : this.name === "patrol" ? "officer" : "agent";
+    const gun = shooterFor(kind);
+    const target = police.targetFor(car, null, Math.max(FROM_WINDOW, gun.far));
     if (!target) return;
     const { who } = target;
     const at = carOf(who.hero) ?? who.hero;
-    this.shot = police.now + GUN.every * (1 + police.dice() * 0.8);
+    this.shot = police.now + gun.every * (1 + police.dice() * 0.8);
     const window = windowOf(car, Math.atan2(at.y - car.y, at.x - car.x));
-    const how = this.name === "patrol" ? "police" : "fbi";
-    police.fires({ ...window, h: car.h }, who, SHAKY, how, { own: car });
+    police.fires({ ...window, h: car.h }, who, SHAKY, shooterOf(kind), { own: car, gun });
   }
 
   /** They are where somebody called about, and did not see enough of it yet. */
@@ -643,7 +688,8 @@ export class Patrol {
     const theirs = carOf(goal);
     const far = between(w, goal);
     // Who shoots does not have to be any closer, but has to see them.
-    const aims = file.heat >= WAR && far < GUN.keeps && police.clear(w, goal);
+    const { keeps } = shooterFor(w.kind.name);
+    const aims = file.heat >= WAR && far < keeps && police.clear(w, goal);
     const close = theirs ? inBox(theirs, w.x, w.y, 0.75) : far < ARM * 0.68;
     if (close || aims) {
       w.v = 0;
@@ -685,8 +731,11 @@ export class Patrol {
   }
 
   /** One step to a spot: round walls and cars, and over a fence. */
-  private goes(o: Officer, w: Walker, to: Spot, fast: number) {
+  private goes(o: Officer, w: Walker, goal: Spot, fast: number) {
     const { town, now } = this.police;
+    // Soldiers get out behind their own carrier, so they have to find a way round it.
+    const round = this.army && between(w, goal) > 1.5;
+    const to = (round && town.wayRound(w, goal, town.around(w.x, w.y))) || goal;
     if (o.climbs > 0) {
       o.climbs -= TICK;
       w.v = 0;
@@ -750,17 +799,29 @@ export class Patrol {
         const goal = theirs ?? hero;
         const far = between(car, goal);
         const quick = theirs ? speedOf(theirs) : hero.v;
-        const stops = theirs ? far < OUT_CAR && quick < 1.6 : far < OUT_FOOT;
+        const stops = this.army
+          ? // A bit away from them, and from there on foot (feedback 232).
+            far < DROPS && quick < 7 && police.clear(car, goal)
+          : theirs
+            ? far < OUT_CAR && quick < 1.6
+            : far < OUT_FOOT;
         if (stops) {
           if (speedOf(car) < 3) this.leaveCar();
           return go(goal, 0);
+        }
+        if (this.army && theirs && far < 55 && police.clear(car, goal)) {
+          // Behind them, and never into them.
+          this.way = null;
+          const want = Math.max(0, Math.min(fast, quick + (far - DROPS * 0.8) * 0.8));
+          return go({ x: goal.x, y: goal.y }, want, theirs);
         }
         if (far < 55 && police.clear(car, goal)) {
           this.way = null;
           const lead = Math.min(0.8, far / 25);
           const [vx, vy] = theirs ? [theirs.vx, theirs.vy] : [hero.dx * hero.v, hero.dy * hero.v];
           const spot = { x: goal.x + vx * lead, y: goal.y + vy * lead };
-          if (!theirs) return go(spot, Math.min(fast, stopsIn(far - OUT_FOOT + 5)));
+          const halt = this.army ? DROPS : OUT_FOOT;
+          if (!theirs) return go(spot, Math.min(fast, stopsIn(far - halt + 5)));
           if (quick > 3) {
             // Which way they go, how far this car is ahead of them, and on which side.
             const [ux, uy] = [theirs.vx / quick, theirs.vy / quick];
@@ -905,7 +966,7 @@ const OUTSIDE = {
 const recruit = (look: Look, w: Walker | null): Officer => {
   const fresh = { puff: PUFF, tired: false, crumb: -1, climbs: 0, to: null, waits: 0, path: [] };
   const calm = { over: Number.NEGATIVE_INFINITY, aims: 0, shot: 0, warned: false };
-  return { look, w, ...fresh, ...calm, ...OUTSIDE };
+  return { look, w, ...fresh, ...calm, ...OUTSIDE, task: null, mends: 0 };
 };
 const isAble = (w: Walker) => w.state === "work" || w.state === "fight";
 /** The way from one spot to another, one metre long. */
