@@ -7,6 +7,7 @@ import { inBox, speedOf } from "../drive/car";
 import { hash, unit } from "../map/index";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
+import { CALLED, CARRIER, isSoldier, NEXT_SQUAD, ofArmy, WAR_ZONE } from "./army";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
 import { isHall } from "./company";
@@ -17,6 +18,7 @@ import {
   ALL_OUT,
   ALL_ROUND,
   ARM,
+  ARMY,
   BEHIND,
   CALL,
   CREEPS,
@@ -53,7 +55,7 @@ import {
 import type { End } from "./lives";
 import { Patrol, type PatrolName, type Place, TICK } from "./patrol";
 import { boxAhead } from "./shots";
-import { carOf, type Guest, type Loose, type Town } from "./town";
+import { carOf, type Guest, type Loose, type Shot, type Town } from "./town";
 
 type Spot = { x: number; y: number };
 /** A piece of the way somebody went, and its number. */
@@ -149,6 +151,9 @@ const HELD = { calls: 3, lasts: 60, far: 90, heat: 2 } as const;
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 /** Who never calls: they see nothing, or are made of stone. */
 const NOT_THEM = new Set(["cane", "statue"]);
+/** Something the police, the FBI or the army drive. */
+const isTheirs = (vehicle: string | undefined): boolean =>
+  ofArmy(vehicle) || (vehicle?.startsWith("patrol") ?? false);
 
 export class Police {
   strength: Strength = "off";
@@ -226,6 +231,7 @@ export class Police {
     const worse = file.more >= AGAIN_IS_WORSE ? before + 1 : 0;
     file.heat = Math.min(MOST_HEAT, Math.max(before, heat, worse));
     if (file.heat > before) Object.assign(file, { more: 0, angry: 0, lasts: 0 });
+    if (file.heat >= ARMY && before < ARMY) file.next = this.now + force.wait;
     if (file.heat >= WAR && before < WAR) file.strip = this.now + FIRST_STRIP;
     this.spots(file);
   }
@@ -255,13 +261,7 @@ export class Police {
    * One of them shoots at somebody who plays, or at the car they sit in. `shaky`: which part of the usual chance they have.
    * `how`: whether it is the police or the FBI. `own`: the car it comes out of. `floor`: the shop they are both in.
    */
-  fires(
-    from: Spot & { h: number },
-    who: Guest,
-    shaky: number,
-    how: End,
-    at: { own?: Loose | null; floor?: Floor | null } = {},
-  ) {
+  fires(from: Spot & { h: number }, who: Guest, shaky: number, how: End, at: Shot = {}) {
     const { aims, guns } = this.force ?? { aims: 0, guns: 1 };
     const crowd = crowdOf(this.fileOf(who).guns.size, guns);
     this.town.shootsAt(from, who, aims * shaky * crowd, how, at);
@@ -305,16 +305,17 @@ export class Police {
   rammed(file: File) {
     [file.ram, file.rammer] = [this.now + (this.force?.rams ?? 0), null];
   }
-  /** One step more, for who picks up what somebody the police want had on them (rows 119 and 143). */
+  /** One step more, for who picks up what somebody the police want had on them (rows 119 and 143). The army needs more than that. */
   handed(to: Guest) {
-    this.accuse(to, Math.min(MOST_HEAT, this.fileOf(to).heat + 1));
+    const { heat } = this.fileOf(to);
+    this.accuse(to, Math.max(heat, Math.min(ALL_OUT, heat + 1)));
   }
   /**
    * Somebody gets into this car. True when it was one of the police: whoever still sat in it gets out and goes after them,
    * and does not run off.
    */
   stolen(car: Loose, by: Guest): boolean {
-    if (!this.force || !car.vehicle.name.startsWith("patrol")) return false;
+    if (!this.force || !isTheirs(car.vehicle.name)) return false;
     // One that was stolen before is just a car.
     if (car.by && !car.by.police) return false;
     let own = this.units.find((u) => u.car === car);
@@ -369,7 +370,7 @@ export class Police {
       }
     }
     for (const b of this.town.flow.bodies) {
-      if (!b.vehicle?.name.startsWith("patrol")) continue;
+      if (!isTheirs(b.vehicle?.name)) continue;
       out.push({ x: b.x, y: b.y, h: b.h, dir: Math.atan2(b.dy, b.dx), sight: FROM_CAR });
     }
     return out;
@@ -767,6 +768,10 @@ export class Police {
     // Two players they want bring twice as many (feedback 255).
     const most = Math.min(TEAM, force.most * Math.max(1, wanted.length));
     for (const file of wanted) {
+      if (file.heat >= ARMY) {
+        this.mobilises(file, force);
+        continue;
+      }
       const own = units.filter((u) => u.file === file && !u.post).length;
       if (own >= forHeat(force.cars, file.heat)) continue;
       const close = this.joins(file.last, JOINS);
@@ -790,10 +795,41 @@ export class Police {
       if (job.left <= 0) this.jobs.splice(this.jobs.indexOf(job), 1);
     }
   }
+  /** The army takes over (feedback 228): the police and the FBI leave, and carriers with soldiers come. */
+  private mobilises(file: File, force: Force) {
+    const { now, units } = this;
+    for (const u of units) if (u.file === file && !u.army && !u.post) u.done();
+    const own = units.filter((u) => u.file === file && !u.post).length;
+    if (own >= forHeat(force.cars, file.heat) || now < file.next) return;
+    file.next = now + NEXT_SQUAD;
+    this.dispatch(file.last, CARRIER)?.chase(file);
+  }
+  /**
+   * Whom a medic of the army helps now: whoever of them lies closest by, and nobody else is busy with. `task`: whom they were busy
+   * with already.
+   */
+  casualty(medic: Walker, task: Walker | null): Walker | null {
+    const { walkers } = this.town.flow.people;
+    const lies = (w: Walker) => w.hurt && w.state === "lie" && !w.indoors;
+    const needs = (w: Walker) => lies(w) && isSoldier(w.kind.name);
+    if (task && needs(task) && walkers.includes(task)) return task;
+    const taken = new Set(this.units.flatMap((u) => u.officers.map((o) => o.task)));
+    const [next = null] = walkers
+      .filter((w) => needs(w) && !taken.has(w) && between(w, medic) < CALLED)
+      .sort((a, b) => between(a, medic) - between(b, medic));
+    return next;
+  }
+  /** Whether somebody lies where the army fights: no ambulance goes there (feedback 234). */
+  inWar(at: Spot): boolean {
+    for (const f of this.files.values()) {
+      if (f.heat >= ARMY && between(f.who.hero, at) < WAR_ZONE) return true;
+    }
+    return false;
+  }
   /** One that is close by and has nothing better to do: of theirs, or out of the traffic. */
   private joins(to: Spot, far: number): Patrol | null {
     const [own] = this.units
-      .filter((u) => u.free && !u.gone && between(u.spot, to) < far)
+      .filter((u) => u.free && !u.army && !u.gone && between(u.spot, to) < far)
       .sort((a, b) => between(a.spot, to) - between(b.spot, to));
     if (own) return own;
     const { flow } = this.town;
@@ -824,6 +860,7 @@ export class Police {
     const route = flow.rescue.routeTo(x, y);
     if (!route) return null;
     const unit = new Patrol(this);
+    unit.army = ofArmy(name);
     unit.body = flow.dispatch(name, route);
     this.units.push(unit);
     return unit;

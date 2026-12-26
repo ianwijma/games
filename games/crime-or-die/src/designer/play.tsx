@@ -19,7 +19,7 @@ import { isBoat } from "../drive/vehicles";
 import { type Action, actionsOf, wanted } from "../play/actions";
 import { armOf } from "../play/arms";
 import type { Because } from "../play/indoors";
-import { AIR, ALL_OUT, noLaw } from "../play/law";
+import { AIR, ALL_OUT, ARMY, noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
@@ -349,6 +349,7 @@ export function Play({
       if (lit && !found) [news, newsAt] = ["air", now];
       found = (found && town.flying !== null) || lit;
       if (law.heat >= ALL_OUT && hot < ALL_OUT) [news, newsAt] = ["pays", now];
+      if (law.heat >= ARMY && hot < ARMY) [news, newsAt] = ["army", now];
       hot = law.heat;
       if (now - newsAt > NEWS) news = null;
       if (wanted > 0 && law.heat === 0 && free && !inside) lostAt = now;

@@ -3,9 +3,10 @@
  * wake up, and ends when an ambulance or the police take them. Whoever a friend helps up goes on with the same one. Only
  * counting: the device that runs the town does it for everybody, see `room/city.ts`. No screen.
  */
+import { isSoldier } from "./army";
 
 /** Who they put on the ground for good, bullets out of their guns, and dollars that all their damage paid. */
-export const COUNTS = ["people", "police", "fbi", "bullets", "damage"] as const;
+export const COUNTS = ["people", "police", "fbi", "army", "bullets", "damage"] as const;
 export type Counts = Record<(typeof COUNTS)[number], number>;
 export interface Life extends Counts {
   /** How long it took, and the most heat they had in it. */
@@ -15,12 +16,12 @@ export interface Life extends Counts {
 /** What was the last bit for them. A new one goes at the end: it goes over the wire by its number, and is in every save. */
 export const ENDS = [
   ...(["other", "arrest", "police", "fbi", "street", "friend"] as const),
-  ...(["car", "crash", "fall", "blast", "fire", "wire", "casino"] as const),
+  ...(["car", "crash", "fall", "blast", "fire", "wire", "casino", "army"] as const),
 ] as const;
 export type End = (typeof ENDS)[number];
 export const SAYS: Readonly<Record<End, string>> = {
   ...{ other: "Out of luck", arrest: "Arrested" },
-  ...{ police: "Shot by the police", fbi: "Shot by the FBI" },
+  ...{ police: "Shot by the police", fbi: "Shot by the FBI", army: "Shot by the army" },
   ...{ street: "Somebody hit back", friend: "Taken down by a friend" },
   ...{ car: "Run over", crash: "A crash", fall: "A bad fall" },
   ...{ blast: "Blown up", fire: "Burned", wire: "Barbed wire" },
@@ -41,7 +42,9 @@ export interface Stats {
 /** So many lives stay on the list (row 414). */
 export const KEPT = 20;
 
-const nothing = (): Counts => ({ people: 0, police: 0, fbi: 0, bullets: 0, damage: 0 });
+const nothing = (): Counts => {
+  return { people: 0, police: 0, fbi: 0, army: 0, bullets: 0, damage: 0 };
+};
 export const newLife = (): Life => ({ ...nothing(), seconds: 0, heat: 0 });
 export const noStats = (): Stats => ({ lives: 0, all: nothing(), now: newLife(), past: [] });
 
@@ -56,12 +59,12 @@ export const totalOf = ({ all, now }: Stats): Counts => sum(all, now);
 /** They put somebody on the ground who does not get up again. `who`: what kind of person, see `CREW` in `traffic/folk.ts`. */
 export function kills(life: Life, who: string) {
   life.people++;
-  if (who === "officer") life.police++;
-  else if (who === "agent") life.fbi++;
+  const side = shooterOf(who);
+  if (side !== "street") life[side]++;
 }
 /** What it is called when this kind of person has them. */
-export const shooterOf = (who: string): End =>
-  who === "officer" ? "police" : who === "agent" ? "fbi" : "street";
+export const shooterOf = (who: string): "police" | "fbi" | "army" | "street" =>
+  isSoldier(who) ? "army" : who === "officer" ? "police" : who === "agent" ? "fbi" : "street";
 /** This life is over, and the next one begins. */
 export function endOf(stats: Stats, how: End): Stats {
   const { lives, all, now, past } = stats;

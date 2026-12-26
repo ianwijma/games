@@ -10,7 +10,7 @@ import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import type { Guide } from "../play/guide";
-import type { Law } from "../play/law";
+import { ARMY, type Law, MOST_HEAT } from "../play/law";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
@@ -26,8 +26,8 @@ const [CLOSE, WIDE] = [230, 520];
 const SIZE = [132, 84] as const;
 /** Milliseconds between two pictures of it. */
 const EVERY = 90;
-/** Heat has five levels (row 79). For now it gets no higher than two (row 320). */
-const LIGHTS = [0, 1, 2, 3, 4];
+/** One for every level of heat. The last one is that of the army (feedback 228). */
+const LIGHTS = Array.from({ length: MOST_HEAT }, (_, n) => n);
 
 /** Where a friend is, for the minimap. In the metro they are somewhere below it. */
 const markOf = ({ x, y, colour, state }: Other): Mark =>
@@ -297,12 +297,13 @@ export function Top({
           data-heat={heat > 0 || undefined}
           // Slow and dim while the police do not see you.
           data-hides={(heat > 0 && !seen) || undefined}
+          data-army={heat >= ARMY || undefined}
         >
           <Knows law={law} />
           <div
             className="cod-lights"
             role="img"
-            aria-label={heat > 0 ? `Heat ${heat} of 5` : "No police after you"}
+            aria-label={heat > 0 ? `Heat ${heat} of ${MOST_HEAT}` : "No police after you"}
           >
             {LIGHTS.map((n) => (
               <svg key={n} viewBox="0 0 24 16" aria-hidden="true" data-on={n < heat || undefined}>

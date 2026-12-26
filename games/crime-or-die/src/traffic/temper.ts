@@ -7,7 +7,7 @@ import { hash, unit } from "../map/index";
 import type { Look } from "./folk";
 
 export type Temper = "runs" | "stares" | "fights";
-export type Tool = "fists" | "cane" | "bat" | "knife" | "pistol" | "shotgun";
+export type Tool = "fists" | "cane" | "bat" | "knife" | "pistol" | "shotgun" | "rifle" | "sniper";
 
 /** How somebody fights who does not play. The first guess of every number, to be tuned by playing. */
 export interface Brawl {
@@ -28,6 +28,9 @@ export const BRAWLS: Record<Tool, Brawl> = {
   knife: { reach: 1.2, every: 0.75, hurts: 9, push: 1 },
   pistol: { reach: 11, every: 1.1, hurts: 9, push: 1, aims: 0.55 },
   shotgun: { reach: 7, every: 1.7, hurts: 22, push: 2.5, aims: 0.6 },
+  // Only the army has these: see `play/army.ts`.
+  rifle: { reach: 14, every: 0.45, hurts: 4, push: 1, aims: 0.5 },
+  sniper: { reach: 42, every: 4.4, hurts: 34, push: 5, aims: 0.8 },
 };
 /** How likely each of them is, compared with the others, for who fights back. */
 const CARRY: readonly (readonly [Tool, number])[] = [
@@ -57,7 +60,10 @@ export function temperOf(look: Pick<Look, "dice" | "kind">): Temper {
   return r < FIGHTS ? "fights" : r < FIGHTS + STARES ? "stares" : "runs";
 }
 /** How much each of them is worth in a fight, as `Foe.threat` counts what you have in your hands. */
-const WORTH: Record<Tool, number> = { fists: 0, cane: 0, knife: 1, bat: 1, pistol: 2, shotgun: 2 };
+const WORTH: Record<Tool, number> = {
+  ...{ fists: 0, cane: 0, knife: 1, bat: 1 },
+  ...{ pistol: 2, shotgun: 2, rifle: 2, sniper: 2 },
+};
 /** How many of those who would fight still do when you have something better, by how much better it is. */
 const NERVE = [1, 0.3, 0.06];
 /**
@@ -70,10 +76,16 @@ export function dares(look: Pick<Look, "dice" | "kind">, threat: number): boolea
   const less = Math.max(0, Math.min(NERVE.length - 1, threat - WORTH[tool]));
   return roll(look, 3) < (NERVE[less] as number);
 }
+/** What somebody has because of their work. */
+const ISSUED: Readonly<Record<string, Tool>> = {
+  ...({ officer: "pistol", agent: "pistol", courier: "pistol", warmedic: "pistol" } as const),
+  ...({ soldier: "rifle", sharpshooter: "sniper" } as const),
+};
 /** What they fight with. */
 export function toolOf(look: Pick<Look, "dice" | "kind">): Tool {
   if (look.kind.name === "cane") return "cane";
-  if (["officer", "agent", "courier"].includes(look.kind.name)) return "pistol";
+  const own = ISSUED[look.kind.name];
+  if (own) return own;
   let left = roll(look, 2) * CARRY.reduce((sum, [, n]) => sum + n, 0);
   const [tool] = CARRY.find(([, n]) => {
     left -= n;

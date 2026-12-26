@@ -551,7 +551,7 @@ const KINDS: Kind[] = [
 const HEADS: Head[] = [
   ...(["hair", "long", "bun", "bald", "cap", "sunhat", "hardhat", "beanie"] as const),
   ...(["chef", "helmet", "party", "band", "hood", "drivercap"] as const),
-  ...(["firehelmet", "patrolcap", "fbicap"] as const),
+  ...(["firehelmet", "patrolcap", "fbicap", "armyhelmet", "medichelmet", "ghillie"] as const),
 ];
 /** A medic who kneels is one that works, but looks different. */
 const STATES = [

@@ -18,7 +18,7 @@ export function Bill({
   /** What became of the cash they had on them. */
   lost: string;
 }) {
-  const { how, seconds, people, police, fbi, bullets, damage } = bill;
+  const { how, seconds, people, police, fbi, army, bullets, damage } = bill;
   const caught = how === "arrest";
   const lasts = lastsText(seconds);
   return (
@@ -49,6 +49,13 @@ export function Bill({
             <dt>of them FBI</dt>
             <dd>{number(fbi)}</dd>
           </div>
+          {/* Most lives never see them. */}
+          {army > 0 && (
+            <div data-part>
+              <dt>of them army</dt>
+              <dd>{number(army)}</dd>
+            </div>
+          )}
           <div>
             <dt>Bullets</dt>
             <dd>{number(bullets)}</dd>

@@ -715,6 +715,30 @@ const SHAPES: Record<string, Draw> = {
     s.box([4, 4.35], [-1.3, 1.3], [0.2, 1.2], FRAME, PATTERN.stripes);
     beacon(s, d, 2.8, 0.8, 2.5);
   },
+  // Eight wheels, a pointed nose, hatches on the roof and a small gun that nobody uses.
+  "army-carrier": (s, v, d, c) => {
+    const [l, w] = [v.long / 2, v.wide / 2];
+    tyres(s, v, d, [l * 0.72, l * 0.26, -l * 0.2, -l * 0.66], 0.55, 0.4);
+    s.box([-l, l - 0.9], [-w + 0.12, w - 0.12], [0.6, v.high - 0.5], c);
+    s.box([l - 1, l], [-w + 0.55, w - 0.55], [0.7, 1.6], dark(c, 0.85));
+    s.box([-l + 0.25, l - 1.6], [-w + 0.4, w - 0.4], [v.high - 0.5, v.high - 0.15], pale(c, 0.08));
+    if (d.plain) return;
+    // Two small windows for who drives.
+    for (const b of [-0.55, 0.55]) {
+      s.box([l - 1.7, l - 1.25], [b - 0.32, b + 0.32], [v.high - 0.5, v.high - 0.36], GLASS);
+    }
+    for (const b of [-0.62, 0.62]) {
+      s.box([-l + 0.6, -l + 2], [b - 0.5, b + 0.5], [v.high - 0.15, v.high - 0.08], dark(c, 0.78));
+      s.box([-l + 1.25, -l + 1.36], [b - 0.16, b + 0.16], [v.high - 0.08, v.high - 0.02], FRAME);
+    }
+    s.round(0.35, 0, 0.62, [v.high - 0.15, v.high + 0.05], dark(c, 0.82));
+    s.beam([0.4, 0, v.high + 0.12], [2.3, 0, v.high + 0.16], 0.13, FRAME);
+    // Patches of another green, and a white star so nobody shoots at it from the air.
+    s.box([-1.2, -0.3], [0.5, w - 0.42], [v.high - 0.15, v.high - 0.13], [70, 80, 46]);
+    s.box([0.9, 1.7], [-w + 0.42, -0.45], [v.high - 0.15, v.high - 0.13], [122, 120, 76]);
+    s.box([-l + 0.3, -l + 0.5], [-0.9, 0.9], [v.high - 0.15, v.high - 0.1], [226, 224, 208]);
+    lamps(s, v, d, 0.85);
+  },
   ambulance: (s, v, d, c) => {
     box(s, v, d, c);
     s.box([-3.3, 1.4], [-1.18, 1.18], [0.6, v.high], c);

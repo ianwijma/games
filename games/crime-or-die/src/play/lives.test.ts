@@ -2,10 +2,11 @@
 import { expect, test } from "vitest";
 import { ENDS, endOf, KEPT, kills, lastsText, noStats, SAYS, totalOf } from "./lives";
 
-test("an officer and an agent count as people, and as what they are", () => {
+test("an officer, an agent and a soldier count as people, and as what they are", () => {
   const { now } = noStats();
   for (const who of ["walker", "officer", "medic", "officer", "agent"]) kills(now, who);
-  expect(now).toMatchObject({ people: 5, police: 2, fbi: 1 });
+  for (const who of ["soldier", "sharpshooter", "warmedic"]) kills(now, who);
+  expect(now).toMatchObject({ people: 8, police: 2, fbi: 1, army: 3 });
 });
 
 test("a life that is over goes on top of the list, and the next one begins with nothing", () => {
@@ -16,7 +17,8 @@ test("a life that is over goes on top of the list, and the next one begins with 
   expect(stats.past).toMatchObject([{ how: "police", people: 3, seconds: 61, heat: 2 }]);
   Object.assign(stats.now, { people: 1, damage: 40 });
   // The life that goes on counts too.
-  expect(totalOf(stats)).toEqual({ people: 4, police: 0, fbi: 0, bullets: 20, damage: 540 });
+  const all = { people: 4, police: 0, fbi: 0, army: 0, bullets: 20, damage: 540 };
+  expect(totalOf(stats)).toEqual(all);
   stats = endOf(stats, "arrest");
   expect(stats.past.map((p) => p.how)).toEqual(["arrest", "police"]);
   expect(stats.lives).toBe(2);

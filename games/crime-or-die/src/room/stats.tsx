@@ -41,7 +41,7 @@ export function YourStats({ page }: { page: RoomPage | null }) {
     return () => clearInterval(timer);
   }, [page]);
   if (!stats) return <p className="cod-app-note">Counting</p>;
-  const { damage, people: all, police, fbi, bullets } = totalOf(stats);
+  const { damage, people: all, police, fbi, army, bullets } = totalOf(stats);
   const { lives, now, past } = stats;
   return (
     <div className="cod-stats">
@@ -55,8 +55,8 @@ export function YourStats({ page }: { page: RoomPage | null }) {
           <dd>{number(all)}</dd>
         </div>
         <div>
-          <dt>of them police and FBI</dt>
-          <dd>{number(police + fbi)}</dd>
+          <dt>of them police, FBI and army</dt>
+          <dd>{number(police + fbi + army)}</dd>
         </div>
         <div>
           <dt>bullets</dt>

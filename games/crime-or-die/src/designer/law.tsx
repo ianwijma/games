@@ -4,13 +4,14 @@
  */
 import { CALL, LASTS, type Law, PAYS } from "../play/law";
 
-/** They closed a bridge, spikes in the tyres, the helicopter has somebody in its light, and heat 5. */
-export type News = "bridge" | "flat" | "air" | "pays";
+/** They closed a bridge, spikes in the tyres, the helicopter has somebody in its light, heat 5, and heat 6. */
+export type News = "bridge" | "flat" | "air" | "pays" | "army";
 const SAYS: Record<News, readonly [title: string, more: string]> = {
   bridge: ["They closed a bridge", "The red sign on your map"],
   flat: ["Flat tyres", "Take another car, or find a garage"],
   air: ["The helicopter sees you", "Hide under a roof, or shoot it down"],
   pays: [`$${PAYS} every ${LASTS} seconds`, "For as long as they see you"],
+  army: ["The army is coming", "Run when a red line points at you"],
 };
 
 export interface LawSeen extends Law {

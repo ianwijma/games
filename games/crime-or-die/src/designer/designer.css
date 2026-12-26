@@ -1091,6 +1091,16 @@ body:has(.cod-play) * {
     color: #2c83ff;
   }
 }
+/* All six: the army has no siren, and its lights are green. */
+.cod-heat[data-army] {
+  color: #a6e04a;
+  animation-name: cod-army;
+}
+@keyframes cod-army {
+  50% {
+    color: #5f8f2a;
+  }
+}
 /* With a light rim and a glow: not only another colour. */
 .cod-lights svg[data-on] {
   fill: currentColor;

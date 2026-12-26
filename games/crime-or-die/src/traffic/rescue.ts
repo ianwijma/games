@@ -69,7 +69,9 @@ export class Rescue {
     const { flow } = this;
     const { now, people } = flow;
     // An ambulance does not find who lies in a shop.
-    const hurt = people.walkers.filter((w) => w.hurt && w.state === "lie" && !w.indoors);
+    const hurt = people.walkers.filter(
+      (w) => w.hurt && w.state === "lie" && !w.indoors && !this.avoids(w),
+    );
     for (const r of [...this.runs]) this.go(r, hurt);
     // One whose medics are all hurt themselves helps nobody.
     const busy = this.runs.filter((r) => !r.medics || r.medics.some((m) => !m.w.hurt));
@@ -95,8 +97,14 @@ export class Rescue {
     return this.runs.some((r) => r.body === b && r.medics !== null);
   }
 
+  /** Whom no ambulance comes for now, because it is a war zone there. For who knows about that: see `play/police.ts`. */
+  avoids: (w: Walker) => boolean = () => false;
+  /** Medics of the army who kneel beside somebody: those have no ambulance. */
+  readonly kneeling = new WeakSet<Walker>();
+
   /** Whether a medic kneels beside somebody now. */
   kneels(w: Walker): boolean {
+    if (this.kneeling.has(w)) return true;
     return this.runs.some((r) =>
       r.medics?.some((m) => m.w === w && w.v === 0 && m.task !== null && m.left > 0),
     );
