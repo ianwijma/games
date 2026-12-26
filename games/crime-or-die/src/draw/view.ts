@@ -1788,7 +1788,7 @@ export class CityView {
         for (const b of near) drawBite(alive.solids, b, taken);
         this.bites = near.map((b) => cutOf(b, taken));
       }
-      if (this.play) drawPlay(alive, this.play, this.moment);
+      if (this.play) drawPlay(alive, this.others, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);
       this.refill(this.inner, alive.inner.out.done(), SOLID_BYTES);
       this.refill(this.tipped.inner, alive.inner.tips.done(), TILTED_BYTES);

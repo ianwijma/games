@@ -108,7 +108,7 @@ export function drawShots(life: Life, flow: Flow, world: World) {
     if (old < 0 || old >= 1) continue;
     const t = outOf(car, shot, shot.far);
     const [c, s] = [Math.cos(t.dir), Math.sin(t.dir)];
-    const o = life.layer(flow, t.x, t.y, t.h).at(t.x, t.y, c, s, t.h);
+    const o = life.roomAt(flow, t.x, t.y, t.h).at(t.x, t.y, c, s, t.h);
     const from = Math.min(t.far, MUZZLE);
     // Not the whole way at once: it runs along the line.
     const [a, b] = [from + (t.far - from) * old * 0.7, from + (t.far - from) * (0.45 + old * 0.55)];
@@ -136,7 +136,7 @@ export function drawFlame(
   if (gun?.shot !== "flame") return;
   const { x, y, h, dir, far } = outOf(car, from, world.fight.flame(from, reach, car));
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
-  const o = life.layer(flow, x, y, h).at(x, y, c, s, h);
+  const o = life.roomAt(flow, x, y, h).at(x, y, c, s, h);
   const goes = Math.max(0.6, far + 0.4 - 1.2);
   for (let k = 0; k < 18; k++) {
     const t = (clock * 2.7 + k / 18) % 1;
@@ -159,7 +159,7 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
     if (what === "grenade") {
       const { lies } = shell;
       const turn = dir + (lies > 0 ? 2 + Math.max(0, 0.7 - lies) * 6 : clock * 11);
-      const o = life.layer(flow, x, y, h).at(x, y, Math.cos(turn), Math.sin(turn), h);
+      const o = life.roomAt(flow, x, y, h).at(x, y, Math.cos(turn), Math.sin(turn), h);
       drawGun(o, "grenade", -0.2, 0, z + 0.03, 1.7);
       // A red light that blinks faster and faster, so you know when to run.
       const on = lies > 0 && Math.sin(lies * lies * 26 + 1) > 0;
@@ -171,13 +171,13 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
     if (what === "molotov") {
       // Head over heels.
       const turn = dir + clock * 14;
-      const o = life.layer(flow, x, y, h).at(x, y, Math.cos(turn), Math.sin(turn), h);
+      const o = life.roomAt(flow, x, y, h).at(x, y, Math.cos(turn), Math.sin(turn), h);
       drawGun(o, "molotov", -0.24, 0, z, 1.5);
       flames(o, z + 0.1, 0.4, clock);
       life.glow(x, y, 4.5, [255, 160, 70, 160], h);
       continue;
     }
-    const o = life.layer(flow, x, y, h).at(x, y, c, s, h);
+    const o = life.roomAt(flow, x, y, h).at(x, y, c, s, h);
     if (what === "bomb") {
       o.box([-0.2, 0.14], [-0.1, 0.1], [z, z + 0.2], BRASS);
       o.box([0.14, 0.28], [-0.07, 0.07], [z + 0.03, z + 0.17], OLIVE);
@@ -228,7 +228,7 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
       continue;
     }
     if (!town.together(shop, world.shop, x, y)) continue;
-    const o = life.layer(flow, x, y, h).at(x, y, 1, 0, h + life.floor(x, y));
+    const o = life.roomAt(flow, x, y, h).at(x, y, 1, 0, h + life.floor(x, y));
     // The last second it goes out.
     const size = Math.min(1, 0.3 + left * 0.7);
     if (wide < POOL) {
@@ -239,7 +239,7 @@ export function drawPools(life: Life, flow: Flow, world: World, clock: number) {
     for (let k = 0; k < 9; k++) {
       const out = Math.sqrt((k + 0.4) / 9) * POOL * 0.86;
       const way = k * 2.4 + x;
-      const own = life.layer(flow, x, y, h);
+      const own = life.roomAt(flow, x, y, h);
       const [fx, fy] = [x + Math.cos(way) * out, y + Math.sin(way) * out];
       flames(own.at(fx, fy, 1, 0, h), 0.05, (0.75 + (k % 3) * 0.22) * size, clock + k * 1.3);
     }
@@ -256,7 +256,7 @@ function burns(
   clock: number,
   sea: boolean,
 ) {
-  const layer = life.layer(flow, x, y, h);
+  const layer = life.roomAt(flow, x, y, h);
   const own = Math.abs(x * 0.37 + y * 0.61);
   // The floor glows, and tongues come up out of it that get cooler on their way.
   const beat = Math.sin(clock * 7 + own * 5) * 0.06;
@@ -292,7 +292,7 @@ export function drawAim(life: Life, flow: Flow, world: World) {
   const sight = fight.sight(fight.aims);
   const own = { x: hero.x, y: hero.y, h: hero.h, dir: fight.aims };
   const { x, y, h, dir, far } = outOf(carOf(hero), own, sight.far);
-  const o = life.layer(flow, x, y, h).at(x, y, Math.cos(dir), Math.sin(dir), h);
+  const o = life.roomAt(flow, x, y, h).at(x, y, Math.cos(dir), Math.sin(dir), h);
   const hot = sight.walker || sight.friend || sight.car;
   const colour: Colour = hot ? [255, 96, 84] : [255, 236, 170];
   const { gun } = fight.arm;
@@ -421,7 +421,7 @@ export function drawFinds(life: Life, flow: Flow, world: World, clock: number) {
     // A bag lies where it fell. All the rest floats, because it is yours when you walk over it.
     const lies = what === "cash";
     const turn = lies ? id : clock * 1.4 + id;
-    const layer = life.layer(flow, x, y, h);
+    const layer = life.roomAt(flow, x, y, h);
     const z = lies ? life.floor(x, y) + 0.02 : 0.3 + Math.sin(clock * 2.6 + id) * 0.09;
     drawFind(layer.at(x, y, Math.cos(turn), Math.sin(turn), h), what, z);
     const o = layer.at(x, y, 1, 0, h + life.floor(x, y));

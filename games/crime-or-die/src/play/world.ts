@@ -356,6 +356,7 @@ export class World extends Indoors implements Guest {
     this.fight.seen({ ...from, x, y }, arm);
   }
   quake(x: number, y: number, reach: number) {
+    if (this.safe) return;
     const { company, town, hero } = this;
     company?.people.forEach((p, n) => {
       const [px, py] = company.toMap(p.a, p.b);
@@ -372,7 +373,7 @@ export class World extends Indoors implements Guest {
   private smoulder() {
     const { town } = this;
     const company = this.company ?? this.hole;
-    if (!company) return;
+    if (!company || this.safe) return;
     for (const p of town.flames) {
       if (p.behind || !company.covers(p.x, p.y)) continue;
       if (!town.together(p.shop, this.shop, p.x, p.y)) continue;
@@ -392,7 +393,7 @@ export class World extends Indoors implements Guest {
     const { hero } = this;
     const own = car !== null && carOf(hero) === car;
     if (own) Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
-    if (carOf(hero) || this.shop !== shop || this.aboard) return;
+    if (carOf(hero) || this.shop !== shop || this.aboard || this.safe) return;
     const [dx, dy] = [hero.x - x, hero.y - y];
     const far = Math.hypot(dx, dy) || 1;
     if (far >= reach) return;
@@ -632,7 +633,7 @@ export class World extends Indoors implements Guest {
     const { vitals, hero } = this;
     if (vitals.condition === "up") {
       if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP);
-      const walks = !carOf(hero) && !this.aboard && hero.z < 0.5;
+      const walks = !carOf(hero) && !this.aboard && !this.safe && hero.z < 0.5;
       const { shells, friendlyFire } = this.town;
       const whose = friendlyFire ? null : this;
       if (walks && shells.holds(hero.x, hero.y, hero.h, this.shop, whose)) {
@@ -1444,11 +1445,14 @@ export class World extends Indoors implements Guest {
       this.walk(wish);
     }
     if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.letsTillGo();
-    // Nobody fights in bed, in cuffs, while they play, force a door or empty a till, or in a safehouse. With a sack on their
-    // back they do (row 404).
-    const busy = this.works || this.holdup !== null;
-    const calm = this.inBed || this.seat || this.held || busy || this.safe;
+    // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
+    // (row 404).
+    const still = this.inBed || this.seat || this.held;
+    const calm = still || this.works || this.holdup !== null;
+    const { dx, dy } = hero;
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
+    // And who lies or sits there does not turn with the mouse (feedback 250).
+    if (still) Object.assign(hero, { dx, dy });
     this.smoulder();
     this.act(wish);
     this.bleed();

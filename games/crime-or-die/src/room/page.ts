@@ -202,25 +202,34 @@ export class RoomPage {
   private sleeps({ run }: Head, seats: readonly string[]) {
     const { world } = this;
     if (!world || world.shut || run?.phase !== "night") return;
-    const { city } = world.flow;
-    const spot = homesOf(city)[run.place] ?? world.hero;
-    const far = ({ house: h }: Unit) => Math.hypot(h.x - spot.x, h.y - spot.y);
-    const [den] = [...densOf(city)].sort((a, b) => far(a) - far(b));
+    const den = this.denAt(run.place);
     if (den) world.comeHome(den, Math.max(0, seats.indexOf(this.me ?? "")));
+  }
+  /** The safehouse with this number in `homesOf`. Not every city has one. */
+  private denAt(place: number): Unit | null {
+    const { world } = this;
+    if (!world) return null;
+    const { city } = world.flow;
+    const spot = homesOf(city)[place] ?? world.hero;
+    const far = ({ house: h }: Unit) => Math.hypot(h.x - spot.x, h.y - spot.y);
+    return [...densOf(city)].sort((a, b) => far(a) - far(b))[0] ?? null;
   }
   /** They look at the city and still have to say where they come in. */
   get choosing(): boolean {
     return this.world !== null && this.asks && !this.said;
   }
-  /** Who roams free comes in at that safehouse: the number of it in `homesOf`. */
+  /** Who roams free comes in at that safehouse, inside of it: the number of it in `homesOf`. */
   begin(place: number, seat: number) {
-    const spot = this.world && homesOf(this.world.flow.city)[place];
+    const { world } = this;
+    const spot = world && homesOf(world.flow.city)[place];
     if (!spot) return;
-    this.world?.arrive(...besideHome(spot, Math.max(0, seat)));
+    const den = this.denAt(place);
+    if (den) world.comeHome(den, Math.max(0, seat), false);
+    else world.arrive(...besideHome(spot, Math.max(0, seat)));
     this.said = true;
   }
   /**
-   * When another day begins, they wake up where everybody does, in a city that is whole again. It goes by the number of
+   * When another day begins, they wake up in the safehouse they picked, in a city that is whole again. It goes by the number of
    * the day and not by news about it, so whoever was away at that moment does it too. As long as they vote about where,
    * it is still the day before.
    */
@@ -230,8 +239,11 @@ export class RoomPage {
     const now = run.phase === "wait" ? run.day - 1 : run.day;
     this.day = now;
     if (!mirror || !world || !home || day === null || now <= day) return;
-    world.dawn(...besideHome(home, Math.max(0, seats.indexOf(this.me ?? ""))));
+    const seat = Math.max(0, seats.indexOf(this.me ?? ""));
+    world.dawn(...besideHome(home, seat));
     mirror.dawn();
+    const den = this.denAt(run.place);
+    if (den) world.comeHome(den, seat, false);
     this.mates.clear();
   }
   /** Seconds on the clock of the city, as this screen shows it now. */

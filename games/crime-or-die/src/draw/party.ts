@@ -55,7 +55,7 @@ export function drawParty(life: Life, flow: Flow, e: Effect, now: number, share:
   const t = now - e.since;
   if (t < 0) return;
   const { x, y, h = 0, size } = e;
-  const o = life.layer(flow, x, y, h).at(x, y, 1, 0, h);
+  const o = life.roomAt(flow, x, y, h).at(x, y, 1, 0, h);
   const [first, second] = huesOf(e);
   ball(o, t, size * 1.45, Math.round(40 * share), first, x);
   ball(o, t - AGAIN, size * 0.95, Math.round(24 * share), second, y);

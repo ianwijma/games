@@ -33,10 +33,8 @@ About [the safehouse](safehouses.md), parts 1 to 4. Built like this so that it c
 
 - 155 GAME: Who pays in a safehouse in Free roam? **Proposed:** everybody for themselves, with the cash on them. Why: only Quota has
   a wallet of the team (row 25). There the team pays for everything in a safehouse, also by day.
-- 156 GAME: Can you fight in there? **Proposed:** no, not even with friendly fire on, and nothing breaks. Why: at night nobody can get
-  out, and who is down would only be waiting.
-- 157 GAME: Do the police follow you in? **Proposed:** no, they wait outside, and you keep your heat. Why: you bring cash there with the
-  police behind you (row 398), so it has to be safe.
+- 156 GAME: You can shoot in there (row 419). Can you hurt each other with that? **Proposed:** no, not even with friendly fire on. Why:
+  at night nobody can get out, and who is down would only be waiting.
 - 158 GAME: What does it cost there? **Proposed:** bullets $60, fireworks $600, a flamethrower $1,800, a grenade launcher $2,800, a
   rocket launcher $3,500 and a minigun $6,500. Why: the same as at the weapon shops, so nobody has to go and compare.
 - 159 GAME: How long does it count down when everybody stands on NEXT DAY? **Proposed:** 3 seconds, and it stops when somebody steps

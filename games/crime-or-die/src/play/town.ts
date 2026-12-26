@@ -572,7 +572,7 @@ export class Town {
   lose(_much: number) {}
   /**
    * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
-   * remembers whether the police were after them.
+   * remembers whose it was.
    */
   leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
     if (much <= 0) return;
@@ -580,8 +580,7 @@ export class Town {
     // On a train or a platform nobody could go back for it, so there it ends up on the street.
     const under = away && shop === 0;
     const at = under ? { ...this.ground.pavement(x, y), h: 0 } : { x, y, h: hero.h };
-    const hot = this.police.fileOf(who).heat > 0;
-    this.supplies.drop("cash", at, { much, shop, hot, of: who });
+    this.supplies.drop("cash", at, { much, shop, of: who });
   }
   /** They pick up this bag. */
   grab(who: Guest, bag: Drop) {
@@ -2226,7 +2225,7 @@ export class Town {
    */
   protected wrecks(x: number, y: number, h: number, shop: number, reach: number, by: Guest | null) {
     const { stands } = this;
-    if (isHall(shop) || (shop === 0 && Math.abs(h) > APART)) return;
+    if (isHall(shop) || stands.isDen(shop) || (shop === 0 && Math.abs(h) > APART)) return;
     const own = shop === 0 ? null : stands.unitOf(shop, x, y);
     this.spread.light(x, y, h, shop, reach + 1.2, 0.3, by);
     if (shop === 0) this.blowsOpen(x, y, reach * 0.65, by);

@@ -23,6 +23,8 @@ import { Inside } from "../shops/inside";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
+import { ARMS, mostFor } from "./arms";
+import { FULL } from "./health";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -135,13 +137,42 @@ describe("walking in", () => {
     expect(t.me.inside).toBeNull();
   });
 
-  test("nobody fights in there, and nobody drives into it", () => {
+  test("every weapon works in there, but nothing breaks or burns and nobody gets hurt (feedback 227)", () => {
+    for (const [k, arm] of ARMS.entries()) {
+      const u = ALL[k % ALL.length] as Unit;
+      const t = begin(u);
+      const { me, town } = t;
+      t.run(1.6, { push: 1, toward: t.inwards });
+      me.fight.wear(ARMS.map((_, n) => mostFor(n, "normal")));
+      me.fight.take(k);
+      const [guns] = roomOf(u).tills.slice(1);
+      if (!guns) throw new Error("nobody sells guns here");
+      // Right at whoever works there, over their counter.
+      t.goes(guns.pay.a, guns.pay.b);
+      const [x, y] = onMapOf(u, guns.pay.a - guns.pay.da * 3, guns.pay.b - guns.pay.db * 3);
+      const aim = Math.atan2(y - me.hero.y, x - me.hero.x);
+      const bullets = me.fight.left ?? 0;
+      const gone = town.stands.taken.size;
+      for (const way of [aim, aim + Math.PI]) {
+        t.run(1.2, { fire: true, tap: true, aim: way });
+        t.run(1.6);
+      }
+      const name = arm.label;
+      if (arm.gun) expect(me.fight.left, name).toBeLessThan(bullets);
+      expect(me.fight.blows, name).toBeGreaterThan(0);
+      expect(me.vitals.health, name).toBe(FULL);
+      expect(town.spread.all, name).toHaveLength(0);
+      expect(town.stands.taken.size, name).toBe(gone);
+      expect(
+        me.inside?.people.every((p) => p.down <= 0),
+        name,
+      ).toBe(true);
+      expect(me.hero.down, name).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("nobody drives into it", () => {
     const u = ALL[0] as Unit;
-    const t = begin(u);
-    t.run(1.6, { push: 1, toward: t.inwards });
-    t.me.fight.take(1);
-    t.run(0.5, { fire: true, tap: true });
-    expect(t.me.fight.blow).toBeNull();
     const out = begin(u);
     const [x, y] = denDoor(u, 12);
     const car = out.town.free(vehicleOf("merrow"), [9, 9, 9], 0.5, x, y, out.inwards);
@@ -223,6 +254,19 @@ describe("a night in there", () => {
     t.run(0.2);
     expect(t.me.shut).toBeNull();
     expect(t.me.inside).toBeNull();
+  });
+
+  test("in the morning they are in there too, and then the door is open (feedback 226)", () => {
+    const u = ALL[1] as Unit;
+    const t = begin(u);
+    t.me.comeHome(u, 0, false);
+    t.run(0.3);
+    expect(t.me.inside?.unit.key).toBe(u.key);
+    expect(t.me.shut).toBeNull();
+    t.goes(14, 2);
+    t.run(1.5, { push: 1, toward: t.inwards + Math.PI });
+    expect(t.me.inside).toBeNull();
+    expect(t.me.unwanted).toBeNull();
   });
 
   test("before the screens they can read how the day went, once there was one", () => {
