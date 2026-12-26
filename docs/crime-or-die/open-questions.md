@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 223 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 224 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -218,6 +218,9 @@ About [the army](army.md). Built like this so that it can be played.
   cost the most, and one tap too many buys a car of $25,000. Guns, bullets and upgrades you use at once.
 - 222 GAME: How long do the others wait when the connection of the owner is gone? **Proposed:** the owner picks 1, 3, 5 or 10 minutes
   in Settings, and it is 3 as long as nobody did. Why: it was 3 already, and longer than ten nobody looks at a clock.
+- 223 GAME: Row 135 gives every island a safehouse with a water door. What is it like? **Proposed:**
+  [a hatch at the closest pier](safehouses.md#the-door-at-the-water) with a passage to the safehouse, that you go through in one step,
+  out of your boat too. Why: most safehouses do not lie at the water. A real gate for boats would only fit a few of them, and changes every map.
 
 ## Watch in the playtest
 

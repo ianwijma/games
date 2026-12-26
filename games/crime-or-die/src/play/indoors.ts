@@ -989,6 +989,10 @@ export abstract class Indoors {
     // Not on the pavement up there.
     Object.assign(this.hero, { x, y, dx: -unit.uy, dy: unit.ux });
     this.shut = night ? unit : null;
+    this.goesInto(unit);
+  }
+  /** They are in there now, by another way than its front door. */
+  protected goesInto(unit: Unit) {
     this.inside = this.shops.get(unit.key) ?? this.furnish(unit);
   }
   /** They come into the city there, with all they had. */

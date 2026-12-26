@@ -83,6 +83,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Hints](screen.md#hints) for who is new, and [what makes it easier to play](screen.md#easier-to-play) (rows 78 and 79): text, lights, shaking.                |
 | Built                      | [The police on the water](police.md#on-the-water) (row 406, question 219), and a boat of your own (rows 109 and 143, question 220).                           |
 | Built                      | Small rules that were left: [two ways to steer](controls.md#two-ways-to-steer), how long the others wait for the owner, giving a car back (rows 21, 52, 135). |
+| Built                      | [The door of a safehouse at the water](safehouses.md#the-door-at-the-water) (row 135, question 223): out of your boat and straight in.                        |
 | Next                       | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
