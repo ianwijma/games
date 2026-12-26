@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crime or Die: the story book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Lexend:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="book.css">
+</head>
+<body>
+<main class="book">
+  <div class="track" id="track" tabindex="0" role="region" aria-label="Pages of the book"></div>
+</main>
+<nav class="bar" aria-label="Turn the page">
+  <button type="button" id="back">Back</button>
+  <button type="button" id="index">Contents</button>
+  <output id="where" aria-live="polite"></output>
+  <button type="button" id="next">Next</button>
+</nav>
+<!-- The text is in story.js and names.js. How to change it: README.md, one folder up. -->
+<script src="story.js"></script>
+<script src="names.js"></script>
+<script src="book.js"></script>
+</body>
+</html>
