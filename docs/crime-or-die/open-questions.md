@@ -201,6 +201,11 @@ About [the army](army.md). Built like this so that it can be played.
   care. Why: it is a use for it that you see at once, and with cars it would be a way through every red light.
 - 216 GAME: Is one tune for every station enough? **Proposed:** for now. After you heard them: a second one for those you like, and
   somebody who talks in between. Why: nobody has heard them yet, and one that you do not like can still be another.
+- 217 GAME: Who gets [hints](screen.md#hints)? Row 78 says: on day 1, off from day 2. **Proposed:** each hint only once on a device,
+  also when you begin another game, and in free roam too. Settings can show them all again. Why: with every new game the same ten
+  lines would only be in your way.
+- 218 GAME: What gets bigger with [bigger text](screen.md#easier-to-play)? **Proposed:** everything you read, but not the minimap, your
+  cash and the buttons for thumbs. Why: on a phone the top of the screen is full, and those are big already.
 
 ## Watch in the playtest
 

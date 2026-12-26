@@ -8,6 +8,7 @@ import "./room.css";
 import { GameOver, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useComfort } from "../designer/comfort";
 import { PadMenus } from "../designer/padmenus";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
@@ -89,6 +90,7 @@ export function Board(props: Props) {
   /** The job that somebody tells them about, or the table in a safehouse with all of them. */
   const [asking, setAsking] = useState<JobId | "board" | null>(null);
   const names = useRef<HTMLDivElement>(null);
+  const comfort = useComfort();
 
   const head = round.game?.game ?? null;
   const map = head?.map ?? null;
@@ -326,7 +328,11 @@ export function Board(props: Props) {
   const making = head && tomorrow(head) ? 0 : (busy?.part ?? null);
 
   return (
-    <div className="cod-designer cod-room">
+    <div
+      className="cod-designer cod-room"
+      data-text={comfort.text || undefined}
+      data-clear={comfort.clear || undefined}
+    >
       <PadMenus root=".cod-room" />
       <div className="cod-map">
         <canvas ref={canvas} aria-label="The city" />

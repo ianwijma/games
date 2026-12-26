@@ -162,6 +162,7 @@ export function Top({
   health,
   line,
   radio,
+  hint,
   news,
   guide,
   going,
@@ -194,8 +195,9 @@ export function Top({
     /** How full the tank with nitro is, from 0 to 1. Null: there is none in this car. */
     nitro: number | null;
   } | null;
-  /** The radio of that car, below it. */
+  /** The radio of that car, below it, and what somebody who is new is told now. */
   radio: ReactNode;
+  hint: ReactNode;
   /** How many new things there are on the phone. It shakes for every one that comes in. */
   news: number;
   /** Where the phone leads them, and what there is to say about it. */
@@ -271,6 +273,7 @@ export function Top({
           </p>
         )}
         {radio}
+        {hint}
       </div>
       <div className="cod-hud-city">
         <button
@@ -305,6 +308,10 @@ export function Top({
           data-army={heat >= ARMY || undefined}
         >
           <Knows law={law} />
+          {/* Only for who asked for clear lights: see hints.css. The lights say it to a screen reader already. */}
+          <b className="cod-heat-number" aria-hidden="true">
+            {heat}
+          </b>
           <div
             className="cod-lights"
             role="img"
