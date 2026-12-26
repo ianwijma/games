@@ -31,6 +31,18 @@ export interface Vitals {
   woke: number;
 }
 
+/** What the button says at a till, with a gun in their hands: what it does, and then what is in the bag already. */
+function tillOf(world: World): Vitals["holds"] {
+  const { holdup } = world;
+  const here = holdup ?? world.tillHere();
+  if (!here) return null;
+  const { name } = here.till.title;
+  if (!holdup) return { short: "Hold up", label: `Hold to empty the till of ${name}`, part: 0 };
+  const { much, part } = holdup;
+  const got = `$${Math.round(much * part).toLocaleString("en")}`;
+  return { short: got, label: `${got} in the bag. Let go to run`, part };
+}
+
 export function vitalsOf(world: World): Vitals {
   const { vitals, hero, lost, tending, inBed, gown, arrested, woke, job } = world;
   const patient = world.patient();
@@ -50,7 +62,7 @@ export function vitalsOf(world: World): Vitals {
         }
       : job?.work && !carOf(hero)
         ? { short: "Hold to open", label: `Hold to ${job.work}`, part: job.part }
-        : null,
+        : tillOf(world),
     helper: helper?.name ?? null,
     bed: inBed && {
       of: inBed.shop.unit.title.name,

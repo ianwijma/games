@@ -36,6 +36,8 @@ export interface Person extends Point {
   /** Seconds they still run, and seconds they still burn. */
   rush: number;
   burns: number;
+  /** Seconds they still have both hands in the air, because somebody points a gun at them. */
+  up?: number;
   /** Only in a building where people work: their round, and what they do now. */
   duty?: Duty;
   pose?: Pose;
@@ -51,6 +53,8 @@ const [FLEES, RUSH] = [4.2, 6];
 const [DAZED, HURT] = [5, 300];
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
+/** Metres from who stands at a till to who works there. */
+const CLERK = 4.5;
 
 export class Inside implements Company {
   /** They never come or go, so on every device number so much is the same person. */
@@ -158,7 +162,7 @@ export class Inside implements Company {
   panic(at: Point) {
     const { spots } = this.room;
     for (const p of this.people) {
-      if (p.down > 0 || p.rush > RUSH - 1) continue;
+      if (p.down > 0 || p.rush > RUSH - 1 || p.up) continue;
       if (hasDuty(p)) {
         this.shift.startle(p, at);
         continue;
@@ -181,6 +185,26 @@ export class Inside implements Company {
    */
   private way(from: Point, to: Point): Point[] | null {
     return this.room.grid.path(from, to, (p, q) => !this.walled(p, q, true));
+  }
+
+  // --- A hold-up: see `play/holdups.ts` ---
+
+  /** Who works at the till that somebody stands at, on their feet. Null: nobody does now. */
+  clerkAt(at: Point): Person | null {
+    let [best, least] = [null as Person | null, CLERK];
+    for (const p of this.people) {
+      if (!p.post || p.down > 0) continue;
+      const far = Math.hypot(p.a - at.a, p.b - at.b);
+      if (far < least) [best, least] = [p, far];
+    }
+    return best;
+  }
+  /** Somebody points a gun at them: both hands in the air for so many seconds, and everybody else runs. */
+  handsUp(p: Person, at: Point, seconds: number) {
+    const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
+    const looks = { da: (at.a - p.a) / far, db: (at.b - p.b) / far };
+    Object.assign(p, { up: seconds, rush: 0, v: 0, path: [], ...looks });
+    this.panic(at);
   }
 
   // --- In a station ---
@@ -326,7 +350,14 @@ export class Inside implements Company {
     for (const p of this.people) {
       p.burns = Math.max(0, p.burns - dt);
       if (p.down > 0) {
+        p.up = 0;
         this.lies(p, dt);
+        continue;
+      }
+      if (p.up) {
+        p.up = Math.max(0, p.up - dt);
+        // Then they get out of there too.
+        if (p.up === 0) this.panic({ a: p.a + p.da * 2, b: p.b + p.db * 2 });
         continue;
       }
       if (hasDuty(p)) {

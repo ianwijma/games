@@ -168,6 +168,32 @@ for the same car on another day: the cheap ones gain the most.
 - **How it works:** the rules are in `play/wanted.ts`. The owner's device makes the list (`hunts` in `room/game.ts`) and hides the
   cars (`hides` in `room/city.ts`). The pages only know the circles. The saved game keeps the list.
 
+### Store hold-ups
+
+Stand at a till with a gun in your hands, and hold the button (rows 20, 63, 126 and 135). The clerk puts their hands up, and
+your bag fills for as long as you hold it.
+
+| Topic          | How it is                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| How long       | 8 seconds for the whole till, and 4.5 with a friend in the shop                                   |
+| Let go sooner  | What is in the bag by then is yours                                                               |
+| What it pays   | $250 to $750, by the part of town (row 63), and 15% more or less by how busy the shop is          |
+| Best and worst | The rich side and downtown pay most, the countryside and the poor side least                      |
+| After that     | The shop is closed for the rest of the day (row 63), also when you let go at once                 |
+| In a mall      | Every shop in there closes after the first one. Who is busy at another till can still finish that |
+| In Free roam   | A shop opens again after ten minutes                                                              |
+| Which shops    | Every shop on the street and in a mall that sells something. Not gun shops: those have more guns  |
+| Where not      | Banks, hotels, casinos, hospitals, police stations, warehouses and safehouses                     |
+
+- **The clerk calls the police** after 3 seconds. They come to the door and look for you for a minute, within 90 metres. Whoever
+  they see there has heat 2. Whoever is gone by then has nothing (row 324).
+- **Everybody else in the shop runs.** Without anybody behind the till there is nothing to hold up.
+- **You stand still** while you do it, and cannot shoot. Going down or being arrested ends it, and then you get nothing.
+- **It is cash on you,** as everything else you earn, and it counts for you in the report of the day.
+- **How it works:** `play/holdups.ts`. The page counts the seconds and shows what is in the bag. The owner's device checks that
+  they stand there with a gun, that it is open, and that nobody was faster than they can be, and pays. A closed shop is one more
+  name in the list of what is gone, `shut:<shop>`, so everybody knows it, it is in a save, and it is over the next morning.
+
 ## How it fits in
 
 | Question                | Who says so                                                                                                 |

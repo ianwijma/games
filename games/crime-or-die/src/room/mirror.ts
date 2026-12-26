@@ -827,6 +827,7 @@ export class Mirror extends Town {
     }
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k === "inside") this.within(e, myself);
+    if (e.k === "holdup" && e.by !== myself) this.me?.seesHoldup(e.shop, e.stall);
     if (e.k === "ram" && e.to === myself) this.felt(e);
     if (e.k === "shot") this.me?.glimpse(e, e.arm);
     if (e.k === "boom" && this.me?.shop === e.shop) {
@@ -1448,6 +1449,12 @@ export class Mirror extends Town {
   /** The owner's device opens it, and says so to everybody. */
   override liftGate(_by: Guest | null, unit: Unit) {
     this.send(["gate", shopId(hashText(unit.key))]);
+  }
+  override holdsUp(_by: Guest, floor: Unit, stall: number) {
+    this.send(["holdup", shopId(hashText(floor.key)), stall]);
+  }
+  override letsTillGo(_by: Guest, part: number) {
+    this.send(["till", Math.round(Math.min(1, part) * 100)]);
   }
 
   // --- In a casino ---

@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 173 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 176 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -14,8 +14,6 @@ Questions the lead cannot answer alone.
 
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 - 140 GAME: Does driving feel right? You go where you point, how fast, whether the handbrake is fun, and whether the car brakes for corners by itself. Try it with "Play" or on the driving page.
-- 142 GAME: Does the till depend on the shop, the district, or both (rows 63 and 126)?
-- 143 GAME: Does a safe in the back of a shop pay on top of the till?
 
 ## To be confirmed
 
@@ -78,6 +76,20 @@ About [fire in a whole building](driving-in.md#fire). Built like this so that it
   bottle in a mall pays for a whole day.
 - 172 GAME: How long does somebody lie there before an ambulance is called? **Proposed:** 20 to 32 seconds. It was 7 to 11. Why: the
   owner wants it slower (feedback 222), and longer than this looks as if nobody cares.
+
+About [store hold-ups](day.md#store-hold-ups). Built like this so that it can be played.
+
+- 142 GAME: Does the till depend on the shop, the district, or both (rows 63 and 126)? **Proposed:** on the district, and 15% more or
+  less by the shop itself. Why: row 63 says the district, and so you can plan a route without knowing every shop.
+- 143 GAME: Does a safe in the back of a shop pay on top of the till? **Proposed:** not now. Why: the till is quick and loud. A safe
+  that takes long and pays more is a job of its own for later.
+- 173 GAME: How does a hold-up begin? **Proposed:** hold the button at the till with a gun in your hands. It takes 8 seconds, or 4.5
+  with a friend in the shop, and you can let go sooner with a part of it. Why: the README said "aim at the clerk", but on a phone
+  aiming and shooting is one thumb, and then many clerks would die by accident.
+- 174 GAME: What happens in a mall? **Proposed:** after the first hold-up every shop in there closes. Why: a mall has up to a hundred
+  tills, and one after the other would pay for a whole day. With friends you can do several at the same time.
+- 175 GAME: When do the police want you for it? **Proposed:** only when they still see you within 90 metres when they come. Then it is
+  heat 2. Why: only what the police see gives heat (row 324), and running in time has to be worth it.
 
 ## Watch in the playtest
 

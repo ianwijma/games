@@ -21,7 +21,7 @@ import { seatOf, wake } from "./boats";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
-import { drawGivers, drawJob, drawWanted, sackOn } from "./jobs";
+import { drawGivers, drawJob, drawTill, drawWanted, sackOn } from "./jobs";
 import { drawChopper, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { drawParty } from "./party";
@@ -439,6 +439,7 @@ export function drawPlay(life: Life, world: World, clock: number) {
   for (const hall of world.halls) if (!hall.deep) drawHall(life, life.solids, hall, world, clock);
   drawFinds(life, flow, world, clock);
   drawPools(life, flow, world, clock);
+  drawTill(life, world, clock);
   for (const o of world.town.strips) drawStrip(life, o, clock);
   if (world.town.flying && !world.away) drawChopper(life, world.town.flying, clock);
   drawShells(life, flow, world, clock);

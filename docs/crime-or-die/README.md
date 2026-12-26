@@ -63,7 +63,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Inside a safehouse, part 4 (row 402, feedback 220): [missions that begin](jobs.md#how-a-job-begins) there or with people in the city.                         |
 | Built                      | [Wanted cars](day.md#wanted-cars) (rows 74, 135, 143 and 410): three to five models a day that pay well once, and an app that says about where.               |
 | Built                      | [Fire in a whole building](driving-in.md#fire) (row 411, feedback 221 to 224): over the floor, through walls and up the stairs, until the brigade is there.   |
-| Next                       | Store hold-ups, the hit list and combos (row 410).                                                                                                            |
+| Built                      | [Store hold-ups](day.md#store-hold-ups) (rows 20, 63, 126 and 135): a gun, a till, and a shop that is closed for the rest of the day.                         |
+| Next                       | The hit list and combos (row 410).                                                                                                                            |
 | Later                      | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
 | Later                      | A railway between the islands (row 183).                                                                                                                      |
 
@@ -561,7 +562,7 @@ Nitro (row 148) and the horn (row 151) get a place when they are built.
 | Swimming       | The stick or move keys only; no shooting. (proposed)                                                           |
 | Steering       | A personal setting (rows 21, 52). Default: screen-relative, push where the car should go. (default proposed)   |
 | Car-relative   | Phone: left and right turn, up and down set the speed. Desktop: A and D turn, W is gas, S is brake. (proposed) |
-| Store hold-up  | Aim at the clerk without firing: the hold-up starts. (proposed)                                                |
+| Store hold-up  | Hold the button at a till, with a gun in your hands ([built so](day.md#store-hold-ups), question 173).         |
 
 Research behind the shooting: [research/20-mobile-shooting.md](research/20-mobile-shooting.md).
 The owner chose its scheme C for the first version, not the scheme A it recommends (row 147).

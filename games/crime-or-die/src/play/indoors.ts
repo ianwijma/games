@@ -42,6 +42,7 @@ import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
 import { type Giver, TALKS } from "./givers";
 import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
 import { APART } from "./height";
+import { isShut } from "./holdups";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
@@ -83,8 +84,11 @@ const hotelKey = (floor: string) => floor.slice(0, floor.lastIndexOf(":"));
 type Arms = Extract<Effect, Find>;
 const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
 
-/** Why a door stays shut for somebody: the police, what they did in there, or it is night and they are in a safehouse. */
-export type Because = "heat" | "cheat" | "night";
+/**
+ * Why somebody gets nothing here: the police, what they did in there, it is night and they are in a safehouse, or this shop
+ * was held up today.
+ */
+export type Because = "heat" | "cheat" | "night" | "shut";
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
@@ -440,6 +444,7 @@ export abstract class Indoors {
       return { shop: "Garage", slogan: `Place ${bay + 1} of ${places.length}`, goods };
     }
     if (!shop) return null;
+    if (inside && isShut(this.town.stands.taken, inside.unit, shop)) return null;
     const { title, kind } = shop;
     if (kind.id === UPGRADES_TILL) {
       const goods = upgradesFor(this.ups, this.town.shared).map((g) => {
@@ -602,9 +607,19 @@ export abstract class Indoors {
   protected turnsAway(why: Because = "heat") {
     [this.refused, this.because] = [this.town.now, why];
   }
-  /** They were just told that this door stays shut, and why. */
+  /** They were just told that this door stays shut, or they stand at a till that somebody emptied. */
   get unwanted(): Because | null {
-    return this.town.now - this.refused < REFUSED ? this.because : null;
+    if (this.town.now - this.refused < REFUSED) return this.because;
+    return this.atShutTill() ? "shut" : null;
+  }
+  /** They are the one who empties it. */
+  protected abstract readonly busyAtTill: boolean;
+  /** Nobody sells anything at this till any more today: see `holdups.ts`. */
+  private atShutTill(): boolean {
+    const { inside, hero } = this;
+    if (!inside || hero.down > 0 || this.busyAtTill) return false;
+    const till = inside.tillAt(inside.toRoom(hero.x, hero.y));
+    return till !== null && isShut(this.town.stands.taken, inside.unit, till);
   }
 
   /** What they can hand to the teller they stand at, or feed to the pig of a safehouse. Null: there is none here, or not now. */
