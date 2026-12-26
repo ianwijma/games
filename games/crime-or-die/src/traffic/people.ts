@@ -511,11 +511,13 @@ export class People {
   /** Somebody who was not on the pavement: out of a car, or a medic. Null when no block is close. */
   join(x: number, y: number, look: Look, id = -1e12 - ++this.guests, far = 60): Walker | null {
     let [block, least] = [this.flow.finder.blockAt(x, y), Infinity];
-    if (!block) {
-      for (const b of this.flow.finder.blocksIn(x - far, y - far, x + far, y + far)) {
+    // Step by step further away: out at sea the closest one can be a kilometre off.
+    for (let reach = Math.min(far, 250); !block; reach = Math.min(far, reach * 2)) {
+      for (const b of this.flow.finder.blocksIn(x - reach, y - reach, x + reach, y + reach)) {
         const { off } = this.ringOf(b, 0).line.nearest(x, y);
         if (off < least) [block, least] = [b, off];
       }
+      if (reach >= far) break;
     }
     if (!block) return null;
     const lane = Math.floor(look.dice * LANES.length);

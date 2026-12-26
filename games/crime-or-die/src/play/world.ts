@@ -49,7 +49,7 @@ import type { JobSight } from "./jobs";
 import { chanceOf, FORCES, GUN, HOLD, RUNS, SLIPS, WAR } from "./law";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
-import { boxOfKerb, type Kerb, type Panel, type ParkedLook, pushOut } from "./nearby";
+import { boxOfKerb, type Panel, type ParkedLook, pushOut } from "./nearby";
 import { POOL_HURTS } from "./shells";
 import type { Muzzle } from "./shots";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
@@ -934,18 +934,8 @@ export class World extends Indoors implements Guest {
     return true;
   }
   /** The closest boats that still lie at a pier, and from where they can get in. */
-  boats(most = 4): { key: string; label: string; x: number; y: number }[] {
-    const { hero, town } = this;
-    const { stands } = town;
-    const far = (k: Kerb) => Math.hypot(k.x - hero.x, k.y - hero.y);
-    const out: ReturnType<World["boats"]> = [];
-    const all = stands.moored.filter((k) => !stands.taken.has(k.key));
-    for (const k of all.sort((p, q) => far(p) - far(q))) {
-      const at = town.berth(k);
-      if (at) out.push({ key: k.key, label: stands.vehicleAt(k).label, ...at });
-      if (out.length >= most) break;
-    }
-    return out;
+  boats(most = 4): ReturnType<Town["boatsNear"]> {
+    return this.town.boatsNear(this.hero.x, this.hero.y, most);
   }
   boatAt(key: string): { x: number; y: number } | null {
     const k = this.town.stands.moored.find((o) => o.key === key);
