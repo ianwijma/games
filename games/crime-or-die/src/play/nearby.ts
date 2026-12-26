@@ -655,6 +655,19 @@ export class Stands {
     return out;
   }
 
+  /** Every pile of containers within so many metres that still stands there. */
+  pilesNear(x: number, y: number, reach: number): Kerb[] {
+    const out: Kerb[] = [];
+    for (let i = Math.floor((x - reach) / 60); i <= Math.floor((x + reach) / 60); i++) {
+      for (let j = Math.floor((y - reach) / 60); j <= Math.floor((y + reach) / 60); j++) {
+        for (const k of this.spots.get(`${i},${j}`) ?? []) {
+          if (k.box && !this.taken.has(k.key) && Math.hypot(k.x - x, k.y - y) < reach) out.push(k);
+        }
+      }
+    }
+    return out;
+  }
+
   /** Parked cars, trees and small things along the kerb of the blocks around. */
   kerbsNear(x: number, y: number): Kerb[] {
     const out: Kerb[] = [];

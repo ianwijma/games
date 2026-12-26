@@ -755,8 +755,25 @@ export const BOX_PAINT: Rgb[] = [
   [128, 124, 136],
   [122, 66, 104],
 ];
+export const paintOf = (dice: number, level: number): number =>
+  Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length);
 export const boxPaint = (dice: number, level: number): Rgb =>
-  BOX_PAINT[Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length)] as Rgb;
+  BOX_PAINT[paintOf(dice, level)] as Rgb;
+/** What a lorry with a container pulls, by its dice: one as long as those on a pile or two short ones, and in which colour. */
+export const loadOf = (dice: number): { whole: boolean; paint: number } => ({
+  whole: (dice * 7) % 1 >= 0.4,
+  paint: Math.min(BOX_PAINT.length - 1, Math.floor(dice * BOX_PAINT.length)),
+});
+/** From this dice on there is nothing on a low loader. Below it a digger stands on it. */
+export const EMPTY = 0.7;
+/** And the dice for a long one in this colour. In steps that fit in one byte, so every page has exactly the same. */
+export function diceForLoad(paint: number): number {
+  for (let n = 0; n < 255; n++) {
+    const own = loadOf(n / 255);
+    if (own.whole && own.paint === paint) return n / 255;
+  }
+  return 0.5;
+}
 const CARGO_NAMES = new Set(CARGO.map((v) => v.name));
 export const isCargo = (v: Vehicle): boolean => CARGO_NAMES.has(v.name);
 

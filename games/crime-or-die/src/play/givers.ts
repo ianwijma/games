@@ -52,6 +52,11 @@ export const GIVERS: Readonly<Record<JobId, Who>> = {
     says: "There is a ship, and nobody to pay for it. Can you park?",
     ...{ top: [48, 58, 96], head: "hood", item: "cup" },
   },
+  "swing-shift": {
+    ...{ name: "Bill O'Lading", at: "gate", where: "by a warehouse" },
+    says: "Shoes. One box out of four hundred. I lost the list.",
+    ...{ top: [62, 132, 120], head: "cap", item: "none" },
+  },
 };
 
 export interface Giver extends Who {

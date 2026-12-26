@@ -78,8 +78,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The army](army.md), part 3 (feedback 231, row 435): an attack helicopter that shoots.                                                                        |
 | Built                      | Playtest points, part 13 (feedback 237 and 254, rows 436 and 437): a safehouse is as big outside as inside, with the garage on the same side.                 |
 | Built                      | Playtest points, part 14 (feedback 252 and 253, rows 438 and 439): [your own keys, and a controller](controls.md).                                            |
-| Next                       | Jobs for the whole group, part 5: Swing Shift, a crane and the right container.                                                                               |
-| Later                      | A railway between the islands (row 183).                                                                                                                      |
+| Built                      | Jobs for the whole group, part 5: [Swing Shift](jobs.md#swing-shift), one container out of hundreds.                                                          |
+| Next                       | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
 
