@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 220 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 221 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -210,6 +210,9 @@ About [the army](army.md). Built like this so that it can be played.
   5. A Splashback is faster than they are, and the other two boats are not. Who is caught out there goes straight to the cell, also
   with friends. Why: there is nothing to hide behind at sea, so more of them would be too much, and nobody can stop a boat that
   takes you away.
+- 220 GAME: Which [boat can you buy](boats.md#a-boat-of-your-own-rows-109-and-143), and what does it cost? **Proposed:** the
+  Splashback, $4,000, in one of the three places of the garage. It waits at the closest pier until a safehouse has a water door.
+  Why: it is the only one that is faster than the police out there, and an Aquaholic does not fit in the garage.
 
 ## Watch in the playtest
 

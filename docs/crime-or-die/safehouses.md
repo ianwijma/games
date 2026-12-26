@@ -96,7 +96,7 @@ Three places, the same ones in every safehouse. Walk to one, and the list says w
 
 | The place is     | You can                                                               |
 | ---------------- | --------------------------------------------------------------------- |
-| Empty            | Buy one of the six below                                              |
+| Empty            | Buy one of the seven below                                            |
 | Taken, at night  | Look at it. In the morning it waits outside by itself (row 400)       |
 | Out in the city  | See that it is out. The maps show where somebody left it, in purple   |
 | Taken by a wreck | Have it repaired. That always costs the same: 20% of what the car did |
@@ -106,12 +106,17 @@ Three places, the same ones in every safehouse. Walk to one, and the list says w
 | Gravelgrin   | $1,200  | $240    | A bike, fits through a gap |
 | Mulligan     | $2,500  | $500    | A pickup, hard to stop     |
 | Packhorse    | $3,000  | $600    | A van, with room for loot  |
+| Splashback   | $4,000  | $800    | A fast boat                |
 | Thrumm       | $9,000  | $1,800  | A muscle car               |
 | Fulmine Nove | $25,000 | $5,000  | The fastest there is       |
 | Tank         | $60,000 | $12,000 | Slow, with a cannon        |
 
-The cars, prices and repairs are proposed: questions 163 and 203. What a tank does is in [the army](army.md#your-own-tank), and
-nitro and tyres do not fit it.
+The cars, prices and repairs are proposed: questions 163, 203 and 220. What a tank does is in [the army](army.md#your-own-tank).
+Nitro and tyres fit neither the tank nor the boat.
+
+- **The boat** (rows 109 and 143) waits at the closest pier to where you begin, in the water and one step from land. In the
+  garage it stands on two beams.
+- **The button says "Get in your …"** for what the team paid for, and "Steal" for everything else.
 
 - **Every evening they come home,** wherever they are, and dents are gone. Only a wreck stays one: burned out, sunk or gone.
 - **Bought or repaired by day,** it stands on the closest parking place at once.

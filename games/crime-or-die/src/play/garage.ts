@@ -3,7 +3,7 @@
  * waits outside in the morning, and a wreck costs a fixed price before it does that again. Only the rules: no screen, and
  * no town. Where a car stands is in `room/city.ts`.
  */
-import type { Rgb } from "../drive/vehicles";
+import { isBoat, type Rgb, vehicleOf } from "../drive/vehicles";
 import type { Goods } from "../shops/kinds";
 import { TANK } from "./army";
 import {
@@ -50,6 +50,7 @@ export const STOCK: readonly Stock[] = [
   { name: "gravelgrin", label: "Gravelgrin", price: 1200, says: "A bike. Fits through any gap" },
   { name: "mulligan", label: "Mulligan", price: 2500, says: "A pickup. Hard to stop" },
   { name: "packhorse", label: "Packhorse", price: 3000, says: "A van, with room for loot" },
+  { name: "splashback", label: "Splashback", price: 4000, says: "A fast boat, at a pier" },
   { name: "thrumm", label: "Thrumm", price: 9000, says: "A muscle car. Loud and fast" },
   { name: "fulmine", label: "Fulmine Nove", price: 25_000, says: "The fastest there is" },
   // The most expensive thing there is (feedback 230).
@@ -57,6 +58,13 @@ export const STOCK: readonly Stock[] = [
 ];
 const stockOf = (name: string): Stock | undefined => STOCK.find((s) => s.name === name);
 const labelOf = (name: string): string => stockOf(name)?.label ?? name;
+/** Whether it waits on the water (row 109). */
+export const floats = (name: string): boolean => isBoat({ vehicle: vehicleOf(name) });
+/** Where one that is taken out waits, and where one that is home will be in the morning. */
+const outOf = (name: string): string =>
+  `Take it out. It waits ${floats(name) ? "at the closest pier" : "before the door"}`;
+const homeOf = (name: string): string =>
+  `It waits ${floats(name) ? "at the closest pier" : "outside"} in the morning`;
 /** A car that somebody left in the city: for the maps, and for who wants to go to it. */
 export interface LeftCar {
   place: number;
@@ -99,8 +107,8 @@ export function dealsAt(garage: Garage, place: number, day: boolean): Deal[] {
   if (own === null) return STOCK.map((_, stock) => ({ what: "buy", stock }));
   // Burnt out, it has to be whole first.
   if (own.stands === "wreck") return [{ what: "mend", stock: 0 }];
-  // Nothing of what they sell fits a tank.
-  const fits = own.name === TANK ? [] : PARTS;
+  // Nothing of what they sell fits a tank or a boat.
+  const fits = own.name === TANK || floats(own.name) ? [] : PARTS;
   const parts = fits.map((what): Deal => ({ what, stock: tuneOf(own)[what] + 1 }));
   // At night nobody goes out. In the morning they all stand there by themselves.
   return own.stands === "in" && day ? [{ what: "out", stock: 0 }, ...parts] : parts;
@@ -130,13 +138,13 @@ export function goodsAt(garage: Garage, place: number, day: boolean): Goods[] {
     const to = STOCK[stock] as Stock;
     const [name, tells] = {
       buy: [to.label, to.says],
-      out: [label, "Take it out. It waits before the door"],
+      out: [label, own ? outOf(own.name) : ""],
       mend: [`Repair the ${label}`, "A wreck. After this it is as good as new"],
     }[what] as [string, string];
     return { name, price, does: "garage", tells };
   });
   if (!own || own.stands === "wreck" || (own.stands === "in" && day)) return goods;
-  const tells = own.stands === "out" ? "It is out in the city" : "It waits outside in the morning";
+  const tells = own.stands === "out" ? "It is out in the city" : homeOf(own.name);
   return [...goods, { name: label, price: 0, does: "garage", theirs: true, tells }];
 }
 

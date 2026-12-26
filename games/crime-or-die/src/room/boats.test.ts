@@ -2,7 +2,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { type City, defaults, makeCity } from "../map/index";
+import { ashore } from "../play/afloat";
+import { placeOf } from "../play/garage";
 import { testSpot } from "../play/testspot";
+import type { Loose } from "../play/town";
+import { denDoor, densOf } from "../shops/den";
+import type { Unit } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -48,6 +53,41 @@ function open() {
   at(0).use();
   room.run(0.6);
 }
+
+test("a boat of the team waits at the closest pier, and there is only one of it (row 109)", () => {
+  open();
+  at(0).leave();
+  room.run(0.5);
+  const { live } = room;
+  live.begins(0);
+  const [near] = densOf(city);
+  const door = denDoor(near as Unit, 3);
+  const far = (o: { x: number; y: number }) => Math.hypot(o.x - door[0], o.y - door[1]);
+  for (let morning = 0; morning < 2; morning++) {
+    live.sendsOut(1, { name: "splashback", colour: [9, 9, 9], stands: "out" });
+    const own = live.town.loose.filter((c) => placeOf(c.from) === 1);
+    expect(own).toHaveLength(1);
+    const [boat] = own as [Loose];
+    expect(boat.vehicle.name).toBe("splashback");
+    expect(live.town.ground.wet(boat.x, boat.y)).toBe(true);
+    // Nothing that lies closer by is any good.
+    const { stands, ground } = live.town;
+    const closer = stands.moored.filter((k) => !stands.taken.has(k.key) && far(k) < far(boat));
+    expect(closer.every((k) => !ground.wet(k.x, k.y) || !live.town.berth(k))).toBe(true);
+    // And somebody can step into it from there.
+    const { x, y, dry } = ashore(boat, ground, () => true);
+    expect(dry).toBe(true);
+    put(0, { x, y });
+    room.run(1);
+    expect(at(0).within()?.label).toBe("Splashback");
+    at(0).use();
+    room.run(0.6);
+    expect(inTown(0).car).toBe(boat);
+    expect(at(0).hero.swims).toBe(false);
+    at(0).leave();
+    room.run(0.5);
+  }
+});
 
 describe("a boat with two in it", () => {
   beforeEach(open);
