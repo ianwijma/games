@@ -1,4 +1,7 @@
-/** Lets somebody hear what happens, for as long as they play: it looks at the world in every picture, and tells the loudspeaker. */
+/**
+ * Lets somebody hear and feel what happens, for as long as they play: it looks at the world in every picture, and tells the
+ * loudspeaker, and the phone or the controller in their hands.
+ */
 import { soundStore } from "@games/react";
 import type { CityView } from "../draw/view";
 import type { World } from "../play/world";
@@ -7,7 +10,10 @@ import { Ears } from "../sound/ears";
 import { Hums } from "../sound/hums";
 import { mixer } from "../sound/mixer";
 import { Radio } from "../sound/radio";
+import { buzz, Feels } from "./buzz";
+import { comfortNow } from "./comfort";
 import { loudNow, onLoud } from "./loud";
+import { padUsed } from "./pads";
 import type { DayNow } from "./top";
 
 /** Seconds between two times that what goes on is looked at. What happens once does not wait for that. */
@@ -24,7 +30,7 @@ export interface Listening {
 
 export function listenTo(view: CityView, world: World, day: () => DayNow | null): Listening {
   const [ears, hums] = [new Ears(mixer), new Hums(mixer)];
-  const [radio, dial] = [new Radio(mixer), new Dial()];
+  const [radio, dial, feels] = [new Radio(mixer), new Dial(), new Feels()];
   let [last, passed, frame] = [performance.now(), 0, 0];
   let today: DayNow | null = null;
   const loop = (now: number) => {
@@ -32,6 +38,9 @@ export function listenTo(view: CityView, world: World, day: () => DayNow | null)
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     ears.listen(world, view.sky, dt, today);
+    // It looks every time, so what happened while it was off does not come later.
+    const shake = feels.look(world);
+    if (shake && comfortNow().buzz) buzz(shake, padUsed() !== null);
     passed += dt;
     if (passed < EVERY) return;
     today = day();

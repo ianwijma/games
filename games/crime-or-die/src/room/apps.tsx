@@ -2,6 +2,7 @@
 import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { lazy, Suspense, useEffect } from "react";
+import { ComfortApp } from "../designer/comfort-app";
 import { KeyList } from "../designer/ownkeys";
 import { PadList } from "../designer/padmenus";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
@@ -70,10 +71,12 @@ function Settings({
   backToLobby,
   flashes,
   setFlashes,
+  openComfort,
   openKeys,
   openPad,
 }: Pick<Props, "view" | "isOwner" | "handle" | "backToLobby"> &
-  Flashes & { openKeys: () => void; openPad: () => void }) {
+  Flashes &
+  Record<"openComfort" | "openKeys" | "openPad", () => void>) {
   const friendly = view.game?.game.friendly ?? true;
   const hurts = friendly ? "You can hurt each other" : "You cannot hurt each other";
   const [sound, setSound] = useSound();
@@ -109,6 +112,13 @@ function Settings({
           <span>{hurts}. The owner of the room decides.</span>
         </p>
       )}
+      <button type="button" className="cod-app-next" onClick={openComfort}>
+        <span>
+          <strong>Easier to play</strong>
+          <span>Bigger text, clear lights, and hints</span>
+        </span>
+        {NEXT}
+      </button>
       <button type="button" className="cod-app-next" onClick={openKeys}>
         <span>
           <strong>Your own keys</strong>
@@ -234,10 +244,15 @@ export function roomApps(
       screen: (_close, open) => (
         <Settings
           {...{ ...props, ...own }}
+          openComfort={() => open("comfort")}
           openKeys={() => open("keys")}
           openPad={() => open("pad")}
         />
       ),
+    },
+    {
+      ...{ id: "comfort", name: "Easier to play", colour: "#a5a3b3", icon: APP_ICONS.settings },
+      ...{ under: "settings", screen: () => <ComfortApp /> },
     },
     {
       ...{ id: "pad", name: "Controller", colour: "#a5a3b3", icon: APP_ICONS.settings },
