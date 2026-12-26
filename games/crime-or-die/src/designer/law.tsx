@@ -3,6 +3,7 @@
  * their car. The lights and the circle are in `top.tsx`. See docs/crime-or-die/police.md.
  */
 import { CALL, LASTS, type Law, PAYS } from "../play/law";
+import { Key } from "./ownkeys";
 
 /** They closed a bridge, spikes in the tyres, the helicopter has somebody in its light, heat 5, heat 6, and one that shoots. */
 export type News = "bridge" | "flat" | "air" | "pays" | "army" | "guns";
@@ -115,7 +116,7 @@ export function Cuffed({ law, keys, yields }: { law: LawSeen; keys: boolean; yie
         <span>A friend can wreck this car before it is at the station</span>
       </p>
       <button type="button" onClick={yields}>
-        {keys && <kbd>X</kbd>} Skip the ride
+        {keys && <Key does="leave" />} Skip the ride
       </button>
     </section>
   );

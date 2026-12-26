@@ -2,9 +2,12 @@
 import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { lazy, Suspense, useEffect } from "react";
+import { KeyList } from "../designer/ownkeys";
+import { PadList } from "../designer/padmenus";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
 import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
+import type { Does } from "../play/keys";
 import { NOTHING_WANTED } from "../play/wanted";
 import type { Config } from "./config";
 import type { Action, Gone, Head } from "./game";
@@ -53,6 +56,12 @@ export const quitOf = ({ isOwner, leave }: Pick<Props, "isOwner" | "leave">): Qu
   },
 });
 
+/** An arrow: this one goes to another screen. */
+const NEXT = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m9.5 5 7 7-7 7" />
+  </svg>
+);
 function Settings({
   view,
   isOwner,
@@ -60,7 +69,10 @@ function Settings({
   backToLobby,
   flashes,
   setFlashes,
-}: Pick<Props, "view" | "isOwner" | "handle" | "backToLobby"> & Flashes) {
+  openKeys,
+  openPad,
+}: Pick<Props, "view" | "isOwner" | "handle" | "backToLobby"> &
+  Flashes & { openKeys: () => void; openPad: () => void }) {
   const friendly = view.game?.game.friendly ?? true;
   const hurts = friendly ? "You can hurt each other" : "You cannot hurt each other";
   const [sound, setSound] = useSound();
@@ -95,6 +107,20 @@ function Settings({
           <span>{hurts}. The owner of the room decides.</span>
         </p>
       )}
+      <button type="button" className="cod-app-next" onClick={openKeys}>
+        <span>
+          <strong>Your own keys</strong>
+          <span>For a keyboard. Everything can have one</span>
+        </span>
+        {NEXT}
+      </button>
+      <button type="button" className="cod-app-next" onClick={openPad}>
+        <span>
+          <strong>Controller</strong>
+          <span>What every button on it does</span>
+        </span>
+        {NEXT}
+      </button>
       {isOwner && (
         <button type="button" className="cod-round-ends" onClick={() => backToLobby()}>
           End this round
@@ -138,6 +164,8 @@ export function roomApps(
   const say = (on: boolean) => void handle.act({ type: "ready", on }).catch(() => {});
   /** Others want to end the day, and wait for this one. */
   const asked = run !== null && run.yes.length > 0 && me !== null && !run.yes.includes(me);
+  /** No key for an app that is not in this kind of game. */
+  const has = (does: Does) => (does === "today" ? run !== null : does !== "chat" || Boolean(chat));
   return [
     ...(run
       ? [
@@ -201,7 +229,22 @@ export function roomApps(
       : []),
     {
       ...{ id: "settings", name: "Settings", colour: "#a5a3b3", icon: APP_ICONS.settings },
-      screen: () => <Settings {...props} {...own} />,
+      screen: (_close, open) => (
+        <Settings
+          {...{ ...props, ...own }}
+          openKeys={() => open("keys")}
+          openPad={() => open("pad")}
+        />
+      ),
+    },
+    {
+      ...{ id: "pad", name: "Controller", colour: "#a5a3b3", icon: APP_ICONS.settings },
+      ...{ under: "settings", screen: () => <PadList /> },
+    },
+    {
+      ...{ id: "keys", name: "Your own keys", colour: "#a5a3b3", icon: APP_ICONS.settings },
+      under: "settings",
+      screen: () => <KeyList has={has} />,
     },
   ];
 }

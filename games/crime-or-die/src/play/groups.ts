@@ -50,8 +50,14 @@ export function pickOf(
   return before !== undefined && own.includes(before) ? before : (own[0] ?? null);
 }
 /** The next one in the group of this weapon, and after the last one the first again. `by`: -1 goes back. */
-export function nextOf(arm: number, gear: Gear, only: Only = null, by: 1 | -1 = 1): number {
-  const own = ownIn(groupOf(arm), gear, only);
+export const nextOf = (arm: number, gear: Gear, only: Only = null, by: 1 | -1 = 1): number =>
+  after(arm, ownIn(groupOf(arm), gear, only), by);
+/** The next one of everything they have, group by group, for who has a key for that. */
+export const nextOfAll = (arm: number, gear: Gear, only: Only = null, by: 1 | -1 = 1): number => {
+  const own = GROUPS.flatMap((_, group) => ownIn(group, gear, only));
+  return after(arm, own, by);
+};
+function after(arm: number, own: readonly number[], by: 1 | -1): number {
   const at = own.indexOf(arm);
   return at < 0 ? (own[0] ?? arm) : (own[(at + by + own.length) % own.length] as number);
 }

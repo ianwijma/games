@@ -16,9 +16,11 @@ import { Squares } from "../draw/squares";
 import { STEP, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import { isBoat } from "../drive/vehicles";
-import { type Action, actionsOf, wanted } from "../play/actions";
+import { type Action, actionsOf, keysOf, onlyOf, wanted } from "../play/actions";
 import { armOf } from "../play/arms";
+import { nextOfAll } from "../play/groups";
 import type { Because } from "../play/indoors";
+import { DOES, type Does } from "../play/keys";
 import { AIR, ALL_OUT, ARMY, noLaw } from "../play/law";
 import { type Sign, Signpost } from "../play/signpost";
 import type { Find } from "../play/supplies";
@@ -31,12 +33,15 @@ import { CasinoEyes, type CasinoSeen, minded } from "./casinoeyes";
 import type { CasinoKeys } from "./casinoparts";
 import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
+import { type Button, DOES_WHAT, HELD_FOR, SLOW, steerOf } from "./controller";
 import { GoodsList, type Offered, offered } from "./goods";
 import { type Weapons, WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
 import { HitButton } from "./hit";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
 import { Navigate, useGuide } from "./navigate";
+import { doesNow, Key, pointsNow, usePad, walkWord, wordFor } from "./ownkeys";
 import { DEAD, FULL, Pad } from "./pad";
+import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { Ears } from "./sound";
 import { Thumb } from "./thumb";
@@ -57,27 +62,12 @@ const TELEPORT =
     ? lazy(() => import("./cheats").then(({ Teleport }) => ({ default: Teleport })))
     : null;
 
-const KEYS: Record<string, "up" | "down" | "left" | "right" | "hand" | "run" | "special"> = {
-  KeyF: "special",
-  ArrowUp: "up",
-  KeyW: "up",
-  ArrowDown: "down",
-  KeyS: "down",
-  ArrowLeft: "left",
-  KeyA: "left",
-  ArrowRight: "right",
-  KeyD: "right",
-  Space: "hand",
-  ShiftLeft: "run",
-  ShiftRight: "run",
-};
-/** The keys to get in, get out, get on, and help somebody up. */
-const USE = new Set(["KeyE", "Enter"]);
-/** The keys that take out the phone, and with which app. */
-type Opened = "apps" | "map" | "navigate" | "transit";
-const OPENS: Partial<Record<string, Opened>> = {
-  ...{ Tab: "apps", KeyM: "map", KeyN: "navigate", KeyT: "transit" },
-};
+/** What counts for as long as its key is down. Everything else happens once. */
+const HELD: ReadonlySet<Does> = new Set<Does>([
+  ...(["up", "down", "left", "right", "hand", "run", "special"] as const),
+]);
+/** How far the right stick has to be out to aim, and to point at a slice of the weapon wheel. */
+const [AIMING, POINTS] = [0.25, 0.5];
 /** Milliseconds they go on looking at the mouse after a blow, that it says they lost the police, and what is new. */
 const [LOOKS, LOST, NEWS] = [500, 2600, 4000];
 
@@ -170,15 +160,16 @@ const SHUT: Readonly<Record<Because, readonly [what: string, so: string]>> = {
 /** The order of the buttons with words, for who has keys. The one they need most is closest to the corner. */
 const ORDER: Action["place"][] = ["transit", "deal", "machine", "friend", "pick up", "vehicle"];
 /** Dropping your bag is always possible, so it is no button but only a key, beside the cash. */
-const wordsOf = (all: readonly Action[]): Action[] =>
-  all
+function wordsOf(all: readonly Action[]): (Action & { does: Does | null })[] {
+  const keys = keysOf(all, (does) => wordFor(does) !== null);
+  return all
+    .map((a, i) => ({ ...a, does: keys[i] ?? null }))
     .filter((a) => a.place !== "put down")
     .sort((a, b) => ORDER.indexOf(a.place) - ORDER.indexOf(b.place))
-    .flatMap(({ key, more, ...a }) =>
-      more
-        ? more.map((o, i) => ({ ...a, ...o, ...(i === 0 && key && { key }) }))
-        : [{ ...a, ...(key && { key }) }],
+    .flatMap(({ does, more, ...a }) =>
+      more ? more.map((o, i) => ({ ...a, ...o, does: i === 0 ? does : null })) : [{ ...a, does }],
     );
+}
 
 /** "now", "40 s", "3 min". */
 const waitText = (seconds: number) =>
@@ -195,7 +186,8 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
   };
   if (!s || s.vitals.condition !== "up") return null;
   if (s.car !== null && s.lies) {
-    const how = fingers ? "Drag to a side to roll it back, or get out" : "A or D rolls it back";
+    const keys = `${wordFor("left") ?? "Left"} or ${wordFor("right") ?? "right"} rolls it back`;
+    const how = fingers ? "Drag to a side to roll it back, or get out" : keys;
     return says("Upside down", s.along ? "The driver can roll it back" : how, 100 - s.damage);
   }
   if (s.car !== null) {
@@ -209,7 +201,9 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
   if (s.team !== null)
     return says(`$${s.team.toLocaleString("en")}`, "of the team, to spend in here");
   if (!s.working) return null;
-  const how = fingers ? "Drag to move the hook" : "WASD moves the hook, hold Space to lower it";
+  const lower = wordFor("hand");
+  const keys = `${walkWord()} moves the hook${lower ? `, hold ${lower} to lower it` : ""}`;
+  const how = fingers ? "Drag to move the hook" : keys;
   return says("In the crane", how);
 }
 
@@ -249,7 +243,7 @@ export function Play({
   const today = useRef(day);
   today.current = day;
   /** The phone is out, with this app open or the list of all of them. The keys are for the phone then. */
-  const [phone, setPhone] = useState<Opened | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
   const busy = useRef(false);
   busy.current = phone !== null;
   const putAway = useCallback(() => setPhone(null), []);
@@ -258,7 +252,7 @@ export function Play({
   const knob = useRef<HTMLElement>(null);
   /** The fingers on the map: one steers, two zoom. */
   const [pad] = useState(() => new Pad());
-  const held = useRef(new Set<string>());
+  const held = useRef(new Set<Does | "help">());
   /** The key of the weapon wheel, while there is one. */
   const arms = useRef<WheelKey | null>(null);
   /** The keys of the machine or the table they play at. */
@@ -279,7 +273,10 @@ export function Play({
   const mouse = useRef({ x: 0, y: 0, here: false, down: false, until: 0 });
   const ease = useRef(0);
   /** With fingers there is a stick and a big button. With keys and a mouse those are only in the way. */
-  const [fingers, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const [touches, setFingers] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  /** And with a controller it says which button does what, as it does with keys (feedback 252). */
+  const brand = usePad();
+  const fingers = touches && brand === null;
 
   useEffect(() => {
     const world = begin ? begin() : view.startPlay();
@@ -292,14 +289,25 @@ export function Play({
       const most = STEP / (goal === 0 ? 0.08 : 0.12);
       ease.current += Math.max(-most, Math.min(most, goal - ease.current));
       const push = t ? Math.min(1, Math.max(0, Math.hypot(t.dx, t.dy) - DEAD) / FULL) : 0;
+      // A controller: with the left stick they walk or steer, with the right one they aim. In a car the triggers are the gas and
+      // the brake, and on foot the right one shoots.
+      const c = padFree();
+      const { car } = world.hero;
+      const drives = car !== null;
+      const [rt, lt] = c && drives ? [c.rt, c.lt] : [0, 0];
+      const walk = c && !drives && c.left.far > 0 ? c.left : null;
+      const steer = c && car ? steerOf(c.left, pointsNow() && lt < 0.1 ? car.dir : null) : 0;
+      const shoots = c !== null && (c.on("rb") || (!drives && c.on("rt")));
       const { current: m } = mouse;
-      const { fire: pushed, tap, out, off, ...pushes } = thumb.read(performance.now());
-      const fire = pushed || m.down;
-      let { aim } = pushes;
+      const { fire: pushed, tap, off, ...pushes } = thumb.read(performance.now());
+      const fire = pushed || m.down || shoots;
+      let { aim, out } = pushes;
+      // As long as the weapon wheel is open that stick is for the wheel.
+      if (c && c.right.far > AIMING && !c.on("lb")) [aim, out] = [c.right.way, c.right.far];
       // On foot they always look at the mouse (feedback 142). Who drives looks at the road, until they shoot. The turret of a
       // tank follows the mouse all the time.
-      const looks = !world.hero.car || world.fight.tank !== null;
-      const exact = m.here && (m.down || looks || performance.now() < m.until);
+      const looks = !drives || world.fight.tank !== null;
+      const exact = !c && m.here && (m.down || looks || performance.now() < m.until);
       let far = Number.POSITIVE_INFINITY;
       if (exact) {
         const { x: hx, y: hy } = world.hero;
@@ -316,11 +324,11 @@ export function Play({
         far,
         out,
         off,
-        toward: t ? Math.atan2(t.dy, t.dx) : 0,
-        push,
-        gas: keys.has("up") ? 1 : 0,
-        brake: keys.has("down") ? 1 : 0,
-        turn: world.hero.car ? ease.current : goal,
+        toward: walk ? walk.way : t ? Math.atan2(t.dy, t.dx) : 0,
+        push: walk ? walk.far : push,
+        gas: keys.has("up") ? 1 : rt,
+        brake: keys.has("down") ? 1 : lt,
+        turn: drives ? Math.max(-1, Math.min(1, ease.current + steer)) : goal,
         hand: hand.current || keys.has("hand"),
         run: hand.current || keys.has("run"),
         // Nobody runs in a car, so there that key is for the nitro.
@@ -426,52 +434,123 @@ export function Play({
         e.stopPropagation();
         return;
       }
-      const k = KEYS[e.code];
+      const does = doesNow(e.code);
       const number = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
-      if (k) {
-        keys.add(k);
-        if (k === "hand" && !e.repeat) world.climbOver();
-      } else if (USE.has(e.code) && !e.repeat) {
-        // Beside a friend who is down it helps for as long as they hold it, at a door it forces that, and at a till with a
-        // gun in their hands it empties that.
-        const holds = world.patient() || world.job?.can === "work" || world.tillHere();
-        if (holds) keys.add("help");
-        else if (!world.getOutOfBed()) world.use();
-      } else if (e.code === "KeyX" && !e.repeat) {
-        if (!world.giveUp()) world.discharge();
-      } else if (e.code === "KeyQ" && !e.repeat) {
-        // In a car it first does what is on the screen there. Otherwise it opens the weapon wheel.
-        if (!world.takeWheel() && !world.drop()) arms.current?.press();
-      } else if (e.code === "KeyR" && !e.repeat) {
-        if (!world.deposit()) world.sell();
-      } else if (e.code === "KeyG" && !e.repeat) {
-        if (!world.hauls || !world.handles()) world.putDown();
-      } else if (e.code === "KeyV" && !e.repeat) {
-        world.rob();
-      } else if (e.code === "KeyB" && !e.repeat) {
-        world.wear();
-      } else if (number && !e.repeat) {
+      if (does) press(does, e.repeat);
+      else if (number) {
         // At a till they buy, anywhere else they pick a group of weapons. The 0 is the tenth: see `keyOf`.
         const place = (Number(number) + 9) % 10;
+        if (e.repeat) return;
         if (world.offer()) world.buy(place);
         else world.fight.swap(place);
-      } else if (e.key === "+" || e.key === "=") view.zoomBy(0.85);
-      else if (e.key === "-") view.zoomBy(1 / 0.85);
-      else if (OPENS[e.code] || (e.code === "Escape" && !onStop)) {
-        away();
-        setPhone(OPENS[e.code] ?? "apps");
-      } else if (e.code === "Escape") onStop?.();
+      } else if (e.code === "Escape") {
+        if (onStop) onStop();
+        else opens("apps");
+        // On another keyboard these are on another key. They zoom there too, as long as that key has nothing else to do.
+      } else if (e.key === "+" || e.key === "=") press("closer");
+      else if (e.key === "-") press("further");
       else return;
       setFingers(false);
       e.preventDefault();
       e.stopPropagation();
     };
-    const up = (e: KeyboardEvent) => {
-      const k = KEYS[e.code];
-      if (k) keys.delete(k);
-      if (USE.has(e.code)) keys.delete("help");
-      if (e.code === "KeyQ") arms.current?.release();
+    /** Whatever they press for it: what somebody wants to do begins. `again`: the key is still down. */
+    const press = (does: Does, again = false) => {
+      if (HELD.has(does)) keys.add(does);
+      if (does === "closer") view.zoomBy(0.85);
+      if (does === "further") view.zoomBy(1 / 0.85);
+      if (!again) once(does);
     };
+    const once = (does: Does) => {
+      const { fight } = world;
+      switch (does) {
+        case "hand":
+          world.climbOver();
+          break;
+        case "use": {
+          // Beside a friend who is down it helps for as long as they hold it, at a door it forces that, and at a till with a
+          // gun in their hands it empties that.
+          const holds = world.patient() || world.job?.can === "work" || world.tillHere();
+          if (holds) keys.add("help");
+          else if (!world.getOutOfBed()) world.use();
+          break;
+        }
+        case "vehicle":
+        case "pick":
+        case "ride":
+        case "work":
+          onlyOf(does, actionsOf(world))?.act();
+          break;
+        case "leave":
+          if (!world.giveUp()) world.discharge();
+          break;
+        case "arms":
+          // In a car it first does what is on the screen there. Otherwise it opens the weapon wheel.
+          if (!world.takeWheel() && !world.drop()) arms.current?.press();
+          break;
+        case "next":
+        case "previous":
+          fight.take(nextOfAll(fight.armed, fight.gear, fight.only, does === "next" ? 1 : -1));
+          break;
+        case "deal":
+          if (!world.deposit()) world.sell();
+          break;
+        case "drop":
+          if (!world.hauls || !world.handles()) world.putDown();
+          break;
+        case "rob":
+          world.rob();
+          break;
+        case "wear":
+          world.wear();
+          break;
+        default:
+          if (DOES[does].group === DOES.apps.group) opens(does);
+      }
+    };
+    const lift = (does: Does) => {
+      keys.delete(does);
+      if (does === "use") keys.delete("help");
+      if (does === "arms") arms.current?.release();
+    };
+    const opens = (app: string) => {
+      away();
+      setPhone(app);
+    };
+    const up = (e: KeyboardEvent) => {
+      const does = doesNow(e.code);
+      if (does) lift(does);
+    };
+    /** What every button of a controller that is down began. */
+    const began = new Map<Button, Does>();
+    /** And those that have to stay down for a moment first: since when they are. */
+    const waits = new Map<Button, number>();
+    const quiet = listenPad(({ c, pressed, at }) => {
+      if (pressed.has("rb") || (pressed.has("rt") && !world.hero.car)) thumb.click();
+      const now = new Set(pressed);
+      for (const b of SLOW) {
+        if (now.delete(b)) waits.set(b, at);
+        if (!c.on(b)) waits.delete(b);
+        if (at - (waits.get(b) ?? at) < HELD_FOR) continue;
+        waits.delete(b);
+        now.add(b);
+      }
+      for (const b of now) {
+        const does = b === "b" ? (world.special() ? "special" : "leave") : DOES_WHAT[b];
+        if (!does) continue;
+        began.set(b, does);
+        press(does);
+      }
+      // Something over the game can have heard that a button went up.
+      for (const [b, does] of began) {
+        if (c.on(b)) continue;
+        began.delete(b);
+        if (does === "arms") arms.current?.release(true);
+        else lift(does);
+      }
+      if (c.on("lb") && c.right.far > POINTS) arms.current?.point(c.right.way);
+      return false;
+    });
     const away = () => {
       keys.clear();
       pad.clear();
@@ -495,6 +574,7 @@ export function Play({
     return () => {
       // At night this is not on the screen. Nobody walks on through it with a key that was still down.
       away();
+      quiet();
       clearInterval(timer);
       ears.close();
       for (const e of ["pointerup", "keydown"]) window.removeEventListener(e, wake);
@@ -744,7 +824,8 @@ export function Play({
       {seen?.plays && (
         <Casino
           {...seen.plays}
-          {...{ covers, cash: seen.score, keys: !fingers, handle: casino, mates: view.others }}
+          {...{ covers, cash: seen.score, handle: casino, mates: view.others }}
+          keys={!fingers && !brand}
           bet={(what, much) => world?.bet(what, much)}
           leave={() => world?.getUpFromTable()}
         />
@@ -753,7 +834,7 @@ export function Play({
         <GoodsList
           goods={seen.goods}
           score={seen.team ?? seen.score}
-          keys={!fingers}
+          keys={!fingers && !brand}
           buy={(n) => world?.buy(n)}
         />
       )}
@@ -793,30 +874,30 @@ export function Play({
       <footer>
         {vitals?.gown && !vitals.bed && (
           <button type="button" onClick={() => world?.discharge()}>
-            {!fingers && <kbd>X</kbd>} Go outside
+            {!fingers && <Key does="leave" />} Go outside
           </button>
         )}
         {!fingers && holds && (
           <button type="button" className="cod-play-help" {...hold(helps)}>
             <i style={{ scale: `${holds.part} 1` }} />
-            <kbd>E</kbd> <span>{holds.label}</span>
+            <Key does="use" /> <span>{holds.label}</span>
           </button>
         )}
         {seen?.special && (
           <button type="button" className="cod-play-held" {...hold(special)}>
-            {!fingers && <kbd>F</kbd>} {seen.special}
+            {!fingers && <Key does="special" />} {seen.special}
           </button>
         )}
         {/* With thumbs all of these are on the wheel (row 341). */}
         {!fingers &&
-          wordsOf(seen?.actions ?? []).map(({ key, sign, label, off, act }) => (
+          wordsOf(seen?.actions ?? []).map(({ does, sign, label, off, act }) => (
             <button key={label} type="button" data-sign={sign} disabled={off} onClick={act}>
-              {key && <kbd>{key}</kbd>} {label}
+              {does && <Key does={does} />} {label}
             </button>
           ))}
         {!fingers && seen?.fence && (
           <button type="button" onClick={() => world?.climbOver()}>
-            <kbd>Space</kbd> {seen.fence}
+            <Key does="hand" /> {seen.fence}
           </button>
         )}
         {/* These stay together, so whatever comes up beside them never moves them from under a thumb. */}

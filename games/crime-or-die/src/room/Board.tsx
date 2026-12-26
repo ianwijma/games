@@ -8,6 +8,7 @@ import "./room.css";
 import { GameOver, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PadMenus } from "../designer/padmenus";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
 import { type Other, rowOf, sees } from "../draw/play";
@@ -324,6 +325,7 @@ export function Board(props: Props) {
 
   return (
     <div className="cod-designer cod-room">
+      <PadMenus root=".cod-room" />
       <div className="cod-map">
         <canvas ref={canvas} aria-label="The city" />
         <div className="cod-room-names" ref={names} aria-hidden="true">
