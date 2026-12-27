@@ -150,11 +150,15 @@ export class Filming implements Running {
     const inVan = carOf(who.hero) === van;
     if (!inVan) marks.push(["goal", van.x, van.y]);
     if (shop && (full || this.filmed >= this.enough)) marks.push(["drop", shop.x, shop.y]);
-    const acts = stars.includes(who) && !full;
+    // Without the van nothing of it is on the tape. So first they all look for that, the star too (feedback 269).
+    const acts = fetched && !full && stars.includes(who);
+    // Alone, as a test, they drive it themselves, and out of it nothing counts.
+    const alone = this.jobs.members.length === 1;
+    const step = !acts ? null : !alone ? "act" : inVan ? "solo" : "camera";
     return {
       ...NO_SIGHT,
       marks,
-      step: acts ? "act" : null,
+      step,
       cone: fetched && !full ? [van.x, van.y, van.dir, shoots] : null,
     };
   }
