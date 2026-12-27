@@ -472,6 +472,7 @@ export class Mirror extends Town {
     [this.job, this.locked] = [near.job, near.locked];
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
+    this.lines = near.hoses;
     for (const b of near.bodies) this.body(t, b);
     // What they took themselves stays away until the owner's device has heard of it.
     for (const id of flow.took) {
@@ -1377,6 +1378,11 @@ export class Mirror extends Town {
     const price = super.sell(car, pad);
     if (price !== null) this.paid = this.send(["sell"]);
     return price;
+  }
+  /** The hoses of the fire brigade, on the floor this player looks at. */
+  private lines: Near["hoses"] = [];
+  override hosesFor(): Near["hoses"] {
+    return this.lines;
   }
   /** Only the town says who has flat tyres. */
   protected override spikes() {}

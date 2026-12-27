@@ -1071,7 +1071,7 @@ const towards = (from: Spot, to: Spot): [number, number] => {
 };
 
 /** Out of the walls, the parked cars and the loose ones. */
-function free(
+export function free(
   vehicleAt: Police["town"]["stands"]["vehicleAt"],
   near: Nearby | null,
   loose: readonly Loose[],

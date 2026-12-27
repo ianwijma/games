@@ -150,6 +150,11 @@ export class Life {
     if (h > -1.2) return this.solids;
     return flow?.decks.over(x, y) ? this.ghost : this.low;
   }
+  /** Upstairs a page only hears of who is on that floor too. The street is above a safehouse, so nobody from there is in it. */
+  private folkAt(flow: Flow, { x, y, low }: Walker): Solids {
+    const up = (this.shop?.unit.mall?.level ?? 0) !== 0;
+    return up ? this.roomAt(flow, x, y, low) : this.layer(flow, x, y, low);
+  }
   /** The same for what is in the room with them, wherever that is: shots, and a bag on the floor. */
   roomAt(flow: Flow, x: number, y: number, h: number): Solids {
     return this.apart && this.shop?.covers(x, y) ? this.inner : this.layer(flow, x, y, h);
@@ -258,10 +263,12 @@ export class Life {
                   ? "hands"
                   : w.state === "work" && flow.rescue.kneels(w)
                     ? "kneel"
-                    : w.state === "call"
-                      ? "phone"
-                      : "stand";
-      const layer = this.layer(flow, w.x, w.y, w.low);
+                    : w.state === "work" && w.kind.name === "firefighter"
+                      ? "busy"
+                      : w.state === "call"
+                        ? "phone"
+                        : "stand";
+      const layer = this.folkAt(flow, w);
       drawPerson(layer, w.look, { ...pose, state });
       if (w.state === "call") drawCall(layer, w.x, w.y, w.low + 2.4, now);
     }

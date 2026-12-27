@@ -1,7 +1,15 @@
-/** A building on fire, for who is on the street (feedback 266): what burns inside it is up to `play/spread.ts`. */
+/**
+ * A building on fire, for who is on the street (feedback 266), and the hoses of who puts it out (feedback 267). What burns in
+ * there is up to `play/spread.ts`, and where they go to `play/hoses.ts`.
+ */
+import type { Spot } from "../play/cargo";
+import type { HoseLine } from "../play/hoses";
 import type { Pool } from "../play/shells";
+import type { Flow } from "../traffic/flow";
+import type { Walker } from "../traffic/people";
 import { type Flare, puff } from "./blast";
 import type { Life } from "./life";
+import type { Colour } from "./solids";
 
 /** Tongues of fire on one piece of wall, and metres they reach up. */
 const [TONGUES, UP] = [5, 3.4];
@@ -52,6 +60,77 @@ function licks(life: Life, p: Pool, clock: number) {
   const beat = Math.sin(clock * 9 + own * 7) * 0.7;
   // In the sun a fire does not light up much.
   life.glow(x + c * 2.4, y + s * 2.4, 11 + beat, [255, 132, 44, 95 + 120 * life.dark]);
+}
+
+const [HOSE, BRASS, WATER]: [Colour, Colour, Colour] = [
+  [232, 196, 74],
+  [240, 214, 130],
+  [206, 230, 246],
+];
+/** Metres of hose that are drawn as one piece, and how far it lies out of a straight line. */
+const [PIECE, WAVES] = [1.1, 0.16];
+/** Metres round the end of a hose in which whoever holds it stands. */
+const HOLDS = 2.2;
+/** The hoses of the fire brigade, from the engine to whoever holds them, and the water that comes out (feedback 267). */
+export function drawHoses(life: Life, flow: Flow, hoses: readonly HoseLine[], clock: number) {
+  for (const { line, spray } of hoses) {
+    const last = line.at(-1);
+    if (!last) continue;
+    // The page moves them softly, so the hose follows what it shows.
+    const near = (w: Walker) => Math.hypot(w.x - last.x, w.y - last.y);
+    const [who] = flow.people.walkers
+      .filter((w) => w.kind.name === "firefighter" && near(w) < HOLDS)
+      .sort((a, b) => near(a) - near(b));
+    const end = who ? { x: who.x - who.dx * 0.1, y: who.y - who.dy * 0.1 } : last;
+    const all = [...line.slice(0, -1), end];
+    for (let k = 0; k + 1 < all.length; k++) lies(life, flow, all[k] as Spot, all[k + 1] as Spot);
+    if (!who) continue;
+    const o = life.roomAt(flow, who.x, who.y, 0).at(who.x, who.y, who.dx, who.dy, 0);
+    // Up from the floor into both hands.
+    o.beam([-0.5, 0.1, 0.08], [0.1, 0.12, 0.96], 0.13, HOSE);
+    o.beam([0.1, 0.12, 0.96], [0.62, 0, 1.04], 0.13, HOSE);
+    o.box([0.58, 0.92], [-0.07, 0.07], [0.97, 1.11], BRASS);
+    if (spray) sprays(life, flow, who, spray, clock);
+  }
+}
+/** One straight part of it. It never lies quite straight. */
+function lies(life: Life, flow: Flow, from: Spot, to: Spot) {
+  const far = Math.hypot(to.x - from.x, to.y - from.y);
+  if (far < 0.05) return;
+  const [dx, dy] = [(to.x - from.x) / far, (to.y - from.y) / far];
+  const pieces = Math.max(1, Math.round(far / PIECE));
+  const side = (k: number) =>
+    k === 0 || k === pieces ? 0 : Math.sin(k * 1.9 + from.x + from.y) * WAVES;
+  for (let k = 0; k < pieces; k++) {
+    const [a, b] = [(k / pieces) * far, ((k + 1) / pieces) * far];
+    // Half of it can lie on the street, and half of it in the room.
+    const [x, y] = [from.x + dx * ((a + b) / 2), from.y + dy * ((a + b) / 2)];
+    const z = life.floor(x, y) + 0.07;
+    const o = life.roomAt(flow, x, y, 0).at(from.x, from.y, dx, dy, 0);
+    o.beam([a - 0.04, side(k), z], [b + 0.04, side(k + 1), z], 0.13, HOSE);
+  }
+}
+/** Water out of their hands in an arc, and steam where it comes down. */
+function sprays(life: Life, flow: Flow, who: Walker, to: Spot, clock: number) {
+  const [ex, ey] = [to.x - who.x, to.y - who.y];
+  const far = Math.max(1, Math.hypot(ex, ey));
+  const [dx, dy] = [ex / far, ey / far];
+  const o = life.roomAt(flow, who.x, who.y, 0).at(who.x, who.y, dx, dy, 0);
+  const drops = 16 + Math.round(far * 3);
+  for (let k = 0; k < drops; k++) {
+    const t = (clock * 2.1 + k / drops) % 1;
+    const wide = 0.05 + t * 0.09;
+    const side = Math.sin(k * 7.3 + clock * 5) * t * 0.55;
+    const z = 1.04 + Math.sin(t * Math.PI) * 0.55 - t * 0.8;
+    const a = 0.9 + t * (far - 0.9);
+    o.box([a - 0.26, a + 0.26], [side - wide, side + wide], [z, z + wide * 1.8], WATER);
+  }
+  const room = life.roomAt(flow, to.x, to.y, 0);
+  for (let k = 0; k < 4; k++) {
+    const t = (clock * 0.9 + k / 4) % 1;
+    const at = room.at(to.x + Math.sin(k * 2.4) * 0.5, to.y + Math.cos(k * 2.4) * 0.5, 1, 0, 0);
+    puff(at, 0, 0, 0.4 + t * 2.6, 0.35 + t * 0.7, 0, 0.65 * (1 - t), 0.85);
+  }
 }
 
 /** The light of burning walls on the street and on the houses across. `calm`: nobody wants it to flicker then. */

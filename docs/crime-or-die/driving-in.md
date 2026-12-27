@@ -96,17 +96,31 @@ How long that takes, measured with nobody there to put it out:
 | A tree or a wreck | After 20 seconds     | One                            |
 | A building        | After 75 seconds     | One, and two for a larger fire |
 
-- **They need time** to get there too (feedback 222), over the road and from out of sight. Two firefighters get out and stand by
-  the engine, while it sprays the closest wall.
-- **One engine** puts out a square every 1.6 seconds, those by the street first. While a building is wet the fire goes on much
-  slower, and nothing breaks.
-- **You can stop them:** drive off with the engine, or run into it, and the building burns on until the next one comes.
+- **They need time** to get there too (feedback 222), over the road and from out of sight.
+- **A tree or a wreck** they spray from the engine, with its cannon.
+- **Into a building they go themselves** (feedback 267). Each of the two takes a hose off the engine, runs in through the door that
+  is best for the closest flame, and up the stairs when it burns there. They stop 5 metres before a flame and spray that one, until
+  it is out: 2.2 seconds. Never both the same one, as long as there are more. The hose lies on the floor behind them.
+- **A room with only its own gate,** such as an ambulance hall: they come out again, walk round the building and go in there.
+- **While they spray** the fire goes on much slower in the whole building, and nothing breaks.
+- **When it is out** they walk back along the hose, get in and drive off.
+
+Measured with nobody in their way, for a fire that begins in the middle of a ground floor:
+
+| Building   | They are there after | The first water | All of it is out | Black by then |
+| ---------- | -------------------- | --------------- | ---------------- | ------------- |
+| A hospital | 80 seconds           | 10 to 13 later  | 109 to 124       | 8 to 27%      |
+| A mall     | 80 to 85 seconds     | 11 to 16 later  | 127 to 140       | 2 to 15%      |
+
+- **You can stop them** (proposed, question 225): drive off with the engine and they come out again, or knock both of them out.
+  Then the building burns on until the next engine comes.
 - **You can help:** with the water of a stolen engine.
 - **When everybody is more than 260 metres away** it goes out by itself, two minutes after it began.
 - **An ambulance** needs time as well: somebody calls after 20 to 32 seconds.
 - **How:** `play/squares.ts` cuts the floor in squares, and knows which walls and stairs are beside each. `play/spread.ts` lets it
-  burn, only on the owner's device. `traffic/brigade.ts` has the fire brigade. For the others a flame is a small pool of fire, and
-  a black square is one more name in the list of what is broken, `char:<floor>:<column>_<row>`. So it is in a save too.
+  burn, only on the owner's device. `traffic/brigade.ts` has the fire brigade, and `play/hoses.ts` who goes inside. For the others a
+  flame is a small pool of fire, a hose a line with a few bends, and a black square is one more name in the list of what is broken,
+  `char:<floor>:<column>_<row>`. So it is in a save too. Who is upstairs only hears of who is on that floor.
 
 ## Houses and offices: off for now
 

@@ -1444,7 +1444,8 @@ export class LiveCity {
       const siren = b.stop !== null;
       return { id: at, x: px, y: py, h: b.h, dir, tail, v: speed, braking, siren, line, look };
     });
-    const walkers = closest(flow.people.walkers, MORE_FOLK, MOST_FOLK).map((p, i): NearWalker => {
+    const folk = flow.people.walkers.filter((p) => town.isSeen(v, p));
+    const walkers = closest(folk, MORE_FOLK, MOST_FOLK).map((p, i): NearWalker => {
       const at = this.handleOf(p);
       const state = p.state === "work" && flow.rescue.kneels(p) ? "kneel" : p.state;
       const look = looks("walkers", i, at) ? { look: p.look, hangs: p.hangs } : null;
@@ -1521,6 +1522,7 @@ export class LiveCity {
         }),
         ...[...smokes, ...walls].map((p) => ({ ...p, left: 7, wide: 1, mine: false })),
       ],
+      hoses: town.hosesFor(v).filter(({ line }) => line.some((p) => inside(p, 6))),
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),
       closed: town.closed,
