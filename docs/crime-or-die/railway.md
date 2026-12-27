@@ -23,6 +23,9 @@ A real railway from the main island to one of its neighbours (row 183). The plan
   or all the way over the sea.
 - **Drive there.** Ramps go down to the tracks, and you can drive to the other island over the sea bridge.
 - **A train does not brake.** It throws you down the line, on foot and in a car. One that stands still is a wall.
+- **You hear it come,** from 130 m, and the elevated train and the metro in its station too. Who stands on its track hears its
+  horn, 4 seconds before it is there.
+- **Trains are parked in the main station:** a blue one that nobody can get on, and wagons with goods. They are walls too.
 - **Crash through the fence** and you fall 5 m.
 
 ## Where it lies
@@ -33,6 +36,7 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 - It runs beside the bridges for cars, never closer than 85 m, and never crosses one.
 - The switch "Railway to another island" in the [map maker](map-generator.md) turns it off. Then the map is exactly the one of
   before the railway, and links from then still give that map.
+- A saved world of before the railway stays as it is. With Random the next city of that world does have one.
 
 ## How it is made
 
@@ -58,5 +62,5 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 ## Not there yet
 
 - The tunnel below the platforms of the main station (row 183). The hall over the tracks does its work: see question 227.
-- Goods trains, parked trains on the spare tracks, and shops in the main hall.
+- Goods trains that drive, and shops in the main hall.
 - Ships sail through the sea bridge, as they do through the bridges for cars.

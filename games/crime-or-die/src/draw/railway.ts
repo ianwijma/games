@@ -5,20 +5,23 @@
  */
 import {
   along,
+  COACH,
   type Crossing,
   heightAt,
   LEG_STRIDE,
   PLATFORM,
   SEA_BRIDGE,
+  type Span,
   STATION_LOOKS,
   type Station,
+  type StationThing,
   type Terrain,
   type Transit,
   type TransitLine,
   type Water,
   type Widths,
 } from "../map/index";
-import { CONCRETE, STEEL, WARM } from "./palette";
+import { CONCRETE, PAPER, STEEL, WARM } from "./palette";
 import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { shade } from "./stationlooks";
@@ -30,6 +33,15 @@ const [SLEEPERS, RAIL]: [Colour, Colour] = [
   [188, 182, 194],
 ];
 const YELLOW: Colour = [236, 186, 70];
+/** A parked train has another colour than those that drive, so nobody waits for it. And what goods wagons carry. */
+const NIGHT: Colour = [66, 88, 138];
+const BOXES: readonly Colour[] = [
+  [186, 92, 62],
+  [72, 122, 118],
+  [204, 158, 74],
+  [112, 96, 140],
+  [94, 130, 84],
+];
 /** Metres of one piece of the deck: two squares of its pattern, so that goes on from piece to piece. */
 const TILE = 4.4;
 /** What lies deeper than this is drawn with the cutting, and the rest with everything on the street. */
@@ -177,6 +189,24 @@ function wires(
   }
 }
 
+/** The body of one car of a train, round the middle of its floor. Mostly seen from above, so the roof has its colour too. */
+export function coach(o: Solids, high: number, a: Span, b: Span, colour: Colour) {
+  const [half, w] = [(a[1] - a[0]) / 2, (b[1] - b[0]) / 2];
+  o.box([-half, half], [-w, w], [0, high - 0.4], colour, PATTERN.windows);
+  o.box([-half + 0.2, half - 0.2], [-w + 0.12, w - 0.12], [high - 0.4, high - 0.1], colour);
+  o.box([-half * 0.5, half * 0.3], [-w * 0.45, w * 0.45], [high - 0.1, high + 0.2], PAPER);
+}
+/** A flat wagon with a container on it. Every one has another colour. */
+function wagon(s: Solids, { a, b, z }: StationThing) {
+  s.box([a[0], a[1]], [b[0] + 0.2, b[1] - 0.2], [z + 0.5, z + 0.95], STEEL);
+  for (const end of [a[0] + 1.6, a[1] - 1.6]) {
+    s.box([end - 1, end + 1], [b[0] + 0.5, b[1] - 0.5], [z + 0.05, z + 0.5], shade(STEEL, 0.6));
+  }
+  const colour = BOXES[Math.abs(Math.round(a[0] / (a[1] - a[0]))) % BOXES.length] as Colour;
+  const box = [b[0] + 0.15, b[1] - 0.15] as const;
+  s.box([a[0] + 0.5, a[1] - 0.5], box, [z + 0.95, z + 3.5], colour, PATTERN.ribs);
+}
+
 function station(out: RailwaySolids, o: Station, line: Colour, terrain: Terrain) {
   const look = LOOKS[STATION_LOOKS.train[o.look] ?? "red-brick"];
   const at = (s: Solids) => s.at(o.x, o.y, o.dx, o.dy, o.ground);
@@ -231,6 +261,13 @@ function station(out: RailwaySolids, o: Station, line: Colour, terrain: Terrain)
         const pane = [t.b[0] + 0.2, t.b[1] - 0.2] as const;
         s.box([a + 0.2, a + 2.8], pane, [t.z + 0.05, t.z + 0.12], look.roof, PATTERN.lattice);
       }
+    } else if (t.kind === "coach") {
+      const z = t.z + COACH.floor;
+      const m = [(t.a[0] + t.a[1]) / 2, (t.b[0] + t.b[1]) / 2] as const;
+      const [x, y] = [o.x + m[0] * o.dx - m[1] * o.dy, o.y + m[0] * o.dy + m[1] * o.dx];
+      coach(out.sunk.at(x, y, o.dx, o.dy, o.ground + z), COACH.high, t.a, t.b, NIGHT);
+    } else if (t.kind === "wagon") {
+      wagon(at(out.sunk), t);
     } else if (t.kind === "column") {
       const s = at(on(t.z));
       s.box(t.a, t.b, [t.z, t.z + (t.z < SUNK ? 3.3 : 4.6)], look.frame);

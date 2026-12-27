@@ -444,6 +444,8 @@ export const STATION_THINGS = [
   "shelter",
   "pole",
   "buffer",
+  "coach",
+  "wagon",
 ] as const;
 /** What stands on those floors. You walk round it, through gates, and under a roof. */
 export interface StationThing {

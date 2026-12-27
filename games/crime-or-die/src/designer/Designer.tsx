@@ -185,7 +185,8 @@ export function MapMaker({ settings, lobby }: { settings: Settings; lobby: FromL
     // Without traffic and people a big city is lighter to look at.
     const calm = { "show-cars": false, "show-people": false, "day-length": 0, "view-height": 0 };
     const own = { ...settings, ...calm };
-    return { settings: own, generator: GENERATOR_VERSION, preset: lobby.preset, code: null };
+    const { preset } = lobby;
+    return { settings: own, generator: GENERATOR_VERSION, preset, code: null, unknown: [] };
   });
   return (
     <div className="cod-designer">

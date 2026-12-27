@@ -9,7 +9,7 @@ import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
 import { LANDMARK_SPOT } from "./landmarks";
 import { toPath } from "./lineends";
-import { fromQuery, toQuery } from "./link";
+import { fromQuery, renewed, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
 import { Ways } from "./network";
 import { atan2, cos, sin } from "./num";
@@ -191,15 +191,27 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"8AWGNN"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"ASLE2D"`);
   });
 
   test("a link of before the railway still gives the map of then", () => {
-    const { settings } = fromQuery("?generator=12");
-    expect(settings.railway).toBe(false);
-    expect(makeCity(settings).code).toBe("XFTNHD");
-    expect(fromQuery("?generator=13").settings.railway).toBe(true);
-    expect(fromQuery("").settings.railway).toBe(true);
+    const of = (query: string) => fromQuery(query).settings;
+    expect(of("?generator=12")).toMatchObject({ railway: false, "grand-casino": false });
+    expect(makeCity(of("?generator=12")).code).toBe("XFTNHD");
+    expect(fromQuery("?generator=12&railway=yes").unknown).toEqual(["grand-casino"]);
+    expect(of("?generator=13")).toMatchObject({ railway: true, "grand-casino": false });
+    expect(of("")).toMatchObject({ railway: true, "grand-casino": true });
+    expect(fromQuery("").unknown).toEqual([]);
+  });
+
+  test("a new city of an older link has all that is new, also when that link was written again", () => {
+    const old = fromQuery("?generator=12&seed=x");
+    expect(renewed(old)).toEqual({ ...defaults(), seed: "x" });
+    const again = fromQuery(toQuery(old.settings, { changedOnly: true, generator: 12 }));
+    expect(again).toEqual(old);
+    // Who turned it off does not get it.
+    const off = toQuery({ ...defaults(), railway: false }, { changedOnly: true });
+    expect(renewed(fromQuery(off)).railway).toBe(false);
   });
 
   test("every zone is there, close to its share", () => {

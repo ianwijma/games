@@ -25,6 +25,9 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | Chips at a table                    | 5 10 25 50 | 10 25 50 100 | 25 50 100 250 | 50 100 250 500 |
 | The most on something simple, day 1 | $50        | $100         | $250          | $500           |
 
+- **Every city has a grand casino,** on its main island. Before it was up to the dice, and 4 of 30 cities had none. When no
+  building was meant for one, the best one downtown or at the beach becomes it. "Always a grand casino" in the
+  [map maker](map-generator.md) turns that off (question 230).
 - **Everybody gets in,** also with the police behind them (row 408). Only a bank minds that.
 - **When a day asks twice as much of a player,** all bets are twice as high. Who roams free always has those of day 1.
 - **What you win is in your bag,** not in the bank. You still have to get out with it.

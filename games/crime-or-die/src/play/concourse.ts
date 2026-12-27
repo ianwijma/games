@@ -62,6 +62,8 @@ const TALL: ReadonlySet<StationThing["kind"]> = new Set([
   "kiosk",
   "machine",
   "board",
+  "coach",
+  "wagon",
 ]);
 /** Metres somebody is wide for a bullet, and how far it goes between two looks at the floor below it. */
 const [BROAD, STRIDE] = [0.45, 0.35];

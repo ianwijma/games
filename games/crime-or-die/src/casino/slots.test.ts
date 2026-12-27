@@ -100,8 +100,26 @@ describe("the slot machine", () => {
   });
 });
 
+test("every city has a grand casino on its main island, also where the dice give none", () => {
+  const grandIn = (settings: Record<string, string | boolean>) => {
+    const city = makeCity({ ...defaults(), ...settings });
+    return [...new Finder(city).everyHouse()]
+      .flatMap((h) => unitsOf(city, h))
+      .filter((u) => levelOf(u) === 3 && u.house.island === 0);
+  };
+  for (const seed of ["dusk-4821", "rail-1", "rail-11", "rail-19", "rail-25"]) {
+    const found = grandIn({ seed });
+    expect(found.length, seed).toBeGreaterThan(0);
+    for (const u of found) {
+      const shop = new Inside(u, roomOf(u));
+      expect(placesOf(shop.room).length, seed).toBeGreaterThan(20);
+    }
+  }
+  expect(grandIn({ seed: "dusk-4821", "grand-casino": false })).toEqual([]);
+});
+
 test("you can sit down before every machine in the city, and get up again", () => {
-  // A map with casinos of every size. The one with a railway has only small ones.
+  // A map with casinos of every size.
   const city: City = makeCity({ ...defaults(), railway: false });
   const casinos = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))

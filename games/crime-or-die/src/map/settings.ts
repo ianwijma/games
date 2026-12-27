@@ -753,6 +753,14 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "A block of their own, with a helipad, a garden and an ambulance bay",
   }),
+  {
+    kind: "toggle",
+    group: "Buildings",
+    name: "grand-casino",
+    label: "Always a grand casino",
+    value: true,
+    hint: "Without this it is up to the dice whether the main island has one",
+  },
   num("Buildings", "roof-terraces", "Roofs with a terrace", 45, [0, 100], [0, 100], 1, {
     unit: "%",
     hint: "Bars, pools and gardens, where the roof has room for one",

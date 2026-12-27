@@ -16,6 +16,7 @@ import {
   type TransitLine,
 } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Overpasses } from "../traffic/overpasses";
 import type { Loose } from "./town";
 import { isStanding, takesAlong, trainAt } from "./tracks";
 import { type Wish, World } from "./world";
@@ -116,6 +117,34 @@ describe("a station of the railway", () => {
       const count = boards.filter((o) => (o?.list.length ?? 0) > 0).length;
       expect(count, `platform at ${b}`).toBe(Math.abs(b) < 1 ? 1 : 0);
     });
+  });
+
+  test("on two of the spare tracks a train is parked, and nobody walks or drives through it", () => {
+    const { hero, travels, goTo } = start();
+    for (const kind of ["coach", "wagon"]) {
+      const cars = central.things.filter((t) => t.kind === kind);
+      expect(cars.length).toBeGreaterThan(3);
+      const own = cars[2] as (typeof cars)[0];
+      const [a, b] = [(own.a[0] + own.a[1]) / 2, (own.b[0] + own.b[1]) / 2];
+      // It stands between two of the platforms, or beside one, and never in one.
+      for (const f of central.floors.filter((o) => o.kind === "platform")) {
+        expect(own.b[1] <= f.b[0] || own.b[0] >= f.b[1]).toBe(true);
+      }
+      // From the platform beside it straight on: they stop at its side.
+      const floor = central.floors.findIndex(
+        (f) => f.kind === "platform" && Math.min(...f.b.map((e) => Math.abs(e - b))) < 2.6,
+      );
+      const f = central.floors[floor] as (typeof central.floors)[0];
+      const walk = travels.walkOf(0, central.stop);
+      const from = walk.onPlatform(central, floor, ...onMap(central, a, (f.b[0] + f.b[1]) / 2));
+      Object.assign(hero, { x: from.x, y: from.y });
+      travels.now = { kind: "station", island: 0, stop: central.stop, walk, at: from.at };
+      expect(goTo(central, a, b, 5)).toBeGreaterThan(1.4);
+      // And a wall for who drives there.
+      const [x, y] = onMap(central, a, b);
+      const walls = new Overpasses(city).wallsNear(x, y, 8);
+      expect(walls.some((w) => w.h < -4 && Math.hypot(w.x - x, w.y - y) < 6)).toBe(true);
+    }
   });
 
   test("from the platform you can step on the rails, walk away through the cutting, and come back", () => {

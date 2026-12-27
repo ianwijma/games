@@ -10,7 +10,7 @@ no sound files. Every sound is worked out on your device from noise and tones, s
 | Weapons           | Every gun its own, an empty click, bullets on iron, fists, a bat, fire, a whistle before fireworks        |
 | Blasts            | Close by a bang with pieces that come down. From 80 metres on it only rolls through the streets           |
 | Cars              | Nine kinds of engine with a gearbox, tyres, rims without air, nitro, doors, a dent or a real crash        |
-| What drives by    | The five loudest engines, a tram, an airliner, and a driver behind you who leans on the horn              |
+| What drives by    | The five loudest engines, trams, trains and their horn, an airliner, and a driver behind you who honks    |
 | Police and others | Sirens of three kinds, a helicopter, "Halt!", and somebody who dials. The army has another helicopter     |
 | People            | They scream in six voices for as long as they run, and many of them together roar. They shout when hurt   |
 | You               | Steps, swimming, pain, your heart when there is little left, coins, a till, a gong before the tram leaves |
