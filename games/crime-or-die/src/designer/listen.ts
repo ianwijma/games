@@ -46,8 +46,8 @@ export function listenTo(view: CityView, world: World, day: () => DayNow | null)
     today = day();
     hums.listen(world, view.sky, passed, view.others);
     passed = 0;
-    const { station, loud, dull } = dial.now(world, view.others);
-    radio.listen(station === 0 ? null : station - 1, view.clock, loud, dull);
+    const { station, loud, dull, from } = dial.now(world, view.others);
+    radio.listen(station === 0 ? null : station - 1, view.clock, loud, dull, from !== null);
   };
   frame = requestAnimationFrame(loop);
 

@@ -53,9 +53,10 @@ export class Radio {
 
   /**
    * A few times a second. `station`: which one of `STATIONS`, or null when nobody listens. `clock`: seconds on the clock of the
-   * room. `loud`: from 0 to 1, and `dull` when it comes through the windows of another car.
+   * room. `loud`: from 0 to 1, and `dull` when it comes through a wall or the windows of another car. `knob`: they have a radio
+   * of their own, so it clicks when it goes to another station.
    */
-  listen(station: number | null, clock: number, loud = 1, dull = 20000) {
+  listen(station: number | null, clock: number, loud = 1, dull = 20000, knob = true) {
     const { set } = this;
     const { now } = set;
     if (now === null) {
@@ -71,7 +72,7 @@ export class Radio {
     const at = ((clock % score.seconds) + score.seconds) % score.seconds;
     if (station !== this.on || this.isOff(now, at, score.seconds)) {
       // Turning the knob, and not getting in.
-      if (this.on !== null && station !== this.on) set.play("dial");
+      if (knob && this.on !== null && station !== this.on) set.play("dial");
       this.hush(now);
       this.on = station;
       this.zero = now - at;

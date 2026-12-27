@@ -156,6 +156,8 @@ export interface Friend {
   dir?: number;
   vx?: number;
   vy?: number;
+  /** Metres per second, for their steps. */
+  v?: number;
 }
 /** Metres from somebody who needs help to who can give it. */
 export const BESIDE = 1.8;

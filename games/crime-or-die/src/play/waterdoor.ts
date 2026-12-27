@@ -32,10 +32,13 @@ export interface Shore {
 }
 type Spot = { x: number; y: number };
 
-/** The closest dry spot to where they step off that has room for a hatch, and not right beside the boat. */
+/**
+ * The closest dry spot to where they step off that has room for a hatch. Not right there: who stands beside their boat wants to
+ * get in, and not into the safehouse.
+ */
 function hatchBy(k: Kerb, at: Spot, { wet, blocked }: Shore): Spot | null {
   const dry = (x: number, y: number) => !wet(x, y) && !blocked(x, y);
-  for (let far = 1.5; far <= FURTHEST; far += 0.5) {
+  for (let far = STEPS_ON + 0.6; far <= FURTHEST; far += 0.5) {
     for (let n = 0; n < 16; n++) {
       // Away from the boat first, so it does not lie between the two.
       const turn = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (Math.PI / 8);

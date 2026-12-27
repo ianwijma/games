@@ -1091,6 +1091,10 @@ export class World extends Indoors implements Guest {
   visitDealer(what: Dealer): boolean {
     const pad = this.closestDealer(what, 25);
     if (!pad) return false;
+    if (pad.foot) {
+      this.send({ ...pad.foot, dx: -pad.dx, dy: -pad.dy });
+      return true;
+    }
     // Further back from a chop shop is the street.
     const back = what === "chop" ? 3 : 9;
     this.send({ x: pad.x - pad.dx * back, y: pad.y - pad.dy * back, dx: pad.dx, dy: pad.dy });
@@ -1445,7 +1449,8 @@ export class World extends Indoors implements Guest {
   /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
   sale(): { pad: Pad; price: number | null; label: string } | null {
     const { car } = this.hero;
-    if (!car || speedOf(car) > 1) return null;
+    // A boat has no brakes, so it never lies quite still.
+    if (!car || speedOf(car) > (isBoat(car) ? 2.5 : 1)) return null;
     const pad = this.dealers.at(car);
     if (!pad || this.dealers.on(pad)) return null;
     const offer = this.dealers.offer(pad, car);
@@ -1460,6 +1465,8 @@ export class World extends Indoors implements Guest {
     if (!car || !sale || sale.price === null || !this.getOut()) return false;
     const price = this.town.sell(car, sale.pad);
     if (price === null) return false;
+    // Who buys a boat gives them a hand onto the pier.
+    if (sale.pad.foot) Object.assign(hero, { ...sale.pad.foot, h: 0, z: 0, v: 0, swims: false });
     this.earned(price);
     this.town.flash("money", hero.x, hero.y, 2);
     return true;

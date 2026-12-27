@@ -1,6 +1,6 @@
 /** What lies under a spot of the city: road, grass, sand or water, and which way the street runs there. */
 import type { Car } from "../drive/car";
-import { type City, holds, type Poly, Stream, type ZoneName } from "../map/index";
+import { type City, holds, type Poly, Stream, type Water, type ZoneName } from "../map/index";
 import type { Flow } from "../traffic/flow";
 import { Piers } from "../traffic/piers";
 
@@ -25,10 +25,45 @@ function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {
   return b;
 }
 
+/**
+ * A river, from bank to bank, exactly as it is drawn: in pieces of 40 metres, each with four corners. A circle round every
+ * point of its line is not enough: between two of them it left ground up to thirteen metres into the water.
+ */
+class Bed {
+  /** Of every piece the corners, x and y in turns: left, left, right, right. */
+  private readonly pieces: Float64Array;
+  private readonly box: Bounds;
+  constructor(water: Water) {
+    const stream = new Stream(water);
+    const corners: number[] = [];
+    for (let k = 0; k + 1 < stream.count; k++) {
+      const [from, to] = [stream.half(k), stream.half(k + 1)];
+      corners.push(...stream.spot(k, from), ...stream.spot(k + 1, to));
+      corners.push(...stream.spot(k + 1, -to), ...stream.spot(k, -from));
+    }
+    this.pieces = Float64Array.from(corners);
+    this.box = boundsOf(corners, 2);
+  }
+  holds(x: number, y: number): boolean {
+    const { box, pieces } = this;
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) return false;
+    for (let p = 0; p < pieces.length; p += 8) {
+      let inside = false;
+      for (let i = 0, j = 6; i < 8; j = i, i += 2) {
+        const [ax, ay] = [pieces[p + i] as number, pieces[p + i + 1] as number];
+        const [bx, by] = [pieces[p + j] as number, pieces[p + j + 1] as number];
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+}
+
 export class Ground {
   private readonly piers: Piers;
   private readonly shores: { poly: Poly; box: Bounds }[];
-  private readonly rivers: { stream: Stream; box: Bounds }[];
+  private readonly rivers: Bed[];
   /** The box round all islands. */
   private readonly world: Bounds;
   /** Whether the deck of a ship carries somebody there, who is as high as that. */
@@ -50,9 +85,7 @@ export class Ground {
       2,
     );
     this.rivers = city.islands.flatMap(({ waters }) =>
-      waters
-        .filter((w) => w.kind === "river")
-        .map((w) => ({ stream: new Stream(w), box: boundsOf(w.line, 7) })),
+      waters.filter((w) => w.kind === "river").map((w) => new Bed(w)),
     );
   }
 
@@ -75,14 +108,7 @@ export class Ground {
     if (built !== null) return built ? ROAD : SEA;
     if (!deck && this.onRoad(x, y, below)) return ROAD;
     if (this.flow.hollows.at(x, y)) return { grip: 0.9, drag: 0.4, water: false };
-    for (const { stream, box } of this.rivers) {
-      if (x < box[0] - 90 || x > box[2] + 90 || y < box[1] - 90 || y > box[3] + 90) continue;
-      const { line } = stream.water;
-      for (let i = 0; i + 6 < line.length; i += 7) {
-        const d = Math.hypot((line[i] as number) - x, (line[i + 1] as number) - y);
-        if (d < (line[i + 2] as number)) return SEA;
-      }
-    }
+    if (this.rivers.some((r) => r.holds(x, y))) return SEA;
     const land = this.shores.some(
       ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
     );

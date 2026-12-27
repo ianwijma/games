@@ -68,9 +68,11 @@ const waterDoorsOn = (world: World): Pin[] =>
     return { x, y, colour: DEN, kind: "ship", name: `${unit.title.name}, from the water` };
   });
 
-/** And who buys cars, in the city and in the harbour. */
+/** And who buys cars, in the city and in the harbour, and boats at a pier. */
 const buyersOn = (world: World): Pin[] =>
-  world.dealers.all.map(({ x, y, name }) => ({ x, y, colour: CHOP, kind: "chop", name }));
+  world.dealers.all.map(({ x, y, name, what }) => {
+    return { x, y, colour: CHOP, kind: what === "dock" ? "ship" : "chop", name };
+  });
 
 /** And the cars that the team paid for. */
 const ownOn = (world: World): Pin[] =>

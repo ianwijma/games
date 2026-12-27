@@ -47,6 +47,8 @@ const [DENTS, CRUNCHES, WRECKS] = [7, 14, 38];
 const [BUMPS, CRASHES] = [3.2, 10];
 /** Metres of one step, for who walks and who runs, of a stroke, and metres per second from which they run. */
 const STRIDE = { walk: 0.82, run: 1.25, swim: 1.5, runs: 5.5 } as const;
+/** Metres from where they hear the steps of a friend. */
+const STEPS = 16;
 /** Seconds between two times that it hurts, and between two beats of a heart. */
 const [ACHES, BEATS] = [0.7, 1.05];
 /** Which part of their health is left when they hear their heart. */
@@ -141,6 +143,7 @@ export class Ears {
     this.noises(world, here, first);
     this.dents(world, here);
     this.voices(world, here, first);
+    this.mates(world, here, dt);
     if (this.was) this.own(world, this.was, now);
     this.was = now;
     this.tables.listen(world.seat ? world.table : null, this.now);
@@ -335,6 +338,25 @@ export class Ears {
     const foot = this.dice() < 0.5 ? "stepA" : "stepB";
     const loud = (runs ? 1 : 0.6) * (inside ? 0.8 : 1);
     this.out.play(foot, { loud, rate: this.off(0.12) });
+  }
+  /** Which part of the next step every friend has done. */
+  private readonly strides = new Map<string, number>();
+  /** The steps of friends close by, in the same shop or both on the street. */
+  private mates({ friends, shop }: World, here: Here, dt: number) {
+    for (const f of friends) {
+      const { v = 0, state } = f;
+      const walks = (state === "walk" || state === "run") && f.shop === shop && v > 0.6;
+      if (!walks) {
+        this.strides.delete(f.id);
+        continue;
+      }
+      const runs = v > STRIDE.runs;
+      const part = (this.strides.get(f.id) ?? 0) + (v * dt) / (runs ? STRIDE.run : STRIDE.walk);
+      this.strides.set(f.id, part % 1);
+      if (part < 1) continue;
+      const foot = this.dice() < 0.5 ? "stepA" : "stepB";
+      this.from(here, foot, f, STEPS, runs ? 0.8 : 0.5, true);
+    }
   }
   private seat(was: Loose | null, now: Was) {
     const { out } = this;

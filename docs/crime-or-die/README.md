@@ -91,6 +91,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The railway](railway.md) (row 183), part 1: from the main island to a neighbour, in a cutting and over the sea, with three kinds of station.                 |
 | Built                      | A [grand casino](casino.md#four-kinds-of-house) in every city, on the main island. Before, 4 of 30 cities had none.                                           |
 | Built                      | The railway, part 2: you hear trains, they blow their horn for who stands on the track, and there are trains parked in the main station.                      |
+| Built                      | Somebody who [buys boats](boats.md#selling-one-question-231) at a pier, and [music](sound.md#music-in-clubs-and-shops-question-232) in clubs, bars and shops. |
 | Next                       | The railway, part 3: a tunnel below the platforms, shops in the main hall, and goods trains that drive.                                                       |
 
 ## Player journey
