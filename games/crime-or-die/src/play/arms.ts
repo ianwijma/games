@@ -18,12 +18,15 @@ export type ArmId =
   | "revolver"
   | "rifle"
   | "sniper"
-  | "cannon";
+  | "cannon"
+  | "teddy";
 
 /** What only something that shoots has. */
 export interface Gun {
   /** Bullets are there at once, a flame is a cone in front of you, and the others fly: see `shells.ts`. */
-  shot: "bullets" | "flame" | "molotov" | "rocket" | "grenade" | "bomb" | "party" | "shell";
+  shot:
+    | ("bullets" | "flame" | "molotov" | "rocket" | "grenade" | "bomb" | "party" | "shell")
+    | "teddy";
   /** Bullets that one shot sends off, and how far to each side they can go, in radians. */
   pellets: number;
   spread: number;
@@ -205,10 +208,17 @@ export const ARMS: readonly Arm[] = [
     ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
     gun: { shot: "shell", pellets: 1, spread: 0, box: 0, most: 0 },
   },
+  {
+    // A bear with something in it. No shop has it: it only falls out of the machines of an arcade (L6 of the feedback).
+    ...{ id: "teddy", label: "Boom Bear", verb: "Throw" },
+    ...{ every: 0.9, lands: 0.14, reach: 13, wide: 0.2, most: 1 },
+    ...{ people: 0, player: 0, car: 0, push: 0, hurts: true, breaks: true },
+    gun: { shot: "teddy", pellets: 1, spread: 0, box: 1, most: 3 },
+  },
 ];
 /** Thrown by hand: it makes no noise on its way, and comes down where they point. */
 export const isThrown = (gun: Gun | undefined): boolean =>
-  gun?.shot === "molotov" || gun?.shot === "grenade";
+  gun?.shot === "molotov" || gun?.shot === "grenade" || gun?.shot === "teddy";
 /** It comes down where they point. Everything else goes on until something stops it. */
 export const comesDown = (gun: Gun | undefined): boolean =>
   isThrown(gun) || gun?.shot === "bomb" || gun?.shot === "party";

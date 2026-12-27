@@ -44,6 +44,8 @@ export interface Dress {
   pillion?: boolean | Sitter;
   /** How far the arm of a digger is turned, in radians. */
   arm?: number | undefined;
+  /** How many stolen supplies lie on it, instead of what it had on it already. */
+  load?: number | undefined;
 }
 
 /** The handlebars of a bike, in metres ahead of its middle. */
@@ -71,6 +73,34 @@ const pale = (c: Rgb, by = 0.3): Colour => [
   c[1] + (255 - c[1]) * by,
   c[2] + (255 - c[2]) * by,
 ];
+
+/**
+ * What somebody stole out of a yard, on an open bed: so many of them, `across` beside each other, from this corner on, and so
+ * many metres to the next one along the bed and across it. What does not fit beside the others goes on top.
+ */
+function supplies(
+  s: Solids,
+  count: number,
+  across: number,
+  [a0, b0, z0]: readonly [number, number, number],
+  [along, aside]: readonly [number, number],
+) {
+  // Two or four rows of them, and then the next layer.
+  const layer = across * (across > 1 ? 4 : 2);
+  for (let k = 0; k < count; k++) {
+    const [n, z] = [k % layer, z0 + Math.floor(k / layer) * 0.62];
+    const [a, b] = [a0 + Math.floor(n / across) * along, b0 + (n % across) * aside];
+    const drum = k % 3 === 1;
+    s.box([a - 0.5, a + 0.5], [b - 0.48, b + 0.48], [z, z + 0.12], WOOD);
+    if (drum) {
+      s.round(a, b, 0.42, [z + 0.12, z + 0.58], [196, 120, 66]);
+      s.round(a, b, 0.14, [z + 0.58, z + 0.62], [40, 34, 44]);
+    } else {
+      s.box([a - 0.44, a + 0.44], [b - 0.42, b + 0.42], [z + 0.12, z + 0.6], [186, 172, 150]);
+      s.box([a - 0.46, a + 0.46], [b - 0.05, b + 0.05], [z + 0.3, z + 0.62], [60, 96, 150]);
+    }
+  }
+}
 
 type Draw = (s: Solids, v: Vehicle, d: Dress, c: Colour) => void;
 
@@ -580,7 +610,8 @@ const SHAPES: Record<string, Draw> = {
   mulligan: (s, v, d, c) => {
     pickup(s, v, d, c);
     if (d.plain) return;
-    if (d.dice < 0.25)
+    if (d.load) supplies(s, d.load, 1, [-2.1, 0, 0.75], [0.95, 0]);
+    else if (d.dice < 0.25)
       for (let k = 0; k < 3; k++)
         s.box([-2.2 + k * 0.6, -1.75 + k * 0.6], [-0.5, 0.1], [0.75, 1.2], WOOD);
     else if (d.dice < 0.45) s.heap(-1.5, 0, 0.75, 0.6, [150, 128, 94]);
@@ -590,7 +621,8 @@ const SHAPES: Record<string, Draw> = {
     pickup(s, v, d, c);
     if (d.plain) return;
     s.box([0.05, 0.75], [0.86, 0.96], [0.4, 1.0], [178, 170, 150]);
-    if (d.dice < 0.6)
+    if (d.load) supplies(s, d.load, 1, [-2, 0, 0.75], [0.95, 0]);
+    else if (d.dice < 0.6)
       for (const b of [-0.4, 0.4])
         s.box([-2.2, -1], [b - 0.34, b + 0.34], [0.75, 1.35], [214, 182, 96]);
     else {
@@ -616,7 +648,8 @@ const SHAPES: Record<string, Draw> = {
     box(s, v, d, c);
     s.box([-l, l - 2.1], [-1.14, 1.14], [0.9, 1.1], WOOD, PATTERN.planks);
     if (d.plain) return;
-    if (d.dice < 0.4)
+    if (d.load) supplies(s, d.load, 2, [-l + 0.7, -0.56, 1.1], [1.25, 1.12]);
+    else if (d.dice < 0.4)
       for (let k = 0; k < 5; k++)
         s.box([-l + 0.2, l - 2.3], [-0.9 + k * 0.4, -0.6 + k * 0.4], [1.1, 1.4], [128, 134, 150]);
     else if (d.dice < 0.75)

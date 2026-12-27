@@ -161,6 +161,22 @@ You drive on to the mat before a garage door, stand still and sell with one butt
   closest one.
 - **Every buyer has one car at a time**, but two buyers can work at once.
 
+### Supplies and machines
+
+Building sites, yards and factories are full of things that nobody counts (L7, question 238).
+
+| What                                             | How                                                                     | Pays             |
+| ------------------------------------------------ | ----------------------------------------------------------------------- | ---------------- |
+| Pallets, crates, barrels, cable drums, old tyres | Stop a truck within 14 metres, stand beside one of them, and tap "Load" | $80 for each     |
+| A digger, a forklift, a lorry with a trailer     | Drive it away, to the shed in the harbour ("Fell Off a Lorry Ltd")      | What it is worth |
+
+- **What fits:** 8 on a flatbed, where you see it lie. 6 in a closed truck, 4 in a van and 3 on a pickup.
+- **Selling:** at the shed in the harbour, or for 70% of that at a chop shop. First what is on it, and then you can still sell the
+  truck. So a truck of your own does not have to go.
+- **Nobody calls the police for a pallet,** but when they see it themselves it is theft (heat 1).
+- **With the truck it is gone,** when that burns or sinks. After the owner reloads it is gone too: a save does not know of it.
+- **How it works:** the rules are in `play/stock.ts`, and the owner's device counts (`loadsUp` and `unloads` in `play/town.ts`).
+
 ### Wanted cars
 
 Every morning somebody wants three to five models (rows 74, 135, 143 and 410). They pay 3 to 13 times what a chop shop gives

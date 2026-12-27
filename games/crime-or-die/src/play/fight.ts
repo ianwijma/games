@@ -36,7 +36,7 @@ import type { Friend } from "./health";
 import { APART } from "./height";
 import type { End } from "./lives";
 import { boxOfKerb } from "./nearby";
-import { FUSE, SPEED } from "./shells";
+import { fuseOf, SPEED } from "./shells";
 import { endOf, type Muzzle, outOf, roundAhead, type Stop, trace, traceInside } from "./shots";
 import { boxesOf, carOf, type Loose, type Shove } from "./town";
 import type { Wish, World } from "./world";
@@ -74,7 +74,7 @@ export const [FLASH, MOST_TRACES] = [0.09, 24];
 /** In a car: which gun comes out by itself, the first of these that they have bullets for. */
 const OUT_FIRST: readonly ArmId[] = [
   ...(["smg", "rifle", "pistol", "revolver", "shotgun", "minigun", "flamer"] as const),
-  ...(["molotov", "grenade", "fireworks", "launcher", "rocket", "sniper"] as const),
+  ...(["molotov", "grenade", "fireworks", "launcher", "rocket", "sniper", "teddy"] as const),
 ];
 
 /** Whether a bullet stopped in somebody or in a car, and not in a wall or in nothing. */
@@ -700,7 +700,7 @@ export class Fight {
     // Until it came down, and long enough to see what it did.
     const shot = arm.gun?.shot;
     const what = shot === undefined || shot === "bullets" || shot === "flame" ? "rocket" : shot;
-    this.look(dir, far / SPEED[what] + 1.1 + (what === "grenade" ? FUSE : 0));
+    this.look(dir, far / SPEED[what] + 1.1 + fuseOf(what));
     me.shake = Math.max(me.shake, rocket ? 0.3 : thrown ? 0.06 : 0.16);
   }
   /** Everything in the cone of a flamethrower burns. */

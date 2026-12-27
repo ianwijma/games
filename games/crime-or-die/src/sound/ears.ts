@@ -23,7 +23,7 @@ const SHOTS: Partial<Record<ArmId, SoundName>> = {
 };
 const LAUNCH: Readonly<Record<Shell["what"], SoundName>> = {
   ...{ rocket: "rocket", molotov: "swing", grenade: "swing", bomb: "launcher" },
-  ...{ party: "whistle", shell: "cannon" },
+  ...{ party: "whistle", shell: "cannon", teddy: "swing" },
 };
 /** Metres from where they can be heard. */
 const REACH = {
@@ -110,7 +110,7 @@ export class Ears {
   private readonly damage = new WeakMap<Loose, number>();
   /** Who runs for their life, and when they scream again. */
   private readonly fled = new WeakMap<Walker | Person, number>();
-  /** Grenades that came down. */
+  /** Grenades and bears that came down. */
   private readonly landed = new WeakSet<Shell>();
   /** Which part of the next step they have done. */
   private stride = 0;
@@ -189,12 +189,13 @@ export class Ears {
       if (s.shop !== shop) continue;
       if (!this.known.has(s)) {
         this.known.add(s);
-        const loud = s.what === "molotov" || s.what === "grenade" ? 0.8 : 1;
+        const loud = LAUNCH[s.what] === "swing" ? 0.8 : 1;
         if (!first) this.from(here, LAUNCH[s.what], s, REACH.shot, loud, true);
       }
-      if (s.what !== "grenade" || s.lies <= 0 || this.landed.has(s)) continue;
+      if (s.lies <= 0 || this.landed.has(s)) continue;
       this.landed.add(s);
-      if (!first) this.from(here, "clink", s, REACH.breaks, 1, true);
+      const name = s.what === "teddy" ? "thud" : "clink";
+      if (!first) this.from(here, name, s, REACH.breaks, 1, true);
     }
     for (const p of town.shells.pools as readonly Pool[]) {
       if (this.known.has(p)) continue;

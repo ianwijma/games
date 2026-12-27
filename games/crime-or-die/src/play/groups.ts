@@ -18,7 +18,7 @@ export const GROUPS: readonly Group[] = [
   { id: "rifles", label: "Rifles", arms: ["rifle"] },
   { id: "sniper", label: "Sniper", arms: ["sniper"] },
   { id: "heavy", label: "Heavy", arms: ["minigun", "rocket", "launcher", "flamer", "fireworks"] },
-  { id: "throw", label: "Throw", arms: ["molotov", "grenade"] },
+  { id: "throw", label: "Throw", arms: ["molotov", "grenade", "teddy"] },
 ];
 const IN: readonly number[] = ARMS.map((a) => GROUPS.findIndex((g) => g.arms.includes(a.id)));
 /** In which group a weapon is, by both of their numbers. The cannon of a tank is in none of them, so that is -1. */

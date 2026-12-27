@@ -783,7 +783,7 @@ export class Mirror extends Town {
     if (!mine || !isNewer(car.mends & 255, c.mends)) car.flat = c.flat;
     if (!mine || better) car.mends = c.mends;
     car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
-    car.doused = c.doused;
+    [car.doused, car.load] = [c.doused, c.load];
     if (mine) return;
     [car.braking, car.burst, car.locks] = [c.braking, c.burst, c.locks];
     if (!c.trailer) car.trailer = null;
@@ -1377,6 +1377,18 @@ export class Mirror extends Town {
   }
   override sell(car: Loose, pad: Pad): number | null {
     const price = super.sell(car, pad);
+    if (price !== null) this.paid = this.send(["sell"]);
+    return price;
+  }
+  /** It is off the ground at once. How much is on the truck now the owner's device says. */
+  override loadsUp(_by: Guest, k: Kerb, car: Loose): boolean {
+    if (!this.once(k.key)) return false;
+    this.stands.take(k.key, k.x, k.y);
+    this.send(["stock", k.key, this.refTo(car)]);
+    return true;
+  }
+  override unloads(car: Loose, pad: Pad): number | null {
+    const price = super.unloads(car, pad);
     if (price !== null) this.paid = this.send(["sell"]);
     return price;
   }

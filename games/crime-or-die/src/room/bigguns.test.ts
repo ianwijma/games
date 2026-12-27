@@ -4,6 +4,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, armOf, FISTS, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
+import { FUSE, fuseOf, ROCKET } from "../play/shells";
 import { testSpot } from "../play/testspot";
 import { BOOM } from "../play/town";
 import { doesFor } from "../shops/uses";
@@ -76,7 +77,7 @@ const seen = (n: number, kind: string) => at(n).effects.filter((e) => e.kind ===
 test("the numbers of the older weapons stay, because they go over the wire and are in every saved game", () => {
   expect(ARMS.map((a) => a.id)).toEqual([
     ...["fists", "bat", "pistol", "smg", "shotgun", "molotov", "rocket", "flamer", "grenade"],
-    ...["minigun", "launcher", "fireworks", "revolver", "rifle", "sniper", "cannon"],
+    ...["minigun", "launcher", "fireworks", "revolver", "rifle", "sniper", "cannon", "teddy"],
   ]);
 });
 
@@ -215,5 +216,30 @@ describe("fireworks", () => {
     room.run(0.8);
     expect(at(1).vitals.health).toBeLessThan(FULL - 20);
     expect(at(1).vitals.health).toBeGreaterThan(0);
+  });
+});
+
+describe("a bear with something in it", () => {
+  const TEDDY = numberOfArm("teddy");
+  test("it lies there longer than a grenade, and then it is the end of everything near it", () => {
+    const [near, far] = [carAt(15), carAt(-14)];
+    gets(0, TEDDY);
+    holds(0, 0.05, { exact: true, far: 10 });
+    room.run(1 + FUSE);
+    expect(room.live.town.shells.all).toHaveLength(1);
+    for (const n of [0, 1]) expect(seen(n, "blast")).toHaveLength(0);
+    // So there is time to run.
+    put(0, -10);
+    room.run(fuseOf("teddy"));
+    expect(room.live.town.shells.all).toHaveLength(0);
+    for (const n of [0, 1]) {
+      expect(at(n).town.shells.all).toHaveLength(0);
+      expect(seen(n, "blast")[0]?.size ?? 0).toBeGreaterThan(ROCKET.pushes);
+    }
+    expect(near.damage).toBe(100);
+    expect(far.damage).toBeLessThan(30);
+    expect(at(0).vitals.health).toBe(FULL);
+    // That was the only one.
+    expect(at(0).fight.gear[TEDDY]).toBe(0);
   });
 });

@@ -51,6 +51,16 @@ const PICTURES: Record<PrizeId, ReactElement> = {
   ),
   bear: bear("#b9743a", "#f0cfa0"),
   bigbear: bear("#ff8ec4", "#ffe1ef"),
+  // Sticks on its belly, with a light on them.
+  teddy: (
+    <>
+      {bear("#8f5f9e", "#e6cdf0")}
+      <path d="M13 29h22v12H13z" fill="#e0402f" />
+      <path d="M13 33h22M13 37h22" stroke="#8c1f1a" strokeWidth="1.500" />
+      <path d="M20 28h8v14h-8z" fill={DARK} />
+      <circle cx="24" cy="35" r="2.800" fill="#ffe14a" />
+    </>
+  ),
   tooth: SIGNS.tooth,
   watch: (
     <>

@@ -387,8 +387,8 @@ class OpenTown extends Town {
   }
   override boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
     const id = by instanceof Visitor ? by.id : "";
-    const small = size < BOOM && { size };
-    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...small });
+    const other = size !== BOOM && { size };
+    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...other });
     this.wrecks(x, y, h, shop, wrecksIn(size), by);
   }
   override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {
@@ -1020,6 +1020,12 @@ export class LiveCity {
         if (unit) town.liftGate(v, unit);
         return;
       }
+      case "stock": {
+        const k = v.near.kerbs.find((o) => o.key === r[1]);
+        const car = this.find(v, r[2]);
+        if (k && car && !hero.car) town.loadsUp(v, k, car);
+        return;
+      }
       case "door":
       case "search": {
         const floor = v.shop === r[1] ? town.stands.unitOf(r[1], hero.x, hero.y) : null;
@@ -1193,6 +1199,11 @@ export class LiveCity {
         const { car } = hero;
         const pad = car && town.dealers.at(car);
         if (!car || !pad) return;
+        const load = town.unloads(car, pad);
+        if (load !== null) {
+          v.earned(load);
+          return;
+        }
         const { name } = car.vehicle;
         const wish = pad.what !== "press" && town.dealers.wish(car) !== null;
         const price = town.sell(car, pad);
@@ -1576,7 +1587,7 @@ export class LiveCity {
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
     const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };
     const at = { id, x, y, h, dir, vx, vy, spin, ...now };
-    const turret = { arm: c.arm ?? null, locks: c.locks === true };
+    const turret = { arm: c.arm ?? null, locks: c.locks === true, load: c.load ?? 0 };
     return { ...at, ...own, ...turret, trailer, look: looks ? look : null };
   }
 

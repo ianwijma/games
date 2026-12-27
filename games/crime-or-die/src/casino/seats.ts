@@ -85,6 +85,13 @@ const GAMES: Partial<Record<ThingName, Kind>> = {
   pusher: { game: "pusher", label: "Coin pusher", stands: true, stools: row([0], -0.72) },
   roundpusher: { game: "pusher", label: "Coin pusher", stands: true, stools: round(6, 1.28) },
   pennycarousel: { game: "pusher", label: "Coin pusher", stands: true, stools: round(12, 2.18) },
+  arcadegame: { game: "cabinet", label: "No Brakes", stands: true, stools: row([0], -0.76) },
+  racer: { game: "cabinet", label: "No Brakes", stools: row([0], -0.6) },
+  racers: { game: "cabinet", label: "No Brakes", stools: row([-1.5, -0.5, 0.5, 1.5], -0.55) },
+  moto: { game: "cabinet", label: "No Brakes", stools: row([0], -0.5) },
+  hammer: { game: "cabinet", label: "Bonk a Cop", stands: true, stools: row([0], -0.72) },
+  lightgun: { game: "cabinet", label: "Uncanny", stands: true, stools: row([0], -0.78) },
+  gunbooth: { game: "cabinet", label: "Uncanny", stands: true, stools: row([-0.45, 0.45], -1.45) },
 };
 const TURNS = [
   [1, 0],

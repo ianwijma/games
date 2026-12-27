@@ -1,7 +1,7 @@
 /** Guns, what comes out of them, fire on the street, and what lies there to pick up. */
 import { ARMS, type ArmId, armOf, comesDown, numberOfArm } from "../play/arms";
 import { FLASH, MUZZLE } from "../play/fight";
-import { highAt, POOL, spotOf, wideOf } from "../play/shells";
+import { FUSE, fuseOf, highAt, POOL, spotOf, wideOf } from "../play/shells";
 import { type Muzzle, outOf } from "../play/shots";
 import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
@@ -34,10 +34,13 @@ const SIZE: Partial<Record<ArmId, readonly [long: number, wide: number]>> = {
   revolver: [0.44, 0.09],
   rifle: [0.92, 0.13],
   sniper: [1.42, 0.09],
+  teddy: [0.42, 0.36],
 };
+const FUR: Colour = [160, 104, 178];
+const SNOUT: Colour = [236, 214, 244];
 const BODY: Partial<Record<ArmId, Colour>> = {
   ...{ pistol: STEEL, molotov: GLASS, rocket: OLIVE, grenade: OLIVE, fireworks: RED },
-  ...{ revolver: BRASS },
+  ...{ revolver: BRASS, teddy: FUR },
 };
 
 /** A gun from `a` metres ahead on, `b` to the side and `z` high. `turn`: of the barrels of a minigun, in radians. */
@@ -123,6 +126,26 @@ export function drawGun(o: Solids, id: ArmId, a: number, b: number, z: number, k
       const foot: [number, number, number] = [a + 1.2 * k, b + side * 0.16 * k, z];
       o.beam([a + 1.02 * k, b, z + 0.05 * k], foot, 0.05 * k, STEEL);
     }
+  } else if (id === "teddy") {
+    // It lies on its back: a belly with a light in it, four paws, a head with ears, and one eye.
+    const spot = (at: number, side: number, r: number, high: number, c: Colour, light = false) =>
+      o.box(
+        [a + (at - r) * k, a + (at + r) * k],
+        [b + (side - r) * k, b + (side + r) * k],
+        [z, z + high * k],
+        c,
+        light ? PATTERN.light : 0,
+      );
+    for (const side of [1, -1]) {
+      spot(0, side * 0.14, 0.09, 0.14, FUR);
+      spot(0.34, side * 0.24, 0.08, 0.13, FUR);
+      spot(0.68, side * 0.16, 0.075, 0.2, FUR);
+    }
+    spot(0.2, 0, 0.12, 0.17, SNOUT);
+    spot(0.2, 0, 0.05, 0.2, RED, true);
+    spot(0.54, 0, 0.16, 0.24, FUR);
+    spot(0.48, 0, 0.075, 0.28, SNOUT);
+    spot(0.58, 0.08, 0.03, 0.29, DARK);
   }
 }
 
@@ -181,16 +204,22 @@ export function drawShells(life: Life, flow: Flow, world: World, clock: number) 
     if (shell.shop !== world.shop) continue;
     const { x, y, z } = spotOf(shell);
     const [c, s] = [Math.cos(dir), Math.sin(dir)];
-    if (what === "grenade") {
+    if (what === "grenade" || what === "teddy") {
       const { lies } = shell;
-      const turn = dir + (lies > 0 ? 2 + Math.max(0, 0.7 - lies) * 6 : clock * 11);
+      const bear = what === "teddy";
+      const turn = dir + (lies > 0 ? 2 + Math.max(0, 0.7 - lies) * 6 : clock * (bear ? 8 : 11));
       const o = life.roomAt(flow, x, y, h).at(x, y, Math.cos(turn), Math.sin(turn), h);
-      drawGun(o, "grenade", -0.2, 0, z + 0.03, 1.7);
-      // A red light that blinks faster and faster, so you know when to run.
-      const on = lies > 0 && Math.sin(lies * lies * 26 + 1) > 0;
+      if (bear) drawGun(o, "teddy", -0.6, 0, z + 0.03, 1.9);
+      else drawGun(o, "grenade", -0.2, 0, z + 0.03, 1.7);
+      // A red light that blinks faster and faster, so you know when to run. In the end always as fast.
+      const part = (lies / fuseOf(what)) * FUSE;
+      const on = lies > 0 && Math.sin(part * part * 26 + 1) > 0;
       if (!on) continue;
-      o.box([-0.12, 0.12], [-0.12, 0.12], [z + 0.26, z + 0.34], [255, 70, 56], PATTERN.light);
-      if (!life.calm) life.glow(x, y, 3.4, [255, 70, 56, 170], h);
+      // On the belly of a bear.
+      const [a, r, top] = bear ? [-0.22, 0.17, 0.4] : [0, 0.12, 0.26];
+      const lit: [number, number] = [z + top, z + top + 0.08];
+      o.box([a - r, a + r], [-r, r], lit, [255, 70, 56], PATTERN.light);
+      if (!life.calm) life.glow(x, y, bear ? 4.6 : 3.4, [255, 70, 56, 170], h);
       continue;
     }
     if (what === "molotov") {
