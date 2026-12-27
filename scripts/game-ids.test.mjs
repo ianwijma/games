@@ -68,6 +68,17 @@ describe("gameIds", () => {
     );
   });
 
+  test("a game that lies somewhere else is found by the export of its package", (t) => {
+    const dir = fixture(t, ["ohno"], {});
+    const own = path.join(dir, "games", "ohno");
+    mkdirSync(path.join(own, "src", "room"), { recursive: true });
+    writeFileSync(path.join(own, "src", "room", "game.ts"), `({\n  id: "ohno",\n});\n`);
+    assert.throws(() => gameIds(dir), /does not define a game with id "ohno"/);
+    const manifest = JSON.stringify({ exports: { "./game": "./src/room/game.ts" } });
+    writeFileSync(path.join(own, "package.json"), manifest);
+    assert.deepEqual(gameIds(dir), ["ohno"]);
+  });
+
   test("an empty catalog, a duplicate and a bad id are refused", (t) => {
     assert.throws(() => gameIds(fixture(t, [], {})), /no games found/);
     assert.throws(() => gameIds(fixture(t, ["a", "a"], { a: "a" })), /more than once/);

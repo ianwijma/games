@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { catalog } from "../src/catalog";
+import { catalog, isBeta } from "../src/catalog";
 import { Cover } from "./Cover";
 
 export default function Home() {
@@ -15,6 +15,7 @@ export default function Home() {
           <li key={game.slug}>
             <Link href={`/${game.slug}/`} className="box">
               <Cover slug={game.slug} />
+              {isBeta(game) && <span className="beta">Beta</span>}
               <div className="info">
                 <h2>{game.title}</h2>
                 <p>{game.description}</p>
