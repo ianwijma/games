@@ -6,6 +6,7 @@ import {
   type City,
   floorOfLine,
   heightAt,
+  inCutting,
   inStation,
   type Kerbside,
   onMap,
@@ -56,6 +57,13 @@ export interface Standing {
   island: number;
   /** A place in `Transit.lines`. */
   line: number;
+  /** At the end of its line it goes back, and still stands on the track where it came in. */
+  back?: boolean;
+}
+export interface Passes {
+  vx: number;
+  vy: number;
+  high: number;
 }
 export interface Vehicles extends Timetable {
   /** What calls at these stops of an island, the first one first. `side`: only what drives that way. */
@@ -73,8 +81,8 @@ export interface Vehicles extends Timetable {
     now: number,
     systems: readonly System[],
   ): Standing | null;
-  /** The one that is over this spot, and how it moves in metres per second. */
-  over(x: number, y: number, now: number, system: System): { vx: number; vy: number } | null;
+  /** The one that is over this spot, how it moves in metres per second, and how high its rails lie. */
+  over(x: number, y: number, now: number, system: System): Passes | null;
   /** Whether this one stands still now. */
   stands(id: VehicleId, now: number): Standing | null;
   where(
@@ -143,6 +151,8 @@ export class Travels {
   constructor(
     private readonly city: City,
     private readonly vehicles: Vehicles,
+    /** Metres that the ground lies below the street there, as in the cutting of the railway. */
+    private readonly below: (x: number, y: number) => number = () => 0,
   ) {
     const put = (x: number, y: number, near: Near) => {
       const key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
@@ -164,7 +174,7 @@ export class Travels {
       // The stations you can walk into, by the cell their middle is in.
       for (const s of transit.stations) {
         const system = transit.lines[s.line]?.system;
-        if (system !== "metro" && system !== "express") continue;
+        if (!system || STREET.includes(system)) continue;
         const key = `${Math.floor(s.x / CELL)},${Math.floor(s.y / CELL)}`;
         const list = this.stations.get(key) ?? [];
         this.stations.set(key, list);
@@ -184,7 +194,8 @@ export class Travels {
     if (!walk) {
       const { terrain } = this.city;
       const own = this.transit(island).stations.filter((s) => s.stop === stop);
-      walk = new StationWalk(own, (x, y) => heightAt(terrain, x, y));
+      const cut = own.some(inCutting);
+      walk = new StationWalk(own, (x, y) => heightAt(terrain, x, y) - (cut ? this.below(x, y) : 0));
       this.walks.set(key, walk);
     }
     return walk;
@@ -197,7 +208,7 @@ export class Travels {
     if (old) return old;
     const { stops } = this.transit(island);
     const system = stops[stop]?.system;
-    if (system !== "metro" && system !== "express") return null;
+    if (!system || STREET.includes(system)) return null;
     const { terrain } = this.city;
     const street = (x: number, y: number) => heightAt(terrain, x, y);
     const hall = new Concourse(id, this.walkOf(island, stop), system, this.vehicles, street);
@@ -332,11 +343,15 @@ export class Travels {
   /** On a platform, or on the stairs to it: only what stops there. The rest is on other signs. */
   private boardOf(
     { island, stop }: Pick<Near, "island" | "stop">,
-    { station }: Platform,
+    { station, floor }: Platform,
     time: number,
     side: Way | undefined,
   ): Board {
     const { stops, stations, lines } = this.transit(island);
+    // The big station has platforms beside tracks that no train of the line stops at.
+    if (lines[station.line]?.system === "train" && sidesAt(station, floor).length === 0) {
+      return { name: stops[stop]?.name ?? "", list: [] };
+    }
     const others = stations
       .filter((s) => s.stop === stop && s.line !== station.line)
       .map((s) => titleOf(lines[s.line] as TransitLine));
@@ -419,7 +434,8 @@ export class Travels {
       // Not the one that goes the other way: for that you go to the other side.
       const side = this.sideOf(on, me, false);
       const at = vehicles.where(tram.id, time);
-      if (side && at && at.dx * side[0] + at.dy * side[1] < 0) return [];
+      const ahead = side && at ? at.dx * side[0] + at.dy * side[1] : 0;
+      if (tram.back ? ahead > 0 : ahead < 0) return [];
     }
     return [{ ...board(tram), bus: tram.system === "bus" }];
   }
@@ -583,6 +599,8 @@ export class Travels {
     // On the stairs from the street you see what they lead to.
     const way = on.kind === "way" && on.way.kerb !== undefined ? on.way : null;
     const up = (way && line.system === "metro" ? way.to[2] : z - station.ground) - low;
+    // The railway lies in the open air. In its station you look below the roof of the hall.
+    if (line.system === "train") return { value: show(line), high: z };
     // The halls lie well above the platforms, and so does the bridge over the trains.
     if (line.system === "express") return { value: up > 1.9 ? "all" : "trains", high: z };
     return { value: up > 2.4 ? "metro" : show(line), high: z };

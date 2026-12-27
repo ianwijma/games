@@ -38,7 +38,12 @@ const special = (["Twelve islands", "Smoke and river"] as const).map((name) => (
   ...PRESETS.find((p) => p.name === name)?.settings,
   seed: `ward-${name}-3`,
 }));
-const cities = [defaults(), ...others, ...special].map((s) => makeCity(s));
+// With its railway this one has a police station that is much wider than it is deep.
+const wide = { ...defaults(), seed: "station-3" };
+const cities = [
+  ...[defaults(), ...others, ...special].map((s) => makeCity({ ...s, railway: false })),
+  makeCity(wide),
+];
 const PLANS = [...STATION_PLANS, ...HOSPITAL_PLANS];
 const IDS = PLANS.map((p) => p.id);
 const DRAWN = new Set(PLANS.map((p) => p.design));

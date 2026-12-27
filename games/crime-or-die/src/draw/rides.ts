@@ -22,6 +22,7 @@ import type { Flow, Service as StreetLine } from "../traffic/flow";
 import type { Bounds } from "./gl";
 import { overBridge, Round } from "./overbridge";
 import { DARK, PAPER } from "./palette";
+import { SUNK } from "./railway";
 import { type Halt, type Leg, legsOf } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { lineColour } from "./transit";
@@ -35,13 +36,14 @@ const CARS: Record<
   express: { cars: 4, long: 16, wide: 2.8, floor: 0.3, high: 3.4 },
   metro: { cars: 5, long: 17, wide: 2.8, floor: 0.4, high: 3.2 },
   bus: { cars: 1, long: 12, wide: 2.55, floor: 0.3, high: 2.9 },
+  train: { cars: 4, long: 20, wide: 3, floor: 0.4, high: 3.5 },
 };
 
 /**
  * On the street it can go this much faster than its timetable says. So who waited for a red light or a
  * queue is back on time at one of the next stops.
  */
-const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.45 };
+const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.45, train: 1 };
 
 /** Seconds before its time that one already stands at a stop, at most. */
 const ARRIVES = 1;
@@ -150,6 +152,14 @@ function planOf(t: Transit, line: TransitLine): Plan | null {
   });
   return { line, legs, phases, calls, own: time };
 }
+/**
+ * Whether it stands on the track of those that come in, while it goes back already. At the end of a line with a switch it
+ * leaves from the platform where it came in: the switch lies past it.
+ */
+function isBack({ ends, stops }: TransitLine, { stop, way }: Pick<Call, "stop" | "way">): boolean {
+  const [end, last] = way > 0 ? [ends[0], 0] : [ends[1], stops.length - 1];
+  return end.kind === "switch" && stop === last;
+}
 /** Where a line stops being on this island: in the middle of the sea, or of a bridge. */
 const farEnd = (line: TransitLine) => line.path.slice(-2) as unknown as [number, number];
 
@@ -157,6 +167,8 @@ const farEnd = (line: TransitLine) => line.path.slice(-2) as unknown as [number,
 export class Rides implements Timetable, Vehicles {
   private readonly services: Service[] = [];
   private readonly out = new Solids();
+  /** Trains down in the cutting of the railway. */
+  private readonly low = new Solids();
   private islands = 0;
   /** Per island: what every stop is called. */
   private names: string[][] = [];
@@ -381,6 +393,7 @@ export class Rides implements Timetable, Vehicles {
   /** Every tram, train and bus on the screen, of the floors you ask for. `now` in seconds. */
   at(now: number, view: Bounds, wanted: (floor: number) => boolean): Uint8Array<ArrayBuffer> {
     this.out.out.clear();
+    this.low.out.clear();
     for (const s of this.services) {
       if (!wanted(s.floor)) continue;
       for (let k = 0; k < s.count; k++) {
@@ -394,6 +407,10 @@ export class Rides implements Timetable, Vehicles {
       }
     }
     return this.out.out.done();
+  }
+  /** What of that lies below the street, in the cutting of the railway. */
+  below(): Uint8Array<ArrayBuffer> {
+    return this.low.out.done();
   }
 
   /** Where one is now, to keep the camera on it. */
@@ -450,12 +467,13 @@ export class Rides implements Timetable, Vehicles {
     return this.names[s.island]?.[last] ?? "";
   }
 
-  /** Whether it drives this way while it stands at a stop, so its doors are on that side of the road. */
+  /** Whether it stands on the side of who drives this way, so its doors are on that side of the road. */
   private drives(s: Service, c: Call, [dx, dy]: readonly [number, number]): boolean {
     const leg = s.legs[c.leg] as Leg;
     const [p, q] = [this.spot(s, leg, c.at - 1), this.spot(s, leg, c.at + 1)];
     if (!p || !q) return true;
-    return (q[0] - p[0]) * dx + (q[1] - p[1]) * dy > 0;
+    const ahead = (q[0] - p[0]) * dx + (q[1] - p[1]) * dy > 0;
+    return isBack(s.line, c) ? !ahead : ahead;
   }
 
   /** What the stops after a call are called, until the end of the line. */
@@ -559,7 +577,8 @@ export class Rides implements Timetable, Vehicles {
     const here = last && this.names[s.island]?.[s.line.stops[last.stop] as number];
     const ends = last && last.way > 0 && last.stop === s.line.stops.length - 1 && !s.other;
     if (last && (ends || towards === here)) towards = this.endOf(s, last.way > 0 ? -1 : 1);
-    return { id, title: titleOf(s.line), towards, system, island: s.island, line: s.index };
+    const back = last !== undefined && isBack(s.line, last);
+    return { id, title: titleOf(s.line), towards, system, island: s.island, line: s.index, back };
   }
 
   stands(id: RideId, now: number): Standing | null {
@@ -606,7 +625,12 @@ export class Rides implements Timetable, Vehicles {
     return best;
   }
 
-  over(x: number, y: number, now: number, system: System): { vx: number; vy: number } | null {
+  over(
+    x: number,
+    y: number,
+    now: number,
+    system: System,
+  ): { vx: number; vy: number; high: number } | null {
     const { cars, long, wide } = CARS[system];
     const half = (cars * long) / 2;
     for (const s of this.services) {
@@ -623,7 +647,8 @@ export class Rides implements Timetable, Vehicles {
           const [bleg, bat] = this.state(s, number, now - 0.1) ?? [];
           const v = bleg === leg && bat !== undefined ? (at - bat) / 0.1 : 0;
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-          return { vx: ((q[0] - p[0]) / len) * v, vy: ((q[1] - p[1]) / len) * v };
+          const [ux, uy] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+          return { vx: ux * v, vy: uy * v, high: p[2] };
         }
       }
     }
@@ -670,7 +695,8 @@ export class Rides implements Timetable, Vehicles {
       const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
       const len = Math.hypot(dx, dy) || 1;
       const m = this.lift(s, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]);
-      const o = this.out.at(m.x, m.y, dx / len, dy / len, m.high + floor);
+      const list = s.line.system === "train" && m.high < SUNK ? this.low : this.out;
+      const o = list.at(m.x, m.y, dx / len, dy / len, m.high + floor);
       const half = long / 2 - 0.25;
       const w = wide / 2;
       o.box([-half, half], [-w, w], [0, high - 0.4], s.colour, PATTERN.windows);

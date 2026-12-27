@@ -18,8 +18,9 @@ const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 const flow = new Flow(city);
 const begin = testSpot(city);
-/** Somewhere in every district of the city. */
+/** Somewhere in every district of the city. Nothing goes to an islet, and it has no bridge. */
 const districts = city.islands
+  .filter((i) => i.transit.stops.length > 0)
   .flatMap((i) => i.districts)
   .map(({ x, y, name }) => ({ x, y, name }));
 
@@ -47,7 +48,7 @@ function start() {
       transit.look(now);
       return transit.step.do === "wait" && !transit.step.over;
     };
-    if (line?.system === "metro" || line?.system === "express") {
+    if (["metro", "express", "train"].includes(line?.system ?? "")) {
       const own = stations.filter((s) => s.stop === stop && s.line === ride.line);
       const walk = travels.walkOf(island, stop);
       for (const s of own) {

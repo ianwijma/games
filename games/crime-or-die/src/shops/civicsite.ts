@@ -87,6 +87,8 @@ const PORCH: Porch = { x0: 0.36, x1: 0.64, deep: 0.1 };
  * are left, so in a bigger building it is `BIGGER` first, and only then there comes more floor.
  */
 const [LEAST, BIGGER, MOST] = [0.94, 1.1, 1.13];
+/** Which part of a very wide building may lie dark beside it. */
+const DARK = 0.25;
 /** The same for one that is drawn whole. */
 const WHOLE = [0.78, 1.18] as const;
 /** Every sign you can walk through. */
@@ -212,19 +214,24 @@ function mended(plan: readonly string[], { lines }: Fit): string[] {
   });
 }
 
-function stretched(house: House, plan: CivicPlan, most: Stretch, free: IsFree): CivicSite | null {
-  const { width: wide, depth: deep } = house;
+function stretched(house: House, plan: CivicPlan, most: Stretch, clear: IsFree): CivicSite | null {
+  const { depth: deep } = house;
   const signs = (metres: number, [least, all]: readonly [number, number]) =>
     Math.max(least, Math.min(all, Math.round(metres / BIGGER)));
-  const columns = signs(wide, most.wide);
+  const columns = signs(house.width, most.wide);
   const behind = signs(deep * (1 - PORCH.deep), most.deep);
   const porch = porchUnder(behind, PORCH);
+  const wide = Math.min(house.width, columns * MOST);
+  /** Metres that lie dark on both sides of it. */
+  const dark = (house.width - wide) / 2;
   const [a, b] = [wide / columns, Math.min(MOST, deep / (porch + behind))];
-  if (a < LEAST || a > MOST || b < LEAST) return null;
+  if (a < LEAST || b < LEAST || dark * 2 > house.width * DARK) return null;
+  const free: IsFree = (e) => clear({ ...e, a: e.a + dark });
   const drawn = plan.floors.map((f) => f.plan);
   const fit = fitFloors(drawn, columns, behind, most.behind, most.middle);
   if (!fit) return null;
-  const sides = [Math.round(PORCH.x0 * columns), Math.round(PORCH.x1 * columns) - 1] as const;
+  const [left, right] = [PORCH.x0, PORCH.x1].map((s) => s * house.width - dark) as [number, number];
+  const sides = [Math.round(left / a), Math.round(right / a) - 1] as const;
   const all = drawn.map((f, level) => withPorch(fitted(f, fit), porch, level === 0, sides));
   const [x, y] = onHouse(house, -wide / 2, -deep / 2);
   // The garage and the cells lie at the side where nothing stands. When both will do, always the same one.
@@ -240,10 +247,7 @@ function stretched(house: House, plan: CivicPlan, most: Stretch, free: IsFree): 
   const { scale } = best;
   const beside = (a0: number, a1: number): Rect => ({ a0, a1, b0: 0, b1: PORCH.deep * deep });
   // Beside the porch you are outside, and upstairs there is no porch.
-  const [ground, above] = [
-    [beside(0, PORCH.x0 * wide), beside(PORCH.x1 * wide, wide)],
-    [beside(0, wide)],
-  ];
+  const [ground, above] = [[beside(0, left), beside(right, wide)], [beside(0, wide)]];
   return {
     ...{ id: plan.id, what: plan.what, x, y, ...scale },
     plans: all.map((f) => closed(f, scale, free)),

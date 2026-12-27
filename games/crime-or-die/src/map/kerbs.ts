@@ -17,11 +17,15 @@ interface Edge {
 
 export class Kerbs {
   private readonly cells = new Map<number, Edge[]>();
-  constructor(private readonly blocks: PolySet) {
+  /** `small`: along the small streets too. */
+  constructor(
+    private readonly blocks: PolySet,
+    small = false,
+  ) {
     for (let b = 0; b < blocks.kind.length; b++) {
       const [from, to] = [blocks.start[b] as number, blocks.start[b + 1] as number];
       for (let i = from; i < to; i++) {
-        if (blocks.tag[i] === ROAD.street) continue;
+        if (!small && blocks.tag[i] === ROAD.street) continue;
         const j = i + 1 === to ? from : i + 1;
         const [x, y] = [blocks.xy[i * 2] as number, blocks.xy[i * 2 + 1] as number];
         const [ex, ey] = [(blocks.xy[j * 2] as number) - x, (blocks.xy[j * 2 + 1] as number) - y];

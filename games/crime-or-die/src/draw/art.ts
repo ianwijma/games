@@ -1211,6 +1211,8 @@ export const PATH_SURFACE = surfaces(
   "pit",
   "pitwall",
   "fence",
+  "ballast",
+  "wall",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

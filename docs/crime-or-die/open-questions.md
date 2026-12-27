@@ -229,6 +229,14 @@ About [the army](army.md). Built like this so that it can be played.
 - 226 GAME: How hard are [the guards of a hospital](hospitals.md#the-guards)? **Proposed:** one with a stick at first, three more
   after 6 seconds, and heat 2 for whoever goes on after that. 10 health for a blow, and they stop at the door. Why: one guard you can
   still beat with your fists, four you have to run from, and only somebody who wants it gets the police.
+- 227 MAP: Row 183 wants a main station with many tracks and a tunnel under them. How do you get to the platforms of
+  [the railway](railway.md)? **Proposed:** over the tracks, by a hall at the height of the street. The tracks lie 5 m deep, so
+  the tunnel would be 10 m deep. It can still come as a second way. Why: from above you see everybody in the hall, and nobody in a tunnel.
+- 228 MAP: Does the railway cross the streets? **Proposed:** no. It lies in a cutting, and every main road goes over it. The small
+  streets end at its fence. Why: with a level crossing the traffic of the whole city would have to learn to wait for trains, and a
+  cutting is a fast lane for a chase.
+- 229 GAME: Where does the train go, and how often? **Proposed:** from the main island to one neighbour, the one with the best
+  way, every 3 minutes, and it brakes for nobody. Why: one line with a real main station says more than three short ones.
 
 ## Watch in the playtest
 

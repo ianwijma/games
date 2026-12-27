@@ -12,7 +12,7 @@ import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = makeCity({ ...defaults(), railway: false });
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 

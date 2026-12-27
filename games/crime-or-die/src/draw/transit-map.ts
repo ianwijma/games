@@ -14,7 +14,10 @@ const PEN = {
   tram: { wide: 3.4, edge: 2 },
   express: { wide: 5, edge: 2.4 },
   metro: { wide: 4.4, edge: 2.4 },
+  train: { wide: 6, edge: 2.8 },
 };
+/** Lines that go on to another island, and meet their other half at sea. */
+const goesOn = ({ name, system }: TransitLine): boolean => name === "X" || system === "train";
 const INK = "rgba(20, 13, 32, 0.9)";
 const css = (c: Colour, alpha = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
 
@@ -53,8 +56,9 @@ export function drawTransit(
     }
     // Lines that share a road lie next to each other. The one to the next island stays in the middle,
     // or the two halves would not meet at sea.
+    const beside = rails.filter((l) => l.system !== "train").length;
     const lane = (i: number) =>
-      rails[i]?.name === "X" ? 0 : (i - (rails.length - 1) / 2) * Math.min(3.4, 9000 / height);
+      goesOn(rails[i] as TransitLine) ? 0 : (i - (beside - 1) / 2) * Math.min(3.4, 9000 / height);
     rails.forEach((line, i) => {
       const { wide, edge } = PEN[line.system];
       trace(c, line, to, lane(i));
@@ -189,8 +193,8 @@ export function drawStopSigns(
       const parts: [string, string, string][] = [[k.exit, EXIT, "#fff"]];
       if (under && height < 330) parts.push([k.leads, "rgba(18, 74, 46, 0.94)", "#fff"]);
       if (!under) {
-        const metro = k.system === "metro";
-        parts.unshift([metro ? "M" : "E", css(lineOf(t, k.stop)), "#170f24"]);
+        const letter = k.system === "metro" ? "M" : k.system === "train" ? "R" : "E";
+        parts.unshift([letter, css(lineOf(t, k.stop)), "#170f24"]);
         if (height < 210) parts.push([s.name, "rgba(20, 13, 32, 0.92)", "#fff"]);
       }
       const [x, y] = to(k.x, k.y);
