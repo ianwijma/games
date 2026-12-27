@@ -316,7 +316,9 @@ export type Effect =
   | "sniper"
   | "bullets"
   | "hair"
+  // Something for on top, and something for their legs. Both in a colour that they pick: see `wear.ts`.
   | "clothes"
+  | "trousers"
   | "shoes"
   | "repair"
   // Another colour for the car they drove last, so the police do not know it any more. Or only other number plates.
@@ -1230,7 +1232,8 @@ const OWN: ShopKind[] = [
     goods: [
       item("Kayak", 180),
       item("Soap", 2),
-      item("Teal hoodie", 35, "clothes"),
+      item("Hoodie", 35, "clothes"),
+      item("Sweatpants", 25, "trousers"),
       item("Scented candle", 12),
     ],
   },
@@ -1372,7 +1375,8 @@ const OWN: ShopKind[] = [
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
     goods: [
-      item("Silk suit", 600, "clothes"),
+      item("Silk jacket", 600, "clothes"),
+      item("Pants with a crease", 380, "trousers"),
       item("Perfume", 90),
       item("Umbrella", 140),
       item("Gloves", 60),
@@ -1417,6 +1421,7 @@ const OWN: ShopKind[] = [
     goods: [
       item("Plain jacket", 45, "clothes"),
       item("Loud shirt", 30, "clothes"),
+      item("Pants", 35, "trousers"),
       item("Hat", 15, "hair"),
     ],
   },
@@ -1498,6 +1503,7 @@ const OWN: ShopKind[] = [
     ],
     goods: [
       item("Dead man's cardigan", 12, "clothes"),
+      item("Dead man's pants", 9, "trousers"),
       item("Old wig", 8, "hair"),
       item("Stuffed owl", 30),
     ],

@@ -1567,8 +1567,8 @@ export class Mirror extends Town {
   override helpUp(friend: string) {
     this.send(["help", friend]);
   }
-  override dress(top: Loose["colour"] | null, hair: Loose["colour"] | null) {
-    this.send(["look", top, hair]);
+  override dress(...[top, hair, legs]: Parameters<Town["dress"]>) {
+    this.send(["look", top, hair, legs]);
   }
   override spray(car: Loose): Jet {
     return this.jetOf(car);

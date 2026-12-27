@@ -28,6 +28,7 @@ import type { Find } from "../play/supplies";
 import { carOf, type Loose } from "../play/town";
 import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
+import type { Fitting } from "../shops/wear";
 import type { Plays } from "../sound/dial";
 import { mixer } from "../sound/mixer";
 import { ActionWheel } from "./actionwheel";
@@ -50,6 +51,7 @@ import { DEAD, FULL, Pad } from "./pad";
 import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { NOTE, RadioApp, RadioButton, showsRadio } from "./radio";
+import { Shades } from "./shades";
 import { pointedAt, steersNow, wheelOf } from "./steering";
 import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
@@ -126,6 +128,8 @@ interface Seen {
   /** What the big button does right before a fence that they can climb, or at the edge of an elevated station. */
   fence: "Climb" | "Jump off" | null;
   goods: readonly Offered[];
+  /** What they pick the colour of there, or null. */
+  fitting: Fitting | null;
   /** The sign of the stop they stand at. */
   board: Board | null;
   /** A door was just kept shut for them, and why. */
@@ -445,6 +449,7 @@ export function Play({
         sign: post.look(world.whereabouts(), performance.now() / 1000),
         fence: world.canLeap() ? "Jump off" : world.canClimb() ? "Climb" : null,
         goods: offered(world.offer()?.goods ?? [], world.buyer),
+        fitting: world.fitting,
         board: world.board(),
         unwanted: world.unwanted,
         casino: { watched: world.watched, plays: world.seat !== null, evicted: world.evicted },
@@ -481,10 +486,12 @@ export function Play({
         // At a till they buy, anywhere else they pick a group of weapons. The 0 is the tenth: see `keyOf`.
         const place = (Number(number) + 9) % 10;
         if (e.repeat) return;
-        if (world.offer()) world.buy(place);
+        if (world.fitting) world.wears(place);
+        else if (world.offer()) world.buy(place);
         else world.fight.swap(place);
       } else if (e.code === "Escape") {
-        if (onStop) onStop();
+        if (world.fitting) world.putsBack();
+        else if (onStop) onStop();
         else opens("apps");
         // On another keyboard these are on another key. They zoom there too, as long as that key has nothing else to do.
       } else if (e.key === "+" || e.key === "=") press("closer");
@@ -924,7 +931,16 @@ export function Play({
           leave={() => world?.getUpFromTable()}
         />
       )}
-      {seen && seen.goods.length > 0 && (
+      {seen?.fitting && (
+        <Shades
+          fitting={seen.fitting}
+          funds={seen.team ?? seen.score}
+          keys={!fingers && !brand}
+          pick={(n) => world?.wears(n)}
+          back={() => world?.putsBack()}
+        />
+      )}
+      {seen && !seen.fitting && seen.goods.length > 0 && (
         <GoodsList
           goods={seen.goods}
           score={seen.team ?? seen.score}

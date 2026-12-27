@@ -439,10 +439,10 @@ describe("the chase", () => {
       run(2);
       // While they look at you that does not help.
       Object.assign(police.fileOf(me), { seen: true });
-      town.dress([1, 2, 3], null);
+      town.dress([1, 2, 3], null, null);
       expect(police.fileOf(me).looks).toBe(true);
       lose(own);
-      if (how === "clothes") town.dress([4, 5, 6], null);
+      if (how === "clothes") town.dress(null, null, [4, 5, 6]);
       else town.now += KNOWN + 1;
       run(0.2);
       expect(me.law.looks, how).toBe(0);

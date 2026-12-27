@@ -2112,6 +2112,70 @@ section.cod-cuffed > p:first-child {
 .cod-play-goods small[data-idle] svg {
   fill: #8d829f;
 }
+/* In its place: which colour something to wear has to be. */
+.cod-play .cod-play-goods[data-fit] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.cod-play-goods li[data-head] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 8px 12px;
+  border: 1px solid #43355a;
+  border-radius: 10px;
+  background: #1d1629;
+  font-size: 14px;
+}
+.cod-play-goods li[data-head] span {
+  grid-row: 2;
+  color: #e6dcf2;
+  font-size: 13px;
+}
+.cod-play-goods li[data-back] {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-play .cod-play-goods[data-fit] button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 4px;
+  padding: 6px 4px;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+}
+.cod-play-goods[data-fit] button i {
+  width: 100%;
+  max-width: 62px;
+  height: 22px;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  border-radius: 6px;
+  background: var(--shade);
+}
+.cod-play-goods[data-fit] button[data-now] {
+  border-color: #ffd66e;
+  opacity: 1;
+}
+.cod-play-goods[data-fit] button kbd {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  background: #17101f;
+  color: #fff;
+}
+.cod-designer .cod-play .cod-play-goods li[data-back] button {
+  display: block;
+}
+.cod-play-goods li[data-back] kbd {
+  position: static;
+}
+@media (max-height: 520px) {
+  .cod-play .cod-play-goods[data-fit] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
 .cod-designer .cod-play button {
   min-height: 48px;
   pointer-events: auto;

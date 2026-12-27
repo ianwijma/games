@@ -86,6 +86,7 @@ import {
   type NearCar,
   type NearCrane,
   type NearWalker,
+  type PlayerLook,
   type Pose,
   packNear,
   type Report,
@@ -1268,7 +1269,7 @@ export class LiveCity {
       }
       case "look":
         town.unknown(v);
-        this.dressed?.(v.id, r[1], r[2]);
+        this.dressed?.(v.id, { top: r[1], hair: r[2], legs: r[3] });
         return;
       case "help": {
         const o = this.guests.get(r[1]);
@@ -1373,9 +1374,7 @@ export class LiveCity {
     return this.armOf(v) + Math.max(0, ...own.map((a) => a.reach));
   }
   /** Hears who changed their clothes. */
-  dressed:
-    | ((id: string, top: Loose["colour"] | null, hair: Loose["colour"] | null) => void)
-    | null = null;
+  dressed: ((id: string, looks: Omit<PlayerLook, "name">) => void) | null = null;
 
   // --- What a player hears ---
 

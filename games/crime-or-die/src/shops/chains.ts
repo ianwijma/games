@@ -329,7 +329,7 @@ export const CHAINS: Variant[] = [
     goods: [
       bag("One thing you came for", 4),
       bag("Nine things you did not", 140),
-      { name: "Red polo shirt", price: 20, does: "clothes" },
+      { name: "Polo shirt", price: 20, does: "clothes" },
     ],
   },
   {
@@ -402,6 +402,7 @@ export const CHAINS: Variant[] = [
     wall: [214, 206, 200],
     goods: [
       { name: "Dinner jacket", price: 420, does: "clothes" },
+      { name: "Dinner pants", price: 260, does: "trousers" },
       bag("Perfume, in the eyes", 70),
       bag("Handbag", 260),
     ],
@@ -437,8 +438,9 @@ export const CHAINS: Variant[] = [
     wall: [222, 220, 216],
     tones: [[30, 30, 34], WHITE, [170, 150, 126], [90, 90, 98]],
     goods: [
-      { name: "Black coat", price: 90, does: "clothes" },
-      { name: "Beige everything", price: 60, does: "clothes" },
+      { name: "Long coat", price: 90, does: "clothes" },
+      { name: "Plain everything", price: 60, does: "clothes" },
+      { name: "Plain pants", price: 50, does: "trousers" },
     ],
   },
   {
@@ -467,7 +469,8 @@ export const CHAINS: Variant[] = [
     tones: [WHITE, [250, 80, 40], [30, 30, 34], [190, 250, 70]],
     goods: [
       { name: "Air Felony 1", price: 130, does: "shoes" },
-      { name: "Tracksuit", price: 80, does: "clothes" },
+      { name: "Track jacket", price: 80, does: "clothes" },
+      { name: "Track pants", price: 60, does: "trousers" },
     ],
   },
   {

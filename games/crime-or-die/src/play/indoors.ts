@@ -37,6 +37,7 @@ import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
+import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
 import { armOf, type Gear, numberOfArm } from "./arms";
 import { AT_LOCK, AT_ROOM, type Haul, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
 import type { Company } from "./company";
@@ -151,7 +152,7 @@ export abstract class Indoors {
   /** What they bought. Some of it can be seen or felt at once, the rest is carried along. */
   readonly bag: string[] = [];
   readonly style = {
-    ...{ top: null as Rgb | null, hair: null as Rgb | null, shoes: 1 },
+    ...{ top: null as Rgb | null, legs: null as Rgb | null, hair: null as Rgb | null, shoes: 1 },
     // When the coffee stops working, and when they are sober again.
     ...{ awake: 0, sober: 0 },
   };
@@ -627,10 +628,40 @@ export abstract class Indoors {
   get funds(): number {
     return this.team ?? this.score;
   }
-  /** Buys number so much of the shop they are in. False when they cannot pay for it. */
-  buy(index: number): boolean {
+  /** What they pick the colour of: its place in the list of this till, and its name (feedback 270). */
+  private picks: { index: number; name: string } | null = null;
+  /** The same for who shows it. Null: nothing, or they walked away from that till. */
+  get fitting(): Fitting | null {
+    const { picks, style } = this;
+    if (!picks) return null;
+    const g = this.offer()?.goods[picks.index];
+    const worn = g ? wornAs(g.does) : null;
+    if (!g || !worn || g.name !== picks.name) {
+      this.picks = null;
+      return null;
+    }
+    const own = (worn === "top" ? this.colour : null) ?? OWN[worn];
+    return { name: g.name, price: g.price, worn, now: shadeOf(style[worn]), own };
+  }
+  /** They take it in this colour, by its place in `SHADES`. */
+  wears(shade: number): boolean {
+    const { picks, fitting } = this;
+    if (!picks || !fitting || !SHADES[shade] || shade === fitting.now) return false;
+    return this.buy(picks.index, shade);
+  }
+  /** They do not want it after all. */
+  putsBack() {
+    this.picks = null;
+  }
+
+  /** Buys number so much of the shop they are in. False when they cannot pay for it. `shade`: in which colour they want it. */
+  buy(index: number, shade?: number): boolean {
     const wanted = this.offer()?.goods[index];
     if (!wanted || wanted.theirs || wanted.price > this.funds) return false;
+    const worn = wornAs(wanted.does);
+    // First they pick a colour, and only then they pay.
+    this.picks = worn && shade === undefined ? { index, name: wanted.name } : null;
+    if (this.picks) return true;
     if (wanted.does === "floor") {
       this.goTo(wanted.name);
       return true;
@@ -661,10 +692,10 @@ export abstract class Indoors {
     }
     const { style, hero } = this;
     const { now } = this.town;
-    // Another look every time: the dice are the clock.
+    // Other hair every time: the dice are the clock.
     const roll = (k: number) =>
       Math.floor((Math.sin(now * 91.7 + k * 12.9) * 0.5 + 0.5) * 215) + 30;
-    if (wanted.does === "clothes") style.top = [roll(1), roll(2), roll(3)];
+    if (worn) style[worn] = SHADES[shade ?? 0]?.rgb ?? null;
     else if (wanted.does === "hair") style.hair = [roll(4), roll(5), roll(6)];
     else if (wanted.does === "shoes") style.shoes = 1.12;
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
@@ -682,7 +713,7 @@ export abstract class Indoors {
     else if (wanted.up && !isShared(wanted.up.id)) {
       this.ups = { ...this.ups, [wanted.up.id]: wanted.up.step };
     }
-    if (wanted.does === "clothes" || wanted.does === "hair") this.town.dress(style.top, style.hair);
+    if (worn || wanted.does === "hair") this.town.dress(style.top, style.hair, style.legs);
     if (wanted.does === "bag") this.bag.push(wanted.name);
     this.town.flash("money", hero.x, hero.y);
     return true;

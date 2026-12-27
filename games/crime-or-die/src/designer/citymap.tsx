@@ -32,8 +32,8 @@ const [SLIDES, ZOOMS] = [0.8, 1.6];
 
 const pinOf = ({ id, x, y, name, colour, state }: Other): Pin =>
   state === "down"
-    ? { x, y, name, friend: id, colour: [255, 84, 76], kind: "cross" }
-    : { x, y, name, friend: id, colour, kind: "dot" };
+    ? { x, y, name, friend: id, colour: [255, 84, 76], kind: "hurt" }
+    : { x, y, name, friend: id, colour, kind: "mate" };
 /** Where the hospitals are. One you can go into has its own name, and the pin is at its door. */
 const hospitalsOf = (world: World): Pin[] => {
   const open = world.hospitals;

@@ -13,6 +13,7 @@ import { carOf, STARS } from "../play/town";
 import { isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
 import type { Effect, Loose, World } from "../play/world";
 import { GOWN, lookFor, SUIT } from "../shops/jobs";
+import { OWN } from "../shops/wear";
 import type { Jet } from "../traffic/brigade";
 import type { Flow } from "../traffic/flow";
 import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
@@ -48,8 +49,7 @@ const HERO: Look = {
   kind: FOLK.find((k) => k.name === "walker") as Look["kind"],
   skin: [208, 158, 118],
   hair: [40, 30, 30],
-  top: [240, 196, 60],
-  legs: [48, 52, 76],
+  ...OWN,
   head: "beanie",
   item: "none",
   thing: [214, 64, 58],
@@ -430,8 +430,9 @@ const inSuit = (look: Look): Look => ({ ...look, top: SUIT[0], legs: SUIT[1] });
 /** White, so you see it on everybody. */
 const withHelmet = (look: Look): Look => ({ ...look, head: "helmet", thing: [240, 240, 246] });
 /** Whoever plays here. What they bought shows. */
-function lookOfMe({ style: { top, hair }, colour, gown, helmet }: World): Look {
-  const look: Look = { ...HERO, top: top ?? colour ?? HERO.top, hair: hair ?? HERO.hair };
+function lookOfMe({ style: { top, hair, legs }, colour, gown, helmet }: World): Look {
+  const wears = { top: top ?? colour ?? HERO.top, legs: legs ?? HERO.legs };
+  const look: Look = { ...HERO, ...wears, hair: hair ?? HERO.hair };
   if (hair) look.head = "hair";
   if (helmet) return withHelmet(look);
   return gown === "gown" ? inGown(look) : gown === "suit" ? inSuit(look) : look;
@@ -701,6 +702,7 @@ export interface Other {
   colour: Colour;
   top: Colour | null;
   hair: Colour | null;
+  legs: Colour | null;
   x: number;
   y: number;
   /** How high they are above the street. */
@@ -778,7 +780,8 @@ function otherRides(s: Solids, o: Other, row: number, clock: number) {
   arrow(s.at(o.x, o.y, Math.cos(o.dir), Math.sin(o.dir)), z, o.colour);
 }
 const lookOfOther = (o: Other): Look => {
-  const look: Look = { ...HERO, top: o.top ?? o.colour, hair: o.hair ?? HERO.hair };
+  const wears = { top: o.top ?? o.colour, legs: o.legs ?? HERO.legs };
+  const look: Look = { ...HERO, ...wears, hair: o.hair ?? HERO.hair };
   if (o.hair) look.head = "hair";
   if (o.helmet) return withHelmet(look);
   if (o.state === "bunk" || o.state === "suit") return inSuit(look);

@@ -267,6 +267,9 @@ About [the army](army.md). Built like this so that it can be played.
   a road without brakes, police heads to hit, and cans to shoot. A record pays $75, once a day for each machine. And one thing you find
   nowhere else, the [Boom Bear](arcade.md#the-boom-bear). Why: you go to an arcade for fun and not to get rich, and the bear is the
   reason to go back.
+- 240 GAME: Which colours do [clothes](screen.md#what-is-for-sale) come in (feedback 270)? **Proposed:** the same twelve everywhere, one
+  tap after the thing itself. The first one is what you began with. Pants make the police forget you too. Why: with a slider for any
+  colour somebody can still look like an officer, and twelve fit on a phone without scrolling.
 
 ## Watch in the playtest
 

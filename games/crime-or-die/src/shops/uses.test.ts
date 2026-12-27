@@ -8,10 +8,12 @@ import { ARMS, numberOfArm, START } from "../play/arms";
 import { PLAIN, testSpot } from "../play/testspot";
 import { World } from "../play/world";
 import { Flow } from "../traffic/flow";
+import { CREW, lookOf } from "../traffic/folk";
 import { VENDORS } from "./carts";
 import { type Goods, SHOP_KINDS } from "./kinds";
 import { ODD_NAMES, withUse } from "./odds";
 import { type Buyer, doesFor } from "./uses";
+import { SHADES, shadeOf } from "./wear";
 
 vi.setConfig({ testTimeout: 60_000 });
 const all: Goods[] = [...SHOP_KINDS, ...VENDORS].flatMap((k) => [...k.goods]).map(withUse);
@@ -82,7 +84,67 @@ describe("what happens", () => {
     const scarf = buys(all.find((g) => g.name === "Scarf") as Goods);
     expect(scarf.world.style.top).toBeNull();
     expect(scarf.buy()).toBe(true);
-    expect(scarf.world.style.top).not.toBeNull();
+    expect(scarf.world.fitting).toMatchObject({ name: "Scarf", worn: "top" });
+  });
+
+  test("of a shirt and of pants they pick the colour, and pay only then", () => {
+    for (const does of ["clothes", "trousers"] as const) {
+      const worn = does === "clothes" ? "top" : "legs";
+      const thing = all.find((g) => g.does === does && g.price > 20) as Goods;
+      const { world, buy } = buys(thing);
+      const had = world.score;
+      const dress = vi.spyOn(world.town, "dress");
+      expect(world.fitting).toBeNull();
+      expect(buy()).toBe(true);
+      // Their own is what they have on, so that one is not for sale.
+      expect(world.fitting).toMatchObject({ price: thing.price, worn, now: 0 });
+      expect(world.wears(0)).toBe(false);
+      expect(world.score).toBe(had);
+      expect(world.style[worn]).toBeNull();
+      const green = SHADES.findIndex((s) => s.name === "Green");
+      expect(world.wears(green)).toBe(true);
+      expect(world.style[worn]).toEqual(SHADES[green]?.rgb);
+      expect(world.score).toBe(had - thing.price);
+      expect(dress).toHaveBeenCalledTimes(1);
+      expect(world.fitting).toBeNull();
+      // And back to what they came with.
+      expect(buy()).toBe(true);
+      expect(world.fitting?.now).toBe(green);
+      expect(world.wears(0)).toBe(true);
+      expect(world.style[worn]).toBeNull();
+      expect(world.style[worn === "top" ? "legs" : "top"]).toBeNull();
+    }
+  });
+
+  test("whoever puts it back, walks away or has no money pays nothing", () => {
+    const thing = all.find((g) => g.does === "clothes" && g.price > 20) as Goods;
+    const { world, buy } = buys(thing);
+    const had = world.score;
+    buy();
+    world.putsBack();
+    expect(world.fitting).toBeNull();
+    expect(world.wears(3)).toBe(false);
+    buy();
+    vi.spyOn(world, "offer").mockReturnValue(null);
+    expect(world.fitting).toBeNull();
+    expect(world.wears(3)).toBe(false);
+    expect(world.score).toBe(had);
+    const poor = buys(thing);
+    poor.world.score = thing.price - 1;
+    expect(poor.buy()).toBe(false);
+    expect(poor.world.fitting).toBeNull();
+  });
+
+  test("no colour for sale is that of the police, and every one is different", () => {
+    const { top } = lookOf(CREW.officer, 1);
+    const apart = (a: readonly number[], b: readonly number[]) =>
+      Math.hypot(...a.map((v, k) => v - (b[k] as number)));
+    const all = SHADES.flatMap((s) => (s.rgb ? [s.rgb] : []));
+    for (const rgb of all) expect(apart(rgb, top), rgb.join()).toBeGreaterThan(30);
+    all.forEach((a, n) => {
+      for (const b of all.slice(n + 1)) expect(apart(a, b), `${a} ${b}`).toBeGreaterThan(45);
+    });
+    expect(SHADES.map((s) => shadeOf(s.rgb))).toEqual(SHADES.map((_, n) => n));
   });
 
   test("other number plates: the same colour, and the police do not know the car any more", () => {

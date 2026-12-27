@@ -23,11 +23,12 @@ export function made(list: readonly Variant[], own: readonly ShopKind[], often: 
 const sell =
   (does: Effect) =>
   (name: string, price: number): Goods => ({ name, price, does });
-export const [snack, bag, drink, wear, shoes, cure] = [
+export const [snack, bag, drink, wear, pants, shoes, cure] = [
   sell("snack"),
   sell("bag"),
   sell("coffee"),
   sell("clothes"),
+  sell("trousers"),
   sell("shoes"),
   sell("cure"),
 ];

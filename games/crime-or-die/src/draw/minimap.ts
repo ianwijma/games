@@ -8,14 +8,14 @@ export interface Mark {
   y: number;
   colour: Colour;
   /**
-   * A dot for a player, a cross for who needs help, a ring for a place, a coin for a bank, a car for who buys those, or in
-   * purple for one of the team, a diamond for the police, a pin for where you want to be, a bar for a closed bridge, a
-   * triangle for spikes, a bag for a bag with cash, a ship, a house for a safehouse, and for a job of the whole group a lorry
-   * for what they are after, a hall for where that is, an arrow for where it has to go, and an exclamation mark for who has one.
-   * A crosshair is for a job on your own list.
+   * A person for a friend and nobody else (feedback 271), with a cross on them when they need help. A ring for a place, a
+   * coin for a bank, a car for who buys those, or in purple for one of the team, a diamond for the police, a pin for where you
+   * want to be, a bar for a closed bridge, a triangle for spikes, a bag for a bag with cash, a ship, and a house for a
+   * safehouse. For a job of the whole group a lorry for what they are after, a hall for where that is, an arrow for where it has
+   * to go, and an exclamation mark for who has one. A crosshair is for a job on your own list.
    */
   kind:
-    | ("dot" | "cross" | "ring" | "bank" | "chop" | "law" | "goal")
+    | ("mate" | "hurt" | "ring" | "bank" | "chop" | "law" | "goal")
     | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship" | "den" | "talk" | "aim");
 }
 /** The red of a job on your own list. */
@@ -125,18 +125,35 @@ export function markOn(
 ) {
   // On the way there from the middle, so at the edge it still says which way.
   const [dx, dy] = [px - wide / 2, py - high / 2];
-  const out = Math.max(Math.abs(dx) / (wide / 2 - 6), Math.abs(dy) / (high / 2 - 6), 1);
+  const friend = kind === "mate" || kind === "hurt";
+  // A person is bigger than the rest, and stays whole at the edge too.
+  const rim = friend ? 11 : 6;
+  const out = Math.max(Math.abs(dx) / (wide / 2 - rim), Math.abs(dy) / (high / 2 - rim), 1);
   const [x, y] = [wide / 2 + dx / out, high / 2 + dy / out];
   const own = `rgb(${colour.join(" ")})`;
-  c.fillStyle = "#17101f";
-  if (kind === "cross") {
-    c.fillRect(x - 6, y - 3, 12, 6);
-    c.fillRect(x - 3, y - 6, 6, 12);
-    c.fillStyle = own;
-    c.fillRect(x - 5, y - 2, 10, 4);
-    c.fillRect(x - 2, y - 5, 4, 10);
+  if (friend) {
+    /** A head on a pair of shoulders, so much bigger to every side. */
+    const person = (grow: number, paint: string) => {
+      c.fillStyle = paint;
+      c.beginPath();
+      c.arc(x, y - 4.6, 3.9 + grow, 0, 7);
+      c.fill();
+      c.beginPath();
+      c.arc(x, y + 7, 7 + grow, Math.PI, 0);
+      c.lineTo(x + 7 + grow, y + 7 + grow);
+      c.lineTo(x - 7 - grow, y + 7 + grow);
+      c.fill();
+    };
+    person(2.6, "#17101f");
+    person(1.6, "#fff");
+    person(0, own);
+    if (kind === "mate") return;
+    c.fillStyle = "#fff";
+    c.fillRect(x - 3.5, y + 3, 7, 2.4);
+    c.fillRect(x - 1.2, y + 0.7, 2.4, 7);
     return;
   }
+  c.fillStyle = "#17101f";
   const round = (r: number, paint: string, up = 0) => {
     c.beginPath();
     c.arc(x, y - up, r, 0, 7);
@@ -326,7 +343,7 @@ export function markOn(
   }
   round(5, "#17101f");
   round(3.6, own);
-  if (kind === "ring") round(1.6, "#17101f");
+  round(1.6, "#17101f");
 }
 
 /** Whoever plays here: an arrow the way they look. */

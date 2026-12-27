@@ -3,7 +3,7 @@
  * real ones, never with a real name or logo.
  */
 import type { Fixture, Rgb, ShopKind } from "./kinds";
-import { BLACK, bag, drink, shoes, snack, type Variant, WHITE, wear } from "./variant";
+import { BLACK, bag, drink, pants, shoes, snack, type Variant, WHITE, wear } from "./variant";
 
 // --- High end: a lot of floor, very little on it ---
 
@@ -93,7 +93,7 @@ export const HIGH_END: Variant[] = [
       [160, 196, 172],
     ],
     things: salon(BAGS),
-    goods: [bag("Nylon bag, just nylon", 1900), wear("Black dress", 2400)],
+    goods: [bag("Nylon bag, just nylon", 1900), wear("Dress, no pockets", 2400)],
   },
   {
     ...high,
@@ -272,7 +272,7 @@ export const HIGH_END: Variant[] = [
       [120, 116, 112],
     ],
     things: salon(GOWNS),
-    goods: [wear("Suit, roomy left side", 2200), wear("Black tie", 180)],
+    goods: [wear("Suit, roomy left side", 2200), pants("Pants to match", 900)],
   },
   {
     ...high,
