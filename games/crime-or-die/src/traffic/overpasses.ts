@@ -19,6 +19,8 @@ import type { Surface } from "./hollows";
 
 /** The bridge of the railway begins where its rails lie this high, and its deck is never lower than that. */
 const [ENDS, LEAST] = [-0.45, 0.12];
+/** Metres that it lies over the end of the cutting. */
+const OVER = 4;
 /** So many metres from where a ramp begins there is no wall between it and the deck. */
 const OPENING = 27;
 /** The underside of the deck, and from this height a car fits below it. */
@@ -107,11 +109,21 @@ export class Overpasses {
     for (const { system, path, rails, legs = new Float32Array(0) } of lines) {
       if (system !== "train") continue;
       const points: number[] = [];
-      for (let i = 0; i < rails.length; i += RAIL_STRIDE) {
-        const [d, high] = [rails[i] as number, rails[i + 1] as number];
-        if (high < ENDS) continue;
+      const add = (d: number, high: number) => {
         const [x, y] = pointAt(path, d);
         points.push(x, y, Math.max(LEAST, high));
+      };
+      for (let i = RAIL_STRIDE; i < rails.length; i += RAIL_STRIDE) {
+        const [d, high] = [rails[i] as number, rails[i + 1] as number];
+        if (high < ENDS) continue;
+        if (points.length === 0) {
+          // It begins where the cutting ends, between two spots of the rails, and a bit over it.
+          const before = i - RAIL_STRIDE;
+          const [d0, low] = [rails[before] as number, rails[before + 1] as number];
+          const begins = d0 + ((ENDS - low) / (high - low || 1)) * (d - d0) - OVER;
+          add(begins, ENDS);
+        }
+        add(d, high);
       }
       const deck = new Highline(Float32Array.from(points));
       const steps = Math.max(2, Math.round(deck.long / 8));

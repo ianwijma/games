@@ -4,7 +4,7 @@
  * a train. It comes out at the coast and goes on over a low bridge. Where there is no room for it, there is none.
  */
 import { isAirport } from "./airport";
-import { along } from "./along";
+import { along, pointAt } from "./along";
 import { type Plan, radiusAt, type Warp } from "./islands";
 import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, TAU } from "./num";
@@ -325,7 +325,18 @@ export function railsIn(
     busy.push([Math.min(a, b) - 6, Math.max(a, b) + 6]);
   }
   const kerb = half + VERGE + (widths[water.road] as number);
-  return { path, climbs, half, kerb, busy, ...about };
+  const real = (d: number, side: 1 | -1): number => {
+    const [x, y] = pointAt(path, d);
+    let [best, close] = [0, Infinity];
+    for (let k = 0; k <= (s.count - 1) * 20; k++) {
+      const [px, py] = s.spot(k / 20, 0);
+      const off = (px - x) * (px - x) + (py - y) * (py - y);
+      if (off < close) [best, close] = [k / 20, off];
+    }
+    const [[mx, my], [ex, ey]] = [s.spot(best, 0), s.spot(best, side * half)];
+    return Math.sqrt((ex - mx) * (ex - mx) + (ey - my) * (ey - my)) / half;
+  };
+  return { path, climbs, half, kerb, real, busy, ...about };
 }
 
 /** Whether a spot lies on an island, or less than so many metres from it. */

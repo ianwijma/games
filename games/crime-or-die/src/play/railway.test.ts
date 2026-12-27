@@ -221,6 +221,90 @@ describe("the bridge over the sea", () => {
   });
 });
 
+/**
+ * The map is bent after everything on it was laid out, so in every city the cutting is a bit wider or narrower, and the line lies
+ * another way. In each of these something was wrong once: no way in, a hole beside the deck, a platform in a bend.
+ */
+describe.each(["side-1", "side-9", "side-13", "side-26", "side-27"])("in the city %s", (seed) => {
+  const other = makeCity({ ...defaults(), seed });
+  const trains = Rides.of(other);
+  const flow = new Flow(other);
+  Object.assign(flow, EMPTY);
+  const world = new World(flow, 0, 0, parkedIn, undefined, trains);
+  const { hero } = world;
+  const still = { z: 0, v: 0, vx: 0, vy: 0, vz: 0, down: 0, swims: false };
+  const walkTo = (x: number, y: number, seconds: number, run = false) => {
+    for (let t = 0; t < seconds; t += STEP) {
+      const [ex, ey] = [x - hero.x, y - hero.y];
+      world.time += STEP;
+      const push = Math.hypot(ex, ey) > 0.4 ? 1 : 0;
+      world.step({ ...HANDS_OFF, run, toward: Math.atan2(ey, ex), push });
+    }
+  };
+  const own = other.islands.flatMap(({ transit }) =>
+    transit.stations.filter(inCutting).map((s) => ({ s, transit })),
+  );
+
+  test("you get into every station, and at a side that is shut you stay on the street", () => {
+    expect(own.length).toBeGreaterThan(1);
+    for (const { s } of own) {
+      const hall = s.floors.find((f) => f.kind === "hall") as Station["floors"][0];
+      const open = [1, -1].filter((side) =>
+        s.ways.some((w) => w.kerb !== undefined && Math.sign(w.from[1]) === side),
+      );
+      expect(open.length, s.plan).toBeGreaterThan(0);
+      for (const side of [1, -1]) {
+        const edge = side > 0 ? hall.b[1] : -hall.b[0];
+        const [x, y] = onMap(s, 0, side * (edge + 5));
+        Object.assign(hero, { x, y, h: 0, ...still });
+        if (world.travels) world.travels.now = null;
+        const [gx, gy] = onMap(s, 0, side * (edge - 3));
+        walkTo(gx, gy, 3);
+        expect(hero.h, `${s.plan}, side ${side}`).toBeCloseTo(0, 1);
+        const inside = Math.hypot(gx - hero.x, gy - hero.y);
+        if (open.includes(side)) {
+          expect(world.travels?.now?.kind, `${s.plan}, side ${side}`).toBe("station");
+          expect(inside).toBeLessThan(0.8);
+        } else expect(inside).toBeGreaterThan(2);
+      }
+    }
+  });
+
+  test("along a platform the track is straight", () => {
+    for (const { s, transit } of own) {
+      const { path } = transit.lines[s.line] as TransitLine;
+      const at = along(path, s.x, s.y);
+      for (let a = -48; a <= 48; a += 8) {
+        const [x, y] = pointAt(path, at + a);
+        expect(Math.abs((y - s.y) * s.dx - (x - s.x) * s.dy), s.plan).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  test("on foot you get from the cutting onto the bridge, and never into the water", () => {
+    vi.spyOn(trains, "over").mockReturnValue(null);
+    for (const { transit } of other.islands) {
+      const rail = transit.lines.find((l) => l.system === "train");
+      if (!rail) continue;
+      let i = 0;
+      while ((rail.rails[i + 1] as number) < -2) i += RAIL_STRIDE;
+      const begins = rail.rails[i] as number;
+      const [x, y] = pointAt(rail.path, begins);
+      Object.assign(hero, { x, y, ...still });
+      if (world.travels) world.travels.now = null;
+      walkTo(x, y, 0.05);
+      Object.assign(hero, { x, y, h: rail.rails[i + 1] as number, ...still });
+      for (let d = begins + 6; d < begins + 90; d += 6) {
+        const [gx, gy] = pointAt(rail.path, d);
+        walkTo(gx, gy, 1.1, true);
+        expect(hero.swims, `${d - begins} m further`).toBeFalsy();
+      }
+      expect(hero.h).toBeGreaterThan(1.5);
+    }
+    vi.restoreAllMocks();
+  });
+});
+
 describe("before a train", () => {
   /** When and where one drives by at full speed, far from every station. */
   const passes = () => {

@@ -25,6 +25,8 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 - **A train does not brake.** It throws you down the line, on foot and in a car. One that stands still is a wall.
 - **You hear it come,** from 130 m, and the elevated train and the metro in its station too. Who stands on its track hears its
   horn, 4 seconds before it is there.
+- **Buy something at a stall,** here and in the halls of the metro and the elevated train: coffee, something to eat, or a paper with
+  your face in it. There are five kinds (`shops/kiosks.ts`), and a coffee makes you a bit faster, as everywhere.
 - **Trains are parked in the main station:** a blue one that nobody can get on, and wagons with goods. They are walls too.
 - **Crash through the fence** and you fall 5 m.
 
@@ -57,10 +59,15 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 - **What lies in the cutting is drawn first,** before everything on the street. A road over it is only painted on the ground, so
   it has no height to hide a train. Before the trains come, the decks of those roads are drawn without a colour, only in the
   depth.
+- **A station fits the cutting it is in.** The map is bent after everything on it was laid out, so a cutting of 24 m is 20 to 28 m in
+  the end. The deck goes from edge to edge, and in a narrow cutting the main station has fewer tracks and platforms. Along every
+  platform the line is dead straight.
+- **Check more than one city.** Everything here was right in the default city, and wrong in half of the others: no way in, a hole
+  beside a deck, a gap before the bridge. `play/railway.test.ts` now walks through five of the cities where it went wrong.
 - **Both halves of the line meet in the middle of the sea,** as those of the metro do. The same trains drive on both.
 
 ## Not there yet
 
 - The tunnel below the platforms of the main station (row 183). The hall over the tracks does its work: see question 227.
-- Goods trains that drive, and shops in the main hall.
+- Goods trains that drive, and real shops in the main hall.
 - Ships sail through the sea bridge, as they do through the bridges for cars.

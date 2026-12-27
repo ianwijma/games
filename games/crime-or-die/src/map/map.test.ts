@@ -191,7 +191,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"ASLE2D"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"BWJPJN"`);
   });
 
   test("a link of before the railway still gives the map of then", () => {

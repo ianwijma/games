@@ -47,6 +47,19 @@ export class Kerbs {
     }
   }
 
+  /** The block with a corner closest to a spot, however far that is. */
+  closest(x: number, y: number): number {
+    const { blocks } = this;
+    let [best, least] = [0, Infinity];
+    for (let b = 0; b < blocks.kind.length; b++) {
+      for (let i = blocks.start[b] as number; i < (blocks.start[b + 1] as number); i++) {
+        const [ex, ey] = [(blocks.xy[i * 2] as number) - x, (blocks.xy[i * 2 + 1] as number) - y];
+        const far = ex * ex + ey * ey;
+        if (far < least) [best, least] = [b, far];
+      }
+    }
+    return best;
+  }
   private key(x: number, y: number): number {
     return Math.floor(x / CELL) * 1_000_003 + Math.floor(y / CELL);
   }

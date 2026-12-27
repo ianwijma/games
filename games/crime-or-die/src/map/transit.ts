@@ -22,6 +22,7 @@ import {
   piersOf,
   type RailInput,
   stopsAt,
+  straightened,
   trainRails,
   type WayIn,
 } from "./trainstation";
@@ -974,12 +975,13 @@ class Planner {
 
   /** One line, from its big station near downtown to the middle of the sea. The other island has the other half. */
   private railway(o: RailInput) {
-    const { path, climbs, half, kerb, main, to } = o;
+    const { climbs, half, kerb, real, main, to } = o;
     const line = this.lines.length;
     // The roads beside the cutting are small streets.
     const kerbs = new Kerbs(this.o.blocks, true);
-    const long = lengthOf(path);
     const at = stopsAt(o);
+    const path = straightened(o.path, at);
+    const long = lengthOf(path);
     const stops = at.map((d, n): number => {
       const [ax, ay, bx, by] = pieceOf(path, d - 6, d + 6).reduce<number[]>(
         (all, v, i, { length }) => (i < 2 || i >= length - 2 ? all.concat(v) : all),
@@ -994,16 +996,29 @@ class Planner {
       // Both ends of its deck, each on the street beside the cutting.
       const exits: Pavement[] = [];
       const ends: WayIn[] = [];
+      const edges = [half * real(d, 1), half * real(d, -1)] as const;
+      /** The block right across the street, or a bit further along when a side street begins there. */
+      const across = (side: 1 | -1): number | undefined => {
+        for (const along of [0, 8, -8, 16, -16, 26, -26, 40, -40, 60, -60]) {
+          const [px, py] = [x + dx * along, y + dy * along];
+          const found = kerbs.beside(px, py, dx, dy, side, kerb * real(d, side), 0);
+          if (found) return found.block;
+        }
+        return undefined;
+      };
+      const beside = [across(1), across(-1)] as const;
+      // Where nothing is built at all there is still a street, and every station has a way in.
+      const alone = beside.every((b) => b === undefined) ? kerbs.closest(x, y) : undefined;
       for (const side of [1, -1] as const) {
-        const found = kerbs.beside(x, y, dx, dy, side, kerb, 0);
-        if (!found) continue;
-        const off = side * (half + ASHORE);
+        const block = beside[side > 0 ? 0 : 1] ?? alone;
+        if (block === undefined) continue;
+        const off = side * (edges[side > 0 ? 0 : 1] + ASHORE);
         ends.push({ side, kerb: this.beside.length + exits.length });
         // With its left side to the deck.
         const spot = { x: x - dy * off, y: y + dx * off, dx: -dx * side, dy: -dy * side };
-        exits.push({ system: "train", ...spot, block: found.block });
+        exits.push({ system: "train", ...spot, block });
       }
-      this.stations.push(digTrainStop(plan, base, half, ends));
+      this.stations.push(digTrainStop(plan, base, edges, ends));
       return this.stopAt({ system: "train", x, y, dx, dy, half, line, at: d }, exits);
     });
     const rails = trainRails(long, climbs, at);
