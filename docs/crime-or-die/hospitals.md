@@ -106,6 +106,23 @@ stairs joins them on every floor.
   in (row 350). Visitors run when something bangs. Patients stay in bed.
 - In your gown you have only your fists. What you had in your hands comes back when you are outside (row 349).
 
+## The guards
+
+Whoever makes trouble in a hospital gets them after them (feedback 268). Trouble is a blow, a shot, a bang or a bottle that
+burns. Taking something is not.
+
+| Step          | When                                                                       | What happens                                     |
+| ------------- | -------------------------------------------------------------------------- | ------------------------------------------------ |
+| 1. The guard  | At once, when they see you or hear it                                      | They run to you and hit you with a stick         |
+| 2. More of it | After 6 s, after four things you did, or when a guard is down or not there | Three more come in, one after the other          |
+| 3. The police | When you do something again, 3 s after the first of those came             | Heat 2, unless the police are off in the setting |
+
+- A blow costs 10 health. All of them together hit at most once in 0.6 s, so you have time to run.
+- Do nothing for 15 seconds, or get out, and they stop. Within 50 seconds they still know who you are.
+- Every floor has its own guards. On another floor somebody has to call again.
+- The smallest hospital has no guard. There they call for them at once.
+- How hard they are is question 226.
+
 ## How it is made
 
 | File                                                                      | What                                                                                          |
@@ -119,8 +136,13 @@ stairs joins them on every floor.
 | `shops/hospitalkit.ts`                                                    | What every sign stands for                                                                    |
 | `draw/hospitalthings.ts`                                                  | The 43 things that only stand in a hospital                                                   |
 | `play/indoors.ts`, "Hospitals"                                            | The bed, the gown, being patched up, and the way outside                                      |
+| `play/security.ts`                                                        | The guards: when they come after you, call for more, and call the police                      |
 | `shops/jobs.ts`, `draw/folk.ts`                                           | What everybody wears, how somebody lies in a bed or on a table, and what a porter pushes      |
 
+- **Your own page plays the guards,** as it does the officers in a station: only pages know who is in a building. A friend beside
+  you sees them at their work.
+- **Nothing large stands right before a door.** The map puts statues and bins down before it knows which building opens there, so
+  `shops/fronts.ts` leaves those out, for a station too.
 - **The rest is shared with the police stations:** see [how those are made](stations.md#how-it-is-made).
 - **A hospital is drawn whole, and never stretches or turns round.** The porch and the ambulance hall are part of the drawing,
   and a space is outside. In a smaller or bigger building every sign is 0.78 to 1.18 m.

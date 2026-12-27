@@ -695,6 +695,8 @@ export class Fight {
     me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
     const thrown = isThrown(arm.gun);
     if (!thrown) this.bang();
+    // A bottle that burns makes no bang, but nobody in there likes it.
+    else if (me.inside && !me.safe) me.offends(me.inside, null, true);
     // Until it came down, and long enough to see what it did.
     const shot = arm.gun?.shot;
     const what = shot === undefined || shot === "bullets" || shot === "flame" ? "rocket" : shot;

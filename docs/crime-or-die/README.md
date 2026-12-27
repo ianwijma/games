@@ -84,6 +84,10 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The police on the water](police.md#on-the-water) (row 406, question 219), and a boat of your own (rows 109 and 143, question 220).                           |
 | Built                      | Small rules that were left: [two ways to steer](controls.md#two-ways-to-steer), how long the others wait for the owner, giving a car back (rows 21, 52, 135). |
 | Built                      | [The door of a safehouse at the water](safehouses.md#the-door-at-the-water) (row 135, question 223): out of your boat and straight in.                        |
+| Built                      | Playtest points, part 15 (feedback 261 to 266): no static in any sound, the radio on the phone, hard dance, panic in a crowd, and fire you see from outside.  |
+| Built                      | Playtest points, part 16 (feedback 269): [a goal you see](jobs.md) in every mission, and a big tick when you pass.                                            |
+| Built                      | Playtest points, part 17 (feedback 267): [firefighters](driving-in.md#the-fire-brigade) who go in with a hose, and put out every flame.                       |
+| Built                      | Playtest points, part 18 (feedback 268): [the guards of a hospital](hospitals.md#the-guards) hit back, call for more, and then for the police.                |
 | Next                       | A railway between the islands (row 183).                                                                                                                      |
 
 ## Player journey
