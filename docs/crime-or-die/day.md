@@ -39,7 +39,8 @@ All of it is in `room/run.ts`, without a screen and with tests.
 | What          | How it works                                                                                               | Rows     |
 | ------------- | ---------------------------------------------------------------------------------------------------------- | -------- |
 | How long      | 5, 10, 15, 20 or 30 minutes. In the city it is always from 8:00 to 23:00                                   | 16, 296  |
-| The first day | Begins when everybody's device has the city, or after a minute                                             | -        |
+| It begins     | When the first one goes out of the safehouse. Until then the clock stands still, and it stays 8:00         | 444      |
+| The first day | The vote waits until everybody's device has the city, a minute at most                                     | -        |
 | The quota     | $5,000 for one player, and a quarter of that more for every other. Who is there when the day begins counts | 82, 101  |
 | It grows      | 10, 20 or 30% of the first day, every day. Or on top of the day before                                     | 53, 115  |
 | What counts   | Only what is in the bank that day. More than the quota does not count for tomorrow                         | 15, 18   |

@@ -34,6 +34,7 @@ import { type Dice, seedOf, slowly } from "./cities";
 import { hourAt, LiveCity, momentAt, POCKET, TICK } from "./city";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import { homesOf, todayOf } from "./homes";
+import { Leavers } from "./leavers";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Run } from "./run";
 import * as days from "./run";
@@ -222,6 +223,8 @@ export interface Scratch {
   empty: number;
   /** How many of the small things that are gone everybody heard of. */
   told: number;
+  /** Who went out of the safehouse this morning. */
+  leavers: Leavers;
 }
 
 type Tick = RealtimeContext<TownEvent, LiveCity>;
@@ -389,6 +392,8 @@ function errands(head: Head, ctx: Tick) {
   }
   city.robbed.splice(0, robbed);
 }
+/** Hours that the morning may go on before it is put back, while everybody is still in the safehouse. */
+const SLACK = 0.1;
 /** The days and the quota, after everything that happened in the city this time. */
 function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>[], ctx: Tick) {
   const { run } = head;
@@ -406,7 +411,8 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     const here = inputs.find((i) => i.player === id)?.connected === true;
     const name = head.players[id]?.name ?? "";
     const heat = v?.law.heat ?? 0;
-    return v ? [{ id, name, here, arrived: v.pose !== null, heat, has: v }] : [];
+    const out = days.isWaiting(run) && scratch.leavers.look(id, city.isInDen(id));
+    return v ? [{ id, name, here, arrived: v.pose !== null, out, heat, has: v }] : [];
   });
   for (const id of tellers) {
     const who = team.find((m) => m.id === id);
@@ -418,6 +424,7 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
   for (const much of bought) days.spend(run, much);
   news ||= bought.length > 0;
   const { phase } = run;
+  const waited = days.isWaiting(run);
   // At night whoever stands at the spot for it is ready (row 397). Not before the city of tomorrow is there.
   for (const { id, here } of phase === "night" ? team : []) {
     const at = city.isAtGo(id);
@@ -427,10 +434,11 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     news = true;
   }
   const homes = homesOf(city.city).length;
-  const terms = { forced: scratch.forced, homes, owner: ctx.owner };
+  const terms = { forced: scratch.forced, homes, inside: city.hasDens, owner: ctx.owner };
   const what = days.step(run, city.time, team, terms);
   scratch.forced = false;
   if (what === "dawn") {
+    scratch.leavers.clear();
     city.place = run.place;
     city.dawn();
     scratch.told = 0;
@@ -446,10 +454,15 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     head.garage = evening(head.garage);
     ctx.emit({ k: "garage", garage: head.garage });
   }
-  if (run.phase === "day" && phase !== "day") {
-    // It is morning now, however late it was. Only the clock goes ahead.
-    head.later = (days.MORNING - hourAt(city.settings, city.time) + 24) % 24;
-    ctx.emit({ k: "mood", later: head.later, sky: head.sky });
+  if (run.phase === "day" && (phase !== "day" || waited)) {
+    // It is morning now, however late it was. Only the clock goes ahead. As long as nobody goes out it stays that early, and it is
+    // put back every time it went on a bit.
+    const own = hourAt(city.settings, city.time);
+    const late = (((own + head.later - days.MORNING) % 24) + 24) % 24;
+    if (phase !== "day" || !days.isWaiting(run) || late > SLACK) {
+      head.later = (days.MORNING - own + 24) % 24;
+      ctx.emit({ k: "mood", later: head.later, sky: head.sky });
+    }
   }
   if (news || what !== "none") ctx.emit({ k: "run", run });
 }
@@ -537,7 +550,7 @@ export const game = defineRealtimeGame<
   },
   createScratch: () => ({
     ...{ ready: false, seats: "", forced: false },
-    ...{ next: null, empty: 0, told: 0 },
+    ...{ next: null, empty: 0, told: 0, leavers: new Leavers() },
   }),
 
   tick(head, scratch, inputs, ctx) {

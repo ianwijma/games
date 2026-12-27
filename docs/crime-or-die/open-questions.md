@@ -270,6 +270,9 @@ About [the army](army.md). Built like this so that it can be played.
 - 240 GAME: Which colours do [clothes](screen.md#what-is-for-sale) come in (feedback 270)? **Proposed:** the same twelve everywhere, one
   tap after the thing itself. The first one is what you began with. Pants make the police forget you too. Why: with a slider for any
   colour somebody can still look like an officer, and twelve fit on a phone without scrolling.
+- 241 GAME: What about [the morning before the clock runs](day.md#a-day) (feedback 272)? **Proposed:** it waits as long as you like, the
+  shops and the table with jobs work, and a friend who comes in then still counts for the quota. The front door, the garage and the
+  door at the water all count as going out. Why: nothing is lost by waiting, so nobody has to push the others.
 
 ## Watch in the playtest
 

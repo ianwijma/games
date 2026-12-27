@@ -607,9 +607,18 @@ export class LiveCity {
     if (shop === 0) return null;
     return densOf(this.city).find((u) => shopId(hashText(u.key)) === shop) ?? null;
   }
+  /** There is a safehouse to stand in. */
+  get hasDens(): boolean {
+    return densOf(this.city).length > 0;
+  }
+  /** Whether somebody is in a safehouse. Null: their page did not say yet where they are. */
+  isInDen(id: string): boolean | null {
+    const v = this.guests.get(id);
+    return v?.pose ? this.denOf(v) !== null : null;
+  }
   /** Whether somebody stands where the next day begins. Null: this city has no safehouse to stand in. */
   isAtGo(id: string): boolean | null {
-    if (densOf(this.city).length === 0) return null;
+    if (!this.hasDens) return null;
     const v = this.guests.get(id);
     const den = v && this.denOf(v);
     return Boolean(den && isAtGo(den, inUnit(den, v.hero.x, v.hero.y)));
