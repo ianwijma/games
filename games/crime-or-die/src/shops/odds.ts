@@ -5,11 +5,20 @@
 import type { Effect, Goods } from "./kinds";
 
 const FOOD = [
-  ...["48 muffins", "Beer, cold", "Box of red", "Cask, 4 litres of regret", "Champagne, sort of"],
-  ...["Cheap wine", "Cleanskin, guilty", "Frozen lasagne", "Goon bag", "Hot sauce", "Juice"],
-  ...["Longneck", "One lemon", "Prawns", "Shiraz, shady", "Six pack, one missing", "Slab of beer"],
-  ...["Steak", "Very cheap wine", "Whole fish", "Whole salami", "Wine, loose lid"],
+  ...["48 muffins", "Frozen lasagne", "Hot sauce", "Juice", "One lemon", "Prawns", "Steak"],
+  ...["Whole fish", "Whole salami"],
 ];
+/** What makes you sway (L2). In a bottle shop, but also in a bar, a restaurant or a club. */
+const BOOZE = [
+  ...["Beer", "Beer, cold", "Beer from a crate", "Beer to cool it", "One beer, minimum"],
+  ...["Schooner", "Longneck", "Six pack, one missing", "Slab of beer"],
+  ...["Wine", "White wine", "Cheap wine"],
+  ...["Very cheap wine", "Wine, loose lid", "Goon bag", "Cleanskin, guilty", "Shiraz, shady"],
+  ...["Cask, 4 litres of regret", "Box of red", "House red", "Red, from the jug", "Carafe"],
+  ...["Sangria", "Champagne", "Champagne, sort of", "Champagne, by the bath", "Soju"],
+  ...["Rum, unlabelled", "Cocktail with an umbrella", "Bottle, sparkler included"],
+];
+const DRINKS: ReadonlySet<string> = new Set(BOOZE);
 const CLOTHES = [
   ...["Belt", "Clean coat", "Gloves", "Helmet", "One sock", "Scarf", "Scarf, checked", "Socks"],
   ...["Studded wristband", "Sun hat at the post office", "Sunglasses, indoors"],
@@ -22,10 +31,11 @@ const ODDS: ReadonlyMap<string, Effect> = new Map<string, Effect>([
   ["Number plates, assorted", "plates"],
 ]);
 /** All names in there, for the test that they are still sold somewhere. */
-export const ODD_NAMES: readonly string[] = [...ODDS.keys()];
+export const ODD_NAMES: readonly string[] = [...ODDS.keys(), ...BOOZE];
 
 /** The same thing with what it really does. */
 export const withUse = (g: Goods): Goods => {
+  if (DRINKS.has(g.name)) return { ...g, does: "booze" };
   const does = g.does === "bag" ? ODDS.get(g.name) : undefined;
   return does ? { ...g, does } : g;
 };

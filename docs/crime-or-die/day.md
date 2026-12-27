@@ -213,7 +213,7 @@ your bag fills for as long as you hold it.
 
 ### The hit list
 
-Three jobs a day, only for you (rows 50, 62, 110, 126, 129, 133, 135 and 143). Three different kinds of these five:
+Three jobs a day, only for you (rows 50, 62, 110, 126, 129, 133, 135 and 143). Three different kinds of these six:
 
 | Job              | What you do                                                                              | Pays         |
 | ---------------- | ---------------------------------------------------------------------------------------- | ------------ |
@@ -222,8 +222,11 @@ Three jobs a day, only for you (rows 50, 62, 110, 126, 129, 133, 135 and 143). T
 | By boat          | Pick it up at a pier, and sail it to another one, on another island when there is one    | $650 to $900 |
 | Hold up a shop   | One with a name. Empty at least half of the till yourself. What is in there is yours too | $500 to $600 |
 | Four lights      | Have the police after you with heat 4, and lose all of them on your feet                 | $1,000       |
+| A coffee shop    | Bring it what it sells, and that is not coffee. One police light, and you throw it away  | $700 to $950 |
 
-- **Only what you can do:** no shop as long as you have no gun, and no escape when the police are off.
+- **A coffee shop** (L1, question 237) of the other kind, such as "High Court". There is no clock, so you can take the quiet way.
+  Nobody hands you anything while the police are after you.
+- **Only what you can do:** no shop as long as you have no gun, and no escape or coffee shop when the police are off.
 - **Where:** on the island where your day begins. The last one of the three is sometimes on another one.
 - **On the maps** each of them is a red crosshair, and only yours. In the street there is a red ring round the car, the parcel, the
   shop door or the spot where it goes.

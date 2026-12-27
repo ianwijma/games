@@ -63,7 +63,8 @@ At a till, a counter or a stall every button says three things: what it is, what
 
 - **For you, now:** "+20 health", "+12 bullets. You have 8", "Your vest is whole", "The police forget your Merrow". It is
   grey when it would do nothing for you.
-- **Food** always gives health, and the more it costs the more it gives. Clothes change your top.
+- **Food** always gives health, and the more it costs the more it gives. Clothes change your top. A [drink](weapons.md) also makes
+  you sway.
 - **"Only for fun"** stands under what does nothing.
 - **How:** `shops/uses.ts` has the words, and `designer/goods.tsx` draws them. An odd thing gets its effect in
   `shops/odds.ts`, never in the lists: those also decide which shops a mall has, so a map would change.

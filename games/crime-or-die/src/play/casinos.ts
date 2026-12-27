@@ -5,21 +5,35 @@
  */
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
+import { CLAWS, Claw } from "../casino/claw";
 import { Eyes, type Watched } from "../casino/eyes";
-import { FREE, House, type Level, levelOf, type Stakes } from "../casino/house";
+import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
+import { prizeOf } from "../casino/prizes";
+import { Pusher } from "../casino/pusher";
 import { dealersOf, type GameName, type Place, placesOf } from "../casino/seats";
 import { Slots } from "../casino/slots";
 import type { Game, TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { hashText, Rng } from "../map/index";
+import type { Placed } from "../shops/layout";
 import { stallAt } from "../shops/mall";
 import { stuffKey } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { isHall } from "./company";
 import type { Guest, Town } from "./town";
 
-const GAMES: Record<GameName, (house: House, rng: Rng) => Game> = {
+/** In these arcades nobody asks who filled the machines. */
+const DARK = "joystickup confess tokeneffort evidencecrane".split(" ");
+/** What is in a claw machine: that depends on the machine, and on the arcade. */
+function clawOf({ kind }: Unit, { thing }: Placed) {
+  if (thing === "giantclaw") return CLAWS.giant;
+  if (thing === "evidence") return CLAWS.evidence;
+  return DARK.includes(kind.id) ? CLAWS.shady : CLAWS.bright;
+}
+const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
+  claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
+  pusher: (_, rng) => new Pusher(rng),
   slots: (house, rng) => new Slots(house, rng),
   blackjack: (house, rng) => new Blackjack(house, rng),
   roulette: (house, rng) => new BoardGame("roulette", house, rng),
@@ -51,6 +65,8 @@ interface Seated extends Sits {
   game: Game;
   /** Won minus lost since they sat down. */
   sum: number;
+  /** What came out last they could not carry: somebody bought it from them. */
+  sold: boolean;
   /** Where that is on the map, for the money that flies up. */
   x: number;
   y: number;
@@ -88,12 +104,13 @@ export class Casinos {
     this.houses.set(shop.key, own);
     return own;
   }
-  private gameOf({ unit, place }: Pick<Sits, "unit" | "place">, house: House): Game {
+  private gameOf({ unit, place }: Pick<Sits, "unit" | "place">, shop: Unit, house: House): Game {
     const key = `${unit.key}#${place.n}`;
     const old = this.games.get(key);
     if (old) return old;
     // Every table has dice of its own, so nobody changes the luck of somebody else.
-    const own = GAMES[place.game](house, new Rng(this.secret, hashText(key), 71));
+    const rng = new Rng(this.secret, hashText(key), 71);
+    const own = GAMES[place.game](house, rng, shop, place.thing);
     this.games.set(key, own);
     return own;
   }
@@ -120,16 +137,16 @@ export class Casinos {
     if (!place || !at || this.taken(unit, n, stool, by)) return false;
     // In a mall it is one of many shops on a floor.
     const shop = stallAt(room, at) ?? unit;
-    const level = levelOf(shop);
+    const level = levelAt(shop);
     if (level === null || stands.taken.has(stuffKey(unit, unit, place.thing))) return false;
     if (this.bans.some((b) => b.who === nameOf(by) && b.shop === shop.key)) return false;
     const [x, y] = onMapOf(unit, at.a, at.b);
     if (Math.hypot(x - by.hero.x, y - by.hero.y) > REACH) return false;
     this.stand(by);
     const house = this.houseOf(shop, level);
-    const game = this.gameOf({ unit, place }, house);
+    const game = this.gameOf({ unit, place }, shop, house);
     game.sit(stool);
-    this.seated.set(by, { unit, place, stool, shop, house, game, sum: 0, x, y });
+    this.seated.set(by, { unit, place, stool, shop, house, game, sum: 0, sold: false, x, y });
     return true;
   }
   /** They get up. What still turned for them they get now. */
@@ -160,17 +177,28 @@ export class Casinos {
       if ("blind" in game) game.blind = this.eyes.get(shop.key)?.blind ?? false;
     }
     for (const game of new Set([...this.seated.values()].map((s) => s.game))) {
-      for (const { seat, much } of game.step(STEP)) {
+      for (const { seat, much, prize } of game.step(STEP)) {
         for (const [who, s] of this.seated) {
           if (s.game !== game || s.stool !== seat) continue;
-          s.sum += much;
-          who.earned(much, true);
-          this.town.wins(who, much, s);
+          this.pays(who, s, much + (prize === undefined ? 0 : this.handsOver(who, s, prize)));
         }
       }
       // Once it lies open, everybody knows it.
       if ((game.secret ?? null) === null) this.coughs.delete(game);
     }
+  }
+  private pays(who: Guest, s: Seated, much: number) {
+    if (much <= 0) return;
+    s.sum += much;
+    who.earned(much, true);
+    this.town.wins(who, much, s);
+  }
+  /** Something fell out of a machine. What they can use is theirs, and the rest somebody buys: for how many dollars. */
+  private handsOver(who: Guest, s: Seated, prize: number): number {
+    const { find, pays } = prizeOf(prize);
+    const at = { x: s.x, y: s.y, h: who.hero.h, shop: who.shop };
+    s.sold = !find || !who.takes({ id: 0, what: find, much: 0, from: "", ...at });
+    return s.sold ? pays : 0;
   }
   /** How it stands for who sits there. Null: they do not play. */
   view(by: Guest): TableView | null {
@@ -180,7 +208,8 @@ export class Casinos {
       who !== by && o.game === s.game ? [[o.stool, nameOf(who)]] : [],
     );
     const hint = this.coughs.get(s.game);
-    return { ...s.game.view(s.stool), sum: s.sum, mates, ...(hint && { hint }) };
+    const more = { ...(hint && { hint }), ...(s.sold && { sold: true }) };
+    return { ...s.game.view(s.stool), sum: s.sum, mates, ...more };
   }
   /** What is theirs and still turns, for a save. */
   owed(by: Guest): number {
@@ -201,12 +230,16 @@ export class Casinos {
     this.eyes.set(shop.key, own);
     return own;
   }
+  /** The shop or the floor somebody is in. */
+  private roomOf({ shop: door, hero }: Guest): Unit | null {
+    if (!door || isHall(door)) return null;
+    return this.town.stands.unitOf(door, hero.x, hero.y) ?? null;
+  }
   /** The casino somebody is in, and behind which table they stand. */
   private visitOf(who: Guest): Visit | null {
-    const { shop: door, hero } = who;
-    if (!door || isHall(door)) return null;
+    const { hero } = who;
     const { stands } = this.town;
-    const unit = stands.unitOf(door, hero.x, hero.y);
+    const unit = this.roomOf(who);
     if (!unit) return null;
     const { room } = stands.roomIn(unit);
     const at = inUnit(unit, hero.x, hero.y);
@@ -299,20 +332,22 @@ export class Casinos {
     this.bans = this.bans.filter((b) => b.who !== nameOf(who));
     for (const e of this.eyes.values()) e.forget(nameOf(who));
   }
-  /** Something with this name broke. A slot machine spits out what is in it: how many dollars that are. */
+  /** Something with this name broke. A machine spits out what is in it: how many dollars that are. */
   broken(key: string, by: Guest): number {
-    const visit = this.visitOf(by);
-    if (!visit) return 0;
-    const { unit } = visit;
+    const unit = this.roomOf(by);
+    if (!unit) return 0;
     const { room } = this.town.stands.roomIn(unit);
     const place = placesOf(room).find((p) => stuffKey(unit, unit, p.thing) === key);
-    if (place?.game !== "slots") return 0;
+    if (!place) return 0;
     const { thing } = place;
     const at = { a: (thing.a0 + thing.a1) / 2, b: (thing.b0 + thing.b1) / 2 };
     const shop = stallAt(room, at) ?? unit;
-    const level = levelOf(shop);
+    const level = levelAt(shop);
     if (level === null) return 0;
     const house = this.houseOf(shop, level);
-    return house.gives((house.pulls.at(-1) ?? 0) * SPILLS);
+    if (place.game === "slots") return house.gives((house.pulls.at(-1) ?? 0) * SPILLS);
+    // Whoever plays at it does not have to: then nobody made it yet.
+    const { worth = 0 } = this.gameOf({ unit, place }, shop, house);
+    return worth;
   }
 }

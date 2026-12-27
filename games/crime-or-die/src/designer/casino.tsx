@@ -7,10 +7,13 @@ import { useLayoutEffect, useRef } from "react";
 import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
+import { Claw } from "./claw";
 import { Key, usePad } from "./ownkeys";
 import { Poker } from "./poker";
+import { Pusher } from "./pusher";
 import { Slots } from "./slots";
 import "./casino.css";
+import "./arcade.css";
 
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
 function Game(props: CasinoProps) {
@@ -19,6 +22,8 @@ function Game(props: CasinoProps) {
   if (table.game === "slots") return <Slots {...props} table={table} />;
   if (table.game === "blackjack") return <Blackjack {...props} table={table} />;
   if (table.game === "poker") return <Poker {...props} table={table} />;
+  if (table.game === "claw") return <Claw {...props} table={table} />;
+  if (table.game === "pusher") return <Pusher {...props} table={table} />;
   return <BetBoard {...props} table={table} />;
 }
 

@@ -13,6 +13,11 @@ const LEVELS: Readonly<Record<string, Level>> = {
 /** Null: this is no casino. */
 export const levelOf = (u: Pick<Unit, "kind" | "mall">): Level | null =>
   LEVELS[sortOf(u) ?? ""] ?? null;
+/** Not a casino, so nobody watches you, but there are machines. */
+const HALLS: ReadonlySet<string> = new Set(["Arcade", "Bar with games"]);
+/** For how much somebody plays at a machine there: in an arcade as in a back room. Null: nobody can play there. */
+export const levelAt = (u: Pick<Unit, "kind" | "mall">): Level | null =>
+  levelOf(u) ?? (HALLS.has(sortOf(u) ?? "") ? 0 : null);
 
 /** What is in the safe, as a part of the quota of today, by level. */
 const SHARE = [0.1, 0.2, 0.5, 1] as const;

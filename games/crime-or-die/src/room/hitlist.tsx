@@ -29,6 +29,13 @@ const PICTURES: Record<Exclude<HitKind, "wreck">, ReactElement> = {
       d="M3 3h18l1.500 6a2.800 2.800 0 0 1-2.500 2V21H4V11a2.800 2.800 0 0 1-2.500-2zM6 12.500v5h6v-5zm8 0V21h3.500v-8.500z"
     />
   ),
+  // A cup, and what comes out of it is a leaf.
+  supply: (
+    <path
+      fillRule="evenodd"
+      d="M12 1c3 3 3 6 0 9-3-3-3-6 0-9zM5 3.500c3 .5 4.700 2.500 5 6-3-.5-5-2.500-5-6zM19 3.500c-3 .5-4.700 2.500-5 6 3-.5 5-2.500 5-6zM3 12h15v1.500h1a3.500 3.500 0 0 1 0 7h-1.600a5 5 0 0 1-4.400 2.500H8a5 5 0 0 1-5-5zM18 15.500v3h1a1.500 1.500 0 0 0 0-3z"
+    />
+  ),
   // One of the lights at the top of the screen, with its beams.
   escape: (
     <path d="M5.500 16.500a6.500 6.500 0 0 1 13 0zM3 18h18v3H3zM11 3h2v4.500h-2zM3.300 6.700l1.500-1.400 3 3.200-1.400 1.400zM20.700 6.700l-1.500-1.400-3 3.200 1.400 1.400z" />
@@ -58,6 +65,11 @@ function stepOf(hit: Hit, world: World, now: number): string {
   if (kind === "store") return `In ${here}, ${far} away. Empty the till with a gun.`;
   const there = to ? placeOf(world, ...to) : "";
   const left = countdown(state === "on" ? until - now : seconds);
+  if (kind === "supply") {
+    return state === "on"
+      ? `To ${there}, ${far} away. With police lights you throw it away.`
+      : `In ${here}, ${far} away. Then to ${there}, without any police.`;
+  }
   if (kind === "boat") {
     return state === "on"
       ? `To ${there} by boat, ${far} away.`
@@ -140,11 +152,14 @@ export function HitLine({ page }: { page: RoomPage }) {
   const on = world?.hits.filter((h) => h.state === "on") ?? [];
   const hit = on.find((h) => h.seconds !== undefined) ?? on[0];
   if (!world || !hit) return null;
-  const { kind, to, pays, until } = hit;
+  const { kind, to, pays, until, name = "" } = hit;
   const left = until - page.now;
-  const line = to ? `Bring ${cargoOf(hit)} to ${placeOf(world, ...to)}` : "Lose the police";
-  const about =
-    kind === "parcel" ? `${countdown(left)} left` : kind === "boat" ? "By boat" : "All of them";
+  const where = kind === "supply" ? name : to ? placeOf(world, ...to) : "";
+  const line = to ? `Bring ${cargoOf(hit)} to ${where}` : "Lose the police";
+  const ways: Partial<Record<HitKind, string>> = {
+    ...{ parcel: `${countdown(left)} left`, boat: "By boat", supply: "No police" },
+  };
+  const about = ways[kind] ?? "All of them";
   return (
     <section
       className="cod-job cod-errand"

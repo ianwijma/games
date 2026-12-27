@@ -9,8 +9,9 @@ import { labelOf } from "./wanted";
 /**
  * - wreck: destroy this car. parcel: bring something somewhere in time. boat: the same over water, and without a clock.
  * - store: empty the till of this shop. escape: have the police after you with four lights, and lose them.
+ * - supply: bring a coffee shop, the other kind, what it sells. Without a clock, but nobody of the police may want you (L1).
  */
-export const KINDS = ["wreck", "parcel", "boat", "store", "escape"] as const;
+export const KINDS = ["wreck", "parcel", "boat", "store", "escape", "supply"] as const;
 export type HitKind = (typeof KINDS)[number];
 
 export interface Hit {
@@ -60,9 +61,10 @@ export const PAYS: Readonly<Record<HitKind, readonly [number, number]>> = {
   boat: [650, 900],
   store: [500, 600],
   escape: [1000, 1000],
+  supply: [700, 950],
 };
 /** Metres from where something is to where it has to go, at least and at most. */
-export const ROUTES = { parcel: [500, 1500], boat: [500, 2800] } as const;
+export const ROUTES = { parcel: [500, 1500], boat: [500, 2800], supply: [700, 2200] } as const;
 /** What it pays by how far that is. For the others `part` is a throw of the dice, from 0 to 1. */
 export const paysOf = (kind: HitKind, part: number): number => {
   const [from, to] = PAYS[kind];
@@ -94,15 +96,21 @@ export interface Facts {
   /** How the car or the shop is: nobody touched it, this one did it, or something else did. */
   fate: "there" | "mine" | "gone";
 }
-/** on: it began. late: the time is over. lost: they went down or were caught. gone: somebody or something else was first. */
-export type What = "on" | "done" | "late" | "lost" | "gone";
+/**
+ * on: it began. late: the time is over. lost: they went down or were caught. gone: somebody or something else was first. heat:
+ * the police want them, so they threw it away.
+ */
+export type What = "on" | "done" | "late" | "lost" | "gone" | "heat";
 
 /** One look at a job. `gone` asks for another one instead of it (row 135). */
 export function lookAt(hit: Hit, now: number, f: Facts): [Hit, What | null] {
   const { state, kind, to } = hit;
   if (state === "done") return [hit, null];
   const done = (): [Hit, What] => [{ ...hit, state: "done", until: now }, "done"];
-  const again = (why: "late" | "lost"): [Hit, What] => [{ ...hit, state: "open", until: 0 }, why];
+  const again = (why: "late" | "lost" | "heat"): [Hit, What] => [
+    { ...hit, state: "open", until: 0 },
+    why,
+  ];
   if (kind === "wreck" || kind === "store") {
     if (f.fate === "mine") return done();
     return [hit, f.fate === "gone" ? "gone" : null];
@@ -115,11 +123,14 @@ export function lookAt(hit: Hit, now: number, f: Facts): [Hit, What | null] {
     return f.heat === 0 ? done() : [hit, null];
   }
   const far = (x: number, y: number) => (f.high ? Infinity : Math.hypot(f.x - x, f.y - y));
+  const hot = kind === "supply" && f.heat > 0;
   if (state === "open") {
-    if (f.out || f.v > STOPS || far(hit.x, hit.y) > PICKS) return [hit, null];
+    // Nobody hands that to somebody with the police behind them.
+    if (f.out || hot || f.v > STOPS || far(hit.x, hit.y) > PICKS) return [hit, null];
     return [{ ...hit, state: "on", until: now + (hit.seconds ?? 0) }, "on"];
   }
   if (f.out) return again("lost");
+  if (hot) return again("heat");
   if (to) {
     const [x, y] = to;
     // By boat they do not get out of it: that is close enough to throw it on the pier.
@@ -168,6 +179,17 @@ const CARGO = [
   ["A crate of umbrellas", "the umbrellas", "For people who fell in."],
   ["Somebody's anchor", "the anchor", "They drifted off without it."],
 ] as const;
+/** What a coffee shop of the other kind sells, and that is not coffee. */
+const LEAVES = [
+  ["Forty kilos of “coffee”", "the coffee", "It is not coffee. Do not make it weird."],
+  ["A van of house plants", "the plants", "They like light. Not blue light."],
+  ["Two trays of brownies", "the brownies", "Do not eat one. Certainly do not eat two."],
+  ["A bag of dried herbs", "the herbs", "For soup. A lot of soup."],
+] as const;
+/** Everything that goes from one place to another, by the kind of job. */
+const BRINGS: Partial<Record<HitKind, readonly (readonly [string, string, string])[]>> = {
+  ...{ parcel: THINGS, boat: CARGO, supply: LEAVES },
+};
 const SHOPS = [
   "They sold me two left shoes, and no refund.",
   "The sign says “back in five minutes”. Since March.",
@@ -185,6 +207,7 @@ export const TEXTS: Readonly<Record<HitKind, number>> = {
   boat: CARGO.length,
   store: SHOPS.length,
   escape: ESCAPES.length,
+  supply: LEAVES.length,
 };
 const pick = <T>(list: readonly T[], n: number): T => list[n % list.length] as T;
 
@@ -196,22 +219,18 @@ export function saysOf({ kind, text, name = "" }: Hit): { title: string; about: 
   }
   if (kind === "store") return { title: `Hold up ${name}`, about: pick(SHOPS, text) };
   if (kind === "escape") return { title: "Lose four police lights", about: pick(ESCAPES, text) };
-  const [what, , about] = pick<readonly [string, string, string]>(
-    kind === "boat" ? CARGO : THINGS,
-    text,
-  );
+  const [what, , about] = pick(BRINGS[kind] ?? THINGS, text);
+  if (kind === "supply") return { title: `${what} for ${name}`, about };
   return { title: kind === "boat" ? `${what}, by boat` : `${what}, in time`, about };
 }
 /** What they have with them, in the middle of a sentence. */
-export const cargoOf = ({ kind, text }: Hit): string => {
-  return pick<readonly [string, string, string]>(kind === "boat" ? CARGO : THINGS, text)[1];
-};
+export const cargoOf = ({ kind, text }: Hit): string => pick(BRINGS[kind] ?? THINGS, text)[1];
 /** Where somebody has to be for it now. Null: anywhere, or it is done. */
 export function goalOf(hit: Hit): { x: number; y: number; name: string; sea?: boolean } | null {
   const { kind, state, to, x, y, name = "" } = hit;
   if (state === "done" || kind === "escape") return null;
   if (state === "on" && to) {
-    const own = { x: to[0], y: to[1], name: "Drop it here" };
+    const own = { x: to[0], y: to[1], name: kind === "supply" ? name : "Drop it here" };
     return kind === "boat" ? { ...own, sea: true } : own;
   }
   if (kind === "wreck") return { x, y, name: `The ${labelOf(name)}` };
@@ -221,8 +240,11 @@ export function goalOf(hit: Hit): { x: number; y: number; name: string; sea?: bo
 /** What everybody reads who has it when something became of one. Null: the line at the top of the screen says enough. */
 export function newsOf(hit: Hit, what: What): { title: string; about: string } | null {
   const { kind, pays, name = "" } = hit;
-  const it = kind === "parcel" || kind === "boat" ? cargoOf(hit) : "";
+  const it = BRINGS[kind] ? cargoOf(hit) : "";
   const again = "It is back where it was. You can try again";
+  if (what === "heat") {
+    return { title: `You threw ${it} away`, about: "Lose the police, and pick up more of it" };
+  }
   if (what === "done") {
     return { title: `Job done: $${pays.toLocaleString("en")}`, about: saysOf(hit).title };
   }

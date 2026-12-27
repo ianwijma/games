@@ -245,6 +245,21 @@ About [the army](army.md). Built like this so that it can be played.
 - 232 GAME: Is there [music in clubs and shops](sound.md#music-in-clubs-and-shops-question-232)? **Proposed:** yes, the tunes of the
   radio: loud in a club, half in a bar, and hardly in a shop. Your own radio goes first. Why: a club without music feels broken, and
   this costs no download.
+- 233 GAME: How do you [play in an arcade](arcade.md) (L6)? **Proposed:** a claw machine for $5 where aiming well wins, and a coin
+  pusher that gives back 88%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
+  tickets to save up would be one more kind of money, and one more thing to remember in a save.
+- 234 GAME: What does [a drink](weapons.md) do (L2)? **Proposed:** you drink it at the till. It is food, everything hurts 10% less for 45
+  seconds, and you sway on foot, at the wheel and with a gun. The fourth one throws you over. Why: carrying bottles needs an
+  inventory, and that is a screen of its own.
+- 235 GAME: How much [stricter are the police downtown](police.md#downtown-question-235) (L4)? **Proposed:** more than twice the patrol
+  cars, people call one and a half times as often, the first car leaves in half the time, and two more things are one more heat instead of
+  three. Why: you notice it, and everywhere else stays as you know it.
+- 236 GAME: How do you [break into a hotel room](burglary.md) (L9)? **Proposed:** hold E for 5 seconds and nobody hears it, or kick the
+  door in and the desk calls the police. A room is worth $15 to $240, and with every room more it is a quarter more likely that
+  somebody calls. Why: with friends you can empty a whole floor, and one alone has to know when to stop.
+- 237 GAME: How do you [supply a coffee shop](day.md#the-hit-list) (L1)? **Proposed:** as a sixth kind of job on your own hit list, for
+  $700 to $950, without a clock. With one police light you throw it away and pick up more. Why: it is the only job where driving
+  calmly is the clever thing to do.
 
 ## Watch in the playtest
 

@@ -20,6 +20,7 @@ import {
 } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
 import type { Mouth, Strip } from "../play/blocks";
+import type { Haul } from "../play/burglary";
 import type { Flying } from "../play/chopper";
 import type { Gain } from "../play/combo";
 import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
@@ -195,6 +196,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
  * - gate: they open the big door of the warehouse with this number.
  * - holdup: they point a gun at whoever stands behind the till of this shop. till: and let go of it again.
+ * - door: they broke open the door of this room, on this floor of a hotel. search: and went through the room.
  */
 export type Report =
   | ["in", string]
@@ -244,6 +246,8 @@ export type Report =
   | ["rise" | "cough"]
   | ["job", what: number, on: boolean]
   | ["gate", shop: number]
+  | ["door", shop: number, room: number, kicked: boolean]
+  | ["search", shop: number, room: number]
   /** `stall`: which shop of that floor of a mall, or -1. */
   | ["holdup", shop: number, stall: number]
   /** They let go of the till. Of a hundred: how much of it is in their bag. */
@@ -450,6 +454,8 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   cough: [],
   job: [byte, flag],
   gate: [(v) => num(v, 0xffffffff)],
+  door: [(v) => num(v, 0xffffffff), handle, flag],
+  search: [(v) => num(v, 0xffffffff), handle],
   holdup: [(v) => num(v, 0xffffffff), (v) => num(v, 500) && Number.isInteger(v) && Number(v) >= -1],
   till: [part],
   jump: [part],
@@ -1261,6 +1267,8 @@ export type TownEvent =
   | { k: "holdup"; by: string; shop: number; stall: number }
   /** And has so much out of its till. `name`: of that shop. */
   | { k: "till"; by: string; name: string; much: number }
+  /** What somebody found in a room of a hotel. */
+  | ({ k: "haul"; to: string } & Haul)
   /** What damage just brought somebody, there, and how their combo stands. */
   | ({ k: "gain"; to: string; x: number; y: number } & Gain)
   /** What somebody did in the life that just ended, and what they did in all of them: for who opened that app. */

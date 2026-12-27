@@ -3,7 +3,7 @@
  * and the rooms of a hotel. Also the food carts outside. How they walk is in `world.ts`. No screen.
  */
 import type { Watched } from "../casino/eyes";
-import { levelOf } from "../casino/house";
+import { levelAt } from "../casino/house";
 import { besideStool, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
@@ -25,7 +25,8 @@ import {
   UPGRADES_TILL,
 } from "../shops/den";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
-import { Inside } from "../shops/inside";
+import { type Lock, lootKey } from "../shops/hotel";
+import { Inside, type Opened } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kinds";
 import { type Stall, stallAt } from "../shops/kiosks";
 import { doorOf, type Stand } from "../shops/layout";
@@ -37,8 +38,10 @@ import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
 import { armOf, type Gear, numberOfArm } from "./arms";
+import { AT_LOCK, AT_ROOM, type Haul, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
+import { feels, isTooMuch, oneMore } from "./drink";
 import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
 import { type Giver, TALKS } from "./givers";
 import type { Goal } from "./guide";
@@ -95,6 +98,12 @@ const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(do
  * was held up today.
  */
 export type Because = "heat" | "cheat" | "night" | "shut";
+/** A door of a hotel that they can pick, or a room that they can go through. */
+export interface Break {
+  shop: Inside;
+  lock: Lock;
+  what: "lock" | "room";
+}
 
 export abstract class Indoors {
   abstract readonly hero: Hero;
@@ -141,7 +150,17 @@ export abstract class Indoors {
   }
   /** What they bought. Some of it can be seen or felt at once, the rest is carried along. */
   readonly bag: string[] = [];
-  readonly style = { top: null as Rgb | null, hair: null as Rgb | null, shoes: 1, awake: 0 };
+  readonly style = {
+    ...{ top: null as Rgb | null, hair: null as Rgb | null, shoes: 1 },
+    // When the coffee stops working, and when they are sober again.
+    ...{ awake: 0, sober: 0 },
+  };
+  /** How many drinks they still feel, from 0 to 3: see `drink.ts`. */
+  get drinks(): number {
+    return feels(this.style.sober, this.town.now);
+  }
+  /** One too many: they fall over. */
+  protected abstract topples(): void;
   /** In a room: the colour the others know them by, as long as they buy nothing else to wear. */
   colour: Rgb | null = null;
   /** The car they drove last. */
@@ -248,7 +267,7 @@ export abstract class Indoors {
   // --- Hotels ---
 
   /** Rooms they rented or broke into: the floor and the number, for as long as they play. */
-  private readonly keys = new Map<string, "key" | "kicked">();
+  private readonly keys = new Map<string, Opened>();
   /** The room they rented last. */
   private rented: { house: string; floor: number; number: number } | null = null;
   /** How long they have been pushing against a locked door. */
@@ -271,7 +290,7 @@ export abstract class Indoors {
     this.rented = { house: hotelKey(key), floor: one.floor, number: one.number };
     return true;
   }
-  private unlock(floor: string, number: number, how: "key" | "kicked") {
+  private unlock(floor: string, number: number, how: Opened) {
     this.keys.set(`${floor}#${number}`, how);
     this.shops.get(floor)?.opened.set(number, how);
   }
@@ -282,8 +301,61 @@ export abstract class Indoors {
     this.kick = lock ? this.kick + STEP : 0;
     if (!lock || this.kick < KICK) return;
     this.kick = 0;
-    this.unlock(shop.unit.key, lock.number, "kicked");
+    this.opensDoor(shop, lock, "kicked");
     this.shake = Math.max(this.shake, 0.35);
+  }
+  /** Without a key. In a room the owner's device tells the others, and whoever sits at the desk. */
+  protected opensDoor(shop: Inside, { number }: Lock, how: "picked" | "kicked") {
+    this.unlock(shop.unit.key, number, how);
+    this.town.opensRoom(this.self, shop.unit, number, how === "kicked");
+  }
+
+  // --- Breaking into a room of a hotel: see `burglary.ts` ---
+
+  /** What they do there now, for as long as they hold the button, and which part of it is done. */
+  breaking: (Break & { part: number }) | null = null;
+  /** The locked door they stand before, or the room they are in that nobody went through yet. */
+  breakHere(): Break | null {
+    const { hero, inside, town } = this;
+    if (!inside?.unit.mall?.hotel || hero.down > 0 || hero.z > 0) return null;
+    if (this.seat || this.inBed || this.hoist || this.lifting) return null;
+    const p = inside.toRoom(hero.x, hero.y);
+    for (const lock of inside.room.halls?.locks ?? []) {
+      const open = inside.isOpen(lock);
+      const at = open ? searchSpot(lock) : lock.before;
+      if (Math.hypot(p.a - at.a, p.b - at.b) > (open ? AT_ROOM : AT_LOCK)) continue;
+      if (!open) return { shop: inside, lock, what: "lock" };
+      // What they paid for is their own.
+      if (inside.opened.get(lock.number) === "key") return null;
+      const empty = town.stands.taken.has(lootKey(inside.unit, lock.number));
+      return empty ? null : { shop: inside, lock, what: "room" };
+    }
+    return null;
+  }
+  /** For as long as they hold the button. Whoever lets go begins again. */
+  protected breaks(holds: boolean): boolean {
+    const here = holds ? this.breakHere() : null;
+    const { breaking, hero } = this;
+    if (!here) {
+      this.breaking = null;
+      return false;
+    }
+    const { shop, lock, what } = here;
+    const same = breaking?.lock === lock && breaking.what === what;
+    const part = (same ? breaking.part : 0) + STEP / (what === "lock" ? PICKS : SEARCHES);
+    this.breaking = { ...here, part };
+    hero.v = 0;
+    if (what === "lock") [hero.dx, hero.dy] = shop.wayOnMap(lock.before.da, lock.before.db);
+    if (part < 1) return true;
+    this.breaking = null;
+    if (what === "lock") this.opensDoor(shop, lock, "picked");
+    else this.town.searchesRoom(this.self, shop.unit, lock.number);
+    return true;
+  }
+  /** What they found last, in words, and how often that was: for who shows it. */
+  haul: { text: string; times: number } | null = null;
+  hauled({ what, much, heard }: Haul) {
+    this.haul = { text: lootText(what, much, heard), times: (this.haul?.times ?? 0) + 1 };
   }
 
   /** In the lift: to which floor, and how long the ride takes already. */
@@ -596,7 +668,11 @@ export abstract class Indoors {
     else if (wanted.does === "hair") style.hair = [roll(4), roll(5), roll(6)];
     else if (wanted.does === "shoes") style.shoes = 1.12;
     else if (wanted.does === "coffee") style.awake = now + AWAKE;
-    else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
+    else if (wanted.does === "booze") {
+      this.vitals.heal(mealOf(wanted.price));
+      if (isTooMuch(style.sober, now)) this.topples();
+      style.sober = oneMore(style.sober, now);
+    } else if (wanted.does === "repair" && this.last) this.town.mend(this.last);
     else if (wanted.does === "paint" && car) this.town.respray(car, this.newPaint(car));
     // The same colour as it had: only the police do not know it any more.
     else if (wanted.does === "plates" && car) this.town.respray(car, [...car.colour]);
@@ -721,7 +797,7 @@ export abstract class Indoors {
     if (!inside || hero.down > 0) return null;
     if (this.seat || this.inBed || this.hoist || this.lifting) return null;
     const p = inside.toRoom(hero.x, hero.y);
-    if (levelOf(inside.shopAt(p)) === null) return null;
+    if (levelAt(inside.shopAt(p)) === null) return null;
     let [best, least] = [null as { place: Place; stool: number } | null, STOOL];
     for (const place of placesOf(inside.room)) {
       const { thing } = place;

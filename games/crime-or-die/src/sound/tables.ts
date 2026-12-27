@@ -1,4 +1,5 @@
 /** What a machine or a table in a casino sounds like for who sits at it: reels, a ball, cards, chips, and what they win. */
+import { prizeOf } from "../casino/prizes";
 import { TURNS } from "../casino/slots";
 import type { TableView } from "../casino/table";
 import type { SoundName } from "./bank";
@@ -40,6 +41,15 @@ export function heardOf(t: TableView): Heard {
       ...{ won: own?.got ?? 0, bet: own?.put ?? 0 },
     };
   }
+  if (t.game === "claw") {
+    // What came out is worth something, also when they keep it.
+    const won = t.got === null ? 0 : prizeOf(t.got).pays;
+    return { ...none, chips: t.price, rolls: t.phase === "lift", won, bet: t.price };
+  }
+  if (t.game === "pusher") {
+    const thing = t.got === null ? 0 : prizeOf(t.got).pays;
+    return { ...none, chips: t.price, won: t.won + thing, bet: t.price };
+  }
   const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
   const rolls = t.phase !== "bet";
   return { ...none, chips, rolls, won: t.phase === "paid" ? t.won : 0, bet: t.decided };
@@ -70,7 +80,7 @@ export class Tables {
     const { was } = this;
     const sits = was !== null && this.game === table.game;
     [this.was, this.game] = [heard, table.game];
-    if (sits) this.changes(was, heard, table.game === "slots", now);
+    if (sits) this.changes(was, heard, table.game, now);
     for (let k = this.due.length - 1; k >= 0; k--) {
       const next = this.due[k];
       if (!next || next.at > now) continue;
@@ -78,11 +88,18 @@ export class Tables {
       this.out.play(next.name, next.how);
     }
   }
-  private changes(was: Heard, now: Heard, slots: boolean, at: number) {
+  private changes(was: Heard, now: Heard, game: TableView["game"], at: number) {
     const say = (name: SoundName, after = 0, how: Hear = {}) =>
       this.due.push({ at: at + after, name, how });
     const fresh = now.round !== was.round;
-    if (slots) {
+    if (game === "pusher") {
+      // Coins fall at any moment, also between two of theirs.
+      if (fresh) say("chip");
+      const more = now.won - was.won;
+      if (more > 0) say(more >= now.bet * REAL ? "win" : "coin");
+      return;
+    }
+    if (game === "slots") {
       if (!fresh) return;
       say("chip");
       // The reels stop one after the other, so there is less and less to hear.

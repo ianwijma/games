@@ -33,6 +33,7 @@ const BOAT: Hit = { ...BASE, kind: "boat", x: 0, y: 0, to: [900, 0] };
 const WRECK: Hit = { ...BASE, kind: "wreck", x: 50, y: 0, name: "skarn", key: aimOf(2) };
 const STORE: Hit = { ...BASE, kind: "store", x: 50, y: 0, name: "Bean There", key: "0:1:0" };
 const ESCAPE: Hit = { ...BASE, kind: "escape", x: 0, y: 0 };
+const SUPPLY: Hit = { ...BASE, kind: "supply", x: 0, y: 0, to: [900, 0], name: "High Court" };
 const facts = (more: Partial<Facts> = {}): Facts => ({
   ...{ x: 400, y: 0, v: 0, high: false, boat: false, heat: 0, out: false, fate: "there" },
   ...more,
@@ -47,7 +48,8 @@ describe("which ones somebody gets", () => {
       expect(new Set(all).size).toBe(A_DAY);
       for (const kind of all) seen.add(kind);
       // Without a gun nobody has to hold up a shop, and without police there is nobody to lose.
-      const some = picksOf((k) => k !== "store" && k !== "escape", dice(seed));
+      const none = ["store", "escape", "supply"];
+      const some = picksOf((k) => !none.includes(k), dice(seed));
       expect([...some].sort()).toEqual(["boat", "parcel", "wreck"]);
     }
     expect(seen.size).toBe(KINDS.length);
@@ -126,6 +128,25 @@ test("an escape begins at four lights, and ends when nobody is after you any mor
   expect(lookAt(on, 60, facts({ heat: 0, out: true }))).toEqual([ESCAPE, "lost"]);
 });
 
+describe("what a coffee shop sells", () => {
+  test("goes there without a clock, and only without any police (L1)", () => {
+    // Nobody hands it to somebody they are after.
+    expect(lookAt(SUPPLY, 10, facts({ x: 1, heat: 1 }))).toEqual([SUPPLY, null]);
+    const [on, what] = lookAt(SUPPLY, 10, facts({ x: 1 }));
+    expect(what).toBe("on");
+    expect(goalOf(on)).toMatchObject({ x: 900, name: "High Court" });
+    expect(lookAt(on, 99_999, facts())[1]).toBeNull();
+    expect(lookAt(on, 500, facts({ x: 898 }))[1]).toBe("done");
+    // With the first light it is gone, and it lies where it was.
+    expect(lookAt(on, 500, facts({ heat: 1 }))).toEqual([SUPPLY, "heat"]);
+    expect(lookAt(on, 500, facts({ x: 898, heat: 1 }))[1]).toBe("heat");
+    expect(newsOf(SUPPLY, "heat")?.title).toBe("You threw the coffee away");
+    // For any other job that makes no difference.
+    const [parcel] = lookAt(PARCEL, 10, facts({ x: 1 }));
+    expect(lookAt(parcel, 20, facts({ heat: 3 }))[1]).toBeNull();
+  });
+});
+
 test("the cars have a badge that nothing else has", () => {
   expect([0, 7, MOST_AIMS - 1].map((n) => aimed(aimOf(n)))).toEqual([0, 7, MOST_AIMS - 1]);
   for (const from of ["", "own:1", "wanted:1", "hit:", "hit:999", "xhit:1"]) {
@@ -134,7 +155,7 @@ test("the cars have a badge that nothing else has", () => {
 });
 
 test("every job has words of its own, also for what becomes of it", () => {
-  for (const hit of [PARCEL, BOAT, WRECK, STORE, ESCAPE]) {
+  for (const hit of [PARCEL, BOAT, WRECK, STORE, ESCAPE, SUPPLY]) {
     const said = Array.from({ length: TEXTS[hit.kind] }, (_, text) => saysOf({ ...hit, text }));
     expect(new Set(said.map((s) => s.about)).size).toBe(TEXTS[hit.kind]);
     for (const { title, about } of said) {

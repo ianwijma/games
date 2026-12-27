@@ -324,6 +324,8 @@ export type Effect =
   | "plates"
   | "bag"
   | "coffee"
+  // With alcohol in it: see `play/drink.ts`.
+  | "booze"
   | "room"
   | "floor"
   // Ten seconds in a bed of a hospital.

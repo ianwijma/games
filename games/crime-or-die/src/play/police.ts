@@ -28,13 +28,14 @@ import { type Cutter, Cutters, PULLS } from "./cutters";
 import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import {
-  AGAIN_IS_WORSE,
   AIR,
   ALL_OUT,
   ALL_ROUND,
   ARM,
   ARMY,
   BEHIND,
+  type Beat,
+  beatOf,
   CALL,
   CREEPS,
   CRIMES,
@@ -200,6 +201,10 @@ export class Police {
   dice(): number {
     return unit(hash(this.thrown++, 41, 7, 503));
   }
+  /** How the police are there: see `Beat`. */
+  private beat({ x, y }: Spot): Beat {
+    return beatOf(this.town.flow.finder.zoneAt(x, y));
+  }
 
   /** What they know about somebody. */
   fileOf(who: Guest): File {
@@ -246,10 +251,12 @@ export class Police {
     if (!force || who.police || who.law?.cuffs) return;
     const file = this.fileOf(who);
     const before = file.heat;
-    if (before === 0) Object.assign(file, { more: 0, next: this.now + force.wait, crumbs: [] });
+    const { wait, again } = this.beat(who.hero);
+    const next = this.now + force.wait * wait;
+    if (before === 0) Object.assign(file, { more: 0, next, crumbs: [] });
     // Somebody they want for shooting does not get worse by taking a car.
     else if (heat === before && heat < WAR) file.more++;
-    const worse = file.more >= AGAIN_IS_WORSE ? before + 1 : 0;
+    const worse = file.more >= again ? before + 1 : 0;
     file.heat = Math.min(MOST_HEAT, Math.max(before, heat, worse));
     if (file.heat > before) Object.assign(file, { more: 0, angry: 0, lasts: 0 });
     if (file.heat >= ARMY && before < ARMY) {
@@ -516,7 +523,7 @@ export class Police {
     const { call, heat } = CRIMES[what];
     if (!force || call === 0 || now < file.quiet) return;
     file.quiet = now + QUIET;
-    const calls = file.who.flashy ? 1 : force.calls;
+    const calls = file.who.flashy ? 1 : force.calls * this.beat({ x, y }).calls;
     if (this.dice() >= calls || this.calls.some((c) => c.about === file.who)) return;
     // Somebody is on their way there already.
     if (this.jobs.some(({ place }) => between(place, { x, y }) < SAME)) return;
@@ -560,7 +567,8 @@ export class Police {
   reported({ x, y }: Place, heavy: boolean) {
     if (!this.force) return;
     const left = this.force.sent + (heavy ? 1 : 0);
-    this.jobs.push({ place: { x, y }, left, next: this.now + this.force.wait });
+    const next = this.now + this.force.wait * this.beat({ x, y }).wait;
+    this.jobs.push({ place: { x, y }, left, next });
   }
   /** Who held up a shop lately. */
   private readonly sought = new Map<Guest, Sought>();

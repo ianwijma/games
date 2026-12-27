@@ -75,6 +75,7 @@ import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "./arms";
 import { isSoldier, isTank, OFFICER, paddingOf, type Shooter } from "./army";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
+import { Burglaries, type Haul } from "./burglary";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf } from "./chops";
@@ -288,6 +289,8 @@ export interface Guest {
   freed?(): void;
   /** They are at the station, with nothing left in their pockets. */
   jailed?(): void;
+  /** What they found in a room of a hotel, and whether somebody heard them. */
+  hauled?(haul: Haul): void;
 }
 
 /** Something that burns: a tree, or what is left of a car. */
@@ -474,6 +477,7 @@ export class Town {
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
   readonly holdups = new Holdups(this);
+  readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
@@ -744,6 +748,18 @@ export class Town {
   /** They let go of it: they have this part of what was in there. */
   letsTillGo(by: Guest, part: number) {
     this.holdups.ends(by, part);
+  }
+
+  // --- In a hotel: see `burglary.ts` ---
+
+  /** They broke this door open. */
+  opensRoom(by: Guest, floor: Unit, number: number, kicked: boolean) {
+    this.burglaries.opens(by, floor, number, kicked);
+  }
+  /** They went through this room. */
+  searchesRoom(by: Guest, floor: Unit, number: number) {
+    const haul = this.burglaries.searches(by, floor, number);
+    if (haul) by.hauled?.(haul);
   }
 
   // --- In a casino: see `casinos.ts` ---
@@ -1394,6 +1410,7 @@ export class Town {
     this.drivers.step(STEP);
     this.casinos.step();
     this.holdups.step(STEP);
+    this.burglaries.step(STEP);
     this.jobs.step();
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.

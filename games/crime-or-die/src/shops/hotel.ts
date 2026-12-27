@@ -22,6 +22,11 @@ export interface Lock extends Rect {
   /** The spot before it in the corridor, looking at the door. */
   before: Stand;
 }
+/** In the list of what is gone: this door is open for everybody, and somebody went through this room. See `play/burglary.ts`. */
+export const lockKey = ({ key }: Pick<Unit, "key">, number: number): string =>
+  `lock:${key}#${number}`;
+export const lootKey = ({ key }: Pick<Unit, "key">, number: number): string =>
+  `loot:${key}#${number}`;
 
 interface Style {
   name: string;

@@ -11,7 +11,7 @@ import { PULL, SIGNS, type SignId, type SlotsView, TURNS } from "../casino/slots
 import { type CasinoProps, Chips, dollars, sumText } from "./casinoparts";
 
 const STEEL = "#aeb6cc";
-const ART: Record<SignId, ReactElement> = {
+export const ART: Record<SignId, ReactElement> = {
   donut: (
     <>
       <circle cx="24" cy="25" r="18" fill="#b9743a" />

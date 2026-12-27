@@ -1,7 +1,11 @@
-/** What every game in a casino has in common, for `play/casinos.ts`. A slot machine is a table for one. Pure. */
+/**
+ * What every game in a casino or an arcade has in common, for `play/casinos.ts`. A slot machine is a table for one. Pure.
+ */
 import type { BlackjackView } from "./blackjack";
 import type { BoardView } from "./board";
+import type { ClawView } from "./claw";
 import type { PokerView } from "./poker";
+import type { PusherView } from "./pusher";
 import type { SlotsView } from "./slots";
 
 /** Money for who sits there: what they won, and what they had bet for it. */
@@ -9,6 +13,8 @@ export interface Paid {
   seat: number;
   much: number;
   bet: number;
+  /** Something came out as well, by its place in `PRIZES`. */
+  prize?: number;
 }
 /** What a page shows of any game. */
 export interface View {
@@ -18,8 +24,10 @@ export interface View {
   mates: [seat: number, id: string][];
   /** A friend behind the dealer coughed: who that was, and which card is hidden. */
   hint?: [id: string, card: number];
+  /** They could not carry what came out last, so somebody bought it from them. */
+  sold?: boolean;
 }
-export type TableView = SlotsView | BlackjackView | BoardView | PokerView;
+export type TableView = SlotsView | BlackjackView | BoardView | PokerView | ClawView | PusherView;
 /** Without what is the same for all of them. */
 export type Own<T> = T extends View ? Omit<T, keyof View> : never;
 
@@ -42,4 +50,6 @@ export interface Game {
   blind?: boolean;
   /** The card that nobody at the table may know yet, or null. */
   readonly secret?: number | null;
+  /** What a machine of an arcade has in it, in dollars: for whoever breaks it. */
+  readonly worth?: number;
 }
