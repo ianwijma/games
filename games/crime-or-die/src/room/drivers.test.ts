@@ -114,10 +114,12 @@ describe("drivers in a room", () => {
       const spot = { x: HERE.x, y: HERE.y, h: 0, z: 0, down: 0, v: 0, dx: 1, dy: 0 };
       Object.assign(a.me.hero, spot);
       a.me.vitals.health = FULL;
-      const car = town.free(vehicleOf("tamsin"), [60, 60, 200], 0.4, HERE.x + 7, HERE.y, 1.57);
+      // Through the boot: right behind the wheel it would kill them.
+      const [x, y] = [HERE.x + 7, HERE.y + 1.4];
+      const car = town.free(vehicleOf("tamsin"), [60, 60, 200], 0.4, x, y, 1.57);
       Object.assign(car, { aboard: [whoIs("stares", "fists")], driven: true, next: 9 });
       room.run(0.3);
-      a.wish = { fire: true, aim: 0 };
+      a.wish = { fire: true, aim: 0, exact: true };
       room.run(0.5, () => {
         const mood = town.drivers.moodOf(car);
         if (mood) moods.add(mood);

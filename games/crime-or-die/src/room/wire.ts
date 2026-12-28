@@ -185,7 +185,8 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - bag: all they have on them lies there now, in a bag. `lost`: they did not choose to. grab: they pick up this one. rob:
  *   what this player has on them falls beside them.
  * - help: they helped this player up.
- * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
+ * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player. seat: bullets go
+ *   through a car, and hit whoever sits there.
  * - launch: a rocket or a bottle left their hands. torch, light, scald, kindle: fire on somebody, a tree, another player, a
  *   spot in the shop they are in or shoot into.
  * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
@@ -233,6 +234,8 @@ export type Report =
   | ["help" | "rob", string]
   | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
   | ["dent" | "strike", string, much: number, vx: number, vy: number]
+  /** Three numbers for every bullet that goes through it: see `Line` in `play/seats.ts`. */
+  | ["seat", string, lines: number[]]
   | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
   | ["torch", number, dx: number, dy: number]
   | ["light", string]
@@ -291,6 +294,8 @@ export const NEUTRAL: Controls = {
 };
 /** More than this is never waiting: older ones would be about a town that moved on. */
 export const MOST_REPORTS = 60;
+/** The most bullets of one shot that can go through the same car. */
+export const MOST_LINES = 12;
 
 const fine = (v: number) => Math.round(v * 1000) / 1000;
 /** Three decimals are a millimetre. More only costs bytes. */
@@ -440,6 +445,14 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   help: [(v) => word(v, 80)],
   punch: [handle, part, speed, speed, flag],
   dent: [text, part, speed, speed],
+  seat: [
+    text,
+    (v) =>
+      Array.isArray(v) &&
+      v.length % 3 === 0 &&
+      v.length <= MOST_LINES * 3 &&
+      v.every((n) => num(n, 200)),
+  ],
   strike: [(v) => word(v, 80), part, speed, speed],
   launch: [byte, at, at, (v) => num(v, 200), turn, part],
   torch: [handle, speed, speed],

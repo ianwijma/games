@@ -115,6 +115,7 @@ import {
 import { PATROL } from "./patrol";
 import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
+import { type Line, seatHit, seatOf } from "./seats";
 import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
@@ -1157,6 +1158,65 @@ export class Town {
       return w;
     }
     return null;
+  }
+
+  /**
+   * Bullets go through a car (feedback 283). Whoever sits in their way is dead, and falls out of it. Of one gun every bullet can hit
+   * another one. The steel of a tank stops them, and on a boat nobody sits.
+   */
+  shootsInto(car: Loose, lines: readonly Line[], by: Guest | null) {
+    const { name } = car.vehicle;
+    if (STEEL[name] || name === TRAMCAR || isBoat(car) || this.spares(car, by)) return;
+    const own = this.police.unitOf(car);
+    // Not the crew of a boat: see above.
+    const unit = own && "shotAt" in own ? own : null;
+    for (const line of lines) {
+      // Once the driver is gone the first one of those who are left sits beside that seat.
+      const first = car.driven || unit ? 0 : 1;
+      const n = seatHit(car, first, car.aboard.length, line);
+      const look = car.aboard[n];
+      if (n < 0 || !look) continue;
+      if (unit) unit.shotAt(n);
+      else car.aboard.splice(n, 1);
+      this.fallsOut(car, look, seatOf(car, first + n), line.way + car.dir, by, unit !== null);
+      if (n === 0 && car.driven) {
+        // It rolls on into whatever is there.
+        [car.driven, car.wild] = [false, true];
+        if (speedOf(car) > 1) car.by = by ?? car.by;
+      }
+      // The others do not wait for the next one.
+      if (!unit) [car.scared, car.next] = [true, 0.35];
+    }
+  }
+  /** The body of who sat there lands beside the car, on the side where they sat, with some of its speed. */
+  private fallsOut(
+    car: Loose,
+    look: Look,
+    seat: { a: number; b: number },
+    way: number,
+    by: Guest | null,
+    duty: boolean,
+  ) {
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const [px, py] = [Math.cos(way), Math.sin(way)];
+    // Off a bike they go the way of the bullet.
+    const side = Math.sign(seat.b) || Math.sign(py * c - px * s) || 1;
+    const walls = this.nearTo(car.x, car.y)?.wallsAt(car.h) ?? [];
+    const spots = [side, -side].map((k) => {
+      const off = k * (car.wide / 2 + 0.45);
+      return { k, x: car.x + c * seat.a - s * off, y: car.y + s * seat.a + c * off };
+    });
+    const free = spots.find((o) => !walls.some((w) => !w.bar && inBox(w, o.x, o.y, BODY)));
+    const { k, x, y } = free ?? (spots[0] as (typeof spots)[number]);
+    const w = this.flow.people.join(x, y, look);
+    if (!w) return;
+    w.low = this.flow.highways.carries(x, y, car.h) ? car.h : Math.min(0, car.h);
+    // An officer still counts as one in this moment.
+    w.duty = duty;
+    this.dolls.because(w, "shot");
+    const [vx, vy] = [car.vx * 0.6 - s * k * 2.4 + px * 1.6, car.vy * 0.6 + c * k * 2.4 + py * 1.6];
+    this.runDown(w, vx, vy, by, true);
+    w.duty = false;
   }
 
   /** Everybody wants out of a car that was stolen, hit or burns, but nobody jumps while it drives. */
