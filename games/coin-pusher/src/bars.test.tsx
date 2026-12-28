@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Bar } from "./Bars";
+import type { Hud } from "./play";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const hud = (chips: number): Hud => ({
+  chips,
+  worth: chips,
+  cards: 0,
+  jackpot: 25,
+  empty: chips === 0,
+});
+const play = { drop: vi.fn(), stream: vi.fn(), nudge: vi.fn(), refill: vi.fn() };
+let root: Root;
+let box: HTMLElement;
+const show = (chips: number) => act(() => root.render(<Bar play={play} hud={hud(chips)} />));
+const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+const button = () => box.querySelector("button") as HTMLButtonElement;
+const send = (to: EventTarget, type: string) =>
+  act(() => void to.dispatchEvent(new Event(type, { bubbles: true })));
+/** What a browser does when a finger goes up there: also a click, wherever the finger went down. */
+const letGo = () => {
+  send(button(), "pointerup");
+  act(() => void button().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  box = document.createElement("div");
+  document.body.append(box);
+  root = createRoot(box);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  box.remove();
+  vi.useRealTimers();
+});
+
+describe("the Drop button", () => {
+  it("drops one chip for a press, and a stream when you stay", () => {
+    show(5);
+    send(button(), "pointerdown");
+    letGo();
+    wait(1000);
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    expect(play.stream).not.toHaveBeenCalledWith(true);
+
+    send(button(), "pointerdown");
+    wait(1000);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    letGo();
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+  });
+
+  it("works with the space bar", () => {
+    show(5);
+    act(
+      () => void button().dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })),
+    );
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    send(button(), "keyup");
+    wait(1000);
+    expect(play.stream).not.toHaveBeenCalledWith(true);
+  });
+
+  it("stops when you let go after it changed into the free chips, and does not take those", () => {
+    show(1);
+    send(button(), "pointerdown");
+    wait(400);
+    show(0);
+    wait(1500);
+    expect(button().textContent).toContain("free");
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    letGo();
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+    expect(play.refill).not.toHaveBeenCalled();
+  });
+});
+
+describe("the free chips", () => {
+  it("are not offered right away: the next tap of a fast finger is not for them", () => {
+    show(1);
+    show(0);
+    wait(900);
+    expect(button().textContent).toBe("Drop");
+    // A chip came in, and the moment starts over.
+    show(1);
+    show(0);
+    wait(900);
+    expect(button().textContent).toBe("Drop");
+    wait(200);
+    expect(button().textContent).toBe("20 free chips");
+  });
+
+  it("are for whoever taps them, or presses a key", () => {
+    show(0);
+    wait(1100);
+    send(button(), "pointerdown");
+    letGo();
+    expect(play.refill).toHaveBeenCalledTimes(1);
+    // The keyboard makes a click without a pointer.
+    act(() => button().click());
+    expect(play.refill).toHaveBeenCalledTimes(2);
+  });
+});

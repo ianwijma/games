@@ -13,6 +13,18 @@ Design page: <https://artifact.wijma.cloud/page/okocurnv>. Grey table:
 | 1   | How many chips feel right? The owner wants many more than the design. |
 | 2   | The name of the game.                                                 |
 
+## Built like this for now
+
+The first version had to pick something. None of it is decided: it is easy to change, and the
+owner says so after playing.
+
+| #   | Question                         | In the first version                                                            | Why                                                                                                                                              |
+| --- | -------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 12  | How do you win the jackpot?      | Push any card over the front                                                    | The poker hand comes later (10), and without it nothing would win what falls at the side.                                                        |
+| 13  | Which chip do you drop next?     | The one you won first. What you win, you drop again                             | So the mix on the table stays the same, and chips can later count for a quota or be dropped again (9). A chosen chip would need a button for it. |
+| 14  | How many chips are on the table? | About 520 at the start, 450 to 850 in play. Table size 1, chips of 24 mm (1, 5) | How many it holds depends on how fast you drop. A fuller start gives chips to whoever does nothing.                                              |
+| 15  | When are there free chips (4)?   | After one second without chips, 20 ones. The jackpot starts over                | On the design page. Right away was a trap: a fast finger took them by accident and lost the jackpot.                                             |
+
 ## To be confirmed
 
 | #   | Question                                                 | Proposal                          | Why                                                                                                                                                                              |

@@ -1,0 +1,134 @@
+import { readFileSync } from "node:fs";
+import { loadEngine, type Table } from "@games/chip-pusher";
+import { beforeAll, describe, expect, it } from "vitest";
+import { type Dice, drop, fell, type Game, newGame, refill, worth } from "./game";
+import { readSave, SAVE_KEY, writeSave } from "./store";
+
+/** The rules on the real table. */
+let engine: Awaited<ReturnType<typeof loadEngine>>;
+beforeAll(async () => {
+  const file = new URL("../../../packages/chip-pusher/src/engine.wasm", import.meta.url);
+  engine = await loadEngine(new Uint8Array(readFileSync(file)));
+});
+
+const dice = (seed: number): Dice => {
+  let state = seed;
+  return (n) => {
+    state = (state * 1103515245 + 12345) & 0x7fffffff;
+    return Math.floor((state / 0x80000000) * n);
+  };
+};
+
+/** The tags of the chips that are on the table: not those that fell and are still seen. */
+function onTable(table: Table, gone: ReadonlySet<number>) {
+  const [poses, serials] = [table.poses(), table.serials()];
+  const tags: number[] = [];
+  for (let i = 0; i < table.places; i++) {
+    const [tag, kind] = poses.subarray(i * 8 + 6, i * 8 + 8) as unknown as [number, number];
+    if (kind === 0 && !gone.has(serials[i] as number)) tags.push(tag);
+  }
+  return tags;
+}
+
+/** Plays `drops` chips, as somebody who aims anywhere. */
+function play(seed: number, drops: number) {
+  const roll = dice(seed);
+  const { game, table: start } = newGame(roll);
+  const table = engine.openPlayed({ seed, ...start, tray: true });
+  const gone = new Set<number>();
+  const all = () => [...game.rack, ...game.pot, ...onTable(table, gone)];
+  const [before, worthBefore] = [all().length, worth(all())];
+  const got = { front: 0, side: 0, cards: 0, jackpots: 0, free: 0 };
+  for (let k = 0; k < drops; k++) {
+    const next = drop(game, roll);
+    if (next) {
+      table.drop((roll(240) - 120) / 10, next.chip);
+      if (next.card !== null) {
+        table.deal({ x: roll(16) - 8, z: -1, turn: 0.3, faceDown: false, tag: next.card });
+      }
+    } else if (refill(game)) got.free++;
+    for (let i = 0; i < 8; i++) {
+      table.step();
+      for (const { what, card, tag, serial } of table.fallen) {
+        gone.add(serial);
+        const news = fell(game, { front: what === "front", card, tag });
+        if (news.what === "won") got.front++;
+        if (news.what === "lost") got.side++;
+        if (news.what === "jackpot") got.jackpots++;
+        if (card) got.cards++;
+      }
+    }
+  }
+  return { game, got, before, worthBefore, after: all().length, worthAfter: worth(all()) };
+}
+
+describe("the rules on a real table", () => {
+  it("loses no chip and makes none, except for the ones it gives away", () => {
+    // Short, because CI is ten times slower than a desktop. What a table pays in a long game is in
+    // the checks of the engine (`check pays`): 88%.
+    const { got, before, worthBefore, after, worthAfter } = play(3, 40);
+    expect(got.front).toBeGreaterThan(5);
+    expect(got.front).toBeGreaterThan(got.side);
+    // Every jackpot leaves one chip of 25 behind for the next. (Free chips empty the jackpot.)
+    expect(got.free).toBe(0);
+    expect(after - before).toBe(got.jackpots);
+    expect(worthAfter - worthBefore).toBe(got.jackpots * 25);
+  });
+});
+
+describe("the save", () => {
+  const storage = (start: Record<string, string> = {}) => {
+    const kept = { ...start };
+    return {
+      kept,
+      getItem: (key: string) => kept[key] ?? null,
+      setItem: (key: string, value: string) => {
+        kept[key] = value;
+      },
+    };
+  };
+  const some = (): { game: Game; bytes: Uint8Array } => {
+    const { game, table } = newGame(dice(1));
+    return { game, bytes: engine.openPlayed({ seed: 1, ...table }).save() };
+  };
+
+  it("brings back the game and the table", () => {
+    const { game, bytes } = some();
+    const area = storage();
+    writeSave(game, bytes, area);
+    const back = readSave(area);
+    expect(back?.game).toEqual(game);
+    expect(back?.table).toEqual(bytes);
+    expect(engine.load(back?.table as Uint8Array)?.onTable).toBeGreaterThan(400);
+    // A browser keeps about 5 MB.
+    expect(area.kept[SAVE_KEY]?.length).toBeLessThan(30_000);
+  });
+
+  it("starts over when it is broken, old or not there", () => {
+    const { game, bytes } = some();
+    const area = storage();
+    expect(readSave(area)).toBeNull();
+    expect(readSave(null)).toBeNull();
+    writeSave(game, bytes, area);
+    const good = JSON.parse(area.kept[SAVE_KEY] as string);
+    const broken = [
+      "{",
+      JSON.stringify({ ...good, version: 99 }),
+      JSON.stringify({ ...good, game: { ...game, rack: [77] } }),
+      JSON.stringify({ ...good, game: { ...game, owed: -1 } }),
+      JSON.stringify({ ...good, table: "%%%" }),
+    ];
+    for (const text of broken) expect(readSave(storage({ [SAVE_KEY]: text }))).toBeNull();
+  });
+
+  it("goes on when the storage is full", () => {
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error("full");
+      },
+    };
+    const { game, bytes } = some();
+    expect(() => writeSave(game, bytes, full)).not.toThrow();
+  });
+});
