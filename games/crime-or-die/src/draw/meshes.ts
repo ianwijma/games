@@ -393,6 +393,8 @@ export function* layPatch(
   examples: Life[] = [],
   /** What somebody took or broke: see `keyOf`. */
   taken?: Set<string>,
+  /** Parked cars with all their parts. */
+  rich = false,
 ): Generator<void, ThingPatch> {
   const empty = (life: Life | undefined) => life !== undefined && !examples.includes(life);
   const perKind = THINGS.map(() => new Packer());
@@ -440,7 +442,7 @@ export function* layPatch(
       const out = perKind[list < 0 ? perKind.length - 1 : list] as Packer;
       picture(look, out, x, y, dx, dy, dice, floor);
     }
-    if (!prop.big) prop.solids?.(solids.at(x, y, dx, dy, floor), dice);
+    if (!prop.big) prop.solids?.(solids.at(x, y, dx, dy, floor), dice, rich);
     if (prop.glow) {
       const [red, greenish, blue, strength, across, out] = prop.glow;
       glows.f(x + dy * out, y - dx * out, 1, 0, across, across, floor);

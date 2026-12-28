@@ -3,6 +3,7 @@
  * (row 78). This browser keeps it. The switches are in `comfort-app.tsx`.
  */
 import { useSyncExternalStore } from "react";
+import { DETAILS, USUAL_DETAIL } from "../draw/detail";
 import { HINT_IDS, type HintId } from "../play/hints";
 
 const KEPT = "crime-or-die:comfort";
@@ -15,12 +16,17 @@ export interface Comfort {
   clear: boolean;
   /** The device or the controller shakes when something hits them. */
   buzz: boolean;
+  /** Which of `DETAILS`: how good the picture is. Only somebody with a mouse can pick it. */
+  detail: number;
   /** Somebody who is new is told what to do. */
   hints: boolean;
   /** What they were told already. */
   told: readonly HintId[];
 }
-export const USUAL: Comfort = { text: 0, clear: false, buzz: true, hints: true, told: [] };
+export const USUAL: Comfort = {
+  ...{ text: 0, clear: false, buzz: true, detail: USUAL_DETAIL, hints: true },
+  told: [],
+};
 
 /** What it does not know is left out, and what is missing is as usual. */
 export function comfortFrom(text: string | null): Comfort {
@@ -37,6 +43,7 @@ export function comfortFrom(text: string | null): Comfort {
   const told = Array.isArray(kept.told) ? kept.told : [];
   return {
     text: SIZES[kept.text as number] ? (kept.text as number) : USUAL.text,
+    detail: DETAILS[kept.detail as number] ? (kept.detail as number) : USUAL.detail,
     ...{ clear: flag("clear"), buzz: flag("buzz"), hints: flag("hints") },
     told: HINT_IDS.filter((id) => told.includes(id)),
   };

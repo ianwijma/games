@@ -49,6 +49,7 @@ import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
+import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
 import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
 import {
   type Bounds,
@@ -279,6 +280,8 @@ function boundsOf(points: Float32Array, margin: number): Bounds {
 export class CityView {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
   look: Settings = defaults();
+  /** How good the picture is. The streets are made again when it changes. */
+  detail: Detail = detailOf(USUAL_DETAIL);
   stats: Stats = { ...NO_STATS };
   labels: Label[] = [];
   /** Banks, hospitals, jumps and so on, of the islands that are there. */
@@ -848,7 +851,7 @@ export class CityView {
   private pixel = { now: 0, wish: 0, since: 0 };
   private resize() {
     const { canvas, camera, moment } = this;
-    const near = numberOf(this.look, "pixel-size");
+    const near = numberOf(this.look, "pixel-size") * this.detail.pixel;
     const sharp = 1 / Math.min(2, window.devicePixelRatio || 1);
     // Chunky pixels up close, a sharp map from far away.
     const wish =
@@ -1730,9 +1733,10 @@ export class CityView {
       }
       return { mesh, on, seen };
     };
-    const own = `${garage.key}:${left}`;
+    const { parked } = this.detail;
+    const own = `${garage.key}:${left}:${parked}`;
     const level = (n: number, seen: number) =>
-      part(`${own}:${n}`, n, seen, () => garageSolids(garage, n, land, play.taken));
+      part(`${own}:${n}`, n, seen, () => garageSolids(garage, n, land, play.taken, parked));
     const parts = [
       level(floor, 1),
       part(`${garage.key}:ramp:${floor}`, floor, this.ramp.seen, () =>
@@ -1911,10 +1915,14 @@ export class CityView {
     if (!city || !totals || (early && camera.height > SOON)) return [];
     const examples: Life[] = [];
     if (this.look["show-cars"] === true) examples.push("cars");
+    const { parked, ahead } = this.detail;
     // The places for people stay empty: those that walk about are real.
-    if (examples.join() !== this.examples) {
-      this.examples = examples.join();
-      this.dropThings();
+    const made = `${examples.join()} ${parked}`;
+    if (made !== this.examples) {
+      this.examples = made;
+      // One by one, so the street is never empty in between.
+      for (const key of this.things.keys()) this.stale.add(key);
+      this.half = null;
     }
     // Where something was taken or broken, the patch is made again.
     for (const c of this.play?.changed.splice(0) ?? []) {
@@ -1927,7 +1935,7 @@ export class CityView {
     const wanted: { key: string; far: number; p: PatchEntry }[] = [];
     // A bit of room for glows and tree tops that reach past the edge.
     const at = (v: number, edge: number, way: number) =>
-      early ? v + CLOSE * way : edge + 20 * way;
+      early ? v + CLOSE * way : edge + ahead * way;
     const [x0, x1] = [at(camera.x, view.x0, -1), at(camera.x, view.x1, 1)];
     const [y0, y1] = [at(camera.y, view.y0, -1), at(camera.y, view.y1, 1)];
     for (const [key, p] of this.index) {
@@ -1949,7 +1957,7 @@ export class CityView {
     for (const { key, p: at } of missing) {
       this.half ??= {
         key,
-        work: layPatch(city, totals, this.index, key, examples, this.play?.taken),
+        work: layPatch(city, totals, this.index, key, examples, this.play?.taken, parked),
       };
       // At least one bite in every picture, so it always gets there.
       let step = this.half.work.next();
@@ -1978,9 +1986,10 @@ export class CityView {
       if (t) t.used = this.frame;
       if (early) continue;
       if (t) {
-        // They grow from the moment somebody sees them.
+        // They grow from the moment somebody sees them, or from before that when they are made ahead.
         if (t.born === Number.POSITIVE_INFINITY) t.born = now;
-        out.push(t);
+        const { x0, x1, y0, y1 } = t.bounds;
+        if (x0 < view.x1 && x1 > view.x0 && y0 < view.y1 && y1 > view.y0) out.push(t);
       } else this.stats.waiting++;
     }
     if (this.things.size > Math.max(KEEP_PATCHES, wanted.length * 2)) {

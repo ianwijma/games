@@ -86,7 +86,8 @@ At a till, a counter or a stall every button says three things: what it is, what
 
 - **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.
 - **In Settings** are also [your own keys, two ways to steer, and what a controller does](controls.md) (rows 21, 52, 438 and
-  439). The owner says there how long the others wait when their connection is gone.
+  439), and on a computer [how good the picture is](#graphics). The owner says there how long the others wait when their
+  connection is gone.
 - **To stop** (feedback 238): "Save and quit" is always below the apps. For friends of the owner it says "Quit". It takes two
   taps, so nobody leaves by accident.
 - **News** (row 287): the clock shakes and shows a red number, and so does the app that has it. An app says so with
@@ -136,6 +137,25 @@ On the phone in the game: Settings, "Easier to play" (row 79). This device keeps
 - **The picture never shakes,** so there is no switch for that.
 - **"Shaking" is only there** when something can. An iPhone cannot for a web page, but a controller on it can.
 - **How:** `designer/comfort.ts` keeps it, and the styles are in `hints.css`. What shakes when is in `designer/buzz.ts`.
+
+## Graphics
+
+On the phone in the game: Settings, "Graphics" (feedback 276). A slider for how good the picture is. Only on a computer: a phone has
+no such screen, and always Normal. This device keeps it, and it changes at once, also while you play.
+
+| Step    | Pixels           | Parked cars and moored boats          | Streets past the edge of the screen |
+| ------- | ---------------- | ------------------------------------- | ----------------------------------- |
+| Low     | 1.5 times as big | Their main boxes                      | Ready from 20 metres                |
+| Normal  | As designed      | Their main boxes                      | Ready from 20 metres                |
+| High    | As designed      | All their parts, like those that move | Ready from 90 metres                |
+| Highest | Half as big      | All their parts, like those that move | Ready from 90 metres                |
+
+- **The steps are a proposal** (question 248).
+- **What it costs:** all parts are about half as many boxes again in a street, and no work worth measuring to make. The pixels are what
+  a slow graphics card feels: Highest has nine times as many as Low.
+- **What moves has all its parts in every step.** Without them it saves less than half a millisecond per picture, and there would
+  be no headlights and sirens.
+- **How:** the steps are `DETAILS` in `draw/detail.ts`, and the view reads its own `detail`.
 
 ## The bill and Stats
 
