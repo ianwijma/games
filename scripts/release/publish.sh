@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Release workflow, `release` job: creates the GitHub Release for TAG. Its notes start with the
-# two image references (tag and digest), followed by GitHub's generated notes. On a re-run,
+# image references (tag and digest), followed by GitHub's generated notes. On a re-run,
 # when the release already exists, it keeps the release and only rewrites the image section (a
 # re-run of the `images` job gives new digests).
 #
@@ -8,14 +8,14 @@
 #   TAG                        the release tag (already pushed)
 #   VERSION                    the version being released (the image tag)
 #   PRERELEASE                 true|false
-#   IMAGE_RELAY, IMAGE_WEB     the image repositories, e.g. ghcr.io/ianwijma/games-relay
-#   RELAY_DIGEST, WEB_DIGEST   the pushed images' digests (sha256:...)
+#   IMAGE_RELAY, IMAGE_WEB, IMAGE_FEEDBACK      the image repositories, e.g. ghcr.io/ianwijma/games-relay
+#   RELAY_DIGEST, WEB_DIGEST, FEEDBACK_DIGEST   the pushed images' digests (sha256:...)
 #   GH_TOKEN                   for the gh CLI, with contents: write
 set -euo pipefail
 
 : "${TAG:?}" "${VERSION:?}" "${PRERELEASE:?}" "${IMAGE_RELAY:?}" "${IMAGE_WEB:?}"
-: "${RELAY_DIGEST:?}" "${WEB_DIGEST:?}"
-for digest in "$RELAY_DIGEST" "$WEB_DIGEST"; do
+: "${IMAGE_FEEDBACK:?}" "${RELAY_DIGEST:?}" "${WEB_DIGEST:?}" "${FEEDBACK_DIGEST:?}"
+for digest in "$RELAY_DIGEST" "$WEB_DIGEST" "$FEEDBACK_DIGEST"; do
   if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
     echo "::error::Not an image digest: ${digest}"
     exit 1
@@ -37,6 +37,7 @@ images="## Container images
 |---|---|---|
 | Site | \`${IMAGE_WEB}:${VERSION}\` | \`${WEB_DIGEST}\` |
 | Relay | \`${IMAGE_RELAY}:${VERSION}\` | \`${RELAY_DIGEST}\` |
+| Feedback | \`${IMAGE_FEEDBACK}:${VERSION}\` | \`${FEEDBACK_DIGEST}\` |
 
 linux/amd64. ${deployed} How they run: [docs/deployment.md](https://github.com/${GITHUB_REPOSITORY:?}/blob/${TAG}/docs/deployment.md).
 
@@ -44,7 +45,7 @@ ${marker}"
 
 # "Not there" is told apart from a failed query, as in plan.sh.
 if body="$(gh release view "$TAG" --json body --jq .body 2>&1)"; then
-  if [[ "$body" != *"$RELAY_DIGEST"* || "$body" != *"$WEB_DIGEST"* ]]; then
+  if [[ "$body" != *"$RELAY_DIGEST"* || "$body" != *"$WEB_DIGEST"* || "$body" != *"$FEEDBACK_DIGEST"* ]]; then
     # Keep what follows the image section (the generated notes and any edits made by hand).
     if [[ "$body" == *"$marker"* ]]; then rest="${body#*"$marker"}"; else rest=$'\n\n'"$body"; fi
     gh release edit "$TAG" --notes "${images}${rest}"

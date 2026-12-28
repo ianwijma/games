@@ -1,6 +1,6 @@
 name: Images
 
-# Builds the relay and site images and pushes them to GHCR, only for commits on develop that
+# Builds the relay, site and feedback images and pushes them to GHCR, only for commits on develop that
 # passed CI. Tags: `sha-<short sha>` (immutable, for pinning a commit by hand) and `develop`
 # (moving, for humans). There is no `latest`. Nothing here deploys: production runs the `X.Y.Z`
 # images of the newest stable release, which release.yml builds and deploys (docs/releasing.md).
@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [games-relay, games-web]
+        image: [games-relay, games-web, games-feedback]
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
