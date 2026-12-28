@@ -65,6 +65,32 @@ pub fn pays(aim: Aim) -> Said {
     )
 }
 
+/// The first minute of a new game: a player with 40 chips has to see something fall soon, and may not
+/// get rich by doing nothing.
+pub fn start() -> Said {
+    let found = tables(6, |seed| {
+        let mut m = Machine::played(Machine::FULL, seed, &[0], &[0], true);
+        let on = m.on_table();
+        let mut idle = Machine::played(Machine::FULL, seed, &[0], &[0], true);
+        run(&mut idle, 60 * 30);
+        let mut first = 0;
+        for k in 0..40 {
+            let x = Aim::Anywhere.at(&mut m.rng);
+            m.drop(x, 0);
+            run(&mut m, 25);
+            if first == 0 && m.won > 0 {
+                first = k + 1;
+            }
+        }
+        (on, first, m.won, m.lost, idle.won + idle.lost)
+    });
+    let mean = |f: &dyn Fn(&(usize, i32, u32, u32, u32)) -> f32| found.iter().map(f).sum::<f32>() / found.len() as f32;
+    let (won, idle) = (mean(&|f| f.2 as f32), mean(&|f| f.4 as f32));
+    let late = found.iter().map(|f| f.1).max().unwrap_or(0);
+    let good = (20.0..90.0).contains(&won) && idle < 40.0 && found.iter().all(|f| f.1 > 0) && late < 25;
+    said(good, format!("{} on the table. 40 chips give back {won:.0} in front, the first one after {late} at the latest. Nobody plays for 30 s: {idle:.0} fall. Tables: {found:?}", found[0].0))
+}
+
 /// A full machine: time per picture, with a chip every half second.
 pub fn speed(chips: usize, size: f32) -> Said {
     let mut m = machine(0, size, true);

@@ -97,7 +97,48 @@ fn unpack_turn(bits: u64) -> Quat {
     Quat { x: k[0] * l, y: k[1] * l, z: k[2] * l, w: k[3] * l }
 }
 
+/// A table that was played until it gave back what it got. `bin/played.rs` makes it.
+const PLAYED: &[u8] = include_bytes!("played.bin");
+
 impl Machine {
+    /// A new table that is already in balance: about 600 chips and 3 cards. The tags go to the pieces
+    /// one by one, and start again when there are too few. Half of the seeds give it mirrored, and
+    /// after a few chips no two are alike.
+    pub fn played(steps: Steps, seed: u32, chips: &[u16], cards: &[u16], tray: bool) -> Machine {
+        let from = Machine::load(PLAYED, steps).expect("the table was made with this version");
+        Machine::anew(&from, steps, seed, chips, cards, tray)
+    }
+    /// What lies on this table as a new one, with other tags.
+    pub fn anew(from: &Machine, steps: Steps, seed: u32, chips: &[u16], cards: &[u16], tray: bool) -> Machine {
+        let mut m = Machine::new(steps, from.size, tray);
+        m.rng = Rng::seeded(seed);
+        m.tick = from.tick;
+        m.shelf_z = from.shelf_z;
+        let mirror = m.rng.next() < 0.5;
+        let (mut chip, mut card) = (0, 0);
+        let tag = |tags: &[u16], next: &mut usize| {
+            *next += 1;
+            if tags.is_empty() {
+                0
+            } else {
+                tags[(*next - 1) % tags.len()]
+            }
+        };
+        for (i, piece) in from.pieces.iter().enumerate().filter(|(_, p)| p.place == Place::Table) {
+            let (mut p, mut q) = from.pose(i);
+            if mirror {
+                p.x = -p.x;
+                q = Quat { y: -q.y, z: -q.z, ..q };
+            }
+            if piece.card {
+                m.card(p, q, tag(cards, &mut card));
+            } else {
+                m.chip(p, q, tag(chips, &mut chip));
+            }
+        }
+        m
+    }
+
     pub fn save(&self) -> Vec<u8> {
         // The tray last, the oldest first, so that order comes back as well.
         let loose = (0..self.pieces.len()).filter(|i| matches!(self.pieces[*i].place, Place::Table | Place::Side));

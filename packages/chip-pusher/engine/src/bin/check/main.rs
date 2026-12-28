@@ -64,7 +64,8 @@ fn checks() -> Vec<Check> {
         check("shake", "Does something tremble?", parts![calm::shake("still"), calm::shake("high"), calm::shake("play"), calm::shake("towers"), calm::shake("deep")]),
         check("saves", "Does a table lie still when it is loaded again?", parts![play::saves()]),
         check("places", "Does a long game stay small, and is the same game the same table?", parts![play::places()]),
-        check("speed", "What does a picture cost?", parts![play::speed(400, 1.0), play::speed(1000, 1.0), play::speed(2500, 1.6)]),
+        check("start", "Is a new table in balance?", parts![play::start()]),
+        check("speed","What does a picture cost?", parts![play::speed(400, 1.0), play::speed(1000, 1.0), play::speed(2500, 1.6)]),
         Check {
             long: true,
             ..check(

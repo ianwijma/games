@@ -69,6 +69,13 @@ pub extern "C" fn open(seed: u32, size: f32, chips: usize, cards: usize, tray: u
     page().machine = Some(w);
 }
 
+/// A new table that has been played in. The input has tags for the chips, then for the cards.
+#[no_mangle]
+pub extern "C" fn open_played(seed: u32, chips: usize, cards: usize, tray: u32, lighter: u32) {
+    page().machine = None;
+    page().machine = Some(Machine::played(steps(lighter), seed, &tags(0, chips), &tags(chips, cards), tray > 0));
+}
+
 /// The table in the first `bytes` of the input. 0 when it is not one of this version: then nothing
 /// is open.
 #[no_mangle]

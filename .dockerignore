@@ -3,5 +3,6 @@
 **/.next
 **/.turbo
 **/dist
+**/target
 **/out
 docs

@@ -14,6 +14,11 @@ crate-type = ["cdylib", "rlib"]
 name = "check"
 path = "src/bin/check/main.rs"
 
+# Makes src/played.bin, the table a new game starts with.
+[[bin]]
+name = "played"
+path = "src/bin/played.rs"
+
 [dependencies]
 libm = "=0.2.16"
 

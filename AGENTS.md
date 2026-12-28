@@ -17,21 +17,23 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 
 ## Layout
 
-| Path                  | What                                           | Depends on           |
-| --------------------- | ---------------------------------------------- | -------------------- |
-| `packages/protocol`   | Wire types, limits, validation                 | nothing              |
-| `packages/relay-core` | Rooms, host election, checkpoints. Pure logic. | protocol             |
-| `packages/net`        | Client connection, reconnect, transports       | protocol, relay-core |
-| `packages/game`       | `defineGame`, turn-based runtime, test harness | net                  |
-| `packages/realtime`   | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
-| `packages/react`      | `GameShell` (entry, lobby), hooks              | game, realtime       |
-| `games/*`             | One package per game                           | game, react          |
-| `apps/relay`          | Node WebSocket server around relay-core        | relay-core           |
-| `apps/web`            | The site. Next.js static export.               | react, games         |
+| Path                   | What                                           | Depends on           |
+| ---------------------- | ---------------------------------------------- | -------------------- |
+| `packages/protocol`    | Wire types, limits, validation                 | nothing              |
+| `packages/relay-core`  | Rooms, host election, checkpoints. Pure logic. | protocol             |
+| `packages/net`         | Client connection, reconnect, transports       | protocol, relay-core |
+| `packages/game`        | `defineGame`, turn-based runtime, test harness | net                  |
+| `packages/realtime`    | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
+| `packages/react`       | `GameShell` (entry, lobby), hooks              | game, realtime       |
+| `packages/chip-pusher` | A coin pusher: physics (Rust), drawing, sound  | nothing              |
+| `games/*`              | One package per game                           | game, react          |
+| `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
+| `apps/web`             | The site. Next.js static export.               | react, games         |
 
 Imports go down this table only. A game imports `@games/game` and
 `@games/react`, nothing else from the workspace, and never another game. A
-real-time game may also import `@games/realtime`.
+real-time game may also import `@games/realtime`, and a game with a coin pusher in
+it `@games/chip-pusher`.
 
 ## Commands
 
@@ -64,6 +66,8 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
 - Next.js 16 and Tailwind 4 differ from older versions. Check the installed
   package's docs instead of relying on memory.
 - Binary assets: SVG, WebP, Opus, WOFF2 only, 500 KB per file, 20 MB per game.
-  `node scripts/check-assets.mjs` enforces it in CI.
+  `node scripts/check-assets.mjs` enforces it in CI. One exception: the compiled engine of
+  `packages/chip-pusher`. CI builds it again from its source and compares; after a change in
+  `engine/`, run `engine/build.sh` and commit the file.
 - Do not recreate an existing commercial game's name, artwork or exact content.
   Games in the same genre with their own identity are fine.
