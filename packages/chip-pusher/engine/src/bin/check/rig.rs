@@ -1,0 +1,63 @@
+//! A bare table for the checks that need no machine around it.
+
+use chip_pusher::machine::*;
+use chip_pusher::math::*;
+use chip_pusher::world::*;
+
+pub struct Rig(pub World);
+
+impl Rig {
+    pub fn empty() -> Rig {
+        Rig(World::new(Machine::FULL))
+    }
+    /// A table of a metre. Its front edge is at z = 0.
+    pub fn floor() -> Rig {
+        let mut r = Rig::empty();
+        r.block(v3(0.0, -2.0, -50.0), v3(60.0, 2.0, 50.0), false);
+        r
+    }
+    pub fn chip(&mut self, p: V3, q: Quat) -> usize {
+        add_chip(&mut self.0, p, q)
+    }
+    pub fn block(&mut self, c: V3, h: V3, driven: bool) -> usize {
+        self.0.blocks.push(Block { c, h, v: V3::ZERO, mu: MU_DECK, driven });
+        self.0.blocks.len() - 1
+    }
+    pub fn drive(&mut self, block: usize, v: V3) {
+        self.0.blocks[block].v = v;
+    }
+    pub fn run(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.0.frame(1.0 / 60.0);
+        }
+    }
+    pub fn at(&self, i: usize) -> V3 {
+        self.0.bodies[i].pos
+    }
+    /// The way its face looks.
+    pub fn face(&self, i: usize) -> V3 {
+        self.0.bodies[i].q.axes().1
+    }
+    pub fn speed(&self, i: usize) -> f32 {
+        self.0.motion(i).0.len()
+    }
+    /// The lowest point of a chip above the table, whatever its tilt.
+    pub fn under(&self, i: usize) -> f32 {
+        let n = self.face(i).y.abs().min(1.0);
+        self.at(i).y - CHIP_H * n - CHIP_R * (1.0 - n * n).sqrt()
+    }
+}
+
+/// The machine of the checks: another number is another table.
+pub fn machine(seed: u32, size: f32, tray: bool) -> Machine {
+    let mut m = Machine::new(Machine::FULL, size, tray);
+    m.build = Build::Bricks;
+    m.rng = Rng(0x1234_5678 ^ seed.wrapping_mul(7919));
+    m
+}
+
+pub fn run(m: &mut Machine, frames: usize) {
+    for _ in 0..frames {
+        m.frame();
+    }
+}
