@@ -276,6 +276,9 @@ where it happened. What it comes to depends on five things:
   cart, a window, a wall, furniture, a front, an explosion and a jump.
 - **What breaks at once** is one amount, with one step of the combo for every sort of thing. So a rocket into a shop can be at
   ×1.75 already: the front, a window, a wall and what stands there.
+- **An explosion** pays $25 for everybody it knocks out, on the street and behind the windows of the shops (feedback 274). One that
+  sets off the next is still one amount, at the end. Measured in the five busiest shopping streets: a car $400 to $1,000, and a
+  tanker with all it sets off $4,500 to $8,900. Before that it was $370 to $740, and $1,650 to $2,800.
 - **A wreck** adds a step to a combo, but does not pay more because of it. Otherwise two wrecks beat a stolen car (row 143).
 - **A jump** pays $20 for every half second without a wheel on the ground, from half a second on, and is a step of the combo.
 - **Grey amounts** are of things you did too often.

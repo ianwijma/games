@@ -274,6 +274,12 @@ About [the army](army.md). Built like this so that it can be played.
   shops and the table with jobs work, and a friend who comes in then still counts for the quota. The front door and the door at the
   water both count as going out. A car out of the garage waits outside, and that alone does not start the clock. Why: nothing is lost by
   waiting, so nobody has to push the others.
+- 242 GAME: How much may a massive explosion [pay](day.md#what-damage-pays) (feedback 274)? **Proposed:** as it comes out now. In a busy
+  shopping street a tanker with all it sets off brings $4,500 to $8,900, so it can be the whole quota of the first day. Why: you
+  asked for a ton of cash, and it takes a tanker, a way through the traffic, and getting away from it.
+- 243 GAME: Does [the glass](weapons.md#shop-windows-as-built) hurt players in the shop too (feedback 273)? **Proposed:** yes, half as much
+  as the others and never more than 60 of 100. With friendly fire off only when a car explodes, as on the street. Why: it would be odd
+  to stand between them without a scratch, but nobody can see it coming.
 
 ## Watch in the playtest
 

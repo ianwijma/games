@@ -48,7 +48,8 @@ car and by weapons, and that is what earns you money.
 
 - **The first time** a building is opened pays $100 more. All of it comes in one amount, half a second later.
 - **On the street** too (row 357): a food cart $40, a lamp post $10, a bin, a bench or a sign $4, a piece of fence $3.
-- **An explosion** takes everything within 4 metres. On the street that opens the front of a shop.
+- **An explosion** takes everything within 4 metres. On the street that opens the front of a shop. Its windows break from further
+  away, and [the glass flies in](weapons.md#shop-windows-as-built).
 - **A bullet** flies over what is lower than a shelf, and breaks the last thing it skims. One of a minigun breaks all of it.
 - **On the upper floors** of a mall the outside holds, so nobody falls down.
 - **The next morning** all of it is whole again (row 19). In free roam it stays as it is.
@@ -77,8 +78,8 @@ How long that takes, measured with nobody there to put it out:
 | A hospital, one floor | 5%             | 10 to 20% | 10 to 20 minutes |
 | A mall, one floor     | 5%             | 15%       | 15 to 20 minutes |
 
-- **What lights it:** a bottle in there, or through a window from the street, a flamethrower, an explosion, and a car that burns
-  in there.
+- **What lights it:** a bottle in there, or through a window from the street, a flamethrower, an explosion in there or right before
+  it, and a car that burns in there or before a broken window (feedback 275).
 - **It hurts** whoever stands in the flames, and the people in there run and burn, as in the fire of a bottle.
 - **It pays** as breaking does, for whoever lit it, but only for the first 40 things. Otherwise one bottle in a mall would pay for
   a whole day. It is one crime.

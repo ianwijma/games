@@ -51,6 +51,7 @@ import {
 import { type House, hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import { denDoor, densOf } from "../shops/den";
+import { HURT, type Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
 import {
   type Breaks,
@@ -114,6 +115,7 @@ import {
 import { PATROL } from "./patrol";
 import { Police } from "./police";
 import { farmer, ridersOf } from "./riders";
+import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
@@ -231,7 +233,9 @@ export interface Guest {
   readonly company?: Company | null;
   /** The shop they are in, when this one came in there from the street. Also only on their page. */
   shares?(w: Walker): Company | null;
-  /** Breaks the shop windows round a spot. Only a page knows where those are. */
+  /** Everybody in the shop with this number, when it is ready on their page. */
+  knows?(shop: number): Company | null;
+  /** Breaks the shop windows round a spot, with a weapon or a car. Of an explosion see `shards.ts`. */
   cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
   /** How much their picture shakes. */
   shake: number;
@@ -367,6 +371,8 @@ const ON_STREET = 0.3;
 const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40 } as const;
 /** And for somebody who is knocked over (row 14). */
 const PERSON = 25;
+/** Seconds after an explosion in which the next one belongs to it, and the most that all of them together take. */
+const [CHAIN, LONGEST] = [1.6, 10];
 /** Which sort of piece of a building this is, by its name. */
 const sortOf = (key: string): string => key.slice(0, key.indexOf(":"));
 /** Metres from an explosion that things in a shop break. Of its walls less. */
@@ -558,6 +564,18 @@ export class Town {
   /** What stands round a spot, when somebody is close enough to know. */
   private nearTo(x: number, y: number): Nearby | null {
     return this.closest(x, y)?.guest.near ?? null;
+  }
+  /** What stands round something that explodes. */
+  private far: Nearby | null = null;
+  /** The same for an explosion that reaches so far: that can be a street away from whoever caused it (feedback 274). */
+  private roundOf(x: number, y: number, reach: number): Nearby | null {
+    const best = this.closest(x, y);
+    if (!best) return null;
+    const { near } = best.guest;
+    if (Math.hypot(near.x - x, near.y - y) + reach < CLOSE) return near;
+    this.far ??= this.stands.watch();
+    this.far.look(x, y);
+    return this.far;
   }
   /** The same for the police. */
   around(x: number, y: number): Nearby | null {
@@ -849,10 +867,7 @@ export class Town {
         for (const w of this.flow.people.walkers) {
           if (Math.hypot(w.x - x, w.y - y) < s.size) this.dolls.because(w, "blast");
         }
-        for (const g of this.guests) {
-          g.shake = Math.min(0.9, g.shake + s.size / 24);
-          g.cracks?.(x, y, s.size * 0.75, 0, 0);
-        }
+        for (const g of this.guests) g.shake = Math.min(0.9, g.shake + s.size / 24);
       }
     } else if ("made" in s) mess.shatter(x, y, s.vx, s.vy, s.made);
     else if (s.kind === "splash") {
@@ -1955,8 +1970,12 @@ export class Town {
   /** What people in shops took already, and when somebody was paid for them last. By the shop and their number. */
   private readonly brawls = new Map<
     string,
-    { bruises: number; struck: number; paid: number; floored: number }
+    { bruises: number; struck: number; paid: number; floored: number; until: number }
   >();
+  /** Whether this one in that shop still lies there. */
+  isFloored(shop: number, n: number): boolean {
+    return (this.brawls.get(`${shop}:${n}`)?.until ?? Number.NEGATIVE_INFINITY) > this.now;
+  }
   /**
    * Counts a blow on somebody in a shop: whether they go down, and whether that is the second time in a row. The same
    * one does not pay twice in a row.
@@ -1965,30 +1984,55 @@ export class Town {
     shop: number,
     n: number,
     much: number,
-    by: Guest,
-    /** What kind of person that is, and whether this blow is one that nobody gets up from. */
-    { who, hurts }: { who: string; hurts: boolean },
+    by: Guest | null,
+    /** What kind of person that is, whether nobody gets up from this blow, and whether an explosion did it: see `fells`. */
+    { who, hurts, blast = false }: { who: string; hurts: boolean; blast?: boolean },
   ): { down: boolean; again: boolean } {
     const { now } = this;
     if (this.brawls.size > 600) this.brawls.clear();
     const key = `${shop}:${n}`;
     const never = Number.NEGATIVE_INFINITY;
-    const none = { bruises: 0, struck: never, paid: never, floored: never };
+    const none = { bruises: 0, struck: never, paid: never, floored: never, until: never };
     const own = this.brawls.get(key) ?? none;
     this.brawls.set(key, own);
     if (now - own.struck > FORGETS) own.bruises = 0;
     [own.bruises, own.struck] = [own.bruises + much, now];
     if (own.bruises < 100) return { down: false, again: false };
     // In a casino everybody looks at that now, and not at the tables.
-    this.casinos.scene(by);
+    if (by) this.casinos.scene(by);
     const again = now - own.floored < IN_A_ROW;
     [own.bruises, own.floored] = [0, now];
-    if (now - own.paid > PAYS_AGAIN) {
+    if (hurts || again) own.until = now + HURT;
+    if (by && now - own.paid > PAYS_AGAIN) {
       own.paid = now;
       const dead = hurts || again ? { who } : {};
-      this.harms(by, { what: "person", much: PERSON, ...dead }, by.hero.x, by.hero.y);
+      if (blast) this.fells(by, by.hero.x, by.hero.y, dead.who);
+      else this.harms(by, { what: "person", much: PERSON, ...dead }, by.hero.x, by.hero.y);
     }
     return { down: true, again };
+  }
+  /** Who went down for good in a shop that no page had ready yet: they lie there when somebody comes in. By the shop. */
+  private readonly fallen = new Map<number, { n: number; until: number }[]>();
+  /** So that everybody who comes in finds them. */
+  protected remembers(shop: number, n: number) {
+    const { now, fallen } = this;
+    for (const [id, all] of fallen) if (all.every((o) => o.until < now)) fallen.delete(id);
+    fallen.set(shop, [...(fallen.get(shop) ?? []), { n, until: now + HURT }]);
+  }
+  /** Somebody is about to see this shop for the first time. */
+  opens(place: Inside) {
+    for (const { n, until } of this.fallen.get(place.id) ?? []) {
+      if (until > this.now) place.lay(n, until - this.now);
+    }
+  }
+  /** Glass flies into somebody in a shop: see `shards.ts`. */
+  cut(place: Company, n: number, much: number, blow: Shove, by: Guest | null) {
+    const who = place.people[n]?.look.kind.name ?? "";
+    const { down, again } = this.tally(place.id, n, much, by, {
+      ...{ who, hurts: blow.hurts, blast: true },
+    });
+    if (down) this.remembers(place.id, n);
+    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again });
   }
   /** A blow, a bullet or fire on somebody in a shop or a station. The people there live on every page by themselves. */
   brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
@@ -2023,7 +2067,7 @@ export class Town {
     this.dolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
   }
   /** Whether a weapon of this one does something to that one. */
-  private reaches(by: Guest | null, to: Guest): boolean {
+  reaches(by: Guest | null, to: Guest): boolean {
     return this.friendlyFire || !by || by === to || by.police === true;
   }
   /** A rocket goes off in a shop or a station. It stays between those walls. Fireworks are a smaller one. */
@@ -2034,6 +2078,11 @@ export class Town {
       if (g.shop === shop && this.reaches(by, g)) g.blasted(x, y, size, null, shop);
     }
     by?.quake(x, y, size);
+    this.tears(x, y, h, shop, size, by);
+  }
+  /** What that does to the shop it goes off in. */
+  protected tears(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
+    this.shards.blast(x, y, shop, size, by);
     this.wrecks(x, y, h, shop, wrecksIn(size), by);
   }
   /** Who runs around on fire, until when, and who did it. */
@@ -2096,6 +2145,8 @@ export class Town {
   // --- Fire in a building: see `spread.ts` ---
 
   readonly spread = new Spread(this);
+  /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
+  readonly shards = new Shards(this);
   /** Firefighters who go in there with a hose: see `hoses.ts`. */
   private readonly hoses = new Hoses(this);
   /** What somebody sees of those hoses. */
@@ -2365,23 +2416,40 @@ export class Town {
     this.stands.take(key, x, y);
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
   }
-  /** What everybody broke in the last moment, and is not paid for yet: a whole shop at once is one amount. */
+  /**
+   * What everybody broke in the last moment, and is not paid for yet: a whole shop at once is one amount. `dead`: who does not
+   * get up again because of an explosion of theirs.
+   */
   private readonly broke = new Map<
     Guest,
-    { hits: Map<string, number>; x: number; y: number; since: number }
+    { hits: Map<string, number>; dead: string[]; x: number; y: number; since: number }
   >();
+  /** Until when one explosion of theirs can still set off the next. */
+  private readonly chains = new Map<Guest, number>();
   /** Breaking things is what pays here (feedback 209). `what`: which sort of thing it was. */
-  protected rubble(by: Guest | null, what: string, much: number, x: number, y: number) {
+  rubble(by: Guest | null, what: string, much: number, x: number, y: number, dead?: string) {
     if (!by || much <= 0) return;
-    const { since = this.now, hits = new Map<string, number>() } = this.broke.get(by) ?? {};
-    hits.set(what, (hits.get(what) ?? 0) + much);
-    this.broke.set(by, { hits, x, y, since });
+    const none = { since: this.now, hits: new Map<string, number>(), dead: [] as string[] };
+    const own = { ...(this.broke.get(by) ?? none), x, y };
+    own.hits.set(what, (own.hits.get(what) ?? 0) + much);
+    if (dead) own.dead.push(dead);
+    this.broke.set(by, own);
   }
+  /** An explosion of theirs knocks somebody out (feedback 274). `dead`: what kind of person, when they do not get up again. */
+  private fells(by: Guest | null, x: number, y: number, dead?: string) {
+    this.rubble(by, "person", PERSON, x, y, dead);
+  }
+  /**
+   * One car after the other that explodes is still one amount, at the end of it. Otherwise it would be the same thing over and
+   * over, and pay less every time (feedback 274).
+   */
   private paysOut() {
-    for (const [who, { hits, x, y, since }] of this.broke) {
-      if (this.now - since < 0.6) continue;
+    for (const [who, { hits, dead, x, y, since }] of this.broke) {
+      const goesOn = (this.chains.get(who) ?? 0) > this.now && this.now - since < LONGEST;
+      if (goesOn || this.now - since < 0.6) continue;
       this.broke.delete(who);
       const all = [...hits].map(([what, much]): Hit => ({ what, much }));
+      for (const one of dead) all.push({ what: "person", much: 0, who: one });
       if (this.guests.includes(who)) this.harms(who, all, x, y);
     }
   }
@@ -2407,7 +2475,7 @@ export class Town {
     this.spread.light(x, y, h, shop, reach + 1.2, 0.3, by);
     if (shop === 0) this.blowsOpen(x, y, reach * 0.65, by);
     let shown = 0;
-    for (const u of shop === 0 ? (this.nearTo(x, y)?.doors ?? []) : own ? [own] : []) {
+    for (const u of shop === 0 ? stands.unitsNear(x, y, reach) : own ? [own] : []) {
       const [dx, dy] = [x - u.x, y - u.y];
       const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
       if (a < -reach || a > u.wide + reach || b < -reach || b > u.deep + reach) continue;
@@ -2419,7 +2487,7 @@ export class Town {
         const [ea, eb] = [a - clamp(a, p.a0, p.a1), b - clamp(b, p.b0, p.b1)];
         return Math.hypot(ea, eb) < (p.wall && !p.pane ? reach * 0.65 : reach);
       });
-      // The windows can be broken a moment earlier: see `cracks`.
+      // The windows are broken already: see `shards.ts`.
       const front = low && close.some((p) => p.outer);
       if (shop === 0 && !front && !stands.isOpen(u)) continue;
       const hits = close.filter((p) => !stands.taken.has(p.key));
@@ -2754,6 +2822,12 @@ export class Town {
       else if (f.tree && f.water > 0) this.stands.take(f.tree.key, f.tree.x, f.tree.y);
       this.fires.splice(i, 1);
     }
+    this.shards.step(
+      STEP,
+      this.fires
+        .filter((f) => Math.abs(f.h) <= APART)
+        .map((f) => ({ ...f, by: f.car?.by ?? null })),
+    );
     this.flow.blazes = [...this.fires, ...this.spread.blazes];
   }
 
@@ -2827,7 +2901,7 @@ export class Town {
       g.blasted(x, y, pushes, car);
     }
     // Parked cars and those in traffic come loose first, then all of them fly.
-    for (const k of this.nearTo(x, y)?.kerbs ?? []) {
+    for (const k of this.roundOf(x, y, pushes)?.kerbs ?? []) {
       const [nx, ny, far] = away(k.x, k.y);
       if (far > pushes) continue;
       if (k.what === "car") this.unpark(k);
@@ -2897,10 +2971,16 @@ export class Town {
     for (const w of this.flow.people.walkers) {
       const [nx, ny, far] = away(w.x, w.y);
       if (far >= pushes || (theirs && isSoldier(w.kind.name))) continue;
-      this.flow.people.hit(w, nx * 16, ny * 16);
+      const counts = this.flow.people.hit(w, nx * 16, ny * 16);
       if (w.state === "fly") this.mess.ignite(w, 5.5);
+      if (counts) this.fells(by, w.x, w.y, w.hurt ? w.kind.name : undefined);
     }
+    if (by) this.chains.set(by, this.now + CHAIN);
+    // On a bridge over it the street does not notice.
+    const low = Math.abs(h) <= APART;
+    if (low) this.shards.blast(x, y, 0, pushes, by, car !== null);
     this.wrecks(x, y, h, 0, Math.min(WRECKS, pushes * 0.5), by);
+    if (low) this.shards.lights(x, y, h, wrecks, by);
     this.flow.people.alarm(x, y, Math.max(LOUD, pushes * 2.4), PANIC);
     this.police.crime(by, "blast", x, y);
     const what = car ? wreckOf(car.vehicle.name) : "blast";
