@@ -21,6 +21,7 @@ import {
   inBay,
   isAtBoard,
   isAtControl,
+  isAtGo,
   isAtPig,
   UPGRADES_TILL,
 } from "../shops/den";
@@ -1124,6 +1125,12 @@ export abstract class Indoors {
   }
   /** They come into the city there, with all they had. */
   abstract arrive(x: number, y: number): void;
+  /** They stand still on the spot in a safehouse where the next day begins. */
+  waitsAtGo(): boolean {
+    const { inside, hero } = this;
+    if (!this.safe || !inside || hero.down > 0 || hero.v > 0.3) return false;
+    return isAtGo(inside.unit, inside.toRoom(hero.x, hero.y));
+  }
   /** For who stands before the screens of mission control: shows how the last day went. Null: there is nothing to read. */
   report: (() => void) | null = null;
   canRead(): boolean {

@@ -17,6 +17,7 @@ import { fromQuery, heightAt } from "../map/index";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
 import { mixer } from "../sound/mixer";
 import { quitOf, roomApps } from "./apps";
+import { BuzzCard, useBuzz } from "./buzz";
 import type { Config } from "./config";
 import { floats, Gains } from "./gains";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
@@ -305,9 +306,14 @@ export function Board(props: Props) {
   // Refused only when it is not the time any more. Then the screen follows in a moment.
   const act = (a: Action) => void handle.act(a).catch(() => {});
   const wants: Wants = (id, what) => act({ type: "job", id, what });
-  const apps = roomApps(props, own, news, page, wants);
-  const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
   const seats = round.game?.seats ?? [];
+  const nameOf = (id: string) => head?.players[id]?.name ?? "Somebody";
+  const here = seats
+    .filter((id) => players.find((p) => p.id === id)?.connected !== false)
+    .map((id) => ({ id, name: nameOf(id) }));
+  const buzz = useBuzz(inside && !busy ? page : null, run, me, here);
+  const apps = roomApps(props, own, news, page, wants, buzz);
+  const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
 
   const late = useRef(run);
   late.current = run;
@@ -315,10 +321,6 @@ export function Board(props: Props) {
     () => (page && late.current ? dayNow(late.current, page.now) : null),
     [page],
   );
-  const nameOf = (id: string) => head?.players[id]?.name ?? "Somebody";
-  const here = seats
-    .filter((id) => players.find((p) => p.id === id)?.connected !== false)
-    .map((id) => ({ id, name: nameOf(id) }));
   const notice = useNotices(inside && !busy ? page : null, run, nameOf);
   const colourOf = (id: string) => {
     const i = seats.indexOf(id);
@@ -356,6 +358,7 @@ export function Board(props: Props) {
               <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
             )}
             {head && !night && <HitLine page={page} />}
+            <BuzzCard buzz={buzz} say={(on) => act({ type: "ready", on })} />
             {night && (
               <NightLine
                 {...{ run, page, me, here, making, isOwner }}

@@ -12,6 +12,7 @@ import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
 import type { Does } from "../play/keys";
 import { NOTHING_WANTED } from "../play/wanted";
+import type { Buzz } from "./buzz";
 import type { Config } from "./config";
 import { type Action, type Gone, type Head, WAITS } from "./game";
 import { YourHits } from "./hitlist";
@@ -183,6 +184,8 @@ export function roomApps(
   news: News,
   page: RoomPage | null,
   wants: Wants,
+  /** What the app about the day has to say. */
+  buzz: Pick<Buzz, "news" | "read">,
 ): App[] {
   const { chat, view, me, players, handle } = props;
   const head = view.game?.game ?? null;
@@ -193,8 +196,6 @@ export function roomApps(
     (id) => players.find((p) => p.id === id)?.connected !== false,
   );
   const say = (on: boolean) => void handle.act({ type: "ready", on }).catch(() => {});
-  /** Others want to end the day, and wait for this one. */
-  const asked = run !== null && run.yes.length > 0 && me !== null && !run.yes.includes(me);
   /** No key for an app that is not in this kind of game. */
   const has = (does: Does) => (does === "today" ? run !== null : does !== "chat" || Boolean(chat));
   return [
@@ -202,8 +203,9 @@ export function roomApps(
       ? [
           {
             ...{ id: "today", name: "Today", colour: "#ffc76a", icon: APP_ICONS.today },
-            news: asked ? 1 : 0,
-            screen: () => <Today run={run} page={page} me={me} here={here} say={say} />,
+            // The quota is there, or others want to end the day and wait for this one.
+            news: buzz.news ? 1 : 0,
+            screen: () => <Today {...{ run, page, me, here, say }} read={buzz.read} />,
           },
         ]
       : []),
