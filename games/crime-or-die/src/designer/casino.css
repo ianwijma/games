@@ -1,0 +1,1104 @@
+/* The machine or the table of who plays in a casino. A phone that stands up: over the lower part. Otherwise beside the city. */
+.cod-designer .cod-casino {
+  --gold: #ffc76a;
+  --edge: #5d5a78;
+  --reel: clamp(64px, 27vw, 112px);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  padding: 12px max(12px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  border-top: 4px solid var(--edge);
+  background: #221a31;
+  text-shadow: none;
+  pointer-events: auto;
+  animation: cod-casino 0.28s ease-out both;
+}
+@keyframes cod-casino {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+.cod-casino :is(h2, p, ul, fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+.cod-play .cod-casino p {
+  text-shadow: none;
+}
+/* With `.cod-play` before it: every footer in there has a style of its own, and in the real build that one comes last. */
+.cod-play .cod-casino > :is(header, footer) {
+  position: static;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.cod-casino h2 {
+  overflow: hidden;
+  color: var(--gold);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-casino > :is(header, footer) p {
+  flex: none;
+  color: #c4b8d4;
+  font-size: 14px;
+}
+.cod-casino :is(header, footer) b {
+  color: #fff;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-casino footer p[data-won] b {
+  color: #8fe388;
+}
+.cod-casino footer p[data-lost] b {
+  color: #ff9a8a;
+}
+.cod-designer .cod-play .cod-casino button {
+  min-height: 46px;
+  padding: 0 14px;
+  border: 3px solid var(--edge);
+  border-radius: 8px;
+  color: #f3ecf7;
+  background: #352a4a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* --- The slot machine --- */
+.cod-slots {
+  display: grid;
+  gap: 10px;
+}
+.cod-reels {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, var(--reel));
+  /* Also when the paper lies there. */
+  grid-template-rows: var(--reel);
+  gap: 8px;
+  justify-content: center;
+  padding: 10px 0;
+  border: 4px solid #b98a3a;
+  border-radius: 10px;
+  background: #6b1f2c;
+}
+.cod-reels[data-won] {
+  border-color: #ffe08a;
+  background: #a32c33;
+}
+.cod-reel {
+  overflow: hidden;
+  border: 3px solid #160f22;
+  border-radius: 6px;
+  /* Round, as a real reel is. */
+  background: linear-gradient(#b8ad9a, #fbf4e4 22% 78%, #b8ad9a);
+}
+.cod-reel > div {
+  --sign: calc(var(--reel) - 6px);
+}
+.cod-reel svg {
+  display: block;
+  box-sizing: border-box;
+  width: var(--sign);
+  height: var(--sign);
+  padding: 9%;
+}
+@keyframes cod-reel {
+  from {
+    translate: 0 calc(var(--steps) * var(--sign) * -1);
+  }
+  93% {
+    translate: 0 calc(var(--sign) * 0.09);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes cod-reel-fade {
+  from {
+    opacity: 0;
+  }
+}
+.cod-reel > div[data-turns] {
+  animation: cod-reel var(--lasts) cubic-bezier(0.16, 0.6, 0.35, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-designer .cod-casino {
+    animation: none;
+  }
+  /* It turns nothing: the sign is there when the reel would stand still. */
+  .cod-reel > div[data-turns] {
+    animation: cod-reel-fade 0.25s calc(var(--lasts) - 0.25s) both;
+  }
+}
+.cod-casino-says {
+  min-height: 24px;
+  color: #c4b8d4;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+.cod-casino-says[data-won] {
+  color: #ffe08a;
+  font-size: 20px;
+}
+.cod-chips,
+.cod-chips fieldset {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.cod-chips fieldset {
+  flex: 1;
+}
+.cod-designer .cod-play .cod-casino .cod-chips fieldset button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+/* Which key it is, without a frame: there is not much room. */
+.cod-designer .cod-play .cod-casino .cod-chips kbd {
+  margin-left: 5px;
+  padding: 0;
+  border: 0;
+  color: #c4b8d4;
+  background: none;
+  font-size: 13px;
+}
+.cod-designer .cod-play .cod-casino .cod-chips button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #5c4b14;
+}
+.cod-designer .cod-play .cod-casino .cod-chips button[data-poor] {
+  color: #a7a1bb;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-paper {
+  padding: 0 10px;
+  font-size: 14px;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-go {
+  min-height: 60px;
+  border-color: #ffe6a8;
+  color: #2a1c04;
+  background: #f0b13c;
+  font-size: 21px;
+  font-weight: 800;
+}
+.cod-designer .cod-play .cod-casino .cod-casino-go:disabled {
+  border-color: var(--edge);
+  color: #c4b8d4;
+  background: #352a4a;
+  opacity: 1;
+}
+.cod-casino kbd {
+  margin-left: 6px;
+}
+.cod-casino footer kbd {
+  margin: 0 4px 0 0;
+}
+/* What pays, on paper, where the reels were. */
+.cod-paper {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  padding: 4px 10px;
+  color: #2b211a;
+  background: #f7f0e1;
+}
+.cod-paper ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px 8px;
+}
+.cod-paper li {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.cod-paper svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+.cod-paper p {
+  font-size: 14px;
+  text-align: center;
+}
+
+/* --- A table with cards --- */
+.cod-blackjack {
+  display: grid;
+  gap: 8px;
+}
+.cod-felt {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border: 4px solid #7a4d2a;
+  border-radius: 12px;
+  background: #1f6b4a;
+}
+.cod-hand {
+  display: grid;
+  gap: 4px;
+}
+.cod-hand > span {
+  display: flex;
+  justify-content: space-between;
+  min-height: 22px;
+  color: #dff3e6;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cod-hand b {
+  padding: 0 8px;
+  border-radius: 6px;
+  color: #fff;
+  background: rgb(10 24 18 / 0.72);
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+.cod-hand[data-over] b {
+  background: #8f2a24;
+}
+.cod-hand > div {
+  --card: 44px;
+  display: flex;
+  min-height: calc(var(--card) * 1.38);
+}
+.cod-hand[data-big] > div {
+  --card: 58px;
+}
+.cod-card {
+  position: relative;
+  display: grid;
+  flex: none;
+  gap: 2px;
+  align-content: start;
+  justify-items: start;
+  box-sizing: border-box;
+  width: var(--card);
+  height: calc(var(--card) * 1.38);
+  padding: 3px 5px;
+  border: 1px solid #d8cba9;
+  border-radius: 6px;
+  color: #2b211a;
+  background: #fdf8ec;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+  font-style: normal;
+  animation: cod-card 0.24s ease-out both;
+}
+@keyframes cod-card {
+  from {
+    opacity: 0;
+    translate: 60px -40px;
+    rotate: 14deg;
+  }
+}
+/* Many cards lie over each other: the corner with the number always shows. */
+.cod-hand > div > .cod-card + .cod-card {
+  margin-left: min(6px, calc((100% - var(--card) * 5.2) / 5));
+}
+.cod-hand > div:has(> :nth-child(5)) > .cod-card + .cod-card {
+  margin-left: calc(var(--card) * -0.4);
+}
+.cod-play .cod-casino .cod-card b {
+  padding: 0;
+  color: inherit;
+  background: none;
+  font-size: calc(var(--card) * 0.4);
+  line-height: 1;
+}
+.cod-card svg {
+  width: calc(var(--card) * 0.42);
+  height: calc(var(--card) * 0.42);
+  fill: currentcolor;
+}
+.cod-card[data-red] {
+  color: #b8261f;
+}
+.cod-card[data-back] {
+  border: 3px solid #fdf8ec;
+  background: repeating-linear-gradient(45deg, #7a2432 0 5px, #9b3443 5px 10px);
+}
+.cod-mates {
+  display: grid;
+  gap: 4px;
+}
+.cod-mates li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 8px 3px 4px;
+  border-radius: 7px;
+  color: #fff;
+  background: rgb(10 24 18 / 0.55);
+  font-size: 14px;
+}
+.cod-mates > li > i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #17101f;
+  background: var(--own, #c4b8d4);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 800;
+}
+.cod-mates span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-mates b {
+  font-variant-numeric: tabular-nums;
+}
+.cod-mates b[data-won] {
+  color: #ffe08a;
+}
+/* --- Fast poker --- */
+.cod-poker {
+  display: grid;
+  gap: 8px;
+}
+.cod-poker .cod-mates {
+  grid-template-columns: 1fr 1fr;
+}
+.cod-mates li[data-out] {
+  opacity: 0.6;
+}
+.cod-play .cod-casino .cod-fivecards > div {
+  gap: 5px;
+}
+.cod-play .cod-casino .cod-fivecards > div > .cod-card {
+  margin-left: 0;
+}
+.cod-nocard {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--card);
+  height: calc(var(--card) * 1.38);
+  border: 2px dashed #5ea384;
+  border-radius: 6px;
+}
+.cod-shown {
+  --card: 25px;
+  display: flex;
+  gap: 3px;
+}
+.cod-shown .cod-card {
+  grid-template-columns: auto auto;
+  align-content: center;
+  align-items: center;
+  width: 38px;
+  height: 24px;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.cod-play .cod-casino .cod-shown .cod-card b {
+  font-size: 14px;
+}
+.cod-shown .cod-card svg {
+  width: 12px;
+  height: 12px;
+}
+/* The time that is left to bet or to choose. Without friends there is none. */
+.cod-casino-clock {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--gold), var(--gold)) no-repeat 0 / calc(var(--part) * 100%) 100%,
+    #352a4a;
+}
+.cod-casino-clock[data-late] {
+  --gold: #ff7a5c;
+}
+.cod-casino-clock time {
+  position: absolute;
+  top: 10px;
+  right: 0;
+  color: #c4b8d4;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-card {
+    animation: none;
+  }
+}
+
+/* --- Tables where one result decides for everybody --- */
+.cod-bets {
+  display: grid;
+  gap: 8px;
+}
+.cod-play .cod-before {
+  display: flex;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+.cod-before li {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 26px;
+  border-radius: 5px;
+  color: #fff;
+  background: #352a4a;
+  font-size: 14px;
+}
+/* The one that came last. */
+.cod-before li:first-child {
+  flex: 1.6;
+  font-size: 16px;
+}
+.cod-before svg {
+  width: 18px;
+  height: 18px;
+}
+.cod-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cod-bets [data-sign="red"] {
+  --pocket: #a3241d;
+}
+.cod-bets [data-sign="black"] {
+  --pocket: #1b1724;
+}
+.cod-bets [data-sign="green"] {
+  --pocket: #1f8a55;
+}
+.cod-before li[data-sign] {
+  background: var(--pocket);
+}
+/* The last chip back, beside the main button. */
+.cod-bets-go {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+.cod-cloth {
+  display: grid;
+  align-items: center;
+  min-height: 172px;
+  padding: 7px;
+  border: 4px solid #7a4d2a;
+  border-radius: 12px;
+  background: #1f6b4a;
+}
+.cod-betspots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.cod-designer .cod-play .cod-casino .cod-betspot {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 2px 4px;
+  border: 2px solid #bfe3cd;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--pocket, #175a3d);
+  line-height: 1.15;
+}
+.cod-designer .cod-play .cod-casino .cod-betspot:disabled {
+  opacity: 0.75;
+}
+.cod-designer .cod-play .cod-casino .cod-betspot[data-own] {
+  border-color: #ffd34d;
+}
+.cod-play .cod-betspot strong {
+  font-size: 16px;
+}
+.cod-betspot small {
+  color: #d3eedd;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Your own chips. */
+.cod-betspot > b {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  padding: 0 6px;
+  border: 2px solid #17101f;
+  border-radius: 10px;
+  color: #2a1c04;
+  background: #ffd34d;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-tokens {
+  position: absolute;
+  bottom: -6px;
+  left: 2px;
+  display: flex;
+}
+.cod-tokens i {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  margin-right: -5px;
+  border: 2px solid #17101f;
+  border-radius: 50%;
+  color: #17101f;
+  background: var(--own);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}
+[data-board="moneywheel"] .cod-betspots {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+[data-board="moneywheel"] .cod-betspot {
+  grid-column: span 2;
+}
+[data-board="moneywheel"] .cod-betspot:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.cod-stop {
+  width: 24px;
+  height: 24px;
+  stroke: #17101f;
+  stroke-width: 1;
+}
+[data-board="dice"] .cod-betspots {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+[data-board="dice"] .cod-betspot:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+[data-board="dice"] .cod-betspot:last-child {
+  grid-column: 1 / -1;
+}
+[data-board="dice"] .cod-betspot small {
+  font-size: 12px;
+}
+.cod-die {
+  width: 28px;
+  height: 28px;
+  fill: #17101f;
+}
+.cod-die rect {
+  fill: #fdf8ec;
+  stroke: #17101f;
+}
+/* With and against the thrower, and below them what counts for one throw. */
+[data-board="craps"] .cod-betspots {
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+[data-board="craps"] .cod-betspot {
+  min-height: 64px;
+}
+[data-board="craps"] .cod-betspot:last-child {
+  grid-column: 1 / -1;
+}
+[data-board="craps"] .cod-betspot small {
+  white-space: normal;
+}
+[data-board="race"] .cod-betspots {
+  grid-template-columns: 1fr 1fr;
+}
+.cod-designer .cod-play .cod-casino [data-board="race"] .cod-betspot {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  justify-items: start;
+  padding-inline: 8px;
+}
+[data-board="race"] .cod-bib {
+  grid-row: 1 / 3;
+}
+.cod-bib {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #17101f;
+  border-radius: 50%;
+  color: #17101f;
+  background: var(--own);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 800;
+}
+.cod-before .cod-bib {
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+.cod-race {
+  display: block;
+  width: 100%;
+}
+.cod-lane {
+  fill: #cfe8da;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cod-lane[data-own] {
+  fill: #ffd34d;
+}
+.cod-lane[data-bib] {
+  fill: #17101f;
+}
+/* All the numbers: then there is room for nothing else. */
+.cod-numbers {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.cod-numbers .cod-betspot:first-child {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-play .cod-casino .cod-numbers .cod-betspot {
+  min-height: 44px;
+}
+.cod-casino:has(.cod-numbers) > :is(header, footer) {
+  display: none;
+}
+.cod-show {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.cod-play .cod-show ul {
+  display: grid;
+  gap: 4px;
+}
+.cod-show li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: #dff3e6;
+  background: rgb(10 24 18 / 0.55);
+  font-size: 14px;
+}
+.cod-show li[data-won] {
+  color: #2a1c04;
+  background: #ffd34d;
+}
+.cod-spins {
+  width: 156px;
+  height: 156px;
+}
+@keyframes cod-spins {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: var(--to);
+  }
+}
+@keyframes cod-ball {
+  from {
+    rotate: 0deg;
+  }
+  to {
+    rotate: -2160deg;
+  }
+}
+/* Along the rim, and then it drops into its place. */
+@keyframes cod-ball-drops {
+  0%,
+  72% {
+    translate: 0 -7px;
+  }
+  80% {
+    translate: 0 1px;
+  }
+  88% {
+    translate: 0 -2.5px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes cod-appears {
+  from {
+    opacity: 0;
+  }
+}
+.cod-whirl {
+  animation: cod-spins var(--lasts) cubic-bezier(0.12, 0.6, 0.25, 1) both;
+}
+.cod-ball {
+  animation: cod-ball var(--lasts) cubic-bezier(0.2, 0.5, 0.3, 1) both;
+}
+.cod-ball circle {
+  animation: cod-ball-drops var(--lasts) both;
+}
+.cod-throw {
+  display: flex;
+  gap: 8px;
+}
+.cod-throw .cod-die {
+  width: 56px;
+  height: 56px;
+}
+.cod-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cod-sides .cod-hand > div {
+  gap: 4px;
+}
+.cod-play .cod-sides .cod-dealt {
+  animation: cod-appears 0.01s var(--wait) both;
+}
+.cod-sides .cod-dealt .cod-card {
+  animation-delay: var(--wait);
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing turns: what came out is there when it would stand still. */
+  .cod-whirl {
+    rotate: var(--to);
+    animation: cod-appears 0.3s calc(var(--lasts) - 0.3s) both;
+  }
+  .cod-ball,
+  .cod-ball circle {
+    animation: none;
+  }
+  .cod-throw {
+    animation: cod-appears 0.3s calc(var(--lasts) - 0.3s) both;
+  }
+}
+
+/* --- On your feet in a casino: a hidden card, and how much they mind you --- */
+.cod-play .cod-watched {
+  --card: 40px;
+  position: absolute;
+  /* Above the buttons, as what the police do. */
+  bottom: calc(214px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 9px 16px 11px;
+  border: 2px solid #5d5a78;
+  border-radius: 12px;
+  background: rgb(24 18 36 / 0.94);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+/* Whoever plays has the table over the lower part, so there it hangs below the cash and the clock. */
+.cod-play:has(.cod-casino) .cod-watched {
+  top: calc(122px + env(safe-area-inset-top));
+  bottom: auto;
+  padding: 5px 12px 6px;
+}
+.cod-watched[data-kind="seen"] {
+  border-color: #ffb84d;
+}
+.cod-watched[data-kind="blind"] {
+  border-color: #6fbf52;
+  background: rgb(24 50 28 / 0.95);
+}
+.cod-watched[data-kind="out"] {
+  border-color: #ff6a5e;
+  background: rgb(70 18 24 / 0.95);
+}
+.cod-watched > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cod-play .cod-watched strong {
+  font-size: 18px;
+}
+.cod-watched span {
+  font-size: 15px;
+}
+.cod-play .cod-watched .cod-card b {
+  font-size: 17px;
+  line-height: 1;
+}
+
+/* There is nothing else to do with your hands now. */
+.cod-play:has(.cod-casino) > footer {
+  display: none;
+}
+.cod-play:has(.cod-casino) .cod-play-enter {
+  display: none;
+}
+
+/* A phone on its side, and everything wide: beside the city. */
+@media (min-aspect-ratio: 1 / 1) {
+  .cod-play {
+    --beside: calc(min(388px, 54vw) + env(safe-area-inset-right));
+  }
+  .cod-designer .cod-casino {
+    --reel: clamp(56px, 21vh, 104px);
+    top: 0;
+    left: auto;
+    align-content: center;
+    width: var(--beside);
+    border-top: 0;
+    border-left: 4px solid var(--edge);
+  }
+  @keyframes cod-casino {
+    from {
+      opacity: 0;
+      translate: 40px 0;
+    }
+  }
+  .cod-play:has(.cod-casino) .cod-hud {
+    margin-right: var(--beside);
+  }
+  .cod-play:has(.cod-casino) .cod-watched {
+    left: calc((100% - var(--beside)) / 2);
+    max-width: calc(100% - var(--beside) - 24px);
+  }
+}
+/* Whoever sits there knows where they are, so the cash and the clock get that room. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .cod-designer .cod-play:has(.cod-casino) .cod-minimap {
+    display: none;
+  }
+}
+/* On a low screen the dealer is beside you, and not above you. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px),
+  (max-height: 720px) and (max-aspect-ratio: 1 / 1) {
+  .cod-felt {
+    grid-template-columns: 1fr 1.4fr;
+    padding-block: 5px 6px;
+  }
+  .cod-mates {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+  }
+  .cod-hand > div,
+  .cod-hand[data-big] > div {
+    --card: 44px;
+  }
+  /* The five cards of the table need more room than your own two. */
+  .cod-poker .cod-felt {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .cod-poker .cod-hand {
+    align-content: end;
+  }
+  .cod-poker .cod-hand > div {
+    --card: 33px;
+    align-items: end;
+  }
+  .cod-play .cod-casino .cod-poker .cod-hand[data-big] .cod-card + .cod-card {
+    margin-left: 4px;
+  }
+  .cod-poker .cod-hand[data-big] > div {
+    --card: 42px;
+  }
+  /* What you have stands below, as wide as it needs to be. */
+  .cod-poker .cod-hand[data-big] > span {
+    justify-content: end;
+    font-size: 0;
+  }
+  .cod-poker .cod-hand[data-big] > span b {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 400px) {
+  .cod-designer .cod-casino,
+  .cod-blackjack,
+  .cod-slots {
+    gap: 6px;
+  }
+  .cod-designer .cod-casino {
+    --reel: 21vh;
+    padding-block: 8px;
+  }
+  .cod-designer .cod-play .cod-casino .cod-casino-go {
+    min-height: 48px;
+  }
+  .cod-designer .cod-play .cod-casino button {
+    min-height: 44px;
+  }
+  .cod-casino-says,
+  .cod-casino-says[data-won] {
+    min-height: 20px;
+    font-size: 16px;
+    line-height: 20px;
+  }
+  .cod-hand > div,
+  .cod-hand[data-big] > div {
+    --card: 38px;
+  }
+  .cod-felt {
+    border-width: 3px;
+  }
+  .cod-play .cod-casino :is(header, footer) p {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+}
+@media (max-width: 380px) {
+  .cod-designer .cod-play .cod-casino .cod-bets .cod-chips fieldset button {
+    padding: 0;
+    font-size: 14px;
+  }
+}
+/* The boards have the most to show, so on a low screen the name and the old results go, and the fields lie in two rows. */
+@media (max-height: 720px) {
+  .cod-bets .cod-before {
+    display: none;
+  }
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  .cod-casino:has(.cod-bets, .cod-poker) > header {
+    display: none;
+  }
+  .cod-designer .cod-casino:has(.cod-bets, .cod-poker) {
+    gap: 5px;
+    padding-block: 6px;
+  }
+  .cod-bets,
+  .cod-poker {
+    gap: 5px;
+  }
+  /* Of the others only who they are and what they do: three in a row. */
+  .cod-poker .cod-mates {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 13px;
+  }
+  .cod-poker .cod-mates li {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 5px;
+    padding: 1px 4px 1px 2px;
+  }
+  .cod-poker .cod-mates > li > i {
+    width: 22px;
+    height: 22px;
+  }
+  .cod-poker .cod-mates li:not(:has(.cod-shown)) > span {
+    display: none;
+  }
+  .cod-poker .cod-mates li:has(.cod-shown) > b {
+    display: none;
+  }
+  .cod-shown .cod-card {
+    width: 34px;
+  }
+  .cod-cloth {
+    min-height: 118px;
+    padding: 5px;
+    border-width: 3px;
+  }
+  .cod-bets .cod-betspots {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .cod-bets .cod-cloth .cod-betspot:nth-child(n) {
+    grid-column: auto;
+  }
+  .cod-play .cod-bets .cod-betspot strong {
+    font-size: 14px;
+    line-height: 1.05;
+    white-space: normal;
+  }
+  .cod-betspot strong span {
+    display: none;
+  }
+  .cod-designer .cod-play .cod-casino .cod-chips fieldset button {
+    font-size: 14px;
+  }
+  .cod-bets:is([data-board="baccarat"], [data-board="craps"], [data-board="race"]) .cod-betspots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cod-designer .cod-play .cod-casino [data-board="race"] .cod-betspot {
+    gap: 0 4px;
+    padding-inline: 3px;
+  }
+  .cod-designer .cod-play .cod-casino [data-board="race"] .cod-betspot strong {
+    font-size: 12.5px;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .cod-bib {
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
+  }
+  .cod-race {
+    height: 128px;
+  }
+  .cod-bets .cod-numbers {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .cod-spins {
+    width: 104px;
+    height: 104px;
+  }
+  .cod-throw .cod-die {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* On a big screen it is as high as it needs, in the corner. */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 640px) {
+  .cod-designer .cod-casino {
+    top: auto;
+    right: 14px;
+    bottom: 14px;
+    border: 4px solid var(--edge);
+    border-radius: 12px;
+  }
+  .cod-play:has(.cod-casino) .cod-hud {
+    margin-right: 0;
+  }
+}

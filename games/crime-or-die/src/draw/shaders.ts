@@ -591,7 +591,17 @@ bool nearUnder() {
 }
 `;
 
-export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}
+/** Holes that somebody drove into the front of a building: see `play/bites.ts`. */
+export const MOST_BITES = 16;
+const BITES = `
+uniform highp int uBiteCount;
+uniform highp vec4 uBites[${MOST_BITES}];     // its middle, and the way in
+uniform highp vec3 uBiteSize[${MOST_BITES}];  // half of how deep and how wide it is, and how high
+`;
+
+export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}${BITES}
+out vec3 vWhere;     // on the map, and metres above the ground
+flat out int vBitten;
 out vec3 vAt;        // walls: metres along, metres up. Roofs: metres from the middle
 flat out vec3 vFace;
 flat out vec4 vSize; // width of this side, depth, height, how dark this side is
@@ -601,6 +611,11 @@ void main() {
   vGone = inHole(iPos.xy) ? uHoleSize.z : 0.0;
   vec2 l = aCorner.xy * iSize.xy;
   float z = heightOf();
+  vWhere = vec3(spot(), z);
+  vBitten = 0;
+  for (int i = 0; i < uBiteCount; i++) {
+    if (distance(uBites[i].xy, iPos.xy) < length(iSize.xy) * 0.5 + 4.0) vBitten = 1;
+  }
   bool side = abs(aFace.x) > 0.5;
   vFace = aFace;
   vMore = iMore;
@@ -619,9 +634,11 @@ void main() {
   if (elsewhere(under)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}
+export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}${BITES}
 uniform float uLit;
 uniform sampler2D uLooks;  // a row per design: see looksTexture
+in vec3 vWhere;
+flat in int vBitten;
 in vec3 vAt;
 flat in vec3 vFace;
 flat in vec4 vSize;
@@ -635,6 +652,14 @@ void main() {
     int m = q.x ^ q.y;
     int order = ((m & 1) << 3) | ((q.y & 1) << 2) | (m & 2) | ((q.y & 2) >> 1);
     if (vGone * 16.5 > float(order) + 0.5) discard;
+  }
+  for (int i = 0; vBitten == 1 && i < uBiteCount; i++) {
+    vec2 q = vWhere.xy - uBites[i].xy;
+    vec2 way = uBites[i].zw;
+    vec2 d = abs(vec2(dot(q, way), q.y * way.x - q.x * way.y));
+    // With a ragged edge, in blocks of a third of a metre.
+    float rag = (hash(ivec2(floor(vWhere.xy * 3.0)), i) - 0.7) * 0.5;
+    if (d.x < uBiteSize[i].x + 0.03 + min(0.0, rag) && d.y < uBiteSize[i].y + rag && vWhere.z < uBiteSize[i].z) discard;
   }
   int code = int(vMore.z + 0.5);
   int look = code & 255;
@@ -788,6 +813,10 @@ layout(location=3) in vec4 iHigh;    // bottom and top at the first end, and at 
 layout(location=4) in float iWidth;
 layout(location=5) in vec4 iLook;    // colour, pattern
 layout(location=6) in float iBase;   // how high the ground is under the whole thing
+// Only for what is turned in space, such as a car on its roof. For all others these are zero.
+layout(location=7) in vec3 iSide;    // from one side to the other
+layout(location=8) in vec3 iTop;     // from bottom to top
+bool tilted() { return dot(iTop, iTop) > 0.0; }
 vec2 way() {
   vec2 d = iEnds.zw - iEnds.xy;
   float l = length(d);
@@ -796,6 +825,11 @@ vec2 way() {
 vec3 solid() {
   vec2 d = way();
   float t = aCorner.x + 0.5;
+  if (tilted()) {
+    vec3 q = vec3(mix(iEnds.xy, iEnds.zw, t), mix(iHigh.x, iHigh.z, t));
+    q += iSide * aCorner.y + iTop * (min(aCorner.z, 1.0) - 0.5);
+    return vec3(q.xy, max(q.z, 0.01) * uTall);
+  }
   vec2 p = mix(iEnds.xy, iEnds.zw, t) + vec2(-d.y, d.x) * aCorner.y * iWidth;
   return vec3(p, (aCorner.z < 0.5 ? mix(iHigh.x, iHigh.z, t) : mix(iHigh.y, iHigh.w, t)) * uTall);
 }
@@ -818,7 +852,17 @@ void main() {
   else vAt = vec3(end ? (aCorner.y + 0.5) * iWidth : long_ * t, aCorner.z < 0.5 ? 0.0 : high, high);
   vec2 look = vec2(aFace.x * d.x - aFace.y * d.y, aFace.x * d.y + aFace.y * d.x);
   vLight = vec2(top ? 1.12 : 0.80 + dot(look, uWall), top ? 1.0 : 0.0);
+  if (tilted()) {
+    // Which way this side really looks now decides how much light it gets.
+    vec3 ahead = vec3(iEnds.zw - iEnds.xy, iHigh.z - iHigh.x);
+    vec3 n = normalize(ahead / max(length(ahead), 0.001) * aFace.x + iSide / max(length(iSide), 0.001) * aFace.y + iTop / max(length(iTop), 0.001) * aFace.z);
+    float upwards = max(n.z, 0.0);
+    vLight = vec2(mix(0.80 + dot(n.xy, uWall), 1.12, upwards) * (n.z < 0.0 ? 1.0 + 0.45 * n.z : 1.0), upwards > 0.7 ? 1.0 : 0.0);
+    vAt.z = max(vAt.z, 0.1);
+  }
   vLook = vec4(iLook.rgb / 255.0, iLook.a);
+  // The underside: pipes and dirt, whatever colour the rest is.
+  if (aFace.z < -0.5) vLook = vec4(vLook.rgb * 0.18 + vec3(0.09, 0.08, 0.10), 0.0);
   if (hidden((iEnds.xy + iEnds.zw) * 0.5, iHigh.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   bool below = top && aCorner.z < 0.5;
   if (uFirst > 0.0 && int(iLook.a + 0.5) == ${PATTERN.blaze}) {

@@ -1,5 +1,6 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
 export { deckHigh } from "./airground";
+export { along, pointAt } from "./along";
 export { finish } from "./bites";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { codeOf } from "./code";
@@ -27,7 +28,14 @@ export {
   type Walk,
 } from "./journey";
 export { LANDMARK_SPOT } from "./landmarks";
-export { type FromLink, fromQuery, GENERATOR_VERSION, type LinkExtras, toQuery } from "./link";
+export {
+  type FromLink,
+  fromQuery,
+  GENERATOR_VERSION,
+  type LinkExtras,
+  renewed,
+  toQuery,
+} from "./link";
 export { FLATS_LEVELS, MALL_FLOOR, type MallStyle } from "./malls";
 export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
@@ -38,6 +46,7 @@ export { hasAwning } from "./shops";
 export {
   HALF_METRO,
   holesIn,
+  inCutting,
   inStation,
   onMap,
   PLATFORM,
@@ -60,8 +69,9 @@ export {
   thingsOnBlock,
   thingsOnLot,
 } from "./things";
+export { COACH, SEA_BRIDGE } from "./trainstation";
 export { TRAM_HALF } from "./tramstop";
-export { along, DRIVE, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
+export { DRIVE, pieceOf, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";
 export * from "./types";
 export { DECK_HIGH, Highline, RAISED, RAMP_HALF } from "./viaducts";
 export {

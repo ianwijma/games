@@ -1,11 +1,13 @@
 /** Several players in one city: what one of them does is true for the others. */
 import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
-import { hang, speedOf } from "../drive/car";
+import { collide, hang, speedOf } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
+import { FULL } from "../play/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
+import { Body } from "../traffic/flow";
 import type { SavedCar } from "./saved";
 import { type Page, TestRoom } from "./testroom";
 import { packSeats, parseControls, readNear } from "./wire";
@@ -172,6 +174,45 @@ describe("a room", () => {
     expect(other.damage).toBeGreaterThan(3);
     expect(room.live.guests.get("p1")?.money).toBeGreaterThan(250);
     expect(b.me.score).toBe(room.live.guests.get("p1")?.money);
+  });
+
+  test("a car you hit head-on never comes back through you", () => {
+    // The town is ahead of the page: there the other one is metres further on when the news gets in.
+    for (const n of [0, 1]) {
+      const room = open(2, 0.08, true);
+      const page = room.pages[n] as Page;
+      const own = put(room, "merrow", HERE.x + 2, HERE.y);
+      const other = put(room, "patrol", HERE.x + 45, HERE.y, Math.PI);
+      room.run(0.6);
+      const mine = steal(room, page, own);
+      room.run(0.3);
+      page.me.vitals.protect();
+      Object.assign(other, { x: HERE.x + 45, y: HERE.y, dir: Math.PI, vx: -20, vy: 0, idle: 0 });
+      room.run(0.4);
+      const theirs = there(page, other);
+      Object.assign(mine, { x: theirs.x - 9, y: theirs.y - 0.5, dir: 0, vx: 20, vy: 0, spin: 0 });
+      page.wish = { gas: 1 };
+      let [touched, deepest, apart] = [Number.POSITIVE_INFINITY, 0, 0];
+      const step = page.me.step.bind(page.me);
+      // Before the game pushes the two apart again: that is where the messages put it.
+      page.me.step = (wish) => {
+        const [p, q] = [
+          { ...mine, mass: 1 },
+          { ...theirs, mass: 0 },
+        ];
+        collide(p, q);
+        const deep = at(p, mine);
+        // Until then it comes at them.
+        if (theirs.vx > -8 && touched === Number.POSITIVE_INFINITY) touched = room.local;
+        if (room.local > touched + 0.1) deepest = Math.max(deepest, deep);
+        step(wish);
+      };
+      room.run(1.2);
+      apart = at(theirs, other);
+      expect(touched, `p${n}: they hit`).toBeLessThan(room.local);
+      expect(deepest, `p${n}: in each other`).toBeLessThan(0.3);
+      expect(apart, `p${n}: from the one in the town`).toBeLessThan(3);
+    }
   });
 
   test("a car out of the traffic that you hit is there once, on every page and at every moment", () => {
@@ -343,12 +384,66 @@ describe("a room", () => {
     const [before, theirs] = [money("p0"), money("p1")];
     const blasts = new Set<object>();
     room.run(7, () => {
+      // They stay on their feet: whoever lies there earns nothing any more (row 330).
+      a.me.vitals.protect();
+      a.me.vitals.heal(FULL);
       for (const e of b.me.effects) if (e.kind === "blast") blasts.add(e);
     });
+    expect(a.me.vitals.condition).toBe("up");
     expect(blasts.size).toBeGreaterThanOrEqual(3);
     // Who rammed it gets the money, not who stood by.
     expect(money("p0") - before).toBeGreaterThanOrEqual(3 * 600);
     expect(money("p1")).toBe(theirs);
+  });
+
+  test("a tram is told before the cars, and is never drawn by its timetable where somebody looks", () => {
+    const line = Rides.of(city)
+      .street()
+      .find((s) => s.kind === "tram");
+    const spot = line?.legs[0]?.spot(60);
+    if (!spot) throw new Error("No tram");
+    const [x, y] = spot as [number, number];
+    const room = new TestRoom(city, { ...settings, traffic: 0 }, 1);
+    const [a] = room.pages as [Page];
+    const own = room.live.guests.get("p0");
+    if (!own) throw new Error("Nobody plays");
+    Object.assign(own.hero, { x, y });
+    // Until one of them comes by, close enough to be on their screen.
+    const here = () =>
+      room.live.flow.bodies.find(
+        (b) => b.kind === "tram" && Math.abs(b.x - x) < 50 && Math.abs(b.y - y) < 35,
+      );
+    for (let t = 0; t < 240 && !here(); t++) room.run(1);
+    const tram = here();
+    if (!tram) throw new Error("No tram came by");
+
+    // More cars round them than fit in a message, all of them closer than the tram.
+    const { flow } = room.live;
+    const before = flow.bodies;
+    const crowd = Array.from({ length: 130 }, (_, k) => {
+      const car = new Body(9000 + k, "car", 4.4, 1.8, 0.5);
+      return Object.assign(car, { vehicle: vehicleOf("merrow"), x: own.hero.x + k * 0.01, y });
+    });
+    flow.bodies = [...crowd, tram];
+    const told = readNear(room.live.message("p0") as string).bodies;
+    flow.bodies = before;
+    expect(told.length).toBeLessThan(100);
+    expect(told.filter((b) => b.line).length).toBe(1);
+
+    room.run(0.5);
+    const rides = Rides.of(city);
+    rides.live = a.flow;
+    const { x: hx, y: hy } = a.me.hero;
+    const view = { x0: hx - 60, y0: hy - 40, x1: hx + 60, y1: hy + 40 };
+    const drawn = () => rides.at(a.me.time, view, (floor) => floor === 0).length;
+    expect(a.flow.riders.size).toBeGreaterThan(0);
+    // This page hears nothing of them, so they are not here, whatever the timetable says.
+    a.flow.riders.clear();
+    a.flow.view = [{ x0: hx - 120, y0: hy - 120, x1: hx + 120, y1: hy + 120 }];
+    expect(drawn()).toBe(0);
+    // Further away than anybody looks there is only the timetable.
+    a.flow.view = [];
+    expect(drawn()).toBeGreaterThan(0);
   });
 
   test("in a crowd everybody gets drawn, not only who was there first", () => {

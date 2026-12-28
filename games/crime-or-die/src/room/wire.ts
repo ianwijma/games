@@ -6,12 +6,35 @@
  * Down: where all players are (`Snapshot`), what is close to one of them (`Near`), and what happened
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
  */
-import { CARGO, type Rgb, TRAILERS, type TrailerName, VEHICLES } from "../drive/vehicles";
+import type { Watched } from "../casino/eyes";
+import type { TableView } from "../casino/table";
+import type { Turned } from "../drive/heft";
+import {
+  CARGO,
+  FLOATS,
+  type Rgb,
+  SHIPS,
+  TRAILERS,
+  type TrailerName,
+  VEHICLES,
+} from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
-import type { Pool } from "../play/shells";
+import type { Mouth, Strip } from "../play/blocks";
+import type { Haul } from "../play/burglary";
+import type { Flying } from "../play/chopper";
+import type { Gain } from "../play/combo";
+import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
+import type { Hit, HitList, What } from "../play/hitlist";
+import type { HoseLine } from "../play/hoses";
+import type { JobBoard, JobSight } from "../play/jobs";
+import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
+import { ENDS, type End, type Past, type Stats } from "../play/lives";
+import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type Drop, FINDS, type Find } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
+import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
+import type { Wanted } from "../play/wanted";
 import {
   ALLEY_FOLK,
   CREW,
@@ -24,6 +47,8 @@ import {
 } from "../traffic/folk";
 import type { State } from "../traffic/people";
 import { Reader, Writer } from "./bytes";
+import type { Dice } from "./cities";
+import type { Run } from "./run";
 
 // --- Up: a player's own character ---
 
@@ -49,6 +74,18 @@ export const POSES = [
   // Cannot get up without help, and helps somebody up.
   "down",
   "help",
+  // In a hospital: in bed, and on their feet in a gown.
+  "bed",
+  "gown",
+  // In a station: in the orange suit of a cell, in bed there or on their feet. And caught, with their hands up.
+  "bunk",
+  "suit",
+  "caught",
+  // On a stool in a casino, or on their feet at a table there.
+  "plays",
+  "bets",
+  // On the street with a sack of a job on their back.
+  "hauls",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -66,6 +103,8 @@ export interface Pose {
   burns: boolean;
   /** The cannon of their fire engine is on. */
   sprays: boolean;
+  /** They wear a helmet. */
+  helmet: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
   armour: number;
@@ -73,7 +112,16 @@ export interface Pose {
   /** What is in their hands, by its number in `ARMS`, and a count that goes up with every blow. */
   arm: number;
   blows: number;
+  /** What their car lets others hear: see `soundsOf`. */
+  sound: number;
 }
+/** The horn and the radio of the car somebody drives, as one byte. `radio`: the number of the station, or 0 for off. */
+export const soundOfCar = (horn: boolean, radio: number): number =>
+  (horn ? 1 : 0) | (Math.min(127, radio) << 1);
+export const soundsOf = (sound: number): { horn: boolean; radio: number } => ({
+  horn: (sound & 1) > 0,
+  radio: sound >> 1,
+});
 /** The car somebody drives, as their own device has it. */
 export interface Wheels {
   /** What it is: see `refs` in `city.ts`. */
@@ -88,9 +136,13 @@ export interface Wheels {
   vh: number;
   steer: number;
   braking: boolean;
+  /** Its nitro burns. */
+  burst: boolean;
   damage: number;
   /** How often it got better, as this device knows. Damage of before the last time does not count. */
   mends: number;
+  /** How it is turned in space, when it does not stand straight. */
+  tilt: Turned | null;
   /** The digger's arm, when it swings. */
   arm: number | null;
   trailer: { x: number; y: number; dir: number } | null;
@@ -124,20 +176,37 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - hit: their car runs into this one.
  * - pull: it comes loose, without a blow of their car.
  * - run: their car runs somebody over. push: something else knocks somebody over.
- * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks.
+ * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window, or another
+ *   piece of a building or of what stands in it.
  * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
- * - pay: they bought something. mend: the garage made their car whole. look: other clothes or hair.
+ * - better: in a safehouse they want the next step of an upgrade. The owner's device says whether they get it.
+ * - pay: they bought something. spend: in a safehouse, with the money of the team. lose: the police took it. bank: all they
+ *   have on them goes to the bank, at a teller. mend: the garage made their car whole. look: other clothes or hair.
+ * - bag: all they have on them lies there now, in a bag. `lost`: they did not choose to. grab: they pick up this one. rob:
+ *   what this player has on them falls beside them.
  * - help: they helped this player up.
  * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player.
- * - launch: a rocket or a bottle left their hands. torch, light, scald: fire on somebody, a tree, another player.
+ * - launch: a rocket or a bottle left their hands. torch, light, scald, kindle: fire on somebody, a tree, another player, a
+ *   spot in the shop they are in or shoot into.
  * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
+ * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
+ *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
+ * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
+ *   for how many dollars. cough: from behind the dealer they tell the table which card is hidden.
+ * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
+ * - gate: they open the big door of the warehouse with this number.
+ * - holdup: they point a gun at whoever stands behind the till of this shop. till: and let go of it again.
+ * - door: they broke open the door of this room, on this floor of a hotel. search: and went through the room.
  */
 export type Report =
   | ["in", string]
   | ["out", ...Moving, h: number, damage: number, wild: boolean]
   | ["along", string]
   | ["off"]
-  | ["hit", string, ...Moving]
+  /** Their own car, when that was on the clock of the city, and the other one as they saw it then. */
+  | ["hit", string, ...Moving, when: number, ...Moving]
+  /** What their car did to the speed of one that another player drives, since the last time. */
+  | ["ram", string, dvx: number, dvy: number, dspin: number, hard: number]
   | ["pull", string]
   | ["shove", string, vx: number, vy: number]
   /** Ran into a tram, and what that did to it. */
@@ -145,24 +214,58 @@ export type Report =
   | ["run", number, vx: number, vy: number, blow: boolean | null]
   | ["push", number, vx: number, vy: number, soft: boolean]
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
+  | ["kindle", x: number, y: number]
+  | ["glass", string, x: number, y: number, vx: number, vy: number]
   | ["gone"]
   | ["drop"]
   | ["hook", number]
   | ["sell"]
-  | ["pay", number]
+  | ["pay" | "spend" | "lose", number]
+  /** They want this step of an upgrade, by its place in `UPS`. */
+  | ["better", up: number, step: number]
+  /** They want something with a place in the garage, by its place in `DEALS`. `stock`: which car, for who buys. */
+  | ["garage", place: number, deal: number, stock: number]
+  | ["bank"]
+  | ["bag", x: number, y: number, lost: boolean]
+  | ["grab", number]
   | ["mend", string]
-  | ["look", Rgb | null, Rgb | null]
-  | ["help", string]
+  | ["look", top: Rgb | null, hair: Rgb | null, legs: Rgb | null]
+  | ["help" | "rob", string]
   | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
   | ["dent" | "strike", string, much: number, vx: number, vy: number]
   | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
   | ["torch", number, dx: number, dy: number]
   | ["light", string]
   | ["scald", string, much: number]
+  | ["yield" | "caught"]
+  | ["wanted", heat: number]
+  /** Bullets that went into the police helicopter. */
+  | ["air", much: number]
+  | ["paint", string, Rgb]
+  | ["sit", shop: number, place: number, stool: number]
+  | ["rise" | "cough"]
+  | ["job", what: number, on: boolean]
+  | ["gate", shop: number]
+  | ["door", shop: number, room: number, kicked: boolean]
+  | ["search", shop: number, room: number]
+  /** They put this thing out of a yard on that truck. */
+  | ["stock", thing: string, car: string]
+  /** `stall`: which shop of that floor of a mall, or -1. */
+  | ["holdup", shop: number, stall: number]
+  /** They let go of the till. Of a hundred: how much of it is in their bag. */
+  | ["till", part: number]
+  /** Their car landed, after so many tenths of a second in the air. */
+  | ["jump", tenths: number]
+  | ["bet", what: number, much: number]
   | [
       ...["inside", shop: number, n: number, much: number],
-      ...[vx: number, vy: number, hurts: boolean, burns: boolean],
-    ];
+      /** `who`: what kind of person that is, because only the pages know who is in there. See `CREW`. */
+      ...[vx: number, vy: number, hurts: boolean, burns: boolean, who: string],
+    ]
+  /** This life is over, by its place in `ENDS`. */
+  | ["end", how: number]
+  /** They opened the app with what they did in all their lives. */
+  | ["stats"];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -174,6 +277,8 @@ export interface Controls {
   g: Gear | null;
   /** This device needs the file of the city: see `levels.ts`. */
   want: boolean;
+  /** With Random: which city this device is in, counted from 1. Left out: the first. */
+  city?: number;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
   see: [number, number];
   /** The number of the first of `r`, counted from 1. All that the town has not confirmed yet. */
@@ -221,29 +326,31 @@ const byte = (v: unknown): v is number => num(v, 255) && Number.isInteger(v) && 
 /** A newer page can know more weapons than this one, but not hundreds. */
 export const isGear = (v: unknown): v is Gear =>
   Array.isArray(v) &&
-  v.length <= 16 &&
+  v.length <= 32 &&
   v.every((n) => num(n, 9999) && Number.isInteger(n) && n >= NONE);
 const isRgb = (v: unknown): v is Rgb =>
   Array.isArray(v) && v.length === 3 && v.every((c) => num(c, 255) && c >= 0);
 
 function readPose(v: unknown): Pose | null {
   if (!isBag(v)) return null;
-  const { x, y, h, z, dir, v: speed, state, shop, burns, sprays } = v;
+  const { x, y, h, z, dir, v: speed, state, shop, burns, sprays, helmet } = v;
   if (!num(x, FAR) || !num(y, FAR) || !num(h, 200) || !num(z, 200)) return null;
   if (!num(dir, 1000) || !num(speed, FAST) || !num(shop, 0xffffffff)) return null;
-  if (!POSES.includes(state as PoseState) || !flag(burns) || !flag(sprays)) return null;
-  const { health, armour, left, arm, blows } = v;
+  if (!POSES.includes(state as PoseState)) return null;
+  if (!flag(burns) || !flag(sprays) || !flag(helmet)) return null;
+  const { health, armour, left, arm, blows, sound } = v;
   if (!part(health) || !part(armour) || !part(left)) return null;
-  if (!byte(arm) || !byte(blows)) return null;
-  const vitals = { health, armour, left, arm, blows };
-  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, burns, sprays, ...vitals };
+  if (!byte(arm) || !byte(blows) || !byte(sound)) return null;
+  const own = { burns, sprays, helmet, health, armour, left, arm, blows, sound };
+  return { x, y, h, z, dir, v: speed, state: state as PoseState, shop, ...own };
 }
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
-  const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, damage, mends, arm, trailer: t } = v;
+  const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, damage, mends } = v;
+  const { arm, trailer: t } = v;
   if (!word(ref) || !num(x, FAR) || !num(y, FAR) || !num(dir, 10_000)) return null;
   if (!num(vx, FAST) || !num(vy, FAST) || !num(spin, 60) || !num(h, 200)) return null;
-  if (!num(vh, FAST) || !num(steer, 10) || !flag(braking)) return null;
+  if (!num(vh, FAST) || !num(steer, 10) || !flag(braking) || !flag(burst)) return null;
   if (!num(damage, 100) || damage < 0 || !num(mends, 255)) return null;
   if (!(arm === null || num(arm, 10))) return null;
   let trailer: Wheels["trailer"] = null;
@@ -251,8 +358,19 @@ function readWheels(v: unknown): Wheels | null {
     if (!isBag(t) || !num(t.x, FAR) || !num(t.y, FAR) || !num(t.dir, 10_000)) return null;
     trailer = { x: t.x, y: t.y, dir: t.dir };
   }
+  const tilt = v.tilt === null ? null : readTilt(v.tilt);
+  if (tilt === undefined) return null;
   const own = { ref, x, y, dir, vx, vy, spin, h, vh, steer };
-  return { ...own, braking, damage, mends, arm, trailer };
+  return { ...own, braking, burst, damage, mends, tilt, arm, trailer };
+}
+/** From one byte back to a part of one. */
+const ofOne = (v: number) => v / 127;
+/** Four numbers that together are one turn in space. Undefined: they are not. */
+function readTilt(v: unknown): Turned | undefined {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => num(n, 1.1))) return undefined;
+  const [a, b, c, d] = v as Turned;
+  const long = Math.hypot(a, b, c, d);
+  return long > 0.5 ? [a / long, b / long, c / long, d / long] : undefined;
 }
 
 function readRig(v: unknown): Rig | null {
@@ -283,7 +401,8 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   out: [...MOVING, (v) => num(v, 200), (v) => num(v, 100) && v >= 0, flag],
   along: [text],
   off: [],
-  hit: [text, ...MOVING],
+  hit: [text, ...MOVING, (v) => num(v, 1e9), ...MOVING],
+  ram: [text, speed, speed, (v) => num(v, 40), speed],
   pull: [text],
   shove: [text, speed, speed],
   batter: [text, (v) => num(v, 100) && v >= 0],
@@ -297,8 +416,27 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   hook: [handle],
   sell: [],
   pay: [money],
+  spend: [money],
+  better: [
+    (v) => handle(v) && UPS[v as number] !== undefined,
+    (v) => handle(v) && Number(v) <= STEPS,
+  ],
+  garage: [
+    (v) => handle(v) && Number(v) < PLACES,
+    (v) => handle(v) && DEALS[v as number] !== undefined,
+    (v) => handle(v) && STOCK[v as number] !== undefined,
+  ],
+  lose: [money],
+  bank: [],
+  bag: [at, at, flag],
+  grab: [handle],
+  rob: [(v) => word(v, 80)],
+  glass: [
+    (v) => word(v) && /^(?:glass|front|wall|stuff|bite):[\w:-]+$/.test(v),
+    ...[at, at, speed, speed],
+  ],
   mend: [text],
-  look: [paint, paint],
+  look: [paint, paint, paint],
   help: [(v) => word(v, 80)],
   punch: [handle, part, speed, speed, flag],
   dent: [text, part, speed, speed],
@@ -306,8 +444,28 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   launch: [byte, at, at, (v) => num(v, 200), turn, part],
   torch: [handle, speed, speed],
   light: [text],
+  kindle: [at, at],
   scald: [(v) => word(v, 80), part],
-  inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag],
+  yield: [],
+  caught: [],
+  wanted: [(v) => num(v, MOST_HEAT) && Number.isInteger(v) && v >= 1],
+  air: [part],
+  paint: [text, isRgb],
+  sit: [(v) => num(v, 0xffffffff), handle, byte],
+  rise: [],
+  cough: [],
+  job: [byte, flag],
+  gate: [(v) => num(v, 0xffffffff)],
+  door: [(v) => num(v, 0xffffffff), handle, flag],
+  search: [(v) => num(v, 0xffffffff), handle],
+  stock: [text, text],
+  holdup: [(v) => num(v, 0xffffffff), (v) => num(v, 500) && Number.isInteger(v) && Number(v) >= -1],
+  till: [part],
+  jump: [part],
+  bet: [byte, money],
+  inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
+  end: [(v) => handle(v) && ENDS[v as number] !== undefined],
+  stats: [],
 };
 function isReport(v: unknown): v is Report {
   if (!Array.isArray(v) || !word(v[0]) || !Object.hasOwn(SHAPES, v[0])) return false;
@@ -332,8 +490,11 @@ export function parseControls(raw: unknown): Controls | null {
   if (!Array.isArray(r) || r.length > MOST_REPORTS || !r.every(isReport)) return null;
   const g = raw.g ?? null;
   if (g !== null && !isGear(g)) return null;
+  const { city } = raw;
+  if (city !== undefined && (!num(city, 1e6) || !Number.isInteger(city))) return null;
   const own = { p: pose, w: wheels, k: rig, g, want: raw.want === true };
-  return { ...own, see: [see[0] as number, see[1] as number], n, r };
+  const where = city === undefined ? {} : { city };
+  return { ...own, ...where, see: [see[0] as number, see[1] as number], n, r };
 }
 
 // --- Down: where everybody is ---
@@ -345,6 +506,9 @@ export interface Snapshot {
 export interface Seen extends Pose {
   /** The number of the loose car they sit in, or 0. */
   car: number;
+  /** They have cash on them, and so much that everybody sees it. */
+  cash: boolean;
+  flashy: boolean;
 }
 
 export function packSeats(list: readonly (Seen | null)[]): string {
@@ -352,7 +516,8 @@ export function packSeats(list: readonly (Seen | null)[]): string {
   for (const s of list) {
     w.u8(s ? POSES.indexOf(s.state) + 1 : 0);
     if (!s) continue;
-    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0));
+    const has = (s.cash ? 4 : 0) | (s.flashy ? 8 : 0) | (s.helmet ? 16 : 0);
+    w.u8((s.burns ? 1 : 0) | (s.sprays ? 2 : 0) | has);
     w.i32(s.x * 100);
     w.i32(s.y * 100);
     w.i16(s.h * 100);
@@ -367,6 +532,7 @@ export function packSeats(list: readonly (Seen | null)[]): string {
     w.u8(Math.ceil(s.left));
     w.u8(s.arm);
     w.u8(s.blows);
+    w.u8(s.sound);
   }
   return w.text();
 }
@@ -382,9 +548,12 @@ export function readSeats(text: string): (Seen | null)[] {
     const flags = r.u8();
     const [x, y, h, z] = [r.i32() / 100, r.i32() / 100, r.i16() / 100, r.i16() / 100];
     const [dir, v, car, shop] = [r.turn16(), r.u8() / 4, r.u16(), r.u32()];
-    const [health, armour, left, arm, blows] = [r.u8(), r.u8(), r.u8(), r.u8(), r.u8()];
-    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, health, armour, left };
-    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, arm, blows });
+    const [health, armour, left] = [r.u8(), r.u8(), r.u8()];
+    const [arm, blows, sound] = [r.u8(), r.u8(), r.u8()];
+    const has = { cash: (flags & 4) > 0, flashy: (flags & 8) > 0, helmet: (flags & 16) > 0 };
+    const own = { burns: (flags & 1) > 0, sprays: (flags & 2) > 0, ...has };
+    const how = { health, armour, left, arm, blows, sound };
+    out.push({ x, y, h, z, dir, v, state, car, shop, ...own, ...how });
   }
   return out;
 }
@@ -392,7 +561,7 @@ export function readSeats(text: string): (Seen | null)[] {
 // --- Down: what is close to one player ---
 
 /** Everything that drives, by number. New ones go at the end of the lists in `drive/vehicles.ts`. */
-export const FLEET = [...VEHICLES, ...CARGO];
+export const FLEET = [...VEHICLES, ...CARGO, ...FLOATS, ...SHIPS];
 const FLEET_AT = new Map(FLEET.map((v, i) => [v.name, i]));
 const TRAILER_NAMES = Object.keys(TRAILERS) as TrailerName[];
 const KINDS: Kind[] = [
@@ -404,12 +573,12 @@ const KINDS: Kind[] = [
 const HEADS: Head[] = [
   ...(["hair", "long", "bun", "bald", "cap", "sunhat", "hardhat", "beanie"] as const),
   ...(["chef", "helmet", "party", "band", "hood", "drivercap"] as const),
-  ...(["firehelmet", "patrolcap"] as const),
+  ...(["firehelmet", "patrolcap", "fbicap", "armyhelmet", "medichelmet", "ghillie"] as const),
 ];
 /** A medic who kneels is one that works, but looks different. */
 const STATES = [
   ...(["walk", "stand", "wait", "cross", "dodge", "flee", "fly", "lie", "back", "work"] as const),
-  ...(["kneel", "fight"] as const),
+  ...(["kneel", "fight", "call"] as const),
 ] as const;
 export type FolkState = State | "kneel";
 
@@ -460,12 +629,26 @@ export interface NearCar {
   damage: number;
   /** How often it got better, up to 255 and then from 0 again. */
   mends: number;
+  /** How it is turned in space: on its roof, or in the air. Null: it stands straight. */
+  tilt: Turned | null;
   braking: boolean;
   /** It burns, and explodes in a moment. */
   fuse: boolean;
   doused: boolean;
   /** In the hands of somebody else, such as a buyer. */
   held: boolean;
+  /** It drove over spikes. */
+  flat: boolean;
+  /** Its nitro burns. */
+  burst: boolean;
+  /** How far its turret or its arm is turned. Null: it has none, or it hangs still. */
+  arm: number | null;
+  /** That turret holds still, because a shell comes. */
+  locks: boolean;
+  /** How many stolen supplies lie on it. */
+  load: number;
+  /** An officer sits in it, and whether its lights are on. */
+  police: "off" | "on" | null;
   /** Which player drives it, or null. */
   driver: number | null;
   /** How many players sit in it beside the driver. Only told when somebody drives it. */
@@ -499,8 +682,15 @@ export interface Near {
   armour: number;
   /** How often somebody helped them up, up to 255 and then from 0 again. */
   helped: number;
+  /** Who roams free still has to say at which safehouse they come in. */
+  asks: boolean;
   /** What they had to hit and shoot with. Also only for a page that just came in. */
   gear: Gear;
+  /** What they had made better about themselves. */
+  ups: OwnSteps;
+  /** What they know about the police, and how often they were brought to a station, up to 255 and then from 0 again. */
+  law: Law;
+  jails: number;
   /**
    * The car the town has them in, or 0: at the wheel, or beside who drives. And what the town has on their
    * hook or their forks.
@@ -523,11 +713,32 @@ export interface Near {
   /** What lies on the street to pick up. */
   drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
   /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
-  pools: (Pick<Pool, "x" | "y" | "h" | "left"> & { mine: boolean })[];
+  pools: (Pick<Pool, "x" | "y" | "h" | "left" | "wide" | "behind" | "out"> & { mine: boolean })[];
+  /** Hoses of firefighters in a building, as far as they lie on the floor this player looks at. */
+  hoses: readonly HoseLine[];
+  /** Spikes on the road, and the bridges that are closed, wherever those are. */
+  strips: Strip[];
+  closed: Mouth[];
+  /** All bags with cash, wherever they lie: for the maps. */
+  bags: readonly { x: number; y: number }[];
+  /** The police helicopter, when it is close enough to see or hear. */
+  air: Flying | null;
+  /** How it stands at the machine or the table they play at. */
+  table: TableView | null;
+  /** In a casino: what they see of who works there, and the shops they were thrown out of. */
+  watched: Watched | null;
+  barred: readonly number[];
+  /** What they see of the job they are in, and the car that is locked because of it, or 0. */
+  job: JobSight | null;
+  locked: number;
 }
 
+/** Half a decimetre is close enough for what goes as text. */
+const short = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 20) / 20 : v);
 /** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
 const UNIT = 50;
+/** A hose with more bends than this is only drawn from there on. */
+const MOST_BENDS = 24;
 /** A message is never longer than this, before it becomes text: the closest things come first. */
 export const NEAR_MOST = 2_100;
 
@@ -545,8 +756,10 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   w.u8(Math.ceil(near.health));
   w.u8(Math.ceil(near.armour));
   w.u8(near.helped);
+  w.u8(near.asks ? 1 : 0);
   w.u8(near.gear.length);
   for (const n of near.gear) w.i16(n);
+  w.u8(packOwn(near.ups));
   w.u16(near.car);
   w.u16(near.along);
   w.u16(near.load);
@@ -557,6 +770,40 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.i16((x - ox) * UNIT);
     w.i16((y - oy) * UNIT);
   };
+  const { heat, seen, circle, grip, caller, known, cuffs } = near.law;
+  w.u8(
+    (heat & 7) |
+      (seen ? 8 : 0) |
+      (circle ? 16 : 0) |
+      (caller ? 32 : 0) |
+      (cuffs ? 64 : 0) |
+      (known > 0 ? 128 : 0),
+  );
+  w.u8(near.jails);
+  w.u8(Math.min(KNOWN, Math.ceil(near.law.looks)));
+  // Nobody has hold of them and does not see them.
+  if (heat > 0) w.u8((seen ? grip : near.law.hides) * 255);
+  if (circle) {
+    // It can be on the other side of the city, and a metre is close enough.
+    w.i16(circle.x - ox);
+    w.i16(circle.y - oy);
+    w.u16(circle.r);
+  }
+  if (caller) {
+    spot(caller.x, caller.y);
+    w.u8(caller.left * 50);
+  }
+  if (known > 0) w.u8(Math.min(KNOWN, Math.ceil(known)));
+  // Every game has another shape, and only who plays has one: so as text.
+  w.string(near.table ? JSON.stringify(near.table) : "");
+  w.string(near.job ? JSON.stringify(near.job, short) : "");
+  w.u16(near.locked);
+  w.u8(near.barred.length);
+  for (const shop of near.barred.slice(0, 255)) w.u32(shop);
+  const { nerves = 0, blind = false, card = null, told = false } = near.watched ?? {};
+  // Two bits, three times one, and the card: 0 is behind no table, and 1 a table without a hidden one.
+  w.u8((near.watched ? 1 : 0) | (blind ? 2 : 0) | (told ? 4 : 0) | (nerves << 3));
+  if (near.watched) w.u8(card === null ? 0 : card + 2);
   /** As many as fit below `upTo` bytes. */
   const list = <T>(all: readonly T[], upTo: number, write: (one: T) => void): number => {
     const count = w.length;
@@ -592,6 +839,13 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.turn16(c.dir);
     w.u8(c.damage * 2.55);
     w.u8(c.mends & 255);
+    const law = (c.police ? 2 : 0) | (c.police === "on" ? 4 : 0);
+    const turret = (c.arm !== null ? 32 : 0) | (c.locks ? 64 : 0);
+    const load = c.load > 0 ? 128 : 0;
+    w.u8((c.tilt ? 1 : 0) | law | (c.flat ? 8 : 0) | (c.burst ? 16 : 0) | turret | load);
+    for (const part of c.tilt ?? []) w.i8(Math.round(part * 127));
+    if (c.arm !== null) w.turn16(c.arm);
+    if (load) w.u8(c.load);
     if (!still) {
       w.i16(c.vx * 100);
       w.i16(c.vy * 100);
@@ -640,14 +894,57 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u16(d.id);
     w.u8(FINDS.indexOf(d.what));
     spot(d.x, d.y);
-    w.i8(d.h * 10);
+    // The deepest line of the metro lies more than thirty metres down.
+    w.i16(d.h * 100);
   });
   list(near.pools, most * 0.69, (p) => {
     spot(p.x, p.y);
-    w.i8(p.h * 10);
+    w.i16(p.h * 100);
+    if (p.behind) {
+      w.turn8(p.out ?? 0);
+      w.u8(128 | OUTSIDE.indexOf(p.behind));
+      return;
+    }
     // Seven bits are enough for 7 seconds.
     w.u8(Math.min(127, Math.round(p.left * 18)) | (p.mine ? 128 : 0));
+    w.u8(Math.min(127, Math.round(p.wide * 20)));
   });
+  list(near.hoses, most * 0.7, ({ line, spray }) => {
+    // The end in their hands is the one that matters.
+    const shown = line.slice(-MOST_BENDS);
+    w.u8(shown.length | (spray ? 128 : 0));
+    for (const p of shown) spot(p.x, p.y);
+    if (spray) spot(spray.x, spray.y);
+  });
+  list(near.strips, most * 0.7, (o) => {
+    w.u8(o.id & 255);
+    spot(o.x, o.y);
+    w.turn16(o.dir);
+    w.u8((Math.min(127, Math.round(o.long * 4)) & 127) | (o.out ? 128 : 0));
+  });
+  list(near.closed, most * 0.72, (m) => {
+    // To the metre: it can be a kilometre away, and it is for the map.
+    w.i16(m.x - ox);
+    w.i16(m.y - oy);
+    w.turn16(Math.atan2(m.dy, m.dx));
+    w.u8(m.half * 10);
+  });
+  // The same. Even the most there can be take 160 bytes.
+  list(near.bags, most * 0.8, (b) => {
+    w.i16(b.x - ox);
+    w.i16(b.y - oy);
+  });
+  const { air } = near;
+  const gun = { off: 0, aims: 16, fires: 32 }[air?.gun ?? "off"];
+  w.u8(air ? 1 | (air.sees ? 2 : 0) | (air.falls ? 4 : 0) | (air.army ? 8 : 0) | gun : 0);
+  if (air) {
+    spot(air.x, air.y);
+    spot(air.lx, air.ly);
+    w.u8(air.h * 10);
+    w.turn16(air.dir);
+    w.u8(air.whole * 255);
+    if (gun > 0) spot(air.gx, air.gy);
+  }
   const bodies = list(near.bodies, most * 0.82, (b) => {
     w.u16(b.id);
     const high = Math.abs(b.h) > 0.04;
@@ -757,16 +1054,48 @@ export function readNear(text: string): Near {
   const r = new Reader(text);
   const [ack, cash] = [r.u32(), r.i32()];
   const [health, armour, helped] = [r.u8(), r.u8(), r.u8()];
+  const asks = r.u8() === 1;
   const gear: Gear = Array.from({ length: r.u8() }, () => r.i16());
+  const ups = unpackOwn(r.u8());
   const [car, along, load] = [r.u16(), r.u16(), r.u16()];
   const [x, y] = [r.i32() / 100, r.i32() / 100];
   const spot = (): [number, number] => [x + r.i16() / UNIT, y + r.i16() / UNIT];
+  const [bits, jails] = [r.u8(), r.u8()];
+  const law: Law = { ...noLaw(), heat: bits & 7, seen: (bits & 8) > 0, cuffs: (bits & 64) > 0 };
+  law.looks = r.u8();
+  if (law.heat > 0) law[law.seen ? "grip" : "hides"] = r.u8() / 255;
+  if (bits & 16) law.circle = { x: x + r.i16(), y: y + r.i16(), r: r.u16() };
+  if (bits & 32) {
+    const [cx, cy] = spot();
+    law.caller = { x: cx, y: cy, left: r.u8() / 50 };
+  }
+  if (bits & 128) law.known = r.u8();
+  const played = r.string();
+  const table = played ? (JSON.parse(played) as TableView) : null;
+  const busy = r.string();
+  const job = busy ? (JSON.parse(busy) as JobSight) : null;
+  const locked = r.u16();
+  const barred = Array.from({ length: r.u8() }, () => r.u32());
+  const eyes = r.u8();
+  let watched: Watched | null = null;
+  if (eyes & 1) {
+    const card = r.u8();
+    const nerves = Math.min(2, (eyes >> 3) & 3) as Watched["nerves"];
+    const what = { nerves, blind: (eyes & 2) > 0, told: (eyes & 4) > 0 };
+    watched = { ...what, card: card === 0 ? null : card - 2 };
+  }
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
   const cars = list((): NearCar => {
     const [id, bits] = [r.u16(), r.u8()];
     const has = (bit: number) => (bits & bit) > 0;
     const [cx, cy] = spot();
     const [h, dir, damage, mends] = [r.i16() / 100, r.turn16(), r.u8() / 2.55, r.u8()];
+    const more = r.u8();
+    const tilt =
+      (more & 1) > 0 ? (readTilt([r.i8(), r.i8(), r.i8(), r.i8()].map(ofOne)) ?? null) : null;
+    const turret = { arm: (more & 32) > 0 ? r.turn16() : null, locks: (more & 64) > 0 };
+    const load = (more & 128) > 0 ? r.u8() : 0;
+    const police = (more & 4) > 0 ? "on" : (more & 2) > 0 ? "off" : null;
     const still = has(128);
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
@@ -779,7 +1108,9 @@ export function readNear(text: string): Near {
     }
     const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
-    return { id, x: cx, y: cy, h, dir, damage, vx, vy, spin, ...seats, trailer, look, ...own };
+    const now = { h, dir, damage, vx, vy, spin, tilt, police, load } as const;
+    const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };
+    return { id, x: cx, y: cy, ...now, ...wheels, ...turret, ...seats, trailer, look, ...own };
   });
   const trailers = list((): NearTrailer => {
     const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];
@@ -804,13 +1135,47 @@ export function readNear(text: string): Near {
   const drops = list(() => {
     const [id, what] = [r.u16(), FINDS[r.u8()] ?? "crate"];
     const [dx, dy] = spot();
-    return { id, what, x: dx, y: dy, h: r.i8() / 10 };
+    return { id, what, x: dx, y: dy, h: r.i16() / 100 };
   });
   const pools = list(() => {
     const [px, py] = spot();
-    const [h, bits] = [r.i8() / 10, r.u8()];
-    return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127 };
+    const [h, bits, more] = [r.i16() / 100, r.u8(), r.u8()];
+    if (more > 127) {
+      const [behind, out] = [OUTSIDE[more & 127] ?? "smoke", (bits / 256) * Math.PI * 2];
+      return { x: px, y: py, h, left: 7, wide: 1, mine: false, behind, out };
+    }
+    return { x: px, y: py, h, left: (bits & 127) / 18, mine: bits > 127, wide: more / 20 };
   });
+  const hoses = list((): HoseLine => {
+    const bits = r.u8();
+    const at = () => {
+      const [hx, hy] = spot();
+      return { x: hx, y: hy };
+    };
+    const line = Array.from({ length: bits & 127 }, at);
+    return { line, spray: bits > 127 ? at() : null };
+  });
+  const strips = list((): Strip => {
+    const id = r.u8();
+    const [sx, sy] = spot();
+    const [dir, bits] = [r.turn16(), r.u8()];
+    return { id, x: sx, y: sy, dir, long: (bits & 127) / 4, out: bits > 127 };
+  });
+  const closed = list((): Mouth => {
+    const [mx, my, dir] = [x + r.i16(), y + r.i16(), r.turn16()];
+    return { x: mx, y: my, dx: Math.cos(dir), dy: Math.sin(dir), half: r.u8() / 10 };
+  });
+  const bags = list(() => ({ x: x + r.i16(), y: y + r.i16() }));
+  const up = r.u8();
+  let air: Flying | null = null;
+  if (up > 0) {
+    const [[ax, ay], [lx, ly]] = [spot(), spot()];
+    const [h, dir, whole] = [r.u8() / 10, r.turn16(), r.u8() / 255];
+    const gun = (up & 32) > 0 ? "fires" : (up & 16) > 0 ? "aims" : "off";
+    const [gx, gy] = gun === "off" ? [lx, ly] : spot();
+    const does = { sees: (up & 2) > 0, falls: (up & 4) > 0, army: (up & 8) > 0 };
+    air = { x: ax, y: ay, lx, ly, h, dir, whole, ...does, gun, gx, gy };
+  }
   const bodies = list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
     const has = (bit: number) => (bits & bit) > 0;
@@ -834,16 +1199,22 @@ export function readNear(text: string): Near {
     const state = STATES[bits & 15] ?? "walk";
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
-  const things = { bodies, walkers, cars, trailers, fires, jets, cranes, missing, drops, pools };
-  const own = { ack, money: cash, health, armour, helped, gear, car, along, load };
-  return { ...own, x, y, ...things };
+  const road = { strips, closed, bags, air };
+  const burning = { fires, jets, pools, hoses };
+  const things = { bodies, walkers, cars, trailers, ...burning, cranes, missing, drops };
+  const who = { ack, money: cash, health, armour, helped, asks, gear, ups, law, jails, table };
+  const own = { ...who, watched, barred, job, locked, car, along, load };
+  return { ...own, x, y, ...things, ...road };
 }
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
 
 // --- Down: what happened ---
 
-/** The clock and the weather, when a cheat changed them: hours ahead, and the kind of weather or null. */
+/**
+ * The clock and the weather, when they are not what the map says: hours ahead, and the kind of weather or null. A cheat
+ * does that, and every new day of the quota: it begins in the morning.
+ */
 export interface Mood {
   later: number;
   sky: string | null;
@@ -853,6 +1224,7 @@ export interface PlayerLook {
   name: string;
   top: Rgb | null;
   hair: Rgb | null;
+  legs: Rgb | null;
 }
 /**
  * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.
@@ -867,21 +1239,67 @@ export interface PlayerLook {
  *
  * `shop`: only for who is in there too.
  * - who: somebody joined, or looks different now. left: somebody is gone.
- * - rules: the owner put friendly fire on or off. mood: a cheat changed the clock or the weather.
+ * - rules: the owner put friendly fire on or off. mood: the clock or the weather is another one than it would be.
+ * - run: how the days and the quota stand, whole, whenever anything about it changes. banked: who brought how much. jobs:
+ *   the same for the jobs of the group.
  * - city: the map as the owner's device made it, and when its clock began.
  */
 export type TownEvent =
   | { k: "see"; s: Sight; by?: string; car?: number; of?: string; shop?: number }
   | { k: "took"; at: number; keys: string[] }
-  | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number }
+  /** `how`: what it is called when it was the last bit for them. */
+  | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number; how: End }
   | { k: "burn"; to: string; by: string; much: number }
   | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
   | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
-  | { k: "boom"; by: string; shop: number; x: number; y: number }
-  | ({ k: "shot"; arm: number } & Muzzle)
+  /** `size`: only of fireworks, which are smaller. */
+  | { k: "boom"; by: string; shop: number; x: number; y: number; h: number; size?: number }
+  /** Somebody drove into the car that `to` drives: what that did to its speed. `car`: the one that hit it. */
+  | { k: "ram"; to: string; car: number; dvx: number; dvy: number; dspin: number; hard: number }
+  | ({ k: "shot"; arm: number; shop?: number } & Muzzle)
   | { k: "got"; to: string; what: Find }
   | { k: "who"; id: string; p: PlayerLook }
   | { k: "left"; id: string }
-  | { k: "rules"; friendly: boolean }
+  | { k: "rules"; friendly: boolean; wait: number }
+  | { k: "run"; run: Run }
+  | { k: "banked"; by: string; much: number }
+  | { k: "jobs"; jobs: JobBoard }
+  | { k: "garage"; garage: Garage }
+  | { k: "wanted"; wanted: Wanted }
+  /** The jobs of today of one player, whole, whenever anything about them changes. */
+  | { k: "hits"; id: string; list: HitList }
+  /** What just became of one of them. `hit`: as it was before that. */
+  | { k: "hit"; to: string; hit: Hit; what: What }
+  /** Somebody sold a car that was wanted today, for so much. */
+  | { k: "wish"; by: string; name: string; much: number }
+  /** Somebody begins to hold up a shop, or the one with this number on a floor of a mall. */
+  | { k: "holdup"; by: string; shop: number; stall: number }
+  /** And has so much out of its till. `name`: of that shop. */
+  | { k: "till"; by: string; name: string; much: number }
+  /** What somebody found in a room of a hotel. */
+  | ({ k: "haul"; to: string } & Haul)
+  /** What damage just brought somebody, there, and how their combo stands. */
+  | ({ k: "gain"; to: string; x: number; y: number } & Gain)
+  /** What somebody did in the life that just ended, and what they did in all of them: for who opened that app. */
+  | { k: "bill"; to: string; bill: Past }
+  | { k: "stats"; to: string; stats: Stats }
   | ({ k: "mood" } & Mood)
-  | { k: "city"; map: string; code: string; start: number };
+  | ({ k: "city" } & Whereabouts);
+/** Which city it is, as every device has to know it. With Random it is another one after a night. */
+export interface Whereabouts {
+  /**
+   * The map as a link of the map page: all its settings, so every device makes the same one. Empty until the
+   * owner's device made it: only there the seed is thrown.
+   */
+  map: string;
+  /** The code of that map as the owner's device made it. Empty until it is ready. */
+  code: string;
+  /** Seconds on the clock of the city when the round began. */
+  start: number;
+  /** The first tick of the round in this city. What comes in from before it is about another one. */
+  since: number;
+  /** Where everybody begins, also every new day. Null until the city is there. */
+  home: { x: number; y: number } | null;
+  /** With Random: which of its cities this is (row 300). Null: this world has only one. */
+  dice: Dice | null;
+}

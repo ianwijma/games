@@ -5,6 +5,19 @@
  */
 import type { Rgb } from "../drive/vehicles";
 import { type Gear, START } from "../play/arms";
+import {
+  COUNTS,
+  type Counts,
+  ENDS,
+  KEPT,
+  type Life,
+  noStats,
+  type Past,
+  type Stats,
+} from "../play/lives";
+import { noOwn, type OwnSteps, readSteps } from "../play/upgrades";
+import { count, isBag, list, num, oneOf, text } from "./checks";
+import { noTally, readTally, type Tally } from "./run";
 import { isGear } from "./wire";
 
 /** Something small that is gone: its name, and where it stood. */
@@ -22,8 +35,14 @@ export interface Kept {
   armour: number;
   /** What they have to hit and shoot with, and how many bullets. */
   gear: Gear;
+  /** What they did today, for the report at the end of the day. */
+  tally: Tally;
+  /** What they had made better about themselves in a safehouse (row 401). */
+  ups: OwnSteps;
+  /** What they did in all their lives (row 414). */
+  stats: Stats;
 }
-/** Money that somebody dropped. All the rest that lies on the street is there again by itself. */
+/** A bag with the money of somebody. All the rest that lies on the street is there again by itself. */
 export interface SavedCash {
   x: number;
   y: number;
@@ -81,18 +100,7 @@ const [MOST_THINGS, MOST_CARS, MOST_TAKEN] = [60_000, 1000, 20_000];
 /** Metres from the middle of the map, as on the wire, metres up or down, and how far something is turned. */
 const [FAR, HIGH, TURN] = [100_000, 200, 1000];
 
-export const isBag = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-/** Never without an end: at 1e300 metres adding one changes nothing, and a loop over a grid never stops. */
-export const num = (v: unknown, most = 1e9): number => {
-  if (typeof v !== "number" || !(Math.abs(v) <= most)) throw new Error("not a number");
-  return v;
-};
 const spot = (o: Record<string, unknown>) => ({ x: num(o.x, FAR), y: num(o.y, FAR) });
-export const text = (v: unknown, most: number): string => {
-  if (typeof v !== "string" || v.length > most) throw new Error("not a text");
-  return v;
-};
 export const paint = (v: unknown): Rgb => {
   if (!Array.isArray(v) || v.length !== 3) throw new Error("not a colour");
   return [num(v[0]), num(v[1]), num(v[2])];
@@ -117,11 +125,6 @@ const bag = (v: unknown): Record<string, unknown> => {
   if (!isBag(v)) throw new Error("not a thing");
   return v;
 };
-function list<T>(v: unknown, most: number, read: (one: unknown) => T): T[] {
-  if (!Array.isArray(v) || v.length > most) throw new Error("bad list");
-  return v.map(read);
-}
-
 const readTook = (t: unknown): Took => {
   if (!Array.isArray(t)) throw new Error("bad thing");
   return [text(t[0], 80), num(t[1], FAR), num(t[2], FAR)];
@@ -157,6 +160,24 @@ function readTrailer(raw: unknown): SavedTrailer {
   return { ...own, ...spot(t), dir: num(t.dir, TURN) };
 }
 
+const counts = (v: Record<string, unknown>): Counts => {
+  const { all } = noStats();
+  // The first ones know nothing about the army.
+  for (const c of COUNTS) all[c] = count(v[c] ?? 0);
+  return all;
+};
+const life = (raw: unknown): Life => {
+  const v = bag(raw);
+  const seconds = num(v.seconds);
+  if (seconds < 0) throw new Error("a life before it began");
+  return { ...counts(v), seconds, heat: count(v.heat, 9) };
+};
+function readStats(raw: unknown): Stats {
+  const s = bag(raw);
+  const past = list(s.past, KEPT, (v): Past => ({ ...life(v), how: oneOf(ENDS, bag(v).how) }));
+  return { lives: count(s.lives), all: counts(bag(s.all)), now: life(s.now), past };
+}
+
 export function readWorld(raw: unknown): SavedWorld {
   if (!isBag(raw) || !isBag(raw.kept)) throw new Error("no world");
   const kept: Record<string, Kept> = {};
@@ -169,12 +190,20 @@ export function readWorld(raw: unknown): SavedWorld {
     // Nor about weapons.
     const gear = k.gear ?? START;
     if (!isGear(gear)) throw new Error("bad gear");
-    kept[text(id, 80)] = { ...spot(k), money: num(k.money), car, along, health, armour, gear };
+    // Nor about days.
+    const tally = k.tally === undefined ? noTally() : readTally(k.tally);
+    // Nor about upgrades: then nothing was bought.
+    const ups = readSteps(k.ups, noOwn());
+    // Nor about lives: then this is their first one.
+    const stats = k.stats === undefined ? noStats() : readStats(k.stats);
+    const own = { car, along, health, armour, gear, tally, ups, stats };
+    kept[text(id, 80)] = { ...spot(k), money: num(k.money), ...own };
   }
   const cash = (v: unknown): SavedCash => {
     const c = bag(v);
     const much = num(c.much);
     if (much < 0) throw new Error("less than nothing");
+    // Some saves say whether it was hot. After a load the police are after nobody, so that means nothing any more.
     return { ...spot(c), h: num(c.h, HIGH), much, shop: num(c.shop ?? 0, 0xffffffff) };
   };
   const taken = (v: unknown): [number, number] => {

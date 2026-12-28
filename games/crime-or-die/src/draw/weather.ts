@@ -39,6 +39,8 @@ export class Sky {
   weather: Weather = weatherAt("clear", 0, 0);
   /** How much the lamps have to do, also because of rain and fog. */
   dark = 0;
+  /** Lightning, from 0 to 1. Also for who does not want to see it: they can hear it. */
+  flash = 0;
   private known = Number.NaN;
   private last = Number.NaN;
   private seen = { x: 0, y: 0 };
@@ -82,8 +84,9 @@ export class Sky {
     const w = this.weather;
     this.light = lightAt(this.hour, w.clouds);
     this.dark = Math.max(this.light.lamps, w.rain * 0.4, w.fog * 0.55, w.snow * 0.3);
+    this.flash = flashAt(w, seed, now);
     if (look.lightning === true) {
-      const flash = flashAt(w, seed, now);
+      const { flash } = this;
       if (flash > 0) {
         const up = (c: Rgb): Rgb => [c[0] + flash * 0.5, c[1] + flash * 0.52, c[2] + flash * 0.6];
         this.light = { ...this.light, light: up(this.light.light), shadow: up(this.light.shadow) };

@@ -1,12 +1,13 @@
 /**
- * What lies on the street to pick up (row 68): health, armour, bullets, guns, a crate with cash, and the cash of
- * who was knocked down by a friend (rows 93 and 108). The town says where it lies and who has it. No screen.
+ * What lies on the street to pick up (row 68): health, armour, bullets, guns and a crate with cash, which are yours when you
+ * walk over them. And the bags with cash of who plays (row 342), which you only take when you choose to. The town says where
+ * it lies and who has it. No screen.
  */
 import { hash, hashText, unit } from "../map/index";
 import { ARMS, type ArmId } from "./arms";
 import type { Guest, Town } from "./town";
 
-/** A new one goes at the end: they go over the wire by their number. */
+/** A new one goes at the end: they go over the wire by their number. `cash`: a bag with all that somebody had on them. */
 export const FINDS = [
   "cash",
   "crate",
@@ -19,6 +20,15 @@ export const FINDS = [
   "molotov",
   "rocket",
   "flamer",
+  "grenade",
+  "minigun",
+  "launcher",
+  "fireworks",
+  "revolver",
+  "rifle",
+  "sniper",
+  // Never on the street: it is not in `OFTEN`.
+  "teddy",
 ] as const;
 export type Find = (typeof FINDS)[number];
 /** All the others are not something you hold. */
@@ -38,6 +48,8 @@ export interface Drop {
   from: string;
   /** The shop it lies in, or 0. */
   shop: number;
+  /** For a bag: who left it there. As long as the police are after them, it is a risk to take it (feedback 256). */
+  of?: Guest | null;
 }
 
 /** How often each of them lies somewhere, compared with the others. */
@@ -48,10 +60,17 @@ const OFTEN: readonly [Find, number][] = [
   ["armour", 11],
   ["pistol", 7],
   ["molotov", 6],
+  ["grenade", 5],
   ["shotgun", 4],
   ["smg", 3],
+  ["fireworks", 2],
   ["flamer", 1],
   ["rocket", 1],
+  ["launcher", 1],
+  ["minigun", 0.5],
+  ["revolver", 3],
+  ["rifle", 1.5],
+  ["sniper", 0.7],
 ];
 /** Metres of one part of the city, and in how many of those something lies. */
 const [PART, SHARE] = [80, 0.5];
@@ -63,10 +82,12 @@ const EARLY = 200;
 const AGAIN = 180;
 /** Metres from somebody to what they pick up. A bit more than an arm: the town is behind on where they are. */
 const GRASP = 1.3;
+/** To a bag it is a bit more: they bend down for it. And how far behind the town can be on that. */
+const [BENDS, BEHIND] = [1.8, 2.5];
 /** How much better the green box makes you. */
 export const FIRST_AID = 40;
-/** The most of what somebody dropped that stays. */
-const MOST_DROPPED = 40;
+/** The most of what somebody dropped that stays. After that the one with the least in it goes. */
+export const MOST_DROPPED = 40;
 
 export class Supplies {
   readonly all: Drop[] = [];
@@ -88,10 +109,19 @@ export class Supplies {
   }
 
   /** Something falls on the ground. */
-  drop(what: Find, x: number, y: number, h: number, much = 0, shop = 0) {
-    this.all.push({ id: this.number(), what, x, y, h, much, from: "", shop });
+  drop(
+    what: Find,
+    { x, y, h }: { x: number; y: number; h: number },
+    more: Partial<Pick<Drop, "much" | "shop" | "of">> = {},
+  ) {
+    this.all.push({ id: this.number(), what, x, y, h, much: 0, from: "", shop: 0, ...more });
     const own = this.all.filter((d) => d.from === "");
-    if (own.length > MOST_DROPPED) this.remove(own[0] as Drop);
+    if (own.length <= MOST_DROPPED) return;
+    this.remove(own.reduce((least, d) => (d.much < least.much ? d : least)));
+  }
+  /** Every bag with cash. */
+  get bags(): Drop[] {
+    return this.all.filter((d) => d.what === "cash");
   }
   private remove(d: Drop) {
     this.all.splice(this.all.indexOf(d), 1);
@@ -134,6 +164,15 @@ export class Supplies {
     return own;
   }
 
+  /** Whether nothing ever lies within so many metres of a spot, so something else can. */
+  isFree(x: number, y: number, far: number): boolean {
+    const [i, j] = [Math.floor(x / PART), Math.floor(y / PART)];
+    for (let k = 0; k < 9; k++) {
+      const own = this.partOf(i + (k % 3) - 1, j + Math.floor(k / 3) - 1);
+      if (own && Math.hypot(own.x - x, own.y - y) < far) return false;
+    }
+    return true;
+  }
   /** Puts down what belongs round everybody, and puts away what nobody can see any more. */
   private look() {
     const { town, all } = this;
@@ -162,16 +201,39 @@ export class Supplies {
     const { town, all } = this;
     if (town.now - this.looked > 0.5) this.look();
     for (const d of [...all]) {
-      const who = town.guests.find((g) => this.reaches(g, d) && g.takes(d));
+      // Nobody takes somebody else's cash by accident (feedback 182).
+      if (d.what === "cash") continue;
+      const who = town.guests.find((g) => this.reaches(g, d, GRASP) && g.takes(d));
       if (!who) continue;
       this.remove(d);
       if (d.from !== "") this.taken.set(d.from, town.now + AGAIN);
       if (d.much > 0) town.earn(who, d.much, d.x, d.y);
     }
   }
-  private reaches({ hero, away, shop }: Guest, d: Drop): boolean {
+  private reaches({ hero, away, shop }: Guest, d: Drop, far: number): boolean {
     if (hero.car || hero.rides || hero.down > 0 || hero.z > 0.5) return false;
     if (d.shop !== shop || (away && shop === 0)) return false;
-    return Math.abs(hero.h - d.h) < 1 && Math.hypot(hero.x - d.x, hero.y - d.y) < GRASP;
+    return Math.abs(hero.h - d.h) < 1 && Math.hypot(hero.x - d.x, hero.y - d.y) < far;
+  }
+
+  /** The closest bag that somebody can pick up from where they are. */
+  bagBy(who: Guest): Drop | null {
+    const far = (d: Drop) => Math.hypot(who.hero.x - d.x, who.hero.y - d.y);
+    const all = this.bags.filter((d) => this.reaches(who, d, BENDS));
+    return all.sort((a, b) => far(a) - far(b))[0] ?? null;
+  }
+  /** They pick up this bag, by its number. False when somebody else was first. */
+  grab(who: Guest, id: number): boolean {
+    const { town } = this;
+    const d = this.bags.find((o) => o.id === id);
+    if (!d || !this.reaches(who, d, BENDS + BEHIND) || !who.takes(d)) return false;
+    this.remove(d);
+    // Somebody else's, while the police are still after them: then they come for this one too. Not when they fell and woke
+    // up, got away, or left. And their own bag tells the police nothing new.
+    const { of } = d;
+    const wanted = of && of !== who && town.guests.includes(of) && town.police.fileOf(of).heat > 0;
+    if (wanted) town.police.handed(who);
+    town.earn(who, d.much, d.x, d.y, true);
+    return true;
   }
 }

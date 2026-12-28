@@ -5,15 +5,16 @@
  */
 import {
   holesIn,
+  inCutting,
   inStation,
   onMap,
   PLATFORM,
   piecesOf,
   type Span,
   type Station,
+  type StationThing,
   type StationWay,
 } from "../map/index";
-import { standersOf } from "./standers";
 
 /** What somebody stands on. A floor is its place in `Station.floors`. */
 export type Footing =
@@ -43,6 +44,7 @@ interface Strip {
   after: number;
 }
 interface Block {
+  kind: StationThing["kind"];
   station: Station;
   a: Span;
   b: Span;
@@ -149,22 +151,16 @@ export class StationWalk {
     }
     const platform = s.floors.find((f) => f.kind === "platform");
     if (platform) {
-      const system = s.rails < 0 ? "metro" : "express";
+      const system = inCutting(s) ? "train" : s.rails < 0 ? "metro" : "express";
       const { half } = PLATFORM[system];
-      for (const side of [1, -1] as const) {
-        const b = side * s.apart;
-        const on: Footing = { kind: "rails", station: s, side };
+      const tracks = [s.apart, -s.apart, ...(s.sidings ?? [])];
+      for (const b of tracks) {
+        const on: Footing = { kind: "rails", station: s, side: b > 0 ? 1 : -1 };
         level(on, [-half, half], [b - TRACK, b + TRACK], s.rails + 0.12);
       }
     }
-    if (s.rails < 0) {
-      for (const { a, b, z } of standersOf(s)) {
-        const [r, high] = [0.2, s.ground + z];
-        this.blocks.push({ station: s, a: [a - r, a + r], b: [b - r, b + r], z: high });
-      }
-    }
-    for (const t of s.things) {
-      if (!OPEN.has(t.kind)) this.blocks.push({ station: s, a: t.a, b: t.b, z: s.ground + t.z });
+    for (const { kind, a, b, z } of s.things) {
+      if (!OPEN.has(kind)) this.blocks.push({ kind, station: s, a, b, z: s.ground + z });
     }
   }
 
@@ -214,7 +210,7 @@ export class StationWalk {
    * under the top, so from underground only the first steps of the stairs to the pavement lead out.
    */
   private leads({ on, z }: Stand): boolean {
-    if (on.kind === "street" || on.station.rails >= 0) return true;
+    if (on.kind === "street" || on.station.rails >= 0 || inCutting(on.station)) return true;
     if (on.kind !== "way" || on.way.kerb === undefined) return false;
     return on.station.ground + on.way.from[2] - z < TOP;
   }
@@ -235,16 +231,21 @@ export class StationWalk {
     });
   }
 
-  /** Somebody on the street who steps onto the first stair, or onto a hall at the level of the street. */
+  /**
+   * Somebody on the street who steps onto the first stair, or onto a hall at the level of the street. Down in the cutting
+   * of the railway: onto the tracks beside a platform, or up on it.
+   */
   enter(x: number, y: number): Stand | null {
     const [x0, y0, x1, y1] = this.box;
     if (x < x0 || x > x1 || y < y0 || y > y1) return null;
     const street = this.street(x, y);
     for (const p of this.near(x, y).strips) {
       const { on } = p;
-      if (on.kind === "rails" || (on.kind === "way" && on.way.kerb === undefined)) continue;
+      if (on.kind === "street" || (on.kind === "way" && on.way.kerb === undefined)) continue;
+      const cut = inCutting(on.station);
+      if (on.kind === "rails" && !cut) continue;
       const here = this.on(p, x, y);
-      if (!here || Math.abs(here.z - street) > 0.5) continue;
+      if (!here || Math.abs(here.z - street) > (cut && on.kind === "floor" ? 1 : 0.5)) continue;
       if (on.kind === "way" && here.d < 0.12) continue;
       const at = { on, z: here.z };
       if (!this.leads(at)) continue;
@@ -254,10 +255,18 @@ export class StationWalk {
   }
 
   private blocked(x: number, y: number, z: number): boolean {
-    return this.near(x, y).blocks.some((t) => {
+    return this.things(x, y, z, BODY).length > 0;
+  }
+  /** Whether one of these stands on a spot of the floor there. */
+  stands(x: number, y: number, z: number, kinds: ReadonlySet<StationThing["kind"]>): boolean {
+    return this.things(x, y, z, 0).some((t) => kinds.has(t.kind));
+  }
+  /** What stands within so many metres of a spot, no more than a few. */
+  things(x: number, y: number, z: number, reach: number): Block[] {
+    return this.near(x, y).blocks.filter((t) => {
       if (Math.abs(t.z - z) > 1.2) return false;
       const [a, b] = inStation(t.station, x, y);
-      return a > t.a[0] - BODY && a < t.a[1] + BODY && b > t.b[0] - BODY && b < t.b[1] + BODY;
+      return a > t.a[0] - reach && a < t.a[1] + reach && b > t.b[0] - reach && b < t.b[1] + reach;
     });
   }
 

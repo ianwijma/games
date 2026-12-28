@@ -2,6 +2,7 @@
  * Leads somebody along the streets to a place, a spot of their own on the map, or a friend who moves (rows 281, 282).
  * It is for their own device alone. Whoever shows the world asks it a few times a second where to go: `look`.
  */
+import { isBoat } from "../drive/vehicles";
 import type { Spot } from "./places";
 import { Streets } from "./streets";
 import { carOf } from "./town";
@@ -9,6 +10,8 @@ import type { World } from "./world";
 
 export interface Goal extends Spot {
   name: string;
+  /** They have to go there by boat, so no street leads there. */
+  sea?: boolean;
 }
 /** What it says after the last step. */
 export type News = { name: string; why: "there" | "gone" };
@@ -62,10 +65,13 @@ export class Guide {
       Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
     }
     const straight = Math.hypot(goal.x - hero.x, goal.y - hero.y);
-    const drives = carOf(hero) !== null;
-    // In a train or a station the streets do not matter: it goes on where they come out.
-    if (world.travels?.now) {
-      [this.way, this.metres] = [[], straight];
+    const car = carOf(hero);
+    const drives = car !== null;
+    const sails = goal.sea === true || (car !== null && isBoat(car));
+    if (sails && straight < WHEELS && goal.friend === undefined) return this.end("there");
+    // On the water, in a train or in a station the streets do not matter: it goes on where they come out.
+    if (sails || world.travels?.now) {
+      [this.way, this.lead, this.metres] = [[], sails ? null : this.lead, straight];
       return;
     }
     this.plan(goal, drives, now);

@@ -40,6 +40,16 @@ const TOYS: Colour[] = [
   [140, 200, 110],
 ];
 
+/** The six who run to the car, in the race machine. */
+const CROOKS: Colour[] = [
+  [224, 80, 63],
+  [242, 197, 61],
+  [75, 131, 214],
+  [95, 181, 107],
+  [192, 123, 224],
+  [243, 233, 214],
+];
+
 const by = (c: Rgb, k: number): Colour => [
   Math.min(255, c[0] * k),
   Math.min(255, c[1] * k),
@@ -355,8 +365,11 @@ export const GAMES = {
         (clock * (0.05 + pick([0.012, 0.02, 0.016, 0.008, 0.022, 0.014], k + dice * 6)) + dice) % 1;
       const a = -2.2 + t * 4.4;
       const hop = Math.abs(Math.sin(clock * 9 + k)) * 0.05;
-      o.box([a - 0.14, a + 0.14], [b - 0.04, b + 0.04], [1.05 + hop, 1.2 + hop], pick(TOYS, k));
-      o.box([a + 0.12, a + 0.2], [b - 0.03, b + 0.03], [1.16 + hop, 1.28 + hop], [100, 66, 44]);
+      // Tin crooks: a head, a coat in their colour, and what they took on their back. See `SUITS` in `designer/betshow.tsx`.
+      const [low, high] = [1.05 + hop, 1.2 + hop];
+      o.box([a - 0.07, a + 0.07], [b - 0.07, b + 0.07], [low, high], pick(CROOKS, k));
+      o.round(a + 0.03, b, 0.045, [high, high + 0.08], [240, 201, 160]);
+      o.round(a - 0.12, b, 0.06, [low + 0.03, high], [169, 130, 79]);
       stools(o, [[-2 + k * 0.8, -1]], RED);
       o.box([-2.25 + k * 0.8, -1.75 + k * 0.8], [-0.5, 0], [0, 0.9], [200, 150, 60]);
     }

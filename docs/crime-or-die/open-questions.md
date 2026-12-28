@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 144 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 224 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
 
 ## Open
 
@@ -14,19 +14,264 @@ Questions the lead cannot answer alone.
 
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 - 140 GAME: Does driving feel right? You go where you point, how fast, whether the handbrake is fun, and whether the car brakes for corners by itself. Try it with "Play" or on the driving page.
-- 141 GAME: Can you steal boats too? Now they only sail past.
-- 142 GAME: Does the till depend on the shop, the district, or both (rows 63 and 126)?
-- 143 GAME: Does a safe in the back of a shop pay on top of the till?
 
 ## To be confirmed
 
-Questions the lead has answered. Each needs a yes from the owner.
+Questions the lead has answered. Each needs a yes from the owner. These are built already. The owner wants to play all missions
+first, and then give feedback on them (2026-12-26). They stand as "Proposed" in [decisions-2.md](decisions-2.md), in the rows named
+here. Questions 144 to 150 and 153 became rows 403 to 409.
 
-None right now. The owner is reading the design before calling it ready
-(question 130).
+- 151 GAME: Are the warehouse and Snow Day right (rows 383 to 386)? **Proposed:** guards know of nothing at first, what is enough
+  lies close to the van, and it is called washing powder. Why: quiet and loud are both possible.
+- 152 GAME: Are Reality Check and Compact Cars right (rows 388 and 389)? **Proposed:** one is the star and the others film. And only
+  a cube out of the press counts. Why: both are short, and nothing like the others.
+- 154 GAME: Are the container ships and Ship Happens right (rows 393 to 395)? **Proposed:** about ten ships on one round outside the
+  islands, and anybody can take the wheel. In the job a hard bump costs a container, and rivals come in boats. Why: one steers,
+  and the others have something to do as well.
+
+About [the safehouse](safehouses.md), parts 1 to 4. Built like this so that it can be played, and easy to change.
+
+- 155 GAME: Who pays in a safehouse in Free roam? **Proposed:** everybody for themselves, with the cash on them. Why: only Quota has
+  a wallet of the team (row 25). There the team pays for everything in a safehouse, also by day.
+- 156 GAME: You can shoot in there (row 419). Can you hurt each other with that? **Proposed:** no, not even with friendly fire on. Why:
+  at night nobody can get out, and who is down would only be waiting.
+- 158 GAME: What does it cost there? **Proposed:** bullets $60, fireworks $600, a flamethrower $1,800, a grenade launcher $2,800, a
+  rocket launcher $3,500 and a minigun $6,500. Why: the same as at the weapon shops, so nobody has to go and compare.
+- 159 GAME: How long does it count down when everybody stands on NEXT DAY? **Proposed:** 3 seconds, and it stops when somebody steps
+  off. Why: long enough to turn back for something you forgot.
+- 160 GAME: What do the upgrades do? **Proposed:** you can take 25, 50 and 100% more, a vest holds 25, 50 and 100% longer, and
+  helping a friend up takes 2, 1.3 and 0.7 seconds. For the team 10% more per step: for cars, for group jobs, and for all damage.
+  Why: rows 71 and 124 named these, and there are no hold-ups yet, so damage is in the place of tills.
+- 161 GAME: What do they cost? **Proposed:** for yourself $1,000, $5,000 and $20,000. For the team $1,500, $4,000 and $10,000. Why:
+  row 83 says $1,000 to $3,000 on day 1 and $20,000 or more later. The team ones are cheaper later, or they never pay for themselves.
+- 162 GAME: Are upgrades in Free roam too? **Proposed:** those for yourself, from your own cash. Not those for the team. Why: there is
+  no team that saves money together.
+- 163 GAME: Which cars are for sale, and what do they cost? **Proposed:** a bike $1,200, a pickup $2,500, a van $3,000, a muscle car
+  $9,000 and a supercar $25,000. A repair is 20% of that. Three places for the whole team. Why: one is for the first evening, one is
+  to save for, and with three of them you have to choose.
+- 164 GAME: What does the garage door of a safehouse pay for a stolen car? **Proposed:** as much as a chop shop, and it takes trucks
+  too. Why: the harbour stays worth the drive.
+- 165 GAME: Are the five people with a job right, with their names and what they say ([jobs](jobs.md#who-has-one))? **Proposed:** each
+  has one job and stands where it fits, on another spot every day, and nothing hurts them. Why: you run into them, and a job must
+  not be gone because a car came by.
+
+About [wanted cars](day.md#wanted-cars). Built like this so that it can be played.
+
+- 166 GAME: How do you find a wanted car? **Proposed:** a green circle on the big map, 90 metres each way, and a ring when you are
+  close. Not the exact spot. Why: looking for it is the fun part, but nobody has to search a whole island.
+- 167 GAME: Are there wanted cars in Free roam too? **Proposed:** yes, with a new list a minute after the last one is sold. Why: it is
+  something to do, and it costs nothing to leave it alone.
+- 168 GAME: Who asks for vans, lorries, bikes and taxis? **Proposed:** nobody, only for cars and pickups. Why: the shed in the harbour
+  is there for the heavy ones.
+
+About [fire in a whole building](driving-in.md#fire). Built like this so that it can be played.
+
+- 169 GAME: How long does it take before the fire brigade is called? **Proposed:** 75 seconds for a building, and 20 for a tree or a
+  wreck. Then they still have to get there. Why: by then a small shop is gone, half a bank burns, and a hospital is worth saving.
+- 170 GAME: How fast does it spread? **Proposed:** about 2 metres in 10 seconds, so a whole hospital takes 10 to 20 minutes when
+  nobody comes. Why: "slowly" (feedback 221). You can watch it, run from it, and fight about the engine.
+- 171 GAME: What does a fire pay? **Proposed:** the first 40 things that break, about $600, and nothing after that. Why: otherwise one
+  bottle in a mall pays for a whole day.
+- 172 GAME: How long does somebody lie there before an ambulance is called? **Proposed:** 20 to 32 seconds. It was 7 to 11. Why: the
+  owner wants it slower (feedback 222), and longer than this looks as if nobody cares.
+
+About [store hold-ups](day.md#store-hold-ups). Built like this so that it can be played.
+
+- 142 GAME: Does the till depend on the shop, the district, or both (rows 63 and 126)? **Proposed:** on the district, and 15% more or
+  less by the shop itself. Why: row 63 says the district, and so you can plan a route without knowing every shop.
+- 143 GAME: Does a safe in the back of a shop pay on top of the till? **Proposed:** not now. Why: the till is quick and loud. A safe
+  that takes long and pays more is a job of its own for later.
+- 173 GAME: How does a hold-up begin? **Proposed:** hold the button at the till with a gun in your hands. It takes 8 seconds, or 4.5
+  with a friend in the shop, and you can let go sooner with a part of it. Why: the README said "aim at the clerk", but on a phone
+  aiming and shooting is one thumb, and then many clerks would die by accident.
+- 174 GAME: What happens in a mall? **Proposed:** after the first hold-up every shop in there closes. Why: a mall has up to a hundred
+  tills, and one after the other would pay for a whole day. With friends you can do several at the same time.
+- 175 GAME: When do the police want you for it? **Proposed:** only when they still see you within 90 metres when they come. Then it is
+  heat 2. Why: only what the police see gives heat (row 324), and running in time has to be worth it.
+
+About [what damage pays](day.md#what-damage-pays). Built like this so that it can be played.
+
+- 176 GAME: Does a combo count for wrecked cars? **Proposed:** a wreck adds a step, but is not paid more because of the combo. Why: with
+  a full combo at heat 5 two wrecks would pay $2,100, and a stolen car has to pay more than that (row 143).
+- 177 GAME: How long do you have for the next hit? **Proposed:** 4 seconds, and a quarter more for every step, up to three times. The
+  design said 3 seconds. Why: on a phone you need a moment longer to turn round.
+- 178 GAME: When is a part of town tired? **Proposed:** after $2,500 of damage by the whole team, before heat counts. It takes about
+  a quarter of an hour to rest from that. Why: it sends you to another part of town two or three times a day.
+
+About [the hit list](day.md#the-hit-list). Built like this so that it can be played.
+
+- 179 GAME: What do the five kinds pay? **Proposed:** a car $500 to $650, a parcel $500 to $750, a boat $650 to $900, a shop $500 to
+  $600 beside its till, and an escape $1,000. Why: row 126 says $500 to $1,000, and the longest and most dangerous pay the most.
+- 180 GAME: What happens when you are too late with a parcel? **Proposed:** it lies where it was, and you can try again. Why: three a
+  day are not many, and losing one because of a wrong turn is only sad.
+- 181 GAME: Can friends help? **Proposed:** yes, they can drive you or keep the police busy. But only you get paid, and a car has to be
+  wrecked by you. When a friend does it, there is another one. Why: row 110 says they are only for you.
+- 182 GAME: Is the target of a wreck parked, or does somebody drive it? **Proposed:** parked, and you see exactly where. Why: a wanted
+  car you have to look for, and this one you only have to break. One that drives away can come later.
+- 183 GAME: Are there hit lists in Free roam too? **Proposed:** yes, with new ones a minute after you did all three. Why: it is
+  something to do, and it costs nothing to leave it alone.
+
+About [cash that shows](day.md#cash-that-shows). Built like this so that it can be played.
+
+- 184 GAME: What does "noticed faster" (row 84) mean? **Proposed:** the police see you from half as far again, and somebody always
+  calls, in 2 seconds and not in 3. Why: both are things you can see and do something about. It gives no heat by itself.
+- 185 GAME: Does it show in a car? **Proposed:** no, only on foot. Why: then driving to the bank is the answer, and nobody has to
+  bank every few minutes.
+- 186 GAME: Does it show in Free roam? **Proposed:** no. Why: nobody can bring their cash to a bank there, so it would never stop.
+
+About [nitro and tyres](safehouses.md#the-garage). Built like this so that it can be played.
+
+- 187 GAME: How do you use nitro? **Proposed:** one tap on a button of its own, or Shift, and it burns until it is empty. Row 148 said
+  a swipe to the right on the wheel. Why: on that place of the wheel is "Get out" now, and in a chase you have no time to look for it.
+- 188 GAME: What do they cost, and how strong are they? **Proposed:** nitro $1,500, $4,000 and $10,000 for 1.2 to 2.6 seconds, and
+  tyres $1,000, $3,000 and $8,000 for 8 to 25% more grip. Why: the first step is for the second evening (row 83).
+
+About [hiding from the police](police.md#losing-them). Built like this so that it can be played.
+
+- 189 GAME: How long do you have to hide? **Proposed:** 20, 30, 45, 60 and 75 seconds, for heat 1 to 5. Being seen begins it again. Why:
+  long enough for them to come and look, and short enough to sit out.
+- 190 GAME: How bad is it when all of them shoot? **Proposed:** the more of them, the less each of them hits. 6 officers hit about 1.7
+  times as much as 2, and not 3 times. Why: with full odds for everybody nobody would last at heat 3 (row 325).
+- 191 GAME: How good are they at finding you in a shop? **Proposed:** they look where they saw you last and at two more spots each, and
+  hardly ever in the back room. Why: you said that hiding there should work.
+
+About [the seatbelt and the helmet](weapons.md#health-as-built). Built like this so that it can be played.
+
+- 192 GAME: When does a helmet fall off, and how much does it help? **Proposed:** a fall costs 40% of what it does without, and one in
+  three times it is gone after that. Why: you said by chance now and then, and right after a fall you see why.
+
+About [the three new guns](weapons.md#three-more-guns-as-built). Built like this so that they can be played.
+
+- 193 GAME: What do they cost, and who sells them? **Proposed:** a revolver $700, an assault rifle $2,200 and a sniper rifle $3,000, all
+  in the gun shop. The two rifles also in the safehouse. Why: between the SMG and the rocket launcher, and in a safehouse you only
+  buy the big ones (row 399).
+- 194 GAME: Which other weapons share their bullets? **Proposed:** none. Only the pistol and the revolver do. Why: of every other kind
+  there is only one now.
+- 195 GAME: How far do you see with a sniper rifle? **Proposed:** while you aim the picture goes almost twice as far away, and with any
+  other gun up to 30%. Why: it shoots 58 metres, and otherwise you would shoot at what is not on the screen.
+
+About [the bill and the app Stats](screen.md#the-bill-and-stats). Built like this so that it can be played.
+
+- 196 GAME: Where do your stats live? **Proposed:** in the saved game, for every player: the totals, the life that goes on now and the
+  last 20. A new city begins with nothing. Why: like your weapons and upgrades (row 401), and older saves still load.
+- 197 GAME: Who counts as killed? **Proposed:** everybody who does not get up again by themselves. Whoever you only knock out with
+  fists does not, and neither does a friend. Why: an ambulance helps everybody up in the end.
+- 198 GAME: What is damage in dollars? **Proposed:** all that your wrecks, blows and jumps paid, with the combo. A till, a job or a sold
+  car is no damage. Why: those are the green numbers you saw.
+
+About [the FBI](police.md#heat-4-and-5-rows-327-to-329).
+
+- 199 GAME: How different is the FBI from the police? **Proposed:** only in what they drive and how they look. They shoot as well as
+  before. Why: the army comes after them, and heat 4 was hard enough.
+
+About [the army](army.md). Built like this so that it can be played.
+
+- 200 GAME: How do you get heat 6? **Proposed:** at heat 5 cost them eight more: agents, cars or a helicopter. A bag with cash never does
+  it. Why: three at heat 3, five at heat 4 (row 326), so it goes on like that.
+- 201 GAME: How many soldiers at the same time? **Proposed:** two carriers, so twelve soldiers, and a new one after 16 seconds. With the
+  police on low one carrier, and on high three. Why: more do not fit in a street, and then nobody lives longer than a minute.
+- 202 GAME: How dangerous is the sharpshooter? **Proposed:** a red line for 2 seconds, and then a third of your health. Whoever runs is
+  mostly missed. Why: you have to be able to see it coming.
+- 203 GAME: What does a tank cost in the garage? **Proposed:** $60,000, and $12,000 to repair a wreck. Why: more than twice the fastest
+  car, so it is something to save for with everybody.
+- 204 GAME: How many tanks does the army have? **Proposed:** three in one war, one at a time, 40 seconds after the last one is gone. With
+  the police on low two, and on high four. Why: a few, and not without end.
+- 205 GAME: Whoever drives a car cannot shoot while a friend is in the city (row 150). May who drives a tank do that? **Proposed:** yes.
+  Why: a tank without its cannon is only a slow car, and in there one thumb is enough for both.
+- 206 GAME: Can the police get you out of a tank? **Proposed:** no, nobody arrests you in there. It is rockets that stop you, or you get
+  out yourself. Why: otherwise two officers end it at heat 2.
+- 207 GAME: How many attack helicopters at the same time? **Proposed:** one for the whole team, as with the police, and 45 seconds after
+  that one is down the next. Why: with soldiers and a tank around you, one red ring is what you can still keep an eye on.
+- 208 GAME: Can you get away from an attack helicopter? **Proposed:** yes. Its bullets follow you a bit slower than you run, and not under
+  a roof or a tree. Whoever stands still loses about a third of their health in one burst. Why: you see it, and you can do something.
+- 209 GAME: What does every button of a controller do? **Proposed:** [this list](controls.md#a-controller). Gas and brake are the
+  triggers, Y gets in and out, and LB is for the weapons. Why: that is where most games with cars and guns have them.
+- 210 GAME: Can you pick your own buttons on a controller too, as with keys? **Proposed:** not yet. Why: there are about as many buttons as
+  things to do, so first you play with this list.
+- 211 GAME: How do you steer with a controller? **Proposed:** the stick turns left and right, and a switch in Settings makes it "push it
+  where the car should go", as on a phone (rows 21 and 52). Why: with a trigger for the gas most people expect the first one.
+- 212 GAME: Is [Swing Shift](jobs.md#swing-shift) right? **Proposed:** four clues that are dealt out, knock to be sure, lift, and bring by
+  lorry. It pays 70% of the quota, and three wrong knocks wake the guards. Why: it is the job where you have to talk the most, and
+  shoot the least.
+- 213 GAME: Who picks the station of a [radio](sound.md#the-radio) with friends in the car? **Proposed:** who drives. The others hear
+  the same and can read which one it is. Why: otherwise two of you turn the same knob.
+- 214 GAME: Where is the horn on a phone? Row 151 says: swipe down on the wheel. **Proposed:** a button of its own, beside the one for
+  nitro. Why: down on the wheel is your seatbelt by now, and you want to hold a horn for as long as you like.
+- 215 GAME: What does the horn do? **Proposed:** people right in front of your car jump aside, also when you hardly move. Cars do not
+  care. Why: it is a use for it that you see at once, and with cars it would be a way through every red light.
+- 216 GAME: Is one tune for every station enough? **Proposed:** for now. After you heard them: a second one for those you like, and
+  somebody who talks in between. Why: nobody has heard them yet, and one that you do not like can still be another.
+- 217 GAME: Who gets [hints](screen.md#hints)? Row 78 says: on day 1, off from day 2. **Proposed:** each hint only once on a device,
+  also when you begin another game, and in free roam too. Settings can show them all again. Why: with every new game the same ten
+  lines would only be in your way.
+- 218 GAME: What gets bigger with [bigger text](screen.md#easier-to-play)? **Proposed:** everything you read, but not the minimap, your
+  cash and the buttons for thumbs. Why: on a phone the top of the screen is full, and those are big already.
+- 219 GAME: How hard are [the police on the water](police.md#on-the-water)? **Proposed:** one boat at heat 2 and 3, two at heat 4 and
+  5. A Splashback is faster than they are, and the other two boats are not. Who is caught out there goes straight to the cell, also
+  with friends. Why: there is nothing to hide behind at sea, so more of them would be too much, and nobody can stop a boat that
+  takes you away.
+- 220 GAME: Which [boat can you buy](boats.md#a-boat-of-your-own-rows-109-and-143), and what does it cost? **Proposed:** the
+  Splashback, $4,000, in one of the three places of the garage. It waits at the closest pier until a safehouse has a water door.
+  Why: it is the only one that is faster than the police out there, and an Aquaholic does not fit in the garage.
+- 221 GAME: Row 135 says that everything you buy at night can be undone until the next day. Is that still so, now you walk through
+  shops instead of a list? **Proposed:** only what stands in [the garage](safehouses.md#the-garage), for all that was paid. Why: those
+  cost the most, and one tap too many buys a car of $25,000. Guns, bullets and upgrades you use at once.
+- 222 GAME: How long do the others wait when the connection of the owner is gone? **Proposed:** the owner picks 1, 3, 5 or 10 minutes
+  in Settings, and it is 3 as long as nobody did. Why: it was 3 already, and longer than ten nobody looks at a clock.
+- 223 GAME: Row 135 gives every island a safehouse with a water door. What is it like? **Proposed:**
+  [a hatch at the closest pier](safehouses.md#the-door-at-the-water) with a passage to the safehouse, that you go through in one step,
+  out of your boat too. Why: most safehouses do not lie at the water. A real gate for boats would only fit a few of them, and changes every map.
+- 224 GAME: Who hears the radio on your phone? **Proposed:** only you, as with something in your ears. In a car the radio of the car
+  takes over the station. Why: with eight of you on one street eight songs would play at the same time.
+- 225 GAME: Can you stop [the firefighters](driving-in.md#the-fire-brigade)? **Proposed:** yes. Take the engine and they come out,
+  or knock both of them out. Then it burns on until the next engine comes. You cannot take the hose yourself. Why: whoever wants a
+  building to burn has something to do then, and a stolen engine has water already.
+- 226 GAME: How hard are [the guards of a hospital](hospitals.md#the-guards)? **Proposed:** one with a stick at first, three more
+  after 6 seconds, and heat 2 for whoever goes on after that. 10 health for a blow, and they stop at the door. Why: one guard you can
+  still beat with your fists, four you have to run from, and only somebody who wants it gets the police.
+- 227 MAP: Row 183 wants a main station with many tracks and a tunnel under them. How do you get to the platforms of
+  [the railway](railway.md)? **Proposed:** over the tracks, by a hall at the height of the street. The tracks lie 5 m deep, so
+  the tunnel would be 10 m deep. It can still come as a second way. Why: from above you see everybody in the hall, and nobody in a tunnel.
+- 228 MAP: Does the railway cross the streets? **Proposed:** no. It lies in a cutting, and every main road goes over it. The small
+  streets end at its fence. Why: with a level crossing the traffic of the whole city would have to learn to wait for trains, and a
+  cutting is a fast lane for a chase.
+- 229 GAME: Where does the train go, and how often? **Proposed:** from the main island to one neighbour, the one with the best
+  way, every 3 minutes, and it brakes for nobody. Why: one line with a real main station says more than three short ones.
+- 230 MAP: Does every city have a [grand casino](casino.md#four-kinds-of-house)? **Proposed:** yes, one at least, on the main
+  island. Why: it is the only place with the highest bets, and 4 of 30 cities had none.
+- 231 GAME: Who [buys boats](boats.md#selling-one-question-231), and for how much? **Proposed:** somebody at a few piers, for 70% of what
+  the harbour pays for a car: $140, $350 and $840. Why: a boat has nobody in it, so it is easy to take, and going there by water is
+  the fun of it.
+- 232 GAME: Is there [music in clubs and shops](sound.md#music-in-clubs-and-shops-question-232)? **Proposed:** yes, the tunes of the
+  radio: loud in a club, half in a bar, and hardly in a shop. Your own radio goes first. Why: a club without music feels broken, and
+  this costs no download.
+- 233 GAME: How do you [play in an arcade](arcade.md) (L6)? **Proposed:** a claw machine for $5 where aiming well wins, and a coin
+  pusher that gives back 88%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
+  tickets to save up would be one more kind of money, and one more thing to remember in a save.
+- 234 GAME: What does [a drink](weapons.md) do (L2)? **Proposed:** you drink it at the till. It is food, everything hurts 10% less for 45
+  seconds, and you sway on foot, at the wheel and with a gun. The fourth one throws you over. Why: carrying bottles needs an
+  inventory, and that is a screen of its own.
+- 235 GAME: How much [stricter are the police downtown](police.md#downtown-question-235) (L4)? **Proposed:** more than twice the patrol
+  cars, people call one and a half times as often, the first car leaves in half the time, and two more things are one more heat instead of
+  three. Why: you notice it, and everywhere else stays as you know it.
+- 236 GAME: How do you [break into a hotel room](burglary.md) (L9)? **Proposed:** hold E for 5 seconds and nobody hears it, or kick the
+  door in and the desk calls the police. A room is worth $15 to $240, and with every room more it is a quarter more likely that
+  somebody calls. Why: with friends you can empty a whole floor, and one alone has to know when to stop.
+- 237 GAME: How do you [supply a coffee shop](day.md#the-hit-list) (L1)? **Proposed:** as a sixth kind of job on your own hit list, for
+  $700 to $950, without a clock. With one police light you throw it away and pick up more. Why: it is the only job where driving
+  calmly is the clever thing to do.
+- 238 GAME: How do you [steal supplies](day.md#supplies-and-machines) (L7)? **Proposed:** stop a truck beside them and tap for each
+  one: 8 on a flatbed, $80 for each. The load is not in a save. Why: a full flatbed is $640 for a minute of work, about as much as
+  one job of the hit list. And a save would need a new field for something that lasts five minutes.
+- 239 GAME: What is in the [other machines of an arcade](arcade.md#quick-hands) (L6)? **Proposed:** three small games of our own for $2:
+  a road without brakes, police heads to hit, and cans to shoot. A record pays $75, once a day for each machine. And one thing you find
+  nowhere else, the [Boom Bear](arcade.md#the-boom-bear). Why: you go to an arcade for fun and not to get rich, and the bear is the
+  reason to go back.
+- 240 GAME: Which colours do [clothes](screen.md#what-is-for-sale) come in (feedback 270)? **Proposed:** the same twelve everywhere, one
+  tap after the thing itself. The first one is what you began with. Pants make the police forget you too. Why: with a slider for any
+  colour somebody can still look like an officer, and twelve fit on a phone without scrolling.
 
 ## Watch in the playtest
 
-- With a full combo at heat 5, two wrecked cars still beat a stolen car (rows 80, 126, 143). Possible fix: wrecks don't count for the combo.
 - Wrecking and banking next to a safehouse during a chase (row 117).
 - Big crews reach the quota fast in the first days, solo players feel it at once.

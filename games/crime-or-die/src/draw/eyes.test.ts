@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { vehicleOf } from "../drive/vehicles";
 import type { Terrain } from "../map/index";
+import { BOX, SHIP } from "../play/vessel";
 import type { World } from "../play/world";
 import { Eyes, SIGHT } from "./eyes";
 
@@ -71,5 +73,53 @@ describe("somebody's own eyes", () => {
     expect(eyes.yaw).toBeCloseTo(1.5);
     go(5);
     expect(eyes.yaw).toBeCloseTo(0.5, 1);
+  });
+
+  /** In a saloon that is turned over its long side, so many radians. It looks at `dir` on the map. */
+  function rolled(roll: number, dir = 0, pitch = 0): Eyes {
+    const [y, r] = [dir / 2, roll / 2];
+    const q = [
+      ...[Math.cos(y) * Math.cos(r), Math.cos(y) * Math.sin(r)],
+      ...[Math.sin(y) * Math.sin(r), Math.sin(y) * Math.cos(r)],
+    ];
+    const car = { x: 10, y: 20, h: 0, dir, vehicle: vehicleOf("merrow"), heft: { q, z: 1.2 } };
+    const eyes = new Eyes();
+    eyes.follow(world({ car }), flat, 2, 1 / 60, true);
+    eyes.turn(0, pitch);
+    eyes.follow(world({ car }), flat, 2, 1 / 60, true);
+    return eyes;
+  }
+
+  test("goes over with their car: on its roof the street is above them", () => {
+    const up = rolled(0);
+    const over = rolled(Math.PI);
+    const street = (eyes: Eyes) => eyes.project(40, 20, 0)?.[1] ?? Number.NaN;
+    expect(street(up)).toBeGreaterThan(0.5);
+    expect(street(over)).toBeLessThan(0.5);
+    expect(over.z).toBeLessThan(up.z);
+  });
+
+  test("leaves out nothing that is in the picture of a car that leans, or lies on its side", () => {
+    let shown = 0;
+    for (let k = 0; k < 600; k++) {
+      const eyes = rolled(k * 0.37, k * 0.7, Math.sin(k) * 0.9);
+      const [x, y] = [10 + Math.cos(k * 2.3) * (k % 90), 20 + Math.sin(k * 2.3) * (k % 90)];
+      const at = eyes.project(x, y, (k % 7) * 2);
+      if (!at?.every((v) => v >= 0 && v <= 1)) continue;
+      shown++;
+      expect(eyes.sees(box(x, y, 0.5))).toBe(true);
+    }
+    expect(shown).toBeGreaterThan(50);
+  });
+
+  test("looks over the side of a boat, and from high up on a container ship", () => {
+    const sits = (name: string) => {
+      const car = { x: 10, y: 20, h: -2, dir: 0, vehicle: vehicleOf(name), heft: null };
+      const eyes = new Eyes();
+      eyes.follow(world({ car }), flat, 2, 1 / 60, true);
+      return eyes.z;
+    };
+    expect(sits("splashback")).toBeGreaterThan(1.5);
+    expect(sits(SHIP.name)).toBeGreaterThan(SHIP.deck + BOX.high * BOX.most);
   });
 });

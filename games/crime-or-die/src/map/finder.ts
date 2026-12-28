@@ -112,9 +112,13 @@ export class Finder {
   zoneAt(x: number, y: number): ZoneName | null {
     return this.closest(x, y)?.zone ?? null;
   }
-  /** The part of an island with its own name at a spot, or on a road the one beside it. */
-  areaAt(x: number, y: number): { name: string; zone: ZoneName; island: string } | null {
-    const at = this.closest(x, y);
+  /** The part of an island with its own name at a spot, or on a road the one beside it. `far`: also from a pier or a beach. */
+  areaAt(
+    x: number,
+    y: number,
+    far = false,
+  ): { name: string; zone: ZoneName; island: string } | null {
+    const at = this.closest(x, y) ?? (far ? this.closest(x, y, WIDER) : null);
     const island = this.city.islands[at?.island ?? -1];
     const district = island?.districts[island.blockDistrict[at?.block ?? -1] ?? -1];
     return at && island && district
@@ -122,10 +126,10 @@ export class Finder {
       : null;
   }
   /** The block at a spot, or on a road one beside it. */
-  private closest(x: number, y: number): BlockAt | null {
+  private closest(x: number, y: number, rings = BESIDE): BlockAt | null {
     const here = this.blockAt(x, y);
     if (here) return here;
-    for (const r of [9, 17, 26]) {
+    for (const r of rings) {
       for (let k = 0; k < 8; k++) {
         // Eight ways round, without a sine: this is close enough.
         const [dx, dy] = AROUND[k] as readonly [number, number];
@@ -148,6 +152,9 @@ export function finderOf(city: City): Finder {
   return own;
 }
 
+/** Metres from a spot at which it looks for a block: beside a road, and from a pier or a beach. */
+const BESIDE: readonly number[] = [9, 17, 26];
+const WIDER: readonly number[] = [45, 75, 120, 190, 280];
 const AROUND = [
   [1, 0],
   [0.71, 0.71],

@@ -48,6 +48,8 @@ const WORKS = ZONES.indexOf("industry");
 const LEISURE = ZONES.indexOf("leisure-coast");
 const LAND = ZONES.indexOf("countryside");
 
+/** Square metres of a building that is no smaller than the inside of a safehouse: 38 by 24 metres (feedback 254). */
+const ROOMY = 900;
 /** Kinds that keep away from each other. Lists of their own, so `away` can remember them. */
 const BANK: PlaceKind[] = ["bank"];
 const SAFEHOUSE: PlaceKind[] = ["safehouse"];
@@ -165,7 +167,9 @@ export function choosePlaces(
       if (c.zone === LAND || c.zone === WORKS || c.size < 60) continue;
       const far = off(c, mx, my);
       const apart = away(c, SAFEHOUSE, 2500);
-      const score = Math.abs(far - 800) * 0.4 + (2500 - apart) * 0.8;
+      // As big as what is inside it, or it looks like a cupboard that holds a hall.
+      const small = c.size < ROOMY ? (ROOMY - c.size) * 1.5 : 0;
+      const score = Math.abs(far - 800) * 0.4 + (2500 - apart) * 0.8 + small;
       if (score >= least) continue;
       let near = 150;
       let own: Door | null = null;

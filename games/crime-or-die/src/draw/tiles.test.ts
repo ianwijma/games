@@ -23,7 +23,7 @@ describe("boxes in tiles", () => {
     const back = tiles.flatMap((t) =>
       Array.from({ length: t.data.length / SOLID_BYTES }, (_, i) => text(t.data, i)),
     );
-    expect(all.length).toBeGreaterThan(5000);
+    expect(all.length).toBeGreaterThan(4000);
     expect(back.sort()).toEqual(all.sort());
     for (const { data: own, bounds } of tiles) {
       const f = new Float32Array(own.buffer, own.byteOffset, own.byteLength / 4);

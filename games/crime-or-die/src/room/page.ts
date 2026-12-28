@@ -10,10 +10,15 @@ import type { Other } from "../draw/play";
 import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
-import { armOf } from "../play/arms";
+import { armOf, isThrown } from "../play/arms";
+import { goalOf, type Hit, type What } from "../play/hitlist";
+import type { Stats } from "../play/lives";
 import { World } from "../play/world";
-import { hourAt, TICK } from "./city";
+import { densOf } from "../shops/den";
+import type { Unit } from "../shops/units";
+import { besideHome, hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
+import { homesOf, todayOf } from "./homes";
 import { Mirror, MirrorFlow } from "./mirror";
 import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
 import {
@@ -23,6 +28,7 @@ import {
   readSeats,
   type Seen,
   type Snapshot,
+  soundsOf,
   type TownEvent,
 } from "./wire";
 
@@ -62,16 +68,38 @@ export class RoomPage {
   private later = 0;
   private lastTick = -1;
   private drawn = Number.NaN;
+  /** Which day it was when this page last looked. Null: it is new here, or there are no days. */
+  private day: number | null = null;
+  /** The owner's device asks where they come in (row 306), and they said so. */
+  private asks = false;
+  private said = false;
+  /** With Random: which city this is, for the owner's device. */
+  private nr = 1;
+  /** The last list of what is gone, and the one of the city before this. */
+  private known: Gone["list"] | null = null;
+  private past: Gone["list"] | null = null;
   /** Which player this is. */
   me: string | null = null;
+  /** Hears who brought how much to the bank. */
+  onBanked: ((by: string, much: number) => void) | null = null;
+  /** Somebody sold a car that was wanted today. */
+  onWish: ((by: string, name: string, much: number) => void) | null = null;
+  /** Somebody emptied the till of a shop. */
+  onTill: ((by: string, name: string, much: number) => void) | null = null;
+  /** Something changed about a job on their own list. */
+  onHit: ((hit: Hit, what: What) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.view = new CityView(canvas);
     this.view.trafficOf = (city, rides) => new MirrorFlow(city, rides.street());
   }
 
-  /** The settings of the map everybody plays on. */
+  /** The settings of the map everybody plays on. After a night with Random that is another one: they leave the old one. */
   use(map: string): Settings {
+    [this.world, this.mirror, this.day] = [null, null, null];
+    [this.asks, this.said] = [false, false];
+    this.mates.clear();
+    this.past = this.known;
     this.settings = { ...defaults(), ...fromQuery(map).settings };
     this.view.look = { ...this.settings, "day-length": 0 };
     this.flashes = this.view.flashes;
@@ -113,33 +141,132 @@ export class RoomPage {
     const head = f.game?.game;
     if (!mirror || !head || head.code === "") return;
     if (f.restored) this.forget();
+    this.nr = head.dice?.nr ?? 1;
     mirror.epoch = f.game?.worldEpoch ?? 0;
     mirror.friendlyFire = head.friendly;
+    mirror.carry = head.ammo;
+    mirror.breaks = head.breaks;
+    mirror.strength = head.police;
+    mirror.tellers = head.run?.phase === "day";
+    mirror.wallet = head.run?.wallet ?? null;
+    mirror.shared = head.run?.ups ?? null;
+    mirror.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
+    mirror.today = todayOf(mirror.flow.city, head);
+    mirror.dealers.wanted = head.wanted;
+    mirror.hits = head.hits[this.me ?? ""]?.hits ?? [];
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;
+    // What was still on its way when they left the last city is not about this one.
+    const old = (tick: number) => tick < head.since;
     const { latest } = f;
-    if (latest && latest.tick !== this.lastTick) {
+    if (latest && latest.tick !== this.lastTick && !old(latest.tick)) {
       this.lastTick = latest.tick;
       tempo.heard(at(latest.tick), latest.at / 1000);
       this.follow(at(latest.tick), readSeats(latest.snapshot.p), f.game?.seats ?? [], head);
     }
-    for (const { event } of f.events) mirror.happened(event, this.me);
+    // First a new day, and then what happened on it. The other way round that would be tidied up with yesterday.
+    this.wakes(head, f.game?.seats ?? []);
+    for (const { event, tick } of f.events) {
+      if (old(tick)) continue;
+      if (event.k === "banked") this.onBanked?.(event.by, event.much);
+      else if (event.k === "wish") this.onWish?.(event.by, event.name, event.much);
+      else if (event.k === "till") this.onTill?.(event.by, event.name, event.much);
+      else if (event.k === "hit") {
+        if (event.to === this.me) this.hits(event.hit, event.what);
+      } else mirror.happened(event, this.me);
+    }
     for (const n of f.near) {
-      if (typeof n.d !== "string") continue;
+      if (typeof n.d !== "string" || old(n.tick)) continue;
       try {
         const near = readNear(n.d);
         if (!this.world)
           this.enter(near.x, near.y, f.game?.seats.indexOf(this.me ?? "") ?? 0, head);
+        this.asks = near.asks;
         mirror.hear(at(n.tick), near);
       } catch {
         // A message that is cut off. The next one is there in a moment.
       }
     }
+    this.sleeps(head, f.game?.seats ?? []);
+  }
+  /** What became of one of their own jobs. Whoever just picked something up sees at once where it has to go. */
+  private hits(hit: Hit, what: What) {
+    this.onHit?.(hit, what);
+    const goal = goalOf({ ...hit, state: "on" });
+    if (what === "on" && hit.to && goal) this.world?.lead?.(goal);
+  }
+  /** Whether they are in a safehouse for the night. Null: this city has none, or they are not in it yet. */
+  get home(): boolean | null {
+    const { world } = this;
+    return world && densOf(world.flow.city).length > 0 ? world.shut !== null : null;
+  }
+  /** At night everybody stands in the safehouse of that day (row 397), also who comes in later and after a reload. */
+  private sleeps({ run }: Head, seats: readonly string[]) {
+    const { world } = this;
+    if (!world || world.shut || run?.phase !== "night") return;
+    const den = this.denAt(run.place);
+    if (den) world.comeHome(den, Math.max(0, seats.indexOf(this.me ?? "")));
+  }
+  /** The safehouse with this number in `homesOf`. Not every city has one. */
+  private denAt(place: number): Unit | null {
+    const { world } = this;
+    if (!world) return null;
+    const { city } = world.flow;
+    const spot = homesOf(city)[place] ?? world.hero;
+    const far = ({ house: h }: Unit) => Math.hypot(h.x - spot.x, h.y - spot.y);
+    return [...densOf(city)].sort((a, b) => far(a) - far(b))[0] ?? null;
+  }
+  /** They look at the city and still have to say where they come in. */
+  get choosing(): boolean {
+    return this.world !== null && this.asks && !this.said;
+  }
+  /** Who roams free comes in at that safehouse, inside of it: the number of it in `homesOf`. */
+  begin(place: number, seat: number) {
+    const { world } = this;
+    const spot = world && homesOf(world.flow.city)[place];
+    if (!spot) return;
+    const den = this.denAt(place);
+    if (den) world.comeHome(den, Math.max(0, seat), false);
+    else world.arrive(...besideHome(spot, Math.max(0, seat)));
+    this.said = true;
+  }
+  /**
+   * When another day begins, they wake up in the safehouse they picked, in a city that is whole again. It goes by the number of
+   * the day and not by news about it, so whoever was away at that moment does it too. As long as they vote about where,
+   * it is still the day before.
+   */
+  private wakes({ run, home }: Head, seats: readonly string[]) {
+    const { mirror, world, day } = this;
+    if (!run) return;
+    const now = run.phase === "wait" ? run.day - 1 : run.day;
+    this.day = now;
+    if (!mirror || !world || !home || day === null || now <= day) return;
+    const seat = Math.max(0, seats.indexOf(this.me ?? ""));
+    world.dawn(...besideHome(home, seat));
+    mirror.dawn();
+    const den = this.denAt(run.place);
+    if (den) world.comeHome(den, seat, false);
+    this.mates.clear();
+  }
+  /** Seconds on the clock of the city, as this screen shows it now. */
+  get now(): number {
+    return this.drawn;
+  }
+  /** What this player did in all their lives. The owner's device counts it, so it is there a moment after they asked. */
+  asksStats() {
+    const { mirror } = this;
+    if (!mirror) return;
+    mirror.stats = null;
+    mirror.asksStats();
+  }
+  get stats(): Stats | null {
+    return this.mirror?.stats ?? null;
   }
   /** Small things that went while this player was not here. */
   missed(gone: Gone) {
-    this.mirror?.missed(gone);
+    this.known = gone.list;
+    if (gone.list !== this.past) this.mirror?.missed(gone);
   }
 
   /** The player is in the city, where the owner's device has them. */
@@ -152,8 +279,8 @@ export class RoomPage {
       Object.assign(world.hero, { x, y });
       world.colour = COLOURS[Math.max(0, seat) % COLOURS.length] ?? null;
       // What they bought before a reload they still wear.
-      const { top, hair } = head.players[this.me ?? ""] ?? {};
-      Object.assign(world.style, { top: top ?? null, hair: hair ?? null });
+      const { top = null, hair = null, legs = null } = head.players[this.me ?? ""] ?? {};
+      Object.assign(world.style, { top, hair, legs });
       mirror.me = world;
       this.world = world;
       return world;
@@ -181,6 +308,7 @@ export class RoomPage {
           colour: COLOURS[0] as Colour,
           top: null,
           hair: null,
+          legs: null,
           steps: 0,
           blow: null,
           leans: false,
@@ -195,6 +323,7 @@ export class RoomPage {
         colour,
         top: p?.top ?? null,
         hair: p?.hair ?? null,
+        legs: p?.legs ?? null,
       });
       m.track.add({ ...s, t });
     });
@@ -216,8 +345,10 @@ export class RoomPage {
       const inside = Math.min(1, t);
       m.steps += b.v * passed;
       const own = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), dir: mixTurn(a.dir, b.dir, inside) };
-      const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside) };
-      const { state, burns, shop, v, car, health, left, arm, blows } = b;
+      const long = Math.max(0.01, b.t - a.t);
+      const goes = { vx: (b.x - a.x) / long, vy: (b.y - a.y) / long };
+      const high = { h: mix(a.h, b.h, inside), z: mix(a.z, b.z, inside), ...goes };
+      const { state, burns, shop, v, car, cash, flashy, helmet, health, left, arm, blows } = b;
       // The message only says that there was one. From there it runs here.
       if (blows !== m.blows) {
         [m.blows, m.since] = [blows, now];
@@ -227,10 +358,10 @@ export class RoomPage {
         const { x, y, h } = ride ?? { ...own, h: high.h };
         if (shop === world.shop) world.fight.seen({ x, y, h, dir: b.dir }, arm, ride);
         const { gun } = armOf(arm);
-        // In a shop every page lets its own people run.
-        const { inside } = world;
-        const loud = gun !== undefined && gun.shot !== "molotov";
-        if (inside && shop === inside.id && loud) inside.panic(inside.toRoom(own.x, own.y));
+        // In a shop or a station every page lets its own people run.
+        const { company } = world;
+        const loud = gun !== undefined && !isThrown(gun);
+        if (company && shop === company.id && loud) company.panic(company.toRoom(own.x, own.y));
       }
       // A flame goes on between two messages.
       const { every, gun } = armOf(arm);
@@ -239,8 +370,9 @@ export class RoomPage {
       // Fire hurts bit by bit, and a blow all at once.
       if (m.shown.health - health >= 3) this.world.mess.flinch(m.shown);
       const leans = car > 0 && now - m.since < LEANS;
-      const now_ = { state, burns, shop, v, car, health, left, arm, blow, leans, steps: m.steps };
-      others.push(Object.assign(m.shown, own, high, now_));
+      const vitals = { state, burns, shop, v, car, cash, flashy, helmet, health, left, arm };
+      const now_ = { ...vitals, ...soundsOf(b.sound) };
+      others.push(Object.assign(m.shown, own, high, now_, { blow, leans, steps: m.steps }));
     }
     this.view.others = others;
     this.world.friends = others;
@@ -262,7 +394,10 @@ export class RoomPage {
     // A bit more than the screen: in a fast car the camera looks ahead.
     const high = camera.height * 0.62;
     // From far above they can see more than the town will ever keep alive round them.
-    return this.mirror.controls([Math.min(1000, high * wide), Math.min(1000, high)]);
+    const own = this.mirror.controls([Math.min(1000, high * wide), Math.min(1000, high)]);
+    // Nobody sees them before they came in.
+    const out = this.choosing ? { ...own, p: null, w: null, k: null } : own;
+    return this.nr > 1 ? { ...out, city: this.nr } : out;
   }
 
   /** The screen goes away: gives the graphics memory back. */

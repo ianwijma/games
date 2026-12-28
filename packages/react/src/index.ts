@@ -34,5 +34,6 @@ export {
   type SettingsComponent,
   type TestToolsOption,
 } from "./types";
+export { Facts } from "./ui";
 export { useSession } from "./useSession";
 export { ExportBackupButton, useWorldSave, type WorldSaveApi } from "./world-context";

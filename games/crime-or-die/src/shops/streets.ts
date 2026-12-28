@@ -5,7 +5,7 @@
  * colours of its own.
  */
 import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kinds";
-import { bag, cure, drink, snack, type Variant, wear } from "./variant";
+import { bag, cure, drink, pants, snack, type Variant, wear } from "./variant";
 
 type Zones = ShopKind["zones"];
 /** Thing, rule, and either from-to or how full. Then the tone. */
@@ -530,7 +530,7 @@ const GOODS: Variant[] = [
       ["fitting", "wall", [1, 3]],
       ["crates", "back", [3, 6]],
     ],
-    [wear("T-shirt", 4), wear("Jeans", 11), bag("Ten socks", 3)],
+    [wear("T-shirt", 4), pants("Jeans", 11), bag("Ten socks", 3)],
     { ...tiles([214, 214, 220]), deep: [13, 26], guests: [6, 16] },
   ),
   shop(
@@ -551,7 +551,7 @@ const GOODS: Variant[] = [
     ],
     [
       wear("Singlet", 10),
-      wear("Shorts", 18),
+      pants("Shorts", 18),
       { name: "Thongs for your feet", price: 8, does: "shoes" },
     ],
     { ...planks([206, 180, 146]), wall: [236, 234, 228] },
@@ -572,7 +572,7 @@ const GOODS: Variant[] = [
       ["cafe", "island", [2, 5], 1],
       ["crates", "back", [4, 8]],
     ],
-    [wear("Cardigan", 45), wear("Sensible pants", 12), snack("Tiny sandwich", 6)],
+    [wear("Cardigan", 45), pants("Sensible pants", 12), snack("Tiny sandwich", 6)],
     { ...tiles([222, 212, 194]), deep: [18, 34] },
   ),
   shop(

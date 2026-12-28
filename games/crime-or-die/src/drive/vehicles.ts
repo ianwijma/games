@@ -78,6 +78,10 @@ export const DRIVES = {
   tractor: drive(4500, 2.6, 0.6, 10, 12, 10, 11, 0.6, 4, 10, 0.1, 3, 0),
   /** On tracks: slow, heavy, and it turns nearly on the spot. */
   tracks: drive(21000, 2.6, 0.5, 5, 6.5, 10, 11, 0.6, 3.4, 9, 0.2, 2.6, 0),
+  /** Eight wheels under a lot of steel. */
+  armour: drive(14000, 4.4, 0.5, 16, 24, 13, 14.5, 0.35, 5.5, 13, 0.18, 3.4, 0),
+  /** Slower than anything that comes after it, heavier than all of that, and on tracks it turns in its own length. */
+  tank: drive(42000, 3.6, 0.5, 7, 15, 12, 13, 0.6, 4.8, 11, 0.16, 3, 0),
   /** A tram beside its rails: it only slides. */
   derailed: drive(15000, 6, 0.5, 40, 1, 9, 10, 0.6, 0.1, 6, 0.3, 1, 0),
   police: drive(1750, 2.95, 0.48, 11, 36, 24, 25, 0.27, 13.5, 22, 0.05, 7, 0.2),
@@ -85,6 +89,15 @@ export const DRIVES = {
   fire: drive(13000, 4.6, 0.52, 18.5, 24, 11, 12.5, 0.45, 4.3, 10, 0.19, 2.8, 0),
   bike: drive(230, 1.45, 0.5, 6.5, 38, 24, 25, 0.55, 17, 18, 0.03, 9, 0.15),
   scooter: drive(150, 1.35, 0.5, 5.5, 20, 18, 19, 0.6, 7, 13, 0.04, 8, 0),
+  /**
+   * On water, for `paddle` in `play/afloat.ts`. There `steer` is how far it turns in a second, `bite` how many seconds that
+   * takes, and `gripRear` which part of going sideways the water takes off every second. The axles do nothing.
+   */
+  dinghy: drive(420, 2.4, 0.46, 8.5, 13, 2, 2, 1, 5, 3.6, 0.22, 1.5, 0),
+  motorboat: drive(1500, 3.4, 0.44, 12.5, 23, 1.7, 1.7, 1, 7.5, 4.6, 0.3, 1.15, 0),
+  cruiser: drive(4200, 3.8, 0.45, 16, 17, 1.4, 1.4, 1, 4.2, 3.2, 0.5, 0.8, 0),
+  /** A hundred metres long: it answers after seconds, and needs half a minute to stop. */
+  boxship: drive(5200000, 60, 0.5, 200, 7.5, 0.5, 0.5, 1, 0.42, 0.3, 2.6, 0.075, 0),
 } satisfies Record<string, Drive>;
 
 export type Rgb = readonly [number, number, number];
@@ -109,6 +122,7 @@ const C = {
   pink: [222, 134, 160],
   brown: [116, 78, 56],
   rust: [140, 78, 50],
+  olive: [94, 104, 62],
 } satisfies Record<string, Rgb>;
 type ColourName = keyof typeof C;
 
@@ -131,7 +145,8 @@ export const FAMILIES = [
   "farm",
   "emergency",
 ] as const;
-export type Family = (typeof FAMILIES)[number];
+/** A boat is in no zone, because nobody meets one on a street. */
+export type Family = (typeof FAMILIES)[number] | "boat";
 
 export interface Vehicle {
   name: string;
@@ -503,21 +518,21 @@ export const VEHICLES: Vehicle[] = [
   make("patrol", "Patrol car", "emergency", [4.8, 1.85, 1.5], "police", { white: 1 }, 5, "low"),
   make(
     "patrol-van",
-    "Patrol armoured van",
+    "FBI armoured van",
     "emergency",
     [6.4, 2.3, 2.8],
     "truck",
-    { navy: 1 },
+    { black: 1 },
     0,
     "mid",
   ),
   make(
     "patrol-riot",
-    "Patrol riot truck",
+    "FBI riot truck",
     "emergency",
     [8, 2.5, 3.4],
     "fire",
-    { navy: 1 },
+    { black: 1 },
     0,
     "high",
   ),
@@ -696,6 +711,21 @@ export const VEHICLES: Vehicle[] = [
   ),
   // One car of a tram that left its rails. Nobody drives it any more.
   make("tramcar", "Tram", "coach", [10.3, 2.5, 3.6], "derailed", { orange: 1 }, 0, "low"),
+  // Only comes when somebody has heat 4.
+  make("patrol-fbi", "FBI car", "emergency", [5.2, 1.95, 1.8], "police", { black: 1 }, 0, "low"),
+  // And this one at heat 6, with six soldiers in it.
+  make(
+    "army-carrier",
+    "Army carrier",
+    "emergency",
+    [7.2, 2.9, 2.7],
+    "armour",
+    { olive: 1 },
+    0,
+    "high",
+  ),
+  // Comes at heat 6 too, or out of the garage of a safehouse. It is as big as fits in there.
+  make("army-tank", "Tank", "emergency", [7, 3.2, 2.4], "tank", { olive: 1 }, 0, "high"),
 ];
 /** One car of a tram, once it is loose. */
 export const TRAMCAR = "tramcar";
@@ -725,18 +755,102 @@ export const BOX_PAINT: Rgb[] = [
   [128, 124, 136],
   [122, 66, 104],
 ];
+export const paintOf = (dice: number, level: number): number =>
+  Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length);
 export const boxPaint = (dice: number, level: number): Rgb =>
-  BOX_PAINT[Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length)] as Rgb;
+  BOX_PAINT[paintOf(dice, level)] as Rgb;
+/** What a lorry with a container pulls, by its dice: one as long as those on a pile or two short ones, and in which colour. */
+export const loadOf = (dice: number): { whole: boolean; paint: number } => ({
+  whole: (dice * 7) % 1 >= 0.4,
+  paint: Math.min(BOX_PAINT.length - 1, Math.floor(dice * BOX_PAINT.length)),
+});
+/** From this dice on there is nothing on a low loader. Below it a digger stands on it. */
+export const EMPTY = 0.7;
+/** And the dice for a long one in this colour. In steps that fit in one byte, so every page has exactly the same. */
+export function diceForLoad(paint: number): number {
+  for (let n = 0; n < 255; n++) {
+    const own = loadOf(n / 255);
+    if (own.whole && own.paint === paint) return n / 255;
+  }
+  return 0.5;
+}
 const CARGO_NAMES = new Set(CARGO.map((v) => v.name));
 export const isCargo = (v: Vehicle): boolean => CARGO_NAMES.has(v.name);
+
+/** What lies at the piers. Not in `VEHICLES`, because it belongs on no road. */
+export const FLOATS: Vehicle[] = [
+  make(
+    "bobber",
+    "Bobber",
+    "boat",
+    [4.8, 1.9, 0.9],
+    "dinghy",
+    { orange: 25, white: 25, mint: 20, grey: 15, yellow: 15 },
+    4,
+    "low",
+  ),
+  make(
+    "splashback",
+    "Splashback",
+    "boat",
+    [7, 2.4, 1.3],
+    "motorboat",
+    { white: 30, red: 20, navy: 20, teal: 15, amber: 15 },
+    4,
+    "mid",
+  ),
+  make(
+    "aquaholic",
+    "Aquaholic",
+    "boat",
+    [8.4, 2.9, 2.6],
+    "cruiser",
+    { white: 50, cream: 25, navy: 25 },
+    2,
+    "high",
+  ),
+];
+/** And what never lies at a pier: a ship full of containers, see `play/vessel.ts`, and a boat of the police, see `play/cutters.ts`. */
+export const SHIPS: Vehicle[] = [
+  make(
+    "debtor",
+    "Container ship",
+    "boat",
+    [106, 22, 14],
+    "boxship",
+    { rust: 30, navy: 30, black: 20, teal: 20 },
+    0,
+    "high",
+  ),
+  // White of the police, black of the FBI.
+  make(
+    "patrol-boat",
+    "Patrol boat",
+    "boat",
+    [7.8, 2.6, 2.2],
+    "motorboat",
+    { white: 1, black: 1 },
+    0,
+    "mid",
+  ),
+];
+export const isBoat = ({ vehicle }: { vehicle: Vehicle }): boolean => vehicle.family === "boat";
+/** Which one lies at a pier. */
+export const mooredBy = (roll: number): string =>
+  (pick(FLOATS, (v) => v.often, roll) ?? (FLOATS[0] as Vehicle)).name;
+
 /** How many players fit in it, with the one who drives. A tractor or a digger has one seat. */
 export function seatsIn(v: Vehicle): number {
   if (isCargo(v) || v.name === TRAMCAR) return 0;
   if (v.family === "bike") return 2;
+  if (v.name === "bobber") return 3;
+  if (v.name === "aquaholic") return 6;
+  // One at the wheel. The others walk about on deck.
+  if (v.drive === "boxship") return 1;
   return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
 }
 
-const BY_NAME = new Map([...VEHICLES, ...CARGO].map((v) => [v.name, v]));
+const BY_NAME = new Map([...VEHICLES, ...CARGO, ...FLOATS, ...SHIPS].map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
   const v = BY_NAME.get(name);
   if (!v) throw new Error(`No vehicle called ${name}`);
@@ -748,7 +862,8 @@ export function vehicleOf(name: string): Vehicle {
  * whatever lies beside it: a lorry may pass downtown there.
  */
 const MIX: Record<ZoneName | "highway", number[]> = {
-  downtown: [16, 28, 14, 5, 6, 1, 14, 2, 3, 0, 7, 1, 2, 1, 0, 2],
+  // Downtown there is more police than anywhere (L4), so also more that has a siren: see `ON_THE_BEAT`.
+  downtown: [16, 28, 14, 5, 6, 1, 14, 2, 3, 0, 7, 1, 2, 1, 0, 4],
   waterfront: [15, 30, 6, 5, 4, 2, 14, 5, 6, 2, 6, 2, 2, 1, 0, 1],
   "rich-side": [12, 34, 4, 12, 16, 5, 8, 2, 1, 0, 4, 0, 2, 0, 0, 1],
   "poor-side": [24, 30, 3, 3, 0, 6, 14, 8, 3, 0, 7, 0, 2, 0, 0, 2],
@@ -788,6 +903,9 @@ const HOURS: Partial<Record<Family, [number, number, number, number]>> = {
 const partOf = (hour: number) =>
   hour < 5 ? 3 : hour < 10 ? 0 : hour < 17 ? 1 : hour < 21.5 ? 2 : 3;
 
+/** So many times as many of all that has a siren downtown is a patrol car. */
+const ON_THE_BEAT = 2;
+
 /** What drives here. `most`: the longest that fits on this road. Always the same for the same rolls. */
 export function trafficIn(
   zone: ZoneName | "highway",
@@ -801,7 +919,7 @@ export function trafficIn(
     v.often > 0 &&
     (v.trailers ? 16.5 : v.long) <= most &&
     (!v.only || zone === "highway" || v.only.includes(zone))
-      ? v.often
+      ? v.often * (zone === "downtown" && v.name === "patrol" ? ON_THE_BEAT : 1)
       : 0;
   const family = pick(
     FAMILIES,

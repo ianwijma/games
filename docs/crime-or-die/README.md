@@ -1,6 +1,6 @@
 # Crime or Die: game design draft
 
-Status: the [map generator](map-generator.md) is built, and you can be in its city together ([into the game](into-the-game.md)). The rules on this page are not built yet. "Crime or Die" is a codename (row 1).
+Status: most of this page is built. [Design status](#design-status) says what, with a page for every part. "Crime or Die" is a codename (row 1).
 Mechanics only. No tech, no build specs.
 
 - "Row 52" is a row in [decisions.md](decisions.md), the source of truth.
@@ -22,7 +22,84 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
-| Next                       | Chunk 5, [weapons and health](weapons.md), and chunk 6, [the screen and the phone](screen.md). After that the day, bank and quota, the police, and a railway. |
+| Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
+| Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
+| Built                      | [Free roam and Quota](day.md), chunk 7: days, a quota, nights, four kinds of bank you walk into, and chop shops all over the city.                            |
+| Built                      | Worlds in the lobby (rows 293, 294, 299 and 302): made, picked and imported there, with a small map and the map maker. And Random (rows 300 and 304).         |
+| Built                      | The morning (rows 301, 305 and 306): the whole city from above, and the safehouse to begin at. Who roams free comes in at one too.                            |
+| Built                      | [Police stations](stations.md) (rows 310 to 315): four plans, up to three floors, every room open, and people who do their work by the clock.                 |
+| Built                      | [Hospitals](hospitals.md) (rows 307 to 310 and 316 to 319): all of them, in five plans with ten operating rooms. You wake up in a bed there.                  |
+| Built                      | [The police](police.md) (rows 320 to 324), part 1: who calls them, what they see, the chase, the search, the arrest and the cell. Heat 1 and 2.               |
+| Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations refuse you.                    |
+| Built                      | The police, part 3 (rows 327 to 329): heat 4 and 5. A helicopter that follows you with its light, armoured vans, riot trucks, and heat 5 pays.                |
+| Built                      | Playtest points, part 1 (feedback 167 to 175 and 189 to 191, rows 330 to 335): boards per platform, dogs, toilets, waking up, zoom, heat lights.              |
+| Built                      | Playtest points, part 2 (feedback 176 to 178, rows 336 and 337): holding back what you throw, a gun that takes every tap, and how much ammo you carry.        |
+| Built                      | Playtest points, part 3 (feedback 179 to 181, row 338): trams and buses that never go through others on your screen, and jumping off an elevated station.     |
+| Built                      | Playtest points, part 4 (feedback 182 to 186 and 194 to 196, rows 339 to 343 and 345): the action wheel, duffel bags, and both thumbs at the same time.       |
+| Built                      | Playtest points, part 5 (feedback 193, rows 344 and 346): icons for what the police know of you, and clothes that make them forget your face.                 |
+| Built                      | Playtest points, part 6 (feedback 197, 198, 201, 202, 206 and 207, rows 347 to 351): no arrest from heat 3 on, fists in a gown, a calm camera, and bugs.      |
+| Built                      | [People in the metro and on elevated stations](platforms.md) (feedback 199 and 200, rows 352 and 353): they walk and take trains, and you can fight there.    |
+| Built                      | Playtest points, part 7 (feedback 205 and 214, rows 354 and 355): drivers who race off, sit stunned or go for your car, and shops that say what things do.    |
+| Built                      | [Driving into buildings](driving-in.md), part 1 (feedback 188 and 204, rows 356 to 358): shops, malls, banks and more. Everything in there breaks, and pays.  |
+| Built                      | Driving into buildings, part 2 (feedback 203, row 359): fire that spreads in a shop until it is a ruin.                                                       |
+| Built                      | Driving into buildings, part 3 (feedback 187 and 209, row 360): a car or an explosion takes a bite out of the front of a house or an office.                  |
+| Built                      | [Three more extreme guns](weapons.md#more-extreme-guns-as-built) (feedback 208, rows 361 and 362): a minigun, a grenade launcher and fireworks.               |
+| Built                      | [Playing in a casino](casino.md), part 1 (feedback 215, rows 364, 407 and 408): sitting down, four kinds of house, and the slot machine.                      |
+| Built                      | Playing in a casino, part 2 (feedback 215, row 366): blackjack, with up to five friends at one table.                                                         |
+| Built                      | Playing in a casino, part 3 (feedback 215, row 367): roulette, the money wheel, three dice and baccarat, with friends at one table.                           |
+| Built                      | Playing in a casino, part 4 (feedback 215, rows 368 to 370): two dice, a race of tin crooks, and fast poker against each other.                               |
+| Built                      | Playing in a casino, part 5 (feedback 215, rows 371 and 372): cheating together, and being thrown out for it.                                                 |
+| Built                      | Playtest points, part 6 (feedback 216 to 218, rows 373 to 375): a wall costs your car a crash, houses and offices hold, and a setting for both.               |
+| Built                      | [Jobs for the whole group](jobs.md), part 1 (feedback 210, rows 376 to 382): the app "Odd Jobs", and robbing a cash van that drives 30.                       |
+| Built                      | [Warehouses you can enter](warehouses.md) (feedback 213, row 383): halls with racks, and a big door that opens from inside.                                   |
+| Built                      | Jobs for the whole group, part 2 (feedback 212, rows 384 to 386): Snow Day, a drug warehouse with a van, guards you can sneak past, and a launderette.        |
+| Built                      | Jobs for the whole group, part 3 (feedback 210, rows 387 to 389): Reality Check, Compact Cars, and three cards every morning.                                 |
+| Built                      | [Boats you steer](boats.md) (row 24, feedback L8, rows 390 to 392): three kinds at the piers, with your friends in it.                                        |
+| Built                      | [Container ships](ships.md) (feedback 211, rows 393 to 395): climb on board, walk over the deck while they sail, and take the wheel.                          |
+| Built                      | Jobs for the whole group, part 4 (feedback 211, question 154): Ship Happens, taking over a container ship and parking it at a quay.                           |
+| Built                      | [Inside a safehouse](safehouses.md), part 1 (feedback 219, rows 396 to 399): shops, mission control, your cash, and the walk to the next day.                 |
+| Built                      | Inside a safehouse, part 2 (rows 71, 124 and 401): three upgrades for yourself and three for the team, that stay.                                             |
+| Built                      | Inside a safehouse, part 3 (rows 104, 130, 398 and 400): cars that wait every morning, repairs, and a garage door for what you stole.                         |
+| Built                      | Inside a safehouse, part 4 (row 402, feedback 220): [missions that begin](jobs.md#how-a-job-begins) there or with people in the city.                         |
+| Built                      | [Wanted cars](day.md#wanted-cars) (rows 74, 135, 143 and 410): three to five models a day that pay well once, and an app that says about where.               |
+| Built                      | [Fire in a whole building](driving-in.md#fire) (row 411, feedback 221 to 224): over the floor, through walls and up the stairs, until the brigade is there.   |
+| Built                      | [Store hold-ups](day.md#store-hold-ups) (rows 20, 63, 126 and 135): a gun, a till, and a shop that is closed for the rest of the day.                         |
+| Built                      | [Combos](day.md#what-damage-pays) (rows 41, 80, 81, 123 and 135): different things right after each other pay more, and jumps pay too.                        |
+| Built                      | [The hit list](day.md#the-hit-list) (rows 50, 62, 110, 126, 129, 133 and 135): three jobs a day for everybody, on land, on the water and from the police.     |
+| Built                      | [Cash that shows](day.md#cash-that-shows) (rows 75, 84 and 131): a bag that is too full, a bigger one for sale, and the police in the report of the day.      |
+| Built                      | [Nitro and tyres](safehouses.md#the-garage) for a car of the team (rows 71, 104, 135 and 148).                                                                |
+| Built                      | Playtest points, part 8 (feedback 226, 227, 236, 238, 242 to 244, 250 and 256): begin inside, shoot in there, quit on the phone, endless cheats, bugs.        |
+| Built                      | Playtest points, part 9 (feedback 255 and 257 to 260, rows 421 to 425): all officers shoot, they come into shops, and you can hide from them.                 |
+| Built                      | Playtest points, part 10 (feedback 245 and 246, rows 426 and 427): a seatbelt in the car, and a helmet on the bike.                                           |
+| Built                      | Playtest points, part 11 (feedback 229, 233 and 239 to 241, rows 415, 416 and 428): the wheel with eight slices, three more guns, shared bullets.             |
+| Built                      | Playtest points, part 12 (feedback 247 to 249 and 251, rows 412 to 414 and 429): the bill at the end of a life, the app Stats, and the FBI.                   |
+| Built                      | [The army](army.md), part 1 (feedback 228, 232 and 234, rows 430 to 432): a sixth heat, carriers with six soldiers, and their medic.                          |
+| Built                      | [The army](army.md), part 2 (feedback 230 and 235, rows 433 and 434): tanks, also to steal or to buy, and a soldier with a rocket launcher.                   |
+| Built                      | [The army](army.md), part 3 (feedback 231, row 435): an attack helicopter that shoots.                                                                        |
+| Built                      | Playtest points, part 13 (feedback 237 and 254, rows 436 and 437): a safehouse is as big outside as inside, with the garage on the same side.                 |
+| Built                      | Playtest points, part 14 (feedback 252 and 253, rows 438 and 439): [your own keys, and a controller](controls.md).                                            |
+| Built                      | Jobs for the whole group, part 5: [Swing Shift](jobs.md#swing-shift), one container out of hundreds.                                                          |
+| Built                      | [Sound](sound.md) (row 77): weapons, engines, sirens, people, weather and the casino, a horn, and a radio with seven stations, in a car and on your phone.    |
+| Built                      | [Hints](screen.md#hints) for who is new, and [what makes it easier to play](screen.md#easier-to-play) (rows 78 and 79): text, lights, shaking.                |
+| Built                      | [The police on the water](police.md#on-the-water) (row 406, question 219), and a boat of your own (rows 109 and 143, question 220).                           |
+| Built                      | Small rules that were left: [two ways to steer](controls.md#two-ways-to-steer), how long the others wait for the owner, giving a car back (rows 21, 52, 135). |
+| Built                      | [The door of a safehouse at the water](safehouses.md#the-door-at-the-water) (row 135, question 223): out of your boat and straight in.                        |
+| Built                      | Playtest points, part 15 (feedback 261 to 266): no static in any sound, the radio on the phone, hard dance, panic in a crowd, and fire you see from outside.  |
+| Built                      | Playtest points, part 16 (feedback 269): [a goal you see](jobs.md) in every mission, and a big tick when you pass.                                            |
+| Built                      | Playtest points, part 17 (feedback 267): [firefighters](driving-in.md#the-fire-brigade) who go in with a hose, and put out every flame.                       |
+| Built                      | Playtest points, part 18 (feedback 268): [the guards of a hospital](hospitals.md#the-guards) hit back, call for more, and then for the police.                |
+| Built                      | [The railway](railway.md) (row 183), part 1: from the main island to a neighbour, in a cutting and over the sea, with three kinds of station.                 |
+| Built                      | A [grand casino](casino.md#four-kinds-of-house) in every city, on the main island. Before, 4 of 30 cities had none.                                           |
+| Built                      | The railway, part 2: you hear trains, they blow their horn for who stands on the track, and there are trains parked in the main station.                      |
+| Built                      | Somebody who [buys boats](boats.md#selling-one-question-231) at a pier, and [music](sound.md#music-in-clubs-and-shops-question-232) in clubs, bars and shops. |
+| Built                      | The railway, part 3: every station fits its cutting [in every city](railway.md#how-it-is-made), and its stalls sell coffee, something to eat and papers.      |
+| Built                      | [Playing in an arcade](arcade.md) (L6), part 1: a claw machine and a coin pusher, with prizes such as a bear with one eye, a pistol, or grenades.             |
+| Built                      | From the list for later: [drinks](weapons.md) that make you sway (L2), and [stricter police downtown](police.md#downtown-question-235) (L4).                  |
+| Built                      | From the list for later: [hotel rooms](burglary.md) with a lock to pick (L9), and [supplying a coffee shop](day.md#the-hit-list) that sells no coffee (L1).   |
+| Built                      | From the list for later: [supplies](day.md#supplies-and-machines) from building sites, onto your own truck and sold (L7).                                     |
+| Built                      | Playing in an arcade, parts 2 and 3: [three games](arcade.md#quick-hands) that ask for quick hands, and the [Boom Bear](arcade.md#the-boom-bear).             |
+| Built                      | Playtest points, part 19 (feedback 270 and 271): shirts and pants [in a colour you pick](screen.md#what-is-for-sale), and an icon for your friends.           |
+| Next                       | The first beta (row 440): a card in the home menu of the site. After that everything in [ideas](ideas.md), the railway and the dirt roads first.              |
 
 ## Player journey
 
@@ -32,7 +109,7 @@ One run, end to end. Each step links to its section.
 2. **Run start**: everyone has fists and a bat, $0 and no car ([Lobby and settings](#lobby-and-settings)).
 3. **Morning**: a 15 s vote picks the team's safehouse; bought cars wait there. Then the clock starts ([The day](#the-day)).
 4. **Day, 15 min**: earn by damage, car theft, jobs and store hold-ups ([Earning: damage to cash](#earning-damage-to-cash), [Earning routes](#earning-routes)); move on foot, by car, bike, boat or transit ([Getting around](#getting-around-decision-24)); use weapons and pickups ([Weapons and pickups](#weapons-and-pickups)).
-5. **Carry and bank**: cash is at risk until banked; you can hand your bag to a runner ([Carried cash and banking](#carried-cash-and-banking)).
+5. **Carry and bank**: cash is at risk until banked; you can drop your bag for a runner ([Carried cash and banking](#carried-cash-and-banking)).
 6. **Heat**: police chase, and shoot from heat 3; get out of the search circle unseen to lose them ([Police](#police-decision-22)). Downed or arrested: a teammate can save you ([Downed, arrested, respawn](#downed-arrested-respawn-decision-23)).
 7. **Last call** at 2 min left. Or, once the quota is banked, everyone taps "End day" ([The day](#the-day)).
 8. **Day end**: quota hit or failed, graphs, best moments and "worst" awards ([Day end](#day-end)).
@@ -87,7 +164,8 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Island count    | 1 to 4; sets the map size (row 36)                                               | 1 (row 143)         |
 | Difficulty      | Changes only quota growth: 10, 20 or 30% (rows 53, 115)                          | Normal: 20%         |
 | Quota growth    | Same step every day, or stacking on the day before (row 115)                     | Same step           |
-| Police strength | Low, normal, high: police per heat level and reaction speed (row 92)             | Normal              |
+| Police strength | Off, low, normal, high, in both modes (rows 92 and 323)                          | Normal              |
+| Ammo to carry   | Low, normal, high, unlimited, in both modes (row 336)                            | Normal              |
 | Banking spots   | How many per island (row 114). Other levels, such as sparse and dense (proposed) | 4 to 6; hub 8 to 12 |
 | Seed            | Random or typed                                                                  | Random (proposed)   |
 
@@ -95,7 +173,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 
 | Setting           | Who                 | Rule                                                                           |
 | ----------------- | ------------------- | ------------------------------------------------------------------------------ |
-| Owner wait        | Owner               | How long the game waits for a dropped owner, like Mine or Die (rows 52, 84).   |
+| Owner wait        | Owner               | 1, 3, 5 or 10 minutes for a dropped owner, and 3 as usual (rows 52, 84).       |
 | Friendly fire     | Owner               | On by default; can be switched on the fly (row 48).                            |
 | Steering          | Personal            | Screen-relative or car-relative (rows 21, 52).                                 |
 | Aiming on a phone | Personal (proposed) | The first version has one way: the aim stick. Other ways come later (row 147). |
@@ -110,7 +188,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Point          | Rule                                                                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Start          | One safehouse for the whole team (row 43), picked by a 15 s vote on the map. Majority wins; the owner breaks ties (row 55). No votes: yesterday's safehouse (row 135). |
-| Length         | 15 minutes (row 16). The clock starts after the vote (row 135).                                                                                                        |
+| Length         | 15 minutes, or what the owner picked (rows 16 and 296). The clock starts after the vote (row 135).                                                                     |
 | Bought cars    | Wait at the morning safehouse (proposed). Boats: see [The night](#the-night-shop-screen-decision-25).                                                                  |
 | Changes daily  | Traffic, people, parked cars, wanted cars, jobs, open stores, police patrols (row 9).                                                                                  |
 | Same every day | The map: islands, bridges, streets, buildings, ramps, transit lines, safehouses (row 9).                                                                               |
@@ -154,20 +232,21 @@ Multipliers (row 18). Start values from row 80, tuned by play:
 
 The core tension of a day: greed against getting home (row 18).
 
-**"Chased" means heat 2 or more (row 116).** That decides where you can bank:
+**"Chased" means heat 2 or more (row 116).** A bank is stricter: it refuses you with any heat at all (row 295).
 
-| Place        | Heat 0 or 1 | Heat 2+ (chased)                                     | How many                                              |
-| ------------ | ----------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| Banking spot | Yes         | No (row 31)                                          | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
-| Safehouse    | Yes         | Yes (row 31), as often as you like for now (row 117) | 1 per island, 2 on the hub (row 111)                  |
+| Place     | No heat | With heat                                            | How many                                              |
+| --------- | ------- | ---------------------------------------------------- | ----------------------------------------------------- |
+| Bank      | Yes     | No, you are refused at the door (row 295)            | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
+| Safehouse | Yes     | Yes (row 31), as often as you like for now (row 117) | 1 per island, 2 on the hub (row 111)                  |
 
 | Point          | Rule                                                                                                                                                                        |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Two numbers    | **Carried** (mine, at risk) and **banked today / quota** (team), in one HUD element (rows 72, 139).                                                                         |
-| Banking        | Walk or drive in: your whole bag moves to the team wallet, with a cash-count jingle. (proposed)                                                                             |
-| Together       | Everyone below heat 2 banks at once. In a hotter car, get out first (row 135).                                                                                              |
-| One bag        | You hand over or drop the whole bag, or nothing (row 120).                                                                                                                  |
-| Handing over   | Stand close and use Hand over (rows 32, 84). Allowed while chased (row 97). The receiver gets +1 heat only if the giver is at heat 2 or more (row 143).                     |
+| Banking        | Walk in and stand at a teller: one button moves your whole bag to the team wallet (row 295).                                                                                |
+| Together       | Everybody brings their own cash to a teller (row 295). Not from a car any more.                                                                                             |
+| One bag        | All your cash is one duffel bag. You drop it whole, or not at all (rows 120, 342).                                                                                          |
+| Dropping it    | On foot, or out of the window of a car. It stays until somebody chooses to pick it up, and everybody sees it on the maps (row 342).                                         |
+| Heat           | As long as the police are after you, whoever picks up your bag gets +1. After that it is free, and your own bag never gives you any (row 417).                              |
 | Big bag        | Over $2,000 your cash is visible: police and witnesses notice faster (row 84). The cash bag upgrade raises that line, for example to $5,000, $15,000 and $40,000 (row 131). |
 | Theft and jobs | Car, till and job pay is carried cash too (row 51).                                                                                                                         |
 | Leaving        | Leave on purpose mid-day: you lose your bag (row 84). Connection drops: you stay in place, idle, and keep it (row 107).                                                     |
@@ -180,7 +259,7 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 | Route          | Pay                            | How it works                                                                                                   |
 | -------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Damage         | See above                      | Fast, low pay per act, heat builds.                                                                            |
-| Car theft      | $1,500 to $3,000               | Deliver to the chop shop, one per island. Pay = list price x car health %. Under 40% health: refused (row 61). |
+| Car theft      | $1,500 to $3,000               | Deliver to a chop shop, all over the city (row 298). Pay = list price x car health %. Under 40% it is refused. |
 | Hit list       | $500 to $1,000                 | Your own 3 jobs a day (row 50).                                                                                |
 | Crew job       | About 3 normal jobs (proposed) | One a day, needs 2 or more players (row 127). Everyone who helped gets the same share (row 143).               |
 | Store hold-ups | $250 to $750                   | Needs a drawn gun. The till pays by district, then the store closes for the day (row 63).                      |
@@ -224,15 +303,16 @@ Car, job and till pay are rough start ranges (row 126). Theft is slower than dam
 
 ## Police (decision 22)
 
-Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed.
+Heat has six levels, shown as colour-safe siren lights (rows 79 and 430; the symbol is proposed). Rows 42 and 57 set who arrests, shoots and blocks bridges; other triggers and units are proposed. **All six are built:** see [The police](police.md) and [the army](army.md).
 
 | Heat | Trigger (examples)                                   | Response                                                                             | Bank at a normal spot? |
 | ---- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |
-| 1    | A crime seen by a cop, or reported                   | One patrol car chases and tries to arrest. No shooting (row 57).                     | Yes                    |
+| 1    | A crime seen by a cop                                | One patrol car chases and tries to arrest. No shooting (row 57).                     | Yes                    |
 | 2    | Shots fired, a hold-up, a stolen patrol car (row 59) | More police, still no shooting (row 57).                                             | No                     |
 | 3    | Police cars wrecked                                  | Police shoot, ram and can down you (row 57). Bridges blocked (row 42), spike strips. | No                     |
-| 4    | Lots of police wrecked                               | Helicopter spotlight, armoured vans.                                                 | No                     |
+| 4    | Lots of police wrecked                               | Helicopter spotlight. The FBI comes, with armoured vans.                             | No                     |
 | 5    | Keeps going                                          | Riot trucks ram you.                                                                 | No                     |
+| 6    | Eight more of the FBI                                | The army instead of all others: squads of six, a few tanks ([the army](army.md)).    | No                     |
 
 **Losing them**
 
@@ -241,6 +321,7 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | Sight cones   | Police see in cones (row 22).                                                                                                           |
 | Search circle | When they lose sight of you, a circle shows on the minimap (row 22). Leave it unseen and heat drops to 0 at once (row 58).              |
 | Your car      | Police remember it for 3 more minutes after you lose them, or until a respray (row 122). If they see it in that time: heat 1 (row 143). |
+| Your face     | The same, once they saw you on foot, until you wear other clothes or other hair (row 344). Icons show what they know.                   |
 | Respray       | About $500 (row 84), from carried cash (row 135).                                                                                       |
 | Transit       | A fair way to escape heat 1 and 2 (row 121). Stops refuse heat 3 or more (row 98).                                                      |
 | Storm channel | Drive into it to lose police (row 89).                                                                                                  |
@@ -252,9 +333,9 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Players      | Heat is per player (row 49).                                                                                                                        |
 | In a vehicle | It carries the highest heat of anyone inside. You keep your own heat when you get out. A shot heats the shooter (row 100).                          |
-| Witnesses    | A witness calls it in after 3 s; stop them first and there is no heat (rows 22, 84).                                                                |
-| Taking a bag | +1 heat, by handover (row 97) or by picking up a bag dropped after a teammate's attack (row 119). Only if the giver is at heat 2 or more (row 143). |
-| Police cars  | Stealing a patrol car: heat 2 at once. Armoured and riot trucks cannot be stolen (row 59).                                                          |
+| Witnesses    | A call of 3 s brings a patrol car that looks around. Only what the police see gives heat (row 324).                                                 |
+| Taking a bag | +1 heat when you pick up the bag of somebody who still has heat. Once they fell, were caught, got away or left, it is free for everybody (row 417). |
+| Police cars  | Stealing one: heat 2 at once (row 59). Also the armoured vans and the riot trucks (row 209).                                                        |
 | Bigger crews | More wanted players means more police, up to a team maximum (row 135).                                                                              |
 | Arrest       | Only players with heat can be arrested (row 135).                                                                                                   |
 
@@ -270,11 +351,10 @@ Heat has five levels, shown as colour-safe siren lights (row 79; the symbol is p
 | Point           | Rule                                                                                                                                             |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Give up         | A button to skip the wait (row 23).                                                                                                              |
-| Nobody helps    | You lose all the cash you carry (row 23). It is gone, not dropped. (proposed)                                                                    |
 | Respawn         | 5 s, and heat clears (row 84).                                                                                                                   |
 | Kept            | Bought gear (row 23), and today's guns and ammo (row 135).                                                                                       |
-| By a teammate   | Your cash drops at once as a pickup anyone can grab (rows 93, 108). Whoever grabs it gets +1 heat if you were at heat 2 or more (rows 119, 143). |
-| Solo            | No window: you lose carried cash at once and respawn (row 34).                                                                                   |
+| Nobody helps    | Your bag with cash stays where you fell, for you or for somebody else (row 342). Before that only a teammate beside you can take it, on purpose. |
+| Solo            | No window: you respawn at once, and your bag stays where you fell (rows 34, 342).                                                                |
 | One player left | Co-op rules stay for that day, window included (row 112). Solo or co-op rules are set again each morning (row 135).                              |
 
 ## Getting around (decision 24)
@@ -312,6 +392,8 @@ The 8 weapons of v1 (row 65). Notes are proposed unless numbered.
 | Flamethrower      | Short cone, sets cars and props on fire.                                   |
 | Rocket launcher   | Late shop item. About 2 free rockets each morning; buy the rest (row 103). |
 
+After the playtests came a separate grenade, a minigun, a grenade launcher and fireworks (row 361).
+
 | Point         | Rule                                                                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unlocks       | The shop unlocks a weapon for the run; ammo refills each morning (row 64), except rockets (row 103).                                                  |
@@ -332,7 +414,8 @@ When the clock runs out, or the team ends the day, a sequence plays (row 75):
 
 ## The night: shop screen (decision 25)
 
-After the day end comes a shop screen, not a walkable place (row 25).
+This was a shop screen first (row 25). Now you walk around in [a safehouse](safehouses.md) and buy it all there (row 396). What
+it sells of guns is in row 399. The rest of these tables still stands.
 
 | Tab      | Rule                                                                                                                                                             |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -406,7 +489,7 @@ A short summary. The full recipe is in [map.md](map.md), the study behind it in
 | Blocks        | Big blocks between main roads, with smaller roads inside (row 137). Big blocks are 300 to 700 m a side, by zone. (size proposed) Not a grid (row 37).                                  |
 | Alleys        | Narrow, between some buildings (row 137). For walkers and bikes, not cars (row 143). 3 m wide, never a dead end. (proposed)                                                            |
 | Variety       | A deck of about 20 district themes (row 136).                                                                                                                                          |
-| Buildings     | Big, lined up into real streets. Entering them comes later (row 28).                                                                                                                   |
+| Buildings     | Big, lined up into real streets. You walk into shops, malls, hotels, casinos, banks, police stations, hospitals, warehouses and safehouses (row 28).                                   |
 | Jumps         | 25 to 50 per island, 50 to 100 on the hub (row 135). At least 70% in the city. (proposed)                                                                                              |
 | Transit       | A random mix of the three systems (row 86). Trams: 2 to 3 lines per island, 3 to 5 on the hub. Most of the city is within 800 m of a stop, or 1.2 km without trams. (numbers proposed) |
 | Bank distance | At the default density, 90% of city streets are within 1.4 km of a banking spot, in a straight line. (proposed)                                                                        |
@@ -451,46 +534,59 @@ A short summary. The full recipe is in [map.md](map.md), the study behind it in
 | ------------------ | ------------------------------------------------------------------------------------- |
 | Stick              | Left thumb in landscape, at the bottom in portrait (row 13).                          |
 | Main button        | Large. It changes with the situation (row 142).                                       |
-| Wheel button       | Smaller, above or beside the main button: press and swipe a way (row 142).            |
-| Weapon wheel       | Swipe up on the wheel button, then swipe on to the weapon, in one movement (row 142). |
+| Wheel button       | Smaller, beside the main button. Its picture is what a short tap does (row 340).      |
+| Action wheel       | Hold that button, or slide away from it. Every action has its own place (row 339).    |
+| Weapon wheel       | Weapons are at the top of it. Rest there and slide on, or lift and tap one (row 339). |
 | Small shoot button | Only for a driver in solo play, beside the main button (rows 148, 150).               |
-| Only what works    | An action shows only when it is possible (row 105).                                   |
+| Only what works    | An action shows only when it is possible (row 105). Elsewhere there is a small dot.   |
+| Both thumbs        | One walks or drives, the other one shoots or uses the wheel (row 345).                |
 
 **Shooting** (row 147): the shoot button is an aim stick. Push to aim, push past the ring to fire. Fists and bat work the same way. (proposed)
 
 What each control does. A dash means nothing.
 
-| Phone              | On foot                                                                            | Driver                                                                                          | Passenger               | Boat driver                               | Downed or arrested   |
-| ------------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------- | ----------------------------------------- | -------------------- |
-| Stick              | Walk (row 13). Push to the edge: sprint (proposed)                                 | Direction; push further to go faster (row 145). From standstill, pull back to reverse (row 151) | - (proposed)            | Same as a car (proposed)                  | - (proposed)         |
-| Main button        | Shoot, punch or swing. Beside something: Pick up, Help (row 142), Enter (proposed) | Handbrake (row 148)                                                                             | Shoot (row 148)         | Hard brake (proposed)                     | - (proposed)         |
-| Small shoot button | -                                                                                  | Shoot, solo play only (row 150)                                                                 | -                       | Shoot, solo play only (proposed)          | -                    |
-| Swipe up           | Weapon wheel (row 142)                                                             | Weapon wheel (row 145)                                                                          | Weapon wheel (proposed) | Weapon wheel (proposed)                   | - (proposed)         |
-| Swipe left         | Hand over (proposed)                                                               | Exit (row 145)                                                                                  | Exit (proposed)         | Exit, ashore or into the water (proposed) | - (proposed)         |
-| Swipe right        | Last weapon (proposed)                                                             | Nitro (row 148)                                                                                 | Last weapon (proposed)  | - (proposed)                              | - (proposed)         |
-| Swipe down         | - (proposed)                                                                       | Horn (row 151)                                                                                  | Hand over (proposed)    | Horn (proposed)                           | Give up (proposed)   |
-| Tap the clock      | Phone menu (row 139)                                                               | Phone menu (row 139)                                                                            | Phone menu (row 139)    | Phone menu (row 139)                      | Phone menu (row 139) |
+| Phone                 | On foot                                                                                 | Driver                                                                                          | Passenger                  | Boat driver                      | Downed or arrested   |
+| --------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | -------------------- |
+| Stick                 | Walk (row 13). Push to the edge: sprint (proposed)                                      | Direction; push further to go faster (row 145). From standstill, pull back to reverse (row 151) | - (proposed)               | Same as a car (proposed)         | - (proposed)         |
+| Main button           | Shoot, punch or swing. Beside a friend who is down: hold to help. Before a fence: climb | Handbrake (row 148)                                                                             | Shoot (row 148)            | Hard brake (proposed)            | - (proposed)         |
+| Small shoot button    | -                                                                                       | Shoot, solo play only (row 150)                                                                 | -                          | Shoot, solo play only (proposed) | -                    |
+| Tap the wheel button  | The first that is there: pick up a bag, get on, bank, steal, work a crane (row 340)     | Sell on a mat, or get out. At speed it opens the wheel                                          | Take the wheel, or get out | As a driver (proposed)           | - (proposed)         |
+| Hold the wheel button | The action wheel (row 339)                                                              | The action wheel                                                                                | The action wheel           | The action wheel (proposed)      | - (proposed)         |
+| Tap the clock         | Phone menu (row 139)                                                                    | Phone menu (row 139)                                                                            | Phone menu (row 139)       | Phone menu (row 139)             | Phone menu (row 139) |
 
-**Shoot or pick up?** Both are on the main button. (all proposed)
+**The action wheel** (row 339). The places never change, so you can learn them and only flick your thumb that way:
 
-- Tap does what the label says: Pick up, Enter. Hold for Help.
-- Push past the ring always shoots.
-- After a shot, the label stays on Shoot for 1 second.
-- Bag, car and downed friend together: Help first, then Pick up, then Enter.
+| Place        | What                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| Top          | Weapons, always. They open a wheel of their own                                                     |
+| Top right    | Get on or off a tram, a train or a bus. With one on each side of a platform it opens a second wheel |
+| Right        | Steal a car, ride along, get out                                                                    |
+| Bottom right | Sell the car you sit in, or bank at a teller                                                        |
+| Bottom       | Pick up a bag. In a car your seatbelt, and on a bike a helmet                                       |
+| Bottom left  | Drop your bag                                                                                       |
+| Left         | Take the cash of a friend who is down. It falls beside them, and never happens by a tap             |
+| Top left     | A crane, the trailer, or the wheel when nobody drives                                               |
 
-**Desktop**
+Nitro (row 148) is a button of its own as long as you drive a car that has it, and so is [the horn](sound.md#the-horn) (row 151,
+question 214).
+
+**Desktop.** These are the usual keys: everybody can pick [their own](controls.md), and there is a controller too.
 
 | Action                 | On foot                                                    | Driver                                 | Passenger                   | Boat driver                             | Downed or arrested    |
 | ---------------------- | ---------------------------------------------------------- | -------------------------------------- | --------------------------- | --------------------------------------- | --------------------- |
 | Move                   | WASD or arrows (row 84)                                    | WASD or arrows (row 84)                | - (proposed)                | WASD or arrows (proposed)               | - (proposed)          |
 | Aim and shoot          | Mouse, click (row 84)                                      | Mouse, click, solo play only (row 150) | Mouse, click (rows 84, 146) | Mouse, click, solo play only (proposed) | - (proposed)          |
 | Space                  | - (proposed)                                               | Handbrake (row 84: brake)              | - (proposed)                | Hard brake (proposed)                   | - (proposed)          |
-| E                      | Enter (row 84). Also Pick up, and hold for Help (proposed) | Exit (proposed)                        | Exit (proposed)             | Exit (proposed)                         | - (proposed)          |
+| E                      | What a tap does on a phone (row 340), and hold it for Help | Exit                                   | Exit                        | Exit (proposed)                         | - (proposed)          |
 | Shift                  | Sprint (proposed)                                          | Nitro (proposed)                       | - (proposed)                | - (proposed)                            | - (proposed)          |
-| 1 to 8, or mouse wheel | Pick a weapon (proposed)                                   | Pick a weapon (proposed)               | Pick a weapon (proposed)    | Pick a weapon (proposed)                | - (proposed)          |
-| Q                      | Weapon wheel: tap, or hold and point (feedback 133)        | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
-| F                      | Hand over (proposed)                                       | - Get out first (row 151)              | Hand over (proposed)        | - Get out first (proposed)              | - (proposed)          |
-| H                      | - (proposed)                                               | Horn (proposed)                        | - (proposed)                | Horn (proposed)                         | - (proposed)          |
+| 1 to 8 (not at a till) | A group of weapons, and again for the next one in it       | The same, only guns                    | The same, only guns         | The same (proposed)                     | - (proposed)          |
+| Q                      | Weapon wheel: tap, or hold and point. Mouse wheel: next    | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
+| G                      | Drop your bag (row 342)                                    | The same                               | The same                    | The same (proposed)                     | - (proposed)          |
+| B                      | Take your helmet off                                       | Seatbelt, or a helmet on a bike        | A helmet on a bike          | -                                       | - (proposed)          |
+| V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
+| R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
+| H                      | -                                                          | Horn, for as long as you hold it       | -                           | Horn                                    | -                     |
+| C                      | The next one on your phone (proposed)                      | [Next radio station](sound.md)         | As on foot                  | As on foot                              | -                     |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |
 | Tab                    | Phone menu (proposed)                                      | Phone menu (proposed)                  | Phone menu (proposed)       | Phone menu (proposed)                   | Phone menu (proposed) |
 
@@ -503,7 +599,7 @@ What each control does. A dash means nothing.
 | Swimming       | The stick or move keys only; no shooting. (proposed)                                                           |
 | Steering       | A personal setting (rows 21, 52). Default: screen-relative, push where the car should go. (default proposed)   |
 | Car-relative   | Phone: left and right turn, up and down set the speed. Desktop: A and D turn, W is gas, S is brake. (proposed) |
-| Store hold-up  | Aim at the clerk without firing: the hold-up starts. (proposed)                                                |
+| Store hold-up  | Hold the button at a till, with a gun in your hands ([built so](day.md#store-hold-ups), question 173).         |
 
 Research behind the shooting: [research/20-mobile-shooting.md](research/20-mobile-shooting.md).
 The owner chose its scheme C for the first version, not the scheme A it recommends (row 147).
@@ -538,9 +634,9 @@ Mockups:
 
 | Point         | Rule                                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------------- |
-| Audio         | Sound effects, plus a car radio of a few original looping tunes. Quiet ambience on foot (row 77). |
-| Onboarding    | Day-1 context hints: first car, first +$, first bank, first heat. Off from day 2 (row 78).        |
-| Accessibility | Reduce flashes, screen shake off, colour-safe heat lights, text size, haptics toggle (row 79).    |
+| Audio         | [Built](sound.md): sound effects, a radio with seven tunes of our own, a quiet ambience (row 77). |
+| Onboarding    | [Hints](screen.md#hints): first car, first +$, first bank, first heat. Off from day 2 (row 78).   |
+| Accessibility | [Built](screen.md#easier-to-play): flashes, clear heat lights, text size, haptics (row 79).       |
 | Cheat menu    | Test builds only (row 84).                                                                        |
 
 ## Borrowed concepts (decision 10)
@@ -550,8 +646,8 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 | Concept                  | How we adapt it                                                                    | When                 |
 | ------------------------ | ---------------------------------------------------------------------------------- | -------------------- |
 | Sight cones, search zone | See [Police](#police-decision-22).                                                 | v1 (row 22)          |
-| Witnesses call it in     | A few seconds to stop the call.                                                    | v1 (rows 22, 84)     |
-| Police remember the car  | For 3 minutes, or until a respray.                                                 | v1 (rows 22, 122)    |
+| Witnesses call it in     | A few seconds to stop the call. It brings a car that looks around, and no heat.    | v1 (rows 22, 324)    |
+| Police remember the car  | For 3 minutes, or until a respray. The same for your face, with other clothes.     | v1 (rows 122, 344)   |
 | Store hold-ups           | Faster with a teammate at the door.                                                | v1 (rows 20, 135)    |
 | Revive a downed partner  | About 45 s to save them and their cash.                                            | v1 (rows 23, 127)    |
 | In-game phone            | The menu is a phone, opened from the clock.                                        | v1 (rows 74, 139)    |
@@ -579,11 +675,7 @@ Mechanics from modern open-world crime games, reworked into our own identity. No
 
 ## Open points
 
-No owner question is open now. One small gap has no row yet; the advice is not decided.
-
-| Topic                   | What is missing                                       | Advice (proposed)                      |
-| ----------------------- | ----------------------------------------------------- | -------------------------------------- |
-| Car-relative on a phone | Row 21 names gas and brake; row 145 has no Gas button | Up and down on the stick set the speed |
+Everything that is built on a proposed answer has a number in [open-questions.md](open-questions.md), under "To be confirmed".
 
 **Waits for the playtest (row 96):**
 

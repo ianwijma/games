@@ -3,8 +3,27 @@
  * straight down, so what you know them by is the roof: its shape, and what lies on it. Everything is
  * measured from the middle, along the way it looks.
  */
-import { boxPaint, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
+import {
+  BOX_PAINT,
+  boxPaint,
+  EMPTY,
+  loadOf,
+  type Rgb,
+  type TrailerName,
+  type Vehicle,
+} from "../drive/vehicles";
+import type { Look } from "../traffic/folk";
+import { drawBoat, hasHull } from "./boats";
+import { astride } from "./folk";
+import { beacon, isBlack, letters } from "./livery";
 import { type Colour, PATTERN, type Solids } from "./solids";
+
+/** Somebody who plays, on a bike. */
+export interface Sitter {
+  look: Look;
+  /** They have a gun in their hands, so those are drawn with that. */
+  shoots: boolean;
+}
 
 export interface Dress {
   colour: Rgb;
@@ -19,14 +38,18 @@ export interface Dress {
   damage?: number;
   /** How far the front wheels are turned, in radians. */
   steer?: number;
-  /** Somebody sits on it, for what has no roof. */
-  rider?: boolean;
+  /** Somebody sits on it, for what has no roof. Who that is, when they play: they look the same as on foot (feedback 244). */
+  rider?: boolean | Sitter;
   /** And another one sits behind them. */
-  pillion?: boolean;
+  pillion?: boolean | Sitter;
   /** How far the arm of a digger is turned, in radians. */
   arm?: number | undefined;
+  /** How many stolen supplies lie on it, instead of what it had on it already. */
+  load?: number | undefined;
 }
 
+/** The handlebars of a bike, in metres ahead of its middle. */
+const BARS = 0.42;
 const GLASS: Colour = [30, 38, 56];
 /** The windscreen catches the sky. Only the front has it, so you see which way something looks. */
 const SCREEN: Colour = [122, 164, 196];
@@ -50,6 +73,34 @@ const pale = (c: Rgb, by = 0.3): Colour => [
   c[1] + (255 - c[1]) * by,
   c[2] + (255 - c[2]) * by,
 ];
+
+/**
+ * What somebody stole out of a yard, on an open bed: so many of them, `across` beside each other, from this corner on, and so
+ * many metres to the next one along the bed and across it. What does not fit beside the others goes on top.
+ */
+function supplies(
+  s: Solids,
+  count: number,
+  across: number,
+  [a0, b0, z0]: readonly [number, number, number],
+  [along, aside]: readonly [number, number],
+) {
+  // Two or four rows of them, and then the next layer.
+  const layer = across * (across > 1 ? 4 : 2);
+  for (let k = 0; k < count; k++) {
+    const [n, z] = [k % layer, z0 + Math.floor(k / layer) * 0.62];
+    const [a, b] = [a0 + Math.floor(n / across) * along, b0 + (n % across) * aside];
+    const drum = k % 3 === 1;
+    s.box([a - 0.5, a + 0.5], [b - 0.48, b + 0.48], [z, z + 0.12], WOOD);
+    if (drum) {
+      s.round(a, b, 0.42, [z + 0.12, z + 0.58], [196, 120, 66]);
+      s.round(a, b, 0.14, [z + 0.58, z + 0.62], [40, 34, 44]);
+    } else {
+      s.box([a - 0.44, a + 0.44], [b - 0.42, b + 0.42], [z + 0.12, z + 0.6], [186, 172, 150]);
+      s.box([a - 0.46, a + 0.46], [b - 0.05, b + 0.05], [z + 0.3, z + 0.62], [60, 96, 150]);
+    }
+  }
+}
 
 type Draw = (s: Solids, v: Vehicle, d: Dress, c: Colour) => void;
 
@@ -285,34 +336,25 @@ function frame(s: Solids, v: Vehicle, d: Dress, to: number, axles: number[]) {
   s.box([-l, to], [-0.45, 0.45], [0.5, 0.85], FRAME);
 }
 
-/** Lights on a roof that go round. Red and blue unless you say so. */
-function beacon(
-  s: Solids,
-  d: Dress,
-  a: number,
-  w: number,
-  z: number,
-  one: Colour = [255, 50, 60],
-  two: Colour = [70, 110, 255],
-) {
-  s.box([a - 0.16, a + 0.16], [-w, w], [z, z + 0.1], FRAME);
-  const on = d.clock === undefined ? -1 : Math.floor(d.clock * 5) % 2;
-  s.box([a - 0.14, a + 0.14], [-w, -0.08], [z + 0.1, z + 0.24], one, on === 0 ? PATTERN.light : 0);
-  s.box([a - 0.14, a + 0.14], [0.08, w], [z + 0.1, z + 0.24], two, on === 1 ? PATTERN.light : 0);
-}
-
 const box: Draw = (s, v, d, c) => {
   const l = v.long / 2;
   frame(s, v, d, l - 1, [l * 0.62, -l * 0.55]);
   cab(s, v, d, c, l - 1.9, 2.5);
 };
 
+/** Whoever sits on a bike, `a` metres ahead of its middle. In the traffic they wear `c` and a dark helmet. */
 function rider(s: Solids, d: Dress, a: number, c: Colour) {
-  if (d.pillion) {
+  const behind = a - 0.42;
+  if (typeof d.pillion === "object") {
+    astride(s, d.pillion.look, behind, d.pillion.shoots ? null : 0.36);
+  } else if (d.pillion) {
     // Close behind them, a bit higher, in lighter clothes.
-    const b = a - 0.42;
-    s.box([b - 0.18, b + 0.14], [-0.34, 0.34], [0.95, 1.45], [214, 206, 190]);
-    s.box([b - 0.12, b + 0.2], [-0.17, 0.17], [1.45, 1.8], [186, 50, 54]);
+    s.box([behind - 0.18, behind + 0.14], [-0.34, 0.34], [0.95, 1.45], [214, 206, 190]);
+    s.box([behind - 0.12, behind + 0.2], [-0.17, 0.17], [1.45, 1.8], [186, 50, 54]);
+  }
+  if (typeof d.rider === "object") {
+    astride(s, d.rider.look, a, d.rider.shoots ? null : BARS - a);
+    return;
   }
   if (d.rider === false || d.clock === undefined) return;
   s.box([a - 0.2, a + 0.16], [-0.36, 0.36], [0.85, 1.35], c);
@@ -568,7 +610,8 @@ const SHAPES: Record<string, Draw> = {
   mulligan: (s, v, d, c) => {
     pickup(s, v, d, c);
     if (d.plain) return;
-    if (d.dice < 0.25)
+    if (d.load) supplies(s, d.load, 1, [-2.1, 0, 0.75], [0.95, 0]);
+    else if (d.dice < 0.25)
       for (let k = 0; k < 3; k++)
         s.box([-2.2 + k * 0.6, -1.75 + k * 0.6], [-0.5, 0.1], [0.75, 1.2], WOOD);
     else if (d.dice < 0.45) s.heap(-1.5, 0, 0.75, 0.6, [150, 128, 94]);
@@ -578,7 +621,8 @@ const SHAPES: Record<string, Draw> = {
     pickup(s, v, d, c);
     if (d.plain) return;
     s.box([0.05, 0.75], [0.86, 0.96], [0.4, 1.0], [178, 170, 150]);
-    if (d.dice < 0.6)
+    if (d.load) supplies(s, d.load, 1, [-2, 0, 0.75], [0.95, 0]);
+    else if (d.dice < 0.6)
       for (const b of [-0.4, 0.4])
         s.box([-2.2, -1], [b - 0.34, b + 0.34], [0.75, 1.35], [214, 182, 96]);
     else {
@@ -604,7 +648,8 @@ const SHAPES: Record<string, Draw> = {
     box(s, v, d, c);
     s.box([-l, l - 2.1], [-1.14, 1.14], [0.9, 1.1], WOOD, PATTERN.planks);
     if (d.plain) return;
-    if (d.dice < 0.4)
+    if (d.load) supplies(s, d.load, 2, [-l + 0.7, -0.56, 1.1], [1.25, 1.12]);
+    else if (d.dice < 0.4)
       for (let k = 0; k < 5; k++)
         s.box([-l + 0.2, l - 2.3], [-0.9 + k * 0.4, -0.6 + k * 0.4], [1.1, 1.4], [128, 134, 150]);
     else if (d.dice < 0.75)
@@ -638,19 +683,99 @@ const SHAPES: Record<string, Draw> = {
     s.box([-0.75, 0.75], [-v.wide / 2 - 0.01, v.wide / 2 + 0.01], [0.3, 0.8], c);
     beacon(s, d, -0.35, 0.62, v.high);
   },
+  // Black from nose to tail, and a short bar of lights right behind the front window.
+  "patrol-fbi": (s, v, d, c) => {
+    saloon(s, v, d, c, { cabin: [1.05, -2.2], slope: [0.7, 0.3], roof: c, belt: 0.95 });
+    if (d.plain) return;
+    letters(s, -0.95, v.high, 0.72);
+    beacon(s, d, 0.42, 0.5, v.high);
+  },
   "patrol-van": (s, v, d, c) => {
     box(s, v, d, c);
     s.box([-3.2, 1.35], [-1.12, 1.12], [0.7, v.high], c);
-    if (!d.plain) s.box([-1.4, -0.4], [-0.45, 0.45], [v.high, v.high + 0.1], dark(c, 0.6));
+    if (!d.plain && isBlack(c)) letters(s, -0.9, v.high, 1.35);
+    else if (!d.plain) s.box([-1.4, -0.4], [-0.45, 0.45], [v.high, v.high + 0.1], dark(c, 0.6));
     beacon(s, d, 2, 0.8, 2.5);
   },
   "patrol-riot": (s, v, d, c) => {
     box(s, v, d, c);
     s.box([-4, 2.1], [-1.22, 1.22], [0.7, v.high], c);
-    s.round(-1, 0, 0.45, [v.high, v.high + 0.4], FRAME);
-    s.beam([-1, 0, v.high + 0.3], [1, 0, v.high + 0.5], 0.2, CHROME);
+    if (!d.plain) letters(s, -2.1, v.high, 1.35);
+    s.round(0.9, 0, 0.45, [v.high, v.high + 0.4], FRAME);
+    s.beam([0.9, 0, v.high + 0.3], [2.9, 0, v.high + 0.5], 0.2, CHROME);
     s.box([4, 4.35], [-1.3, 1.3], [0.2, 1.2], FRAME, PATTERN.stripes);
     beacon(s, d, 2.8, 0.8, 2.5);
+  },
+  // Eight wheels, a pointed nose, hatches on the roof and a small gun that nobody uses.
+  "army-carrier": (s, v, d, c) => {
+    const [l, w] = [v.long / 2, v.wide / 2];
+    tyres(s, v, d, [l * 0.72, l * 0.26, -l * 0.2, -l * 0.66], 0.55, 0.4);
+    s.box([-l, l - 0.9], [-w + 0.12, w - 0.12], [0.6, v.high - 0.5], c);
+    s.box([l - 1, l], [-w + 0.55, w - 0.55], [0.7, 1.6], dark(c, 0.85));
+    s.box([-l + 0.25, l - 1.6], [-w + 0.4, w - 0.4], [v.high - 0.5, v.high - 0.15], pale(c, 0.08));
+    if (d.plain) return;
+    // Two small windows for who drives.
+    for (const b of [-0.55, 0.55]) {
+      s.box([l - 1.7, l - 1.25], [b - 0.32, b + 0.32], [v.high - 0.5, v.high - 0.36], GLASS);
+    }
+    for (const b of [-0.62, 0.62]) {
+      s.box([-l + 0.6, -l + 2], [b - 0.5, b + 0.5], [v.high - 0.15, v.high - 0.08], dark(c, 0.78));
+      s.box([-l + 1.25, -l + 1.36], [b - 0.16, b + 0.16], [v.high - 0.08, v.high - 0.02], FRAME);
+    }
+    s.round(0.35, 0, 0.62, [v.high - 0.15, v.high + 0.05], dark(c, 0.82));
+    s.beam([0.4, 0, v.high + 0.12], [2.3, 0, v.high + 0.16], 0.13, FRAME);
+    // Patches of another green, and a white star so nobody shoots at it from the air.
+    s.box([-1.2, -0.3], [0.5, w - 0.42], [v.high - 0.15, v.high - 0.13], [70, 80, 46]);
+    s.box([0.9, 1.7], [-w + 0.42, -0.45], [v.high - 0.15, v.high - 0.13], [122, 120, 76]);
+    s.box([-l + 0.3, -l + 0.5], [-0.9, 0.9], [v.high - 0.15, v.high - 0.1], [226, 224, 208]);
+    lamps(s, v, d, 0.85);
+  },
+  // A track on each side, a low hull, and a turret with a long barrel that turns on its own.
+  "army-tank": (s, v, d, c) => {
+    const [l, w] = [v.long / 2, v.wide / 2];
+    const turn = d.arm ?? 0;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    /** A spot that turns with the turret. */
+    const p = (a: number, b: number, z: number) =>
+      [a * cos - b * sin, a * sin + b * cos, z] as const;
+    for (const side of [-1, 1]) {
+      const [b0, b1] = side < 0 ? [-w, -w + 0.7] : [w - 0.7, w];
+      s.box([-l, l - 0.2], [b0, b1], [0, 1], [52, 48, 54], PATTERN.ribs);
+      // A narrow plate over it, so you see the track on the outside.
+      const [c0, c1] = side < 0 ? [b0 + 0.36, b1] : [b0, b1 - 0.36];
+      s.box([-l + 0.35, l - 0.75], [c0, c1], [0.98, 1.14], dark(c, 0.84));
+    }
+    s.box([-l + 0.1, l - 1], [-w + 0.66, w - 0.66], [0.4, 1.3], c);
+    // The nose goes down in two steps.
+    s.box([l - 1.05, l - 0.45], [-w + 0.66, w - 0.66], [0.4, 1.12], dark(c, 0.94));
+    s.box([l - 0.5, l], [-w + 0.66, w - 0.66], [0.5, 0.86], dark(c, 0.8));
+    if (!d.plain) {
+      // The engine behind, and patches of another green.
+      s.box([-l + 0.3, -l + 1.55], [-0.72, 0.72], [1.3, 1.38], dark(c, 0.55), PATTERN.ribs);
+      s.box([1.3, 2.3], [-0.85, -0.2], [1.3, 1.32], [70, 80, 46]);
+      s.box([-1.9, -1.5], [0.3, 0.9], [1.3, 1.32], [122, 120, 76]);
+      lamps(s, v, d, 0.7);
+      // What the turret stands on.
+      s.round(0, 0, 1.22, [1.3, 1.36], dark(c, 0.42));
+    }
+    s.beam(p(-1.5, 0, 1.7), p(0.95, 0, 1.7), 2.05, pale(c, 0.1), PATTERN.plain, 0.8);
+    s.beam(p(0.9, 0, 1.66), p(1.55, 0, 1.66), 1.25, dark(c, 0.92), PATTERN.plain, 0.7);
+    s.beam(p(1.5, 0, 1.78), p(4.6, 0, 1.82), 0.26, dark(c, 0.68));
+    s.beam(p(4.5, 0, 1.82), p(5, 0, 1.82), 0.42, FRAME);
+    if (d.plain) return;
+    // Two hatches, boxes at the back of it, and a white star.
+    for (const [a, b, r] of [
+      [-0.45, 0.5, 0.36],
+      [0.15, -0.5, 0.28],
+    ] as const) {
+      const [x, y] = p(a, b, 0);
+      s.round(x, y, r, [2.1, 2.22], dark(c, 0.76));
+      s.round(x, y, r * 0.45, [2.22, 2.26], FRAME);
+    }
+    s.beam(p(-2, 0, 1.75), p(-1.5, 0, 1.75), 1.7, dark(c, 0.74), PATTERN.ribs, 0.5);
+    const star: Colour = [226, 224, 208];
+    s.beam(p(-1.25, -0.42, 2.12), p(-0.65, -0.42, 2.12), 0.16, star, PATTERN.plain, 0.04);
+    s.beam(p(-0.95, -0.72, 2.12), p(-0.95, -0.12, 2.12), 0.16, star, PATTERN.plain, 0.04);
   },
   ambulance: (s, v, d, c) => {
     box(s, v, d, c);
@@ -1007,22 +1132,22 @@ function pickup(s: Solids, v: Vehicle, d: Dress, c: Colour) {
 
 /** One vehicle, on the spot where `s` was put, looking along its direction. */
 export function drawVehicle(s: Solids, v: Vehicle, d: Dress) {
+  if (v.family === "boat") {
+    drawBoat(s, v, d);
+    return;
+  }
   const c = d.colour as Colour;
   (SHAPES[v.name] ?? (SHAPES.merrow as Draw))(s, v, d, c);
 }
-export const hasShape = (name: string): boolean => name in SHAPES;
+export const hasShape = (name: string): boolean => name in SHAPES || hasHull(name);
 
-const LOADS: Colour[] = [
-  [172, 70, 52],
-  [54, 100, 148],
-  [72, 122, 92],
-  [196, 142, 58],
-  [122, 66, 104],
-];
+/** The same colours as in the harbour: a container that somebody puts on a lorry keeps its own. */
+const LOADS = BOX_PAINT as Colour[];
 
 /** A trailer, measured from its own middle. */
 export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
-  const c = LOADS[Math.floor(d.dice * LOADS.length)] as Colour;
+  const load = loadOf(d.dice);
+  const c = LOADS[load.paint] as Colour;
   const long = {
     box: 13.6,
     container: 12.2,
@@ -1052,13 +1177,13 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
       break;
     case "container":
       deck();
-      if ((d.dice * 7) % 1 < 0.4) {
+      if (!load.whole) {
         s.box([back, back + 6], [-1.22, 1.22], [1.25, 3.85], c, PATTERN.ribs);
         s.box(
           [back + 6.15, front],
           [-1.22, 1.22],
           [1.25, 3.85],
-          LOADS[Math.floor(d.dice * 31) % 5] as Colour,
+          LOADS[Math.floor(d.dice * 31) % LOADS.length] as Colour,
           PATTERN.ribs,
         );
       } else s.box([back, front], [-1.22, 1.22], [1.25, 3.85], c, PATTERN.ribs);
@@ -1084,7 +1209,7 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
         s.box([back, front], [-1.25, 1.25], [z - 0.15, z], FRAME, PATTERN.planks);
       for (let k = 0; k < 3; k++) {
         const a = back + 0.3 + k * 4.45;
-        const paint = LOADS[(Math.floor(d.dice * 50) + k * 2) % 5] as Colour;
+        const paint = LOADS[(Math.floor(d.dice * 50) + k * 2) % LOADS.length] as Colour;
         s.box([a, a + 4.1], [-0.88, 0.88], [2.95, 3.55], paint);
         s.box([a + 0.8, a + 2.9], [-0.76, 0.76], [3.55, 4], GLASS);
         s.box([a + 1.2, a + 2.2], [-0.7, 0.7], [4, 4.05], paint);
@@ -1093,7 +1218,7 @@ export function drawTrailer(s: Solids, kind: TrailerName, d: Dress) {
     case "low":
       s.box([back, front - 2.6], [-1.37, 1.37], [0.6, 0.95], WOOD, PATTERN.planks);
       s.box([front - 2.6, front], [-1.2, 1.2], [1.1, 1.35], FRAME);
-      if (d.dice < 0.7) {
+      if (d.dice < EMPTY) {
         for (const b of [-0.95, 0.95]) s.box([-4, -0.6], [b - 0.3, b + 0.3], [0.95, 1.7], TYRE);
         s.box([-3.9, -0.9], [-0.9, 0.9], [1.7, 2.9], [222, 172, 60]);
         s.beam([-1.2, 0, 2.6], [1.8, 0, 3.2], 0.4, [222, 172, 60]);

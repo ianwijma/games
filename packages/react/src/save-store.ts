@@ -86,6 +86,8 @@ export interface SaveRow {
   body: Uint8Array;
   /** The run that wrote it (the page and its run), so `markEnded` ends only that run's row. */
   stamp?: string;
+  /** Nobody played in it yet: only its name and its settings are there. */
+  unplayed?: true;
 }
 
 /** A row without its body: what the Continue list shows. */
@@ -247,7 +249,7 @@ const recoveryKey = (gameId: string, worldId: string): [string, string] => [
 ];
 
 /** What a recovery row stores of the envelope besides its body. */
-type RecoveryHeader = Omit<SaveEnvelope, "run" | "data" | "kept">;
+type RecoveryHeader = Omit<SaveEnvelope, "run" | "data" | "kept" | "setup" | "unplayed">;
 
 /** One recovery row: the envelope's header and body, and the full save it builds on. */
 interface RecoveryRow {
@@ -318,6 +320,7 @@ function rowEntry(raw: unknown): SaveListEntry | null {
     meta,
     sizeBytes: raw.sizeBytes,
     enc: raw.enc,
+    ...(raw.unplayed === true && { unplayed: true }),
   };
 }
 
@@ -582,6 +585,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
       run: envelope.run,
       data: envelope.data,
       ...(envelope.kept !== undefined && { kept: envelope.kept }),
+      ...(envelope.setup !== undefined && { setup: envelope.setup }),
     });
     const bytes = textEncoder.encode(json);
     if (bytes.length > SAVE_LIMITS.unpackedBytes) throw new Error("The save is too large");
@@ -648,6 +652,8 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           run: body.run,
           data: body.data,
           ...(body.kept !== undefined && { kept: body.kept }),
+          ...(body.setup !== undefined && { setup: body.setup }),
+          ...(row.unplayed && { unplayed: true }),
         },
         { gameId },
       );
@@ -700,6 +706,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           run: decoded.run,
           data: decoded.data,
           ...(decoded.kept !== undefined && { kept: decoded.kept }),
+          ...(decoded.setup !== undefined && { setup: decoded.setup }),
         },
         { gameId },
       );
@@ -923,6 +930,7 @@ export function createSaveStore(options: SaveStoreOptions = {}): SaveStore {
           enc,
           body,
           ...(stamp !== undefined && { stamp }),
+          ...(envelope.unplayed && { unplayed: true }),
         };
         const verdict = await withTimeout(writeRow(row, gen), writeTimeoutMs);
         if (verdict === "fenced") {

@@ -114,6 +114,8 @@ const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number
 export const TICK = 0.1;
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
+/** Metres outside of the picture where a tram that comes in can still be seen: half its length. */
+const EDGE = 16;
 /** More than this many seconds at once: everything starts again. */
 const GAP = 1.6;
 const MOST_CARS = 900;
@@ -174,6 +176,10 @@ export class Body implements Mover {
   vehicle: Vehicle | undefined;
   colour: Rgb = [200, 200, 200];
   trailer: TrailerName | null = null;
+  /** For something that is only in the crowd: the loose car it stands for. See `Town.tell`. */
+  loose: object | null = null;
+  /** And whoever drives that leans on the horn, so whoever is before it steps aside. */
+  horns = false;
   constructor(
     /** For a car the number of its place, so it is the same car on every device. */
     readonly id: number,
@@ -378,6 +384,13 @@ export class Flow {
     if (!b) return null;
     return { leg: b.leg, at: b.was + (b.s - b.was) * this.part(now) };
   }
+  /**
+   * Whether everything that drives at a spot is known here. A tram that the timetable has there and this has not is late,
+   * or finds its place taken. Whoever would draw it there anyway draws it through the traffic (feedback 179 and 180).
+   */
+  covers(x: number, y: number, now: number): boolean {
+    return Math.abs(now - this.now) < 1 && within(this.view, x, y, EDGE);
+  }
 
   /** Takes a car out of the traffic, because somebody hit it or drives off with it. */
   take(b: Body) {
@@ -530,7 +543,10 @@ export class Flow {
     this.rescue.step();
     this.brigade.step();
     this.freight.step();
+    this.duty?.();
   }
+  /** The police, who know the town and not only the traffic. Whoever keeps the town sets it. */
+  duty: (() => void) | null = null;
 
   /** Every lane at street level in the area. */
   lanesNear(): Lane[] {
@@ -736,7 +752,10 @@ export class Flow {
       if (b.car && b.stop === null && b.still > 5 && far < 3) this.elsewhere(b, c);
       return false;
     }
-    return this.junctions.ask(b, c, this.now);
+    if (!this.junctions.ask(b, c, this.now)) return false;
+    // From now on it has to go. How long it waited for this does not count: a bus does not get away in one step.
+    b.still = 0;
+    return true;
   }
 
   /** The road it wants is full. It takes one with room instead, or cars would block each other in a circle. */

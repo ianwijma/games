@@ -15,12 +15,18 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
+import type { BankParts, BankSite } from "./bank";
+import type { Care, CivicParts, Crew, Rack } from "./civic";
+import type { CivicSite } from "./civicsite";
+import type { Den, DenSite } from "./den";
+import type { FindWay } from "./duty";
 import type { Hotel, Lock } from "./hotel";
 import { type Rgb, type ShopKind, THING_SIZE } from "./kinds";
 import {
   Grid,
   layoutOf,
   type Placed,
+  type Point,
   type Rect,
   type Room,
   type Stand,
@@ -30,6 +36,7 @@ import {
 import { type MallPlan, planOf, type Row, shapeOf, waysIn } from "./mallplan";
 import { type Title, titleFor } from "./names";
 import { onMapOf, pickKind, type Unit } from "./units";
+import type { Depot, WarehouseSite } from "./warehouse";
 
 export interface Mall {
   house: House;
@@ -39,6 +46,14 @@ export interface Mall {
   title: Title;
   /** It is no mall but a hotel: see `hotel.ts`. */
   hotel?: Hotel;
+  /** Or a bank: see `bank.ts`. */
+  bank?: { site: BankSite };
+  /** Or a building where people work, such as a police station: see `civic.ts`. */
+  civic?: { site: CivicSite };
+  /** Or a hall with racks: see `warehouse.ts`. */
+  warehouse?: { site: WarehouseSite };
+  /** Or a safehouse, that lies below its building: see `den.ts`. */
+  den?: DenSite;
 }
 
 /** What the halls look like. Nobody sells anything there. */
@@ -144,6 +159,11 @@ export interface Stall {
   rect: Rect;
   flip: boolean;
 }
+/** The shop of a mall that this spot lies in. Null: it lies in the hall, or this is no mall. */
+export function stallAt({ halls }: Room, { a, b }: Point): Unit | null {
+  const own = halls?.stalls.find(({ rect: r }) => a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1);
+  return own?.unit ?? null;
+}
 /** Metres long and wide, from its middle to the middle of each half, and how high the next floor is. */
 export const LIFT = { long: 8, wide: 3.6, lane: 0.9, high: 2.6 } as const;
 /** An escalator: where you step on, and where you come off on the other floor. */
@@ -171,12 +191,32 @@ export interface Halls {
   // Only in a hotel:
   /** The doors of the rooms, and floors in another colour. */
   locks?: Lock[];
-  rugs?: (Rect & { colour: Rgb })[];
-  /** Floor of ordinary shops with a door of their own on the street. */
+  rugs?: (Rect & { colour: Rgb; pattern?: ShopKind["floor"]["pattern"] })[];
+  /** Floor of ordinary shops with a door of their own on the street, or ground that is outside. */
   others?: Rect[];
+  /** Where there is floor, when that is not everywhere. */
+  floor?: Rect[];
   /** Who stands in here is in the lift. */
   cabin?: Rect;
   desk?: Rect & { colour: Rgb };
+  /** Only in a bank: its counters, its vault and the doors nobody gets through. */
+  bank?: BankParts;
+  /** Only in a warehouse: its big door, and the room behind that. */
+  depot?: Depot;
+  /** Only in a safehouse. */
+  den?: Den;
+  /** Where somebody works who is not at a till, and where a guard stands. */
+  posts?: Stand[];
+  guards?: Stand[];
+  // Only in a building where people work: what is drawn there in a way of its own, who goes round in it, what you can
+  // take there, how somebody walks from one spot to another, and what the room at a spot is called.
+  civic?: CivicParts;
+  crew?: Crew[];
+  racks?: Rack[];
+  /** Only in a hospital: beds for whoever plays. */
+  care?: Care;
+  way?: FindWay;
+  placeAt?: (p: Point) => string | null;
 }
 
 const EATS = new Set(["snack", "coffee"]);
@@ -380,7 +420,8 @@ export function mallRoom(unit: Unit): Room {
             b1: rect.b1 - r.b0,
           }
         : { ...r, a0: rect.a0 + r.a0, a1: rect.a0 + r.a1, b0: rect.b0 + r.b0, b1: rect.b0 + r.b1 };
-    room.walls.push(...own.walls.map(lay));
+    // Every pane has its own name on this floor.
+    room.walls.push(...own.walls.map((w) => lay(w.glass ? { ...w, glass: `${n}-${w.glass}` } : w)));
     room.counters.push(...own.counters.map(lay), ...(own.belt?.cells ?? []).map(lay));
     for (const t of own.tills) {
       room.tills.push({ ...lay(t), pay: at(t.pay), serve: at(t.serve), of: shop });
@@ -406,6 +447,20 @@ export function mallRoom(unit: Unit): Room {
       const [la, lb] = flip ? [rect.a1 - a, rect.b1 - b] : [a - rect.a0, b - rect.b0];
       const doorway = lb < WALL + 0.3 && Math.abs(la - own.door) < own.half - 0.2;
       if (!doorway) grid.set(i, j, lb < WALL ? 1 : own.grid.at(own.grid.col(la), own.grid.row(lb)));
+    }
+  }
+  // A wall is thinner than a cell, so it can lie between the middles of two. Then the cell it goes through is closed.
+  for (const w of room.walls.slice(halls.outer)) {
+    const flat = w.a1 - w.a0 > w.b1 - w.b0;
+    const [col, row] = [grid.col((w.a0 + w.a1) / 2), grid.row((w.b0 + w.b1) / 2)];
+    if (flat) {
+      for (let i = grid.col(w.a0); i <= grid.col(w.a1); i++) {
+        if (grid.a(i) > w.a0 && grid.a(i) < w.a1) grid.set(i, row, 1);
+      }
+      continue;
+    }
+    for (let j = grid.row(w.b0); j <= grid.row(w.b1); j++) {
+      if (grid.b(j) > w.b0 && grid.b(j) < w.b1) grid.set(col, j, 1);
     }
   }
 

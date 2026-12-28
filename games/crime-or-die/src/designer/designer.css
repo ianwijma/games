@@ -653,6 +653,7 @@ body:has(.cod-play) * {
     max(8px, env(safe-area-inset-left));
 }
 .cod-hud-own {
+  position: relative;
   display: grid;
   gap: 5px;
   width: min(178px, 46vw);
@@ -665,6 +666,7 @@ body:has(.cod-play) * {
   background: rgb(38 32 54 / 0.92);
 }
 .cod-play .cod-cash {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -694,6 +696,108 @@ body:has(.cod-play) * {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+.cod-cash[data-long] b {
+  font-size: 20px;
+}
+/* So much that everybody sees it: an eye, and another colour round it. */
+.cod-hud .cod-cash[data-shows] {
+  border-color: #ff9c3a;
+}
+.cod-cash svg.cod-eye {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 17px;
+  height: 17px;
+  fill: #ff9c3a;
+  stroke: none;
+}
+/* Which key puts it down: on the bag itself, so there is always room for the amount beside it. */
+.cod-play .cod-cash > kbd {
+  position: absolute;
+  top: 18px;
+  left: 28px;
+  min-width: 15px;
+  height: 16px;
+  margin: 0;
+  padding: 0 2px;
+  color: #cfc8dc;
+  background: #17101f;
+  font-size: 11px;
+  line-height: 13px;
+}
+/* A combo, over the corner of the cash. It runs empty until the next hit. */
+.cod-combo {
+  position: absolute;
+  z-index: 1;
+  /* On the corner, so it covers no digit of what they have, however much that is. */
+  top: -7px;
+  right: -7px;
+  padding: 2px 7px;
+  border: 2px solid #17101f;
+  border-radius: 99px;
+  color: #fff;
+  background: linear-gradient(90deg, #b8380b var(--left), #5a2414 var(--left));
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: cod-combo 0.22s ease-out;
+}
+@keyframes cod-combo {
+  from {
+    scale: 1.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-combo {
+    animation: none;
+  }
+}
+/* With a quota: what is in the bank below the cash, and a bar. The yellow part is still on you. */
+.cod-play .cod-cash[data-quota] {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 2px 7px;
+  height: 71px;
+}
+.cod-quota {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: #f3ecf7;
+}
+.cod-quota small {
+  display: block;
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cod-quota b {
+  font-size: inherit;
+  line-height: inherit;
+}
+.cod-quota > i {
+  position: relative;
+  display: block;
+  height: 9px;
+  margin-top: 2px;
+  border: 2px solid #0b0710;
+  border-radius: 4px;
+  background: #0b0710;
+  overflow: hidden;
+}
+.cod-quota > i > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #f0c33c;
+}
+.cod-quota > i > i + i {
+  background: #6fbf52;
+}
+.cod-quota[data-made] small {
+  color: #a5e88a;
+}
 .cod-hud .cod-vitals {
   width: 100%;
   height: 30px;
@@ -715,6 +819,19 @@ body:has(.cod-play) * {
 .cod-hud-line meter {
   flex: 1 0 100%;
   height: 12px;
+}
+/* The tank with nitro: it runs empty in a burst, and then fills up again. */
+.cod-nitro {
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  height: 10px;
+  margin-top: 3px;
+  border: 2px solid #0b0710;
+  border-radius: 4px;
+  background: linear-gradient(#5b8fc0, #5b8fc0) 0 / calc(var(--full) * 100%) 100% no-repeat #0b0710;
+}
+.cod-nitro[data-ready] {
+  background-image: linear-gradient(#58d0ff, #58d0ff);
 }
 .cod-hud-city {
   display: grid;
@@ -835,25 +952,189 @@ body:has(.cod-play) * {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+.cod-clock small {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 14px;
+  color: #c9f5ff;
+}
+.cod-clock small ~ time {
+  line-height: 19px;
+}
+.cod-play .cod-clock small ~ kbd {
+  margin: 0;
+  line-height: 13px;
+}
+.cod-clock:has(small ~ kbd)::after {
+  display: none;
+}
+/* The last two minutes of a day. */
+.cod-designer .cod-play .cod-clock[data-late] {
+  border-color: #ff6a5e;
+  background: linear-gradient(#ff6a5e 0 0) 50% 5px / 18px 3px no-repeat rgb(92 22 26 / 0.95);
+}
+.cod-clock[data-late]::after {
+  background: #ff6a5e;
+}
 .cod-play .cod-clock kbd {
   margin: 1px 0 0;
   font-size: 11px;
   line-height: 14px;
 }
 .cod-heat {
+  position: relative;
   display: flex;
   grid-column: 1 / -1;
+  gap: 5px;
+  align-items: center;
+  height: 32px;
+  padding: 0 5px;
+}
+/* Whether they see you. Out of sight it fills up from the left, and then they give up. */
+.cod-play .cod-sight {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  height: 26px;
+  margin: 0;
+  border: 2px solid #ff8a7c;
+  border-radius: 9px;
+  color: #fff;
+  background: #a3231d;
+  font-size: 14px;
+  font-weight: 700;
+}
+.cod-play .cod-sight[data-hidden] {
+  border-color: #9fc0ff;
+  background: linear-gradient(90deg, #3f6fd1 calc(var(--hides) * 100%), rgb(26 34 66 / 0.94) 0);
+}
+.cod-sight svg {
+  width: 20px;
+  height: 20px;
+  fill: #fff;
+}
+.cod-sight-shut {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+/* What the police know of you. The rim runs empty while they forget. */
+.cod-designer .cod-play .cod-knows {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background:
+    radial-gradient(#2f4f9a 0 10px, transparent 10.5px),
+    conic-gradient(#9fc0ff calc(var(--left) * 360deg), #333c5e 0);
+}
+/* A finger needs more room than that. */
+.cod-knows::after {
+  position: absolute;
+  inset: -10px -2px;
+  content: "";
+}
+.cod-knows svg {
+  width: 15px;
+  height: 15px;
+  fill: currentcolor;
+}
+.cod-play .cod-knows-says {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -2px;
+  z-index: 1;
+  width: 238px;
+  padding: 7px 10px 8px;
+  border: 2px solid #6f9fff;
+  border-radius: 9px;
+  color: #fff;
+  background: rgb(18 26 54 / 0.96);
+  font-size: 14px;
+  line-height: 1.3;
+}
+/* Not over the line that says whether they see you. */
+.cod-play .cod-heat[data-heat] .cod-knows-says {
+  top: calc(100% + 37px);
+}
+.cod-play .cod-knows-says strong {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.cod-lights {
+  display: flex;
+  flex: 1;
   justify-content: space-around;
   align-items: center;
-  height: 30px;
-  padding: 0 6px;
+  min-width: 0;
 }
-.cod-heat svg {
-  width: 25px;
+.cod-lights svg {
+  flex: 0 1 25px;
+  min-width: 0;
   height: 17px;
   fill: #332d47;
   stroke: #6f6b8a;
   stroke-width: 1.6;
+}
+/*
+ * A police siren: all lights that are on have one colour, and change together between red and blue. That is two times in
+ * a second, and never more than three, for who cannot stand flashes. The colour is that of the row, so they never get
+ * out of step, whenever they came on.
+ */
+.cod-heat[data-heat] {
+  color: #ff3a2f;
+  animation: cod-siren 1s steps(1, end) infinite;
+}
+@keyframes cod-siren {
+  50% {
+    color: #2c83ff;
+  }
+}
+/* All six: the army has no siren, and its lights are green. */
+.cod-heat[data-army] {
+  color: #a6e04a;
+  animation-name: cod-army;
+}
+@keyframes cod-army {
+  50% {
+    color: #5f8f2a;
+  }
+}
+/* With a light rim and a glow: not only another colour. */
+.cod-lights svg[data-on] {
+  fill: currentColor;
+  stroke: color-mix(in srgb, currentColor 30%, #fff);
+  filter: drop-shadow(0 0 3px currentColor);
+}
+/* The lamp turns round in there. */
+.cod-lights svg path:last-child {
+  fill: #fff;
+  stroke: none;
+  opacity: 0;
+  animation: cod-turns 0.5s linear infinite;
+}
+.cod-lights svg[data-on] path:last-child {
+  opacity: 0.85;
+}
+@keyframes cod-turns {
+  from {
+    transform: translateX(-4.5px);
+  }
+  to {
+    transform: translateX(4.5px);
+  }
 }
 /* Where the phone leads them. As wide as what is above it, whatever the place is called. */
 .cod-designer .cod-play .cod-going {
@@ -920,7 +1201,7 @@ body:has(.cod-play) * {
   position: relative;
   box-sizing: border-box;
   width: min(340px, 100%);
-  height: min(620px, calc(100dvh - 20px));
+  height: min(680px, calc(100dvh - 20px));
   padding: 26px 9px 18px;
   border: 5px solid #0d0912;
   border-radius: 26px;
@@ -989,10 +1270,10 @@ body:has(.cod-play) * {
 .cod-apps {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-  gap: 18px 6px;
+  gap: 13px 6px;
   align-content: start;
   margin: 0;
-  padding: 10px 10px 16px;
+  padding: 8px 10px 14px;
   overflow-y: auto;
   list-style: none;
 }
@@ -1212,13 +1493,144 @@ body:has(.cod-play) * {
   color: var(--soft);
   font-size: 14px;
 }
-.cod-ways-out {
-  display: grid;
-  gap: 10px;
+.cod-app .switch {
+  flex: none;
+}
+.cod-app .cod-round-ends {
   margin-top: auto;
 }
 .cod-app button {
   font-size: 16px;
+}
+.cod-app .cod-app-main {
+  flex: none;
+}
+/* The way to a screen below this one. */
+.cod-designer .cod-play .cod-app-next {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 10px 8px 12px;
+  text-align: left;
+  white-space: normal;
+}
+.cod-app-next > span {
+  display: grid;
+  flex: 1;
+}
+.cod-app-next span > span {
+  color: var(--soft);
+  font-size: 14px;
+}
+.cod-app-next svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+}
+/* Which key does what. Two for everything, as wide as "Right Shift" on two lines. */
+.cod-keys {
+  flex: none;
+}
+.cod-keys h3 {
+  padding: 4px 0 6px;
+  color: #ffd76a;
+  font-size: 14px;
+}
+.cod-keys ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-keys li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 52px;
+  border-top: 1px solid #3a3050;
+}
+.cod-keys li > span {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.cod-designer .cod-play .cod-key {
+  flex: none;
+  width: 60px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-width: 2px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: normal;
+}
+/* None yet. */
+.cod-designer .cod-play .cod-key[data-none] {
+  border-style: dashed;
+  color: var(--soft);
+  background: none;
+}
+.cod-designer .cod-play .cod-key[data-waits] {
+  border-style: solid;
+  border-color: var(--amber);
+  color: #23170a;
+  background: var(--amber);
+}
+/* What it waits for and what just changed, always in sight. */
+.cod-keys-foot {
+  position: sticky;
+  bottom: -14px;
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  margin: auto -14px -14px;
+  padding: 8px 14px;
+  border-top: 2px solid #3a3050;
+  background: #1b1524;
+}
+.cod-keys-foot:not(:has(button)):has(p:empty) {
+  display: none;
+}
+.cod-keys-foot p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.cod-designer .cod-play .cod-keys-foot button {
+  flex: none;
+}
+/* Always in the same spot, however many apps there are. */
+.cod-designer .cod-play .cod-quit {
+  display: flex;
+  flex: none;
+  gap: 9px;
+  justify-content: center;
+  align-items: center;
+  min-height: 50px;
+  margin: auto 14px 14px;
+  border-color: #ff8a6a;
+  color: #ffd9cc;
+  background: #3a1f24;
+  font-size: 17px;
+  font-weight: 700;
+}
+.cod-designer .cod-play .cod-quit[data-sure] {
+  color: #2a1009;
+  background: #ff8a6a;
+}
+.cod-quit svg {
+  width: 24px;
+  height: 24px;
+  fill: currentcolor;
 }
 .cod-team {
   display: grid;
@@ -1321,6 +1733,158 @@ body:has(.cod-play) * {
   translate: -50% 0;
   animation: cod-enter 3.4s ease-out both;
 }
+/* A door that stays shut for them. */
+.cod-play .cod-play-refused {
+  position: absolute;
+  bottom: calc(150px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px 12px;
+  border: 2px solid #ff6a5e;
+  border-radius: 12px;
+  background: rgb(70 18 24 / 0.95);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+/* What the police do now: somebody calls them, an officer has you, or they gave up. */
+.cod-play .cod-law {
+  position: absolute;
+  /* Above the buttons to get in and out, which come and go. */
+  bottom: calc(214px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 18px 12px;
+  border: 2px solid #ffb84d;
+  border-radius: 12px;
+  background: rgb(58 38 14 / 0.95);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-law[data-kind="grip"] {
+  border-color: #ff6a5e;
+  background: rgb(70 18 24 / 0.95);
+}
+.cod-law[data-kind="guards"],
+.cod-law[data-kind="news"] {
+  border-color: #e83e3a;
+  background: rgb(54 18 26 / 0.95);
+}
+.cod-law[data-kind="pays"] {
+  border-color: #ffd84d;
+  background: rgb(58 46 12 / 0.95);
+}
+.cod-law[data-kind="lost"] {
+  border-color: #6fbf52;
+  background: rgb(24 52 30 / 0.95);
+}
+.cod-play .cod-law strong {
+  font-size: clamp(16px, 4.6vw, 19px);
+  white-space: nowrap;
+}
+.cod-law span {
+  font-size: 15px;
+}
+.cod-law > i {
+  overflow: hidden;
+  height: 9px;
+  margin-top: 7px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.45);
+}
+.cod-law > i > i {
+  display: block;
+  height: 100%;
+  background: #ffb84d;
+  transform-origin: left;
+}
+.cod-law[data-kind="grip"] > i > i {
+  background: #ff6a5e;
+}
+/* Whoever calls stands off the screen: a phone at its edge, and a point on the side where they are. */
+.cod-caller {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: translate 0.12s linear;
+}
+.cod-caller svg {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 7px;
+  border: 2px solid #17101f;
+  border-radius: 50%;
+  background: #e8443c;
+  fill: #fff6f0;
+}
+.cod-caller i {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.cod-caller i::before {
+  position: absolute;
+  top: -9px;
+  left: 17px;
+  border: 9px solid transparent;
+  border-left: 14px solid #e8443c;
+  content: "";
+}
+/* They look for you: the siren is further away. Dim, without the lamp that turns, and it changes slowly. */
+.cod-heat[data-hides] {
+  animation-duration: 3s;
+  animation-timing-function: ease-in-out;
+}
+.cod-heat[data-hides] svg[data-on] {
+  opacity: 0.5;
+  filter: none;
+}
+.cod-heat[data-hides] svg[data-on] path:last-child {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-heat[data-heat],
+  .cod-lights svg path:last-child {
+    animation: none;
+  }
+}
+/* In the hands of the police, in the blue of their lights. */
+.cod-down.cod-cuffed {
+  border-color: #6f9fff;
+  background: rgb(18 26 54 / 0.94);
+}
+section.cod-cuffed > p:first-child {
+  grid-column: 1 / -1;
+}
+.cod-play-refused strong {
+  font-size: 19px;
+}
+.cod-play-refused span {
+  font-size: 15px;
+}
+/* The one thing you came for. */
+.cod-designer .cod-play footer button[data-sign="bank"]:not(:disabled) {
+  border-color: #6fbf52;
+  background: #23482a;
+  color: #eaffde;
+  font-weight: 800;
+}
 .cod-play-enter small,
 .cod-play-enter span {
   font-size: 14px;
@@ -1329,6 +1893,14 @@ body:has(.cod-play) * {
 .cod-play-enter strong {
   font-size: 24px;
   line-height: 1.15;
+}
+/* Another room of the same building: only its name, and not as long. */
+.cod-play .cod-play-room {
+  padding: 6px 14px 7px;
+  animation-duration: 2.2s;
+}
+.cod-play-room strong {
+  font-size: 17px;
 }
 @keyframes cod-enter {
   0% {
@@ -1445,9 +2017,10 @@ body:has(.cod-play) * {
 .cod-play-goods {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   align-self: start;
-  width: min(270px, calc(100% - 140px));
+  width: min(290px, calc(100% - 100px));
   /* A gun shop sells more than fits on a phone on its side. */
   max-height: calc(100dvh - 270px);
   margin: auto 12px 0;
@@ -1456,23 +2029,163 @@ body:has(.cod-play) * {
   overscroll-behavior: contain;
   list-style: none;
 }
+/* A long list lies closer together, so a phone shows all of it. */
+.cod-play-goods:has(li:nth-child(7)) {
+  gap: 5px;
+}
+.cod-designer .cod-play-goods:has(li:nth-child(7)) button {
+  row-gap: 1px;
+  padding-block: 5px;
+}
+/* It stays below what is said at the top of a narrow screen, such as who still has to walk to the next day. */
+@media (max-width: 640px) and (min-height: 521px) {
+  .cod-room:has(.cod-job) .cod-play-goods {
+    max-height: calc(100dvh - 410px);
+  }
+}
 @media (max-height: 520px) {
   .cod-play-goods {
-    grid-template-columns: 1fr 1fr;
-    width: min(480px, calc(100% - 260px));
-    max-height: calc(100dvh - 130px);
+    /* Beside the buttons for the right thumb instead of above them, or not even two rows fit. */
+    position: absolute;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: min(520px, calc(100% - 250px));
+    max-height: calc(100dvh - 112px);
+    margin: 0;
+  }
+  .cod-play:has(.cod-play-goods) footer {
+    margin-top: auto;
   }
 }
 .cod-designer .cod-play-goods button {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 12px;
+  row-gap: 3px;
   width: 100%;
+  height: 100%;
   padding: 8px 14px;
   text-align: left;
+  white-space: normal;
 }
 .cod-play-goods b {
   color: #8fe09a;
+}
+/* How far an upgrade is, behind its name. */
+.cod-steps {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+.cod-steps i {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #8fe09a;
+  border-radius: 50%;
+}
+.cod-steps i[data-on] {
+  background: #8fe09a;
+}
+/* What it does for you, under the whole width of its line. */
+.cod-play-goods small {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+  color: #e6dcf2;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+}
+/* At the till you know which shop this is, and its name would lie behind the list. */
+.cod-play:has(.cod-play-goods) .cod-play-enter {
+  display: none;
+}
+.cod-play-goods small svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  fill: #ffd66e;
+}
+.cod-play-goods small[data-use="health"] svg {
+  fill: #ff6f6a;
+}
+.cod-play-goods small[data-use="armour"] svg {
+  fill: #6cb4ff;
+}
+/* Of no use to them now. */
+.cod-play-goods small[data-idle] {
+  color: #b3a8c4;
+}
+.cod-play-goods small[data-idle] svg {
+  fill: #8d829f;
+}
+/* In its place: which colour something to wear has to be. */
+.cod-play .cod-play-goods[data-fit] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.cod-play-goods li[data-head] {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 8px 12px;
+  border: 1px solid #43355a;
+  border-radius: 10px;
+  background: #1d1629;
+  font-size: 14px;
+}
+.cod-play-goods li[data-head] span {
+  grid-row: 2;
+  color: #e6dcf2;
+  font-size: 13px;
+}
+.cod-play-goods li[data-back] {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-play .cod-play-goods[data-fit] button {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 4px;
+  padding: 6px 4px;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+}
+.cod-play-goods[data-fit] button i {
+  width: 100%;
+  max-width: 62px;
+  height: 22px;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  border-radius: 6px;
+  background: var(--shade);
+}
+.cod-play-goods[data-fit] button[data-now] {
+  border-color: #ffd66e;
+  opacity: 1;
+}
+.cod-play-goods[data-fit] button kbd {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  background: #17101f;
+  color: #fff;
+}
+.cod-designer .cod-play .cod-play-goods li[data-back] button {
+  display: block;
+}
+.cod-play-goods li[data-back] kbd {
+  position: static;
+}
+@media (max-height: 520px) {
+  .cod-play .cod-play-goods[data-fit] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 .cod-designer .cod-play button {
   min-height: 48px;
@@ -1547,10 +2260,32 @@ body:has(.cod-play) * {
   stroke-linejoin: round;
 }
 .cod-play-thumb {
+  position: relative;
   display: flex;
   flex: none;
   gap: 10px;
   align-items: end;
+}
+/* What a tap on the button of the wheel does. It lies over the city, so nothing moves when it comes or goes. */
+.cod-play .cod-tap {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% + 6px);
+  justify-items: end;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  color: #ffe08a;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: right;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 5px #000;
+}
+.cod-tap small {
+  color: #e6dff0;
+  font-size: 14px;
 }
 /* While you choose, nothing else is in the middle of the screen. */
 .cod-play:has(.cod-wheel) :is(.cod-play-enter, .cod-play-found) {
@@ -1583,6 +2318,24 @@ body:has(.cod-play) * {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* The next shell of a cannon: it goes from left to right, and is yellow when they can fire. */
+.cod-ammo-loads {
+  overflow: hidden;
+  width: 64px;
+  height: 10px;
+  border-radius: 5px;
+  background: #1b1626;
+}
+.cod-ammo-loads i {
+  display: block;
+  height: 100%;
+  background: #8f8bad;
+  transform-origin: left;
+  transition: scale 0.12s linear;
+}
+.cod-ammo-loads[data-ready] i {
+  background: #ffd84a;
+}
 .cod-ammo[data-empty] {
   border-color: #ff6a5e;
 }
@@ -1601,6 +2354,7 @@ body:has(.cod-play) * {
   }
 }
 .cod-designer .cod-play .cod-play-wheel {
+  position: relative;
   display: grid;
   place-items: center;
   grid-auto-flow: column;
@@ -1615,6 +2369,56 @@ body:has(.cod-play) * {
   width: 30px;
   height: 30px;
   fill: currentcolor;
+}
+/* With thumbs it does everything, so it is a bit bigger, and always as big. */
+.cod-designer .cod-play .cod-play-act {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 3px solid #5d5a78;
+  border-radius: 50%;
+}
+/* There is something to do here, and a tap does it. The dots say that there is more. */
+.cod-designer .cod-play .cod-play-act[data-tap] {
+  border-color: #ffd34d;
+  color: #ffe08a;
+}
+/*
+ * Its wheel goes as far from the other thumb as it can on a phone that stands up: that one steers in the corner on the left,
+ * and would choose something when it comes down again.
+ */
+@media (min-height: 521px) {
+  .cod-play-act + .cod-wheel {
+    bottom: calc(214px + env(safe-area-inset-bottom));
+    left: min(calc(100% - 163px), calc(50% + 60px));
+  }
+  .cod-play-act + .cod-wheel[data-many] {
+    left: min(calc(100% - 178px), calc(50% + 60px));
+  }
+}
+.cod-play-wheel .cod-sign {
+  width: 36px;
+  height: 36px;
+}
+.cod-play-wheel i {
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #5d5a78;
+  border-radius: 50%;
+  color: #e6dff0;
+  background: #261f36;
+}
+.cod-play-wheel i svg {
+  width: 17px;
+  height: 17px;
+}
+.cod-designer .cod-play :is(.cod-play-held, .cod-wheel button) {
+  touch-action: none;
 }
 /* Anywhere beside the wheel closes it. */
 .cod-designer .cod-play .cod-wheel-away {
@@ -1639,7 +2443,8 @@ body:has(.cod-play) * {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgb(14 9 24 / 0.84);
+  /* You go on walking and driving below it, so the middle stays open. */
+  background: radial-gradient(rgb(14 9 24 / 0.3) 24%, rgb(14 9 24 / 0.74) 48%);
   translate: -50% 0;
 }
 @media (max-height: 520px) {
@@ -1653,8 +2458,35 @@ body:has(.cod-play) * {
   grid-area: 1 / 1;
 }
 .cod-play .cod-wheel strong {
+  max-width: 132px;
   color: #ffd76a;
   font-size: 19px;
+  text-align: center;
+  text-shadow:
+    0 0 3px #000,
+    0 1px 5px #000;
+}
+/* Nothing to do there now. */
+.cod-wheel-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #8d89a6;
+  opacity: 0.7;
+}
+.cod-designer .cod-play .cod-wheel .cod-wheel-close {
+  width: 52px;
+  height: 52px;
+  min-height: 0;
+  background: rgb(38 32 54 / 0.8);
+}
+.cod-wheel-close svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #e6dff0;
+  stroke-width: 3;
+  stroke-linecap: round;
 }
 .cod-designer .cod-play .cod-wheel button {
   position: relative;
@@ -1666,6 +2498,27 @@ body:has(.cod-play) * {
   border: 3px solid #8d89a6;
   border-radius: 50%;
   background: #3a354c;
+}
+/* More places than the wheel was made for. See `roundOf`. */
+.cod-wheel[data-many] {
+  width: 344px;
+  height: 344px;
+}
+.cod-designer .cod-play .cod-wheel[data-many] > button:not(.cod-wheel-close) {
+  width: 50px;
+  height: 50px;
+}
+.cod-wheel[data-many] .cod-arm {
+  width: 30px;
+  height: 30px;
+}
+.cod-wheel[data-many] small {
+  font-size: 12px;
+}
+@media (max-height: 370px) {
+  .cod-wheel[data-many] {
+    scale: 0.92;
+  }
 }
 .cod-designer .cod-play .cod-wheel button[data-on] {
   border-color: #ffd34d;
@@ -1691,27 +2544,116 @@ body:has(.cod-play) * {
 .cod-wheel button:disabled small {
   color: #a7a1bb;
 }
-.cod-wheel button > b {
-  position: absolute;
-  top: -8px;
-  right: -10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  color: #2a1c04;
-  background: #ffd76a;
-  font-size: 13px;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
+/*
+ * The weapons: eight slices round a middle, as big as in `gunwheel.tsx`. The edges are a picture below the buttons, and every
+ * button is as big as the wheel with only its own slice cut out of it.
+ */
+.cod-guns {
+  width: 316px;
+  height: 316px;
+  background: none;
 }
-.cod-lock {
-  position: absolute;
-  top: -8px;
-  right: -4px;
-  width: 22px;
-  height: 22px;
-  fill: #d9d3c6;
-  stroke: #17101f;
-  stroke-width: 1;
+.cod-guns > svg {
+  width: 100%;
+  height: 100%;
+  fill: rgb(43 37 64 / 0.9);
+  stroke: #8d89a6;
+  stroke-width: 1.5;
+}
+.cod-guns path[data-off] {
+  fill: rgb(29 24 40 / 0.86);
+  stroke: #4a4660;
+}
+.cod-guns path[data-on] {
+  fill: #5c4b14;
+  stroke: #ffd34d;
+  stroke-width: 3;
+}
+.cod-designer .cod-play .cod-guns button[data-group] {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.cod-guns button > span {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 62px;
+}
+.cod-guns button:focus-visible > span {
+  outline: 3px solid #fff;
+  border-radius: 8px;
+}
+/* One dot for every weapon they have of it. */
+.cod-guns span > i {
+  display: flex;
+  gap: 4px;
+}
+.cod-guns i > i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8d89a6;
+}
+.cod-guns i > i[data-on] {
+  background: #ffd34d;
+}
+.cod-guns button .cod-arm {
+  width: 40px;
+  height: 40px;
+}
+/* Its key, and how many bullets it has. */
+.cod-guns span > small {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+}
+.cod-play .cod-guns span kbd {
+  min-width: 17px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 15px;
+  opacity: 0.75;
+}
+.cod-guns small > b {
+  color: #ffd76a;
+  font-size: 14px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
+.cod-guns-lock {
+  width: 18px;
+  height: 18px;
+  fill: #a7a1bb;
+}
+.cod-designer .cod-play .cod-guns .cod-guns-middle {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  width: 112px;
+  height: 112px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(20 14 32 / 0.82);
+}
+.cod-play .cod-guns .cod-guns-middle strong {
+  max-width: 104px;
+  font-size: 17px;
+  line-height: 1.15;
+}
+.cod-guns .cod-guns-middle small {
+  position: static;
+  color: #e6dff0;
+  font-size: 13px;
+  font-weight: 400;
 }
 /* What you picked up, right below you. */
 .cod-play .cod-play-found {
@@ -1728,6 +2670,13 @@ body:has(.cod-play) * {
   pointer-events: none;
   translate: -50% 0;
   animation: cod-enter 1.8s ease-out both;
+}
+/* A whole sentence takes longer to read, and a gun that comes with it stands above this. */
+.cod-play .cod-play-found[data-haul] {
+  top: calc(50% + 72px);
+  max-width: min(86%, 420px);
+  text-align: center;
+  animation-duration: 4.5s;
 }
 /* Held to help somebody up: it fills as long as you hold it. */
 .cod-designer .cod-play :is(.cod-play-help, .cod-play-main[data-help]) {
@@ -1824,8 +2773,170 @@ body:has(.cod-play) * {
     opacity: 1;
   }
 }
+/* Black while they are brought away, and the light comes back where they wake up. What it says stays on top. */
+.cod-eyes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.55s ease-in;
+}
+.cod-eyes[data-shut] {
+  opacity: 1;
+}
+.cod-eyes[data-opens] {
+  animation: cod-opens 2.2s ease-in-out;
+}
+@keyframes cod-opens {
+  0%,
+  18% {
+    opacity: 1;
+  }
+}
+/* What you did in the life that just ended, on the black of the eyes above. */
+.cod-bill {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: "head" auto "paper" auto "foot" auto / min(310px, calc(100% - 40px));
+  align-content: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px 0;
+  color: #fff;
+  pointer-events: none;
+  animation: cod-bill 0.35s ease-out;
+}
+@keyframes cod-bill {
+  0% {
+    opacity: 0;
+  }
+}
+.cod-bill header {
+  grid-area: head;
+  display: grid;
+  gap: 4px;
+}
+.cod-bill header strong {
+  color: #ff7a6e;
+  font-size: 30px;
+  line-height: 1.1;
+}
+.cod-bill[data-police] header strong {
+  color: #8fb4ff;
+}
+.cod-bill header span {
+  color: #d9d1e4;
+  font-size: 16px;
+}
+/* A receipt: paper with a torn edge below. */
+.cod-receipt {
+  grid-area: paper;
+  padding: 16px 18px 22px;
+  color: #2a2118;
+  background: #f3ecd8;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 16px;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 6px
+    repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - 5.5px) no-repeat;
+}
+.cod-play .cod-receipt h2 {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.cod-play .cod-receipt p {
+  text-shadow: none;
+  margin: 2px 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed #a08f73;
+  font-size: 14px;
+  text-align: center;
+}
+.cod-receipt dl {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.cod-receipt dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cod-receipt [data-part] dt {
+  padding-left: 1.2em;
+}
+.cod-receipt dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cod-receipt [data-total] {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 2px dashed #a08f73;
+  font-size: 21px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.cod-play .cod-bill footer {
+  grid-area: foot;
+  display: grid;
+  justify-content: stretch;
+  justify-self: stretch;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  color: #d9d1e4;
+  font-size: 15px;
+}
+.cod-bill footer > i {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.16);
+}
+.cod-bill footer > i > i {
+  display: block;
+  height: 100%;
+  background: #ff7a6e;
+  transform-origin: left;
+  transition: scale 0.13s linear;
+}
+.cod-bill[data-police] footer > i > i {
+  background: #8fb4ff;
+}
+.cod-bill footer small {
+  color: #b9b0c8;
+  font-size: 14px;
+}
+/* A phone on its side: the paper stands beside the words. */
+@media (max-height: 460px) {
+  .cod-bill {
+    grid-template: "head paper" 1fr "foot paper" 1fr / 250px 290px;
+    gap: 14px 32px;
+  }
+  .cod-bill header {
+    align-self: end;
+  }
+  .cod-receipt {
+    align-self: center;
+    padding-top: 12px;
+    padding-bottom: 18px;
+  }
+}
 /* You lie there, and this says for how long. */
 .cod-down {
+  z-index: 2;
   position: absolute;
   right: 0;
   bottom: max(28px, env(safe-area-inset-bottom));
@@ -1854,6 +2965,19 @@ body:has(.cod-play) * {
 }
 .cod-down button {
   grid-column: 1 / -1;
+}
+/* In a bed of a hospital, in its own colour: nothing is wrong any more. */
+.cod-bed {
+  border-color: #58c8c6;
+  background: rgb(12 38 44 / 0.92);
+}
+.cod-bed p:first-child {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-play .cod-bed [data-first] {
+  border-color: #58c8c6;
+  background: #17565a;
+  font-weight: 800;
 }
 /* The name of the street would lie right over you. */
 .cod-play:has(.cod-down) .cod-play-enter {
@@ -2546,6 +3670,8 @@ body:has(.cod-play) * {
   }
   .cod-bottom {
     position: absolute;
+    display: flex;
+    gap: 8px;
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
   }

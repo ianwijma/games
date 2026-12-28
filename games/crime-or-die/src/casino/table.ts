@@ -1,0 +1,58 @@
+/**
+ * What every game in a casino or an arcade has in common, for `play/casinos.ts`. A slot machine is a table for one. Pure.
+ */
+import type { BlackjackView } from "./blackjack";
+import type { BoardView } from "./board";
+import type { CabinetView } from "./cabinet";
+import type { ClawView } from "./claw";
+import type { PokerView } from "./poker";
+import type { PusherView } from "./pusher";
+import type { SlotsView } from "./slots";
+
+/** Money for who sits there: what they won, and what they had bet for it. */
+export interface Paid {
+  seat: number;
+  much: number;
+  bet: number;
+  /** Something came out as well, by its place in `PRIZES`. */
+  prize?: number;
+}
+/** What a page shows of any game. */
+export interface View {
+  /** Won minus lost since they sat down. */
+  sum: number;
+  /** Who else sits at it, and on which stool. */
+  mates: [seat: number, id: string][];
+  /** A friend behind the dealer coughed: who that was, and which card is hidden. */
+  hint?: [id: string, card: number];
+  /** They could not carry what came out last, so somebody bought it from them. */
+  sold?: boolean;
+}
+export type TableView =
+  | (SlotsView | BlackjackView | BoardView | PokerView)
+  | (ClawView | PusherView | CabinetView);
+/** Without what is the same for all of them. */
+export type Own<T> = T extends View ? Omit<T, keyof View> : never;
+
+export interface Game {
+  /** Somebody takes this seat. */
+  sit(seat: number): void;
+  /**
+   * They want something: a bet, a pull, another card. `cash`: what they have on them. Gives back what it costs them: 0 when it
+   * is not possible now or free, and less than that when they get something back.
+   */
+  ask(seat: number, what: number, much: number, cash: number): number;
+  /** `dt` seconds later. Who gets money now. */
+  step(dt: number): Paid[];
+  /** What would still be theirs if everything stopped now: for a save. */
+  owed(seat: number): number;
+  /** They stand up. What they take with them. */
+  leave(seat: number): number;
+  view(seat: number): Own<TableView>;
+  /** Nobody who works there looks at this table now: see `eyes.ts`. */
+  blind?: boolean;
+  /** The card that nobody at the table may know yet, or null. */
+  readonly secret?: number | null;
+  /** What a machine of an arcade has in it, in dollars: for whoever breaks it. */
+  readonly worth?: number;
+}

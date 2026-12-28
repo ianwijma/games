@@ -6,10 +6,12 @@ import type { Box } from "../drive/car";
 import type { Cart } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
+import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/people";
+import { isTank } from "./army";
 import type { Friend } from "./health";
 import { APART } from "./height";
-import { boxOfKerb, type Kerb } from "./nearby";
+import { boxOfKerb, CLOSE, type Kerb } from "./nearby";
 import { boxesOf, boxOfCart, type Loose } from "./town";
 import type { World } from "./world";
 
@@ -24,8 +26,15 @@ export interface Stop<F = Friend> {
   cart?: Cart;
   /** Somebody in a shop, by their number. */
   person?: number;
+  /** Something in a shop that can break, and what it flew over so low that it breaks too: the furthest one first. */
+  piece?: Piece;
+  grazed?: readonly Piece[];
+  /** The shop those are in, when whoever shot is not in there themselves. */
+  place?: Inside;
   /** It hit something hard, so there are sparks. */
   hard?: boolean;
+  /** The wall of a building: on the street a shop window can be there. In a shop: it is a window. */
+  glass?: boolean;
 }
 
 /** Metres from the middle of somebody that a bullet still hits. A bit more than they are wide. */
@@ -80,6 +89,8 @@ export function endOf(b: Pick<Box, "dir" | "long" | "wide">, dir: number): numbe
   const [c, s] = [Math.abs(Math.cos(dir - b.dir)), Math.abs(Math.sin(dir - b.dir))];
   return Math.min(b.long / 2 / Math.max(1e-6, c), b.wide / 2 / Math.max(1e-6, s));
 }
+/** Metres from the middle of a tank to the end of its barrel. */
+export const BARREL_ENDS = 5;
 /** The window that somebody in a car leans out of to shoot that way. On a bike they stay in the saddle. */
 export function windowOf(car: Loose, dir: number): { x: number; y: number } {
   const bike = car.vehicle.family === "bike";
@@ -96,6 +107,11 @@ export function windowOf(car: Loose, dir: number): { x: number; y: number } {
 export function outOf(car: Loose | null, from: Muzzle, far: number): Muzzle & { far: number } {
   const { x, y, h, dir } = from;
   if (!car) return { x, y, h, dir, far };
+  if (isTank(car)) {
+    // Out of the end of the barrel, or before what that touches already.
+    const at = Math.max(0, Math.min(BARREL_ENDS, far - 0.5));
+    return { x: x + Math.cos(dir) * at, y: y + Math.sin(dir) * at, h, dir, far: far - at };
+  }
   const w = windowOf(car, dir);
   const [dx, dy] = [x + Math.cos(dir) * far - w.x, y + Math.sin(dir) * far - w.y];
   return { ...w, h, dir: Math.atan2(dy, dx), far: Math.hypot(dx, dy) };
@@ -109,8 +125,10 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   { x, y, dir }: Muzzle,
   reach: number,
   friends: readonly F[],
+  /** Who came in from the street. */
+  others: readonly Walker[] = [],
 ): Stop<F> {
-  const { room, unit, people } = inside;
+  const { unit, people } = inside;
   const from = inside.toRoom(x, y);
   const [mx, my] = [Math.cos(dir), Math.sin(dir)];
   // Which way it goes, seen from the shop.
@@ -119,15 +137,21 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   const meet = (far: number | null, what: Omit<Stop<F>, "far">) => {
     if (far !== null && far < best.far) best = { far, ...what };
   };
-  const block = ({ a0, a1, b0, b1 }: Rect) => {
+  const ahead = ({ a0, a1, b0, b1 }: Rect) => {
     const size = { long: a1 - a0, wide: b1 - b0, vx: 0, vy: 0, spin: 0, mass: 0 };
     const box = { x: (a0 + a1) / 2, y: (b0 + b1) / 2, dir: 0, ...size };
-    meet(boxAhead(box, from.a, from.b, c, s), { hard: true });
+    return boxAhead(box, from.a, from.b, c, s);
   };
-  for (const r of room.walls) block(r);
-  for (const r of room.halls?.dark ?? []) block(r);
-  for (const l of room.halls?.locks ?? []) if (!inside.isOpen(l)) block(l);
-  for (const t of room.things) if (t.high >= TALL) block(t);
+  for (const r of inside.shut) meet(ahead(r), { hard: true });
+  const low: { piece: Piece; far: number }[] = [];
+  for (const piece of inside.pieces) {
+    if (piece.lock && inside.isOpen(piece.lock)) continue;
+    const far = ahead(piece);
+    if (far === null) continue;
+    if (piece.high < TALL) low.push({ piece, far });
+    else if (piece.pane) meet(far, { hard: true, glass: true });
+    else meet(far, { hard: true, piece });
+  }
   people.forEach((p, person) => {
     if (p.down <= 0) meet(roundAhead({ x: p.a, y: p.b }, BROAD, from.a, from.b, c, s), { person });
   });
@@ -135,12 +159,18 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
     const { a, b } = inside.toRoom(friend.x, friend.y);
     meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { friend });
   }
-  return best;
+  for (const walker of others) {
+    if (walker.state === "fly" || walker.state === "lie") continue;
+    const { a, b } = inside.toRoom(walker.x, walker.y);
+    meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { walker });
+  }
+  const under = low.filter((l) => l.far < best.far).sort((p, q) => q.far - p.far);
+  return under.length > 0 ? { ...best, grazed: under.map((l) => l.piece) } : best;
 }
 
 /**
  * The first thing on the way of a bullet. `friends`: the other players it can hit. `own`: the car it comes out
- * of, which it never hits.
+ * of, which it never hits. `past`: who on the street it does not hit either.
  */
 export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   around: Pick<World, "near" | "flow" | "loose" | "town">,
@@ -148,6 +178,7 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   reach: number,
   friends: readonly F[],
   own: Loose | null = null,
+  past: (w: Walker) => boolean = () => false,
 ): Stop<F> {
   const { near, flow, loose, town } = around;
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
@@ -163,7 +194,18 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   for (const w of near.wallsAt(h)) {
     // Over the low wall of a car park they shoot into the street.
     if (!w.low && !w.bar && about(w, w.long + w.wide)) {
-      meet(boxAhead(w, x, y, c, s), { hard: true });
+      meet(boxAhead(w, x, y, c, s), { hard: true, glass: true });
+    }
+  }
+  if (reach > CLOSE) {
+    // Further than what stands round them is known. Of what is there only the buildings stop it.
+    const [ex, ey] = [x + c * reach, y + s * reach];
+    const [x0, x1] = [Math.min(x, ex), Math.max(x, ex)];
+    const [y0, y1] = [Math.min(y, ey), Math.max(y, ey)];
+    for (const house of flow.finder.housesIn(x0, y0, x1, y1)) {
+      for (const w of town.stands.wallsOf(house)) {
+        if (!w.low && !w.bar) meet(boxAhead(w, x, y, c, s), { hard: true });
+      }
     }
   }
   for (const p of near.panels) {
@@ -196,6 +238,7 @@ export function trace<F extends Pick<Friend, "x" | "y" | "h">>(
   }
   for (const walker of flow.people.walkers) {
     if (walker.state === "fly" || walker.state === "lie" || !level(walker.low)) continue;
+    if (past(walker)) continue;
     meet(roundAhead(walker, BROAD, x, y, c, s), { walker });
   }
   for (const friend of friends) {

@@ -1,5 +1,5 @@
 /** Bridges: the deck with its road lines, and per kind of bridge what stands on it. */
-import { BRIDGES, type Bridge, type Crossing, ROAD, type Widths } from "../map/index";
+import { BRIDGES, type Bridge, type Coast, type Crossing, ROAD, type Widths } from "../map/index";
 import { SURFACE } from "./art";
 import { Packer } from "./gl";
 import { OVER, quad } from "./ground";
@@ -54,53 +54,117 @@ function part(points: LinePoint[], from: number, to: number): LinePoint[] {
   return [spotAt(points, from), ...inside, spotAt(points, to)];
 }
 
-/** Decks over the water with a shadow and a kerb, their road lines, and all that stands on them. */
+/** How wide the pavement of a bridge is, and how far from the coast road it is looked for where it can begin. */
+const [PAVEMENT, LOOK] = [2.5, 200];
+
+/** Metres from a spot to the middle of the road along a coast. */
+function toCoastRoad({ city }: Coast, x: number, y: number): number {
+  let least = Infinity;
+  for (let i = 0; i < city.length; i += 2) {
+    const j = (i + 2) % city.length;
+    const [ax, ay] = [city[i] as number, city[i + 1] as number];
+    const [ex, ey] = [(city[j] as number) - ax, (city[j + 1] as number) - ay];
+    const on = ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1);
+    const t = Math.min(1, Math.max(0, on));
+    least = Math.min(least, Math.hypot(ax + ex * t - x, ay + ey * t - y));
+  }
+  return least;
+}
+
+/**
+ * Decks over the water with a kerb, their road lines, and all that stands on them. `banks` has what lies in the water:
+ * the bank of a causeway, and the shadow of the others. It has to be drawn before the land, so it never lies over a
+ * street (feedback 143).
+ */
 export function bridgesMesh(
   bridges: Bridge[],
   widths: Widths,
-): Record<"decks" | "lines" | "solids", Uint8Array<ArrayBuffer>> {
+  coasts: readonly Coast[],
+): Record<"banks" | "decks" | "lines" | "solids", Uint8Array<ArrayBuffer>> {
+  const banks = new Packer();
   const decks = new Packer();
   const lines = new Packer();
   const solids = new Solids();
-  // The line starts in the middle of the coast road. The kerbs and lines start next to that road.
+  // The line starts in the middle of the coast road.
   const crossing = (widths[ROAD.avenue] as number) / 2;
   bridges.forEach((b, index) => {
     const points = pointsOf(b);
     const total = (points[points.length - 1] as LinePoint).at;
-    const strip = (list: LinePoint[], more: number, shift: number, surface: number, a: number) => {
+    /** From one distance beside the middle to another, over a part of the bridge. */
+    const strip = (
+      out: Packer,
+      list: LinePoint[],
+      [from, to]: readonly [side: (o: LinePoint) => number, side: (o: LinePoint) => number],
+      surface: number,
+      a = 255,
+      shift = 0,
+    ) => {
+      const at = (o: LinePoint, off: number) => [
+        o.x + o.nx * off + shift,
+        o.y + o.ny * off + shift * 1.2,
+      ];
       for (let i = 0; i + 1 < list.length; i++) {
-        const p = list[i] as LinePoint;
-        const q = list[i + 1] as LinePoint;
-        const side = (o: LinePoint, s: number) => [
-          o.x + o.nx * (o.half + more) * s + shift,
-          o.y + o.ny * (o.half + more) * s + shift * 1.2,
-        ];
-        quad(decks, [...side(p, 1), ...side(q, 1), ...side(q, -1), ...side(p, -1)], surface, [
-          a,
-          a,
-        ]);
+        const [p, q] = [list[i] as LinePoint, list[i + 1] as LinePoint];
+        quad(
+          out,
+          [...at(p, from(p)), ...at(q, from(q)), ...at(q, to(q)), ...at(p, to(p))],
+          surface,
+          [a, a],
+        );
       }
     };
+    /** So much wider than the road, on both sides. */
+    const wider = (more: number) =>
+      [(o: LinePoint) => o.half + more, (o: LinePoint) => -o.half - more] as const;
     const outside = part(points, crossing, total - crossing);
     if (b.kind === "causeway") {
       // It lies on the bottom of the sea, on a bank of sand and rocks.
-      strip(outside, 16, 0, SURFACE.shallow, 150);
-      strip(outside, 8, 0, SURFACE.quay, 255);
+      strip(banks, outside, wider(16), SURFACE.shallow, 150);
+      strip(banks, outside, wider(8), SURFACE.quay);
     } else {
-      strip(part(points, crossing + 60, total - crossing - 60), 2, 22, SURFACE.shade, 120);
+      const over = part(points, crossing + 60, total - crossing - 60);
+      strip(banks, over, wider(2), SURFACE.shade, 120, 22);
     }
-    strip(outside, 2.5, 0, SURFACE.pavement, 255);
-    strip(points, 0, 0, SURFACE.asphalt, 255);
-    const long = total - crossing * 2;
+    /**
+     * Metres from an end of the line to where this side of the bridge is clear of the coast road. A bridge can leave
+     * the coast at a small angle, and then that is a long way.
+     */
+    const clear = (side: number, last: boolean): number => {
+      const coast = coasts.find((c) => c.index === (last ? b.to : b.from));
+      if (!coast) return crossing;
+      for (let d = crossing; d < Math.min(LOOK, total / 2 - 1); d += 1) {
+        const p = spotAt(points, last ? total - d : d);
+        const off = (p.half + PAVEMENT) * side;
+        if (toCoastRoad(coast, p.x + p.nx * off, p.y + p.ny * off) >= crossing) return d;
+      }
+      return crossing;
+    };
+    const ends = [1, -1].map((side) => [clear(side, false), clear(side, true)] as const);
+    [1, -1].forEach((side, k) => {
+      const [from, to] = ends[k] as readonly [number, number];
+      const edge = [
+        (o: LinePoint) => o.half * side,
+        (o: LinePoint) => (o.half + PAVEMENT) * side,
+      ] as const;
+      strip(decks, part(points, from, total - to), edge, SURFACE.pavement);
+    });
+    strip(decks, points, wider(0), SURFACE.asphalt);
+    // Its lines and the zebra before them start where both sides are clear.
+    const [start, stop] = [0, 1].map((k) => Math.max(...ends.map((e) => e[k] as number))) as [
+      number,
+      number,
+    ];
+    const road = part(points, start, total - stop);
+    const long = total - start - stop;
     for (const side of [1, -1]) {
-      for (let i = 0; i + 1 < outside.length; i++) {
-        const p = outside[i] as LinePoint;
-        const q = outside[i + 1] as LinePoint;
+      for (let i = 0; i + 1 < road.length; i++) {
+        const p = road[i] as LinePoint;
+        const q = road[i + 1] as LinePoint;
         const point = (o: LinePoint, kerb: boolean) => {
           // One of the two halves draws the middle line.
           const over = side === 1 ? OVER : 0;
           const w = kerb ? o.half * side : -over;
-          const along = o.at - crossing;
+          const along = o.at - start;
           lines.f(o.x + o.nx * w, o.y + o.ny * w);
           lines.f(along, kerb ? 0 : o.half + over, long, o.half, along);
           lines.b(b.road, 1, 1, side === 1 ? 1 : 0);
@@ -118,7 +182,10 @@ export function bridgesMesh(
     const to = (points[points.length - 2] as LinePoint).at;
     build(solids, b, points, from, to, index);
   });
-  return { decks: decks.done(), lines: lines.done(), solids: solids.out.done() };
+  return {
+    ...{ banks: banks.done(), decks: decks.done() },
+    ...{ lines: lines.done(), solids: solids.out.done() },
+  };
 }
 
 /** What stands on the low bridges over a river or a channel. */

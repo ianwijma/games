@@ -5,18 +5,19 @@
  */
 import { clamp } from "./num";
 import { heightAt } from "./terrain";
-import type {
-  Kerbside,
-  Span,
-  Station,
-  StationFloor,
-  StationSpot,
-  StationThing,
-  StationWay,
-  System,
-  Terrain,
-  Transit,
-  TransitLine,
+import {
+  type Kerbside,
+  type Span,
+  STATION_PLANS,
+  type Station,
+  type StationFloor,
+  type StationSpot,
+  type StationThing,
+  type StationWay,
+  type System,
+  type Terrain,
+  type Transit,
+  type TransitLine,
 } from "./types";
 
 /** Half the length of a platform, and how high it lies above the rails. */
@@ -24,6 +25,7 @@ export const PLATFORM: Record<Exclude<System, "bus">, { half: number; high: numb
   metro: { half: 55, high: 1 },
   express: { half: 42, high: 0.8 },
   tram: { half: 18, high: 0.3 },
+  train: { half: 48, high: 0.8 },
 };
 export const HALF_METRO = PLATFORM.metro.half;
 /** The two tracks between stations: metres from the middle of the line to the middle of each. */
@@ -31,6 +33,7 @@ export const APART: Record<Exclude<System, "bus">, number> = {
   metro: 2.2,
   express: 1.9,
   tram: 1.675,
+  train: 2.1,
 };
 /** From the kerb to the middle of the stairs on the pavement. */
 export const INLAND = 1.6;
@@ -60,6 +63,7 @@ export const STATION_LOOKS = {
   ],
   express: ["iron", "glass", "timber", "brick", "white"],
   tram: ["steel", "round", "green", "yellow"],
+  train: ["red-brick", "sandstone", "iron-and-glass"],
 } as const;
 
 /** Metres of floor a stair takes for this much height, landings included. Long ones are escalators. */
@@ -265,6 +269,10 @@ export function railsOf(
   }
   return Float32Array.from(out);
 }
+
+/** A station of the railway. It lies as deep as one of the metro, but in the open air: you can walk away over the tracks. */
+export const inCutting = ({ plan }: Pick<Station, "plan">): boolean =>
+  (STATION_PLANS.train as readonly string[]).includes(plan);
 
 /** The station of a line at a stop. For an elevated line that is the one all its lines share. */
 export const stationAt = (t: Transit, stop: number, line: number): Station | undefined =>

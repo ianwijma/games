@@ -44,7 +44,15 @@ const characters = [
   character("c6", "Sable", DEVICE_B, 2),
   character("c7", "Pim", "gone"),
 ];
-const saved: SavedLobby = { characters, priceMode: "fixed" };
+const made: SavedLobby["made"] = {
+  seed: 1,
+  side: 128,
+  orePlenty: "normal",
+  difficulty: "normal",
+  priceMode: "fixed",
+  dayMinutes: 30,
+};
+const saved: SavedLobby = { characters, made };
 const ann: LobbySeat = { id: "p0", name: "Ann", device: "other", isOwner: true };
 const bo: LobbySeat = { id: "p1", name: "Bo", device: DEVICE_B };
 const base: Config = { seed: 1, seedTyped: true };
@@ -254,7 +262,7 @@ describe("the seat cards of a continued world", () => {
 
   it("a new world's lobby has no character part, for the owner and a guest", () => {
     for (const disabled of [false, true]) {
-      show({ disabled, save: { characters: [], priceMode: "fixed" } });
+      show({ disabled, save: { characters: [], made } });
       expect(host.querySelector(".mod-pick, .mod-unplayed")).toBeNull();
       expect(latest.played).toBeUndefined();
     }

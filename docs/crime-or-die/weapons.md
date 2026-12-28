@@ -20,14 +20,15 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 | ------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
 | The bar       | Blue armour over red health in one bar. Armour goes first                                                | 139, 144    |
 | Downed        | At zero. A friend has about 45 seconds, holds Help beside you for 3, and you stand again                 | 23, 127     |
-| Nobody comes  | You lose the cash you carry, and come back at the nearest hospital after 5 seconds. Giving up skips that | 23, 84, 135 |
+| Nobody comes  | Your bag with cash stays there, and you come back at the nearest hospital after 5.5 seconds              | 23, 84, 342 |
 | Alone         | No waiting for help: the hospital at once                                                                | 34          |
-| By a friend   | Your cash drops where you lie, for anyone to grab                                                        | 93, 108     |
+| By a friend   | The same. While you lie there, anybody beside you can take your cash, but only when they choose to do it | 342         |
 | Eight weapons | Fists, bat, pistol, SMG, shotgun, molotov or grenade, rocket launcher, flamethrower                      | 65          |
 | At the start  | Fists and a bat                                                                                          | 54          |
-| Aim, phone    | The main button is a stick: push to aim, past the ring to fire                                           | 147         |
+| Aim, phone    | The main button is a stick: push to aim, past the ring to fire. What you throw goes when you let go      | 147, 337    |
+| Ammo          | How much you can carry is a setting of the world: low, normal, high or unlimited                         | 336         |
 | Aim, desktop  | The mouse                                                                                                | 84          |
-| Choosing one  | Swipe up on the wheel button and on to the weapon, in one movement                                       | 142         |
+| Choosing one  | At the top of the action wheel, in one movement or with taps                                             | 339         |
 | In a car      | Who rides along shoots. The driver only when they play alone                                             | 150         |
 | Friendly fire | On, and the owner can switch it during the round. It never hits who sits in the same car                 | 48, 99      |
 | Buying        | In the gun shop, by day too                                                                              | 211         |
@@ -37,16 +38,17 @@ the [design](README.md#weapons-and-pickups) and its rows in [decisions.md](decis
 
 All numbers are a first guess, to be tuned by playing. They are together in `play/health.ts`.
 
-| What hurts                           | How much, of 100                                        |
-| ------------------------------------ | ------------------------------------------------------- |
-| A car hits you on foot               | 45 at 50 km/h, the end at 100 km/h                      |
-| Something explodes                   | 95 right beside it, 5 at the edge, and you burn for 5 s |
-| Your own car explodes with you in it | 120: only armour gets you through                       |
-| Burning                              | 5 a second. Water puts you out                          |
-| Falling                              | Nothing up to 2.5 m, the end from about 13 m            |
-| Jumping out of a car, or flying off  | 16 at 50 km/h                                           |
-| Your car runs into something         | From about 32 km/h, 40 at 90 km/h                       |
-| Barbed wire                          | 4                                                       |
+| What hurts                           | How much, of 100                                                  |
+| ------------------------------------ | ----------------------------------------------------------------- |
+| A car hits you on foot               | 45 at 50 km/h, the end at 100 km/h                                |
+| Something explodes                   | 95 right beside it, 5 at the edge, and you burn for 5 s           |
+| Your own car explodes with you in it | 120: only armour gets you through                                 |
+| Burning                              | 5 a second. Water puts you out                                    |
+| Falling                              | Nothing up to 2.5 m, the end from about 13 m                      |
+| Jumping off an elevated station      | About 28, from 8 metres (row 338)                                 |
+| Jumping out of a car, or flying off  | Nothing in the air. Then by what you hit: [ragdolls](ragdolls.md) |
+| Your car runs into something         | From about 32 km/h, 40 at 90 km/h                                 |
+| Barbed wire                          | 4                                                                 |
 
 | What helps                      | How much                                                          |
 | ------------------------------- | ----------------------------------------------------------------- |
@@ -55,10 +57,20 @@ All numbers are a first guess, to be tuned by playing. They are together in `pla
 | The chemist, and stitches       | 42 for painkillers, all of it for a first aid kit                 |
 | A vest from the gun shop        | Full armour                                                       |
 | A friend who holds Help for 3 s | You get up with 40, and keep your cash                            |
-| The hospital                    | All of it, without armour and without the cash you had on you     |
+| The hospital                    | All of it, without armour. Your bag still lies where you fell     |
 
+- **A drink** (L2, question 234): beer, wine and the like count as food, and for 45 seconds everything hurts 10% less. But you do
+  not go where you want to: on foot, at the wheel and with a gun. Up to three of them count at the same time. With one more you
+  fall over. After a night in a cell or a hospital you are sober. The rules are in `play/drink.ts`.
+- **A seatbelt** (row 426): whoever drives a car can put it on, with B or on the action wheel. Then no crash throws you out of
+  it. You feel the crash itself as before. It is off again as soon as you get out. Tap the button while you drive, and it is on.
+- **A helmet** (row 427): put it on when you sit on a bike, or behind who drives it. A fall costs 40% of what it does without.
+  Everybody sees it on you, and it stays on when you walk. One in three times that it helped it is gone after that (proposed,
+  question 192). The rules are in `play/safety.ts`.
 - **No help can come** in the water, under a train, or when you are the only one in the city. Then it is the
   hospital at once.
+- **In the [hospital](hospitals.md)** you wake up in a bed. Whoever walks in hurt is patched up for $40.
+- **While you lie there you earn nothing**, also not from cars that still explode because of you (row 330).
 - **A friend who is down** has a red cross above them and says for how long. Out of sight it says which way they
   are and how far.
 - **Two who help at once** both count, and you get up once.
@@ -84,7 +96,7 @@ The numbers are a first guess too, together in `play/arms.ts`. What a blow does 
 | On        | Hit                                            | Aim                    | Take the other one     |
 | --------- | ---------------------------------------------- | ---------------------- | ---------------------- |
 | A phone   | Tap the red button, or hold it to keep hitting | Push the button a way  | The small button by it |
-| A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 8           |
+| A desktop | The left mouse button                          | Where the mouse points | Q, or 1 to 9 and 0     |
 
 - **Without aiming** a blow goes to who stands closest in front of you.
 - **You see that it lands:** a few drops of blood, and they flinch. Other players and you flinch the same way.
@@ -111,17 +123,65 @@ Also a first guess, in `play/arms.ts`. The way of a bullet is in `play/shots.ts`
 | A car               | 6 of 100  | 2.5 of 100 a bullet | Up to 35 of 100    |
 
 - **On a phone** pushing the red button aims, with dots on the street that turn red on somebody. Past the ring it
-  shoots (row 147). A tap is one shot at whoever is in front of you. A thumb that is a little off still hits.
+  shoots (row 147). A tap is one shot at whoever is in front of you, or the way the thumb slid. Held still it goes on
+  shooting straight ahead (row 337). A thumb that is a little off still hits.
+- **No tap gets lost** (feedback 177). One that comes before the gun is ready again counts a moment later, for up to 0.35
+  seconds. What a thumb means is in `designer/thumb.ts`.
+- **How much you carry** is a setting of the world, in both modes (row 336): low is half of the table, normal is the table,
+  high is double, and with unlimited only money stops you. Also for bottles, grenades, rockets and fuel. A world from before
+  this setting has the normal amount.
 - **On a desktop** you always look at the mouse when you are on foot, also while you hold the button, and nothing helps
   you aim (feedback 142).
 - **A bullet is there at once.** Houses, cars, trees and big things on the street stop it. A mesh fence does not.
-- **Whoever hears a shot runs**, up to 16 metres away.
-- **The weapon wheel** opens when you swipe up on the button with the dots. Slide on to a weapon and lift your
-  thumb. A tap keeps it open. A swipe to the right takes the last weapon again (row 142). On a desktop Q does it: tap
-  it and click a weapon, or hold it, point with the mouse and let go.
+- **Whoever hears a shot runs**, up to 26 metres away, for 5 to 7 seconds and round the corner of the block (feedback 264).
+- **The weapon wheel** has eight slices, one for each kind of weapon. See [below](#the-weapon-wheel-as-built).
 - **A box of bullets** costs $60 and has some for every gun you have. Without a gun nobody sells you one.
 - **Guns and bullets stay yours**, also after the hospital and after a reload.
-- **The camera looks ahead** while you aim, so you see what you hit.
+- **The picture stays on you** while you aim, and is up to 30% further away, so you see more on every side. Two seconds after the
+  last time it goes back to the zoom you had (row 351).
+
+### Three more guns, as built
+
+Asked for in feedback 229, 233 and 241. A first guess too (proposed, questions 193 to 195). The normal police never get them.
+
+|                     | Revolver             | Assault rifle   | Sniper rifle          |
+| ------------------- | -------------------- | --------------- | --------------------- |
+| In the gun shop     | $700                 | $2200           | $3000                 |
+| Shots a second      | 1.8                  | 8               | One every 1.5 seconds |
+| Reaches             | 28 m                 | 31 m            | 58 m                  |
+| Bullets in a box    | 48, as in the pistol | 60              | 10                    |
+| The most you carry  | 240, with the pistol | 360             | 50                    |
+| Somebody passing by | One shot             | Two bullets     | One shot              |
+| Another player      | 27 of 100            | 9 of 100 a shot | 62 of 100             |
+| A car               | 12 of 100            | 4 of 100 a shot | 34 of 100             |
+
+- **One pocket for all pistols** (row 428): the pistol and the revolver use the same bullets, and a box counts once.
+- **With a sniper rifle you see further:** while you aim the picture goes almost twice as far away. Beyond 34 metres only
+  buildings stop its bullet, because nothing else is known that far away.
+
+### The weapon wheel, as built
+
+Eight slices, always in the same place (rows 415 and 416). What is in which one is in `play/groups.ts`, and the wheel itself
+in `designer/gunwheel.tsx`.
+
+| Key | Slice   | What is in it                                                       |
+| --- | ------- | ------------------------------------------------------------------- |
+| 1   | Hands   | Fists, bat                                                          |
+| 2   | Pistols | Pistol, revolver                                                    |
+| 3   | SMG     | SMG                                                                 |
+| 4   | Shotgun | Shotgun                                                             |
+| 5   | Rifles  | Assault rifle                                                       |
+| 6   | Sniper  | Sniper rifle                                                        |
+| 7   | Heavy   | Minigun, rocket launcher, grenade launcher, flamethrower, fireworks |
+| 8   | Throw   | Molotov, grenade, [Boom Bear](arcade.md#the-boom-bear)              |
+
+- **A slice gives you** what you used last of it. The dots say how many you have of it, and the middle says which one it is.
+- **On a desktop** hold Q, point with the mouse and let go. The wheel of the mouse takes the next one in that slice. Or tap Q
+  and click: once more is the next one, and a second after the last click it is gone. A number key does the same without the
+  wheel.
+- **On a phone** it is at the top of the action wheel (row 339). Rest your thumb there for a moment, slide on to a slice and
+  lift it. Or let go there and tap: once more is the next one.
+- **In a car** you only see what shoots.
 
 ## Fire and rockets, as built
 
@@ -139,9 +199,58 @@ What flies and what burns on the street is in `play/shells.ts`.
 - **Cars** in a fire burn after about 3 seconds, and then explode. Trees burn too.
 - **You burn as well**, also in your own fire: 14 a second in it, on top of the 5 of burning.
 - **A rocket right beside you** takes 95 of 100. It pays nothing itself, only for the cars that explode after it.
-- **On a desktop** a molotov lands where the mouse is. On a phone it lands on who you aim at, or at the end.
+- **Throwing** a molotov or a grenade happens when you let go (row 337). As long as you hold the button a ring on the street
+  shows where it comes down, as big as what it wrecks. On a desktop that is where the mouse is. On a phone the further you
+  push, the further it goes, up to the ring of the button. Back in the middle, and it stays in your hand. A tap throws it at
+  whoever is in front of you, or about ten metres.
 - **Water** from a fire engine puts the fire on the street out.
-- **Grenades** are not there: a molotov and a grenade are one weapon in the design (row 65), and this one burns.
+
+**Grenades** are a ninth weapon, asked for on 2026-12-25. Before, a molotov and a grenade were one (row 65).
+
+| Grenade          | How it works                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| In the gun shop  | $150 for 3. You carry 12 at most                                                   |
+| Reaches          | 16 m, thrown in an arc like a molotov                                              |
+| Lies there first | 1.2 seconds, with a red light that blinks faster and faster. Time to run           |
+| What it does     | Blows up all within 3.4 m, and throws over all within 7.5 m. Smaller than a rocket |
+
+## More extreme guns, as built
+
+Asked for in feedback 208, row 361. All numbers are a first guess. On the wheel they are in the slice Heavy.
+
+|                    | Minigun                       | Grenade launcher                     | Fireworks                    |
+| ------------------ | ----------------------------- | ------------------------------------ | ---------------------------- |
+| In the gun shop    | $6500, with 300 bullets       | $2800, with 6 grenades               | $600, with 10                |
+| More of it         | $250 for 300                  | $320 for 6                           | $120 for 10                  |
+| The most you carry | 1200                          | 24                                   | 40                           |
+| Reaches            | 28 m                          | 25 m                                 | 23 m                         |
+| Shots a second     | 15                            | Almost 2                             | 3                            |
+| What it does       | A car is a wreck in 2 seconds | Blows up all within 2.7 m, each time | Stars, a small bang and fire |
+
+- **The minigun** needs half a second before its barrels turn fast enough. A tap gives one bullet, a moment later. With it in
+  your hands you walk, and do not run. A box of bullets from the shop does not fit in it.
+- **In a shop** its bullets break everything low on their way, and not only the last thing (row 362).
+- **A grenade out of the launcher** does not wait: it goes off where it lands, or in the first thing in its way. That is where
+  the ring on the street is. With a mouse that is where you point, and with a thumb as far as it goes.
+- **Fireworks** hurt less than any other bang and take 60 of 100 right beside you. They set a shop on fire, also through its
+  window. For who does not want flashes only the stars are there, without their light on the street.
+
+## Shop windows, as built
+
+Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, and each breaks by itself.
+
+| What breaks one                          | Where                                        |
+| ---------------------------------------- | -------------------------------------------- |
+| Fists, the bat and bullets               | In malls and shops, and from the street      |
+| A rocket, a grenade, a car that blows up | All panes within three quarters of the blast |
+| A car that drives into it                | From about 15 km/h, and from 30 it goes in   |
+
+- **Through a broken one** you walk and shoot. So a shop on the street has a second way in.
+- **Everybody sees it**, also who joins later. It is in the save, and nothing repairs it yet.
+- **The people in the shop** run away from it. They never use the hole themselves.
+- **From the street** a bullet breaks the window, but does not hit who is in the shop. Once somebody drove into it, it does.
+- **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
+- The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
 
 ## People hit back, as built
 
@@ -168,12 +277,37 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
   and with only their fists against a gun 6%. The rest runs. Take out a gun in the middle of a fight, and they think
   again. Somebody blind does not see what it is.
 - **Medics** run from a shot too, and come back to their patient when it is quiet.
-- **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a car, in a shop or down.
-- **Knocked out with fists** they get up again, and some then come at you.
+- **They come after you** for 9 to 15 seconds, and give up when you are 17 metres away, in a shop or down. When you get in a
+  car they go for the car.
+- **Round a car** in between they walk the shortest way (`play/detour.ts`), and nobody shoots into a car in between.
+- **Somebody blind** does not know where you are (row 332). They run straight on, any way at all, with the cane round and
+  round. It hits you when you are within 1.7 metres. Only a wall or a car turns them round.
+- **Knocked out with fists** they get up again, and some then come at you. The second time within 45 seconds they stay down
+  until an ambulance comes (row 331). In a shop no ambulance comes in, so there they lie as long as after a bat.
+- **Whoever walks dogs** lets go at the first blow. The dogs run off with the leash behind them, and do not come back.
+  Every page lets them run by itself (`play/strays.ts`), so two pages can show another way. Nobody can hit them.
 - **With a gun** they stay where they are, and miss almost half the time.
 - **Whoever stares** looks at you for 3 to 6 seconds, and goes on with their day.
 - **When they get you down** your cash stays with you: they are no friend (rows 93, 108).
 - **Not yet:** people in shops only run. That needs more, because they live on every page by themselves.
+
+## Drivers, as built
+
+When you drive into the car of somebody, beat it or shoot at it, they do not all jump out any more (row 354). Who they are
+decides, with the same odds as on foot. The code is `play/drivers.ts`.
+
+| What you do        | Who runs                                              | Who stares                               | Who fights                |
+| ------------------ | ----------------------------------------------------- | ---------------------------------------- | ------------------------- |
+| Drive into them    | Races off, 90 km/h. One in five gets out and runs     | Sits there for 3.5 to 7 s, and drives on | Gets out and goes for you |
+| Only push them     | Looks up for 1.6 s, and does the above when you go on | The same                                 | The same                  |
+| Shoot at their car | Races off. One in nine has a gun and shoots back      | The same                                 | The same                  |
+
+- **Going for you** means your car when you sit in it: fists and a bat dent it, to 70% at most, and a knife goes in a tyre.
+  Drive off, and they shout at you and give up. Get out, and they fight with you.
+- **Racing off** goes along the streets, with real physics. When everybody who plays is 95 metres away they are gone.
+- **Everybody still gets out** of a car that burns, lies on its roof, has a flat tyre or is nearly a wreck, and out of
+  buses, coaches, tractors and motorbikes. The police, medics and firefighters have rules of their own.
+- **At most ten** drive off at the same time. After that they get out, as before.
 
 ## Weapons inside, as built
 
@@ -188,8 +322,9 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 - **A rocket** reaches 7 metres between the walls. Nobody outside or on another floor feels it.
 - **Money:** somebody inside pays once every 20 seconds at most.
 - **Your cash** lies in the shop when a friend's weapon got you down there.
-- **Not yet:** shelves, glass and counters do not break. On platforms, in trams and trains, in a lift and on an
-  escalator nobody can use a weapon.
+- **Stations** of the metro and the elevated train work the same way: see [platforms.md](platforms.md).
+- **Everything in there breaks**, and that pays: see [driving-in.md](driving-in.md).
+- **Not yet:** in trams and trains, in a lift and on an escalator nobody can use a weapon.
 
 ## Out of the car, as built
 
@@ -206,7 +341,9 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 - **Your own car** and who sits in it are never hit. A rocket goes as fast as your car on top of its own speed.
 - **A tap** shoots at who is closest, on every side of the car.
 - **The driver** cannot shoot with the handbrake on (row 151). On a desktop they aim with the mouse button down.
-- **The camera** looks a bit to where you shoot, but the car always stays on the screen.
+- **The camera** looks at the road, and does not move to where you shoot (row 351).
+- **In a tank** there is only its cannon, for who drives, also with friends in the city: see
+  [your own tank](army.md#your-own-tank).
 
 ## Friendly fire, as built
 
@@ -228,18 +365,23 @@ minutes after somebody took one there is a new one. It is all in `play/supplies.
 
 | What            | How often | What it does                 |
 | --------------- | --------- | ---------------------------- |
-| Bullets         | 28%       | A box for every gun you have |
-| First aid       | 24%       | 40 health                    |
-| A crate of cash | 15%       | $50 to $200                  |
-| Armour          | 11%       | Full armour                  |
-| A pistol        | 7%        | Yours, with a box of bullets |
-| Molotovs        | 6%        | Three of them                |
-| A shotgun       | 4%        | The same as a pistol         |
-| An SMG          | 3%        | The same as a pistol         |
-| A flamethrower  | 1%        | With a can of fuel           |
-| A launcher      | 1%        | With 2 rockets               |
+| Bullets         | 25%       | A box for every gun you have |
+| First aid       | 21%       | 40 health                    |
+| A crate of cash | 13%       | $50 to $200                  |
+| Armour          | 10%       | Full armour                  |
+| A pistol        | 6%        | Yours, with a box of bullets |
+| Molotovs        | 5%        | Three of them                |
+| Grenades        | 4%        | Three of them                |
+| A shotgun       | 3.5%      | The same as a pistol         |
+| An SMG          | 2.5%      | The same as a pistol         |
+| A revolver      | 2.5%      | The same as a pistol         |
+| Fireworks       | 2%        | Ten of them                  |
+| A rifle         | 1.5%      | The same as a pistol         |
+| Any other gun   | 0.5 to 1% | Each, with what goes in it   |
 
 - **Walk over it** and it is yours. What you cannot use stays there.
+- **A bag with the cash of a player** is the one thing you only take when you choose to (rows 342 and 417). It lies still,
+  and the rest floats. `play/supplies.ts` has the rules, and `room/bags.test.ts` plays them.
 - **No guns within 200 metres of where everybody begins**, or nobody would ever buy one.
 - **A reload brings nothing back:** a save knows what was taken.
 - **Guns for today only** (row 68) come with the day. Until then you keep what you find.
@@ -250,12 +392,11 @@ The final look of what is on the screen while you play, and the phone with its a
 [screen.md](screen.md). What the weapons need of it is built in its final look here already: the bar, the aim stick,
 the weapon wheel and the box with ammo.
 
-## Waits for later chunks
+## On other pages
 
-- **The day:** ammo that comes back every morning, free rockets, and the night shop (rows 64, 103).
-- **The police:** a shot that gives heat, and police that shoot (row 57). Until then only players and their
-  own stupidity hurt.
-- **Holding up a shop** (row 63) needs the till and the police.
+- **After a day** you keep your guns and bullets, and a safehouse sells the big guns and more bullets (row 399, in place of the free
+  refill of rows 64 and 103): see [safehouses.md](safehouses.md).
+- **Holding up a shop** (row 63): see [day.md](day.md#store-hold-ups).
 
 ## How it fits in
 

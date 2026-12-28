@@ -16,6 +16,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
+  railway: false,
 };
 const city: City = makeCity(settings);
 const HERE = testSpot(city);
@@ -122,16 +123,15 @@ describe("a rocket", () => {
     expect(at(0).vitals.health).toBeLessThan(FULL / 2);
   });
 
-  test("a friend it knocks down drops their cash", () => {
+  test("a friend it knocks down keeps their cash", () => {
     put(1, 12);
     room.run(0.4);
     const { money } = inTown(1);
     use(0, "rocket", 0.1);
     room.run(8);
     expect(at(1).vitals.condition).toBe("down");
-    expect(inTown(1).money).toBe(0);
-    const cash = room.live.town.supplies.all.find((d) => d.what === "cash");
-    expect(cash?.much).toBe(money);
+    expect(inTown(1).money).toBe(money);
+    expect(room.live.town.bags).toHaveLength(0);
   });
 
   test("the town does not believe who has none", () => {
@@ -180,7 +180,8 @@ describe("a molotov", () => {
     // Somebody else's fire hurts as much as your own.
     put(1, -30);
     const { shells } = room.live.town;
-    shells.pools.push({ x: HERE.x - 30, y: HERE.y, h: 0, left: 5, by: null, shop: 0 });
+    const own = { h: 0, left: 5, by: null, shop: 0, wide: POOL };
+    shells.pools.push({ x: HERE.x - 30, y: HERE.y, ...own });
     room.run(1);
     const { health } = at(1).vitals;
     expect(health).toBeLessThan(FULL - 10);
@@ -191,28 +192,25 @@ describe("a molotov", () => {
     expect(at(1).vitals.health).toBeLessThan(health);
   });
 
-  test("a friend who goes down in it drops their cash. In your own fire nobody is to blame", () => {
-    const burn = (by: number) => {
-      const spot = { x: HERE.x - 20, y: HERE.y, h: 0, shop: 0 };
-      put(1, -20);
-      Object.assign(at(1).vitals, { health: 15 });
-      room.live.town.shells.pools.push({ ...spot, left: 6, by: inTown(by) });
-      room.run(2.5);
-      expect(at(1).vitals.condition).toBe("down");
-      return room.live.town.supplies.all.some((d) => d.what === "cash");
-    };
-    expect(burn(1)).toBe(false);
-    expect(inTown(1).money).toBeGreaterThan(0);
-    room.live.town.shells.pools.length = 0;
-    at(1).getUp();
-    room.run(5);
-    expect(burn(0)).toBe(true);
+  test("a friend who goes down in it keeps their cash, until nobody helps them", () => {
+    const { money } = inTown(1);
+    const spot = { x: HERE.x - 20, y: HERE.y, h: 0, shop: 0, wide: POOL };
+    put(1, -20);
+    Object.assign(at(1).vitals, { health: 15 });
+    room.live.town.shells.pools.push({ ...spot, left: 6, by: inTown(0) });
+    room.run(2.5);
+    expect(at(1).vitals.condition).toBe("down");
+    expect(inTown(1).money).toBe(money);
+    at(1).giveUp();
+    room.run(0.5);
     expect(inTown(1).money).toBe(0);
+    expect(room.live.town.supplies.bags).toMatchObject([{ much: money }]);
   });
 
   test("the water of a fire engine puts it out", () => {
     const { town } = room.live;
-    town.shells.pools.push({ x: HERE.x + 10, y: HERE.y, h: 0, left: 5, by: null, shop: 0 });
+    const own = { h: 0, left: 5, by: null, shop: 0, wide: POOL };
+    town.shells.pools.push({ x: HERE.x + 10, y: HERE.y, ...own });
     const engine = town.free(vehicleOf("fire-engine"), [200, 40, 40], 0.4, HERE.x, HERE.y, 0);
     for (let k = 0; k < 70; k++) town.spray(engine);
     expect(town.shells.pools[0]?.left).toBeLessThan(0);
