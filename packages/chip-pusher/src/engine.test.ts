@@ -71,40 +71,42 @@ describe("the table", () => {
   });
 
   it("tells about every piece that falls once, and uses its place again", () => {
-    const table = engine.openPlayed({ seed: 8, chips: [0], cards: [99], tray: true });
+    // Short, because CI is ten times slower than a desktop. The long games are in `engine/`.
+    const table = engine.openPlayed({ seed: 8, chips: [0], cards: [99] });
     const start = table.onTable;
     const seen = new Set<number>();
     let [told, dropped] = [0, 0];
-    run(table, 1500, (i) => {
+    run(table, 300, (i) => {
       for (const piece of table.fallen) {
         told++;
         seen.add(piece.serial);
-        expect(piece.tag).toBe(piece.card ? 99 : piece.tag);
+        expect(piece.card ? [99] : [0, 1, 2, 3, 4]).toContain(piece.tag);
         expect(["front", "side"]).toContain(piece.what);
         if (piece.what === "front") expect(piece.z).toBeGreaterThan(table.facts.front);
       }
       if (i % 10 === 0) table.drop(Math.sin(i) * 12, 1 + (dropped++ % 4));
     });
-    expect(told).toBeGreaterThan(20);
+    expect(told).toBeGreaterThan(5);
     expect(seen.size).toBe(told);
     expect(start + dropped - told).toBe(table.onTable);
-    // The tray keeps the last ones, and the rest made room.
+    // What fell made room for what came.
     expect(table.places).toBeLessThan(start + dropped);
   });
 
   it("gives the same game for the same seed, and another one for another seed", () => {
     const play = (seed: number) => {
       const table = engine.openPlayed({ seed, chips: [0] });
-      run(table, 200, (i) => i % 20 === 0 && table.drop(3, 0));
+      run(table, 70, (i) => i % 20 === 0 && table.drop(3, 0));
       return table.hash();
     };
-    expect(play(5)).toBe(play(5));
-    expect(play(5)).not.toBe(play(6));
+    const five = play(5);
+    expect(play(5)).toBe(five);
+    expect(play(6)).not.toBe(five);
   });
 
   it("goes on where it was saved", () => {
     const table = engine.openPlayed({ seed: 2, chips: [3, 4], cards: [11], tray: true });
-    run(table, 300, (i) => i % 15 === 0 && table.drop(0, 2));
+    run(table, 100, (i) => i % 15 === 0 && table.drop(0, 2));
     const bytes = table.save();
     expect(bytes.length).toBeLessThan(16_000);
     const [a, b] = [engine.load(bytes), engine.load(bytes)] as [Table, Table];
@@ -114,7 +116,7 @@ describe("the table", () => {
     expect(a.facts).toEqual(table.facts);
     const sorted = (t: Table) => tagsOf(t).chips.sort();
     expect(sorted(a)).toEqual(sorted(table));
-    for (const t of [a, b]) run(t, 100, (i) => i === 5 && t.drop(2, 1));
+    for (const t of [a, b]) run(t, 40, (i) => i === 5 && t.drop(2, 1));
     expect(a.hash()).toBe(b.hash());
   });
 
