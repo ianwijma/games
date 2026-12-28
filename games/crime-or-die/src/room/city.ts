@@ -1337,8 +1337,12 @@ export class LiveCity {
         const [, shop, n, much, vx, vy, hurts, burns, who] = r;
         // Who is there only the pages know, but it has to be the shop they are in.
         if (!ARMS_INSIDE || shop === 0) return;
-        // Or one that somebody drove into: whoever is outside, or in there in a car, reaches them too.
-        if (shop !== v.shop && !town.stands.isOpenAt(shop, hero.x, hero.y, PANES)) return;
+        // Or one close by: whoever is outside, or in there in a car, reaches them too, through a window or a door.
+        const near = () =>
+          town.stands
+            .unitsNear(hero.x, hero.y, PANES)
+            .some((u) => !u.mall?.den && shopId(hashText(u.key)) === shop);
+        if (shop !== v.shop && (v.shop !== 0 || !near())) return;
         const { down, again } = town.tally(shop, n, much, v, { who, hurts });
         const shove = { vx, vy, hurts: hurts || again, burns };
         town.events.push({ k: "inside", by: v.id, shop, n, down, ...shove });

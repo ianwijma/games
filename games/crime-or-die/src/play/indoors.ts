@@ -54,6 +54,7 @@ import { isShut } from "./holdups";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
+import { boxAhead, entryOf, type Muzzle } from "./shots";
 import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
 import { carOf, type Guest, type Hero, type Loose, type Town } from "./town";
@@ -65,6 +66,8 @@ import type { WantedCar } from "./wanted";
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
 /** Metres to a shop that somebody drove into, from which it opens up for whoever is outside. A bit more before it closes again. */
 const [NEAR_HOLE, FAR_HOLE] = [7, 9];
+/** Steps between two looks at what somebody aims into, and seconds that such a shop stays open after that. */
+const [GLANCES, STAYS_OPEN] = [4, 0.6];
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
 /** What you have in your pocket when you begin. */
@@ -230,14 +233,19 @@ export abstract class Indoors {
 
   /**
    * The closest one, for whoever is outside or in there in a car. It is a part of the street now, so they see who is in it,
-   * and can hit them. Null: there is none here, or they are in a shop themselves.
+   * and can hit them. Or one that they aim a gun into from the street, through a window or a door (feedback 284 and 285).
+   * Null: there is none here, or they are in a shop themselves.
    */
   hole: Inside | null = null;
   /** Looks for it, and lets everybody in there live on. */
   protected peep() {
     const { hero, inside, town, hole } = this;
     const away = inside || this.hall || this.aboard || hero.h < -APART;
-    const unit = away ? null : town.stands.openAt(hero.x, hero.y, hole ? FAR_HOLE : NEAR_HOLE);
+    const near = (far: number) => town.stands.openAt(hero.x, hero.y, far);
+    // With their car in one it is that one, wherever they aim.
+    const unit = away
+      ? null
+      : (near(0) ?? this.looksInto() ?? near(hole?.open ? FAR_HOLE : NEAR_HOLE));
     this.hole = unit ? (this.shops.get(unit.key) ?? this.furnish(unit)) : null;
     this.hole?.step(STEP, null, this.time, this.flow.hour);
     const shop = inside ?? this.hole;
@@ -245,6 +253,36 @@ export abstract class Indoors {
     const [first] = shop?.news() ?? [];
     if (first) shop?.panic({ a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 });
     this.makesRoom();
+  }
+
+  /** Where they aim a gun from now, which way, and how far it shoots. */
+  protected abstract readonly barrel: (Muzzle & { reach: number }) | null;
+  /** The shop they aim into, until when it stays open after that, and in how many steps they look again. */
+  private aimed: { unit: Unit; until: number } | null = null;
+  private glance = 0;
+  /** Not in every step: a gun goes past ten shops in a second. */
+  private looksInto(): Unit | null {
+    const { barrel, town } = this;
+    const { now } = town;
+    if (barrel && this.glance-- <= 0) {
+      this.glance = GLANCES;
+      let [best, least] = [null as Unit | null, barrel.reach];
+      for (const u of this.near.doors) {
+        // Nobody looks into a safehouse from the street.
+        if (u.mall?.den || (u.mall?.level ?? 0) !== 0) continue;
+        const far = entryOf(u, town.stands.roomIn(u).pieces, town.stands.taken, barrel, least);
+        if (far !== null) [best, least] = [u, far];
+      }
+      const [c, s] = [Math.cos(barrel.dir), Math.sin(barrel.dir)];
+      // Not through the corner of another house.
+      const wall = this.near.wallsAt(barrel.h).some((w) => {
+        const far = w.low || w.bar ? null : boxAhead(w, barrel.x, barrel.y, c, s);
+        return far !== null && far < least - 1;
+      });
+      if (best && !wall) this.aimed = { unit: best, until: now + STAYS_OPEN };
+    }
+    if (this.aimed && this.aimed.until < now) this.aimed = null;
+    return this.aimed?.unit ?? null;
   }
 
   // --- Shop windows ---
@@ -258,8 +296,10 @@ export abstract class Indoors {
     if (this.hall) return 0;
     let count = 0;
     // The floors of a mall lie above each other: only the one they are on counts.
-    const { inside } = this;
-    const shops = [...this.shops.values()].filter((s) => s === inside || !s.unit.mall);
+    const { inside, hole } = this;
+    const shops = [...this.shops.values()].filter((s) => {
+      return s === inside || s === hole || !s.unit.mall;
+    });
     for (const shop of shops) {
       for (const { pane, at } of shop.panesNear(shop.toRoom(x, y), reach)) {
         const [px, py] = shop.toMap(at.a, at.b);

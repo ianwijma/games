@@ -35,6 +35,8 @@ const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK, NO_CARTS] = [420, 150, 520, 300];
 
 /** Metres per second from which somebody runs, and does not walk any more. */
 const RUNS = 3.2;
+/** Metres of a long line that are looked up at once: whether they are in a shop. */
+const PIECE = 0.4;
 
 const FOUNTAINS = new WeakMap<City, [number, number][]>();
 /** Where all the fountains of a city are. */
@@ -158,6 +160,31 @@ export class Life {
   /** The same for what is in the room with them, wherever that is: shots, and a bag on the floor. */
   roomAt(flow: Flow, x: number, y: number, h: number): Solids {
     return this.apart && this.shop?.covers(x, y) ? this.inner : this.layer(flow, x, y, h);
+  }
+
+  /**
+   * A straight line that can go into a shop or out of it, such as a shot (feedback 282): what is in there has a layer of its own,
+   * and under its floor nobody would see the rest. `at`: the layer so many metres along it, in the measures of the line. `box`:
+   * a box along it, in as many pieces as there are layers.
+   */
+  line(flow: Flow, { x, y, h, dir }: { x: number; y: number; h: number; dir: number }) {
+    const [c, s] = [Math.cos(dir), Math.sin(dir)];
+    const layer = (a: number) => this.roomAt(flow, x + c * a, y + s * a, h);
+    const at = (a: number) => layer(a).at(x, y, c, s, h);
+    type Box = Parameters<Solids["box"]>;
+    const box = ([a0, a1]: Box[0], ...more: [Box[1], Box[2], Box[3], Box[4]?, Box[5]?]) => {
+      let from = a0;
+      for (let a = a0; a < a1; ) {
+        const now = layer(a);
+        const next = Math.min(a1, a + PIECE);
+        if (next === a1 || layer(next) !== now) {
+          at(a).box([from, next], ...more);
+          from = next;
+        }
+        a = next;
+      }
+    };
+    return { at, box };
   }
 
   /** Begins a new picture. */
