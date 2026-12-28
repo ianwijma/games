@@ -21,6 +21,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Decided (rows 1 to 166)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
+| Tried, not in the game     | [First person](first-person-trial.md): it works, but it does not fit this game for now. The code stays on a branch of its own.                                |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
 | Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
