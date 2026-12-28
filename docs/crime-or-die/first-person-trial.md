@@ -8,19 +8,21 @@ The findings, with pictures from above and in first person side by side, are on 
 
 ## Where the code is
 
-It was never merged. The branch stays, so nothing gets lost.
+On a branch of its own, with a draft PR that stays open. It is not merged. On 2026-12-29 the branch got the newest version of
+the game, so everything built since the trial is in it too.
 
 | What         | Where                                                                                                                              |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Branch       | [`t3/first-person-mode-poc`](https://github.com/ianwijma/games/tree/t3/first-person-mode-poc), last commit `180157f4`              |
+| Branch       | [`t3/first-person-mode-poc`](https://github.com/ianwijma/games/tree/t3/first-person-mode-poc)                                      |
 | Pull request | [PR 87](https://github.com/ianwijma/games/pull/87). Without the branch: `git fetch origin pull/87/head`                            |
 | Longer notes | [first-person.md](https://github.com/ianwijma/games/blob/t3/first-person-mode-poc/docs/crime-or-die/first-person.md) on the branch |
 
-To play it: check out the branch, `npm install`, `npm run dev`, start a world and press V.
+To play it: the preview of PR 87, or check out the branch, `npm install`, `npm run dev`, and start a room. Then press P, or on
+a phone: Cheats, "First person".
 
 ## What we ran into
 
-It was built on the game of 2026-12-25, chunk 6. The biggest limits first:
+The biggest limits first:
 
 - **Everything is drawn to be seen from above.** The back of a van is one white plane, a shop window one yellow plane, and
   nobody has a face. This is the most work to fix.
@@ -40,12 +42,12 @@ It was built on the game of 2026-12-25, chunk 6. The biggest limits first:
 | People alive                    | 157        | 839          |
 | A tick of a room with 8 players | 2.2 ms     | 5.7 ms       |
 
-The last row comes from a test without a screen. Nothing was measured on an iPhone.
+Measured on the first version. The last row comes from a test without a screen. Nothing was measured on an iPhone.
 
 ## If somebody tries again
 
-- **Take the pieces, do not merge the branch.** On 2026-12-29 `develop` was 236 commits further, and eight files clash.
+- **Get the newest version first.** The branch gets old fast: in four days `develop` went 236 commits further, and eight files
+  clashed.
 - **What worked well:** one city with two cameras. The boxes already had real heights, so no rule of the game changed and the
   game from above stayed the same. Start with `draw/eyes.ts` and `lift()` in `draw/shaders.ts` on the branch.
-- **Look at the newer places first:** police stations, hospitals, casinos, safehouses, the railway and the army. They came
-  later, and nobody has seen them in first person.
+- **Look at every new place.** What is fine from above can hide your eyes. In a boat they were inside the hull at first.
