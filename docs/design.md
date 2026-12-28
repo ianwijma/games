@@ -217,7 +217,8 @@ redraws them.
 - **The logo** (`Logo`, and `apps/web/app/icon.svg` for the browser tab) is a
   table seen from above with an invite code on it: five seats taken and the
   sixth open, marked with a plus. It says what the site is for: there is a seat
-  for you, and the code gets you into it.
+  for you, and the code gets you into it. The build turns `icon.svg` into a PNG
+  for the Home Screen of an iPhone (`apps/web/app/apple-touch-icon.png/route.tsx`).
 - **The card back** (`CardBack`) is near-black with the logo repeated faintly
   across it, a brass frame, and one full logo in a brass ring. It is shown in
   the Ohno! example above.

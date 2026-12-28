@@ -48,6 +48,23 @@ export function buildPrecacheList(files) {
   return [...new Set(urls)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/**
+ * What is wrong with the icons of a page: one for the browser tab, and one for the Home Screen of an iPhone, which takes nothing
+ * else than a PNG. Nobody sees it in a build when one is gone.
+ * @param {string} html
+ * @param {string[]} urls the precache list
+ */
+export function iconProblems(html, urls) {
+  return ["icon", "apple-touch-icon"].flatMap((rel) => {
+    const link = html.match(new RegExp(`<link rel="${rel}"[^>]*>`))?.[0];
+    const href = link?.match(/href="([^"?]+)/)?.[1];
+    if (!href) return [`no <link rel="${rel}">`];
+    if (!urls.includes(href)) return [`${href} is not in the export`];
+    if (rel === "apple-touch-icon" && !href.endsWith(".png")) return [`${href} is not a PNG`];
+    return [];
+  });
+}
+
 /** Every file below `dir`, as paths relative to it with "/" separators. */
 export function listFiles(dir) {
   const found = [];
@@ -91,8 +108,11 @@ export function main() {
   const urls = buildPrecacheList(listFiles(outDir));
   if (!urls.includes("/")) throw new Error("out/ has no index.html: the build looks incomplete");
   assertRoundTrip(urls);
+  const home = readFileSync(join(outDir, "index.html"), "utf8");
+  const problems = iconProblems(home, urls);
+  if (problems.length > 0) throw new Error(`out/index.html: ${problems.join(", ")}`);
   // The worker refuses to install unless `/` declares its version, so check that at build time.
-  const declared = pageVersion(readFileSync(join(outDir, "index.html"), "utf8"));
+  const declared = pageVersion(home);
   if (declared !== version) {
     throw new Error(
       `out/index.html declares site version ${JSON.stringify(declared)}, the worker is ${JSON.stringify(version)}: check the site-version meta in app/layout.tsx`,
