@@ -279,6 +279,8 @@ export interface WorldController {
   retry(): Promise<void>;
   /** The error sheet or the fenced notice: download the capture (or the stored row). */
   exportBackup(): Promise<boolean>;
+  /** The same file, of the world as it is now: it is saved first when that works. Null: there is none. */
+  backupNow(): Promise<ExportFile | null>;
   /** The error sheet: go on without writing (Leave, Back to lobby, or the page's `leave`). */
   leaveWithoutSaving(): Promise<void>;
   /** The error sheet, the move: stop it. The fence lifts and play goes on. */
@@ -1309,6 +1311,25 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     }
   }
 
+  /** The newest there is of this world, as a file. Null: there is nothing to hand over. */
+  async function newestFile(): Promise<ExportFile | null> {
+    try {
+      // Taken over: the world as it stopped here is the newest; else the failed or last capture.
+      const envelope =
+        (state.fenced ? fencedEnvelope : null) ?? writer.failedCapture() ?? lastEnvelope;
+      if (envelope) return await exportEnvelope(envelope);
+      if (options.store && bound.worldId !== null) {
+        const file = await exportWorld(options.store, writer.gameId, writer.worldId, {
+          ...(options.game && { game: options.game }),
+        });
+        if (file.ok) return file;
+      }
+    } catch {
+      // nothing to hand over
+    }
+    return null;
+  }
+
   // -- triggers ----------------------------------------------------------------------------
 
   async function announceMove() {
@@ -1773,27 +1794,17 @@ export function createWorldController(options: WorldControllerOptions): WorldCon
     finalize,
     retry,
     exportBackup: async () => {
-      try {
-        // Taken over: the world as it stopped here is the newest; else the failed or last capture.
-        const envelope =
-          (state.fenced ? fencedEnvelope : null) ?? writer.failedCapture() ?? lastEnvelope;
-        if (envelope) {
-          options.download?.(await exportEnvelope(envelope));
-          return true;
-        }
-        if (options.store && bound.worldId !== null) {
-          const file = await exportWorld(options.store, writer.gameId, writer.worldId, {
-            ...(options.game && { game: options.game }),
-          });
-          if (file.ok) {
-            options.download?.(file);
-            return true;
-          }
-        }
-      } catch {
-        // nothing to hand over
+      const file = await newestFile();
+      if (!file) return false;
+      options.download?.(file);
+      return true;
+    },
+    backupNow: async () => {
+      // An autosave a bit early. Not while a Leave saves by itself, or an error sheet waits.
+      if (isPlaying() && !isHeld("finalize") && !isHeld("sheet")) {
+        await saveNow({ kind: "background", pause: false, background: true }).catch(() => null);
       }
-      return false;
+      return newestFile();
     },
     leaveWithoutSaving,
     cancelFinalize,

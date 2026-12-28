@@ -18,6 +18,9 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
    player's device (a colour-blind aid, say) go in a `Preferences` component instead: the lobby
    shows it to everyone under "On this device", and it stores its own value. Keep such options off
    the board.
+   **Feedback** works by itself (`docs/feedback.md`). A game with a canvas calls
+   `useFeedbackSource({ picture, state })` in its board, so a report has a picture and says what
+   was going on.
 5. `src/index.ts` exports a `GameModule` (definition, title, description, Board, Settings). Keep the
    `exports["./game"]` entry in `package.json`: it lets logic be imported without React.
 6. Register it in the web app, in four places: `apps/web/src/catalog.ts` (slug, title,

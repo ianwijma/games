@@ -23,6 +23,30 @@ page of a game ── POST /report ──> games-feedback.wijma.cloud ──> Cl
   not tried by the preview of its PR: run it by hand, see below.
 - **The games play without it.** A release goes on when it cannot be updated, and the form says so when it cannot be reached.
 
+## The button and the form
+
+`packages/react/src/feedback/`. The shell gives every game a button on its first page, in the lobby, beside Leave in a turn-based
+game, and on the slip at the end. It opens the form on paper over the game.
+
+- **The button is only there when the server takes reports.** The page asks for `GET /config` once. No answer, or a server without its
+  keys: no button. So nobody writes a story that cannot be sent.
+- **The form shows what goes along** before it is sent: the picture, whether the world is in it, and every detail as it is.
+- **When it does not work** the words stay, they can be copied, and they are still there after the form was closed.
+- **The picture** is made when the form opens, of the game and not of the menu over it.
+- **The save** is the world of that moment: it is saved first. Only the owner of a room has it.
+- **Never in it:** the code of the room, names of players, or what they typed in the chat. The save does have the names of who played.
+
+What a game does itself, and all of it is optional:
+
+| What                | How                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| A picture           | `useFeedbackSource({ picture })` in its board. `copyOf(canvas)` copies one, for WebGL right after a draw   |
+| What it knows       | `useFeedbackSource({ state })`: the mode, the seed, where they are. No names                               |
+| A button of its own | `<FeedbackButton className="…" />`, or `useFeedback()?.open`. Mine or Die has it in its menu               |
+| A place of its own  | `<FeedbackForm api={…} close={…} />`, with the `--fb-…` colours. In Crime or Die it is an app on the phone |
+
+To try it without the real server, run one on this machine and start the site with `NEXT_PUBLIC_FEEDBACK_URL=http://localhost:6868`.
+
 ## What the server checks
 
 In this order, so whatever costs something comes last. `apps/feedback/src/server.ts` does it, and every step has tests.

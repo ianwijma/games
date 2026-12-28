@@ -82,6 +82,7 @@ At a till, a counter or a stall every button says three things: what it is, what
 | Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
 | Radio    | All the stations, wherever you are: see [the radio](sound.md#the-radio) | Everybody                   |
 | Settings | Sound and how loud, flashes, friendly fire, and "End this round"        | The owner changes the rules |
+| Feedback | Tell us about a bug or an idea: see [feedback](../feedback.md)          | When it can be sent         |
 | Cheats   | See below                                                               | Previews and `next dev`     |
 
 - **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.

@@ -1,5 +1,5 @@
 /** The apps on the phone that need a room: who plays along, the chat and the settings. And the way out. */
-import { useSound } from "@games/react";
+import { type FeedbackApi, FeedbackForm, useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { lazy, Suspense, useEffect } from "react";
 import { ComfortApp } from "../designer/comfort-app";
@@ -188,6 +188,8 @@ export function roomApps(
   wants: Wants,
   /** What the app about the day has to say. */
   buzz: Pick<Buzz, "news" | "read">,
+  /** Null: no report can be sent now, so there is no app for it. */
+  feedback: FeedbackApi | null,
 ): App[] {
   const { chat, view, me, players, handle } = props;
   const head = view.game?.game ?? null;
@@ -266,6 +268,14 @@ export function roomApps(
       ...{ id: "settings", name: "Settings", colour: "#a5a3b3", icon: APP_ICONS.settings },
       screen: (_close, open) => <Settings {...{ ...props, ...own, open }} />,
     },
+    ...(feedback
+      ? [
+          {
+            ...{ id: "feedback", name: "Feedback", colour: "#ff9d7a", icon: APP_ICONS.feedback },
+            screen: (close: () => void) => <FeedbackForm api={feedback} close={close} />,
+          },
+        ]
+      : []),
     {
       ...{ id: "steer", name: "Steering", colour: "#a5a3b3", icon: APP_ICONS.settings },
       ...{ under: "settings", screen: () => <SteeringApp /> },

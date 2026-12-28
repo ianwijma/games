@@ -27,7 +27,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/game`       | `defineGame`, turn-based runtime, test harness | net                  |
 | `packages/realtime`   | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
 | `packages/feedback`   | What a feedback report is, and its limits      | nothing              |
-| `packages/react`      | `GameShell` (entry, lobby), hooks              | game, realtime       |
+| `packages/react`      | `GameShell` (entry, lobby), hooks              | realtime, feedback   |
 | `games/*`             | One package per game                           | game, react          |
 | `apps/relay`          | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`       | Makes GitHub issues of feedback from players   | feedback             |
