@@ -104,6 +104,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | The first beta (rows 440 to 443): a card in the home menu of the site. The game is in every release from now on, without the cheats.                          |
 | Built                      | Playtest points, part 20 (feedback 272): in Quota [the clock waits](day.md#a-day) until the first of you goes out of the safehouse.                           |
 | Built                      | Playtest points, part 21 (feedback 273 to 275): an explosion on the street [blows the glass into the shops](weapons.md#shop-windows-as-built).                |
+| Built                      | Playtest points, part 22 (feedback 277): your dropped bags [at the top of Navigate](screen.md#navigate), with what is in them.                                |
 | Next                       | Feedback on the beta. After that everything in [ideas](ideas.md), with the railway and the dirt roads first.                                                  |
 
 ## Player journey

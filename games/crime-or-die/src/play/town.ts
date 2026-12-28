@@ -123,7 +123,7 @@ import { glide } from "./solid";
 import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
-import { type Drop, Supplies } from "./supplies";
+import { type BagMark, type Drop, Supplies } from "./supplies";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps, type UpId } from "./upgrades";
@@ -653,7 +653,7 @@ export class Town {
     // On a train or a platform nobody could go back for it, so there it ends up on the street.
     const under = away && shop === 0;
     const at = under ? { ...this.ground.pavement(x, y), h: 0 } : { x, y, h: hero.h };
-    this.supplies.drop("cash", at, { much, shop, of: who });
+    this.supplies.drop("cash", at, { much, shop, of: who, whose: who.id });
   }
   /** They pick up this bag. */
   grab(who: Guest, bag: Drop) {
@@ -661,9 +661,9 @@ export class Town {
   }
   /** What a friend who is down has on them falls beside them, in a bag. */
   rob(_friend: string) {}
-  /** Where all the bags lie, for the maps: everybody sees them, however far. */
-  get bags(): readonly { x: number; y: number }[] {
-    return this.supplies.bags;
+  /** Where all the bags lie, for the maps and for Navigate: everybody knows of them, however far. */
+  get bags(): readonly BagMark[] {
+    return this.supplies.bagsFor(this.guests[0]);
   }
   /** The tellers in the banks take cash now. Only by day, in a game with a quota. */
   tellers = false;

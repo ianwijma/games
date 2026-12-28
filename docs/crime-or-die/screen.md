@@ -171,12 +171,15 @@ upright it stays upright. An app asks for that with `wide` in its entry.
   away.
 - **How:** the same squares as the minimap, in eight sizes (`draw/squares.ts`). As long as a sharp one is not there yet
   you see the blurred one from further away.
-- **To go somewhere:** tap a spot, a friend or a hospital, then "Navigate" or "Transit".
+- **To go somewhere:** tap a spot, a friend, a bag or a hospital, then "Navigate" or "Transit".
 
 ## Navigate
 
-Open the app, or press N. Pick a place or a friend from the list, or a spot on the big map (rows 281 to 283).
+Open the app, or press N. Pick a place, a bag or a friend from the list, or a spot on the big map (rows 281 to 283).
 
+- **Your bags** are at the very top of the list (feedback 277): every bag with cash that you dropped, the closest first, with
+  what is in it and how far it is. Below your friends are the bags of the others. A bag stays the goal while it moves on the
+  deck of a ship, and when somebody else picks it up it says "Somebody has it now".
 - **The way** is a pink line on the minimap and on the big map, with a pin at its end. Under the minimap it says how far
   it still is. Tap that to stop or to go somewhere else.
 - **On foot** it is the shortest way, **in a car** the quickest one, so more over big roads. It changes when you get in
