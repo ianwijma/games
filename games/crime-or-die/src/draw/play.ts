@@ -30,9 +30,11 @@ import {
 import { drawBlast, FIRE, flames } from "./blast";
 import { seatOf, wake } from "./boats";
 import { drawHoses } from "./burning";
+import { cockpit } from "./cockpit";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
-import { type Blow, drawPerson, gunner, type Pose } from "./folk";
+import { isOpen } from "./eyes";
+import { BAT, type Blow, batter, boxer, drawPerson, gunner, type Pose } from "./folk";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted, sackOn } from "./jobs";
 import { drawChopper, drawLasers, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
@@ -475,6 +477,36 @@ function drawLean(
   if (blow) drawFlame(life, flow, world, from, arm, clock, car);
 }
 
+/** Their own car, as they see it from their seat: see `eyes.ts`. */
+function fromInside(life: Life, flow: Flow, c: Loose, clock: number, drives: boolean) {
+  const [dx, dy, t] = [Math.cos(c.dir), Math.sin(c.dir), c.trailer];
+  const s = life.layerOf(flow, c);
+  if (t) {
+    const dress = { colour: c.colour, dice: c.dice, clock };
+    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir), c.h), t.kind, dress);
+  }
+  const { heft } = c;
+  if (heft) {
+    const way = (x: number, y: number, z: number) => turned(heft.q, [x, y, z]);
+    cockpit(s.tilt(c.x, c.y, heft.z, buildOf(c).weight, way), c, drives);
+    s.straight();
+  } else cockpit(s.at(c.x, c.y, dx, dy, c.h), c, drives);
+  if (!heft || upOf(heft) > 0.6) life.beams(c.x, c.y, dx, dy, c.long, c.braking, c.h);
+}
+
+/**
+ * Nobody sees themselves: only their hands, and those are drawn over everything else (see `ownHands`). This is what comes out
+ * of those hands, and where it goes.
+ */
+function drawOwn(life: Life, world: World, clock: number) {
+  const { hero, flow } = world;
+  const car = carOf(hero);
+  const { armed, blow, arm, leans, winds } = world.fight;
+  if (arm.gun && winds && (!car || leans !== null)) drawAim(life, flow, world);
+  const from = blow && { x: hero.x, y: hero.y, h: world.inside ? 0 : hero.h, dir: blow.dir };
+  if (from) drawFlame(life, flow, world, from, armed, clock, car);
+}
+
 export function drawPlay(life: Life, others: readonly Other[], world: World, clock: number) {
   const s = life.solids;
   const { hero } = world;
@@ -493,6 +525,10 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
     // Whoever drives it, its lamps are on.
     if (isCube(world, c)) continue;
     const { town } = world;
+    if (life.eyes && c === carOf(hero) && !isOpen(c.vehicle)) {
+      fromInside(life, flow, c, clock, c === hero.car);
+      continue;
+    }
     const law = town.hasSiren(c);
     const mine = town.driverOf(c) !== null || law;
     const gone = UNLOADED.get(c) ?? 0;
@@ -522,6 +558,10 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   drawShots(life, flow, world);
   // The camera stays with your car, and its lamps and windscreen say which side is the front.
   const car = carOf(hero);
+  if (life.eyes) {
+    if (metroOf(world) === null) drawOwn(life, world, clock);
+    return;
+  }
   if (car) {
     const { leans, armed } = world.fight;
     if (leans === null) return;
@@ -609,7 +649,8 @@ export function drawBelow(life: Life, others: readonly Other[], world: World, cl
     drawShells(life, flow, world, clock);
     drawShots(life, flow, world);
   }
-  drawMyself(life, world, clock);
+  if (life.eyes) drawOwn(life, world, clock);
+  else drawMyself(life, world, clock);
   drawOthers(life, others, world, clock);
   life.below = false;
 }
@@ -693,6 +734,28 @@ function drawMyself(life: Life, world: World, clock: number) {
   }
   acts(h);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
+}
+
+/**
+ * The hands of who plays, as they see them. `o` stands on their own spot and looks ahead. False when there is
+ * nothing to see of them.
+ */
+export function ownHands(o: Solids, world: World): boolean {
+  const { hero, fight, vitals } = world;
+  const { armed, blow, arm, leans } = fight;
+  const car = carOf(hero);
+  // Out of a tank it is the turret that shoots.
+  if (car ? leans === null || isTank(car) : hero.down > 0 || hero.swims) return false;
+  if (vitals.condition !== "up" || world.aboard || world.climbPart !== null) return false;
+  if (world.inBed || world.seat || world.arrested) return false;
+  const look = lookOfMe(world);
+  const hits = blow && { part: blow.t / arm.every, side: blow.side };
+  const gun = GUNS.get(armed);
+  if (gun) gunner(o, look, gun, hits);
+  else if (armed === BAT) batter(o, look, hits, Math.sin(hero.steps * 3.4) * Math.min(1, hero.v));
+  else if (hits) boxer(o, look, hits);
+  else return false;
+  return true;
 }
 
 /** Another player in the same city. */
@@ -839,7 +902,8 @@ function drawCrews(life: Life, others: readonly Other[], world: World, clock: nu
       for (const k of [0, 1]) aboard(life, flow, c, k, lookOf(kind, c.id + k), clock);
       continue;
     }
-    const own = carOf(hero) === c;
+    // Through their own eyes nobody sees themselves.
+    const own = carOf(hero) === c && !life.eyes;
     const crew = others.filter((o) => o.car > 0 && town.numbered(o.car) === c);
     const steers = crew.find((o) => o.state === "drive");
     if (steers && !steers.leans) aboard(life, flow, c, 0, lookOfOther(steers), clock);

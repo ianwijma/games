@@ -102,6 +102,8 @@ export function Cheats({
   close,
   teleport: openList,
   sounds,
+  first,
+  lookThrough,
 }: {
   world: World;
   /** There are days with a quota here. */
@@ -110,6 +112,9 @@ export function Cheats({
   /** To the list of places, and to that of all sounds. Both have a screen of their own. */
   teleport: () => void;
   sounds: () => void;
+  /** They look through their own eyes now, and how to change that. A try-out: see `draw/eyes.ts`. */
+  first: boolean;
+  lookThrough: (on: boolean) => void;
 }) {
   const [done, setDone] = useState<string | null>(null);
   const [endless, setEndless] = useState(() => ENDLESS.map((e) => e.is(world)));
@@ -135,6 +140,15 @@ export function Cheats({
         />
       ))}
       <div className="cod-gifts">
+        <button
+          type="button"
+          onClick={() => {
+            close();
+            lookThrough(!first);
+          }}
+        >
+          {first ? "Look from above" : "First person"}
+        </button>
         {GIFTS.map(({ name, does }) => (
           <button
             key={name}

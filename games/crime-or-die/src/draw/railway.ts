@@ -15,12 +15,14 @@ import {
   STATION_LOOKS,
   type Station,
   type StationThing,
+  Stream,
   type Terrain,
   type Transit,
   type TransitLine,
   type Water,
   type Widths,
 } from "../map/index";
+import { Packer } from "./gl";
 import { CONCRETE, PAPER, STEEL, WARM } from "./palette";
 import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -98,6 +100,24 @@ export function railwaySolids(
     for (const s of stations) station(out, s, colourOf(line), terrain);
   });
   return out;
+}
+
+/** The top of every cutting, as flat ground. From above it is painted there. Who stands on the street has to look into it. */
+export function openingMesh(waters: readonly Water[]): Uint8Array<ArrayBuffer> {
+  const out = new Packer();
+  for (const w of waters) {
+    if (w.kind !== "railway") continue;
+    const s = new Stream(w);
+    for (let i = 0; i + 1 < s.count; i++) {
+      const [p, q] = [i, i + 1].map((k) => [s.spot(k, s.half(k)), s.spot(k, -s.half(k))] as const);
+      if (!p || !q) continue;
+      for (const [x, y] of [p[0], p[1], q[1], p[0], q[1], q[0]]) {
+        out.f(x, y);
+        out.b(0, 0, 0, 0);
+      }
+    }
+  }
+  return out.done();
 }
 
 /** The deck of a road that goes over the cutting. */

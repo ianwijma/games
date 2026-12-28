@@ -531,7 +531,8 @@ function Studio({ link, lobby }: { link: FromLink; lobby?: FromLobby }) {
         icons.draw(signs.current, v, {
           places,
           lines,
-          signs: now["show-names"] !== false,
+          // They are placed as seen from above.
+          signs: now["show-names"] !== false && !v.eyes,
           tour: tourNow.current,
           trip: tripNow.current,
         });

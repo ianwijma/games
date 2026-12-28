@@ -16,6 +16,7 @@ import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawDoll } from "./doll";
+import type { Eyes } from "./eyes";
 import { drawPerson, drawStray, fleeOf, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawCall } from "./law";
@@ -111,6 +112,8 @@ export class Life {
   strays: Strays | null = null;
   /** What crashes and blows leave behind, for who flinches now. */
   mess: Mess | null = null;
+  /** Whoever plays looks through their own eyes. Null: from above. */
+  eyes: Eyes | null = null;
   constructor(private readonly terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
@@ -175,10 +178,19 @@ export class Life {
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
     this.clear();
     const part = flow.part(now);
+    const { eyes } = this;
     const on = (x: number, y: number, more: number) =>
-      x > view.x0 - more && x < view.x1 + more && y > view.y0 - more && y < view.y1 + more;
+      x > view.x0 - more &&
+      x < view.x1 + more &&
+      y > view.y0 - more &&
+      y < view.y1 + more &&
+      (!eyes || eyes.meets(x, y, more));
+    /** From above everything is as far away. Through their own eyes only what is close needs all its boxes. */
+    const distant = (x: number, y: number, far: number) =>
+      eyes !== null && Math.hypot(x - eyes.x, y - eyes.y) > far;
     for (const b of flow.bodies) {
-      if (b.car && on(b.x, b.y, 14)) this.car(b, part, now, height > PLAIN_CARS);
+      if (!b.car || !on(b.x, b.y, 14)) continue;
+      this.car(b, part, now, height > PLAIN_CARS || distant(b.x, b.y, 75));
     }
     for (const r of flow.rounds.at(now, view.x0 - 40, view.y0 - 40, view.x1 + 40, view.y1 + 40)) {
       const under = r.boat ? flow.rounds.under(r) : null;
@@ -235,7 +247,7 @@ export class Life {
         steps: w.steps + w.v * (part - 1) * 0.1,
         pace: w.v,
         clock: now,
-        plain,
+        plain: plain || distant(w.x, w.y, 45),
         out: w.hurt,
         flinch: this.mess?.flinching(w) ?? 0,
       };
@@ -360,6 +372,15 @@ export class Life {
               [-0.15, 0.15],
               [at - 0.15, at + 0.15],
               [5.62, 5.7],
+              lit ? LIGHTS[c] : [54, 48, 60],
+              lit ? PATTERN.light : 0,
+            );
+            // Those lie on top of it. Whoever stands on the street needs them on the side they come from.
+            if (!this.eyes) return;
+            o.box(
+              [0.22, 0.27],
+              [at - 0.15, at + 0.15],
+              [5.26, 5.56],
               lit ? LIGHTS[c] : [54, 48, 60],
               lit ? PATTERN.light : 0,
             );

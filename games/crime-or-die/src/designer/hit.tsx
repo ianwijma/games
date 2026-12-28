@@ -86,11 +86,14 @@ export function HitButton({
   idle,
   thumb,
   small = false,
+  turn = null,
 }: {
   arm: Arm;
   idle: boolean;
   thumb: Thumb;
   small?: boolean;
+  /** Through their own eyes they shoot where they look, so the thumb on the button turns their head instead. */
+  turn?: ((dx: number, dy: number) => void) | null;
 }) {
   const knob = useRef<HTMLElement>(null);
   const from = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -116,12 +119,19 @@ export function HitButton({
         if (from.current) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         from.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-        const grip = isThrown(arm.gun) ? "throws" : arm.gun ? "shoots" : "hits";
+        // A gun waits for where the thumb goes, but not when they shoot where they look.
+        const gun = turn ? "hits" : "shoots";
+        const grip = isThrown(arm.gun) ? "throws" : arm.gun ? gun : "hits";
         thumb.press(e.clientX, e.clientY, performance.now(), grip);
       }}
       onPointerMove={(e) => {
         const { current: f } = from;
         if (f?.id !== e.pointerId) return;
+        if (turn) {
+          turn(e.clientX - f.x, e.clientY - f.y);
+          [f.x, f.y] = [e.clientX, e.clientY];
+          return;
+        }
         thumb.move(e.clientX, e.clientY);
         show(e.clientX - f.x, e.clientY - f.y);
       }}
