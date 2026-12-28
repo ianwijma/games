@@ -7,14 +7,20 @@ import { copyText } from "./copy";
 import { LobbyPlayers } from "./LobbyPlayers";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
 import { OwnerSlip } from "./OwnerSlips";
-import { ownerClosed, ownerClosedText, ownerClosedTitle, ownerScreen } from "./owner";
+import {
+  ownerClosed,
+  ownerClosedText,
+  ownerClosedTitle,
+  ownerScreen,
+  savedWorldText,
+} from "./owner";
 import { leaveLabel, RealtimePlay } from "./RealtimePlay";
 import { SoundToggle } from "./SoundToggle";
 import { type AnyGameModule, isRealtimeModule } from "./types";
 import { Button, cardClass } from "./ui";
 import { useSession } from "./useSession";
 import { WorldPanel } from "./WorldPanel";
-import { useWorldSave } from "./world-context";
+import { type LobbyWorlds, useWorldSave } from "./world-context";
 import { MOVED_TEXT, MOVED_TITLE } from "./worlds";
 
 // biome-ignore lint/suspicious/noExplicitAny: the shell is generic over every game
@@ -55,6 +61,7 @@ export function Closed({
   isOwner = false,
   refused = false,
   moved = false,
+  savedWorld = null,
   onExit,
   onReload,
   onMove,
@@ -62,6 +69,8 @@ export function Closed({
   reason: string;
   /** The owner closed the room by moving the world to a new version (2B): guests ask for a new code. */
   moved?: boolean;
+  /** The name of the world of this room, when this device has it (see `useSavedWorld`). */
+  savedWorld?: string | null;
   /** The owner of a world: "Continue in new version" after an update close. */
   onMove?: (() => void) | undefined;
   /** The seat was still waiting for the owner's let-in when it was kicked: a refusal. */
@@ -97,6 +106,7 @@ export function Closed({
       <div className={`${cardClass} narrow flex flex-col gap-3`} role="alert">
         <h1 className="text-xl">{ownerClosedTitle[worldClosed]}</h1>
         <p>{ownerClosedText[worldClosed]}</p>
+        {worldClosed === "away" && savedWorld && <p role="status">{savedWorldText(savedWorld)}</p>}
         <Button variant="primary" onClick={() => onExit()}>
           Back to start
         </Button>
@@ -159,6 +169,35 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
+/**
+ * After the room closed: the name of its world, once it was found in the saves of this device. Null as long as it was not, so
+ * nobody reads that something is saved when it is not: a room can close before anybody played in it. An ended world is lost.
+ */
+export function useSavedWorld(
+  world: { worlds: Pick<LobbyWorlds, "list" | "pickedId"> } | null,
+  closed: boolean,
+): string | null {
+  const [name, setName] = useState<string | null>(null);
+  const list = world?.worlds.list;
+  const id = world?.worlds.pickedId ?? null;
+  useEffect(() => {
+    if (!closed || !list || id === null) return;
+    let gone = false;
+    list().then(
+      (all) => {
+        const own = all.find((entry) => entry.worldId === id && !entry.ended);
+        if (!gone && own) setName(own.name);
+      },
+      // The saves cannot be read. Then the screen says nothing about them.
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [closed, list, id]);
+  return name;
+}
+
 export function Room({
   game,
   session,
@@ -194,6 +233,7 @@ export function Room({
   } | null;
   if (roomMeta?.moved === true) movedRoom.current = true;
   const world = useWorldSave();
+  const savedWorld = useSavedWorld(world, Boolean(snap.closed));
   // The lobby shows what the game makes of the save a Start goes on with (owner's page only).
   const savedData = world?.savedData ?? null;
   const saved = useMemo(
@@ -246,6 +286,7 @@ export function Room({
         isOwner={snap.isOwner}
         refused={wasPending.current}
         moved={movedRoom.current}
+        savedWorld={savedWorld}
         onMove={world ? () => void world.newRoomFromLastSave() : undefined}
         onExit={onExit}
         onReload={onReload}

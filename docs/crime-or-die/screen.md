@@ -140,8 +140,8 @@ On the phone in the game: Settings, "Easier to play" (row 79). This device keeps
 
 ## Graphics
 
-On the phone in the game: Settings, "Graphics" (feedback 276). A slider for how good the picture is. Only on a computer: a phone has
-no such screen, and always Normal. This device keeps it, and it changes at once, also while you play.
+On the phone in the game: Settings, "Graphics" (row 446, feedback 276). A slider for how good the picture is. Only on a computer: a
+phone has no such screen, and always Normal. This device keeps it, and it changes at once, also while you play.
 
 | Step    | Pixels           | Parked cars and moored boats          | Streets past the edge of the screen |
 | ------- | ---------------- | ------------------------------------- | ----------------------------------- |
@@ -150,7 +150,6 @@ no such screen, and always Normal. This device keeps it, and it changes at once,
 | High    | As designed      | All their parts, like those that move | Ready from 90 metres                |
 | Highest | Half as big      | All their parts, like those that move | Ready from 90 metres                |
 
-- **The steps are a proposal** (question 248).
 - **What it costs:** all parts are about half as many boxes again in a street, and no work worth measuring to make. The pixels are what
   a slow graphics card feels: Highest has nine times as many as Low.
 - **What moves has all its parts in every step.** Without them it saves less than half a millisecond per picture, and there would
