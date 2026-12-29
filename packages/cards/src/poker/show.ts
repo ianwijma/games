@@ -58,9 +58,9 @@ type Any = Thing<Kind>;
 export type PokerPiece = Piece<Kind>;
 /**
  * What somebody did, as far as you have seen it. "": nothing. `chose`: their cup stands there, and
- * nobody knows over what.
+ * nobody knows over what. `all`: they put in all they have.
  */
-export type Did = "" | "thinks" | "chose" | "out" | "stay" | "double" | "won" | "lost";
+export type Did = "" | "thinks" | "chose" | "out" | "stay" | "double" | "all" | "won" | "lost";
 export interface SeatSaid {
   did: Did;
   /** What can be read of their cards by now. */
@@ -124,6 +124,27 @@ export function pokerTension(
     if (handWorth([...board, first, c]).score >= best) wins++;
   }
   const part = wins / all;
+  return 2 * Math.sqrt(part * (1 - part));
+}
+/** All hands lie open, and one more card comes: how likely is it that somebody else is ahead then? */
+export function boardTension(
+  hands: readonly (readonly number[])[],
+  board: readonly number[],
+): number {
+  const known = new Set([...hands.flat(), ...board]);
+  const ahead = (cards: readonly number[]) => {
+    const scores = hands.map((own) => handWorth([...own, ...cards]).score);
+    const best = Math.max(...scores);
+    return scores.map((s) => (s === best ? 1 : 0)).join("");
+  };
+  const now = ahead(board);
+  let [other, all] = [0, 0];
+  for (let c = 0; c < 52; c++) {
+    if (known.has(c)) continue;
+    all++;
+    if (ahead([...board, c]) !== now) other++;
+  }
+  const part = other / all;
   return 2 * Math.sqrt(part * (1 - part));
 }
 const turnTime = (tense: number): number => {
@@ -250,10 +271,18 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     }
     bets.clear();
   }
-  /** The pot goes to who won it. When there are more, they share it chip by chip. */
-  function potTo(seats: readonly number[], at: number) {
+  /** The pot goes to who won it, and everybody gets about their part of the chips. */
+  function potTo(winners: readonly PokerSeatView[], at: number) {
+    const all = winners.reduce((sum, s) => sum + s.got, 0);
+    /** Whose turn it is, and what those before them got. */
+    let [at_, before] = [0, 0];
     for (const [k, chip] of pot.entries()) {
-      const to = places.purse(seats[k % seats.length] as number);
+      const part = ((k + 0.5) / pot.length) * all;
+      while (at_ < winners.length - 1 && part > before + (winners[at_] as PokerSeatView).got) {
+        before += (winners[at_] as PokerSeatView).got;
+        at_++;
+      }
+      const to = places.purse((winners[at_] as PokerSeatView).seat);
       const how = pushChip(endOf(chip), { ...endOf(chip), ...to }, k % PILE, 0.5);
       move(chip, at, how);
       chip.gone = at + how.lasts;
@@ -292,9 +321,12 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
   /** A step from everybody, and two cards for each. Yours turn over for you when all lie there. */
   function opening(view: PokerView, now: number) {
     const playing = view.seats.filter((s) => s.plays);
-    let time = now;
-    for (const [k, { seat }] of playing.entries()) {
-      for (const value of chipsFor(view.unit, 3)) {
+    let [time, sum] = [now, 0];
+    for (const [k, { seat, put, all }] of playing.entries()) {
+      // Somebody with less than that put in all they had.
+      const ante = Math.min(view.unit, put);
+      sum += ante;
+      for (const value of chipsFor(ante, 3)) {
         const to = inPot(value);
         if (!to) continue;
         const at = now + k * 0.05;
@@ -304,11 +336,11 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
         pot.push(things.add("chip", value, at, how));
         time = busy(at + how.there);
       }
-      puts.set(seat, view.unit);
-      say(seat, now, { ...NOTHING });
+      puts.set(seat, ante);
+      say(seat, now, { ...NOTHING, did: all && put === ante ? "all" : "" });
     }
     // What was left of the last hand lies there too.
-    tell(time, { pot: (tables.at(-1)?.pot ?? 0) + view.unit * playing.length });
+    tell(time, { pot: (tables.at(-1)?.pot ?? 0) + sum });
     time += 0.1;
     for (const k of [0, 1]) {
       for (const { seat, cards } of playing) {
@@ -338,16 +370,16 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
   /** All cups go up at the same moment, and everybody sees what was under them. */
   function cupsUp(asked: readonly PokerSeatView[], start: number) {
     const at = start + POKER_PACE.breath;
-    for (const { seat, put, out, doubled } of asked) {
+    for (const { seat, put, out, all, doubled } of asked) {
       const cup = cups.get(seat);
       if (cup) move(cup, at, liftCup(endOf(cup), places.cup(seat)));
       down.delete(seat);
       const much = put - (puts.get(seat) ?? 0);
       puts.set(seat, put);
       // Two stacks for who doubled, and one for who stayed. Who follows gets the second one.
-      const stacks = doubled ? 2 : 1;
-      for (let k = 0; k < stacks && much > 0; k++) layBet(seat, much / stacks, at);
-      say(seat, at + 0.16, { did: out ? "out" : doubled ? "double" : "stay" });
+      const half = doubled ? Math.ceil(much / 2) : much;
+      for (const part of [half, much - half]) if (part > 0) layBet(seat, part, at);
+      say(seat, at + 0.16, { did: out ? "out" : all ? "all" : doubled ? "double" : "stay" });
       if (!out) continue;
       const cards = hands.get(seat) ?? [];
       if (seat !== own) {
@@ -381,15 +413,44 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     }
   }
 
-  /** Who doubled last shows first, and then round the table. */
-  function shows(view: PokerView, start: number): number {
+  /**
+   * The rest of the table, when all hands lie open already: one card after the other, and slowly when
+   * somebody else can get ahead. There are no secrets any more, so waiting may say something.
+   */
+  function runs(view: PokerView, start: number): number {
+    const open = alive(view).map((s) => s.cards);
+    let time = start;
+    for (let k = board.length; k < view.board.length; k++) {
+      const face = view.board[k] as number;
+      // The first three come together, so nobody reads much into them.
+      const tense = k < 3 ? 0 : boardTension(open, view.board.slice(0, k));
+      const card = deal(face, places.board(k), time, k >= 3);
+      board.push(card);
+      let there = time + POKER_PACE.fly;
+      if (k >= 3) {
+        const at = there + POKER_PACE.wait * 0.5;
+        const seconds = turnTime(tense);
+        const slowly = tense >= POKER_PACE.calm;
+        if (slowly) slow.push({ at, until: at + seconds, much: tense });
+        there = turnOver(card, face, at, seconds, slowly ? tense : 0);
+      }
+      tell(there, { board: view.board.slice(0, k + 1) });
+      time = k < 2 ? time + POKER_PACE.board : busy(there + POKER_PACE.wait);
+    }
+    return time;
+  }
+
+  /** Who doubled last shows first, and then round the table. `lies`: the cards on the table by then. */
+  function shows(view: PokerView, lies_: readonly number[], start: number): number {
     const all = alive(view);
     const order = [...all.filter((s) => s.doubled), ...all.filter((s) => !s.doubled)];
     let [time, best] = [start, -1];
     const open: number[] = [];
     for (const [k, { seat, cards }] of order.entries()) {
       const [first, second] = cards as [number, number];
-      const tense = k === 0 ? 0 : pokerTension(open, view.board, first, best);
+      // With more cards to come nothing is decided yet.
+      const last_ = lies_.length === 5 && !shown.has(seat);
+      const tense = k === 0 || !last_ ? 0 : pokerTension(open, lies_, first, best);
       const slowly = tense >= POKER_PACE.calm;
       for (const [n, card] of (hands.get(seat) ?? []).entries()) {
         const seconds = n === 0 ? POKER_PACE.turn : turnTime(tense);
@@ -404,7 +465,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
       }
       shown.add(seat);
       open.push(first, second);
-      best = Math.max(best, handWorth([...cards, ...view.board]).score);
+      best = Math.max(best, handWorth([...cards, ...lies_]).score);
       time = busy(time + POKER_PACE.wait * 0.6);
     }
     return time;
@@ -414,7 +475,10 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
   function payout(view: PokerView, start: number) {
     const still = alive(view);
     let time = start;
-    if (still.length > 1) time = shows(view, start + POKER_PACE.wait);
+    if (still.length > 1) {
+      time = shows(view, view.board.slice(0, view.ran ?? 5), start + POKER_PACE.wait);
+      time = runs(view, time);
+    }
     const winners = still.filter((s) => s.got > 0);
     for (const s of view.seats) {
       if (!s.plays || s.out) continue;
@@ -422,9 +486,12 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     }
     tell(time, { told: true });
     if (still.length > 1) {
-      // The five that won come up a little.
-      const five = new Set(winners.flatMap((s) => handWorth([...s.cards, ...view.board]).best));
-      const cards = [...board, ...winners.flatMap((s) => hands.get(s.seat) ?? [])];
+      // The five of the best hand come up a little. Who only won a part of the pot has another one.
+      const worth = (s: PokerSeatView) => handWorth([...s.cards, ...view.board]);
+      const top = Math.max(...still.map((s) => worth(s).score));
+      const best = still.filter((s) => worth(s).score === top);
+      const five = new Set(best.flatMap((s) => worth(s).best));
+      const cards = [...board, ...best.flatMap((s) => hands.get(s.seat) ?? [])];
       for (const card of cards) {
         if (!five.has(card.face)) continue;
         const from = endOf(card);
@@ -434,10 +501,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     }
     if (winners.length === 0) return;
     const at = busy(time + POKER_PACE.admire);
-    potTo(
-      winners.map((s) => s.seat),
-      at,
-    );
+    potTo(winners, at);
     tell(at, { pot: 0 });
     busy(at + 0.5);
   }
@@ -549,6 +613,11 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
       if (lies && (fresh || view.phase === "rest")) clear(now, before?.left ?? 0);
       if (view.phase === "rest") return until;
       if (fresh || (before?.phase === "rest" && !lies)) opening(view, Math.max(now, until));
+      // In a hand that teaches how it goes all cards lie open from the beginning.
+      if (view.phase !== "show") {
+        reveals(view, now);
+        if (fresh) ready = until;
+      }
 
       const same = !fresh && before?.phase === view.phase && before.step === view.step;
       /** Whose cup went up since the last time that we looked. */
@@ -556,22 +625,24 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
         ? []
         : view.seats.filter((s) => {
             const was = fresh ? null : pokerSeat(before as PokerView, s.seat);
-            const put = s.put !== (puts.get(s.seat) ?? 0);
+            // Less than before: a part of it came back, because nobody could answer it.
+            const put = s.put > (puts.get(s.seat) ?? 0);
             return s.plays && (was?.asked || put || (s.out && !was?.out));
           });
+      /** What comes now. The rest waits until all cards are open. */
+      const comes_ = view.ran === null ? view.board : view.board.slice(0, view.ran);
       if (asked.length > 0) {
         for (const { seat } of asked) cover(seat, Math.max(now, ready));
         const at = cupsUp(asked, Math.max(now, until));
         const time = busy(at + POKER_PACE.look);
         ready = time;
         if (view.phase !== "follow") {
-          const much = view.seats.reduce((sum, s) => sum + (puts.get(s.seat) ?? 0), 0);
           betsToPot(time);
-          tell(time + 0.42, { pot: Math.max(view.pot, much) });
-          deals(view.board, busy(time + 0.42));
+          tell(time + 0.42, { pot: view.pot });
+          deals(comes_, busy(time + 0.42));
           ready = until;
         }
-      } else if (view.board.length > board.length) deals(view.board, Math.max(now, until));
+      } else if (comes_.length > board.length) deals(comes_, Math.max(now, until));
       if (view.phase === "show") {
         if (before?.phase !== "show" || fresh) payout(view, Math.max(now, until));
         reveals(view, now);

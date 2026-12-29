@@ -62,6 +62,8 @@ const KINDS: Noise[] = ["pull", "land", "turn", "chip", "felt", "slide", "sweep"
 /** How loud each kind is beside the others. */
 const LEVEL: Record<Noise, number> = {
   ...{ pull: 0.3, land: 0.85, turn: 0.4, chip: 0.6, felt: 0.6, slide: 0.35, sweep: 0.3 },
+  // There are no cups on this table: those are for poker.
+  ...{ cup: 0, lift: 0 },
 };
 const voices = Object.fromEntries(
   KINDS.map((what): [Noise, Made] => [what, (rate, seed) => soundOf(what, rate, seed)]),

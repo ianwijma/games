@@ -1,4 +1,13 @@
 export { type Dice, HIDDEN, nameOf, RANKS, rankOf, SUITS, suitOf } from "../cards";
+export {
+  createTableDrawer,
+  type TableDrawer,
+  type TableScene,
+  type TableScenery,
+} from "../draw/drawer";
+export { drawSuit } from "../draw/faces";
+export type { TableLook } from "../draw/look";
+export { BRASS, CLAY, DISPLAY, feltRing, siteLook, siteTable } from "../draw/site";
 export { CARD } from "../motion/card";
 export { CHIP, chipsFor, VALUES, type Value } from "../motion/chip";
 export { type Hit, lie, type Noise, type Pose, type Spot } from "../motion/move";
@@ -10,6 +19,7 @@ export { chanceToWin, guestPicks, type Habits, PLAIN } from "./guests";
 export { type PokerPlaces, pokerPlaces } from "./places";
 export { type HandWorth, handText, handWorth, heightOf, KINDS } from "./ranks";
 export {
+  boardTension,
   createPokerShow,
   type Did,
   POKER_PACE,

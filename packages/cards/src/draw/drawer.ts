@@ -17,16 +17,17 @@ import {
   seat,
   type Things,
 } from "@games/stage";
-import type { Shown } from "../blackjack/show";
 import { CARD } from "../motion/card";
 import { clamp, mix, smooth } from "../motion/move";
+import type { Piece } from "../motion/things";
+import { CUP_FRAGMENT, CUP_PLACE, CUP_POINT, CUP_VERTEX, cupShape } from "./cup";
 import type { TableLook } from "./look";
 import { CARD_PLACE, CARD_VERTEX, CHIP_PLACE, CHIP_VERTEX, PIECE_FRAGMENT } from "./shaders";
 import { CARD_POINT, CHIP_POINT, cardShape, chipShape } from "./shapes";
 
 /** What there is to see at one moment. */
 export interface TableScene {
-  pieces: readonly Shown[];
+  pieces: readonly Piece<"card" | "chip" | "cup">[];
   /** How far the camera is on its way to `close`, from 0 to 1. */
   hush?: number;
 }
@@ -115,15 +116,18 @@ function pictures(gl: Gl, width: number, height: number, unit: number, paints: r
 }
 
 const sum = (sizes: readonly number[]) => sizes.reduce((a, b) => a + b, 0);
-const [A_CARD, A_CHIP] = [sum(CARD_PLACE), sum(CHIP_PLACE)];
+const [A_CARD, A_CHIP, A_CUP] = [sum(CARD_PLACE), sum(CHIP_PLACE), sum(CUP_PLACE)];
+const BRASS = { colour: "#f0c56a", dark: "#8a5f10" } as const;
 
 function createPieces(gl: Gl, look: TableLook): Things<TableScene> & { repaint(): void } {
   const programs = {
     card: [program(gl, CARD_VERTEX, SHADE_FRAGMENT), program(gl, CARD_VERTEX, PIECE_FRAGMENT)],
     chip: [program(gl, CHIP_VERTEX, SHADE_FRAGMENT), program(gl, CHIP_VERTEX, PIECE_FRAGMENT)],
+    cup: [program(gl, CUP_VERTEX, SHADE_FRAGMENT), program(gl, CUP_VERTEX, CUP_FRAGMENT)],
   } as const;
   const cards = many(gl, cardShape(), { point: CARD_POINT, place: CARD_PLACE });
   const chips = many(gl, chipShape(), { point: CHIP_POINT, place: CHIP_PLACE });
+  const cups = many(gl, cupShape(), { point: CUP_POINT, place: CUP_PLACE });
 
   const dots = look.dots ?? 288;
   const faces = [look.back, ...Array.from({ length: 52 }, (_, card) => look.face(card))];
@@ -140,6 +144,8 @@ function createPieces(gl: Gl, look: TableLook): Things<TableScene> & { repaint()
 
   let cardData = new Float32Array(A_CARD * 64);
   let chipData = new Float32Array(A_CHIP * 160);
+  let cupData = new Float32Array(A_CUP * 10);
+  let anyCups = false;
   const room = (data: Float32Array<ArrayBuffer>, size: number) => {
     if (data.length >= size) return data;
     return new Float32Array(size * 2);
@@ -147,30 +153,39 @@ function createPieces(gl: Gl, look: TableLook): Things<TableScene> & { repaint()
   return {
     repaint,
     load({ pieces }) {
-      const count = { card: 0, chip: 0 };
+      const count = { card: 0, chip: 0, cup: 0 };
       for (const { kind } of pieces) count[kind]++;
       cardData = room(cardData, count.card * A_CARD);
       chipData = room(chipData, count.chip * A_CHIP);
-      let [c, k] = [0, 0];
+      cupData = room(cupData, count.cup * A_CUP);
+      let [c, k, u] = [0, 0, 0];
       for (const { kind, face, pose } of pieces) {
         const { x, y, z, size, turn } = pose;
         if (kind === "card") {
           // Picture 0 is the back, also of one that nobody may know.
           cardData.set([x, y, z, size, turn, pose.roll, pose.bend, pose.peel, face + 1], c);
           c += A_CARD;
-        } else {
+        } else if (kind === "chip") {
           chipData.set([x, y, z, size, turn, pose.lean, pose.leans, layers.get(face) ?? 0], k);
           k += A_CHIP;
+        } else {
+          cupData.set([x, y, z, size, turn, pose.lean, pose.leans], u);
+          u += A_CUP;
         }
       }
       cards.set(cardData, count.card);
       chips.set(chipData, count.chip);
+      cups.set(cupData, count.cup);
+      anyCups = count.cup > 0;
     },
     shade(lay) {
       lay(programs.card[0]);
       cards.draw();
       lay(programs.chip[0]);
       chips.draw();
+      if (!anyCups) return;
+      lay(programs.cup[0]);
+      cups.draw();
     },
     draw(lay) {
       for (const [own, shape, { texture }, shine] of [
@@ -184,6 +199,13 @@ function createPieces(gl: Gl, look: TableLook): Things<TableScene> & { repaint()
         gl.uniform1f(own.at("uShine"), shine);
         shape.draw();
       }
+      if (!anyCups) return;
+      const [, own] = programs.cup;
+      const { colour, dark } = look.cup ?? BRASS;
+      lay(own);
+      gl.uniform3fv(own.at("uBright"), light(colour));
+      gl.uniform3fv(own.at("uDark"), light(dark));
+      cups.draw();
     },
   };
 }

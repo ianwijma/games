@@ -172,6 +172,77 @@ describe("a hand on the page", () => {
     for (const s of [1, 2]) expect(show.seat(s, now).cards).toEqual(pokerSeat(table, s)?.cards);
   });
 
+  test("all in: first all hands open, and only then the rest of the cards comes", () => {
+    const table = openPoker();
+    for (const k of [0, 1, 2]) sitDown(table, k);
+    const { shows, see } = pages(table, [0, null]);
+    const has = [15, 200, 200];
+    dealPoker(table, [0, 1, 2], 10, luck(4), (s) => has[s] as number);
+    let now = see(0) + 0.1;
+    pick(table, 0, "stay", 5);
+    pick(table, 1, "stay", 190);
+    pick(table, 2, "out", 190);
+    expect(table).toMatchObject({ phase: "show", ran: 0 });
+    const end = see(now);
+    for (const show of shows) {
+      const moments = Array.from({ length: 200 }, (_, k) => now + ((end - now) * k) / 199);
+      const opened = moments.find((t) => show.seat(1, t).cards.length === 2) as number;
+      const came = moments.find((t) => show.table(t).board.length > 0) as number;
+      expect(opened).toBeLessThan(came);
+      expect(show.table(end).board).toEqual(table.board);
+      expect(show.seat(0, came)).toMatchObject({ did: "all" });
+      expect(show.seat(2, came)).toMatchObject({ did: "out" });
+      expect(show.at(end + 1).some((p) => p.kind === "chip")).toBe(false);
+    }
+    now = end;
+    // Who came later sees the same end.
+    const late = createPokerShow(null);
+    late.rest(pokerView(table, null), now);
+    expect(late.seat(0, now)).toEqual((shows[1] as PokerShow).seat(0, now + 1));
+  });
+
+  test("in a hand that teaches, all cards lie open from the beginning", () => {
+    const table = sits(3, 8);
+    for (const s of table.seats) s.open = true;
+    const { shows, see } = pages(table, [0]);
+    const show = shows[0] as PokerShow;
+    let now = see(0) + 0.1;
+    expect(show.ready).toBeLessThanOrEqual(now);
+    for (const s of table.seats) expect(show.seat(s.seat, now).cards).toEqual(s.cards);
+    for (const _ of [1, 2, 3]) {
+      all(table, "stay");
+      now = see(now) + 0.1;
+    }
+    expect(show.table(now).told).toBe(true);
+    expect(cards(show, now).filter((c) => c.face >= 0 && c.pose.roll === 0)).toHaveLength(11);
+  });
+
+  test("the same view twice moves nothing", () => {
+    const table = sits(4, 6);
+    const { shows, see } = pages(table, [0]);
+    const show = shows[0] as PokerShow;
+    let now = see(0) + 0.1;
+    const still = () => {
+      const before = [show.until, show.heard(now, now + 100)];
+      see(now);
+      expect([show.until, show.heard(now, now + 100)]).toEqual(before);
+    };
+    still();
+    for (const what of ["double", "stay", "stay", "out"] as const) {
+      const [next] = asks(table);
+      if (next) pick(table, next.seat, what);
+      now = see(now) + 0.1;
+      still();
+    }
+    while (!isOver(table)) all(table, "stay");
+    now = see(now) + 0.1;
+    still();
+    clearPoker(table);
+    see(now);
+    // Also while the cards are still on their way out.
+    still();
+  });
+
   test("with a finger: they wait until you lift them", () => {
     const table = sits(2);
     const show = createPokerShow(0, { lift: true });

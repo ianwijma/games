@@ -222,6 +222,84 @@ describe("a hand", () => {
   });
 });
 
+describe("all in", () => {
+  /** Everybody has this much, and a hand that we choose. The best one is the first. */
+  function short(purses: number[], hands: string[], unit = 10) {
+    const table = openPoker();
+    for (const k of purses.keys()) sitDown(table, k);
+    const has = [...purses];
+    const paid = dealPoker(table, [...purses.keys()], unit, luck(1), (s) => has[s] as number);
+    for (const { seat, much } of paid ?? []) has[seat] = (has[seat] as number) - much;
+    for (const s of table.seats) s.cards = cards(hands[s.seat] as string);
+    // Nothing on the table that helps anybody.
+    table.deck = cards("2c 7d 9s Jh 4d");
+    const does = (seat: number, what: PokerChoice) => {
+      const much = pick(table, seat, what, has[seat]);
+      if (much !== null) has[seat] = (has[seat] as number) - much;
+      return much;
+    };
+    return { table, has, does };
+  }
+
+  test("with less than it costs you put in all you have, and stay to the end", () => {
+    const { table, has, does } = short([14, 200, 200], ["As Ad", "Ks Kd", "Qs Qd"]);
+    // Doubling is only for who has more than it costs to stay.
+    expect(priceOf(table, 0, "double", 4)).toBe(null);
+    expect(does(0, "stay")).toBe(4);
+    does(1, "stay");
+    does(2, "stay");
+    expect(pokerSeat(table, 0)).toMatchObject({ all: true, asked: false, put: 14 });
+    for (const _ of [1, 2]) for (const k of [1, 2]) expect(does(k, "stay")).not.toBe(null);
+    expect(table.phase).toBe("show");
+    // From each of the two at most 14, and the rest is for the next best.
+    expect(table.seats.map((s) => s.got)).toEqual([42, 132, 0]);
+    expect(has[0]).toBe(0);
+  });
+
+  test("all but one are all in: nobody has to choose, and the rest of the cards just comes", () => {
+    const { table, does } = short([15, 200], ["As Ad", "Ks Kd"]);
+    does(0, "stay");
+    does(1, "double");
+    // Nothing more to follow with: what the other one put in on top of it comes back.
+    expect(table).toMatchObject({ phase: "show", ran: 0, pot: 30 });
+    expect(table.board).toHaveLength(5);
+    expect(table.seats.map((s) => [s.put, s.got, s.back])).toEqual([
+      [15, 30, 0],
+      [15, 0, 15],
+    ]);
+    expect(table.seats.every((s) => s.open)).toBe(true);
+  });
+
+  test("not even enough for the first step: they play for that", () => {
+    const { table } = short([3, 10], ["As Ad", "Ks Kd"]);
+    expect(table).toMatchObject({ phase: "show", ran: 0 });
+    expect(table.seats.map((s) => [s.got, s.back])).toEqual([
+      [6, 0],
+      [0, 7],
+    ]);
+  });
+
+  test("who has nothing gets no cards", () => {
+    const table = openPoker();
+    for (const k of [0, 1, 2]) sitDown(table, k);
+    const paid = dealPoker(table, [0, 1, 2], 5, luck(1), (s) => (s === 1 ? 0 : 100));
+    expect(paid).toEqual([
+      { seat: 0, much: 5 },
+      { seat: 2, much: 5 },
+    ]);
+    expect(pokerSeat(table, 1)?.plays).toBe(false);
+  });
+
+  test("under a cup nobody sees that it is all somebody has", () => {
+    const seen = [15, 500].map((much) => {
+      const { table, does } = short([much, 500, 500], ["As Ad", "Ks Kd", "Qs Qd"]);
+      does(0, "stay");
+      return [1, 2, null].map((v) => JSON.stringify(pokerView(table, v)));
+    });
+    expect(seen[0]).toEqual(seen[1]);
+  });
+});
+
 describe("secrets", () => {
   /** What everybody but this one can see, as text. */
   const others = (table: PokerTable, but: number) =>
@@ -283,7 +361,8 @@ describe("secrets", () => {
 test("no chip comes or goes, whatever they do, and a hand never costs more than it says", () => {
   const dice = luck(12);
   const table = openPoker();
-  const purse = Array(6).fill(0) as number[];
+  const purse = Array(6).fill(200) as number[];
+  let given = 1200;
   const spent = Array(6).fill(0) as number[];
   const pays = (seat: number, much: number) => {
     purse[seat] = (purse[seat] as number) - much;
@@ -297,23 +376,33 @@ test("no chip comes or goes, whatever they do, and a hand never costs more than 
     if (roll === 0) getUp(table, seat);
     else if (roll < 4) sitDown(table, seat);
     else if (roll === 5) finishPoker(table);
-    else
-      pays(
-        seat,
-        pick(table, seat, (["out", "stay", "stay", "double"] as const)[roll % 4] as PokerChoice) ??
-          0,
-      );
+    else {
+      const choice = (["out", "stay", "stay", "double"] as const)[roll % 4] as PokerChoice;
+      pays(seat, pick(table, seat, choice, purse[seat]) ?? 0);
+    }
     if (table.phase === "show" && before !== "show") {
-      for (const s of table.seats) purse[s.seat] = (purse[s.seat] as number) + s.got;
+      expect(table.seats.reduce((sum, s) => sum + s.got, 0) + table.left).toBe(table.pot);
+      for (const s of table.seats) purse[s.seat] = (purse[s.seat] as number) + s.got + s.back;
       hands++;
     }
     if (table.phase === "show" || table.phase === "rest") {
       spent.fill(0);
+      // Who has nothing left gets some new ones, but not always enough for a whole hand.
+      for (const s of table.seats) {
+        if (purse[s.seat] !== 0) continue;
+        purse[s.seat] = 20;
+        given += 20;
+      }
       const who = table.seats.map((s) => s.seat);
-      const ante = dealPoker(table, who, 1 + dice.int(5), dice);
-      if (ante !== null) for (const s of who) pays(s, ante);
+      const all_ = dealPoker(table, who, 1 + dice.int(5), dice, (s) => purse[s] as number);
+      for (const { seat: s, much } of all_ ?? []) pays(s, much);
+      // All in from the first step on: then it is over before anybody chose.
+      if (all_ && (table.phase as string) === "show") {
+        for (const s of table.seats) purse[s.seat] = (purse[s.seat] as number) + s.got + s.back;
+      }
     }
-    expect(purse.reduce((a, b) => a + b, 0) + chipsOn(table)).toBe(0);
+    expect(purse.reduce((a, b) => a + b, 0) + chipsOn(table)).toBe(given);
+    expect(Math.min(...purse)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...spent)).toBeLessThanOrEqual(DEAREST * Math.max(1, table.unit));
     expect(structuredClone(table)).toEqual(JSON.parse(JSON.stringify(table)));
   }

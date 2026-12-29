@@ -62,6 +62,24 @@ const VOICES: Record<Noise, Voice> = {
     tones: [[260, 0.1, 0.02]],
     breath: { hz: 1200, loud: 0.4, swells: 0.035, seconds: 0.03 },
   },
+  /** Brass on cloth: a soft thump, and it rings a little because the cloth holds it. */
+  cup: {
+    tones: [
+      [165, 0.7, 0.03, 118],
+      [1130, 0.2, 0.05],
+      [2790, 0.13, 0.034],
+      [4310, 0.06, 0.02],
+    ],
+  },
+  /** Let go of the cloth: now it can ring. */
+  lift: {
+    tones: [
+      [1130, 0.34, 0.13],
+      [2790, 0.26, 0.1],
+      [4310, 0.12, 0.06],
+    ],
+    breath: { hz: 1500, loud: 0.1, swells: 0.02, seconds: 0.02 },
+  },
 };
 
 /** As samples from -1 to 1, a bit different for every `seed`. The loudest one is at 0.9. */

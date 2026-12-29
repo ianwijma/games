@@ -13,6 +13,8 @@ export interface Habits {
   lies: number;
   /** From -1 to 1: how hard it is to chase them away. */
   stubborn: number;
+  /** From 0 to 1: how badly they judge what their cards are worth. */
+  dull?: number;
 }
 export const PLAIN: Habits = { brave: 0, lies: 0.09, stubborn: 0 };
 
@@ -56,15 +58,18 @@ const FOLLOWS = [0.8, 0.95, 1.05] as const;
 export function guestPicks(
   view: PokerView,
   seat: number,
-  { brave, lies, stubborn }: Habits,
+  { brave, lies, stubborn, dull = 0 }: Habits,
   dice: Dice,
 ): PokerChoice {
   const own = pokerSeat(view, seat);
   if (!own || own.cards.length < 2 || own.cards.includes(HIDDEN)) return "out";
   const others = alive(view).length - 1;
   const { step, phase, board } = view;
+  // Who judges badly sees something in every hand: a guess, and not what it is worth.
+  const guess = 0.35 + (dice.int(1000) / 1000) * 1.5;
+  const real = chanceToWin(own.cards, board, others, dice) * (others + 1);
   /** 1: as good as anybody. */
-  const good = chanceToWin(own.cards, board, others, dice) * (others + 1);
+  const good = real * (1 - dull) + guess * dull;
   const roll = dice.int(1000) / 1000;
   if (phase === "follow") {
     return good * (1 + stubborn * 0.25) > (FOLLOWS[step] ?? 1) ? "stay" : "out";
