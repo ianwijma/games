@@ -17,7 +17,16 @@ export { soundOf, TUNES, type Tune } from "../sound";
 export { CUP } from "./cup";
 export { chanceToWin, guestPicks, type Habits, PLAIN } from "./guests";
 export { type Odds, openOdds } from "./odds";
+export { countOdds, type OddsQuestion, oddsQuestion } from "./often";
 export { type PokerPlaces, pokerPlaces } from "./places";
+export {
+  createPokerPlay,
+  momentOf,
+  type PokerHud,
+  type PokerLies,
+  type PokerPlay,
+  type PokerPlayOptions,
+} from "./play";
 export { type HandWorth, handText, handWorth, heightOf, KINDS } from "./ranks";
 export {
   boardTension,
