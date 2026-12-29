@@ -117,6 +117,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 30 (feedback 288): a quick round over the [casino and arcade](casino.md#what-you-see-and-hear) games: own sounds, a win you see.        |
 | Built                      | Playtest points, part 31 (row 467, feedback 289): [boats that sail the arcade way](boats.md), on waves and over wakes, and big ones to take off their round.  |
 | Built                      | Playtest points, part 32 (feedback 290 and 291): [a boat at every safehouse](boats.md#where-to-find-one), and marinas on both maps and in "Navigate".         |
+| Built                      | Playtest points, part 33 (row 469, feedback 293): [piers that break](boats.md#piers-that-break-row-469) when you sail into them.                              |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey

@@ -1183,6 +1183,15 @@ export class LiveCity {
         return;
       }
       case "panel": {
+        if (r[1].startsWith("pier:")) {
+          // Only out of a boat, and right where that is.
+          const plank = town.ground.planks.of(r[1]);
+          const { car } = hero;
+          if (!plank || !car) return;
+          const far = Math.hypot(plank.x - car.x, plank.y - car.y);
+          if (far < car.long + 25) town.splinter(plank, r[2], r[3], v);
+          return;
+        }
         const p = v.near.panels.find((o) => o.key === r[1]);
         if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name, v);
         return;

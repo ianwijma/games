@@ -12,6 +12,7 @@ import {
 } from "../map/index";
 import type { Flow } from "../traffic/flow";
 import { Piers } from "../traffic/piers";
+import { Planks } from "../traffic/planks";
 
 type Bounds = readonly [x0: number, y0: number, x1: number, y1: number];
 /** How much grip it gives, how much it slows down, and whether it is water. */
@@ -120,7 +121,8 @@ export class Ground {
     const deck = this.flow.decks.over(x, y) !== null;
     if (deck && !below) return ROAD;
     const built = deck ? null : this.piers.at(x, y);
-    if (built !== null) return built ? ROAD : SEA;
+    // A piece of a pier that somebody sailed into is gone.
+    if (built !== null) return built && !this.torn?.isHole(x, y) ? ROAD : SEA;
     const trail = trailFinderOf(this.flow.city).at(x, y);
     if (trail) return trail === "dirt" ? DIRT : GREEN;
     if (!deck && this.onRoad(x, y, below)) return ROAD;
@@ -132,6 +134,31 @@ export class Ground {
     if (!land) return SEA;
     // Between the city and the sea it is mostly sand and grass.
     return inDunes(this.flow.city, x, y) ? DUNE : SAND;
+  }
+
+  private pieces: Planks | null = null;
+  /** The wooden piers in pieces, and which of those are gone. Made when somebody asks for them first. */
+  get planks(): Planks {
+    this.pieces ??= new Planks(this.flow.city, (x, y) => this.isOpen(x, y));
+    return this.pieces;
+  }
+  /** The same, but only when something of them broke: for who draws them. */
+  get torn(): Planks | null {
+    return this.pieces && this.pieces.holes.size > 0 ? this.pieces : null;
+  }
+  isRiver(x: number, y: number): boolean {
+    return this.rivers.some((r) => r.holds(x, y));
+  }
+  /** Water, when no pier would be there: a river, or outside of every shore. */
+  private isOpen(x: number, y: number): boolean {
+    if (this.isRiver(x, y)) return true;
+    return !this.shores.some(
+      ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
+    );
+  }
+  /** A piece of a pier broke, or is whole again. */
+  forget() {
+    this.known.clear();
   }
 
   private readonly known = new Map<number, boolean>();

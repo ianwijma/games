@@ -302,6 +302,10 @@ About [the army](army.md). Built like this so that it can be played.
 - 257 GAME: How rough does the [sea](boats.md#waves-and-wakes) get (row 467)? **Proposed:** by the weather: hardly any waves in fog, low
   ones when it is clear, and in a storm a fast boat flies off them. Behind land, in rivers and in harbours it is nearly flat. A wake
   pushes you too. No wave ever costs damage. Why: the way out over the sea should be another one in a storm, and never bad luck.
+- 258 GAME: Which boat breaks which [pier](boats.md#piers-that-break-row-469) (row 469), and what does it cost? **Proposed:** by weight and
+  speed: a Bobber only breaks a jetty, a Splashback everything when it goes fast, and a tug nearly everything. Every piece costs a bit of
+  speed and a dent, and pays $8. It is whole again the next day. A funfair pier never breaks. Why: heavy boats get something that only
+  they can do, and nobody loses a pier for good.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

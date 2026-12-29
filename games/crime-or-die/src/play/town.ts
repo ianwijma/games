@@ -71,6 +71,7 @@ import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
 import { sideOf, type Walker } from "../traffic/people";
 import { BODY_OF, planesAt } from "../traffic/planes";
+import { isOn, type Plank } from "../traffic/planks";
 import { paintOf, type Rounder } from "../traffic/rounds";
 import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
@@ -387,7 +388,11 @@ const WEAK = 8;
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
 /** Dollars for what somebody breaks on the street (feedback 209). What a building pays is in `shops/pieces.ts`. */
-const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40 } as const;
+const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40, pier: 8 } as const;
+/** Metres per second from which a boat breaks a pier: slower it only bumps against it, however heavy it is. */
+const PLOUGHS = 2.2;
+/** Seconds until the first piece goes that nothing holds up any more, from there to the next, and for all of them at most. */
+const FALLS = { first: 0.5, next: 0.14, most: 7 } as const;
 /** And for somebody who is knocked over (row 14). */
 const PERSON = 25;
 /** Seconds after an explosion in which the next one belongs to it, and the most that all of them together take. */
@@ -542,6 +547,12 @@ export class Town {
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
+    this.stands.onPier = (key, gone) => {
+      if (!this.ground.planks.tell(key, gone)) return;
+      // Where somebody can stand is another place now.
+      this.ground.forget();
+      this.berths.clear();
+    };
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(
       flow.city,
@@ -1550,6 +1561,7 @@ export class Town {
     this.trade();
     this.supplies.step();
     this.shells.step(true);
+    this.collapses();
     this.fall();
     this.spread.step(STEP);
     this.paysOut();
@@ -2260,6 +2272,87 @@ export class Town {
     if (k.pole) this.show({ kind: "topple", x, y, h, vx, vy });
     else this.show({ kind: "shatter", x, y, h, vx, vy, made: k.made ?? "metal" });
   }
+  // --- Piers (row 469): see `traffic/planks.ts` ---
+
+  /** Pieces that are fully loose from the land, and when each of them goes. */
+  private readonly loosened = new Map<Plank, { at: number; by: Guest | null }>();
+  /** What stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
+  private sturdy: readonly Spot[] | null = null;
+  private isSturdy(p: Plank): boolean {
+    this.sturdy ??= [
+      ...this.waterDoors,
+      ...this.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : [])),
+    ];
+    return this.sturdy.some((o) => isOn(p, o.x, o.y, 1.4));
+  }
+  /** A piece of a pier breaks, with what stands on it. Whoever stands there falls in the water. */
+  splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
+    const { stands, flow } = this;
+    const { x, y, key } = p;
+    if (stands.taken.has(key)) return;
+    this.rubble(by, "pier", SMASHED.pier, x, y);
+    stands.take(key, x, y);
+    this.show({ kind: "shatter", x, y, h: 0, vx, vy, made: "boards" });
+    this.flash("plunge", x, y);
+    for (const k of stands.kerbsNear(x, y)) {
+      if (k.what !== "car" && !stands.taken.has(k.key) && isOn(p, k.x, k.y)) {
+        stands.take(k.key, k.x, k.y);
+      }
+    }
+    for (const w of [...flow.people.walkers]) {
+      if (Math.abs(w.low) > 1 || !isOn(p, w.x, w.y)) continue;
+      flow.people.leave(w);
+      this.flash("plunge", w.x, w.y);
+    }
+    this.hangsLoose(p, by);
+  }
+  /** What nothing holds up any more goes too, one after the other. Only the device of the owner says so. */
+  protected hangsLoose(p: Plank, by: Guest | null) {
+    const all = this.ground.planks.loosenedBy(p).filter((o) => !this.loosened.has(o));
+    const next = Math.min(FALLS.next, FALLS.most / Math.max(1, all.length));
+    all.forEach((o, k) => {
+      if (!this.isSturdy(o)) this.loosened.set(o, { at: this.now + FALLS.first + k * next, by });
+    });
+  }
+  private collapses() {
+    for (const [p, { at, by }] of this.loosened) {
+      if (this.now < at) continue;
+      this.loosened.delete(p);
+      this.splinter(p, 0, 0, by);
+    }
+  }
+  /** A boat goes through the pieces it hits, when it is heavy and fast enough. Those that hold stop it, as a quay does. */
+  private ploughs(car: Loose, driver: Guest) {
+    const { planks } = this.ground;
+    const tonnes = car.mass / 1000;
+    if (speedOf(car) < PLOUGHS || planks.near(car.x, car.y, car.long / 2 + 2).length === 0) return;
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const [rows, cols] = [Math.ceil(car.long / 1.4), Math.ceil(car.wide / 1.2)];
+    for (let i = 0; i <= rows; i++) {
+      const a = 0.5 - i / rows;
+      // Its bow is narrow.
+      const half = a > 0.2 ? 0.5 - (a - 0.2) * 1.3 : 0.5;
+      for (let j = 0; j <= cols; j++) {
+        const [along, side] = [a * car.long, (j / cols - 0.5) * 2 * half * car.wide];
+        // A metre further: what is dry is known by the metre, so the pier would stop it before it hits the pier.
+        const v = speedOf(car);
+        const on = Math.max(1.2 / Math.max(v, 1), STEP * 2);
+        const x = car.x + c * along - s * side + car.vx * on;
+        const y = car.y + s * along + c * side + car.vy * on;
+        const p = planks.at(x, y);
+        const energy = 0.5 * tonnes * v * v;
+        if (!p || p.holds > energy || v < PLOUGHS) continue;
+        if (planks.isAshore(p) || this.isSturdy(p)) continue;
+        this.splinter(p, car.vx * 0.5, car.vy * 0.5, driver);
+        const part = p.holds / energy;
+        const keeps = 1 - clamp(0.45 / (tonnes + 3) + part * 0.3, 0.005, 0.4);
+        [car.vx, car.vy] = [car.vx * keeps, car.vy * keeps];
+        car.damage = Math.min(100, car.damage + clamp(part * 10 + 8 / (tonnes + 2), 0.1, 12));
+        driver.shake = Math.min(0.35, driver.shake + 0.1);
+      }
+    }
+  }
+
   /** Somebody drives through a food cart. */
   trample({ key, x, y }: Cart, vx: number, vy: number, by: Guest | null = null) {
     if (!this.flow.carts.smashed.has(key)) this.rubble(by, "cart", SMASHED.cart, x, y);
@@ -2849,6 +2942,8 @@ export class Town {
     const { ground, sea } = this;
     this.sailed.add(car);
     const manned = wish !== HANDS_OFF;
+    const at = this.driverOf(car);
+    if (at && manned && !isShip(car)) this.ploughs(car, at);
     const shore = sail(car, wish, { ground, decks: this.flow.decks, sea, manned });
     // One on its round that feels a bump comes off it. Much bigger ones do not even notice.
     for (const r of this.floaters(car.x, car.y)) {

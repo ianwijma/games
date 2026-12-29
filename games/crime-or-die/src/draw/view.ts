@@ -94,6 +94,7 @@ import {
   type PatchIndex,
   wholeBoxShape,
 } from "./meshes";
+import { drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
@@ -332,6 +333,8 @@ export class CityView {
   private sea!: Mesh;
   /** What boats leave behind on it, and the waves of the weather. */
   private washes!: Mesh;
+  /** Holes in piers, and the planks beside them. */
+  private torn!: Mesh;
   private readonly wakePack = new Packer();
   private waves!: Waves;
   private readonly spray = new Spray();
@@ -506,6 +509,7 @@ export class CityView {
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
     this.washes = makeMesh(gl, new Uint8Array(0), GROUND_FIELDS);
+    this.torn = makeMesh(gl, new Uint8Array(0), GROUND_FIELDS);
     this.waves = new Waves(gl);
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.diving = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
@@ -1118,6 +1122,36 @@ export class CityView {
     if (this.trails.length > 0) {
       begin(this.programs.ground);
       layer(this.trails);
+    }
+    const planks = play && floor >= 0 && camera.height < RIDES ? play.town.ground.torn : null;
+    const holes = planks ? holesIn(planks, view) : [];
+    if (play && planks && holes.length > 0) {
+      const { ground: under } = play.town;
+      const { data, water: open } = holeMesh(this.wakePack, holes, planks, (x, y) =>
+        under.isRiver(x, y),
+      );
+      this.refill(this.torn, data, 12);
+      begin(this.programs.ground);
+      triangles(this.torn, 0, open);
+      // On top of that the shallow water along the coast, only where the holes are: their depth says where that is.
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearDepth(0);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(0, 64);
+      gl.depthFunc(gl.ALWAYS);
+      gl.colorMask(false, false, false, false);
+      triangles(this.torn, 0, open);
+      gl.colorMask(true, true, true, true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.depthMask(false);
+      gl.depthFunc(gl.LESS);
+      layer(this.coasts);
+      gl.depthMask(true);
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.DEPTH_TEST);
+      triangles(this.torn, open, this.torn.count - open);
     }
     if (water && water.crests.length > 1 && camera.height < RIDES && play) {
       // A bridge hides what goes on below it, and a wake that runs up a beach is gone.
@@ -1919,6 +1953,8 @@ export class CityView {
         const passed = Math.min(0.1, Math.max(0, this.moment - this.sprayed));
         this.sprayed = this.moment;
         if (passed > 0) this.spray.draw(alive.solids, this.play.town, camera, passed);
+        const { torn } = this.play.town.ground;
+        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment);
       }
       if (this.play) drawPlay(alive, this.others, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

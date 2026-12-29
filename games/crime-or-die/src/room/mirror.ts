@@ -45,6 +45,7 @@ import type { Jet } from "../traffic/brigade";
 import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
 import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
+import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
@@ -1378,6 +1379,13 @@ export class Mirror extends Town {
     if (homeOf(key)) this.send(["glass", key, x, y, vx, vy]);
     else this.send(["panel", key, vx, vy]);
   }
+  override splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
+    if (this.stands.taken.has(p.key)) return;
+    super.splinter(p, vx, vy, by);
+    this.send(["panel", p.key, vx, vy]);
+  }
+  /** What nothing holds up any more, the owner's device says. */
+  protected override hangsLoose() {}
   /** What is below a car that comes down from a crane, the owner's device says. */
   protected override crush() {}
   override uncouple(car: Loose): boolean {

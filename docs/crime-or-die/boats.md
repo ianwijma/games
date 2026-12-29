@@ -53,6 +53,24 @@ aside.
 - **The sea has an end:** 420 metres outside the islands the current takes you back.
 - **Boats on ponds** in parks are only there to look at.
 
+## Piers that break (row 469)
+
+Sail into a wooden pier, and it breaks: 3 by 3 metres at a time. What is fully loose from the land after that falls apart too, piece by
+piece. How fast you have to go:
+
+| Boat                  | Jetty   | Walking pier | Pier as wide as a street |
+| --------------------- | ------- | ------------ | ------------------------ |
+| **Bobber**            | 25 km/h | Never        | Never                    |
+| **Splashback**        | 12 km/h | 24 km/h      | 42 km/h                  |
+| **Aquaholic**         | 8 km/h  | 14 km/h      | 25 km/h                  |
+| **Tug and all above** | 8 km/h  | 8 km/h       | 9 km/h                   |
+
+- **It costs** a bit of speed and a dent for every piece, and it pays as other damage does.
+- **Whoever stands there** falls in the water, with the lamps and benches. Posts stay, and boards float around.
+- **Everybody sees the same hole,** and it is there until the next day.
+- **These stay:** what stands on land, a funfair pier, the hatch to a safehouse, and where somebody buys boats.
+- Only a boat that a player steers does this. The police and boats on their round bump into it, as before.
+
 ## The police on the water (row 406)
 
 A boat gets you away from their cars, but from heat 2 on they have boats too: see [police.md](police.md#on-the-water).
@@ -104,6 +122,8 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - `draw/water.ts` hands both to the shader, draws the wakes as flat pieces on the water, and has the spray.
 - `play/afloat.ts` has the rest: `bank` is how the shore stops a boat, `ashore` where somebody steps off, `hullsBy` what else is on the
   water, and `paddle` how a ship of a hundred metres goes.
+- `traffic/planks.ts` cuts the piers in pieces and knows what hangs on what, `Town.ploughs` breaks them, and `draw/piers.ts` draws what
+  is left. A piece that is gone is a name in `Stands.taken`, as a fence.
 - `Town.offRound` takes a boat off its round, and `Ships.sailsOn` lets it sail on by itself.
 - For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles.ts`). So passengers, damage,
   fire, saves and the wire work without anything new.

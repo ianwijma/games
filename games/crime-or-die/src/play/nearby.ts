@@ -232,6 +232,8 @@ export class Stands {
   readonly changed: { x: number; y: number }[] = [];
   /** Hears of everything that goes, and where it stood. */
   took: ((key: string, x: number, y: number) => void) | null = null;
+  /** Hears of every piece of a pier that breaks, or is whole again. */
+  onPier: ((key: string, gone: boolean) => void) | null = null;
   readonly garages: Garages;
   readonly fences: Fences;
   /** Heaps of earth to jump off. */
@@ -283,8 +285,9 @@ export class Stands {
   take(key: string, x: number, y: number) {
     if (this.taken.has(key)) return;
     this.taken.add(key);
-    // What burns inside of a building, or closes for the day, changes nothing on the street.
-    if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
+    if (key.startsWith("pier:")) this.onPier?.(key, true);
+    // What burns inside of a building, or closes for the day, changes nothing on the street. And a pier is drawn as it is now.
+    else if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);
@@ -322,6 +325,7 @@ export class Stands {
     else if (kind === "field") this.flow.rounds.taken.delete(key);
     else if (kind === "yard") this.flow.works.taken.delete(key);
     else if (this.taken.delete(name)) {
+      if (kind === "pier") this.onPier?.(name, false);
       this.changed.push({ x, y });
       this.rebuild(name);
     }
