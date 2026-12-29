@@ -2,14 +2,17 @@
  * Boats that somebody can take: how one goes, what carries it, what stops it, and where you step off. For everybody else
  * it is a car like all others: see `FLOATS` in `drive/vehicles.ts`. See docs/crime-or-die/boats.md. No screen.
  */
+import { afloat, sails } from "../drive/boat";
 import { type Box, type Car, collide, STEP, type Steering, turnTo } from "../drive/car";
 import { DRIVES } from "../drive/vehicles";
 import { type City, SPOT, SPOT_STRIDE } from "../map/index";
 import type { Decks } from "../traffic/decks";
 import type { Flow } from "../traffic/flow";
-import { BOATS } from "../traffic/rounds";
+import { BOATS, type Rounder } from "../traffic/rounds";
 import type { Ground } from "./ground";
+import type { Sea } from "./sea";
 import type { Loose } from "./town";
+import { isShip } from "./vessel";
 
 /**
  * How high a boat counts. The water lies a bit below the street, so you can step over from a pier and shoot at who stands
@@ -123,12 +126,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const eased = (v: number, by: number) => (Math.abs(v) <= by ? 0 : v - Math.sign(v) * by);
 /** Metres per second from which the rudder does all it can. Slower than that only the engine turns it. */
 const STEERS = 6;
-/** How much less a boat holds on to the water with the button of the handbrake, and how much further it turns then. */
-const [LOOSE, SWINGS] = [0.45, 1.3] as const;
 
 /**
- * How a boat goes over the water. The bow turns first, and the boat follows a bit later: until then it slides sideways,
- * and that costs speed. There are no brakes, only the engine the other way.
+ * How a ship of a hundred metres goes. The bow turns first, and the rest follows a lot later: until then it slides sideways,
+ * and that costs speed. No wave moves it. All smaller ones: see `drive/boat.ts`.
  */
 export function paddle(b: Car, input: Steering, dt: number) {
   const p = DRIVES[b.vehicle.drive];
@@ -152,7 +153,7 @@ export function paddle(b: Car, input: Steering, dt: number) {
   const speed = Math.abs(u);
   const push = Math.max(gas, input.brake);
   const bites = Math.min(1, speed / STEERS + 0.35 * push) * (1 - 0.3 * Math.min(1, speed / p.top));
-  const swing = turn * p.steer * bites * (input.hand ? SWINGS : 1) * (u < -0.3 ? -1 : 1);
+  const swing = turn * p.steer * bites * (u < -0.3 ? -1 : 1);
   b.spin += (swing - b.spin) * (1 - Math.exp(-dt / p.bite));
 
   const pull = p.pull * (b.damage > 25 ? 0.75 : 1);
@@ -168,11 +169,11 @@ export function paddle(b: Car, input: Steering, dt: number) {
   // Something heavy glides on for much longer.
   const slows = Math.min(1, p.pull / 4) * (0.8 + 0.06 * speed + 0.008 * speed * speed);
   if (gas === 0 || u < 0) u = eased(u, slows * dt);
-  v *= Math.exp(-dt * p.gripRear * (input.hand ? LOOSE : 1));
+  v *= Math.exp(-dt * p.gripRear);
 
   b.vx = c * u - s * v;
   b.vy = s * u + c * v;
-  b.slide = u > 3 ? Math.abs(Math.atan2(v, u)) : 0;
+  b.slide = 0;
   b.steer = -turn * 0.5;
   b.braking = false;
   b.marks = false;
@@ -182,15 +183,27 @@ export function paddle(b: Car, input: Steering, dt: number) {
   b.y += b.vy * dt;
 }
 
+/** The water it sails on, and whether somebody has the wheel. */
+interface Waters {
+  ground: Ground;
+  decks: Decks;
+  sea: Sea;
+  manned: boolean;
+}
 /** One step on the water. `wish`: what whoever steers it wants. Says how hard it hit the shore. */
-export function sail(car: Loose, wish: Steering, ground: Ground, decks: Decks): number {
+export function sail(car: Loose, wish: Steering, waters: Waters): number {
+  const { ground, decks, sea, manned } = waters;
   const { wet } = ground;
   // On a beach: somebody pushes it off first.
   const off = wet(car.x, car.y) ? null : seaward(wet, car.x, car.y);
   if (off) {
     [car.vx, car.vy, car.spin] = [off[0] * SLIDES, off[1] * SLIDES, 0];
     [car.x, car.y] = [car.x + car.vx * STEP, car.y + car.vy * STEP];
-  } else paddle(car, wish, STEP);
+  } else if (isShip(car)) paddle(car, wish, STEP);
+  else {
+    car.float ??= afloat();
+    sails(car, car.float, wish, STEP, sea.round(car), sea.windAt(car.x, car.y), manned);
+  }
   // Nobody sails out of the world.
   const past = ground.out(car.x, car.y);
   car.vx -= current(past.x, car.vx);
@@ -237,14 +250,17 @@ function hullsOf(city: City): Box[] {
   lying.set(city, out);
   return out;
 }
+/** A boat on its round, as something to run into. */
+export function boxOfRound(r: Rounder): Box {
+  const { long, wide } = BOATS[r.boat ?? "speedboat"];
+  const moves = { vx: r.dx * r.v, vy: r.dy * r.v, spin: 0, mass: 0 };
+  return { x: r.x, y: r.y, dir: Math.atan2(r.dy, r.dx), long, wide, ...moves };
+}
 /** What is in the way on the water: ships at the quay, and boats that sail their round. None of them gives way. */
 export function hullsBy(flow: Flow, x: number, y: number): Box[] {
   const near = hullsOf(flow.city).filter((b) => Math.hypot(b.x - x, b.y - y) < b.long / 2 + 12);
   for (const r of flow.rounds.at(flow.time, x - 15, y - 15, x + 15, y + 15)) {
-    if (!r.boat) continue;
-    const { long, wide } = BOATS[r.boat];
-    const moves = { vx: r.dx * r.v, vy: r.dy * r.v, spin: 0, mass: 0 };
-    near.push({ x: r.x, y: r.y, dir: Math.atan2(r.dy, r.dx), long, wide, ...moves });
+    if (r.boat) near.push(boxOfRound(r));
   }
   return near;
 }

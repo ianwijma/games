@@ -3,19 +3,14 @@
 The beta is out since 2026-12-29, as release 0.5.0. This page keeps what is left, so nothing gets lost. Nothing on it is decided: the
 owner says what gets built, and in which order.
 
-## Being built
-
-**Boats that move like boats** (row 465), with waves and wakes, and taking one that sails its round. First the owner tries a
-[prototype](boats.md#the-prototype).
-
 ## Asked for, or on a list already
 
 | What                   | More                                                                                         | Size   |
 | ---------------------- | -------------------------------------------------------------------------------------------- | ------ |
 | Highways               | L11. With land and interchanges of their own, instead of a deck above a street               | Big    |
 | [Railway](railway.md)  | Shops in the main hall, goods trains that drive, a tunnel below the platforms (question 227) | Medium |
-| [Ships](ships.md)      | A crew on board, containers that open, the inside of the tower, the ferry and the tanker     | Medium |
-| [Boats](boats.md)      | Waves in bad weather, and taking a boat that sails its round                                 | Small  |
+| [Ships](ships.md)      | A crew on board, containers that open, the inside of the tower, and the tanker               | Medium |
+| [Boats](boats.md)      | A deck you walk on and cars you drive off, on the ferry that you can take                    | Medium |
 | [Arcade](arcade.md)    | Air hockey against a friend                                                                  | Small  |
 | [Blackjack](casino.md) | Splitting two cards that are the same                                                        | Small  |
 

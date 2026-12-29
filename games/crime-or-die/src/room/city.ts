@@ -818,6 +818,7 @@ export class LiveCity {
     flow.people.wet = weather.rain;
     town.police.strength = this.police;
     town.grip = gripOf(weather);
+    town.sea.blows(weather);
     const all = [...this.guests.values()];
     flow.advance(
       this.time,
@@ -963,7 +964,9 @@ export class LiveCity {
     const { x, y } = v.hero;
     if (kind === "field") {
       const r = town.tractors(x, y).find((o) => o.id === name);
-      return r ? town.offField(r) : null;
+      if (r) return town.offField(r);
+      const boat = town.floaters(x, y).find((o) => o.id === name);
+      return boat ? town.offRound(boat) : null;
     }
     if (kind === "yard") {
       const h = town.haulers(x, y).find((o) => o.id === name);

@@ -90,6 +90,54 @@ const SEATS: Record<string, { high: number; at: readonly (readonly [number, numb
       [-3, 0.6],
     ],
   },
+  // On those that sailed a round: on top of the cabin or behind it, where you see them.
+  "knot-guilty": {
+    high: 1.34,
+    at: [
+      [-3, 0],
+      [-1.9, -0.7],
+      [-1.9, 0.7],
+      [2.8, 0],
+    ],
+  },
+  pushover: {
+    high: 4.9,
+    at: [
+      [1.4, 0],
+      [0, -0.7],
+      [0, 0.7],
+      [2.2, 0],
+    ],
+  },
+  "reel-deal": {
+    high: 4.7,
+    at: [
+      [3.2, 0],
+      [2.2, -0.7],
+      [2.2, 0.7],
+      [-1.5, 0],
+    ],
+  },
+  ferrywell: {
+    high: 7.6,
+    at: [
+      [11.2, 0],
+      [10.2, -1.6],
+      [10.2, 1.6],
+      [10.2, 0],
+      [11.2, -2.2],
+      [11.2, 2.2],
+    ],
+  },
+  "dead-weight": {
+    high: 4.7,
+    at: [
+      [-14.4, 0],
+      [-15.6, -1],
+      [-15.6, 1],
+      [-16.4, 0],
+    ],
+  },
 };
 /** The seat with this number, and how high it is. Too many for it: the last one. */
 export function seatOf(v: Vehicle, n: number): { a: number; b: number; high: number } {

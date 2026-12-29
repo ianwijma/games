@@ -89,6 +89,58 @@ test("a boat of the team waits at the closest pier, and there is only one of it 
   }
 });
 
+test("a boat that sails its round: one jumps over and takes it, and the other page sees the same", () => {
+  open();
+  const { live } = room;
+  const { rounds } = live.town.flow;
+  const { ground } = live.town;
+  const near = (x: number, y: number) =>
+    rounds.at(live.town.flow.time, x - 4000, y - 4000, x + 4000, y + 4000);
+  const own = at(0).hero.car as Loose;
+  const one = near(own.x, own.y).find(
+    (r) => r.boat === "tug" && [5, 9, 14].every((d) => ground.wet(r.x - r.dy * d, r.y + r.dx * d)),
+  );
+  if (!one) throw new Error("no tug");
+  const comes = () => {
+    const { flow } = at(0).town;
+    const r = flow.rounds.at(flow.time, one.x - 200, one.y - 200, one.x + 200, one.y + 200);
+    const tug = r.find((o) => o.id === one.id) ?? one;
+    const off = own.wide / 2 + 2.5 + 0.6;
+    const spot = { x: tug.x - tug.dy * off, y: tug.y + tug.dx * off };
+    const moves = { vx: tug.dx * tug.v, vy: tug.dy * tug.v, spin: 0 };
+    Object.assign(own, spot, { dir: Math.atan2(tug.dy, tug.dx), ...moves });
+    Object.assign(at(0).hero, spot);
+  };
+  comes();
+  put(1, { x: one.x + 12, y: one.y });
+  room.run(1);
+  comes();
+  room.run(0.1);
+  expect(at(0).alongside()?.label).toBe("Pushover");
+  at(0).use();
+  room.run(1);
+  const tug = inTown(0).car as Loose;
+  expect(tug.vehicle.name).toBe("pushover");
+  expect(tug.aboard).toHaveLength(0);
+  expect(at(0).hero.car?.vehicle.name).toBe("pushover");
+  expect(inTown(0).swims).toBe(false);
+  // The one they left is there still, with nobody in it.
+  const { loose } = live.town;
+  expect(loose.some((c) => c.vehicle === own.vehicle && !live.town.driverOf(c))).toBe(true);
+  (pages[0] as Page).wish = { gas: 1, turn: 0.3 };
+  room.run(3);
+  const seen = at(1).loose.filter((c) => c.vehicle.name === "pushover");
+  expect(seen).toHaveLength(1);
+  const [there] = seen as [Loose];
+  const mine = at(0).hero.car as Loose;
+  expect(Math.hypot(there.x - mine.x, there.y - mine.y)).toBeLessThan(5);
+  // On nobody's page there is a second one that still sails its round.
+  for (const k of [0, 1]) expect(at(k).town.flow.rounds.taken.has(one.id)).toBe(true);
+  // It lies on the waves on the page of who only looks, too.
+  expect(there.float).toBeDefined();
+  expect(at(1).town.sea.crests.length).toBeGreaterThan(0);
+});
+
 describe("a boat with two in it", () => {
   beforeEach(open);
 

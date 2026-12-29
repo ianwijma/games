@@ -3,9 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
-import { FLOATS, isBoat, mooredBy, vehicleOf } from "../drive/vehicles";
+import { FLOATS, isBoat, mooredBy, ON_ROUND, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { BOATS, type BoatName } from "../traffic/rounds";
 import { AFLOAT, BELOW, hullsBy, levelOf, seaward } from "./afloat";
 import { boxOfKerb } from "./nearby";
 import { placesOf, spotOf, teleport } from "./places";
@@ -138,8 +139,11 @@ describe("sailing", () => {
       const top = speedOf(own);
       expect(top, v.name).toBeGreaterThan(9);
       expect(top, v.name).toBeLessThan(24);
-      run(1);
-      expect(speedOf(own), v.name).toBeGreaterThan(top * 0.6);
+      const { x } = own;
+      run(1.5);
+      // It glides on, but in an arcade not for long.
+      expect(speedOf(own), v.name).toBeGreaterThan(top * 0.1);
+      expect(own.x - x, v.name).toBeGreaterThan(top * 0.6);
       expect(hero.car).toBe(own);
       // With the button of the handbrake it stops much sooner.
       run(6, { hand: true });
@@ -157,9 +161,9 @@ describe("sailing", () => {
       slid = Math.max(slid, own.slide);
       expect(own.marks).toBe(false);
     });
-    expect(own.dir).toBeGreaterThan(0.9);
-    expect(own.dir).toBeLessThan(2.2);
-    expect(slid).toBeGreaterThan(0.25);
+    expect(own.dir).toBeGreaterThan(1.2);
+    expect(own.dir).toBeLessThan(2.8);
+    expect(slid).toBeGreaterThan(0.08);
     expect(speedOf(own)).toBeLessThan(before - 2);
   });
 
@@ -267,6 +271,100 @@ describe("sailing", () => {
     run(0.5);
     const far = Math.hypot(own.x - other.x, own.y - other.y);
     expect(far).toBeGreaterThan(1.5);
+  });
+});
+
+describe("boats that sail their round", () => {
+  /** In a boat right beside one of this kind, as fast as that one. */
+  const beside = (kind: BoatName) => {
+    const all = start();
+    const { town, open, run, wet, hero } = all;
+    const own = open();
+    const { rounds } = town.flow;
+    const near = () =>
+      rounds.at(town.flow.time, own.x - 9000, own.y - 9000, own.x + 9000, own.y + 9000);
+    const one = near().find(
+      (r) => r.boat === kind && [5, 9, 14].every((d) => wet(r.x - r.dy * d, r.y + r.dx * d)),
+    );
+    if (!one) throw new Error(`no ${kind}`);
+    const off = own.wide / 2 + BOATS[kind].wide / 2 + 0.6;
+    const comes = () => {
+      const r = near().find((o) => o.id === one.id) ?? one;
+      const spot = { x: r.x - r.dy * off, y: r.y + r.dx * off };
+      Object.assign(own, spot, { dir: Math.atan2(r.dy, r.dx), vx: r.dx * r.v, vy: r.dy * r.v });
+      own.spin = 0;
+      Object.assign(hero, spot);
+      return r;
+    };
+    comes();
+    run(0.05);
+    return { ...all, own, r: comes() };
+  };
+  const KINDS: BoatName[] = ["speedboat", "sailboat", "tug", "trawler", "ferry", "barge"];
+
+  test("you jump over to the wheel of every kind, and steer it", () => {
+    for (const kind of KINDS) {
+      const { world, town, hero, run, own, r } = beside(kind);
+      const name = ON_ROUND[kind] as string;
+      expect(world.alongside()?.label, kind).toBe(vehicleOf(name).label);
+      expect(world.use(), kind).toBe(true);
+      run(0.2);
+      const mine = hero.car as Loose;
+      expect(mine?.vehicle.name, kind).toBe(name);
+      expect(mine).not.toBe(own);
+      expect(hero.swims).toBe(false);
+      // Its own round has one less.
+      expect(town.flow.rounds.taken.has(r.id)).toBe(true);
+      expect(mine.aboard).toHaveLength(0);
+      const { dir } = mine;
+      run(3, { gas: 1, turn: 1 });
+      expect(Math.abs(mine.dir - dir), kind).toBeGreaterThan(0.15);
+    }
+  });
+
+  test("one that is hit comes off its round, sails on by itself, and is back when nobody is there", () => {
+    const { town, hero, run, own, r } = beside("sailboat");
+    const { rounds } = town.flow;
+    // Straight into its side.
+    const [nx, ny] = [r.dy, -r.dx];
+    Object.assign(own, { dir: Math.atan2(ny, nx), vx: nx * 9, vy: ny * 9 });
+    run(0.6);
+    expect(rounds.taken.has(r.id)).toBe(true);
+    const hit = town.loose.find((c) => c.vehicle.name === "knot-guilty") as Loose;
+    expect(hit.aboard).toHaveLength(1);
+    // Out of its way, and it goes on along its round.
+    Object.assign(own, { x: own.x - nx * 40, y: own.y - ny * 40, vx: 0, vy: 0 });
+    run(12);
+    const course = rounds.courseOf(r.id);
+    if (!course) throw new Error("no course");
+    let off = Number.POSITIVE_INFINITY;
+    for (let s = 0; s < course.long; s += 4) {
+      const [x, y] = course.spot(s);
+      off = Math.min(off, Math.hypot(x - hit.x, y - hit.y));
+    }
+    expect(off).toBeLessThan(8);
+    expect(speedOf(hit)).toBeGreaterThan(2.5);
+    for (const o of [own, hero]) o.x += 3000;
+    run(1.2);
+    expect(rounds.taken.has(r.id)).toBe(false);
+    expect(town.loose).not.toContain(hit);
+  });
+
+  test("a big one does not even notice a small one", () => {
+    const { town, run, own, r } = beside("ferry");
+    const [nx, ny] = [r.dy, -r.dx];
+    Object.assign(own, { dir: Math.atan2(ny, nx), vx: nx * 9, vy: ny * 9 });
+    run(0.5);
+    expect(town.flow.rounds.taken.has(r.id)).toBe(false);
+  });
+
+  test("whoever steers it goes on to the pier, or over the side", () => {
+    const { town, run, world, own } = beside("speedboat");
+    world.use();
+    run(0.2);
+    // Far from land there is only the water.
+    expect(town.effects.some((e) => e.kind === "plunge")).toBe(true);
+    expect(town.loose).toContain(own);
   });
 });
 

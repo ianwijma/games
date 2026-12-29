@@ -1,4 +1,5 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
+import type { Float } from "../drive/boat";
 import { forwards, speedOf } from "../drive/car";
 import { buildOf, turned, upOf } from "../drive/heft";
 import { isBoat, type Rgb } from "../drive/vehicles";
@@ -39,9 +40,11 @@ import type { Life } from "./life";
 import { isBlack } from "./livery";
 import { drawParty } from "./party";
 import { stateIn } from "./room";
+import { drawOffRound } from "./rounds";
 import { drawShip, LAMPS } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawTrailer, drawVehicle, type Sitter } from "./vehicles";
+import { lay, seatOn } from "./water";
 import { drawWaterDoors } from "./waterdoor";
 
 /** The character you walk around with. Bright, so you find yourself in a crowd. */
@@ -69,6 +72,8 @@ const NURSE = lookFor("nurse", 12);
 const UNLOADED = new WeakMap<Loose, number>();
 /** Metres that a boat goes up and down on the water. */
 const swell = (c: Loose, clock: number): number => 0.05 + 0.05 * Math.sin(clock * 1.6 + c.dice * 9);
+/** How a boat leans and jumps. Null: it lies flat. Under a bridge they all do, because what leans is not seen through that. */
+const lying = (c: Loose): Float | null => (c.float && c.h >= -APART && !isShip(c) ? c.float : null);
 /** Where a boat is drawn: below a bridge you see through that bridge. */
 const waterOf = (life: Life, flow: Flow, { x, y, h }: Loose): Solids =>
   h < -APART && flow.decks.over(x, y) ? life.ghost : life.solids;
@@ -84,11 +89,14 @@ function boat(
   const { long, wide } = c.vehicle;
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
   const under = c.h < -APART && s === life.solids;
-  const o = s.at(c.x, c.y, dx, dy, swell(c, clock));
+  const floats = lying(c);
   // Its bow is under the bridge already.
-  if (under) o.covered = (x, y) => flow.decks.over(x, y) !== null;
+  if (under) s.covered = (x, y) => flow.decks.over(x, y) !== null;
+  const o = floats
+    ? lay(s, c.x, c.y, c.dir, floats)
+    : s.at(c.x, c.y, dx, dy, c.float?.z ?? swell(c, clock));
   const v = speedOf(c);
-  if (v > 1.2) wake(o, long, wide, v * 0.7, clock);
+  if (v > 1.2 && !life.sea) wake(o, long, wide, v * 0.7, clock);
   if (isShip(c)) {
     drawShip(o, { colour, dice: c.dice, left: leftOf(stacksOf(c.dice), gone) });
     o.covered = null;
@@ -100,7 +108,10 @@ function boat(
     return;
   }
   const { dice, steer, damage } = c;
-  drawVehicle(o, c.vehicle, { colour, dice, steer, damage, ...(mine && { clock }) });
+  if (damage >= 100 || !drawOffRound(o, c.vehicle.name, dice, clock)) {
+    drawVehicle(o, c.vehicle, { colour, dice, steer, damage, ...(mine && { clock }) });
+  }
+  o.straight();
   o.covered = null;
   if (!mine || life.dark < 0.2) return;
   // Over its own deck, so you see who sits there, and two lamps on the bow that look ahead.
@@ -111,9 +122,9 @@ function boat(
 function aboard(life: Life, flow: Flow, c: Loose, n: number, look: Look, clock: number) {
   const { a, b, high } = seatOf(c.vehicle, n);
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
-  const at = { x: c.x + dx * a - dy * b, y: c.y + dy * a + dx * b, dx, dy };
-  const z = high - STOOL + swell(c, clock);
-  drawPerson(waterOf(life, flow, c), look, { ...at, z, steps: 0, pace: 0, clock, state: "sit" });
+  const flat = { z: c.float?.z ?? swell(c, clock), pitch: 0, roll: 0 };
+  const at = { ...seatOn(c, lying(c) ?? flat, [a, b, high - STOOL]), dx, dy };
+  drawPerson(waterOf(life, flow, c), look, { ...at, steps: 0, pace: 0, clock, state: "sit" });
 }
 
 /** From the inside out: white, blue, and at the end the orange of any other fire. */
@@ -269,6 +280,14 @@ function small(s: Solids, e: Effect, now: number) {
         [206, 230, 246],
         PATTERN.light,
       );
+    }
+  } else if (e.kind === "plunge" && t < 0.7) {
+    for (let k = 0; k < 14; k++) {
+      const angle = k * 0.449 + e.x;
+      const [far, up] = [0.3 + t * (1.6 + (k % 3)), 1 + (k % 4) * 0.35];
+      const high = Math.sin((t / 0.7) * Math.PI) * up;
+      const [a, b, r] = [Math.cos(angle) * far, Math.sin(angle) * far, 0.12];
+      o.box([a - r, a + r], [b - r, b + r], [high, high + 0.2], [206, 224, 238]);
     }
   } else if (e.kind === "shout" && t < 0.8) {
     o.box([-0.1, 0.1], [-0.9, -0.35], [2.4, 2.5], [255, 226, 90], PATTERN.light);
@@ -943,7 +962,8 @@ export function reachOf(world: World): number {
   if (!car) return 20;
   // A hundred metres of ship, and some water before it.
   if (isShip(car)) return 96;
-  const big = car.trailer ? 1.35 : car.long > 6.9 ? 1.15 : 1;
+  const long = car.long > 30 ? 1.5 : car.long > 12 ? 1.25 : car.long > 6.9 ? 1.15 : 1;
+  const big = car.trailer ? 1.35 : isBoat(car) || long < 1.2 ? long : 1.15;
   return (44 + Math.min(1, speedOf(car) / 38) * 14) * big;
 }
 export const isBack = (world: World): boolean => {

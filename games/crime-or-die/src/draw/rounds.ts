@@ -1,11 +1,19 @@
 /** Tractors with the machine they pull, and boats with the water they push aside. */
-import { colourOf, vehicleOf } from "../drive/vehicles";
-import { BOATS, type BoatName, type Implement, type Rounder } from "../traffic/rounds";
+import { colourOf, ON_ROUND, vehicleOf } from "../drive/vehicles";
+import {
+  BOATS,
+  type BoatName,
+  type Implement,
+  PAINTS,
+  paintOf,
+  type Rounder,
+} from "../traffic/rounds";
 import { hull, wake } from "./boats";
 import type { Life } from "./life";
 import { drawShip } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
+import { lay, liesAt } from "./water";
 
 const STEEL: Colour = [150, 154, 166];
 const IRON: Colour = [70, 72, 84];
@@ -73,18 +81,9 @@ function gulls(o: Solids, clock: number, dice: number) {
   }
 }
 
-const HULLS: Colour[] = [
-  [226, 228, 234],
-  [44, 82, 142],
-  [186, 54, 50],
-  [40, 104, 100],
-  [232, 176, 66],
-];
-
 const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> = {
   speedboat(o, dice) {
-    const c = HULLS[Math.floor(dice * 5)] as Colour;
-    hull(o, 7, 2.5, 0.8, c);
+    hull(o, 7, 2.5, 0.8, paintOf({ dice }));
     o.box([-3.1, 0.6], [-0.9, 0.9], [0.8, 0.84], WOOD, PATTERN.planks);
     o.box([0.5, 0.9], [-1, 1], [0.8, 1.3], [90, 130, 160]);
     for (const b of [-0.5, 0.5]) o.box([-0.9, -0.3], [b - 0.28, b + 0.28], [0.84, 1.1], WHITE);
@@ -98,7 +97,7 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
     o.box([0.95, 1.1], [-0.08, 0.08], [0.9, 12], [206, 206, 214]);
     // The sail leans to one side, or from above you would only see a line.
     const swing = 0.9 + 0.12 * Math.sin(clock * 0.7 + dice * 9);
-    const c = dice > 0.6 ? WHITE : (HULLS[1 + Math.floor(dice * 6)] ?? WHITE);
+    const c = dice > 0.6 ? WHITE : (PAINTS[1 + Math.floor(dice * 6)] ?? WHITE);
     for (let k = 0; k < 6; k++) {
       const z = 2 + k * 1.6;
       const deep = 4.4 * (1 - k / 6.4);
@@ -128,7 +127,7 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
     o.box([-15.5, 8], [-4.4, 4.4], [2.6, 2.65], [110, 122, 138]);
     for (let k = 0; k < 8; k++) {
       const [a, b] = [-13.6 + (k % 4) * 5, k < 4 ? -2.2 : 2.2];
-      o.box([a - 2, a + 2], [b - 0.9, b + 0.9], [2.65, 4], HULLS[k % 5] as Colour);
+      o.box([a - 2, a + 2], [b - 0.9, b + 0.9], [2.65, 4], PAINTS[k % 5] as Colour);
       o.box([a - 0.9, a + 0.7], [b - 0.8, b + 0.8], [4, 4.05], [40, 48, 66]);
     }
     o.box([8, 13], [-4, 4], [2.6, 5.4], WHITE);
@@ -160,6 +159,14 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
   },
 };
 const GOLD: Colour = [226, 178, 70];
+/** The same one, once somebody took it: by the name of that vehicle. */
+const TAKEN = new Map(Object.entries(ON_ROUND).map(([round, name]) => [name, round as BoatName]));
+/** Draws one that came off its round. False: this is no boat of those. */
+export function drawOffRound(o: Solids, name: string, dice: number, clock: number): boolean {
+  const round = name === "splashback" ? undefined : TAKEN.get(name);
+  if (round) BOAT[round](o, dice, clock);
+  return round !== undefined;
+}
 
 /** A machine without its tractor. */
 export function drawLeft(life: Life, r: Rounder) {
@@ -176,11 +183,18 @@ export function drawRound(
   const o = life.solids.at(r.x, r.y, r.dx, r.dy);
   if (r.boat) {
     const { long, wide } = BOATS[r.boat];
-    // The sea lies a little below the ground, and it rolls.
-    o.covered = under;
-    if (!plain) wake(o, long, wide, r.v, clock);
-    BOAT[r.boat](o, r.dice, clock);
-    o.covered = null;
+    const { sea } = life;
+    if (sea && !under && !plain && r.boat !== "boxship") {
+      const dir = Math.atan2(r.dy, r.dx);
+      const own = lay(o, r.x, r.y, dir, liesAt(sea, { x: r.x, y: r.y, dir, long, wide }));
+      BOAT[r.boat](own, r.dice, clock);
+      own.straight();
+    } else {
+      o.covered = under;
+      if (!plain && !sea) wake(o, long, wide, r.v, clock);
+      BOAT[r.boat](o, r.dice, clock);
+      o.covered = null;
+    }
     if (life.dark > 0.2) {
       life.glow(r.x + r.dx * long * 0.4, r.y + r.dy * long * 0.4, long * 0.7 + 4, [
         255,

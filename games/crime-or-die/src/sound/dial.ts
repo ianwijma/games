@@ -39,7 +39,8 @@ const PHONE = 0.8;
 
 /** Nobody hears a radio on a bike, in a boat or in a tank. */
 const NONE: ReadonlySet<string> = new Set([
-  ...(["bike", "scooter", "dinghy", "motorboat", "cruiser", "boxship"] as const),
+  ...(["bike", "scooter", "dinghy", "motorboat", "patrolboat", "cruiser", "yacht"] as const),
+  ...(["tug", "trawler", "ferry", "barge", "boxship"] as const),
   ...(["tank", "tracks", "armour", "derailed"] as const),
 ]);
 export const hasRadio = (car: Loose | null): car is Loose =>

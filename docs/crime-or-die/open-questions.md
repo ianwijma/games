@@ -295,9 +295,13 @@ About [the army](army.md). Built like this so that it can be played.
 - 254 GAME: How does [a win](casino.md#what-you-see-and-hear) look in a casino and an arcade (feedback 288)? **Proposed:** three sizes: more
   than your bet, from three times your bet, and from ten times. Coins fly over the panel, and how much it is jumps out. Only your own bet
   back is no win. Why: a small win every few minutes should not look like the safe that you crack once in a hundred evenings.
-- 255 GAME: How do [boats](boats.md#the-prototype) feel (row 465)? The owner tries four ways in the boat yard. **Proposed:** Speedboat: the
-  stern swings out, it glides on, waves and wakes push you, but it still answers in a chase. Why: Real is hard work with a thumb, and
-  Arcade is a car again.
+- 256 GAME: Which [boats](boats.md#which-boats-there-are) are there, and how different are they (feedback 289)? **Proposed:** the three at
+  the piers, and all that sail a round: a sailing boat, a tug, a fishing boat, a ferry and a barge. The heavier one is, the later it
+  answers and the more it pushes aside. You jump over to one from your own boat, or climb in out of the water. Nobody buys a ferry or a
+  barge, and a round has one less until you are far away. Why: they were there already, and nobody could have them.
+- 257 GAME: How rough does the [sea](boats.md#waves-and-wakes) get (row 467)? **Proposed:** by the weather: hardly any waves in fog, low
+  ones when it is clear, and in a storm a fast boat flies off them. Behind land, in rivers and in harbours it is nearly flat. A wake
+  pushes you too. No wave ever costs damage. Why: the way out over the sea should be another one in a storm, and never bad luck.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

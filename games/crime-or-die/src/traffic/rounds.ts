@@ -45,6 +45,17 @@ export const BOATS: Record<BoatName, { long: number; wide: number; speed: number
   boxship: { long: 106, wide: 22, speed: 4.6 },
 };
 
+/** The paint of the fast ones and of the sails. */
+export const PAINTS: readonly (readonly [number, number, number])[] = [
+  [226, 228, 234],
+  [44, 82, 142],
+  [186, 54, 50],
+  [40, 104, 100],
+  [232, 176, 66],
+];
+export const paintOf = ({ dice }: { dice: number }): readonly [number, number, number] =>
+  PAINTS[Math.floor(dice * PAINTS.length)] ?? (PAINTS[0] as readonly [number, number, number]);
+
 /** A closed way, as points with the metres up to each. */
 interface Loop {
   xy: number[];

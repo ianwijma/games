@@ -19,15 +19,15 @@ For row 465: boats that feel like boats. Two pages go with it, published with `p
 
 ## Numbers from real boats
 
-| What                                | Found                                                                        |
-| ----------------------------------- | ---------------------------------------------------------------------------- |
-| On the plane                        | 3.5 to 4 s (5.5 to 7.3 m), 5 to 10 s for a cruiser of 10 m                   |
-| From nothing to 48 km/h             | 7, 9.2 and 10.2 s for the same three small ones                              |
-| Turning with the engine at 30°      | 22 to 25 degrees a second at 3 to 9 m/s, for a rubber boat of 4.6 m          |
-| Reverse                             | 60 to 80% of the push forwards for ships. We take 45% for an outboard        |
+| What                                | Found                                                                              |
+| ----------------------------------- | ---------------------------------------------------------------------------------- |
+| On the plane                        | 3.5 to 4 s (5.5 to 7.3 m), 5 to 10 s for a cruiser of 10 m                         |
+| From nothing to 48 km/h             | 7, 9.2 and 10.2 s for the same three small ones                                    |
+| Turning with the engine at 30°      | 22 to 25 degrees a second at 3 to 9 m/s, for a rubber boat of 4.6 m                |
+| Reverse                             | 60 to 80% of the push forwards for ships. We take 45% for an outboard              |
 | Waves in a bay of 2 km              | 6 cm at wind force 2, 15 cm at 4, 28 cm at 6. Ours are higher, or nobody sees them |
-| Wake of a ski boat at 35 to 39 km/h | 18 cm high at 30 m away                                                      |
-| Slamming                            | Up to 4 times the weight of the boat, on a small passenger boat              |
+| Wake of a ski boat at 35 to 39 km/h | 18 cm high at 30 m away                                                            |
+| Slamming                            | Up to 4 times the weight of the boat, on a small passenger boat                    |
 
 **Not found:** how far boats of this size glide, how much speed a hard turn costs, and a timed test of a dinghy. Those are estimates.
 
@@ -45,19 +45,19 @@ For row 465: boats that feel like boats. Two pages go with it, published with `p
 `~/.t3/userdata/crime-or-die-boats`: `src/boat.ts` has the boat, `measure.mts`, `rough.mts` and `wake.mjs` sail it through tests, `look.mjs`
 and `spots.mjs` try the page.
 
-| Way           | What it is                                                     | 50 km/h after | Glides | Turning back takes |
-| ------------- | -------------------------------------------------------------- | ------------- | ------ | ------------------ |
-| Today         | `paddle` of the game, on flat water                            | 2.3 s         | 87 m   | 45 m               |
-| **Speedboat** | In between: 1.7 times the push, twice the grip, and some help  | 3.5 s         | 107 m  | 61 m               |
-| Real          | The numbers of real boats, and nothing that helps              | 6.3 s         | 215 m  | 89 m               |
-| Arcade        | 3.2 times the push, four times the grip, turns nearly by itself | 2 s           | 38 m   | 48 m               |
+| Way        | What it is                                                      | 50 km/h after | Glides | Turning back takes |
+| ---------- | --------------------------------------------------------------- | ------------- | ------ | ------------------ |
+| Today      | `paddle` of the game, on flat water                             | 2.3 s         | 87 m   | 45 m               |
+| Speedboat  | In between: 1.7 times the push, twice the grip, and some help   | 3.5 s         | 107 m  | 61 m               |
+| Real       | The numbers of real boats, and nothing that helps               | 6.3 s         | 215 m  | 89 m               |
+| **Arcade** | 3.2 times the push, four times the grip, turns nearly by itself | 2 s           | 38 m   | 48 m               |
 
-All with the Splashback. Advice: Speedboat (question 255).
+All with the Splashback. The advice was Speedboat, and the owner chose **Arcade** (row 467).
 
-## For the game, after the choice
+## In the game
 
-- `boat.ts` in place of `paddle`. For the rest of the game a boat stays a loose car.
-- Waves follow from the weather and the clock of the room, so every page has the same ones without anything over the wire.
-- Wakes are only on your own page, but they push every boat there. Two pages can differ by a few centimetres.
-- The police boats steer with the same boat, so they need more room to turn. Test that they still get round a pier.
-- A boat that sails its round becomes a loose one when somebody takes it, as a car in traffic does.
+It is built: see [boats.md](../boats.md#for-who-builds-on-it). What came out of building it:
+
+- The police steer with the same boat, and they still get round every pier. No number of theirs had to change.
+- A slow, heavy boat needs numbers of its own. With those of a boat that planes, a barge would lift itself out of the water.
+- In the prototype a boat leaned out of a turn. A real one that planes leans into it, so in the game it does.

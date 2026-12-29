@@ -53,3 +53,5 @@ export function ridersOf(
 }
 
 export const farmer = (dice: number): Look => lookOf(FARMER, Math.floor(dice * 1e6));
+/** At the wheel of a boat that sails its round. */
+export const skipper = (dice: number): Look => lookOf(PASSER, Math.floor(dice * 1e6));

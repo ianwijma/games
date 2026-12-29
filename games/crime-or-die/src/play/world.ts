@@ -16,7 +16,7 @@ import {
   turnTo,
 } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Inside, Person } from "../shops/inside";
@@ -26,7 +26,7 @@ import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, LEAPS } from "./afloat";
+import { ashore, boxOfRound, LEAPS } from "./afloat";
 import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
 import { isTank } from "./army";
 import { CHAINS, type Gain } from "./combo";
@@ -121,6 +121,8 @@ const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 export const JUMP = 4;
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 const SLOW = 5;
+/** Metres per second between two boats, and nobody jumps from the one to the other. */
+const HOPS = 5;
 /** What a car loses every second of what the nitro gave it, once that is gone. */
 const FADES = 5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
@@ -1303,6 +1305,10 @@ export class World extends Indoors implements Guest {
     for (const r of town.tractors(x, y)) {
       try_(boxOfTractor(r), TRACTOR.label, () => town.offField(r));
     }
+    for (const r of h > -APART || this.hero.swims ? town.floaters(x, y) : []) {
+      const { label } = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
+      try_(boxOfRound(r), label, () => town.offRound(r), false, false, LEAPS);
+    }
     for (const r of town.haulers(x, y)) {
       if (Math.abs(r.h - h) > APART) continue;
       const label = vehicleOf(r.vehicle).label;
@@ -1340,6 +1346,7 @@ export class World extends Indoors implements Guest {
   use(): boolean {
     if (this.held) return false;
     if (this.getUpFromTable() || this.usesWaterDoor() || this.climbAboard()) return true;
+    if (this.jumpsOver()) return true;
     if (this.leave() || this.pickUp()) return true;
     // Down again goes with another key.
     if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
@@ -1529,6 +1536,7 @@ export class World extends Indoors implements Guest {
   /** One step of `STEP` seconds for them and for the town. */
   step(wish: Wish) {
     this.town.begin();
+    this.crosses();
     this.move(wish);
     this.town.step();
   }
@@ -1686,6 +1694,49 @@ export class World extends Indoors implements Guest {
     const car = carOf(hero);
     if (car ? !isBoat(car) || isShip(car) : !hero.swims) return null;
     return town.ships.ladder(hero.x, hero.y);
+  }
+  /** The boat right beside the one they sit in, when they could jump over to its wheel. */
+  alongside(): { label: string; get: () => Loose } | null {
+    const { hero, town } = this;
+    const own = carOf(hero);
+    if (!own || !isBoat(own) || isShip(own) || this.held || this.away) return null;
+    const near = (b: Box): boolean => {
+      // As fast as theirs, or nobody lands on it. And its side within reach of one of five spots of theirs.
+      if (Math.hypot(b.vx - own.vx, b.vy - own.vy) > HOPS) return false;
+      const [c, s] = [Math.cos(own.dir), Math.sin(own.dir)];
+      return [-0.4, -0.2, 0, 0.2, 0.4].some((k) => {
+        const a = k * own.long;
+        return inBox(b, own.x + c * a, own.y + s * a, own.wide / 2 + LEAPS);
+      });
+    };
+    for (const c of this.loose) {
+      if (c === own || !isBoat(c) || isShip(c) || c.damage >= 100 || town.isHeld(c)) continue;
+      if (town.driverOf(c) || town.crewed(c) || !town.hasSeat(c) || !near(c)) continue;
+      return { label: c.vehicle.label, get: () => c };
+    }
+    for (const r of town.floaters(own.x, own.y)) {
+      if (!near(boxOfRound(r))) continue;
+      const { label } = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
+      return { label, get: () => town.offRound(r) };
+    }
+    return null;
+  }
+  /** Where they land in a moment. First they let go of their own boat, and that has to be known everywhere. */
+  private crossing: { get: () => Loose; in: number } | null = null;
+  jumpsOver(): boolean {
+    const to = this.alongside();
+    if (!to) return false;
+    this.crossing = { get: to.get, in: 3 };
+    Object.assign(this.hero, { car: null, rides: null, v: 0, z: 0, vz: 0, h: 0, swims: true });
+    return true;
+  }
+  private crosses() {
+    if (!this.crossing || --this.crossing.in > 0) return;
+    const { get } = this.crossing;
+    this.crossing = null;
+    if (carOf(this.hero) || this.hero.down > 0) return;
+    const car = get();
+    if (car.damage < 100 && !this.town.driverOf(car)) this.drives(car);
   }
   /** Up that ladder. */
   climbAboard(): boolean {

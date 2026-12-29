@@ -6,6 +6,7 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
+import type { Float } from "../drive/boat";
 import {
   type Box,
   type Car,
@@ -37,8 +38,10 @@ import {
 import {
   boxPaint,
   colourOf,
+  DRIVES,
   HITCH,
   isBoat,
+  ON_ROUND,
   type Rgb,
   seatsIn,
   TANKERS,
@@ -68,10 +71,10 @@ import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
 import { sideOf, type Walker } from "../traffic/people";
 import { BODY_OF, planesAt } from "../traffic/planes";
-import type { Rounder } from "../traffic/rounds";
+import { paintOf, type Rounder } from "../traffic/rounds";
 import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
-import { ashore, rams, sail } from "./afloat";
+import { ashore, boxOfRound, rams, sail } from "./afloat";
 import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "./arms";
 import { isSoldier, isTank, OFFICER, paddingOf, type Shooter } from "./army";
 import { bitesAt } from "./bites";
@@ -114,7 +117,8 @@ import {
 } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
-import { farmer, ridersOf } from "./riders";
+import { farmer, ridersOf, skipper } from "./riders";
+import { Sea } from "./sea";
 import { type Line, seatHit, seatOf } from "./seats";
 import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
@@ -169,6 +173,8 @@ export interface Loose extends Car {
   mends: number;
   /** Its springs, and how it leans or lies. Null: it stands flat on its wheels, and that costs nothing. */
   heft: Heft | null;
+  /** How a boat lies in the water, once it was moved or somebody saw it: see `drive/boat.ts`. */
+  float?: Float;
   /** Its nitro burns now. */
   burst?: boolean;
   /** Supplies that somebody stole and put on it: how many. See `stock.ts`. */
@@ -308,7 +314,7 @@ export interface Fire extends Blaze {
 }
 
 export interface Effect {
-  kind: "blast" | "smoke" | "money" | "glass" | "shout" | "party";
+  kind: "blast" | "smoke" | "money" | "glass" | "shout" | "party" | "plunge";
   x: number;
   y: number;
   /** When it began, in seconds. */
@@ -325,7 +331,14 @@ export const lastsFor = ({ kind }: Effect): number =>
 /** Something you see happen, and nothing else: it changes nobody. `h` is how high the ground is there. */
 export type Sight =
   | { kind: "blast"; x: number; y: number; h: number; size: number }
-  | { kind: "money" | "glass" | "shout" | "party"; x: number; y: number; h: number; size: number }
+  /** `plunge`: somebody jumps in the water. */
+  | {
+      kind: "money" | "glass" | "shout" | "party" | "plunge";
+      x: number;
+      y: number;
+      h: number;
+      size: number;
+    }
   /** `nick`: a few drops, and whoever stands there flinches. */
   | { kind: "splash" | "nick" | "topple"; x: number; y: number; h: number; vx: number; vy: number }
   /** Somebody lets go of so many dogs. `dice` says which ones. */
@@ -352,6 +365,10 @@ export type Sight =
 
 /** From this speed on, in metres per second, something that drives throws you away. */
 export const HIT = 2.5;
+/** Metres round whoever plays where boats on their round make waves. */
+const AWASH = 150;
+/** So many times as heavy as what bumps into it, and a boat does not feel that. */
+const TOWERS = 15;
 /** Metres the water of a fire engine reaches. */
 const CANNON = 19;
 /** From this speed on, straight at it, a car goes through the wall of an upper floor. */
@@ -493,6 +510,8 @@ export class Town {
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
   readonly closed: Mouth[] = [];
+  /** The waves of the weather, and the wakes of boats. */
+  readonly sea: Sea;
   /** How much grip the weather leaves: 1 when it is dry. */
   grip = 1;
   /** Seconds since it began. */
@@ -520,6 +539,7 @@ export class Town {
     // Nothing stands on the way into a chop shop.
     for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);
     this.ground = new Ground(flow);
+    this.sea = new Sea(flow.city);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
     this.floors = new Floors(flow.hollows, flow.decks, this.stands.garages, flow.highways);
     this.dealers = new Dealers(
@@ -902,7 +922,7 @@ export class Town {
     this.show({ kind: "dogs", x, y, h, vx, vy, many, dice: look.dice });
   }
   /** A small one. */
-  flash(kind: "money" | "glass" | "shout", x: number, y: number, size = 1) {
+  flash(kind: "money" | "glass" | "shout" | "plunge", x: number, y: number, size = 1) {
     this.show({ kind, x, y, h: this.depth, size });
   }
   /** In a station: how high the floor lies above the street of who does something now. */
@@ -1096,6 +1116,35 @@ export class Town {
     return car;
   }
 
+  /** Boats on their round close by. Not the big ships: see `ships.ts`. */
+  floaters(x: number, y: number): Rounder[] {
+    const { rounds, time } = this.flow;
+    const all = rounds.at(time, x - 25, y - 25, x + 25, y + 25);
+    return all.filter((r) => r.boat && r.boat !== "boxship");
+  }
+  /** One that somebody takes or runs into. Whoever steers it sails on, until somebody else has the wheel. */
+  offRound(r: Rounder): Loose {
+    const vehicle = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
+    this.flow.rounds.leave(r);
+    const from = `field:${r.id}`;
+    this.stands.took?.(from, r.x, r.y);
+    const car = this.free(vehicle, paintOf(r), r.dice, r.x, r.y, Math.atan2(r.dy, r.dx), from);
+    [car.vx, car.vy] = [r.dx * r.v, r.dy * r.v];
+    [car.aboard, car.driven] = [[skipper(r.dice)], true];
+    this.ships.sailsOn(car, r);
+    return car;
+  }
+  /** Whoever steers a boat steps onto the closest pier, or dives off it. */
+  private overboard(car: Loose): Walker | null {
+    const look = car.aboard.shift();
+    car.driven = false;
+    if (!look) return null;
+    const { x, y, dry } = ashore(car, this.ground, () => true);
+    if (dry) return this.flow.people.join(x, y, look);
+    this.flash("plunge", x, y);
+    return null;
+  }
+
   /** Tractors and forklifts that go round in a yard close by. */
   haulers(x: number, y: number): Hauler[] {
     const { works, time } = this.flow;
@@ -1130,6 +1179,7 @@ export class Town {
 
   /** The next one gets out and runs off: the driver on the left, everybody else on the right. */
   letOut(car: Loose, danger: boolean): Walker | null {
+    if (isBoat(car)) return this.overboard(car);
     const { x: hx, y: hy } = this.closest(car.x, car.y)?.guest.hero ?? car;
     const driver = car.driven;
     const look = car.aboard.shift();
@@ -1223,6 +1273,7 @@ export class Town {
   private empties(car: Loose) {
     if (car.aboard.length === 0) return;
     const burns = car.scared || car.fuse !== Infinity;
+    if (!burns && this.ships.has(car)) return;
     if (speedOf(car) > (burns ? 3 : 1.4)) return;
     car.next -= STEP;
     if (car.next > 0) return;
@@ -1472,10 +1523,26 @@ export class Town {
   /** Before anybody moves: the clock, and the ramps they can drive up. */
   begin() {
     this.now += STEP;
+    this.waves();
     this.ships.begin();
     const decks = this.ships.all.map((v) => v.deck);
     const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
     this.floors.ramps = [...ramps, ...decks];
+  }
+  /** Those that went over the water in this step by what somebody wants, or by how fast they went. */
+  private readonly sailed = new Set<object>();
+  /** The sea, and what every boat leaves behind on it. */
+  private waves() {
+    const { sea, sailed, flow } = this;
+    const near = (x: number, y: number, far: number) => (this.closest(x, y)?.far ?? far) < far;
+    const boats = this.loose.filter(isBoat);
+    const rounds = () =>
+      this.guests.flatMap((g) => {
+        const { x, y } = g.focus();
+        return flow.rounds.at(flow.time, x - AWASH, y - AWASH, x + AWASH, y + AWASH);
+      });
+    sea.step(flow.time, boats, near, rounds, (car) => sailed.has(car));
+    sailed.clear();
   }
   /** After everybody moved: one step of `STEP` seconds for everything else. */
   step() {
@@ -2762,13 +2829,25 @@ export class Town {
   }
   /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it drifts on. */
   sails(car: Loose, wish: Steering) {
-    const shore = sail(car, wish, this.ground, this.flow.decks);
+    const { ground, sea } = this;
+    this.sailed.add(car);
+    const manned = wish !== HANDS_OFF;
+    const shore = sail(car, wish, { ground, decks: this.flow.decks, sea, manned });
+    // One on its round that feels a bump comes off it. Much bigger ones do not even notice.
+    for (const r of this.floaters(car.x, car.y)) {
+      const { mass } = DRIVES[vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback").drive];
+      if (mass > car.mass * TOWERS) continue;
+      if (collide({ ...car }, boxOfRound(r)) > 1.5) this.offRound(r);
+    }
     const hard = Math.max(shore, rams(car, this.flow));
     this.crash(car);
+    const driver = this.driverOf(car);
+    // Back on the water after a jump.
+    const slam = car.float?.slam ?? 0;
+    if (driver && slam > 1) driver.shake = Math.max(driver.shake, Math.min(0.3, slam * 0.05));
     if (hard < 2) return;
     if (isShip(car)) this.ships.bumped(car, hard);
     // A bump against a quay costs less than one against a wall.
-    const driver = this.driverOf(car);
     driver?.bumped(hard * SOFT);
     car.damage = Math.min(100, car.damage + harm(hard * SOFT, car.mass, 0));
     if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.014);

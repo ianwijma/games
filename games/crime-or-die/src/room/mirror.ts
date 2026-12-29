@@ -1161,6 +1161,14 @@ export class Mirror extends Town {
     car.aboard = [];
     return car;
   }
+  override offRound(r: Rounder): Loose {
+    this.send(["pull", `field:${r.id}`]);
+    const car = super.offRound(r);
+    // Who steers it, only the owner's device knows.
+    car.aboard = [];
+    this.ships.letGo(car);
+    return car;
+  }
   override outOfYard(h: Hauler): Loose {
     this.send(["pull", `yard:${h.id}`]);
     const car = super.outOfYard(h);

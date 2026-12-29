@@ -9,24 +9,38 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
 | **Find one**      | About 450 lie at the piers, quays and beaches of the city. "Closest boats" is a group in "Go to" on the phone |
 | **Get in**        | From a pier or a beach, over at most 3.6 metres of water. Or climb in while you swim                          |
-| **Sail**          | As you drive a car. The bow turns first, and the boat slides after it. That costs speed                       |
+| **Sail**          | As you drive a car. It answers at once, as in an arcade, and slides a bit in a turn. That costs speed         |
 | **Stop**          | There are no brakes, only the engine the other way. On a phone that is the button "Brake"                     |
-| **Swing**         | Hold the button of the handbrake with gas on: the stern swings round, and you lose more than half your speed  |
+| **Jump**          | Off a high wave or the wake of a big boat, with a fast one. In the air you do not steer                       |
+| **Change boats**  | Right beside another one and about as fast: jump over to its wheel                                            |
 | **Take friends**  | They sit in it, and you see them. Whoever sits in it can take the wheel when that is free                     |
 | **Get out**       | On to the closest pier or shore, at most 3.3 metres away. Otherwise you swim                                  |
 | **Under bridges** | It fits under every bridge. Nothing on the bridge touches it                                                  |
 
-| Boat           | Seats | Top speed | Full turn in | For what                    |
-| -------------- | ----- | --------- | ------------ | --------------------------- |
-| **Bobber**     | 3     | 47 km/h   | 5 s          | Small canals. Turns quickly |
-| **Splashback** | 4     | 83 km/h   | 7 s          | Fast, to get away           |
-| **Aquaholic**  | 6     | 61 km/h   | 11 s         | The whole group. Heavy      |
+## Which boats there are
 
+Every one feels different (feedback 289, question 256): the heavier, the later it answers, the longer it glides, and the more it pushes
+aside.
+
+| Boat                        | Where            | Seats | Top speed | Full circle | Glides on | For what                         |
+| --------------------------- | ---------------- | ----- | --------- | ----------- | --------- | -------------------------------- |
+| **Bobber**                  | At a pier        | 3     | 47 km/h   | 4 s         | 14 m      | Small canals. Turns the quickest |
+| **Splashback**              | Pier, sea, river | 4     | 83 km/h   | 6 s         | 35 m      | Fast, to get away                |
+| **Aquaholic**               | At a pier        | 6     | 61 km/h   | 8 s         | 26 m      | The whole group                  |
+| **Knot Guilty**, sails      | On the sea       | 4     | 23 km/h   | 14 s        | 39 m      | Slow and quiet                   |
+| **Pushover**, a tug         | Sea and river    | 4     | 29 km/h   | 10 s        | 40 m      | Pushes other boats aside         |
+| **Reel Deal**, fishing boat | On the sea       | 4     | 31 km/h   | 15 s        | 73 m      | Heavy, so hard to stop           |
+| **Ferrywell**, a ferry      | On the sea       | 6     | 36 km/h   | 27 s        | 127 m     | Long, with eight cars on deck    |
+| **Dead Weight**, a barge    | On a river       | 4     | 22 km/h   | 37 s        | 93 m      | Blocks a whole river             |
+
+- **Those that sail a round** go on by themselves until somebody takes the wheel. Come alongside and jump over, or climb in out of the
+  water. Whoever steered it steps on to the pier, or dives over the side. The police call it a carjacking.
+- **Run into one,** and it comes off its round, and finds its way back to it. One that is 15 times as heavy as yours does not even notice.
+- **Leave it somewhere,** and when nobody is within 430 metres it is back on its round.
 - **A boat on a beach** slides into the water by itself when somebody takes it.
 - **A river is water from bank to bank.** Until PR 142 the rules had land in it that nobody saw, up to 13 metres into a narrow one:
   boats bumped into it, and who swam could walk there.
-- **The shore stops it,** and so do ships at the quay and boats that sail their round. A hard bump costs a bit less than a car
-  against a wall.
+- **The shore stops it,** and so do ships at the quay. A hard bump costs a bit less than a car against a wall.
 - **On fire it explodes** as a car does, and a wreck goes under after five seconds.
 - **The sea has an end:** 420 metres outside the islands the current takes you back.
 - **Boats on ponds** in parks are only there to look at.
@@ -52,22 +66,37 @@ behind you.
 - **What it pays:** $140 for a Bobber, $350 for a Splashback and $840 for an Aquaholic. Dents cost money, and the next one of the same
   kind brings less, as with cars.
 - **To find it:** in a boat it is on the small map. "Go to" on the phone knows the closest one too.
-- **Not** your own boat, and not one with more than 60% damage.
+- **Not** your own boat, not a ferry or a barge, and not one with more than 60% damage.
 
-## Not there yet
+## Waves and wakes
 
-- **Taking a boat that sails its round.** Those do not give way.
-- **Waves:** the weather makes no difference.
+| Weather           | The sea                         | What it does to a fast boat                      |
+| ----------------- | ------------------------------- | ------------------------------------------------ |
+| **Fog**           | Nearly flat                     | Nothing                                          |
+| **Clear, clouds** | Low waves                       | It goes up and down                              |
+| **Rain**          | Waves of 40 cm                  | A small jump now and then                        |
+| **Storm**         | Waves of 80 cm, with white tops | It flies off them, and that costs a bit of speed |
 
-## The prototype
+- **Behind land it is nearly flat:** in a river, in a harbour, and close to the shore. From 75 metres out you get all of it.
+- **Every boat leaves a wake,** the higher the heavier it is. It pushes who crosses it, and a fast boat jumps off that of a ferry.
+- **A wave never costs damage,** and never takes a boat away that nobody sits in. Big boats hardly feel one.
 
-Now a boat goes as a car that slides (row 465). In the boat yard, a page of its own, the owner sails the same boat in four ways: Today,
-Speedboat, Real and Arcade. Which one it gets is question 255. What is behind it: [research 52](research/52-boats-that-move.md).
+## How it got this way
+
+Until PR 174 a boat went as a car that slides. In the boat yard, a page of its own, the owner sailed the same boat in four ways: Today,
+Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [research 52](research/52-boats-that-move.md).
 
 ## For who builds on it
 
-- `play/afloat.ts` has everything: `paddle` is how a boat goes, `bank` how the shore stops it, `ashore` where somebody steps off,
-  and `hullsBy` what else is on the water.
+- `drive/boat.ts` is how a boat goes: `sails` for one that somebody steers, `bobs` for one that this device only shows. `HULLS` has
+  the numbers of every kind, and `FEEL` what makes it an arcade.
+- `play/sea.ts` is the water. The waves are always the same eight, only how high they are follows from the weather, and where they are
+  from the clock of the room. So every page has the same ones, and nothing goes over the wire. Wakes are only on the own page of
+  everybody, so two pages can differ by a few centimetres. `Shelter` says where land keeps the waves away.
+- `draw/water.ts` hands both to the shader, draws the wakes as flat pieces on the water, and has the spray.
+- `play/afloat.ts` has the rest: `bank` is how the shore stops a boat, `ashore` where somebody steps off, `hullsBy` what else is on the
+  water, and `paddle` how a ship of a hundred metres goes.
+- `Town.offRound` takes a boat off its round, and `Ships.sailsOn` lets it sail on by itself.
 - For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles.ts`). So passengers, damage,
   fire, saves and the wire work without anything new.
 - Its `h` is -1.1, a bit below the street: you can step over and shoot at who stands on a pier. Under a bridge it is -3, so it is
