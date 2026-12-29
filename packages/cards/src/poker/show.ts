@@ -6,7 +6,7 @@
  * and how long something takes only depends on what everybody can see. So two friends beside each other
  * see and hear the same at the same moment, also on the phone of who has the aces.
  */
-import { shiftCard, slideCard, sweepCard, turnCard } from "../motion/card";
+import { CARD, shiftCard, slideCard, sweepCard, turnCard } from "../motion/card";
 import { CHIP, chipsFor, pushChip, tossChip } from "../motion/chip";
 import {
   clamp,
@@ -14,12 +14,14 @@ import {
   type Move,
   mix,
   PI,
+  type Pose,
   quirk,
   type Spot,
   smooth,
   still,
   tremble,
 } from "../motion/move";
+import { ROLL } from "../motion/shape";
 import { begun, createThings, endOf, type HeardAt, type Piece, type Thing } from "../motion/things";
 import { coverCup, liftCup } from "./cup";
 import { type PokerPlaces, pokerPlaces } from "./places";
@@ -96,12 +98,12 @@ export interface PokerShow {
   readonly until: number;
 }
 
-/** How high a pile gets, how many piles there are, and how many chips fit under a cup. */
-const [PILE, PILES, UNDER] = [12, 7, 8] as const;
+/** How high a pile gets, how many piles there are, and how many chips a stack under a cup has. */
+const [PILE, PILES, UNDER] = [12, 5, 8] as const;
 /** So many cards of the deck you see. */
 const DECK = 7;
 /** A finger lifts your cards so far. Then they go over by themselves. */
-const LIFTS = 0.52;
+const LIFTS = 0.7;
 const NOTHING: SeatSaid = { did: "", cards: [], got: 0 };
 
 /**
@@ -129,16 +131,28 @@ const turnTime = (tense: number): number => {
   return tense < calm ? turn : mix(slow[0], slow[1], (tense - calm) / (1 - calm));
 };
 
-/** A card that a finger has lifted goes over by itself. */
+/**
+ * A card that is turned over comes to you while it does. One that you only lift stays where it is: so
+ * it goes back as far. In centimetres, for a card of size 1.
+ */
+const comes = (peel: number): number => peel * (CARD.long + PI * ROLL * (1 - peel ** 6));
+/** You lift the edge near you: the corner that says which one it is comes up. */
+const lifted = (at: Spot, peek: number): Pose => {
+  const peel = clamp(peek) * LIFTS;
+  return { ...lie(at), z: at.z - comes(peel) * (at.size ?? 1), peel };
+};
+/** And then it goes over by itself. */
 function dropCard(at: Spot, seconds = 0.2): Move {
   const ends: Spot = { ...at, turn: (at.turn ?? 0) + PI, faceDown: false };
+  const start = lifted(at, 1);
   return {
     ...{ lasts: seconds + 0.2, there: seconds, ends },
     hits: [{ what: "land", after: seconds, loud: 0.5 }],
-    at: (s) =>
-      s >= seconds
-        ? { ...lie(ends), bend: tremble(s - seconds, 0.05, 0.11) * 0.14 }
-        : { ...lie(at), peel: mix(LIFTS, 0.9999, clamp(s / seconds) ** 1.4) },
+    at(s) {
+      if (s >= seconds) return { ...lie(ends), bend: tremble(s - seconds, 0.05, 0.11) * 0.14 };
+      const t = clamp(s / seconds) ** 1.4;
+      return { ...start, z: mix(start.z, at.z, t), peel: mix(LIFTS, 0.9999, t) };
+    },
   };
 }
 
@@ -154,7 +168,8 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
   let cups = new Map<number, Any>();
   /** The cups that stand over something. */
   let down = new Set<number>();
-  let bets = new Map<number, Any[]>();
+  /** The stacks in front of somebody. */
+  let bets = new Map<number, Any[][]>();
   let [board, pot]: [Any[], Any[]] = [[], []];
   let piles: { face: number; many: number }[] = [];
   /** What everybody put in, as far as this page has planned it. */
@@ -205,9 +220,13 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
   function layBet(seat: number, much: number, at: number) {
     const all = bets.get(seat) ?? [];
     bets.set(seat, all);
-    for (const value of chipsFor(much, Math.max(1, UNDER - all.length))) {
-      all.push(things.add("chip", value, at, still(chipAt(places.bet(seat), all.length))));
-    }
+    const stack = all.length;
+    const base = places.stack(seat, Math.min(stack, 1));
+    all.push(
+      chipsFor(much, UNDER).map((value, level) =>
+        things.add("chip", value, at, still(chipAt(base, level))),
+      ),
+    );
   }
   /** On the pile with the same ones, or on a new one. Null: there is no room to show it. */
   function inPot(face: number): Spot | null {
@@ -221,15 +240,15 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     return chipAt(places.pot(k), pile.many++);
   }
   function betsToPot(at: number) {
-    for (const [seat, all] of bets) {
-      for (const [level, chip] of all.entries()) {
+    for (const stack of [...bets.values()].flat()) {
+      for (const [level, chip] of stack.entries()) {
         const to = inPot(chip.face);
         const time = move(chip, at, pushChip(endOf(chip), to ?? places.pot(0), level, 0.42));
         if (to) pot.push(chip);
         else chip.gone = time;
       }
-      bets.delete(seat);
     }
+    bets.clear();
   }
   /** The pot goes to who won it. When there are more, they share it chip by chip. */
   function potTo(seats: readonly number[], at: number) {
@@ -325,7 +344,9 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
       down.delete(seat);
       const much = put - (puts.get(seat) ?? 0);
       puts.set(seat, put);
-      if (much > 0) layBet(seat, much, at);
+      // Two stacks for who doubled, and one for who stayed. Who follows gets the second one.
+      const stacks = doubled ? 2 : 1;
+      for (let k = 0; k < stacks && much > 0; k++) layBet(seat, much / stacks, at);
       say(seat, at + 0.16, { did: out ? "out" : doubled ? "double" : "stay" });
       if (!out) continue;
       const cards = hands.get(seat) ?? [];
@@ -376,7 +397,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
         const lies = endOf(card);
         // Yours lie open for you already: they go a bit forward, and take as long.
         if (!lies.faceDown) {
-          move(card, time, shiftCard(lies, { ...lies, z: lies.z - 1.1 }, Math.min(seconds, 0.4)));
+          move(card, time, shiftCard(lies, { ...lies, z: lies.z - 0.4 }, Math.min(seconds, 0.4)));
         } else turnOver(card, cards[n] as number, time, seconds, n === 1 && slowly ? tense : 0);
         time = busy(time + seconds);
         if (seat !== own || lift) say(seat, time, { cards: cards.slice(0, n + 1) });
@@ -563,9 +584,11 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     at(now, peek = 0) {
       const all = things.at(now);
       if (peek <= 0 || !show.waits(now)) return all;
-      const mine = new Set((hands.get(own as number) ?? []).map((t) => t.id));
-      for (const piece of all) if (mine.has(piece.id)) piece.pose.peel = clamp(peek) * LIFTS;
-      return all;
+      const mine = new Map((hands.get(own as number) ?? []).map((t) => [t.id, t]));
+      return all.map((piece) => {
+        const card = mine.get(piece.id);
+        return card ? { ...piece, pose: lifted(endOf(card), peek) } : piece;
+      });
     },
     look(now) {
       if (own === null || !show.waits(now)) return;
