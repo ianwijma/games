@@ -6,7 +6,7 @@
  */
 import { HIDDEN } from "../cards";
 import { shiftCard, slideCard, sweepCard, turnCard } from "../motion/card";
-import { CHIP, chipsFor, pushChip, tossChip } from "../motion/chip";
+import { CHIP, chipsFor, pushChip, tossChip, VALUES } from "../motion/chip";
 import {
   clamp,
   type Hit,
@@ -133,7 +133,8 @@ export interface Show {
   readonly until: number;
 }
 
-export function createShow(own: number | null): Show {
+/** `values`: which chips there are at this table, the biggest first. */
+export function createShow(own: number | null, values = VALUES): Show {
   let things = new Map<string, Thing>();
   let words = new Map<string, Words[]>();
   let hushes: Hush[] = [];
@@ -221,7 +222,8 @@ export function createShow(own: number | null): Show {
     const stack = stackOf(key);
     stack.worth += much;
     let time = at;
-    for (const [row, value] of chipsFor(much, Math.max(1, HIGHEST - stack.chips)).entries()) {
+    const chips = chipsFor(much, Math.max(1, HIGHEST - stack.chips), values);
+    for (const [row, value] of chips.entries()) {
       const thing = add(`${key}#${stack.chips}`, "chip", value);
       const to = onStack(base, stack.chips);
       stack.chips++;

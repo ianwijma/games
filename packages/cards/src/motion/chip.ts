@@ -102,15 +102,17 @@ export function pushChip(from: Spot, to: Spot, level = 0, seconds = 0.36): Move 
   };
 }
 
-/** What chips are worth, the biggest first. */
-export const VALUES = [500, 100, 25, 5, 1] as const;
-export type Value = (typeof VALUES)[number];
+/** What chips are worth, the biggest first, at a table that has nothing else in mind. */
+export const VALUES: readonly number[] = [500, 100, 25, 5, 1];
 
-/** The chips for this amount, the biggest at the bottom. With more than `most` it takes the biggest ones. */
-export function chipsFor(amount: number, most = 12): Value[] {
-  const out: Value[] = [];
+/**
+ * The chips for this amount, the biggest at the bottom. With more than `most` it takes the biggest ones.
+ * `values`: which chips there are at this table, the biggest first.
+ */
+export function chipsFor(amount: number, most = 12, values = VALUES): number[] {
+  const out: number[] = [];
   let left = Math.floor(amount);
-  for (const value of VALUES) {
+  for (const value of values) {
     while (left >= value && out.length < most) {
       out.push(value);
       left -= value;
