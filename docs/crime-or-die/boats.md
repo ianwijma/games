@@ -152,6 +152,17 @@ Sail into a wooden pier, and it breaks: 3 by 3 metres at a time. What is fully l
 - **The boats that were tied to it float freely** (feedback 306), and the pier does not pull them along. You cannot tie a boat to one.
 - At most 24 of them in a city. With more the smallest one falls apart. They are in a save, and the next day the pier is whole again.
 
+## Boats that the game sails (feedback 327 and 328)
+
+They go round the islands and up and down the rivers, about 200 in a city.
+
+- **They keep off everything:** 16 metres from a pier, a wall or a quay, 24 from the shore, and 12 from whatever lies there. Where
+  something is in the way they sail round it.
+- **They never meet:** a boat comes by every 100 or 200 seconds, on every way. So two ways that cross can start such that nobody is
+  ever there at the same moment.
+- **Where two islands lie too close** nobody can sail all round. There they go there and back along every long part that is free.
+- **They push a loose part of a pier aside.** A boat that a player sails can bump one off its round, and then it is a real one.
+
 ## The police on the water (row 406)
 
 A boat gets you away from their cars, but from heat 2 on they have boats too: see [police.md](police.md#on-the-water).
@@ -230,6 +241,9 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - `play/rafts.ts` has the parts that float: a list of planks, and how far those moved and turned from their pier. The owner's device
   moves them, and says about five times a second where they are (`NearRaft`). `Floating` is what carries somebody: a ship, or one of
   these. For who stands on it a raft is dry (`Ground.at`), and for boats it is not land but something to run into (`Ground.wet`).
+- `traffic/rounds.ts` has the boats of the game, and `traffic/courses.ts` their ways: `Shoals` is what is in the way, `courseOf` leads a
+  round about that, and `Timetable` says when it starts. All of it follows from the map, so nothing goes over the wire. It is worked
+  out in small bites, because a phone does it while you play.
 - `Town.offRound` takes a boat off its round, and `Ships.sailsOn` lets it sail on by itself.
 - For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles.ts`). So passengers, damage,
   fire, saves and the wire work without anything new.

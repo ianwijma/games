@@ -142,6 +142,11 @@ export function Morning({
       }
     };
     next = requestAnimationFrame(loop);
+    // With another size of the window the old picture would be squeezed until the next look.
+    const sized = new ResizeObserver(() => {
+      soon = true;
+    });
+    sized.observe(el);
     const stop = attachHands(
       el,
       big,
@@ -162,13 +167,13 @@ export function Morning({
     );
     return () => {
       cancelAnimationFrame(next);
+      sized.disconnect();
       stop();
     };
   }, [page, world, homes]);
 
   const votes = (n: number) => (run ? here.filter(({ id }) => run.picks[id] === n) : []);
   const mine = run && me !== null ? (run.picks[me] ?? tapped) : tapped;
-  const home = mine === null ? null : homes[mine];
   const others = here.filter((p) => p.id !== me);
   const away = others.filter((p) => !p.there).map((p) => p.name);
   const says = !run
@@ -218,17 +223,26 @@ export function Morning({
         ))}
       </div>
       <footer>
-        {home && mine !== null ? (
-          <div className="cod-morning-card" role="status">
-            <b>
-              {mine + 1}. {home.name}
-            </b>
-            <span>{home.about}</span>
-            <span>{home.near}</span>
-          </div>
-        ) : null}
-        {!run && mine !== null && (
-          <button type="button" onClick={() => begin(mine)}>
+        {/* All of them on top of each other, and only theirs in sight. So this is always as high as the highest one, and the map
+            above it never changes its size: that made it flicker with every pick (feedback 333). */}
+        <div className="cod-morning-cards" role="status">
+          {homes.map(({ name, about, near, x, y }, n) => (
+            <div key={`${x} ${y}`} className="cod-morning-card" data-off={mine !== n || undefined}>
+              <b>
+                {n + 1}. {name}
+              </b>
+              <span>{about}</span>
+              <span>{near}</span>
+            </div>
+          ))}
+        </div>
+        {!run && (
+          <button
+            type="button"
+            data-off={mine === null || undefined}
+            disabled={mine === null}
+            onClick={() => mine !== null && begin(mine)}
+          >
             Begin here
           </button>
         )}
