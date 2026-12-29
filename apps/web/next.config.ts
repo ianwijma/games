@@ -27,7 +27,9 @@ const config: NextConfig = {
   // transitive ones).
   transpilePackages: [
     "@games/react",
+    "@games/blackjack",
     "@games/boxed-in",
+    "@games/cards",
     "@games/chip-pusher",
     "@games/coin-pusher",
     "@games/crime-or-die",

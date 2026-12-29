@@ -10,6 +10,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@games/blackjack": "*",
     "@games/boxed-in": "*",
     "@games/coin-pusher": "*",
     "@games/crime-or-die": "*",
