@@ -127,7 +127,7 @@ games that want it.
   aim at the middle.
 - **How many chips it holds depends on how fast they come**: about 750 at six a
   second, about 450 at four.
-- **With `SIZES` a table pays 84%**, and it holds more at a held button: it fills up from 500 to
+- **With `SIZES` a table pays 83%**, and it holds more at a held button: it fills up from 500 to
   about 900 chips. So whoever taps gets 86 of every 100 chips back, and whoever holds the button gets
   about 55 for the first 400. Measure that before a chip is worth something.
 - **A new table gives nothing away**: nothing falls until somebody drops something, and
