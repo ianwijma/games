@@ -11,6 +11,8 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
   it before writing any UI.
 - `docs/releasing.md`: how a version is released and deployed. Never start a
   release or push a `v*` tag yourself.
+- `docs/feedback.md`: the feedback button, its server, and how to handle a
+  report. Never copy anything of a player into this repository: it is public.
 - `docs/limitations.md`: asset budget, known limits, what is not built yet.
 - `docs/game-catalog.md`: the games the core is designed for. Add a row there
   before adding a core feature.
@@ -24,9 +26,11 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/net`        | Client connection, reconnect, transports       | protocol, relay-core |
 | `packages/game`       | `defineGame`, turn-based runtime, test harness | net                  |
 | `packages/realtime`   | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
+| `packages/feedback`   | What a feedback report is, and its limits      | nothing              |
 | `packages/react`      | `GameShell` (entry, lobby), hooks              | game, realtime       |
 | `games/*`             | One package per game                           | game, react          |
 | `apps/relay`          | Node WebSocket server around relay-core        | relay-core           |
+| `apps/feedback`       | Makes GitHub issues of feedback from players   | feedback             |
 | `apps/web`            | The site. Next.js static export.               | react, games         |
 
 Imports go down this table only. A game imports `@games/game` and
