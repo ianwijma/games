@@ -1,26 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { drives } from "./bot";
 import { KINDS, laneX, STREAM, type Vehicle } from "./course";
-import {
-  type Drive,
-  drag,
-  HOT,
-  hold,
-  MINE,
-  newDrive,
-  RULES,
-  type Rules,
-  STEP,
-  step,
-  type Told,
-  tap,
-  timesOf,
-} from "./drive";
+import { type Drive, HOT, MINE, newDrive, STEP, step, type Told, tap, timesOf } from "./drive";
 
-const rules = (more: Partial<Rules>): Rules => ({ ...RULES, ...more });
 /** A road with only what you put on it. */
-function empty(more: Partial<Rules> = {}): Drive {
-  const drive = newDrive(1, rules(more));
+function empty(): Drive {
+  const drive = newDrive(1);
   drive.traffic = [];
   drive.next = 1e9;
   return drive;
@@ -45,12 +30,24 @@ function run(drive: Drive, seconds: number, each: () => void = () => {}): Told[]
   return all;
 }
 const closing = (drive: Drive) => drive.speed - STREAM;
+/** Somebody who goes out of the way of one car when so many seconds are left. */
+function dodge(seconds: number) {
+  const drive = empty();
+  put(drive, 1, closing(drive) * 2);
+  const told = run(drive, 3, () => {
+    const v = drive.traffic[0];
+    if (!v || drive.lane !== 1) return;
+    const gap = v.at - drive.u - (KINDS.car.long + MINE.long) / 2;
+    if (gap / closing(drive) < seconds) tap(drive, 1);
+  });
+  return { drive, told };
+}
 
 describe("a drive", () => {
   it("is the same again from the same seed and the same hands", () => {
     const [a, b] = [newDrive(7), newDrive(7)];
-    run(a, 40, () => drives(a));
-    run(b, 40, () => drives(b));
+    run(a, 30, () => drives(a));
+    run(b, 30, () => drives(b));
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     // Plain JSON: it goes on from a copy as well.
     const copy = JSON.parse(JSON.stringify(a)) as Drive;
@@ -62,7 +59,7 @@ describe("a drive", () => {
     const [calm, wild] = [newDrive(5), newDrive(5)];
     const seen = [calm, wild].map((drive, k) => {
       const rows = new Map<number, string>();
-      run(drive, 45, () => {
+      run(drive, 40, () => {
         if (k === 1) drive.rush = 15;
         drives(drive);
         for (const v of drive.traffic) rows.set(v.id, [v.at, v.lane, v.to, v.kind].join());
@@ -72,14 +69,15 @@ describe("a drive", () => {
     expect(wild.far).toBeGreaterThan(calm.far + 300);
     for (const [id, car] of seen[0] ?? []) expect(seen[1]?.get(id)).toBe(car);
   });
-  it("only goes faster", () => {
+  it("is quick from the start, and only goes faster", () => {
     const drive = empty();
+    expect(drive.speed * 3.6).toBeGreaterThan(180);
     let was = drive.speed;
-    run(drive, 120, () => {
+    run(drive, 90, () => {
       expect(drive.speed).toBeGreaterThanOrEqual(was);
       was = drive.speed;
     });
-    expect(drive.speed * 3.6).toBeGreaterThan(280);
+    expect(drive.speed * 3.6).toBeGreaterThan(300);
   });
   it("a metre is a point without near misses", () => {
     const drive = empty();
@@ -90,116 +88,61 @@ describe("a drive", () => {
 
 describe("steering", () => {
   it("a tap is one lane, in about a sixth of a second", () => {
-    const drive = empty({ steer: "lanes" });
+    const drive = empty();
     tap(drive, 1);
     run(drive, 0.2);
     expect(drive.x).toBeGreaterThan(laneX(1) + 3.4 * 0.85);
     run(drive, 0.4);
     expect(drive.x).toBeCloseTo(laneX(2), 2);
   });
-  it("two quick taps are two lanes, and the edge is the edge", () => {
-    const drive = empty({ steer: "lanes" });
+  it("many quick taps are many lanes, and the edge is the edge", () => {
+    const drive = empty();
     for (let k = 0; k < 9; k++) tap(drive, 1);
     run(drive, 1);
     expect(drive.x).toBeCloseTo(laneX(3), 2);
   });
-  it("the car comes after the thumb, and not past it", () => {
-    const drive = empty({ steer: "thumb" });
-    drag(drive, 2);
-    let most = -9;
-    run(drive, 0.6, () => {
-      most = Math.max(most, drive.x);
-    });
-    expect(drive.x).toBeCloseTo(laneX(1) + 2, 2);
-    expect(most).toBeLessThan(laneX(1) + 2.02);
-  });
-  it("holding goes on until you let go, and the rail holds it", () => {
-    const drive = empty({ steer: "hold" });
-    hold(drive, 1);
-    const told = run(drive, 3);
-    expect(told.filter((t) => t.what === "rail").length).toBeGreaterThan(0);
-    expect(Math.abs(drive.x)).toBeLessThan(6.5);
-    hold(drive, 0);
-    run(drive, 0.3);
-    expect(Math.abs(drive.vx)).toBeLessThan(0.3);
-  });
 });
 
 describe("near misses", () => {
-  it("getting out of the way late is one, and early is none", () => {
-    for (const [seconds, grade] of [
-      [1.2, undefined],
-      [0.42, 1],
-      [0.27, 2],
-    ] as const) {
-      const drive = empty({ steer: "lanes" });
-      put(drive, 1, closing(drive) * 2);
-      const told = run(drive, 3, () => {
-        const v = drive.traffic[0];
-        if (!v || drive.lane !== 1) return;
-        const gap = v.at - drive.u - (KINDS.car.long + MINE.long) / 2;
-        // The car needs a moment to be out of the way.
-        if (gap / closing(drive) < seconds + 0.06) tap(drive, 1);
-      });
-      expect(drive.over).toBe(null);
-      expect(told.find((t) => t.what === "near")?.grade).toBe(grade);
-    }
-  });
-  it("close beside it is one", () => {
-    const drive = empty({ steer: "thumb" });
-    put(drive, 2, 40);
-    // Its side is 1.7 - 0.925 = 0.775 from the middle, and mine is 0.9 wide: 0.2 m of room.
-    drag(drive, 0.775 - 0.9 - 0.2 - laneX(1));
-    const told = run(drive, 4);
-    expect(told.find((t) => t.what === "near")).toMatchObject({ side: 1, grade: 2 });
+  it.each([
+    [1.2, undefined],
+    [0.48, 1],
+    [0.33, 2],
+  ])("out of the way with %f seconds left is grade %s", (seconds, grade) => {
+    const { drive, told } = dodge(seconds);
+    expect(drive.over).toBe(null);
+    expect(told.find((t) => t.what === "near")?.grade).toBe(grade);
     expect(told.filter((t) => t.what === "pass")).toHaveLength(1);
   });
-  it("in a row they count more, until you wait too long", () => {
-    const drive = empty({ gives: "both" });
-    drive.chain = 2;
-    drive.left = 1;
-    expect(timesOf(drive)).toBe(3);
-    run(drive, 1.1);
+  it("a tenth of a second too late is still in time, and it is the closest one", () => {
+    const { drive, told } = dodge(0.115);
+    expect(drive.over).toBe(null);
+    expect(told.find((t) => t.what === "near")?.grade).toBe(3);
+  });
+  it("make you faster, and every metre counts more until you wait too long", () => {
+    const { drive } = dodge(0.33);
+    expect(drive.rush).toBeGreaterThan(1);
+    expect(timesOf(drive)).toBe(2);
+    run(drive, 3.3);
     expect(timesOf(drive)).toBe(1);
   });
-  it("give speed, points or both", () => {
-    const given = (gives: Rules["gives"]) => {
-      const drive = empty({ gives, steer: "thumb" });
-      put(drive, 2, 20);
-      drag(drive, 0.775 - 0.9 - 0.2 - laneX(1));
-      run(drive, 3);
-      return [drive.rush > 1, timesOf(drive) > 1];
-    };
-    expect(given("speed")).toEqual([true, false]);
-    expect(given("points")).toEqual([false, true]);
-    expect(given("both")).toEqual([true, true]);
+  it("count five times at most", () => {
+    const drive = empty();
+    drive.chain = 40;
+    expect(timesOf(drive)).toBe(5);
   });
 });
 
 describe("bumps", () => {
-  it("into the back of something is always the end", () => {
-    for (const scrape of ["end", "police"] as const) {
-      const drive = empty({ scrape });
-      const v = put(drive, 1, 30);
-      const told = run(drive, 5);
-      expect(drive.over).toBe("crash");
-      expect(told.at(-1)).toEqual({ what: "over", id: v.id, why: "crash" });
-    }
-  });
-  it("a tenth of a second too late is still in time, and it is the closest near miss", () => {
-    const drive = empty({ steer: "lanes", scrape: "end" });
-    put(drive, 1, closing(drive) * 2);
-    const told = run(drive, 3, () => {
-      const v = drive.traffic[0];
-      if (!v || drive.lane !== 1) return;
-      const gap = v.at - drive.u - (KINDS.car.long + MINE.long) / 2;
-      if (gap / closing(drive) < 0.115) tap(drive, 1);
-    });
-    expect(drive.over).toBe(null);
-    expect(told.find((t) => t.what === "near")?.grade).toBe(3);
+  it("into the back of something is the end", () => {
+    const drive = empty();
+    const v = put(drive, 1, 30);
+    const told = run(drive, 5);
+    expect(drive.over).toBe("crash");
+    expect(told.at(-1)).toEqual({ what: "over", id: v.id, why: "crash" });
   });
   it("a scrape costs speed and brings the police, and the second one is the end", () => {
-    const drive = empty({ steer: "lanes", scrape: "police" });
+    const drive = empty();
     // Beside you, and you steer into it.
     put(drive, 2, -4);
     tap(drive, 1);
@@ -214,29 +157,23 @@ describe("bumps", () => {
     run(drive, 0.5);
     expect(drive.over).toBe("caught");
   });
-  it("the police gives up when you drive well for a while", () => {
-    const drive = empty({ steer: "lanes", scrape: "police" });
+  it("the police gives up when you drive well for a while, and says so once", () => {
+    const drive = empty();
     put(drive, 2, -4);
     tap(drive, 1);
-    run(drive, HOT + 0.5);
+    const told = run(drive, HOT + 0.5);
     expect(drive.hot).toBe(0);
+    expect(told.filter((t) => t.what === "free")).toHaveLength(1);
     put(drive, 2, -4);
     tap(drive, 1);
     run(drive, 0.5);
     expect(drive.over).toBe(null);
   });
-  it("with the hard rule a scrape is the end too", () => {
-    const drive = empty({ steer: "lanes", scrape: "end" });
-    put(drive, 2, -4);
-    tap(drive, 1);
-    run(drive, 0.5);
-    expect(drive.over).toBe("crash");
-  });
 });
 
 describe("somebody who changes lanes", () => {
   it("blinks first, and is there before you are", () => {
-    const drive = empty({ steer: "lanes" });
+    const drive = empty();
     const v = put(drive, 3, closing(drive) * 3, { to: 2 });
     let moved = -1;
     let blinked = -1;

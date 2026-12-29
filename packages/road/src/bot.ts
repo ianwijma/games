@@ -2,8 +2,8 @@
  * Somebody who drives by themselves: to check that there is always a way through, and to show the game
  * before you touch it. It sees every row that is on the road, and never slips.
  */
-import { KINDS, LANES, laneAt, laneX, STREAM } from "./course";
-import { type Drive, drag, hold, MINE, tap } from "./drive";
+import { KINDS, LANES, laneAt, STREAM } from "./course";
+import { type Drive, MINE, tap } from "./drive";
 
 /** Lanes that are taken in each row ahead, the nearest first, and where that row begins. */
 function rowsAhead(drive: Drive) {
@@ -22,7 +22,7 @@ const NEVER = 1e6;
 /** The lanes to be in for the next rows, with as little crossing as possible. The first is for now. */
 export function wayThrough(drive: Drive): number[] {
   const now = laneAt(drive.x);
-  const rows = rowsAhead(drive).slice(0, 6);
+  const rows = rowsAhead(drive).slice(0, 9);
   const lanes = Array.from({ length: LANES }, (_, lane) => lane);
   // From the back: what it costs to go on from each lane, and which one comes then.
   const after: { cost: number; to: number }[][] = [lanes.map((to) => ({ cost: 0, to }))];
@@ -49,27 +49,14 @@ export function wayThrough(drive: Drive): number[] {
   return way.length > 0 ? way : [now];
 }
 
-/**
- * Hands on the wheel for one step. `lean`: how far out of the middle of its lane it goes already for the
- * next one, in metres, when it steers by holding. `late`: it goes out of the way only when so many seconds
- * are left for every lane that it has to cross.
- */
-export function drives(drive: Drive, { lean = 1.1, late = 99 } = {}) {
-  const way = wayThrough(drive);
-  let to = way[0] as number;
-  const { steer } = drive.rules;
+/** Hands on the wheel, for one moment. `late`: it only goes when so many seconds are left for each lane. */
+export function drives(drive: Drive, late = 99) {
+  const now = laneAt(drive.x);
+  let to = wayThrough(drive)[0] as number;
   if (late < 99) {
-    const now = laneAt(drive.x);
     const from = rowsAhead(drive)[0]?.from ?? 1e9;
     const left = (from - drive.u) / (drive.speed - STREAM);
     if (left > late * Math.max(1, Math.abs(to - now))) to = now;
   }
-  if (steer === "lanes") {
-    if (to !== drive.lane) tap(drive, to > drive.lane ? 1 : -1);
-  } else if (steer === "thumb") {
-    drag(drive, laneX(to) - drive.aim);
-  } else {
-    const then = Math.sign((way[1] ?? to) - to) * lean;
-    hold(drive, (laneX(to) + then - drive.x) * 1.6);
-  }
+  if (to !== drive.lane) tap(drive, to > drive.lane ? 1 : -1);
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { drives } from "./bot";
-import { type Drive, newDrive, RULES, STEP, type Steer, step } from "./drive";
+import { type Drive, newDrive, STEP, step } from "./drive";
+import { lasts } from "./everybody";
 
 /** So many seconds, with somebody who looks again forty times a second. */
 function run(drive: Drive, seconds: number, hands: () => void) {
@@ -11,39 +12,50 @@ function run(drive: Drive, seconds: number, hands: () => void) {
 }
 
 describe("the way through", () => {
-  for (const steer of ["lanes", "thumb", "hold"] satisfies Steer[]) {
-    it.each([1, 5, 9])(`is always there for ${steer}, for four minutes: roads from %i`, (first) => {
-      for (let seed = first; seed < first + 4; seed++) {
-        // Some lean over to the next lane more than others. One of them has to get there.
-        const all = [1.1, 0.8].some((lean) => {
-          const drive = newDrive(seed, { ...RULES, steer, scrape: "end" });
-          run(drive, 240, () => drives(drive, { lean }));
-          return !drive.over;
-        });
-        expect([seed, all]).toEqual([seed, true]);
-      }
+  // Nobody has to be quick for it: ten choices in a second, and a sixth of a second between two taps.
+  it.each([1, 9, 17, 25])("is always there, for two minutes: roads from %i", (first) => {
+    for (let seed = first; seed < first + 8; seed++) {
+      expect([seed, lasts(newDrive(seed), 120, 12, 18)]).toEqual([seed, 120]);
+    }
+  });
+  it("is there too for somebody with near misses all the time", () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      expect([seed, lasts(newDrive(seed), 120, 12, 18, 16)]).toEqual([seed, 120]);
+    }
+  });
+  it("is what the computer finds nearly always, when it shows the game", () => {
+    const times = Array.from({ length: 12 }, (_, seed) => {
+      const drive = newDrive(seed + 1);
+      run(drive, 60, () => drives(drive));
+      return drive.time;
     });
-  }
-  it.each([1, 7])(
-    "is there too for somebody who is always as fast as near misses can make them: roads from %i",
-    (first) => {
-      for (let seed = first; seed < first + 6; seed++) {
-        const drive = newDrive(seed, { ...RULES, steer: "lanes", scrape: "end" });
-        run(drive, 150, () => {
-          drive.rush = 22;
-          drives(drive);
-        });
-        expect([seed, drive.over]).toEqual([seed, null]);
-      }
-    },
-  );
+    expect(times.filter((t) => t > 59).length).toBeGreaterThanOrEqual(11);
+  });
   it("is never standing still: without hands it ends soon", () => {
     const times = Array.from({ length: 60 }, (_, seed) => {
-      const drive = newDrive(seed, { ...RULES, scrape: "end" });
+      const drive = newDrive(seed);
       run(drive, 60, () => {});
       return drive.time;
     }).sort((a, b) => a - b);
     expect(times[30]).toBeLessThan(6);
     expect(times[0]).toBeGreaterThan(1.5);
+  });
+});
+
+describe("the traffic", () => {
+  it.each([0, 16])("is always in sight, also with %i m/s from near misses", (rush) => {
+    let [longest, empty] = [0, 0];
+    for (let seed = 1; seed <= 8; seed++) {
+      const drive = newDrive(seed);
+      run(drive, 90, () => {
+        drive.rush = rush;
+        drives(drive);
+        // Further away than this a car is only a few dots.
+        const near = drive.traffic.some((v) => v.at > drive.u && v.at < drive.u + 120);
+        empty = near ? 0 : empty + 3 * STEP;
+        longest = Math.max(longest, empty);
+      });
+    }
+    expect(longest).toBeLessThan(0.7);
   });
 });

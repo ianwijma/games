@@ -6,7 +6,7 @@
 import {
   addRow,
   type Course,
-  EDGE,
+  hardAfter,
   KINDS,
   LANES,
   laneAt,
@@ -18,46 +18,24 @@ import {
   type Vehicle,
 } from "./course";
 
-/** Your car. */
+/** Your car. All cars that you can choose are this big for the rules. */
 export const MINE: Size = { wide: 1.8, long: 4.3, tall: 1.25 };
 /** One step, in seconds. At the highest speed that is less than a metre. */
 export const STEP = 1 / 120;
 /** How far ahead there is traffic, in metres. */
 export const AHEAD = 260;
 
-/** How you steer. `lanes`: a tap is a lane. `thumb`: the car goes where your thumb goes. `hold`: left or right as long as you press. */
-export type Steer = "lanes" | "thumb" | "hold";
-/** What a near miss gives: more speed, more points for every metre, or both. */
-export type Gives = "speed" | "points" | "both";
-/** What a scrape does: it is the end, or it costs speed and brings the police. Driving into the back of something is always the end. */
-export type Scrape = "end" | "police";
-export type Pace = "calm" | "normal" | "wild";
-export interface Rules {
-  steer: Steer;
-  gives: Gives;
-  scrape: Scrape;
-  pace: Pace;
-}
-export const RULES: Rules = { steer: "thumb", gives: "both", scrape: "police", pace: "normal" };
-/** How far in the drive it begins, in seconds, and how fast that clock goes. */
-const PACES: Record<Pace, readonly [from: number, times: number]> = {
-  calm: [0, 0.6],
-  normal: [6, 1],
-  wild: [35, 1.3],
-};
-
 /** How much a near miss is: 1 close, 2 very close, 3 a hair. */
 export type Grade = 1 | 2 | 3;
 /** What happened in a step, for the picture and the sound. `side` is -1 left, 1 right. */
 export type Told =
-  | { what: "pass"; id: number; side: -1 | 1; room: number; closing: number }
+  | { what: "pass"; id: number; side: -1 | 1; room: number; closing: number; kind: Vehicle["kind"] }
   | { what: "near"; id: number; side: -1 | 1; grade: Grade; chain: number }
   | { what: "scrape"; id: number; side: -1 | 1 }
-  | { what: "rail"; side: -1 | 1 }
+  | { what: "free" }
   | { what: "over"; id: number; why: "crash" | "caught" };
 
 export interface Drive extends Course {
-  rules: Rules;
   /** Seconds. */
   time: number;
   /** Metres a second. */
@@ -67,10 +45,8 @@ export interface Drive extends Course {
   u: number;
   x: number;
   vx: number;
-  /** What the hands want: a lane, a place on the road, or a side from -1 to 1. */
+  /** The lane that the hands want. */
   lane: number;
-  aim: number;
-  hold: number;
   /** Speed on top, from near misses, and the part of the speed that a scrape left. */
   rush: number;
   dent: number;
@@ -86,15 +62,8 @@ export interface Drive extends Course {
   told: Told[];
 }
 
-/** Seconds on the clock that makes it harder. */
-export const hardOf = ({ time, rules }: Pick<Drive, "time" | "rules">): number => {
-  const [from, times] = PACES[rules.pace];
-  return from + time * times;
-};
-
-/** A near miss: how many seconds were left, or how many metres beside it. The hardest first. */
+/** A near miss: so many seconds were left. The hardest first. */
 const LATE = [0.17, 0.3, 0.45] as const;
-const CLOSE = [0.3, 0.48, 0.75] as const;
 /** Speed that comes on top for each grade, the most of it, and in how many seconds most of it is gone. */
 const RUSH = [4, 7, 11] as const;
 export const MOST_RUSH = 22;
@@ -106,24 +75,24 @@ export const MOST_TIMES = 5;
 /** How long the police stays after a scrape. */
 export const HOT = 8;
 /** The benefit of the doubt: so much less wide than the picture shows, in metres. */
-const KIND_HEART = 0.25;
+export const KIND_HEART = 0.25;
 /** Deeper than this into the back of something is a crash and no scrape. */
 const DEEP = 0.62;
 /** Seconds before you are there that a blinker goes on, that it blinks, and that the change takes. */
 const [WARNS, BLINKS, CHANGES] = [2, 0.65, 0.65] as const;
+/** How hard the car goes to its lane, and the most metres a second that it goes aside. */
+export const [PULL, ASIDE] = [21, 30] as const;
 
-export const timesOf = ({ chain, rules }: Pick<Drive, "chain" | "rules">): number =>
-  rules.gives === "speed" ? 1 : Math.min(MOST_TIMES, 1 + chain);
+/** What a metre counts now. */
+export const timesOf = ({ chain }: Pick<Drive, "chain">): number => Math.min(MOST_TIMES, 1 + chain);
 
-export function newDrive(seed: number, rules: Rules = RULES): Drive {
+export function newDrive(seed: number): Drive {
   const drive: Drive = {
-    ...newCourse(seed, ...PACES[rules.pace]),
-    rules: { ...rules },
-    ...{ time: 0, speed: 0, far: 0, u: 0, x: laneX(1), vx: 0 },
-    ...{ lane: 1, aim: laneX(1), hold: 0, rush: 0, dent: 1, chain: 0, left: 0 },
-    ...{ points: 0, misses: 0, scrapes: 0, hot: 0, over: null, told: [] },
+    ...newCourse(seed),
+    ...{ time: 0, speed: speedAt(hardAfter(0)), far: 0, u: 0, x: laneX(1), vx: 0, lane: 1 },
+    ...{ rush: 0, dent: 1, chain: 0, left: 0, points: 0, misses: 0, scrapes: 0, hot: 0 },
+    ...{ over: null, told: [] },
   };
-  drive.speed = speedAt(hardOf(drive));
   fill(drive);
   return drive;
 }
@@ -134,39 +103,6 @@ function fill(drive: Drive) {
 /** One lane aside. */
 export function tap(drive: Drive, by: -1 | 1) {
   drive.lane = Math.max(0, Math.min(LANES - 1, drive.lane + by));
-}
-/** The thumb went so many metres aside. */
-export function drag(drive: Drive, by: number) {
-  const most = EDGE - MINE.wide / 2;
-  drive.aim = Math.max(-most, Math.min(most, drive.aim + by));
-}
-export function hold(drive: Drive, side: number) {
-  drive.hold = Math.max(-1, Math.min(1, side));
-}
-
-/** How hard the car goes to where it has to be, and the most metres a second that it goes aside. */
-const PULLS = { lanes: [21, 30], thumb: [19, 21] } as const;
-/** Holding: metres a second aside, what the speed adds to that, and in how many seconds it is there. */
-const [HOLD_SIDE, HOLD_MORE, HOLD_IN] = [8.5, 0.1, 0.06] as const;
-
-function aside(drive: Drive) {
-  const { steer } = drive.rules;
-  if (steer === "hold") {
-    const most = HOLD_SIDE + drive.speed * HOLD_MORE;
-    drive.vx += (drive.hold * most - drive.vx) * (1 - Math.exp(-STEP / HOLD_IN));
-  } else {
-    const [pull, most] = PULLS[steer];
-    const to = steer === "lanes" ? laneX(drive.lane) : drive.aim;
-    drive.vx += (pull * pull * (to - drive.x) - 2 * pull * drive.vx) * STEP;
-    drive.vx = Math.max(-most, Math.min(most, drive.vx));
-  }
-  drive.x += drive.vx * STEP;
-  const most = EDGE - MINE.wide / 2 + 0.2;
-  if (Math.abs(drive.x) <= most) return;
-  const side = drive.x < 0 ? -1 : 1;
-  if (Math.abs(drive.vx) > 2) drive.told.push({ what: "rail", side });
-  drive.x = side * most;
-  drive.vx = 0;
 }
 
 /** A driver who wants to be in another lane: first the blinker, then the car. */
@@ -182,25 +118,26 @@ function change(v: Vehicle, gap: number, closing: number) {
   v.x = a + (b - a) * part * part * (3 - 2 * part) + v.off;
 }
 
-const gradeOf = (value: number, steps: readonly [number, number, number]): 0 | Grade =>
-  value < steps[0] ? 3 : value < steps[1] ? 2 : value < steps[2] ? 1 : 0;
-
 /** You are past it. How close was that? */
 function past(drive: Drive, v: Vehicle, closing: number) {
   v.passed = true;
   const side = v.x < drive.x ? -1 : 1;
-  drive.told.push({ what: "pass", id: v.id, side, room: v.room, closing });
-  const grade = Math.max(gradeOf(v.spare, LATE), gradeOf(v.room, CLOSE)) as 0 | Grade;
-  if (grade === 0 || v.touched) return;
+  drive.told.push({ what: "pass", id: v.id, side, room: v.room, closing, kind: v.kind });
+  const place = LATE.findIndex((seconds) => v.spare < seconds);
+  if (place < 0 || v.touched) return;
+  const grade = (3 - place) as Grade;
   drive.misses++;
   drive.chain++;
   drive.left = CHAIN;
-  if (drive.rules.gives !== "points") {
-    drive.rush = Math.min(MOST_RUSH, drive.rush + (RUSH[grade - 1] as number));
-  }
+  drive.rush = Math.min(MOST_RUSH, drive.rush + (RUSH[grade - 1] as number));
   // Somebody who drives like that shakes off the police sooner.
-  drive.hot = Math.max(0, drive.hot - grade);
+  if (drive.hot > 0) cool(drive, grade);
   drive.told.push({ what: "near", id: v.id, side, grade, chain: drive.chain });
+}
+/** The police gives up after a while. */
+function cool(drive: Drive, seconds: number) {
+  drive.hot = Math.max(0, drive.hot - seconds);
+  if (drive.hot === 0) drive.told.push({ what: "free" });
 }
 
 function end(drive: Drive, id: number, why: "crash" | "caught") {
@@ -217,12 +154,10 @@ function touch(drive: Drive, v: Vehicle, deep: number, fromBehind: boolean) {
     v.spare = 0;
     return;
   }
-  if (drive.rules.scrape === "end" || (fromBehind && deep > DEEP)) return end(drive, v.id, "crash");
-  // Out of it, and a bit back to where it came from.
+  if (fromBehind && deep > DEEP) return end(drive, v.id, "crash");
+  // Out of it, and back to a lane that is really beside it.
   drive.x -= side * deep;
   drive.vx = -side * 3;
-  drive.aim = drive.x - side * 0.25;
-  // Back to a lane that is really beside it.
   const back = laneAt(v.x) - side;
   if (back >= 0 && back < LANES) drive.lane = back;
   if (v.touched) return;
@@ -243,15 +178,17 @@ export function step(drive: Drive) {
   drive.time += STEP;
   drive.rush *= Math.exp(-STEP / RUSH_GOES);
   drive.dent += (1 - drive.dent) * (1 - Math.exp(-STEP / 1.1));
-  drive.speed = (speedAt(hardOf(drive)) + drive.rush) * drive.dent;
-  drive.hot = Math.max(0, drive.hot - STEP);
+  drive.speed = (speedAt(hardAfter(drive.time)) + drive.rush) * drive.dent;
+  if (drive.hot > 0) cool(drive, STEP);
   drive.left -= STEP;
   if (drive.left <= 0) drive.chain = 0;
   const closing = drive.speed - STREAM;
   drive.far += drive.speed * STEP;
   drive.points += drive.speed * STEP * timesOf(drive);
   drive.u += closing * STEP;
-  aside(drive);
+  drive.vx += (PULL * PULL * (laneX(drive.lane) - drive.x) - 2 * PULL * drive.vx) * STEP;
+  drive.vx = Math.max(-ASIDE, Math.min(ASIDE, drive.vx));
+  drive.x += drive.vx * STEP;
   for (const v of drive.traffic) {
     if (v.passed) continue;
     const { long, wide } = KINDS[v.kind];
@@ -273,8 +210,9 @@ export function step(drive: Drive) {
     if (room < 0) touch(drive, v, -room, gap > -closing * STEP * 1.5 - 0.3);
     if (drive.over) return;
   }
-  if (drive.traffic.some((v) => v.at < drive.u - 40)) {
-    drive.traffic = drive.traffic.filter((v) => v.at >= drive.u - 40);
+  // Long after it is out of sight, also for a camera that stands far back.
+  if (drive.traffic.some((v) => v.at < drive.u - 60)) {
+    drive.traffic = drive.traffic.filter((v) => v.at >= drive.u - 60);
   }
   fill(drive);
 }

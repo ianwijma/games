@@ -69,33 +69,12 @@ const oneOf = (of: Luck, n: number) => Math.floor(chance(of) * n);
 
 /** How fast the traffic drives, in metres a second: 60 km/h. */
 export const STREAM = 16.7;
-/** How fast your car goes by itself, `hard` seconds into the drive. It never stops growing. */
+/** It is a quick game: it begins as if you drove for a while already, and it gets harder quickly. */
+const [FROM, TIMES] = [35, 1.3] as const;
+/** How hard it is after so many seconds without near misses. */
+export const hardAfter = (seconds: number): number => FROM + seconds * TIMES;
+/** How fast your car goes by itself. It never stops growing. */
 export const speedAt = (hard: number): number => 30 + 46 * (1 - Math.exp(-hard / 62)) + 0.11 * hard;
-
-/**
- * The road follows from its seed alone, and never from how somebody drives: so two people can drive the
- * same one, on the same day or against each other.
- */
-export interface Course extends Luck {
-  traffic: Vehicle[];
-  rows: number;
-  /** The free lane of the last row, and where the next row comes. */
-  free: number;
-  next: number;
-  /** How far in the drive that is for a car without near misses, in seconds, and how fast that clock goes. */
-  clock: number;
-  times: number;
-  /** Rows until the road is open for a moment. */
-  rest: number;
-  ids: number;
-}
-export function newCourse(seed: number, clock: number, times: number): Course {
-  // The first row is a bit more than two seconds away.
-  const next = (speedAt(clock) - STREAM) * 2.4;
-  return {
-    ...{ luck: seed >>> 0, traffic: [], rows: 0, free: 1, next, clock, times, rest: 12, ids: 0 },
-  };
-}
 
 /** From `a` at the start to `b` later on. After `seconds` two thirds of the way is done. */
 const grows = (a: number, b: number, hard: number, seconds: number) =>
@@ -103,23 +82,90 @@ const grows = (a: number, b: number, hard: number, seconds: number) =>
 /** Seconds from one row to the next. */
 export const beatOf = (hard: number): number => grows(1.4, 0.62, hard, 48);
 
-/** One more row. */
-export function addRow(course: Course) {
-  const { free: was, clock: hard, next: from } = course;
-  /** How fast you come closer to the traffic there. */
-  const closing = speedAt(hard) - STREAM;
+/**
+ * The road follows from its seed alone, and never from how somebody drives: so everybody has the same road
+ * of today.
+ */
+export interface Course extends Luck {
+  traffic: Vehicle[];
+  rows: number;
+  /** The free lane of the last row, all lanes that were open in it, and where the next row comes. */
+  free: number;
+  open: number[];
+  /** Lanes of the last row with something in them that you cannot see past. */
+  tall: number[];
+  next: number;
+  /** How hard it is there. */
+  hard: number;
+  /** Rows until the last one of an easy stretch. */
+  rest: number;
+  ids: number;
+}
+export function newCourse(seed: number): Course {
+  // The first row is a bit more than two seconds away.
+  const next = (speedAt(FROM) - STREAM) * 2.4;
+  return {
+    ...{ luck: seed >>> 0, traffic: [], rows: 0, free: 1, open: [1], next, hard: FROM },
+    ...{ tall: [], rest: 15, ids: 0 },
+  };
+}
+
+/** Rows in a stretch where your lane stays free, to breathe. There are cars in it: an empty road looks broken. */
+const EASY = 3;
+/** A car that drives so much further than the start of its row. */
+function put(course: Course, kind: Kind, lane: number, to: number, further: number) {
+  const { long } = KINDS[kind];
+  const off = (chance(course) - 0.5) * 0.5;
+  course.traffic.push({
+    ...{ id: course.ids++, row: course.rows, kind, look: chance(course), lane, to, off },
+    ...{ at: course.next + further + long / 2, x: laneX(lane) + off, blinks: -1 },
+    ...{ inWay: false, spare: 9, room: 9, passed: false, touched: false },
+  });
+  return further + long;
+}
+/** Which way it goes from the free lane of the last row to that of the next one. */
+function nextFree(course: Course, easy: boolean): number {
+  const { free: was, hard } = course;
+  // Mostly the lane where you just were is closed: standing still is never the answer for long.
+  if (easy || chance(course) > grows(0.62, 0.9, hard, 40)) return was;
   // Two lanes aside is a lot to ask, so only later and not often.
   const far = chance(course) < grows(0, 0.3, hard, 60) ? 2 : 1;
-  // Mostly the lane where you just were is closed: standing still is never the answer for long.
-  const stays = chance(course) > grows(0.62, 0.9, hard, 40);
-  const ways = [-far, far].filter((by) => was + by >= 0 && was + by < LANES);
-  const near = [-1, 1].filter((by) => was + by >= 0 && was + by < LANES);
-  const list = ways.length > 0 ? ways : near;
-  const free = stays ? was : was + (list[oneOf(course, list.length)] as number);
-  const full = grows(0.42, 0.86, hard, 55);
-  const taken = new Set([free]);
+  const inside = (by: number) => was + by >= 0 && was + by < LANES;
+  const ways = [-far, far].filter(inside);
+  const list = ways.length > 0 ? ways : [-1, 1].filter(inside);
+  return was + (list[oneOf(course, list.length)] as number);
+}
+
+/** One more row, and what drives between that one and the last. */
+export function addRow(course: Course) {
+  const { free: was, hard, next: from } = course;
+  /** How fast you come closer to the traffic there. */
+  const closing = speedAt(hard) - STREAM;
+  const easy = course.rest <= EASY;
+  const free = nextFree(course, easy);
+
+  // Rows are a time apart, so the faster it goes the more metres are between them. Cars that are in nobody's
+  // way fill that up: never between a lane where you can be now and the free one of this row.
+  const [low, high] = [Math.min(free, ...course.open), Math.max(free, ...course.open)];
+  const gap = closing * beatOf(hard);
+  if (course.rows > 0) {
+    let some = false;
+    for (let lane = 0; lane < LANES; lane++) {
+      if ((lane >= low && lane <= high) || course.tall.includes(lane)) continue;
+      if (chance(course) > 0.85) continue;
+      put(course, "car", lane, lane, -gap * (0.42 + chance(course) * 0.22));
+      some = true;
+    }
+    if (some) course.rows++;
+  }
+
   // Two lanes aside takes longer, so there is more road for it.
-  if (Math.abs(free - was) > 1) course.next += closing * 0.5;
+  if (Math.abs(free - was) > 1) course.next += closing * 0.4;
+  const full = easy ? 0.5 : grows(0.42, 0.86, hard, 55);
+  // You cannot see past a van or a truck. So behind one the lane is always open: nobody is hidden there.
+  const taken = new Set([free, ...course.tall]);
+  const tall: number[] = [];
+  const closed = new Set<number>();
   let longest = 0;
   for (let lane = 0; lane < LANES; lane++) {
     if (taken.has(lane)) continue;
@@ -128,31 +174,22 @@ export function addRow(course: Course) {
     taken.add(lane);
     const roll = chance(course);
     const kind: Kind =
-      roll < grows(0, 0.16, hard, 25) ? "truck" : roll < grows(0.1, 0.36, hard, 25) ? "van" : "car";
+      roll < grows(0, 0.15, hard, 25) ? "truck" : roll < grows(0.1, 0.3, hard, 25) ? "van" : "car";
+    if (kind !== "car") tall.push(lane);
     // Somebody changes lanes in front of you, but never into the lane that is free.
     const side = [lane - 1, lane + 1].filter((to) => to >= 0 && to < LANES && !taken.has(to));
-    const goes = kind !== "truck" && side.length > 0 && chance(course) < grows(0, 0.34, hard, 45);
+    const goes = kind === "car" && side.length > 0 && chance(course) < grows(0, 0.4, hard, 45);
     const to = goes ? (side[oneOf(course, side.length)] as number) : lane;
     taken.add(to);
+    closed.add(lane).add(to);
     // Not in one straight line, or it looks like a wall.
-    const back = chance(course) * 3;
-    const off = (chance(course) - 0.5) * 0.5;
-    const { long } = KINDS[kind];
-    longest = Math.max(longest, back + long);
-    course.traffic.push({
-      ...{ id: course.ids++, row: course.rows, kind, look: chance(course), lane, to, off },
-      ...{ at: course.next + back + long / 2, x: laneX(lane) + off, blinks: -1 },
-      ...{ inWay: false, spare: 9, room: 9, passed: false, touched: false },
-    });
+    longest = Math.max(longest, put(course, kind, lane, to, chance(course) * 3));
   }
   course.free = free;
+  course.tall = tall;
+  course.open = Array.from({ length: LANES }, (_, lane) => lane).filter((l) => !closed.has(l));
   course.rows++;
-  course.rest--;
-  course.next += longest * 0.8 + closing * beatOf(hard);
-  if (course.rest <= 0) {
-    // An open road, to breathe and to feel how fast it goes by now.
-    course.rest = 20 + oneOf(course, 9);
-    course.next += closing * 3;
-  }
-  course.clock += ((course.next - from) / closing) * course.times;
+  if (--course.rest <= 0) course.rest = 22 + oneOf(course, 9);
+  course.next += longest * 0.8 + gap;
+  course.hard += ((course.next - from) / closing) * TIMES;
 }

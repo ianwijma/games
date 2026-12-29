@@ -61,12 +61,25 @@ const METAL: Record<"scrape" | "crash" | "glass" | "joint", Tones> = {
   },
 };
 
+/** A goal, further than ever, and a car or a street that is new. */
+export type Tune = "goal" | "best" | "new";
+const TUNES: Record<Tune, { notes: readonly number[]; apart: number; loud: number }> = {
+  goal: { notes: [659, 880], apart: 0.09, loud: 0.16 },
+  best: { notes: [523, 659, 784, 1047], apart: 0.075, loud: 0.2 },
+  new: { notes: [523, 659, 784, 1047, 1319, 1568], apart: 0.09, loud: 0.2 },
+};
+
+/** So many seconds after the last picture a sound that goes on falls silent: a tab that nobody sees draws none. */
+const LEFT_ALONE = 0.4;
+
 export interface RoadSound {
   /** From a tap or a key: a browser only lets sound begin there. Call it on every one. */
   tap(): void;
   on: boolean;
   /** In every picture. `told` is what happened since the last one, `drives`: somebody is really playing. */
   play(drive: Drive, told: readonly Told[], drives: boolean): void;
+  /** For something good. */
+  tune(name: Tune): void;
   /** Quiet now: the page went away, or nobody drives. */
   hush(): void;
   dispose(): void;
@@ -105,6 +118,13 @@ function build(ctx: BaseAudioContext, volume: number) {
     gain.gain.value = value;
     gain.connect(to);
     return gain;
+  };
+  /** How loud a sound that goes on is from now on. It plans its silence too, and the next picture takes that back. */
+  const goOn = (gain: AudioParam, loud: number, soon: number) => {
+    const now = ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(loud, now, soon);
+    gain.setTargetAtTime(0, now + LEFT_ALONE, 0.1);
   };
   const toneOf = (type: OscillatorType, hz: number, to: AudioNode) => {
     const tone = ctx.createOscillator();
@@ -266,31 +286,26 @@ function build(ctx: BaseAudioContext, volume: number) {
         0.04,
       );
       const pulls = now < shifts ? 0.15 : 1;
-      motor.gain.setTargetAtTime(
-        runs ? (0.03 + 0.026 * next.revs + 0.045 * works) * pulls : 0,
-        now,
-        runs ? 0.028 : 0.12,
-      );
+      const loud = (0.03 + 0.026 * next.revs + 0.045 * works) * pulls;
+      goOn(motor.gain, runs ? loud : 0, runs ? 0.028 : 0.12);
       whistle.frequency.setTargetAtTime(300 + 1100 * fast, now, 0.1);
-      wind.gain.setTargetAtTime(runs ? 0.2 * fast ** 2.4 : 0, now, 0.12);
+      goOn(wind.gain, runs ? 0.2 * fast ** 2.4 : 0, 0.12);
       // The joints of the road, under the front wheels and then the back ones: the faster, the quicker.
       const at = Math.floor(drive.far / JOINT);
       if (at !== joint && runs) {
         for (const later of [0, 2.7 / drive.speed]) hit("joint", now + later, 0.2 + 0.12 * fast);
       }
       joint = at;
-      siren.gain.setTargetAtTime(
-        !drives ? 0 : drive.hot > 0 ? 0.075 : drive.over ? 0.03 : 0,
-        now,
-        0.2,
-      );
+      goOn(siren.gain, !drives ? 0 : drive.hot > 0 ? 0.075 : drive.over ? 0.03 : 0, 0.2);
       for (const t of told) {
         if (t.what === "pass") {
-          // Closer is louder, and faster is shorter.
-          const long = Math.max(0.16, Math.min(0.5, 14 / t.closing));
+          // Closer is louder, faster is shorter, and a truck is deep and long.
+          const big = { car: 1, van: 1.25, truck: 1.8 }[t.kind];
+          const long = Math.max(0.16, Math.min(0.5, 14 / t.closing)) * big;
           const near = Math.max(0, 1 - t.room / 4);
-          whoosh(now, t.side, 1300 + 900 * near, 240, long, 0.16 + 1.1 * near * near);
-          past(now, t.side, "sawtooth", 118, long * 1.3, 0.03 + 0.1 * near);
+          const loud = (0.16 + 1.1 * near * near) * big ** 0.5;
+          whoosh(now, t.side, (1300 + 900 * near) / big, 240 / big, long, loud);
+          past(now, t.side, "sawtooth", 118 / big, long * 1.3, 0.03 + 0.1 * near);
         } else if (t.what === "near") {
           roar = Math.min(1.2, roar + 0.35 + 0.2 * t.grade);
           const step = LADDER[Math.min(LADDER.length - 1, t.chain - 1)] as number;
@@ -305,8 +320,9 @@ function build(ctx: BaseAudioContext, volume: number) {
           for (const [k, pitch] of [1, 1.15, 0.9].entries())
             hit("scrape", now + k * 0.06, 0.8, pitch, t.side);
           whoosh(now, t.side, 3800, 1700, 0.42, 0.9);
-        } else if (t.what === "rail") {
-          hit("scrape", now, 0.2, 1.3, t.side);
+        } else if (t.what === "free") {
+          // The police gave up.
+          for (const [k, hz] of [392, 523].entries()) bell(now + k * 0.1, hz, 0.1);
         } else {
           hit("crash", now, 1.7, t.why === "crash" ? 0.8 : 1.1);
           hit("crash", now + 0.05, 0.9, 1.45, t.why === "crash" ? 0.3 : -0.3);
@@ -325,9 +341,13 @@ function build(ctx: BaseAudioContext, volume: number) {
         }
       }
     },
-    hush() {
+    tune(name: Tune) {
       const now = ctx.currentTime;
-      for (const gain of [motor, wind, siren]) gain.gain.setTargetAtTime(0, now, 0.05);
+      const { notes, apart, loud } = TUNES[name];
+      for (const [k, hz] of notes.entries()) bell(now + k * apart, hz, loud);
+    },
+    hush() {
+      for (const gain of [motor, wind, siren]) goOn(gain.gain, 0, 0.05);
     },
   };
 }
@@ -371,6 +391,9 @@ export function createRoadSound(
     play(drive, told, drives) {
       // On a clock that stands still, all of it would come at once later.
       if (on && desk?.ctx.state === "running") attempt(() => desk?.play(drive, told, drives));
+    },
+    tune(name) {
+      if (on && desk?.ctx.state === "running") attempt(() => desk?.tune(name));
     },
     hush() {
       attempt(() => desk?.hush());

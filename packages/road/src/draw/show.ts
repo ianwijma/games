@@ -15,11 +15,8 @@ export interface CameraLook {
   /** Degrees from top to bottom: slow, and at 300 km/h. */
   wide: readonly [number, number];
 }
-export const CAMERAS = {
-  low: { up: 2.5, back: 7, down: 7, wide: [66, 92] },
-  behind: { up: 4.6, back: 9.4, down: 15, wide: [66, 90] },
-  above: { up: 15, back: 11, down: 40, wide: [62, 74] },
-} as const satisfies Record<string, CameraLook>;
+/** Low, close behind the car: chosen by the owner after driving with three of them. */
+export const LOW: CameraLook = { up: 2.5, back: 7, down: 7, wide: [66, 92] };
 
 interface Bit {
   x: number;
@@ -69,12 +66,13 @@ const mix = (a: number, b: number, part: number) => a + (b - a) * part;
 /** The part of the way that is done after `dt`, when most of it is done in `seconds`. */
 const soon = (dt: number, seconds: number) => 1 - Math.exp(-dt / seconds);
 
-export function createShow(look: CameraLook, options: { calm?: boolean } = {}): Show {
+export function createShow(look: CameraLook = LOW, options: { calm?: boolean } = {}): Show {
   const { calm = false } = options;
   let cx = -1.7;
   let kick = 0;
   let shock = 0;
-  let speed = 30;
+  // It pulls up from here, so a drive begins with a jump forward.
+  let speed = 34;
   let rolls = 0;
   let sharp = 0;
   const chance = () => Math.random();
@@ -104,9 +102,6 @@ export function createShow(look: CameraLook, options: { calm?: boolean } = {}): 
         } else if (t.what === "scrape") {
           shock = 1;
           spray(drive.x + t.side * 0.95, 0.5, 26, true, 13);
-        } else if (t.what === "rail") {
-          shock = Math.max(shock, 0.25);
-          spray(drive.x + t.side * 0.95, 0.5, 8, true, 9);
         } else if (t.what === "over") {
           shock = 1.6;
           const v = drive.traffic.find((o) => o.id === t.id);
