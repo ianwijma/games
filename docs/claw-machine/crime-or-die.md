@@ -44,5 +44,5 @@ From `games/crime-or-die/src/casino/prizes.ts`. How smooth it is comes from ther
 | Boom Bear            | 0.6    | Yes, the bear with other paint   |
 | Paper bag (evidence) | -      | No, flat sides                   |
 
-So three of the fourteen have flat sides. Box3D and Rapier have such shapes. Our own engine would need them added, or
-has to do with rounded ones. That counts when the engine is chosen (question 1 in [open-questions.md](open-questions.md)).
+So three of the fourteen have flat sides. Our own engine does not have such shapes yet: they are added first, and tested
+on the grey table (decision 9 in [decisions.md](decisions.md)).

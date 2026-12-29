@@ -57,8 +57,9 @@ other, as cloth does. Eyes and a nose are limbs that the physics know nothing of
 `src/animals.ts` has eight of them for every game: `BEAR.shape`, and `BEAR.look({ main,
 light })` in your own colours.
 
-- **Weight, `grip` and `rolls` make a toy easy or hard**, and nothing else does. Plush has
-  a grip of 0.55, rubber 0.35.
+- **Its limbs, weight, `grip` and `rolls` are all that the physics know of a toy.** Plush has
+  a grip of 0.55, rubber 0.35. A small difference does nothing: gold toys that were heavier
+  and smoother were won as often as the others, over 1,800 plays.
 - **Leave `rolls` above 0.** Without it a toy turns out of the claw.
 - **There are no flat sides yet.** A box needs another kind of contact: see
   `docs/claw-machine/crime-or-die.md`.
