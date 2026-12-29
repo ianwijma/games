@@ -1,6 +1,16 @@
 export { countOf, isBust, isNatural, worthOf } from "./blackjack/count";
+export { foreseeBet } from "./blackjack/foresee";
 export { bestChoice, chanceOf, tensionOf, type Worth, worthOfChoices } from "./blackjack/odds";
 export { type Places, placesFor, TABLE } from "./blackjack/places";
+export {
+  createPlay,
+  HIDDEN_CARD,
+  type Hud,
+  hasSeen,
+  type Play,
+  type PlayOptions,
+  type Stands,
+} from "./blackjack/play";
 export {
   createShow,
   DEALER,
@@ -11,6 +21,7 @@ export {
   type Said,
   type Show,
   type Shown,
+  type Shows,
   turnTime,
 } from "./blackjack/show";
 export {
@@ -67,7 +78,7 @@ export {
 export { drawSuit, type FaceStyle, plainChip, plainFace } from "./draw/faces";
 export type { TableLook } from "./draw/look";
 export { CARD, shiftCard, slideCard, sweepCard, turnCard } from "./motion/card";
-export { CHIP, chipsFor, pushChip, tossChip, VALUES, type Value } from "./motion/chip";
+export { CHIP, chipsFor, pushChip, tossChip, VALUES } from "./motion/chip";
 export { type Hit, lie, type Move, type Noise, type Pose, type Spot, still } from "./motion/move";
 export { onCard, onChip } from "./motion/shape";
 export { soundOf, TUNES, type Tune } from "./sound";

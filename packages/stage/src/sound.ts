@@ -82,7 +82,7 @@ export interface Desk<Name extends string> {
   notes(notes: readonly Note[]): void;
   /**
    * One tone that goes on, such as a motor: call it in every picture with how high and how loud (0 to 1) it is
-   * now. It slides there, and at 0 it is silent.
+   * now. It slides there, and at 0 it is silent. It falls silent by itself when the calls stop.
    */
   hum(hz: number, loud: number): void;
   dispose(): void;
@@ -92,6 +92,18 @@ export interface Desk<Name extends string> {
 const A_MOMENT = 12;
 /** Other pitches of the same hit, or a pile of chips sounds like a machine gun. */
 const PITCHES = [0.9, 0.95, 1, 1.04, 1.1];
+/** So many seconds after the last call a sound that goes on falls silent. Longer than the slowest picture takes. */
+const LEFT_ALONE = 0.4;
+
+/**
+ * How loud a sound that goes on is from `now` on. It plans the silence too, and the next call takes that plan back: a tab
+ * that nobody sees draws no pictures, so nobody would come to stop it.
+ */
+function keepGoing(gain: AudioParam, loud: number, now: number) {
+  gain.cancelScheduledValues(now);
+  gain.setTargetAtTime(Math.max(0, loud), now, 0.04);
+  gain.setTargetAtTime(0, now + LEFT_ALONE, 0.1);
+}
 
 export function createDesk<Name extends string>(options: {
   voices: Readonly<Record<Name, Tones | Made>>;
@@ -239,7 +251,7 @@ export function createDesk<Name extends string>(options: {
             0.05,
           );
         }
-        motor.gain.gain.setTargetAtTime(Math.max(0, loud), ctx.currentTime, 0.04);
+        keepGoing(motor.gain.gain, loud, ctx.currentTime);
       });
     },
     dispose() {
