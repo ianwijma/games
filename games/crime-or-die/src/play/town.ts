@@ -579,6 +579,7 @@ export class Town {
     this.sea = new Sea(flow.city);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
     this.ground.floats = (x, y, h) => this.rafts.under(x, y, h) !== null;
+    this.mess.isSea = (x, y) => this.ground.at(x, y).water;
     this.stands.onPier = (key, gone) => {
       if (!this.ground.planks.tell(key, gone)) return;
       if (!gone) this.rafts.back(key);

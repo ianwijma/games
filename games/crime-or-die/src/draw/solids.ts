@@ -51,6 +51,13 @@ export class Solids {
   covered: ((x: number, y: number) => boolean) | null = null;
   /** What follows goes under water: see `DROWNS`. */
   drowns = false;
+  /** How black what follows is burnt, from 0 to 1. */
+  soot = 0;
+  private burnt(colour: Colour): Colour {
+    if (this.soot === 0) return colour;
+    const [k, to] = [1 - this.soot, 34 * this.soot];
+    return [colour[0] * k + to, colour[1] * k + to * 0.9, colour[2] * k + to];
+  }
 
   /**
    * What follows is placed from here: `a` metres along the direction, `b` metres to its side, and
@@ -100,7 +107,8 @@ export class Solids {
     const [from, to] = [z + p[2], z + q[2]];
     this.tips.f(x + p[0], y + p[1], x + q[0], y + q[1], from, from, to, to, width, this.base);
     this.tips.f(...side, ...top);
-    this.tips.b(colour[0], colour[1], colour[2], pattern + (this.drowns ? DROWNS : 0));
+    const [red, green, blue] = this.burnt(colour);
+    this.tips.b(red, green, blue, pattern + (this.drowns ? DROWNS : 0));
   }
 
   private world(a: number, b: number): [number, number] {
@@ -122,7 +130,8 @@ export class Solids {
     const [a, b, c, d] = heights;
     const { floor } = this;
     this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width, this.base);
-    this.out.b(colour[0], colour[1], colour[2], pattern + (this.drowns ? DROWNS : 0));
+    const [red, green, blue] = this.burnt(colour);
+    this.out.b(red, green, blue, pattern + (this.drowns ? DROWNS : 0));
   }
 
   /** A pitched roof over a box, with its ridge along the direction. */

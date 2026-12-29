@@ -67,7 +67,7 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
-const FOAM: Colour = [206, 222, 240];
+const FOAM: Colour = [150, 176, 208];
 /** The blanket of a cell. */
 const BUNK: Colour = [104, 108, 122];
 /** Who patches them up. */
@@ -86,16 +86,20 @@ const waterOf = (life: Life, flow: Flow, { x, y, h }: Loose): Solids =>
 function bubbles(s: Solids, c: Loose, clock: number) {
   const { sunk = 0 } = c;
   const o = s.at(c.x, c.y, Math.cos(c.dir), Math.sin(c.dir));
-  const many = Math.min(46, Math.round(10 + c.long * 1.6));
-  const reach = 1.08 - Math.max(0, sunk - 0.6) * 1.8;
+  const many = Math.min(70, Math.round(16 + c.long * 2.4));
+  const reach = 1.1 - Math.max(0, sunk - 0.6) * 1.9;
   for (let k = 0; k < many; k++) {
-    const t = (clock * (0.7 + (k % 5) * 0.13) + k * 0.618) % 1;
-    if (t > 0.35 + sunk * 0.6) continue;
-    const way = k * 2.4 + c.dice * 7;
-    const a = Math.cos(way) * (c.long / 2) * reach * (0.85 + t * 0.3);
-    const b = Math.sin(way) * (c.wide / 2 + 0.4) * reach * (0.85 + t * 0.4);
-    const r = 0.1 + 0.16 * Math.sin(t * Math.PI) + (k % 3) * 0.05;
-    o.box([a - r, a + r], [b - r, b + r], [0.02, 0.05], FOAM);
+    // Each comes up somewhere else every time.
+    const turn = clock * (0.55 + (k % 7) * 0.09) + k * 0.618;
+    const [t, n] = [turn % 1, Math.floor(turn)];
+    const dice = (((k * 0.7549 + n * 0.5698) % 1) + 1) % 1;
+    if (dice > 0.3 + sunk) continue;
+    const way = (k + n * 3) * 2.39996;
+    // First beside its hull, and in the end right over it.
+    const off = reach * (sunk < 0.6 ? 0.96 + dice * 0.25 : Math.sqrt(dice));
+    const [a, b] = [Math.cos(way) * (c.long / 2) * off, Math.sin(way) * (c.wide / 2 + 0.3) * off];
+    const r = (0.04 + 0.07 * dice) * Math.sin(t * Math.PI) + 0.02;
+    o.box([a - r, a + r], [b - r, b + r], [0.02, 0.04], FOAM);
   }
 }
 
@@ -110,11 +114,11 @@ function boat(
   const s = waterOf(life, flow, c);
   const { long, wide } = c.vehicle;
   if (isSinking(c) && !isShip(c)) {
-    s.drowns = true;
+    [s.drowns, s.soot] = [true, 0.7];
     const { dice, steer, damage } = c;
     drawVehicle(lay(s, c.x, c.y, c.dir, goesDown(c)), c.vehicle, { colour, dice, steer, damage });
     s.straight();
-    s.drowns = false;
+    [s.drowns, s.soot] = [false, 0];
     bubbles(s, c, clock);
     return;
   }
@@ -421,7 +425,9 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number, deep: numbe
   for (const b of mess.bits) {
     if (b.place !== here) continue;
     s = b.kind === "spark" ? life.roomAt(flow, b.x, b.y, b.h) : life.layer(flow, b.x, b.y, b.h);
-    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), b.h + life.floor(b.x, b.y));
+    const down = b.wet === undefined ? 0 : (mess.now - b.wet) * 0.9;
+    const under = b.h + life.floor(b.x, b.y) - down;
+    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), under);
     const r = b.size;
     if (b.kind === "blood") {
       o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
@@ -441,11 +447,13 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number, deep: numbe
       continue;
     }
     const dark = 26 + b.dice * 40;
+    o.drowns = down > 0;
     if (b.dice < 0.25) o.round(0, 0, r, [b.z, b.z + 0.22], [30, 28, 34]);
     else
       o.box([-r, r], [-r * 0.6, r * 0.6], [b.z, b.z + 0.12 + b.dice * 0.2], [dark, dark, dark + 8]);
+    o.drowns = false;
     const left = 1 - (mess.now - b.since) / WRECK_BURNS;
-    if (left <= 0) continue;
+    if (left <= 0 || down > 0) continue;
     flames(o, b.z + 0.1, r * (0.6 + left * 0.8), clock + b.dice * 9);
     if (b.dice > 0.5) life.glow(b.x, b.y, 4, [255, 150, 60, 110 * left]);
   }
