@@ -85,6 +85,12 @@ export interface Desk<Name extends string> {
    * now. It slides there, and at 0 it is silent. It falls silent by itself when the calls stop.
    */
   hum(hz: number, loud: number): void;
+  /**
+   * A voice that goes on, such as a ball that rolls: call it in every picture, as `hum`. It is meant for a
+   * `Made` whose end fits its beginning. `Tones` die out, so in a loop they become a rattle. `pitch` is above 0,
+   * and nothing higher than `brightest` (hertz) is heard.
+   */
+  goes(what: Name, how: { loud: number; pitch?: number; brightest?: number; x?: number }): void;
   dispose(): void;
 }
 
@@ -105,6 +111,14 @@ function keepGoing(gain: AudioParam, loud: number, now: number) {
   gain.setTargetAtTime(0, now + LEFT_ALONE, 0.1);
 }
 
+/** What a voice that goes on is made of. */
+interface Going {
+  source: AudioBufferSourceNode;
+  soft: BiquadFilterNode;
+  gain: GainNode;
+  pan: StereoPannerNode;
+}
+
 export function createDesk<Name extends string>(options: {
   voices: Readonly<Record<Name, Tones | Made>>;
   volume?: number;
@@ -121,6 +135,10 @@ export function createDesk<Name extends string>(options: {
   let recent: number[] = [];
   /** The tone that goes on. It is only made when somebody asks for it. */
   let motor: { tones: OscillatorNode[]; gain: GainNode } | null = null;
+  /** The voices that go on, by their name. */
+  const going = new Map<Name, Going>();
+  /** On which side something is heard. */
+  const aside = (x: number) => Math.max(-0.7, Math.min(0.7, x / wide));
 
   const attempt = <T>(run: () => T): T | undefined => {
     try {
@@ -184,7 +202,7 @@ export function createDesk<Name extends string>(options: {
           const gain = ctx.createGain();
           gain.gain.value = loud;
           const pan = ctx.createStereoPanner();
-          pan.pan.value = Math.max(-0.7, Math.min(0.7, x / wide));
+          pan.pan.value = aside(x);
           source.connect(gain).connect(pan).connect(out);
           source.start();
           recent.push(ctx.currentTime);
@@ -254,9 +272,38 @@ export function createDesk<Name extends string>(options: {
         keepGoing(motor.gain.gain, loud, ctx.currentTime);
       });
     },
+    goes(what, { loud, pitch = 1, brightest = 20000, x = 0 }) {
+      const now = playing();
+      if (!now || (!going.has(what) && loud <= 0)) return;
+      const { ctx, out, made } = now;
+      attempt(() => {
+        let own = going.get(what);
+        if (!own) {
+          const source = ctx.createBufferSource();
+          // Always the same one of them, or it would jump to another.
+          source.buffer = made[what][0] as AudioBuffer;
+          source.loop = true;
+          const soft = ctx.createBiquadFilter();
+          soft.type = "lowpass";
+          const gain = ctx.createGain();
+          gain.gain.value = 0;
+          const pan = ctx.createStereoPanner();
+          source.connect(soft).connect(gain).connect(pan).connect(out);
+          source.start();
+          own = { source, soft, gain, pan };
+          going.set(what, own);
+        }
+        const at = ctx.currentTime;
+        own.source.playbackRate.setTargetAtTime(pitch, at, 0.05);
+        own.soft.frequency.setTargetAtTime(Math.min(brightest, ctx.sampleRate / 2.1), at, 0.05);
+        own.pan.pan.setTargetAtTime(aside(x), at, 0.03);
+        keepGoing(own.gain.gain, loud, at);
+      });
+    },
     dispose() {
       dead = true;
       motor = null;
+      going.clear();
       const ctx = desk?.ctx;
       desk = null;
       if (ctx) attempt(() => ctx.close());
