@@ -30,6 +30,8 @@ use crate::math::*;
 use crate::simd::*;
 use crate::touch::*;
 
+/// Half as wide as the chip that all of this was tuned with.
+pub const USUAL: f32 = 1.2;
 /// Every contact reaches at least this far ahead.
 const MARGIN: f32 = 0.02;
 /// How fast rocking dies out: this share per second.
@@ -256,6 +258,8 @@ pub struct World {
     pub counts: Counts,
     /// What hit what in the last picture.
     pub knocks: Vec<Knock>,
+    /// Half as wide as the widest chip, and never less than `USUAL`. Set it before the first one is there.
+    pub widest: f32,
     /// `BIND` as the speed that load gives one chip in a small step.
     heavy: f32,
     /// For `tie`: the group of every thing, and whether that group is a tower.
@@ -300,6 +304,7 @@ impl World {
             rest: true,
             counts: Counts::default(),
             knocks: vec![],
+            widest: USUAL,
             heavy: 0.0,
             tied: vec![],
             base: vec![],

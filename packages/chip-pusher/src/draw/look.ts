@@ -10,8 +10,11 @@ import type { Facts, Side } from "../engine";
 
 export { type Colour, LAMPS, type Material, type Paint, type Point, type Turn } from "@games/stage";
 
-/** What takes parts of the machine along. For the shelf, `from` and `to` are for a shelf at z = 0. */
-export const MOVERS = ["shelf", "slot"] as const;
+/**
+ * What takes parts of the machine along. For the shelf, `from` and `to` are for a shelf at z = 0. For the
+ * boards that close the gaps they are for boards that are in the side walls.
+ */
+export const MOVERS = ["shelf", "slot", "flaps"] as const;
 type Mover = (typeof MOVERS)[number];
 
 /** A box of the machine, with round edges. It is only a picture: the physics know the table alone. */

@@ -6,14 +6,20 @@
 //! | `tray.rs`       | In front: where you see what you won                              |
 //! | `pins.rs`       | Between the slot and the shelf: a chip bounces down               |
 //! | `dispensers.rs` | On the side walls: throws a card or a prize onto the pile         |
+//! | `lift.rs`       | In the table: a tower comes up out of it                          |
+//! | `flaps.rs`      | In the side walls: boards that close the gaps for a while         |
 //!
-//! A part never touches the engine in `world/`. There are two ways to be a part:
+//! A part never touches the engine in `world/`. There are three ways to be a part, and a part can be more
+//! than one of them:
 //!
 //! - It stands still and is made of straight boxes (`tray.rs`): add blocks, and chips lie on it.
-//! - It leads pieces over a way of its own (the other two): the world keeps its hands off those pieces
-//!   until the part sets them free (`Led`).
+//! - Its boxes move (`flaps.rs`, `lift.rs`): give them a speed before the world takes its step.
+//! - It leads pieces over a way of its own (`pins.rs`, `dispensers.rs`, `lift.rs`): the world keeps its hands
+//!   off those pieces until the part sets them free.
 
 pub mod dispensers;
+pub mod flaps;
+pub mod lift;
 pub mod pins;
 pub mod tray;
 
@@ -49,6 +55,22 @@ pub struct Kit {
     pub dispensers: [bool; 2],
     /// Flat things of other sizes than a card.
     pub prizes: Vec<Prize>,
+    /// Chips of other sizes than the usual one: half of how wide each of them is. A chip of size 0 is a
+    /// usual one, size 1 is the first of these. All are equally thick.
+    pub chips: Vec<f32>,
+    /// Half as wide as the widest chip that goes through the slot. The pins stand as far apart as that one
+    /// needs. None: all of them do.
+    pub slot: Option<f32>,
+    /// A round place in the table that comes up with a tower on it.
+    pub lift: bool,
+    /// Boards that can close the gaps at the sides.
+    pub flaps: bool,
+}
+impl Kit {
+    /// Half as wide as the widest chip of this machine.
+    pub fn widest(&self) -> f32 {
+        self.chips.iter().copied().fold(crate::world::USUAL, f32::max)
+    }
 }
 
 /// A piece that a part leads: where it is after this picture, how fast it goes and how it spins.

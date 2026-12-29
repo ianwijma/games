@@ -21,6 +21,11 @@ mod towers;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
+use chip_pusher::machine::CHIP_R;
+use chip_pusher::parts::Kit;
+use chip_pusher::sizes::{ROWS, SIZES};
+use rig::{bare, full, sized};
+
 /// What a check found, and whether that is good.
 pub struct Said {
     pub text: String,
@@ -48,15 +53,30 @@ macro_rules! parts {
 }
 
 fn checks() -> Vec<Check> {
+    let (small, big) = (SIZES[0], SIZES[SIZES.len() - 1]);
+    // What a player drops: the pins see all sizes, and the usual one.
+    let wide = [&[CHIP_R], &SIZES[..]].concat();
+    let (among, big_among, all) = (wide.clone(), wide.clone(), wide);
     vec![
-        check("touch", "Are all contacts found, against the exact distance?", parts![contacts::touch(4000)]),
-        check("gaps", "Do chips disappear in the walls, the shelf or the table?", parts![contacts::gaps(1, 40), contacts::gaps(2, 40), contacts::gaps(3, 40)]),
-        check("overlap", "Are chips inside each other after hard play?", parts![contacts::overlap(1), contacts::overlap(2)]),
+        check("touch", "Are all contacts found, against the exact distance?", parts![contacts::touch(4000, [CHIP_R; 2]), contacts::touch(2000, [big, big]), contacts::touch(2000, [small, big])]),
+        check("gaps", "Do chips disappear in the walls, the shelf or the table?", parts![contacts::gaps(1, 40, &bare()), contacts::gaps(2, 40, &bare()), contacts::gaps(3, 40, &sized())]),
+        check("overlap", "Are chips inside each other after hard play?", parts![contacts::overlap(1, &bare()), contacts::overlap(2, &sized())]),
         check("slide", "Does a chip slide as far as the formula says?", parts![physics::slide()]),
         check("edge", "Does a chip tip over when its middle passes the edge?", parts![physics::edge()]),
         check("bounce", "Does a chip lie where it falls?", parts![physics::bounce()]),
         check("land", "Where does a dropped chip end up?", parts![physics::land(false), physics::land(true)]),
-        check("pins", "Does every chip come through the pins, and can nobody say where?", parts![parts::through(5, 8), parts::through(5, 30), parts::through(1, 8), parts::through(8, 8), parts::spread()]),
+        check("pins", "Does every chip come through the pins, and can nobody say where?", parts![
+            parts::through(5, 8, &[CHIP_R]),
+            parts::through(5, 30, &[CHIP_R]),
+            parts::through(1, 8, &[CHIP_R]),
+            parts::through(8, 8, &[CHIP_R]),
+            parts::through(ROWS, 8, &all),
+            parts::spread(5, CHIP_R, &[CHIP_R]),
+            parts::spread(ROWS, small, &among),
+            parts::spread(ROWS, big, &big_among),
+        ]),
+        check("lift", "Does a tower come up whole, and go over the front in play?", parts![parts::lifted(1, &Kit { chips: vec![], pins: 5, ..sized() }, 120), parts::lifted(3, &sized(), 210)]),
+        check("flaps", "Is nothing lost at the sides when the gaps are closed?", parts![parts::flapped(1, &sized())]),
         check("dispense", "Does what comes from the side lie on the pile?", parts![parts::dispensed(chip_pusher::machine::A_CARD), parts::dispensed(chip_pusher::machine::A_PRIZE), parts::dispensed(chip_pusher::machine::A_PRIZE + 1)]),
         check("crates", "Do thick prizes play as real boxes?", parts![parts::crates(1), parts::crates(4)]),
         check("creep","Does a table at rest stay as it is?", parts![physics::creep()]),
@@ -68,8 +88,8 @@ fn checks() -> Vec<Check> {
         check("shake", "Does something tremble?", parts![calm::shake("still"), calm::shake("high"), calm::shake("play"), calm::shake("towers"), calm::shake("deep")]),
         check("saves", "Does a table lie still when it is loaded again?", parts![play::saves()]),
         check("places", "Does a long game stay small, and is the same game the same table?", parts![play::places()]),
-        check("start", "Is a new table in balance?", parts![play::start()]),
-        check("speed","What does a picture cost?", parts![play::speed(400, 1.0), play::speed(1000, 1.0), play::speed(2500, 1.6)]),
+        check("start", "Is a new table in balance?", parts![play::start(&full()), play::start(&sized())]),
+        check("speed","What does a picture cost?", parts![play::speed(400, 1.0, &full()), play::speed(1000, 1.0, &full()), play::speed(1000, 1.0, &sized()), play::speed(2500, 1.6, &full())]),
         Check {
             long: true,
             ..check(
@@ -83,7 +103,7 @@ fn checks() -> Vec<Check> {
             ..check(
                 "pays",
                 "How much of what goes in comes out in front?",
-                parts![play::pays(play::Aim::Anywhere), play::pays(play::Aim::Middle), play::pays(play::Aim::Sides)],
+                parts![play::pays(play::Aim::Anywhere, &full()), play::pays(play::Aim::Middle, &full()), play::pays(play::Aim::Sides, &full()), play::pays(play::Aim::Anywhere, &sized())],
             )
         },
     ]

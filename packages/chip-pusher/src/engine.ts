@@ -30,6 +30,30 @@ export interface Kit {
   dispensers?: readonly Side[];
   /** Flat things of other sizes than a card, at most seven. A prize is its number in this list. */
   prizes?: readonly Prize[];
+  /** Chips of other sizes beside the usual one of 24 mm. All chips are equally thick. */
+  chips?: ChipSizes;
+  /** A round place in the table where a tower comes up, for `raise`. */
+  lift?: boolean;
+  /** Boards in the side walls that close the gaps for a while: `flaps` of the table. */
+  flaps?: boolean;
+}
+
+/**
+ * The sizes that come with the engine: size 1 to 4 beside the usual one of 24 mm, and the rows of pins that
+ * fit then. For these there is a played table. Other sizes need a table of their own: `openPlayed`.
+ */
+export const SIZES = { wide: [2, 2.8, 3.3, 3.9], rows: 4 } as const;
+
+export interface ChipSizes {
+  /** How wide each of them is, in centimetres. At most seven. */
+  wide: readonly number[];
+  /** Which one the chip with this tag is: 1 is the first of `wide`, 0 is the usual chip. */
+  of(tag: number): number;
+  /**
+   * How wide the widest one is that you `drop`. The pins stand as far apart as that one needs, so wider ones
+   * have to come from the sides or in a tower. Default: any of them can go through the slot.
+   */
+  slot?: number;
 }
 
 /**
@@ -112,7 +136,9 @@ export interface Facts {
   rest: number;
   stroke: number;
   shelfTop: number;
-  chip: { radius: number; height: number; bevel: number };
+  chip: ChipFacts;
+  /** The other sizes of its kit: size 1 is the first one here. */
+  chips: readonly ChipFacts[];
   card: { width: number; height: number; long: number };
   /** Where a chip waits before it falls, and how far it leans back (radians): 0 is upright. */
   slot: { y: number; z: number; lean: number };
@@ -122,6 +148,16 @@ export interface Facts {
   pins: PinFacts | null;
   dispensers: readonly DispenserFacts[];
   prizes: readonly Prize[];
+  /** The middle of the place where a tower comes up. */
+  lift: { x: number; z: number } | null;
+  /** From where to where the boards go up, and how far they slide: from `wallEnd` to `front`. */
+  flaps: { low: number; high: number; long: number } | null;
+}
+
+export interface ChipFacts {
+  radius: number;
+  height: number;
+  bevel: number;
 }
 
 /** A flat board that leans back. A place on it is `x`, and how far `up` it is from its lower edge. */
@@ -152,8 +188,8 @@ const STACKED: readonly Stacked[] = ["bricks", "sloppy", "stairs", "stacks", "cr
 
 /** Numbers per piece in `poses()`: x y z, the turn as x y z (its w is never negative), tag, kind. */
 export const POSE = 8;
-/** The last number of a pose. The first prize is 2, the next one 3. */
-export const KIND = { none: -1, chip: 0, card: 1, prize: 2 } as const;
+/** The last number of a pose. The first prize is 2, the next one 3. A chip of size 1 is 17, of size 2 is 18. */
+export const KIND = { none: -1, chip: 0, card: 1, prize: 2, sized: 16 } as const;
 const kindOf = (n: number): Kind =>
   n >= KIND.prize ? n - KIND.prize : n === KIND.card ? "card" : "chip";
 const numberOf = (kind: Kind) => (typeof kind === "number" ? KIND.prize + kind : KIND[kind]);
@@ -182,6 +218,23 @@ export interface Table {
    * until the next step. Crooked and loose stacks stand up to 35 layers, stairs and bricks to 55.
    */
   towers(options: { count: number; layers: number; how?: Stacked; tags: readonly number[] }): void;
+  /**
+   * One tower of these chips that comes up out of the table, for a machine with a lift. What lies there goes
+   * up on its head and slides off: nothing has to make room. `top` stands on it. Up to 210 usual chips stand.
+   * False when there is no lift, or when one is still on its way (`rising`): it takes 2 to 4 seconds.
+   */
+  raise(options: {
+    tags: readonly number[];
+    how?: Stacked;
+    top?: { kind: Kind; tag: number };
+  }): boolean;
+  readonly rising: boolean;
+  /**
+   * Are the gaps at the sides closed? The boards need 0.8 s to slide, and `flapsOut` says how far they are,
+   * from 0 to 1. A save does not know it: set it again after `load`.
+   */
+  flaps: boolean;
+  readonly flapsOut: number;
   /** The shelf. */
   moving: boolean;
   /** Where the front of the shelf is now. */
@@ -210,8 +263,12 @@ export interface Engine {
    * at rest. Their tags are handed out one by one, and start again when there are too few. It has as
    * many cards as you give tags for, at most three, and with fewer it leaves out those that are the
    * closest to falling. This is the one to start a game with.
+   *
+   * There is one with usual chips and one with `SIZES`: six of 20 mm, six of 24, three of 28, two of 33 and
+   * one of 39. A chip there keeps its size, and gets the next tag of that size. A game with other sizes, or
+   * another mix of them, brings a table of its own (`from`, a save): `engine/src/bin/played.rs` makes it.
    */
-  openPlayed(options: Omit<TableOptions, "size">): Table;
+  openPlayed(options: Omit<TableOptions, "size"> & { from?: Uint8Array }): Table;
   /**
    * A saved table, or null when these bytes are not one of this version: then open a fresh one. What
    * is saved is what lies on it, not the kit: give a machine a new part, and saved games go on with it.
@@ -223,19 +280,32 @@ export interface Engine {
 interface Exports {
   memory: WebAssembly.Memory;
   input(bytes: number): number;
-  kit(tray: number, rows: number, sides: number, prizes: number): void;
+  kit(
+    tray: number,
+    rows: number,
+    sides: number,
+    prizes: number,
+    sizes: number,
+    slot: number,
+    lift: number,
+    flaps: number,
+  ): void;
   open(seed: number, size: number, chips: number, cards: number, lighter: number): void;
-  open_played(seed: number, chips: number, cards: number, lighter: number): void;
+  open_played(seed: number, chips: number, cards: number, lighter: number, bytes: number): number;
   load(bytes: number, lighter: number): number;
   save(): number;
   saved(): number;
   step(): void;
   moving(on: number): void;
-  drop_chip(x: number, tag: number): void;
+  drop_chip(x: number, tag: number, size: number): void;
   deal(x: number, z: number, turn: number, faceDown: number, tag: number): void;
-  dispense(right: number, kind: number, faceDown: number, tag: number): number;
+  dispense(right: number, kind: number, faceDown: number, tag: number, size: number): number;
   rain(chips: number): void;
   towers(count: number, layers: number, how: number, tags: number): void;
+  raise(how: number, tags: number, top: number, tag: number): number;
+  rising(): number;
+  close_flaps(on: number): void;
+  flaps_out(): number;
   places(): number;
   poses(): number;
   serials(): number;
@@ -271,7 +341,7 @@ export function canPlay(): boolean {
 let file: Promise<WebAssembly.Module> | null = null;
 
 /**
- * Gets the physics (about 80 KB) the first time, and only then: call it when somebody opens a
+ * Gets the physics (about 115 KB) the first time, and only then: call it when somebody opens a
  * pusher. It fails when the file cannot be fetched, and tries again the next time.
  */
 export async function loadEngine(from?: Uint8Array<ArrayBuffer>): Promise<Engine> {
@@ -290,30 +360,40 @@ export async function loadEngine(from?: Uint8Array<ArrayBuffer>): Promise<Engine
 
 /** Every table is an instance of its own, with its own memory: it goes when nobody holds it. */
 function engine(module: WebAssembly.Module): Engine {
-  const start = ({ tray, pins = 0, dispensers = [], prizes = [] }: Kit) => {
+  const start = ({ tray, pins = 0, dispensers = [], prizes = [], chips, lift, flaps }: Kit) => {
     const w = new WebAssembly.Instance(module).exports as unknown as Exports;
-    const at = w.input(prizes.length * 16);
-    const view = new DataView(w.memory.buffer, at, prizes.length * 16);
-    for (const [i, { width, height, long, weight }] of prizes.entries()) {
-      for (const [k, n] of [width, height, long, weight].entries()) {
-        view.setFloat32(i * 16 + k * 4, n, true);
-      }
-    }
+    const wide = chips?.wide ?? [];
+    const numbers = prizes.flatMap(({ width, height, long, weight }) => [
+      width,
+      height,
+      long,
+      weight,
+    ]);
+    numbers.push(...wide);
+    const at = w.input(numbers.length * 4);
+    const view = new DataView(w.memory.buffer, at, numbers.length * 4);
+    for (const [i, n] of numbers.entries()) view.setFloat32(i * 4, n, true);
     const has = (side: Side) => dispensers.includes(side);
-    w.kit(tray ? 1 : 0, pins, (has("left") ? 1 : 0) + (has("right") ? 2 : 0), prizes.length);
+    const sides = (has("left") ? 1 : 0) + (has("right") ? 2 : 0);
+    const slot = chips?.slot ?? 0;
+    const [up, close] = [lift ? 1 : 0, flaps ? 1 : 0];
+    w.kit(tray ? 1 : 0, pins, sides, prizes.length, wide.length, slot, up, close);
     return w;
   };
   return {
     open({ seed, chips, cards = [], size = 1, kit = {}, lighter = false }) {
       const w = start(kit);
-      write(w, [...chips, ...cards]);
+      write(w, kit, chips, cards);
       w.open(seed >>> 0, size, chips.length, cards.length, lighter ? 1 : 0);
       return table(w, kit, true);
     },
-    openPlayed({ seed, chips, cards = [], kit = {}, lighter = false }) {
+    openPlayed({ seed, chips, cards = [], kit = {}, lighter = false, from }) {
       const w = start(kit);
-      write(w, [...chips, ...cards]);
-      w.open_played(seed >>> 0, chips.length, cards.length, lighter ? 1 : 0);
+      write(w, kit, chips, cards, from);
+      const [few, bytes] = [lighter ? 1 : 0, from?.length ?? 0];
+      if (w.open_played(seed >>> 0, chips.length, cards.length, few, bytes) === 0) {
+        throw new Error("The table to start with is not one of this version");
+      }
       return table(w, kit, true);
     },
     load(bytes, { kit = {}, lighter = false } = {}) {
@@ -327,12 +407,26 @@ function engine(module: WebAssembly.Module): Engine {
   };
 }
 
-/** Tags, as the input of the next call. */
-function write(w: Exports, tags: readonly number[]) {
-  const at = w.input(tags.length * 2);
-  // Not a Uint16Array: the place need not be even.
-  const view = new DataView(w.memory.buffer, at, tags.length * 2);
-  for (const [i, tag] of tags.entries()) view.setUint16(i * 2, tag, true);
+/** The size of the chip with this tag. */
+const sizeOf = ({ chips }: Kit, tag: number) => chips?.of(tag) ?? 0;
+
+/** Chips, cards and bytes as the input of the next call. */
+function write(
+  w: Exports,
+  kit: Kit,
+  chips: readonly number[],
+  cards: readonly number[] = [],
+  bytes: Uint8Array = new Uint8Array(0),
+) {
+  const tags = (chips.length + cards.length) * 4;
+  const at = w.input(tags + bytes.length);
+  // Not a Uint32Array: the place need not be a whole one.
+  const view = new DataView(w.memory.buffer, at, tags);
+  for (const [i, tag] of chips.entries()) {
+    view.setUint32(i * 4, (tag & 0xffff) | (sizeOf(kit, tag) << 16), true);
+  }
+  for (const [i, tag] of cards.entries()) view.setUint32((chips.length + i) * 4, tag, true);
+  new Uint8Array(w.memory.buffer, at + tags, bytes.length).set(bytes);
 }
 
 const floats = (w: Exports, at: number, count: number) =>
@@ -341,7 +435,7 @@ const floats = (w: Exports, at: number, count: number) =>
 const WHAT = ["front", "side", "taken"] as const;
 const STUFF: readonly Stuff[] = ["chip", "card", "floor", "wall", "pin"];
 
-function readFacts(w: Exports, prizes: readonly Prize[]): Facts {
+function readFacts(w: Exports, { prizes = [], chips }: Kit): Facts {
   let at = w.facts();
   /** The next number. The order is that of `facts` in `web.rs`. */
   const next = () => {
@@ -373,15 +467,19 @@ function readFacts(w: Exports, prizes: readonly Prize[]): Facts {
     foot: [next(), next(), next()] as const,
     slope: next(),
   }));
-  return { ...bare, tray, pins: pins || null, dispensers, prizes };
+  const lift = next() > 0 ? { x: next(), z: next() } : null;
+  const flaps = next() > 0 ? { low: next(), high: next(), long: next() } : null;
+  const sizes = (chips?.wide ?? []).map((wide) => ({ ...bare.chip, radius: wide / 2 }));
+  return { ...bare, chips: sizes, tray, pins: pins || null, dispensers, prizes, lift, flaps };
 }
 
 function table(w: Exports, kit: Kit, moves: boolean): Table {
-  const facts = readFacts(w, kit.prizes ?? []);
+  const facts = readFacts(w, kit);
   let fallen: Fallen[] = [];
   let through: Through[] = [];
   let knocks: Knock[] = [];
   let moving = moves;
+  let closed = false;
 
   const hear = () => {
     const [events, hits] = [w.event_count(), w.knock_count()];
@@ -421,18 +519,39 @@ function table(w: Exports, kit: Kit, moves: boolean): Table {
     get knocks() {
       return knocks;
     },
-    drop: (x, tag) => w.drop_chip(x, tag),
-    dispense: ({ from, kind, tag, faceDown = false }) =>
-      w.dispense(from === "right" ? 1 : 0, numberOf(kind), faceDown ? 1 : 0, tag) === 1,
+    drop: (x, tag) => w.drop_chip(x, tag, sizeOf(kit, tag)),
+    dispense({ from, kind, tag, faceDown = false }) {
+      const [side, down] = [from === "right" ? 1 : 0, faceDown ? 1 : 0];
+      const size = kind === "chip" ? sizeOf(kit, tag) : 0;
+      return w.dispense(side, numberOf(kind), down, tag, size) === 1;
+    },
     deal: ({ x, z, turn, faceDown, tag }) => w.deal(x, z, turn, faceDown ? 1 : 0, tag),
     rain(tags) {
-      write(w, tags);
+      write(w, kit, tags);
       w.rain(tags.length);
     },
     towers({ count, layers, how = "crooked", tags }) {
-      write(w, tags);
+      write(w, kit, tags);
       w.towers(count, layers, STACKED.indexOf(how), tags.length);
       hear();
+    },
+    raise({ tags, how = "crooked", top }) {
+      write(w, kit, tags);
+      const on = top ? numberOf(top.kind) : 0;
+      return w.raise(STACKED.indexOf(how), tags.length, on, top?.tag ?? 0) === 1;
+    },
+    get rising() {
+      return w.rising() === 1;
+    },
+    get flaps() {
+      return closed;
+    },
+    set flaps(on) {
+      closed = on;
+      w.close_flaps(on ? 1 : 0);
+    },
+    get flapsOut() {
+      return w.flaps_out();
     },
     get moving() {
       return moving;

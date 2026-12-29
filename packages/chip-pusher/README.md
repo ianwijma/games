@@ -15,7 +15,7 @@ the physics are here.
 import { canPlay, createDrawer, createMotion, createSound, loadEngine } from "@games/chip-pusher";
 
 if (!canPlay()) return sayThatTheBrowserIsTooOld(); // iPhones before iOS 16.4
-const engine = await loadEngine(); // 80 KB, the first time only
+const engine = await loadEngine(); // 115 KB, the first time only
 
 const kit = { tray: true, pins: 5, dispensers: ["left", "right"] }; // the parts you want
 const table = engine.openPlayed({ seed, chips: tags, cards: cardTags, kit });
@@ -46,7 +46,9 @@ drawer.draw({ ...motion.between(part), slotX, next: tagOfTheNextChip, lamps });
 | Something from the side         | `table.dispense({ from: "left", kind, tag, faceDown })`                                |
 | Where a chip left the pins      | `table.through` after every step                                                       |
 | A card from nowhere             | `table.deal({ x, z, turn, faceDown, tag })`                                            |
-| Towers                          | `table.towers({ count, layers, how, tags })`                                           |
+| A tower out of the table        | `table.raise({ tags, top: { kind, tag } })`, and `table.rising` until it is up         |
+| Towers at once                  | `table.towers({ count, layers, how, tags })`: what lay there is `taken`                |
+| No loss at the sides            | `table.flaps = true`: boards close the gaps, until you make it false                   |
 | Keep it                         | `table.save()` gives bytes (15 a piece), `engine.load(bytes, { kit })` a table or null |
 | The slot under a finger         | `drawer.slotUnder(x, y)`                                                               |
 
@@ -62,16 +64,51 @@ no measures of it, and nobody draws it.
 | `pins`       | rows, 1 to 8                        | A chip bounces down a leaning board. Nobody can say where it lands                           |
 | `dispensers` | `["left", "right"]`                 | A pile beside the table, so it hides nothing. `dispense` throws in a card, a chip or a prize |
 | `prizes`     | `[{ width, long, height, weight }]` | Up to seven kinds of things in your own size. A prize is its number in this list             |
+| `chips`      | `{ wide, of }`                      | Chips of other sizes beside the usual one of 24 mm. `of(tag)` says which size a tag has      |
+| `lift`       | `true`                              | A round place in the table where a tower comes up, with all that lies there on its head      |
+| `flaps`      | `true`                              | Boards in the side walls that close the gaps for a while                                     |
 
 - **The save does not know the kit.** Give a machine a new part, and the games that
   people have going on just go on with it. Only a prize that is gone breaks a save.
+- **A chip keeps its size**, also in a save. Give a game chip sizes, and what lies on the
+  tables of its players stays as it is: only new chips have another size.
 - **When something is dispensed is up to the game**, as is what lights a lamp. The
   machine only says what happened.
 - **A prize up to 1 cm thick is flat**, with round edges as a card. **What is thicker is a
   box** with straight sides, up to 3.5 cm: it tips over, leans, and can lie on every
   side. Tried and measured with a small crate of 4 by 6 by 3 cm, 40 grams.
-- `check pins`, `check dispense` and `check crates` hold the parts against what they
-  promise.
+- `check pins`, `check dispense`, `check crates`, `check lift` and `check flaps` hold the
+  parts against what they promise.
+
+### Chip sizes
+
+```ts
+import { SIZES } from "@games/chip-pusher";
+
+const kit = {
+  pins: SIZES.rows, // 4: wide chips need wide ways between the pins
+  // A tag is worth 1, 5, 25, 100 or 500 here. The second one is the usual chip: size 0.
+  chips: { wide: SIZES.wide, of: (tag) => [1, 0, 2, 3, 4][tag] ?? 0 },
+};
+```
+
+- **`SIZES` has a played table**: 20, 24, 28, 33 and 39 mm, and of every 18 chips there are
+  6, 6, 3, 2 and 1. For another mix or other sizes, make a table of your own and give it to
+  `openPlayed({ from })`. How to: the first lines of `engine/src/bin/played.rs`.
+- **The pins stand as far apart as the widest chip needs.** So a player can guess a little
+  better where one lands. Give `slot` when the widest ones never go through the slot.
+- All chips are equally thick. A wide one is heavier.
+
+### Towers
+
+- **Every ring is as wide as the others**, with as many chips as fit: three of 39 mm, up to
+  seven of 20 mm. The wide ones lie at the bottom, whatever the order of your tags.
+- It is up in 2 to 4 seconds. Stop the shelf meanwhile (`table.moving = false`): it looks
+  better, and the shelf pushes nothing against it.
+- **All of a tower goes over the front**, in play nothing of it was lost at the sides. So its
+  chips pay 100%, and not what the table pays: think of that when a chip is worth something.
+- What stands on it is any `prize` or a card. Tried with a box of 4 by 4 by 3 cm.
+- Up to 210 chips. Higher crooked towers do not stand.
 
 To add a part: a file in `engine/src/parts/` (its `mod.rs` says how), a line in `Kit`
 and in `facts` (`web.rs` and `engine.ts`), a check, and a function in the look of the
@@ -103,6 +140,10 @@ and `cabinet.ts` beside it draws every part.
   `scene.lamps` says how much each of them is on.
 - **Leaning things**: make a box upright and give it a `turn`, as the pin board and
   the dispensers have.
+- **What moves by itself**: a part with `moves: "shelf"`, `"slot"` or `"flaps"` goes along.
+  The boards at the sides are for you to draw: `facts.flaps` has their measures.
+- **Nothing shows where a tower comes up**, unless you draw it: `facts.lift` has the place.
+  A sign that `faces: "up"` just above the table does it.
 - **What stands in a dispenser** is `look.pile(side)`: cards by default, or so many of
   a prize. There is room for about 1.3 cm. A box does not fit in that pile: give it
   `null` or cards, and the box is there from the moment that it is thrown.

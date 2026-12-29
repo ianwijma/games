@@ -14,14 +14,19 @@ use std::collections::VecDeque;
 use crate::machine::*;
 use crate::math::*;
 use crate::parts::Kit;
+use crate::sizes::SIZES;
 use crate::world::Steps;
 
 const VERSION: u8 = 1;
 // The first byte of a piece. Its two lowest bits say where it is: on the table, in the tray, at the
-// side, or led by a part. Then these, and which prize it is plus one (0 is a card).
+// side, or led by a part. Then these, and which prize it is plus one (0 is a card). Of a chip that same
+// place says its size: 0 is the usual one, and so is every chip from before there were others.
 const FLAT: u8 = 4;
 const FALLS: u8 = 8;
+/// Led by a part: thrown, and not on the pins. On the table: part of a tower that comes up.
 const THROWN: u8 = 128;
+/// More sizes than this, besides the usual one, do not fit in there.
+pub const MOST_SIZES: usize = 7;
 /// More prizes than this do not fit in there.
 pub const MOST_PRIZES: usize = 7;
 /// More pieces than this is not a table of ours.
@@ -108,25 +113,32 @@ fn unpack_turn(bits: u64) -> Quat {
     Quat { x: k[0] * l, y: k[1] * l, z: k[2] * l, w: k[3] * l }
 }
 
-/// A table that was played until it gave back what it got. `bin/played.rs` makes it.
+/// Tables that were played until they gave back what they got: one with usual chips, and one with the sizes
+/// of `sizes.rs`. `bin/played.rs` makes them.
 const PLAYED: &[u8] = include_bytes!("played.bin");
+const PLAYED_SIZES: &[u8] = include_bytes!("played-sizes.bin");
 
 impl Machine {
     /// A new table that is already in balance: about 720 chips, and as many cards as there are tags for,
     /// at most 3. The tags of the chips go to them one by one, and start again when there are too few.
     /// Half of the seeds give it mirrored, and after a few chips no two are alike.
-    pub fn played(steps: Steps, kit: &Kit, seed: u32, chips: &[u16], cards: &[u16]) -> Machine {
-        let from = Machine::load(PLAYED, steps, &Kit::default()).expect("the table was made with this version");
+    pub fn played(steps: Steps, kit: &Kit, seed: u32, chips: &[Chip], cards: &[u16]) -> Machine {
+        // Any other set of sizes needs a table of its own: here all chips of that game are usual ones.
+        let sizes = kit.chips == SIZES;
+        let bare = Kit { chips: if sizes { kit.chips.clone() } else { vec![] }, ..Kit::default() };
+        let from = Machine::load(if sizes { PLAYED_SIZES } else { PLAYED }, steps, &bare).expect("the table was made with this version");
         Machine::anew(&from, steps, kit, seed, chips, cards)
     }
-    /// What lies on this table as a new one, with other tags.
-    pub fn anew(from: &Machine, steps: Steps, kit: &Kit, seed: u32, chips: &[u16], cards: &[u16]) -> Machine {
+    /// What lies on this table as a new one, with other tags. A chip keeps its size, so it gets the next
+    /// tag of that size.
+    pub fn anew(from: &Machine, steps: Steps, kit: &Kit, seed: u32, chips: &[Chip], cards: &[u16]) -> Machine {
         let mut m = Machine::new(steps, from.size, kit);
         m.rng = Rng::seeded(seed);
         m.tick = from.tick;
         m.shelf_z = from.shelf_z;
         let mirror = m.rng.next() < 0.5;
-        let (mut chip, mut card) = (0, 0);
+        let (mut chip, mut card) = ([0; MOST_SIZES + 1], 0);
+        let by_size: Vec<Vec<u16>> = (0..=MOST_SIZES).map(|k| chips.iter().filter(|c| c.size as usize == k).map(|c| c.tag).collect()).collect();
         let tag = |tags: &[u16], next: &mut usize| {
             *next += 1;
             if tags.is_empty() {
@@ -151,7 +163,9 @@ impl Machine {
             if piece.kind == A_CARD {
                 m.card(p, q, tag(cards, &mut card));
             } else {
-                m.chip(p, q, tag(chips, &mut chip));
+                let size = piece.size.min(MOST_SIZES as u8);
+                let k = size as usize;
+                m.chip(p, q, Chip { tag: tag(&by_size[k], &mut chip[k]), size });
             }
         }
         m
@@ -181,9 +195,11 @@ impl Machine {
                 Place::Side => 2,
                 Place::Pins => 3,
                 Place::Thrown => 3 | THROWN,
+                Place::Rising => THROWN,
                 _ => 0,
             };
-            pen.u8(place | (piece.kind != A_CHIP) as u8 * FLAT | falls as u8 * FALLS | (piece.kind.max(A_CARD) - A_CARD) << 4);
+            let which = if piece.kind == A_CHIP { piece.size } else { piece.kind - A_CARD };
+            pen.u8(place | (piece.kind != A_CHIP) as u8 * FLAT | falls as u8 * FALLS | (which & 7) << 4);
             pen.u16(piece.tag);
             pen.v3(v3(body.pos.x / self.size, body.pos.y, body.pos.z / self.size), FINE);
             pen.0.extend(&pack_turn(body.q).to_le_bytes()[..6]);
@@ -221,6 +237,7 @@ impl Machine {
             return None;
         }
         let mut in_tray = VecDeque::new();
+        let mut rising = vec![];
         for _ in 0..count {
             let what = eye.u8()?;
             let tag = eye.u16()?;
@@ -233,17 +250,19 @@ impl Machine {
                 continue;
             }
             let kind = if what & FLAT > 0 { A_CARD + (what >> 4 & 7) } else { A_CHIP };
-            let h = m.half_size(kind)?;
+            let which = Chip { tag, size: if kind == A_CHIP { what >> 4 & 7 } else { 0 } };
+            let h = m.half_of(kind, which.size)?;
             // The dispensers are beside the table. When they are gone, what they held falls on it.
             let inside = m.half_w - h.x.max(h.z) - 0.5;
             let outside = what & 3 == 3 && what & THROWN > 0 && m.dispensers.is_none();
             let at = if outside { v3(at.x.clamp(-inside, inside), at.y, at.z) } else { at };
-            let i = m.any(kind, at, q, tag)?;
+            let i = m.any(kind, at, q, which)?;
             if what & FALLS > 0 {
                 m.world.kick(i, v, w);
             }
             match (what & 3, what & THROWN > 0) {
-                (0, _) => {}
+                (0, false) => {}
+                (0, true) => rising.push(i),
                 (1, _) => {
                     m.pieces[i].place = Place::Tray;
                     in_tray.push_back(i as u32);
@@ -251,7 +270,7 @@ impl Machine {
                 (2, _) => m.pieces[i].place = Place::Side,
                 (_, false) => {
                     if let Some(pins) = &mut m.pins {
-                        pins.put(i as u32, at, v, w);
+                        pins.put(i as u32, h.x, at, v, w);
                         m.led(i, Place::Pins);
                     }
                 }
@@ -263,6 +282,7 @@ impl Machine {
                 }
             }
         }
+        m.rise_again(&rising);
         // The pieces were counted again from 1. The next one gets the number it would have had.
         m.serial = serial.max(m.serial);
         if let Some(tray) = &mut m.tray {
@@ -270,6 +290,38 @@ impl Machine {
         }
         // Nothing may come after it: then it is something else.
         eye.0.is_empty().then_some(m)
+    }
+
+    /// A tower that was on its way up when the table was saved goes on. The lowest one of it says how far it
+    /// was. Without a lift it falls on the table, from above everything that lies there.
+    fn rise_again(&mut self, on: &[usize]) {
+        let lowest = on.iter().map(|i| self.pose(*i).0.y).fold(f32::MAX, f32::min);
+        if on.is_empty() {
+            return;
+        }
+        let left = CHIP_H + 0.001 - lowest;
+        let Some(mut lift) = self.lift.take() else {
+            for &i in on {
+                self.world.bodies[i].pos.y += left + 8.0;
+            }
+            return;
+        };
+        let (mut wide, mut high, mut top) = (0.0f32, 0.0f32, None);
+        let mut ends = vec![];
+        for &i in on {
+            let end = self.pose(i).0 + v3(0.0, left, 0.0);
+            if self.pieces[i].kind == A_CHIP {
+                wide = wide.max((end.x - lift.at.x).hypot(end.z - lift.at.z) + self.chip_r(self.pieces[i].size));
+                high = high.max(end.y + CHIP_H);
+            } else {
+                top = self.half_of(self.pieces[i].kind, 0);
+            }
+            self.led(i, Place::Rising);
+            ends.push((i, end));
+        }
+        lift.go(&mut self.world, ends, wide, high, top);
+        lift.skip(&mut self.world, left);
+        self.lift = Some(lift);
     }
 }
 
@@ -312,9 +364,9 @@ mod tests {
 
     /// A machine with every part, and something in each of them.
     fn busy() -> (Machine, Kit) {
-        let kit = Kit { tray: true, pins: 5, dispensers: [true; 2], prizes: vec![Prize { h: v3(2.0, 0.2, 2.5), weight: 12.0 }; MOST_PRIZES] };
+        let kit = Kit { tray: true, pins: 5, dispensers: [true; 2], prizes: vec![Prize { h: v3(2.0, 0.2, 2.5), weight: 12.0 }; MOST_PRIZES], ..Kit::default() };
         let mut m = Machine::new(Machine::FULL, 1.0, &kit);
-        m.fill_where(&(0..200).map(|k| k * 3).collect::<Vec<u16>>(), |_, _| true);
+        m.fill_where(&(0..200).map(|k| Chip::from(k * 3)).collect::<Vec<_>>(), |_, _| true);
         m.deal(2.0, 12.0, 0.4, true, 40_000);
         for k in 0..40 {
             if k % 10 == 0 {
@@ -331,6 +383,46 @@ mod tests {
             assert!(m.pieces.iter().any(|p| p.place == place), "something is on the {place:?}");
         }
         (m, kit)
+    }
+
+    /// Whoever has a game going on keeps it: these bytes were saved before there were chip sizes.
+    #[test]
+    fn an_old_table_has_usual_chips() {
+        let kit = Kit { chips: SIZES.to_vec(), lift: true, ..Kit::default() };
+        let m = Machine::load(PLAYED, Machine::FULL, &kit).expect("it loads");
+        assert!(m.pieces.len() > 700 && m.pieces.iter().all(|p| p.size == 0 && p.place == Place::Table));
+        assert_eq!(m.save(), PLAYED, "and saves the same again");
+    }
+
+    #[test]
+    fn a_tower_that_comes_up_is_saved() {
+        let kit = Kit { chips: SIZES.to_vec(), lift: true, ..Kit::default() };
+        let mut m = Machine::new(Machine::FULL, 1.0, &kit);
+        let chips: Vec<Chip> = (0..30).map(|k| Chip { tag: k, size: (k % 5) as u8 }).collect();
+        assert!(m.raise(&chips, Some((A_CARD, 99))));
+        for _ in 0..20 {
+            m.frame();
+        }
+        let bytes = m.save();
+        let mut back = Machine::load(&bytes, Machine::FULL, &kit).expect("it loads");
+        assert_eq!(back.save(), bytes);
+        let seen = |m: &Machine| m.pieces.iter().map(|p| (p.place, p.kind, p.tag, p.size)).collect::<Vec<_>>();
+        assert_eq!(seen(&back), seen(&m));
+        // Both are up at the same moment, and their chips are in the same places.
+        for m in [&mut m, &mut back] {
+            for _ in 0..80 {
+                m.frame();
+            }
+            assert!(m.pieces.iter().all(|p| p.place == Place::Table));
+        }
+        let far = (0..m.pieces.len()).map(|i| (m.pose(i).0 - back.pose(i).0).len()).fold(0.0, f32::max);
+        assert!(far < 0.05, "{far} cm from each other");
+        // Without a lift the tower falls on the table: nobody is lost.
+        let mut none = Machine::load(&bytes, Machine::FULL, &Kit { lift: false, ..kit }).expect("it loads");
+        for _ in 0..90 {
+            none.frame();
+        }
+        assert_eq!(none.on_table() + (none.won + none.lost) as usize, 31);
     }
 
     #[test]

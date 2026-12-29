@@ -6,13 +6,15 @@
 
 use crate::math::*;
 use crate::parts::dispensers::Dispensers;
+use crate::parts::flaps::Flaps;
+use crate::parts::lift::Lift;
 use crate::parts::pins::Pins;
 use crate::parts::tray::{self, Tray};
 use crate::parts::{Kit, Led, Prize};
 use crate::world::*;
 
-// The pieces. `WORLD` has numbers that belong to this size of chip: see `pairs.rs`.
-pub const CHIP_R: f32 = 1.2;
+// The pieces. The usual chip, and a game can have others beside it: see `Kit`.
+pub const CHIP_R: f32 = USUAL;
 /// Half the thickness.
 pub const CHIP_H: f32 = 0.095;
 pub const BEVEL: f32 = 0.03;
@@ -53,6 +55,8 @@ pub enum Place {
     /// On its way to the table: between the pins, or thrown by a dispenser (or about to be).
     Pins,
     Thrown,
+    /// Part of a tower that comes up out of the table.
+    Rising,
     Table,
     /// Over the front, in the tray (or on its way down).
     Tray,
@@ -67,10 +71,25 @@ pub const A_CHIP: u8 = 0;
 pub const A_CARD: u8 = 1;
 pub const A_PRIZE: u8 = 2;
 
+/// Which chip: the number that the game knows it by, and its size: 0 is the usual one, 1 the first of
+/// `Kit::chips`.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Chip {
+    pub tag: u16,
+    pub size: u8,
+}
+impl From<u16> for Chip {
+    fn from(tag: u16) -> Chip {
+        Chip { tag, size: 0 }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Piece {
     pub place: Place,
     pub kind: u8,
+    /// Of a chip: see `Chip`.
+    pub size: u8,
     /// Whatever the game wants to know it by: a value, a picture. The machine never looks at it.
     pub tag: u16,
     /// Counts up with every piece: a place can be used again, this number never.
@@ -136,7 +155,11 @@ pub struct Machine {
     pub tray: Option<Tray>,
     pub pins: Option<Pins>,
     pub dispensers: Option<Dispensers>,
+    pub lift: Option<Lift>,
+    pub flaps: Option<Flaps>,
     pub prizes: Vec<Prize>,
+    /// Half as wide as a chip of every size. The first is the usual one.
+    pub chips: Vec<f32>,
     pub shelf: usize,
     /// Where the front of the shelf is.
     pub shelf_z: f32,
@@ -146,6 +169,14 @@ pub struct Machine {
     pub back: f32,
     pub rest: f32,
     pub stroke: f32,
+}
+
+/// A tower: six stacks in a ring, and how far each of them is from the middle.
+const RING: usize = 6;
+const RING_R: f32 = 2.42;
+/// Where a tower stands: as far to the back as the shelf allows.
+fn tower_z(stroke: f32, front: f32) -> f32 {
+    (REST + 2.0 * stroke + 4.2).max(front - 5.5 - 2.0 * (front - FRONT) * 0.25).min(front - 4.2)
 }
 
 pub fn add_chip(world: &mut World, p: V3, q: Quat) -> usize {
@@ -163,6 +194,7 @@ impl Machine {
 
     pub fn new(steps: Steps, size: f32, kit: &Kit) -> Machine {
         let mut world = World::new(steps);
+        world.widest = kit.widest();
         let mut block = |c: V3, h: V3, driven: bool| {
             world.blocks.push(Block { c, h, v: V3::ZERO, mu: MU_DECK, driven });
             world.blocks.len() - 1
@@ -184,6 +216,11 @@ impl Machine {
             block(v3(s * (half_w + 2.0), 10.0, (wall_end + far) * 0.5), v3(2.0, 14.0, (wall_end - far) * 0.5), false);
         }
         let tray = kit.tray.then(|| Tray::new(&mut world, half_w, front));
+        let stroke = STROKE * size.sqrt();
+        let lift = kit.lift.then(|| Lift::new(&mut world, v3(0.0, 0.0, tower_z(stroke, front)), MU_CHIP));
+        let flaps = kit.flaps.then(|| Flaps::new(&mut world, half_w, wall_end, front));
+        let chips: Vec<f32> = std::iter::once(CHIP_R).chain(kit.chips.iter().copied()).collect();
+        let smallest = chips.iter().copied().fold(CHIP_R, f32::min);
         Machine {
             world,
             pieces: vec![],
@@ -197,9 +234,12 @@ impl Machine {
             tick: 0,
             size,
             tray,
-            pins: (kit.pins > 0).then(|| Pins::new(half_w, back, kit.pins)),
+            pins: (kit.pins > 0).then(|| Pins::new(half_w, back, kit.pins, (smallest, kit.slot.map_or(kit.widest(), |r| r.max(CHIP_R))))),
             dispensers: (kit.dispensers != [false; 2]).then(|| Dispensers::new(kit.dispensers, half_w)),
+            lift,
+            flaps,
             prizes: kit.prizes.clone(),
+            chips,
             shelf,
             shelf_z: REST,
             half_w,
@@ -207,7 +247,7 @@ impl Machine {
             wall_end,
             back,
             rest: REST,
-            stroke: STROKE * size.sqrt(),
+            stroke,
         }
     }
 
@@ -215,7 +255,7 @@ impl Machine {
 
     fn put(&mut self, i: usize, kind: u8, tag: u16) -> usize {
         self.serial += 1;
-        let piece = Piece { place: Place::Table, kind, tag, serial: self.serial, under: 0 };
+        let piece = Piece { place: Place::Table, kind, size: 0, tag, serial: self.serial, under: 0 };
         if i == self.pieces.len() {
             self.pieces.push(piece);
         } else {
@@ -223,26 +263,44 @@ impl Machine {
         }
         i
     }
-    pub fn chip(&mut self, p: V3, q: Quat, tag: u16) -> usize {
-        let i = add_chip(&mut self.world, p, q);
-        self.put(i, A_CHIP, tag)
+    pub fn chip(&mut self, p: V3, q: Quat, chip: impl Into<Chip>) -> usize {
+        let Chip { tag, size } = chip.into();
+        let i = self.world.add_chip(self.chip_r(size), CHIP_H, BEVEL, STEEL, MU_CHIP, p, q);
+        self.put(i, A_CHIP, tag);
+        self.pieces[i].size = size;
+        i
+    }
+    /// Half as wide as a chip of this size. A size that this machine does not have is the usual one.
+    pub fn chip_r(&self, size: u8) -> f32 {
+        self.chips.get(size as usize).copied().unwrap_or(CHIP_R)
+    }
+    /// How much more room chips need here than usual ones: 1 is as much.
+    fn roomy(&self) -> f32 {
+        self.world.widest / CHIP_R
+    }
+    /// How much wider the widest chip is than a usual one.
+    fn wider(&self) -> f32 {
+        2.0 * (self.world.widest - CHIP_R)
     }
     pub fn card(&mut self, p: V3, q: Quat, tag: u16) -> usize {
         let i = add_card(&mut self.world, p, q);
         self.put(i, A_CARD, tag)
     }
-    /// Half the size of this kind of piece, lying flat. None when this machine does not have it.
-    pub fn half_size(&self, kind: u8) -> Option<V3> {
+    /// Half the size of this kind of piece, lying flat, and `size` is that of a chip. None when this machine
+    /// does not have it.
+    pub fn half_of(&self, kind: u8, size: u8) -> Option<V3> {
         match kind {
-            A_CHIP => Some(v3(CHIP_R, CHIP_H, CHIP_R)),
+            A_CHIP => Some(v3(self.chip_r(size), CHIP_H, self.chip_r(size))),
             A_CARD => Some(CARD),
             _ => self.prizes.get((kind - A_PRIZE) as usize).map(|p| p.h),
         }
     }
     /// A chip, a card or a prize. None when this machine does not have it.
-    pub fn any(&mut self, kind: u8, p: V3, q: Quat, tag: u16) -> Option<usize> {
+    pub fn any(&mut self, kind: u8, p: V3, q: Quat, what: impl Into<Chip>) -> Option<usize> {
+        let what = what.into();
+        let tag = what.tag;
         match kind {
-            A_CHIP => Some(self.chip(p, q, tag)),
+            A_CHIP => Some(self.chip(p, q, what)),
             A_CARD => Some(self.card(p, q, tag)),
             _ => {
                 let prize = *self.prizes.get((kind - A_PRIZE) as usize)?;
@@ -262,19 +320,20 @@ impl Machine {
 
     /// Chips in loose layers on the table and the shelf, ready to settle: one for every tag.
     /// `keep` says where a chip may lie, so a tower gets a free spot.
-    pub fn fill_where(&mut self, tags: &[u16], keep: impl Fn(f32, f32) -> bool) {
-        let mut left = tags.iter();
+    pub fn fill_where(&mut self, chips: &[Chip], keep: impl Fn(f32, f32) -> bool) {
+        let mut left = chips.iter();
         let mut layer = 0;
+        let k = self.roomy();
         let (half_w, front, back, rest, stroke) = (self.half_w, self.front, self.back, self.rest, self.stroke);
         while left.len() > 0 && layer < 40 {
             let y = 0.35 + layer as f32 * 0.42;
             let odd = (layer % 2) as f32;
-            for (z0, z1, base) in [(rest + stroke + 1.5, front - 1.4, 0.0), (back + 1.3, rest - 1.4, SHELF_TOP)] {
+            for (z0, z1, base) in [(rest + stroke + 1.5 * k, front - 1.4, 0.0), (back + 1.3 * k, rest - 1.4, SHELF_TOP)] {
                 let mut z = z0 + odd * 0.9;
                 let mut row = 0;
                 while z < z1 {
-                    let mut x = -half_w + 1.4 + (row % 2) as f32 * 1.25 + odd * 0.6;
-                    while x < half_w - 1.3 {
+                    let mut x = -half_w + 1.4 * k + (row % 2) as f32 * 1.25 * k + odd * 0.6;
+                    while x < half_w - 1.3 * k {
                         if left.len() == 0 {
                             return;
                         }
@@ -282,13 +341,13 @@ impl Machine {
                         let q = Quat::axis_angle(v3(jx, 0.3, jz), self.rng.range(0.0, 1.0));
                         // Leave a few holes, so the chips end up over each other.
                         if self.rng.next() > 0.12 && (base > 0.0 || keep(x, z)) {
-                            if let Some(tag) = left.next() {
-                                self.chip(v3(x + jx, base + y, z + jz), q, *tag);
+                            if let Some(chip) = left.next() {
+                                self.chip(v3(x + jx, base + y, z + jz), q, *chip);
                             }
                         }
-                        x += 2.52;
+                        x += 2.52 * k;
                     }
-                    z += 2.2;
+                    z += 2.2 * k;
                     row += 1;
                 }
             }
@@ -296,30 +355,33 @@ impl Machine {
         }
     }
     pub fn fill(&mut self, n: usize) {
-        self.fill_where(&vec![0; n], |_, _| true);
+        self.fill_where(&vec![Chip::default(); n], |_, _| true);
     }
 
     /// A chip through the slot. Over the pins, a hair beside its place, so the same moment never gives
     /// the same way down twice. Without pins it leaves on its edge and tips over.
-    pub fn drop(&mut self, x: f32, tag: u16) -> usize {
+    pub fn drop(&mut self, x: f32, chip: impl Into<Chip>) -> usize {
+        let chip = chip.into();
+        let r = self.chip_r(chip.size);
         let Some(pins) = &mut self.pins else {
             let tilt = self.rng.range(1.1, 1.5);
             let turn = self.rng.range(-0.5, 0.5);
             let q = Quat::axis_angle(v3(0.0, 1.0, 0.0), turn).mul(Quat::axis_angle(v3(1.0, 0.0, 0.0), tilt));
-            return self.chip(v3(x, SLOT.0, self.back + SLOT.1), q, tag);
+            return self.chip(v3(x, SLOT.0, self.back + SLOT.1), q, chip);
         };
         let x = x + self.rng.range(-0.1, 0.1);
         // Its place is known before it is there: the next free one.
-        let (at, q) = (pins.enter(self.world.next() as u32, x), pins.flat());
-        let i = self.chip(at, q, tag);
+        let (at, q) = (pins.enter(self.world.next() as u32, r, x), pins.flat());
+        let i = self.chip(at, q, chip);
         self.led(i, Place::Pins);
         i
     }
 
     /// Something out of the dispenser on this side (-1 left, 1 right). None when there is none, or when
     /// this machine does not have such a piece.
-    pub fn dispense(&mut self, side: f32, kind: u8, face_down: bool, tag: u16) -> Option<usize> {
-        let h = self.half_size(kind)?;
+    pub fn dispense(&mut self, side: f32, kind: u8, face_down: bool, what: impl Into<Chip>) -> Option<usize> {
+        let what = what.into();
+        let h = self.half_of(kind, what.size)?;
         let mut q = Dispensers::turn(side);
         // Which end of it is on top is a matter of luck.
         if self.rng.next() < 0.5 {
@@ -330,7 +392,7 @@ impl Machine {
         }
         let dispensers = self.dispensers.as_mut().filter(|d| d.has[(side > 0.0) as usize])?;
         let at = dispensers.enter(self.world.next() as u32, side, h, q);
-        let i = self.any(kind, at, q, tag)?;
+        let i = self.any(kind, at, q, what)?;
         self.led(i, Place::Thrown);
         Some(i)
     }
@@ -374,14 +436,16 @@ impl Machine {
     }
 
     /// Many chips at once, spread over the shelf.
-    pub fn rain(&mut self, tags: &[u16]) {
-        let across = ((self.half_w * 2.0 - 3.0) / 2.6) as usize;
-        let deep = (((self.rest - self.back - 3.0) / 2.6) as usize).max(1);
-        for (k, tag) in tags.iter().enumerate() {
+    pub fn rain(&mut self, chips: &[Chip]) {
+        let apart = 2.6 * self.roomy();
+        let across = ((self.half_w * 2.0 - 3.0) / apart) as usize;
+        let deep = (((self.rest - self.back - 3.0) / apart) as usize).max(1);
+        for (k, chip) in chips.iter().enumerate() {
             let (x, z, y) = (k % across, k / across % deep, k / across / deep);
             let (jx, jz) = (self.rng.range(-0.1, 0.1), self.rng.range(-0.1, 0.1));
             let q = Quat::axis_angle(v3(jx * 5.0, 0.3, jz * 5.0), self.rng.range(0.0, 1.5));
-            self.chip(v3(-self.half_w + 1.7 + x as f32 * 2.6 + jx, 13.0 + y as f32 * 2.6, self.back + 1.7 + z as f32 * 2.6 + jz), q, *tag);
+            let edge = 0.5 + self.world.widest;
+            self.chip(v3(-self.half_w + edge + x as f32 * apart + jx, 13.0 + y as f32 * apart, self.back + edge + z as f32 * apart + jz), q, *chip);
         }
     }
 
@@ -389,30 +453,85 @@ impl Machine {
 
     /// Clears a round spot on the table and builds a ring tower there: six stacks, one chip per tag
     /// (they start again when there are too few).
-    pub fn tower_on_table(&mut self, x: f32, z: f32, layers: usize, tags: &[u16]) {
+    pub fn tower_on_table(&mut self, x: f32, z: f32, layers: usize, chips: &[Chip]) {
         for i in 0..self.pieces.len() {
             let p = self.pose(i).0;
-            let room = if self.pieces[i].kind == A_CHIP { 5.0 } else { 8.5 };
+            let room = if self.pieces[i].kind == A_CHIP { 5.0 } else { 8.5 } + self.wider();
             if self.pieces[i].place == Place::Table && p.z > self.shelf_z && (p.x - x).powi(2) + (p.z - z).powi(2) < room * room {
                 self.events.push(Event { what: What::Taken, piece: self.pieces[i], at: p });
                 self.take(i);
             }
         }
-        self.tower(v3(x, 0.0, z), 6, layers, 2.42, tags);
+        self.tower(v3(x, 0.0, z), RING, layers, RING_R, chips);
     }
 
     /// Several towers next to each other, as far to the back as the shelf allows.
-    pub fn towers_on_table(&mut self, count: usize, layers: usize, tags: &[u16]) {
-        let z = (self.rest + 2.0 * self.stroke + 4.2).max(self.front - 5.5 - 2.0 * (self.front - FRONT) * 0.25).min(self.front - 4.2);
-        // Never into each other: a ring tower is 7.24 cm wide.
-        let apart = (self.half_w * 2.0 / count as f32).clamp(7.3, 14.0);
+    pub fn towers_on_table(&mut self, count: usize, layers: usize, chips: &[Chip]) {
+        let z = tower_z(self.stroke, self.front);
+        // Never into each other: a ring tower of usual chips is 7.24 cm wide.
+        let apart = (self.half_w * 2.0 / count as f32).clamp(7.3 + self.wider(), 14.0);
         for k in 0..count {
-            self.tower_on_table((k as f32 - (count as f32 - 1.0) * 0.5) * apart, z, layers, tags);
+            self.tower_on_table((k as f32 - (count as f32 - 1.0) * 0.5) * apart, z, layers, chips);
         }
     }
 
+    /// A tower of these chips that comes up out of the table, with all that lies there on its head, and with
+    /// `top` (a kind and a tag) on it. False when there are no chips, when this machine has no lift or no such
+    /// thing, or when one is still on its way.
+    pub fn raise(&mut self, chips: &[Chip], top: Option<(u8, u16)>) -> bool {
+        let Some(at) = self.lift.as_ref().filter(|l| !l.busy() && !chips.is_empty()).map(|l| l.at) else { return false };
+        let size = top.map(|(kind, _)| self.half_of(kind, 0));
+        if size == Some(None) {
+            return false;
+        }
+        let size = size.flatten();
+        let places = self.stack(at, RING, RING_R, chips);
+        // Up to the top side of the last ones.
+        let high = places.last().map_or(0.0, |p| p.0.y) + CHIP_H;
+        let deep = v3(0.0, high + size.map_or(0.0, |h| 2.0 * h.y), 0.0);
+        let mut on = vec![];
+        let mut wide = 0.0f32;
+        for (p, q, chip) in places {
+            wide = wide.max((p.x - at.x).hypot(p.z - at.z) + self.chip_r(chip.size));
+            on.push((self.chip(p - deep, q, chip), p));
+        }
+        if let (Some((kind, tag)), Some(h)) = (top, size) {
+            let q = Quat::axis_angle(v3(0.0, 1.0, 0.0), self.rng.range(-0.5, 0.5));
+            let p = at + v3(0.0, high + h.y + 0.002, 0.0);
+            on.extend(self.any(kind, p - deep, q, tag).map(|i| (i, p)));
+        }
+        for (i, _) in &on {
+            self.led(*i, Place::Rising);
+        }
+        if let Some(lift) = &mut self.lift {
+            lift.go(&mut self.world, on, wide, high, size);
+        }
+        true
+    }
+
     /// Rings of chips on top of each other. How they lie decides how strong the tower is, see `Build`.
-    pub fn tower(&mut self, c: V3, per_ring: usize, layers: usize, ring_r: f32, tags: &[u16]) {
+    pub fn tower(&mut self, c: V3, per_ring: usize, layers: usize, ring_r: f32, chips: &[Chip]) {
+        let all: Vec<Chip> = (0..per_ring * layers).map(|k| if chips.is_empty() { Chip::default() } else { chips[k % chips.len()] }).collect();
+        for (p, q, chip) in self.stack(c, per_ring, ring_r, &all) {
+            self.chip(p, q, chip);
+        }
+    }
+
+    /// How many chips of this size go in a ring with room for `usual` usual ones. All rings are equally wide,
+    /// so each of them carries the next one, whatever their sizes: three of 39 mm, up to seven of 20 mm.
+    fn fits(&self, size: u8, usual: usize) -> usize {
+        let r = self.chip_r(size);
+        if usual != RING || r == CHIP_R {
+            return usual;
+        }
+        ((std::f32::consts::PI / libm::asinf((r / RING_R).min(1.0))) as usize).max(1)
+    }
+
+    /// Where all of them go, the lowest first. The wide ones lie at the bottom, whatever their order was.
+    fn stack(&mut self, c: V3, per_ring: usize, ring_r: f32, chips: &[Chip]) -> Vec<(V3, Quat, Chip)> {
+        let mut all = chips.to_vec();
+        all.sort_by(|a, b| self.chip_r(b.size).total_cmp(&self.chip_r(a.size)));
+        let mut out: Vec<(V3, Quat, Chip)> = Vec::with_capacity(all.len());
         // Sloppy hands lay a chip up to this far beside its place.
         let sloppy = match self.build {
             Build::Sloppy => 0.12,
@@ -421,7 +540,11 @@ impl Machine {
         };
         // And then there has to be room between them.
         let ring_r = ring_r + sloppy;
-        for l in 0..layers {
+        let mut l = 0;
+        while out.len() < all.len() {
+            // The first one of a ring is its widest.
+            let here = &all[out.len()..];
+            let per_ring = self.fits(here[0].size, per_ring);
             let turn = match self.build {
                 Build::Bricks | Build::Sloppy => 0.5 * (l % 2) as f32,
                 Build::Stairs => 0.1 * l as f32,
@@ -429,7 +552,7 @@ impl Machine {
                 // It is wider. With a flat side to its neighbour four still fit on the small table.
                 Build::Crooked => 0.5,
             };
-            for k in 0..per_ring {
+            for (k, chip) in here.iter().take(per_ring).enumerate() {
                 let a = (k as f32 + turn) * std::f32::consts::TAU / per_ring as f32;
                 let mut p = c + v3(ring_r * libm::cosf(a), CHIP_H + 0.001 + l as f32 * (2.0 * CHIP_H + 0.001), ring_r * libm::sinf(a));
                 if self.build == Build::Crooked {
@@ -441,10 +564,11 @@ impl Machine {
                 }
                 // Nobody lines up the blocks on the rims. Lined up, a stack looks like one solid piece.
                 let a = if self.build == Build::Crooked { self.rng.range(0.0, std::f32::consts::TAU) } else { a };
-                let tag = if tags.is_empty() { 0 } else { tags[(l * per_ring + k) % tags.len()] };
-                self.chip(p, Quat::axis_angle(v3(0.0, 1.0, 0.0), a), tag);
+                out.push((p, Quat::axis_angle(v3(0.0, 1.0, 0.0), a), *chip));
             }
+            l += 1;
         }
+        out
     }
 
     // ------------------------------------------------------------ play
@@ -462,7 +586,15 @@ impl Machine {
             self.world.blocks[self.shelf].v.z = (next - self.shelf_z) / DT;
             self.shelf_z = next;
         }
+        self.push_up();
+        if let Some(flaps) = &mut self.flaps {
+            flaps.step(DT, &mut self.world);
+        }
         self.world.frame(DT);
+        for i in self.lift.as_mut().map_or(vec![], |l| l.step(DT, &mut self.world)) {
+            self.world.let_go(i);
+            self.pieces[i].place = Place::Table;
+        }
         self.lead();
         for i in 0..self.pieces.len() {
             if matches!(self.pieces[i].place, Place::Table | Place::Tray | Place::Side) {
@@ -471,6 +603,20 @@ impl Machine {
         }
         for i in self.tray.as_mut().map_or(vec![], Tray::old) {
             self.take(i as usize);
+        }
+    }
+
+    /// The lift goes up, and wakes what lies on it: resting chips stay where they are, whatever comes.
+    fn push_up(&mut self) {
+        let Some(lift) = &mut self.lift else { return };
+        let (at, Some(wide)) = (lift.at, lift.push(&mut self.world)) else { return };
+        for i in 0..self.pieces.len() {
+            let b = &self.world.bodies[i];
+            let far = wide + if self.pieces[i].kind == A_CHIP { 2.5 } else { 5.5 };
+            if b.rests && self.pieces[i].place == Place::Table && (b.pos.x - at.x).hypot(b.pos.z - at.z) < far {
+                let (v, w) = self.world.motion(i);
+                self.world.kick(i, v, w);
+            }
         }
     }
 
@@ -528,7 +674,7 @@ impl Machine {
     }
     /// Those on the pins and out of a dispenser count: they are on their way.
     pub fn on_table(&self) -> usize {
-        self.pieces.iter().filter(|p| matches!(p.place, Place::Table | Place::Pins | Place::Thrown)).count()
+        self.pieces.iter().filter(|p| matches!(p.place, Place::Table | Place::Pins | Place::Thrown | Place::Rising)).count()
     }
 
     /// One number for the whole table: equal numbers mean equal down to the last bit.
