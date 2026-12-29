@@ -91,6 +91,8 @@ export interface Play {
   /** For somebody who tells us what is wrong: the machine as it looks now, and what the game knows. */
   picture(): HTMLCanvasElement | null;
   state(): Record<string, string | number | boolean>;
+  /** From now on this game is not kept: somebody starts a new one. */
+  discard(): void;
   dispose(): void;
 }
 
@@ -310,7 +312,10 @@ export function startPlay(
   // ---- pictures
   const FRAME = 1000 / STEPS;
   let [last, owed, frame, savedAt] = [0, 0, 0, 0];
-  const save = () => writeSave(game, table.save());
+  let discarded = false;
+  const save = () => {
+    if (!discarded) writeSave(game, table.save());
+  };
   let size: Parameters<Play["resize"]> | null = null;
   const sharpness = createSharpness(Math.min(devicePixelRatio || 1, SHARP));
   const redo = () => {
@@ -395,6 +400,9 @@ export function startPlay(
       ...{ lit: game.lit, blue: game.gifts, stops: game.stops, still: still > 0 },
       ...{ onTable: table.onTable, steps },
     }),
+    discard() {
+      discarded = true;
+    },
     dispose() {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", hidden);

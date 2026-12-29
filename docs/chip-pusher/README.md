@@ -26,10 +26,10 @@ the working title: the owner still picks the name.
 | Cards      | Two on a new table, on easy three and on hard one. Push one over the front and the jackpot is yours.                                                      |
 | No chips   | After a second without chips there are 20 free ones, and the jackpot starts over.                                                                         |
 | Your game  | Stays in the browser: table, chips and jackpot. Saved every ten seconds and when you leave.                                                               |
+| Menu       | Three lines at the top. New game: it asks first, because everything goes. Also Feedback.                                                                  |
 
 Every part can be off (`src/setup.ts`), and the game goes on without it. In a preview the
-button with the two sliders puts them on and off, and changes the level, while your table
-stays as it is.
+menu also puts them on and off, and changes the level, while your table stays as it is.
 
 `games/coin-pusher/src/game.ts` has the rules, without a screen or physics.
 `table.test.ts` plays them on the real table and counts every chip.
@@ -45,5 +45,5 @@ that list is also what a release lets the relay accept. A solo game has its own 
 `apps/web/app/<slug>/page.tsx`, with the three files for the Home Screen of a phone beside it,
 and its picture in `Cover.tsx`.
 
-The speech bubble at the top is the Feedback button ([docs/feedback.md](../feedback.md)). A
-picture of the machine goes along, with its parts, the level and what you had.
+Feedback is in the menu ([docs/feedback.md](../feedback.md)). A picture of the machine goes
+along, with its parts, the level and what you had.

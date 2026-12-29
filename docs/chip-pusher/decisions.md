@@ -34,3 +34,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 24  | GAME | The next part is a button that stops the shelf for a moment. You can press it a few times, and win those back.                                                        | 2026-12-29 |
 | 25  | GAME | Played, and good: the half moon makes clear when a card comes (22). The stop holds for three seconds, three times, and a blue lamp or a card gives one back (24).     | 2026-12-29 |
 | 26  | CORE | Crime or Die may start on its own pusher with this package (10). Things here can still change.                                                                        | 2026-12-29 |
+| 27  | GAME | A reload keeps your game, and that is fine. But there has to be a way to start over, in a menu.                                                                       | 2026-12-29 |
