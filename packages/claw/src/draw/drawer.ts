@@ -18,7 +18,7 @@ import {
 import type { Facts } from "../engine";
 import { PLACE, type Places } from "../motion";
 import { type Cloth, type Look, MOVERS, type Piece, type ToyLook } from "./look";
-import { flowing, rod } from "./surface";
+import { flowing, rod, slab } from "./surface";
 
 /** Everything that is different in every picture. `Motion.between` gives the places. */
 export interface Scene extends Places {
@@ -39,7 +39,7 @@ export interface Drawer {
   dispose(): void;
 }
 
-const CLOTHS: Record<Cloth, number> = { plush: 0, rubber: 1, gold: 2 };
+const CLOTHS: Record<Cloth, number> = { plush: 0, rubber: 1, gold: 2, matt: 3 };
 /** Numbers a point: place, normal, colour, the colour of the panels, cloth and how many panels. */
 const POINT = [3, 3, 3, 3, 2] as const;
 const EACH = 14;
@@ -112,6 +112,10 @@ void main() {
     colour = vec4(screen(c + base * (uSky * 0.9 + uSun * 0.12) * hair), 1.0);
   } else if (vCloth.x < 1.5) {
     colour = vec4(screen(lit(base, vAt, n, 0.45) + uSky * edge * edge * edge * 0.12), 1.0);
+  } else if (vCloth.x > 2.5) {
+    // Paper or card: a bit uneven, and it does not shine.
+    base *= 0.93 + 0.12 * fluff(vLocal * 1.7);
+    colour = vec4(screen(lit(base, vAt, n, 0.02)), 1.0);
   } else {
     // Metal: what it mirrors is brighter above than below.
     vec3 r = reflect(-see, n);
@@ -125,17 +129,21 @@ void main() {
 export function toyShape(pieces: readonly Piece[]): Triangles {
   const vertices: number[] = [];
   const indices: number[] = [];
-  for (const { limbs, colour, cloth = "plush", panels } of pieces) {
-    const { points, triangles } = flowing(limbs);
-    const first = vertices.length / EACH;
+  for (const { limbs = [], blocks = [], colour, cloth = "plush", panels } of pieces) {
     const stuff = [
       ...light(colour),
       ...light(panels?.colour ?? colour),
       CLOTHS[cloth],
       panels?.count ?? 0,
     ];
-    for (let i = 0; i < points.length; i += 6) vertices.push(...points.slice(i, i + 6), ...stuff);
-    for (const i of triangles) indices.push(first + i);
+    for (const { points, triangles } of [
+      ...(limbs.length > 0 ? [flowing(limbs)] : []),
+      ...blocks.map(slab),
+    ]) {
+      const first = vertices.length / EACH;
+      for (let i = 0; i < points.length; i += 6) vertices.push(...points.slice(i, i + 6), ...stuff);
+      for (const i of triangles) indices.push(first + i);
+    }
   }
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }

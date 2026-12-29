@@ -8,6 +8,7 @@ import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/town";
 import { denDoor, densOf } from "../shops/den";
 import type { Unit } from "../shops/units";
+import type { Plank } from "../traffic/planks";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -86,6 +87,99 @@ test("a boat of the team waits at the closest pier, and there is only one of it 
     expect(at(0).hero.swims).toBe(false);
     at(0).leave();
     room.run(0.5);
+  }
+});
+
+test("a boat that sails its round: one jumps over and takes it, and the other page sees the same", () => {
+  open();
+  const { live } = room;
+  const { rounds } = live.town.flow;
+  const { ground } = live.town;
+  const near = (x: number, y: number) =>
+    rounds.at(live.town.flow.time, x - 4000, y - 4000, x + 4000, y + 4000);
+  const own = at(0).hero.car as Loose;
+  const one = near(own.x, own.y).find(
+    (r) => r.boat === "tug" && [5, 9, 14].every((d) => ground.wet(r.x - r.dy * d, r.y + r.dx * d)),
+  );
+  if (!one) throw new Error("no tug");
+  const comes = () => {
+    const { flow } = at(0).town;
+    const r = flow.rounds.at(flow.time, one.x - 200, one.y - 200, one.x + 200, one.y + 200);
+    const tug = r.find((o) => o.id === one.id) ?? one;
+    const off = own.wide / 2 + 2.5 + 0.6;
+    const spot = { x: tug.x - tug.dy * off, y: tug.y + tug.dx * off };
+    const moves = { vx: tug.dx * tug.v, vy: tug.dy * tug.v, spin: 0 };
+    Object.assign(own, spot, { dir: Math.atan2(tug.dy, tug.dx), ...moves });
+    Object.assign(at(0).hero, spot);
+  };
+  comes();
+  put(1, { x: one.x + 12, y: one.y });
+  room.run(1);
+  comes();
+  room.run(0.1);
+  expect(at(0).alongside()?.label).toBe("Pushover");
+  at(0).use();
+  room.run(1);
+  const tug = inTown(0).car as Loose;
+  expect(tug.vehicle.name).toBe("pushover");
+  expect(tug.aboard).toHaveLength(0);
+  expect(at(0).hero.car?.vehicle.name).toBe("pushover");
+  expect(inTown(0).swims).toBe(false);
+  // The one they left is there still, with nobody in it.
+  const { loose } = live.town;
+  expect(loose.some((c) => c.vehicle === own.vehicle && !live.town.driverOf(c))).toBe(true);
+  (pages[0] as Page).wish = { gas: 1, turn: 0.3 };
+  room.run(3);
+  const seen = at(1).loose.filter((c) => c.vehicle.name === "pushover");
+  expect(seen).toHaveLength(1);
+  const [there] = seen as [Loose];
+  const mine = at(0).hero.car as Loose;
+  expect(Math.hypot(there.x - mine.x, there.y - mine.y)).toBeLessThan(5);
+  // On nobody's page there is a second one that still sails its round.
+  for (const k of [0, 1]) expect(at(k).town.flow.rounds.taken.has(one.id)).toBe(true);
+  // It lies on the waves on the page of who only looks, too.
+  expect(there.float).toBeDefined();
+  expect(at(1).town.sea.crests.length).toBeGreaterThan(0);
+});
+
+test("a pier that one of them breaks is broken for everybody, also for who comes later (row 469)", () => {
+  open();
+  const { live } = room;
+  const own = at(0).hero.car as Loose;
+  const { ground } = at(0).town;
+  const { planks } = ground;
+  const before = (o: Plank, side: number, d: number, a = 0) => ({
+    x: o.x - o.dy * side * d + o.dx * a,
+    y: o.y + o.dx * side * d + o.dy * a,
+  });
+  const free = (o: Plank, side: number) =>
+    [2.6, 5, 8, 11].every((d) =>
+      [-2, 0, 2].every((a) => {
+        const { x, y } = before(o, side, d, a);
+        return ground.wet(x, y);
+      }),
+    );
+  const spots = [...planks.all].flatMap((o) => [1, -1].map((side) => ({ o, side })));
+  const one = spots.find(({ o, side }) => {
+    return o.holds === 10 && !planks.isAshore(o) && o.joins.length > 1 && free(o, side);
+  });
+  if (!one) throw new Error("no jetty");
+  const { o, side } = one;
+  Object.assign(own, before(o, side, 9), { dir: Math.atan2(-o.dx * side, o.dy * side) });
+  Object.assign(own, { vx: 0, vy: 0, spin: 0 });
+  Object.assign(at(0).hero, before(o, side, 9));
+  put(1, { x: o.x, y: o.y + 30 });
+  room.run(1);
+  Object.assign(own, before(o, side, 9), { vx: o.dy * side * 20, vy: -o.dx * side * 20 });
+  room.run(1.2);
+  expect(planks.holes.has(o.key)).toBe(true);
+  expect(live.town.stands.taken.has(o.key)).toBe(true);
+  room.run(9);
+  const gone = [...live.town.ground.planks.holes.keys()].sort();
+  expect(gone.length).toBeGreaterThan(1);
+  for (const n of [0, 1]) {
+    expect([...at(n).town.ground.planks.holes.keys()].sort()).toEqual(gone);
+    expect(at(n).town.ground.wet(o.x, o.y)).toBe(true);
   }
 });
 

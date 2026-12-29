@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as animals from "../animals";
 import { toyShape } from "./drawer";
-import { depthOf, flowing, type Skin } from "./surface";
+import { depthOf, flowing, type Skin, slab } from "./surface";
 
 /** Every triangle has to look outside, or it is not drawn and you see the other side of the toy. */
 function looksOut({ points, triangles }: Skin) {
@@ -29,6 +29,23 @@ describe("the skin of a toy", () => {
     expect(looksOut(flowing([rod]))).toBe(0);
     // At a sharp fold a tiny one may lie the other way.
     expect(looksOut(flowing([ball, rod]))).toBeLessThan(0.01);
+  });
+
+  it("looks outside for a block too, and is as big as it says", () => {
+    const at = [1, 2, 3] as const;
+    const box = slab({ at, size: [10, 6, 4], r: 0.8 });
+    expect(looksOut(box)).toBe(0);
+    expect(looksOut(slab({ at, size: [3, 9, 2], r: 1, lean: 0.6 }))).toBe(0);
+    for (const [k, size] of [10, 6, 4].entries()) {
+      const all = box.points.filter((_, i) => i % 6 === k);
+      expect(Math.max(...all) - (at[k] as number)).toBeCloseTo(size / 2);
+      expect(Math.min(...all) - (at[k] as number)).toBeCloseTo(-size / 2);
+    }
+    // Leaning to the left, its top is on the left.
+    const { points } = slab({ at: [0, 0, 0], size: [1, 20, 1], r: 0.4, lean: 0.3 });
+    const top = [...points.keys()].filter((i) => i % 6 === 1 && (points[i] as number) > 9);
+    expect(top.length).toBeGreaterThan(0);
+    for (const i of top) expect(points[i - 1]).toBeLessThan(-2);
   });
 
   it("lies where the physics have it", () => {

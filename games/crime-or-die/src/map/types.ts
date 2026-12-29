@@ -272,6 +272,8 @@ const SPOT_LIST = {
   nature:
     "acacia gum pine deadtree stump logs reeds cactus tuft turbine termite oilpump bones redrock column",
   styles: "lanterngate glassdome",
+  quays:
+    "icehouse netshed clubdeck drystack boatlift boatstand racetrailer nets houseboat davit pittent racestand startlights buoy",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -669,7 +671,12 @@ export interface Built {
   spots: Float32Array;
   /** Per spot: a `SPOT` value. */
   spotKind: Uint8Array;
+  /** Where the paths and the spots begin that `quays.ts` added to the finished map. Not given: it added nothing. */
+  later?: { paths: number; spots: number };
 }
+/** Whether a path belongs to no lot: see `shorePaths`. */
+export const isShorePath = ({ shorePaths, later }: Built, i: number): boolean =>
+  i < shorePaths || (later !== undefined && i >= later.paths);
 
 export type Island = Coast & Ground & Built;
 

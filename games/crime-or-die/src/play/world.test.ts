@@ -579,8 +579,11 @@ describe("playing", () => {
     Object.assign(car, { x, y });
     run(0.1, {});
     expect(world.hero.car).toBeNull();
-    run(1, { toward: 0, push: 1 });
+    run(1, { toward: 0, push: 0.9 });
     expect(world.hero.swims).toBe(true);
     expect(world.hero.v).toBeLessThan(2);
+    // Only with the stick all the way it goes faster (feedback 297).
+    run(1, { toward: 0, push: 1 });
+    expect(world.hero.v).toBeGreaterThan(3);
   });
 });

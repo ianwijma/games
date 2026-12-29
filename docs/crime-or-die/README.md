@@ -23,7 +23,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Tried, not in the game     | [First person](first-person-trial.md): it works, but it does not fit this game for now. The code stays on a branch of its own.                                |
-| Tried, not in the game     | [Worlds you draw, and worlds from real places](worlds/README.md) (rows 462 to 467): both work as a proof of concept. Drawn worlds go on first.                |
+| Tried, not in the game     | [Worlds you draw, and worlds from real places](worlds/README.md) (rows 472 to 477): both work as a proof of concept. Drawn worlds go on first.                |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
 | Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
@@ -114,7 +114,16 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | From the list for later: [dirt roads](map-generator.md#how-it-works) through wild land (L10). You slide there, and nobody parks along them.                   |
 | Built                      | Playtest points, part 28 (feedback 286 and 287): an icon for every game on the Home Screen, and [feedback](../feedback.md) out of the game.                   |
 | Built                      | Playtest points, part 29 (feedback 279): [a coin pusher](arcade.md#the-coin-pusher) with real coins, in the arcades and now in the casinos too.               |
-| Next                       | Feedback on the beta, and beaches with dunes (row 461). After that what the owner picks from [ideas](ideas.md).                                               |
+| Built                      | From the list for later: [three new beaches](map-generator.md#how-it-works) (L10, row 462): dunes, a wild one, and one with fishing boats.                    |
+| Built                      | Playtest points, part 30 (feedback 288): a quick round over the [casino and arcade](casino.md#what-you-see-and-hear) games: own sounds, a win you see.        |
+| Built                      | Playtest points, part 31 (row 467, feedback 289): [boats that sail the arcade way](boats.md), on waves and over wakes, and big ones to take off their round.  |
+| Built                      | Playtest points, part 32 (feedback 290 and 291): [a boat at every safehouse](boats.md#where-to-find-one), and marinas on both maps and in "Navigate".         |
+| Built                      | Playtest points, part 33 (row 469, feedback 293): [piers that break](boats.md#piers-that-break-row-469) when you sail into them.                              |
+| Built                      | Playtest points, part 34 (rows 468 and 470, feedback 292 and 294): [three harbours](boats.md#the-three-harbours-row-468) and four boats that race.            |
+| Built                      | Playtest points, part 35 (row 471, feedback 295): [boat races](boats.md#boat-races-row-471) against boats of the game, friends and the clock.                 |
+| Built                      | Playtest points, part 36 (feedback 296 to 304, 309, 312 and 314): [life on the water](boats.md#who-is-on-a-boat), swimming, yachts and small piers.           |
+| Built                      | Playtest points, part 37 (feedback 311, 313, 315 and 319 to 321): [a waypoint of your own](screen.md#the-big-map), lamps you can turn off, and two cheats.    |
+| Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey
 
@@ -601,6 +610,7 @@ question 214).
 | V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
 | R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
 | H                      | -                                                          | Horn, for as long as you hold it       | -                           | Horn                                    | -                     |
+| L                      | -                                                          | Lamps off, or on again (feedback 311)  | -                           | The same                                | -                     |
 | C                      | The next one on your phone (proposed)                      | [Next radio station](sound.md)         | As on foot                  | As on foot                              | -                     |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |
 | Tab                    | Phone menu (proposed)                                      | Phone menu (proposed)                  | Phone menu (proposed)       | Phone menu (proposed)                   | Phone menu (proposed) |

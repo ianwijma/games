@@ -23,21 +23,28 @@ the ideas for their games come from [research 39](research/39-arcades-casinos-cl
 
 ## The claw machine
 
-One button does it all: pay, stop it on its way across, stop it on its way back. Then it goes down.
+A box full of real things, with a real claw above it (feedback 288). A stick steers it, and that is free. The button lets it down, and
+that is what you pay for.
 
-- **Straight above it holds best.** Half off it mostly slips.
-- **Smooth things slip sooner:** a bear is easy, a grenade is not. A bear that ticks lies in between.
-- **What slips lies closer to the hole** than before, so the next try is easier.
+- **Nobody throws a dice.** The claw always grabs as hard as it can. Whether it holds is up to how the thing lies in it.
+- **Slide over the box** to look from the side: from the front nobody sees how far away something lies.
+- **Two things at once** are both yours. That is one win in twenty.
+- **Smooth things slip sooner:** a bear is easy, a pistol is not.
+- **It lies there as you left it** until the next morning, also for a friend who comes after you. Stand up while the claw is on its way,
+  and what it held falls back.
+- **Keys:** the ones you walk with steer, and the space bar drops. With a controller: the left stick, and A.
+- **An old browser** says that it is out of order. On an iPhone it needs iOS 16.4.
 
-| Machine         | A play | What is in it                                        | Where                                 |
-| --------------- | ------ | ---------------------------------------------------- | ------------------------------------- |
-| Bright          | $5     | Toys, and one time in twenty something shady         | Malls, the suburbs, downtown, seaside |
-| Shady           | $5     | Four in ten are bullets, a vest, bottles or a gun    | The four dark arcades                 |
-| Evidence locker | $10    | Paper bags with a number. Sometimes it is a sandwich | In some dark arcades, in a corner     |
-| Giant claw      | $20    | Bears as big as you, $90 each. Slippery              | One in a few big arcades              |
+| Machine                | A play | What is in it                                   | You win   | All of it | Where                                 |
+| ---------------------- | ------ | ----------------------------------------------- | --------- | --------- | ------------------------------------- |
+| Bright, "All mine"     | $5     | 10 toys, and one time in twenty something shady | 55 in 100 | $58 up    | Malls, the suburbs, downtown, seaside |
+| Shady, "No refunds"    | $5     | 10 things. Four in ten are of use on the street | 37 in 100 | $229 up   | The four dark arcades                 |
+| Evidence locker        | $10    | 7 paper bags. Sometimes it is a sandwich        | 26 in 100 | $40 up    | In some dark arcades, in a corner     |
+| Giant claw, "Big hugs" | $20    | 3 bears as big as you, $90 each                 | 26 in 100 | $33 up    | One in a few big arcades              |
 
-Whoever is 0.07 seconds off wins four or five times in ten. An arcade machine is worth $40 to $130 a day to them, and one that is
-0.13 seconds off about breaks even.
+Measured with a computer that aims up to 2.5 cm beside a thing that lies free, 24 boxes of each. "All of it": what somebody has left who
+goes on until the box is empty, which takes ten to twenty-five plays. By thing, when you aim at it: a bear, a duck, a spider and the
+bottles about 5 in 10, a vest 4, a grenade, a tooth, a paper bag and bullets 2 or 3, and a pistol 1 or 2.
 
 ## The Boom Bear
 
@@ -87,6 +94,8 @@ A play is $2. Every machine has a record on it, set by somebody nobody believes.
 | Bonk a Cop | The hammer game                     | Police heads pop up out of nine holes, for half a minute  | From 250 points something falls out |
 | Uncanny    | The light gun and the black booth   | The same with tin cans                                    | The same                            |
 
+- **You see and hear what you hit** (row 464): a head goes flat under the hammer, a can flies away, the nurse shouts and the cat meows.
+  No Brakes has an engine that only goes higher. A win looks as [in a casino](casino.md#what-you-see-and-hear).
 - **Leave some alone:** a nurse or a cat costs 25 points. What is worth 30 is gone sooner.
 - **There is a way through every row** of traffic, never more than two lanes away.
 - **A record** counts for everybody until the next morning, but it pays only once.
@@ -94,16 +103,19 @@ A play is $2. Every machine has a record on it, set by somebody nobody believes.
 
 ## Who decides
 
-- **The owner's device** knows what is in every machine. A page only says "here it stops". What is in the paper bags goes to nobody's
-  page.
+- **The owner's device** knows what is in every machine. What is in the paper bags goes to nobody's page before it is theirs.
 - **What asks for quick hands runs on your own page,** because nobody can steer a car over the wire. The owner's device throws the
   dice for it, and does not believe a score that cannot be true.
 - **The coins of a pusher move on your own page too,** six hundred of them, sixty times a second. It says "one in", "three fell in the
   truck" and "the watch did too". The owner's device takes the money, counts the lamps, says what comes, and never pays for more than
   can have been on the table.
+- **The claw and the things too.** The page says "it goes down" and "number 4 fell". The owner's device takes the money, knows what
+  number 4 is, and gives it once: only after somebody paid, and four at most in one play.
 - **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/lanes.ts` and `casino/popups.ts`, what the last two
   pay in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The
   rest goes as in a casino: see `play/casinos.ts`.
 - **The coin pusher** has its physics, its drawer and its sound from `@games/chip-pusher`, which the game of its own uses too. In
   `designer/pusher/`: `push.ts` is the table and what it tells, `street.ts` the boxes, `look.ts` the paint, `play.ts` the loop.
+- **The claw machine** has all of that from `@games/claw`. In `designer/claw/`: `things.ts` is what every prize is made of and how it
+  looks, `box.ts` the box and what it tells, `look.ts` the four machines, `play.ts` the loop. A new prize needs a thing in there.
 - **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel.

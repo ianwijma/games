@@ -76,6 +76,47 @@
   background: #f0b03c;
 }
 
+/* Where the job sends them next, above all of them (feedback 320). */
+.cod-job-next {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 3px solid #ff5cc8;
+  border-radius: 12px;
+  background: #2c1a35;
+}
+.cod-designer .cod-job-next p {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+.cod-job-next small {
+  color: #ffb6e4;
+  font-size: 15px;
+}
+.cod-job-next b {
+  font-size: 19px;
+  line-height: 1.25;
+}
+.cod-job-next div {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.cod-designer .cod-job-next button {
+  min-height: 48px;
+  padding: 4px 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.cod-designer .cod-job-next button:not([data-quiet]) {
+  border-color: #ffb6e4;
+  color: #2a0a1f;
+  background: #ff7dd3;
+}
+
 /* What somebody has to say about their job, or the table in a safehouse: over the city, that goes on behind it. */
 .cod-talk {
   position: absolute;

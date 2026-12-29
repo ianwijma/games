@@ -1,4 +1,5 @@
 /** Who sits in a car of the traffic. The first one drives. Always the same people for the same car. */
+import { deckOf } from "../drive/boatseats";
 import type { Vehicle } from "../drive/vehicles";
 import { hash, unit, type ZoneName } from "../map/index";
 import type { Body } from "../traffic/flow";
@@ -53,3 +54,13 @@ export function ridersOf(
 }
 
 export const farmer = (dice: number): Look => lookOf(FARMER, Math.floor(dice * 1e6));
+/** At the wheel of a boat that sails its round. */
+export const skipper = (dice: number): Look => lookOf(PASSER, Math.floor(dice * 1e6));
+/** Somebody who came along on a boat: the one in this place of `deckOf`. */
+export const mateOf = (dice: number, n: number): Look =>
+  lookOf(PASSER, hash(Math.floor(dice * 1e6), n, 5, 303));
+/** How many came along on a boat that somebody of the game steers, besides the skipper. On a quarter of them nobody did. */
+export function matesOn(v: Pick<Vehicle, "name">, dice: number): number {
+  const part = unit(hash(Math.floor(dice * 1e6), 3, 9, 303)) * 1.33 - 0.33;
+  return part <= 0 ? 0 : Math.ceil(part * deckOf(v).length);
+}

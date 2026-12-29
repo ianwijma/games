@@ -1,5 +1,5 @@
 "use client";
-import { type Choice, DEALER, handId, handOf, isBust, seatOf } from "@games/cards";
+import { type Choice, DEALER, handId, handOf, hasSeen, isBust, seatOf } from "@games/cards";
 import {
   CardBack,
   GameOver,
@@ -177,8 +177,9 @@ export function Board(props: GameProps<Action, View, Config>) {
   };
 
   const mine = seatOf(view.table, seat);
-  const told = hud?.told && phase !== "ended" ? toldOf(view, seat) : null;
-  const settled = hud !== null && !hud.moving;
+  const seen = hasSeen(hud, view.table);
+  const told = seen.told && phase !== "ended" ? toldOf(view, seat) : null;
+  const { settled } = seen;
   const got = view.table.phase === "paid" && mine ? mine.hands.reduce((s, h) => s + h.got, 0) : 0;
   const purse = (view.purses[seat] ?? 0) - (settled ? 0 : got);
   const left = useCountdown(view.deadline, serverNow);
@@ -188,7 +189,7 @@ export function Board(props: GameProps<Action, View, Config>) {
       ? !mine.ready && !isEmpty(view, seat)
       : view.table.phase === "turn" && handOf(mine) !== null);
   const dealer = dealerOf(view);
-  const over = view.stage === "over" && settled && hud.told;
+  const over = view.stage === "over" && settled;
 
   const deal = () => {
     // Only the end of a round has to be seen first. Chips of a friend on their way are no reason to wait.
@@ -348,7 +349,7 @@ export function Board(props: GameProps<Action, View, Config>) {
           {told.why && <span>{told.why}</span>}
         </div>
       )}
-      {view.stage === "broke" && settled && hud.told && (
+      {view.stage === "broke" && settled && (
         <NextDealer view={view} onNext={() => void does({ type: "next" })} />
       )}
       {over && (

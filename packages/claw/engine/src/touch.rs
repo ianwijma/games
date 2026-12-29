@@ -1,4 +1,7 @@
-//! Where do two round things touch? Everything that moves is balls and rods, so this is exact and has no corners to jump over.
+//! Where do two things touch? Balls, rods and blocks with round edges: all of it is exact, and has no corners to jump over.
+//!
+//! The nearest places of two blocks are always a corner and a side, or two edges that cross. So those are looked at, all of
+//! them: each one is true by itself, and together they are the whole spot on which one lies on the other.
 use crate::math::*;
 use crate::rig::*;
 
@@ -80,6 +83,120 @@ pub fn parts(x: &Part, y: &Part, margin: f32, mut out: impl FnMut(Spot)) {
         }
     }
     out(first);
+}
+
+/// The two corners of every edge of a block.
+const EDGES: [(usize, usize); 12] = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)];
+
+/// Which way to the core of a block, and how far. Inside it the nearest side counts.
+fn to_block(p: V3, b: &Block) -> (V3, f32) {
+    let d = p - b.at;
+    let l = b.axes.map(|a| d.dot(a));
+    let mut n = V3::ZERO;
+    for k in 0..3 {
+        n += b.axes[k] * (l[k].clamp(-b.half[k], b.half[k]) - l[k]);
+    }
+    let far = n.len();
+    if far > 1e-5 {
+        return (n * (1.0 / far), far);
+    }
+    let k = (1..3).fold(0, |k, i| if b.half[i] - l[i].abs() < b.half[k] - l[k].abs() { i } else { k });
+    (b.axes[k] * if l[k] < 0.0 { 1.0 } else { -1.0 }, l[k].abs() - b.half[k])
+}
+/// Two edges, or an edge and a rod, that cross: the nearest places are not at an end of either.
+fn cross(p: (V3, V3, f32), q: (V3, V3, f32), margin: f32, which: u8) -> Option<Spot> {
+    let (d, e) = (p.1 - p.0, q.1 - q.0);
+    let (a, b, de) = (d.len2(), e.len2(), d.dot(e));
+    let r = p.0 - q.0;
+    let den = a * b - de * de;
+    // Along each other their ends say it all.
+    if den <= 1e-4 * a * b {
+        return None;
+    }
+    let (c, f) = (d.dot(r), e.dot(r));
+    let (s, t) = ((de * f - c * b) / den, (a * f - de * c) / den);
+    if !(0.001..=0.999).contains(&s) || !(0.001..=0.999).contains(&t) {
+        return None;
+    }
+    let one = spot(p.0 + d * s, p.2, q.0 + e * t, q.2, which);
+    (one.gap <= margin).then_some(one)
+}
+/// A rod against a block. `n` goes into the block.
+pub fn rod_block(x: &Part, b: &Block, margin: f32, mut out: impl FnMut(Spot)) {
+    let most = margin + x.r + b.r;
+    let mut end = |p: V3, which: u8| {
+        let (n, far) = to_block(p, b);
+        let gap = far - x.r - b.r;
+        if gap <= margin {
+            out(Spot { n, at: p + n * (x.r + gap * 0.5), gap, which });
+        }
+        far
+    };
+    let d = x.b - x.a;
+    let long = d.len();
+    let first = end(x.a, 0);
+    if long < 1e-3 {
+        return;
+    }
+    let last = end(x.b, 1);
+    // No place on it can be nearer than this.
+    if (first + last - long) * 0.5 > most {
+        return;
+    }
+    let corners: [V3; 8] = std::array::from_fn(|n| b.corner(n));
+    for (k, &c) in corners.iter().enumerate() {
+        let t = (c - x.a).dot(d) / (long * long);
+        if !(0.001..=0.999).contains(&t) {
+            continue;
+        }
+        let one = spot(x.a + d * t, x.r, c, b.r, 2 + k as u8);
+        if one.gap <= margin {
+            out(one);
+        }
+    }
+    for (k, &(i, j)) in EDGES.iter().enumerate() {
+        if let Some(one) = cross((x.a, x.b, x.r), (corners[i], corners[j], b.r), margin, 10 + k as u8) {
+            out(one);
+        }
+    }
+}
+/// Two blocks. `n` goes from the first to the second.
+pub fn blocks(x: &Block, y: &Block, margin: f32, mut out: impl FnMut(Spot)) {
+    let most = margin + x.r + y.r;
+    let (cx, cy): ([V3; 8], [V3; 8]) = (std::array::from_fn(|n| x.corner(n)), std::array::from_fn(|n| y.corner(n)));
+    let (mut fx, mut fy) = ([0.0f32; 8], [0.0f32; 8]);
+    for (k, &p) in cx.iter().enumerate() {
+        let (n, far) = to_block(p, y);
+        fx[k] = far;
+        let gap = far - x.r - y.r;
+        if gap <= margin {
+            out(Spot { n, at: p + n * (x.r + gap * 0.5), gap, which: k as u8 });
+        }
+    }
+    for (k, &p) in cy.iter().enumerate() {
+        let (n, far) = to_block(p, x);
+        fy[k] = far;
+        let gap = far - x.r - y.r;
+        if gap <= margin {
+            out(Spot { n: -n, at: p + n * (y.r + gap * 0.5), gap, which: 8 + k as u8 });
+        }
+    }
+    // Most edges are nowhere near the other block.
+    let close = |far: &[f32; 8], c: &[V3; 8], (i, j): (usize, usize)| (far[i] + far[j] - (c[j] - c[i]).len()) * 0.5 <= most;
+    let near: [bool; 12] = std::array::from_fn(|k| close(&fy, &cy, EDGES[k]));
+    for (k, &(i, j)) in EDGES.iter().enumerate() {
+        if !close(&fx, &cx, (i, j)) {
+            continue;
+        }
+        for (l, &(m, n)) in EDGES.iter().enumerate() {
+            if !near[l] {
+                continue;
+            }
+            if let Some(one) = cross((cx[i], cx[j], x.r), (cy[m], cy[n], y.r), margin, (16 + k * 12 + l) as u8) {
+                out(one);
+            }
+        }
+    }
 }
 
 /// The nearest place of a straight block, and how far. Inside it the nearest side counts.

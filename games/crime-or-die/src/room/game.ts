@@ -596,10 +596,12 @@ export const game = defineRealtimeGame<
     Object.assign(city.town, { friendlyFire: friendly, carry: ammo, breaks });
     city.police = head.police;
     city.mood = head;
-    const { casinos, jobs } = city.town;
+    const { casinos, jobs, races } = city.town;
     jobs.quota = head.run?.quota ?? null;
     jobs.day = head.run?.day ?? null;
     jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
+    races.base = jobs.quota ?? jobs.firstDay(Math.max(1, city.guests.size));
+    if (head.run && head.run.phase !== "day") races.stop();
     city.town.today = todayOf(city.city, head);
     city.town.dealers.wanted = head.wanted;
     city.town.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };

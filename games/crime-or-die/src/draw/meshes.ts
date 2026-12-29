@@ -3,12 +3,20 @@ import {
   BUILDING,
   BUILDING_STRIDE,
   type Built,
+  baysOf,
+  berthDice,
   type City,
   DESIGNS,
+  type Flotsam,
   finish,
+  flotsamOf,
   hasAwning,
   heightAt,
+  isBuiltOver,
+  isOffBeach,
   type Life,
+  type Mooring,
+  mooringsOf,
   SPOT,
   SPOT_LIFE,
   SPOT_STRIDE,
@@ -43,12 +51,13 @@ import {
 import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
 import { drawAlleyItem } from "./alleys";
+import { drawFlotsam } from "./beaches";
 import { type Bed, bedsOf, drawBed } from "./beds";
 import { GATE_ROOF, gateway } from "./depot";
 import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
-import { SPOT_PROPS, thingProp } from "./props";
+import { drawMooring, SPOT_PROPS, thingProp } from "./props";
 import { buildingSigns } from "./roofsigns";
 import { putSign } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -240,6 +249,10 @@ export interface PatchEntry {
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
   fences?: Fence[];
   beds?: Bed[];
+  /** What lies on a beach without towels. */
+  flotsam?: Flotsam[];
+  /** Boats that follow from what is there. */
+  moorings?: Mooring[];
   /** Alleys run through this square. */
   alleys?: readonly [number, number];
 }
@@ -330,6 +343,18 @@ export function indexPatches(city: City): PatchIndex {
     patch.beds ??= [];
     patch.beds.push(b);
   }
+  for (const bay of baysOf(city)) {
+    for (const f of flotsamOf(city, bay)) {
+      const patch = patchOf([f.x], [f.y]);
+      patch.flotsam ??= [];
+      patch.flotsam.push(f);
+    }
+  }
+  for (const m of mooringsOf(city)) {
+    const patch = patchOf([m.x], [m.y]);
+    patch.moorings ??= [];
+    patch.moorings.push(m);
+  }
   // Only where the alleys are. What is in them is worked out with the patch.
   for (const s of alleysOf(city).strips) {
     for (let i = Math.floor(s.x0 / THING_PATCH); i <= Math.floor(s.x1 / THING_PATCH); i++) {
@@ -355,10 +380,10 @@ function* alleyItems(city: City, [i, j]: readonly [number, number]): Generator<v
   );
 }
 
-/** Cranes, ships and towers of one island: big enough to see from far away. */
-export function bigSolids(b: Built, terrain: Terrain): Uint8Array<ArrayBuffer> {
+/** Cranes, ships and towers of one island: big enough to see from far away. `from`: only the things from that one on. */
+export function bigSolids(b: Built, terrain: Terrain, from = 0): Uint8Array<ArrayBuffer> {
   const solids = new Solids((x, y) => heightAt(terrain, x, y));
-  for (let s = 0; s < b.spotKind.length; s++) {
+  for (let s = from; s < b.spotKind.length; s++) {
     const prop = SPOTS[b.spotKind[s] as number] as Prop;
     if (!prop.big) continue;
     const at = (k: number) => b.spots[s * SPOT_STRIDE + k] as number;
@@ -467,6 +492,8 @@ export function* layPatch(
     yield;
   }
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
+  for (const f of index.get(key)?.flotsam ?? []) if (!taken?.has(f.key)) drawFlotsam(solids, f);
+  for (const m of index.get(key)?.moorings ?? []) if (!taken?.has(m.key)) drawMooring(solids, m);
   yield;
   const alleys = index.get(key)?.alleys;
   for (const i of alleys ? yield* alleyItems(city, alleys) : []) {
@@ -485,8 +512,10 @@ export function* layPatch(
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
       const kind = island.spotKind[s] as number;
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
-      if (isOutOfPlace(city, kind, at(0), at(1))) continue;
-      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
+      if (isOutOfPlace(city, kind, at(0), at(1)) || isOffBeach(city, kind, at(0), at(1))) continue;
+      if (isBuiltOver(city, e.island, s)) continue;
+      const dice = kind === SPOT.boat ? berthDice(0, s) : diceOf(s);
+      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), dice, at(4));
       if (s % 50 === 0) yield;
     }
     yield;

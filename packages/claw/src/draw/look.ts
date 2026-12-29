@@ -1,5 +1,5 @@
 import type { Colour, Point, StageLook, Part as StagePart, Sign as StageSign } from "@games/stage";
-import type { Facts, Limb } from "../engine";
+import type { Block, Facts, Limb } from "../engine";
 
 /** What takes parts of the machine along: the rail goes to and fro, and the cart on it also from left to right. */
 export const MOVERS = ["rail", "cart"] as const;
@@ -7,12 +7,13 @@ type Mover = (typeof MOVERS)[number];
 export type Part = StagePart<Mover>;
 export type Sign = StageSign<Mover>;
 
-/** `plush` is soft with a seam, `rubber` shines a little, and `gold` a lot. */
-export type Cloth = "plush" | "rubber" | "gold";
+/** `plush` is soft with a seam, `rubber` shines a little, and `gold` a lot: grey gold is steel. `matt` is paper or card. */
+export type Cloth = "plush" | "rubber" | "gold" | "matt";
 
-/** One piece of a toy. Limbs that share a colour and a cloth flow over into each other. */
+/** One piece of a toy. Limbs that share a colour and a cloth flow over into each other. Blocks stay as they are. */
 export interface Piece {
-  limbs: readonly Limb[];
+  limbs?: readonly Limb[];
+  blocks?: readonly Block[];
   colour: Colour;
   /** Default: `plush`. */
   cloth?: Cloth;

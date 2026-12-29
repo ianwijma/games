@@ -35,7 +35,7 @@ export const NO_ZONE = 255;
 /** In how many directions the rows of a field can run. */
 export const ROW_WAYS = 55;
 /** Width of the pavement along the beach, in metres. */
-const PROMENADE = 5;
+export const PROMENADE = 5;
 
 function triangle(
   out: Packer,
@@ -443,6 +443,15 @@ export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Til
   for (let i = 0; i < shorePaths; i++) path(out, paths, i, land);
   if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
   yield* lotPathTiles(b, land, side, (kind) => !THIN.includes(kind));
+}
+
+/** What `map/quays.ts` added to the finished island, on top of all the rest. */
+export function* laterTiles(b: Built, land: Terrain): Generator<Tile> {
+  const out = new Packer();
+  for (let i = b.later?.paths ?? Infinity; i < b.paths.kind.length; i++) {
+    path(out, b.paths, i, land);
+  }
+  if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
 }
 
 const FENCES: number[] = [PATH.fence, PATH.picket, PATH.hedge, PATH.boards];

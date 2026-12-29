@@ -1,7 +1,7 @@
 # Claw
 
 A claw machine where every toy is really there: physics, drawing and sound, for every
-game that wants one. The claw machine game uses it, and Crime or Die will.
+game that wants one. The claw machine game uses it, and Crime or Die.
 
 It knows **no rules, no money and no prizes**. A game says what its toys are made of and
 gives each a number of its own. It hears which one fell in the hole, and decides what that
@@ -17,7 +17,7 @@ to how the toy lies in it.
 import { canPlay, createDrawer, createMotion, createSound, loadEngine } from "@games/claw";
 
 if (!canPlay()) return sayThatTheBrowserIsTooOld(); // iPhones before iOS 16.4
-const engine = await loadEngine(); // about 40 KB, the first time only
+const engine = await loadEngine(); // about 57 KB, the first time only
 
 const box = engine.open({ seed, shapes, toys: [{ kind: 0, tag: 7 }] }); // they fall in
 const drawer = createDrawer(canvas, look, box.facts);
@@ -46,6 +46,8 @@ drawer.draw({ ...motion.between(part), lamps, lean });
 | What the claw does now                | `box.phase`: steer, down, shut, up, home, open                                 |
 | More toys                             | `box.pour(toys)`. One that rolls in the hole by itself is poured in once more  |
 | Keep it                               | `box.save()`, about 32 bytes a toy, and `engine.load(bytes, { seed, shapes })` |
+| The same, but some toys went since    | `engine.load(bytes, { seed, shapes, only: (toy) => stillThere(toy.tag) })`     |
+| A stick under a thumb                 | `pushStick(x, y, most)`: where the knob goes, and how fast the claw            |
 | Pictures of the toys, for a shelf     | `portraits(looks, { size, ground, light })`                                    |
 
 ## Toys
@@ -60,9 +62,12 @@ light })` in your own colours.
 - **Its limbs, weight, `grip` and `rolls` are all that the physics know of a toy.** Plush has
   a grip of 0.55, rubber 0.35. A small difference does nothing: gold toys that were heavier
   and smoother were won as often as the others, over 1,800 plays.
+- **Shape counts most.** A flat pistol of 115 grams never came out in 211 plays. Thicker, 65
+  grams and rougher it does, one or two times in ten. What lies flat needs room below it.
 - **Leave `rolls` above 0.** Without it a toy turns out of the claw.
-- **There are no flat sides yet.** A box needs another kind of contact: see
-  `docs/claw-machine/crime-or-die.md`.
+- **What has flat sides is a block** (`blocks`): its size, how round its edges are, and how far
+  it leans. Limbs and blocks go together in one toy, as in a pistol. A box with a block in it
+  works about twice as hard: 0.5 ms a step with 24 things.
 
 ## Good to know
 

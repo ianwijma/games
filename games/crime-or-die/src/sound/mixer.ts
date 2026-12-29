@@ -3,7 +3,7 @@
  * wrong in here is a silence, never a broken game. What there is to hear is up to `ears.ts` and `radio.ts`.
  */
 import type { Baked } from "./baker";
-import { NAMES, type SoundName, soundOf } from "./bank";
+import { AT_A_GAME, NAMES, type SoundName, soundOf } from "./bank";
 import { RATE } from "./dsp";
 
 /** How something sounds from where they are. */
@@ -131,7 +131,14 @@ export class Mixer implements Speaker {
     radio.gain.value = 0;
     this.desk = { ctx, all, radio, speaker };
     // Everything that is short, before anybody needs it. What goes on for seconds waits until somebody hears it.
-    for (const name of NAMES) if (!soundOf(name).round) this.ask(name);
+    for (const name of NAMES) if (!soundOf(name).round && !AT_A_GAME.has(name)) this.ask(name);
+    if (this.playing) this.ready();
+  }
+  private playing = false;
+  /** Somebody sits down at a game: what that sounds like has to be there before the first ball rolls. */
+  ready() {
+    this.playing = true;
+    if (this.desk) for (const name of AT_A_GAME) this.ask(name);
   }
   private end() {
     const { desk } = this;

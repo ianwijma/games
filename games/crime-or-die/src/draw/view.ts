@@ -13,6 +13,7 @@ import {
   type Ground,
   type House,
   heightAt,
+  isOffCourt,
   isSeen,
   type Label,
   type Life,
@@ -29,6 +30,7 @@ import {
   type Totals,
   type Transit,
   type Widths,
+  withQuays,
 } from "../map/index";
 import type { Bite } from "../play/bites";
 import type { Garage } from "../play/garages";
@@ -44,6 +46,7 @@ import { planesAt } from "../traffic/planes";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { fieldsOf } from "./bays";
+import { bayMesh } from "./beaches";
 import { cutOf, drawBite } from "./bites";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
@@ -60,6 +63,7 @@ import {
   makeMesh,
   makeProgram,
   makeShape,
+  Packer,
   type Program,
   type Run,
   runsOf,
@@ -74,6 +78,7 @@ import {
   coastRoadMesh,
   fenceTiles,
   hillMesh,
+  laterTiles,
   lotTiles,
   markTiles,
   pathTiles,
@@ -91,6 +96,7 @@ import {
   type PatchIndex,
   wholeBoxShape,
 } from "./meshes";
+import { drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
@@ -127,6 +133,7 @@ import { trailTiles } from "./trails";
 import { lineColour, trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
+import { Spray, Waves, wakesOf } from "./water";
 import { drawHatch } from "./waterdoor";
 import { type Eye, type Seer, Sky } from "./weather";
 import { drawWorks } from "./works";
@@ -326,7 +333,17 @@ export class CityView {
   /** Asphalt under the hills. */
   private hills: Layer[] = [];
   private sea!: Mesh;
+  /** What boats leave behind on it, and the waves of the weather. */
+  private washes!: Mesh;
+  /** Holes in piers, and the planks beside them. */
+  private torn!: Mesh;
+  private readonly wakePack = new Packer();
+  private waves!: Waves;
+  private readonly spray = new Spray();
+  private sprayed = 0;
   private coasts: Layer[] = [];
+  /** Dunes and rough grass behind some of the beaches. */
+  private bays: Layer[] = [];
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
   private paths: Layer[] = [];
@@ -493,6 +510,9 @@ export class CityView {
     this.fillLand();
     // The sea follows the camera; its corners are filled in every frame.
     this.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
+    this.washes = makeMesh(gl, new Uint8Array(0), GROUND_FIELDS);
+    this.torn = makeMesh(gl, new Uint8Array(0), GROUND_FIELDS);
+    this.waves = new Waves(gl);
     this.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.diving = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
     this.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.box);
@@ -519,6 +539,7 @@ export class CityView {
   private layers(): Layer[][] {
     return [
       this.coasts,
+      this.bays,
       this.hills,
       this.blocks,
       this.lots,
@@ -590,7 +611,8 @@ export class CityView {
   /** Adds a part of the city as the map maker hands it out. */
   add(step: Step) {
     if (step.type === "coast") this.clear();
-    this.city = this.parts.add(step);
+    const whole = this.parts.add(step);
+    this.city = whole && withQuays(whole);
     this.steps.push(step);
     switch (step.type) {
       case "coast": {
@@ -703,6 +725,29 @@ export class CityView {
             // Tiles rise one after the other, so you see the city grow.
             born: now + (this.buildings.length % 40) * 25,
           });
+        }
+        return;
+      }
+      case "done": {
+        // What kind of beach it is follows from the whole city, and so does where nobody plays volleyball.
+        const { city } = this;
+        if (!city) return;
+        const land = bayMesh(city);
+        if (land.length > 0) this.bays.push(this.flat(land, GROUND_FIELDS));
+        // The harbours that were added to the finished map.
+        for (const isle of city.islands) {
+          if (!isle.later) continue;
+          this.pile(this.paths, laterTiles(isle, this.terrain), GROUND_FIELDS);
+          const big = bigSolids(isle, this.terrain, isle.later.spots);
+          this.bigs.push(...this.boxes(big, this.bounds));
+        }
+        const isles = this.steps.flatMap((s) => (s.type === "built" ? [s.built] : []));
+        for (const [n, field] of this.fields.entries()) {
+          const isle = isles[n];
+          if (!isle) continue;
+          const lines = fieldsOf(isle, (sport, x, y) => isOffCourt(city, sport, x, y));
+          dropMesh(gl, field.mesh);
+          field.mesh = makeMesh(gl, lines, SPORT_FIELDS, this.square);
         }
       }
     }
@@ -1056,12 +1101,14 @@ export class CityView {
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    begin(this.programs.ground);
+    const water = floor >= 0 ? (play?.town.sea ?? null) : null;
+    this.waves.tell(begin(this.programs.ground), water, view, camera.height);
     this.fillSea(view);
     triangles(this.sea);
     // What a bridge has in the water lies under the land, so it never comes over a street.
     if (this.bridges && faint > 0) layer([this.bridges.banks]);
     layer(this.coasts);
+    layer(this.bays);
     layer(this.hills);
     layer(this.blocks);
     layer(this.lots);
@@ -1085,6 +1132,47 @@ export class CityView {
     if (this.trails.length > 0) {
       begin(this.programs.ground);
       layer(this.trails);
+    }
+    const planks = play && floor >= 0 && camera.height < RIDES ? play.town.ground.torn : null;
+    const holes = planks ? holesIn(planks, view) : [];
+    if (play && planks && holes.length > 0) {
+      const { ground: under } = play.town;
+      const { data, water: open } = holeMesh(this.wakePack, holes, planks, (x, y) =>
+        under.isRiver(x, y),
+      );
+      this.refill(this.torn, data, 12);
+      begin(this.programs.ground);
+      triangles(this.torn, 0, open);
+      // On top of that the shallow water along the coast, only where the holes are: their depth says where that is.
+      gl.enable(gl.DEPTH_TEST);
+      gl.clearDepth(0);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(0, 64);
+      gl.depthFunc(gl.ALWAYS);
+      gl.colorMask(false, false, false, false);
+      triangles(this.torn, 0, open);
+      gl.colorMask(true, true, true, true);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.depthMask(false);
+      gl.depthFunc(gl.LESS);
+      layer(this.coasts);
+      gl.depthMask(true);
+      gl.clearDepth(1);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.disable(gl.DEPTH_TEST);
+      triangles(this.torn, open, this.torn.count - open);
+    }
+    if (water && water.crests.length > 1 && camera.height < RIDES && play) {
+      // A bridge hides what goes on below it, and a wake that runs up a beach is gone.
+      const { ground: under } = play.town;
+      const decks = this.flow?.decks;
+      const bridged = (decks?.near(camera.x, camera.y, camera.height * 1.2).length ?? 0) > 0;
+      const wet = (x: number, y: number) =>
+        under.wet(x, y) && !(bridged && decks?.over(x, y) !== null);
+      this.refill(this.washes, wakesOf(this.wakePack, water, view, wet), 12);
+      begin(this.programs.ground);
+      triangles(this.washes);
     }
     if (this.bridges && faint > 0) {
       begin(this.programs.ground);
@@ -1623,6 +1711,7 @@ export class CityView {
   /** Lets them move up to this moment, and keeps the camera on them. */
   private runPlay(play: World, wide: number) {
     play.grip = gripOf(this.sky.weather);
+    play.town.sea.blows(this.sky.weather);
     play.time = this.moment;
     // In a room the clock can go back, when the owner's device goes on from a save.
     if (this.moment < this.played) this.played = this.moment;
@@ -1835,6 +1924,7 @@ export class CityView {
     alive.strays = this.play?.town.strays ?? null;
     alive.mess = this.play?.mess ?? null;
     alive.shop = this.play?.inside ?? this.play?.hole ?? null;
+    alive.sea = this.play?.town.sea ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);
     alive.fill(flow, this.moment, view, camera.height, people);
@@ -1868,6 +1958,13 @@ export class CityView {
         const near = town.stands.bitesNear(camera.x, camera.y, FAR_HOLES).slice(0, MOST_BITES);
         for (const b of near) drawBite(alive.solids, b, taken);
         this.bites = near.map((b) => cutOf(b, taken));
+      }
+      if (this.play) {
+        const passed = Math.min(0.1, Math.max(0, this.moment - this.sprayed));
+        this.sprayed = this.moment;
+        if (passed > 0) this.spray.draw(alive.solids, this.play.town, camera, passed);
+        const { torn } = this.play.town.ground;
+        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment);
       }
       if (this.play) drawPlay(alive, this.others, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

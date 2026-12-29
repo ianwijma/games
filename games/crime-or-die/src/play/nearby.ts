@@ -6,11 +6,20 @@
 import type { Box } from "../drive/car";
 import { mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import {
+  baysOf,
+  berthDice,
+  bulkOf,
   type City,
   DESIGNS,
+  FENCE,
+  type Flotsam,
+  flotsamOf,
   type House,
   hashText,
+  isBuiltOver,
+  isOffBeach,
   measure,
+  mooringsOf,
   SPOT,
   SPOT_STRIDE,
   THINGS,
@@ -26,7 +35,7 @@ import { doorOf, type Rect, type Room } from "../shops/layout";
 import { floorIn, frontKey, homeOf, minus, type Piece, piecesOf } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
-import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
+import { FENCES, type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
 import { AFLOAT } from "./afloat";
@@ -169,6 +178,11 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.logs]: [6.8, 3.1],
   [SPOT.redrock]: [3, 3],
   [SPOT.column]: [1.5, 1.5],
+  // In a harbour of `map/quays.ts`, as `draw/props-quays.ts` draws them.
+  ...{ [SPOT.icehouse]: [26, 14], [SPOT.netshed]: [18, 12], [SPOT.drystack]: [20, 40] },
+  ...{ [SPOT.boatstand]: [8, 3], [SPOT.racetrailer]: [5.6, 2.2], [SPOT.davit]: [1.6, 1.6] },
+  // Of the club house only the house: you walk on its deck.
+  ...{ [SPOT.clubdeck]: [9.6, 20], [SPOT.racestand]: [13, 44], [SPOT.startlights]: [0.4, 0.4] },
 };
 /** What gives way when a car hits it, by its setting. */
 const BREAKS = new Set([
@@ -186,6 +200,16 @@ export const CLOSE = 34;
 const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
 /** Shops whose furniture is kept ready. */
 const MOST_ROOMS = 48;
+
+/** A fishing net that dries between posts. */
+const NET: FenceKind = { ...FENCES.wire, breaks: 3, keeps: 0.95, climb: 1.2 };
+/** Puts something in the square of 60 metres it stands in. */
+function intoCell<T extends { x: number; y: number }>(cells: Map<string, T[]>, one: T) {
+  const key = `${Math.floor(one.x / 60)},${Math.floor(one.y / 60)}`;
+  const list = cells.get(key);
+  if (list) list.push(one);
+  else cells.set(key, [one]);
+}
 
 /** The name of a small thing, the same for the drawer. */
 export const keyOf = (kind: number, x: number, y: number): string =>
@@ -215,6 +239,8 @@ export class Stands {
   readonly changed: { x: number; y: number }[] = [];
   /** Hears of everything that goes, and where it stood. */
   took: ((key: string, x: number, y: number) => void) | null = null;
+  /** Hears of every piece of a pier that breaks, or is whole again. */
+  onPier: ((key: string, gone: boolean) => void) | null = null;
   readonly garages: Garages;
   readonly fences: Fences;
   /** Heaps of earth to jump off. */
@@ -266,8 +292,9 @@ export class Stands {
   take(key: string, x: number, y: number) {
     if (this.taken.has(key)) return;
     this.taken.add(key);
-    // What burns inside of a building, or closes for the day, changes nothing on the street.
-    if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
+    if (key.startsWith("pier:")) this.onPier?.(key, true);
+    // What burns inside of a building, or closes for the day, changes nothing on the street. And a pier is drawn as it is now.
+    else if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);
@@ -305,6 +332,7 @@ export class Stands {
     else if (kind === "field") this.flow.rounds.taken.delete(key);
     else if (kind === "yard") this.flow.works.taken.delete(key);
     else if (this.taken.delete(name)) {
+      if (kind === "pier") this.onPier?.(name, false);
       this.changed.push({ x, y });
       this.rebuild(name);
     }
@@ -361,6 +389,8 @@ export class Stands {
         const trunk = TRUNK_SPOT[kind];
         const round = trunk ?? ROUND_SPOT[kind];
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
+        if ((block || round) && isOffBeach(this.city, kind, at(0), at(1))) continue;
+        if ((name || block || round) && isBuiltOver(this.city, n, s)) continue;
         if (kind === SPOT.dirtramp) {
           this.heaps.push({ x: at(0), y: at(1), dx: at(2), dy: at(3), ...EARTH_RAMP });
         }
@@ -368,8 +398,7 @@ export class Stands {
         if ((!name && !block && !round) || at(4) > 0.5) continue;
         // One on a pond in a park has nowhere to go: that is only there to look at.
         if (kind === SPOT.boat && this.flow.finder.blockAt(at(0), at(1))) continue;
-        const key = `${Math.floor(at(0) / 60)},${Math.floor(at(1) / 60)}`;
-        const dice = this.diceOf(s);
+        const dice = kind === SPOT.boat ? berthDice(0, s) : this.diceOf(s);
         const own: Kerb = {
           key: `spot:${n}:${s}`,
           x: at(0),
@@ -389,12 +418,34 @@ export class Stands {
           // As many on top of each other as in `draw/props.ts`.
           box: kind === SPOT.container ? (dice < 0.5 ? 1 : dice < 0.86 ? 2 : 3) : undefined,
         };
-        const list = this.spots.get(key);
-        if (list) list.push(own);
-        else this.spots.set(key, [own]);
+        intoCell(this.spots, own);
         if (kind === SPOT.boat) this.moored.push(own);
       }
     });
+    for (const bay of baysOf(this.city)) {
+      for (const f of flotsamOf(this.city, bay)) this.washUp(f);
+    }
+    for (const m of mooringsOf(this.city)) {
+      const own: Kerb = { ...m, zone: "suburbs", what: "car", h: AFLOAT };
+      intoCell(this.spots, own);
+      this.moored.push(own);
+    }
+  }
+  /** Fences in the dunes and nets between posts, by the square of 60 metres they stand in. */
+  private readonly slats = new Map<string, Panel[]>();
+  /** What lies on a beach without towels: a hut stops everything, a fence breaks, and grass is only there to look at. */
+  private washUp(f: Flotsam) {
+    const { key, x, y, dx, dy, dice, what } = f;
+    if (what === "fence" || what === "net") {
+      const kind = what === "net" ? NET : FENCES.picket;
+      const size = { long: FENCE, wide: kind.half * 2 };
+      intoCell(this.slats, { key, kind, x, y, dir: Math.atan2(dy, dx), ...size, ...STILL });
+      return;
+    }
+    const size = bulkOf(f);
+    if (!size && what !== "pots") return;
+    const more = size ? { what: "block" as const, size } : { what: "loose" as const, round: 0.8 };
+    intoCell(this.spots, { key, x, y, dx, dy, dice, zone: "suburbs", h: 0, made: "wood", ...more });
   }
 
   /** The way into every car park building: nothing may stand on it, or nobody gets in. */
@@ -757,6 +808,14 @@ export class Stands {
         if (this.taken.has(key)) continue;
         const size = { long: step, wide: f.kind.half * 2 };
         out.push({ key, kind: f.kind, x: px, y: py, dir, ...size, ...STILL });
+      }
+    }
+    for (let i = Math.floor((x - CLOSE) / 60); i <= Math.floor((x + CLOSE) / 60); i++) {
+      for (let j = Math.floor((y - CLOSE) / 60); j <= Math.floor((y + CLOSE) / 60); j++) {
+        for (const p of this.slats.get(`${i},${j}`) ?? []) {
+          const near = Math.abs(p.x - x) <= CLOSE && Math.abs(p.y - y) <= CLOSE;
+          if (near && !this.taken.has(p.key)) out.push(p);
+        }
       }
     }
     return [...out, ...this.piecesNear(x, y)];

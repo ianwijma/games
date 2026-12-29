@@ -11,8 +11,7 @@ import {
   TWICE,
 } from "../casino/poker";
 import { worthOf } from "../casino/ranks";
-import { Clock } from "./blackjack";
-import { Card, type CasinoProps, dollars, type Mate, sumText } from "./casinoparts";
+import { Card, type CasinoProps, Clock, dollars, type Mate, sumText } from "./casinoparts";
 
 /** Where the cards lie that everybody can use. */
 const PLACES = [0, 1, 2, 3, 4] as const;
