@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@games/chip-pusher": "*",
+    "@games/claw": "*",
     "@games/game": "*",
     "@games/react": "*",
     "@games/realtime": "*",

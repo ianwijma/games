@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --testTimeout=20000"
   },
+  "dependencies": {
+    "@games/stage": "*"
+  },
   "devDependencies": {
     "@types/node": "^22.19.0",
     "typescript": "5.9.3",

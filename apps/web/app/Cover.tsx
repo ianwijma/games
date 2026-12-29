@@ -89,6 +89,51 @@ function OhnoCover() {
   );
 }
 
+const SPADE =
+  "M0-13C-2-7-10-3-10 3.500-10 9-3 10.500-1 6.500-1.300 10-2.500 12-4.500 13.500H4.500C2.500 12 1.300 10 1 6.500 3 10.500 10 9 10 3.500 10-3 2-7 0-13Z";
+const HEART = "M0 12C-8 4-12 0-12-5.500-12-10.500-4-12 0-6 4-12 12-10.500 12-5.500 12 0 8 4 0 12Z";
+
+/** Twenty-one, and the chips that come with it. */
+function BlackjackCover() {
+  const card = (letter: string, suit: string, colour: string) => (
+    <g fill={colour}>
+      <text
+        x="-13"
+        y="-16"
+        textAnchor="middle"
+        fontSize="17"
+        fontWeight={900}
+        style={{ fontFamily: "var(--font-display)" }}
+      >
+        {letter}
+      </text>
+      <path d={suit} transform="translate(2 8)" />
+    </g>
+  );
+  const stack = (x: number, y: number, clay: string, high: number) =>
+    Array.from({ length: high }, (_, k) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: a chip in a drawing
+      <g key={k} transform={`translate(${x + (k % 2)} ${y - k * 5})`}>
+        <ellipse cy="4" rx="15" ry="7.500" fill={INK} opacity="0.35" />
+        <ellipse cy="2.500" rx="15" ry="7.500" fill={clay} />
+        <ellipse rx="15" ry="7.500" fill={clay} stroke="#fffaf0" strokeWidth="1" />
+        <ellipse rx="9" ry="4.300" fill="#f7f0e1" />
+      </g>
+    ));
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <MiniCard x={56} y={56} turn={-13} fill="#fffaf0">
+        {card("A", SPADE, "#241d19")}
+      </MiniCard>
+      <MiniCard x={92} y={54} turn={9} fill="#fffaf0">
+        {card("K", HEART, "#c8322b")}
+      </MiniCard>
+      {stack(122, 98, "#9a68d1", 3)}
+      {stack(38, 102, "#e0ab45", 2)}
+    </svg>
+  );
+}
+
 function TicTacToeCover() {
   return (
     <div className="grid3">
@@ -315,6 +360,78 @@ function MineOrDieCover() {
   );
 }
 
+/** The box from the front: the claw has a bear by its head, above a pile of other toys. */
+function ClawMachineCover() {
+  /** Two ears, a head, a face: small enough to be any animal. */
+  const toy = (x: number, y: number, fur: string, face: string, tall = 0) => (
+    <g key={`${x} ${y}`} transform={`translate(${x} ${y})`}>
+      <ellipse cx="-6.500" cy={-8 - tall} rx="3.6" ry={4 + tall} fill={fur} />
+      <ellipse cx="6.500" cy={-8 - tall} rx="3.6" ry={4 + tall} fill={fur} />
+      <circle r="11" fill={fur} />
+      <ellipse cy="4" rx="5" ry="3.8" fill={face} />
+      <g fill="#1d1917">
+        <circle cx="-4" cy="-1.500" r="1.5" />
+        <circle cx="4" cy="-1.500" r="1.5" />
+        <ellipse cy="2.6" rx="1.8" ry="1.3" />
+      </g>
+    </g>
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <rect x="6" y="6" width="148" height="108" rx="8" fill="#94623a" />
+      <rect x="18" y="24" width="124" height="78" fill="#1f6b4a" />
+      <rect x="6" y="17" width="148" height="8" rx="2" fill="#e9b550" />
+      {Array.from({ length: 11 }, (_, i) => 15 + i * 13).map((x) => (
+        <circle key={x} cx={x} cy="21" r="2.3" fill={x % 3 === 1 ? "#a87619" : "#fff0b8"} />
+      ))}
+      <path d="M92 25v10" stroke="#c4cad1" strokeWidth="3.4" />
+      {/* the pile, from the back to the front */}
+      {toy(62, 78, "#a98ad8", "#efe6ff", 5)}
+      {toy(86, 82, "#e58a3a", "#fff0dc")}
+      {toy(130, 80, "#86c93f", "#eff5bf")}
+      {toy(110, 88, "#3f9fd8", "#d8f0ff")}
+      {toy(134, 95, "#d2475a", "#ffd7d2")}
+      {toy(72, 95, "#f6c829", "#fff1b8")}
+      {toy(95, 97, "#efe9e2", "#f7c6cf", 5)}
+      {/* the hole, with glass around it */}
+      <rect x="18" y="88" width="34" height="14" fill="#120d0a" />
+      <path d="M18 70h34v32h-34z" fill="#dff1ee" opacity="0.14" />
+      <path d="M18 70h34v32" fill="none" stroke="#e9b550" strokeWidth="2.4" />
+      {/* the one that it has */}
+      <g transform="rotate(-7 92 52)">
+        {toy(92, 57, "#b9773a", "#f0d2a2")}
+        <g
+          fill="none"
+          stroke="#e6eaee"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M89 39l-12 4-3 13 6 9M95 39l12 4 3 13-6 9" />
+        </g>
+        <circle cx="92" cy="38" r="5.5" fill="#e9b550" />
+      </g>
+      <rect x="6" y="101" width="148" height="4" fill="#e9b550" />
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /** The machine from the front: a half moon of lamps, a full table, and a card that tips over the edge. */
 function CoinPusherCover() {
   const chip = (x: number, y: number, clay: string, blocks = "#fffaf0", flat = 1) => (
@@ -508,8 +625,10 @@ function CrimeOrDieCover() {
 
 const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> = {
   "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
+  "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
+  blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
