@@ -98,7 +98,7 @@ export function Menu({
               </button>
               <p className="claw-tip">
                 Slide over the machine to look from the side. The claw always grabs as hard as it
-                can. Gold is heavy and smooth, so it slips sooner.
+                can. Is a toy stuck? First take the ones around it.
               </p>
             </>
           )}

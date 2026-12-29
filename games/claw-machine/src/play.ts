@@ -83,7 +83,9 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine): Play {
   motion.keep(box);
 
   // ---- sound
-  const sound = createSound({ isHard: (kind) => TOYS[kind]?.shape.grip !== 0.55 });
+  const sound = createSound({
+    isHard: (kind) => TOYS[kind]?.rarity === "gold" || TOYS[kind]?.shape.grip !== 0.55,
+  });
   sound.on = soundStore.get();
   const quiet = soundStore.subscribe(() => {
     sound.on = soundStore.get();

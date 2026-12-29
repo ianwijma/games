@@ -28,8 +28,8 @@ describe("the shelf", () => {
     for (let i = 0; i < TOYS.length; i += 3) {
       const row = TOYS.slice(i, i + 3);
       expect(row.map((toy) => toy.rarity)).toEqual(["common", "rare", "gold"]);
-      expect(row[2]?.shape.weight).toBeGreaterThan(row[0]?.shape.weight as number);
-      expect(row[2]?.shape.grip).toBeLessThanOrEqual(row[0]?.shape.grip as number);
+      // Gold is only rare. The claw holds it as well as the others.
+      expect(row[2]?.shape).toBe(row[0]?.shape);
     }
   });
 });
@@ -50,34 +50,46 @@ describe("the box", () => {
     expect(gold / 60).toBeLessThan(4);
   });
 
-  it("always has something in it that you do not have yet", () => {
+  it("always has something in it that you do not have yet, and gold is luck", () => {
     const game = newGame();
-    // Only one golden toy is missing: that one is not in the box by itself.
-    for (const kind of TOYS.keys()) if (kind !== 11) win(game, kind);
+    // Only one rare toy is missing: that one is not in the box by itself.
+    for (const kind of TOYS.keys()) if (kind !== 10) win(game, kind);
     for (let seed = 1; seed <= 40; seed++) {
-      expect(fill(game, [], FULL, dice(seed))).toContain(11);
-      expect(fill(game, [0, 3, 6], 8, dice(seed))).toContain(11);
+      expect(fill(game, [], FULL, dice(seed))).toContain(10);
+      expect(fill(game, [0, 3, 6], 8, dice(seed))).toContain(10);
     }
+    // Only one of gold is missing: most of the time it is not there.
+    win(game, 10);
+    game.shelf[11] = 0;
+    const boxes = Array.from({ length: 60 }, (_, i) => fill(game, [], FULL, dice(i + 1)));
+    const with11 = boxes.filter((kinds) => kinds.includes(11)).length;
+    expect(with11).toBeGreaterThan(3);
+    expect(with11).toBeLessThan(35);
     // And when you have them all, it still fills.
     win(game, 11);
     expect(fill(game, [], FULL, dice(1))).toHaveLength(FULL);
   });
 
   it("can be emptied: whoever plays on finds all of them", () => {
-    const game = newGame();
-    const roll = dice(7);
-    let box = fill(game, [], FULL, roll);
-    let won = 0;
-    while (found(game) < TOYS.length && won < 2000) {
-      const [kind] = box.splice(roll(box.length), 1);
-      win(game, kind as number);
-      won++;
-      if (box.length <= 22) box = [...box, ...fill(game, box, FULL - box.length, roll)];
+    const all: number[] = [];
+    for (let seed = 1; seed <= 20; seed++) {
+      const game = newGame();
+      const roll = dice(seed);
+      let box = fill(game, [], FULL, roll);
+      let won = 0;
+      while (found(game) < TOYS.length && won < 5000) {
+        const [kind] = box.splice(roll(box.length), 1);
+        win(game, kind as number);
+        won++;
+        if (box.length <= 22) box = [...box, ...fill(game, box, FULL - box.length, roll)];
+      }
+      expect(found(game)).toBe(TOYS.length);
+      all.push(won);
     }
-    expect(found(game)).toBe(TOYS.length);
-    // Not in an evening, and not in a year.
-    expect(won).toBeGreaterThan(40);
-    expect(won).toBeLessThan(600);
+    const mean = all.reduce((a, b) => a + b, 0) / all.length;
+    // Not in an evening, and not in a year: you win about four times in ten plays.
+    expect(mean).toBeGreaterThan(150);
+    expect(mean).toBeLessThan(600);
   });
 });
 

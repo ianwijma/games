@@ -27,18 +27,14 @@ export const newGame = (): Game => ({ shelf: TOYS.map(() => 0), plays: 0 });
 export const found = (game: Game): number => game.shelf.filter((n) => n > 0).length;
 
 /**
- * What goes in the box next, as places in `TOYS`. `inBox`: what lies there now. A toy that you do not have
- * comes twice as often, and there is always at least one in the box: so there is something to go for.
+ * What goes in the box next, as places in `TOYS`. `inBox`: what lies there now. As long as you do not have
+ * all other toys, there is always one in it that you miss, so there is something to go for. Gold is luck.
  */
 export function fill(game: Game, inBox: readonly number[], count: number, dice: Dice): number[] {
   const all = [...inBox];
-  const missing = (kind: number) => game.shelf[kind] === 0;
-  const often = (kind: number) => {
-    const there = all.filter((k) => k === kind).length;
-    return there >= SAME
-      ? 0
-      : (OFTEN[TOYS[kind]?.rarity ?? "common"] ?? 0) * (missing(kind) ? 2 : 1);
-  };
+  const missing = (kind: number) => game.shelf[kind] === 0 && TOYS[kind]?.rarity !== "gold";
+  const often = (kind: number) =>
+    all.filter((k) => k === kind).length >= SAME ? 0 : OFTEN[TOYS[kind]?.rarity ?? "common"];
   const kinds = TOYS.map((_, i) => i);
   for (let n = 0; n < count; n++) {
     // The last one is one that you do not have, when there is none yet.
