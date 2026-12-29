@@ -2,8 +2,10 @@ import { boxShape } from "./box";
 import { type Camera, fitCamera, type Matrix, type Screen, sunMatrix } from "./camera";
 import { fields, type Gl, type Program, program, seat } from "./gl";
 import {
+  type Form,
   LAMPS,
   light,
+  type Material,
   MOVERS,
   type Part,
   type Point,
@@ -26,6 +28,8 @@ import {
 /** The machine that stands on the stage: what never changes, and what takes parts of it along. */
 export interface Scenery<Mover extends string = string> {
   parts: readonly Part<Mover>[];
+  /** What is no box. It stands still. */
+  forms?: readonly Form[];
   signs?: Readonly<Record<string, Sign<Mover>>>;
   /** The names that parts and signs have in `moves`, at most `MOVERS`. */
   movers?: readonly Mover[];
@@ -70,7 +74,7 @@ export interface Stage<Scene extends Moment> {
 }
 
 const SHADE = 2048;
-const KINDS = { plain: 0, felt: 1, wood: 2, metal: 3, lamp: 4, glass: 5 } as const;
+const KINDS = { plain: 0, felt: 1, wood: 2, metal: 3, lamp: 4, glass: 5, leather: 6 } as const;
 const GRAIN = { x: 0, y: 1, z: 2 } as const;
 
 /**
@@ -131,31 +135,39 @@ export function createStage<Scene extends Moment, Mover extends string = string>
   return api;
 }
 
-/** All boxes of the machine as one shape: 15 numbers a point. */
-function machine(gl: Gl, parts: readonly Part[], mover: (name?: string) => number) {
+/** What the shader has to know of a material, after the place and the way it looks: nine numbers. */
+function stuffOf(material: Material, mover: number): number[] {
+  const colour = light(material.colour);
+  const dark = material.dark ? light(material.dark) : colour.map((c) => c * 0.55);
+  const own = material.kind === "lamp" ? (material.lamp ?? 0) : GRAIN[material.along ?? "x"];
+  return [KINDS[material.kind], mover, own, ...colour, ...dark];
+}
+
+/** All boxes and other shapes of the machine as one: 15 numbers a point. */
+function machine(
+  gl: Gl,
+  parts: readonly Part[],
+  forms: readonly Form[],
+  mover: (name?: string) => number,
+) {
   const vertices: number[] = [];
   const indices: number[] = [];
   for (const { from, to, round = 0.1, material, moves, turn } of parts) {
-    const colour = light(material.colour);
-    const dark = material.dark
-      ? light(material.dark)
-      : (colour.map((c) => c * 0.55) as [number, number, number]);
-    const stuff = [
-      KINDS[material.kind],
-      mover(moves),
-      material.kind === "lamp" ? (material.lamp ?? 0) : GRAIN[material.along ?? "x"],
-    ] as const;
+    const stuff = stuffOf(material, mover(moves));
     // One by one: a machine has more triangles than fit in one call.
     const triangles = boxShape(from, to, round, vertices.length / 15, (at, normal) =>
       vertices.push(
         ...(turn ? turned(at, turn) : at),
         ...(turn ? turned(normal, turn, true) : normal),
         ...stuff,
-        ...colour,
-        ...dark,
       ),
     );
     for (const i of triangles) indices.push(i);
+  }
+  for (const { points, triangles, material } of forms) {
+    const [first, stuff] = [vertices.length / 15, stuffOf(material, 0)];
+    for (let i = 0; i < points.length; i += 6) vertices.push(...points.slice(i, i + 6), ...stuff);
+    for (const i of triangles) indices.push(first + i);
   }
   const array = gl.createVertexArray();
   gl.bindVertexArray(array);
@@ -196,11 +208,12 @@ function build<Scene extends Moment>(
   const box = machine(
     gl,
     scenery.parts.filter((p) => !isGlass(p)),
+    scenery.forms ?? [],
     mover,
   );
   const glass = panes.length > 0 && {
     own: program(gl, PART_VERTEX, GLASS_FRAGMENT),
-    draw: machine(gl, panes, mover),
+    draw: machine(gl, panes, [], mover),
   };
   const nothing = gl.createVertexArray();
 
