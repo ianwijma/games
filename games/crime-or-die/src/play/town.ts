@@ -2458,7 +2458,15 @@ export class Town {
     }
     const riders = rafted.map(({ raft }) => this.liesOn(raft));
     // Those that somebody steers say themselves where they are.
-    const steered = this.loose.filter((c) => isBoat(c) && this.driverOf(c));
+    const steered: Box[] = this.loose.filter((c) => isBoat(c) && this.driverOf(c));
+    // And those on their round never give way.
+    for (const { x, y, far } of rafts.all) {
+      const reach = far + 20;
+      const { rounds, time } = this.flow;
+      for (const r of rounds.at(time, x - reach, y - reach, x + reach, y + reach)) {
+        if (r.boat) steered.push(boxOfRound(r));
+      }
+    }
     rafts.step(ground.wet, (x, y) => sea.windAt(x, y, LEE), steered);
     rafted.forEach(({ raft, was }, k) => {
       raft.carry(was, riders[k] ?? []);
