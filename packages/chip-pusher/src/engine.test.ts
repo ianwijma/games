@@ -39,10 +39,7 @@ describe("the table", () => {
     expect([...cards].sort()).toEqual([40, 41, 42]);
     expect(table.onTable).toBe(chips.length + cards.length);
     expect(table.facts.tray).toBeNull();
-    // It lies still: nothing falls by itself.
-    table.moving = false;
-    run(table, 60);
-    expect(table.onTable).toBe(chips.length + cards.length);
+    // That nothing falls until somebody drops a chip takes long to see: `check start` in `engine/` does.
   });
 
   it("fills a table of any size", () => {
@@ -71,12 +68,14 @@ describe("the table", () => {
   });
 
   it("tells about every piece that falls once, and uses its place again", () => {
-    // Short, because CI is ten times slower than a desktop. The long games are in `engine/`.
-    const table = engine.openPlayed({ seed: 8, chips: [0], cards: [99], lighter: true });
+    // A small table that is too full, so a lot falls soon: CI is ten times slower than a desktop, and other
+    // tests wait for the same computer. The long games are in `engine/`.
+    const chips = Array(220).fill(0);
+    const table = engine.open({ seed: 3, size: 0.5, chips, cards: [99], lighter: true });
     const start = table.onTable;
     const seen = new Set<number>();
     let [told, dropped] = [0, 0];
-    run(table, 200, (i) => {
+    run(table, 330, (i) => {
       for (const piece of table.fallen) {
         told++;
         seen.add(piece.serial);
@@ -84,7 +83,7 @@ describe("the table", () => {
         expect(["front", "side"]).toContain(piece.what);
         if (piece.what === "front") expect(piece.z).toBeGreaterThan(table.facts.front);
       }
-      if (i % 10 === 0) table.drop(Math.sin(i) * 12, 1 + (dropped++ % 4));
+      if (i % 6 === 0) table.drop(Math.sin(i) * 5, 1 + (dropped++ % 4));
     });
     expect(told).toBeGreaterThan(5);
     expect(seen.size).toBe(told);

@@ -34,6 +34,8 @@ const PULLS = [
   [5, 25, 50],
   [10, 50, 100],
 ] as const;
+/** What a chip costs for a pusher: a lot of them go in. */
+const PUSHES = [5, 5, 10, 25] as const;
 
 /** Dollars that one player has to bring to the bank on the first day of a normal quota. */
 export const FIRST_DAY = 5000;
@@ -51,6 +53,7 @@ export class House {
   readonly safe: number;
   readonly chips: readonly number[];
   readonly pulls: readonly number[];
+  readonly push: number;
   /** What it won from everybody so far. Below nothing when it lost more than that. */
   won = 0;
   constructor(level: Level, { all, each }: Stakes) {
@@ -59,6 +62,7 @@ export class House {
     const times = 2 ** Math.max(0, Math.floor(Math.log2(each / FIRST_DAY)));
     this.chips = CHIPS[level].map((c) => c * times);
     this.pulls = PULLS[level].map((c) => c * times);
+    this.push = PUSHES[level] * times;
   }
   /** The most that somebody can put on something simple, such as red: a tenth of what is in the safe. */
   get most(): number {

@@ -15,7 +15,7 @@ export const VALUES = [1, 5, 25, 100, 500] as const;
 const TABLE_BAG = [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4];
 /** What you start with. */
 const RACK_BAG = [0, 0, 0, 1, 1, 2];
-const RACK_SIZE = 40;
+export const RACK_SIZE = 40;
 /** Chips you get when you have none left: ones, at once. */
 export const FREE = 20;
 /** The jackpot never starts empty. */
@@ -95,7 +95,7 @@ function nextCard(game: Game, dice: Dice): number {
 }
 
 /** Tags for the chips on a new table: more than there are. */
-const TABLE_TAGS = 700;
+const TABLE_TAGS = 800;
 
 /** A new game, and what lies on its table. */
 export function newGame(dice: Dice, { start }: Pick<Rules, "start">) {

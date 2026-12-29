@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bar } from "./Bars";
+import { RACK_SIZE } from "./game";
+import { Menu } from "./Menu";
 import type { Hud, Play } from "./play";
 import { Switches } from "./Switches";
 import { SETUP, SWITCHES } from "./setup";
@@ -191,6 +193,50 @@ describe("the table", () => {
     expect(play.drop).not.toHaveBeenCalled();
     send(area, "pointerup");
     expect(play.drop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the menu", () => {
+  const start = vi.fn();
+  const sheet = () => box.querySelector("dialog") as HTMLDialogElement;
+  const named = (text: string) =>
+    [...sheet().querySelectorAll("button")].find((b) => b.textContent === text);
+  const tap = (text: string) => act(() => named(text)?.click());
+  beforeEach(() => {
+    // Not in jsdom: what a browser does, as far as the menu needs it.
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+    act(() => root.render(<Menu onNewGame={start} />));
+    act(() => button().click());
+  });
+
+  it("starts a new game only after it asked", () => {
+    expect(sheet().open).toBe(true);
+    tap("New game");
+    expect(start).not.toHaveBeenCalled();
+    expect(sheet().textContent).toContain(`${RACK_SIZE} chips`);
+    // Whoever presses Enter without looking keeps the table.
+    expect(document.activeElement).toBe(named("Keep playing"));
+    tap("Yes, start a new game");
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(sheet().open).toBe(false);
+  });
+
+  it("forgets the question when it closes", () => {
+    tap("New game");
+    tap("Keep playing");
+    expect(sheet().open).toBe(false);
+    expect(start).not.toHaveBeenCalled();
+    act(() => button().click());
+    expect(named("New game")).toBeDefined();
+    expect(named("Yes, start a new game")).toBeUndefined();
+    // Nobody takes feedback here, so there is no button for it.
+    expect(named("Feedback")).toBeUndefined();
   });
 });
 

@@ -53,8 +53,7 @@
   cursor: pointer;
   pointer-events: auto;
 }
-/* The parts of the machine, on or off. */
-.pusher-switches {
+.pusher-menu {
   width: min(380px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
@@ -64,19 +63,29 @@
   overscroll-behavior: contain;
   pointer-events: auto;
 }
-.pusher-switches::backdrop {
+.pusher-menu::backdrop {
   background: rgb(10 6 4 / 0.6);
 }
-.pusher-switches > div {
+.pusher-menu > div {
   display: grid;
-  gap: 4px;
+  gap: 12px;
   padding: 20px;
 }
-.pusher-switches h2 {
-  margin: 0 0 6px;
+.pusher-menu h2,
+.pusher-menu p {
+  margin: 0;
 }
-.pusher-switches .btn {
-  margin-top: 10px;
+/* The parts of the machine, on or off. */
+.pusher-parts {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--paper-edge);
+}
+.pusher-parts h3 {
+  margin: 0 0 6px;
+  font-size: 1.125rem;
 }
 /* One of three, next to each other. */
 .pusher-levels {

@@ -246,7 +246,7 @@ About [the army](army.md). Built like this so that it can be played.
   radio: loud in a club, half in a bar, and hardly in a shop. Your own radio goes first. Why: a club without music feels broken, and
   this costs no download.
 - 233 GAME: How do you [play in an arcade](arcade.md) (L6)? **Proposed:** a claw machine for $5 where aiming well wins, and a coin
-  pusher that gives back 88%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
+  pusher that gives back about 94%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
   tickets to save up would be one more kind of money, and one more thing to remember in a save.
 - 234 GAME: What does [a drink](weapons.md) do (L2)? **Proposed:** you drink it at the till. It is food, everything hurts 10% less for 45
   seconds, and you sway on foot, at the wheel and with a gun. The fourth one throws you over. Why: carrying bottles needs an
@@ -293,10 +293,9 @@ About [the army](army.md). Built like this so that it can be played.
 - 247 GAME: Is one bullet of any gun enough for [who sits in a car](weapons.md#drivers-as-built) (feedback 283), and does it work on
   everybody? **Proposed:** yes, one bullet, through the door as well as the window, and also officers in their car. Not in a tank, a tram
   or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.
-- 250 GAME: What comes out of the sides of the new [coin pusher](arcade.md#the-coin-pusher) here (feedback 279)? You said in the coin pusher
-  thread that it drops items of this game. **Proposed:** what lies on the coins today: a rubber duck, a gold tooth, a watch, a box of
-  bullets, bottles and grenades. Behind the lights, for who fills them all: a pistol, or a Boom Bear in a dark arcade. Why: those are
-  in the game already, and a gun is worth filling a row of lights for.
+- 251 GAME: What does the [coin pusher of a casino](casino.md#the-coin-pusher) cost and pay (feedback 279)? **Proposed:** a chip is $5 in a
+  slot hall, $10 in a casino and $25 in a grand casino, and its colour is luck. A card is the jackpot, that starts with ten chips. All in
+  all it keeps about 6 of every 100 dollars. Why: a slot machine keeps 8, and here you do more for it.
 
 ## Watch in the playtest
 

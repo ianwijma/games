@@ -65,13 +65,13 @@ pub fn pays(aim: Aim) -> Said {
     )
 }
 
-/// The first minute of a new game: a player with 40 chips has to see something fall soon, and may not
-/// get rich by doing nothing.
+/// The first minute of a new game: a player with 40 chips has to see something fall soon. And who does
+/// nothing gets nothing, however many cards there are: in some games a chip is worth something.
 pub fn start() -> Said {
-    let found = tables(6, |seed| {
+    let found = tables(8, |seed| {
         let mut m = Machine::played(Machine::FULL, &full(), seed, &[0], &[0; 3]);
         let on = m.on_table();
-        let mut idle = Machine::played(Machine::FULL, &full(), seed, &[0], &[0; 3]);
+        let mut idle = Machine::played(Machine::FULL, &full(), seed, &[0], &vec![0; seed as usize % 4]);
         run(&mut idle, 60 * 30);
         let mut first = 0;
         for k in 0..40 {
@@ -85,10 +85,11 @@ pub fn start() -> Said {
         (on, first, m.won, m.lost, idle.won + idle.lost)
     });
     let mean = |f: &dyn Fn(&(usize, i32, u32, u32, u32)) -> f32| found.iter().map(f).sum::<f32>() / found.len() as f32;
-    let (won, idle) = (mean(&|f| f.2 as f32), mean(&|f| f.4 as f32));
+    let won = mean(&|f| f.2 as f32);
+    let idle: u32 = found.iter().map(|f| f.4).sum();
     let late = found.iter().map(|f| f.1).max().unwrap_or(0);
-    let good = (20.0..90.0).contains(&won) && idle < 40.0 && found.iter().all(|f| f.1 > 0) && late < 25;
-    said(good, format!("{} on the table. 40 chips give back {won:.0} in front, the first one after {late} at the latest. Nobody plays for 30 s: {idle:.0} fall. Tables: {found:?}", found[0].0))
+    let good = (20.0..90.0).contains(&won) && idle == 0 && found.iter().all(|f| f.1 > 0) && late < 25;
+    said(good, format!("{} on the table. 40 chips give back {won:.0} in front, the first one after {late} at the latest. Nobody plays for 30 s: {idle} fall on all of them together. Tables: {found:?}", found[0].0))
 }
 
 /// A full machine: time per picture, with a chip every half second.

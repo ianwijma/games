@@ -38,7 +38,7 @@ drawer.draw({ ...motion.between(part), slotX, next: tagOfTheNextChip, lamps });
 
 | You want                        | Call                                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------------------- |
-| A new table, already in balance | `engine.openPlayed({ seed, chips, cards, kit })`: about 640 chips and up to 3 cards    |
+| A new table, already in balance | `engine.openPlayed({ seed, chips, cards, kit })`: about 720 chips and up to 3 cards    |
 | A table of another size         | `engine.open({ seed, size, chips, cards, kit })`: takes a hundred chips before it pays |
 | A chip in                       | `table.drop(x, tag)`, x from `-facts.halfWidth + 2` to `facts.halfWidth - 2`           |
 | Something from the side         | `table.dispense({ from: "left", kind, tag, faceDown })`                                |
@@ -87,6 +87,8 @@ games that want it.
   aim at the middle.
 - **How many chips it holds depends on how fast they come**: about 750 at six a
   second, about 450 at four.
+- **A new table gives nothing away**: nothing falls until somebody drops something, and
+  the first win comes after about a dozen chips. `check start` keeps it so.
 
 ## The look
 

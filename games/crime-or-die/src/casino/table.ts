@@ -35,8 +35,8 @@ export type TableView =
 export type Own<T> = T extends View ? Omit<T, keyof View> : never;
 
 export interface Game {
-  /** Somebody takes this seat. */
-  sit(seat: number): void;
+  /** Somebody takes this seat. `who`: for a machine that remembers how they left it. */
+  sit(seat: number, who?: string): void;
   /**
    * They want something: a bet, a pull, another card. `cash`: what they have on them. Gives back what it costs them: 0 when it
    * is not possible now or free, and less than that when they get something back.

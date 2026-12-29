@@ -51,9 +51,15 @@ const HELD: Bag = {
   ...{ sandwich: 3, tooth: 1.5, watch: 1.5, bullets: 2 },
   ...{ vest: 1, bottles: 1, pistol: 1.5, grenades: 1 },
 };
-/** What lies on the coins at the seaside. */
-const COINS: Bag = { duck: 2, tooth: 1.5, watch: 1.5, bullets: 1, bottles: 0.5, grenades: 0.6 };
-export const BAGS = { bright: BRIGHT, shady: SHADY, held: HELD, coins: COINS } as const;
+/** What comes out of the sides of a coin pusher, at a blue lamp. */
+const COINS: Bag = { duck: 4, tooth: 1, watch: 0.5, bullets: 2, bottles: 0.5, grenades: 0.4 };
+/** And when all its lamps are on: in most arcades, and in the dark ones (question 250). */
+const FULL: Bag = { pistol: 1 };
+const DARKFULL: Bag = { pistol: 1, teddy: 1 };
+export const BAGS = {
+  ...{ bright: BRIGHT, shady: SHADY, held: HELD },
+  ...{ coins: COINS, full: FULL, darkfull: DARKFULL },
+} as const;
 export type BagName = keyof typeof BAGS;
 
 /** One of them, as a place in `PRIZES`. */
@@ -66,4 +72,7 @@ export function drawPrize(rng: Rng, bag: BagName): number {
   }
   return numberOf("duck");
 }
+/** All that can come out of one. */
+export const prizesIn = (bag: BagName): number[] =>
+  (Object.keys(BAGS[bag]) as PrizeId[]).map(numberOf);
 export const BIG_BEAR = numberOf("bigbear");

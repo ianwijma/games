@@ -112,7 +112,7 @@ fn unpack_turn(bits: u64) -> Quat {
 const PLAYED: &[u8] = include_bytes!("played.bin");
 
 impl Machine {
-    /// A new table that is already in balance: about 640 chips, and as many cards as there are tags for,
+    /// A new table that is already in balance: about 720 chips, and as many cards as there are tags for,
     /// at most 3. The tags of the chips go to them one by one, and start again when there are too few.
     /// Half of the seeds give it mirrored, and after a few chips no two are alike.
     pub fn played(steps: Steps, kit: &Kit, seed: u32, chips: &[u16], cards: &[u16]) -> Machine {
