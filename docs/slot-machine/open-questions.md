@@ -1,30 +1,23 @@
 # Slot machine: open questions
 
 Nobody builds on a proposal here before the owner confirms it. Confirmed answers move to
-[decisions.md](decisions.md).
-
-## Open
-
-Only the owner can say this, after playing the grey machine.
-
-| #   | Question                                     | My proposal                                                         |
-| --- | -------------------------------------------- | ------------------------------------------------------------------- |
-| 1   | Which of the three becomes the game?         | Card: a choice every few seconds, short, and the best with friends  |
-| 2   | Alone or with friends?                       | Alone first, and then one card that friends fight over              |
-| 3   | How does it look?                            | Wood and brass, like the claw machine and the card table            |
-| 4   | Do the lever, the drums and the sound feel right? | Nobody listened to it yet, and it was not tried on a real phone |
+[decisions.md](decisions.md). Questions 1 to 4 (which game, friends, look, feel) are rows 8 to 11 there.
 
 ## Built like this for now
 
 Easy to change. The owner judges it while playing.
 
-| #   | Question                               | Now                                              | Why                                                                                             |
-| --- | -------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| 5   | How do you pull?                       | Drag down anywhere on the machine, or the button | A thumb does not have to find the lever. The button pulls it for you                            |
-| 6   | What is on the drums?                  | Cherry, lemon, plum, bell, star and a joker      | Everybody knows them, and they belong to nobody                                                 |
-| 7   | What happens without coins?            | Nothing: coins are only the score                | Nobody can be broke, and there is nothing to refill                                             |
-| 8   | How many nudges in Card?               | Three in a game                                  | With one in every turn it was too easy                                                          |
-| 9   | What does Stop do when you miss?       | The drums go slower                              | It finds the speed that fits you by itself                                                      |
-| 10  | When do you choose a sticker in Build? | Before every round, also the first               | Nobody loses a round without having decided anything                                            |
-| 11  | The shared code                        | `packages/wheels`, made by the roulette thread   | Agreed with that thread: it shares the drawing, and the slot machine writes how a thing turns   |
-| 12  | What is it called?                     | "Slot machine"                                   | The other games went into their beta with a working title too                                   |
+| #   | Question                        | Now                                                     | Why                                                                                          |
+| --- | ------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 5   | How do you pull?                | Drag down anywhere on the machine, or press the button  | A thumb does not have to find the lever                                                      |
+| 6   | What is on the drums?           | Cherry, lemon, plum, bell, star and a joker             | Everybody knows them, and they belong to nobody                                              |
+| 7   | What happens without coins?     | Nothing: coins are only the score                       | Nobody can be broke, and there is nothing to refill                                          |
+| 8   | How many nudges?                | Three on a card                                         | With one in every turn it was too easy                                                       |
+| 11  | The shared code                 | `packages/wheels`, together with roulette               | Agreed with that thread: it shares the drawing, and the slot machine wrote how a thing turns |
+| 12  | What is it called?              | "Slot machine"                                          | The other games went into their beta with a working title too                                |
+| 13  | What makes you come back?       | A book with all 24 tasks, and your best card            | The same idea as the shelf of the claw machine, which the owner loves                        |
+| 14  | How rare is a gold task?        | One card in three has one, and it takes a hard one away | Rare enough to be glad to see it. The rarest is done in 7 of 100 turns                       |
+| 15  | How does somebody new learn it? | Hints in the first three turns, on the thing itself     | What the owner asked for at fast poker: point at it, say why, keep it short                  |
+| 16  | Is a full card too easy?        | 59% for a perfect player, under 1% without a plan       | Nobody plays perfectly. Only real people can tell                                            |
+
+Questions 9 and 10 were about Stop and Build, which were not chosen.

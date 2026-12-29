@@ -14,3 +14,7 @@ GAME = about this game. CORE = about code that other games may share.
 | 5   | GAME | The casino keeps nothing. In Crime or Die the slot machine becomes fair when it gets its own turn. Today it keeps 8 of every 100 dollars.                   | 2026-12-29 |
 | 6   | GAME | In Crime or Die: big pixels.                                                                                                                                | 2026-12-29 |
 | 7   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                                                    | 2026-12-29 |
+| 8   | GAME | The game is Card: five drums and a card with nine tasks. You hold drums and pull the others again. Chosen after playing Card, Stop and Build in grey.       | 2026-12-30 |
+| 9   | GAME | Only alone, on your own device, like the claw machine and the coin pusher.                                                                                  | 2026-12-30 |
+| 10  | GAME | As its own game: wood and brass, like the claw machine and the card table.                                                                                  | 2026-12-30 |
+| 11  | CORE | One pull feels good as it is in the grey machine: the lever, the drums and the sound. The real game keeps it.                                               | 2026-12-30 |

@@ -21,6 +21,7 @@
     "@games/ohno": "*",
     "@games/react": "*",
     "@games/realtime": "*",
+    "@games/slot-machine": "*",
     "@games/tic-tac-toe": "*",
     "next": "16.4.6",
     "react": "19.3.1",

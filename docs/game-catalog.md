@@ -28,6 +28,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 14  | **Coin pusher** (beta, see [chip-pusher/README.md](chip-pusher/README.md))       | Solo for good, on the player's own device, no room and no relay              | Hundreds of chips with real physics on a phone (Rust, WebAssembly), one pusher shared with Crime or Die                            |
 | 15  | **Blackjack** (beta, see [blackjack/README.md](blackjack/README.md))             | Turn-based without turns: 1-5 friends against a dealer                       | A turn-based board that fills the whole screen, a hidden card, deadlines that only run when somebody waits                         |
 | 16  | **Claw machine** (beta, see [claw-machine/README.md](claw-machine/README.md))    | Solo, on the player's own device, no room and no relay                       | A claw with hinges on a rope, and a pile of soft toys (Rust, WebAssembly), one machine shared with Crime or Die                    |
+| 17  | **Slot machine** (beta, see [slot-machine/README.md](slot-machine/README.md))    | Solo, on the player's own device, no room and no relay                       | Advice that is worked out from every way the drums can stop, drums and a lever shared with Crime or Die                            |
 
 ## What that demands from the core
 
