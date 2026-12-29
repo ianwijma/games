@@ -4,6 +4,7 @@ import { createElement, useCallback, useEffect, useMemo, useRef, useState } from
 import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
+import { FeedbackButton } from "./feedback/Dialog";
 import { LobbyPlayers } from "./LobbyPlayers";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
 import { OwnerSlip } from "./OwnerSlips";
@@ -514,6 +515,7 @@ export function Room({
                     <legend>On this device</legend>
                     <SoundToggle />
                     {game.Preferences && <game.Preferences />}
+                    <FeedbackButton />
                   </fieldset>
                 </section>
               </div>
@@ -584,12 +586,16 @@ export function Room({
                   </Button>
                 </>
               ) : (
-                <Button
-                  variant="danger"
-                  onClick={() => (snap.phase === "playing" ? setConfirmLeave(true) : leave())}
-                >
-                  Leave
-                </Button>
+                <>
+                  {/* At the end it is on the slip with who won. */}
+                  {snap.phase === "playing" && <FeedbackButton />}
+                  <Button
+                    variant="danger"
+                    onClick={() => (snap.phase === "playing" ? setConfirmLeave(true) : leave())}
+                  >
+                    Leave
+                  </Button>
+                </>
               )}
             </div>
           </>

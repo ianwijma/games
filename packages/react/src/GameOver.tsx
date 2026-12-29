@@ -1,5 +1,6 @@
 import type { SessionPlayer } from "@games/game";
 import type { ReactNode } from "react";
+import { FeedbackButton } from "./feedback/Dialog";
 import { Button } from "./ui";
 
 /**
@@ -31,6 +32,7 @@ export function GameOver({
       ) : (
         <p className="muted">Waiting for {ownerName} to return to the lobby.</p>
       )}
+      <FeedbackButton className="btn w-full" />
     </div>
   );
 }

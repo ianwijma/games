@@ -110,6 +110,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 25 (feedback 282, 284 and 285): from the street [you aim and shoot into a shop](weapons.md#shop-windows-as-built), through its window.  |
 | Built                      | Playtest points, part 26 (feedback 283): a bullet through the spot where somebody sits [kills them](weapons.md#drivers-as-built), and they fall out.          |
 | Built                      | Playtest points, part 27 (feedback 276): on a computer you pick [how good the picture is](screen.md#graphics). On High the parked cars have all their parts.  |
+| Built                      | Playtest points, part 28 (feedback 286 and 287): an icon for every game on the Home Screen, and [feedback](../feedback.md) out of the game.                   |
 | Next                       | Feedback on the beta. After that everything in [ideas](ideas.md), with the railway and the dirt roads first.                                                  |
 
 ## Player journey

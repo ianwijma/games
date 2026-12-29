@@ -5,7 +5,7 @@
  */
 import "../designer/designer.css";
 import "./room.css";
-import { GameOver, useHideChat } from "@games/react";
+import { GameOver, useFeedback, useFeedbackSource, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useComfort } from "../designer/comfort";
@@ -317,7 +317,16 @@ export function Board(props: Props) {
     .filter((id) => players.find((p) => p.id === id)?.connected !== false)
     .map((id) => ({ id, name: nameOf(id) }));
   const buzz = useBuzz(inside && !busy ? page : null, run, me, here);
-  const apps = roomApps(props, own, news, page, wants, buzz);
+  const apps = roomApps(props, own, news, page, wants, buzz, useFeedback());
+  useFeedbackSource({
+    picture: () => page?.picture() ?? null,
+    state: () => ({
+      mode: run ? "quota" : "free roam",
+      ...(run && { day: run.day, phase: run.phase }),
+      // The same settings make the same city.
+      ...{ map, friendly, police: head?.police ?? null, ...page?.about() },
+    }),
+  });
   const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
 
   const late = useRef(run);

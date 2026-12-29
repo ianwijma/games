@@ -1501,6 +1501,35 @@ body:has(.cod-play) * {
 .cod-app .cod-app-main {
   flex: none;
 }
+/* The form for feedback of the shell, in the clothes of the phone. */
+.cod-app .fb {
+  --fb-field: #120e1a;
+  --fb-line: #5d5a78;
+  --fb-soft: #cfc4df;
+  --fb-on: #4a3a1c;
+  --fb-mark: #ffd76a;
+  --fb-send: #f0b13c;
+  --fb-send-text: #2a1c04;
+  --fb-wrong: #ff9d8a;
+  /* As high as the screen, and longer when it has to be: then the screen scrolls. */
+  flex: 1 0 auto;
+}
+/* What says that it is sent is short, and stays together at the top. */
+.cod-app div.fb {
+  flex: none;
+}
+.cod-app .fb p {
+  display: block;
+  flex: none;
+  text-shadow: none;
+}
+/* It grows with the phone. On a small one Send still fits below it. */
+.cod-app .fb textarea {
+  min-height: 80px;
+}
+.cod-app .fb-along {
+  background: #2b2540;
+}
 /* The way to a screen below this one. */
 .cod-designer .cod-play .cod-app-next {
   display: flex;

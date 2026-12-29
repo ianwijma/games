@@ -33,6 +33,7 @@ const config: NextConfig = {
     "@games/realtime",
     "@games/tic-tac-toe",
     "@games/ohno",
+    "@games/feedback",
     "@games/game",
     "@games/net",
     "@games/protocol",
