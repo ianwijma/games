@@ -6,6 +6,7 @@ import { ofArmy } from "../play/army";
 import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
 import type { Mess } from "../play/mess";
+import type { Sea } from "../play/sea";
 import type { Strays } from "../play/strays";
 import type { Inside } from "../shops/inside";
 import { alleysOf } from "../traffic/alleys";
@@ -114,6 +115,8 @@ export class Life {
   strays: Strays | null = null;
   /** What crashes and blows leave behind, for who flinches now. */
   mess: Mess | null = null;
+  /** The waves that boats lie on, where somebody plays. Then their wakes are drawn on the water itself. */
+  sea: Sea | null = null;
   constructor(private readonly terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));

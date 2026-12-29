@@ -3,18 +3,15 @@
 The beta is out since 2026-12-29, as release 0.5.0. This page keeps what is left, so nothing gets lost. Nothing on it is decided: the
 owner says what gets built, and in which order.
 
-## Being built
-
-Nothing right now. The last one was [three new beaches](map-generator.md#how-it-works) (L10, row 462).
-
 ## Asked for, or on a list already
 
 | What                  | More                                                                                         | Size   |
 | --------------------- | -------------------------------------------------------------------------------------------- | ------ |
 | Highways              | L11. With land and interchanges of their own, instead of a deck above a street               | Big    |
 | [Railway](railway.md) | Shops in the main hall, goods trains that drive, a tunnel below the platforms (question 227) | Medium |
-| [Ships](ships.md)     | A crew on board, containers that open, the inside of the tower, the ferry and the tanker     | Medium |
-| [Boats](boats.md)     | Waves in bad weather, and taking a boat that sails its round                                 | Small  |
+| [Ships](ships.md)     | A crew on board, containers that open, the inside of the tower, and the tanker               | Medium |
+| [Boats](boats.md)     | A deck you walk on and cars you drive off, on the ferry that you can take                    | Medium |
+| [Harbours](boats.md)  | An old harbour in town: a stone basin between the houses, with a bridge over the way in      | Medium |
 | [Arcade](arcade.md)   | Air hockey against a friend                                                                  | Small  |
 
 ## Marked "later" in the plan

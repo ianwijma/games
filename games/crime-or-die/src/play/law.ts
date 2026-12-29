@@ -202,6 +202,8 @@ export interface Sight {
 }
 export const FROM_CAR: Sight = { far: 55, wide: 1.05 };
 export const ON_FOOT: Sight = { far: 32, wide: 1.3 };
+/** So much less far they see a car without lamps in the middle of the night: 25 metres instead of 55 (feedback 311). */
+export const UNLIT = 0.55;
 /** In a shop, and from how close by somebody there notices who is behind them. */
 export const [IN_SHOP, BEHIND]: readonly [Sight, number] = [{ far: 28, wide: 1.4 }, 3];
 /** Metres within which they notice somebody on every side. That close they also know somebody who looks different now. */

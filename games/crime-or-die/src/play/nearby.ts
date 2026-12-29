@@ -7,6 +7,7 @@ import type { Box } from "../drive/car";
 import { mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import {
   baysOf,
+  berthDice,
   bulkOf,
   type City,
   DESIGNS,
@@ -15,8 +16,10 @@ import {
   flotsamOf,
   type House,
   hashText,
+  isBuiltOver,
   isOffBeach,
   measure,
+  mooringsOf,
   SPOT,
   SPOT_STRIDE,
   THINGS,
@@ -175,6 +178,11 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.logs]: [6.8, 3.1],
   [SPOT.redrock]: [3, 3],
   [SPOT.column]: [1.5, 1.5],
+  // In a harbour of `map/quays.ts`, as `draw/props-quays.ts` draws them.
+  ...{ [SPOT.icehouse]: [26, 14], [SPOT.netshed]: [18, 12], [SPOT.drystack]: [20, 40] },
+  ...{ [SPOT.boatstand]: [8, 3], [SPOT.racetrailer]: [5.6, 2.2], [SPOT.davit]: [1.6, 1.6] },
+  // Of the club house only the house: you walk on its deck.
+  ...{ [SPOT.clubdeck]: [9.6, 20], [SPOT.racestand]: [13, 44], [SPOT.startlights]: [0.4, 0.4] },
 };
 /** What gives way when a car hits it, by its setting. */
 const BREAKS = new Set([
@@ -231,6 +239,8 @@ export class Stands {
   readonly changed: { x: number; y: number }[] = [];
   /** Hears of everything that goes, and where it stood. */
   took: ((key: string, x: number, y: number) => void) | null = null;
+  /** Hears of every piece of a pier that breaks, or is whole again. */
+  onPier: ((key: string, gone: boolean) => void) | null = null;
   readonly garages: Garages;
   readonly fences: Fences;
   /** Heaps of earth to jump off. */
@@ -282,8 +292,9 @@ export class Stands {
   take(key: string, x: number, y: number) {
     if (this.taken.has(key)) return;
     this.taken.add(key);
-    // What burns inside of a building, or closes for the day, changes nothing on the street.
-    if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
+    if (key.startsWith("pier:")) this.onPier?.(key, true);
+    // What burns inside of a building, or closes for the day, changes nothing on the street. And a pier is drawn as it is now.
+    else if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);
@@ -321,6 +332,7 @@ export class Stands {
     else if (kind === "field") this.flow.rounds.taken.delete(key);
     else if (kind === "yard") this.flow.works.taken.delete(key);
     else if (this.taken.delete(name)) {
+      if (kind === "pier") this.onPier?.(name, false);
       this.changed.push({ x, y });
       this.rebuild(name);
     }
@@ -378,6 +390,7 @@ export class Stands {
         const round = trunk ?? ROUND_SPOT[kind];
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
         if ((block || round) && isOffBeach(this.city, kind, at(0), at(1))) continue;
+        if ((name || block || round) && isBuiltOver(this.city, n, s)) continue;
         if (kind === SPOT.dirtramp) {
           this.heaps.push({ x: at(0), y: at(1), dx: at(2), dy: at(3), ...EARTH_RAMP });
         }
@@ -385,7 +398,7 @@ export class Stands {
         if ((!name && !block && !round) || at(4) > 0.5) continue;
         // One on a pond in a park has nowhere to go: that is only there to look at.
         if (kind === SPOT.boat && this.flow.finder.blockAt(at(0), at(1))) continue;
-        const dice = this.diceOf(s);
+        const dice = kind === SPOT.boat ? berthDice(0, s) : this.diceOf(s);
         const own: Kerb = {
           key: `spot:${n}:${s}`,
           x: at(0),
@@ -411,6 +424,11 @@ export class Stands {
     });
     for (const bay of baysOf(this.city)) {
       for (const f of flotsamOf(this.city, bay)) this.washUp(f);
+    }
+    for (const m of mooringsOf(this.city)) {
+      const own: Kerb = { ...m, zone: "suburbs", what: "car", h: AFLOAT };
+      intoCell(this.spots, own);
+      this.moored.push(own);
     }
   }
   /** Fences in the dunes and nets between posts, by the square of 60 metres they stand in. */

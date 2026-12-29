@@ -2,7 +2,9 @@
  * The way a bullet goes: straight on, until something stops it. It is there at once, so whoever shoots hits
  * what they see. What it does to that is in `fight.ts`. No screen.
  */
+import { seatOf } from "../drive/boatseats";
 import type { Box } from "../drive/car";
+import { isBoat } from "../drive/vehicles";
 import type { Cart } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
@@ -14,6 +16,7 @@ import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb, CLOSE, type Kerb } from "./nearby";
 import { boxesOf, boxOfCart, type Loose } from "./town";
+import { HELM, isShip } from "./vessel";
 import type { World } from "./world";
 
 /** What stopped it, and after how many metres. Nothing of all that: it flew on, or hit a wall. */
@@ -94,8 +97,16 @@ export function endOf(b: Pick<Box, "dir" | "long" | "wide">, dir: number): numbe
 }
 /** Metres from the middle of a tank to the end of its barrel. */
 export const BARREL_ENDS = 5;
-/** The window that somebody in a car leans out of to shoot that way. On a bike they stay in the saddle. */
-export function windowOf(car: Loose, dir: number): { x: number; y: number } {
+/**
+ * The window that somebody in a car leans out of to shoot that way. On a bike they stay in the saddle, and in a boat in their
+ * seat (feedback 312). `seat`: 0 is the one at the wheel.
+ */
+export function windowOf(car: Loose, dir: number, seat = 0): { x: number; y: number } {
+  if (isBoat(car)) {
+    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
+    const { a, b } = isShip(car) ? HELM : seatOf(car.vehicle, seat);
+    return { x: car.x + c * a - s * b, y: car.y + s * a + c * b };
+  }
   const bike = car.vehicle.family === "bike";
   // In something long the seats are at the front.
   const a = bike ? -0.2 : car.long > 6 ? car.long / 2 - 1.7 : 0.1;
@@ -107,7 +118,12 @@ export function windowOf(car: Loose, dir: number): { x: number; y: number } {
  * A shot counts from the middle of a car, or whoever aims would miss by as much as the window is off. It looks
  * like this: out of the window, and to the same spot. Without a car it stays as it is.
  */
-export function outOf(car: Loose | null, from: Muzzle, far: number): Muzzle & { far: number } {
+export function outOf(
+  car: Loose | null,
+  from: Muzzle,
+  far: number,
+  seat = 0,
+): Muzzle & { far: number } {
   const { x, y, h, dir } = from;
   if (!car) return { x, y, h, dir, far };
   if (isTank(car)) {
@@ -115,7 +131,7 @@ export function outOf(car: Loose | null, from: Muzzle, far: number): Muzzle & { 
     const at = Math.max(0, Math.min(BARREL_ENDS, far - 0.5));
     return { x: x + Math.cos(dir) * at, y: y + Math.sin(dir) * at, h, dir, far: far - at };
   }
-  const w = windowOf(car, dir);
+  const w = windowOf(car, dir, seat);
   const [dx, dy] = [x + Math.cos(dir) * far - w.x, y + Math.sin(dir) * far - w.y];
   return { ...w, h, dir: Math.atan2(dy, dx), far: Math.hypot(dx, dy) };
 }

@@ -44,7 +44,7 @@ const MOVED = 450;
 
 type Knows = Pick<
   World,
-  "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices" | "town"
+  "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices" | "town" | "job"
 >;
 type Aboard = Extract<Travel, { kind: "ride" }>;
 interface Spot {

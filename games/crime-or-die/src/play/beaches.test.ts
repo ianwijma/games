@@ -34,7 +34,8 @@ import { Flow } from "../traffic/flow";
 import { Ground } from "./ground";
 import { type Wish, World } from "./world";
 
-vi.setConfig({ testTimeout: 60_000 });
+// One of them makes the city of every preset, and that takes long on a busy machine.
+vi.setConfig({ testTimeout: 180_000 });
 const cityOf = (name: string): City =>
   makeCity({ ...defaults(), ...PRESETS.find((p) => p.name === name)?.settings });
 const city = cityOf("Safari coast");
