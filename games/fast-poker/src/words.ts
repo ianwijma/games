@@ -54,6 +54,24 @@ export function underName(said: SeatSaid, board: readonly number[], has: number)
   return DID[said.did] || number(has);
 }
 
+/**
+ * The chips of somebody, as far as the table has shown it. The last one who chooses settles it for all at
+ * once, so what the host says is ahead of the cups that still have to go up, and of who won. `done`: all
+ * of it was seen.
+ */
+export function seenChips(
+  { table, purses }: Pick<View, "table" | "purses">,
+  seat: number,
+  said: SeatSaid | undefined,
+  done: boolean,
+): number {
+  const has = purses[seat] ?? 0;
+  const own = pokerSeat(table, seat);
+  if (!own) return has;
+  const covered = (own.under?.much ?? 0) + Math.max(0, own.put - (said?.put ?? own.put));
+  return Math.max(0, has + covered - (table.phase === "show" && !done ? own.got : 0));
+}
+
 /** What you have in your hand: only while you can see it. */
 export const inHand = (cards: readonly number[], board: readonly number[]): string =>
   cards.some((c) => c < 0) || cards.length < 2 ? "" : handText(handWorth([...cards, ...board]));

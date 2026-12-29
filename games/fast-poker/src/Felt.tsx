@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -87,7 +88,8 @@ export function useTable(
     };
   }, [own, lift, alone, many]);
 
-  useEffect(() => play?.see(view, latest.current.slow), [play, view]);
+  // Before this is on the screen, or the buttons are ahead of the table for one picture.
+  useLayoutEffect(() => play?.see(view, latest.current.slow), [play, view]);
   const hud: Hud | null = useSyncExternalStore(
     play?.watch ?? NOTHING,
     () => play?.hud ?? null,

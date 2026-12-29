@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The buttons: when they work, and what they ask for. The picture and the sound are left out. */
-import { type PokerView, pokerSeat } from "@games/cards/poker";
+import { type PokerView, pokerSeat, type SeatSaid } from "@games/cards/poker";
 import { createRandom } from "@games/game";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -168,6 +168,39 @@ test("nobody beside you can read what you chose: not from the buttons, and not f
   expect(new Set(looks).size).toBe(1);
 });
 
+test("the last one to choose sees nothing before the cups go up", async () => {
+  const under: SeatSaid = { did: "chose", cards: [], got: 0, put: 5 };
+  const bars = [];
+  // Stay and go on, double and go on, go and it is over, and stay when the other one goes.
+  for (const [mine, theirs] of [
+    [/^Stay/, "stay"],
+    [/^Double/, "stay"],
+    [/^Out/, "stay"],
+    [/^Stay/, "out"],
+  ] as const) {
+    const own = await evening(2);
+    await own.deal();
+    own.picks(1, theirs);
+    await own.show();
+    await press(mine);
+    // The host has settled it, and on the table both cups are still down.
+    table.hud = {
+      ...{ ready: false, moving: true, seats: { 0: under, 1: under } },
+      table: { pot: 10, board: [], told: false },
+    };
+    await own.show();
+    await act(async () => table.tell());
+    bars.push(host.querySelector(".fp-bar")?.textContent);
+    expect(names()).toEqual(["MoReady"]);
+    table.hud = {};
+    act(() => root.unmount());
+    root = createRoot(host);
+  }
+  expect(bars[0]).toContain("Your cup is down");
+  expect(bars[0]).toContain("495");
+  expect(new Set(bars).size).toBe(1);
+});
+
 test("what you hold stands there only while you look", async () => {
   const { deal, state } = await evening(2);
   await deal();
@@ -199,7 +232,7 @@ test("a second tap does nothing, and refused means that your cup comes back", as
 
 test("no choice before all of it lies there", async () => {
   const { deal } = await evening(2);
-  table.hud = { ready: false };
+  table.hud = { ready: false, seats: { 0: { did: "", cards: [], got: 0, put: 5 } } };
   await deal();
   for (const text of ["Out", "Double", "Stay"]) expect(button(text)?.disabled).toBe(true);
 });

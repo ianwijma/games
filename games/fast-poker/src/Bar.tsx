@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { emptyIn } from "./config";
 import { isEmpty, isRest, type View } from "./game";
 import type { Hud } from "./play";
-import { inHand, number } from "./words";
+import { inHand, number, seenChips } from "./words";
 
 /** At your edge of the table: your chips, what you hold, and what you can do now. One brass button. */
 export function Bar({
@@ -38,14 +38,17 @@ export function Bar({
   const done = !hud.moving && hud.table.told;
   // What you won is not yours before you have seen it. And what lies under your cup does not show here
   // either: a friend beside you can read this too.
-  const later = table.phase === "show" && !done ? (own?.got ?? 0) + (own?.back ?? 0) : 0;
-  const purse = (purses[seat] ?? 0) + (own?.under?.much ?? 0) - later;
+  const purse = seenChips(view, seat, said, done);
   const cards = own?.cards ?? [];
   const text = hud.seen || own?.open ? inHand(cards, hud.table.board) : "";
+  // Whoever chooses last is already in what comes next. But first the cups go up, and until then nothing
+  // here may tell what was under them.
+  const down =
+    own?.choice != null || said?.did === "chose" || (said?.did === "thinks" && !hud.ready);
 
-  const rests = isRest(view);
+  const rests = isRest(view) && !down;
   const price = (choice: PokerChoice) =>
-    hud.ready ? priceOf(table, seat, choice, purses[seat] ?? 0) : null;
+    hud.ready && !down ? priceOf(table, seat, choice, purses[seat] ?? 0) : null;
   const follows = table.phase === "follow";
   const empty = isEmpty(view, seat);
   /** With this it is all you have. */
@@ -83,14 +86,14 @@ export function Bar({
         >
           {stay !== null
             ? `${all(stay) ? "All in" : verb} ${number(stay)}`
-            : !own?.plays
-              ? "In from the next hand"
-              : own.out
-                ? "You are out"
-                : own.all
-                  ? "You are all in"
-                  : own.choice
-                    ? "Your cup is down"
+            : down
+              ? "Your cup is down"
+              : !own?.plays
+                ? "In from the next hand"
+                : own.out
+                  ? "You are out"
+                  : own.all
+                    ? "You are all in"
                     : verb}
         </button>
       </>

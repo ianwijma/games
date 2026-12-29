@@ -23,7 +23,17 @@ import {
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 import { Evening } from "./Stats";
-import { endText, nameOf, number, signed, toldOf, underName, wayText, whereText } from "./words";
+import {
+  endText,
+  nameOf,
+  number,
+  seenChips,
+  signed,
+  toldOf,
+  underName,
+  wayText,
+  whereText,
+} from "./words";
 
 /** How long the last hand stays on the table before the end of the evening comes over it, in ms. */
 const ADMIRE = 2600;
@@ -130,7 +140,7 @@ export function Board(props: GameProps<Action, View, Config>) {
       }
       if (table.hand === 1 && table.step === 0) return "Hold the table to see your cards";
     }
-    if (rests && isEmpty(view, seat) && emptyIn(config) === "friend") {
+    if (rests && done && isEmpty(view, seat) && emptyIn(config) === "friend") {
       return "You are empty. A friend can give you some";
     }
     return waited ? "" : waiting();
@@ -175,10 +185,7 @@ export function Board(props: GameProps<Action, View, Config>) {
           {chairs.map((chair, k) => {
             const said = hud.seats[k];
             if (k === seat || !said) return null;
-            const own = table.seats[k];
-            // Never ahead of what you have seen: not of the cups, and not of who won.
-            const later = own && !done ? own.put - said.put - own.got : 0;
-            const has = (view.purses[k] ?? 0) + (table.phase === "show" ? later : 0);
+            const has = seenChips(view, k, said, done);
             const gift = gives && rests && done && chair.guest === null && isEmpty(view, k);
             return (
               <Name
@@ -186,7 +193,7 @@ export function Board(props: GameProps<Action, View, Config>) {
                 key={k}
                 refer={label(`name${k}`)}
                 name={name(k)}
-                under={view.away[k] ? "away" : underName(said, hud.table.board, Math.max(0, has))}
+                under={view.away[k] ? "away" : underName(said, hud.table.board, has)}
                 did={view.away[k] ? "out" : said.did}
                 owes={view.owes[k] ?? 0}
                 crowded={chairs.length > 5}

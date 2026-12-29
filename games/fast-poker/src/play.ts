@@ -216,12 +216,16 @@ export function createPlay(
     tell();
     drawer.draw({ pieces: show.at(clock, finger.peek), hush: calm ? 0 : show.hush(clock) });
     put();
+    news();
+  };
+  /** Tells the screen around it what can be seen now, when that is something else than before. */
+  function news() {
     hud = read();
     const text = JSON.stringify(hud);
     if (text === known) return;
     known = text;
     for (const listener of listeners) listener();
-  };
+  }
   frame = requestAnimationFrame(draw);
 
   return {
@@ -240,6 +244,7 @@ export function createPlay(
       push(restored || first);
       if (restored || first) told = true;
       else if (ended) told = false;
+      news();
     },
     resize(width, height, bars) {
       highest = bars.top + 20;
