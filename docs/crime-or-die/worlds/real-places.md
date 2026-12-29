@@ -7,6 +7,14 @@ OpenStreetMap, a map of the whole world that everybody may use. No key is needed
 ready-made maps or a server of our own: the free servers are often full. And like every sketch, you cannot play on it yet. See
 [what is missing](custom-worlds.md#what-is-missing-before-you-can-play-on-a-drawn-map).
 
+**Easy page:** [Worlds from real places](https://artifact.wijma.cloud/page/gk6gd3ck) (private). The same story in big letters,
+with a button that reads aloud. Only there: seven live places to turn and drive on, and sliders for scale, neighbourhood and
+nature. Its source is [pages/real.html](pages/real.html).
+
+| You frame this                                               | You get this: 4,847 buildings                                    |
+| ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| ![A frame over the centre of Amsterdam](pages/img/pick.webp) | ![The centre of Amsterdam as a game map](pages/img/ams-all.webp) |
+
 ## What we made with it
 
 | Kind          | Places                                                                               |
@@ -14,6 +22,16 @@ ready-made maps or a server of our own: the free servers are often full. And lik
 | Cities        | Amsterdam, Paris, New York, Tokyo, Himeji, Marrakech, Rio de Janeiro                 |
 | Special spots | Giza, Miyajima, Niagara Falls, Iguazú Falls, Stelvio Pass, Uluru                     |
 | Shrunk        | Mount Everest (30 km), Hawaii (150 km), Bali (130 km), the south of Iceland (120 km) |
+
+| Paris                                    | New York                                     | Tokyo                                       |
+| ---------------------------------------- | -------------------------------------------- | ------------------------------------------- |
+| ![Paris](pages/img/place-paris.webp)     | ![New York](pages/img/place-newyork.webp)    | ![Tokyo](pages/img/place-tokyo.webp)        |
+| **Himeji**                               | **Marrakech**                                | **Rio de Janeiro**                          |
+| ![Himeji](pages/img/place-himeji.webp)   | ![Marrakech](pages/img/place-marrakech.webp) | ![Rio de Janeiro](pages/img/place-rio.webp) |
+| **Niagara Falls**                        | **Hawaii, 150 km shrunk to 9.5**             | **Bali, 130 km shrunk to 9**                |
+| ![Niagara](pages/img/place-niagara.webp) | ![Hawaii](pages/img/place-hawaii.webp)       | ![Bali](pages/img/place-bali.webp)          |
+
+All 17 are on the page [Map making findings](https://artifact.wijma.cloud/page/hopi6wso).
 
 ## How it works
 
@@ -43,6 +61,29 @@ The map data hardly ever says. So we look at what stands in the square, together
 
 A zone you draw always wins.
 
+| Old town                                  | City blocks                                     | Apartment blocks                                    |
+| ----------------------------------------- | ----------------------------------------------- | --------------------------------------------------- |
+| ![Old town](pages/img/zone-old-town.webp) | ![City blocks](pages/img/zone-city-blocks.webp) | ![Apartment blocks](pages/img/zone-apartments.webp) |
+| **Downtown**                              | **Suburbs**                                     | **Rich side**                                       |
+| ![Downtown](pages/img/zone-downtown.webp) | ![Suburbs](pages/img/zone-suburbs.webp)         | ![Rich side](pages/img/zone-rich-side.webp)         |
+
+### What grows on empty land?
+
+The climate decides. The whole table is in [shared.md](shared.md#what-grows-where). Rounded examples, with the temperature at sea
+level:
+
+| Place            | A year on average | Rain     | Height  | Becomes      |
+| ---------------- | ----------------- | -------- | ------- | ------------ |
+| Hawaii, wet side | 23°               | 2,000 mm | 0 m     | Jungle       |
+| Hawaii, dry side | 24°               | 130 mm   | 0 m     | Sand desert  |
+| Hawaii, the top  | 24°, a volcano    | 500 mm   | 4,000 m | Lava field   |
+| Amsterdam        | 10°               | 850 mm   | 0 m     | Grassland    |
+| Mount Everest    | 24°               | 400 mm   | 8,000 m | Snow and ice |
+
+| Jungle                                | Sand desert                                | Lava field                              |
+| ------------------------------------- | ------------------------------------------ | --------------------------------------- |
+| ![Jungle](pages/img/zone-jungle.webp) | ![Sand desert](pages/img/zone-desert.webp) | ![Lava field](pages/img/zone-lava.webp) |
+
 ## Area and scale
 
 You choose the area and the scale. The page shows how big the map becomes.
@@ -58,6 +99,10 @@ You choose the area and the scale. The page shows how big the map becomes.
   2,777 buildings, against 4,847 at 1.3 : 1.
 - On a shrunk island every city gets a downtown, and every town a size you can drive round in. When towns would overlap, the
   biggest one stays. Mountains are made twice as high, or you hardly see them.
+
+| Amsterdam, 1.3 times life size: 4,847 buildings                     | Life size: 2,777 buildings                          |
+| ------------------------------------------------------------------- | --------------------------------------------------- |
+| ![Amsterdam at 1.3 times life size](pages/img/place-amsterdam.webp) | ![Amsterdam at life size](pages/img/scale-1-1.webp) |
 
 ## Measured
 
@@ -131,6 +176,10 @@ Our reading, not legal advice.
 - On land a map stops at a black edge ([shared.md](shared.md#the-edge-of-a-map)). In Amsterdam it cuts canals and houses.
 - A part that no road reaches stays on the map. The page only warns.
 - The height grid has a point every 12 to 30 m. Smaller cliffs and walls are gone.
+
+![Amsterdam is cut off at a straight edge](pages/img/edge-amsterdam.webp)
+
+_On land the map is cut straight off. Our advice is fog (task R2)._
 
 ## Tasks
 

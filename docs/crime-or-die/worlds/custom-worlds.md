@@ -6,7 +6,19 @@ recreate the worlds of GTA with it, and maybe other worlds too.
 **In short:** the drawing board works, on a phone as well. What it makes is a map to look at and to test-drive. It is not a
 place to play yet: traffic and police need a road network, and the lobby cannot open such a map.
 
+**Easy page:** [Custom worlds](https://artifact.wijma.cloud/page/1fvqi6yo) (private). The same story in big letters, with a button
+that reads aloud. Only there: a small drawing board that builds your town, live maps, and a card with a map for every GTA
+world. Its source is [pages/custom.html](pages/custom.html).
+
+![A drawn town with a river, seen from the side](pages/img/town-whole.webp)
+
+_River Bend. Drawn: seven roads, five zones and a river. The rest came by itself._
+
 ## What works
+
+| What you draw                                                                 | What comes out                                              |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| ![The drawing board with an island, roads and mountains](pages/img/draw.webp) | ![The same island as a finished map](pages/img/island.webp) |
 
 | Tool              | What it makes                                                                           |
 | ----------------- | --------------------------------------------------------------------------------------- |
@@ -51,6 +63,14 @@ form, and checks every file that comes in.
 | 5    | Every block gets its zone from the drawing                                                     |
 | 6    | The normal map maker fills the blocks: lots, houses, yards, trees                              |
 
+A road over a river becomes a bridge. A straight line up a mountain becomes a road you can really drive:
+
+| The hairpins made themselves                                  | A tunnel, drawn as one line                          | A drawn river that falls                  |
+| ------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------- |
+| ![Hairpins up a snowy mountain](pages/img/road-hairpins.webp) | ![The mouth of a tunnel](pages/img/road-tunnel.webp) | ![A waterfall](pages/img/river-fall.webp) |
+
+The rules behind it are in [shared.md](shared.md#roads-and-water-in-the-hills).
+
 ## What we learned
 
 - **Only the main roads are needed.** Seven roads, five zones and a river gave a whole town.
@@ -76,6 +96,19 @@ differ by 20%. "As a square" is the root of the whole area. The drawing board ta
 | GTA V               | 76 km²         | 8.7 km      | One island: a city and a lot of nature | Interchanges, an airport, much more variety in the wild      |
 | GTA VI              | 150 to 175 km² | 12 to 13 km | Mainland, a beach strip, a row of keys | A bigger limit than 12 km, and causeways                     |
 
+What we have already, and what to mind:
+
+| World               | We have                                 | Mind                                                            |
+| ------------------- | --------------------------------------- | --------------------------------------------------------------- |
+| GTA 2, one district | Streets and zones, life size            | The best one to start with: small and flat                      |
+| GTA 1, one city     | Streets and zones, water and bridges    | A good second one: still small, and it asks for several islands |
+| GTA III             | Hills, tunnels, zones                   | The first real test of a big world                              |
+| Vice City           | Beaches, zones                          | Look up again where downtown lies, see below                    |
+| San Andreas         | Mountains, desert, woods, winding roads | The land is what we are good at now                             |
+| GTA IV              | City blocks, parks                      | Nearly all of it is city, so first measure how a phone holds up |
+| GTA V               | Mountains, wild land, one island        | It fits. The question is whether a phone can draw it            |
+| GTA VI              | Marsh, beaches                          | The only one that is too big                                    |
+
 - **Everything up to GTA V fits at life size.** That was a surprise: 12 km is more than enough.
 - **Start small.** One district of GTA 2 is 1 km, flat, and made for a camera from above. It shows soonest whether the whole
   way works, from drawing to playing. This is advice, not decided.
@@ -100,6 +133,15 @@ with no copied places, names or exact content. The owner settles that in the thr
 | Placing things that matter | Bank, safehouse, hospital and police come by themselves. You cannot say where                                                                |
 | Roads above each other     | A highway crosses a street at the same height. See L11 in the [feedback](../feedback.md#for-later)                                           |
 | Kinds of coast             | Only sand. The game has seven kinds, such as quay, sea wall and cliff                                                                        |
+
+### The edge of the world
+
+| On land: barriers, and then nothing                                         | The corner of a map                                                      |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| ![A road ends at barriers with nothing behind it](pages/img/edge-town.webp) | ![The corner of a map, with black behind it](pages/img/edge-corner.webp) |
+
+An island is easier: there the sea goes on for ever. For land our advice is fog. More in
+[shared.md](shared.md#the-edge-of-a-map).
 
 ## Tasks
 

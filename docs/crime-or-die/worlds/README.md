@@ -34,7 +34,8 @@ you can turn and drive on.
 | [Worlds from real places](https://artifact.wijma.cloud/page/gk6gd3ck) | Track 2, with a calculator for area and scale           |
 | [Map making findings](https://artifact.wijma.cloud/page/hopi6wso)     | The first page: all 38 zones, 21 landmarks and 12 films |
 
-The first two are made from [pages/](pages/README.md) in this folder.
+The first two are made from [pages/](pages/README.md) in this folder. What they tell is also in the two documents, with the
+pictures, so you never need a page to follow the story. Only the live maps, the drawing board and the sliders are just there.
 
 ## Where the code is
 
