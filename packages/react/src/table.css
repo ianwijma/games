@@ -1100,6 +1100,18 @@ input.code {
   -webkit-user-select: none;
   background: var(--room, #1a1411);
 }
+/* "Reconnecting", over a full-screen board of a turn-based game. */
+.rt-notice {
+  position: absolute;
+  z-index: 30;
+  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+}
+.rt-board > .toast {
+  z-index: 40;
+}
 .paper.narrow {
   width: min(100%, 440px);
   margin: 0 auto;

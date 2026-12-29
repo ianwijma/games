@@ -21,6 +21,9 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
    **Feedback** works by itself (`docs/feedback.md`). A game with a canvas calls
    `useFeedbackSource({ picture, state })` in its board, so a report has a picture and says what
    was going on.
+   **The whole screen** is for a board with `fullScreen: true` on its module, as a table in 3D
+   (`games/blackjack`). Then the shell shows no buttons of its own: the board has a menu with the
+   sound, feedback and a way out (`leave`, ask first).
 5. `src/index.ts` exports a `GameModule` (definition, title, description, Board, Settings). Keep the
    `exports["./game"]` entry in `package.json`: it lets logic be imported without React.
 6. Register it in the web app, in four places: `apps/web/src/catalog.ts` (slug, title,
