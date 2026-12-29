@@ -124,10 +124,10 @@ into it with any boat up to 17 metres long, and press "Race" (R).
 - **Medals** go by the kind of boat: 44 seconds for gold with a tunnel boat, and two minutes with a Bobber.
 - **The police** do not mind a race. When they were after you already, they still are.
 
-## Piers that break (row 469)
+## Piers that break (rows 469 and 489)
 
-Sail into a wooden pier, and it breaks: 3 by 3 metres at a time. What is fully loose from the land after that falls apart too, piece by
-piece. How fast you have to go:
+Sail into a wooden pier, and it breaks: 3 by 3 metres at a time. What is fully loose from the land after that stays whole and
+[floats away](#a-part-of-a-pier-that-floats-row-489). How fast you have to go:
 
 | Boat                  | Jetty   | Walking pier | Pier as wide as a street |
 | --------------------- | ------- | ------------ | ------------------------ |
@@ -139,8 +139,18 @@ piece. How fast you have to go:
 - **It costs** a bit of speed and a dent for every piece, and it pays as other damage does.
 - **Whoever stands there** falls in the water, with the lamps and benches. Posts stay, and boards float around.
 - **Everybody sees the same hole,** and it is there until the next day.
-- **These stay:** what stands on land, a funfair pier, the hatch to a safehouse, and where somebody buys boats.
+- **These stay:** what stands on land, a funfair pier, the hatch to a safehouse, and where somebody buys boats. Those two stand on
+  posts that also hold the part of the pier they are on.
 - Only a boat that a player steers does this. The police and boats on their round bump into it, as before.
+
+### A part of a pier that floats (row 489)
+
+- **It goes with the wind,** at about 2% of its speed: 4 to 5 metres a minute, and more in a storm. The shore and other piers stop it.
+- **You can stand on it,** and it takes you along, with bags and blood. Who swims can climb on. Who walks there as it comes loose
+  jumps off, and lamps and benches fall over.
+- **A boat pushes it aside,** or breaks another piece off when it is fast enough. Then it can be two of them.
+- **The boats that were tied to it float freely** (feedback 306), and the pier does not pull them along. You cannot tie a boat to one.
+- At most 24 of them in a city. With more the smallest one falls apart. They are in a save, and the next day the pier is whole again.
 
 ## The police on the water (row 406)
 
@@ -217,6 +227,9 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
   water, and `paddle` how a ship of a hundred metres goes.
 - `traffic/planks.ts` cuts the piers in pieces and knows what hangs on what, `Town.ploughs` breaks them, and `draw/piers.ts` draws what
   is left. A piece that is gone is a name in `Stands.taken`, as a fence.
+- `play/rafts.ts` has the parts that float: a list of planks, and how far those moved and turned from their pier. The owner's device
+  moves them, and says about five times a second where they are (`NearRaft`). `Floating` is what carries somebody: a ship, or one of
+  these. For who stands on it a raft is dry (`Ground.at`), and for boats it is not land but something to run into (`Ground.wet`).
 - `Town.offRound` takes a boat off its round, and `Ships.sailsOn` lets it sail on by itself.
 - For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles.ts`). So passengers, damage,
   fire, saves and the wire work without anything new.
