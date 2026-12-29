@@ -1,0 +1,5 @@
+# Another compiler makes another file, and CI compares the file (see build.sh). So the version is exact.
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]

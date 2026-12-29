@@ -1,0 +1,29 @@
+[package]
+name = "claw-engine"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "The physics of a claw machine: a few dozen round toys, a box, and a claw on a rope. Nothing else."
+
+[lib]
+name = "claw"
+crate-type = ["cdylib", "rlib"]
+
+# The checks: `cargo run --profile checks --bin check -- <name>`, or all of them without a name.
+[[bin]]
+name = "check"
+path = "src/bin/check/main.rs"
+
+[dependencies]
+libm = "=0.2.16"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+# For the checks: builds in seconds. The numbers are the same.
+[profile.checks]
+inherits = "release"
+lto = "off"

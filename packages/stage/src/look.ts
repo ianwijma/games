@@ -5,8 +5,11 @@ export type Colour = `#${string}`;
 
 /** What a part is made of. */
 export interface Material {
-  /** A lamp has its `colour` when it is on, and `dark` when it is off. */
-  kind: "plain" | "felt" | "wood" | "metal" | "lamp";
+  /**
+   * A lamp has its `colour` when it is on, and `dark` when it is off. You look through glass, and it gives
+   * no shadow.
+   */
+  kind: "plain" | "felt" | "wood" | "metal" | "lamp" | "glass";
   colour: Colour;
   /** The dark of the grain, of the cloth or of the shine. Default: a darker `colour`. */
   dark?: Colour;
@@ -76,6 +79,8 @@ export interface StageLook {
     /** The light that comes back from below. */
     ground: Colour;
     around: number;
+    /** How soft shadows are, for how big things are: 1 is for chips. Default 1. */
+    soft?: number;
   };
   view: {
     /**
