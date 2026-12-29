@@ -9,7 +9,7 @@ export interface Material {
    * A lamp has its `colour` when it is on, and `dark` when it is off. You look through glass, and it gives
    * no shadow.
    */
-  kind: "plain" | "felt" | "wood" | "metal" | "lamp" | "glass";
+  kind: "plain" | "felt" | "wood" | "metal" | "leather" | "lamp" | "glass";
   colour: Colour;
   /** The dark of the grain, of the cloth or of the shine. Default: a darker `colour`. */
   dark?: Colour;
@@ -44,6 +44,15 @@ export interface Part<Mover extends string = string> {
   /** What takes it along: then `from` and `to` are for when that stands at 0. */
   moves?: Mover;
   turn?: Turn;
+}
+
+/** A shape that no box can be, such as a rail that goes round a table. It is never glass. */
+export interface Form {
+  /** For every point where it is, and which way it looks there: six numbers. */
+  points: readonly number[];
+  /** Three points for each triangle. From outside they go round to the left. */
+  triangles: readonly number[];
+  material: Material;
 }
 
 /** Paints on a canvas with its middle at 0, 0. */

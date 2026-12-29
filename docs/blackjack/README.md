@@ -6,6 +6,7 @@ of Crime or Die. Both use the same rules, movement, drawing and sound.
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
 - The shared part: `packages/cards`. The game: `games/blackjack`.
+- What tables in casinos look like, and what ours took from them: [tables.md](tables.md).
 
 ## Where it stands
 

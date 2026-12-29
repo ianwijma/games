@@ -100,6 +100,10 @@ test("over 21: you hear it at once, and the chips do not wait", () => {
   for (const k of [0, 1]) bet(own, k, 5);
   deal(own, RULES, luck);
   const dealt = show.next(viewOf(own), 0);
+  // Yours are close by, and bigger there than those of a friend.
+  const yours = (t: number) =>
+    show.at(t).filter(({ kind, pose }) => kind === "chip" && pose.z > 5 && pose.size > 0.8);
+  expect(yours(dealt)).toHaveLength(1);
   choose(own, RULES, 0, "hit", luck);
   expect(own.phase).toBe("turn");
   const done = show.next(viewOf(own), dealt);
@@ -108,7 +112,7 @@ test("over 21: you hear it at once, and the chips do not wait", () => {
   // And they do not come back with the next view.
   choose(own, RULES, 1, "stand", luck);
   const end = show.next(viewOf(own), done + 1);
-  expect(show.at(end + 0.1).filter((t) => t.kind === "chip" && t.id.startsWith("0"))).toEqual([]);
+  for (let t = done + 1; t < end + 0.1; t += 0.05) expect(yours(t)).toEqual([]);
 });
 
 test("a split: two hands beside each other, with chips each", () => {
@@ -121,10 +125,26 @@ test("a split: two hands beside each other, with chips each", () => {
   const done = show.next(viewOf(own), dealt);
   expect(show.said("0.0", done).cards).toEqual([EIGHT, TWO]);
   expect(show.said("0.1", done).cards).toEqual([EIGHT, NINE]);
-  const side = (who: string) => show.at(done).filter((t) => t.id.startsWith(who));
-  expect(side("0.0").every((t) => t.pose.x < 0)).toBe(true);
-  expect(side("0.1").every((t) => t.pose.x > 0)).toBe(true);
-  expect(side("0.1").map((t) => t.kind)).toEqual(expect.arrayContaining(["card", "chip"]));
+  // What is yours lies on this half of the table: the first hand on the left, with its chips.
+  const yours = show.at(done).filter((t) => t.pose.z > 0);
+  const lies = (on: (x: number) => boolean) =>
+    yours.filter((t) => on(t.pose.x)).map((t) => [t.kind, t.face]);
+  expect(lies((x) => x < 0)).toHaveLength(3);
+  expect(lies((x) => x < 0)).toEqual(
+    expect.arrayContaining([
+      ["card", EIGHT],
+      ["card", TWO],
+      ["chip", 5],
+    ]),
+  );
+  expect(lies((x) => x > 0)).toHaveLength(3);
+  expect(lies((x) => x > 0)).toEqual(
+    expect.arrayContaining([
+      ["card", EIGHT],
+      ["card", NINE],
+      ["chip", 5],
+    ]),
+  );
 });
 
 test.each([1, 3, 5])("200 rounds with %i: what lies there is what the rules say", (seats) => {
@@ -233,9 +253,14 @@ test("after a reload everything lies there, without a sound", () => {
   const done = moved.next(viewOf(own), 100) + 1;
   lies.rest(viewOf(own), 100);
   expect(lies.at(100).length).toBe(moved.at(done).length);
-  expect(lies.at(100).map((t) => [t.id, t.face, t.kind])).toEqual(
-    moved.at(done).map((t) => [t.id, t.face, t.kind]),
-  );
+  // On the same places too, but for the bit that nobody lays them down exactly alike.
+  const [there, came] = [lies.at(100), moved.at(done)];
+  for (const [k, { kind, face, pose }] of there.entries()) {
+    const other = came[k];
+    expect([kind, face]).toEqual([other?.kind, other?.face]);
+    expect(Math.abs(pose.x - (other?.pose.x ?? 99))).toBeLessThan(0.3);
+    expect(Math.abs(pose.z - (other?.pose.z ?? 99))).toBeLessThan(0.3);
+  }
   expect(lies.heard(100, 200)).toEqual([]);
   expect(lies.said("1.0", 100)).toEqual(moved.said("1.0", done));
 });

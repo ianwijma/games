@@ -1,8 +1,7 @@
 "use client";
-import { type Choice, costOf, hasSeen, type Seat, VALUES } from "@games/cards";
+import { type Choice, CLAY, costOf, hasSeen, type Seat, VALUES } from "@games/cards";
 import type { CSSProperties } from "react";
 import { mostOf, rulesOf, type View } from "./game";
-import { CLAY } from "./look";
 import type { Hud } from "./play";
 import { number } from "./words";
 
