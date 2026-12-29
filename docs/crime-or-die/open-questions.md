@@ -246,7 +246,7 @@ About [the army](army.md). Built like this so that it can be played.
   radio: loud in a club, half in a bar, and hardly in a shop. Your own radio goes first. Why: a club without music feels broken, and
   this costs no download.
 - 233 GAME: How do you [play in an arcade](arcade.md) (L6)? **Proposed:** a claw machine for $5 where aiming well wins, and a coin
-  pusher that gives back 92 to 96%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
+  pusher that gives back about 94%. What falls out is yours at once, and a toy is money. A machine is filled again every morning. Why:
   tickets to save up would be one more kind of money, and one more thing to remember in a save.
 - 234 GAME: What does [a drink](weapons.md) do (L2)? **Proposed:** you drink it at the till. It is food, everything hurts 10% less for 45
   seconds, and you sway on foot, at the wheel and with a gun. The fourth one throws you over. Why: carrying bottles needs an
@@ -291,7 +291,7 @@ About [the army](army.md). Built like this so that it can be played.
   or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.
 - 251 GAME: What does the [coin pusher of a casino](casino.md#the-coin-pusher) cost and pay (feedback 279)? **Proposed:** a chip is $5 in a
   slot hall, $10 in a casino and $25 in a grand casino, and its colour is luck. A card is the jackpot, that starts with ten chips. All in
-  all it keeps about 7 of every 100 dollars. Why: a slot machine keeps 8, and here you do more for it.
+  all it keeps about 6 of every 100 dollars. Why: a slot machine keeps 8, and here you do more for it.
 
 ## Watch in the playtest
 

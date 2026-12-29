@@ -68,8 +68,9 @@ and what falls in the getaway truck is yours. One button: press it for one coin 
 | The roofs   | Somebody stands on both. They throw it down, and a lantern goes on where it comes from                       |
 | The gaps    | Between the houses and the truck. What falls in there is for the house                                       |
 
-- **It gives back 92 to 96 of every 100 dollars** with all that falls out, played for 1,500 coins. That is not drawn from a hat: it is
-  what the coins do. Faster than three a second it would only be half, because then the table fills up.
+- **It gives back 94 of every 100 dollars** with all that falls out, on average over eight tables of 1,500 coins: 86 the worst, 98 the
+  best. That is not drawn from a hat: it is what the coins do. On a new table the first 600 coins are about even. Twice as fast it would
+  only give back half, because then the table fills up.
 - **It stays as you left it** until the next morning, so sitting down again brings no easy coins. A friend at the same machine has a
   table of their own.
 - **Round ones** have six or twelve windows, each with a table of its own.

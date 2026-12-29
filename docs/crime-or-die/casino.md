@@ -145,8 +145,8 @@ The same street as in an [arcade](arcade.md#the-coin-pusher), with chips and pla
 - **A card in the truck is the jackpot.** It begins with ten chips, and four cents of every dollar go into it. All who play at that
   machine fill it together, and then it starts over.
 - **A blue lamp** brings three chips, and all lamps together a new card.
-- **It gives back 88 to 96 of every 100 dollars,** played for 1,500 chips, and 93 on average. One gold chip is a lot, so it goes up and
-  down more than in an arcade.
+- **It gives back 94 of every 100 dollars,** on average over eight tables of 1,500 chips: 84 the worst, 104 the best. One gold chip is a
+  lot, so it goes up and down more than in an arcade.
 - **Where:** a few against the wall of every slot hall, casino and grand casino. Not in a back room.
 
 ## Cheating

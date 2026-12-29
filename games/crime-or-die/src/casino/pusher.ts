@@ -12,7 +12,7 @@ import type { Game, Own, Paid, View } from "./table";
 /** Dollars of one coin in an arcade. */
 export const WORTH = 5;
 /** Seconds from one coin to the next. Faster, and the table fills up: then it gives back only half. */
-export const WAITS = 0.35;
+export const WAITS = 0.3;
 
 /**
  * What the chips of a casino are worth, in fifths of what one costs. Which one you drop is luck, but over many of them they are
@@ -46,8 +46,8 @@ export const [DROP, WINDOW, OUT, WON, LOST] = [0, 1, 10, 210, 230] as const;
 export const AT_ONCE = 40;
 export const outOf = (value: number, count: number): number => OUT + value * AT_ONCE + count - 1;
 
-/** Coins that lie there at the start, at most: the page takes as many as it needs. */
-export const TABLE = 700;
+/** Coins that lie there at the start, at most: the page takes as many as it needs, now 714. */
+export const TABLE = 760;
 /** So many more can come out than went in: it does not lie equally full all the time. See `pusher.test.ts`. */
 const SPARE = 110;
 

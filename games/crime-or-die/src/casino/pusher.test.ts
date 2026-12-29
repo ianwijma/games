@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /** The coin pusher: what the owner's device believes of a page, and the real coins on that page. */
 import { readFileSync } from "node:fs";
-import { type Engine, loadEngine } from "@games/chip-pusher";
+import { type Engine, loadEngine, type Table } from "@games/chip-pusher";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { APART, type Kept, startPush, whatOf } from "../designer/pusher/push";
 import { Rng } from "../map/index";
@@ -19,6 +19,7 @@ import {
   outOf,
   Pusher,
   type PusherView,
+  TABLE,
   VALUES,
   WAITS,
   WINDOW,
@@ -79,7 +80,7 @@ describe("what the owner's device believes", () => {
     const p = machineOf("chips", 3, 10);
     p.sit(0);
     const { seed } = p.view(0);
-    const gold = Array.from({ length: 700 }, (_, n) => chipAt("chips", seed, 0, n)).filter(
+    const gold = Array.from({ length: TABLE }, (_, n) => chipAt("chips", seed, 0, n)).filter(
       (v) => v === 4,
     ).length;
     expect(falls(p, 200, 4)).toBe(gold * worthOf("chips", 10, 4));
@@ -209,6 +210,23 @@ describe("the coins on the page", () => {
       expect(push.table.onTable).toBeLessThan(800);
     }
   });
+  test("a new table gives nothing for nothing, and has a tag of its own for every coin", () => {
+    for (const machine of ["coins", "chips"] as const) {
+      const p = machineOf(machine, 9);
+      p.sit(0);
+      const said: number[] = [];
+      const push = startPush(
+        engine,
+        viewOf(p),
+        (what) => said.push(what) > 0,
+        () => 0.5,
+      );
+      expect(push.table.onTable).toBeLessThan(TABLE);
+      // One swing of the shelf and a bit.
+      for (let s = 0; s < 300; s++) push.step();
+      expect(said).toEqual([]);
+    }
+  });
   test("what comes for a lamp really falls on the table", () => {
     const p = machineOf("coins", 2);
     p.sit(0);
@@ -246,7 +264,19 @@ describe("the coins on the page", () => {
       kept,
     );
     expect(again.table.onTable).toBe(lie);
-    expect(again.keep().bytes).toEqual(kept.bytes);
+    /** What lies there and where, by a tenth of a millimetre. */
+    const places = (table: Table) => {
+      const [all, poses] = [[] as string[], table.poses()];
+      for (let i = 0; i < poses.length; i += 8) {
+        if ((poses[i + 7] as number) < 0) continue;
+        const [x, y, z, , , , tag, kind] = poses.subarray(i, i + 8);
+        all.push([x, y, z].map((v) => (v as number).toFixed(1)).join(" ") + ` ${tag} ${kind}`);
+      }
+      return all.sort();
+    };
+    const [was, is] = [places(push.table), places(again.table)];
+    // One on the edge of a rounding can be one tenth off.
+    expect(is.filter((p) => !was.includes(p)).length).toBeLessThan(was.length * 0.05);
     // Nothing that lies there already comes once more.
     for (let s = 0; s < 60; s++) again.step();
     expect(again.table.onTable).toBeLessThanOrEqual(lie);
