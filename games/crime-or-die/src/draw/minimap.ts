@@ -16,8 +16,12 @@ export interface Mark {
    */
   kind:
     | ("mate" | "hurt" | "ring" | "bank" | "chop" | "law" | "goal")
-    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship" | "den" | "talk" | "aim");
+    | ("shut" | "spikes" | "bag" | "haul" | "drop" | "hall" | "ship" | "den" | "talk" | "aim")
+    /** A sail: here lie many boats that somebody can take. */
+    | "sail";
 }
+/** The blue of a sail. */
+export const SAIL: Colour = [116, 214, 240];
 /** The red of a job on your own list. */
 export const AIM: Colour = [255, 104, 88];
 /** The purple of the roof of a safehouse. */
@@ -261,6 +265,31 @@ export function markOn(
     hull(0, own);
     c.fillStyle = "#17101f";
     for (const a of [0, 3]) c.fillRect(x + a - 0.5, y - 3.5, 1, 4);
+    return;
+  }
+  if (kind === "sail") {
+    // A small one from the side: its hull, and two sails on a mast.
+    const boat = (grow: number, paint: string) => {
+      c.fillStyle = paint;
+      c.beginPath();
+      c.moveTo(x - 7.5 - grow * 1.4, y + 2.5 - grow);
+      c.lineTo(x + 7.5 + grow * 1.4, y + 2.5 - grow);
+      c.lineTo(x + 4.5 + grow, y + 7 + grow);
+      c.lineTo(x - 4.5 - grow, y + 7 + grow);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x + 0.6 - grow, y - 8 - grow * 1.6);
+      c.lineTo(x + 7 + grow * 1.5, y + 1 + grow);
+      c.lineTo(x + 0.6 - grow, y + 1 + grow);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x - 1 + grow, y - 5.5 - grow * 1.6);
+      c.lineTo(x - 5.5 - grow * 1.5, y + 1 + grow);
+      c.lineTo(x - 1 + grow, y + 1 + grow);
+      c.fill();
+    };
+    boat(1.3, "#17101f");
+    boat(0, own);
     return;
   }
   if (kind === "bag") {

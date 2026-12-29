@@ -5,10 +5,12 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
+import { knocked } from "../drive/boat";
 import { hang, turnTo } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
-import { HITCH, isCargo, seatsIn } from "../drive/vehicles";
+import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
+import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
@@ -21,6 +23,7 @@ import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import { PATROL } from "../play/patrol";
+import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
@@ -32,6 +35,7 @@ import {
   type Loose,
   lastsFor,
   type Shove,
+  SWIMS,
   standing,
   Town,
 } from "../play/town";
@@ -45,6 +49,7 @@ import type { Jet } from "../traffic/brigade";
 import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
 import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
+import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
@@ -388,6 +393,7 @@ export class Mirror extends Town {
       steer: car.steer,
       braking: car.braking,
       burst: car.burst === true,
+      dim: car.dim === true,
       damage: Math.min(100, car.damage),
       mends: car.mends & 255,
       tilt: tiltOf(car),
@@ -472,6 +478,7 @@ export class Mirror extends Town {
     if (near.ack >= this.sat) this.table = me?.seat ? near.table : null;
     [this.eyes, this.shutFor] = [near.watched, near.barred];
     [this.job, this.locked] = [near.job, near.locked];
+    [this.race, this.raced] = [near.race, this.now];
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
     this.lines = near.hoses;
@@ -762,6 +769,8 @@ export class Mirror extends Town {
       Object.assign(this.cars.get(car) as Followed, { id: c.id, was });
       this.byId.set(c.id, car);
     }
+    // Some of them can have fallen overboard since they heard of it.
+    if (c.look) [car.driven, car.mates] = [c.look.aboard > 0, c.look.mates];
     const f = this.cars.get(car) as Followed;
     [f.driver, f.along, f.police] = [c.driver, c.along, c.police];
     if (c.look) car.colour = c.look.colour;
@@ -787,7 +796,7 @@ export class Mirror extends Town {
     car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
     [car.doused, car.load] = [c.doused, c.load];
     if (mine) return;
-    [car.braking, car.burst, car.locks] = [c.braking, c.burst, c.locks];
+    [car.braking, car.burst, car.locks, car.dim] = [c.braking, c.burst, c.locks, c.dim];
     if (!c.trailer) car.trailer = null;
     else if (!car.trailer && c.look?.trailer) hang(car, c.look.trailer, c.trailer.dir);
   }
@@ -1161,6 +1170,14 @@ export class Mirror extends Town {
     car.aboard = [];
     return car;
   }
+  override offRound(r: Rounder): Loose {
+    this.send(["pull", `field:${r.id}`]);
+    const car = super.offRound(r);
+    // Who steers it, only the owner's device knows.
+    car.aboard = [];
+    this.ships.letGo(car);
+    return car;
+  }
   override outOfYard(h: Hauler): Loose {
     this.send(["pull", `yard:${h.id}`]);
     const car = super.outOfYard(h);
@@ -1173,6 +1190,12 @@ export class Mirror extends Town {
   override board(who: Guest, car: Loose) {
     this.returns = false;
     this.boarded = this.send(["in", this.refTo(car)]);
+    // Nobody tells this page what it did itself, so it shows here at once who jumps off a boat.
+    this.allJump(car);
+    if (isBoat(car) && car.driven && !this.crewed(car)) {
+      const { x, y, dry } = ashore(car, this.ground, () => true);
+      if (!dry) this.flash("plunge", x, y, SWIMS + car.dice);
+    }
     [car.idle, car.wild, car.by, car.driven] = [0, false, who, false];
     this.wheel = car;
   }
@@ -1250,6 +1273,7 @@ export class Mirror extends Town {
     f.give = { ...NOTHING };
     Object.assign(own, { vx: own.vx + dvx, vy: own.vy + dvy, spin: own.spin + dspin });
     crashTips(own, dvx, dvy);
+    if (own.float && isBoat(other)) knocked(own.float, hard, other.mass / (own.mass + other.mass));
     me.rammed(hard);
   }
   override runDown(
@@ -1370,6 +1394,13 @@ export class Mirror extends Town {
     if (homeOf(key)) this.send(["glass", key, x, y, vx, vy]);
     else this.send(["panel", key, vx, vy]);
   }
+  override splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
+    if (this.stands.taken.has(p.key)) return;
+    super.splinter(p, vx, vy, by);
+    this.send(["panel", p.key, vx, vy]);
+  }
+  /** What nothing holds up any more, the owner's device says. */
+  protected override hangsLoose() {}
   /** What is below a car that comes down from a crane, the owner's device says. */
   protected override crush() {}
   override uncouple(car: Loose): boolean {
@@ -1520,6 +1551,24 @@ export class Mirror extends Town {
     if (this.job && what !== "work") {
       this.job = { ...this.job, carries: what === "take", can: "none" };
     }
+  }
+
+  // --- A boat race ---
+
+  private race: RaceSight | null = null;
+  /** When the owner's device said so. Its clock runs on here, so nobody sees it wait for the next message. */
+  private raced = 0;
+  override raceOf(): RaceSight | null {
+    const { race } = this;
+    if (!race) return null;
+    const passed = this.now - this.raced;
+    const runs = race.phase === "on" && !race.end;
+    const time = runs ? race.time + passed : race.phase === "on" ? race.time : race.time - passed;
+    return { ...race, time: Math.max(0, time) };
+  }
+  override asksRace(_by: Guest, what: RaceAsk): boolean {
+    this.send(["race", RACE_ASKS.indexOf(what)]);
+    return true;
   }
 
   /** The owner's device opens it, and says so to everybody. */

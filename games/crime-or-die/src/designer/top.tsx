@@ -5,12 +5,13 @@
 import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, DEN, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
+import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
-import type { Guide } from "../play/guide";
+import type { Guide, Waypoint } from "../play/guide";
 import { ARMY, type Law, MOST_HEAT } from "../play/law";
 import { carOf } from "../play/town";
 import type { World } from "../play/world";
@@ -40,11 +41,13 @@ const Minimap = memo(function Minimap({
   world,
   squares,
   guide,
+  waypoint,
   banks,
 }: {
   world: World;
   squares: Squares;
   guide: Guide | null;
+  waypoint: Waypoint | null;
   /** Points out the banks: those on it, and the way to the closest one. */
   banks: boolean;
 }) {
@@ -58,6 +61,9 @@ const Minimap = memo(function Minimap({
     const { waterDoors } = world.town;
     const chops = world.dealers.all.filter((p) => p.what === "chop");
     const docks = world.dealers.all.filter((p) => p.what === "dock");
+    const marinas = world.town.marinas.map(({ x, y }): Mark => {
+      return { x, y, colour: SAIL, kind: "sail" };
+    });
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -68,7 +74,6 @@ const Minimap = memo(function Minimap({
       // Far enough out to see where the circle ends.
       metres += (Math.max(goal, hunt ? hunt.r * 2.5 : 0) - metres) * 0.08;
       const dir = car ? car.dir : Math.atan2(hero.dy, hero.dx);
-      const to = guide?.goal;
       const marks: Mark[] = [];
       const far = (s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
       /** The closest one, at the edge when it is further away, and all that are on the map. */
@@ -79,27 +84,36 @@ const Minimap = memo(function Minimap({
         }
       };
       const afloat = hero.swims || (car !== null && isBoat(car));
-      // On foot there is nothing to sell.
-      if (car && afloat) point(docks, { colour: CHOP, kind: "ship" });
-      else if (car) point(chops, { colour: CHOP, kind: "chop" });
-      point(vaults, { colour: VAULT, kind: "bank" });
+      const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
+      // In a job of the group only that counts, and what they cannot do without (feedback 321).
+      if (!world.job) {
+        // On foot there is nothing to sell.
+        if (car && afloat) point(docks, { colour: CHOP, kind: "ship" });
+        else if (car) point(chops, { colour: CHOP, kind: "chop" });
+        point(vaults, { colour: VAULT, kind: "bank" });
+        point(world.ownCars, { colour: DEN, kind: "chop" });
+        // Only when it is close: along the edge it would be in the way all day.
+        marks.push(...marinas.filter(on));
+        // Whoever has a job you run into: only the big map says where all of them are.
+        marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
+        marks.push(...startMark(world).filter(on));
+      }
       // On the water it says where they can go in from there.
       point(afloat ? waterDoors : fronts, { colour: DEN, kind: "den" });
-      point(world.ownCars, { colour: DEN, kind: "chop" });
       point(world.town.bags, { colour: SACK, kind: "bag" });
-      if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
-      const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
-      // Whoever has a job you run into: only the big map says where all of them are.
-      marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
-      marks.push(...lawMarks(world).filter(on), ...shutMarks(world));
+      marks.push(...lawMarks(world).filter(on), ...shutMarks(world), ...raceMarks(world));
+      marks.push(...jobMarks(world));
+      for (const to of [guide?.goal, waypoint?.goal]) {
+        if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
+      }
       // Friends on top: one of them can be the goal.
-      marks.push(...jobMarks(world), ...(world.friends as Other[]).map(markOf));
+      marks.push(...(world.friends as Other[]).map(markOf));
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
     };
     draw();
     const timer = setInterval(draw, EVERY);
     return () => clearInterval(timer);
-  }, [world, squares, guide, banks]);
+  }, [world, squares, guide, waypoint, banks]);
   return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
 });
 
@@ -173,6 +187,7 @@ export function Top({
   hint,
   news,
   guide,
+  waypoint,
   going,
   open,
   openMap,
@@ -210,6 +225,8 @@ export function Top({
   news: number;
   /** Where the phone leads them, and what there is to say about it. */
   guide: Guide | null;
+  /** Their own pin on the maps. */
+  waypoint: Waypoint | null;
   going: Going | null;
   /** Takes the phone out of their pocket, and that with the map or with what leads them on it. */
   open: () => void;
@@ -295,7 +312,7 @@ export function Top({
           aria-label="Map of the streets around you. Opens the big map"
           onClick={openMap}
         >
-          <Minimap world={world} squares={squares} guide={guide} banks={day !== null} />
+          <Minimap {...{ world, squares, guide, waypoint }} banks={day !== null} />
           {keys && <Key does="map" />}
         </button>
         <button

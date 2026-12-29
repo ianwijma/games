@@ -1,0 +1,222 @@
+/** Life on the water: who is on a boat, what a bump does to it and to them, and how somebody swims (feedback 296 to 304, 312). */
+import { beforeAll, describe, expect, test, vi } from "vitest";
+import { parkedIn } from "../draw/props";
+import { Rides } from "../draw/rides";
+import { afloat } from "../drive/boat";
+import { deckOf, seatOf, seatsOf } from "../drive/boatseats";
+import { HANDS_OFF, harm, harmAfloat, STEP, speedOf } from "../drive/car";
+import { FLEET, seatsIn, vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { Flow } from "../traffic/flow";
+import { AFLOAT } from "./afloat";
+import { mateOf, matesOn } from "./riders";
+import { outOf, windowOf } from "./shots";
+import { testSpot } from "./testspot";
+import { carOf, type Loose, SWIMS } from "./town";
+import { World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+let city: City;
+let rides: Rides;
+let SPOT: ReturnType<typeof testSpot>;
+beforeAll(() => {
+  city = makeCity(defaults());
+  rides = Rides.of(city);
+  SPOT = testSpot(city);
+});
+
+function start() {
+  const flow = new Flow(city, rides.street());
+  Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
+  const look = (x: number, y: number) => ({ x0: x - 80, y0: y - 60, x1: x + 80, y1: y + 60 });
+  flow.advance(100, look(SPOT.x, SPOT.y));
+  const world = new World(flow, SPOT.x, SPOT.y, parkedIn);
+  const { town, hero } = world;
+  let now = 100;
+  const run = (seconds: number, wish: Partial<typeof HANDS_OFF> & { run?: boolean } = {}) => {
+    for (let t = 0; t < seconds; t += STEP) {
+      now += STEP;
+      flow.advance(now, look(hero.x, hero.y));
+      world.step({ ...HANDS_OFF, run: false, ...wish });
+    }
+  };
+  return { world, town, hero, run };
+}
+/** At the wheel of a boat with open sea all round, its bow to the east. */
+function atSea(name = "splashback") {
+  const all = start();
+  const { world, town, hero, run } = all;
+  const [berth] = world.boats(1);
+  if (!berth) throw new Error("no boat");
+  world.visitBoat(berth.key);
+  run(0.1);
+  world.getIn();
+  const own = carOf(hero) as Loose;
+  own.vehicle = vehicleOf(name);
+  Object.assign(own, { long: own.vehicle.long, wide: own.vehicle.wide });
+  const { wet } = town.ground;
+  for (let far = 100; far < 6000; far += 100) {
+    const [x, y] = [own.x + far, own.y];
+    let free = true;
+    for (let a = -80; a <= 160 && free; a += 10) {
+      for (let b = -80; b <= 80 && free; b += 10) free = wet(x + a, y + b);
+    }
+    if (!free) continue;
+    Object.assign(own, { x, y, dir: 0, vx: 0, vy: 0, spin: 0 });
+    return { ...all, own };
+  }
+  throw new Error("no sea");
+}
+/** Another boat, so many metres ahead, with people on it. */
+function another(town: World["town"], own: Loose, name: string, ahead: number, turn = 0): Loose {
+  const v = vehicleOf(name);
+  const car = town.free(v, [200, 60, 50], 0.42, own.x + ahead, own.y, turn);
+  Object.assign(car, { h: AFLOAT, float: afloat(), mates: deckOf(v).length });
+  return car;
+}
+
+describe("the seats and the deck of a boat", () => {
+  test("every boat somebody can take has a seat for each of them, inside its hull", () => {
+    for (const v of FLEET.filter((o) => o.family === "boat" && o.name !== "debtor")) {
+      const { at } = seatsOf(v);
+      expect(at.length, v.name).toBeGreaterThanOrEqual(Math.max(1, seatsIn(v)));
+      for (const [a, b] of [...at, ...deckOf(v).map((d) => [d.a, d.b] as const)]) {
+        expect(Math.abs(a), v.name).toBeLessThan(v.long / 2);
+        expect(Math.abs(b), v.name).toBeLessThan(v.wide / 2);
+      }
+    }
+  });
+
+  test("the same boat always has the same people on it, and not every boat has some", () => {
+    const v = vehicleOf("reel-deal");
+    const many = Array.from({ length: 200 }, (_, n) => matesOn(v, n / 200));
+    expect(Math.min(...many)).toBe(0);
+    expect(Math.max(...many)).toBe(deckOf(v).length);
+    const alone = many.filter((n) => n === 0).length;
+    expect(alone).toBeGreaterThan(25);
+    expect(alone).toBeLessThan(80);
+    expect(mateOf(0.4, 1)).toEqual(mateOf(0.4, 1));
+    expect(mateOf(0.4, 1)).not.toEqual(mateOf(0.4, 2));
+  });
+});
+
+describe("one boat runs into another", () => {
+  test("that costs both more than two cars would lose, and one hit never sinks a boat that was whole", () => {
+    for (const hard of [5, 9, 14]) {
+      expect(harmAfloat(hard, 1500, 1500)).toBeGreaterThan(harm(hard, 1500, 1500) * 2);
+    }
+    expect(harmAfloat(1.5, 1500, 1500)).toBe(0);
+    expect(harmAfloat(60, 1500, 780_000)).toBeLessThan(100);
+  });
+
+  test("hit in its side it slides away over the water, and who was on deck swims", () => {
+    const { town, own, run } = atSea();
+    const other = another(town, own, "splashback", 9, Math.PI / 2);
+    Object.assign(own, { vx: 13, vy: 0 });
+    run(0.6, { gas: 1 });
+    expect(other.damage).toBeGreaterThan(8);
+    expect(own.damage).toBeGreaterThan(8);
+    expect(other.vx).toBeGreaterThan(4);
+    expect(other.mates).toBe(0);
+    const swimmers = town.effects.filter((e) => e.kind === "plunge" && e.size >= SWIMS);
+    expect(swimmers).toHaveLength(3);
+    for (const e of swimmers) expect(town.ground.wet(e.x, e.y)).toBe(true);
+    const { x } = other;
+    Object.assign(own, { x: own.x - 60, vx: 0 });
+    run(1.5);
+    expect(other.x - x).toBeGreaterThan(3);
+    // They are there for a while, and not for ever.
+    run(4);
+    expect(town.effects.filter((e) => e.size >= SWIMS)).toHaveLength(3);
+    run(12);
+    expect(town.effects.filter((e) => e.size >= SWIMS)).toHaveLength(0);
+  });
+
+  test("a soft bump, or a small boat against a big one, throws nobody off", () => {
+    const soft = atSea();
+    const other = another(soft.town, soft.own, "splashback", 8.4);
+    Object.assign(soft.own, { vx: 1.6 });
+    soft.run(0.8);
+    expect(other.mates).toBe(3);
+    const small = atSea("bobber");
+    const ferry = another(small.town, small.own, "ferrywell", 9, Math.PI / 2);
+    Object.assign(small.own, { vx: 9 });
+    small.run(0.6, { gas: 1 });
+    expect(ferry.mates).toBe(5);
+    expect(speedOf(ferry)).toBeLessThan(0.5);
+  });
+
+  test("whoever takes the wheel has the boat for themselves: everybody else jumps", () => {
+    const { world, town, own, run } = atSea();
+    const other = another(town, own, "splashback", 0);
+    Object.assign(other, { y: own.y + 3.4, driven: true });
+    expect(world.use()).toBe(true);
+    run(0.2);
+    expect(carOf(world.hero)).toBe(other);
+    expect(other.mates).toBe(0);
+    expect(town.effects.filter((e) => e.size >= SWIMS).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("in the water and at the wheel", () => {
+  test("you swim faster when you would run on land (feedback 297)", () => {
+    const { world, hero, run } = atSea();
+    world.leave();
+    run(0.5);
+    expect(hero.swims).toBe(true);
+    const goes = (wish: { push: number; run?: boolean }) => {
+      run(1, { toward: 0, ...wish });
+      const { x } = hero;
+      run(2, { toward: 0, ...wish });
+      return (hero.x - x) / 2;
+    };
+    const slow = goes({ push: 0.9 });
+    expect(slow).toBeGreaterThan(1.2);
+    expect(slow).toBeLessThan(2);
+    // With Shift, or with a stick that is pushed all the way.
+    expect(goes({ push: 0.9, run: true })).toBeGreaterThan(slow * 1.5);
+    expect(goes({ push: 1 })).toBeGreaterThan(slow * 1.5);
+  });
+
+  test("whoever shoots from a boat does that from their own seat, whichever way they aim (feedback 312)", () => {
+    const { town, own } = atSea();
+    for (const name of ["bobber", "splashback", "aquaholic", "ferrywell", "tax-haven"]) {
+      const v = vehicleOf(name);
+      const car = town.free(v, [1, 2, 3], 0.5, own.x + 90, own.y, 0);
+      for (const seat of [0, 1]) {
+        const { a, b } = seatOf(v, seat);
+        for (const dir of [0, 1.5, 3, -1.5]) {
+          const w = windowOf(car, dir, seat);
+          expect(w.x - car.x, name).toBeCloseTo(a);
+          expect(w.y - car.y, name).toBeCloseTo(b);
+          // And it still lands where they aim.
+          const from = outOf(car, { x: car.x, y: car.y, h: 0, dir }, 30, seat);
+          expect(from.x + Math.cos(from.dir) * from.far).toBeCloseTo(car.x + Math.cos(dir) * 30);
+          expect(from.y + Math.sin(from.dir) * from.far).toBeCloseTo(car.y + Math.sin(dir) * 30);
+        }
+      }
+      town.remove(car);
+    }
+  });
+});
+
+test("whoever is hit off a bike lands where you can still see them (feedback 304)", () => {
+  const { town, hero, run } = start();
+  const { x, y } = SPOT;
+  const near = (v: string, at: number) => town.free(vehicleOf(v), [90, 90, 90], 0.4, x + at, y, 0);
+  const [car, bike] = [near("merrow", 0), near("gravelgrin", 3)];
+  Object.assign(bike, { aboard: [mateOf(0.3, 0)], driven: true });
+  Object.assign(car, { vx: 24 });
+  Object.assign(hero, { x: x - 12, y });
+  town.meet(car, bike, () => {});
+  expect(bike.aboard).toHaveLength(0);
+  const [who] = town.flow.people.walkers;
+  if (!who) throw new Error("nobody fell off");
+  expect(who.state).toBe("fly");
+  // The car does not push them on.
+  Object.assign(car, { x: x - 60, vx: 0 });
+  run(3);
+  const far = Math.hypot(who.x - x, who.y - y);
+  expect(far).toBeGreaterThan(4);
+  expect(far).toBeLessThan(20);
+});

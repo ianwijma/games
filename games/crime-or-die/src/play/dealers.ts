@@ -62,6 +62,9 @@ const [BEHIND, BESIDE] = [-19.5, 21];
 /** How far from its middle a mat still counts, in metres. */
 export const MAT = 3.4;
 
+/** Metres of the longest boat that fits below their cover. */
+const HIDES = 20;
+
 const WORTH: Record<Vehicle["worth"], number> = { low: 200, mid: 500, high: 1200 };
 const HEAVY = new Set<string>(["truck", "lorry", "coach", "van"]);
 const MACHINES = new Set([
@@ -225,7 +228,7 @@ export class Dealers {
     if (chop && pad.front !== "den" && (vehicle.long > DOOR || car.trailer)) {
       return { no: "Too big for this door. Try the harbour" };
     }
-    if (vehicle.drive === "boxship") return { no: "Where would they hide that?" };
+    if (isBoat(car) && vehicle.long > HIDES) return { no: "Where would they hide that?" };
     if (damage >= DENTED) {
       return { no: pad.what === "dock" ? "It would sink on them" : "Too dented. Try the press" };
     }
