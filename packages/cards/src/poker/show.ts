@@ -7,7 +7,7 @@
  * see and hear the same at the same moment, also on the phone of who has the aces.
  */
 import { CARD, shiftCard, slideCard, sweepCard, turnCard } from "../motion/card";
-import { CHIP, chipsFor, pushChip, tossChip } from "../motion/chip";
+import { CHIP, chipsFor, pushChip, tossChip, VALUES } from "../motion/chip";
 import {
   clamp,
   lie,
@@ -179,10 +179,16 @@ function dropCard(at: Spot, seconds = 0.2): Move {
   };
 }
 
-/** `lift`: your own cards stay face down until you lift them. */
-export function createPokerShow(own: number | null, { lift = false } = {}): PokerShow {
+/**
+ * `lift`: your own cards stay face down until you lift them. `values`: which chips there are at this
+ * table, the biggest first. `turns`: how far a chip may lie turned, in radians. `low`: see `pokerPlaces`.
+ */
+export function createPokerShow(
+  own: number | null,
+  { lift = false, values = VALUES, turns = PI, low = false } = {},
+): PokerShow {
   const things = createThings<Kind>();
-  let places: PokerPlaces = pokerPlaces(own, []);
+  let places: PokerPlaces = pokerPlaces(own, [], low);
   let last: PokerView | null = null;
   let [ready, until, count] = [0, 0, 0];
 
@@ -234,7 +240,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
   const chipAt = (base: Spot, level: number): Spot => ({
     ...loose(base, 0.7),
     y: level * CHIP.thick * (base.size ?? 1),
-    turn: quirk(count, 3) * PI,
+    turn: quirk(count, 3) * turns,
   });
 
   // --- Chips ---
@@ -246,7 +252,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     const stack = all.length;
     const base = places.stack(seat, Math.min(stack, 1));
     all.push(
-      chipsFor(much, UNDER).map((value, level) =>
+      chipsFor(much, UNDER, values).map((value, level) =>
         things.add("chip", value, at, still(chipAt(base, level))),
       ),
     );
@@ -328,7 +334,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
       // Somebody with less than that put in all they had.
       const ante = Math.min(view.unit, put);
       sum += ante;
-      for (const value of chipsFor(ante, 3)) {
+      for (const value of chipsFor(ante, 3, values)) {
         const to = inPot(value);
         if (!to) continue;
         const at = now + k * 0.05;
@@ -602,11 +608,12 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
         places = pokerPlaces(
           own,
           view.seats.map((s) => s.seat),
+          low,
         );
         furniture(view, now);
         // Chips that nobody won before we came.
         const lay = view.phase === "rest" ? view.pot : 0;
-        for (const value of chipsFor(lay, 10)) {
+        for (const value of chipsFor(lay, 10, values)) {
           const to = inPot(value);
           if (to) pot.push(things.add("chip", value, now, still(to)));
         }
