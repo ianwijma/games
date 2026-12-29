@@ -7,6 +7,11 @@ it("has a page for every solo game, that is also in a release", () => {
   for (const { slug } of solo) {
     // Not `page.preview.tsx`: then its box on the shelf would lead nowhere.
     expect(existsSync(new URL(`../app/${slug}/page.tsx`, import.meta.url)), slug).toBe(true);
+    // What a phone asks for when it goes on the Home Screen: `[game]` only knows the catalog.
+    for (const file of ["apple-touch-icon.png", "icon-512.png", "manifest.json"]) {
+      const route = new URL(`../app/${slug}/${file}/route.ts`, import.meta.url);
+      expect(existsSync(route), `${slug}/${file}`).toBe(true);
+    }
   }
 });
 

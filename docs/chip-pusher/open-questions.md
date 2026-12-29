@@ -18,25 +18,26 @@ Design page: <https://artifact.wijma.cloud/page/okocurnv>. Grey table:
 The first version had to pick something. None of it is decided: it is easy to change, and the
 owner says so after playing.
 
-| #   | Question                         | In the first version                                                                | Why                                                                                                                                              |
-| --- | -------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 12  | How do you win the jackpot?      | Push any card over the front                                                        | The poker hand comes later (10), and without it nothing would win what falls at the side.                                                        |
-| 13  | Which chip do you drop next?     | The one you won first. What you win, you drop again                                 | So the mix on the table stays the same, and chips can later count for a quota or be dropped again (9). A chosen chip would need a button for it. |
-| 14  | How many chips are on the table? | About 640 at the start, 450 to 850 in play. Table size 1, chips of 24 mm (1, 5)     | How many it holds depends on how fast you drop. A fuller start gives chips to whoever does nothing.                                              |
-| 15  | When are there free chips (4)?   | After one second without chips, 20 ones. The jackpot starts over                    | On the design page. Right away was a trap: a fast finger took them by accident and lost the jackpot.                                             |
-| 16  | What lights the lamps (17)?      | Chips you win: two for a lamp, on normal. One through the lit lane counts for three | Real machines mostly count the coins you put in, and hide it. The one that shows it best fills a ring of 60 lamps with what you push off.        |
-| 17  | What comes when all are on?      | A card. With two cards on the table (on normal): five chips                         | A card needs about 500 chips to get over the front. Without the chips all lamps were on and nothing came.                                        |
-| 25  | How hard is it (20)?             | A card falls every 350 chips. Easy: every 140. Hard: every 560                      | Easy is what the owner found way too easy. Held down, the button drops about five chips a second.                                                |
-| 18  | How fast is the slot?            | There and back in 4.5 seconds                                                       | The shelf takes four. With the same time they would always meet in the same place.                                                               |
+| #   | Question                         | In the first version                                                               | Why                                                                                                                                              |
+| --- | -------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 12  | How do you win the jackpot?      | Push any card over the front                                                       | The poker hand comes later (10), and without it nothing would win what falls at the side.                                                        |
+| 13  | Which chip do you drop next?     | The one you won first. What you win, you drop again                                | So the mix on the table stays the same, and chips can later count for a quota or be dropped again (9). A chosen chip would need a button for it. |
+| 14  | How many chips are on the table? | About 640 at the start, 450 to 850 in play. Table size 1, chips of 24 mm (1, 5)    | How many it holds depends on how fast you drop. A fuller start gives chips to whoever does nothing.                                              |
+| 15  | When are there free chips (4)?   | After one second without chips, 20 ones. The jackpot starts over                   | On the design page. Right away was a trap: a fast finger took them by accident and lost the jackpot.                                             |
+| 16  | What lights the lamps (22)?      | Chips you win: 12 for a lamp, on normal. One through the lit lane counts for three | Real machines mostly count the coins you put in, and hide it. The one that shows it best fills a ring of 60 lamps with what you push off.        |
+| 17  | What comes on the way to a card? | Five chips at each of the five blue lamps                                          | The half moon takes about 300 chips to fill. Before it, five chips came in between as well: this keeps that, and you see it coming.              |
+| 26  | How does the stop work (24)?     | Three times, three seconds each. Every blue lamp and every card gives one back     | The shelf takes four seconds for there and back. In test games it costs no chips and gives none: the table gets fuller.                          |
+| 25  | How hard are easy and hard (21)? | A card falls every 140 and every 870 chips. On normal, every 370                   | Easy is what the owner found way too easy. Held down, the button drops about five chips a second.                                                |
+| 18  | How fast is the slot?            | There and back in 4.5 seconds                                                      | The shelf takes four. With the same time they would always meet in the same place.                                                               |
 
 ## Parts that real machines have
 
 From the research of 2026-12-29 (<https://artifact.wijma.cloud/page/htmpl0ta>, with a source for
-every line). None of these is decided. Each would be a part with its own switch.
+every line). None of these is decided. Each would be a part with its own switch. Number 19, a
+button that stops the shelf, is built.
 
 | #   | Part           | What it does                                                        | Needs                                  |
 | --- | -------------- | ------------------------------------------------------------------- | -------------------------------------- |
-| 19  | Stop the shelf | A button with a few charges: you choose when the shelf stands still | A button, lamps for the charges        |
 | 20  | Card set       | Collect a set of cards for a big prize. One is rare, and it says so | A rule, a place that shows your set    |
 | 21  | Fortune wheel  | A gift card over the front spins a wheel with prizes                | A wheel, a rule, odds that you can see |
 | 22  | Side flaps     | A bonus closes the gaps at the sides for a while: nothing is lost   | A wall that moves, a lamp with a timer |

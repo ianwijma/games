@@ -1,6 +1,6 @@
 "use client";
 import { canPlay, loadEngine } from "@games/chip-pusher";
-import { CardBack } from "@games/react";
+import { CardBack, useFeedbackSource } from "@games/react";
 import { useEffect, useRef, useState } from "react";
 import { Bar, TopBar } from "./Bars";
 import "./coin-pusher.css";
@@ -56,6 +56,13 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
       canvas.remove();
     };
   }, [setup]);
+
+  // What goes along with the words of somebody who gives feedback.
+  const play = state.at === "play" ? state.play : null;
+  useFeedbackSource({
+    picture: () => play?.picture() ?? null,
+    state: () => play?.state() ?? { ...setup, screen: state.at },
+  });
 
   // The machine fits between the bars, whatever the screen and however high they are.
   useEffect(() => {

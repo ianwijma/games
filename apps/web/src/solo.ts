@@ -1,6 +1,7 @@
 /**
  * Games for one player, on their own device: no room, no lobby and no relay. They stand on the shelf
- * with the others, and each has a page of its own in `app/<slug>/page.tsx`.
+ * with the others, and each has a page of its own in `app/<slug>/page.tsx`, with the three files for the
+ * Home Screen of a phone beside it (home-screen.ts).
  *
  * Not in catalog.ts: that list is also what a release lets the relay accept (scripts/game-ids.mjs).
  */
@@ -16,5 +17,4 @@ export const solo = [
 
 export type SoloSlug = (typeof solo)[number]["slug"];
 
-/** For the page of a solo game. */
-export const findSolo = (slug: SoloSlug) => solo.find((g) => g.slug === slug);
+export const findSolo = (slug: string) => solo.find((g) => g.slug === slug);

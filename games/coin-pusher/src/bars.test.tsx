@@ -148,6 +148,11 @@ describe("the Stop button", () => {
     expect(play.stream).toHaveBeenLastCalledWith(true);
     press("keyup", " ");
     expect(play.stream).toHaveBeenLastCalledWith(false);
+    // Not while somebody writes feedback.
+    const text = document.createElement("textarea");
+    box.append(text);
+    text.dispatchEvent(new KeyboardEvent("keydown", { key: "s", bubbles: true }));
+    expect(play.stop).toHaveBeenCalledTimes(1);
   });
 });
 

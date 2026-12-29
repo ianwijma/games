@@ -315,7 +315,7 @@ function MineOrDieCover() {
   );
 }
 
-/** The machine from the front: a chip between the pins, a full table, and a card that tips over the edge. */
+/** The machine from the front: a half moon of lamps, a full table, and a card that tips over the edge. */
 function CoinPusherCover() {
   const chip = (x: number, y: number, clay: string, blocks = "#fffaf0", flat = 1) => (
     <g key={`${x} ${y}`} transform={`translate(${x} ${y}) scale(1 ${flat})`}>
@@ -334,9 +334,13 @@ function CoinPusherCover() {
   );
   const [blue, red, violet, gold] = ["#3f8fd9", "#e2574c", "#9a68d1", "#e0ab45"];
   const pin = (x: number, y: number) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.5" />;
-  const lamp = (x: number, i: number) => (
-    <circle key={i} cx={x} cy={20 + i * 7.4} r="2.7" fill={i < 5 ? "#ffcf4a" : "#47300f"} />
-  );
+  /** Thirteen in half a circle, from left to right. Three of them are blue. */
+  const lamp = (i: number) => {
+    const a = Math.PI * (1 - i / 12);
+    const [on, off] = i % 4 === 2 ? ["#6fc0ff", "#1c4a75"] : ["#ffd75e", "#47300f"];
+    const [x, y] = [80 + 32 * Math.cos(a), 49 - 32 * Math.sin(a)].map((v) => v.toFixed(1));
+    return <circle key={i} cx={x} cy={y} r="2.7" fill={i < 9 ? on : off} />;
+  };
   return (
     <svg
       className="cover-art"
@@ -348,14 +352,14 @@ function CoinPusherCover() {
       <rect x="6" y="6" width="148" height="108" rx="8" fill="#94623a" />
       <rect x="20" y="12" width="120" height="76" rx="2" fill="#1f6b4a" />
       <g fill="#ffd77e">
-        {[34, 57, 80, 103, 126].map((x) => pin(x, 20))}
-        {[45.5, 68.5, 91.5, 114.5].map((x) => pin(x, 32))}
-        {[34, 57, 80, 103, 126].map((x) => pin(x, 44))}
+        {[29, 131].map((x) => pin(x, 20))}
+        {[37, 123].map((x) => pin(x, 33))}
+        {[29, 131].map((x) => pin(x, 46))}
       </g>
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => lamp(13, i))}
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => lamp(147, i))}
-      {chip(68, 21, red)}
-      {chip(99, 36, blue)}
+      <path d="M48 50a32 32 0 0 1 64 0" fill="none" stroke="#d99f36" strokeWidth="9" />
+      {Array.from({ length: 13 }, (_, i) => lamp(i))}
+      {chip(71, 36, red)}
+      {chip(90, 43, blue)}
       <rect x="20" y="106" width="120" height="8" fill="#5c391f" />
       <rect x="20" y="84" width="120" height="22" fill="#1a1411" />
       {/* the pile, from the back to the front */}

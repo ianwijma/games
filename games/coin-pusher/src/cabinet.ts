@@ -34,20 +34,19 @@ const MOON = { lamps: 9.4, brass: 0.95, wood: 11.6 };
 
 /** Where everything above the pins hangs. `lamps`: with the half moon, or a plain board. */
 export function heights(f: Facts, { lamps }: Pick<Setup, "lamps">) {
-  let [low, line, back] = [17.1, 15.75, f.back];
+  let [low, back] = [17.6, f.back];
   if (f.pins) {
     // Above the board with the pins, and that leans back.
     const { y, z, lean } = f.pins;
     const long = f.pins.start + 2.4;
     low = y + long * Math.cos(lean) + 3.5;
-    line = low - 1.85;
     back = z - long * Math.sin(lean);
   }
   const plate = lamps ? { width: 12.4, height: 4.4 } : { width: 14.8, height: 5.4 };
   const wall = low + (lamps ? 4.2 : 6.9);
   return {
     /** The lines of text under the plate. */
-    line,
+    line: low - 1.85,
     /** The plate with the jackpot: its middle, and its size. */
     plate: { y: low + plate.height / 2, ...plate },
     /** The middle of the half moon, on the line where it is cut in two. */

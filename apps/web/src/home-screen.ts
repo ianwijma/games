@@ -8,6 +8,7 @@ import type { Metadata, MetadataRoute } from "next";
 import { ImageResponse } from "next/og";
 import { createElement } from "react";
 import { catalog, findCatalogEntry } from "./catalog";
+import { findSolo } from "./solo";
 
 /** An iPhone with a sharp screen shows 180 pixels, Android asks for 512. */
 export const SIZES = { iphone: 180, android: 512 } as const;
@@ -32,7 +33,7 @@ export async function drawIcon(slug: string | null, size: number): Promise<Image
 }
 
 const nameOf = (slug: string | null) =>
-  slug === null ? "Games" : (findCatalogEntry(slug)?.title ?? slug);
+  slug === null ? "Games" : ((findCatalogEntry(slug) ?? findSolo(slug))?.title ?? slug);
 /** Where its page and its files are. */
 const homeOf = (slug: string | null) => (slug === null ? "/" : `/${slug}/`);
 
@@ -67,5 +68,5 @@ export function homeScreen(
   };
 }
 
-/** For the routes below `[game]`. */
+/** For the routes below `[game]`. A game without a room has its own three, beside its page (`solo.ts`). */
 export const everyGame = () => catalog.map((g) => ({ game: g.slug }));

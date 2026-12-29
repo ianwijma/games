@@ -1,6 +1,6 @@
 "use client";
 import { STEPS } from "@games/chip-pusher";
-import { CardBack, Logo, useSound } from "@games/react";
+import { CardBack, Logo, useFeedback, useSound } from "@games/react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -19,6 +19,8 @@ const OFFER_AFTER = 1000;
 /** The way out, what your chips are worth, and the sound. */
 export function TopBar({ hud, children }: { hud: Hud | null; children?: ReactNode }) {
   const [sound, setSound] = useSound();
+  // Null as long as no feedback can be sent.
+  const feedback = useFeedback();
   return (
     <div className="pusher-top">
       <a className="pusher-round" href="/" aria-label="All games">
@@ -30,6 +32,26 @@ export function TopBar({ hud, children }: { hud: Hud | null; children?: ReactNod
         </p>
       )}
       {children}
+      {feedback && (
+        <button
+          type="button"
+          className="pusher-round"
+          aria-label="Feedback"
+          aria-haspopup="dialog"
+          onClick={feedback.open}
+        >
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <path
+              d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5zM8 9h8M8 12h5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
       <button
         type="button"
         className="pusher-round"
@@ -91,6 +113,8 @@ export function Bar({
     for (const name of ends) window.addEventListener(name, end);
     // Without a finger on the table: arrows aim, S stops the shelf, and the space bar presses the button.
     const key = (e: KeyboardEvent) => {
+      // Whoever writes in a form over the game does not play.
+      if (e.target instanceof Element && e.target.closest("dialog, input, textarea")) return;
       if (e.key.toLowerCase() === "s" && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) {
         return play.stop();
       }

@@ -8,7 +8,7 @@ import {
   type Side,
   STEPS,
 } from "@games/chip-pusher";
-import { soundStore } from "@games/react";
+import { copyOf, soundStore } from "@games/react";
 import {
   type Dice,
   drop,
@@ -88,6 +88,9 @@ export interface Play {
   refill(): void;
   /** `bars`: how much of the top and the bottom lies under something else. */
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
+  /** For somebody who tells us what is wrong: the machine as it looks now, and what the game knows. */
+  picture(): HTMLCanvasElement | null;
+  state(): Record<string, string | number | boolean>;
   dispose(): void;
 }
 
@@ -315,6 +318,15 @@ export function startPlay(
     const [width, height, bars] = size;
     drawer.resize({ width, height, ...bars }, sharpness.dots);
   };
+  /** `part`: how far it is from the step before to the last one. */
+  const draw = (part: number) =>
+    drawer.draw({
+      ...motion.between(part),
+      slotX: slotAt(1 - part),
+      // The next chip slides in when the last one is gone.
+      next: sinceDrop > 5 ? (game.rack[0] ?? null) : null,
+      lamps: lights.all,
+    });
   const picture = (now: number) => {
     frame = requestAnimationFrame(picture);
     const took = now - last;
@@ -328,14 +340,7 @@ export function startPlay(
       ran++;
     }
     if (owed > FRAME) owed = 0;
-    const part = Math.min(1, owed / FRAME);
-    drawer.draw({
-      ...motion.between(part),
-      slotX: slotAt(1 - part),
-      // The next chip slides in when the last one is gone.
-      next: sinceDrop > 5 ? (game.rack[0] ?? null) : null,
-      lamps: lights.all,
-    });
+    draw(Math.min(1, owed / FRAME));
     if (now - savedAt > SAVE_EVERY) {
       savedAt = now;
       save();
@@ -378,6 +383,17 @@ export function startPlay(
       size = next;
       redo();
     },
+    picture() {
+      // Copied right away: this canvas is empty again after its frame.
+      draw(1);
+      return copyOf(canvas);
+    },
+    state: () => ({
+      ...setup,
+      ...{ chips: hud.chips, worth: hud.worth, jackpot: hud.jackpot, cards: game.cards },
+      ...{ lit: game.lit, gifts: game.gifts, stops: game.stops, still: still > 0 },
+      ...{ onTable: table.onTable, steps },
+    }),
     dispose() {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", hidden);
