@@ -52,6 +52,6 @@ GAME = about this game. CORE = about code that other games may share.
 | 42  | GAME | Three ways to a tower: every third card over the edge, 40 chips in one push, or a full house of the cards you won. The full house gives the highest one.              | 2026-12-30 |
 | 43  | CORE | How a new table begins can be set. In Crime or Die it is random, and often there is a tower already. In the standalone game it may follow how hard the game is.       | 2026-12-30 |
 | 44  | GAME | All four extra parts come next: side flaps, a jackpot token, a card set and a wheel (rows 20 to 23 of the open questions). Each has its own switch (15).              | 2026-12-30 |
-| 45  | GAME | No settings in the game itself. First a lobby for one player, where you set everything, then the game: the same in every game on the site.                            | 2026-12-30 |
+| 45  | GAME | No settings in the game itself. First a lobby for one player, where you set everything, then the game: as in the other games that you play for a long while.          | 2026-12-30 |
 | 46  | GAME | Every player gets all settings in the lobby, also on the live site: how you play, how hard it is, how a game begins, and every part of the machine.                   | 2026-12-30 |
 | 47  | GAME | A game keeps the settings it was started with. What you change in the lobby is for the next one.                                                                      | 2026-12-30 |
