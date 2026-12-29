@@ -135,27 +135,36 @@ describe("on it", () => {
     }
     expect(SPEED[DIRT_ROAD]).toBeLessThan(SPEED[3] as number);
   });
-  test("cars and small lorries drive there, and they stay on it", () => {
+  test("cars and small lorries drive there, they stay on it, and they are slow also when they come from an avenue", () => {
     const finder = trailFinderOf(city);
     const own = new Flow(city);
     own.cars = 60;
-    let [seen, off] = [0, 0];
-    const [longest] = [...all].sort((a, b) => b.trail.long - a.trail.long);
-    if (!longest) throw new Error("No dirt road");
-    const [x, y] = halfway(longest.trail);
-    const view = { x0: x - 60, y0: y - 60, x1: x + 60, y1: y + 60 };
-    for (let t = 0; t < 60; t += 0.5) {
+    let [seen, off, fast, came] = [0, 0, 0, 0];
+    // Where one comes out on a street of stone: from there they come in with another speed.
+    const [mouth] = all
+      .filter(({ trail }) => trail.cuts[0] && trail.long > 250)
+      .sort((a, b) => b.trail.long - a.trail.long);
+    if (!mouth) throw new Error("No dirt road");
+    const [x, y] = [mouth.trail.line[0] as number, mouth.trail.line[1] as number];
+    const view = { x0: x - 160, y0: y - 160, x1: x + 160, y1: y + 160 };
+    const most = (SPEED[DIRT_ROAD] as number) * 1.13;
+    for (let t = 0; t < 120; t += 0.1) {
       own.advance(t, view);
       for (const b of own.bodies) {
         const under = finder.at(b.x, b.y);
         if (!under) continue;
         seen++;
+        if (b.top > most) came++;
         if (under === "land") off++;
+        if (b.v > most) fast++;
         expect(b.long).toBeLessThanOrEqual(10);
       }
     }
-    expect(seen).toBeGreaterThan(20);
+    expect(seen).toBeGreaterThan(200);
+    expect(came).toBeGreaterThan(20);
     expect(off / seen).toBeLessThan(0.03);
+    // Somebody who appeared right before it may still be braking.
+    expect(fast / seen).toBeLessThan(0.02);
   });
   test("a car slides more than on a street, and less than on the land beside it", () => {
     const ground = new Ground(flow);

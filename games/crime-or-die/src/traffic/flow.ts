@@ -21,6 +21,7 @@ import {
 } from "../drive/vehicles";
 import {
   type City,
+  DIRT_ROAD,
   type Finder,
   finderOf,
   finish,
@@ -680,6 +681,15 @@ export class Flow {
         if (far < 0.25) limit = 0;
         break;
       }
+    }
+
+    // A car keeps the speed of the road where it began, but not on dirt. Whoever has a siren does not mind.
+    for (const p of b.car && b.stop === null ? b.pieces : []) {
+      if (p.lane?.stretch.road !== DIRT_ROAD || b.s > p.start + p.line.long - p.skip) continue;
+      const most = (SPEED[DIRT_ROAD] as number) * (0.86 + b.dice * 0.26);
+      const far = Math.max(0, p.start - nose);
+      limit = Math.min(limit, Math.sqrt(most * most + 2 * brake * 0.8 * far));
+      break;
     }
 
     const reach = Math.min(90, Math.max(9, v * 1.6 + (v * v) / (2 * brake) + 7));
