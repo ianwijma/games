@@ -15,7 +15,7 @@
   height: auto;
 }
 
-/* On the box of a game that is still being made (`beta` in catalog.ts). */
+/* On the box of a game that is still being made (`beta` in catalog.ts and solo.ts). */
 .box {
   position: relative;
 }

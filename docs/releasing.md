@@ -86,7 +86,8 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
 - **A new game:** nothing to do by hand. The Deploy job sets the relay's
   `ALLOWED_GAMES` to the games in the catalog (`apps/web/src/catalog.ts`), so
   the release that ships a game also allows it. A game that must not be
-  playable in production yet stays out of the catalog.
+  playable in production yet stays out of the catalog. Games for one player need
+  no relay: they are in `apps/web/src/solo.ts`, and the same goes for them.
 - **Open rooms:** every stable release replaces the relay, also when only the
   site changed. What that does to rooms depends on the layout:
   - **One relay per version** (the homelab has `relay-live.yaml`): the release

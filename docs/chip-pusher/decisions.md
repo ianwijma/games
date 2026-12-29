@@ -26,3 +26,11 @@ GAME = about this game. CORE = about code that other games may share.
 | 16  | CORE | Cards come from the side, not from nowhere: a pile with a slide, as on real machines. What it drops is free: cards here, items of the game in Crime or Die.           | 2026-12-29 |
 | 17  | GAME | A special item only comes when you pass a threshold, and that has to be clear to see: lights and indicators, as on real machines. Each of them can be off (15).       | 2026-12-29 |
 | 18  | CORE | What stands at the sides may not hang over the table: it is raised, so it hides no chips. What it drops lands more at random, not always in one place. Refines 16.    | 2026-12-29 |
+| 19  | GAME | The standalone game goes on the homepage as a beta.                                                                                                                   | 2026-12-29 |
+| 20  | GAME | Getting cards over the edge was way too easy. It gets harder, and how hard it is can be set (15).                                                                     | 2026-12-29 |
+| 21  | GAME | How hard it is on normal is good: a card over the front about every 350 chips. Settles 20.                                                                            | 2026-12-29 |
+| 22  | GAME | It has to be clear when you get a card: a half moon of lamps above the jackpot. When it is full of light, a card drops. Refines 17.                                   | 2026-12-29 |
+| 23  | GAME | In the beta the game is called "Coin pusher". The name can still change.                                                                                              | 2026-12-29 |
+| 24  | GAME | The next part is a button that stops the shelf for a moment. You can press it a few times, and win those back.                                                        | 2026-12-29 |
+| 25  | GAME | Played, and good: the half moon makes clear when a card comes (22). The stop holds for three seconds, three times, and a blue lamp or a card gives one back (24).     | 2026-12-29 |
+| 26  | CORE | Crime or Die may start on its own pusher with this package (10). Things here can still change.                                                                        | 2026-12-29 |

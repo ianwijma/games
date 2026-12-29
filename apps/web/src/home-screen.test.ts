@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { catalog } from "./catalog";
 import { drawIcon, homeScreen, iconFile, manifestOf, SIZES } from "./home-screen";
+import { solo } from "./solo";
 
-const games = catalog.map((g) => g.slug);
+const games = [...solo, ...catalog].map((g) => g.slug);
 
 describe("the icon of every game", () => {
   it.each(games)("%s fills its whole square, and needs no font", (slug) => {
@@ -42,6 +43,10 @@ describe("opening it", () => {
     const ids = [null, ...games].map((slug) => manifestOf(slug).id);
     expect(new Set(ids).size).toBe(games.length + 1);
     expect(manifestOf(null)).toMatchObject({ name: "Games", start_url: "/" });
+  });
+
+  it("a game without a room is an app too", () => {
+    expect(manifestOf("coin-pusher")).toMatchObject({ name: "Coin pusher" });
   });
 
   it("the head of a game names the icon of the tab too, because it replaces that of the site", () => {

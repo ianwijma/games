@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Bar } from "./Bars";
+import type { Hud, Play } from "./play";
+import { Switches } from "./Switches";
+import { SETUP, SWITCHES } from "./setup";
+import { Touch } from "./Touch";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const hud = (chips: number, stops: Hud["stops"] = null): Hud => ({
+  chips,
+  worth: chips,
+  cards: 0,
+  jackpot: 25,
+  lamps: { lit: 3, all: 25 },
+  stops,
+  empty: chips === 0,
+});
+const play = {
+  aims: true,
+  drop: vi.fn(),
+  stream: vi.fn(),
+  nudge: vi.fn(),
+  stop: vi.fn(),
+  refill: vi.fn(),
+};
+let root: Root;
+let box: HTMLElement;
+const show = (chips: number, stops?: Hud["stops"]) =>
+  act(() => root.render(<Bar play={play} hud={hud(chips, stops)} />));
+const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+const button = () => box.querySelector("button") as HTMLButtonElement;
+/** `finger`: which one, on a screen that feels more than one. */
+const send = (to: EventTarget, type: string, finger?: number) => {
+  const event = new Event(type, { bubbles: true });
+  if (finger !== undefined) Object.defineProperty(event, "pointerId", { value: finger });
+  act(() => void to.dispatchEvent(event));
+};
+const press = (type: "keydown" | "keyup", key: string) =>
+  act(() => void button().dispatchEvent(new KeyboardEvent(type, { key, bubbles: true })));
+/** What a browser does when a finger goes up there: also a click, wherever the finger went down. */
+const letGo = () => {
+  send(button(), "pointerup");
+  act(() => void button().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  box = document.createElement("div");
+  document.body.append(box);
+  root = createRoot(box);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  box.remove();
+  vi.useRealTimers();
+});
+
+describe("the Drop button", () => {
+  it("drops one chip for a press, and a stream when you stay", () => {
+    show(5);
+    send(button(), "pointerdown");
+    letGo();
+    wait(1000);
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    expect(play.stream).not.toHaveBeenCalledWith(true);
+
+    send(button(), "pointerdown");
+    wait(1000);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    letGo();
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+  });
+
+  it("works with the space bar", () => {
+    show(5);
+    press("keydown", " ");
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    press("keyup", " ");
+    wait(1000);
+    expect(play.stream).not.toHaveBeenCalledWith(true);
+  });
+
+  it("stops when you let go after it changed into the free chips, and does not take those", () => {
+    show(1);
+    send(button(), "pointerdown");
+    wait(400);
+    show(0);
+    wait(1500);
+    expect(button().textContent).toContain("free");
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    letGo();
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+    expect(play.refill).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Stop button", () => {
+  const stopButton = () => box.querySelector(".pusher-stop") as HTMLButtonElement;
+  const some = { left: 2, all: 3, still: false };
+
+  it("is only there on a machine that has it, and says how many are left", () => {
+    show(5);
+    expect(stopButton()).toBeNull();
+    show(5, some);
+    expect(stopButton().getAttribute("aria-label")).toBe("Stop the shelf, 2 left");
+    expect(stopButton().querySelectorAll("i")).toHaveLength(3);
+    expect(stopButton().querySelectorAll("i.on")).toHaveLength(2);
+    expect(stopButton().getAttribute("aria-disabled")).toBe("false");
+    show(5, { ...some, left: 0 });
+    expect(stopButton().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("stops at once, and only once for a tap", () => {
+    show(5, some);
+    send(stopButton(), "pointerdown");
+    expect(play.stop).toHaveBeenCalledTimes(1);
+    const click = new MouseEvent("click", { bubbles: true, detail: 1 });
+    act(() => void stopButton().dispatchEvent(click));
+    expect(play.stop).toHaveBeenCalledTimes(1);
+    // The keyboard and a screen reader make a click without a finger.
+    act(() => stopButton().click());
+    expect(play.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not end the stream of the finger on Drop", () => {
+    show(5, some);
+    send(button(), "pointerdown", 1);
+    wait(1000);
+    send(stopButton(), "pointerdown", 2);
+    send(stopButton(), "pointerup", 2);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    send(button(), "pointerup", 1);
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+  });
+
+  it("has a key, also while the space bar is down", () => {
+    show(5, some);
+    press("keydown", " ");
+    wait(1000);
+    press("keydown", "s");
+    press("keyup", "s");
+    expect(play.stop).toHaveBeenCalledTimes(1);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    press("keyup", " ");
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+    // Not while somebody writes feedback.
+    const text = document.createElement("textarea");
+    box.append(text);
+    text.dispatchEvent(new KeyboardEvent("keydown", { key: "s", bubbles: true }));
+    expect(play.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the table", () => {
+  const touch = (aims: boolean) => {
+    const table = {
+      ...play,
+      aims,
+      aim: vi.fn(),
+      onNotice: () => () => {},
+    } as unknown as Play;
+    act(() => root.render(<Touch play={table} />));
+    const area = box.querySelector(".pusher-touch") as HTMLElement;
+    area.setPointerCapture = vi.fn();
+    return { area, table };
+  };
+
+  it("takes a tap as a chip at once when the slot goes by itself", () => {
+    const { area, table } = touch(false);
+    send(area, "pointerdown");
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    send(area, "pointerup");
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    expect(table.aim).not.toHaveBeenCalled();
+    send(area, "pointerdown");
+    wait(1000);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    send(area, "pointerup");
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+  });
+
+  it("lets you aim first when the slot follows your finger", () => {
+    const { area, table } = touch(true);
+    send(area, "pointerdown");
+    expect(table.aim).toHaveBeenCalled();
+    expect(play.drop).not.toHaveBeenCalled();
+    send(area, "pointerup");
+    expect(play.drop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the switches", () => {
+  it("put a part on and off, and those that need another one too", () => {
+    const change = vi.fn();
+    const all = { ...SETUP, pins: false };
+    act(() => root.render(<Switches setup={all} onChange={change} />));
+    const switches = [...box.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    expect(switches).toHaveLength(SWITCHES.length);
+    const of = (key: string) => switches[SWITCHES.findIndex((s) => s.key === key)];
+    expect(of("pins")?.checked).toBe(false);
+    // Without pins there is no lane to light.
+    expect(of("lane")?.checked).toBe(false);
+    expect(of("lane")?.disabled).toBe(true);
+    act(() => of("pins")?.click());
+    expect(change).toHaveBeenCalledWith({ ...SETUP, pins: true });
+  });
+
+  it("choose how hard it is", () => {
+    const change = vi.fn();
+    act(() => root.render(<Switches setup={SETUP} onChange={change} />));
+    const levels = [...box.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    expect(levels.map(({ checked }) => checked)).toEqual([false, true, false]);
+    act(() => levels[2]?.click());
+    expect(change).toHaveBeenCalledWith({ ...SETUP, level: "hard" });
+  });
+});
+
+describe("the free chips", () => {
+  it("are not offered right away: the next tap of a fast finger is not for them", () => {
+    show(1);
+    show(0);
+    wait(900);
+    expect(button().textContent).toBe("Drop");
+    // A chip came in, and the moment starts over.
+    show(1);
+    show(0);
+    wait(900);
+    expect(button().textContent).toBe("Drop");
+    wait(200);
+    expect(button().textContent).toBe("20 free chips");
+  });
+
+  it("are for whoever taps them, or presses a key", () => {
+    show(0);
+    wait(1100);
+    send(button(), "pointerdown");
+    letGo();
+    expect(play.refill).toHaveBeenCalledTimes(1);
+    // The keyboard makes a click without a pointer.
+    act(() => button().click());
+    expect(play.refill).toHaveBeenCalledTimes(2);
+  });
+});
