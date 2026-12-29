@@ -32,3 +32,5 @@ GAME = about this game. CORE = about code that other games may share.
 | 22  | GAME | It has to be clear when you get a card: a half moon of lamps above the jackpot. When it is full of light, a card drops. Refines 17.                                   | 2026-12-29 |
 | 23  | GAME | In the beta the game is called "Coin pusher". The name can still change.                                                                                              | 2026-12-29 |
 | 24  | GAME | The next part is a button that stops the shelf for a moment. You can press it a few times, and win those back.                                                        | 2026-12-29 |
+| 25  | GAME | Played, and good: the half moon makes clear when a card comes (22). The stop holds for three seconds, three times, and a blue lamp or a card gives one back (24).     | 2026-12-29 |
+| 26  | CORE | Crime or Die may start on its own pusher with this package (10). Things here can still change.                                                                        | 2026-12-29 |
