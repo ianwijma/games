@@ -32,6 +32,8 @@ import { dayNow, useNotices } from "./today";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
 
 type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
+/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
 /** How long after somebody came in their device makes a file of the city. Then the loading is long over. */
 const KEEP_AFTER_MS = 12_000;
@@ -225,7 +227,8 @@ export function Board(props: Props) {
   useEffect(() => {
     if (!page) return;
     page.me = me;
-    // For scripts that play along in a browser. This game is not in a release yet.
+    if (process.env.NEXT_PUBLIC_TEST_TOOLS !== "1") return;
+    // For scripts that play along in a browser. Not in a release.
     Object.assign(window, { codRoom: page });
     return () => {
       Object.assign(window, { codRoom: undefined });

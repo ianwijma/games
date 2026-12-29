@@ -1,6 +1,7 @@
 # Crime or Die: game design draft
 
-Status: most of this page is built. [Design status](#design-status) says what, with a page for every part. "Crime or Die" is a codename (row 1).
+Status: the first beta. Most of this page is built: [design status](#design-status) says what, with a page for every part. The beta is
+called "Crime or Die", and that name can still change (rows 1 and 441).
 Mechanics only. No tech, no build specs.
 
 - "Row 52" is a row in [decisions.md](decisions.md), the source of truth.
@@ -100,7 +101,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | From the list for later: [supplies](day.md#supplies-and-machines) from building sites, onto your own truck and sold (L7).                                     |
 | Built                      | Playing in an arcade, parts 2 and 3: [three games](arcade.md#quick-hands) that ask for quick hands, and the [Boom Bear](arcade.md#the-boom-bear).             |
 | Built                      | Playtest points, part 19 (feedback 270 and 271): shirts and pants [in a colour you pick](screen.md#what-is-for-sale), and an icon for your friends.           |
-| Next                       | The first beta (row 440): a card in the home menu of the site. After that everything in [ideas](ideas.md), the railway and the dirt roads first.              |
+| Built                      | The first beta (rows 440 to 443): a card in the home menu of the site. The game is in every release from now on, without the cheats.                          |
+| Next                       | Feedback on the beta. After that everything in [ideas](ideas.md), with the railway and the dirt roads first.                                                  |
 
 ## Player journey
 

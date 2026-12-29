@@ -12,8 +12,9 @@ makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/)
 - On your machine: `npm run dev`, then `http://localhost:3000/crime-or-die/map/`.
 - On a phone: put the `preview` label on a pull request and open
   `/crime-or-die/map/` on its preview site.
-- It is never part of a release: the file is called `page.preview.tsx`, and
-  `scripts/check-test-tools.mjs` checks it.
+- This page is never part of a release: the file is called `page.preview.tsx`, and
+  `scripts/check-test-tools.mjs` checks it. The map maker itself is: it opens from the
+  lobby of the game.
 
 ## Parts
 

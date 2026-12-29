@@ -45,7 +45,7 @@ export const crimeOrDie: RealtimeGameModule<
   kind: "realtime",
   definition: game,
   title: "Crime or Die",
-  description: "One city, up to 8 friends, and every car is yours. 1 to 8 players.",
+  description: "Rob a pixel city and bank the quota before nightfall. 1 to 8 players, co-op.",
   Board,
   Settings,
   RoomSettings,

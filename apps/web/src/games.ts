@@ -8,6 +8,7 @@ type AnyModule = AnyGameModule;
  * Every game has its own dynamic import, so its code lives in its own chunk.
  */
 const loaders: Record<Slug, () => Promise<AnyModule>> = {
+  "crime-or-die": () => import("@games/crime-or-die/room").then((m) => m.crimeOrDie),
   "mine-or-die": () => import("@games/mine-or-die").then((m) => m.mineOrDie),
   "boxed-in": () => import("@games/boxed-in").then((m) => m.boxedIn),
   ohno: () => import("@games/ohno").then((m) => m.ohno),
