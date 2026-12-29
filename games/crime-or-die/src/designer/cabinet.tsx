@@ -22,6 +22,8 @@ import {
 } from "../casino/cabinet";
 import { newRoad, type Road, steerRoad } from "../casino/lanes";
 import { HOLES, PLAYS, type PopName, popAt, popsOf, POINTS as WORTH } from "../casino/popups";
+import type { SoundName } from "../sound/bank";
+import { mixer } from "../sound/mixer";
 import { type CasinoProps, dollars } from "./casinoparts";
 import { Lanes } from "./lanes";
 import { usePad } from "./ownkeys";
@@ -136,7 +138,9 @@ function Drive({ round, on, seed, plays, keys, tells, ends }: Plays) {
   const pad = usePad();
   const [lane, setLane] = useState(1);
   const steer = (by: 1 | -1) => {
+    const was = road.current.lane;
     steerRoad(road.current, by);
+    if (road.current.lane !== was) mixer.play("swerve", { side: by * 0.3 });
     setLane(road.current.lane);
   };
   plays.current = (code) => {
@@ -246,6 +250,30 @@ function Can({ paint }: { paint: string }) {
   );
 }
 
+/** What hitting each of them sounds like. */
+const HITS: Readonly<Record<"hammer" | "cans", Record<PopName, SoundName>>> = {
+  hammer: { one: "bonk", big: "bonk", not: "ouch" },
+  cans: { one: "can", big: "can", not: "meow" },
+};
+/** What they just hit: a head goes back into its hole under the hammer, and a can flies away. And what that brought. */
+function Struck({ what, pop }: { what: "hammer" | "cans"; pop: PopName }) {
+  const points = WORTH[pop];
+  return (
+    <>
+      <svg className="cod-struck" data-game={what} viewBox="0 0 48 48" aria-hidden="true">
+        {FACES[what][pop]}
+      </svg>
+      <svg className="cod-burst" viewBox="0 0 48 48" aria-hidden="true">
+        <path
+          d="M24 1l5 13 13-6-6 13 13 5-13 5 6 13-13-6-5 13-5-13-13 6 6-13-13-5 13-5-6-13 13 6z"
+          fill={points < 0 ? "#ff7a5c" : "#ffe08a"}
+        />
+      </svg>
+      <b data-bad={points < 0 || undefined}>{points > 0 ? `+${points}` : points}</b>
+    </>
+  );
+}
+
 function Bonk(p: Plays & { what: "hammer" | "cans" }) {
   const { round, on, seed, plays, keys, tells, ends, what } = p;
   const pops = useMemo(() => popsOf(gameDice(seed)), [seed]);
@@ -262,9 +290,16 @@ function Bonk(p: Plays & { what: "hammer" | "cans" }) {
     state.current = { hit: new Set(), points: 0, since: performance.now() };
     setLast(null);
     let frame = 0;
+    let shown = 0;
     const step = () => {
       const t = (performance.now() - state.current.since) / 1000;
       setTime(t);
+      // Every one that comes up is heard, also when they look the other way.
+      const next = pops[shown];
+      if (next && next.from <= t) {
+        shown++;
+        mixer.play("peeks", { rate: 0.9 + next.hole * 0.04 });
+      }
       if (t >= PLAYS) now.current.ends(state.current.points);
       else frame = requestAnimationFrame(step);
     };
@@ -276,10 +311,13 @@ function Bonk(p: Plays & { what: "hammer" | "cans" }) {
     if (!on) return;
     const n = popAt(pops, s.hit, hole, (performance.now() - s.since) / 1000);
     const pop = pops[n];
+    if (what === "cans") mixer.play("zap");
     if (!pop) return;
     s.hit.add(n);
     s.points = Math.max(0, s.points + WORTH[pop.what]);
     setLast({ hole, points: WORTH[pop.what], n });
+    mixer.play(HITS[what][pop.what], { rate: 0.95 + (n % 4) * 0.04 });
+    if (pop.what === "big") mixer.play("combo");
     now.current.tells(s.points);
   };
   plays.current = (code) => {
@@ -310,9 +348,7 @@ function Bonk(p: Plays & { what: "hammer" | "cans" }) {
                 </svg>
               )}
               {last?.hole === hole && (
-                <b key={`hit ${last.n}`} data-bad={last.points < 0 || undefined}>
-                  {last.points > 0 ? `+${last.points}` : last.points}
-                </b>
+                <Struck key={`hit ${last.n}`} what={what} pop={pops[last.n]?.what ?? "one"} />
               )}
               {keys && on && <kbd>{hole + 1}</kbd>}
             </button>

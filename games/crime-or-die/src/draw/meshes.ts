@@ -3,11 +3,15 @@ import {
   BUILDING,
   BUILDING_STRIDE,
   type Built,
+  baysOf,
   type City,
   DESIGNS,
+  type Flotsam,
   finish,
+  flotsamOf,
   hasAwning,
   heightAt,
+  isOffBeach,
   type Life,
   SPOT,
   SPOT_LIFE,
@@ -43,6 +47,7 @@ import {
 import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
 import { drawAlleyItem } from "./alleys";
+import { drawFlotsam } from "./beaches";
 import { type Bed, bedsOf, drawBed } from "./beds";
 import { GATE_ROOF, gateway } from "./depot";
 import { drawFence } from "./fences";
@@ -240,6 +245,8 @@ export interface PatchEntry {
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
   fences?: Fence[];
   beds?: Bed[];
+  /** What lies on a beach without towels. */
+  flotsam?: Flotsam[];
   /** Alleys run through this square. */
   alleys?: readonly [number, number];
 }
@@ -329,6 +336,13 @@ export function indexPatches(city: City): PatchIndex {
     const patch = patchOf(b.shape.x, b.shape.y);
     patch.beds ??= [];
     patch.beds.push(b);
+  }
+  for (const bay of baysOf(city)) {
+    for (const f of flotsamOf(city, bay)) {
+      const patch = patchOf([f.x], [f.y]);
+      patch.flotsam ??= [];
+      patch.flotsam.push(f);
+    }
   }
   // Only where the alleys are. What is in them is worked out with the patch.
   for (const s of alleysOf(city).strips) {
@@ -467,6 +481,7 @@ export function* layPatch(
     yield;
   }
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
+  for (const f of index.get(key)?.flotsam ?? []) if (!taken?.has(f.key)) drawFlotsam(solids, f);
   yield;
   const alleys = index.get(key)?.alleys;
   for (const i of alleys ? yield* alleyItems(city, alleys) : []) {
@@ -485,7 +500,7 @@ export function* layPatch(
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
       const kind = island.spotKind[s] as number;
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
-      if (isOutOfPlace(city, kind, at(0), at(1))) continue;
+      if (isOutOfPlace(city, kind, at(0), at(1)) || isOffBeach(city, kind, at(0), at(1))) continue;
       put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
       if (s % 50 === 0) yield;
     }

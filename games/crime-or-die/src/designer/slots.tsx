@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { PULL, SIGNS, type SignId, type SlotsView, TURNS } from "../casino/slots";
+import { PULL, SIGNS, type SignId, type SlotsView, STANDS, TURNS } from "../casino/slots";
 import { type CasinoProps, Chips, dollars, sumText } from "./casinoparts";
 
 const STEEL = "#aeb6cc";
@@ -99,26 +99,38 @@ const Sign = ({ n }: { n: number }) => {
   );
 };
 
-/** Seconds before this reel stands still, and how many signs come by until then. */
-const LASTS = [TURNS * 0.5, TURNS * 0.71, TURNS * 0.92] as const;
+/** How many signs come by on this reel before it stands still. */
 const PASSING = [12, 18, 25] as const;
-/** What comes by on a reel, from the sign it ends on to the one that was there before. */
+/** What is always above and below a sign on this reel, as on a real one. */
+const besides = (k: number, n: number): readonly [above: number, below: number] => [
+  (n + 3 + k) % SIGNS.length,
+  (n + 5 + k) % SIGNS.length,
+];
+/** What comes by on a reel, from the sign it ends on to the one that was there before, each with the ones beside it. */
 function stripOf(k: 0 | 1 | 2, n: number, was: number, round: number): number[] {
   const any = (i: number) => (round * 5 + k * 3 + i * 4) % SIGNS.length;
-  return [n, ...Array.from({ length: PASSING[k] }, (_, i) => any(i)), was];
+  const [[above, below], [over, under]] = [besides(k, n), besides(k, was)];
+  const passing = Array.from({ length: PASSING[k] }, (_, i) => any(i));
+  return [above, n, below, ...passing, over, was, under];
 }
 /** One reel. Every round is another strip: what was there runs out of the picture, and the new sign is the last to come. */
 function Reel(r: { k: 0 | 1 | 2; n: number; was: number; round: number | null }) {
   const { k, n, was, round } = r;
-  const strip = round === null ? [n] : stripOf(k, n, was, round);
-  const style = { "--steps": strip.length - 1, "--lasts": `${LASTS[k]}s` } as CSSProperties;
+  const [above, below] = besides(k, n);
+  const strip = round === null ? [above, n, below] : stripOf(k, n, was, round);
+  const style = {
+    "--steps": strip.length - 3,
+    "--lasts": `${TURNS * STANDS[k]}s`,
+  } as CSSProperties;
   return (
     <div className="cod-reel">
       {/* Another round is another strip, so it begins to turn again. */}
       <div key={round ?? "still"} data-turns={round !== null || undefined} style={style}>
         {strip.map((sign, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a strip never changes.
-          <Sign key={i} n={sign} />
+          <span key={i} data-line={i === 1 || undefined} aria-hidden={i !== 1}>
+            <Sign n={sign} />
+          </span>
         ))}
       </div>
     </div>

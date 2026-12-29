@@ -17,7 +17,7 @@ no sound files. Every sound is worked out on your device from noise and tones, s
 | The place         | The hum of the city, birds or crickets, the sea with gulls, the harbour, people in a shop, a casino       |
 | The weather       | Drops of rain, on the roof when you sit in a car or a shop, wind that howls, and thunder after the light  |
 | The day           | The quota is in, a bell with 2 minutes, 30 seconds and 10 seconds left, more heat, and losing the police  |
-| In a casino       | Reels, cards, chips, and what you win                                                                     |
+| Casino, arcade    | Every game its own: a ball, dice, feet of tin, a hammer, a light gun, an engine, and three sizes of a win |
 
 - **Where it is counts:** from the left you hear it left, and further away it is softer and duller. Behind a wall you hear only the
   low notes of it.
@@ -106,6 +106,7 @@ On the phone in the game: Settings.
 | ----------------------------------------- | ---------------------------------------------------------------------- |
 | `sound/dsp.ts`                            | The workshop: noise, tones, voices and engines on a piece of tape      |
 | `sound/guns.ts`, `things.ts`, `motors.ts` | What is made with it, each with how loud it is                         |
+| `sound/games.ts`                          | The games in a casino and an arcade. Only made when somebody sits down |
 | `sound/places.ts`                         | People, animals and places                                             |
 | `sound/soft.ts`, `testnoise.ts`           | What goes on for long without a hiss, and how that is measured         |
 | `sound/band.ts`, `songs.ts`               | The instruments, and the tunes as text                                 |

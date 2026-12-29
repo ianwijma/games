@@ -43,6 +43,19 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 - **Friends see you sit there,** and nobody else gets that stool.
 - **Not with a gun:** while you play you do not shoot.
 
+## What you see and hear
+
+A quick round over all games of a casino and an arcade (feedback 288, row 464), until each of them gets its own turn (row 463).
+
+- **While the result comes** the wheel, the dice, the cards or the race fill the whole panel. You can read the numbers on a wheel.
+- **A win:** coins fly over the panel, and how much it is jumps out. There are three sizes: more than your bet, from three times your
+  bet, and from ten times (question 254). From the second size on the lamps round the panel run too. A coin pusher has real coins, so it
+  has none of this.
+- **Every game has sounds of its own:** the ball on the rim, leather on the pegs, dice in a cup, feet of tin. When you lose, the dealer
+  takes your chips away.
+- **The picture and the sound agree,** because both ask `casino/moments.ts` when a die lies still or somebody falls. The coins are in
+  `designer/party.tsx`.
+
 ## The slot machine
 
 | Three of a kind | Pays, times the bet | Chance          |
@@ -56,7 +69,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | Safe            | All that is in it   | 5% x bet / safe |
 
 - **It gives back 92 of every 100 dollars,** and says so itself under "What pays". One in four and a half pulls wins.
-- **No win is smaller than the bet,** the reels never show "nearly" on purpose, and nothing plays by itself.
+- **No win is smaller than the bet,** the reels never show "nearly" on purpose, and nothing plays by itself. You see half of what is
+  above and below the line, and that is always the same beside the same sign.
 - **A pull takes 2.8 seconds.** The bet is gone at once, and the money comes when the last reel stands still.
 
 ## Blackjack

@@ -13,6 +13,7 @@ import {
   thrown,
   WHEEL,
 } from "../casino/boards";
+import { dealtAt, lies, RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
 import { copAt, NAMES, placeAt, trips } from "../casino/race";
 import { Card, dollars } from "./casinoparts";
 
@@ -189,42 +190,69 @@ interface Spin {
   stop: number;
   lasts: number;
 }
-/** It turns until what came out is at the top. */
+/** What is written at one place of the wheel: its number, or its sign. */
+function Place({ game, k }: { game: Spin["game"]; k: number }) {
+  if (game === "roulette") {
+    return (
+      <text className="cod-number" y="-39.600" textAnchor="middle">
+        {WHEEL[k]}
+      </text>
+    );
+  }
+  return (
+    <g transform="translate(-2.200 -45.500) scale(0.183)" fill="#17101f">
+      {SIGNS[RIM[k] as number]}
+    </g>
+  );
+}
+/** It turns until what came out is at the top. So big that only the upper part of it fits: that is where it happens. */
 function Wheel({ game, stop, lasts }: Spin) {
   const many = game === "roulette" ? NUMBERS : RIM.length;
   const at = game === "roulette" ? WHEEL.indexOf(stop as (typeof WHEEL)[number]) : stop;
   const style = {
-    "--to": `${(3 * 360 - (at * 360) / many).toFixed(2)}deg`,
+    "--to": `${(TURNS_ROUND * 360 - (at * 360) / many).toFixed(2)}deg`,
     "--lasts": `${lasts}s`,
+    "--whirl": `cubic-bezier(${WHIRL.join(",")})`,
   } as CSSProperties;
   const paint = (k: number) =>
     game === "roulette" ? POCKETS[colourOf(WHEEL[k] as number)] : STOPS[RIM[k] as number];
   return (
-    <svg className="cod-spins" viewBox="-52 -52 104 104" style={style} aria-hidden="true">
-      <circle r="51" fill="#7a4d2a" />
-      <g className="cod-whirl">
+    // Every part that turns is a picture of its own, so the graphics card turns it.
+    <div className="cod-bigwheel" style={style}>
+      <svg viewBox="-52 -52 104 104" aria-hidden="true">
+        <circle r="51.500" fill="#4c2d16" />
+        <circle r="50" fill="#8a5a30" />
+      </svg>
+      <svg className="cod-whirl" viewBox="-52 -52 104 104" aria-hidden="true">
         {Array.from({ length: many }, (_, k) => (
-          <path
-            // biome-ignore lint/suspicious/noArrayIndexKey: a place on the wheel is its number.
-            key={k}
-            d={part(k, many, 22, 47)}
-            fill={paint(k)}
-            stroke="#e9c46a"
-            strokeWidth="0.5"
-          />
+          // biome-ignore lint/suspicious/noArrayIndexKey: a place on the wheel is its number.
+          <g key={k}>
+            <path
+              d={part(k, many, 25, 46.5)}
+              fill={paint(k)}
+              stroke="#e9c46a"
+              strokeWidth="0.400"
+            />
+            <g transform={`rotate(${((k * 360) / many).toFixed(2)})`}>
+              <Place game={game} k={k} />
+            </g>
+          </g>
         ))}
-        <circle r="22" fill="#5b3a20" />
-        <path d="M-18 0h36M0-18v36" stroke="#e9c46a" strokeWidth="2.500" />
+        <circle r="36.500" fill="none" stroke="#e9c46a" strokeWidth="0.500" />
+        <circle r="25" fill="#5b3a20" stroke="#e9c46a" />
+        <path d="M-20 0h40M0-20v40" stroke="#e9c46a" strokeWidth="2.500" />
         <circle r="6" fill="#e9c46a" />
-      </g>
+      </svg>
       {game === "roulette" ? (
-        <g className="cod-ball">
-          <circle cy="-42" r="3.200" fill="#fff" stroke="#17101f" strokeWidth="0.800" />
-        </g>
+        <svg className="cod-ball" viewBox="-52 -52 104 104" aria-hidden="true">
+          <circle cy="-33" r="2.600" fill="#fff" stroke="#17101f" strokeWidth="0.600" />
+        </svg>
       ) : (
-        <path d="M-5 -51h10L0 -40z" fill="#fff" stroke="#17101f" />
+        <svg viewBox="-52 -52 104 104" aria-hidden="true">
+          <path d="M-3 -51.500h6L0 -45z" fill="#fff" stroke="#17101f" strokeWidth="0.700" />
+        </svg>
       )}
-    </svg>
+    </div>
   );
 }
 
@@ -242,19 +270,33 @@ function Dice({ dice, lasts }: { dice: readonly number[]; lasts: number }) {
     }
   }, [most]);
   return (
-    <div className="cod-throw" style={{ "--lasts": `${lasts}s` } as CSSProperties}>
+    <div
+      className="cod-throw"
+      data-many={dice.length}
+      style={{ "--lasts": `${lasts}s` } as CSSProperties}
+    >
       {dice.map((n, k) => {
         // The first one lies still first.
-        const lies = beat >= most * (0.6 + k * 0.17);
-        // biome-ignore lint/suspicious/noArrayIndexKey: three dice, always the same three.
-        return <Die key={k} n={lies ? n : ((beat * 5 + k * 2) % 6) + 1} />;
+        const still = beat >= most * lies(k);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: three dice, always the same three.
+          <span key={k} data-lies={still || undefined}>
+            <Die n={still ? n : ((beat * 5 + k * 2) % 6) + 1} />
+          </span>
+        );
       })}
     </div>
   );
 }
 
-/** Where they start on the drawing, right after their names, where the car is, and how high a lane is. */
-const [START, CAR, LANE] = [114, 268, 25];
+/**
+ * Where they start on the drawing, how high a lane is and how big they are. On a low screen they start after their names, and
+ * otherwise they run over them, because there is room for a big picture.
+ */
+const ROOMY = { start: 32, lane: 44, size: 1.6, car: 1.2 } as const;
+const LOW = { start: 114, lane: 27, size: 1, car: 1 } as const;
+/** Where the car is. */
+const CAR = 268;
 /** A tin figure that runs to the right. `step`: how far their legs are, and `down`: they lie on their nose. */
 function Runner({
   x,
@@ -262,6 +304,7 @@ function Runner({
   colour,
   step,
   down,
+  size,
   cop = false,
 }: {
   x: number;
@@ -269,11 +312,14 @@ function Runner({
   colour: string;
   step: number;
   down: boolean;
+  size: number;
   cop?: boolean;
 }) {
   const swing = Math.sin(step) * 5;
   return (
-    <g transform={`translate(${x.toFixed(1)} ${y}) rotate(${down ? 78 : 6})`}>
+    <g
+      transform={`translate(${x.toFixed(1)} ${y}) scale(${size}) rotate(${down ? 78 : 6 + swing})`}
+    >
       <path d={`M0 2L${swing} 10M0 2L${-swing} 10`} stroke="#17101f" strokeWidth="2.600" />
       {/* What they took, on their back. Who comes after them carries nothing. */}
       {!cop && <circle cx="-6" cy="-3" r="4.500" fill="#a9824f" stroke="#17101f" />}
@@ -300,15 +346,21 @@ function Race({ result, bets, lasts, over }: RaceProps) {
     });
     return () => cancelAnimationFrame(frame);
   }, [lasts]);
+  const [{ start, lane, size, car }] = useState(() =>
+    window.matchMedia("(max-height: 520px)").matches ? LOW : ROOMY,
+  );
   const [order, luck, now] = [result.slice(0, NAMES.length), luckOf(result), over ? 1 : t];
   const [first, last] = [order[0], order[order.length - 1] ?? 0];
-  const x = (part: number) => START + part * (CAR - START);
-  const y = (lane: number) => 14 + lane * LANE;
+  const all = NAMES.length * lane;
+  const x = (part: number) => start + part * (CAR - start);
+  const y = (n: number) => 2 + (n + 0.5) * lane;
+  // Their names stand above them where they run over the whole lane.
+  const word = lane / 2 - 13;
   const cop = copAt(order, luck, now);
   return (
     <svg
       className="cod-race"
-      viewBox={`0 0 312 ${NAMES.length * LANE + 4}`}
+      viewBox={`0 0 312 ${all + 4}`}
       role="img"
       aria-label={over ? `${NAMES[first ?? 0]} came in first` : "Six tin crooks run to the car"}
     >
@@ -318,23 +370,28 @@ function Race({ result, bets, lasts, over }: RaceProps) {
         return (
           <g key={name}>
             <rect
-              {...{ x: 1, y: y(who) - 11, width: 276, height: LANE - 3, rx: 4 }}
+              {...{ x: 1, y: y(who) - lane / 2 + 1.5, width: 276, height: lane - 3, rx: 4 }}
               fill={wins ? "#8a6a12" : who % 2 === 0 ? "#175a3d" : "#1b6446"}
               stroke={wins ? "#ffd34d" : much ? "#d9b54a" : "none"}
             />
-            <text x="30" y={y(who) + 5} className="cod-lane" data-own={much ? true : undefined}>
+            <text
+              x="27"
+              y={y(who) + 5 - word}
+              className="cod-lane"
+              data-own={much ? true : undefined}
+            >
               {name}
               {much ? ` ${dollars(much)}` : ""}
             </text>
-            <circle cx="13" cy={y(who)} r="9" fill={SUITS[who]} stroke="#17101f" />
-            <text x="13" y={y(who) + 4.5} className="cod-lane" data-bib textAnchor="middle">
+            <circle cx="13" cy={y(who) - word} r="9" fill={SUITS[who]} stroke="#17101f" />
+            <text x="13" y={y(who) + 4.5 - word} className="cod-lane" data-bib textAnchor="middle">
               {who + 1}
             </text>
           </g>
         );
       })}
-      <path d={`M${CAR + 7} 3v${NAMES.length * LANE - 3}`} stroke="#fff" strokeDasharray="4 4" />
-      <g transform={`translate(282 ${(NAMES.length * LANE) / 2 - 34})`}>
+      <path d={`M${CAR + 7} 3v${all - 3}`} stroke="#fff" strokeDasharray="4 4" />
+      <g transform={`translate(${310 - 26 * car} ${all / 2 - 35 * car}) scale(${car})`}>
         <rect width="26" height="70" rx="8" fill="#2b2438" stroke="#17101f" />
         <rect x="3" y="16" width="20" height="13" rx="3" fill="#8fb6cf" />
         <rect x="3" y="48" width="20" height="9" rx="3" fill="#8fb6cf" />
@@ -346,12 +403,16 @@ function Race({ result, bets, lasts, over }: RaceProps) {
         return (
           <Runner
             key={who}
-            {...{ x: x(at), y: y(who), colour: SUITS[who] ?? "#fff", step: at * 70 }}
+            {...{ x: x(at), y: y(who) + 3, colour: SUITS[who] ?? "#fff", step: at * 70, size }}
             down={!over && trips(luck, who, now)}
           />
         );
       })}
-      <Runner x={x(cop)} y={y(last)} colour="#2f4fa0" step={cop * 70} down={false} cop />
+      <Runner
+        {...{ x: x(cop), y: y(last) + 3, colour: "#2f4fa0", step: cop * 70, size }}
+        down={false}
+        cop
+      />
     </svg>
   );
 }
@@ -364,10 +425,16 @@ interface RaceProps {
 
 /** Player and Banker, card by card. */
 function Sides({ result, over }: { result: readonly number[]; over: boolean }) {
+  const [player = 0, banker = 0] = sides(result).map(digit);
+  const best = player === banker ? -1 : player > banker ? 0 : 1;
   return (
     <div className="cod-sides">
       {sides(result).map((cards, side) => (
-        <div className="cod-hand" key={side === 0 ? "Player" : "Banker"}>
+        <div
+          className="cod-hand"
+          key={side === 0 ? "Player" : "Banker"}
+          data-best={(over && side === best) || undefined}
+        >
           <span>
             {side === 0 ? "Player" : "Banker"}
             {over && <b>{digit(cards)}</b>}
@@ -378,7 +445,7 @@ function Sides({ result, over }: { result: readonly number[]; over: boolean }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: a card stays where it was dealt.
                 key={k}
                 className="cod-dealt"
-                style={{ "--wait": `${0.3 + (k * 2 + side) * 0.75}s` } as CSSProperties}
+                style={{ "--wait": `${dealtAt(side, k)}s` } as CSSProperties}
               >
                 <Card card={c} />
               </span>
@@ -397,15 +464,16 @@ export function Show({ table, bets }: { table: BoardView; bets: readonly Stake[]
   const [first = 0] = result;
   if (game === "baccarat") return <Sides result={result} over={phase === "paid"} />;
   if (game === "race") {
-    return <Race {...{ result, bets, lasts: shows - 0.5, over: phase === "paid" }} />;
+    return <Race {...{ result, bets, lasts: shows - RESTS.race, over: phase === "paid" }} />;
   }
+  const lasts = shows - RESTS[game];
   return (
     <div className="cod-show">
       {game === "dice" || game === "craps" ? (
         // The third number of two dice is the one they have to throw again.
-        <Dice dice={game === "craps" ? result.slice(0, 2) : result} lasts={shows - 0.6} />
+        <Dice dice={game === "craps" ? result.slice(0, 2) : result} lasts={lasts} />
       ) : (
-        <Wheel game={game} stop={first} lasts={shows - 0.5} />
+        <Wheel game={game} stop={first} lasts={lasts} />
       )}
       <ul>
         {bets.slice(0, 6).map(([f, much]) => {
