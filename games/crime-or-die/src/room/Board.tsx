@@ -12,6 +12,7 @@ import { useComfort } from "../designer/comfort";
 import { PadMenus } from "../designer/padmenus";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
+import { detailOf } from "../draw/detail";
 import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
@@ -131,6 +132,10 @@ export function Board(props: Props) {
       mixer.close();
     };
   }, []);
+  // Also while they play: the slider is on the phone in the game.
+  useEffect(() => {
+    if (page) page.view.detail = detailOf(comfort.detail);
+  }, [page, comfort.detail]);
 
   // The city: worked out next to the page, so the screen stays alive. One that an older map maker made comes
   // from its file: see `levels.ts`.

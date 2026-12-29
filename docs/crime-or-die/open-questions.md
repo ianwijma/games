@@ -291,6 +291,11 @@ About [the army](army.md). Built like this so that it can be played.
 - 247 GAME: Is one bullet of any gun enough for [who sits in a car](weapons.md#drivers-as-built) (feedback 283), and does it work on
   everybody? **Proposed:** yes, one bullet, through the door as well as the window, and also officers in their car. Not in a tank, a tram
   or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.
+- 248 GAME: Which steps does the slider under [Graphics](screen.md#graphics) have (feedback 276)? **Proposed:** four: Low with bigger
+  pixels, Normal as it is now, High with parked cars in full, and Highest with fine pixels too. Why: parked cars cost little, and
+  pixels are what a slow computer feels. The chunky pixels are the style of the game (row 11), so fine ones are only in the last step.
+- 249 GAME: Does the screen that says the room was closed while you were away also say that your world is saved (feedback 280)?
+  **Proposed:** yes, with where to find it. Why: it is saved, but you had to ask, because no screen says so.
 
 ## Watch in the playtest
 

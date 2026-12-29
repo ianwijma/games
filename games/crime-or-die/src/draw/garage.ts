@@ -77,6 +77,7 @@ export function garageSolids(
   floor: number,
   ground: number,
   taken: ReadonlySet<string>,
+  rich = false,
 ): Solids {
   const s = new Solids(() => ground);
   const { width: w, depth: d, ux, uy } = g.house;
@@ -173,7 +174,7 @@ export function garageSolids(
     if (bay.floor !== floor || taken.has(bay.key)) continue;
     const { vehicle, colour } = parkedIn(g.zone, bay.dice);
     const own = at(bay.a, bay.b, bay.inward ? Math.PI / 2 : -Math.PI / 2);
-    drawVehicle(own, vehicle, { colour, dice: bay.dice, plain: true });
+    drawVehicle(own, vehicle, { colour, dice: bay.dice, plain: !rich });
   }
   return s;
 }

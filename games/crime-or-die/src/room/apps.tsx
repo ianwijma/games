@@ -3,6 +3,7 @@ import { useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { lazy, Suspense, useEffect } from "react";
 import { ComfortApp } from "../designer/comfort-app";
+import { GraphicsApp, picksDetail } from "../designer/graphics-app";
 import { KeyList } from "../designer/ownkeys";
 import { PadList } from "../designer/padmenus";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
@@ -68,6 +69,7 @@ const NEXT = (
 );
 /** The other screens of the settings, by the name of their app. */
 const MORE = [
+  ["graphics", "Graphics", "How good the picture is"],
   ["comfort", "Easier to play", "Bigger text, clear lights, and hints"],
   ["steer", "Steering", "Point the way, or turn the wheel"],
   ["keys", "Your own keys", "For a keyboard. Everything can have one"],
@@ -143,7 +145,7 @@ function Settings({
           <span>{hurts}. The owner of the room decides.</span>
         </p>
       )}
-      {MORE.map(([id, name, about]) => (
+      {MORE.filter(([id]) => id !== "graphics" || picksDetail()).map(([id, name, about]) => (
         <button key={id} type="button" className="cod-app-next" onClick={() => open(id)}>
           <span>
             <strong>{name}</strong>
@@ -267,6 +269,10 @@ export function roomApps(
     {
       ...{ id: "steer", name: "Steering", colour: "#a5a3b3", icon: APP_ICONS.settings },
       ...{ under: "settings", screen: () => <SteeringApp /> },
+    },
+    {
+      ...{ id: "graphics", name: "Graphics", colour: "#a5a3b3", icon: APP_ICONS.settings },
+      ...{ under: "settings", screen: () => <GraphicsApp /> },
     },
     {
       ...{ id: "comfort", name: "Easier to play", colour: "#a5a3b3", icon: APP_ICONS.settings },

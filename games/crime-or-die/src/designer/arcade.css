@@ -122,7 +122,8 @@
   aspect-ratio: 112 / 128;
   image-rendering: pixelated;
 }
-.cod-steers {
+/* Only here: the settings of the phone have a `cod-steers` too, with its words below it. */
+.cod-casino .cod-steers {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
@@ -142,12 +143,12 @@
 .cod-designer .cod-play .cod-casino .cod-steers button:active {
   background: #ffe08a;
 }
-.cod-steers svg {
+.cod-casino .cod-steers svg {
   width: 30px;
   height: 30px;
   fill: currentcolor;
 }
-.cod-steers input {
+.cod-casino .cod-steers input {
   grid-column: 1 / -1;
   width: 100%;
 }
