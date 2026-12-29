@@ -124,7 +124,8 @@ These are requirements, not suggestions.
   set `overscroll-behavior: none` so a drag does not reload the page.
 - **The screen stays on** while somebody is in a room, in the lobby and in the
   round. The shell does that for every game (`stay-awake.ts` in
-  `packages/react`), so a game does nothing for it. An iPhone only says yes
+  `packages/react`), so a game does nothing for it. A game without a room puts
+  `<StayAwake />` (`apps/web`) on its page. An iPhone only says yes
   right after a touch, and a finger counts when it comes up, not when it goes
   down.
 - **The page of a game never zooms**, not with two fingers and not when somebody
