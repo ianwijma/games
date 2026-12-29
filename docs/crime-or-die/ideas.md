@@ -5,7 +5,8 @@ owner says what gets built, and in which order.
 
 ## Being built
 
-Nothing right now. The last one was [three new beaches](map-generator.md#how-it-works) (L10, row 462).
+**Boats that move like boats** (row 465), with waves and wakes, and taking one that sails its round. First the owner tries a
+[prototype](boats.md#the-prototype).
 
 ## Asked for, or on a list already
 

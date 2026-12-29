@@ -67,3 +67,4 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `49-inside-a-full-police-station.md`    | A full station: every room and all that is in it, who works there, and plans of three of ours     |
 | `50-casino-games.md`                    | Which casino games to play, on a phone and with friends, what they pay, and how you cheat         |
 | `51-group-jobs.md`                      | Heists and missions of other games, and 19 jobs for a group of ours, with two worked out          |
+| `52-boats-that-move.md`                 | How real boats move, boats in other games, and a prototype with four ways to sail                 |

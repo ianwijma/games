@@ -59,6 +59,11 @@ behind you.
 - **Taking a boat that sails its round.** Those do not give way.
 - **Waves:** the weather makes no difference.
 
+## The prototype
+
+Now a boat goes as a car that slides (row 465). In the boat yard, a page of its own, the owner sails the same boat in four ways: Today,
+Speedboat, Real and Arcade. Which one it gets is question 255. What is behind it: [research 52](research/52-boats-that-move.md).
+
 ## For who builds on it
 
 - `play/afloat.ts` has everything: `paddle` is how a boat goes, `bank` how the shore stops it, `ashore` where somebody steps off,
