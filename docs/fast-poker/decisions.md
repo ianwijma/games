@@ -14,3 +14,10 @@ GAME = about this game. CORE = about code that other games may share.
 | 5   | GAME | As its own game: wood, brass and felt, like the site and the coin pusher. In Crime or Die: big pixels.                                           | 2026-12-29 |
 | 6   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                                         | 2026-12-29 |
 | 7   | GAME | Cards and chips move as on the grey table of blackjack.                                                                                          | 2026-12-29 |
+| 8   | GAME | Two to eight at a table.                                                                                                                         | 2026-12-29 |
+| 9   | GAME | Your own two cards lie face down, and you lift them with your finger to look.                                                                    | 2026-12-29 |
+| 10  | GAME | The host can pick that the rest of the lobby is filled up by computer players.                                                                   | 2026-12-29 |
+| 11  | GAME | The host picks how the evening is won: a number of hands, knock-out, first to a number of chips, or no end.                                      | 2026-12-29 |
+| 12  | GAME | The host picks what happens to somebody without chips: the bank lends (a note for all to see, taken off at the end), a friend slides some, or out. | 2026-12-29 |
+| 13  | GAME | What makes you come back: lots of stats about your evenings (who won and lost the most, and so on), and harder computer players.                 | 2026-12-29 |
+| 14  | GAME | There is a small tutorial: one to three hands with all cards open, that explain while you play. After it you know roughly how to play.           | 2026-12-29 |
