@@ -219,6 +219,14 @@ describe("bets, and going away", () => {
     expect(ready(table, 0)).toBe(true);
     expect(bet(table, 0, 5)).toBe(false);
   });
+  test("ready is for one deal: when the round is over nobody is", () => {
+    const table = openTable(RULES, luck);
+    for (const seat of [0, 1]) sit(table, seat);
+    bet(table, 0, 5);
+    for (const seat of [0, 1]) ready(table, seat);
+    deal(table, RULES, luck);
+    expect(table.seats.map((s) => s.ready)).toEqual([false, false]);
+  });
   test("nobody plays without a bet", () => {
     const table = openTable(RULES, luck);
     sit(table, 0);

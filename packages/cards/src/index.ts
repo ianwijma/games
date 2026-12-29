@@ -58,6 +58,14 @@ export {
   suitOf,
   tidy,
 } from "./cards";
+export {
+  createTableDrawer,
+  type TableDrawer,
+  type TableScene,
+  type TableScenery,
+} from "./draw/drawer";
+export { drawSuit, type FaceStyle, plainChip, plainFace } from "./draw/faces";
+export type { TableLook } from "./draw/look";
 export { CARD, shiftCard, slideCard, sweepCard, turnCard } from "./motion/card";
 export { CHIP, chipsFor, pushChip, tossChip, VALUES, type Value } from "./motion/chip";
 export { type Hit, lie, type Move, type Noise, type Pose, type Spot, still } from "./motion/move";

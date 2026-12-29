@@ -172,6 +172,8 @@ export function deal(table: Table, rules: Rules, dice: Dice): boolean {
   table.round++;
   table.phase = "turn";
   table.dealer = [];
+  // That was for this deal only.
+  for (const own of table.seats) own.ready = false;
   for (const own of playing) {
     own.hands = [freshHand(own.bet, [])];
     own.last = own.bet;

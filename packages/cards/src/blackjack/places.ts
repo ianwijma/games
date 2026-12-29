@@ -37,7 +37,7 @@ export function placesFor(own: number | null, seats: readonly number[]): Places 
   const small = others.length > 4 ? 0.5 : others.length > 3 ? 0.6 : 0.72;
   const across = (seat: number) => row(0, apart, others.indexOf(seat), others.length);
   const mine = { z: alone ? 15.5 : 18, size: alone ? 1.6 : 1.4 };
-  const theirs = { z: alone ? -11.5 : -14.8, size: alone ? 1.25 : 1.05 };
+  const theirs = { z: alone ? -11.5 : -15.6, size: alone ? 1.25 : 1.05 };
 
   /** Cards beside each other: as far apart as they like, and closer when there are many. */
   const lay = (at: { x: number; z: number; size: number }, room: number, likes: number) => {
@@ -56,7 +56,7 @@ export function placesFor(own: number | null, seats: readonly number[]): Places 
       if (seat !== own) {
         const size = hands > 1 ? small * 0.8 : small;
         const x = across(seat) + (hands > 1 ? (hand - 0.5) * apart * 0.48 : 0);
-        return lay({ x, z: -2.9, size }, hands > 1 ? apart * 0.5 : apart * 0.94, 0.46)(k, n);
+        return lay({ x, z: -4.4, size }, hands > 1 ? apart * 0.5 : apart * 0.94, 0.46)(k, n);
       }
       const split = hands > 1;
       const size = split ? 1.15 : mine.size;
@@ -65,8 +65,8 @@ export function placesFor(own: number | null, seats: readonly number[]): Places 
     },
     bet(seat, hand, hands) {
       const aside = hands > 1 ? hand - 0.5 : 0;
-      if (seat !== own) return { x: across(seat) + aside * 3.4, z: 2.6, size: 0.6 };
-      return { x: aside * 16, z: alone ? 3 : 8, size: alone ? 1.1 : 0.95 };
+      if (seat !== own) return { x: across(seat) + aside * 3.4, z: 0.7, size: 0.6 };
+      return { x: aside * 16, z: alone ? 3 : 9.1, size: alone ? 1.1 : 0.92 };
     },
     purse: (seat) =>
       seat === own ? { x: 0, z: 31, size: 1.2 } : { x: across(seat), z: 9, size: 0.4 },

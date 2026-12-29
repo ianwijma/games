@@ -8,7 +8,7 @@ import { abs, cos, mix, PI, type Pose, sin } from "./move";
 type Three = [x: number, y: number, z: number];
 
 /** How tight a card is rolled when it is turned over from its edge, in centimetres. */
-const ROLL = 1.5;
+export const ROLL = 1.5;
 
 /**
  * A point of a card: `u` over its width and `v` over its length, both from -0.5 to 0.5, and `up`: on
