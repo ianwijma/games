@@ -24,7 +24,7 @@ const POT: readonly number[] = [2];
 export const CARDS = 52;
 /**
  * Cards on a new table, and never more than so many. A card needs about 500 chips to get over the
- * front, so with six of them one falls every 85 chips or so.
+ * front, so with six of them one falls every 60 to 100 chips.
  */
 export const CARDS_ON_TABLE = 3;
 export const MOST_CARDS = 6;
