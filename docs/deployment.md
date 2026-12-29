@@ -417,11 +417,24 @@ deletes the preview (Argo CD stops seeing the PR), and the comment says so.
 Closing or merging also deletes the PR's images from GHCR. Removing the label
 keeps them, so adding it back on the same commit is quick.
 
-**Expiry.** Once a day, the `preview` label is removed from every open PR
-whose head commit is more than 7 days old (committer date), and the comment
-says the preview expired. Add the label again to bring it back. Push a new
-commit first: on a commit that is still too old, the next daily run removes the
-label again.
+**Which previews stay on.** Every preview is two pods, and the cluster has a
+fixed number of places for pods. On 2026-12-26 it was full with 73 previews:
+newer ones did not start, and jobs of other apps failed. So old previews are
+switched off by themselves: the `preview` label is removed and the comment says
+why. A preview starts with the last push, or with the last time the PR got the
+label, whichever is later.
+
+| Rule                 | What happens                                                                      |
+| -------------------- | --------------------------------------------------------------------------------- |
+| **Newest 10**        | When a new preview is built, the ones beyond the newest 10 go off                 |
+| **7 days**           | A preview goes off 7 days after it started                                        |
+| `preview-keep` label | The preview stays until the PR is merged or closed, and does not count for the 10 |
+
+- `preview-keep` does not start a preview: the PR needs `preview` too.
+- **To bring a preview back,** add `preview` again. It gets the same address, so
+  what the browser saved there (worlds, settings) is found again, unless the
+  browser cleared it. Export a world to a file to be sure.
+- Do not put `preview-keep` on many PRs: nothing limits how many there are.
 
 **Security.** A preview runs the PR's code in the homelab cluster under
 `wijma.cloud`, and the repo is public. Two things gate it:
@@ -459,14 +472,18 @@ same commit. Cleanup deletes only versions whose tags are all `pr-<n>-*`;
 | File                                   | Runs on                                                                   | Does                                                                                               |
 | -------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `.github/workflows/preview.yml`        | `pull_request`: opened, synchronize, reopened, labeled, unlabeled, closed | Builds and pushes both images, keeps the sticky comment, deletes `pr-<n>-*` versions on close      |
-| `.github/workflows/preview-expiry.yml` | Daily at 04:17 UTC, and by hand                                           | Removes the label from PRs whose head commit is older than `MAX_AGE_DAYS` (7), updates the comment |
+| `.github/workflows/preview-expiry.yml` | After every Preview run, daily at 04:17 UTC, and by hand                  | Runs `scripts/preview-cleanup.mjs`, see "Which previews stay on" (`MAX_PREVIEWS`, `MAX_AGE_DAYS`). |
 | `.github/workflows/ci.yml`             | Every PR, pushes to `main` and `develop`, and `workflow_call`             | The checks and tests. Previews do not wait for them; `release.yml` does                            |
 | `.github/actions/build-image`          | Used by `images.yml`, `preview.yml` and `release.yml`                     | Builds and pushes one image                                                                        |
 
 Run the expiry by hand from the Actions tab; the dry-run box is ticked by
-default and only lists what would expire. A label removed by the expiry
+default and only lists what would be switched off. A label removed by the expiry
 workflow does not trigger `preview.yml` (GitHub does not start workflows from
 `GITHUB_TOKEN` events), so the expiry workflow writes the comment itself.
+
+The limit is not a job in `preview.yml`, because a PR runs that file from its own
+branch: a branch from before a change does not have it. `workflow_run` always
+uses the file on `develop`. It never checks out a PR's code.
 
 **Deleting images needs no setup.** The cleanup deletes package versions with
 the workflow's `GITHUB_TOKEN` (`packages: write`), which needs this repo to
