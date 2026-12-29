@@ -21,6 +21,12 @@ export interface Rules {
   natural: number;
   /** With so many cards and not over 21 a hand has won, whatever the dealer has. 0: never. */
   many: number;
+  /** The dealer draws until they have this much. */
+  stands: number;
+  /** As much as the dealer is a draw, and the bet comes back. False: then the dealer has won. */
+  draws: boolean;
+  /** Both cards of the dealer lie face up from the beginning. */
+  open: boolean;
 }
 
 export const RULES: Rules = {
@@ -30,6 +36,9 @@ export const RULES: Rules = {
   split: true,
   natural: 1.5,
   many: 6,
+  stands: 17,
+  draws: true,
+  open: false,
 };
 
 /** `natural`: with an ace and a ten. `many`: with so many cards that it won by that. */
@@ -264,20 +273,21 @@ export function finish(table: Table, rules: Rules, dice: Dice): void {
   const all = table.seats.flatMap((s) => s.hands);
   for (const hand of all) hand.done = true;
   if (!isNatural(table.dealer) && all.some(fights)) {
-    while (countOf(table.dealer).sum < 17) table.dealer.push(draw(table.shoe, dice));
+    while (countOf(table.dealer).sum < rules.stands) table.dealer.push(draw(table.shoe, dice));
   }
   for (const hand of all) {
-    hand.outcome ??= against(hand.cards, table.dealer, hand.split);
+    hand.outcome ??= against(hand, table.dealer, rules);
     hand.got = Math.floor(hand.bet * backOf(hand.outcome, rules));
   }
   table.phase = "paid";
 }
 
-function against(cards: readonly number[], dealer: readonly number[], split: boolean): Outcome {
-  if (isNatural(dealer)) return isNatural(cards) && !split ? "draw" : "lost";
+function against({ cards, split }: Hand, dealer: readonly number[], { draws }: Rules): Outcome {
+  const same = draws ? "draw" : "lost";
+  if (isNatural(dealer)) return isNatural(cards) && !split ? same : "lost";
   if (isBust(dealer)) return "won";
   const [own, other] = [countOf(cards).sum, countOf(dealer).sum];
-  return own === other ? "draw" : own > other ? "won" : "lost";
+  return own === other ? same : own > other ? "won" : "lost";
 }
 
 /** How many times the bet comes back. */
@@ -298,16 +308,17 @@ export function clear(table: Table): void {
 }
 
 /** What may leave this device: not the shoe, and not the hidden card. */
-export function viewOf({ round, phase, seats, dealer, shoe }: Table): TableView {
+export function viewOf(table: Table, { open }: Pick<Rules, "open"> = RULES): TableView {
+  const { round, phase, seats, dealer, shoe } = table;
   return {
     round,
     phase,
     seats: structuredClone(seats),
-    dealer: phase === "turn" ? [dealer[0] ?? HIDDEN, HIDDEN] : [...dealer],
+    dealer: phase === "turn" && !open ? [dealer[0] ?? HIDDEN, HIDDEN] : [...dealer],
     shoe: { left: shoe.cards.length, of: shoe.decks * 52, shuffles: shoe.shuffles },
   };
 }
 
 /** The hidden card, for whoever stands where they should not. Null: there is none now. */
-export const secretOf = (table: Table): number | null =>
-  table.phase === "turn" ? (table.dealer[1] ?? null) : null;
+export const secretOf = (table: Table, { open }: Pick<Rules, "open"> = RULES): number | null =>
+  table.phase === "turn" && !open ? (table.dealer[1] ?? null) : null;

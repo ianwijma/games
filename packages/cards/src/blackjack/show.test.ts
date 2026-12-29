@@ -172,6 +172,34 @@ test.each([1, 3, 5])("200 rounds with %i: what lies there is what the rules say"
   }
 });
 
+test("a very big bet is a stack that fits, and it grows only when there is more on it", () => {
+  const own = table(1);
+  const show = createShow(0);
+  bet(own, 0, 123_456);
+  const done = show.next(viewOf(own), 0);
+  const chips = () => show.at(done + 5).filter((t) => t.kind === "chip").length;
+  const first = chips();
+  expect(first).toBeLessThanOrEqual(14);
+  show.next(viewOf(own), done + 1);
+  expect(chips()).toBe(first);
+});
+
+test("a dealer with both cards open: nothing is hidden, and nothing is turned over", () => {
+  const rules = { ...RULES, open: true, draws: false };
+  const own = table(1, [TEN, SIX, TWO, KING, FIVE]);
+  const show = createShow(0);
+  bet(own, 0, 25);
+  deal(own, rules, luck);
+  const dealt = show.next(viewOf(own, rules), 0, rules);
+  expect(show.said(DEALER, dealt).cards).toEqual([SIX, KING]);
+  expect(show.at(dealt).some((t) => t.face === HIDDEN)).toBe(false);
+  choose(own, rules, 0, "stand", luck);
+  const done = show.next(viewOf(own, rules), dealt, rules);
+  expect(show.said(DEALER, done).cards).toEqual([SIX, KING, FIVE]);
+  // The third one hangs over it all, so that one is still slow.
+  expect(done - dealt).toBeGreaterThan(turnTime(0.9));
+});
+
 test("after a reload everything lies there, without a sound", () => {
   const own = table(3);
   for (let k = 0; k < 3; k++) bet(own, k, 35);

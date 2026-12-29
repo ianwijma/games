@@ -5,7 +5,7 @@
  * Only from what lies open. So whoever sees how long the dealer waits still knows nothing.
  */
 import { countOf } from "./count";
-import type { Choice, Hand, Rules } from "./table";
+import { type Choice, type Hand, RULES, type Rules } from "./table";
 
 /** How often a card counts for 1 (an ace) up to 10. */
 const OFTEN = Array.from({ length: 10 }, (_, k) => (k === 9 ? 4 : 1) / 13);
@@ -42,16 +42,17 @@ const canCome = (sum: Sum, first: boolean): [worth: number, chance: number][] =>
   return all.map(([worth, often]) => [worth, often / total]);
 };
 
-function endsOf(sum: Sum, first: boolean): Ends {
+function endsOf(sum: Sum, first: boolean, stands: number): Ends {
   const best = bestOf(sum);
-  if (best >= 17)
+  if (best >= stands) {
     return Array.from({ length: 6 }, (_, k) => (k === Math.min(best, 22) - 17 ? 1 : 0));
-  const key = sum.low * 4 + (sum.ace ? 2 : 0) + (first ? 1 : 0);
+  }
+  const key = (sum.low * 4 + (sum.ace ? 2 : 0) + (first ? 1 : 0)) * 32 + stands;
   const known = ends.get(key);
   if (known) return known;
   const out = [0, 0, 0, 0, 0, 0];
   for (const [worth, chance] of canCome(sum, first)) {
-    for (const [k, p] of endsOf(plus(sum, worth), false).entries()) {
+    for (const [k, p] of endsOf(plus(sum, worth), false, stands).entries()) {
       out[k] = (out[k] as number) + p * chance;
     }
   }
@@ -60,18 +61,24 @@ function endsOf(sum: Sum, first: boolean): Ends {
 }
 
 /** What standing on this brings on average, for a bet of 1: from -1 (surely lost) to 1. */
-function standing(own: number, dealer: Ends): number {
+function standing(own: number, dealer: Ends, { draws }: Pick<Rules, "draws">): number {
   if (own > 21) return -1;
-  return dealer.reduce((sum, p, k) => sum + p * (k === 5 ? 1 : Math.sign(own - (17 + k))), 0);
+  const against = (other: number) => Math.sign(own - other) || (draws ? 0 : -1);
+  return dealer.reduce((sum, p, k) => sum + p * (k === 5 ? 1 : against(17 + k)), 0);
 }
 
 const onlyOpen = (dealer: readonly number[]) => dealer.filter((c) => c >= 0);
 
 /** What this hand is worth now, for a bet of 1, when it takes no more cards. */
-export function chanceOf(hand: Pick<Hand, "cards" | "outcome">, dealer: readonly number[]): number {
+export function chanceOf(
+  hand: Pick<Hand, "cards" | "outcome">,
+  dealer: readonly number[],
+  rules: Pick<Rules, "stands" | "draws"> = RULES,
+): number {
   if (hand.outcome) return { lost: -1, draw: 0, won: 1, natural: 1, many: 1 }[hand.outcome];
   const open = onlyOpen(dealer);
-  return standing(countOf(hand.cards).sum, endsOf(sumOf(open), open.length === 1));
+  const then = endsOf(sumOf(open), open.length === 1, rules.stands);
+  return standing(countOf(hand.cards).sum, then, rules);
 }
 
 /**
@@ -81,15 +88,18 @@ export function chanceOf(hand: Pick<Hand, "cards" | "outcome">, dealer: readonly
 export function tensionOf(
   hand: Pick<Hand, "cards" | "outcome">,
   dealer: readonly number[],
+  rules: Pick<Rules, "stands" | "draws"> = RULES,
 ): number {
+  const { stands } = rules;
   const open = onlyOpen(dealer);
   const sum = sumOf(open);
   const own = countOf(hand.cards).sum;
-  if (hand.outcome || open.length === 0 || bestOf(sum) >= 17) return 0;
-  const now = standing(own, endsOf(sum, open.length === 1));
+  if (hand.outcome || open.length === 0 || bestOf(sum) >= stands) return 0;
+  const first = open.length === 1;
+  const now = standing(own, endsOf(sum, first, stands), rules);
   let apart = 0;
-  for (const [worth, chance] of canCome(sum, open.length === 1)) {
-    const then = standing(own, endsOf(plus(sum, worth), false));
+  for (const [worth, chance] of canCome(sum, first)) {
+    const then = standing(own, endsOf(plus(sum, worth), false, stands), rules);
     apart += chance * (then - now) ** 2;
   }
   return Math.sqrt(apart);
@@ -97,9 +107,11 @@ export function tensionOf(
 
 /** What every choice brings on average, for the bet that lies there now. */
 export type Worth = Partial<Record<Choice, number>>;
+/** The part of the rules that says what is wise. */
+type Wise = Pick<Rules, "double" | "split" | "many" | "stands" | "draws">;
 
 interface Asked {
-  rules: Pick<Rules, "double" | "split" | "many">;
+  rules: Wise;
   dealer: Ends;
   known: Map<string, number>;
 }
@@ -120,26 +132,28 @@ function after(asked: Asked, sum: Sum, cards: number): number {
   const best = bestOf(sum);
   if (best > 21) return -1;
   if (asked.rules.many > 0 && cards >= asked.rules.many) return 1;
-  const stand = standing(best, asked.dealer);
+  const stand = standing(best, asked.dealer, asked.rules);
   return best === 21 ? stand : Math.max(stand, hitting(asked, sum, cards));
 }
-function doubling(asked: Asked, sum: Sum): number {
+function doubling({ dealer, rules }: Asked, sum: Sum): number {
   return OFTEN.reduce(
-    (much, often, k) => much + 2 * often * standing(bestOf(plus(sum, k + 1)), asked.dealer),
+    (much, often, k) => much + 2 * often * standing(bestOf(plus(sum, k + 1)), dealer, rules),
     0,
   );
 }
 
-/** For the hand somebody has now, against the open card of the dealer. */
+/** For the hand somebody has now. `dealer`: what lies open there, one card or two. */
 export function worthOfChoices(
   hand: Pick<Hand, "cards" | "split">,
-  open: number,
-  rules: Pick<Rules, "double" | "split" | "many">,
+  dealer: number | readonly number[],
+  rules: Wise,
 ): Worth {
-  const asked: Asked = { rules, dealer: endsOf(sumOf([open]), true), known: new Map() };
+  const open = onlyOpen(typeof dealer === "number" ? [dealer] : dealer);
+  const then = endsOf(sumOf(open), open.length === 1, rules.stands);
+  const asked: Asked = { rules, dealer: then, known: new Map() };
   const sum = sumOf(hand.cards);
   const out: Worth = {
-    stand: standing(bestOf(sum), asked.dealer),
+    stand: standing(bestOf(sum), asked.dealer, rules),
     hit: hitting(asked, sum, hand.cards.length),
   };
   if (hand.cards.length !== 2) return out;
@@ -159,9 +173,9 @@ export function worthOfChoices(
 /** What a good player does. */
 export function bestChoice(
   hand: Pick<Hand, "cards" | "split">,
-  open: number,
-  rules: Pick<Rules, "double" | "split" | "many">,
+  dealer: number | readonly number[],
+  rules: Wise,
 ): Choice {
-  const all = Object.entries(worthOfChoices(hand, open, rules)) as [Choice, number][];
+  const all = Object.entries(worthOfChoices(hand, dealer, rules)) as [Choice, number][];
   return all.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
 }

@@ -179,6 +179,35 @@ describe("double and split", () => {
   });
 });
 
+describe("rules that a dealer can have", () => {
+  const plays = (cards: readonly number[], rules: Partial<Rules>) => {
+    const own = { ...RULES, ...rules };
+    const table = dealt(cards, 1, own);
+    choose(table, own, 0, "stand", luck);
+    return table;
+  };
+  test("a draw is for the dealer, also with an ace and a ten", () => {
+    const table = plays([TEN, NINE, NINE, KING], { draws: false });
+    expect(hands(table)[0]).toMatchObject({ outcome: "lost", got: 0 });
+    const both = dealt([ACE, KING, KING, ACE], 1, { ...RULES, draws: false });
+    expect(hands(both)[0]).toMatchObject({ outcome: "lost", got: 0 });
+  });
+  test("the dealer goes on until 18", () => {
+    const table = plays([TEN, NINE, KING, EIGHT, FIVE], { stands: 18 });
+    expect(table.dealer).toEqual([NINE, EIGHT, FIVE]);
+    expect(hands(table)[0]).toMatchObject({ outcome: "won" });
+  });
+  test("both cards lie open, and then there is no secret", () => {
+    const table = dealt([TEN, NINE, TWO, SEVEN], 1, { ...RULES, open: true });
+    expect(viewOf(table, { open: true }).dealer).toEqual([NINE, SEVEN]);
+    expect(secretOf(table, { open: true })).toBeNull();
+    // Whoever sees 16 there stands on 12.
+    const hand = { cards: [TEN, TWO], split: false };
+    expect(bestChoice(hand, [NINE, SEVEN], RULES)).toBe("stand");
+    expect(bestChoice(hand, NINE, RULES)).toBe("hit");
+  });
+});
+
 describe("bets, and going away", () => {
   test("chips can go on and off until somebody is ready", () => {
     const table = openTable(RULES, luck);
