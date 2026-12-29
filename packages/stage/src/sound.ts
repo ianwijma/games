@@ -42,12 +42,20 @@ export function ring(voice: Tones, rate: number, pitch = 1, seed = 1): Float32Ar
   return out;
 }
 
+/**
+ * A sound that a package works out itself, for what is more than a hit, such as paper: samples from -1
+ * to 1 at so many a second. Another `seed` is another one of the same kind.
+ */
+export type Made = (rate: number, seed: number) => Float32Array<ArrayBuffer>;
+
 /** A hit that is worth hearing. */
 export interface Heard<Name extends string = string> {
   what: Name;
   /** 0 to 1. */
   loud: number;
   x: number;
+  /** 1 is as it is, 2 is twice as high. */
+  pitch?: number;
 }
 
 /** A tone of the game itself, such as for a win. */
@@ -86,7 +94,7 @@ const A_MOMENT = 12;
 const PITCHES = [0.9, 0.95, 1, 1.04, 1.1];
 
 export function createDesk<Name extends string>(options: {
-  voices: Readonly<Record<Name, Tones>>;
+  voices: Readonly<Record<Name, Tones | Made>>;
   volume?: number;
   /** How far aside something is that you hear on that side, in centimetres. */
   wide?: number;
@@ -118,15 +126,18 @@ export function createDesk<Name extends string>(options: {
     // Many chips at once are loud: this keeps them from crackling.
     const press = ctx.createDynamicsCompressor();
     out.connect(press).connect(ctx.destination);
-    const bake = (tones: Tones) =>
+    const bake = (voice: Tones | Made) =>
       PITCHES.map((pitch, i) => {
-        const samples = ring(tones, ctx.sampleRate, pitch, i + 1);
+        const samples =
+          typeof voice === "function"
+            ? voice(ctx.sampleRate, i + 1)
+            : ring(voice, ctx.sampleRate, pitch, i + 1);
         const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
         buffer.copyToChannel(samples, 0);
         return buffer;
       });
     const made = Object.fromEntries(
-      Object.entries<Tones>(voices).map(([name, tones]) => [name, bake(tones)]),
+      Object.entries<Tones | Made>(voices).map(([name, voice]) => [name, bake(voice)]),
     ) as Record<Name, AudioBuffer[]>;
     return { ctx, out, made };
   };
@@ -153,10 +164,11 @@ export function createDesk<Name extends string>(options: {
       if (!now) return;
       const { ctx, out, made } = now;
       recent = recent.filter((t) => t > ctx.currentTime - 0.1);
-      for (const { what, loud, x } of pick(A_MOMENT - recent.length)) {
+      for (const { what, loud, x, pitch } of pick(A_MOMENT - recent.length)) {
         attempt(() => {
           const source = ctx.createBufferSource();
           source.buffer = made[what][turn++ % PITCHES.length] as AudioBuffer;
+          if (pitch !== undefined) source.playbackRate.value = pitch;
           const gain = ctx.createGain();
           gain.gain.value = loud;
           const pan = ctx.createStereoPanner();

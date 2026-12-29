@@ -5,6 +5,7 @@ import { Chat } from "./Chat";
 import { inviteLink } from "./code";
 import { copyText } from "./copy";
 import { FeedbackButton } from "./feedback/Dialog";
+import { HideChatScope } from "./hide-chat";
 import { LobbyPlayers } from "./LobbyPlayers";
 import { minPlayersFor, playersNeeded, seatLayout, startLabel } from "./lobby";
 import { OwnerSlip } from "./OwnerSlips";
@@ -354,6 +355,63 @@ export function Room({
     );
   }
 
+  const board = turnGame && (
+    <turnGame.Board
+      view={snap.view}
+      me={snap.me}
+      players={snap.players}
+      config={snap.config}
+      phase={snap.phase === "ended" ? "ended" : "playing"}
+      isOwner={snap.isOwner}
+      act={act}
+      backToLobby={backToLobby}
+      serverNow={session.serverNow}
+      leave={leave}
+    />
+  );
+  const problem = toast && (
+    <div role="alert" className="toast">
+      <span className="flex-1">{toast}</span>
+      <button type="button" className="btn small" onClick={() => setToast(null)}>
+        Dismiss
+      </button>
+    </div>
+  );
+  if (turnGame?.fullScreen && (snap.phase === "playing" || snap.phase === "ended")) {
+    return (
+      <>
+        <div className="rt-board">
+          {/* Like a real-time round: the chat waits behind its button, never beside the game. */}
+          <HideChatScope
+            board={board}
+            chat={
+              chat && (
+                <Chat
+                  chat={session.chat}
+                  players={snap.players}
+                  me={snap.me}
+                  now={session.serverNow}
+                  theme={game.chatTheme}
+                  peek={game.chatPeek}
+                  autoClose={game.chatAutoClose}
+                  enterKey={game.chatEnterKey}
+                  gameId={game.definition.id}
+                />
+              )
+            }
+          />
+          {snap.status === "reconnecting" && (
+            <p role="status" className="pill warn rt-notice">
+              Reconnecting...
+            </p>
+          )}
+          {problem}
+        </div>
+        {ownerSlip}
+      </>
+    );
+  }
+
   const away = snap.players.filter((p) => !p.connected && !p.isYou).map((p) => p.name);
   const you = snap.players.find((p) => p.isYou);
   const owner = snap.players.find((p) => p.isOwner);
@@ -562,19 +620,7 @@ export function Room({
               className={`stage flex flex-1 flex-col justify-center gap-4${reconnecting ? " dimmed" : ""}`}
               inert={reconnecting}
             >
-              {turnGame && (
-                <turnGame.Board
-                  view={snap.view}
-                  me={snap.me}
-                  players={snap.players}
-                  config={snap.config}
-                  phase={snap.phase}
-                  isOwner={snap.isOwner}
-                  act={act}
-                  backToLobby={backToLobby}
-                  serverNow={session.serverNow}
-                />
-              )}
+              {board}
             </div>
             <div className="row actions center">
               {confirmLeave && snap.phase === "playing" ? (
@@ -603,14 +649,7 @@ export function Room({
 
         {ownerSlip}
 
-        {toast && (
-          <div role="alert" className="toast">
-            <span className="flex-1">{toast}</span>
-            <button type="button" className="btn small" onClick={() => setToast(null)}>
-              Dismiss
-            </button>
-          </div>
-        )}
+        {problem}
       </div>
       {chat && (
         <Chat
