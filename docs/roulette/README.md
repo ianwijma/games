@@ -19,20 +19,32 @@ casinos of Crime or Die. Both use the same wheel, ball, drawing and sound.
 
 ## An evening
 
-- **Everybody bets at the same moment,** at a real table that fills the phone. 10 new chips for every
-  spin: play them, because you cannot keep them.
+- **Everybody bets at the same moment,** at a real table that fills the phone. Every tap is $10. Tap the
+  chip in your bar and it is another amount: $25, $50, $100, or all that is left.
 - **When all are ready the wheel spins.** The camera goes up to the wheel, and closer to the ball when it
   slows down. Back at the table the chips go where they belong.
-- **Then the four with the fewest points put their name on a number.** The ball in there brings them 20
-  points, whatever they bet on. At the tenth spin every pocket has a name.
-- **Who has the most after ten spins wins.** The last one counts three times.
+- **Then the four with the least money put their name on a number.** The ball in there brings them a prize,
+  whatever they bet on. At the tenth spin every pocket has a name.
+- **Who has the most after ten spins wins.**
+
+The owner of the room chooses whose money you bet, and how much it is (`money.ts`):
+
+|                   | Fresh money every spin        | Fresh money, and bet what you win | Your own money, all evening |
+| ----------------- | ----------------------------- | --------------------------------- | --------------------------- |
+| You get           | $100 for every spin           | $100 for every spin               | $1,000, once                |
+| Can be set to     | $50 to $1,000                 | $50 to $1,000                     | $500 to $10,000             |
+| What you win      | Is your score. You cannot bet | Is yours, to keep or to bet       | Is yours, to keep or to bet |
+| The last spin     | Three times the new money     | Three times the new money         | As every other one          |
+| A number of yours | $200, in the last spin $600   | $200, in the last spin $600       | $200                        |
+| Can you go broke? | No                            | No: there is always new money     | Yes. A number can save you  |
+| The smallest chip | $10: a tenth of the new money | The same                          | $10: a hundredth            |
 
 ## Nobody can know the number too early
 
 - **It is drawn when nobody can bet any more** (`spins` in `games/roulette/src/game.ts`).
 - **From then on a view has it,** because every page needs it to show the same ball. Somebody who reads
   the messages of the relay knows it some seconds early, and can do nothing with it.
-- **The page keeps it to itself** until the ball lies still (`play.ts`): no number, no light, no points and
+- **The page keeps it to itself** until the ball lies still (`play.ts`): no number, no light, no money and
   no sound before that. A bug report does not have it either.
 - **How long a spin takes says nothing:** the round goes on at a time that only depends on the throw.
 
@@ -88,17 +100,27 @@ What the house keeps, worked out exactly and played 3 million times.
 A bet on `n` numbers gives back 36 / n times itself. With 36 numbers and a zero that returns it, that is
 exactly 1 for every `n`. A bet on the zero itself then has to pay 36 to 1, not 35.
 
-## An evening
+## Does it stay close?
 
-Ten spins with four players, 30,000 to 40,000 evenings each. The players are simple: careful, in between
-or bold, and who is behind dares more. So these compare ways, and do not say what real friends do.
+Evenings of ten spins with the real rules, 4,000 with four friends and 1,500 with twelve. They bet as the
+computer players do, and in the last spin who is behind puts down everything. So this compares the modes,
+and does not say what real friends do.
 
-| Chips                                | The second has more than half of the first |
-| ------------------------------------ | ------------------------------------------ |
-| Your own, bet all you like           | 33%                                        |
-| Your own, with a limit that rises    | 37%                                        |
-| 10 new ones every spin               | 73%                                        |
-| 10 new ones, and pockets with a name | 80%                                        |
+| Mode, with four friends           | The second has more than half of the first | The last spin changes who wins | Broke at the end |
+| --------------------------------- | ------------------------------------------ | ------------------------------ | ---------------- |
+| Fresh money every spin            | 72%                                        | 30%                            | 2%               |
+| Fresh money, and bet what you win | 49%                                        | 36%                            | 36%              |
+| Your own money, all evening       | 38%                                        | 27%                            | 36%              |
+| The same, without names           | 33%                                        | 24%                            | 48%              |
+
+| Mode, with twelve friends         | The second has more than half of the first | The last spin changes who wins | Broke at the end |
+| --------------------------------- | ------------------------------------------ | ------------------------------ | ---------------- |
+| Fresh money every spin            | 77%                                        | 36%                            | 3%               |
+| Fresh money, and bet what you win | 59%                                        | 57%                            | 51%              |
+| Your own money, all evening       | 56%                                        | 46%                            | 52%              |
+
+- **Fresh money every spin stays the closest,** so that is what a new room has.
+- **Most who end with nothing** put down everything in the last spin.
 
 Four pockets get a name after every spin, so the wheel is full at the tenth. The ball then falls in a
 pocket with a name 4.9 times in an evening, and 2.6 of those are in the last three spins.

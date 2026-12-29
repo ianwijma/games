@@ -1,10 +1,9 @@
 /** The computer players: who they are, and what they always bet on. Pure. */
 import type { Random } from "@games/game";
 import { BLACK, COLUMNS, DOZENS, EVEN, HIGH, LOW, ODD, RED } from "@games/wheels";
-import { CHIPS } from "./config";
 
-/** So many chips on a field. */
-export type Stake = [field: number, chips: number];
+/** So many dollars on a field. */
+export type Stake = [field: number, much: number];
 
 export interface Guest {
   name: string;
@@ -41,23 +40,41 @@ export const CREW: readonly Guest[] = [
   { name: "Otis", habit: "Two columns at a time", likes: [...COLUMNS], places: [2, 2] },
   { name: "Mies", habit: "Whatever ends in a 5", likes: [5, 15, 25, 35], places: [2, 4] },
   { name: "Karim", habit: "Black and even", likes: [BLACK, EVEN], places: [2, 2] },
-  { name: "Suze", habit: "Ten numbers, one chip each", likes: row(1, 36), places: [10, 10] },
+  { name: "Suze", habit: "Ten numbers, a little on each", likes: row(1, 36), places: [10, 10] },
   { name: "Dirk", habit: "The last dozen", likes: [DOZENS[2], 29, 33], places: [1, 2] },
   { name: "Alba", habit: "Small ones", likes: [LOW, 1, 2, 3, 4, 5, 6], places: [2, 4] },
   { name: "Teun", habit: "20 and what is beside it", likes: [20, 19, 21, 17, 23], places: [3, 5] },
   { name: "Wilma", habit: "Red until it loses, then red", likes: [RED, RED, 1], places: [1, 2] },
 ];
 
-/** Their chips for one spin. */
-export function guestBets({ likes, places }: Guest, random: Random): Stake[] {
-  const [least, most] = places;
-  const many = Math.min(new Set(likes).size, least + random.int(most - least + 1));
+/** Into so many parts they split what they bet, or one for each place when that is more. */
+const PARTS = 10;
+
+/** Puts this much on what they like, in chips of `least` and more. */
+export function guestBets(
+  { likes, places }: Guest,
+  much: number,
+  least: number,
+  random: Random,
+): Stake[] {
+  const units = Math.floor(much / least);
+  if (units < 1) return [];
+  const [few, most] = places;
+  const many = Math.min(new Set(likes).size, few + random.int(most - few + 1), units);
   const chosen = new Set<number>();
   while (chosen.size < many) chosen.add(likes[random.int(likes.length)] as number);
-  const stakes = [...chosen].map((field): Stake => [field, 1]);
-  for (let left = CHIPS - many; left > 0; left--) {
+  const parts = Math.min(units, PARTS);
+  const each = Math.floor(units / parts);
+  const stakes = [...chosen].map((field): Stake => [field, each * least]);
+  const more = (units: number) => {
     const stake = stakes[random.int(stakes.length)] as Stake;
-    stake[1]++;
-  }
+    stake[1] += units * least;
+  };
+  for (let left = parts - many; left > 0; left--) more(each);
+  if (units > parts * each) more(units - parts * each);
   return stakes;
 }
+
+/** What part of their own money they dare to put down. In the last spin there is nothing to save it for. */
+export const dares = (last: boolean, random: Random): number =>
+  last ? 0.5 + random.next() * 0.5 : 0.08 + random.next() * 0.27;

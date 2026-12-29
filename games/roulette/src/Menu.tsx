@@ -9,13 +9,13 @@ import { howItGoes } from "./words";
 /** What you do not need while you play: who has what, how it goes, the sound, feedback, and the way out. */
 export function Menu({
   view,
-  points,
+  money,
   names,
   seat,
   onLeave,
 }: {
   view: View;
-  points: readonly number[];
+  money: readonly number[];
   names: readonly string[];
   seat: number;
   onLeave(): void;
@@ -59,10 +59,10 @@ export function Menu({
         <div>
           <h2 id="ro-menu-title">{sure ? "Leave the table?" : "Roulette"}</h2>
           {sure ? (
-            <p>Your points stay behind. The others can go on without you.</p>
+            <p>Your money stays behind. The others can go on without you.</p>
           ) : (
             <>
-              <Standing points={points} names={names} seat={seat} />
+              <Standing money={money} names={names} seat={seat} />
               {view.results.length > 0 && (
                 <p className="ro-results">
                   <span>The last numbers</span>

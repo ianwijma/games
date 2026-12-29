@@ -1,7 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
 import { type Config, FILLS, SPINS, WAITS } from "./config";
-import { howItGoes } from "./words";
+import { EACH, MODES, PURSES } from "./money";
+import { dollars, howItGoes, MODE_NAMES } from "./words";
 
 const WAIT: Record<Config["wait"], string> = {
   0: "No clock",
@@ -23,6 +24,33 @@ export function Settings({
   const set = (more: Partial<Config>) => onChange({ ...config, ...more });
   return (
     <div className="stack">
+      <Pick
+        id="ro-mode"
+        label="Game mode"
+        disabled={disabled}
+        value={config.mode}
+        all={MODES.map((mode) => [mode, MODE_NAMES[mode]])}
+        onPick={(mode) => set({ mode })}
+      />
+      {config.mode === "own" ? (
+        <Pick
+          id="ro-purse"
+          label="Money to begin with"
+          disabled={disabled}
+          value={config.purse}
+          all={PURSES.map((much) => [much, dollars(much)])}
+          onPick={(purse) => set({ purse })}
+        />
+      ) : (
+        <Pick
+          id="ro-each"
+          label="Money for every spin"
+          disabled={disabled}
+          value={config.each}
+          all={EACH.map((much) => [much, dollars(much)])}
+          onPick={(each) => set({ each })}
+        />
+      )}
       <Pick
         id="ro-spins"
         label="How long is the evening"

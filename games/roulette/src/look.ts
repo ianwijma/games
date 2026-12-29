@@ -13,7 +13,7 @@ import {
   type WheelLook,
 } from "@games/wheels";
 import { CHIP } from "./chips";
-import { BOXES, type Box, CLOTH, isTall } from "./cloth";
+import { ASIDE, BOXES, type Box, CLOTH, isTall } from "./cloth";
 
 const DISPLAY = '"Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
 const CREAM = "#fffaf0";
@@ -44,6 +44,30 @@ export const COLOURS: readonly Colour[] = [
   ...(["#7fc4e8", "#a03f6d", "#c9cdd3", "#6a5acd"] as const),
 ];
 export const colourOf = (seat: number): Colour => COLOURS[seat % COLOURS.length] as Colour;
+/** The colour of your own chips, by what they are worth. The amount is always on them too. */
+const WORTHS: readonly (readonly [worth: number, colour: Colour])[] = [
+  ...([
+    [100_000, "#e0ab45"],
+    [50_000, "#c8443c"],
+    [25_000, "#2f9a6a"],
+    [10_000, "#6b4fc4"],
+    [5000, "#a5562c"],
+    [2500, "#4f86c6"],
+    [1000, "#e0ab45"],
+  ] as const),
+  ...([
+    [500, "#7d4bb3"],
+    [250, "#d4568f"],
+    [100, "#2b2320"],
+    [50, "#e2762f"],
+    [25, "#2b8f5c"],
+    [10, "#2f74c9"],
+    [5, "#c8443c"],
+  ] as const),
+];
+/** What is between two chips looks like the smaller one. */
+export const worthColour = (worth: number): Colour =>
+  WORTHS.find(([from]) => worth >= from)?.[1] ?? "#c9cdd3";
 /** Dark letters on a light colour. */
 export const inkOn = (colour: Colour): Colour => {
   const n = Number.parseInt(colour.slice(1), 16);
@@ -137,7 +161,7 @@ const clothPaint =
         }
         ctx.fillStyle = CREAM;
         ctx.font = `800 4.6px ${DISPLAY}`;
-        ctx.fillText(label, x, z + 0.25);
+        ctx.fillText(label, field === 0 ? x : x + ASIDE, z + 0.25);
       } else if (field === RED || field === BLACK) {
         // As on every table: no word, but the colour itself.
         ctx.beginPath();
@@ -151,7 +175,7 @@ const clothPaint =
         ctx.lineWidth = 0.18;
         ctx.stroke();
       } else {
-        ctx.translate(x, z);
+        ctx.translate(isTall(field) ? x : x + 1.7 * ASIDE, z);
         if (isTall(field)) ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = "rgb(255 250 240 / 0.92)";
         ctx.font = `700 ${isTall(field) ? 3.3 : 3}px ${DISPLAY}`;

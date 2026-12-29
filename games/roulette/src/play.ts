@@ -27,9 +27,9 @@ import {
   wheelAt,
   worth,
 } from "@games/wheels";
-import { CHIP, createChips } from "./chips";
-import { BOXES, PLACES } from "./cloth";
-import { CHIPS, type Roll, timesIn, type View } from "./game";
+import { CHIP, type Cloth, createChips } from "./chips";
+import { BIG, BOXES, PLACES } from "./cloth";
+import { type Roll, type Stake, total, type View } from "./game";
 import {
   chipShape,
   colourOf,
@@ -40,7 +40,9 @@ import {
   TABLE_SHOT,
   WHEEL_AT,
   wheelShot,
+  worthColour,
 } from "./look";
+import { smallest } from "./money";
 
 /**
  * - table: chips go down. up: the camera goes to the wheel, and the ball rolls. told: it lies still.
@@ -69,7 +71,8 @@ export interface Hud {
 export interface Play {
   readonly hud: Hud;
   watch(listener: () => void): () => void;
-  see(view: View): void;
+  /** `taps`: what you put down yourself in this round, one after the other. */
+  see(view: View, taps?: readonly Stake[]): void;
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
   sound: { on: boolean; tap(): void };
   /** For somebody who tells us what is wrong. */
@@ -139,6 +142,7 @@ export function createPlay(
   const listeners = new Set<() => void>();
 
   let latest: View | null = null;
+  let tapped: readonly Stake[] = [];
   let showing: Showing | null = null;
   /** The last round that was shown to its end. */
   let shown = 0;
@@ -194,14 +198,17 @@ export function createPlay(
     for (const listener of listeners) listener();
   }
 
+  const clothOf = ({ bets, config }: View): Cloth => ({
+    ...{ bets, least: smallest(config), taps: tapped },
+  });
   /** The table as it is now, when no spin is shown. */
   function lay(view: View, moves: boolean) {
     names_(view);
     mark = null;
     // Between the end of the show and the next round the cloth is empty.
-    const bets = view.phase === "bet" ? view.bets : view.bets.map(() => []);
-    if (moves && !calm) chips.next(bets, clock);
-    else chips.rest(bets, clock);
+    const cloth = clothOf(view.phase === "bet" ? view : { ...view, bets: [] });
+    if (moves && !calm) chips.next(cloth, clock);
+    else chips.rest(cloth, clock);
   }
 
   function begins(view: View, roll: Roll) {
@@ -213,8 +220,8 @@ export function createPlay(
     names_(view);
     mark = null;
     // After a reload in the middle of it the chips lie there already.
-    if (showing.t > 0 || calm) chips.rest(view.bets, clock);
-    else chips.next(view.bets, clock);
+    if (showing.t > 0 || calm) chips.rest(clothOf(view), clock);
+    else chips.next(clothOf(view), clock);
   }
 
   function step(dt: number) {
@@ -257,22 +264,23 @@ export function createPlay(
     if (t >= spin.lies && !now.told) {
       now.told = true;
       const got = view.gains[own] ?? 0;
-      const put = CHIPS * timesIn(view);
+      const put = total(view.bets[own] ?? []);
       // A party only for more than you put down.
       if (!jumps && got > put) tune(got > put * 3 ? TUNES.natural : TUNES.won);
     }
     if (t >= spin.lies + PAYS && !now.settled) {
       now.settled = true;
-      if (calm) chips.rest([], clock);
+      if (calm) chips.rest({ ...clothOf(view), bets: [] }, clock);
       else chips.settle((field) => worth(field, roll.number) > 0, clock);
-      const { x0, x1, z0, z1 } = BOXES[roll.number] as (typeof BOXES)[number];
-      mark = { at: [(x0 + x1) / 2, 0, (z0 + z1) / 2], from: clock };
+      // Beside the number, so you can still read it.
+      const { x, z } = (PLACES[roll.number] as (typeof PLACES)[number]).own;
+      mark = { at: [x, 0, z], from: clock };
     }
     if (t >= spin.lies + DONE) {
       showing = null;
       shown = view.round;
       // From here on the table is that of the round that has begun in the meantime.
-      if (latest) see(latest);
+      if (latest) see(latest, tapped);
     }
   }
 
@@ -317,10 +325,10 @@ export function createPlay(
   function paint(dt: number) {
     const part = up();
     stacks?.set(
-      chips.at(clock).map(({ seat, pose }) => ({
+      chips.at(clock).map(({ seat, worth, pose }) => ({
         at: [pose.x, pose.y + (CHIP.thick / 2) * pose.size, pose.z] as Point,
         ...{ angle: pose.turn, lean: pose.lean, leans: pose.leans, size: pose.size },
-        dye: colourOf(seat),
+        dye: seat === own ? worthColour(worth) : colourOf(seat),
       })),
     );
     const falls = mark ? Math.max(0, 1 - (clock - mark.from) / 0.28) : 0;
@@ -360,9 +368,10 @@ export function createPlay(
   };
   frame = requestAnimationFrame(draw);
 
-  function see(view: View) {
+  function see(view: View, taps: readonly Stake[] = []) {
     const first = latest === null;
     latest = view;
+    tapped = taps;
     const { phase, roll, round } = view;
     // Everybody was quick: the next ball rolls already, so the last one is over.
     if (showing && roll && round > showing.view.round) showing = null;
@@ -393,7 +402,8 @@ export function createPlay(
         const { own: at } = PLACES[field] as (typeof PLACES)[number];
         return {
           ...{ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top },
-          stack: camera.onScreen([at.x, 0, at.z]),
+          // On the top chip of a stack of three. A higher one is only a few dots off.
+          stack: camera.onScreen([at.x, 3 * CHIP.thick * BIG, at.z]),
         };
       });
       tell();

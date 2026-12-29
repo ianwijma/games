@@ -42,8 +42,10 @@ export const isTall = (field: number): boolean => {
   return z1 - z0 > x1 - x0;
 };
 
-/** The chips of others are smaller, so yours stand out and theirs fit beside them. */
-export const SMALL = 0.62;
+/** Your own chips are big, with what they are worth on them. Those of others are small, so they fit beside yours. */
+export const [BIG, SMALL] = [1.5, 0.62] as const;
+/** What is printed on a number stands a bit to the left, so your chips do not lie on it. */
+export const ASIDE = -1.3;
 /** Where your stack stands on a field, and the places for the stacks of others. */
 export interface Places {
   own: { x: number; z: number };
@@ -56,10 +58,10 @@ export const PLACES: readonly Places[] = BOXES.map((own, field) => {
     const far = [-1.95, 1.95].flatMap((dx) =>
       [0, 1].map((k) => ({ x: x + dx, z: own.z0 + 2 + k * 2.6 })),
     );
-    return { own: { x, z: own.z1 - 2.7 }, others: far };
+    return { own: { x, z: own.z1 - 3.1 }, others: far };
   }
-  // The number stays free: yours to the right of it, theirs along the edges.
+  // The number stays free: yours to the right of it, theirs along the edges, the first ones far from it.
   const rows = [own.z0 + 1.5, own.z1 - 1.5];
-  const others = rows.flatMap((dz) => [-3.6, -6.2].map((dx) => ({ x: x + dx, z: dz })));
-  return { own: { x: x + 4.9, z }, others };
+  const others = rows.flatMap((dz) => [-6.65, -4.3].map((dx) => ({ x: x + dx, z: dz })));
+  return { own: { x: x + (field === 0 ? 7 : 5.1), z }, others };
 });

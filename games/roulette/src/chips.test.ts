@@ -2,15 +2,21 @@
 import { createRandom } from "@games/game";
 import { FIELDS, RED } from "@games/wheels";
 import { describe, expect, it } from "vitest";
-import { CHIP, createChips, layChips } from "./chips";
-import { BOXES, CLOTH, PLACES, SMALL } from "./cloth";
+import { CHIP, type Cloth, createChips, layChips, pileOf } from "./chips";
+import { BIG, BOXES, CLOTH, PLACES, SMALL } from "./cloth";
 import { CREW, guestBets, type Stake } from "./crew";
 import { COLOURS } from "./look";
-import { endText, lettersFor } from "./words";
+import { endText, lettersFor, short } from "./words";
 
-const crowd = (seed: number): Stake[][] => {
+const MINE: Stake[] = [
+  [RED, 65],
+  [17, 35],
+];
+/** A full table, where everybody puts down so much. */
+const crowd = (seed: number, much = 100): Cloth & { bets: Stake[][] } => {
   const random = createRandom(seed);
-  return [[[RED, 6] as Stake, [17, 4] as Stake], ...CREW.map((guest) => guestBets(guest, random))];
+  const theirs = CREW.map((guest) => guestBets(guest, much, 10, random));
+  return { bets: [MINE, ...theirs], least: 10 };
 };
 
 describe("the cloth", () => {
@@ -35,7 +41,7 @@ describe("the cloth", () => {
     for (const [field, { own, others }] of PLACES.entries()) {
       const { x0, x1, z0, z1 } = BOXES[field] as (typeof BOXES)[number];
       const all = [
-        { ...own, r: CHIP.radius },
+        { ...own, r: CHIP.radius * BIG },
         ...others.map((o) => ({ ...o, r: CHIP.radius * SMALL })),
       ];
       for (const [k, { x, z, r }] of all.entries()) {
@@ -50,10 +56,34 @@ describe("the cloth", () => {
 });
 
 describe("chips", () => {
-  it("lie on each other, never in each other", () => {
-    const lies = layChips(crowd(3), 0);
-    expect(lies.length).toBe(200);
-    expect(new Set(lies.map((c) => c.id)).size).toBe(200);
+  it("are the ones that you chose, until the stack gets too high", () => {
+    expect(pileOf(75, 10, [25, 50])).toEqual([25, 50]);
+    expect(pileOf(30, 10, [10, 10, 10])).toEqual([10, 10, 10]);
+    // What was left was no chip.
+    expect(pileOf(65, 10, [65]).reduce((a, b) => a + b, 0)).toBe(65);
+    const ten = Array.from({ length: 10 }, () => 10);
+    expect(pileOf(100, 10, ten)).toEqual([100]);
+    // Somebody else put it there, or it was a reload.
+    expect(pileOf(60, 10)).toEqual([50, 10]);
+    const lies = layChips(
+      {
+        bets: [[[RED, 75]]],
+        least: 10,
+        taps: [
+          [RED, 25],
+          [RED, 50],
+        ],
+      },
+      0,
+    );
+    expect(lies.map((c) => c.worth)).toEqual([25, 50]);
+  });
+
+  it.each([100, 7430, 250_000])("lie on each other, never in each other, with $%i each", (much) => {
+    const lies = layChips(crowd(3, much), 0);
+    expect(lies.length).toBeGreaterThan(40);
+    expect(lies.length).toBeLessThan(260);
+    expect(new Set(lies.map((c) => c.id)).size).toBe(lies.length);
     for (const [k, a] of lies.entries()) {
       for (const b of lies.slice(k + 1)) {
         const far = Math.hypot(a.spot.x - b.spot.x, a.spot.z - b.spot.z);
@@ -81,18 +111,18 @@ describe("chips", () => {
         last = at;
       }
     };
-    const bets = crowd(5);
-    chips.next(bets, now);
+    const cloth = crowd(5);
+    chips.next(cloth, now);
     run(0.4);
     // Somebody changes their mind again and again, also while chips are still in the air.
     for (let k = 0; k < 12; k++) {
-      const mine: Stake[] = random.int(2) ? [[random.int(49), 1 + random.int(9)]] : [];
-      bets[0] = mine;
-      chips.next(bets, now);
+      const mine: Stake[] = random.int(2) ? [[random.int(49), 10 * (1 + random.int(9))]] : [];
+      cloth.bets[0] = mine;
+      chips.next(cloth, now);
       run(0.05 + random.next() * 0.3);
     }
     run(3);
-    const want = layChips(bets, 0);
+    const want = layChips(cloth, 0);
     const at = new Map(chips.at(now).map(({ id, pose }) => [id, pose]));
     expect([...at.keys()].sort()).toEqual(want.map((c) => c.id).sort());
     for (const { id, spot } of want) {
@@ -138,6 +168,12 @@ describe("everybody", () => {
     expect(endText([10, 40, 20], 1, ["a", "b", "c"])).toBe("You have the most");
     expect(endText([10, 40, 20], 0, ["a", "b", "c"])).toBe("b has the most");
     expect(endText([40, 40, 20], 0, ["a", "b", "c"])).toBe("You share the first place");
-    expect(endText([1240], 0, ["a"])).toBe("1,240 points");
+    expect(endText([1240], 0, ["a"])).toBe("You have $1,240");
+  });
+
+  it("reads short amounts, never more than there is", () => {
+    const all = [5, 250, 999, 1000, 2500, 2590, 73_480, 99_990, 100_000, 1_234_567].map(short);
+    const right = ["5", "250", "999", "1k", "2.5k", "2.5k", "73.4k", "99.9k", "100k", "1234k"];
+    expect(all).toEqual(right);
   });
 });
