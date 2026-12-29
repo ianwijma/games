@@ -17,9 +17,9 @@ const round = (what: string, { x, z, size = 1 }: { x: number; z: number; size?: 
   ...{ what, x, z, wide: CUP.radius * 2 * size, long: CUP.radius * 2 * size },
 });
 /** Everything that lies there at the same time. Two cards of one hand are one thing. */
-function table(many: number, own: number | null): Box[] {
+function table(many: number, own: number | null, low: boolean): Box[] {
   const seats = Array.from({ length: many }, (_, k) => k);
-  const places = pokerPlaces(own, seats);
+  const places = pokerPlaces(own, seats, low);
   const all: Box[] = [];
   for (const seat of seats) {
     const [a, b] = [places.card(seat, 0), places.card(seat, 1)];
@@ -58,12 +58,17 @@ function table(many: number, own: number | null): Box[] {
   return all;
 }
 
-describe.each([2, 3, 4, 5, 6, 7, 8])("with %i at the table", (many) => {
+const EVERY = [2, 3, 4, 5, 6, 7, 8].flatMap((many) => [
+  [many, "high", false] as const,
+  [many, "low", true] as const,
+]);
+describe.each(EVERY)("with %i at a %s table", (many, _, low) => {
   test.each([0, 1, null])("seen from seat %s: nothing lies on something else", (own) => {
-    const all = table(many, own);
+    const all = table(many, own, low);
     for (const [k, a] of all.entries()) {
-      // The table is 34 wide.
-      expect(Math.abs(a.x) + a.wide / 2, `${a.what} is over the edge`).toBeLessThan(17.4);
+      // The table is 34 wide, and the low one 48.
+      const edge = low ? 24.4 : 17.4;
+      expect(Math.abs(a.x) + a.wide / 2, `${a.what} is over the edge`).toBeLessThan(edge);
       for (const b of all.slice(k + 1)) {
         const [dx, dz] = [Math.abs(a.x - b.x), Math.abs(a.z - b.z)];
         const apart = Math.max(dx - (a.wide + b.wide) / 2, dz - (a.long + b.long) / 2);
@@ -73,13 +78,13 @@ describe.each([2, 3, 4, 5, 6, 7, 8])("with %i at the table", (many) => {
     }
   });
   test("how often you win stands beside your cards, also when you lift them", () => {
-    const places = pokerPlaces(0, [...Array(many).keys()]);
+    const places = pokerPlaces(0, [...Array(many).keys()], low);
     const { x, size = 1 } = places.card(0, 0);
     // They only go up and down on the screen, so beside them is enough.
     expect(places.name(0).x + 2.3).toBeLessThan(x - (CARD.width * size) / 2 - 0.5);
   });
   test("two stacks fit under a cup", () => {
-    const places = pokerPlaces(0, [...Array(many).keys()]);
+    const places = pokerPlaces(0, [...Array(many).keys()], low);
     for (let seat = 0; seat < many; seat++) {
       const { x, size = 1 } = places.bet(seat);
       for (const k of [0, 1]) {

@@ -26,7 +26,6 @@ import type { Hear, Speaker } from "./mixer";
 /** What of it can be heard. All of these only go up within one round. */
 interface Heard {
   round: number;
-  cards: number;
   /** Dollars on the table. */
   chips: number;
   /** It is decided: the ball or the dice roll now. */
@@ -41,18 +40,15 @@ const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
 export function heardOf(t: TableView): Heard {
   const own = takingsOf(t);
-  const none = { ...own, cards: 0, chips: 0, rolls: false, over: false };
+  const none = { ...own, chips: 0, rolls: false, over: false };
   switch (t.game) {
-    case "poker": {
-      const cards = t.board.length + (t.phase === "wait" ? 0 : 2);
-      return { ...none, cards, chips: t.pot, over: t.phase === "show" && own.bet > 0 };
-    }
     case "slots":
     case "cabinet":
-    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `designer/claw/` and `designer/blackjack/`.
+    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `claw/`, `blackjack/` and `poker/`.
     case "pusher":
     case "claw":
     case "blackjack":
+    case "poker":
       return none;
     default: {
       const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
@@ -62,10 +58,10 @@ export function heardOf(t: TableView): Heard {
   }
 }
 
-/** Seconds between two cards, and between two ticks of a reel. */
-const [DEALS, TICKS] = [0.13, 0.085];
-/** The most cards at once that are heard one by one. */
-const MOST_CARDS = 6;
+/** These have a desk of their own for all that is heard. */
+const OWN: ReadonlySet<TableView["game"]> = new Set(["pusher", "claw", "blackjack", "poker"]);
+/** Seconds between two ticks of a reel. */
+const TICKS = 0.085;
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
 
@@ -182,15 +178,13 @@ export class Tables {
     };
     const { game } = table;
     const fresh = now.round !== was.round;
-    if (game === "pusher" || game === "claw" || game === "blackjack") return;
+    if (OWN.has(game)) return;
     if (game === "slots") {
       if (!fresh) return;
       all(slots());
       if (now.won > 0) say(TURNS + 0.05, WINS[bigOf(now)]);
       return;
     }
-    const cards = Math.min(MOST_CARDS, now.cards - (fresh ? 0 : was.cards));
-    for (let k = 0; k < cards; k++) say(k * DEALS, "card", { rate: 0.94 + (k % 3) * 0.06 });
     if (now.chips > (fresh ? 0 : was.chips)) say(0, "chip");
     if (now.rolls && !was.rolls && "result" in table) all(boardSounds(table));
     const paid = now.won > 0 && was.won === 0;
