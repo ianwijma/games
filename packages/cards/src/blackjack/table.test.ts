@@ -262,6 +262,18 @@ describe("the odds", () => {
     expect(stand).toBeCloseTo(0.704, 2);
     expect(chanceOf({ cards: [TEN, KING], outcome: "lost" }, [SIX])).toBe(-1);
   });
+  test("what it remembers for one dealer does not count for another", () => {
+    const hand = { cards: [TEN, SEVEN], split: false };
+    const stand = (rules: Rules) => worthOfChoices(hand, TEN, rules).stand as number;
+    const before = stand(RULES);
+    // A draw that is lost, and a dealer who goes on until 18: both are another answer.
+    expect(stand({ ...RULES, draws: false })).toBeLessThan(before - 0.05);
+    expect(stand({ ...RULES, stands: 18 })).not.toBeCloseTo(before, 2);
+    expect(stand(RULES)).toBe(before);
+    const few = { cards: [TWO, TWO, TWO, TWO, THREE], split: false };
+    const hit = (many: number) => worthOfChoices(few, TEN, { ...RULES, many }).hit as number;
+    expect(hit(6)).toBeGreaterThan(hit(0) + 0.3);
+  });
   test("how much hangs on the next card", () => {
     const with20 = { cards: [TEN, KING], outcome: null };
     // The dealer has 16: over 21 or not, that decides it for whoever has 12.

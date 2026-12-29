@@ -12,7 +12,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Bar } from "./Bar";
 import "./blackjack.css";
 import { foresee } from "./foresee";
-import { type Action, type Config, DEALERS, dealerOf, giftOf, isEmpty, type View } from "./game";
+import {
+  type Action,
+  bankOf,
+  type Config,
+  DEALERS,
+  dealerOf,
+  giftOf,
+  isEmpty,
+  mostOf,
+  type View,
+} from "./game";
 import { Menu } from "./Menu";
 import { createPlay, type Hud, type Play } from "./play";
 import { svgPaint } from "./svg-paint";
@@ -184,7 +194,7 @@ export function Board(props: GameProps<Action, View, Config>) {
     // Only the end of a round has to be seen first. Chips of a friend on their way are no reason to wait.
     if (view.table.phase === "turn" || (view.table.phase === "paid" && !settled)) return;
     if (!mine || mine.ready || view.stage !== "play") return;
-    const most = Math.min(dealer.most, (view.purses[seat] ?? 0) + mine.bet);
+    const most = mostOf(view, seat, view.table.phase === "bet" ? mine.bet : 0);
     const much = view.table.phase === "bet" && mine.bet > 0 ? mine.bet : mine.last || 25;
     if (most > 0) lay(Math.min(much, most), "deal");
   };
@@ -220,7 +230,11 @@ export function Board(props: GameProps<Action, View, Config>) {
     if (hud.turning) return "Drag up to turn it over yourself";
     if (seat < 0) return "You are watching";
     if (hud.moving || seats < 2 || waited) return "";
-    if (isEmpty(view, seat)) return "You are empty. A friend can give you some";
+    if (isEmpty(view, seat)) {
+      return view.config.gifts
+        ? "You are empty. A friend can give you some"
+        : "You are empty. You can still cheer for your friends";
+    }
     if (waitsFor.length === 0 || view.table.phase === "paid") return "";
     const who = waitsFor.map((id) => nameOf(view.players.indexOf(id)));
     return `Waiting for ${who.length > 2 ? `${who.length} friends` : who.join(" and ")}${left === null ? "" : `, ${left} s`}`;
@@ -279,7 +293,8 @@ export function Board(props: GameProps<Action, View, Config>) {
           )}
           {view.players.map((id, k) => {
             if (k === seat) return null;
-            const gives = seat >= 0 && isEmpty(view, k) && giftOf(view.purses[seat] ?? 0) > 0;
+            const can = view.config.gifts && giftOf(view.purses[seat] ?? 0) > 0;
+            const gives = seat >= 0 && can && isEmpty(view, k);
             const has = view.purses[k] ?? 0;
             return (
               <div key={id} className="bj-name" ref={label(`name${k}`)}>
@@ -406,7 +421,7 @@ function NextDealer({ view, onNext }: { view: View; onNext(): void }) {
       <div className="paper slip result">
         <h2 role="status">You broke the bank of {dealerOf(view).name}!</h2>
         <p>
-          {next.name} sits down with <b>{number(next.bank * view.players.length)} chips</b>.
+          {next.name} sits down with <b>{number(bankOf(view, view.dealer + 1))} chips</b>.
         </p>
         {next.rule && <blockquote>{next.rule}</blockquote>}
         <button type="button" className="btn primary block" onClick={onNext}>

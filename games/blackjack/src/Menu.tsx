@@ -1,7 +1,8 @@
 "use client";
 import { SoundToggle, useFeedback } from "@games/react";
 import { useEffect, useRef, useState } from "react";
-import { DEALERS, type View } from "./game";
+import { bankOf, DEALERS, type View } from "./game";
+import { howItGoes } from "./Settings";
 import { number } from "./words";
 
 /** What you do not need while you play: how it goes, the sound, feedback, and the way out. */
@@ -49,19 +50,21 @@ export function Menu({ view, onLeave }: { view: View; onLeave(): void }) {
           ) : (
             <>
               <ul className="bj-how">
-                <li>Closer to 21 than the dealer wins. Over 21 is lost</li>
-                <li>Pictures are 10, an ace is 1 or 11. An ace with a ten pays 3 to 2</li>
-                <li>Six cards and not over 21 have won</li>
-                <li>Win all chips of a dealer together, and the next one sits down</li>
+                {howItGoes(view.config, view.dealer, view.players.length).map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
               </ul>
               <ol className="bj-dealers">
-                {DEALERS.map(({ name, bank, rule }, k) => (
-                  <li key={name} data-now={k === view.dealer || undefined}>
-                    <b>{k <= view.dealer ? name : "?"}</b>
-                    <span>{number(bank * view.players.length)} chips</span>
-                    <small>{k <= view.dealer ? (rule ?? "Plays it straight") : ""}</small>
-                  </li>
-                ))}
+                {DEALERS.map(({ name, rule }, k) =>
+                  // Those before the one that this evening began with did not play.
+                  k < view.config.first ? null : (
+                    <li key={name} data-now={k === view.dealer || undefined}>
+                      <b>{k <= view.dealer ? name : "?"}</b>
+                      <span>{number(bankOf(view, k))} chips</span>
+                      <small>{k <= view.dealer ? (rule ?? "Plays it straight") : ""}</small>
+                    </li>
+                  ),
+                )}
               </ol>
             </>
           )}

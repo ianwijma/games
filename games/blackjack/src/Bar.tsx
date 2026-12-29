@@ -1,7 +1,7 @@
 "use client";
 import { type Choice, costOf, type Seat, VALUES } from "@games/cards";
 import type { CSSProperties } from "react";
-import { dealerOf, mostOf, type View } from "./game";
+import { mostOf, rulesOf, type View } from "./game";
 import { CLAY } from "./look";
 import type { Hud } from "./play";
 import { number } from "./words";
@@ -35,7 +35,7 @@ export function Bar({
   onDeal(): void;
   onChoose(choice: Choice): void;
 }) {
-  const { rules } = dealerOf(view);
+  const rules = rulesOf(view);
   const chooses = view.table.phase === "turn" && own.hands.length > 0;
   const lies = view.table.phase === "bet" ? own.bet : 0;
   const most = mostOf(view, seat, lies);
@@ -78,9 +78,10 @@ export function Bar({
       </div>
       {chooses ? (
         <>
+          {/* What this table does not have gets no button. The row stays, so the table does not move. */}
           <div className="bj-two">
-            {key("double", "")}
-            {key("split", "")}
+            {rules.double && key("double", "")}
+            {rules.split && key("split", "")}
           </div>
           <div className="bj-two">
             {key("stand", "bj-big")}

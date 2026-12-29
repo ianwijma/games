@@ -2,15 +2,15 @@
 import { createRandom } from "@games/game";
 import { describe, expect, test } from "vitest";
 import { foresee } from "./foresee";
-import { type Action, DEALERS, game, type State } from "./game";
-import { endText, sumText, toldOf } from "./words";
+import { type Action, DEALERS, DEFAULTS, game, type State } from "./game";
+import { endText, oftenText, sumText, toldOf } from "./words";
 
 const [ACE, SIX, SEVEN, NINE, TEN, KING] = [0, 5, 6, 8, 9, 12] as const;
 
 function table(seats: number, ...cards: number[]) {
   const ctx = { now: 0, random: createRandom(3) };
   const players = Array.from({ length: seats }, (_, k) => `p${k}`);
-  const state: State = game.setup({ ...ctx, players, config: {} });
+  const state: State = game.setup({ ...ctx, players, config: DEFAULTS });
   state.table.shoe.cards.push(...cards.reverse());
   return {
     state,
@@ -67,12 +67,27 @@ describe("what a round brought you", () => {
   });
 });
 
+test("a chance is never said more exactly than it was measured", () => {
+  expect(oftenText(0.6)).toBe("about half of the evenings");
+  expect(oftenText(0.335)).toBe("about 1 evening in 3");
+  expect(oftenText(0.026)).toBe("about 1 evening in 40");
+  expect(oftenText(0.0083)).toBe("about 1 evening in 100");
+});
+
 test("the end of an evening", () => {
   const own = table(1);
   const at = (dealer: number, tray: number) => ({ ...own.view(), dealer, tray });
   expect(endText(at(0, 20), true)).toBe("Ruth has all your chips");
   expect(endText(at(1, 20), true)).toBe("You got past Ruth");
   expect(endText(at(3, 20), true)).toBe("You got past 3 dealers, up to Vera");
+  // Whoever began against Otto did not get past Ruth and Stella.
+  const later = (dealer: number) => ({
+    ...at(dealer, 20),
+    config: { ...DEFAULTS, first: 2 },
+  });
+  expect(endText(later(2), true)).toBe("Otto has all your chips");
+  expect(endText(later(3), true)).toBe("You got past Otto");
+  expect(endText(later(4), true)).toBe("You got past 2 dealers, up to Bruno");
   expect(endText(at(4, 0), true)).toBe("You broke every bank!");
   expect(endText(at(4, 0), false)).toBe("Together you broke every bank!");
 });

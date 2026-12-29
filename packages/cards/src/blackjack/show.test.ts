@@ -138,6 +138,10 @@ test.each([1, 3, 5])("200 rounds with %i: what lies there is what the rules say"
     if (fate.int(6) === 0) return;
     const until = show.next(viewOf(own), now);
     expect(until - now).toBeLessThan(25);
+    // The same table once more, soon after: there is nothing new to show.
+    const plans = show.heard(now, until + 1).length;
+    expect(show.next(viewOf(own), now + 0.1)).toBe(until);
+    expect(show.heard(now, until + 1)).toHaveLength(plans);
     now = fate.int(4) === 0 ? now + 0.2 : until;
   };
   for (let round = 0; round < 200; round++) {
@@ -198,6 +202,27 @@ test("a dealer with both cards open: nothing is hidden, and nothing is turned ov
   expect(show.said(DEALER, done).cards).toEqual([SIX, KING, FIVE]);
   // The third one hangs over it all, so that one is still slow.
   expect(done - dealt).toBeGreaterThan(turnTime(0.9));
+});
+
+test("the first chip after a round stays where it is, also when the same table comes again", () => {
+  const own = table(1, [TEN, NINE, KING, EIGHT]);
+  const show = createShow(0);
+  bet(own, 0, 25);
+  deal(own, RULES, luck);
+  choose(own, RULES, 0, "stand", luck);
+  const done = show.next(viewOf(own), 0);
+  clear(own);
+  bet(own, 0, 25);
+  // The page lays it down at once. The answer of the host comes while the old cards still leave.
+  show.next(viewOf(own), done + 1);
+  const planned = show.heard(done + 1, done + 9);
+  show.next(viewOf(own), done + 1.1);
+  expect(show.heard(done + 1, done + 9)).toEqual(planned);
+  for (let t = done + 1.6; t < done + 4; t += 0.05) {
+    const chips = show.at(t).filter((c) => c.kind === "chip");
+    expect(chips).toHaveLength(1);
+    expect(chips[0]?.pose.z).toBeLessThan(5);
+  }
 });
 
 test("after a reload everything lies there, without a sound", () => {

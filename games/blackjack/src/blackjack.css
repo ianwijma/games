@@ -431,6 +431,15 @@ button.bj-round {
   display: none;
 }
 
+/* ---- in the lobby ---- */
+.bj-against {
+  margin: -6px 0 0;
+}
+.bj-house {
+  display: grid;
+  gap: 6px;
+}
+
 /* ---- a low screen: everything at the bottom in fewer lines ---- */
 @media (max-height: 560px) {
   .bj-top {

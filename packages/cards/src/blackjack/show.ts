@@ -101,6 +101,13 @@ function begun(all: readonly { at: number }[], now: number): number {
   while (k >= 0 && (all[k] as { at: number }).at > now) k--;
   return k;
 }
+/**
+ * A card that lies there, and is not on its way out already. One that leaves takes a moment, and in that
+ * moment the same table can come again: then it may not be swept twice, with the new bets.
+ */
+const stays = ({ kind, gone }: Thing): boolean =>
+  kind === "card" && gone === Number.POSITIVE_INFINITY;
+
 /** The part of the rules that you can see at the table. */
 export type Shows = Pick<Rules, "open" | "stands" | "draws">;
 /** A stack never gets higher than this. */
@@ -398,7 +405,7 @@ export function createShow(own: number | null): Show {
   /** The table is empty again. */
   function sweep(now: number) {
     const time = Math.max(now, until);
-    const cards = [...things.values()].filter((t) => t.kind === "card" && t.gone > time);
+    const cards = [...things.values()].filter(stays);
     cards.sort((a, b) => endOf(b).x - endOf(a).x);
     for (const [k, thing] of cards.entries()) {
       const at = time + k * PACE.sweep;
@@ -452,7 +459,7 @@ export function createShow(own: number | null): Show {
       const other = before !== null && before.round !== view.round;
       // The cards of a round that is over go first, also when we missed how it ended.
       const over = view.phase === "bet" || other;
-      if (over && [...things.values()].some((t) => t.kind === "card" && t.gone > now)) sweep(now);
+      if (over && [...things.values()].some(stays)) sweep(now);
       const start = Math.max(now, over ? until : now);
       if (view.phase === "bet") bets(view, now);
       else {

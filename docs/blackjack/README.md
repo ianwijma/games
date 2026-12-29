@@ -9,18 +9,18 @@ of Crime or Die. Both use the same rules, movement, drawing and sound.
 
 ## Where it stands
 
-| Step               | State                                                    |
-| ------------------ | -------------------------------------------------------- |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/x2eiwofi)       |
-| 2. Rules, shared   | Built: `packages/cards/src/blackjack`                    |
-| 3. Grey table      | [To play](https://artifact.wijma.cloud/page/ye5ds1nx)    |
-| 4. Standalone game | Being built. A pull request with a preview comes with it |
-| 5. Crime or Die    | When the owner is happy with the standalone game         |
+| Step               | State                                                   |
+| ------------------ | ------------------------------------------------------- |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/x2eiwofi)      |
+| 2. Rules, shared   | Built: `packages/cards/src/blackjack`                   |
+| 3. Grey table      | [To play](https://artifact.wijma.cloud/page/ye5ds1nx)   |
+| 4. Standalone game | Built, with a preview. The owner plays it and says more |
+| 5. Crime or Die    | When the owner is happy with the standalone game        |
 
 ## An evening
 
 Everybody begins with 200 chips. Win all chips in the tray of a dealer together, and the next one sits
-down. When all of you are empty it is over.
+down. When all of you are empty it is over. This is the table as it always is, on normal:
 
 | Dealer | Chips, for each of you | Most on a hand | Their rule                                 | The house keeps | You break the bank |
 | ------ | ---------------------- | -------------- | ------------------------------------------ | --------------- | ------------------ |
@@ -35,6 +35,41 @@ down. When all of you are empty it is over.
 - **A rule that sounds hard can be a present.** Stella was the last dealer first, until the numbers said
   that nobody is easier: going on until 18 means going over 21 a lot. So measure a rule before you add it.
 - **Whoever wins more than is in the tray gets all of it,** and the bank is broken.
+
+## The settings in the lobby
+
+The owner of the room sets the table before the first card (`src/config.ts`). Everybody sees it.
+
+| Setting                  | Choices                              | As always  |
+| ------------------------ | ------------------------------------ | ---------- |
+| How hard is it           | Easy, normal, hard: the banks        | Normal     |
+| Begin against            | One of the five dealers              | Ruth       |
+| Everybody begins with    | 50 to 10,000 chips, in eight steps   | 200        |
+| How long friends wait    | No clock, 10, 20 or 40 seconds       | 20 seconds |
+| Decks of cards           | 1, 2, 4 or 6                         | 4          |
+| Split, double, six cards | On or off. A dealer's own rule stays | On         |
+| Giving chips to a friend | On or off                            | On         |
+
+Measured like the table above, 1,500 evenings each. On normal, unless it says something else:
+
+| Setting                     | You break the first bank | All of them | Rounds |
+| --------------------------- | ------------------------ | ----------- | ------ |
+| Easy                        | 74%                      | 6.8%        | 71     |
+| **Normal, as always**       | 63%                      | 2.7%        | 75     |
+| Hard                        | 43%                      | 0.8%        | 71     |
+| 50 chips                    | 28%                      | 0.9%        | 39     |
+| 500 chips                   | 83%                      | 5.4%        | 111    |
+| 1,000 chips                 | 91%                      | 8.9%        | 145    |
+| 5,000 chips                 | 98%                      | 31.5%       | 221    |
+| 10,000 chips                | 99%                      | 44.7%       | 253    |
+| Begin at Otto, 500 chips    | 33%                      | 4.3%        | 89     |
+| Begin at Vera, 2,000 chips  | 43%                      | 13.9%       | 86     |
+| Begin at Bruno, 5,000 chips | 35%                      | 34.9%       | 65     |
+
+- **The lobby says how good your chances are** ("about 1 evening in 40"). That is a short sum
+  (`chanceOfAll`) and not these numbers, but it stays close to them. It does not look at the house rules.
+- **The banks of hard are bigger from the start,** not only twice as big: with twice the chips everywhere
+  all five banks went only from 2.7% to 1.7%.
 
 ## The rules, and why they look like this
 

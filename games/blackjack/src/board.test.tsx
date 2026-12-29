@@ -3,10 +3,11 @@
 import { createRandom } from "@games/game";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Board } from "./Board";
-import { type Action, game, type State } from "./game";
+import { type Action, type Config, DEFAULTS, game, type State } from "./game";
 import type { Hud } from "./play";
+import { Settings } from "./Settings";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 /** Everything lies there, unless a test says something else. */
@@ -66,10 +67,11 @@ afterEach(() => {
 });
 
 /** A room without a room: what somebody asks for happens at once. */
-async function evening(seats: number, cards: number[] = []) {
+async function evening(seats: number, cards: number[] = [], chosen: Partial<Config> = {}) {
   const ctx = { now: 0, random: createRandom(8) };
   const ids = Array.from({ length: seats }, (_, k) => `p${k}`);
-  const state: State = game.setup({ ...ctx, players: ids, config: {} });
+  const config = { ...DEFAULTS, ...chosen };
+  const state: State = game.setup({ ...ctx, players: ids, config });
   state.table.shoe.cards.push(...cards.reverse());
   const asked: Action[] = [];
   const names = ["Ann", "Mo", "Sam"];
@@ -84,7 +86,7 @@ async function evening(seats: number, cards: number[] = []) {
           players={
             ids.map((id, k) => ({ id, name: names[k], isOwner: k === 0, isYou: k === 0 })) as never
           }
-          config={{}}
+          config={config}
           phase={state.stage === "over" ? "ended" : "playing"}
           isOwner={true}
           act={async (action) => {
@@ -220,6 +222,94 @@ test("a broken bank: who is next, with what rule, and on you go", async () => {
   expect(host.textContent).toContain("I go on until I have 18");
   await press("Play against Stella");
   expect(asked).toEqual([{ type: "next" }]);
+});
+
+test("what a table does not have gets no button", async () => {
+  const cards = [EIGHT, NINE, EIGHT + 13, KING];
+  const { does, show } = await evening(1, cards, { split: false });
+  does(0, { type: "deal", much: 25 });
+  await show();
+  expect(button(/^Split/)).toBeUndefined();
+  expect(button(/^Double/)?.disabled).toBe(false);
+  expect(button(/^Hit/)?.disabled).toBe(false);
+});
+
+test("no chips for a friend at a table that does not want it", async () => {
+  const { state, show } = await evening(2, [], { gifts: false });
+  state.purses[1] = 0;
+  await show();
+  expect(button(/^Give/)).toBeUndefined();
+});
+
+describe("in the lobby", () => {
+  const settings = async (config: Config, disabled = false) => {
+    const chosen: Config[] = [];
+    await act(async () =>
+      root.render(
+        <Settings config={config} disabled={disabled} onChange={(next) => chosen.push(next)} />,
+      ),
+    );
+    return chosen;
+  };
+  const pick = (label: string, value: string) =>
+    act(async () => {
+      const found = [...host.querySelectorAll("label")].find((l) => l.textContent === label);
+      const select = document.getElementById(found?.htmlFor ?? "") as HTMLSelectElement;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  test("the owner sets the table, and every choice is one that the game takes", async () => {
+    const chosen = await settings(DEFAULTS);
+    await pick("How hard is it", "hard");
+    await pick("Everybody begins with", "1000");
+    await pick("How long friends wait for you", "0");
+    await pick("Decks of cards", "1");
+    await act(async () => host.querySelector<HTMLInputElement>("#bj-split")?.click());
+    expect(chosen).toEqual([
+      { ...DEFAULTS, level: "hard" },
+      { ...DEFAULTS, chips: 1000 },
+      { ...DEFAULTS, wait: 0 },
+      { ...DEFAULTS, decks: 1 },
+      { ...DEFAULTS, split: false },
+    ]);
+    for (const config of chosen) expect(game.validateConfig?.(config)).toEqual(config);
+    for (const select of host.querySelectorAll("select")) {
+      expect(select.options.length).toBeGreaterThan(2);
+    }
+  });
+  test("who begins further on gets chips that fit, and reads what the dealer has", async () => {
+    const chosen = await settings(DEFAULTS);
+    const against = () =>
+      host.querySelector<HTMLSelectElement>("#bj-first")?.selectedOptions[0]?.textContent;
+    expect(against()).toBe("Ruth, 100 chips each");
+    expect(host.textContent).toContain("Ruth has no special rule");
+    await pick("Begin against", "3");
+    expect(chosen).toEqual([{ ...DEFAULTS, first: 3, chips: 2000 }]);
+    await settings({ ...DEFAULTS, first: 3, level: "easy" });
+    expect(against()).toBe("Vera, 600 chips each");
+    expect(host.textContent).toContain("“Both my cards lie open, but a draw is mine.”");
+  });
+  test("chips that somebody chose stay as they are, also with another dealer", async () => {
+    const own: Config = { ...DEFAULTS, chips: 5000 };
+    const chosen = await settings(own);
+    await pick("Begin against", "2");
+    await pick("How hard is it", "hard");
+    expect(chosen).toEqual([
+      { ...own, first: 2 },
+      { ...own, level: "hard" },
+    ]);
+  });
+  test("how good your chances are goes along with what is chosen", async () => {
+    await settings(DEFAULTS);
+    expect(host.textContent).toContain("Good players break every bank in about 1 evening in 40");
+    await settings({ ...DEFAULTS, chips: 5000 });
+    expect(host.textContent).toContain("in about 1 evening in 3.");
+  });
+  test("the others only look", async () => {
+    await settings(DEFAULTS, true);
+    expect([...host.querySelectorAll("select")].every((s) => s.disabled)).toBe(true);
+    expect(host.querySelector("fieldset")?.disabled).toBe(true);
+  });
 });
 
 test("the end, only after you have seen it", async () => {

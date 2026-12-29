@@ -3,19 +3,20 @@ import { bestChoice, HIDDEN, handOf, seatOf } from "@games/cards";
 import { createRandom, GameError } from "@games/game";
 import { createTable, type Table, useFastPackCodec } from "@games/game/testing";
 import { describe, expect, test } from "vitest";
+import { CHIPS, chanceOfAll, chipsFor } from "./config";
+import { LEVELS } from "./dealers";
 import {
   type Action,
-  BETS,
-  CHOOSES,
+  bankOf,
   type Config,
   DEALERS,
-  dealerOf,
+  DEFAULTS,
   game,
   giftOf,
   isEmpty,
   LEAST,
   mostOf,
-  PURSE,
+  rulesOf,
   type State,
   type View,
 } from "./game";
@@ -23,15 +24,17 @@ import {
 // biome-ignore lint/correctness/useHookAtTopLevel: not a React hook, only named like one
 useFastPackCodec();
 type T = Table<Action, View, Config>;
-const [TWO, SIX, SEVEN, NINE, TEN, KING] = [1, 5, 6, 8, 9, 12] as const;
+const [TWO, THREE, SIX, SEVEN, EIGHT, NINE, TEN, KING] = [1, 2, 5, 6, 7, 8, 9, 12] as const;
+const PURSE = DEFAULTS.chips;
+const WAIT = DEFAULTS.wait * 1000;
 
 // --- The rules alone: with cards that we choose ---
 
-function evening(seats: number, seed = 5) {
+function evening(seats: number, seed = 5, chosen: Partial<Config> = {}) {
   const random = createRandom(seed);
   const players = Array.from({ length: seats }, (_, k) => `p${k}`);
   const ctx = { now: 1000, random };
-  const state = game.setup({ ...ctx, players, config: {} });
+  const state = game.setup({ ...ctx, players, config: { ...DEFAULTS, ...chosen } });
   return {
     state,
     ctx,
@@ -73,7 +76,7 @@ describe("chips", () => {
     does(0, { type: "choose", choice: "stand" });
     // 20 against 18.
     expect(state.purses).toEqual([PURSE + 25]);
-    expect(state.tray).toBe((DEALERS[0]?.bank ?? 0) - 25);
+    expect(state.tray).toBe(bankOf(state) - 25);
     expect(state.best).toEqual({ player: "p0", much: 25 });
   });
   test("what is not a bet is refused, and changes nothing", () => {
@@ -122,7 +125,7 @@ describe("the bank", () => {
     expect(state).toMatchObject({ stage: "broke", tray: 0, purses: [PURSE + 100] });
     expect(() => does(0, { type: "stake", much: 5 })).toThrow("next dealer");
     does(0, { type: "next" });
-    expect(state).toMatchObject({ stage: "play", dealer: 1, tray: DEALERS[1]?.bank });
+    expect(state).toMatchObject({ stage: "play", dealer: 1, tray: DEALERS[1]?.bank.normal });
     expect(state.table).toMatchObject({ phase: "bet", round: 2, dealer: [] });
     expect(seatOf(state.table, 0)?.last).toBe(50);
     // A friend who tapped at the same moment.
@@ -152,13 +155,21 @@ describe("the bank", () => {
     expect(own.state.purses).toEqual([PURSE - 50]);
     expect(own.state.tray).toBe(50);
   });
-  test("every dealer has more than the one before, and lets you bet more", () => {
+  test.each(LEVELS)("%s: every dealer has more than the one before", (level) => {
     for (const [k, dealer] of DEALERS.entries()) {
       const before = DEALERS[k - 1];
       if (!before) continue;
-      expect(dealer.bank).toBeGreaterThan(before.bank);
-      expect(dealer.most).toBeGreaterThan(before.most);
+      expect(dealer.bank[level]).toBeGreaterThan(before.bank[level]);
+      expect(dealer.most[level]).toBeGreaterThanOrEqual(before.most[level]);
       expect(dealer.rule).not.toBeNull();
+    }
+  });
+  test("harder: every dealer has more, and never lets you bet less", () => {
+    for (const { bank, most } of DEALERS) {
+      expect(bank.easy).toBeLessThan(bank.normal);
+      expect(bank.normal).toBeLessThan(bank.hard);
+      expect(most.easy).toBeLessThanOrEqual(most.normal);
+      expect(most.normal).toBeLessThanOrEqual(most.hard);
     }
   });
 });
@@ -215,10 +226,10 @@ describe("the clock", () => {
     does(0, { type: "stake", much: 10 });
     expect(state.deadline).toBeNull();
     does(0, { type: "deal", much: 10 });
-    expect(state.deadline).toBe(ctx.now + BETS);
+    expect(state.deadline).toBe(ctx.now + WAIT);
     // Chips on the table play, also without "ready".
     does(1, { type: "stake", much: 20 });
-    expect(state.deadline).toBe(ctx.now + BETS);
+    expect(state.deadline).toBe(ctx.now + WAIT);
     late();
     expect(state.table.seats.map((s) => s.hands.length)).toEqual([1, 1, 0]);
   });
@@ -231,7 +242,7 @@ describe("the clock", () => {
       does(1, { type: "deal", much: 5 });
       if (state.table.phase === "bet") does(0, { type: "deal", much: 5 });
       does(0, { type: "choose", choice: "stand" });
-      expect(state.deadline).toBe(ctx.now + CHOOSES);
+      expect(state.deadline).toBe(ctx.now + WAIT);
       late();
       expect(state.table.phase).toBe("paid");
       expect(state.deadline).toBeNull();
@@ -251,6 +262,102 @@ describe("the clock", () => {
   });
 });
 
+describe("what was chosen in the lobby", () => {
+  test("chips to begin with, how hard it is, and the first dealer", () => {
+    const { state, view } = evening(2, 5, { chips: 1000, level: "hard", first: 2 });
+    // Otto has 3,000 for each of the two, and Vera 7,500.
+    expect(state).toMatchObject({ purses: [1000, 1000], dealer: 2, tray: 6000 });
+    expect(view().bank).toBe(6000);
+    expect(bankOf(state, 3)).toBe(15_000);
+    expect(mostOf(state, 0, 0)).toBe(750);
+    expect(evening(1, 5, { level: "easy" }).state.tray).toBe(50);
+  });
+  test("the chips that fit are always one of the choices, and more of them further on", () => {
+    expect(chipsFor("normal", 0)).toBe(DEFAULTS.chips);
+    for (const level of LEVELS) {
+      const all = DEALERS.map((_, k) => chipsFor(level, k));
+      for (const chips of all) expect(CHIPS).toContain(chips);
+      expect(all).toEqual([...all].sort((a, b) => a - b));
+    }
+  });
+  test("the chance: better with more chips, worse when it is harder", () => {
+    const chance = (more: Partial<Config>) => chanceOfAll({ ...DEFAULTS, ...more });
+    const rich = CHIPS.map((chips) => chance({ chips }));
+    expect(rich).toEqual([...rich].sort((a, b) => a - b));
+    expect(chance({ level: "easy" })).toBeGreaterThan(2 * chance({}));
+    expect(chance({ level: "hard" })).toBeLessThan(chance({}) / 2);
+    // As it was measured in 1,500 evenings: 2.7 in a hundred.
+    expect(chance({})).toBeCloseTo(0.027, 2);
+  });
+  test("a house without splitting, doubling, six cards or presents", () => {
+    const off = { split: false, double: false, many: false, gifts: false };
+    const { state, does, cards } = evening(2, 5, off);
+    state.purses = [100, 0];
+    expect(() => does(0, { type: "give", to: "p1" })).toThrow("at this table");
+    cards(EIGHT, NINE, EIGHT + 13, KING);
+    does(0, { type: "deal", much: 10 });
+    for (const choice of ["split", "double"] as const) {
+      expect(() => does(0, { type: "choose", choice })).toThrow("not possible");
+    }
+    expect(rulesOf(state).many).toBe(0);
+  });
+  test("a dealer has their own rule all the same", () => {
+    const { state } = evening(1, 5, { first: 2, many: false });
+    // With Otto five cards win, also at a table where six do not.
+    expect(rulesOf(state).many).toBe(5);
+    state.dealer = 1;
+    expect(rulesOf(state)).toMatchObject({ many: 0, stands: 18 });
+  });
+  test("no clock: nobody is hurried, however long somebody waits", () => {
+    const { state, does } = evening(2, 5, { wait: 0 });
+    does(0, { type: "deal", much: 10 });
+    expect(state.deadline).toBeNull();
+    const quick = evening(2, 5, { wait: 10 });
+    quick.does(0, { type: "deal", much: 10 });
+    expect(quick.state.deadline).toBe(quick.ctx.now + 10_000);
+  });
+  test("one deck and five players: the shoe never runs empty, and no card comes twice", () => {
+    const { state, does } = evening(5, 9, { decks: 1, chips: 5000, level: "hard" });
+    for (let n = 0; n < 60 && state.stage === "play"; n++) {
+      for (let k = 0; k < 5; k++) does(k, { type: "deal", much: 5 });
+      for (let k = 0; k < 5; k++) {
+        for (let h = handOf(seatOf(state.table, k)); h; h = handOf(seatOf(state.table, k))) {
+          if (state.table.phase !== "turn") break;
+          const choice = bestChoice(h, state.table.dealer.slice(0, 1), rulesOf(state));
+          does(k, { type: "choose", choice });
+        }
+      }
+      const { dealer, seats } = state.table;
+      const all = [...dealer, ...seats.flatMap((s) => s.hands.flatMap((h) => h.cards))];
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+  test("what is not a setting is refused, and what is left out is as always", () => {
+    const read = (config: unknown) => game.validateConfig?.(config);
+    expect(read({})).toEqual(DEFAULTS);
+    expect(read({ chips: 500, nonsense: 1 })).toEqual({ ...DEFAULTS, chips: 500 });
+    for (const bad of [
+      ...[null, 7, "hard", { chips: 201 }, { chips: "200" }, { chips: 1e9 }, { level: "x" }],
+      ...[{ first: 5 }, { first: -1 }, { first: 1.5 }, { wait: 1 }, { decks: 0 }, { split: 1 }],
+    ]) {
+      expect(() => read(bad)).toThrow(GameError);
+    }
+  });
+});
+
+test("six cards win only where that is the rule", () => {
+  for (const many of [true, false]) {
+    const { state, does, cards } = evening(1, 5, { many });
+    cards(TWO, KING, TWO + 13, TEN, TWO + 26, TWO + 39, THREE, THREE + 13);
+    does(0, { type: "deal", much: 10 });
+    for (let k = 0; k < 4; k++) does(0, { type: "choose", choice: "hit" });
+    // 14 in six cards, against 20.
+    expect(state.table.phase).toBe(many ? "paid" : "turn");
+    if (!many) does(0, { type: "choose", choice: "stand" });
+    expect(state.purses).toEqual([PURSE + (many ? 10 : -10)]);
+  }
+});
+
 test("nobody's page ever gets the hidden card or the shoe", () => {
   for (let seed = 1; seed < 40; seed++) {
     const { state, does, view } = evening(2, seed);
@@ -265,21 +372,21 @@ test("nobody's page ever gets the hidden card or the shoe", () => {
   }
 });
 
-test("whole evenings of good players: no chip appears or vanishes, and each one ends", () => {
-  let [won, far] = [0, 0];
-  for (let seed = 1; seed <= 60; seed++) {
-    const seats = 1 + (seed % 5);
-    const own = evening(seats, seed);
-    const { state, does, view } = own;
+/** How the evenings below ended: past how many dealers they got. */
+const ended: { past: number; won: boolean }[] = [];
+test.each([1, 2, 3, 4, 5])("evenings with %i: no chip appears or vanishes", (seats) => {
+  for (let n = 1; n <= 12; n++) {
+    const own = evening(seats, n * 5 + seats);
+    const { state, does } = own;
     for (let turn = 0; state.stage !== "over"; turn++) {
-      expect(turn).toBeLessThan(40_000);
+      if (turn > 40_000) throw new Error("This evening never ends");
       if (state.stage === "broke") {
         does(0, { type: "next" });
         continue;
       }
       if (state.table.phase !== "turn") {
         for (let k = 0; k < seats; k++) {
-          if (!isEmpty(view(), k)) continue;
+          if (!isEmpty(state, k)) continue;
           const rich = state.purses.indexOf(Math.max(...state.purses));
           if (giftOf(state.purses[rich] ?? 0) > 0) does(rich, { type: "give", to: `p${k}` });
         }
@@ -295,7 +402,7 @@ test("whole evenings of good players: no chip appears or vanishes, and each one 
         }
       }
       for (let k = 0; k < seats && state.table.phase === "turn"; k++) {
-        const { rules } = dealerOf(state);
+        const rules = rulesOf(state);
         const lies = rules.open ? state.table.dealer : state.table.dealer.slice(0, 1);
         for (let h = handOf(seatOf(state.table, k)); h; h = handOf(seatOf(state.table, k))) {
           const poor = (state.purses[k] ?? 0) < h.bet;
@@ -310,12 +417,13 @@ test("whole evenings of good players: no chip appears or vanishes, and each one 
       expect(bank).toBeGreaterThan(0);
       expect(Math.min(...state.purses)).toBeGreaterThanOrEqual(0);
     }
-    far += state.dealer;
-    if (state.tray === 0) won++;
+    ended.push({ past: state.dealer, won: state.tray === 0 });
   }
-  // Most evenings get past the first dealer, and few past the last one.
-  expect(far / 60).toBeGreaterThan(0.8);
-  expect(won).toBeLessThan(20);
+});
+test("most of those evenings got past the first dealer, and few past the last one", () => {
+  expect(ended).toHaveLength(60);
+  expect(ended.reduce((sum, e) => sum + e.past, 0) / 60).toBeGreaterThan(0.8);
+  expect(ended.filter((e) => e.won).length).toBeLessThan(20);
 });
 
 // --- With the runtime: a host that goes away, and deadlines ---
@@ -382,7 +490,7 @@ describe("in a room", () => {
     const table = await started(2);
     await table.act(0, { type: "deal", much: 10 });
     expect(table.view(1).deadline).not.toBeNull();
-    await table.advance(BETS + 1);
+    await table.advance(WAIT + 1);
     const { seats, phase } = table.view(1).table;
     expect(phase).not.toBe("bet");
     expect(seats.filter((s) => s.hands.length > 0)).toHaveLength(1);
