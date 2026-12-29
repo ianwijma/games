@@ -31,7 +31,10 @@ jobs:
       - run: npm run lint
       - run: npm run check
       - run: npm run typecheck
-      - run: npm test -- --filter='!@games/crime-or-die'
+      # Two packages at once. Turborepo takes ten by itself, and each of them starts a worker for every core:
+      # on these four cores every new game then made all other tests slower, until some ran out of time
+      # (31 seconds for one that takes 4). Like this only the whole gets longer with a new game.
+      - run: npm test -- --filter='!@games/crime-or-die' --concurrency=2
       - run: npm run build
 
   # Crime or Die builds whole cities on every core. That takes longer than all the rest together, and
