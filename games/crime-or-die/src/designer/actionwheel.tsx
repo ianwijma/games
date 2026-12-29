@@ -77,6 +77,13 @@ const SIGNS: Record<Sign, ReactElement> = {
     <path d="M2 3h20v14H2zM4.500 5.500v9h15v-9zM6 13V10h2.500v3zM10.500 13V7h2.500v6zM15 13V8.500h2.500V13zM8 19h8v2H8z" />
   ),
   ladder: <path d="M5 2h3v4h8V2h3v20h-3v-4H8v4H5zM8 8.500v2.500h8V8.500zM8 13.500V16h8v-2.500z" />,
+  // The flag at the end of a race.
+  race: (
+    <path
+      fillRule="evenodd"
+      d="M3 2h2.500v20H3zM7 3h15v12H7zM9.500 5v2.500H12V5zM14.500 5v2.500H17V5zM12 7.500V10h2.500V7.500zM17 7.500V10h2.500V7.500zM9.500 10v2.500H12V10zM14.500 10v2.500H17V10z"
+    />
+  ),
   // A ladder that goes down through a frame, and water.
   hatch: (
     <path d="M2 3h20v3H2zM7 7h2.500v2h5V7H17v9h-2.500v-1.500h-5V16H7zM9.500 11v1.500h5V11zM2 20c2-2 4-2 6 0s4 2 6 0 4-2 8 0v2H2z" />

@@ -445,6 +445,15 @@ export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Til
   yield* lotPathTiles(b, land, side, (kind) => !THIN.includes(kind));
 }
 
+/** What `map/quays.ts` added to the finished island, on top of all the rest. */
+export function* laterTiles(b: Built, land: Terrain): Generator<Tile> {
+  const out = new Packer();
+  for (let i = b.later?.paths ?? Infinity; i < b.paths.kind.length; i++) {
+    path(out, b.paths, i, land);
+  }
+  if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
+}
+
 const FENCES: number[] = [PATH.fence, PATH.picket, PATH.hedge, PATH.boards];
 /** Too thin to see from far away, and more than half of all there is to draw. */
 const THIN: number[] = [...FENCES, PATH.marking];

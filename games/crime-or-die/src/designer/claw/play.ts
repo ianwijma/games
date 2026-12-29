@@ -60,7 +60,8 @@ export interface Play {
   /** Leans over, so far more to the right (radians), or looks straight from the front again. */
   lean(by: number): void;
   straight(): void;
-  resize(width: number, height: number): void;
+  /** `pixel`: how big its pixels are, 1 is usual. */
+  resize(width: number, height: number, pixel: number): void;
   dispose(): void;
 }
 
@@ -75,7 +76,9 @@ export function startPlay(
   const kinds = kindsOf(first.kind);
   const play = startBox(engine, first, say, left.get(first.seed));
   const { box } = play;
-  const drawer = createDrawer(canvas, clawLook(first.kind, kinds), box.facts);
+  let pixel = 1;
+  const look = clawLook(first.kind, kinds, () => pixel);
+  const drawer = createDrawer(canvas, look, box.facts);
   const motion = createMotion();
   motion.keep(box);
 
@@ -194,7 +197,8 @@ export function startPlay(
     straight() {
       lean = 0;
     },
-    resize(width, height) {
+    resize(width, height, next) {
+      pixel = next;
       drawer.resize({ width, height }, Math.min(devicePixelRatio || 1, SHARP));
     },
     dispose() {

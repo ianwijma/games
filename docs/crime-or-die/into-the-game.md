@@ -82,6 +82,8 @@ So the work is split.
   speed of the other one, and tells them ten times a second at most (`ram`). They feel it then, unless they saw the
   same blow themselves. On your page their car reels by itself as long as you touch it, but a lorry just drives on.
   Before, whoever was hit from behind felt nothing, and a head-on crash threw both back almost twice as hard.
+  Both rules, with a replay and the numbers, are on a private page of the owner:
+  [Why cars drove through you](https://artifact.wijma.cloud/page/fjbvbarc).
 - **Near.** What is close to you, the closest first, at most about 2 KB. Cars and people you did not see
   before come with their looks in three messages, and again every few seconds. Only so many looks go in one
   message, and what did not fit counts as not told.

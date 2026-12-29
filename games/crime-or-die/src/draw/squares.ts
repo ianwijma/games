@@ -8,6 +8,7 @@ import {
   BUILDING_STRIDE,
   type City,
   type Island,
+  isShorePath,
   PARK,
   PATH,
   pointAt,
@@ -38,6 +39,8 @@ export const INK = {
   park: "#2c5a3f",
   trail: "#d3a873",
   deck: "#f3c969",
+  pier: "#a8805a",
+  quay: "#67637a",
 };
 /** What kind of park a lot can be without being green on the map. */
 const BARE = new Set<number>([PARK.none, PARK.landmark]);
@@ -229,7 +232,11 @@ export class Squares {
     this.fill(c, paths, part, (i) => {
       const kind = paths.kind[i] as number;
       if (WATER.includes(kind)) return kind === PATH.basin ? INK.sea : INK.river;
-      return i < shorePaths && GREEN.has(kind) ? INK.park : null;
+      if (!isShorePath(island, i)) return null;
+      // Every pier, because that is where the boats are (feedback 291), and all of a harbour that was added to the map.
+      if (kind === PATH.planks) return INK.pier;
+      if (i >= shorePaths) return kind === PATH.lot ? INK.street : INK.quay;
+      return GREEN.has(kind) ? INK.park : null;
     });
     if (sharp >= BUILT) this.houses(c, island, part);
     const line = (ax: number, ay: number, bx: number, by: number, wide: number, colour: string) => {

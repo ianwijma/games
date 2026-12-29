@@ -156,7 +156,8 @@ phone has no such screen, and always Normal. This device keeps it, and it change
 - **What moves has all its parts in every step.** Without them it saves less than half a millisecond per picture, and there would
   be no headlights and sirens.
 - **How:** the steps are `DETAILS` in `draw/detail.ts`, and the view reads its own `detail`.
-- **At a table of blackjack** the pixels follow it too (`designer/blackjack/`). Not yet at a claw machine and a coin pusher.
+- **At a table of blackjack and a claw machine** the pixels follow it too (`designer/blackjack/`, `designer/claw/`). Not yet at a
+  coin pusher.
 
 ## The bill and Stats
 
@@ -192,7 +193,18 @@ upright it stays upright. An app asks for that with `wide` in its entry.
   away.
 - **How:** the same squares as the minimap, in eight sizes (`draw/squares.ts`). As long as a sharp one is not there yet
   you see the blurred one from further away.
-- **To go somewhere:** tap a spot, a friend, a bag or a hospital, then "Navigate" or "Transit".
+- **Your waypoint** (feedback 313): tap a spot, a friend, a bag or a hospital. A pink pin is there at once, on the minimap too, and no
+  line leads there. It goes away when you are there, when you take it away with ✕, or when you pick another one.
+- **To be led there:** press "Navigate" or "Transit" below its name. In a test version a third button puts you there: "Teleport"
+  (feedback 319). In a building that is the pavement before it, in the water you swim.
+
+### During a mission
+
+- **The minimap only shows what belongs to it** (feedback 321), and what you cannot do without: safehouses, friends, bags with cash,
+  the police, closed bridges and your own pins. Banks, chop shops, your cars, marinas and other jobs are only on the big map then.
+- **Where to go next** (feedback 320): when a mission sends you to another place, more than 60 metres away, the phone shows a message
+  of Odd Jobs for 16 seconds, with "Set a waypoint". The same stands at the top of that app, with "Navigate" beside it. That pin moves
+  along with a van or a ship, and is gone when the mission goes on to something else.
 
 ## Navigate
 

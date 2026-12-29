@@ -4,7 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
+import { type City, defaults, makeCity, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { CREW } from "../traffic/folk";
 import { outside } from "../traffic/people";
@@ -330,8 +330,12 @@ describe("people in cars", () => {
           [at(0) + a * at(2) - b * at(3), at(1) + a * at(3) + b * at(2)] as const;
         piers++;
         for (let a = -4; a < 14; a += 0.5) expect(world.ground(...spot(a, 0)).water).toBe(false);
-        expect(world.ground(...spot(7, 3.2)).water).toBe(false);
         expect(world.ground(...spot(12, 5)).water).toBe(false);
+        // Beside it there is only water: the boat that was painted there is a real one now, outside the head.
+        expect(world.ground(...spot(7, 3.2)).water).toBe(true);
+        const [hx, hy] = spot(14, 0);
+        const boats = mooringsOf(city).filter((m) => Math.hypot(m.x - hx, m.y - hy) < 4);
+        expect(boats.length).toBeGreaterThan(0);
       }
     }
     expect(piers).toBeGreaterThan(0);

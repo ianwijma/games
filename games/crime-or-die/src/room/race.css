@@ -1,0 +1,55 @@
+/* Three, two, one: big, in the middle, and gone again. */
+.cod-designer .cod-race-count {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  z-index: 6;
+  margin: 0;
+  color: #ffe050;
+  font-size: clamp(72px, 24vw, 150px);
+  font-weight: 800;
+  line-height: 1;
+  text-shadow:
+    0 5px 0 #17101f,
+    0 0 22px rgb(0 0 0 / 0.6);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: cod-race-count 0.9s ease-out both;
+}
+.cod-designer .cod-race-count[data-go] {
+  color: #7dff9a;
+}
+@keyframes cod-race-count {
+  from {
+    opacity: 0;
+    scale: 1.6;
+  }
+  25% {
+    opacity: 1;
+    scale: 1;
+  }
+  75% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-designer .cod-race-count {
+    animation: none;
+  }
+}
+.cod-job[data-kind="race"] strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+/* On a phone the line of the race lies where a hint would be, and nobody reads one at that speed. */
+@media (max-width: 700px) {
+  .cod-play:has(.cod-job[data-kind="race"]) .cod-hint {
+    visibility: hidden;
+  }
+}
+.cod-job[data-kind="race"][data-end] strong {
+  color: #7dff9a;
+}
