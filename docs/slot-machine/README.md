@@ -19,17 +19,17 @@ a card with nine tasks. A game of its own first, and later the slot machines of 
 
 ## The game
 
-| Part      | What it does                                                                                                     |
-| --------- | ---------------------------------------------------------------------------------------------------------------- |
-| Lever     | Pull it down with your finger, anywhere on the machine, or press the button. The space bar does the same         |
-| Turn      | Three pulls. In between you hold the drums that you like, and the others turn again. Then you tick one task      |
-| Card      | Nine tasks and nine turns: three easy ones, three in between and three hard ones. One card in three has gold     |
-| Nudge     | Moves one drum by one place. Three on a card                                                                     |
-| Coins     | Only your score. 5, 10, 20 or 50 for a task, 25 for three squares in a row, and 100 for a full card              |
-| Joker     | Is whatever you need, once                                                                                       |
-| Your book | All 24 tasks, and how often you did each. As long as you miss one that is not gold, one of those is on your card |
-| Hints     | In your first three turns the machine points at what a good player would do, and says why. Again from the menu   |
-| Your game | Stays in the browser: the card you are on, your book and your best card                                          |
+| Part      | What it does                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------------------------------- |
+| Lever     | Pull it down with your finger, anywhere on the machine, or press the button. The space bar does the same          |
+| Turn      | Three pulls. In between you hold the drums that you like, and the others turn again. Then you tick one task       |
+| Card      | Nine tasks and nine turns: three easy ones, three in between and three hard ones. One card in three has gold      |
+| Nudge     | Moves one drum by one place. Three on a card                                                                      |
+| Coins     | Only your score. 5, 10, 20 or 50 for a task, 25 for three squares in a row, and 100 for a full card               |
+| Joker     | Is whatever you need, once                                                                                        |
+| Your book | All 24 tasks, and how often you did each. As long as you miss one that is not gold, one of those is on your card  |
+| Hints     | In your first three turns the machine points at what a good player would do, with the chance. Again from the menu |
+| Your game | Stays in the browser: the card you are on, your book and your best card                                           |
 
 ## Why this game
 

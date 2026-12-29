@@ -1,6 +1,6 @@
 "use client";
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import { wordsOf } from "./advice";
+import { insteadOf, wordsOf } from "./advice";
 import { buttonOf, usePlaces } from "./places";
 import type { Hud, Play } from "./play";
 
@@ -69,8 +69,7 @@ function pointing(play: Play, { game, advice, first }: Hud): Pointing | null {
   if (drums.some((i) => !game.held[i])) return { words, at: over(drums), below: false };
   const extra = game.held.flatMap((held, i) => (held && !drums.includes(i) ? [i] : []));
   if (extra.length > 0) {
-    const them = extra.length === 1 ? "this one" : `these ${extra.length}`;
-    return { words: `Better let ${them} turn again`, at: over(extra), below: false };
+    return { words: insteadOf(game, advice, extra), at: over(extra), below: false };
   }
   return { words: drums.length > 0 ? "Now pull the others again" : words, at: lever, below: true };
 }

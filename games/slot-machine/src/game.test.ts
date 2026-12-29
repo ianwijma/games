@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Advice, advise, chanceOf, wordsOf } from "./advice";
+import { type Advice, advise, chanceOf, chanceWith, insteadOf, wordsOf } from "./advice";
 import {
   type Dice,
   finished,
@@ -233,9 +233,29 @@ describe("the advice", () => {
   };
   it("holds what is nearly there, and says for which task", () => {
     const only = (id: string) => CARD.map((name) => name !== id);
-    const { a, words } = on(game([P, C, P, L, C], { ticked: only("plum3") }));
+    const last = game([P, C, P, L, C], { ticked: only("plum3"), pulls: 1 });
+    const { a, words } = on(last);
     expect(a).toMatchObject({ do: "hold", drums: [0, 2], square: 0 });
-    expect(words).toBe("Hold these 2. Good for “3\u00a0plums”");
+    // Three drums turn, and 4 of their 16 places are a plum or a joker: 1 - 0.75 ** 3.
+    expect(words).toBe("Hold these 2: 58% for “3\u00a0plums”");
+    // With two pulls every drum has two chances: 1 - 0.75 ** 6.
+    expect(chanceWith({ ...last, pulls: 2 }, 0, [0, 2])).toBeCloseTo(1 - 0.75 ** 6, 5);
+  });
+  it("names what you go for, and not what is on the line already", () => {
+    // Four cherries are there, and the fifth is still to be had: 6 of 16 places are a cherry or a joker.
+    const ticked = CARD.map((name) => !["cherry4", "five"].includes(name));
+    const { a, words } = on(game([C, C, C, C, B], { ticked, pulls: 1 }));
+    expect(a).toMatchObject({ do: "hold", drums: [0, 1, 2, 3], square: CARD.indexOf("five") });
+    expect(words).toBe("Hold these 4: 38% for “5\u00a0the\u00a0same”");
+  });
+  it("says what a weaker choice costs", () => {
+    const ticked = CARD.map((name) => name !== "plum3");
+    const g = game([P, C, P, L, C], { ticked, pulls: 1 });
+    const a = advise(g) as Advice & { do: "hold" };
+    // One drum less that turns: 1 - 0.75 ** 2.
+    expect(insteadOf(g, a, [1])).toBe("With this one held: 44%. Without: 58%");
+    expect(insteadOf(g, a, [1, 3])).toBe("With these 2 held: 25%. Without: 58%");
+    expect(insteadOf(g, { ...a, square: null }, [1])).toBe("Better let this one turn again");
   });
   it("takes a square when more pulls bring less", () => {
     const ticked = CARD.map((name) => name !== "plum3");

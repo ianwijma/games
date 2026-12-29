@@ -123,21 +123,34 @@ function holds(g: Game) {
   return bestKeep(average, numberOf(lineAt(g.at)));
 }
 
-/** How often somebody gets a task in one turn who goes for it and holds the right drums, without a nudge. */
-export function chanceOf(task: number): number {
-  let value = Float32Array.from(tables().done[task] as Uint8Array);
-  for (let again = 1; again < PULLS; again++) {
-    const last = averages(value);
-    value = value.map((_, n) => bestKeep(last, n).worth);
+/** For everything that you can keep: the chance of a task, for who goes for it with so many pulls. Without a nudge. */
+const chances = new Map<string, Float32Array>();
+function towards(task: number, pulls: number): Float32Array {
+  const known = chances.get(`${task} ${pulls}`);
+  if (known) return known;
+  let average = averages(tables().done[task] as Uint8Array);
+  if (pulls > 1) {
+    const last = towards(task, pulls - 1);
+    average = averages(
+      Float32Array.from({ length: LINE_COUNT }, (_, n) => bestKeep(last, n).worth),
+    );
   }
-  // The first pull turns all of them.
-  return averages(value)[keepOf([0, 0, 0, 0, 0], 0)] as number;
+  chances.set(`${task} ${pulls}`, average);
+  return average;
 }
+/** The chance of a task in a whole turn. The first pull turns all of the drums. */
+export const chanceOf = (task: number): number =>
+  towards(task, PULLS)[keepOf([0, 0, 0, 0, 0], 0)] as number;
+const bits = (drums: readonly number[]) => drums.reduce((sum, i) => sum | (1 << i), 0);
+/** The chance of a square in this turn, when you hold these drums now. */
+export const chanceWith = (g: Game, square: number, drums: readonly number[]): number =>
+  towards(g.card[square] as number, g.pulls)[keepOf(lineAt(g.at), bits(drums))] as number;
 
-/** The square that these drums help most, one pull from now. */
-function reason(g: Game, held: number): number | null {
-  const kept = keepOf(lineAt(g.at), held);
-  return most(open(g), (square) => (averages(doneOf(g, square))[kept] as number) * plan(g, square));
+/** The square that these drums are held for. Not one that is on the line already: nobody has to go for that. */
+function reason(g: Game, drums: readonly number[]): number | null {
+  const have = ready(g);
+  const more = open(g).filter((square) => !have.includes(square));
+  return most(more, (square) => chanceWith(g, square, drums) * plan(g, square));
 }
 
 /** Null while there is nothing to decide. */
@@ -149,7 +162,7 @@ export function advise(g: Game): Advice | null {
     // Taking it is as good as anything that could still come.
     if (now !== null && plan(g, now) >= hope - 1e-3) return { do: "tick", square: now };
     const drums = [0, 1, 2, 3, 4].filter((i) => held & (1 << i));
-    return { do: "hold", drums, square: drums.length > 0 ? reason(g, held) : null };
+    return { do: "hold", drums, square: drums.length > 0 ? reason(g, drums) : null };
   }
   if (now !== null) return { do: "tick", square: now };
   let best: (Advice & { do: "nudge" }) | null = null;
@@ -177,5 +190,26 @@ export function wordsOf(g: Game, advice: Advice): string {
   if (advice.do === "skip") return "Nothing on the line. On to the next turn";
   const { drums, square } = advice;
   if (drums.length === 0 || square === null) return "Nothing here helps. Pull all five again";
-  return `Hold ${drums.length === 1 ? "this one" : `these ${drums.length}`}. Good for ${says(square)}`;
+  const chance = percent(chanceWith(g, square, drums));
+  return `Hold ${these(drums)}: ${chance} for ${says(square)}`;
+}
+const these = (drums: readonly number[]) =>
+  drums.length === 1 ? "this one" : `these ${drums.length}`;
+const percent = (chance: number) => `${Math.round(chance * 100)}%`;
+
+/** When somebody holds drums that were not in the advice: what that costs. `extra`: those drums. */
+export function insteadOf(
+  g: Game,
+  { drums, square }: Advice & { do: "hold" },
+  extra: readonly number[],
+): string {
+  if (square !== null) {
+    const [less, more] = [[...drums, ...extra], drums].map((d) =>
+      percent(chanceWith(g, square, d)),
+    );
+    if (Number.parseInt(less as string, 10) < Number.parseInt(more as string, 10)) {
+      return `With ${these(extra)} held: ${less}. Without: ${more}`;
+    }
+  }
+  return `Better let ${these(extra)} turn again`;
 }
