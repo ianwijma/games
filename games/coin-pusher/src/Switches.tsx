@@ -1,8 +1,11 @@
 "use client";
 import { useRef } from "react";
-import { isOn, type Setup, SWITCHES } from "./setup";
+import { isOn, LEVELS, type Level, type Setup, SWITCHES } from "./setup";
 
-/** Every part of the machine on or off, while the table stays as it is: to try what plays best. */
+/**
+ * How hard it is, and every part of the machine on or off, while the table stays as it is: to try what
+ * plays best.
+ */
 export function Switches({ setup, onChange }: { setup: Setup; onChange(setup: Setup): void }) {
   const sheet = useRef<HTMLDialogElement>(null);
   return (
@@ -32,6 +35,22 @@ export function Switches({ setup, onChange }: { setup: Setup; onChange(setup: Se
       >
         <div>
           <h2 id="pusher-switches-title">Parts of the machine</h2>
+          <fieldset className="pusher-levels">
+            <legend>Winning cards</legend>
+            <div>
+              {(Object.keys(LEVELS) as Level[]).map((level) => (
+                <label key={level}>
+                  <input
+                    type="radio"
+                    name="pusher-level"
+                    checked={setup.level === level}
+                    onChange={() => onChange({ ...setup, level })}
+                  />
+                  <span>{LEVELS[level].name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {SWITCHES.map(({ key, name, needs = [] }) => (
             <label key={key} className="switch">
               <input

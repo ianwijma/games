@@ -12,7 +12,7 @@ export const RUN = 48;
 export interface Lights {
   /** After every step. */
   step(now: {
-    /** Lamps of the meter that are on. */
+    /** Lamps of the meter that are on: 3.5 is three, and one that is half on. */
     lit: number;
     /** Steps since the meter was full. Null when it is not. */
     full: number | null;
@@ -36,7 +36,10 @@ export function createLights(): Lights {
       steps++;
       // They go out from the top, so the light runs down to the dispensers, where the prize comes from.
       const out = full === null ? 0 : ((full - FULL) / RUN) * METER;
-      for (let i = 0; i < METER; i++) to(LAMP.meter + i, i < lit && i >= out ? 1 : 0);
+      // One that needs more chips is on for a part, so every chip shows.
+      for (let i = 0; i < METER; i++) {
+        to(LAMP.meter + i, i < out ? 0 : Math.max(0, Math.min(1, lit - i)));
+      }
       // The lane breathes, so you see that it is not one of the others.
       const breath = 0.8 + 0.2 * Math.sin(steps * 0.07);
       for (let i = LAMP.lane; i < LAMP.dispenser.left; i++)

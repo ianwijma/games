@@ -1,9 +1,10 @@
 import type { Facts, Kit } from "@games/chip-pusher";
+import type { Rules } from "./game";
 
 /**
- * What is on this machine. Everything here can be off, and the game still works: a new part gets a
- * switch in this list, a line in `kitOf` when the physics have to know it, and a function in `cabinet.ts`
- * that draws it.
+ * What is on this machine, and how generous it is. Every part can be off, and the game still works: a new
+ * part gets a switch in this list, a line in `kitOf` when the physics have to know it, and a function in
+ * `cabinet.ts` that draws it.
  */
 export interface Setup {
   /** A board with pins under the slot. Off: a chip falls straight on the shelf. */
@@ -17,9 +18,25 @@ export interface Setup {
    * chips you drop and says nothing, as most real ones do.
    */
   lamps: boolean;
-  /** One way through the pins is lit: a chip through there lights more lamps. Needs both. */
+  /** One way through the pins is lit: a chip through there counts for more. Needs both. */
   lane: boolean;
+  /** How hard it is to get a card over the edge. */
+  level: Level;
 }
+
+export type Level = "easy" | "normal" | "hard";
+export type Part = Exclude<keyof Setup, "level">;
+
+/**
+ * How often a card comes, and how many there are: that decides how often one falls. In test games of 700
+ * chips, as fast as a finger on Drop gives them, one fell every 140 chips on easy, every 350 on normal and
+ * every 560 on hard.
+ */
+export const LEVELS: Record<Level, { name: string } & Omit<Rules, "counts">> = {
+  easy: { name: "Easy", each: 1, start: 3, most: 6 },
+  normal: { name: "Normal", each: 2, start: 2, most: 2 },
+  hard: { name: "Hard", each: 3, start: 1, most: 1 },
+};
 
 export const SETUP: Setup = {
   pins: true,
@@ -27,14 +44,15 @@ export const SETUP: Setup = {
   dispensers: true,
   lamps: true,
   lane: true,
+  level: "normal",
 };
 
-/** What the switches on the screen say about each of them (`Switches.tsx`). */
+/** What the switches on the screen say about each part (`Switches.tsx`). */
 export const SWITCHES: readonly {
-  key: keyof Setup;
+  key: Part;
   name: string;
   /** It does nothing without these. */
-  needs?: readonly (keyof Setup)[];
+  needs?: readonly Part[];
 }[] = [
   { key: "sweep", name: "The slot moves by itself" },
   { key: "pins", name: "Board with pins" },
@@ -43,7 +61,7 @@ export const SWITCHES: readonly {
   { key: "lane", name: "Lit lane in the pins", needs: ["pins", "lamps"] },
 ];
 
-export const isOn = (setup: Setup, key: keyof Setup): boolean =>
+export const isOn = (setup: Setup, key: Part): boolean =>
   setup[key] && (SWITCHES.find((s) => s.key === key)?.needs ?? []).every((k) => setup[k]);
 
 const KEY = "games:coin-pusher:setup";
@@ -62,6 +80,7 @@ export function readSetup(from: Area | null = area()): Setup {
   try {
     const kept = JSON.parse(from?.getItem(KEY) ?? "{}");
     for (const { key } of SWITCHES) if (typeof kept?.[key] === "boolean") setup[key] = kept[key];
+    if (Object.hasOwn(LEVELS, kept?.level)) setup.level = kept.level;
   } catch {
     // As it was made.
   }
@@ -75,6 +94,11 @@ export function writeSetup(setup: Setup, to: Area | null = area()) {
     // Only for this visit.
   }
 }
+
+export const rulesOf = ({ lamps, level }: Setup): Rules => {
+  const { each, start, most } = LEVELS[level];
+  return { counts: lamps ? "wins" : "drops", each, start, most };
+};
 
 /** Rows of pins. */
 const ROWS = 5;

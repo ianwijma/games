@@ -129,7 +129,7 @@ describe("the switches", () => {
     const change = vi.fn();
     const all = { ...SETUP, pins: false };
     act(() => root.render(<Switches setup={all} onChange={change} />));
-    const switches = [...box.querySelectorAll("input")];
+    const switches = [...box.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
     expect(switches).toHaveLength(SWITCHES.length);
     const of = (key: string) => switches[SWITCHES.findIndex((s) => s.key === key)];
     expect(of("pins")?.checked).toBe(false);
@@ -138,6 +138,15 @@ describe("the switches", () => {
     expect(of("lane")?.disabled).toBe(true);
     act(() => of("pins")?.click());
     expect(change).toHaveBeenCalledWith({ ...SETUP, pins: true });
+  });
+
+  it("choose how hard it is", () => {
+    const change = vi.fn();
+    act(() => root.render(<Switches setup={SETUP} onChange={change} />));
+    const levels = [...box.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    expect(levels.map(({ checked }) => checked)).toEqual([false, true, false]);
+    act(() => levels[2]?.click());
+    expect(change).toHaveBeenCalledWith({ ...SETUP, level: "hard" });
   });
 });
 

@@ -15,17 +15,19 @@ the working title: the owner still picks the name.
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slot       | Goes from left to right and back by itself. Tap anywhere, press Drop or the space bar: that is the moment. Hold for a stream.                             |
 | Pins       | Five rows on a leaning board. From one place in the slot at most a third of the chips lands on the same spot.                                             |
-| Lamps      | 24, down both sides of the pins. A chip you win lights one, a chip through the lit lane three. All on: they run down, and a prize comes.                  |
-| Dispensers | Cards that stand up on each side wall, beside the table. One is thrown in and can land anywhere. With six cards on the table it is five chips.            |
+| Lamps      | 24, down both sides of the pins. They count the chips you win, and one through the lit lane is three. All on: they run down, and a prize comes.           |
+| Dispensers | Cards that stand up on each side wall, beside the table. One is thrown in and can land anywhere. With cards enough on the table it is five chips.         |
+| Levels     | Easy, normal and hard: how many chips a lamp needs, and how many cards there are. A card falls every 140, 350 or 560 chips. Normal is what you get.       |
 | Chips      | 1, 5, 25, 100 and 500. A chip you win is a chip you drop again, in the order you won them. New are only prizes, free chips and the first 25 of a jackpot. |
 | Front      | Yours.                                                                                                                                                    |
 | Side gaps  | To the jackpot on the brass plate.                                                                                                                        |
-| Cards      | Three on the table, later up to six. Push one over the front and the jackpot is yours.                                                                    |
+| Cards      | Two on the table, on easy up to six and on hard one. Push one over the front and the jackpot is yours.                                                    |
 | No chips   | After a second without chips there are 20 free ones, and the jackpot starts over.                                                                         |
 | Your game  | Stays in the browser: table, chips and jackpot. Saved every ten seconds and when you leave.                                                               |
 
 Every part can be off (`src/setup.ts`), and the game goes on without it. In a preview the
-button with the two sliders puts them on and off while your table stays as it is.
+button with the two sliders puts them on and off, and changes the level, while your table
+stays as it is.
 
 `games/coin-pusher/src/game.ts` has the rules, without a screen or physics.
 `table.test.ts` plays them on the real table and counts every chip.

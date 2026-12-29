@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { type Facts, LAMPS, loadEngine } from "@games/chip-pusher";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cabinet, LAMP, outline } from "./cabinet";
-import { METER } from "./game";
+import { METER, type Rules } from "./game";
 import { createLights, FULL, RUN } from "./lights";
 import {
   isOn,
   kitOf,
   lanesOf,
   readSetup,
+  rulesOf,
   SETUP,
   type Setup,
   SWITCHES,
@@ -22,14 +23,16 @@ beforeAll(async () => {
   const engine = await loadEngine(new Uint8Array(readFileSync(file)));
   factsOf = (setup) => engine.open({ seed: 1, chips: [], kit: kitOf(setup) }).facts;
 });
-const off = Object.fromEntries(SWITCHES.map(({ key }) => [key, false])) as unknown as Setup;
+const off = SWITCHES.reduce<Setup>((setup, { key }) => ({ ...setup, [key]: false }), SETUP);
 /** The numbers of the lamps that are drawn. */
 const lampsOf = (setup: Setup) =>
   cabinet(factsOf(setup), setup).flatMap(({ material }) => material.lamp ?? []);
 
 describe("the parts of the machine", () => {
   it("are all there, and everything can be off", () => {
-    expect(SWITCHES.map(({ key }) => key).sort()).toEqual(Object.keys(SETUP).sort());
+    const { level, ...parts } = SETUP;
+    expect(SWITCHES.map(({ key }) => key).sort()).toEqual(Object.keys(parts).sort());
+    expect(level).toBe("normal");
     const [all, none] = [cabinet(factsOf(SETUP), SETUP), cabinet(factsOf(off), off)];
     expect(all.length).toBeGreaterThan(none.length + 60);
     expect(lampsOf(off)).toEqual([]);
@@ -68,12 +71,32 @@ describe("the parts of the machine", () => {
       },
     };
     expect(readSetup(area)).toEqual(SETUP);
-    writeSetup({ ...SETUP, pins: false }, area);
-    expect(readSetup(area)).toEqual({ ...SETUP, pins: false });
-    for (const key of Object.keys(kept)) kept[key] = '{"pins":"no","hat":true}';
-    expect(readSetup(area)).toEqual(SETUP);
+    writeSetup({ ...SETUP, pins: false, level: "hard" }, area);
+    expect(readSetup(area)).toEqual({ ...SETUP, pins: false, level: "hard" });
+    for (const bad of ['{"pins":"no","hat":true}', '{"level":"toString"}', '{"level":3}']) {
+      for (const key of Object.keys(kept)) kept[key] = bad;
+      expect(readSetup(area)).toEqual(SETUP);
+    }
     for (const key of Object.keys(kept)) kept[key] = "{";
     expect(readSetup(area)).toEqual(SETUP);
+  });
+});
+
+describe("the levels", () => {
+  it("get harder: fewer cards on the table, and more chips for the next prize", () => {
+    const [easy, normal, hard] = (["easy", "normal", "hard"] as const).map((level) =>
+      rulesOf({ ...SETUP, level }),
+    ) as [Rules, Rules, Rules];
+    for (const [a, b] of [
+      [easy, normal],
+      [normal, hard],
+    ] as const) {
+      expect(b.most).toBeLessThan(a.most);
+      expect(b.each).toBeGreaterThan(a.each);
+      expect(b.start).toBeLessThan(a.start);
+    }
+    for (const { start, most } of [easy, normal, hard]) expect(start).toBeLessThanOrEqual(most);
+    expect(rulesOf({ ...SETUP, lamps: false }).counts).toBe("drops");
   });
 });
 
@@ -111,6 +134,8 @@ describe("the lights", () => {
       ...Array(5).fill(1),
       ...Array(19).fill(0),
     ]);
+    // A lamp that needs two chips is half on after the first.
+    expect(shown(60, { lit: 5.5, full: null, lane: null }).all[5]).toBeCloseTo(0.5);
     expect(all[LAMP.lane + 2]).toBeGreaterThan(0.5);
     expect(all[LAMP.lane + 3]).toBeCloseTo(0);
   });

@@ -27,3 +27,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 17  | GAME | A special item only comes when you pass a threshold, and that has to be clear to see: lights and indicators, as on real machines. Each of them can be off (15).       | 2026-12-29 |
 | 18  | CORE | What stands at the sides may not hang over the table: it is raised, so it hides no chips. What it drops lands more at random, not always in one place. Refines 16.    | 2026-12-29 |
 | 19  | GAME | The standalone game goes on the homepage as a beta.                                                                                                                   | 2026-12-29 |
+| 20  | GAME | Getting cards over the edge was way too easy. It gets harder, and how hard it is can be set (15).                                                                     | 2026-12-29 |

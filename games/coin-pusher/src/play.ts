@@ -10,7 +10,6 @@ import {
 } from "@games/chip-pusher";
 import { soundStore } from "@games/react";
 import {
-  type Counts,
   type Dice,
   drop,
   fell,
@@ -27,7 +26,7 @@ import {
 } from "./game";
 import { createLights, FULL, RUN } from "./lights";
 import { siteLook } from "./look";
-import { kitOf, lanesOf, type Setup, sweepAt } from "./setup";
+import { kitOf, lanesOf, rulesOf, type Setup, sweepAt } from "./setup";
 import { createSharpness } from "./sharpness";
 import { readSave, writeSave } from "./store";
 
@@ -104,11 +103,11 @@ export function startPlay(
   setup: Setup,
 ): Play {
   const kit = kitOf(setup);
-  const counts: Counts = setup.lamps ? "wins" : "drops";
+  const rules = rulesOf(setup);
   const saved = readSave();
   // What is saved lies on the machine as it is now, also when it got other parts since.
   const kept = saved && engine.load(saved.table, { kit });
-  const fresh = newGame(dice);
+  const fresh = newGame(dice, rules);
   const game: Game = saved && kept ? saved.game : fresh.game;
   const table = kept ?? engine.openPlayed({ seed: dice(2 ** 32), ...fresh.table, kit });
   const { facts } = table;
@@ -142,7 +141,7 @@ export function startPlay(
     worth: worth(game.rack),
     cards: game.cards,
     jackpot: worth(game.pot),
-    lamps: setup.lamps ? { lit: game.lit, all: METER } : null,
+    lamps: setup.lamps ? { lit: Math.floor(game.lit / rules.each), all: METER } : null,
     empty: game.rack.length === 0,
   });
   let hud = read();
@@ -165,7 +164,7 @@ export function startPlay(
   let streaming = false;
   let sinceDrop = STREAM;
   const dropOne = () => {
-    const chip = drop(game, counts);
+    const chip = drop(game, rules);
     if (chip === null) return;
     sinceDrop = 0;
     table.drop(slotAt(0), chip);
@@ -187,7 +186,7 @@ export function startPlay(
   let full: number | null = null;
   let from: Side = dice(2) === 0 ? "left" : "right";
   const prizeComes = () => {
-    const it = prize(game, dice);
+    const it = prize(game, dice, rules);
     const faceDown = Math.random() < 0.3;
     lights.call(from);
     // Without dispensers it falls on the shelf from above.
@@ -209,7 +208,7 @@ export function startPlay(
     changed();
   };
   const meterStep = () => {
-    if (full === null && isFull(game)) {
+    if (full === null && isFull(game, rules)) {
       full = 0;
       if (setup.lamps) sound.notes(METER_FULL);
     } else if (full !== null && ++full >= (setup.lamps ? FULL + RUN : 1)) {
@@ -217,7 +216,7 @@ export function startPlay(
       prizeComes();
     }
     if (++laneSince > LANE_STAYS) nextLane();
-    lights.step({ lit: setup.lamps ? game.lit : 0, full, lane });
+    lights.step({ lit: setup.lamps ? game.lit / rules.each : 0, full, lane });
   };
 
   const step = () => {
@@ -232,13 +231,13 @@ export function startPlay(
     for (const { x } of table.through) {
       const at = lanes.findIndex((way) => x >= way.from && x < way.to);
       if (at < 0 || at !== lane) continue;
-      light(game, LANE);
+      light(game, LANE, rules);
       sound.notes(LIT_LANE);
       nextLane();
     }
     let best = 0;
     for (const { what, kind, tag, x, y, z } of table.fallen) {
-      const news = fell(game, { front: what === "front", card: kind === "card", tag }, counts);
+      const news = fell(game, { front: what === "front", card: kind === "card", tag }, rules);
       if (news.what === "jackpot") sound.notes(JACKPOT);
       if (news.what === "won") best = Math.max(best, news.value);
       const at = drawer.onScreen([x, y, z]);
@@ -247,7 +246,7 @@ export function startPlay(
     if (table.fallen.length > 0 || game.lit !== before) changed();
     const hz = VALUE_NOTE.get(best);
     if (hz && rest <= 0) {
-      const lamp = setup.lamps && game.lit > before ? [lampNote(game.lit)] : [];
+      const lamp = setup.lamps && game.lit > before ? [lampNote(game.lit / rules.each)] : [];
       sound.notes([{ hz, seconds: 0.16, loud: 0.16 }, ...lamp]);
       rest = 5;
     }

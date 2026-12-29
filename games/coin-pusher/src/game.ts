@@ -22,23 +22,31 @@ export const FREE = 20;
 const POT: readonly number[] = [2];
 
 export const CARDS = 52;
-/**
- * Cards on a new table, and never more than so many. A card needs about 500 chips to get over the
- * front, so with six of them one falls every 60 to 100 chips.
- */
-export const CARDS_ON_TABLE = 3;
-export const MOST_CARDS = 6;
 /** Chips that come when there are cards enough. */
 export const BONUS = 5;
-/** Lamps to light before the next prize comes. That takes about 20 chips. */
+/** Lamps to light before the next prize comes. */
 export const METER = 24;
-/** A chip through the lit lane lights this many at once. */
+/** A chip through the lit lane counts for this many. */
 export const LANE = 3;
-/**
- * What lights a lamp: a chip you win, or every chip you drop. Real machines mostly count what goes in,
- * and do not show it.
- */
-export type Counts = "wins" | "drops";
+
+/** How generous the machine is. `setup.ts` has the levels. */
+export interface Rules {
+  /**
+   * What counts for the lamps: a chip you win, or every chip you drop. Real machines mostly count what
+   * goes in, and do not show it.
+   */
+  counts: "wins" | "drops";
+  /** Chips for one lamp. */
+  each: number;
+  /**
+   * Cards on a new table, and never more than so many. This decides how often one falls: a card needs
+   * hundreds of chips to get over the front, however many there are.
+   */
+  start: number;
+  most: number;
+}
+/** Chips for all lamps together. */
+export const fullAt = ({ each }: Pick<Rules, "each">) => METER * each;
 
 export interface Game {
   /** Your chips, by their tags. The first one is dropped next. */
@@ -47,7 +55,7 @@ export interface Game {
   pot: number[];
   /** Cards that still come, the first one next. A new deck comes when it is empty. */
   deck: number[];
-  /** Lamps that are on, up to `METER`. */
+  /** Chips that counted for the lamps since the last prize. */
   lit: number;
   /** Cards on the table. */
   out: number;
@@ -83,44 +91,48 @@ function nextCard(game: Game, dice: Dice): number {
 const TABLE_TAGS = 700;
 
 /** A new game, and what lies on its table. */
-export function newGame(dice: Dice) {
+export function newGame(dice: Dice, { start }: Pick<Rules, "start">) {
   const rack = pick(RACK_BAG, RACK_SIZE, dice);
   const game: Game = {
     rack,
     pot: [...POT],
     deck: shuffled(dice),
     lit: 0,
-    out: CARDS_ON_TABLE,
+    out: start,
     cards: 0,
     best: worth(rack),
   };
-  const cards = Array.from({ length: CARDS_ON_TABLE }, () => nextCard(game, dice));
+  const cards = Array.from({ length: start }, () => nextCard(game, dice));
   return { game, table: { chips: pick(TABLE_BAG, TABLE_TAGS, dice), cards } };
 }
 
 /** Takes your next chip for the slot. Null when you have none. */
-export function drop(game: Game, counts: Counts = "wins"): number | null {
+export function drop(game: Game, rules: Rules): number | null {
   const chip = game.rack.shift();
   if (chip === undefined) return null;
-  if (counts === "drops") light(game, 1);
+  if (rules.counts === "drops") light(game, 1, rules);
   return chip;
 }
 
-/** Lights the next lamps. */
-export function light(game: Game, lamps: number) {
-  game.lit = Math.min(METER, game.lit + lamps);
+/** So many chips count for the lamps. */
+export function light(game: Game, chips: number, rules: Rules) {
+  game.lit = Math.min(fullAt(rules), game.lit + chips);
 }
 
 /** All lamps are on: now something has to come, always. */
-export const isFull = (game: Game) => game.lit >= METER;
+export const isFull = (game: Game, rules: Rules) => game.lit >= fullAt(rules);
 
 /**
  * What all those lamps were for: a card, or new chips when there are cards enough. They go out, and it
  * starts again.
  */
-export function prize(game: Game, dice: Dice): { card: number } | { chips: number[] } {
+export function prize(
+  game: Game,
+  dice: Dice,
+  { most }: Rules,
+): { card: number } | { chips: number[] } {
   game.lit = 0;
-  if (game.out >= MOST_CARDS) return { chips: pick(RACK_BAG, BONUS, dice) };
+  if (game.out >= most) return { chips: pick(RACK_BAG, BONUS, dice) };
   game.out++;
   return { card: nextCard(game, dice) };
 }
@@ -137,7 +149,7 @@ export type News =
 export function fell(
   game: Game,
   piece: { front: boolean; card: boolean; tag: number },
-  counts: Counts = "wins",
+  rules: Rules,
 ): News {
   if (piece.card) {
     game.out = Math.max(0, game.out - 1);
@@ -156,7 +168,7 @@ export function fell(
   }
   game.rack.push(piece.tag);
   game.best = Math.max(game.best, worth(game.rack));
-  if (counts === "wins") light(game, 1);
+  if (rules.counts === "wins") light(game, 1, rules);
   return { what: "won", value };
 }
 

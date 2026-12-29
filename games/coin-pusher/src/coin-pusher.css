@@ -78,6 +78,52 @@
 .pusher-switches .btn {
   margin-top: 10px;
 }
+/* One of three, next to each other. */
+.pusher-levels {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+}
+.pusher-levels legend {
+  margin: 0;
+  padding: 0 0 6px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.pusher-levels div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(43 33 26 / 0.12);
+}
+.pusher-levels label {
+  position: relative;
+  cursor: pointer;
+}
+.pusher-levels input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pusher-levels span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+.pusher-levels input:checked + span {
+  color: #fffaf0;
+  background: var(--felt);
+}
+.pusher-levels input:focus-visible + span {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
 .pusher-worth {
   margin: 0 auto;
   font-weight: 600;

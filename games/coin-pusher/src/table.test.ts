@@ -6,17 +6,18 @@ import {
   type Dice,
   drop,
   fell,
+  fullAt,
   type Game,
   isFull,
-  METER,
-  MOST_CARDS,
   newGame,
   prize,
   refill,
   worth,
 } from "./game";
-import { kitOf, SETUP } from "./setup";
+import { kitOf, rulesOf, SETUP } from "./setup";
 import { readSave, SAVE_KEY, writeSave } from "./store";
+
+const rules = rulesOf(SETUP);
 
 /** The rules on the real table. */
 let engine: Awaited<ReturnType<typeof loadEngine>>;
@@ -47,30 +48,30 @@ function onTable(table: Table, gone: ReadonlySet<number>) {
 /** Plays `drops` chips, as somebody who aims anywhere. */
 function play(seed: number, drops: number) {
   const roll = dice(seed);
-  const { game, table: start } = newGame(roll);
+  const { game, table: start } = newGame(roll, rules);
   const table = engine.openPlayed({ seed, ...start, kit: kitOf(SETUP) });
   // Close to the next prize, and cards enough, so that new chips come in this short game.
-  game.lit = METER - 8;
-  game.out = MOST_CARDS;
+  game.lit = fullAt(rules) - 8;
+  game.out = rules.most;
   const gone = new Set<number>();
   const all = () => [...game.rack, ...game.pot, ...onTable(table, gone)];
   const [before, worthBefore] = [all().length, worth(all())];
   const got = { front: 0, side: 0, dealt: 0, given: [] as number[], jackpots: 0, free: 0 };
   for (let k = 0; k < drops; k++) {
-    const chip = drop(game);
+    const chip = drop(game, rules);
     if (chip !== null) table.drop((roll(240) - 120) / 10, chip);
     else if (refill(game)) got.free++;
     for (let i = 0; i < 10; i++) {
       table.step();
       for (const { what, kind, tag, serial } of table.fallen) {
         gone.add(serial);
-        const news = fell(game, { front: what === "front", card: kind === "card", tag });
+        const news = fell(game, { front: what === "front", card: kind === "card", tag }, rules);
         if (news.what === "won") got.front++;
         if (news.what === "lost") got.side++;
         if (news.what === "jackpot") got.jackpots++;
       }
-      if (isFull(game)) {
-        const it = prize(game, roll);
+      if (isFull(game, rules)) {
+        const it = prize(game, roll, rules);
         const from = got.dealt++ % 2 === 0 ? "left" : "right";
         if ("card" in it) {
           expect(table.dispense({ from, kind: "card", tag: it.card })).toBe(true);
@@ -114,7 +115,7 @@ describe("the save", () => {
     };
   };
   const some = (): { game: Game; bytes: Uint8Array } => {
-    const { game, table } = newGame(dice(1));
+    const { game, table } = newGame(dice(1), rules);
     return { game, bytes: engine.openPlayed({ seed: 1, ...table }).save() };
   };
 
