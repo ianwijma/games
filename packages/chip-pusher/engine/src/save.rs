@@ -112,9 +112,9 @@ fn unpack_turn(bits: u64) -> Quat {
 const PLAYED: &[u8] = include_bytes!("played.bin");
 
 impl Machine {
-    /// A new table that is already in balance: about 600 chips and 3 cards. The tags go to the pieces
-    /// one by one, and start again when there are too few. Half of the seeds give it mirrored, and
-    /// after a few chips no two are alike.
+    /// A new table that is already in balance: about 640 chips, and as many cards as there are tags for,
+    /// at most 3. The tags of the chips go to them one by one, and start again when there are too few.
+    /// Half of the seeds give it mirrored, and after a few chips no two are alike.
     pub fn played(steps: Steps, kit: &Kit, seed: u32, chips: &[u16], cards: &[u16]) -> Machine {
         let from = Machine::load(PLAYED, steps, &Kit::default()).expect("the table was made with this version");
         Machine::anew(&from, steps, kit, seed, chips, cards)
@@ -135,7 +135,14 @@ impl Machine {
                 tags[(*next - 1) % tags.len()]
             }
         };
+        // Only as many cards as there are tags for, those that are the furthest from the front.
+        let mut lying: Vec<(usize, f32)> = (0..from.pieces.len()).filter(|i| from.pieces[*i].kind == A_CARD).map(|i| (i, from.pose(i).0.z)).collect();
+        lying.sort_by(|a, b| a.1.total_cmp(&b.1));
+        lying.truncate(cards.len());
         for (i, piece) in from.pieces.iter().enumerate().filter(|(_, p)| p.place == Place::Table) {
+            if piece.kind == A_CARD && !lying.iter().any(|l| l.0 == i) {
+                continue;
+            }
             let (mut p, mut q) = from.pose(i);
             if mirror {
                 p.x = -p.x;

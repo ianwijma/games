@@ -52,12 +52,12 @@ fn run(m: &mut Machine, frames: usize) {
 /// The first minute of a new game on this table: the first chip that wins, what 40 chips give back in
 /// front, and what falls in 30 s when nobody plays.
 fn first_minute(from: &Machine) -> (usize, f32, u32) {
-    let mut idle = Machine::anew(from, Machine::FULL, &kit(), 0, &[0], &[0]);
+    let mut idle = Machine::anew(from, Machine::FULL, &kit(), 0, &[0], &[0; CARDS]);
     run(&mut idle, 60 * 30);
     let (mut first, mut won) = (0, 0);
     const GAMES: u32 = 3;
     for seed in 1..=GAMES {
-        let mut m = Machine::anew(from, Machine::FULL, &kit(), seed, &[0], &[0]);
+        let mut m = Machine::anew(from, Machine::FULL, &kit(), seed, &[0], &[0; CARDS]);
         let mut late = 40;
         for k in 0..40 {
             let x = m.rng.range(-13.0, 13.0);

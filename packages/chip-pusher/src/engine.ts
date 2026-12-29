@@ -199,9 +199,10 @@ export interface Engine {
   /** A new table that somebody just filled. It takes a hundred chips before it gives one back. */
   open(options: TableOptions): Table;
   /**
-   * A new table of size 1 that was played until it gives back what it gets: about 640 chips and three
-   * cards, everything at rest. The tags are handed out one by one, and start again when there are
-   * too few. This is the one to start a game with.
+   * A new table of size 1 that was played until it gives back what it gets: about 640 chips, everything
+   * at rest. Their tags are handed out one by one, and start again when there are too few. It has as
+   * many cards as you give tags for, at most three, and with fewer it leaves out those that are the
+   * closest to falling. This is the one to start a game with.
    */
   openPlayed(options: Omit<TableOptions, "size">): Table;
   /**
