@@ -30,7 +30,8 @@ car and by weapons, and that is what earns you money.
   holes and stones before them.
 - **In there** you get out of your car and in again, on the spot where it stands. The people run, and who does not get away goes
   down.
-- **From the street** your bullets hit who is in there, and the other way round you see your friends outside.
+- **From the street** your bullets hit who is in there, and the other way round you see your friends outside. Through a window
+  they do so as well in a shop that nobody drove into: see [weapons](weapons.md#shop-windows-as-built).
 - **It is a crime** (row 358): one heat when somebody saw it, and people call from 45 metres away.
 
 ## Breaking what is in there

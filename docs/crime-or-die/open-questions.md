@@ -285,6 +285,9 @@ About [the army](army.md). Built like this so that it can be played.
   already, and you asked for a place to gather as well as for a notification.
 - 245 GAME: When does the [coin pusher](feedback.md) come (feedback 279), and what of its design counts here? It is a machine of its own that
   another thread builds. **Proposed:** after the beta. Why: it is new and big, and the feedback on what is there goes first.
+- 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
+  at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
+  asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.
 
 ## Watch in the playtest
 

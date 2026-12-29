@@ -107,6 +107,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 22 (feedback 277): your dropped bags [at the top of Navigate](screen.md#navigate), with what is in them.                                |
 | Built                      | Playtest points, part 23 (feedback 278): once the quota is there, a card of the phone says so, and you [end the day](day.md#a-day) right on it.               |
 | Built                      | Playtest points, part 24 (feedback 281): no fence stands on a bridge or across a road any more, also in the cities you have already.                          |
+| Built                      | Playtest points, part 25 (feedback 282, 284 and 285): from the street [you aim and shoot into a shop](weapons.md#shop-windows-as-built), through its window.  |
 | Next                       | Feedback on the beta. After that everything in [ideas](ideas.md), with the railway and the dirt roads first.                                                  |
 
 ## Player journey

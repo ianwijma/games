@@ -248,7 +248,10 @@ Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, 
 - **Through a broken one** you walk and shoot. So a shop on the street has a second way in.
 - **Everybody sees it**, also who joins later. It is in the save, and nothing repairs it yet.
 - **The people in the shop** run away from it. They never use the hole themselves.
-- **From the street** a bullet breaks the window, but does not hit who is in the shop. Once somebody drove into it, it does.
+- **From the street** you aim a gun through a window or an open door, and the shop opens up as long as you do (feedback 284 and
+  285): you see who is in there, and the line of your aim goes on inside. The bullet breaks the glass, flies on and hits them. It
+  works the same with a mouse, a thumb and a controller, on foot and out of a car, up to 34 metres away. Never into a safehouse,
+  and not through a wall. A friend in there is not hit (proposed, question 246).
 - **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
 - The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
 
