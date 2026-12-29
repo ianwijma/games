@@ -27,5 +27,13 @@ export {
 export { finish, painted } from "./paint";
 export { HEAD, LIGHT, SHADE_FRAGMENT, TURN } from "./shaders";
 export { createSharpness } from "./sharpness";
-export { createDesk, type Desk, type Heard, type Note, ring, type Tones } from "./sound";
+export {
+  createDesk,
+  type Desk,
+  type Heard,
+  type Made,
+  type Note,
+  ring,
+  type Tones,
+} from "./sound";
 export { createStage, type Moment, type Scenery, type Stage, type Things } from "./stage";

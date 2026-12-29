@@ -17,6 +17,8 @@ export interface GameProps<A, V, C> {
   act(action: A): Promise<void>;
   backToLobby(): Promise<void>;
   serverNow(): number;
+  /** Leaves the room at once: ask first. Only for a `fullScreen` game, the shell has a button for others. */
+  leave(): void;
 }
 
 /** Lobby settings editor; `disabled` for everyone but the owner. */
@@ -123,6 +125,12 @@ export interface GameModule<S, A extends { type: string }, V, C> {
   title: string;
   description: string;
   Board: ComponentType<GameProps<A, V, C>>;
+  /**
+   * The board fills the whole screen, without the table of the site around it, as a real-time game
+   * does. Then it has to offer a way out (`GameProps.leave`), feedback (`useFeedback`) and the sound
+   * itself. The shell still shows errors and the chat.
+   */
+  fullScreen?: boolean;
   /** Optional settings editor shown in the lobby; `disabled` for everyone but the owner. */
   Settings?: SettingsComponent<C>;
   /**

@@ -36,6 +36,7 @@ stage.draw({ moves: [[0, 0, shelfZ]], lamps, ...yourOwn });
 | Another camera in one picture  | `stage.draw({ ...scene, camera })`                                          |
 | Where a point is on the screen | `stage.camera.onScreen(point)`                                              |
 | Hits, and little tunes         | `createDesk({ voices })`, with `hits` and `notes`                           |
+| A sound of your own            | A voice that is a function and gives samples, as in `packages/cards`        |
 
 ## Your own things
 

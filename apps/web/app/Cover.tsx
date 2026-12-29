@@ -89,6 +89,51 @@ function OhnoCover() {
   );
 }
 
+const SPADE =
+  "M0-13C-2-7-10-3-10 3.500-10 9-3 10.500-1 6.500-1.300 10-2.500 12-4.500 13.500H4.500C2.500 12 1.300 10 1 6.500 3 10.500 10 9 10 3.500 10-3 2-7 0-13Z";
+const HEART = "M0 12C-8 4-12 0-12-5.500-12-10.500-4-12 0-6 4-12 12-10.500 12-5.500 12 0 8 4 0 12Z";
+
+/** Twenty-one, and the chips that come with it. */
+function BlackjackCover() {
+  const card = (letter: string, suit: string, colour: string) => (
+    <g fill={colour}>
+      <text
+        x="-13"
+        y="-16"
+        textAnchor="middle"
+        fontSize="17"
+        fontWeight={900}
+        style={{ fontFamily: "var(--font-display)" }}
+      >
+        {letter}
+      </text>
+      <path d={suit} transform="translate(2 8)" />
+    </g>
+  );
+  const stack = (x: number, y: number, clay: string, high: number) =>
+    Array.from({ length: high }, (_, k) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: a chip in a drawing
+      <g key={k} transform={`translate(${x + (k % 2)} ${y - k * 5})`}>
+        <ellipse cy="4" rx="15" ry="7.500" fill={INK} opacity="0.35" />
+        <ellipse cy="2.500" rx="15" ry="7.500" fill={clay} />
+        <ellipse rx="15" ry="7.500" fill={clay} stroke="#fffaf0" strokeWidth="1" />
+        <ellipse rx="9" ry="4.300" fill="#f7f0e1" />
+      </g>
+    ));
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <MiniCard x={56} y={56} turn={-13} fill="#fffaf0">
+        {card("A", SPADE, "#241d19")}
+      </MiniCard>
+      <MiniCard x={92} y={54} turn={9} fill="#fffaf0">
+        {card("K", HEART, "#c8322b")}
+      </MiniCard>
+      {stack(122, 98, "#9a68d1", 3)}
+      {stack(38, 102, "#e0ab45", 2)}
+    </svg>
+  );
+}
+
 function TicTacToeCover() {
   return (
     <div className="grid3">
@@ -583,6 +628,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
+  blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
