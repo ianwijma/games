@@ -75,6 +75,7 @@ function deviceNow(): Pick<Details, "device" | "screen"> {
   };
 }
 
+/** `GameShell` puts it round every game. One that has no shell, because it has no room, does that itself. */
 export function FeedbackProvider({
   url,
   game,

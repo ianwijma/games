@@ -45,6 +45,10 @@ What a game does itself, and all of it is optional:
 | A button of its own | `<FeedbackButton className="…" />`, or `useFeedback()?.open`. Mine or Die has it in its menu               |
 | A place of its own  | `<FeedbackForm api={…} close={…} />`, with the `--fb-…` colours. In Crime or Die it is an app on the phone |
 
+**A game without the shell,** because it has no room, puts `<FeedbackProvider url={…} game={{ id, title }} version={…}>` round itself, and
+shows a `<FeedbackButton />` where it wants. The address comes from `apps/web/src/feedback.ts`, the version from `version.ts` beside it.
+The server knows its label when it is in `apps/web/src/solo.ts`.
+
 To try it without the real server, run one on this machine and start the site with `NEXT_PUBLIC_FEEDBACK_URL=http://localhost:6868`.
 
 ## What the server checks

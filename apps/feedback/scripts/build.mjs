@@ -1,13 +1,15 @@
 // Bundles the server into dist/main.js. The version of this release and the games in it go in as constants: labels on GitHub are
 // made only from those, so nobody can make up new ones.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { catalogSlugs } from "../../../scripts/game-ids.mjs";
 
 const at = (path) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const { version } = JSON.parse(readFileSync(at("package.json"), "utf8"));
-const games = catalogSlugs(readFileSync(at("apps/web/src/catalog.ts"), "utf8"));
+// Games with a room, and those without one when the site has them.
+const lists = ["apps/web/src/catalog.ts", "apps/web/src/solo.ts"].map(at).filter(existsSync);
+const games = lists.flatMap((list) => catalogSlugs(readFileSync(list, "utf8")));
 await build({
   absWorkingDir: at("apps/feedback"),
   ...{ entryPoints: ["src/main.ts"], outfile: "dist/main.js" },
