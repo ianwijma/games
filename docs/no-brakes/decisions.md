@@ -23,3 +23,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 14  | GAME | It goes as fast as "wild" in the grey test, "so it's a quick game".                                                                                                                           | 2026-12-30 |
 | 15  | GAME | Swiping works too, next to tapping. Adds to 7.                                                                                                                                                | 2026-12-30 |
 | 16  | GAME | The look is good so far. It gets two more streets and way more cars.                                                                                                                          | 2026-12-30 |
+| 17  | GAME | No lobby. You pick your car and street in the panel between two runs, as it is now: runs are short, and going to and fro would slow it down. Said in the thread of the coin pusher.           | 2026-12-30 |
