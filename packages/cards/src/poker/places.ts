@@ -7,6 +7,7 @@
 import { CARD } from "../motion/card";
 import { CHIP } from "../motion/chip";
 import type { Spot } from "../motion/move";
+import { CUP } from "./cup";
 
 export interface PokerPlaces {
   /** What was not dealt yet, face down, and where cards go that are out. */
@@ -85,12 +86,56 @@ function twoRows(k: number, n: number): Chair {
   };
 }
 
-/** `own`: your seat, or null when you only look. `seats`: everybody at the table, you too. */
-export function pokerPlaces(own: number | null, seats: readonly number[]): PokerPlaces {
+/**
+ * For a picture that is wider than it is high: all others in one row, each with the cup beside their cards,
+ * and yours beside your own. So the table is a third less deep, and nearly half as wide again.
+ */
+const LOW = {
+  apart: [18, 18, 18, 15.4, 11.9, 9.7, 8.1, 6.9, 6],
+  cards: [1, 1, 1, 1, 0.77, 0.62, 0.52, 0.44, 0.38],
+  cups: [1, 1, 1, 0.95, 0.74, 0.6, 0.5, 0.42, 0.37],
+  ...{ row: -16.5, line: -9.5, board: { z: -2.9, size: 1.04 }, mine: { x: 0, z: 11, size: 1.3 } },
+  yours: {
+    ...{ bet: { x: 13.4, z: 14, size: 1 }, cup: { x: 13.4, z: 8.2, size: 1 } },
+    name: { x: -12.4, z: 8.4 },
+  },
+} as const;
+function lowRow(k: number, n: number): Chair {
+  const [apart, size, cup] = [LOW.apart[n] ?? 6.9, LOW.cards[n] ?? 0.44, LOW.cups[n] ?? 0.42];
+  const x = row(apart, k, n);
+  // The two cards lie half over each other, and then comes the cup.
+  const [cards, round] = [CARD.width * size * 1.52, 2 * CUP.radius * cup];
+  const wide = cards + 0.3 + round;
+  const side = x + (wide - round) / 2;
+  const deep = Math.max((CARD.long * size) / 2, round * 0.97);
+  return {
+    cards: { x: x - (wide - cards) / 2, z: LOW.row, size },
+    name: { x, z: LOW.row - deep - 2.4 },
+    bet: { x: side, z: LOW.row + round * 0.48, size: cup },
+    cup: { x: side, z: LOW.row - round * 0.48, size: cup },
+  };
+}
+
+/**
+ * `own`: your seat, or null when you only look. `seats`: everybody at the table, you too. `low`: the picture is
+ * wider than it is high.
+ */
+export function pokerPlaces(
+  own: number | null,
+  seats: readonly number[],
+  low = false,
+): PokerPlaces {
   // From your left hand on round the table, as they really sit.
   const at = own === null ? 0 : Math.max(0, seats.indexOf(own));
   const others = [...seats.slice(at), ...seats.slice(0, at)].filter((s) => s !== own);
   const n = others.length;
+  if (low) {
+    return placesOf(own, (seat) => lowRow(Math.max(0, others.indexOf(seat)), n), {
+      ...{ mine: LOW.mine, middle: LOW.board, yours: LOW.yours, line: LOW.line },
+      ...{ aside: { x: 20.6, z: LOW.board.z }, told: { x: 0, z: 3.4 }, edge: 21 },
+      apart: LOW.apart[n] ?? 6.9,
+    });
+  }
   const crowded = n > 5;
   const chair = (seat: number) => {
     const k = Math.max(0, others.indexOf(seat));
@@ -110,11 +155,35 @@ export function pokerPlaces(own: number | null, seats: readonly number[]): Poker
         // Beside where your cards come when you lift them, or it lies over what they are.
         name: { x: -12.4, z: 10.6 },
       };
-  const bet = (seat: number) => (seat === own ? yours.bet : chair(seat).bet);
+  return placesOf(own, chair, {
+    ...{ mine, middle, yours, line, apart: apartOf(n), aside: { x: 14.6, z: line }, edge: 31 },
+    // Where the chips were, or your cup: by then that is empty.
+    told: { x: 0, z: crowded ? line - 1.6 : yours.bet.z },
+  });
+}
 
+/** What is different between a high table and a low one. */
+interface Plan {
+  mine: Thing;
+  middle: { z: number; size: number };
+  yours: { bet: Thing; cup: Thing; name: Place };
+  /** The chips in the middle, and the deck: the cards that are out go to the other side. */
+  line: number;
+  aside: Place;
+  told: Place;
+  apart: number;
+  /** Where the table ends on your side. */
+  edge: number;
+}
+function placesOf(
+  own: number | null,
+  chair: (seat: number) => Chair,
+  { mine, middle, yours, line, aside: side, told, apart, edge }: Plan,
+): PokerPlaces {
+  const bet = (seat: number) => (seat === own ? yours.bet : chair(seat).bet);
   return {
-    deck: { x: 14.6, z: line, turn: 0.1, size: 0.52, faceDown: true },
-    muck: { x: -14.6, z: line, turn: -0.2, size: 0.52, faceDown: true },
+    deck: { ...side, turn: 0.1, size: 0.52, faceDown: true },
+    muck: { x: -side.x, z: side.z, turn: -0.2, size: 0.52, faceDown: true },
     board: (k) => ({ x: row(CARD.width * middle.size * 1.07, k, 5), ...middle }),
     card(seat, k) {
       if (seat === own) return { ...mine, x: row(CARD.width * mine.size * 1.05, k, 2), y: 0 };
@@ -124,7 +193,7 @@ export function pokerPlaces(own: number | null, seats: readonly number[]): Poker
     },
     // Yours is for how often you win. It stands beside your cup, or beside your cards when the cup is there.
     name: (seat) => (seat === own ? yours.name : chair(seat).name),
-    chair: apartOf(n),
+    chair: apart,
     bet,
     cup: (seat) => (seat === own ? yours.cup : chair(seat).cup),
     stack(seat, k) {
@@ -133,14 +202,13 @@ export function pokerPlaces(own: number | null, seats: readonly number[]): Poker
       return { x: x + (k - 0.5) * 2.08 * CHIP.radius * chip, z, size: chip };
     },
     purse(seat) {
-      if (seat === own) return { x: 0, z: 31, size: 1 };
+      if (seat === own) return { x: 0, z: edge, size: 1 };
       const { x, z } = chair(seat).name;
       return { x, z: z - 1.5, size: 0.5 };
     },
     // A bit to the right: on the left there is room for a number.
     pot: (k) => ({ x: 1.4 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2.9, z: line, size: 0.66 }),
     worth: { x: -12, z: line },
-    // Where the chips were, or your cup: by then that is empty.
-    told: { x: 0, z: crowded ? line - 1.6 : yours.bet.z },
+    told,
   };
 }

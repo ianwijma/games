@@ -1,10 +1,12 @@
 /** What a machine and a table in a casino sound like, that it happens when they see it, and how big a win is. */
+import { priceOf } from "@games/cards/poker";
 import { describe, expect, test } from "vitest";
 import { BET, Blackjack, DEAL, STAND } from "../casino/blackjack";
 import type { BoardView } from "../casino/board";
 import { BOARDS, type BoardName, RIM } from "../casino/boards";
 import { FREE, House } from "../casino/house";
 import { bigOf, lies, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
+import { entryOf, IN, Poker, STAY } from "../casino/poker";
 import { NAMES, trips, tripsAt } from "../casino/race";
 import { STANDS, TURNS } from "../casino/slots";
 import type { TableView } from "../casino/table";
@@ -17,10 +19,6 @@ type Of<G> = Extract<TableView, { game: G }>;
 const machine = (more: Partial<Of<"slots">>): TableView => ({
   ...{ game: "slots", ...sits, bets: [1, 5], safe: 100, round: 0, reels: [0, 0, 0] },
   ...{ bet: 5, won: 0, ...more },
-});
-const cards = (open: number[]): TableView => ({
-  ...{ game: "poker", ...sits, round: 3, phase: "choose" as Of<"poker">["phase"], step: 1 },
-  ...{ left: null, first: 5, price: 5, board: open, pot: 20, seats: [], seat: 1, hand: "" },
 });
 /** One of blackjack in which somebody won 10 with a bet of 10. */
 function won(): TableView {
@@ -73,7 +71,6 @@ function shows(game: BoardName) {
 describe("in a casino", () => {
   test("sitting down is no sound, whatever lies there already", () => {
     expect(hears(1, [0, machine({ round: 7, won: 50 })])).toEqual([]);
-    expect(hears(1, [0, cards([1, 2, 3])])).toEqual([]);
     expect(hears(1, [0, board("roulette", { phase: "shows", result: [3] })])).toEqual([]);
   });
   test("a pull: the reels stop one by one, and only then they hear what they won", () => {
@@ -88,16 +85,24 @@ describe("in a casino", () => {
     const less = names(hears(5, [0, machine({})], [0.5, machine({ round: 1, won: 5 })]));
     expect(less.filter((n) => ["pays", "win", "jackpot"].includes(n))).toEqual([]);
   });
-  test("every card is heard by itself", () => {
-    const all = hears(2, [0, cards([1, 2, 3])], [0.2, cards([1, 2, 3, 4, 5])]);
-    expect(names(all)).toEqual(["card", "card"]);
-    expect((all[1]?.at ?? 0) - (all[0]?.at ?? 0)).toBeGreaterThan(0.08);
-  });
   test("at blackjack the table itself is heard, so nothing here tells how it ends", () => {
     const table = new Blackjack(new House(1, FREE), new Rng(3, 3));
     table.sit(1);
     const before = { ...sits, ...table.view(1) } as TableView;
     expect(hears(3, [0, before], [0.5, won()])).toEqual([]);
+  });
+  test("and so at fast poker, where a sound could tell who doubled before the cups go up", () => {
+    const table = new Poker(new House(1, FREE), new Rng(3, 3), 1);
+    table.sit(0);
+    const view = () => ({ ...sits, ...table.view(0) }) as Of<"poker">;
+    const steps: [number, TableView][] = [[0, view()]];
+    table.ask(0, IN, entryOf(view(), 5000), 5000);
+    for (let at = 0.5; view().cards.phase !== "show"; at += 0.5) {
+      steps.push([at, view()]);
+      table.ask(0, STAY, priceOf(view().cards, 0, "stay", 5000) ?? 0, 5000);
+    }
+    expect(steps.length).toBeGreaterThan(2);
+    expect(hears(12, ...steps, [10, view()])).toEqual([]);
   });
   test("who gets up hears no more of it", () => {
     const all = hears(5, [0, machine({})], [0.5, machine({ round: 1, won: 50 })], [1, null]);

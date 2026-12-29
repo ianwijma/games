@@ -20,12 +20,16 @@ export interface Comfort {
   detail: number;
   /** Somebody who is new is told what to do. */
   hints: boolean;
+  /** At poker their cards lie face down until they lift them. Else they turn over by themselves. */
+  lift: boolean;
+  /** At poker it says how often they win, in percent. */
+  odds: boolean;
   /** What they were told already. */
   told: readonly HintId[];
 }
 export const USUAL: Comfort = {
   ...{ text: 0, clear: false, buzz: true, detail: USUAL_DETAIL, hints: true },
-  told: [],
+  ...{ lift: true, odds: false, told: [] },
 };
 
 /** What it does not know is left out, and what is missing is as usual. */
@@ -36,7 +40,7 @@ export function comfortFrom(text: string | null): Comfort {
   } catch {
     // Somebody else wrote there.
   }
-  const flag = (what: "clear" | "buzz" | "hints") => {
+  const flag = (what: "clear" | "buzz" | "hints" | "lift" | "odds") => {
     const own = kept[what];
     return typeof own === "boolean" ? own : USUAL[what];
   };
@@ -45,6 +49,7 @@ export function comfortFrom(text: string | null): Comfort {
     text: SIZES[kept.text as number] ? (kept.text as number) : USUAL.text,
     detail: DETAILS[kept.detail as number] ? (kept.detail as number) : USUAL.detail,
     ...{ clear: flag("clear"), buzz: flag("buzz"), hints: flag("hints") },
+    ...{ lift: flag("lift"), odds: flag("odds") },
     told: HINT_IDS.filter((id) => told.includes(id)),
   };
 }
