@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Custom worlds</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="page.css" />
+    <style>
+      #size .most {
+        fill: none;
+        stroke: var(--soft);
+        stroke-width: 0.06;
+        stroke-dasharray: 0.3 0.2;
+      }
+      #size {
+        max-width: 15rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <nav aria-label="Chapters">
+        <strong>Custom worlds</strong>
+        <a class="other" target="_blank" rel="noopener" href="https://artifact.wijma.cloud/page/gk6gd3ck">Other page: worlds from real places</a>
+      </nav>
+      <div class="pick"><select aria-label="Chapter"></select></div>
+      <main>
+        <div class="reading"></div>
+
+        <section id="start" data-t="In short">
+          <h1>Draw your own world</h1>
+          <p class="lead">You draw the big lines. The rest of the town makes itself.</p>
+          <figure class="hero">
+            <img src="img/town-whole.webp" alt="A drawn town with a river, seen from the side" />
+            <figcaption>River Bend. Drawn: seven roads, five zones and a river. The rest came by itself.</figcaption>
+          </figure>
+          <h2>Three things to know</h2>
+          <ul>
+            <li><b>Drawing works.</b> Also on a phone.</li>
+            <li><b>You can't play on it yet.</b> No traffic, no police, and the lobby can't open it.</li>
+            <li><b>The goal:</b> recreate the worlds of GTA, and maybe others.</li>
+          </ul>
+          <h2>The one idea</h2>
+          <ol class="flow">
+            <li>Your drawing</li>
+            <li>Roads get their width</li>
+            <li>What is left is blocks</li>
+            <li>Blocks get houses</li>
+          </ol>
+          <p>A city is only blocks with a zone. Whatever is not a block is road. So a drawing only has to give us blocks.</p>
+          <h2>Where do you want to go?</h2>
+          <ul>
+            <li><a href="#draw">Draw a small town yourself</a></li>
+            <li><a href="#gta">See the worlds of GTA</a></li>
+            <li><a href="#tasks">See what there is to do</a></li>
+          </ul>
+        </section>
+
+        <section id="draw" data-t="Try it: draw a town">
+          <h1>Draw a small town</h1>
+          <p class="lead">Drag to draw a road. Then press "Build my town".</p>
+          <div class="play">
+            <div class="row">
+              <button type="button" data-tool="road" aria-pressed="true">Road</button>
+              <button type="button" data-tool="river" aria-pressed="false">River</button>
+              <button type="button" data-tool="hill" aria-pressed="false">Hill</button>
+              <button type="button" id="undo">Undo</button>
+              <button type="button" id="clear">Empty</button>
+            </div>
+            <div class="two">
+              <svg id="board" viewBox="-450 -450 900 900" role="img" aria-label="Drawing board of 900 by 900 metres"></svg>
+              <div>
+                <div class="row">
+                  <label for="zone"
+                    >What stands there
+                    <select id="zone">
+                      <option value="suburbs">Suburbs</option>
+                      <option value="downtown">Downtown</option>
+                      <option value="old-town">Old town</option>
+                      <option value="city-blocks">City blocks</option>
+                      <option value="rich-side">Rich side</option>
+                      <option value="poor-side">Poor side</option>
+                      <option value="industry">Industry and port</option>
+                      <option value="medina">Desert town</option>
+                      <option value="shanty-town">Shanty town</option>
+                    </select>
+                  </label>
+                </div>
+                <p>The board is 900 metres wide. White is a road, blue a river, green a hill.</p>
+                <p>For a hill you only tap. A river finds its own way down.</p>
+                <button type="button" id="build">Build my town</button>
+              </div>
+            </div>
+          </div>
+          <div class="live" id="boardlive" data-kind="board" data-poster="town-whole" data-go="Build my town" data-how="This is the real map maker, in your browser. Drag to move, scroll or pinch to come closer. Press Drive to try your roads."></div>
+          <h2>What you see happen</h2>
+          <ul>
+            <li>The <b>small streets</b> were not drawn. A big empty block gets them by itself.</li>
+            <li>A road over a river becomes a <b>bridge</b>.</li>
+            <li>A road that nearly touches the edge is <b>pulled over it</b>, with barriers.</li>
+          </ul>
+        </section>
+
+        <section id="tools" data-t="All drawing tools">
+          <h1>All drawing tools</h1>
+          <p class="lead">The full drawing page has more than the small one here.</p>
+          <div class="pics">
+            <figure>
+              <img loading="lazy" src="img/draw.webp" alt="The drawing board with an island, roads and mountains" />
+              <figcaption>What you draw</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="img/island.webp" alt="The same island as a finished map" />
+              <figcaption>What comes out</figcaption>
+            </figure>
+          </div>
+          <div class="scroll">
+            <table>
+              <tr><th>Tool</th><th>What it makes</th></tr>
+              <tr><td><b>Road</b></td><td>Highway, boulevard, avenue, street or tunnel</td></tr>
+              <tr><td><b>Zone</b></td><td>38 kinds, from downtown to jungle</td></tr>
+              <tr><td><b>Water, land, sand</b></td><td>Any shape. Start in the sea to make islands</td></tr>
+              <tr><td><b>River</b></td><td>Runs down by itself, with waterfalls</td></tr>
+              <tr><td><b>Hill</b></td><td>Hill, mountain or volcano</td></tr>
+              <tr><td><b>Landmark</b></td><td>One of 21, such as a castle</td></tr>
+              <tr><td><b>Picture to trace</b></td><td>Any picture under your drawing</td></tr>
+            </table>
+          </div>
+          <h2>Look around in the result</h2>
+          <div class="live" data-maps="mountain,town" data-poster="island-whole" data-go="Start the live map" data-how="Slide from above to the side, change the weather, or drive up the mountain."></div>
+          <h2>All 38 zones</h2>
+          <div class="live" data-kind="zones" data-poster="zone-downtown" data-go="Walk through the zones" data-how="Choose any zone. Each one is made fresh in your browser."></div>
+          <h2>Roads in the hills</h2>
+          <p>You draw a straight line up a mountain. You get a road you can really drive.</p>
+          <div class="pics">
+            <figure>
+              <img loading="lazy" src="img/road-hairpins.webp" alt="Hairpins up a snowy mountain" />
+              <figcaption>The hairpins made themselves</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="img/road-tunnel.webp" alt="The mouth of a tunnel" />
+              <figcaption>A tunnel, drawn as one line</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="img/river-fall.webp" alt="A waterfall" />
+              <figcaption>A drawn river that falls</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section id="gta" data-t="The worlds of GTA">
+          <h1>The worlds of GTA</h1>
+          <p class="lead">What each one needs, and what we have. Choose a world.</p>
+          <div class="play">
+            <div class="row" id="worlds"></div>
+            <p class="result" id="wname"></p>
+            <p id="wtext"></p>
+            <div class="two">
+              <div>
+                <svg id="grid" viewBox="0 0 12 8" role="img" aria-label="Where everything lies"shape-rendering="crispEdges"></svg>
+                <ul class="legend" id="legend"></ul>
+              </div>
+              <div>
+                <svg id="size" viewBox="0 0 13.2 13" role="img" aria-label="How big it is"></svg>
+                <p id="wsize"></p>
+              </div>
+            </div>
+            <p><b>We have:</b> <span id="whas"></span></p>
+            <p><b>Still missing:</b> <span id="wlacks"></span></p>
+            <p id="wwhy"></p>
+          </div>
+          <p>The coloured picture shows only roughly where things lie. Sizes are estimates of fans, and can be 20% off.</p>
+          <h2>What stands out</h2>
+          <ul>
+            <li><b>All of them fit at life size,</b> except GTA VI. Our limit is 12 km.</li>
+            <li><b>Most need several islands.</b> Now everything you draw is one island.</li>
+            <li><b>Start small.</b> One district of GTA 2 shows soonest whether the whole way works. This is advice, not decided.</li>
+          </ul>
+          <h2>How this differs from the presets</h2>
+          <p>The map maker has 14 presets that follow a GTA map. They copy the feeling: how many islands, and which kind of roads. Drawing gives you the streets where you want them.</p>
+          <h2>Not decided yet</h2>
+          <p>How close may it come to the original? Our rules now say: inspired by, no exact copy. You settle that in the thread that picks this up. It is question 257.</p>
+        </section>
+
+        <section id="missing" data-t="What is missing">
+          <h1>What is missing before you can play</h1>
+          <p class="lead">It looks like a city. The game can't use it as one yet.</p>
+          <div class="scroll">
+            <table>
+              <tr><th>What</th><th>State</th><th>Why it matters</th></tr>
+              <tr><td><b>Houses, streets, nature</b></td><td><span class="chip yes">Works</span></td><td>You can look at it and test-drive</td></tr>
+              <tr><td><b>Road network</b></td><td><span class="chip no">Missing</span></td><td>Traffic, police and the arrow to a goal need it</td></tr>
+              <tr><td><b>Open it in the lobby</b></td><td><span class="chip no">Missing</span></td><td>Without it you can't play with friends</td></tr>
+              <tr><td><b>Several islands</b></td><td><span class="chip no">Missing</span></td><td>Now there is one downtown and one set of banks</td></tr>
+              <tr><td><b>Move a point</b></td><td><span class="chip no">Missing</span></td><td>You erase the line and draw it again</td></tr>
+              <tr><td><b>Place a bank or safehouse</b></td><td><span class="chip no">Missing</span></td><td>They come by themselves, somewhere</td></tr>
+              <tr><td><b>Roads above each other</b></td><td><span class="chip no">Missing</span></td><td>A highway crosses a street at the same height</td></tr>
+              <tr><td><b>Kinds of coast</b></td><td><span class="chip no">Missing</span></td><td>Only sand. No quay, wall or cliff</td></tr>
+            </table>
+          </div>
+          <h2>The edge of the world</h2>
+          <div class="pics">
+            <figure>
+              <img loading="lazy" src="img/edge-town.webp" alt="A road ends at barriers with nothing behind it" />
+              <figcaption>On land: barriers, and then nothing</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="img/edge-corner.webp" alt="The corner of a map, with black behind it" />
+              <figcaption>The corner of a map</figcaption>
+            </figure>
+          </div>
+          <p>An island is easier: there the sea goes on for ever. Our advice for land is <b>fog</b>, so you never see the cut.</p>
+          <h2>What we learned</h2>
+          <ul>
+            <li>Only the main roads are needed.</li>
+            <li>Bent blocks lost nearly all their houses. Cutting them in two fixed it.</li>
+            <li>Homes need many kinds. Only rich and poor is not enough to know where you are.</li>
+            <li>Look at a picture after every step. Numbers never showed what was wrong.</li>
+          </ul>
+        </section>
+
+        <section id="tasks" data-t="What there is to do">
+          <h1>What there is to do</h1>
+          <p class="lead">In this order. Tap a task to read more. S is small, L is large.</p>
+          <div class="tasks">
+            <details open>
+              <summary>C0. Bring the old code up to date <span class="chip step">L</span></summary>
+              <p>The proof of concept is 336 changes behind the game. Always first.</p>
+              <p><b>Done when:</b> the drawing page works on the newest game.</p>
+            </details>
+            <details>
+              <summary>C1. Make a road network from the drawing <span class="chip step">L</span></summary>
+              <p>Cut the drawn roads where they meet, and tell the game which road leads where.</p>
+              <p><b>Done when:</b> traffic and police drive through River Bend.</p>
+            </details>
+            <details>
+              <summary>C2. Play on it with friends <span class="chip step">M</span></summary>
+              <p>Save a drawing as a level, and pick it in the lobby.</p>
+              <p><b>Done when:</b> a second player gets the same world.</p>
+            </details>
+            <details>
+              <summary>C3. Draw precisely <span class="chip step">M</span></summary>
+              <p>Move, add and remove points. Tap two spots on a picture and type how far apart they are.</p>
+              <p><b>Done when:</b> you can trace a map without starting lines over.</p>
+            </details>
+            <details>
+              <summary>C4. The first world <span class="chip step">M</span></summary>
+              <p>One small world of about 1 km.</p>
+              <p><b>Done when:</b> you can play a whole day in it.</p>
+            </details>
+            <details>
+              <summary>C5. Several islands <span class="chip step">L</span></summary>
+              <p>Every piece of land its own name, downtown, bank and safehouse.</p>
+            </details>
+            <details>
+              <summary>C6. Place what matters <span class="chip step">M</span></summary>
+              <p>A tool for banks, safehouses, hospitals, police, airports and stops.</p>
+            </details>
+            <details>
+              <summary>C7. Coast by hand <span class="chip step">M</span></summary>
+              <p>Choose quay, wall, cliff, rocks or marsh along the shore.</p>
+            </details>
+            <details>
+              <summary>C8. Roads above each other <span class="chip step">L</span></summary>
+              <p>A highway over a street, with ramps, and traffic on both.</p>
+            </details>
+            <details>
+              <summary>C9. Bigger worlds <span class="chip step">L</span></summary>
+              <p>As big as GTA III or IV, and still smooth on a phone.</p>
+            </details>
+          </div>
+        </section>
+
+        <section id="code" data-t="Start here (for the builder)">
+          <h1>Start here if you build it</h1>
+          <p class="lead">Everything is kept. Nothing has to be found out again.</p>
+          <div class="scroll">
+            <table>
+              <tr><th>What</th><th>Where</th></tr>
+              <tr><td><b>The documents</b></td><td>In the repo: <code>docs/crime-or-die/worlds/</code>. Start with <code>README.md</code></td></tr>
+              <tr><td><b>The code</b></td><td><a target="_blank" rel="noopener" href="https://github.com/ianwijma/games/pull/53">Pull request 53</a>, branch <code>t3/crime-or-die-custom-map-research</code></td></tr>
+              <tr><td><b>To play with</b></td><td><a target="_blank" rel="noopener" href="https://games-pr-53.wijma.cloud/crime-or-die/draw/">The preview</a>, as long as the pull request is open</td></tr>
+              <tr><td><b>All pictures and films</b></td><td><a target="_blank" rel="noopener" href="https://artifact.wijma.cloud/page/hopi6wso">Map making findings</a></td></tr>
+            </table>
+          </div>
+          <h2>Four traps</h2>
+          <ul>
+            <li><b>The game got its own version</b> of hills, weather and rivers. Keep those, and add only what is new.</li>
+            <li><b>Zone number 9</b> is the airport now. On the branch it was the old town.</li>
+            <li><b>First flat, then hills.</b> Get the plain town working before anything else.</li>
+            <li><b>Speed on a phone</b> was never measured.</li>
+          </ul>
+        </section>
+
+        <div class="turn"><button type="button"></button><button type="button"></button></div>
+        <p class="credit">Sizes and grids of the GTA worlds: our own map study in the repo. The live maps run the engine of the proof of concept.</p>
+      </main>
+    </div>
+    <script src="custom.js"></script>
+    <script src="page.js"></script>
+  </body>
+</html>
