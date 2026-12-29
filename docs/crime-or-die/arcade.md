@@ -87,6 +87,8 @@ A play is $2. Every machine has a record on it, set by somebody nobody believes.
 | Bonk a Cop | The hammer game                     | Police heads pop up out of nine holes, for half a minute  | From 250 points something falls out |
 | Uncanny    | The light gun and the black booth   | The same with tin cans                                    | The same                            |
 
+- **You see and hear what you hit** (row 464): a head goes flat under the hammer, a can flies away, the nurse shouts and the cat meows.
+  No Brakes has an engine that only goes higher. A win looks as [in a casino](casino.md#what-you-see-and-hear).
 - **Leave some alone:** a nurse or a cat costs 25 points. What is worth 30 is gone sooner.
 - **There is a way through every row** of traffic, never more than two lanes away.
 - **A record** counts for everybody until the next morning, but it pays only once.
