@@ -68,3 +68,5 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `50-casino-games.md`                    | Which casino games to play, on a phone and with friends, what they pay, and how you cheat         |
 | `51-group-jobs.md`                      | Heists and missions of other games, and 19 jobs for a group of ours, with two worked out          |
 | `52-boats-that-move.md`                 | How real boats move, boats in other games, and a prototype with four ways to sail                 |
+| `53-piers-that-break.md`                | How wooden piers are built, what boats did to real ones, and three ways to let ours break         |
+| `54-harbours-with-many-boats.md`        | Small harbours with all sorts of boats, race boats and their laps, with four plans to scale       |
