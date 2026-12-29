@@ -39,10 +39,18 @@ describe("the table", () => {
     expect([...cards].sort()).toEqual([40, 41, 42]);
     expect(table.onTable).toBe(chips.length + cards.length);
     expect(table.facts.tray).toBeNull();
-    // It lies still: nothing falls by itself.
-    table.moving = false;
-    run(table, 60);
-    expect(table.onTable).toBe(chips.length + cards.length);
+  });
+
+  it("gives nothing away to who does nothing", { timeout: 90_000 }, () => {
+    // One swing of the shelf, on a machine with other parts than it was played on. `check start` waits longer.
+    const prizes = [{ width: 4, height: 3, long: 6, weight: 40 }];
+    const kit: Kit = { tray: true, pins: 4, dispensers: ["left", "right"], prizes };
+    const table = engine.openPlayed({ seed: 3, chips: [0], cards: [1, 2], kit, lighter: true });
+    let fell = 0;
+    run(table, 240, () => {
+      fell += table.fallen.length;
+    });
+    expect(fell).toBe(0);
   });
 
   it("fills a table of any size", () => {
@@ -70,13 +78,15 @@ describe("the table", () => {
     expect(poses[0]).toBeLessThan(-3);
   });
 
-  it("tells about every piece that falls once, and uses its place again", () => {
-    // Short, because CI is ten times slower than a desktop. The long games are in `engine/`.
+  // CI is ten times slower than a desktop, so this may take long there. The long games are in `engine/`.
+  const LONG = 90_000;
+  it("tells about every piece that falls once, and uses its place again", { timeout: LONG }, () => {
     const table = engine.openPlayed({ seed: 8, chips: [0], cards: [99], lighter: true });
     const start = table.onTable;
     const seen = new Set<number>();
     let [told, dropped] = [0, 0];
-    run(table, 200, (i) => {
+    // Nothing falls until a dozen chips went in.
+    run(table, 360, (i) => {
       for (const piece of table.fallen) {
         told++;
         seen.add(piece.serial);

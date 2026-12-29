@@ -90,10 +90,12 @@ function play(seed: number, drops: number) {
 }
 
 describe("the rules on a real table", () => {
-  it("loses no chip and makes none, except for the ones it gives away", () => {
-    // Three seconds of play, because CI is ten times slower than a desktop and this may take 20 there.
+  // Six seconds of play: on a new table nothing falls until a dozen chips went in. CI is ten times slower than
+  // a desktop, so it may take long there.
+  const LONG = 90_000;
+  it("loses no chip and makes none, except for the ones it gives away", { timeout: LONG }, () => {
     // What a table pays in a long game is in the checks of the engine (`check pays`).
-    const { got, before, worthBefore, after, worthAfter } = play(3, 18);
+    const { got, before, worthBefore, after, worthAfter } = play(3, 36);
     expect(got.front).toBeGreaterThan(5);
     expect(got.front).toBeGreaterThan(got.side);
     expect([got.jackpots, got.cardsLost]).toEqual([1, 1]);
