@@ -84,6 +84,7 @@ import {
   markTiles,
   pathTiles,
   roadTiles,
+  sideTiles,
 } from "./ground";
 import { Life as LifeSolids } from "./life";
 import {
@@ -348,6 +349,8 @@ export class CityView {
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
   private paths: Layer[] = [];
+  /** The sides of piers and quays, and what stands below them. */
+  private piers: Layer[] = [];
   private fences: Layer[] = [];
   /** Thin lines that are only paint. */
   private marks: Layer[] = [];
@@ -541,6 +544,7 @@ export class CityView {
     return [
       this.coasts,
       this.bays,
+      this.piers,
       this.hills,
       this.blocks,
       this.lots,
@@ -737,6 +741,7 @@ export class CityView {
         if (land.length > 0) this.bays.push(this.flat(land, GROUND_FIELDS));
         // The harbours that were added to the finished map.
         for (const isle of city.islands) {
+          this.pile(this.piers, sideTiles(isle), GROUND_FIELDS);
           if (!isle.later) continue;
           this.pile(this.paths, laterTiles(isle, this.terrain), GROUND_FIELDS);
           const big = bigSolids(isle, this.terrain, isle.later.spots);
@@ -1110,6 +1115,8 @@ export class CityView {
     if (this.bridges && faint > 0) layer([this.bridges.banks]);
     layer(this.coasts);
     layer(this.bays);
+    // What is below the deck of a pier: under everything that lies higher, or you see one pier through another one.
+    layer(this.piers);
     layer(this.hills);
     layer(this.blocks);
     layer(this.lots);

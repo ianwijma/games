@@ -133,6 +133,7 @@ import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
+import { isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
@@ -188,6 +189,8 @@ export interface Loose extends Car {
   float?: Float;
   /** A boat that is tied up or at anchor (row 479). Without it the wind takes it along. */
   moor?: Moor | null;
+  /** How far a wreck of a boat went down, from 0 to 1: see `sinking.ts`. */
+  sunk?: number;
   /** Whoever drives it turned its lamps off (feedback 311). */
   dim?: boolean;
   /** Its nitro burns now. */
@@ -447,8 +450,8 @@ const MOST_LOOSE = 24;
 const TOW = vehicleOf("goliard");
 /** How much a tram can take, in kilos of what hits it: less than it weighs, or nobody would ever do it. */
 const TRAM_TOUGH = 6000;
-/** How much of a blow is left when a boat hits a quay or a ship, and seconds until a wreck of one goes under. */
-const [SOFT, GOES_UNDER] = [0.7, 5];
+/** How much of a blow is left when a boat hits a quay or a ship. */
+const SOFT = 0.7;
 /** The damage of a race boat that goes over backwards. */
 const OVER = 14;
 /** From this hard on, in metres per second, people fall off the deck of a boat that is hit. */
@@ -2936,7 +2939,7 @@ export class Town {
   }
   /** Two that can both move run into each other. */
   meet(a: Loose, b: Loose, hurt: (hard: number, other: number) => void) {
-    if (Math.abs(a.h - b.h) > APART) return;
+    if (Math.abs(a.h - b.h) > APART || isUnder(a) || isUnder(b)) return;
     if (onRampOf(b, a.x, a.y, a.h) || onRampOf(a, b.x, b.y, b.h)) return;
     const [ax, ay, bx, by] = [a.vx, a.vy, b.vx, b.vy];
     const [px, py] = [b.x, b.y];
@@ -2997,9 +3000,9 @@ export class Town {
       return;
     }
     if (isBoat(car)) {
-      // A wreck goes under after a while.
-      if (car.damage >= 100 && car.idle > GOES_UNDER) this.remove(car);
-      else if (isShip(car) ? speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02 : isGliding(car)) {
+      // A wreck explodes first, and then it goes under.
+      if (isSinking(car) && !isShip(car)) this.goesUnder(car);
+      if (isShip(car) ? speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02 : isGliding(car)) {
         this.sails(car, HANDS_OFF);
       } else if (isShip(car)) [car.vx, car.vy, car.spin] = [0, 0, 0];
       else this.drifts(car);
@@ -3037,6 +3040,19 @@ export class Town {
       }
     }
     if (this.ground.at(car.x, car.y, car.h < -APART, car.h).water) this.remove(car);
+  }
+
+  /** One step of a wreck that goes down. */
+  protected goesUnder(car: Loose) {
+    const burnt = isUnder(car);
+    if (sinks(car)) {
+      this.flash("plunge", car.x, car.y);
+      this.remove(car);
+    } else if (!burnt && isUnder(car)) {
+      // The water puts it out.
+      car.doused = true;
+      for (const f of this.fires) if (f.car === car) f.left = 0;
+    }
   }
 
   private readonly berths = new Map<string, Spot | null>();
@@ -3142,7 +3158,7 @@ export class Town {
     rams(car, flow);
     for (const raft of this.rafts.all) raft.meets(car);
     for (const o of this.loose) {
-      if (o === car || !isBoat(o) || this.isHeld(o)) continue;
+      if (o === car || !isBoat(o) || this.isHeld(o) || isUnder(o) || isUnder(car)) continue;
       // What lies there tied up does not give way.
       if (Math.hypot(o.x - car.x, o.y - car.y) > (o.long + car.long) / 2) continue;
       collide(car, o.moor?.rope === 0 ? { ...o, vx: 0, vy: 0, spin: 0, mass: 0 } : o, ON_WATER);

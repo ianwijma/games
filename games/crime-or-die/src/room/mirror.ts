@@ -28,6 +28,7 @@ import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
+import { isSinking, sinks } from "../play/sinking";
 import type { Drop } from "../play/supplies";
 import {
   BOOM,
@@ -1413,6 +1414,8 @@ export class Mirror extends Town {
   protected override comesOff(key: string) {
     this.rafts.of(key)?.planks.delete(key);
   }
+  /** A wreck that goes down does that here as well, all of them in `step`. When it is gone the owner's device says. */
+  protected override goesUnder() {}
   /** Where the owner's device has each part of a pier that floats. */
   private readonly floats = new Map<Raft, NearRaft>();
   /** News about those that are close. A device that took over counts from the start again, so what was here before is made again. */
@@ -1737,6 +1740,7 @@ export class Mirror extends Town {
     }
     this.shells.step(false);
     this.floatOn();
+    for (const c of this.loose) if (isSinking(c)) sinks(c);
     this.ships.drags();
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {

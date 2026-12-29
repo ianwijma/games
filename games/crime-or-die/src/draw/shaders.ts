@@ -9,8 +9,10 @@ import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
 import { SIGN_FRAGMENT, SIGN_VERTEX } from "./signs";
 import { SKY } from "./skyshaders";
-import { PATTERN, PUFF_ROOM } from "./solids";
+import { DROWNS, PATTERN, PUFF_ROOM } from "./solids";
 
+/** Metres below the water at which you see nothing any more of what goes down. */
+const DEEP = 2.6;
 /** The same as `CLOTH` in `meshes.ts`. */
 const AWNING_SKIN = 3;
 const COMMON = `
@@ -855,6 +857,8 @@ layout(location=6) in float iBase;   // how high the ground is under the whole t
 layout(location=7) in vec3 iSide;    // from one side to the other
 layout(location=8) in vec3 iTop;     // from bottom to top
 bool tilted() { return dot(iTop, iTop) > 0.0; }
+// It goes down in the sea, so it can be below zero: see DROWNS in solids.ts.
+bool drowns() { return iLook.a > ${(DROWNS - 0.5).toFixed(1)}; }
 vec2 way() {
   vec2 d = iEnds.zw - iEnds.xy;
   float l = length(d);
@@ -866,7 +870,7 @@ vec3 solid() {
   if (tilted()) {
     vec3 q = vec3(mix(iEnds.xy, iEnds.zw, t), mix(iHigh.x, iHigh.z, t));
     q += iSide * aCorner.y + iTop * (min(aCorner.z, 1.0) - 0.5);
-    return vec3(q.xy, max(q.z, 0.01) * uTall);
+    return vec3(q.xy, (drowns() ? q.z : max(q.z, 0.01)) * uTall);
   }
   vec2 p = mix(iEnds.xy, iEnds.zw, t) + vec2(-d.y, d.x) * aCorner.y * iWidth;
   return vec3(p, (aCorner.z < 0.5 ? mix(iHigh.x, iHigh.z, t) : mix(iHigh.y, iHigh.w, t)) * uTall);
@@ -878,8 +882,10 @@ export const SOLID_VERTEX = `${COMMON}${SOLID_INPUT}
 out vec3 vAt;         // metres along this side, metres up (or across a roof), and how high it is
 flat out vec4 vLook;
 flat out vec2 vLight; // how much light this side catches, 1 on top
+out float vDry;       // metres above the water, for what goes down in it
 void main() {
   vec3 p = solid();
+  vDry = drowns() ? p.z / max(uTall, 0.01) : 1.0;
   vec2 d = way();
   float long_ = length(iEnds.zw - iEnds.xy);
   bool top = aFace.z > 0.5;
@@ -898,7 +904,7 @@ void main() {
     vLight = vec2(mix(0.80 + dot(n.xy, uWall), 1.12, upwards) * (n.z < 0.0 ? 1.0 + 0.45 * n.z : 1.0), upwards > 0.7 ? 1.0 : 0.0);
     vAt.z = max(vAt.z, 0.1);
   }
-  vLook = vec4(iLook.rgb / 255.0, iLook.a);
+  vLook = vec4(iLook.rgb / 255.0, drowns() ? iLook.a - ${DROWNS.toFixed(1)} : iLook.a);
   // The underside: pipes and dirt, whatever colour the rest is.
   if (aFace.z < -0.5) vLook = vec4(vLook.rgb * 0.18 + vec3(0.09, 0.08, 0.10), 0.0);
   if (hidden((iEnds.xy + iEnds.zw) * 0.5, iHigh.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -911,10 +917,13 @@ export const SOLID_FRAGMENT = `${LIGHT}${SHEER}
 in vec3 vAt;
 flat in vec4 vLook;
 flat in vec2 vLight;
+in float vDry;
 uniform vec2 uWall;
 uniform float uThin;  // 0: all of it is there, 1: nothing. In between it goes pixel by pixel.
 out vec4 colour;
 void main() {
+  // This deep nobody sees it any more, and light goes out at once.
+  if (vDry < ${(-DEEP).toFixed(1)} || (vDry < 0.0 && int(vLook.a + 0.5) == ${PATTERN.light})) discard;
   if (uThin > 0.0) {
     ivec2 at = ivec2(gl_FragCoord.xy) & 3;
     int order = (((at.x ^ at.y) & 1) << 3) | ((at.y & 1) << 2) | ((((at.x ^ at.y) >> 1) & 1) << 1) | ((at.y >> 1) & 1);
@@ -998,7 +1007,10 @@ void main() {
     bool bar = up < 0.12 || up > 0.88 || abs(along - up) < 0.09 || abs(1.0 - along - up) < 0.09 || along < 0.05 || along > 0.95;
     if (!bar) { if (h * 0.3 > uMpp) discard; c *= 0.55; }
   }
-  if (vLight.y > 0.5 && uCover > 0.5) {
+  if (vDry < 0.0) {
+    c = mix(c, vec3(${SURFACE_COLOURS[SURFACE.sea]?.map((v) => v.toFixed(3)).join(", ")}), 0.4 - vDry * ${(0.6 / DEEP).toFixed(3)});
+    glow = vec3(0.0);
+  } else if (vLight.y > 0.5 && uCover > 0.5) {
     c *= mix(1.0, 0.84, uWet.x);
     c = whiten(c, spotAt(), 0.05, 0.62);
   }
@@ -1013,7 +1025,7 @@ void main() {
   float z = uCap * p.z / (uCap + p.z);
   gl_Position = lift(p.xy + uSun * z, iBase - uGround + 0.02);
   // Fire and smoke have no shadow: it would be a square one.
-  if (int(iLook.a + 0.5) == ${PATTERN.blaze}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (drowns() || int(iLook.a + 0.5) == ${PATTERN.blaze}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 export const SPRITE_VERTEX = `${COMMON}

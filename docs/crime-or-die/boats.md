@@ -71,7 +71,8 @@ aside.
 - **A river is water from bank to bank.** Until PR 142 the rules had land in it that nobody saw, up to 13 metres into a narrow one:
   boats bumped into it, and who swam could walk there.
 - **The shore stops it,** and so do ships at the quay. A hard bump costs a bit less than a car against a wall.
-- **On fire it explodes** as a car does, and a wreck goes under after five seconds.
+- **On fire it explodes** as a car does. After that the wreck goes down slowly, its stern first (feedback 329): 8 seconds for a jet ski,
+  33 for a Tax Haven. When it is more than half under, its fire is out and you sail over it.
 - **The sea has an end:** 420 metres outside the islands the current takes you back.
 - **Boats on ponds** in parks are only there to look at.
 
@@ -244,6 +245,9 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - `traffic/rounds.ts` has the boats of the game, and `traffic/courses.ts` their ways: `Shoals` is what is in the way, `courseOf` leads a
   round about that, and `Timetable` says when it starts. All of it follows from the map, so nothing goes over the wire. It is worked
   out in small bites, because a phone does it while you play.
+- `play/sinking.ts` says how a wreck goes down. For the picture of it `Solids.drowns` lets everything below the water fade away.
+- What you see below a pier is `sideTiles` in `draw/ground.ts`: a beam, posts every 4 metres and shade, and closed walls below a quay.
+  It is drawn before all land and all decks, or you would see one pier through another one (feedback 325 and 326).
 - `Town.offRound` takes a boat off its round, and `Ships.sailsOn` lets it sail on by itself.
 - For the rest of the game a boat is a loose car of the family `boat` (`FLOATS` in `drive/vehicles.ts`). So passengers, damage,
   fire, saves and the wire work without anything new.

@@ -12,6 +12,7 @@ import { APART } from "../play/height";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { mateOf } from "../play/riders";
 import { windowOf } from "../play/shots";
+import { goesDown, isSinking } from "../play/sinking";
 import { carOf, STARS, SWIMS, SWIMS_FOR } from "../play/town";
 import { HELM, isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
 import type { Effect, Loose, World } from "../play/world";
@@ -66,6 +67,7 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
+const FOAM: Colour = [206, 222, 240];
 /** The blanket of a cell. */
 const BUNK: Colour = [104, 108, 122];
 /** Who patches them up. */
@@ -80,6 +82,23 @@ const lying = (c: Loose): Float | null => (c.float && c.h >= -APART && !isShip(c
 /** Where a boat is drawn: below a bridge you see through that bridge. */
 const waterOf = (life: Life, flow: Flow, { x, y, h }: Loose): Solids =>
   h < -APART && flow.decks.over(x, y) ? life.ghost : life.solids;
+/** White water round something that goes down: more and more of it, and at the end only where its middle was. */
+function bubbles(s: Solids, c: Loose, clock: number) {
+  const { sunk = 0 } = c;
+  const o = s.at(c.x, c.y, Math.cos(c.dir), Math.sin(c.dir));
+  const many = Math.min(46, Math.round(10 + c.long * 1.6));
+  const reach = 1.08 - Math.max(0, sunk - 0.6) * 1.8;
+  for (let k = 0; k < many; k++) {
+    const t = (clock * (0.7 + (k % 5) * 0.13) + k * 0.618) % 1;
+    if (t > 0.35 + sunk * 0.6) continue;
+    const way = k * 2.4 + c.dice * 7;
+    const a = Math.cos(way) * (c.long / 2) * reach * (0.85 + t * 0.3);
+    const b = Math.sin(way) * (c.wide / 2 + 0.4) * reach * (0.85 + t * 0.4);
+    const r = 0.1 + 0.16 * Math.sin(t * Math.PI) + (k % 3) * 0.05;
+    o.box([a - r, a + r], [b - r, b + r], [0.02, 0.05], FOAM);
+  }
+}
+
 /** A boat somebody took, and the water behind it. `gone`: how many containers a ship does not have any more. */
 function boat(
   life: Life,
@@ -90,6 +109,15 @@ function boat(
 ) {
   const s = waterOf(life, flow, c);
   const { long, wide } = c.vehicle;
+  if (isSinking(c) && !isShip(c)) {
+    s.drowns = true;
+    const { dice, steer, damage } = c;
+    drawVehicle(lay(s, c.x, c.y, c.dir, goesDown(c)), c.vehicle, { colour, dice, steer, damage });
+    s.straight();
+    s.drowns = false;
+    bubbles(s, c, clock);
+    return;
+  }
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
   const under = c.h < -APART && s === life.solids;
   const floats = lying(c);
