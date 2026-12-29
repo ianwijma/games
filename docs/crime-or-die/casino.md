@@ -16,7 +16,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 
 ## Four kinds of house
 
-**There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly.
+**There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
+[blackjack](#blackjack): that is a fair game (row 487). The others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -75,15 +76,25 @@ A quick round over all games of a casino and an arcade (feedback 288, row 464), 
 
 ## Blackjack
 
+The [game on the site](../blackjack/README.md), at a table of this casino (row 487): the same rules, the same cards that bend and the
+same dealer who takes their time, but in big pixels.
+
 - **Everybody plays against the dealer,** not against each other. When the dealer goes over 21, the whole table wins.
-- **Nobody waits for one player after the other.** At every step all of them choose at the same moment, and then the cards
-  come. With friends there are 10 seconds to bet and 9 to choose, and it goes on as soon as everybody did. Alone there is no
-  clock.
-- **You can** hit, stand, and double with your first two cards: twice the bet for one more card. No splitting yet.
-- **The dealer** draws up to 16 and stands on 17. An ace with a ten pays 3 to 2. A draw is your money back.
-- **Whoever plays well** loses about 1% of what they bet in the long run.
+- **Everybody plays at their own pace.** Your card comes at once, and the dealer plays when all are done. Only when somebody waits for
+  you there is a clock, of 20 seconds. After two times that it ran out nobody waits for you, until you do something again.
+- **You can** hit, stand, double with your first two cards, and split a pair into two hands. Six cards and not over 21 have won.
+- **The dealer** draws up to 16 and stands on 17. An ace with a ten pays 3 to 2, and half a dollar is for you. A draw is your money
+  back.
+- **The house keeps nothing** from whoever plays well: 0.00%, give or take 0.04, in 27 million rounds. That is why there are two decks
+  here and four on the site, where it is 0.12%.
+- **The dealer is quick when nothing hangs on a card,** and slow when all hangs on it. You can turn that card over with a finger. Alone,
+  a finger on the table makes the rest go faster.
+- **The money comes when the chips do.** So nothing on the screen tells how it ends before the cards do. In a save it is yours already.
+- **What a chip is worth** stands on it from rim to rim, and how much lies there stands beside it. The slider "Graphics" makes the
+  pixels of this table finer too: see [screen.md](screen.md#graphics).
+- **Hit and Stand are big and alike,** as in the game on the site. Double and Split are smaller, and say what they cost.
 - **At most a tenth of what is in the safe** on one hand, in chips. "Again" is the same bet as the last time.
-- **Four decks in a shoe,** shuffled again when a quarter is left. Whoever remembers what is gone knows something. That is
+- **Two decks in a shoe,** shuffled again when a third is left. Whoever remembers what is gone knows something. That is
   allowed, and hard.
 - **Whoever gets up in the middle of a hand** gets half of the bet back. Somebody new is in from the next round.
 - **The hidden card** never goes to anybody's page before the dealer turns it. So nobody can find it in there.
@@ -174,7 +185,7 @@ Playing honestly loses slowly. Cheating is how you win, and it takes two of you.
 | Make a scene         | Knock somebody over. For 6 seconds everybody who works there looks at that, and not at the tables                                          |
 | Slip a chip          | While they look away, one more chip fits on what came out already, at every table with one result. The biggest one that fits on that field |
 | Break a slot machine | It spits out four times its biggest bet. The alarm gives heat 1                                                                            |
-| Count cards          | The four decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                              |
+| Count cards          | The two decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                               |
 
 **What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card, coughing
 and scenes add to it, a late chip the most. Hearing a cough adds a bit to those who sit there. It goes down when you walk away.
@@ -196,4 +207,7 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md).
+- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, the coin pusher and the claw machine make
+  their own sounds, where they move.
+- **Blackjack** is `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
+  `casino/blackjack.ts` (money and the clock) and `designer/blackjack/` (the look and the buttons).
