@@ -17,6 +17,25 @@ Rows 493 to 497. A fast ferry between two islands, for cars and for people on fo
 
 Parts 1 to 7 are one pull request. Part 8 is another one.
 
+## How it is going to work
+
+The design to build by. Everything here that rows 493 to 497 do not say is a proposal, and can still change.
+
+- **The landings** are added to the finished map after the harbours and the small piers, at the end of every list: see `withQuays`. So the
+  code of a city and all numbers in a save stay the same. The choice is in `map/landings.ts`.
+- **The route** never goes under a bridge, and keeps away from the shore and the harbours.
+- **It has two bows.** It never turns round: it sails in with one end first and out with the other. So who drives on forwards drives off
+  forwards, on the other side.
+- **The ship** is about 62 by 17 metres. In the middle an open car deck of three lanes, 1.2 metres up, with a ramp at both ends. Along both
+  sides a strip for passengers with benches, behind a railing. The wheelhouse stands on one side, so it hides nobody.
+- **Where it is follows from the clock,** as with a train: how far along its route, with a slow start and a slow stop. Every device works
+  that out by itself. The way there and the way back lie next to each other, so two of them pass.
+- **Every two minutes one leaves,** from both sides. So there are three to six of them, by how long the route is. It lies there for 35
+  seconds.
+- **On its deck** everything goes by the deck and not by the map: a car that stands still there has no speed, however fast the ferry
+  sails. Only who leaves the deck gets the speed of the ship.
+- **Room for players:** 27 cars fit on it. Those of the game take 14 places at most, and never the last two of a lane.
+
 ## What was measured
 
 Eight cities, the best route of each. By car: 90 km/h on average, which is what a fast driver does. By ferry: with 40 seconds to get on and

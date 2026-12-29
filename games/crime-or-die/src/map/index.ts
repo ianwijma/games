@@ -54,7 +54,10 @@ export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
 export {
+  type Ferry,
+  ferryOf,
   isBuiltOver,
+  type Landing,
   type Pier,
   piersOf,
   type Quay,
