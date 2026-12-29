@@ -6,7 +6,7 @@ import { Switch } from "./switch";
 const NAMES = ["Normal", "Bigger", "Biggest"] as const;
 
 export function ComfortApp() {
-  const { text, clear, buzz, hints, told } = useComfort();
+  const { text, clear, buzz, hints, told, lift, odds } = useComfort();
   return (
     <>
       <fieldset className="cod-sizes">
@@ -51,6 +51,20 @@ export function ComfortApp() {
           Show all hints again
         </button>
       )}
+      <Switch
+        id="cod-lift"
+        name="Poker: lift your cards"
+        about="They lie face down until you hold the table. Off: they open by themselves"
+        on={lift}
+        set={(on) => setComfort({ lift: on })}
+      />
+      <Switch
+        id="cod-odds"
+        name="Poker: how often you win"
+        about="In percent, while you see your cards"
+        on={odds}
+        set={(on) => setComfort({ odds: on })}
+      />
     </>
   );
 }

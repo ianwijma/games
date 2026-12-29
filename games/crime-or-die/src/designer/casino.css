@@ -365,19 +365,7 @@
   text-align: center;
 }
 
-/* --- A table with cards --- */
-.cod-blackjack {
-  display: grid;
-  gap: 8px;
-}
-.cod-felt {
-  display: grid;
-  gap: 8px;
-  padding: 8px 10px 10px;
-  border: 4px solid #7a4d2a;
-  border-radius: 12px;
-  background: #1f6b4a;
-}
+/* --- Cards on paper: of baccarat, and the one that a friend sees. Blackjack and poker have a real table, see `cardtable.css` --- */
 .cod-hand {
   display: grid;
   gap: 4px;
@@ -398,16 +386,10 @@
   font-variant-numeric: tabular-nums;
   line-height: 22px;
 }
-.cod-hand[data-over] b {
-  background: #8f2a24;
-}
 .cod-hand > div {
   --card: 44px;
   display: flex;
   min-height: calc(var(--card) * 1.38);
-}
-.cod-hand[data-big] > div {
-  --card: 58px;
 }
 .cod-card {
   position: relative;
@@ -435,13 +417,6 @@
     rotate: 14deg;
   }
 }
-/* Many cards lie over each other: the corner with the number always shows. */
-.cod-hand > div > .cod-card + .cod-card {
-  margin-left: min(6px, calc((100% - var(--card) * 5.2) / 5));
-}
-.cod-hand > div:has(> :nth-child(5)) > .cod-card + .cod-card {
-  margin-left: calc(var(--card) * -0.4);
-}
 .cod-play .cod-casino .cod-card b {
   padding: 0;
   color: inherit;
@@ -460,90 +435,6 @@
 .cod-card[data-back] {
   border: 3px solid #fdf8ec;
   background: repeating-linear-gradient(45deg, #7a2432 0 5px, #9b3443 5px 10px);
-}
-.cod-mates {
-  display: grid;
-  gap: 4px;
-}
-.cod-mates li {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  gap: 8px;
-  align-items: center;
-  padding: 3px 8px 3px 4px;
-  border-radius: 7px;
-  color: #fff;
-  background: rgb(10 24 18 / 0.55);
-  font-size: 14px;
-}
-.cod-mates > li > i {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  color: #17101f;
-  background: var(--own, #c4b8d4);
-  font-size: 14px;
-  font-style: normal;
-  font-weight: 800;
-}
-.cod-mates span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cod-mates b {
-  font-variant-numeric: tabular-nums;
-}
-.cod-mates b[data-won] {
-  color: #ffe08a;
-}
-/* --- Fast poker --- */
-.cod-poker {
-  display: grid;
-  gap: 8px;
-}
-.cod-poker .cod-mates {
-  grid-template-columns: 1fr 1fr;
-}
-.cod-mates li[data-out] {
-  opacity: 0.6;
-}
-.cod-play .cod-casino .cod-fivecards > div {
-  gap: 5px;
-}
-.cod-play .cod-casino .cod-fivecards > div > .cod-card {
-  margin-left: 0;
-}
-.cod-nocard {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--card);
-  height: calc(var(--card) * 1.38);
-  border: 2px dashed #5ea384;
-  border-radius: 6px;
-}
-.cod-shown {
-  --card: 25px;
-  display: flex;
-  gap: 3px;
-}
-.cod-shown .cod-card {
-  grid-template-columns: auto auto;
-  align-content: center;
-  align-items: center;
-  width: 38px;
-  height: 24px;
-  padding: 0 3px;
-  border-radius: 4px;
-}
-.cod-play .cod-casino .cod-shown .cod-card b {
-  font-size: 14px;
-}
-.cod-shown .cod-card svg {
-  width: 12px;
-  height: 12px;
 }
 /* The time that is left to bet or to choose. Without friends there is none. */
 .cod-casino-clock {

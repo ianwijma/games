@@ -26,3 +26,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 17  | GAME | The pace of a hand is just right, and the sounds are good, also the brass cups.                                                                                | 2026-12-30 |
 | 18  | GAME | Lifting your cards stays the default, and there is a switch for who wants them to open by themselves.                                                          | 2026-12-30 |
 | 19  | GAME | The standalone game is merged. After that comes the poker table in Crime or Die.                                                                               | 2026-12-30 |
+| 20  | GAME | The poker table in Crime or Die is good, and it is merged. Its stakes stay as they are.                                                                        | 2026-12-30 |
