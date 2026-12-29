@@ -103,12 +103,15 @@ export function useTable(
     const el = root.current;
     if (!el || !play) return;
     const place = () => {
-      const { width, height, top, bottom } = el.getBoundingClientRect();
-      if (width === 0 || height === 0) return;
+      const picture = box.current?.getBoundingClientRect();
+      if (!picture || picture.width === 0 || picture.height === 0) return;
+      const { width, height, top, bottom, right } = picture;
       const edge = (name: string) => el.querySelector(name)?.getBoundingClientRect();
+      const bar = edge(".fp-bar");
       play.resize(width, height, {
         top: (edge(".fp-top")?.bottom ?? top) - top,
-        bottom: bottom - (edge(".fp-bar")?.top ?? bottom),
+        // On a low screen the buttons stand beside the table, and not on it.
+        bottom: bar && bar.left < right - 1 ? bottom - bar.top : 0,
       });
     };
     place();

@@ -15,8 +15,9 @@ import type { Notes, Peak } from "./notes";
 
 export const number = (n: number): string => n.toLocaleString("en");
 /** With a plus or a minus in front of it. */
-export const signed = (n: number): string => (n < 0 ? `−${number(-n)}` : `+${number(n)}`);
-export const times = (n: number): string => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+export const signed = (n: number): string =>
+  n === 0 ? "0" : n < 0 ? `−${number(-n)}` : `+${number(n)}`;
+export const times = (n: number): string => ["never", "once", "twice"][n] ?? `${number(n)} times`;
 
 export interface Named {
   id: string;
@@ -171,7 +172,10 @@ export function awardsOf(view: Pick<View, "notes" | "owes">): Award[] {
   most(
     "Biggest liar",
     (n) => n.secrets?.lies ?? 0,
-    (n, much) => `Doubled with nothing ${times(much)}. It worked ${times(n.secrets?.worked ?? 0)}`,
+    (n, much) => {
+      const worked = n.secrets?.worked ?? 0;
+      return `Doubled with nothing ${times(much)}. It ${worked ? `worked ${times(worked)}` : "never worked"}`;
+    },
   );
   most(
     "Caught lying",

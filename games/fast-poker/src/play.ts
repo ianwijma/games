@@ -186,6 +186,9 @@ export function createPlay(
             : places.name(Number(id.slice(4)));
       const { x, y } = drawer.onScreen(at.x, at.z);
       el.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(highest, y).toFixed(1)}px)`;
+      if (!id.startsWith("name")) continue;
+      const wide = drawer.onScreen(at.x + places.chair, at.z).x - x;
+      el.style.setProperty("--chair", `${Math.max(44, wide - 3).toFixed(0)}px`);
     }
   }
 

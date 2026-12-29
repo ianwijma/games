@@ -41,7 +41,8 @@
   translate: -50% -21px;
 }
 .fp-name p {
-  max-width: 96px;
+  /* Never wider than the chair is on this screen, or names lie on each other. */
+  max-width: min(96px, var(--chair, 96px));
   min-width: 44px;
   margin: 0;
   padding: 2px 7px 3px;
@@ -52,7 +53,7 @@
   text-align: center;
 }
 .fp-name[data-crowded] p {
-  max-width: 82px;
+  max-width: min(82px, var(--chair, 82px));
   padding: 1px 5px 2px;
 }
 .fp-name b,
@@ -602,31 +603,27 @@ button.fp-round {
   min-height: 1.2em;
 }
 
-/* ---- a low screen: everything at the bottom in fewer lines ---- */
-@media (max-height: 560px) {
+/* ---- a low screen: the buttons stand beside the table ---- */
+@media (max-height: 560px) and (min-width: 560px) {
+  .fp {
+    --beside: min(330px, 46%);
+  }
+  .fp-table,
+  .fp-labels {
+    right: var(--beside);
+    width: auto;
+  }
+  .fp-top {
+    right: var(--beside);
+  }
   .fp-bar {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    max-width: 860px;
-  }
-  .fp-two,
-  .fp-two .btn,
-  .fp-three .btn,
-  .fp .btn.fp-big {
-    min-height: 48px;
-  }
-  .fp .btn.fp-big {
-    font-size: 1.125rem;
+    left: auto;
+    width: var(--beside);
+    max-width: none;
   }
   .fp-hint {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
-  }
-  .fp-teaches .fp-says {
-    grid-column: 1 / span 2;
-    min-height: 74px;
-  }
-  .fp-teaches .fp-hand {
-    display: none;
+    left: calc((100% - var(--beside)) / 2);
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -13,6 +13,7 @@ import {
   howItGoes,
   inHand,
   signed,
+  times,
   toldOf,
   underName,
   whereText,
@@ -159,7 +160,8 @@ describe("the end of an evening", () => {
       expect(Math.min(...all)).toBeGreaterThanOrEqual(lo);
       expect(Math.max(...all)).toBeLessThanOrEqual(hi);
     }
-    expect([signed(1200), signed(-3), signed(0)]).toEqual(["+1,200", "−3", "+0"]);
+    expect([signed(1200), signed(-3), signed(0)]).toEqual(["+1,200", "−3", "0"]);
+    expect([0, 1, 2, 3].map(times)).toEqual(["never", "once", "twice", "3 times"]);
   });
 });
 

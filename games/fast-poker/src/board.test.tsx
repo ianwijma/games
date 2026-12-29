@@ -268,8 +268,15 @@ test("the end: who won, all the stats, and your book", async () => {
   await show();
   expect(host.textContent).not.toContain("won the evening");
   expect(bookNow().evenings).toBe(0);
+  vi.useFakeTimers();
   table.hud = {};
   await act(async () => table.tell());
+  // First who won the last hand, and then the evening.
+  expect(host.querySelector(".fp-told")?.textContent).toContain("You win");
+  expect(host.textContent).not.toContain("won the evening");
+  await act(async () => vi.advanceTimersByTime(3000));
+  vi.useRealTimers();
+  expect(host.querySelector(".fp-told")).toBeNull();
   expect(host.textContent).toContain("You won the evening!");
   expect(bookNow()).toMatchObject({ evenings: 1, won: 1, hands: 6, handsWon: 6 });
   await press("All the stats");

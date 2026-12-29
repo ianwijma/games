@@ -16,8 +16,9 @@ export interface PokerPlaces {
   board(k: number): Spot;
   /** One of the two cards of somebody. */
   card(seat: number, k: number): Spot;
-  /** Where somebody is called by their name. */
+  /** Where somebody is called by their name, and how much room there is for one. */
   name(seat: number): Spot;
+  chair: number;
   /** Where their cup goes over their chips, and where it stands when nobody asks them. */
   bet(seat: number): Spot;
   cup(seat: number): Spot;
@@ -49,10 +50,12 @@ interface Chair {
 }
 
 const row = (gap: number, k: number, n: number) => (k - (n - 1) / 2) * gap;
+/** From one of the others to the next, with so many of them. */
+const apartOf = (n: number): number => [20, 20, 15, 11, 8.4, 6.8][n] ?? 8.4;
 
 /** One row: the cup stands below the cards, so everybody has them as big as they can be. */
 function oneRow(k: number, n: number): Chair {
-  const apart = [0, 0, 15, 11, 8.4, 6.8][n] ?? 6.8;
+  const apart = apartOf(n);
   const size = [0.9, 0.9, 0.9, 0.82, 0.7, 0.6][n] ?? 0.6;
   const x = row(apart, k, n);
   const cup = { z: -11.1, size: size * 1.02 };
@@ -113,6 +116,7 @@ export function pokerPlaces(own: number | null, seats: readonly number[]): Poker
       return { x: x + aside, z, y: k * CARD.thick * size, size, turn: (0.5 - k) * 0.12 };
     },
     name: (seat) => (seat === own ? { x: -9.4, z: yours.bet.z } : chair(seat).name),
+    chair: apartOf(n),
     bet,
     cup: (seat) => (seat === own ? yours.cup : chair(seat).cup),
     stack(seat, k) {

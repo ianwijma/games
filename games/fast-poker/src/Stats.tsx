@@ -3,7 +3,7 @@ import { handText, KINDS } from "@games/cards/poker";
 import { useState } from "react";
 import { type Book, useBook } from "./book";
 import { netOf, standing, type View } from "./game";
-import { awardsOf, number, signed } from "./words";
+import { awardsOf, number, signed, times } from "./words";
 
 /** Everything of this evening: how it went up and down, who did what, and all the numbers. */
 export function Evening({
@@ -263,8 +263,8 @@ function tilesOf(book: Book): [title: string, value: string, detail: string][] {
     ["Best evening", signed(book.best), `worst ${signed(book.worst)}`],
     ["Hands won", part(book.handsWon, book.hands), `of ${number(book.hands)}`],
     ["Most in one hand", signed(book.most), `most lost ${signed(-book.least)}`],
-    ["Lies that worked", `${book.worked} of ${book.lies}`, `caught ${number(book.caught)} times`],
-    ["Out", part(book.outs, book.hands), `doubled ${number(book.doubles)} times`],
+    ["Lies that worked", `${book.worked} of ${book.lies}`, `caught ${times(book.caught)}`],
+    ["Out", part(book.outs, book.hands), `doubled ${times(book.doubles)}`],
     ["Borrowed", number(book.borrowed), ""],
     ["Best cards ever", top ? handText({ ...top, name: KINDS[top.kind] ?? "" }) : "–", ""],
   ];

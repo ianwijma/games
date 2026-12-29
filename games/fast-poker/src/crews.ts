@@ -37,7 +37,7 @@ export const CREWS: readonly Crew[] = [
     dull: 0.7,
     regulars: [
       who("Nana", "Stays with anything, and never lies", 0, 0, 1),
-      who("Uncle Joe", "Doubles with nothing, half of the time", 0.4, 0.34, 0),
+      who("Joe", "Doubles with nothing, half of the time", 0.4, 0.34, 0),
       who("Pip", "Goes as soon as somebody doubles", -0.8, 0, -0.9),
     ],
   },

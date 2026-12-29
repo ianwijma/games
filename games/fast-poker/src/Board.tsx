@@ -25,6 +25,9 @@ import { Sheet } from "./Sheet";
 import { Evening } from "./Stats";
 import { endText, nameOf, number, signed, toldOf, underName, wayText, whereText } from "./words";
 
+/** How long the last hand stays on the table before the end of the evening comes over it, in ms. */
+const ADMIRE = 2600;
+
 /** Seconds until this moment, or null. */
 function useCountdown(deadline: number | null, serverNow: () => number): number | null {
   const [left, setLeft] = useState<number | null>(null);
@@ -141,7 +144,15 @@ export function Board(props: GameProps<Action, View, Config>) {
   }
 
   // The end of an evening goes in your book, as soon as you have seen it.
-  const over = stage === "over" && (done || table.hand === 0 || seat < 0);
+  const last = stage === "over" && (done || table.hand === 0 || seat < 0);
+  // First who won the last hand. A page that comes later has nothing to wait for.
+  const [over, setOver] = useState(false);
+  const came = useRef(stage === "over");
+  useEffect(() => {
+    if (!last) return setOver(false);
+    const timer = setTimeout(() => setOver(true), came.current ? 0 : ADMIRE);
+    return () => clearTimeout(timer);
+  }, [last]);
   const [opened, setOpened] = useState<string | null>(null);
   const [stats, setStats] = useState(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when it is over
@@ -154,7 +165,7 @@ export function Board(props: GameProps<Action, View, Config>) {
   }, [over, seat]);
   const book = useBook();
 
-  const told = hud?.table.told && stage === "play" ? toldOf(view, seat, name) : null;
+  const told = hud?.table.told && !over ? toldOf(view, seat, name) : null;
   const gives = emptyIn(config) === "friend" && giftOf(view.purses[seat] ?? 0) > 0;
   return (
     <div className="fp" ref={root}>
