@@ -53,14 +53,14 @@ weather, wild land and level files. File names in these documents are those of t
 
 | Date       | Decision                                                                               | Row                      |
 | ---------- | -------------------------------------------------------------------------------------- | ------------------------ |
-| 2026-12-23 | Drawing a map and real places are both wanted, and a map does not have to be an island | [462](../decisions-2.md) |
-| 2026-12-23 | Free map servers for now, our own later                                                | [463](../decisions-2.md) |
-| 2026-12-23 | Generated islands get the new zones too, when both pages become one                    | [464](../decisions-2.md) |
-| 2026-12-23 | Height counts when you drive                                                           | [465](../decisions-2.md) |
-| 2026-12-29 | Two tracks, custom worlds first. The work goes on in threads of its own                | [466](../decisions-2.md) |
-| 2026-12-29 | PR 53 is brought up to date with the game                                              | [467](../decisions-2.md) |
+| 2026-12-23 | Drawing a map and real places are both wanted, and a map does not have to be an island | [472](../decisions-2.md) |
+| 2026-12-23 | Free map servers for now, our own later                                                | [473](../decisions-2.md) |
+| 2026-12-23 | Generated islands get the new zones too, when both pages become one                    | [474](../decisions-2.md) |
+| 2026-12-23 | Height counts when you drive                                                           | [475](../decisions-2.md) |
+| 2026-12-29 | Two tracks, custom worlds first. The work goes on in threads of its own                | [476](../decisions-2.md) |
+| 2026-12-29 | PR 53 is brought up to date with the game                                              | [477](../decisions-2.md) |
 
-Still open: questions 253 to 258 in [open-questions.md](../open-questions.md).
+Still open: questions 263 to 268 in [open-questions.md](../open-questions.md).
 
 On the branch the rows and questions have other numbers, and those numbers mean something else on `develop` now. Use the
 numbers here.
