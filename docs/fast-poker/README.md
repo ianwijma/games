@@ -17,7 +17,7 @@ drawing and sound.
 | 2. Rules, shared   | Built: `packages/cards/src/poker`                     |
 | 3. Grey table      | [To play](https://artifact.wijma.cloud/page/d6j7ungt) |
 | 4. Standalone game | Done, a beta on the site                              |
-| 5. Crime or Die    | Built, and waits for the owner to play it             |
+| 5. Crime or Die    | Done, the poker table in every casino                 |
 
 The pages and the scripts for the numbers are not in the repo: `/home/ian/.t3/userdata/fast-poker/`.
 
