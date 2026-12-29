@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Boxed In</title>
+  <rect width="100" height="100" fill="#b98a55"/>
+  <rect x="9" y="9" width="82" height="82" rx="5" fill="#a77a48" stroke="#8d6638" stroke-width="2.500"/>
+  <rect x="19" y="19" width="62" height="62" rx="3" fill="none" stroke="#f7f0e1" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8"/>
+  <g>
+    <circle cx="38" cy="42" r="16" fill="#000" opacity="0.28"/>
+    <circle cx="35" cy="38" r="16" fill="#f7f0e1"/>
+    <circle cx="35" cy="38" r="12.500" fill="#2b7fd4"/>
+    <circle cx="31" cy="34" r="3.500" fill="#fff" opacity="0.450"/>
+  </g>
+  <g>
+    <circle cx="71" cy="51" r="13" fill="#000" opacity="0.28"/>
+    <circle cx="68" cy="47" r="13" fill="#f7f0e1"/>
+    <circle cx="68" cy="47" r="10" fill="#e0562f"/>
+    <circle cx="65" cy="44" r="2.800" fill="#fff" opacity="0.450"/>
+  </g>
+  <g>
+    <circle cx="49" cy="73" r="13" fill="#000" opacity="0.28"/>
+    <circle cx="46" cy="69" r="13" fill="#f7f0e1"/>
+    <circle cx="46" cy="69" r="10" fill="#2e9d57"/>
+    <circle cx="43" cy="66" r="2.800" fill="#fff" opacity="0.450"/>
+  </g>
+</svg>

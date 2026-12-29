@@ -12,18 +12,22 @@ import {
 
 describe("iconProblems", () => {
   const tab = '<link rel="icon" href="/icon.svg?v=1" sizes="any" type="image/svg+xml"/>';
+  const app = '<link rel="manifest" href="/ohno/manifest.json"/>';
   const phone = (href) => `<link rel="apple-touch-icon" href="${href}" sizes="180x180"/>`;
-  const urls = ["/", "/apple-touch-icon.png", "/icon.svg"];
+  const png = "/ohno/apple-touch-icon.png";
+  const urls = ["/", png, "/icon.svg", "/ohno/manifest.json"];
 
-  it("is fine with an icon for the tab and a PNG for the iPhone", () => {
-    expect(iconProblems(tab + phone("/apple-touch-icon.png"), urls)).toEqual([]);
+  it("is fine with an icon for the tab, a PNG for the iPhone and a manifest", () => {
+    expect(iconProblems(tab + app + phone(png), urls)).toEqual([]);
   });
 
   it("names what is missing", () => {
-    expect(iconProblems(tab, urls)).toEqual(['no <link rel="apple-touch-icon">']);
-    expect(iconProblems(phone("/apple-touch-icon.png"), urls)).toEqual(['no <link rel="icon">']);
-    expect(iconProblems(tab + phone("/no.png"), urls)).toEqual(["/no.png is not in the export"]);
-    expect(iconProblems(tab + phone("/icon.svg"), urls)).toEqual(["/icon.svg is not a PNG"]);
+    expect(iconProblems(tab + app, urls)).toEqual(['no <link rel="apple-touch-icon">']);
+    expect(iconProblems(app + phone(png), urls)).toEqual(['no <link rel="icon">']);
+    expect(iconProblems(tab + phone(png), urls)).toEqual(['no <link rel="manifest">']);
+    const all = (href) => iconProblems(tab + app + phone(href), urls);
+    expect(all("/no.png")).toEqual(["/no.png is not in the export"]);
+    expect(all("/icon.svg")).toEqual(["/icon.svg is not a PNG"]);
   });
 });
 
