@@ -13,6 +13,7 @@ import {
   type ZoneName,
 } from "../map/index";
 import { entrancesOf, onWay } from "../shops/entrances";
+import { Clearways } from "./clearways";
 
 export interface FenceKind {
   name:
@@ -158,7 +159,7 @@ export class Fences {
   }
 
   /**
-   * The panels that are not there because they would stand before an entrance. The map draws its fences
+   * The panels that are not there because they would stand before an entrance, on a bridge or on a road. The map draws its fences
    * without knowing the doors: a hedge has one gate for a whole row of shops, and the barrier along a wide
    * road has none at all. Worked out the first time somebody needs it, and the same for everybody.
    */
@@ -194,8 +195,18 @@ export class Fences {
       if (last >= 0 && k - last - 1 <= STUB) for (let i = last + 1; i < k; i++) open.add(i);
       last = k;
     }
+    // Nor does one stand on a bridge or across a road. Beside that all of it stays: it can keep cars out of the water.
+    this.ways ??= new Clearways(this.city, this.finder);
+    for (let k = 0; k < f.count; k++) {
+      const on = (part: number) => {
+        const at = (k + part) * step;
+        return this.ways?.at(f.x + f.dx * at, f.y + f.dy * at, f.dx, f.dy);
+      };
+      if (!open.has(k) && [0.12, 0.5, 0.88].some(on)) open.add(k);
+    }
     return open;
   }
+  private ways: Clearways | null = null;
 
   /** Every fence that comes near a rectangle. */
   near(x0: number, y0: number, x1: number, y1: number): Set<Fence> {
