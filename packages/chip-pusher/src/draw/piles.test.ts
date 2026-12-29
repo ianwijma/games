@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { type Facts, type Kit, loadEngine } from "../engine";
 import { createMotion, PLACE } from "../motion";
-import { turned } from "./look";
 import { allPiles, PACK, pilePlaces } from "./piles";
 
 const kit: Kit = {
@@ -57,16 +56,4 @@ it("puts the piles of one kind together, and leaves out an empty one", async () 
   const mixed = allPiles(facts, ({ side }) => (side === "left" ? { kind: 0, count: 4 } : null));
   expect([...mixed.keys()]).toEqual([0]);
   expect(mixed.get(0)).toHaveLength(4 * PLACE);
-});
-
-it("turns a box back and to the left", () => {
-  const at = [0, 2, 3] as const;
-  const close = (p: readonly number[], q: readonly number[]) => {
-    for (const [k, v] of p.entries()) expect(v).toBeCloseTo(q[k] as number);
-  };
-  // A quarter back: what stood up lies to the back, and its front looks up.
-  close(turned([5, 4, 3], { at, back: Math.PI / 2 }), [5, 2, 1]);
-  close(turned([0, 0, 1], { at, back: Math.PI / 2 }, true), [0, 1, 0]);
-  close(turned([0, 4, 3], { at, left: Math.PI / 2 }), [-2, 2, 3]);
-  close(turned([1, 0, 0], { at, left: Math.PI / 2 }, true), [0, 1, 0]);
 });

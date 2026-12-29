@@ -5,7 +5,9 @@ every game that wants one. The coin pusher game and the machine in Crime or Die
 use it.
 
 It knows **no rules and no money**. It says what happened ("this piece went over
-the front"), and the game decides what that is worth. It takes no dependencies.
+the front"), and the game decides what that is worth. The machine itself, its light
+and the sound come from [`@games/stage`](../stage/README.md); the chips, the cards and
+the physics are here.
 
 ## Use it
 

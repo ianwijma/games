@@ -40,6 +40,7 @@ const config: NextConfig = {
     "@games/net",
     "@games/protocol",
     "@games/relay-core",
+    "@games/stage",
   ],
 };
 
