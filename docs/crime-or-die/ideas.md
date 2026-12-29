@@ -1,18 +1,16 @@
 # Crime or Die: ideas for after the first beta
 
-The beta is out since 2026-12-29, as release 0.5.0. This page keeps what was left on that day, so nothing gets lost. Except for the
-dirt roads nothing on it is decided: the owner says what gets built, and in which order.
+The beta is out since 2026-12-29, as release 0.5.0. This page keeps what is left, so nothing gets lost. Nothing on it is decided: the
+owner says what gets built, and in which order.
 
 ## Being built
 
-**Dirt roads** through wild land (L10 of the [feedback](feedback.md#for-later), row 457), on the branch `t3/crime-or-die-dirt-roads`.
-It is not a PR yet. The map knows which roads, and they are drawn. Left: traffic, grip, lamps and the maps.
+**Beaches with dunes** (L10 of the [feedback](feedback.md#for-later), row 461): more kinds of beach than the one with towels.
 
 ## Asked for, or on a list already
 
 | What                   | More                                                                                         | Size   |
 | ---------------------- | -------------------------------------------------------------------------------------------- | ------ |
-| Beaches with dunes     | L10. More kinds of beach than the one with towels                                            | Medium |
 | Highways               | L11. With land and interchanges of their own, instead of a deck above a street               | Big    |
 | [Railway](railway.md)  | Shops in the main hall, goods trains that drive, a tunnel below the platforms (question 227) | Medium |
 | [Ships](ships.md)      | A crew on board, containers that open, the inside of the tower, the ferry and the tanker     | Medium |

@@ -155,7 +155,7 @@ void main() {
     n += (ridge < 0.62 ? ridge * 0.34 : -0.24) * (gold ? 0.9 : 0.45) * (0.25 + 0.75 * seen(9.0));
     n += (mod(floor(vPos.y + 2.0 * sin(vPos.x * 0.15)), 3.0) < 1.0 ? -0.06 : 0.02) * seen(1.0);
     if (!gold) c = mix(c, vec3(0.50, 0.29, 0.16), smoothstep(0.1, 0.5, drift(vPos / 120.0, 58)));
-  } else if (s == ${S.meadow} || s == ${S.dirt}) {
+  } else if (s == ${S.meadow} || s == ${S.dirt} || (s >= ${S.trail} && s <= ${S.redrut})) {
     n *= 1.7;
   } else if (s == ${S.flowers}) {
     float bloom = hash(ivec2(floor(vPos / 0.75)), 8);

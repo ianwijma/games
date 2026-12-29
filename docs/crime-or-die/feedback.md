@@ -154,7 +154,7 @@ there yet.
 | L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                              | built (question 238)   |
 | L8  | Sail away with a boat                                                                                                            | built (row 390)        |
 | L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | built (question 236)   |
-| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | -                      |
+| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | roads built, no dunes  |
 | L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |
 | L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | built (question 235)   |
 

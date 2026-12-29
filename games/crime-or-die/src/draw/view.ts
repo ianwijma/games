@@ -123,6 +123,7 @@ import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
 import { drawSprites } from "./sprites";
+import { trailTiles } from "./trails";
 import { lineColour, trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
@@ -334,6 +335,8 @@ export class CityView {
   private marks: Layer[] = [];
   private fields: Layer[] = [];
   private roads: Layer[] = [];
+  /** Dirt roads, over the avenues that they were. */
+  private trails: Layer[] = [];
   private bridges:
     | (Record<"banks" | "decks" | "lines" | "coastRoads", Layer> & { solids: Layer[] })
     | null = null;
@@ -407,6 +410,7 @@ export class CityView {
   private totals: Totals | null = null;
   private index: PatchIndex = new Map();
   private widths: Widths = [];
+  private pavement = 0;
   private frame = 0;
   private width = 0;
   private height = 0;
@@ -523,6 +527,7 @@ export class CityView {
       this.marks,
       this.fields,
       this.roads,
+      this.trails,
       this.crossings,
       this.tracks,
       this.viaducts,
@@ -589,7 +594,7 @@ export class CityView {
     this.steps.push(step);
     switch (step.type) {
       case "coast": {
-        this.widths = step.widths;
+        [this.widths, this.pavement] = [step.widths, step.pavement];
         this.terrain = step.terrain;
         this.spans = step.bridges;
         const all: Bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -676,6 +681,13 @@ export class CityView {
         this.pile(this.paths, pathTiles(built, this.terrain, side), GROUND_FIELDS);
         this.pile(this.fences, fenceTiles(built, this.terrain, side), GROUND_FIELDS);
         this.pile(this.marks, markTiles(built, this.terrain, side), GROUND_FIELDS);
+        // Only now it is known what lies beside every road.
+        for (const own of this.steps) {
+          if (own.type !== "ground" || own.ground.index !== built.index) continue;
+          const isle = { ...own.ground, ...built };
+          const dirt = trailTiles(isle, this.widths, this.pavement, this.terrain, side);
+          this.pile(this.trails, dirt, GROUND_FIELDS);
+        }
         this.fields.push({
           mesh: makeMesh(gl, fieldsOf(built), SPORT_FIELDS, this.square),
           bounds: wide,
@@ -1069,6 +1081,10 @@ export class CityView {
       if (this.bridges) layer([this.bridges.coastRoads]);
       layer(this.roads);
       layer(this.tracks);
+    }
+    if (this.trails.length > 0) {
+      begin(this.programs.ground);
+      layer(this.trails);
     }
     if (this.bridges && faint > 0) {
       begin(this.programs.ground);

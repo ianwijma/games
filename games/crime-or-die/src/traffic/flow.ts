@@ -21,6 +21,7 @@ import {
 } from "../drive/vehicles";
 import {
   type City,
+  DIRT_ROAD,
   type Finder,
   finderOf,
   finish,
@@ -96,12 +97,12 @@ export interface Service {
   place: (number: number, now: number) => { leg: number; at: number } | null;
 }
 
-/** Metres per second by class of road: nothing, highway, boulevard, avenue, street. */
-export const SPEED = [0, 21, 14, 12.5, 9];
+/** Metres per second by class of road: nothing, highway, boulevard, avenue, street, and a dirt road. */
+export const SPEED = [0, 21, 14, 12.5, 9, 8];
 /** How many cars there are, compared with a street. */
-const BUSY = [0, 2.6, 2.4, 2, 1];
+const BUSY = [0, 2.6, 2.4, 2, 1, 0.5];
 /** The longest that may drive there on its own. */
-const LONGEST = [0, 17, 17, 17, 10];
+const LONGEST = [0, 17, 17, 17, 10, 10];
 const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number; brake: number }> =
   {
     car: { top: 0, gain: 2.4, brake: 2.8 },
@@ -680,6 +681,15 @@ export class Flow {
         if (far < 0.25) limit = 0;
         break;
       }
+    }
+
+    // A car keeps the speed of the road where it began, but not on dirt. Whoever has a siren does not mind.
+    for (const p of b.car && b.stop === null ? b.pieces : []) {
+      if (p.lane?.stretch.road !== DIRT_ROAD || b.s > p.start + p.line.long - p.skip) continue;
+      const most = (SPEED[DIRT_ROAD] as number) * (0.86 + b.dice * 0.26);
+      const far = Math.max(0, p.start - nose);
+      limit = Math.min(limit, Math.sqrt(most * most + 2 * brake * 0.8 * far));
+      break;
     }
 
     const reach = Math.min(90, Math.max(9, v * 1.6 + (v * v) / (2 * brake) + 7));

@@ -1,6 +1,14 @@
 /** What lies under a spot of the city: road, grass, sand or water, and which way the street runs there. */
 import type { Car } from "../drive/car";
-import { type City, holds, type Poly, Stream, type Water, type ZoneName } from "../map/index";
+import {
+  type City,
+  holds,
+  type Poly,
+  Stream,
+  trailFinderOf,
+  type Water,
+  type ZoneName,
+} from "../map/index";
 import type { Flow } from "../traffic/flow";
 import { Piers } from "../traffic/piers";
 
@@ -13,6 +21,9 @@ export interface Under {
 }
 const ROAD: Under = { grip: 1, drag: 0, water: false };
 const SEA: Under = { grip: 1, drag: 0, water: true };
+/** A dirt road: you slide in a bend, but it hardly slows you down. And a park, a field, or what lies beside a dirt road. */
+const DIRT: Under = { grip: 0.8, drag: 0.35, water: false };
+const GREEN: Under = { grip: 0.6, drag: 1.6, water: false };
 
 /** Round the points of a list with so many numbers per point. */
 function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {
@@ -100,12 +111,14 @@ export class Ground {
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
       const soft = block.zone === "parks" || block.zone === "countryside";
-      return soft ? { grip: 0.6, drag: 1.6, water: false } : ROAD;
+      return soft ? GREEN : ROAD;
     }
     const deck = this.flow.decks.over(x, y) !== null;
     if (deck && !below) return ROAD;
     const built = deck ? null : this.piers.at(x, y);
     if (built !== null) return built ? ROAD : SEA;
+    const trail = trailFinderOf(this.flow.city).at(x, y);
+    if (trail) return trail === "dirt" ? DIRT : GREEN;
     if (!deck && this.onRoad(x, y, below)) return ROAD;
     if (this.flow.hollows.at(x, y)) return { grip: 0.9, drag: 0.4, water: false };
     if (this.rivers.some((r) => r.holds(x, y))) return SEA;

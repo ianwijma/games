@@ -10,7 +10,11 @@ import {
   type Island,
   PARK,
   PATH,
+  pointAt,
   ROAD,
+  TRAIL,
+  type Trail,
+  trailsIn,
   WATER,
   WATER_STRIDE,
 } from "../map/index";
@@ -32,6 +36,7 @@ export const INK = {
   main: "#d9d3e6",
   river: "#2a4c86",
   park: "#2c5a3f",
+  trail: "#d3a873",
   deck: "#f3c969",
 };
 /** What kind of park a lot can be without being green on the map. */
@@ -69,6 +74,20 @@ function follow(c: CanvasRenderingContext2D, xy: Float32Array, stride: number) {
     if (i === 0) c.moveTo(x, y);
     else c.lineTo(x, y);
   }
+}
+
+/** The middle of a dirt road without its ends: those lie on the street that it comes out on. */
+function shortened({ line, long, cuts: [first, last] }: Trail): Float32Array {
+  const [from, till] = [first?.land[1] ?? 0, long - (last?.land[1] ?? 0)];
+  const out = pointAt(line, from).slice(0, 2);
+  let run = 0;
+  for (let i = 2; i + 1 < line.length; i += 2) {
+    const [x, y] = [line[i] as number, line[i + 1] as number];
+    run += Math.hypot(x - (line[i - 2] as number), y - (line[i - 1] as number));
+    if (run > from && run < till) out.push(x, y);
+  }
+  out.push(...pointAt(line, till).slice(0, 2));
+  return Float32Array.from(out);
 }
 
 /** The part of the map a square shows, and how many pixels a metre is in it. */
@@ -244,6 +263,23 @@ export class Squares {
       const [bx, by] = [nodes[b * 2] as number, nodes[b * 2 + 1] as number];
       line(ax, ay, bx, by, Math.max((widths[road] ?? 12) * 0.62, 1 / sharp), INK.main);
     }
+    // A dirt road is a dashed line through the green. From far away there is nothing to see of it.
+    c.lineCap = "butt";
+    for (const trail of sharp < 0.06 ? [] : trailsIn(this.city, island).all) {
+      const own = shortened(trail);
+      const [mx, my] = [own[0] as number, own[1] as number];
+      const [nx, ny] = [own[own.length - 2] as number, own[own.length - 1] as number];
+      const far = Math.hypot(nx - mx, ny - my) + 80;
+      if (!near(part, (mx + nx) / 2, (my + ny) / 2, far)) continue;
+      follow(c, own, 2);
+      [c.strokeStyle, c.lineWidth] = [INK.park, trail.wide * 2 + 1];
+      c.stroke();
+      [c.strokeStyle, c.lineWidth] = [INK.trail, Math.max(TRAIL * 1.5, 1.2 / sharp)];
+      c.setLineDash([Math.max(16, 4 / sharp), Math.max(12, 3.4 / sharp)]);
+      c.stroke();
+      c.setLineDash([]);
+    }
+    c.lineCap = "round";
     c.strokeStyle = INK.deck;
     for (const { line: deck, half } of island.viaducts) {
       c.lineWidth = Math.max(half * 1.2, 1.4 / sharp);

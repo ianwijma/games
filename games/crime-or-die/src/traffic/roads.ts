@@ -5,18 +5,22 @@
  */
 import {
   type City,
+  DIRT_ROAD,
   heightAt,
   LEG_STRIDE,
   type Network,
   onMap,
   ROAD,
   type Station,
+  TRAIL_HALF,
+  trailsIn,
   Ways,
 } from "../map/index";
 import { type Below, feetOf, layHighway } from "./highways";
 import { bezier, type Dot, Line, rounded } from "./line";
 
-export const ROAD_STREET = ROAD.street;
+/** A small street or a dirt road: nobody puts up a light for only those. */
+export const isSmall = (road: number): boolean => road === ROAD.street || road === DIRT_ROAD;
 
 /** Something that stands on the road:the middle, its direction, and half its size. */
 interface Post {
@@ -182,14 +186,17 @@ export function wholeNetwork(city: City): { net: Network; halves: Float32Array }
   const edges: number[] = [];
   const halves: number[] = [];
   const first: number[] = [];
-  for (const { streets } of city.islands) {
+  for (const island of city.islands) {
+    const { streets } = island;
+    const { pieces } = trailsIn(city, island);
     const from = nodes.length / 2;
     first.push(from);
     for (const v of streets.nodes) nodes.push(v);
     for (let e = 0; e < streets.edges.length; e += 3) {
       const [a, b, road] = streets.edges.subarray(e, e + 3) as unknown as [number, number, number];
-      edges.push(a + from, b + from, road);
-      halves.push((city.widths[road] as number) / 2);
+      const dirt = pieces[e / 3] === 1;
+      edges.push(a + from, b + from, dirt ? DIRT_ROAD : road);
+      halves.push(dirt ? TRAIL_HALF : (city.widths[road] as number) / 2);
     }
   }
   for (const { from, to, line, road } of city.bridges) {
@@ -492,7 +499,7 @@ export class Roads {
       if (over && facing(over) < -0.6) over.group = groups;
       groups++;
     }
-    const big = arms.filter((a) => a.stretch.road !== ROAD.street);
+    const big = arms.filter((a) => !isSmall(a.stretch.road));
     const dice = (((Math.round(x) * 73_856_093) ^ (Math.round(y) * 19_349_663)) >>> 0) / 2 ** 32;
     const lit =
       arms.length > 2 &&

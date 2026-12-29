@@ -283,6 +283,10 @@ About [the army](army.md). Built like this so that it can be played.
 - 244 GAME: Does [NEXT DAY](day.md#a-day) in the safehouse end the day too, once the quota is there (feedback 278)? **Proposed:** yes, by
   standing still on it for 3 seconds. Whoever says yes on the phone does not have to be there. Why: at night you do it that way
   already, and you asked for a place to gather as well as for a notification.
+- 252 MAP: Which roads are [of dirt](map-generator.md#how-it-works) (L10), and how do they drive? **Proposed:** every road with open land on
+  both sides and wild land on one, unless a bus, a tram or a stop needs it. That is about five in most cities, and fifty in a wild one.
+  One lane each way, 80% of the grip of asphalt, half the traffic of a street, no lamps. Why: you asked for dirt roads instead of
+  avenues, and a chase should feel different there without being a gamble.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

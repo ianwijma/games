@@ -3,7 +3,7 @@
  * zebra. You get it when nobody who is on it now, or was let on it before you, is in your way.
  */
 import type { Line } from "./line";
-import { type Arm, type Junction, ROAD_STREET } from "./roads";
+import { type Arm, isSmall, type Junction } from "./roads";
 
 /** Anything that moves: where its middle is on its own way, and how long it is. */
 export interface Mover {
@@ -85,9 +85,7 @@ export function clash(a: Line, b: Line): number {
 
 /** A big junction takes longer to get over, so its lights take more time too. */
 const greenOf = (j: Junction, group: number): number =>
-  (j.arms.some((a) => a.group === group && a.stretch.road !== ROAD_STREET)
-    ? GREEN.main
-    : GREEN.street) +
+  (j.arms.some((a) => a.group === group && !isSmall(a.stretch.road)) ? GREEN.main : GREEN.street) +
   Math.max(0, j.reach - 30) * 0.12;
 const clearOf = (j: Junction): number => CLEAR + Math.max(0, j.reach - 30) / 10;
 
