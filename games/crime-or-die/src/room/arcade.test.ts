@@ -1,6 +1,6 @@
 /** Playing in an arcade in a real room: what falls out is really yours, for you and not for a friend. */
 import { beforeEach, expect, test, vi } from "vitest";
-import { ACROSS, AWAY, CLAWS, type Claw, type ClawView, LIFTS, PLAY } from "../casino/claw";
+import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/claw";
 import { PRIZES, prizeOf } from "../casino/prizes";
 import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
 import { type GameName, placesOf } from "../casino/seats";
@@ -59,24 +59,20 @@ const real = (game: GameName) => {
   const { casinos } = room.live.town as unknown as { casinos: { games: Map<string, unknown> } };
   return casinos.games.get(`${HALL.key}#${placeOf(game).n}`);
 };
-/** What lies in it, by its name. All of it. */
-function filledWith(id: (typeof PRIZES)[number]["id"]) {
+/** What lies in it, by its name. All of it, or only the first few. */
+function filledWith(id: (typeof PRIZES)[number]["id"], many = Number.POSITIVE_INFINITY) {
   const machine = [...(real("claw") as { machines: Map<number, unknown> }).machines.values()][0];
-  const { toys } = machine as { toys: { prize: number }[] };
-  for (const t of toys) t.prize = PRIZES.findIndex((p) => p.id === id);
+  const { lies } = machine as { lies: [number, number][] };
+  for (const l of lies.slice(0, many)) l[1] = PRIZES.findIndex((p) => p.id === id);
 }
-/** They play until something comes out. */
-function wins(p: Page) {
-  for (let n = 0; n < 40; n++) {
-    const [, x = 0, y = 0] = claw(p)?.toys[0] ?? [];
-    expect(p.me.bet(PLAY, CLAWS.shady.price)).toBe(true);
-    room.run(0.4);
-    p.me.bet(ACROSS + x, 0);
-    p.me.bet(AWAY + y, 0);
-    room.run(LIFTS + 0.6);
-    if (claw(p)?.got !== null) return;
-  }
-  throw new Error("Nothing ever came out");
+/** They play once, and their page sees so many of the things fall in the hole. */
+function wins(p: Page, many = 1) {
+  expect(p.me.bet(PLAY, CLAWS.shady.price)).toBe(true);
+  room.run(TAKES);
+  const { lies = [] } = claw(p) ?? {};
+  for (const [nr] of lies.slice(0, many)) p.me.bet(OUT + nr, 0);
+  room.run(0.6);
+  expect(claw(p)?.got).toHaveLength(many);
 }
 beforeEach(() => {
   room = new TestRoom(city, settings, 2, 0.06);
@@ -96,14 +92,14 @@ test("beside a claw machine the button says so, and grenades that fall out are y
   expect(wanted(actionsOf(a.me))?.label).toBe("Play: claw machine");
   expect(a.me.play()).toBe(true);
   room.run(0.5);
-  expect(claw(a)).toMatchObject({ game: "claw", phase: "idle", round: 0 });
+  expect(claw(a)).toMatchObject({ game: "claw", round: 0, out: 0, got: [] });
   filledWith("grenades");
   const grenade = numberOfArm("grenade");
   expect(a.me.gear[grenade] ?? NONE).toBeLessThan(1);
   wins(a);
-  room.run(0.5);
-  expect(prizeOf(claw(a)?.got ?? 0).id).toBe("grenades");
-  expect(claw(a)?.sold).toBeUndefined();
+  const [prize = 0, sold] = claw(a)?.got[0] ?? [];
+  expect(prizeOf(prize).id).toBe("grenades");
+  expect(sold).toBe(false);
   expect(a.me.gear[grenade]).toBeGreaterThan(0);
   expect(b.me.gear[grenade] ?? NONE).toBeLessThan(1);
 });
@@ -130,14 +126,40 @@ test("a toy is money at once, and so is what you cannot carry", () => {
     filledWith(id);
     if (id === "vest") a.me.vitals.armour = 100;
     room.run(0.5);
-    const plays = claw(a)?.round ?? 0;
     const had = visitor(a).money;
     wins(a);
-    const paid = ((claw(a)?.round ?? 0) - plays) * CLAWS.shady.price;
     const { pays } = PRIZES.find((p) => p.id === id) as { pays: number };
-    expect(claw(a)?.sold, id).toBe(true);
-    expect(visitor(a).money, id).toBe(had - paid + pays);
+    expect(claw(a)?.got[0]?.[1], id).toBe(true);
+    expect(visitor(a).money, id).toBe(had - CLAWS.shady.price + pays);
   }
+});
+
+test("two things at once: one is yours, and the other is money", () => {
+  sits(a, "claw");
+  a.me.play();
+  room.run(0.5);
+  filledWith("bear");
+  filledWith("teddy", 1);
+  room.run(0.5);
+  const had = visitor(a).money;
+  wins(a, 2);
+  expect(a.me.gear[numberOfArm("teddy")]).toBe(1);
+  expect(claw(a)?.got.map(([, sold]) => sold)).toEqual([false, true]);
+  const { pays } = PRIZES.find((p) => p.id === "bear") as { pays: number };
+  expect(visitor(a).money).toBe(had - CLAWS.shady.price + pays);
+});
+
+test("two bears at once are sold twice, and both say so", () => {
+  sits(a, "claw");
+  a.me.play();
+  room.run(0.5);
+  filledWith("bear");
+  room.run(0.5);
+  const had = visitor(a).money;
+  wins(a, 2);
+  expect(claw(a)?.got.map(([, sold]) => sold)).toEqual([true, true]);
+  const { pays } = PRIZES.find((p) => p.id === "bear") as { pays: number };
+  expect(visitor(a).money).toBe(had - CLAWS.shady.price + 2 * pays);
 });
 
 test("a coin pusher takes a coin, and what falls in the truck is in your pocket", () => {

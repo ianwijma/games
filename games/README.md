@@ -35,7 +35,8 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
    `apps/web/next.config.ts`, then `npm install`.
 
 A game for one player that needs no room goes another way: no `defineGame`, a place in
-`apps/web/src/solo.ts` instead of the catalog, and a page of its own. `games/coin-pusher` is one.
+`apps/web/src/solo.ts` instead of the catalog, and a page of its own. `games/coin-pusher` and
+`games/claw-machine` are two.
 
 ## Rules
 

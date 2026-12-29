@@ -44,6 +44,8 @@ export interface Game {
   ask(seat: number, what: number, much: number, cash: number): number;
   /** `dt` seconds later. Who gets money now. */
   step(dt: number): Paid[];
+  /** What became of a prize that came out: somebody bought it from them, or it is theirs. */
+  became?(seat: number, prize: number, sold: boolean): void;
   /** What would still be theirs if everything stopped now: for a save. */
   owed(seat: number): number;
   /** They stand up. What they take with them. */

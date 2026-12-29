@@ -103,8 +103,8 @@ describe("the hidden card", () => {
       a.me.bet(BET, 10);
       a.me.bet(DEAL, 0);
       room.run(0.5);
-      if ((a.me.table as BlackjackView).phase === "turn") return;
-      room.run(6);
+      if ((a.me.table as BlackjackView).cards.phase === "turn") return;
+      room.run(9);
     }
     throw new Error("Never two cards to choose with");
   };
@@ -118,7 +118,7 @@ describe("the hidden card", () => {
     expect(card).toBeGreaterThanOrEqual(0);
     // Nobody at the table hears of it by themselves.
     const table = () => a.me.table as BlackjackView;
-    expect(table().dealer[1]).toBe(-1);
+    expect(table().cards.dealer[1]).toBe(-1);
     expect(table().hint).toBeUndefined();
     expect(JSON.stringify(table())).not.toContain("hint");
     expect(wanted(actionsOf(b.me))?.sign).toBe("cough");
@@ -130,7 +130,7 @@ describe("the hidden card", () => {
     a.me.bet(STAND, 0);
     room.run(1);
     // It really was that card.
-    expect(table().dealer[1]).toBe(card);
+    expect(table().cards.dealer[1]).toBe(card);
     expect(table().hint).toBeUndefined();
   });
 

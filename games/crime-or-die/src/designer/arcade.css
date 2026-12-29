@@ -8,20 +8,107 @@
 :is(.cod-claw, .cod-pusher) .cod-casino-says[data-won] {
   font-size: 17px;
 }
-.cod-clawbox {
-  display: block;
-  width: 100%;
-  max-height: 38vh;
-  margin: 0 auto;
+/* --- The claw machine: a box full of real things, a stick and one button --- */
+.cod-claw {
+  /* Never wider than the panel, whatever it says. */
+  grid-template-columns: minmax(0, 1fr);
 }
-.cod-finger {
-  fill: none;
-  stroke: #f3ecf7;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  /* Open they reach further out. */
-  translate: 0 calc(var(--open, 1) * -2px + 3px);
+.cod-clawview {
+  position: relative;
+}
+.cod-clawbox {
+  position: relative;
+  height: min(43vh, 460px);
+  overflow: hidden;
+  border-radius: 8px;
+  background: #120c1e;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+/* What fell out, a line for each: the claw sometimes brings two. */
+.cod-play .cod-casino .cod-clawgot {
+  position: absolute;
+  inset: 8px 8px auto;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.cod-clawgot li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 14px 3px 6px;
+  border: 3px solid #17101f;
+  border-radius: 8px;
+  color: #17101f;
+  background: #ffe08a;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.15;
+  animation: cod-clawgot 0.34s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.cod-clawgot svg {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+@keyframes cod-clawgot {
+  from {
+    opacity: 0;
+    translate: 0 60px;
+    scale: 0.5;
+  }
+}
+.cod-clawhand {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.cod-clawstick {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border: 4px solid #17101f;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0c0713 38%, #352a52 40%);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.cod-clawstick i {
+  width: 54px;
+  height: 54px;
+  border: 4px solid #17101f;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #ff9d8f 18%, #e2484c 20% 62%, #a32a2c 64%);
+  pointer-events: none;
+}
+.cod-clawstick:not([data-held]) i {
+  transition: transform 0.1s ease-out;
+}
+.cod-designer .cod-play .cod-casino .cod-claw .cod-casino-go {
+  min-height: 78px;
+  padding: 4px 8px;
+  line-height: 1.25;
+  white-space: normal;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* As one that is `disabled`, but a controller stays on it. */
+.cod-designer .cod-play .cod-casino .cod-claw .cod-casino-go[aria-disabled="true"] {
+  border-color: var(--edge);
+  color: #c4b8d4;
+  background: #352a4a;
 }
 /* --- The coin pusher: a street full of coins, drawn with the graphics card --- */
 .cod-street {
@@ -34,7 +121,7 @@
   user-select: none;
   cursor: pointer;
 }
-.cod-street canvas {
+:is(.cod-street, .cod-clawbox) canvas {
   position: absolute;
   inset: 0;
   display: block;
@@ -71,6 +158,9 @@
   /* Beside the city there is room to the top. */
   .cod-street {
     height: min(60vh, 660px);
+  }
+  .cod-clawbox {
+    height: min(56vh, 500px);
   }
 }
 /* --- A road, a hammer and a light gun --- */
@@ -177,6 +267,48 @@
     translate: 0 70%;
   }
 }
+/* What they hit. It is only there to see it go. */
+.cod-holes .cod-struck,
+.cod-holes .cod-burst {
+  position: absolute;
+  animation: cod-struck 0.32s ease-in both;
+}
+.cod-holes .cod-struck[data-game="cans"] {
+  animation-name: cod-flies;
+}
+.cod-holes .cod-burst {
+  height: 96%;
+  animation: cod-burst 0.28s ease-out both;
+}
+@keyframes cod-struck {
+  35% {
+    translate: 0 16%;
+    scale: 1.2 0.55;
+  }
+  to {
+    opacity: 0;
+    translate: 0 75%;
+    scale: 1 0.7;
+  }
+}
+@keyframes cod-flies {
+  to {
+    opacity: 0;
+    translate: 45% -80%;
+    rotate: 260deg;
+  }
+}
+@keyframes cod-burst {
+  from {
+    opacity: 0.9;
+    scale: 0.5;
+  }
+  to {
+    opacity: 0;
+    scale: 1.25;
+    rotate: 24deg;
+  }
+}
 .cod-holes b {
   position: absolute;
   inset: auto 0 10%;
@@ -216,8 +348,13 @@
   accent-color: #ffc76a;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cod-holes svg {
+  .cod-holes svg,
+  .cod-clawgot li {
     animation: none;
+  }
+  .cod-holes .cod-struck,
+  .cod-holes .cod-burst {
+    display: none;
   }
 }
 @media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
@@ -238,24 +375,32 @@
   .cod-cabinet-screen {
     height: 46vh;
   }
-  .cod-claw {
-    gap: 5px;
-  }
-  .cod-clawbox {
-    max-height: 46vh;
-  }
-  /* The street stands beside its button, so it can be as high as the screen. */
+  /* The machine stands beside its buttons, so it can be as high as the screen. */
+  .cod-claw,
   .cod-pusher {
     grid-template-rows: 1fr auto;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 6px 10px;
   }
+  .cod-clawview,
   .cod-street {
     grid-row: 1 / 3;
+  }
+  .cod-clawbox,
+  .cod-street {
     height: calc(100vh - 100px);
   }
-  .cod-pusher .cod-casino-says {
+  :is(.cod-claw, .cod-pusher) .cod-casino-says {
     align-self: center;
+  }
+  .cod-clawhand {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 8px;
+  }
+  .cod-designer .cod-play .cod-casino .cod-claw .cod-casino-go {
+    width: 100%;
+    min-height: 60px;
   }
   /* One under the other. */
   .cod-chipkey {

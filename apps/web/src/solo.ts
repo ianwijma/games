@@ -13,6 +13,12 @@ export const solo = [
     /** It is still being made, and its box says so. */
     beta: true,
   },
+  {
+    slug: "claw-machine",
+    title: "Claw machine",
+    description: "Steer the claw, drop it, and collect all 24 toys on your shelf. 1 player.",
+    beta: true,
+  },
 ] as const;
 
 export type SoloSlug = (typeof solo)[number]["slug"];

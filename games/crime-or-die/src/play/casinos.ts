@@ -6,7 +6,7 @@
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
 import { Cabinet } from "../casino/cabinet";
-import { CLAWS, Claw } from "../casino/claw";
+import { Claw, type ClawName } from "../casino/claw";
 import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
@@ -27,10 +27,10 @@ import type { Guest, Town } from "./town";
 /** In these arcades nobody asks who filled the machines. */
 const DARK = "joystickup confess tokeneffort evidencecrane".split(" ");
 /** What is in a claw machine: that depends on the machine, and on the arcade. */
-function clawOf({ kind }: Unit, { thing }: Placed) {
-  if (thing === "giantclaw") return CLAWS.giant;
-  if (thing === "evidence") return CLAWS.evidence;
-  return DARK.includes(kind.id) ? CLAWS.shady : CLAWS.bright;
+function clawOf({ kind }: Unit, { thing }: Placed): ClawName {
+  if (thing === "giantclaw") return "giant";
+  if (thing === "evidence") return "evidence";
+  return DARK.includes(kind.id) ? "shady" : "bright";
 }
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
@@ -210,6 +210,7 @@ export class Casinos {
     const { find, pays } = prizeOf(prize);
     const at = { x: s.x, y: s.y, h: who.hero.h, shop: who.shop };
     s.sold = !find || !who.takes({ id: 0, what: find, much: 0, from: "", ...at });
+    s.game.became?.(s.stool, prize, s.sold);
     return s.sold ? pays : 0;
   }
   /** How it stands for who sits there. Null: they do not play. */
