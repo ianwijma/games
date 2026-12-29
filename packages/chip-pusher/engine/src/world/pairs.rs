@@ -6,7 +6,8 @@ use super::*;
 const WIDE: f32 = 1.2;
 /// The grid: columns a bit wider than a chip, cut in thin layers. The cell is wide enough for two
 /// chips that both use their room. It belongs to a chip of 2.4 cm (`USUAL`): with wider ones on the
-/// table all columns are wider (`World::widest`). `LAYER` belongs to how thick a chip is.
+/// table all columns are wider (`World::widest`). `LAYER` belongs to how thick a chip is, and only for how fast
+/// this goes: a chip is in every layer that it touches.
 const CELL: f32 = 2.0 * USUAL + 2.0 * (WIDE * 0.25 + MARGIN);
 const LAYER: f32 = 0.45;
 /// How far from the front of the shelf a chip that rests on it can touch one on the table.

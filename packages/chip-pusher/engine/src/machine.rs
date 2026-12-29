@@ -17,6 +17,11 @@ use crate::world::*;
 pub const CHIP_R: f32 = USUAL;
 /// Half the thickness.
 pub const CHIP_H: f32 = 0.095;
+/// And of a chip of another size, `r` being half of how wide it is. All chips have the same shape: a wide one
+/// that is as thin as a small one locks into the pile, and then nothing falls for a long time.
+pub fn chip_h(r: f32) -> f32 {
+    CHIP_H * (r / CHIP_R)
+}
 pub const BEVEL: f32 = 0.03;
 /// Half the size of a card.
 pub const CARD: V3 = v3(3.15, 0.05, 4.4);
@@ -265,7 +270,8 @@ impl Machine {
     }
     pub fn chip(&mut self, p: V3, q: Quat, chip: impl Into<Chip>) -> usize {
         let Chip { tag, size } = chip.into();
-        let i = self.world.add_chip(self.chip_r(size), CHIP_H, BEVEL, STEEL, MU_CHIP, p, q);
+        let r = self.chip_r(size);
+        let i = self.world.add_chip(r, chip_h(r), BEVEL, STEEL, MU_CHIP, p, q);
         self.put(i, A_CHIP, tag);
         self.pieces[i].size = size;
         i
@@ -290,7 +296,7 @@ impl Machine {
     /// does not have it.
     pub fn half_of(&self, kind: u8, size: u8) -> Option<V3> {
         match kind {
-            A_CHIP => Some(v3(self.chip_r(size), CHIP_H, self.chip_r(size))),
+            A_CHIP => Some(self.chip_r(size)).map(|r| v3(r, chip_h(r), r)),
             A_CARD => Some(CARD),
             _ => self.prizes.get((kind - A_PRIZE) as usize).map(|p| p.h),
         }
@@ -486,8 +492,8 @@ impl Machine {
         }
         let size = size.flatten();
         let places = self.stack(at, RING, RING_R, chips);
-        // Up to the top side of the last ones.
-        let high = places.last().map_or(0.0, |p| p.0.y) + CHIP_H;
+        // Up to the top side of the highest one.
+        let high = places.iter().map(|(p, _, chip)| p.y + chip_h(self.chip_r(chip.size))).fold(0.0, f32::max);
         let deep = v3(0.0, high + size.map_or(0.0, |h| 2.0 * h.y), 0.0);
         let mut on = vec![];
         let mut wide = 0.0f32;
@@ -540,11 +546,16 @@ impl Machine {
         };
         // And then there has to be room between them.
         let ring_r = ring_r + sloppy;
+        // How high the ring lies. Of usual chips it is worked out and not added up: that is another number in
+        // its last digits, and a tower as it always was.
+        let usual = all.iter().all(|c| c.size == 0);
+        let mut low = 0.0;
         let mut l = 0;
         while out.len() < all.len() {
-            // The first one of a ring is its widest.
+            // The first one of a ring is its widest, and its thickest.
             let here = &all[out.len()..];
             let per_ring = self.fits(here[0].size, per_ring);
+            let thick = 2.0 * chip_h(self.chip_r(here[0].size)) + 0.001;
             let turn = match self.build {
                 Build::Bricks | Build::Sloppy => 0.5 * (l % 2) as f32,
                 Build::Stairs => 0.1 * l as f32,
@@ -554,7 +565,8 @@ impl Machine {
             };
             for (k, chip) in here.iter().take(per_ring).enumerate() {
                 let a = (k as f32 + turn) * std::f32::consts::TAU / per_ring as f32;
-                let mut p = c + v3(ring_r * libm::cosf(a), CHIP_H + 0.001 + l as f32 * (2.0 * CHIP_H + 0.001), ring_r * libm::sinf(a));
+                let y = chip_h(self.chip_r(chip.size)) + 0.001 + if usual { l as f32 * thick } else { low };
+                let mut p = c + v3(ring_r * libm::cosf(a), y, ring_r * libm::sinf(a));
                 if self.build == Build::Crooked {
                     // In a circle, so two neighbours never start inside each other.
                     let (way, far) = (self.rng.range(0.0, std::f32::consts::TAU), 0.5 * sloppy * self.rng.next().sqrt());
@@ -567,6 +579,7 @@ impl Machine {
                 out.push((p, Quat::axis_angle(v3(0.0, 1.0, 0.0), a), *chip));
             }
             l += 1;
+            low += thick;
         }
         out
     }
@@ -639,7 +652,9 @@ impl Machine {
             let stuck = &mut self.pieces[i].under;
             *stuck = if p.y < -0.3 { *stuck + 1 } else { 0 };
             if p.y < FELL || *stuck > STUCK {
-                let front = p.x.abs() < self.half_w && p.z > self.front;
+                // With the gaps closed the only way out is in front, also around the corner.
+                let closed = self.flaps.as_ref().is_some_and(|f| f.out >= 1.0);
+                let front = (closed || p.x.abs() < self.half_w) && p.z > self.front;
                 self.fell(i, if front { What::Front } else { What::Side }, p);
             }
         }

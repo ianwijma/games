@@ -27,7 +27,7 @@ You need rustup (it gets the version in `rust-toolchain.toml` by itself) and
 | `bin/check/` | Holds it all against the real world                                  |
 
 Centimetre, gram, second. y is up, z comes to the player. The usual chip is 24 mm wide,
-1.9 mm thick and 6.7 g; a card 63 by 88 by 1 mm and 7.8 g.
+1.9 mm thick and 6.7 g, one of 39 mm is 3.1 mm thick and 29 g; a card 63 by 88 by 1 mm and 7.8 g.
 
 ## Before you change something
 
@@ -38,8 +38,11 @@ Centimetre, gram, second. y is up, z comes to the player. The usual chip is 24 m
   give the same table as before, to the last bit. Compare a few games on the old file and
   on the new one, with `hash()` and `save()`.
 - **The size of a chip is in the grid**: `CELL` in `world/pairs.rs` belongs to 24 mm, and
-  gets wider with the widest chip (`World::widest`). `LAYER` belongs to how thick a chip
-  is: another thickness needs another number there, and all checks again.
+  gets wider with the widest chip (`World::widest`). `LAYER` belongs to how thick a usual chip
+  is. A thicker one is in every layer that it touches, so nothing is missed: that number only
+  decides how fast it goes.
+- **All chips have the same shape** (`chip_h`): a wide one is thicker too. Equally thick, wide
+  ones lock into the pile. The table then swallows 40 chips and gives 87 back at once.
 - **Contact stiffness is an eighth of the rate of the small steps.** Stiffer makes
   towers walk or fall.
 - **Friction goes last in the relax pass**, or a landing chip has no grip.

@@ -82,6 +82,8 @@ pub struct Body {
     ii: V3,
     mu: f32,
     radius: f32,
+    /// How many times as big as a usual chip. 1 for everything that is not a chip.
+    size: f32,
     pub alive: bool,
     pub rests: bool,
     /// What it lies on: 0 the world, else the number of a driven block plus one.
@@ -338,7 +340,9 @@ impl World {
     pub fn add_chip(&mut self, radius: f32, h: f32, bevel: f32, density: f32, mu: f32, pos: V3, q: Quat) -> usize {
         let m = std::f32::consts::PI * radius * radius * 2.0 * h * density;
         let side = m * (3.0 * radius * radius + 4.0 * h * h) / 12.0;
-        self.add(Shape::Disc(radius - bevel), h, bevel, m, v3(side, 0.5 * m * radius * radius, side), mu, pos, q)
+        let i = self.add(Shape::Disc(radius - bevel), h, bevel, m, v3(side, 0.5 * m * radius * radius, side), mu, pos, q);
+        self.bodies[i].size = radius / USUAL;
+        i
     }
 
     /// `h` is half its size.
@@ -368,6 +372,7 @@ impl World {
             ii: v3(1.0 / i.x, 1.0 / i.y, 1.0 / i.z),
             mu,
             radius: 0.0,
+            size: 1.0,
             alive: true,
             rests: false,
             ride: 0,

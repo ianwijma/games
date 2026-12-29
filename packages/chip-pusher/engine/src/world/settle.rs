@@ -4,7 +4,9 @@ use super::*;
 
 /// A chip whose average place stays within this distance (cm) for `REST_AFTER` got nowhere, so it
 /// lies still. Measured over 24 tables: with this a tower walks as far as when nothing ever rests
-/// (4.1 against 4.2 cm a minute). At 0.012 it was a brake (3.2).
+/// (4.1 against 4.2 cm a minute). At 0.012 it was a brake (3.2). For a chip of another size it is as much
+/// bigger as the chip is: they have the same shape, and a wide one tilts further with the same turn. Without
+/// that a pile of wide ones hardly ever rests. Over 8 towers of all sizes that is no brake either.
 const NOWHERE: f32 = 0.003;
 /// But not when it goes faster than this (cm/s): then it is on its way.
 const CALM: f32 = 3.0;
@@ -33,7 +35,8 @@ impl World {
             b.mean_face += (b.ay - b.mean_face) * k;
             let way = (b.mean_pos - b.spot).len2().max((b.mean_face - b.face).len2() * b.radius * b.radius);
             let fast = (v(h.v) - ground).len2() + v(h.w).len2() * b.radius * b.radius * 0.5;
-            if b.held && way < NOWHERE * NOWHERE && fast < CALM * CALM {
+            let nowhere = NOWHERE * b.size;
+            if b.held && way < nowhere * nowhere && fast < CALM * CALM {
                 b.still += dt;
             } else {
                 b.still = 0.0;

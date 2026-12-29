@@ -40,7 +40,7 @@ drawer.draw({ ...motion.between(part), slotX, next: tagOfTheNextChip, lamps });
 
 | You want                        | Call                                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------------------- |
-| A new table, already in balance | `engine.openPlayed({ seed, chips, cards, kit })`: about 720 chips and up to 3 cards    |
+| A new table, already in balance | `engine.openPlayed({ seed, chips, cards, kit })`: 720 chips (500 with sizes), 3 cards  |
 | A table of another size         | `engine.open({ seed, size, chips, cards, kit })`: takes a hundred chips before it pays |
 | A chip in                       | `table.drop(x, tag)`, x from `-facts.halfWidth + 2` to `facts.halfWidth - 2`           |
 | Something from the side         | `table.dispense({ from: "left", kind, tag, faceDown })`                                |
@@ -97,7 +97,8 @@ const kit = {
   `openPlayed({ from })`. How to: the first lines of `engine/src/bin/played.rs`.
 - **The pins stand as far apart as the widest chip needs.** So a player can guess a little
   better where one lands. Give `slot` when the widest ones never go through the slot.
-- All chips are equally thick. A wide one is heavier.
+- **Every chip has the same shape**: a wide one is thicker as well. Tried with all of them equally
+  thick: wide ones then lock into the pile, nothing falls for 40 chips, and then 87 at once.
 
 ### Towers
 
@@ -126,6 +127,9 @@ games that want it.
   aim at the middle.
 - **How many chips it holds depends on how fast they come**: about 750 at six a
   second, about 450 at four.
+- **With `SIZES` a table pays 84%**, and it holds more at a held button: it fills up from 500 to
+  about 900 chips. So whoever taps gets 86 of every 100 chips back, and whoever holds the button gets
+  about 55 for the first 400. Measure that before a chip is worth something.
 - **A new table gives nothing away**: nothing falls until somebody drops something, and
   the first win comes after about a dozen chips. `check start` keeps it so.
 

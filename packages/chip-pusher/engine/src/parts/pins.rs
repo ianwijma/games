@@ -6,7 +6,7 @@
 //! lies on the chip.
 
 use super::Led;
-use crate::machine::{CHIP_H, CHIP_R};
+use crate::machine::{chip_h, CHIP_R};
 use crate::math::*;
 use crate::world::{Knock, With, GRAVITY};
 
@@ -102,9 +102,13 @@ impl Pins {
         Pins { at, on: vec![], start, half_w, edge: v3(0.0, LOW, back + AHEAD), up: v3(0.0, c, -s), out: v3(0.0, s, c) }
     }
 
-    /// The middle of a chip that lies on the board here.
+    /// The middle of a usual chip that lies on the board here.
     pub fn place(&self, x: f32, up: f32) -> V3 {
-        self.edge + self.up * up + self.out * CHIP_H + v3(x, 0.0, 0.0)
+        self.lies(x, up, CHIP_R)
+    }
+    /// And of one that is `r` wide, half of it: a wider one is thicker.
+    fn lies(&self, x: f32, up: f32, r: f32) -> V3 {
+        self.edge + self.up * up + self.out * chip_h(r) + v3(x, 0.0, 0.0)
     }
     /// Its turn: flat on the board.
     pub fn flat(&self) -> Quat {
@@ -122,7 +126,7 @@ impl Pins {
                 up = up.max(o.up + (wide * wide - dx * dx).sqrt());
             }
         }
-        let at = self.place(x, up);
+        let at = self.lies(x, up, r);
         self.put(i, r, at, V3::ZERO, V3::ZERO);
         at
     }
@@ -157,7 +161,7 @@ impl Pins {
             if free {
                 w += v3(rng.range(-TUMBLE, TUMBLE), 0.0, 0.0) + self.up * rng.range(-TUMBLE, TUMBLE);
             }
-            led.push(Led { i: s.i, pos: self.place(s.x, s.up), v: v3(s.vx, 0.0, 0.0) + self.up * s.vup, w, free });
+            led.push(Led { i: s.i, pos: self.lies(s.x, s.up, s.r), v: v3(s.vx, 0.0, 0.0) + self.up * s.vup, w, free });
         }
         self.on.retain(|s| s.up > 0.0);
     }
