@@ -397,8 +397,114 @@ function CoinPusherCover() {
   );
 }
 
+/**
+ * A street of the city from above, at a slant: a red car with cash flying out of it, and the police behind it. Everything lies
+ * on a grid that turns as a whole, so it is drawn as if the street ran from left to right.
+ */
+function CrimeOrDieCover() {
+  const roof = (x: number, y: number, w: number, h: number, wall: string, top: string) => (
+    <>
+      <rect x={x} y={y} width={w} height={h} fill={wall} />
+      <rect x={x + 4} y={y + 4} width={w - 8} height={h - 8} fill={top} />
+    </>
+  );
+  const bill = (x: number, y: number, turn: number) => (
+    <rect
+      x={x}
+      y={y}
+      width="9"
+      height="5"
+      fill="#7fe08b"
+      stroke="#2d6b3b"
+      strokeWidth="0.8"
+      transform={`rotate(${turn} ${x + 4.5} ${y + 2.5})`}
+    />
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <defs>
+        <radialGradient id="cod-red">
+          <stop offset="0" stopColor="#ff4a4a" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#ff4a4a" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="cod-blue">
+          <stop offset="0" stopColor="#4a8cff" stopOpacity="0.8" />
+          <stop offset="1" stopColor="#4a8cff" stopOpacity="0" />
+        </radialGradient>
+        <clipPath id="cod-frame">
+          <rect x="6" y="6" width="148" height="108" rx="8" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#cod-frame)">
+        <rect x="6" y="6" width="148" height="108" fill="#251c33" />
+        <g transform="rotate(-24 80 60)">
+          {/* the pavement, the street and its lines */}
+          <rect x="-30" y="34" width="230" height="52" fill="#5a4a72" />
+          <rect x="-30" y="39" width="230" height="42" fill="#33284a" />
+          {[-10, 22, 54, 86, 118, 150].map((x) => (
+            <rect key={x} x={x} y="59" width="16" height="2.6" fill="#f2b04c" />
+          ))}
+          {/* the roofs on both sides, and a park */}
+          {roof(2, -14, 40, 42, "#7a2f3f", "#93404f")}
+          <rect x="12" y="-2" width="9" height="9" fill="#c9b8d6" />
+          {roof(50, -14, 52, 42, "#2f4d63", "#3c6079")}
+          <rect x="82" y="6" width="10" height="10" fill="#8fe3ff" />
+          {roof(112, -14, 50, 42, "#6b4a2c", "#85603c")}
+          {roof(-6, 92, 46, 44, "#3d3657", "#4c446b")}
+          <rect x="50" y="92" width="44" height="44" fill="#2f6350" />
+          <circle cx="62" cy="102" r="7" fill="#3f8066" />
+          <circle cx="80" cy="106" r="8" fill="#3f8066" />
+          {roof(104, 92, 60, 44, "#7a2f5c", "#96406f")}
+          {bill(66, 44, 20)}
+          {bill(60, 70, -32)}
+          {bill(74, 64, 48)}
+          {bill(52, 52, -10)}
+          {/* the patrol car, with its light on */}
+          <circle cx="30" cy="64" r="26" fill="url(#cod-blue)" />
+          <circle cx="26" cy="74" r="20" fill="url(#cod-red)" />
+          <rect x="10" y="59" width="36" height="18" rx="3.5" fill="#15131f" />
+          <rect x="11" y="60" width="34" height="16" rx="3" fill="#f1eef7" />
+          <rect x="11" y="60" width="9" height="16" fill="#2b3f86" />
+          <rect x="36" y="60" width="9" height="16" rx="2" fill="#2b3f86" />
+          <rect x="19" y="62" width="5" height="12" fill="#20293f" />
+          <rect x="31" y="62" width="4.5" height="12" fill="#20293f" />
+          <rect x="25.5" y="60.5" width="4" height="7.5" fill="#4a8cff" />
+          <rect x="25.5" y="68" width="4" height="7.5" fill="#ff4a4a" />
+          {/* the car that gets away */}
+          <path d="M136 46 L190 34 L190 70 L136 58z" fill="#ffe9a8" opacity="0.3" />
+          <rect x="94" y="42" width="42" height="20" rx="4" fill="#15131f" />
+          <rect x="95" y="43" width="40" height="18" rx="3.5" fill="#e23d3d" />
+          <rect x="95" y="50" width="40" height="4" fill="#fff" opacity="0.9" />
+          <rect x="104" y="45" width="6" height="14" fill="#2a1420" />
+          <rect x="118" y="45" width="6" height="14" fill="#2a1420" />
+          <rect x="110" y="45" width="8" height="14" fill="#f05a5a" />
+          <rect x="133" y="44" width="3" height="4" fill="#fff3c0" />
+          <rect x="133" y="56" width="3" height="4" fill="#fff3c0" />
+        </g>
+      </g>
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> = {
   "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
+  "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },

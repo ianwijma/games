@@ -18,11 +18,16 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
    player's device (a colour-blind aid, say) go in a `Preferences` component instead: the lobby
    shows it to everyone under "On this device", and it stores its own value. Keep such options off
    the board.
+   **Feedback** works by itself (`docs/feedback.md`). A game with a canvas calls
+   `useFeedbackSource({ picture, state })` in its board, so a report has a picture and says what
+   was going on.
 5. `src/index.ts` exports a `GameModule` (definition, title, description, Board, Settings). Keep the
    `exports["./game"]` entry in `package.json`: it lets logic be imported without React.
-6. Register it in the web app, in three places: `apps/web/src/catalog.ts` (slug, title,
-   description; plain strings), `apps/web/src/games.ts` (a dynamic `import()`) and
-   `apps/web/app/Cover.tsx` (the picture on its box; the type checker fails until it is there). Add
+6. Register it in the web app, in four places: `apps/web/src/catalog.ts` (slug, title,
+   description; plain strings), `apps/web/src/games.ts` (a dynamic `import()`),
+   `apps/web/app/Cover.tsx` (the picture on its box; the type checker fails until it is there) and
+   `apps/web/src/icons/<slug>.svg` (its icon on the Home Screen of a phone: 100 by 100, filled to
+   the edges, without text; the build fails until it is there). Add
    `@games/<name>` to `apps/web/package.json` dependencies and to `transpilePackages` in
    `apps/web/next.config.ts`, then `npm install`.
 
@@ -277,8 +282,9 @@ Required tests for a real-time game:
 
 ### Register it in the web app
 
-Same three places as a turn-based game: `apps/web/src/catalog.ts`, `apps/web/src/games.ts`
-(`() => import("@games/<name>").then((m) => m.<module>)`) and `apps/web/app/Cover.tsx`. Then:
+Same four places as a turn-based game: `apps/web/src/catalog.ts`, `apps/web/src/games.ts`
+(`() => import("@games/<name>").then((m) => m.<module>)`), `apps/web/app/Cover.tsx` and
+`apps/web/src/icons/<slug>.svg`. Then:
 
 - Add `@games/<name>` to `apps/web/package.json` and run `npm install`.
 - Add `@games/<name>` and `@games/realtime` to `transpilePackages` in

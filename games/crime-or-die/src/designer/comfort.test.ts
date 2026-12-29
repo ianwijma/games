@@ -10,12 +10,16 @@ import { loudFrom } from "./loud";
 
 describe("what this browser keeps", () => {
   test("nothing, or nonsense: as usual", () => {
-    for (const text of [null, "", "nonsense", "null", "7", '{"text":9,"clear":"yes","told":3}']) {
+    const wrong = '{"text":9,"clear":"yes","detail":7,"told":3}';
+    for (const text of [null, "", "nonsense", "null", "7", wrong]) {
       expect(comfortFrom(text), String(text)).toEqual(USUAL);
     }
   });
   test("what they picked, and hints of a later version are left out", () => {
-    const own = { text: 2, clear: true, buzz: false, hints: false, told: ["walk", "fly", "heat"] };
+    const own = {
+      ...{ text: 2, clear: true, buzz: false, detail: 3, hints: false },
+      told: ["walk", "fly", "heat"],
+    };
     const back = comfortFrom(JSON.stringify(own));
     expect(back).toEqual({ ...own, told: HINT_IDS.filter((id) => id === "walk" || id === "heat") });
     expect(SIZES[back.text]).toBeGreaterThan(1.3);

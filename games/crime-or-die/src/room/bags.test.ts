@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
+import { Guide } from "../play/guide";
+import { movingOf, spotOf } from "../play/places";
 import { MOST_DROPPED } from "../play/supplies";
 import { testSpot } from "../play/testspot";
 import { noOwn, noShared } from "../play/upgrades";
@@ -165,6 +167,61 @@ describe("your own bag", () => {
     const late = new TestRoom(city, settings, 1);
     late.live.load(room.save());
     expect(late.live.town.supplies.bags).toMatchObject([{ much: bag?.much }]);
+  });
+
+  test("yours are at the top of the list of places, the closest first, and still yours after a save (feedback 277)", () => {
+    const { live } = room;
+    for (const [n, x, money] of [
+      [0, 30, 1250],
+      [0, 5, 300],
+      [1, 12, 90],
+    ] as const) {
+      Object.assign(inTown(n), { money });
+      put(n, x);
+      room.run(0.4);
+      at(n).putDown();
+      room.run(0.4);
+    }
+    put(0, 0);
+    room.run(0.4);
+    const list = (n: number) =>
+      movingOf(at(n)).map((g) => [g.name, ...g.places.map((p) => p.name)]);
+    expect(list(0)).toEqual([
+      ["Your bags", "Bag with $300", "Bag with $1,250"],
+      ["Friends", "p1"],
+      ["Bags of the others", "Bag with $90"],
+    ]);
+    expect(list(1)[0]).toEqual(["Your bags", "Bag with $90"]);
+    expect(list(1)[2]).toHaveLength(3);
+    // After a load the town knows nobody any more, but the bag still says whose it is.
+    const [mine] = live.town.supplies.bags;
+    const late = new TestRoom(city, settings, 2);
+    late.live.load(room.save());
+    late.run(1);
+    const isMine = late.pages.map((p) => p.mirror.bags.find((b) => b.much === mine?.much)?.mine);
+    expect(isMine).toEqual([true, false]);
+  });
+
+  test("Navigate leads to one, and says so when somebody else has it", () => {
+    at(0).putDown();
+    room.run(0.4);
+    put(0, 0, -300);
+    room.run(0.5);
+    const guide = new Guide(at(0));
+    const [first] = movingOf(at(0))[0]?.places ?? [];
+    const spot = first && spotOf(at(0), first.id);
+    if (!spot) throw new Error("No bag in the list");
+    guide.go({ name: first.name, ...spot });
+    guide.look(1);
+    expect(guide.goal?.bag).toBe(room.live.town.supplies.bags[0]?.id);
+    expect(guide.metres).toBeGreaterThan(200);
+    put(1, 0.6);
+    room.run(0.4);
+    expect(at(1).pickUp()).toBe(true);
+    room.run(0.5);
+    guide.look(2);
+    expect(guide.goal).toBeNull();
+    expect(guide.news).toEqual({ name: first.name, why: "taken" });
   });
 
   test("out of a car it falls beside it, on the other side of the door", () => {

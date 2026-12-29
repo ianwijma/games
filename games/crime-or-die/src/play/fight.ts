@@ -36,8 +36,19 @@ import type { Friend } from "./health";
 import { APART } from "./height";
 import type { End } from "./lives";
 import { boxOfKerb } from "./nearby";
+import { type Line, lineThrough } from "./seats";
 import { fuseOf, SPEED } from "./shells";
-import { endOf, type Muzzle, outOf, roundAhead, type Stop, trace, traceInside } from "./shots";
+import {
+  atFront,
+  endOf,
+  entryOf,
+  type Muzzle,
+  outOf,
+  roundAhead,
+  type Stop,
+  trace,
+  traceInside,
+} from "./shots";
 import { boxesOf, carOf, type Loose, type Shove } from "./town";
 import type { Wish, World } from "./world";
 
@@ -512,6 +523,13 @@ export class Fight {
     const stop = me.hall?.trace(from, reach, mates) ?? trace(me, from, reach, mates, car);
     const { hole } = me;
     if (!hole || me.hall) return stop;
+    if (!hole.open) {
+      // Through a window or the door of one that they aim into (feedback 284). For the street that is a wall.
+      const { unit } = hole;
+      const entry = entryOf(unit, hole.pieces, me.town.stands.taken, from, reach);
+      if (entry === null || !atFront(stop, entry)) return stop;
+      return { ...traceInside(hole, from, reach, [], [], true), place: hole };
+    }
     // Into a shop that somebody drove into. What is left of its walls stopped it on the street already.
     const own = traceInside(hole, from, Math.min(reach, stop.far + 0.05), []);
     if (own.person !== undefined || own.piece) return { ...own, place: hole };
@@ -575,6 +593,13 @@ export class Fight {
     const far = comesDown(gun) ? Math.max(CLOSE_BY + rim, Math.min(reach, points)) : reach;
     return this.way({ x, y, h, dir }, far, this.mates, carOf(hero));
   }
+  /** Where they aim a gun from, and how far it shoots. Null: they do not, or it throws something that comes down. */
+  get barrel(): (Muzzle & { reach: number }) | null {
+    const { aims, arm } = this;
+    const { hero } = this.me;
+    if (aims === null || !arm.gun || comesDown(arm.gun)) return null;
+    return { x: hero.x, y: hero.y, h: hero.h, dir: aims, reach: arm.reach + this.rim(aims) };
+  }
   /** How far the fire of a flamethrower goes from there. For who shows it. */
   flame(from: Muzzle, reach: number, car: Loose | null): number {
     return this.way(from, reach + (car ? endOf(car, from.dir) : 0), [], car).far;
@@ -618,6 +643,7 @@ export class Fight {
     const own = carOf(hero);
     /** What every one of them has to take, together. Two bullets in one are one blow. */
     const hits = new Map<unknown, { n: number; dir: number; stop: Stop }>();
+    const lines = new Map<Loose, Line[]>();
     let air = 0;
     this.ways(dir, gun).forEach((way, k) => {
       const from = { x, y, h, dir: way };
@@ -634,6 +660,11 @@ export class Fight {
         const [c, s] = [Math.cos(way), Math.sin(way)];
         me.cracks(x + c * stop.far, y + s * stop.far, me.inside ? 0.2 : 0.9, c * 4, s * 4);
       }
+      // It goes on behind these.
+      for (const far of stop.panes ?? []) {
+        const [c, s] = [Math.cos(way), Math.sin(way)];
+        me.cracks(x + c * far, y + s * far, 0.2, c * 4, s * 4);
+      }
       const shop = stop.place ?? me.inside;
       if (shop) {
         const [vx, vy] = [Math.cos(way) * 4, Math.sin(way) * 4];
@@ -645,10 +676,17 @@ export class Fight {
       const who = stop.walker ?? stop.friend ?? stop.person;
       const what = who ?? stop.thing ?? stop.cart ?? stop.car?.();
       if (what === undefined || what === null) return;
+      if (stop.car) {
+        // Whoever sits right where it goes through.
+        const car = what as Loose;
+        lines.set(car, [...(lines.get(car) ?? []), lineThrough(car, from)]);
+      }
       const old = hits.get(what);
       if (old) old.n++;
       else hits.set(what, { n: 1, dir: way, stop });
     });
+    // Before the car itself: whoever is hit does not race off any more.
+    for (const [car, all] of lines) town.shootsInto(car, all, me);
     for (const [what, { n, dir: way, stop }] of hits) {
       const [vx, vy] = [Math.cos(way) * arm.push, Math.sin(way) * arm.push];
       const much = (each: number) => Math.min(100, each * n);

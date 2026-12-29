@@ -65,6 +65,10 @@ export const ownerClosedText: Record<OwnerClosed, string> = {
   away: "The room was closed while you were away.",
 };
 
+/** Below `ownerClosedText.away`, once their world was found on this device. */
+export const savedWorldText = (name: string): string =>
+  `“${name}” is saved on this device. Create a room to go on with it: it is under My worlds.`;
+
 /**
  * The closed screen of a fixed-owner game, or null for the usual one. `owner`: this device is the
  * owner. A guest hears why the relay closed the room (`owner-gone`, `owner-left`), or finds the

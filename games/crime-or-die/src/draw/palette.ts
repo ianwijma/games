@@ -17,8 +17,8 @@ export interface SpriteLook {
 
 export interface Prop {
   sprites?: SpriteLook[];
-  /** `dice` is 0 to 1: the same thing always throws the same. */
-  solids?: (s: Solids, dice: number) => void;
+  /** `dice` is 0 to 1: the same thing always throws the same. `rich`: with all its parts, see `parked` in `detail.ts`. */
+  solids?: (s: Solids, dice: number, rich?: boolean) => void;
   /** Light on the ground: red, green, blue, strength, metres across, metres in front of it. */
   glow?: [number, number, number, number, number, number];
   /** So big that you see it from far away, like a crane. */

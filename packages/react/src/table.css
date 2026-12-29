@@ -1963,6 +1963,202 @@ fieldset.paper {
   flex: 1;
   min-width: 12ch;
 }
+/*
+ * The form for feedback (feedback/Form.tsx). The shell shows it on paper. A game that has a place of its
+ * own for it sets these colours there.
+ */
+.fb {
+  --fb-field: #fffdf7;
+  --fb-line: var(--paper-edge);
+  --fb-soft: var(--ink-soft);
+  --fb-on: #f6e3b4;
+  --fb-mark: var(--brass-dark);
+  --fb-send: linear-gradient(180deg, #f3c768, var(--brass));
+  --fb-send-text: var(--ink);
+  --fb-wrong: var(--danger);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 1rem;
+}
+.fb :is(p, fieldset, legend, pre) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fb-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.fb .fb-kinds legend,
+.fb .fb-write span {
+  display: block;
+  margin-bottom: 6px;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.fb-kinds label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin: 0;
+  border: 2px solid var(--fb-line);
+  border-radius: 10px;
+  background: var(--fb-field);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.fb-kinds label:has(:checked) {
+  border-color: var(--fb-mark);
+  background: var(--fb-on);
+}
+/* Over the whole label, so a screen reader and a keyboard find it where it is seen. */
+.fb .fb-kinds input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fb :is(.fb-kinds label:has(:focus-visible), textarea:focus-visible, button:focus-visible) {
+  outline: 3px solid var(--fb-mark);
+  outline-offset: 2px;
+}
+.fb .fb-write {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+}
+.fb textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 120px;
+  padding: 10px 12px;
+  border: 2px solid var(--fb-line);
+  border-radius: 10px;
+  background: var(--fb-field);
+  color: inherit;
+  /* From 16 px on an iPhone does not zoom in on it. */
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fb-along {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 2px solid var(--fb-line);
+  border-radius: 10px;
+}
+.fb-along img {
+  flex: none;
+  width: 96px;
+  max-height: 120px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+.fb-along > div {
+  min-width: 0;
+  flex: 1;
+}
+.fb-along summary {
+  /* As high as a thumb. */
+  padding: 10px 0;
+  cursor: pointer;
+}
+.fb-along pre {
+  max-height: 180px;
+  overflow: auto;
+  font-size: 0.75rem;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fb :is(.fb-soft, .fb-along p, .fb-along summary) {
+  color: var(--fb-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.fb .fb-wrong {
+  color: var(--fb-wrong);
+  font-weight: 700;
+}
+.fb .fb-wrong button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.fb .fb-big {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.fb .fb-send {
+  min-height: 50px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fb-send);
+  color: var(--fb-send-text);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.fb .fb-send:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.fb-paper {
+  width: min(460px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  margin: auto;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fb-paper::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.fb-paper header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.fb-paper header button {
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+.fb-door {
+  display: flex;
+  justify-content: center;
+}
+.fb-door:empty {
+  display: none;
+}
+
 /* Brass again: `.toast .btn` took the background away, and left dark text on the dark slip. */
 .update-notice .btn.primary {
   color: var(--ink);

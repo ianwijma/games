@@ -1,6 +1,7 @@
 "use client";
 import { type AnyGameModule, GameShell } from "@games/react";
 import { useEffect, useState } from "react";
+import { feedbackUrl } from "../../src/feedback";
 import { findGame } from "../../src/games";
 import { relayUrl } from "../../src/relay";
 import { moveSite } from "../../src/updater";
@@ -37,6 +38,7 @@ export function GameClient({ slug }: { slug: string }) {
       initialCode={code}
       moveSite={moveSite}
       siteVersion={siteVersion}
+      feedbackUrl={feedbackUrl}
       onCodeChange={(next) => {
         const url = `${location.pathname}${location.search}${next ? `#${next}` : ""}`;
         history.replaceState(null, "", url);

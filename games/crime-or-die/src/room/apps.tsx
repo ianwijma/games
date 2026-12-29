@@ -1,8 +1,9 @@
 /** The apps on the phone that need a room: who plays along, the chat and the settings. And the way out. */
-import { useSound } from "@games/react";
+import { type FeedbackApi, FeedbackForm, useSound } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { lazy, Suspense, useEffect } from "react";
 import { ComfortApp } from "../designer/comfort-app";
+import { GraphicsApp, picksDetail } from "../designer/graphics-app";
 import { KeyList } from "../designer/ownkeys";
 import { PadList } from "../designer/padmenus";
 import { APP_ICONS, type App, type Quit } from "../designer/phone";
@@ -12,6 +13,7 @@ import { Switch } from "../designer/switch";
 import { cardsOf, NO_JOBS } from "../play/jobs";
 import type { Does } from "../play/keys";
 import { NOTHING_WANTED } from "../play/wanted";
+import type { Buzz } from "./buzz";
 import type { Config } from "./config";
 import { type Action, type Gone, type Head, WAITS } from "./game";
 import { YourHits } from "./hitlist";
@@ -67,6 +69,7 @@ const NEXT = (
 );
 /** The other screens of the settings, by the name of their app. */
 const MORE = [
+  ["graphics", "Graphics", "How good the picture is"],
   ["comfort", "Easier to play", "Bigger text, clear lights, and hints"],
   ["steer", "Steering", "Point the way, or turn the wheel"],
   ["keys", "Your own keys", "For a keyboard. Everything can have one"],
@@ -142,7 +145,7 @@ function Settings({
           <span>{hurts}. The owner of the room decides.</span>
         </p>
       )}
-      {MORE.map(([id, name, about]) => (
+      {MORE.filter(([id]) => id !== "graphics" || picksDetail()).map(([id, name, about]) => (
         <button key={id} type="button" className="cod-app-next" onClick={() => open(id)}>
           <span>
             <strong>{name}</strong>
@@ -183,6 +186,10 @@ export function roomApps(
   news: News,
   page: RoomPage | null,
   wants: Wants,
+  /** What the app about the day has to say. */
+  buzz: Pick<Buzz, "news" | "read">,
+  /** Null: no report can be sent now, so there is no app for it. */
+  feedback: FeedbackApi | null,
 ): App[] {
   const { chat, view, me, players, handle } = props;
   const head = view.game?.game ?? null;
@@ -193,8 +200,6 @@ export function roomApps(
     (id) => players.find((p) => p.id === id)?.connected !== false,
   );
   const say = (on: boolean) => void handle.act({ type: "ready", on }).catch(() => {});
-  /** Others want to end the day, and wait for this one. */
-  const asked = run !== null && run.yes.length > 0 && me !== null && !run.yes.includes(me);
   /** No key for an app that is not in this kind of game. */
   const has = (does: Does) => (does === "today" ? run !== null : does !== "chat" || Boolean(chat));
   return [
@@ -202,8 +207,9 @@ export function roomApps(
       ? [
           {
             ...{ id: "today", name: "Today", colour: "#ffc76a", icon: APP_ICONS.today },
-            news: asked ? 1 : 0,
-            screen: () => <Today run={run} page={page} me={me} here={here} say={say} />,
+            // The quota is there, or others want to end the day and wait for this one.
+            news: buzz.news ? 1 : 0,
+            screen: () => <Today {...{ run, page, me, here, say }} read={buzz.read} />,
           },
         ]
       : []),
@@ -262,9 +268,21 @@ export function roomApps(
       ...{ id: "settings", name: "Settings", colour: "#a5a3b3", icon: APP_ICONS.settings },
       screen: (_close, open) => <Settings {...{ ...props, ...own, open }} />,
     },
+    ...(feedback
+      ? [
+          {
+            ...{ id: "feedback", name: "Feedback", colour: "#ff9d7a", icon: APP_ICONS.feedback },
+            screen: (close: () => void) => <FeedbackForm api={feedback} close={close} />,
+          },
+        ]
+      : []),
     {
       ...{ id: "steer", name: "Steering", colour: "#a5a3b3", icon: APP_ICONS.settings },
       ...{ under: "settings", screen: () => <SteeringApp /> },
+    },
+    {
+      ...{ id: "graphics", name: "Graphics", colour: "#a5a3b3", icon: APP_ICONS.settings },
+      ...{ under: "settings", screen: () => <GraphicsApp /> },
     },
     {
       ...{ id: "comfort", name: "Easier to play", colour: "#a5a3b3", icon: APP_ICONS.settings },

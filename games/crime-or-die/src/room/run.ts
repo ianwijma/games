@@ -109,7 +109,8 @@ export interface Report {
 /**
  * - wait: the day is about to begin. The team looks at the city and says at which safehouse. Before the first day it also
  *   waits for a device that still makes the city.
- * - day: the clock runs.
+ * - day: the clock runs. When they begin inside a safehouse it waits for the first one who goes out (feedback 272): until then
+ *   `until` is 0.
  * - night: the quota was made. They are in the safehouse, and the next day comes when everybody stands at the spot for that.
  * - over: it was not. That is the end of this saved game (row 292).
  */
@@ -162,6 +163,8 @@ export interface Member {
   /** Their device is not gone for a moment, and it is in the city. */
   here: boolean;
   arrived: boolean;
+  /** They went out of the safehouse since the day began. */
+  out?: boolean;
   /** How much the police want them now. */
   heat?: number;
   /** What they have on them, and what they did today. Both change here. */
@@ -175,9 +178,14 @@ export interface Terms {
   forced?: boolean;
   /** How many safehouses there are to begin at. */
   homes?: number;
+  /** They begin inside of one, so the clock of the day waits until somebody goes out. */
+  inside?: boolean;
   owner?: string | null;
 }
 
+/** Everybody is still in the safehouse, and the clock of the day waits for the first one who goes out. */
+export const isWaiting = ({ phase, until }: Pick<Run, "phase" | "until">): boolean =>
+  phase === "day" && until === 0;
 export const madeIt = ({ banked, quota }: Pick<Run, "banked" | "quota">): boolean =>
   banked >= quota;
 
@@ -280,7 +288,7 @@ export function step(
   run: Run,
   now: number,
   team: readonly Member[],
-  { forced = false, homes = 1, owner = null }: Terms = {},
+  { forced = false, homes = 1, inside = false, owner = null }: Terms = {},
 ): Turn {
   const here = team.filter((m) => m.here);
   const before = run.yes.length;
@@ -297,7 +305,15 @@ export function step(
     const ids = here.map((m) => m.id);
     run.place = homes < 2 ? 0 : elected(run, ids, owner);
     begin(run, now, team);
+    if (!inside) starts(run, now);
     return "dawn";
+  }
+  if (isWaiting(run)) {
+    // Whoever comes in before the clock runs still counts for the quota.
+    const { crew } = run;
+    counts(run, team);
+    if (here.some((m) => m.out)) starts(run, now);
+    return isWaiting(run) && run.crew === crew ? less : "changed";
   }
   if (run.phase === "day") {
     const halves = (Math.min(now, run.until) - run.since) / SAMPLE;
@@ -330,11 +346,13 @@ function counts(run: Run, team: readonly Member[]) {
   run.quota = quotaOf(run.day, run.crew, run.rules);
 }
 function begin(run: Run, now: number, team: readonly Member[]) {
-  // Who comes in or leaves later today changes nothing (row 101).
   counts(run, team);
-  const until = now + run.rules.minutes * 60;
-  Object.assign(run, { phase: "day", since: now, until, picks: {} });
+  Object.assign(run, { phase: "day", since: now, until: 0, picks: {} });
   for (const { has } of team) has.tally = noTally();
+}
+/** The clock runs from now on. Who comes in or leaves later today changes nothing for the quota (row 101). */
+function starts(run: Run, now: number) {
+  Object.assign(run, { since: now, until: now + run.rules.minutes * 60 });
 }
 function finish(run: Run, now: number, team: readonly Member[]) {
   for (const { has } of team) {

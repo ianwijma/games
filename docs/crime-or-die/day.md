@@ -39,14 +39,30 @@ All of it is in `room/run.ts`, without a screen and with tests.
 | What          | How it works                                                                                               | Rows     |
 | ------------- | ---------------------------------------------------------------------------------------------------------- | -------- |
 | How long      | 5, 10, 15, 20 or 30 minutes. In the city it is always from 8:00 to 23:00                                   | 16, 296  |
-| The first day | Begins when everybody's device has the city, or after a minute                                             | -        |
+| It begins     | When the first one goes out of the safehouse. Until then the clock stands still, and it stays 8:00         | 444      |
+| The first day | The vote waits until everybody's device has the city, a minute at most                                     | -        |
 | The quota     | $5,000 for one player, and a quarter of that more for every other. Who is there when the day begins counts | 82, 101  |
 | It grows      | 10, 20 or 30% of the first day, every day. Or on top of the day before                                     | 53, 115  |
 | What counts   | Only what is in the bank that day. More than the quota does not count for tomorrow                         | 15, 18   |
 | Two minutes   | Everybody hears that the day is almost over, and the clock turns red                                       | 84       |
-| End it early  | In the app "Today", once the quota is there. Everybody who is connected has to agree                       | 113, 128 |
+| End it early  | Once the quota is there: see below. Everybody who is connected has to agree                                | 113, 128 |
 | At the end    | What you still have on you is gone                                                                         | 30       |
 | Leaving       | Whoever leaves the game in the middle of a day leaves their cash behind. A lost connection costs nothing   | 84, 107  |
+
+**The quota is hit** (feedback 278, row 445). Then the phone says so by itself: it shakes, and a card of the app "Today" comes out
+from under the clock.
+
+| The card says        | When                                                  | You answer                 |
+| -------------------- | ----------------------------------------------------- | -------------------------- |
+| "Quota hit!"         | A moment after the cash is in the bank, for everybody | End the day, or keep going |
+| "Ann calls it a day" | A friend wants to go to the next day                  | Me too, or not yet         |
+| "You call it a day"  | You said yes, and it says who still has to            | Not yet after all          |
+| "Call it a day?"     | You stand on NEXT DAY in the safehouse by day         | Stay there for 3 seconds   |
+
+- **It warns** when you still have cash on you, because that is lost.
+- **After 24 seconds** it goes away. The 1 on the app "Today" stays until you looked at it, and there you can do the same.
+- **On NEXT DAY** you say yes by standing still, and take it back by walking off. Before the quota it says how much is still to go.
+- **How:** what it says is `room/card.ts`, the card itself `room/buzz.tsx`, and who stands there `room/standers.ts`.
 
 ## A night
 
@@ -275,6 +291,9 @@ where it happened. What it comes to depends on five things:
   cart, a window, a wall, furniture, a front, an explosion and a jump.
 - **What breaks at once** is one amount, with one step of the combo for every sort of thing. So a rocket into a shop can be at
   ×1.75 already: the front, a window, a wall and what stands there.
+- **An explosion** pays $25 for everybody it knocks out, on the street and behind the windows of the shops (feedback 274). One that
+  sets off the next is still one amount, at the end. Measured in the five busiest shopping streets: a car $400 to $1,000, and a
+  tanker with all it sets off $4,500 to $8,900. Before that it was $370 to $740, and $1,650 to $2,800.
 - **A wreck** adds a step to a combo, but does not pay more because of it. Otherwise two wrecks beat a stolen car (row 143).
 - **A jump** pays $20 for every half second without a wheel on the ground, from half a second on, and is a step of the combo.
 - **Grey amounts** are of things you did too often.

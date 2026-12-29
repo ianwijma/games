@@ -34,6 +34,8 @@ export interface Spot {
   y: number;
   /** Who is there, when it is a friend: then it moves. */
   friend?: string;
+  /** The number of a bag with cash that lies there: somebody else can take it. */
+  bag?: number;
 }
 
 /** Who buys stolen things: around the corner, and in the harbour for more. */
@@ -70,6 +72,17 @@ const SHOPS: readonly PlaceGroup[] = GROUPS.map(([name, sorts]) => ({
 export const farText = (metres: number): string =>
   metres < 995 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
 
+/** What a bag with cash is called, wherever you can pick one. */
+export const bagName = (much: number): string => `Bag with $${much.toLocaleString("en")}`;
+/** Every bag with cash that lies somewhere, the closest first: those they dropped themselves, or those of the others. */
+export function bagsOf({ town, hero }: Pick<World, "town" | "hero">, mine: boolean): PlaceGroup {
+  const places = town.bags
+    .filter((b) => b.mine === mine)
+    .map((b) => ({ ...b, far: Math.hypot(b.x - hero.x, b.y - hero.y) }))
+    .sort((a, b) => a.far - b.far)
+    .map(({ id, much, far }) => ({ id: `bag-${id}`, name: bagName(much), sort: farText(far) }));
+  return { name: mine ? "Your bags" : "Bags of the others", places };
+}
 /** Who plays along, and how far away they are now. */
 export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): PlaceGroup {
   const places = friends.map((f) => {
@@ -79,8 +92,12 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
   return { name: "Friends", places };
 }
 
+/** What comes and goes while they look at the list. Their own bags are at the very top of it (feedback 277). */
+export const movingOf = (world: World): PlaceGroup[] =>
+  [bagsOf(world, true), friendsOf(world), bagsOf(world, false)].filter((g) => g.places.length > 0);
+
 /**
- * All places but the friends, what you visit most at the top. Which hotels are the closest changes while they walk.
+ * All other places, what you visit most at the top. Which hotels are the closest changes while they walk.
  */
 export function placesOf(
   world: Pick<
@@ -192,6 +209,7 @@ export function search(groups: readonly PlaceGroup[], words: string): PlaceGroup
 }
 
 const friendOf = (world: World, id: string) => world.friends.find((f) => `friend-${f.id}` === id);
+const bagOf = (world: World, id: string) => world.town.bags.find((b) => `bag-${b.id}` === id);
 const hitOf = (world: World, id: string) => {
   const hit = world.hits.find((_, k) => `hit-${k}` === id);
   return hit ? goalOf(hit) : null;
@@ -202,6 +220,8 @@ export function spotOf(world: World, id: string): Spot | null {
   const { x, y } = world.hero;
   const friend = friendOf(world, id);
   if (friend) return { x: friend.x, y: friend.y, friend: friend.id };
+  const bag = bagOf(world, id);
+  if (bag) return { x: bag.x, y: bag.y, bag: bag.id };
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return { x: own.x, y: own.y };
   const hit = hitOf(world, id);
@@ -224,6 +244,8 @@ export function spotOf(world: World, id: string): Spot | null {
 export function teleport(world: World, id: string): boolean {
   const friend = friendOf(world, id);
   if (friend) return world.visitPavement(friend.x, friend.y);
+  const bag = bagOf(world, id);
+  if (bag) return world.visitPavement(bag.x, bag.y);
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return world.visitPavement(own.x, own.y);
   const hit = hitOf(world, id);

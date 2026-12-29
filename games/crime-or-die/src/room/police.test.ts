@@ -164,6 +164,26 @@ describe("the police in a room", () => {
     expect(at(0).heat).toBe(0);
   });
 
+  test("officers can be shot in their car, one bullet each, and that is as bad as on foot", () => {
+    const car = patrol(8);
+    const { town } = room.live;
+    const lies = () => town.flow.people.walkers.filter((w) => w.hurt).length;
+    // From the driver's side, twice: who is left has the wheel then.
+    for (const left of [1, 0]) {
+      town.shootsInto(car, [{ a: 0.15, b: -6, way: Math.PI / 2 }], visitor(1));
+      expect(car.aboard).toHaveLength(left);
+      expect(lies()).toBe(2 - left);
+    }
+    room.run(1);
+    expect(at(1).heat).toBeGreaterThanOrEqual(3);
+    expect(at(0).heat).toBe(0);
+    // Nobody drives it any more.
+    const { x, y } = car;
+    room.run(3);
+    expect(Math.hypot(car.x - x, car.y - y)).toBeLessThan(2);
+    expect(car.aboard).toHaveLength(0);
+  });
+
   test("spikes, a closed bridge and flat tyres are the same on every page", () => {
     const { town } = room.live;
     vi.spyOn(town.police.blocks, "tick").mockImplementation(() => {});

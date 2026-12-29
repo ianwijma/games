@@ -2,12 +2,14 @@
  * One player's screen in a room: it takes what comes in, keeps the clock of the city, lets the player walk
  * around and hands everything to the drawer. No React: the board only gives it a canvas and the messages.
  */
+import { copyOf } from "@games/react";
 import type { RealtimeFrame } from "@games/realtime";
 import { CityView } from "../draw/index";
 import { diceOf } from "../draw/meshes";
 import type { Other } from "../draw/play";
 import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
+import { speedOf } from "../drive/car";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { armOf, isThrown } from "../play/arms";
 import { goalOf, type Hit, type What } from "../play/hitlist";
@@ -376,6 +378,34 @@ export class RoomPage {
     this.view.others = others;
     this.world.friends = others;
     this.view.draw(now * 1000);
+  }
+
+  /** The city as it is on the screen, without the phone and the rest over it. Null: there is none yet. */
+  picture(): HTMLCanvasElement | null {
+    if (!this.world || Number.isNaN(this.drawn)) return null;
+    // The browser empties the canvas after every frame, so it is only there right after it was drawn.
+    this.view.draw(this.drawn * 1000);
+    return copyOf(this.view.canvas);
+  }
+  /** What goes on round this player, for a report. Nobody is named in it. */
+  about() {
+    const { world, view } = this;
+    if (!world) return {};
+    const { hero, vitals, fight, inside, law } = world;
+    const { car } = hero;
+    const round = Math.round;
+    const { condition } = vitals;
+    const ride = car && { name: car.vehicle.name, damage: round(car.damage) };
+    return {
+      clock: round(hourAt(this.settings, this.drawn, this.later) * 100) / 100,
+      ...{ at: [round(hero.x), round(hero.y)], high: round((hero.h + hero.z) * 10) / 10 },
+      car: ride && { ...ride, speed: car ? round(speedOf(car) * 3.6) : 0 },
+      inside: inside ? inside.unit.title.name : null,
+      travels: world.travels?.now?.kind ?? null,
+      ...{ health: round(vitals.health), armour: round(vitals.armour), condition },
+      ...{ cash: world.score, heat: law.heat, arm: fight.arm.id },
+      ...{ others: this.mates.size, drawn: { ...view.stats }, detail: { ...view.detail } },
+    };
   }
 
   /** Another player as they are on the screen now. */

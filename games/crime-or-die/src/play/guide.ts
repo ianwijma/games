@@ -13,8 +13,29 @@ export interface Goal extends Spot {
   /** They have to go there by boat, so no street leads there. */
   sea?: boolean;
 }
-/** What it says after the last step. */
-export type News = { name: string; why: "there" | "gone" };
+/** What it says after the last step. "taken": it was a bag, and somebody else has it now. */
+export type News = { name: string; why: "there" | "gone" | "taken" };
+
+/** Metres a bag has to be somewhere else before it moved: on the deck of a ship. Closer the page does not know it. */
+const SHIFTS = 3;
+/** Takes along a goal that can move: a friend, or a bag with cash. Gives back why it is over, or null when it goes on. */
+export function follow(
+  goal: Goal,
+  { friends, town }: Pick<World, "friends" | "town">,
+): News["why"] | null {
+  if (goal.friend !== undefined) {
+    const friend = friends.find((f) => f.id === goal.friend);
+    if (!friend) return "gone";
+    Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
+  }
+  if (goal.bag !== undefined) {
+    const bag = town.bags.find((b) => b.id === goal.bag);
+    if (!bag) return "taken";
+    const { x, y } = bag;
+    if (Math.hypot(x - goal.x, y - goal.y) > SHIFTS) Object.assign(goal, { x, y });
+  }
+  return null;
+}
 
 /** Metres from the way before it looks for another one. The widest road is a bit wider than that. */
 const LOST = 30;
@@ -23,7 +44,7 @@ const [FEET, WHEELS] = [8, 18];
 /** A friend has to go so many metres, and so many seconds pass, before the way to them is worked out again. */
 const [MOVED, AGAIN] = [35, 2.5];
 
-type Knows = Pick<World, "hero" | "friends" | "travels" | "flow">;
+type Knows = Pick<World, "hero" | "friends" | "travels" | "flow" | "town">;
 
 export class Guide {
   goal: Goal | null = null;
@@ -59,11 +80,8 @@ export class Guide {
     const { goal, world } = this;
     if (!goal) return;
     const { hero } = world;
-    if (goal.friend !== undefined) {
-      const friend = world.friends.find((f) => f.id === goal.friend);
-      if (!friend) return this.end("gone");
-      Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
-    }
+    const over = follow(goal, world);
+    if (over) return this.end(over);
     const straight = Math.hypot(goal.x - hero.x, goal.y - hero.y);
     const car = carOf(hero);
     const drives = car !== null;

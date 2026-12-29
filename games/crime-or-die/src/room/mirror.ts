@@ -21,6 +21,7 @@ import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import { PATROL } from "../play/patrol";
+import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
 import {
@@ -53,6 +54,7 @@ import {
   type Controls,
   FLEET,
   isNewer,
+  MOST_LINES,
   MOST_REPORTS,
   NEUTRAL,
   type Near,
@@ -891,11 +893,12 @@ export class Mirror extends Town {
   /** Somebody in a shop was hit. Who did it saw it already, but not when several blows count as one. */
   private within(e: Extract<TownEvent, { k: "inside" }>, myself: string | null) {
     if (e.by === myself && !e.down) return;
-    // Also for a shop they only walk past: when they come in, the same people lie there.
+    // Also for a shop they only walk past, or are not even close to: when they come in, the same people lie there.
     const { me } = this;
+    if (e.down && e.hurts) this.remembers(e.shop, e.n);
     for (const place of me ? [...me.shops.values(), ...me.halls] : []) {
       if (place.id !== e.shop) continue;
-      if (place === me?.company) this.brawled(place, e.n, e.down, e);
+      if (place === me?.company || place === me?.hole) this.brawled(place, e.n, e.down, e);
       else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
     }
   }
@@ -1294,6 +1297,12 @@ export class Mirror extends Town {
     if (this.spares(car, by)) return;
     super.dent(car, much, vx, vy, by);
     this.send(["dent", this.refTo(car), much, vx, vy]);
+  }
+  /** Who sits in a car only the town knows. The line is seen from the car, because that drove on in the meantime. */
+  override shootsInto(car: Loose, lines: readonly ShotLine[], by: Guest | null) {
+    if (this.spares(car, by)) return;
+    const all = lines.slice(0, MOST_LINES).flatMap(({ a, b, way }) => [a, b, way]);
+    this.send(["seat", this.refTo(car), all.map((v) => Math.round(v * 100) / 100)]);
   }
   /** The town counts the shots of everybody, and lets people run. */
   override bang() {}

@@ -1,6 +1,16 @@
 export { CardBack, Logo } from "./brand";
 export { cleanCodeInput, inviteLink, parseCode } from "./code";
 export { deviceMeta, getDeviceId } from "./device";
+export {
+  type FeedbackApi,
+  FeedbackProvider,
+  type FeedbackSource,
+  useFeedback,
+  useFeedbackSource,
+} from "./feedback/context";
+export { FeedbackButton } from "./feedback/Dialog";
+export { FeedbackForm } from "./feedback/Form";
+export { copyOf } from "./feedback/picture";
 export { GameOver } from "./GameOver";
 export { GameShell } from "./GameShell";
 export { useHideChat } from "./hide-chat";

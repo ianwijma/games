@@ -1,6 +1,6 @@
-/** The list of all places and friends with a search over it (row 283), for every app that does something with a place. */
+/** The list of all places, friends and bags with a search over it (row 283), for every app that does something with a place. */
 import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { friendsOf, type Place, type PlaceGroup, placesOf, search } from "../play/places";
+import { movingOf, type Place, type PlaceGroup, placesOf, search } from "../play/places";
 import type { World } from "../play/world";
 
 /** Hundreds of buttons, so only drawn again when somebody types. */
@@ -26,10 +26,10 @@ const Groups = memo(function Groups({
 
 export function PlaceList({ world, pick }: { world: World; pick: (place: Place) => void }) {
   const [words, setWords] = useState("");
-  // Which hotel is the closest does not change while they look at their phone. How far a friend is does.
+  // Which hotel is the closest does not change while they look at their phone. How far a friend is does, and who has a bag.
   const all = useMemo(() => placesOf(world), [world]);
   const found = useMemo(() => search(all, words), [all, words]);
-  const friends = search([friendsOf(world)], words).filter((g) => g.places.length > 0);
+  const moving = search(movingOf(world), words);
   const now = useRef(pick);
   now.current = pick;
   const same = useCallback((p: Place) => now.current(p), []);
@@ -44,9 +44,9 @@ export function PlaceList({ world, pick }: { world: World; pick: (place: Place) 
         onChange={(e) => setWords(e.target.value)}
       />
       <div className="cod-places">
-        <Groups groups={friends} pick={same} />
+        <Groups groups={moving} pick={same} />
         <Groups groups={found} pick={same} />
-        {found.length + friends.length === 0 && <p>Nothing here is called that.</p>}
+        {found.length + moving.length === 0 && <p>Nothing here is called that.</p>}
       </div>
     </>
   );

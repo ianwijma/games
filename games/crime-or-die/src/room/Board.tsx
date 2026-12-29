@@ -5,18 +5,20 @@
  */
 import "../designer/designer.css";
 import "./room.css";
-import { GameOver, useHideChat } from "@games/react";
+import { GameOver, useFeedback, useFeedbackSource, useHideChat } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useComfort } from "../designer/comfort";
 import { PadMenus } from "../designer/padmenus";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
+import { detailOf } from "../draw/detail";
 import { type Other, rowOf, sees } from "../draw/play";
 import { fromQuery, heightAt } from "../map/index";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
 import { mixer } from "../sound/mixer";
 import { quitOf, roomApps } from "./apps";
+import { BuzzCard, useBuzz } from "./buzz";
 import type { Config } from "./config";
 import { floats, Gains } from "./gains";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
@@ -32,6 +34,8 @@ import { dayNow, useNotices } from "./today";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
 
 type Props = RealtimeBoardProps<Head, Controls, Action, Config, Snapshot, TownEvent, Gone>;
+/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
+declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
 
 /** How long after somebody came in their device makes a file of the city. Then the loading is long over. */
 const KEEP_AFTER_MS = 12_000;
@@ -128,6 +132,10 @@ export function Board(props: Props) {
       mixer.close();
     };
   }, []);
+  // Also while they play: the slider is on the phone in the game.
+  useEffect(() => {
+    if (page) page.view.detail = detailOf(comfort.detail);
+  }, [page, comfort.detail]);
 
   // The city: worked out next to the page, so the screen stays alive. One that an older map maker made comes
   // from its file: see `levels.ts`.
@@ -225,7 +233,8 @@ export function Board(props: Props) {
   useEffect(() => {
     if (!page) return;
     page.me = me;
-    // For scripts that play along in a browser. This game is not in a release yet.
+    if (process.env.NEXT_PUBLIC_TEST_TOOLS !== "1") return;
+    // For scripts that play along in a browser. Not in a release.
     Object.assign(window, { codRoom: page });
     return () => {
       Object.assign(window, { codRoom: undefined });
@@ -302,9 +311,23 @@ export function Board(props: Props) {
   // Refused only when it is not the time any more. Then the screen follows in a moment.
   const act = (a: Action) => void handle.act(a).catch(() => {});
   const wants: Wants = (id, what) => act({ type: "job", id, what });
-  const apps = roomApps(props, own, news, page, wants);
-  const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
   const seats = round.game?.seats ?? [];
+  const nameOf = (id: string) => head?.players[id]?.name ?? "Somebody";
+  const here = seats
+    .filter((id) => players.find((p) => p.id === id)?.connected !== false)
+    .map((id) => ({ id, name: nameOf(id) }));
+  const buzz = useBuzz(inside && !busy ? page : null, run, me, here);
+  const apps = roomApps(props, own, news, page, wants, buzz, useFeedback());
+  useFeedbackSource({
+    picture: () => page?.picture() ?? null,
+    state: () => ({
+      mode: run ? "quota" : "free roam",
+      ...(run && { day: run.day, phase: run.phase }),
+      // The same settings make the same city.
+      ...{ map, friendly, police: head?.police ?? null, ...page?.about() },
+    }),
+  });
+  const wrong = page && !busy && code !== "" && page.code !== null && page.code !== code;
 
   const late = useRef(run);
   late.current = run;
@@ -312,10 +335,6 @@ export function Board(props: Props) {
     () => (page && late.current ? dayNow(late.current, page.now) : null),
     [page],
   );
-  const nameOf = (id: string) => head?.players[id]?.name ?? "Somebody";
-  const here = seats
-    .filter((id) => players.find((p) => p.id === id)?.connected !== false)
-    .map((id) => ({ id, name: nameOf(id) }));
   const notice = useNotices(inside && !busy ? page : null, run, nameOf);
   const colourOf = (id: string) => {
     const i = seats.indexOf(id);
@@ -353,6 +372,7 @@ export function Board(props: Props) {
               <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
             )}
             {head && !night && <HitLine page={page} />}
+            <BuzzCard buzz={buzz} say={(on) => act({ type: "ready", on })} />
             {night && (
               <NightLine
                 {...{ run, page, me, here, making, isOwner }}

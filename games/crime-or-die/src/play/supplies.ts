@@ -50,6 +50,17 @@ export interface Drop {
   shop: number;
   /** For a bag: who left it there. As long as the police are after them, it is a risk to take it (feedback 256). */
   of?: Guest | null;
+  /** The same as `Guest.id`: that is still known after a save. */
+  whose?: string | undefined;
+}
+/** A bag with cash as whoever plays knows of it, however far away it lies (feedback 185 and 277). */
+export interface BagMark {
+  id: number;
+  x: number;
+  y: number;
+  much: number;
+  /** They dropped it themselves. */
+  mine: boolean;
 }
 
 /** How often each of them lies somewhere, compared with the others. */
@@ -112,7 +123,7 @@ export class Supplies {
   drop(
     what: Find,
     { x, y, h }: { x: number; y: number; h: number },
-    more: Partial<Pick<Drop, "much" | "shop" | "of">> = {},
+    more: Partial<Pick<Drop, "much" | "shop" | "of" | "whose">> = {},
   ) {
     this.all.push({ id: this.number(), what, x, y, h, much: 0, from: "", shop: 0, ...more });
     const own = this.all.filter((d) => d.from === "");
@@ -122,6 +133,13 @@ export class Supplies {
   /** Every bag with cash. */
   get bags(): Drop[] {
     return this.all.filter((d) => d.what === "cash");
+  }
+  /** The same, as this one knows of them. */
+  bagsFor(who: Guest | undefined): BagMark[] {
+    return this.bags.map(({ id, x, y, much, of, whose }) => {
+      const mine = who !== undefined && (of === who || (whose !== undefined && whose === who.id));
+      return { id, x, y, much, mine };
+    });
   }
   private remove(d: Drop) {
     this.all.splice(this.all.indexOf(d), 1);

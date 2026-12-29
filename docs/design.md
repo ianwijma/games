@@ -218,6 +218,10 @@ redraws them.
   table seen from above with an invite code on it: five seats taken and the
   sixth open, marked with a plus. It says what the site is for: there is a seat
   for you, and the code gets you into it.
+- **On the Home Screen of a phone** the site shows the logo, and every game an
+  icon of its own from `apps/web/src/icons/`. From there they open full screen,
+  like an app. The build turns the drawings into PNG files, because phones take
+  nothing else (`apps/web/src/home-screen.ts`).
 - **The card back** (`CardBack`) is near-black with the logo repeated faintly
   across it, a brass frame, and one full logo in a brass ring. It is shown in
   the Ohno! example above.
