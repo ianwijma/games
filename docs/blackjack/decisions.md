@@ -21,3 +21,6 @@ GAME = about this game. CORE = about code that other games may share.
 | 12  | GAME | Without chips, a friend can slide you some with one tap. When all of you are empty the evening is over, and you see how far you got. Alone, empty is over at once. | 2026-12-29 |
 | 13  | CORE | The feel of the grey table is good: how cards and chips move, sound and take their time. The standalone game keeps it.                                             | 2026-12-29 |
 | 14  | GAME | The table is set in the lobby, before the first card: the chips you begin with, how hard it is, where you begin, and the rules.                                    | 2026-12-29 |
+| 15  | GAME | The standalone game is good. It goes into `develop`, and is in the next release as a beta.                                                                         | 2026-12-29 |
+| 16  | CORE | In Crime or Die it is pretty much the same game.                                                                                                                   | 2026-12-29 |
+| 17  | GAME | In Crime or Die the casino keeps nothing at blackjack, unless we think that the game needs it. It is a video game: it has to stay fun, not be like the real world. | 2026-12-29 |

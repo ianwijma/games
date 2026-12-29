@@ -6,8 +6,7 @@ import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
 import { AGAINST, type BoardName, boardOf, NUMBERS, ONCE, WITH } from "../casino/boards";
 import { Before, Mark, resultText, Show } from "./betshow";
-import { Clock } from "./blackjack";
-import { type CasinoProps, Chips, dollars, type Mate, sumText } from "./casinoparts";
+import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "./casinoparts";
 
 /** What the main button says. */
 const GOES: Record<BoardName, string> = {

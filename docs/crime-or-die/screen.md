@@ -157,6 +157,7 @@ phone has no such screen, and always Normal. This device keeps it, and it change
   be no headlights and sirens.
 - **At a claw machine** the pixels follow it too, also while the claw is on its way (`designer/claw/`). Not yet at a coin pusher.
 - **How:** the steps are `DETAILS` in `draw/detail.ts`, and the view reads its own `detail`.
+- **At a table of blackjack** the pixels follow it too (`designer/blackjack/`). Not yet at a claw machine and a coin pusher.
 
 ## The bill and Stats
 
