@@ -41,7 +41,8 @@ Whoever is 0.07 seconds off wins four or five times in ten. An arcade machine is
 
 ## The Boom Bear
 
-A purple bear with red sticks on its belly. It only falls out of a claw machine: no shop sells it, and it never lies on the street.
+A purple bear with red sticks on its belly. It only falls out of a claw machine, or out of a coin pusher in a dark arcade when all its
+lamps are on: no shop sells it, and it never lies on the street.
 
 | What             | Boom Bear                                     | Grenade, to compare |
 | ---------------- | --------------------------------------------- | ------------------- |
@@ -54,12 +55,26 @@ A purple bear with red sticks on its belly. It only falls out of a claw machine:
 
 ## The coin pusher
 
-A plate slides out and back over a floor full of coins, and everything pushes everything. Five places to drop a coin of $5.
+A street at dusk full of real coins (feedback 279). A tram drops them, they bounce down a house with pins, a plough pushes them along,
+and what falls in the getaway truck is yours. One button: press it for one coin of $5, hold it for about three a second.
 
-- **Over the edge is yours.** What falls past the sides, near the edge, is for the house.
-- **Every thirty coins** something new lies on them: a watch, a gold tooth, bullets, or grenades.
-- **It gives back 88 of every 100 dollars** in the long run. That is not drawn from a hat: it is what the coins do.
-- **Round ones** have six or twelve windows, each with a floor of its own.
+| Part        | What it does                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| The tram    | Goes to and fro by itself. You choose the moment                                                             |
+| The windows | One of the eight below the pins is lit. A coin through it counts for three                                   |
+| Half moon   | 25 lamps that count what you win: 20 coins for each                                                          |
+| Blue lamps  | Four of them. At each one something small falls: a duck, a gold tooth, a watch, bullets, bottles or grenades |
+| All lamps   | Something big falls: a pistol, or a Boom Bear in a dark arcade. What it can be stands in the moon            |
+| The roofs   | Somebody stands on both. They throw it down, and a lantern goes on where it comes from                       |
+| The gaps    | Between the houses and the truck. What falls in there is for the house                                       |
+
+- **It gives back 92 to 96 of every 100 dollars** with all that falls out, played for 1,500 coins. That is not drawn from a hat: it is
+  what the coins do. Faster than three a second it would only be half, because then the table fills up.
+- **It stays as you left it** until the next morning, so sitting down again brings no easy coins. A friend at the same machine has a
+  table of their own.
+- **Round ones** have six or twelve windows, each with a table of its own.
+- **In a casino** there are chips and playing cards in it: see [casino.md](casino.md#the-coin-pusher).
+- **An old browser** says that it is out of order. On an iPhone it needs iOS 16.4.
 
 ## Quick hands
 
@@ -78,11 +93,16 @@ A play is $2. Every machine has a record on it, set by somebody nobody believes.
 
 ## Who decides
 
-- **The owner's device** knows what is in every machine, and moves the coins. A page only says "here it stops" and "a coin above
-  place 3". What is in the paper bags goes to nobody's page.
+- **The owner's device** knows what is in every machine. A page only says "here it stops". What is in the paper bags goes to nobody's
+  page.
 - **What asks for quick hands runs on your own page,** because nobody can steer a car over the wire. The owner's device throws the
   dice for it, and does not believe a score that cannot be true.
+- **The coins of a pusher move on your own page too,** six hundred of them, sixty times a second. It says "one in", "three fell in the
+  truck" and "the watch did too". The owner's device takes the money, counts the lamps, says what comes, and never pays for more than
+  can have been on the table.
 - **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/lanes.ts` and `casino/popups.ts`, what the last two
   pay in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The
   rest goes as in a casino: see `play/casinos.ts`.
+- **The coin pusher** has its physics, its drawer and its sound from `@games/chip-pusher`, which the game of its own uses too. In
+  `designer/pusher/`: `push.ts` is the table and what it tells, `street.ts` the boxes, `look.ts` the paint, `play.ts` the loop.
 - **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel.

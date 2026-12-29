@@ -111,7 +111,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 26 (feedback 283): a bullet through the spot where somebody sits [kills them](weapons.md#drivers-as-built), and they fall out.          |
 | Built                      | Playtest points, part 27 (feedback 276): on a computer you pick [how good the picture is](screen.md#graphics). On High the parked cars have all their parts.  |
 | Built                      | Playtest points, part 28 (feedback 286 and 287): an icon for every game on the Home Screen, and [feedback](../feedback.md) out of the game.                   |
-| Next                       | Feedback on the beta. After that everything in [ideas](ideas.md), with the railway and the dirt roads first.                                                  |
+| Built                      | Playtest points, part 29 (feedback 279): [a coin pusher](arcade.md#the-coin-pusher) with real coins, in the arcades and now in the casinos too.               |
+| Next                       | Feedback on the beta, and the dirt roads through wild land (row 457). After that what the owner picks from [ideas](ideas.md).                                 |
 
 ## Player journey
 
