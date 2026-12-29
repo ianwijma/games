@@ -25,6 +25,9 @@ physics differ. Play it at <https://artifact.wijma.cloud/page/u9qpcap3>. Measure
 - **The same everywhere?** Each gave the same end twice on one computer. The speed test on the page saves a number for
   the end of each run (`end`): compare it between two phones.
 
+- **Not tested: things with flat sides.** The grey toys are all round. Three things in the machines of Crime or Die are
+  not: see [crime-or-die.md](crime-or-die.md).
+
 ## Could it carry other games too?
 
 Looked at only, nothing was built or tuned for it.
