@@ -1,5 +1,5 @@
 "use client";
-import { type Choice, costOf, type Seat, VALUES } from "@games/cards";
+import { type Choice, costOf, hasSeen, type Seat, VALUES } from "@games/cards";
 import type { CSSProperties } from "react";
 import { mostOf, rulesOf, type View } from "./game";
 import { CLAY } from "./look";
@@ -39,7 +39,7 @@ export function Bar({
   const chooses = view.table.phase === "turn" && own.hands.length > 0;
   const lies = view.table.phase === "bet" ? own.bet : 0;
   const most = mostOf(view, seat, lies);
-  const busy = view.table.phase === "paid" && hud.moving;
+  const busy = view.table.phase === "paid" && !hasSeen(hud, view.table).settled;
   const again = Math.min(own.last || 25, most);
   const cost = (choice: Choice) => costOf(view.table, rules, seat, choice);
   const may = (choice: Choice) => {

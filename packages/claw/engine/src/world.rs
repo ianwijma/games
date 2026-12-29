@@ -29,6 +29,15 @@ const CLAW: usize = 1 + FINGERS;
 pub type Steps = (u32, u32);
 /// What the game plays.
 pub const FULL: Steps = (2, 4);
+/// With flat sides in it: a corner that turns goes faster than two looks can follow.
+pub const FLAT: Steps = (4, 4);
+pub fn steps_for(kinds: &[Toy]) -> Steps {
+    if kinds.iter().all(|k| k.blocks.is_empty()) {
+        FULL
+    } else {
+        FLAT
+    }
+}
 /// Very fine, far too slow to play: the truth that the others should come close to.
 pub const FINE: Steps = (32, 8);
 
@@ -79,8 +88,10 @@ struct Body {
     ii: M3,
     /// From the middle of its weight.
     parts: Vec<Part>,
+    blocks: Vec<Block>,
     /// Where they are now.
     world: Vec<Part>,
+    flat: Vec<Block>,
     lo: V3,
     hi: V3,
     /// From the origin of the thing to the middle of its weight.
@@ -96,11 +107,24 @@ struct Body {
     alive: bool,
 }
 impl Body {
-    fn new(parts: &[Part], mass: f32, grip: f32, rolls: f32, at: V3, q: Quat) -> Body {
-        let rho = density(parts, mass);
+    fn new(t: &Toy, at: V3, q: Quat) -> Body {
+        let (parts, blocks, mass) = (&t.parts, &t.blocks, t.mass);
+        // Weight of a cubic centimetre, so that the whole has the right mass. Parts that stand in each other count twice.
+        let rho = mass / (parts.iter().map(Part::volume).sum::<f32>() + blocks.iter().map(Block::volume).sum::<f32>());
         let mut middle = V3::ZERO;
         for p in parts {
             middle += (p.a + p.b) * (0.5 * p.volume() * rho / mass);
+        }
+        for b in blocks {
+            middle += b.at * (b.volume() * rho / mass);
+        }
+        /// What a weight adds that is so far from the middle.
+        fn far(d: V3, m: f32) -> M3 {
+            M3([
+                v3(d.len2() - d.x * d.x, -d.x * d.y, -d.x * d.z) * m,
+                v3(-d.x * d.y, d.len2() - d.y * d.y, -d.y * d.z) * m,
+                v3(-d.x * d.z, -d.y * d.z, d.len2() - d.z * d.z) * m,
+            ])
         }
         let mut inertia = M3::ZERO;
         for p in parts {
@@ -115,15 +139,16 @@ impl Body {
             for (k, e) in [u.x, u.y, u.z].into_iter().enumerate() {
                 own.0[k] += u * (e * (along - across));
             }
-            let d = (p.a + p.b) * 0.5 - middle;
-            let far = M3([
-                v3(d.len2() - d.x * d.x, -d.x * d.y, -d.x * d.z) * m,
-                v3(-d.x * d.y, d.len2() - d.y * d.y, -d.y * d.z) * m,
-                v3(-d.x * d.z, -d.y * d.z, d.len2() - d.z * d.z) * m,
-            ]);
-            inertia = inertia.plus(own).plus(far);
+            inertia = inertia.plus(own).plus(far((p.a + p.b) * 0.5 - middle, m));
+        }
+        for b in blocks {
+            let (m, s) = (b.volume() * rho, b.whole());
+            let (x, y, z) = (s.x * s.x, s.y * s.y, s.z * s.z);
+            let own = M3([v3(y + z, 0.0, 0.0), v3(0.0, x + z, 0.0), v3(0.0, 0.0, x + y)].map(|c| c * (m / 3.0)));
+            inertia = inertia.plus(own.turned(M3(b.axes))).plus(far(b.at - middle, m));
         }
         let parts: Vec<Part> = parts.iter().map(|p| Part { a: p.a - middle, b: p.b - middle, r: p.r }).collect();
+        let blocks: Vec<Block> = blocks.iter().map(|b| Block { at: b.at - middle, ..*b }).collect();
         let mut b = Body {
             pos: at + q.turn(middle),
             q,
@@ -133,12 +158,14 @@ impl Body {
             own: inertia.inv(),
             ii: M3::ZERO,
             world: parts.clone(),
+            flat: blocks.clone(),
             parts,
+            blocks,
             lo: V3::ZERO,
             hi: V3::ZERO,
             middle,
-            grip,
-            rolls,
+            grip: t.grip,
+            rolls: t.rolls,
             dp: V3::ZERO,
             dr: V3::ZERO,
             near: NEAR,
@@ -146,6 +173,7 @@ impl Body {
             alive: true,
         };
         b.reach = b.parts.iter().map(|p| p.a.len().max(p.b.len()) + p.r).fold(0.0, f32::max);
+        b.reach = b.blocks.iter().flat_map(|b| (0..8).map(|n| b.corner(n).len() + b.r)).fold(b.reach, f32::max);
         b.place(0.0);
         b
     }
@@ -159,6 +187,12 @@ impl Body {
             let r = v3(p.r, p.r, p.r);
             self.lo = self.lo.min(w.a.min(w.b) - r);
             self.hi = self.hi.max(w.a.max(w.b) + r);
+        }
+        for (w, b) in self.flat.iter_mut().zip(&self.blocks) {
+            *w = b.moved(self.pos, m);
+            let wide = w.wide();
+            self.lo = self.lo.min(w.at - wide);
+            self.hi = self.hi.max(w.at + wide);
         }
         (self.dp, self.dr) = (V3::ZERO, V3::ZERO);
     }
@@ -276,16 +310,17 @@ impl World {
         assert!(self.bodies.is_empty(), "the claw comes first");
         self.has_claw = true;
         let at = top - V3::UP * (rope + TOP);
-        self.bodies.push(Body::new(&hub(), HUB_MASS, STEEL, 0.0, at, Quat::ONE));
+        self.bodies.push(Body::new(&Toy::round(hub(), HUB_MASS, STEEL, 0.0), at, Quat::ONE));
         for k in 0..FINGERS {
-            self.bodies.push(Body::new(&finger(k), FINGER_MASS, STEEL, 0.0, at + hinge_at(k), Quat::about(hinge_axis(k), OPEN)));
+            let one = Toy::round(finger(k), FINGER_MASS, STEEL, 0.0);
+            self.bodies.push(Body::new(&one, at + hinge_at(k), Quat::about(hinge_axis(k), OPEN)));
         }
         self.steer.top = top;
         self.steer.rope = rope;
     }
     /// Puts a toy in place `i`: a new one at the end, or one where the old toy is gone.
     pub fn toy(&mut self, i: usize, t: &Toy, at: V3, q: Quat) {
-        let body = Body::new(&t.parts, t.mass, t.grip, t.rolls, at, q);
+        let body = Body::new(t, at, q);
         let i = i + self.first_toy();
         if i == self.bodies.len() {
             self.bodies.push(body);
@@ -414,6 +449,24 @@ impl World {
                         let key = (i as u64) << 40 | (j as u64) << 24 | (m as u64) << 16 | (n as u64) << 8;
                         touch::parts(p, q, far, |s| add(i, j, key | s.which as u64, s, grip, pad));
                     }
+                    for (n, q) in y.flat.iter().enumerate() {
+                        let pad = (x.rolls * r).max(y.rolls * q.r);
+                        let key = (i as u64) << 40 | (j as u64) << 24 | (m as u64) << 16 | ((y.world.len() + n) as u64) << 8;
+                        touch::rod_block(p, q, far, |s| add(i, j, key | s.which as u64, s, grip, pad));
+                    }
+                }
+                for (m, p) in x.flat.iter().enumerate() {
+                    let key = (i as u64) << 40 | (j as u64) << 24 | ((x.world.len() + m) as u64) << 16;
+                    for (n, q) in y.world.iter().enumerate() {
+                        let pad = (x.rolls * p.r).max(y.rolls * q.r);
+                        let key = key | (n as u64) << 8;
+                        touch::rod_block(q, p, far, |s| add(i, j, key | s.which as u64, touch::Spot { n: -s.n, ..s }, grip, pad));
+                    }
+                    for (n, q) in y.flat.iter().enumerate() {
+                        let pad = (x.rolls * p.r).max(y.rolls * q.r);
+                        let key = key | ((y.world.len() + n) as u64) << 8;
+                        touch::blocks(p, q, far, |s| add(i, j, key | s.which as u64, s, grip, pad));
+                    }
                 }
             }
             let near = v3(x.near, x.near, x.near);
@@ -426,6 +479,11 @@ impl World {
                 for (m, p) in x.world.iter().enumerate() {
                     let key = (i as u64) << 40 | (0x8000 + j as u64) << 24 | (m as u64) << 16;
                     touch::block(p, w, x.near, |s| add(i, STATIC, key | s.which as u64, s, grip, x.rolls * p.r));
+                }
+                for (m, p) in x.flat.iter().enumerate() {
+                    let key = (i as u64) << 40 | (0x8000 + j as u64) << 24 | ((x.world.len() + m) as u64) << 16;
+                    let wall = Block::between(w.from, w.to);
+                    touch::blocks(p, &wall, x.near, |s| add(i, STATIC, key | s.which as u64, s, grip, x.rolls * p.r));
                 }
             }
         }

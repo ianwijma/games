@@ -3,7 +3,7 @@
  * piece; limbs of another colour are pieces of their own, so the line between two colours is sharp.
  */
 import type { Point } from "@games/stage";
-import type { Limb } from "../engine";
+import type { Block, Limb } from "../engine";
 
 export interface Skin {
   /** Six numbers a point: its place and its normal. */
@@ -91,6 +91,59 @@ export function rod({ a, b = a, r }: Limb): Skin {
     for (let k = 0; k < around; k++) {
       const [p, q] = [ring * around + k, ring * around + ((k + 1) % around)];
       triangles.push(p, p + around, q, q, p + around, q + around);
+    }
+  }
+  return { points, triangles };
+}
+
+/** Lines over one side of a block: at which end they are, and how far round the edge, in parts of an eighth turn. */
+const LINES = [
+  [-1, -1],
+  [-1, -0.5],
+  [-1, 0],
+  [1, 0],
+  [1, 0.5],
+  [1, 1],
+] as const;
+
+/** A block with round edges. */
+export function slab({ at, size, r, lean = 0 }: Block): Skin {
+  const core = size.map((s) => Math.max(0, s / 2 - r)) as [number, number, number];
+  const [sin, cos] = [Math.sin(lean), Math.cos(lean)];
+  const leans = ([x, y, z]: Point): Point => [x * cos - y * sin, x * sin + y * cos, z];
+  const points: number[] = [];
+  const triangles: number[] = [];
+  for (const side of [0, 1, 2] as const) {
+    for (const way of [-1, 1]) {
+      const first = points.length / 6;
+      // In this order the three make a right hand, so every triangle looks outside.
+      const [u, v] = [((side + 1) % 3) as 0 | 1 | 2, ((side + 2) % 3) as 0 | 1 | 2];
+      for (const [endU, partU] of LINES) {
+        for (const [endV, partV] of LINES) {
+          const n: [number, number, number] = [0, 0, 0];
+          n[side] = way;
+          n[u] = Math.tan((partU * Math.PI) / 4);
+          n[v] = Math.tan((partV * Math.PI) / 4);
+          const l = Math.hypot(...n);
+          const p: [number, number, number] = [0, 0, 0];
+          p[side] = way * core[side];
+          p[u] = endU * core[u];
+          p[v] = endV * core[v];
+          const normal = leans([n[0] / l, n[1] / l, n[2] / l]);
+          const place = leans(p);
+          points.push(...place.map((c, k) => c + (at[k as 0] ?? 0) + (normal[k as 0] ?? 0) * r));
+          points.push(...normal);
+        }
+      }
+      const many = LINES.length;
+      for (let i = 0; i + 1 < many; i++) {
+        for (let j = 0; j + 1 < many; j++) {
+          const a = first + i * many + j;
+          const [b, c, d] = [a + many, a + many + 1, a + 1];
+          if (way > 0) triangles.push(a, b, c, a, c, d);
+          else triangles.push(a, c, b, a, d, c);
+        }
+      }
     }
   }
   return { points, triangles };

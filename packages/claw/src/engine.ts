@@ -20,10 +20,24 @@ export interface Limb {
   r: number;
 }
 
+/** Something with flat sides and round edges. */
+export interface Block {
+  /** The middle of it. */
+  at: Point;
+  /** How wide, high and deep it is, with its edges. */
+  size: Point;
+  /** How round its edges are: at least 0.4, and at most half of the thinnest side. */
+  r: number;
+  /** How far it leans to the left, in radians, as the player sees it. */
+  lean?: number;
+}
+
 /** What one kind of toy is made of. The middle of it is about 0, 0, 0, and it looks at the player. */
 export interface ToyShape {
-  /** At most 200 of them. Nothing may stick out further than 14 cm. */
+  /** Limbs and blocks: at most 200 together. Nothing may stick out further than 14 cm. */
   limbs: readonly Limb[];
+  /** What has flat sides. With one of these in it, a box works about twice as hard. */
+  blocks?: readonly Block[];
   /** Grams. */
   weight: number;
   /** 0.55 is plush, 0.35 is rubber. What has less slips out of the claw sooner. */
@@ -134,15 +148,33 @@ export interface Box {
 
 export interface Engine {
   open(options: BoxOptions): Box;
-  /** A saved box, or null when these bytes are not one of this version, or have a shape that is not there. */
-  load(bytes: Uint8Array, options: Pick<BoxOptions, "seed" | "shapes">): Box | null;
+  /**
+   * A saved box, or null when these bytes are not one of this version, or have a shape that is not there.
+   * `only`: which toys are still in it, when some went since.
+   */
+  load(
+    bytes: Uint8Array,
+    options: Pick<BoxOptions, "seed" | "shapes"> & { only?: (toy: Toy) => boolean },
+  ): Box | null;
+}
+
+/** The bytes of a box without some of its toys. How they lie in there: `engine/src/save.rs`. */
+function without(bytes: Uint8Array, only: (toy: Toy) => boolean): Uint8Array {
+  const parts = [bytes.subarray(0, 1)];
+  for (let at = 1; at + 4 <= bytes.length; ) {
+    const size = bytes[at + 3] === 0 ? 4 : 32;
+    const [kind = 0, low = 0, high = 0] = bytes.subarray(at, at + 3);
+    if (only({ kind, tag: low + high * 256 })) parts.push(bytes.subarray(at, at + size));
+    at += size;
+  }
+  return Uint8Array.from(parts.flatMap((part) => [...part]));
 }
 
 /** What `engine/src/web.rs` offers. */
 interface Exports {
   memory: WebAssembly.Memory;
   input(bytes: number): number;
-  kind(mass: number, grip: number, rolls: number): void;
+  kind(limbs: number, mass: number, grip: number, rolls: number): void;
   open(seed: number, toys: number, full: number): void;
   load(seed: number, bytes: number): number;
   save(): number;
@@ -186,7 +218,7 @@ export function canPlay(): boolean {
 let file: Promise<WebAssembly.Module> | null = null;
 
 /**
- * Gets the physics (about 40 KB) the first time, and only then: call it when somebody opens a machine. It
+ * Gets the physics (about 57 KB) the first time, and only then: call it when somebody opens a machine. It
  * fails when the file cannot be fetched, and tries again the next time.
  */
 export async function loadEngine(from?: Uint8Array<ArrayBuffer>): Promise<Engine> {
@@ -207,13 +239,18 @@ export async function loadEngine(from?: Uint8Array<ArrayBuffer>): Promise<Engine
 function engine(module: WebAssembly.Module): Engine {
   const start = (shapes: readonly ToyShape[]) => {
     const w = new WebAssembly.Instance(module).exports as unknown as Exports;
-    for (const { limbs, weight, grip, rolls } of shapes) {
-      const at = w.input(limbs.length * 28);
-      const view = new DataView(w.memory.buffer, at, limbs.length * 28);
-      for (const [i, { a, b = a, r }] of limbs.entries()) {
-        for (const [k, n] of [...a, ...b, r].entries()) view.setFloat32(i * 28 + k * 4, n, true);
-      }
-      w.kind(weight, grip, rolls);
+    for (const { limbs, blocks = [], weight, grip, rolls } of shapes) {
+      const numbers = [
+        ...limbs.flatMap(({ a, b = a, r }) => [...a, ...b, r]),
+        ...blocks.flatMap(({ at, size, r, lean = 0 }) => [
+          ...[...at, ...size, r],
+          ...[0, 0, Math.sin(lean / 2), Math.cos(lean / 2)],
+        ]),
+      ];
+      const at = w.input(numbers.length * 4);
+      const view = new DataView(w.memory.buffer, at, numbers.length * 4);
+      for (const [k, n] of numbers.entries()) view.setFloat32(k * 4, n, true);
+      w.kind(limbs.length, weight, grip, rolls);
     }
     return w;
   };
@@ -224,7 +261,8 @@ function engine(module: WebAssembly.Module): Engine {
       w.open(seed >>> 0, toys.length, full ? 1 : 0);
       return box(w);
     },
-    load(bytes, { seed, shapes }) {
+    load(saved, { seed, shapes, only }) {
+      const bytes = only ? without(saved, only) : saved;
       const w = start(shapes);
       const at = w.input(bytes.length);
       new Uint8Array(w.memory.buffer, at, bytes.length).set(bytes);

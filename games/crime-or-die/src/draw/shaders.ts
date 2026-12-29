@@ -120,6 +120,8 @@ in float vAlpha;
 in float vDeep;
 in vec2 vLand;
 out vec4 colour;
+// How high the dunes are there, from 0 to 1.
+float mound(vec2 p) { return drift(p / 15.0, 61) * 0.72 + drift(p / 6.0, 62) * 0.28; }
 void main() {
   float alpha = vAlpha;
   vec3 base[${SURFACE_COLOURS.length}] = vec3[](${SURFACE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
@@ -155,6 +157,26 @@ void main() {
     n += (ridge < 0.62 ? ridge * 0.34 : -0.24) * (gold ? 0.9 : 0.45) * (0.25 + 0.75 * seen(9.0));
     n += (mod(floor(vPos.y + 2.0 * sin(vPos.x * 0.15)), 3.0) < 1.0 ? -0.06 : 0.02) * seen(1.0);
     if (!gold) c = mix(c, vec3(0.50, 0.29, 0.16), smoothstep(0.1, 0.5, drift(vPos / 120.0, 58)));
+  } else if (s == ${S.marram}) {
+    // Dunes behind a beach: soft hills with a light and a dark side, and grass on their tops. See-through says how
+    // much of a dune it is already, and where that is little it falls apart in patches.
+    vec2 q = floor(vPos * 2.0) / 2.0;
+    float grown = smoothstep(0.1, 0.8, vAlpha);
+    float high = mound(q), lit = mound(q + vec2(0.9, 1.05)) - mound(q - vec2(0.9, 1.05));
+    n += floor(clamp(lit * 2.1, -0.34, 0.2) * 14.0 + 0.5) / 14.0 * grown;
+    n += (mod(floor((vPos.y + 1.5 * sin(vPos.x * 0.21)) / 0.75), 3.0) < 1.0 ? -0.05 : 0.02) * seen(0.75);
+    float blade = hash(ivec2(floor(vPos / vec2(0.25, 0.75))), 63);
+    float green = high + (hash(mid, 64) - 0.5) * 0.16 - mix(0.75, 0.47, grown);
+    if (green + (blade - 0.5) * 0.12 * seen(0.25) > 0.0) {
+      vec3 grass = mix(vec3(0.33, 0.36, 0.20), vec3(0.47, 0.44, 0.25), blade);
+      c = mix(c, grass, clamp(0.55 + green * 3.0, 0.0, 0.92));
+    }
+    alpha = drift(vPos / 3.5, 65) * 0.42 + hash(ivec2(floor(vPos * 2.0)), 67) * 0.16 < vAlpha * 1.6 ? 1.0 : 0.0;
+  } else if (s == ${S.rough}) {
+    // Long grass in loose patches. Its edge falls apart over the sand.
+    c = mix(c, vec3(0.37, 0.37, 0.21), smoothstep(0.42, 0.8, drift(vPos / 8.0, 66)));
+    n = n * 2.0 + (hash(ivec2(floor(vPos / vec2(0.25, 0.75))), 63) - 0.5) * 0.16 * seen(0.25);
+    alpha = drift(vPos / 4.0, 65) * 0.62 + hash(ivec2(floor(vPos * 2.0)), 67) * 0.36 < vAlpha ? 1.0 : 0.0;
   } else if (s == ${S.meadow} || s == ${S.dirt} || (s >= ${S.trail} && s <= ${S.redrut})) {
     n *= 1.7;
   } else if (s == ${S.flowers}) {

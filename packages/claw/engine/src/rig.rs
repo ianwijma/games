@@ -1,5 +1,6 @@
 //! What never changes: the box, the hole and the claw, and what a toy is made of. The page draws exactly this (`facts` in
-//! `web.rs`). Everything that moves is balls and rods with round ends: soft toys are round, and so is a bent steel finger.
+//! `web.rs`). Soft toys are balls and rods with round ends, and so is a bent steel finger. What has flat sides is a block with
+//! round edges.
 use crate::math::*;
 
 /// A ball when both ends are the same.
@@ -24,21 +25,69 @@ impl Part {
         std::f32::consts::PI * r * r * (l + 4.0 / 3.0 * r)
     }
 }
-/// Weight of a cubic centimetre, so that the whole has the right mass. Parts that stand in each other count twice.
-pub fn density(parts: &[Part], mass: f32) -> f32 {
-    mass / parts.iter().map(Part::volume).sum::<f32>()
+/// Flat sides with round edges: a core with sharp ones, and `r` around it everywhere.
+#[derive(Clone, Copy, Debug)]
+pub struct Block {
+    pub at: V3,
+    /// Which way its sides look: three unit vectors, square to each other.
+    pub axes: [V3; 3],
+    /// Half the size of the core. 0 is fine: then it is `r` thick to both sides.
+    pub half: [f32; 3],
+    pub r: f32,
+}
+impl Block {
+    /// `size` is the whole of it, with the round edges.
+    pub fn new(at: V3, size: V3, r: f32, turn: Quat) -> Block {
+        let half = [size.x, size.y, size.z].map(|s| (s * 0.5 - r).max(0.0));
+        Block { at, axes: turn.mat().0, half, r }
+    }
+    /// One that stands still, from corner to corner, with sharp edges.
+    pub fn between(from: V3, to: V3) -> Block {
+        let d = (to - from) * 0.5;
+        Block { at: (from + to) * 0.5, axes: Quat::ONE.mat().0, half: [d.x, d.y, d.z], r: 0.0 }
+    }
+    pub fn moved(&self, at: V3, turn: M3) -> Block {
+        Block { at: at + turn.at(self.at), axes: self.axes.map(|a| turn.at(a)), ..*self }
+    }
+    /// Corner 0 to 7 of the core. Bit `k` says at which end of axis `k` it is.
+    pub fn corner(&self, n: usize) -> V3 {
+        (0..3).fold(self.at, |p, k| p + self.axes[k] * if n >> k & 1 == 1 { self.half[k] } else { -self.half[k] })
+    }
+    /// Half the size with the edges, along its own axes.
+    pub fn whole(&self) -> V3 {
+        v3(self.half[0] + self.r, self.half[1] + self.r, self.half[2] + self.r)
+    }
+    /// Half the straight box around it, whichever way it is turned.
+    pub fn wide(&self) -> V3 {
+        (0..3).fold(v3(self.r, self.r, self.r), |w, k| {
+            let a = self.axes[k];
+            w + v3(a.x.abs(), a.y.abs(), a.z.abs()) * self.half[k]
+        })
+    }
+    /// As if its edges were sharp.
+    pub fn volume(&self) -> f32 {
+        let s = self.whole();
+        8.0 * s.x * s.y * s.z
+    }
 }
 
 /// One kind of toy. The game says what it is.
 #[derive(Clone, Debug)]
 pub struct Toy {
     pub parts: Vec<Part>,
+    pub blocks: Vec<Block>,
     /// Gram.
     pub mass: f32,
     pub grip: f32,
     /// How much it holds back when it rolls or spins, as a part of its radius: a soft thing lies on a flat spot, not on a point.
     /// Without this it turns out of the claw.
     pub rolls: f32,
+}
+impl Toy {
+    /// Without flat sides.
+    pub fn round(parts: Vec<Part>, mass: f32, grip: f32, rolls: f32) -> Toy {
+        Toy { parts, blocks: vec![], mass, grip, rolls }
+    }
 }
 
 /// Grip of a material. Two things together: the root of the one times the other. Assumed: nobody publishes numbers of a claw.
